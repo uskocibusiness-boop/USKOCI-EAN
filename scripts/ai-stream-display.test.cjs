@@ -125,6 +125,9 @@ test('finalizing voice has one pending user bubble in the conversation thread', 
 test('first live chunk appears immediately and safe prefixes remain monotone without reveal frames', () => scenario({}, async h => {
   await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Važi' });
   const first = h.preview(); assert.ok(first.length >= 2, 'the first word replaces the dots at once');
+  const live = h.tree.root.findByProps({ testID: 'ai-stream-preview' });
+  assert.equal(live.findAll(node => node.type === 'AnimatedView' && node.props.entering).length, 0,
+    'received text is readable immediately without an opacity entrance');
   await h.frame(); assert.ok(h.preview().startsWith(first), 'a later frame cannot retract visible text');
   assert.equal(h.frames.size, 0, 'no animation frame is requested once everything received is shown');
   const long = 'Važi, pitam samo neophodno. Gde je zadatak?';
@@ -136,6 +139,58 @@ test('first live chunk appears immediately and safe prefixes remain monotone wit
     await h.update({ streamingText }); await h.settle(); assert.equal(h.preview(), extended, 'same attempt cannot overwrite its preview');
   }
   assert.deepEqual(h.announcements, [], 'provider fragments are never final accessibility announcements');
+}));
+
+test('conversation and sent-message changes clear earlier-reading controls in the committed view', () => scenario({}, async h => {
+  const thread = () => h.tree.root.findByProps({ testID: 'ai-conversation-thread' });
+  const latest = () => h.tree.root.findAll(node => node.props.testID === 'ai-latest-region');
+  await h.update({ messages: [{ id: 'a1', fromAi: true, body: 'Pitanje' }] });
+  await act(async () => {
+    thread().props.onLayout({ nativeEvent: { layout: { height: 300 } } });
+    thread().props.onContentSizeChange(0, 1000);
+    thread().props.onAccessibilityAction({ nativeEvent: { actionName: 'scrollForward' } });
+  });
+  assert.equal(latest().length, 1);
+  await h.update({ conversationKey: 'account:b:conversation:2' });
+  assert.equal(latest().length, 0, 'new conversation does not inherit the previous reading position');
+  await act(async () => thread().props.onAccessibilityAction({ nativeEvent: { actionName: 'scrollForward' } }));
+  assert.equal(latest().length, 1);
+  await h.update({ sentMessage: 'Nova poruka' });
+  assert.equal(latest().length, 0, 'a sent message brings the thread back to its latest item');
+}));
+
+test('microphone hint and tap preference clear across capture and conversation changes', () => scenario({}, async h => {
+  const voice = phase => ({ state: { phase, session: null, finalText: '', interimText: '', error: null, fallbackText: null },
+    controller: { getSnapshot: () => ({ phase }) }, disabled: false, onKeepText: () => false });
+  const composer = () => h.tree.root.findByType('VoiceComposer');
+  const notice = () => h.tree.root.findByType('VoiceNotice');
+  await h.update({ voice: voice('IDLE') });
+  await act(async () => composer().props.onTooShort());
+  assert.ok(notice().props.hintAction);
+  await act(async () => notice().props.hintAction.onPress());
+  assert.equal(composer().props.tapToTalk, true);
+  await h.update({ conversationKey: 'account:b:conversation:2' });
+  assert.equal(composer().props.tapToTalk, false);
+  assert.equal(notice().props.hint, null);
+  await act(async () => composer().props.onTooShort());
+  await h.update({ voice: voice('RECORDING') });
+  await h.update({ voice: voice('IDLE') });
+  assert.equal(notice().props.hint, null, 'capture clears the stale short-speech advice');
+}));
+
+test('reviewed speech remains in the composer until sending or closing clears its review notice', () => scenario({}, async h => {
+  const session = { mode: 'accessible' };
+  const voice = phase => ({ state: { phase, session, finalText: '', interimText: '', error: null, fallbackText: null },
+    controller: { getSnapshot: () => ({ phase }) }, disabled: false, onKeepText: () => false });
+  const review = () => h.tree.root.findAll(node => node.props.testID === 'ai-transcript-review');
+  await h.update({ voice: voice('RECORDING') });
+  await h.update({ voice: voice('IDLE'), value: 'Prepoznate reči' });
+  assert.equal(review().length, 1);
+  assert.equal(h.tree.root.findByType('TextInput').props.value, 'Prepoznate reči');
+  await h.update({ pending: true });
+  assert.equal(review().length, 0);
+  await h.update({ pending: false });
+  assert.equal(review().length, 0, 'completed send cannot revive an old transcript notice');
 }));
 
 test('a canonical user/history refresh with the same assistant ID does not reset the current preview', () => scenario({}, async h => {

@@ -1,7 +1,7 @@
 import { createContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { Easing as ReanimatedEasing, FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { Easing as ReanimatedEasing, FadeInDown } from 'react-native-reanimated';
 import { T } from '../Text';
 import { withInter } from '../interFont';
 import { Press } from '../Press';
@@ -89,7 +89,7 @@ export type AiConversationShellProps = {
   openingArts?: readonly FactArtKind[];
   /** A sentence already sent and not yet read back from the server. It belongs on screen. */
   sentMessage?: string | null;
-  /** Only real server text deltas belong here. They are revealed word by word, never beyond what arrived. */
+  /** Only real server text deltas belong here. Safe received prefixes appear immediately. */
   streamingText?: string;
   /**
    * One question at a time (the worker-profile conversation, M1): the assistant's latest message is THE question and is
@@ -140,8 +140,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const [expandedDraft, setExpandedDraft] = useState(false);
   const [disclosure, setDisclosure] = useState({ key: p.conversationKey, expanded: false });
   const [transcriptReview, setTranscriptReview] = useState<{ key: string | undefined; value: string } | null>(null);
-  useEffect(() => { setTranscriptReview(null); }, [p.conversationKey]);
-  useEffect(() => { if (p.pending || p.closed) setTranscriptReview(null); }, [p.pending, p.closed]);
   const assistantWelcome = useRef<AssistantWelcomeMemory>({ key: p.conversationKey, consumed: false });
   const expanded = disclosure.key === p.conversationKey && disclosure.expanded;
   const input = useRef<TextInputInstance>(null);
@@ -247,8 +245,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
     });
   }, [cancelFollow]);
   const reduced = useReducedMotion();
-  // One live assistant row per turn: the dots, then received text revealed word by word (never beyond what arrived),
-  // then the completed reply in that same row. Reduced motion shows received text at once.
+  // One live assistant row per turn: the dots, then immediately visible safe received prefixes,
+  // then the completed reply in that same row.
   const typingShown = !!p.busy && !p.busyLabel;
   const live = useStreamDisplay({ ...p, typing: typingShown });
   const streamText = live.committedId ? '' : live.text;
@@ -268,16 +266,29 @@ export function AiConversationShell(p: AiConversationShellProps) {
     ? [p.voice.state.finalText, p.voice.state.interimText].filter(Boolean).join(' ').trim()
     : '';
   const shownSentMessage = p.sentMessage || (finalizingSpeech ? finalizingSpeech : null);
+  const phase = p.voice?.state.phase ?? 'IDLE';
+  // These props own transient presentation. Reset them before committing a new conversation,
+  // a completed microphone gesture, or a shortened draft; effects would show stale controls for a commit.
+  const [rendered, setRendered] = useState({ key: p.conversationKey, phase, pending: p.pending,
+    closed: p.closed, value: p.value, sentMessage: shownSentMessage });
+  if (rendered.key !== p.conversationKey || rendered.phase !== phase || rendered.pending !== p.pending
+    || rendered.closed !== p.closed || rendered.value !== p.value || rendered.sentMessage !== shownSentMessage) {
+    setRendered({ key: p.conversationKey, phase, pending: p.pending, closed: p.closed,
+      value: p.value, sentMessage: shownSentMessage });
+    if (rendered.key !== p.conversationKey) {
+      setTapToTalk(false); setReviewFirst(false); setReadingEarlier(false); setTranscriptReview(null);
+    }
+    if (rendered.phase !== phase && phase !== 'IDLE') setHoldHint(false);
+    if ((p.pending || p.closed) && transcriptReview) setTranscriptReview(null);
+    if (rendered.sentMessage !== shownSentMessage && shownSentMessage) setReadingEarlier(false);
+    if (rendered.value !== p.value && p.value.length <= 8 && !p.value.includes('\n')) setExpandedDraft(false);
+    if (rendered.value !== p.value && !p.value) setInputHeight(48);
+  }
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => { setKeyboard(true); followAfterLayout(); });
     const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboard(false); followAfterLayout(); });
     return () => { show.remove(); hide.remove(); cancelFollow(); };
   }, [cancelFollow, followAfterLayout]);
-  const phase = p.voice?.state.phase ?? 'IDLE';
-  // The advice after a tap goes as soon as the microphone does anything.
-  useEffect(() => { if (phase !== 'IDLE') setHoldHint(false); }, [phase]);
-  // Speech that closes (the conversation ended, or it cannot take speech any more) takes voice mode with it.
-  useEffect(() => { setTapToTalk(false); setReviewFirst(false); }, [p.conversationKey]);
   const previousValue = useRef({ key: p.conversationKey, value: p.value, phase, session: p.voice?.state.session });
   const reviewedDraft = useRef<{ key: string | undefined; session: NonNullable<VoiceInput['state']['session']> } | null>(null);
   useEffect(() => {
@@ -302,7 +313,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   }, [p.value, p.conversationKey, p.voice?.state.session, p.voice?.state.error, p.voice?.state.fallbackText, phase]);
   useEffect(() => {
     cancelFollow(); followLatest.current = true; userScrolling.current = false; momentumAllowed.current = false;
-    historyOffset.current = 0; setReadingEarlier(false);
+    historyOffset.current = 0;
     if (contextActive.current) revealContext(); else followAfterLayout();
   }, [p.conversationKey, cancelFollow, followAfterLayout, revealContext]);
   const syncReadingPosition = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -319,8 +330,11 @@ export function AiConversationShell(p: AiConversationShellProps) {
   };
   // A message you just sent brings the thread to its end (declared after `latest`, which it uses).
   useEffect(() => {
-    if (shownSentMessage) latest(true);
-  }, [shownSentMessage]);
+    if (!shownSentMessage) return;
+    if (contextOwner.current) { contextOwner.current.pending = false; contextOwner.current.shown = undefined; }
+    cancelFollow(); userScrolling.current = false; momentumAllowed.current = false;
+    followLatest.current = true; scrollLatest(true);
+  }, [shownSentMessage, cancelFollow, scrollLatest]);
 
   const hasText = p.value.trim().length > 0;
   // Unknown does not mean failed: only the caller's explicit retry grant can
@@ -330,10 +344,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const stackedComposer = textScale >= 1.3 || (composerWidth > 0 && textRoom < 128) || expandedDraft || p.value.includes('\n');
   // Once a narrow field wraps, keep the full-width draft until it is short again.
   // Measuring the wider result must not oscillate between two layouts while typing.
-  useEffect(() => {
-    if (p.value.length <= 8 && !p.value.includes('\n')) setExpandedDraft(false);
-    if (!p.value) setInputHeight(48);
-  }, [p.value]);
   const voiceIdle = phase === 'IDLE';
   const modeBlocked = !voiceIdle;
   const modeReason = phase === 'FINALIZING' ? 'Sačekajte da završimo govorni unos.' : 'Završite ili otkažite govor pre promene unosa.';
@@ -669,7 +679,6 @@ function TypingDot({ index, reduced }: { index: number; reduced: boolean }) {
 }
 
 const LIVE_ROW = 'ai-live-reply';
-const TEXT_FADE = FadeIn.duration(sys.motion.enter).easing(ReanimatedEasing.bezier(...sys.motion.easeOut));
 
 /**
  * The assistant row of the current turn draws the dots, then each safe received
@@ -683,7 +692,7 @@ const LiveReply = memo(function LiveReply({ text, reduced, typing, showSpeaker, 
     accessibilityLiveRegion={typing && !text ? 'polite' : 'none'} style={s.assistant}>
     {showSpeaker ? <Mark /> : null}
     {text
-      ? <Animated.View entering={reduced ? undefined : TEXT_FADE}><T selectable style={textStyle}>{text}</T></Animated.View>
+      ? <T selectable style={textStyle}>{text}</T>
       : <View style={s.typing}>
           <View style={s.dots}>{[0, 1, 2].map(index => <TypingDot key={index} index={index} reduced={reduced} />)}</View>
         </View>}
