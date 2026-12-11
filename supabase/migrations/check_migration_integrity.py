@@ -966,6 +966,34 @@ def check_forward_20261201_provenance(section: list, manifest_map: dict, predece
     return [filename]
 
 
+FORWARD_SOURCE_20261211 = {
+    "classification": "SOURCE_ONLY_UNAPPLIED",
+    "version": "20261211010000",
+    "name": "need_confirmed_pin_event",
+    "file": "20261211010000_need_confirmed_pin_event.sql",
+    "source_md5": "d1ea292ee76733ab604af684a669c100",
+    "source_sha256": "3d83c6d2dd41bc821eada211eddece3e4b6bf228ed4d63ec7745d4c6509026cd",
+    "source_bytes": 5471,
+    "dev_applied": False,
+    "release": "NO-GO",
+}
+
+
+def check_forward_source_20261211(section: list, manifest_map: dict, predecessor_file: str) -> list[str]:
+    expected = FORWARD_SOURCE_20261211
+    filename = expected["file"]
+    if section != [expected] or filename <= predecessor_file:
+        fail("Dec-11 source-only provenance/order mismatch")
+    path = ROOT / filename
+    raw = path.read_bytes() if path.is_file() else b""
+    if (len(raw) != expected["source_bytes"] or not raw.endswith(b"\n")
+            or hashlib.md5(raw).hexdigest() != expected["source_md5"]
+            or hashlib.sha256(raw).hexdigest() != expected["source_sha256"]
+            or manifest_map.get(filename) != expected["source_md5"]):
+        fail("Dec-11 source-only canonical bytes mismatch")
+    return [filename]
+
+
 def main() -> None:
     manifest_entries: list[tuple[str, str]] = []
     seen_names: set[str] = set()
@@ -1374,8 +1402,9 @@ def main() -> None:
     forward_20261129_names = check_forward_20261129(manifest_map, forward_20261121_names[-1])
     forward_20261130_names = check_forward_20261130_provenance(metadata.get("forward_execution_20261130"), manifest_map, forward_20261129_names[-1])
     forward_20261201_names = check_forward_20261201_provenance(metadata.get("forward_execution_20261201"), manifest_map, forward_20261130_names[-1])
+    forward_source_20261211_names = check_forward_source_20261211(metadata.get("forward_source_20261211"), manifest_map, forward_20261201_names[-1])
 
-    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names + forward_20261129_names + forward_20261130_names + forward_20261201_names != disk_names:
+    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names + forward_20261129_names + forward_20261130_names + forward_20261201_names + forward_source_20261211_names != disk_names:
         fail(
             "frozen history/replay plus current physical suffix do not exactly match "
             "canonical migration files"

@@ -31,7 +31,7 @@ import type { LocationReplyPrompt } from '../location/ConversationPointAsk';
 import { ConfirmedPlaceLine } from '../location/ConfirmedPlaceLine';
 import { confirmedPlaceEntries } from '../location/placeText';
 import { mapCanOpen } from '../../contracts/placeReadiness';
-import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/location';
+import type { ConfirmedLocationPoint, LocationSlot, NeedLocationReview } from '../../contracts/location';
 import { completeDraftProposal, publicSummary, type Summary } from './draftSummary';
 import { intakeLocationMemory, orderIntakeLocation, type IntakeTurnRole } from './intakeLocationOrder';
 import { QuietReadState } from './QuietReadState';
@@ -156,6 +156,7 @@ type Props = {
   showAbandon: boolean; abandonDisabled: boolean; abandonLabel: string;
   onBack: () => void; onChange: (value: string) => void; onSend: () => void;
   onReview: () => void; onRefresh: () => void; onAbandon: () => void;
+  onPinConfirmed: (review: NeedLocationReview) => void;
   onNewTask?: () => void; newTaskDisabled?: boolean; voice?: VoiceInput; streamingText?: string;
   onRestart?: () => void; restartDisabled?: boolean;
   onPhotos?: () => void; photosDisabled?: boolean;
@@ -573,7 +574,7 @@ export function IntakePresentation(props: Props) {
         // A reopened saved place is done once its save is confirmed: the editor closes into the line, also when the same
         // place was confirmed again (its identity, and so this visit's key, would not change). A missing point keeps its ask
         // until the readback shows it complete.
-        onSaved={editingSavedPlace ? () => { setSavedPlaceEdit(null); props.onRefresh(); } : props.onRefresh} onClose={() => {
+        onSaved={saved => { if (editingSavedPlace) setSavedPlaceEdit(null); props.onPinConfirmed(saved); }} onClose={() => {
           reportEditingPlace(false);
           // Closing a reopened saved place returns to its line; a missing point that is put away leaves its way back.
           if (editingSavedPlace) setSavedPlaceEdit(null); else setHiddenPlace(placeKey);

@@ -8,6 +8,7 @@ import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
 import type { AiPreparedRecovery } from '../../data/aiPreparedRecovery';
 import { locationDialogueEnabled, resolveLocationDialogue } from '../../data/locationDialogueClientService';
+import { confirmSavedPin } from '../../data/confirmedPinEventClient';
 import type { LocationDialogueRequest } from '../../contracts/locationDialogue';
 import type { LocationReplyLease, LocationReplyPrompt } from '../../ui/location/ConversationPointAsk';
 import { rememberIntakeReviewReturn, retireIntakeReviewReturn, type IntakeReviewReturn } from '../../data/intakeReviewReturn';
@@ -750,6 +751,14 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     onRestart={stanje.status === 'OPEN' && !stanje.review.boundNeedId && (!!razgovorId || !!unos) ? restart : undefined}
     restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
+    onPinConfirmed={saved => { void (async () => {
+      // The canonical pin and public place reach the card first. Gemini then receives the
+      // exact saved revision as a typed event, without inventing a USER message.
+      await editor.refresh();
+      if (!isCurrent()) return;
+      const result = await confirmSavedPin(saved.conversationId, saved.revision);
+      if (result.ok && isCurrent()) await editor.refresh();
+    })(); }}
     onChange={value => { if (canAct() && writable && !request.current) {
       draftRevision.current += 1; draftText.current = value; setUnos(value);
     } }}

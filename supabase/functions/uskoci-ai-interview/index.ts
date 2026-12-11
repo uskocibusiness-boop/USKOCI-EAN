@@ -43,6 +43,7 @@ import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationI
 import { needConversationIntentInstruction } from '../_shared/needConversationIntentInstruction.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 import { technicalResultReply, type NeedCheckCode } from '../_shared/technicalResultReply.ts';
+import { confirmedPinEvent } from '../_shared/confirmedPinEvent.ts';
 
 import {
   buildFullTreeTaxonomyProposals,
@@ -1921,15 +1922,18 @@ Deno.serve(async (req: Request) => {
   let body: any;
   try { body = (await boundedJson(req, {}, 10485760, 15000, req.signal)).data; }
   catch { return response(400, { code: 'INVALID_JSON', message: 'Zahtev nije ispravan.' }); }
-  if (!object(body) || Object.keys(body).some(key => !['conversationId', 'text', 'clientRequestId', 'mode', 'locationContext', 'imageBase64', 'imageMime'].includes(key)))
+  if (!object(body) || Object.keys(body).some(key => !['conversationId', 'text', 'clientRequestId', 'mode', 'locationContext', 'imageBase64', 'imageMime', 'locationRevision'].includes(key)))
     return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationMode = body.mode === 'locationReply';
+  const pinMode = body.mode === 'confirmedPin';
   const recoveryMode = body.mode === 'CHECK_PREPARED' || body.mode === 'RESUME_PREPARED' ? body.mode : null;
   if (recoveryMode && (!exact(body, ['mode', 'conversationId', 'clientRequestId']) || !isUuid(body.clientRequestId)))
     return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationContext: LocationContext | undefined = locationMode && validLocationContext(body.locationContext) ? body.locationContext : undefined;
   if (locationMode && (!locationContext || !exact(body, ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']))
-    || !locationMode && !recoveryMode && (Object.hasOwn(body, 'mode') || Object.hasOwn(body, 'locationContext')))
+    || pinMode && (!exact(body, ['mode', 'conversationId', 'locationRevision'])
+      || typeof body.locationRevision !== 'string' || !/^[0-9a-f]{64}$/.test(body.locationRevision))
+    || !locationMode && !pinMode && !recoveryMode && (Object.hasOwn(body, 'mode') || Object.hasOwn(body, 'locationContext') || Object.hasOwn(body, 'locationRevision')))
     return response(400, { code: 'LOCATION_CONTEXT_INVALID', message: 'Ponovo otvori prikaz mesta.' });
   if (locationMode && req.headers.get('Accept')?.split(',').some(value => value.trim() === 'text/event-stream'))
     return response(406, { code: 'LOCATION_STREAM_UNSUPPORTED', message: 'Odgovor o mestu koristi potvrđen pojedinačni odgovor.' });
@@ -1947,7 +1951,7 @@ Deno.serve(async (req: Request) => {
     imageMime = body.imageMime;
   }
   if (!isUuid(conversationId)) return response(400, { code: 'CONVERSATION_ID_INVALID', message: 'Nacrt Zadatka nije ispravan.' });
-  if (!recoveryMode && ((!text && !imageBase64) || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova ili fotografiju.' });
+  if (!recoveryMode && !pinMode && ((!text && !imageBase64) || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova ili fotografiju.' });
   let effectiveUserMessage = text || (imageBase64 ? 'Poslao sam fotografiju zadatka.' : '');
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const anonKey = readSupabasePublishableKey(name => Deno.env.get(name)) ?? '';
@@ -2014,17 +2018,31 @@ Deno.serve(async (req: Request) => {
       return response(404, { code: 'CONVERSATION_NOT_FOUND', message: 'Nacrt nije dostupan ovom nalogu.' });
     const schemaVersion: FactSchemaVersion = rows[0].fact_schema_version === NEED_FACT_SCHEMA_V2 ? NEED_FACT_SCHEMA_V2 : LEGACY_FACT_SCHEMA_V1;
     if (schemaVersion === NEED_FACT_SCHEMA_V2) {
-      const allowedKeys = recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
+      const allowedKeys = pinMode ? ['mode', 'conversationId', 'locationRevision']
+        : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
         ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
         : ['conversationId', 'text', 'clientRequestId', ...(imageBase64 ? ['imageBase64', 'imageMime'] : [])];
-      if (!exact(body, allowedKeys) || !isUuid(body.clientRequestId))
+      if (!exact(body, allowedKeys) || (!pinMode && !isUuid(body.clientRequestId)))
         return response(400, { code: 'CLIENT_REQUEST_ID_INVALID', message: 'Ponovo otvorite unos pre slanja.' });
-      requestId = body.clientRequestId.toLowerCase();
+      if (!pinMode) requestId = body.clientRequestId.toLowerCase();
     } else if (!exact(body, ['conversationId', 'text']) || rows[0].status !== 'OPEN') {
       return response(409, { code: 'CONVERSATION_NOT_OPEN', message: 'Ovaj razgovor više nije otvoren.' });
     }
     serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
+    if (pinMode) {
+      if (schemaVersion !== NEED_FACT_SCHEMA_V2 || rows[0].status !== 'OPEN')
+        return response(409, { code: 'PIN_EVENT_STALE' });
+      const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
+        revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
+        model: Deno.env.get('GEMINI_MODEL') ?? '', signal: req.signal,
+        recordUsage: (operationId, usage) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', {
+          p_operation_id: operationId, p_model: Deno.env.get('GEMINI_MODEL') ?? '',
+          p_prompt_tokens: usage.promptTokens, p_output_tokens: usage.outputTokens, p_total_tokens: usage.totalTokens,
+        }, new AbortController().signal, 3000).catch(() => {})); },
+      });
+      return response(outcome.status, outcome.body);
+    }
     let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null, priorClassification: NeedPriorClassification | null = null;
     if (recoveryMode) {
       const runtimeReady = preparedPath && schemaVersion === NEED_FACT_SCHEMA_V2

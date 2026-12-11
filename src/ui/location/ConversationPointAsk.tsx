@@ -51,7 +51,7 @@ export type LocationReplyLease = {
 };
 export type LocationReplyPrompt = { context: LocationDialogueRequest['locationContext']; acquire: () => LocationReplyLease | null };
 
-type Props = { conversationId: string; onSaved: () => void; onClose: () => void;
+type Props = { conversationId: string; onSaved: (review: NeedLocationReview) => void; onClose: () => void;
   /** Opened from the conversation's confirmed-place line: a saved place opens straight in its editor. */
   startEditing?: boolean;
   disabled?: boolean; onEditingChange?: (editing: boolean) => void;
@@ -235,7 +235,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     setState(complete ? { kind: 'SAVED', review: saved } : { kind: 'READY', review: saved });
     // Every explicit point confirmation is durable immediately. Parent readback receives the new
     // revision even for a partial route, while publication readiness still requires every slot.
-    if (focus.current && focusEpoch.current === visit) props.onSaved();
+    if (focus.current && focusEpoch.current === visit) props.onSaved(saved);
     return true;
   }, [props, ownsAccount, holdScope]);
 

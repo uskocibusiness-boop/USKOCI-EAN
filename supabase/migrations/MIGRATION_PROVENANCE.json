@@ -5499,5 +5499,18 @@
       "release": "NO-GO",
       "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
     }
+  ],
+  "forward_source_20261211": [
+    {
+      "classification": "SOURCE_ONLY_UNAPPLIED",
+      "version": "20261211010000",
+      "name": "need_confirmed_pin_event",
+      "file": "20261211010000_need_confirmed_pin_event.sql",
+      "source_md5": "d1ea292ee76733ab604af684a669c100",
+      "source_sha256": "3d83c6d2dd41bc821eada211eddece3e4b6bf228ed4d63ec7745d4c6509026cd",
+      "source_bytes": 5471,
+      "dev_applied": false,
+      "release": "NO-GO"
+    }
   ]
 }
