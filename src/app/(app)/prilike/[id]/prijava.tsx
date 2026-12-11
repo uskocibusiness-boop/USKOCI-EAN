@@ -1,5 +1,5 @@
 import { APPLICATION_NOTE_CONTACT_MESSAGE, textHasContact } from '../../../../contracts/contactDetails';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MojaPrijavaProjekcija, PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../../../../contracts/projections';
 import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
@@ -24,6 +24,10 @@ const JOURNAL_RECOVERY_REQUIRED = 'Prvo proverite da li je prethodna prijava pos
 type Receipt = { prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' };
 type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; applications: MojaPrijavaProjekcija[]; receipt: Receipt | null; capacity: ApplicationCapacityContext | null };
 type Pending = { applicationPriceBasis: 'TOTAL' | 'HOURLY' | null; command: PodnesiPrijavuKomanda; need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; result: Ishod<Receipt> | null; inFlight: boolean; reconciled: boolean; offerEligible?: boolean };
+const newSession = () => ({ pending: null as Pending | null, draft: null as ApplicationDraft | null, navigated: false,
+  offerReceiptId: null as string | null, offerReceiptVersion: null as number | null, focused: false, focusToken: 0,
+  readRevision: 0, reading: false, journaling: false, journalRecovery: false, resetting: false, notice: null as string | null });
+type Session = ReturnType<typeof newSession>;
 /** A refresh only reads the original command's result. An absent receipt cannot
  * retire the journal or authorize a different request. Legacy receipts prove
  * that the application exists; the applicant still reviews its price in the list. */
@@ -55,31 +59,40 @@ function withTaskPrice(draft: ApplicationDraft, need: PotrebaProjekcija): Applic
 export default function Prijava() {
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : undefined;
-  const izvor = useIzvor(), router = useRouter();
+  const izvor = useIzvor();
   const { user, accountRevision } = useSesija();
-  const draftScope = useMemo(() => user?.id && id ? { accountId: user.id, accountRevision, needId: id } : null,
-    [user?.id, accountRevision, id]);
+  return <OwnedPrijava key={`${user?.id ?? ''}:${accountRevision}:${id ?? ''}`} id={id} izvor={izvor}
+    accountId={user?.id} accountRevision={accountRevision} />;
+}
+function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
+  id: string | undefined; izvor: ReturnType<typeof useIzvor>; accountId: string | undefined; accountRevision: number;
+}) {
+  const router = useRouter();
+  const draftScope = useMemo(() => accountId && id ? { accountId, accountRevision, needId: id } : null,
+    [accountId, accountRevision, id]);
   // One uncertain intent survives a retained tab, but never an A→B→A transition.
   // PKG-006: the same intent also survives remount/cold restore through the durable
   // per-account/Need command journal; only its own server outcome retires it.
-  const session = useMemo(() => ({ pending: null as Pending | null, draft: null as ApplicationDraft | null, navigated: false, offerReceiptId: null as string | null, offerReceiptVersion: null as number | null, focused: false, focusToken: 0, readRevision: 0, reading: false,
-    journaling: false, journalRecovery: false, resetting: false, notice: null as string | null }), [id, izvor, user?.id, accountRevision]);
-  const [, render] = useState(0);
+  const [session, setSession] = useState(newSession);
+  const lease = useRef<Session>({ ...session });
+  const publish = useCallback(() => setSession({ ...lease.current,
+    pending: lease.current.pending ? { ...lease.current.pending } : null,
+    draft: lease.current.draft ? { ...lease.current.draft } : null }), []);
   const [validation, setValidation] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
-    session.focused = true; session.focusToken++; render(v => v + 1);
-    return () => { session.focused = false; session.offerReceiptId = null; if (session.pending) session.pending.offerEligible = false; };
-  }, [session]));
+    lease.current.focused = true; lease.current.focusToken++; publish();
+    return () => { lease.current.focused = false; lease.current.offerReceiptId = null;
+      if (lease.current.pending) lease.current.pending.offerEligible = false; publish(); };
+  }, [publish]));
   const read = useCallback(async (): Promise<Ishod<Loaded>> => {
-    const generation = ++session.readRevision, focus = session.focusToken;
-    session.reading = true; session.navigated = false;
-    const accountId = user?.id;
-    const ownsRead = () => session.focused && session.focusToken === focus && generation === session.readRevision &&
+    const generation = ++lease.current.readRevision, focus = lease.current.focusToken;
+    lease.current.reading = true; lease.current.navigated = false;
+    const ownsRead = () => lease.current.focused && lease.current.focusToken === focus && generation === lease.current.readRevision &&
       !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
-    if (!id || !accountId) { session.reading = false; return { ok: false, kod: 'UNAVAILABLE', poruka: 'Podaci za prijavu nisu dostupni.' }; }
+    if (!id || !accountId) { lease.current.reading = false; return { ok: false, kod: 'UNAVAILABLE', poruka: 'Podaci za prijavu nisu dostupni.' }; }
     try {
-      session.notice = null;
-      const previous = session.pending;
+      lease.current.notice = null;
+      const previous = lease.current.pending;
       let storedRecord: ApplicationCommandRecord | null = previous && !previous.inFlight && !previous.result?.ok &&
         !(previous.result && conclusiveApplicationRefusal(previous.result)) ? {
           version: 1, accountId, needId: id, command: previous.command,
@@ -94,12 +107,12 @@ export default function Prijava() {
           if (stored.state === 'CORRUPT') {
             await applicationCommandJournal.discard(accountId, id);
             if (!ownsRead()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
-            session.notice = 'Sačuvana prijava na telefonu se nije mogla pročitati, pa je uklonjena. Proverite svoje prijave.';
+            lease.current.notice = 'Sačuvana prijava na telefonu se nije mogla pročitati, pa je uklonjena. Proverite svoje prijave.';
           } else if (stored.state === 'PRESENT') storedRecord = stored.record;
-          session.journalRecovery = false;
+          lease.current.journalRecovery = false;
           setValidation(value => value === JOURNAL_RECOVERY_REQUIRED ? null : value);
         } catch {
-          session.journalRecovery = true;
+          lease.current.journalRecovery = true;
           return { ok: false, kod: 'APPLICATION_JOURNAL_READ_FAILED',
             poruka: 'Ne možemo da proverimo prethodno poslatu prijavu. Pokušajte ponovo.' };
         }
@@ -111,7 +124,7 @@ export default function Prijava() {
         if (recovered.podatak) {
           // Exact owner-scoped evidence retires this request. The list shows the
           // current application and any required price review, without a new send.
-          session.pending = null; session.draft = null; session.navigated = true;
+          lease.current.pending = null; lease.current.draft = null; lease.current.navigated = true;
           if (draftScope) applicationComposerDraftMemory.clear(draftScope);
           router.replace({ pathname: '/moje-prijave', params: { prijavaId: recovered.podatak.applicationId } });
           return { ok: false, kod: 'APPLICATION_RECEIPT_FOUND', poruka: 'Prijava je pronađena. Otvaramo Vaše prijave.' };
@@ -121,61 +134,60 @@ export default function Prijava() {
         izvor.prilika(id), izvor.potreba(id), izvor.mojRadnikProfil(), izvor.mojePrijave(),
       ]));
       if (!ownsRead()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
-      const opportunity = liveOpportunity ?? session.pending?.opportunity;
-      const need = liveNeed ?? session.pending?.need;
-      const profile = liveProfile ?? session.pending?.profile;
+      const opportunity = liveOpportunity ?? lease.current.pending?.opportunity;
+      const need = liveNeed ?? lease.current.pending?.need;
+      const profile = liveProfile ?? lease.current.pending?.profile;
       if (!opportunity || !need || !profile) return { ok: false, kod: 'UNAVAILABLE', poruka: 'Podaci za prijavu nisu dostupni. Proverite zadatak i svoj profil.' };
       // An uncertain command is always recovered exactly, without a new declaration read.
-      const capacityRead = !storedRecord && !session.pending && profile.stanje === 'ACTIVE' && opportunity.primaNovePrijave === true
+      const capacityRead = !storedRecord && !lease.current.pending && profile.stanje === 'ACTIVE' && opportunity.primaNovePrijave === true
         ? await boundedApplicationSelectionRead(readApplicationCapacity(need.id,need.revizija,profile.id,{accountId,accountRevision})) : null;
       if (!ownsRead()) return { ok:false,kod:'STALE_READ',poruka:'Osvežite pa pokušajte ponovo.' };
       if (capacityRead && !capacityRead.ok) return capacityRead;
       const capacity = capacityRead?.ok ? capacityRead.podatak : null;
-      if (storedRecord && !session.pending) {
+      if (storedRecord && !lease.current.pending) {
         const command = storedRecord.command;
         // Missing old metadata stays unknown; a current task cannot fill it in.
-        session.pending = { applicationPriceBasis: storedRecord.applicationPriceBasis ?? null, command, need, opportunity, profile,
+        lease.current.pending = { applicationPriceBasis: storedRecord.applicationPriceBasis ?? null, command, need, opportunity, profile,
           result: null, inFlight: false, reconciled: false };
-        session.draft = { price: String(command.cenaRsd), people: String(command.pokrivenaMesta), note: command.napomena ?? '',
+        lease.current.draft = { price: String(command.cenaRsd), people: String(command.pokrivenaMesta), note: command.napomena ?? '',
           start: command.predlozeniPocetak, end: command.predlozeniKraj, providerCapacity: command.providerCapacity, executionScope:command.executionScope };
         if (draftScope) applicationComposerDraftMemory.clear(draftScope);
       }
       // Displayed terms and command revision come from the same Need read.
       const displayedOpportunity = { ...opportunity, naslov: need.naslov, podrucjeTekst: need.podrucjeTekst, vremeTekst: need.vremeTekst,
         pokrivenost: need.pokrivenost, rezimCene: need.rezimCene, osnovaCene: need.osnovaCene, ponudjenaCena: need.ponudjenaCena };
-      if (!session.draft) session.draft = withTaskPrice((draftScope ? applicationComposerDraftMemory.read(draftScope) : null)
+      if (!lease.current.draft) lease.current.draft = withTaskPrice((draftScope ? applicationComposerDraftMemory.read(draftScope) : null)
         ?? { price: '', people: '1', note: '', start: null, end: null }, need);
-      else if (!session.pending) session.draft = withTaskPrice(session.draft, need);
-      if (!session.pending && capacity && session.draft) {
-        session.draft = reconcileApplicationCapacityDraft(session.draft, capacity, need.revizija);
-        session.draft = reconcileApplicationExecutionDraft(session.draft, capacity.executionScopes, need.revizija);
+      else if (!lease.current.pending) lease.current.draft = withTaskPrice(lease.current.draft, need);
+      if (!lease.current.pending && capacity && lease.current.draft) {
+        lease.current.draft = reconcileApplicationCapacityDraft(lease.current.draft, capacity, need.revizija);
+        lease.current.draft = reconcileApplicationExecutionDraft(lease.current.draft, capacity.executionScopes, need.revizija);
       }
-      if (session.pending) session.pending.reconciled = !session.pending.inFlight;
-      const result = session.pending?.result;
+      if (lease.current.pending) lease.current.pending.reconciled = !lease.current.pending.inFlight;
+      const result = lease.current.pending?.result;
       return { ok: true, podatak: { opportunity: displayedOpportunity, need, profile, applications, capacity, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Podatke za prijavu trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
-    finally { if (generation === session.readRevision) session.reading = false; }
-  }, [id, izvor, session, draftScope, user?.id, accountRevision, router]);
+    finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
+  }, [id, izvor, draftScope, accountId, accountRevision, router, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
   const focusToken = session.focusToken, readRevision = session.readRevision;
-  const currentAccount = () => sesijaSada().user?.id === user?.id && sesijaSada().accountRevision === accountRevision;
-  const current = () => session.focused && session.focusToken === focusToken && session.readRevision === readRevision && currentAccount();
-  const refresh = () => { if (current() && !session.reading && !session.pending?.inFlight && !session.resetting && !session.journaling) void editor.refresh(); };
+  const currentAccount = () => !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
+  const current = () => lease.current.focused && lease.current.focusToken === focusToken && lease.current.readRevision === readRevision && currentAccount();
+  const refresh = () => { if (current() && !lease.current.reading && !lease.current.pending?.inFlight && !lease.current.resetting && !lease.current.journaling) void editor.refresh(); };
   const back = () => {
     if (!current()) return;
-    if (session.navigated) return;
-    session.navigated = true;
+    if (lease.current.navigated) return;
+    lease.current.navigated = true;
     if (router.canGoBack()) router.back();
     else if (id) router.replace({ pathname: '/prilike/[id]', params: { id } });
     else router.replace('/zadaci');
   };
   const submit = async () => {
-    const accountId = user?.id;
-    if (!current() || !data || !session.draft || session.pending?.inFlight || session.journaling || session.journalRecovery || session.resetting || session.reading || editor.busy || editor.uncertain || !accountId) return;
-    if (session.pending?.result && conclusiveApplicationRefusal(session.pending.result)) return;
+    if (!current() || !data || !lease.current.draft || lease.current.pending?.inFlight || lease.current.journaling || lease.current.journalRecovery || lease.current.resetting || lease.current.reading || editor.busy || editor.uncertain || !accountId) return;
+    if (lease.current.pending?.result && conclusiveApplicationRefusal(lease.current.pending.result)) return;
     // The price and people sent are derived from the same Need read as the revision, never from a stale draft.
-    const draft = withTaskPrice(session.draft, data.need);
-    if (!session.pending) {
+    const draft = withTaskPrice(lease.current.draft, data.need);
+    if (!lease.current.pending) {
       const price = /^\d+$/.test(draft.price) ? Number(draft.price) : NaN;
       const people = /^\d+$/.test(draft.people) ? Number(draft.people) : NaN;
       if (!Number.isSafeInteger(price) || price < 1 || price > 2_147_483_647 || !Number.isSafeInteger(people) ||
@@ -197,7 +209,7 @@ export default function Prijava() {
         predlozeniPocetak: null, predlozeniKraj: null, napomena: draft.note.trim() || null, providerCapacity, providerCapacityRevision: data.capacity.revision, ...(mixed?{executionScope}: {}) });
       // PKG-006: the identity is durable before any I/O. Without it nothing is sent, and the
       // composer stays editable for a plain retry (no request ever left this device).
-      session.journaling = true;
+      lease.current.journaling = true; publish();
       const applicationPriceBasis = data.need.rezimCene === 'MY_PRICE' && data.need.osnovaCene === 'HOURLY' ? 'HOURLY' : 'TOTAL';
       try { await applicationCommandJournal.save({ version: 1, accountId, needId: data.need.id, command, applicationPriceBasis }, current); }
       catch (error) {
@@ -205,20 +217,21 @@ export default function Prijava() {
           // Another retained composer or an unread/corrupt journal is a recovery case, not proof of a full disk.
           const needsRecovery = error instanceof Error && ['APPLICATION_COMMAND_UNRESOLVED',
             'APPLICATION_COMMAND_PAYLOAD_CHANGED', 'APPLICATION_COMMAND_JOURNAL_INVALID'].includes(error.message);
-          if (needsRecovery) session.journalRecovery = true;
+          if (needsRecovery) lease.current.journalRecovery = true;
           setValidation(needsRecovery ? JOURNAL_RECOVERY_REQUIRED : NOT_SAVED_ON_DEVICE);
         }
         return;
       }
-      finally { session.journaling = false; }
+      finally { lease.current.journaling = false; if (current()) publish(); }
       // From here the exact command, rather than editable fields, owns recovery.
       if (draftScope) applicationComposerDraftMemory.clear(draftScope);
-      if (!current() || session.pending) return;
-      session.pending = { applicationPriceBasis, need: data.need, opportunity: data.opportunity, profile: data.profile, result: null, inFlight: false, reconciled: false, command, offerEligible: true };
+      if (!current() || lease.current.pending) return;
+      lease.current.pending = { applicationPriceBasis, need: data.need, opportunity: data.opportunity, profile: data.profile, result: null, inFlight: false, reconciled: false, command, offerEligible: true };
+      publish();
     }
     void editor.save(async () => {
       setValidation(null);
-      const pending = session.pending!;
+      const pending = lease.current.pending!;
       pending.inFlight = true; pending.reconciled = false;
       let result: Ishod<Receipt>;
       try {
@@ -237,7 +250,7 @@ export default function Prijava() {
         result = { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Osnovica cene nije potvrđena. Proverite da li je prijava poslata.' };
       }
       pending.result = result;
-      if (result.ok && current() && pending.offerEligible) { session.offerReceiptId = result.podatak.prijavaId; session.offerReceiptVersion = result.podatak.verzija; pending.offerEligible = false; }
+      if (result.ok && current() && pending.offerEligible) { lease.current.offerReceiptId = result.podatak.prijavaId; lease.current.offerReceiptVersion = result.podatak.verzija; pending.offerEligible = false; }
       // Only an exact refusal in the original focus settles the route's second fence.
       // Success belongs to the editor receipt; a late success/refusal still needs fresh readback.
       pending.reconciled = current() && conclusiveApplicationRefusal(result);
@@ -245,7 +258,7 @@ export default function Prijava() {
       if (result.ok) {
         await applicationCommandJournal.clear(accountId, pending.command.potrebaId, pending.command.clientRequestId).catch(() => undefined);
       }
-      if (session.focused && currentAccount()) render(v => v + 1);
+      if (lease.current.focused && currentAccount()) publish();
       return result.ok ? { ok: true, podatak: { ...data, receipt: result.podatak } } : result;
     }, { settledFailure: conclusiveApplicationRefusal });
   };
@@ -257,23 +270,25 @@ export default function Prijava() {
   const refusal = pending?.result && conclusiveApplicationRefusal(pending.result) ? pending.result : null;
   const guidance = refusal ? applicationRefusalGuidance(refusal) : null;
   const reset = pending && refusal && !editor.uncertain ? async () => {
-    if (!current() || !user?.id || editor.busy || pending.inFlight || session.pending !== pending || pending.result !== refusal || session.resetting || session.journaling || session.reading) return;
-    const ownsReset = () => current() && session.pending === pending && pending.result === refusal && !pending.inFlight;
+    const livePending = lease.current.pending;
+    if (!current() || !accountId || editor.busy || !livePending || livePending.command !== pending.command || livePending.inFlight ||
+      livePending.result !== refusal || lease.current.resetting || lease.current.journaling || lease.current.reading) return;
+    const ownsReset = () => current() && lease.current.pending === livePending && livePending.result === refusal && !livePending.inFlight;
     // Synchronous latch also fences two retained callbacks in the same event turn.
-    session.resetting = true; render(v => v + 1);
+    lease.current.resetting = true; publish();
     try {
-      const retired = await applicationCommandJournal.clear(user.id, pending.command.potrebaId, pending.command.clientRequestId, ownsReset);
+      const retired = await applicationCommandJournal.clear(accountId, livePending.command.potrebaId, livePending.command.clientRequestId, ownsReset);
       if (!ownsReset()) return;
       if (!retired) { setValidation(NOT_RETIRED_ON_DEVICE); return; }
-      session.pending = null;
-      session.draft = withTaskPrice(session.draft!, data.need);
-      if (draftScope) applicationComposerDraftMemory.remember(draftScope, session.draft);
+      lease.current.pending = null;
+      lease.current.draft = withTaskPrice(lease.current.draft!, data.need);
+      if (draftScope) applicationComposerDraftMemory.remember(draftScope, lease.current.draft);
       setValidation(null);
       await editor.refresh();
     } catch { if (ownsReset()) setValidation(NOT_RETIRED_ON_DEVICE); }
     finally {
-      session.resetting = false;
-      if (session.focused && currentAccount()) render(v => v + 1);
+      lease.current.resetting = false;
+      if (lease.current.focused && currentAccount()) publish();
     }
   } : undefined;
   const priceBasisReview = pending?.applicationPriceBasis === null ||
@@ -295,13 +310,13 @@ export default function Prijava() {
     executionScopes={currentNeed.detalji?.geografija?.acceptsRemote===true || data.capacity?.executionScopes!==undefined
       ? (applicationScopeV2Built() ? data.capacity?.executionScopes ?? [] : [])
       : undefined}
-    draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
-      const previous = session.draft;
+    draft={session.draft} change={draft => { if (current() && !editor.busy && !lease.current.pending && !lease.current.resetting && !lease.current.journaling && !lease.current.journalRecovery && !lease.current.reading) {
+      const previous = lease.current.draft;
       const explicitChoice = data.capacity?.capacity === 'UNKNOWN' && data.capacity.revision === 0 && (draft.providerCapacity === 'PRIVATE' || draft.providerCapacity === 'BUSINESS') && (draft.providerCapacity !== previous?.providerCapacity || previous?.capacityDeclarationRevision === 0);
       const normalized = data.capacity ? reconcileApplicationCapacityDraft({ ...draft, capacityDeclarationRevision: explicitChoice ? 0 : previous?.capacityDeclarationRevision }, data.capacity, data.need.revizija) : draft;
-      session.draft = withTaskPrice(reconcileApplicationExecutionDraft(normalized,data.capacity?.executionScopes,data.need.revizija), data.need);
-      if (draftScope) applicationComposerDraftMemory.remember(draftScope, session.draft);
-      setValidation(null); render(v => v + 1);
+      lease.current.draft = withTaskPrice(reconcileApplicationExecutionDraft(normalized,data.capacity?.executionScopes,data.need.revizija), data.need);
+      if (draftScope) applicationComposerDraftMemory.remember(draftScope, lease.current.draft);
+      setValidation(null); publish();
     } }}
     busy={editor.busy || !!pending?.inFlight || session.resetting || session.journaling} pending={!!pending} uncertain={editor.uncertain || session.journalRecovery || (!!pending && (!pending.reconciled || pending.applicationPriceBasis === null) && !data.receipt)} confirmed={!!data.receipt}
     // A conclusive refusal carries its outcome beside the new-offer action immediately.
@@ -322,20 +337,20 @@ export default function Prijava() {
       // A task that closed under the draft is a dead end without a way on (r6): the other tasks are it. Back stays the
       // header's arrow, so the way on is not "Nazad na zadatak" a second time.
       : data.opportunity.primaNovePrijave !== true ? { reason: 'Zadatak više ne prima prijave.', actionLabel: 'Pogledajte druge zadatke',
-        onAction: () => { if (current() && !session.navigated) { session.navigated = true; router.replace('/zadaci'); } } } : null}
+        onAction: () => { if (current() && !lease.current.navigated) { lease.current.navigated = true; router.replace('/zadaci'); } } } : null}
     // Owner, 30.11.2026: optional one-time offer ONLY on the fresh receipt.
-    afterConfirmation={data.receipt && pending?.result?.ok && user?.id && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationReceiptServiceOffer
-      key={`${user.id}:${accountRevision}:${data.receipt.prijavaId}:${data.receipt.verzija}`} receiptOnly
-      input={{accountId:user.id,accountRevision,applicationId:data.receipt.prijavaId,applicationVersion:data.receipt.verzija,needId:currentNeed.id,profileId:data.profile.id}}
-      onDismiss={() => { if (current()) { session.offerReceiptId = null; render(v => v + 1); } }}
+    afterConfirmation={data.receipt && pending?.result?.ok && accountId && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationReceiptServiceOffer
+      key={`${accountId}:${accountRevision}:${data.receipt.prijavaId}:${data.receipt.verzija}`} receiptOnly
+      input={{accountId,accountRevision,applicationId:data.receipt.prijavaId,applicationVersion:data.receipt.verzija,needId:currentNeed.id,profileId:data.profile.id}}
+      onDismiss={() => { if (current()) { lease.current.offerReceiptId = null; publish(); } }}
       openProfile={() => { if (current()) router.push('/profil/razgovor'); }}
       service={currentNeed.detalji?.kategorija?.trim() || currentNeed.naslov}
-      openConversation={service => { if (!current() || !user?.id || !data.receipt
-        || session.offerReceiptId !== data.receipt.prijavaId || session.offerReceiptVersion !== data.receipt.verzija) return;
-        session.offerReceiptId = null; render(v => v + 1);
-        const topic = rememberApplicationServiceSuggestion({accountId:user.id,accountRevision},service);
+      openConversation={service => { if (!current() || !accountId || !data.receipt
+        || lease.current.offerReceiptId !== data.receipt.prijavaId || lease.current.offerReceiptVersion !== data.receipt.verzija) return;
+        lease.current.offerReceiptId = null; publish();
+        const topic = rememberApplicationServiceSuggestion({accountId,accountRevision},service);
         router.push(topic ? { pathname: '/profil/razgovor', params: { aiCorrection:topic.token } } : '/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
-    openApplications={() => { if (!current() || !data.receipt || session.navigated) return; session.navigated = true;
+    openApplications={() => { if (!current() || !data.receipt || lease.current.navigated) return; lease.current.navigated = true;
       router.replace({ pathname: '/moje-prijave', params: { prijavaId: data.receipt.prijavaId, nova: '1' } }); }} />;
 }

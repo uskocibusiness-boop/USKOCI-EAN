@@ -33,7 +33,7 @@ test('flag off: the card stays after the application, is truthful, and makes 0 s
  assert.deepEqual(opened,['Krečenje'],'component sends only the service label; the owned entry creates the editable suggestion');
  assert.deepEqual(calls,[],'no read, prepare or save');
  const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
- assert.match(route,/rememberApplicationServiceSuggestion\(\{accountId:user.id,accountRevision\},service\)/);
+ assert.match(route,/rememberApplicationServiceSuggestion\(\{accountId,accountRevision\},service\)/);
  await unmount(r);
 });
 test('flag off: "Ne sada" hides the card without touching the application',async()=>{
