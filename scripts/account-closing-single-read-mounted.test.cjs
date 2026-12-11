@@ -92,3 +92,34 @@ test('closing-state sign-out admits one action per account before the busy rende
     await unmount(tree);
   }
 });
+
+test('closing-state check and sign-out cannot start together before the busy render', async () => {
+  let nextRead = null;
+  const signOuts = [];
+  const h = createHarness({
+    'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () =>
+      nextRead ? nextRead.promise : { ok: true, podatak: { closing: true, execution: null } } },
+    'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
+    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
+    'src/data/authClientService.ts': { authClientService: { signOutLocal: async scope => { signOuts.push(scope); } } },
+    'src/ui/auth/AuthControls.tsx': { PrimaryButton: 'PrimaryButton' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+  });
+  const { useAccountClosing } = h.load('src/ui/auth/AccountClosingState.tsx');
+  const Probe = () => React.createElement('ClosingProbe', useAccountClosing({ accountId: 'account-a', accountRevision: 1 }));
+  const tree = await mount(Probe, {});
+  try {
+    nextRead = deferred();
+    await RTR.act(async () => {
+      const { check, signOut } = tree.root.findByType('ClosingProbe').props;
+      check(); signOut();
+    });
+    assert.equal(signOuts.length, 0, 'the pending manual check blocks logout in the same render');
+    await RTR.act(async () => { nextRead.resolve({ ok: true, podatak: { closing: true, execution: null } }); });
+    await RTR.act(async () => { tree.root.findByType('ClosingProbe').props.signOut(); });
+    assert.equal(signOuts.length, 1, 'logout remains available when the check settles');
+  } finally {
+    nextRead?.resolve({ ok: false, kod: 'OFFLINE' });
+    await unmount(tree);
+  }
+});

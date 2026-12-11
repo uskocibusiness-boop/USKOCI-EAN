@@ -124,7 +124,16 @@ export function useAccountClosing(scope: AccountClosingScope) {
   // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
   const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
   const readInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
-  const signOutInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
+  const manualInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
+
+  const runManual = useCallback((owner: NonNullable<ClosingVisit['current']>, command: () => Promise<void>) => {
+    if (manualInFlight.current?.owner === owner) return manualInFlight.current.promise;
+    const promise = command();
+    manualInFlight.current = { owner, promise };
+    const clear = () => { if (manualInFlight.current?.promise === promise) manualInFlight.current = null; };
+    void promise.then(clear, clear);
+    return promise;
+  }, []);
 
   const read = useCallback((manual: boolean) => {
     const owner = visit.current;
@@ -149,18 +158,16 @@ export function useAccountClosing(scope: AccountClosingScope) {
     return () => { if (visit.current === owner) visit.current = null; };
   }, [key, read]);
 
-  const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
+  const check = useCallback(() => {
+    const owner = visit.current;
+    if (owner && !working) void runManual(owner, () => read(true));
+  }, [read, runManual, working]);
 
   const signOut = useCallback(() => {
     const owner = visit.current;
     if (!owner) return Promise.resolve();
-    if (signOutInFlight.current?.owner === owner) return signOutInFlight.current.promise;
-    const promise = signOutClosing(visit, working, setWorking, setMessage);
-    signOutInFlight.current = { owner, promise };
-    const clear = () => { if (signOutInFlight.current?.promise === promise) signOutInFlight.current = null; };
-    void promise.then(clear, clear);
-    return promise;
-  }, [working, setWorking, setMessage]);
+    return runManual(owner, () => signOutClosing(visit, working, setWorking, setMessage));
+  }, [runManual, working, setWorking, setMessage]);
 
   const state = found && found.key === key ? found : null;
   return { closing: !!state, execution: state?.execution ?? null, working, message, check, signOut: () => { void signOut(); } };
