@@ -9,8 +9,11 @@ const { PGlite } = require('@electric-sql/pglite');
 const root = path.join(__dirname, '..');
 const sqlDir = path.join(__dirname, 'sql');
 const snapshotDir = path.join(root, 'supabase/schema/current');
+const manifest = JSON.parse(fs.readFileSync(path.join(snapshotDir, 'manifest.json'), 'utf8'));
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+const rollbackSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.rollback.sql'), 'utf8');
+const rollback = rollbackSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
   ['export', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
   ['source', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
@@ -31,13 +34,21 @@ const category = '00000000-0000-4000-8000-000000000005';
 const service = 'Popravka bicikla';
 const fingerprint = 'f'.repeat(64);
 
+function signatureOf(definition) {
+  const match = definition.match(/CREATE(?: OR REPLACE)? FUNCTION ([\w.]+)\(([\s\S]*?)\)\s*RETURNS/i);
+  assert.ok(match, 'complete function header');
+  const args = match[2].split(',').map(arg => arg.trim().replace(/\s+DEFAULT[\s\S]*$/i, '').split(/\s+/).slice(1).join(' '));
+  return `${match[1]}(${args.join(',')})`;
+}
+
 function stageSql() {
   return stages.map(([name, snapshot]) => {
     const original = fs.readFileSync(path.join(snapshotDir, snapshot), 'utf8');
     const functionName = snapshot.split('__')[0];
     const definitions = [...integrated.matchAll(new RegExp(`CREATE OR REPLACE FUNCTION ${functionName.replaceAll('.', '\\.')}\\([\\s\\S]*?\\$function\\$;`, 'g'))];
     assert.equal(definitions.length, 1, `${name} has one complete definition in the package`);
-    return { name, original };
+    return { name, original, signature: signatureOf(original),
+      metadata: manifest.entries.find(entry => entry.file === snapshot) };
   });
 }
 
@@ -45,6 +56,7 @@ async function fixture() {
   const db = new PGlite();
   await db.exec(`
     CREATE SCHEMA private; CREATE SCHEMA auth; CREATE SCHEMA extensions;
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${account}'::uuid$$;
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
@@ -134,8 +146,52 @@ async function installSnapshot(db) {
   ]) await db.exec(fs.readFileSync(path.join(snapshotDir, file), 'utf8'));
   await db.exec(fs.readFileSync(path.join(snapshotDir,
     'private.worker_remote_review_ready_v1__e33117382d84e797.sql'), 'utf8'));
+  await db.exec('REVOKE ALL ON FUNCTION private.worker_remote_review_ready_v1(jsonb) FROM PUBLIC');
   for (const stage of sql) await db.exec(stage.original);
-  await db.exec('REVOKE ALL ON FUNCTION private.data_export_worker_candidate_v5(jsonb) FROM PUBLIC');
+  for (const stage of sql) {
+    await db.exec(`REVOKE ALL ON FUNCTION ${stage.signature} FROM PUBLIC,anon,authenticated,service_role`);
+    for (const acl of stage.metadata.acl.filter(acl => acl.grantee !== 'postgres')) {
+      await db.exec(`GRANT EXECUTE ON FUNCTION ${stage.signature} TO ${acl.grantee}`);
+    }
+  }
+}
+
+const helperSignature = 'private.worker_remote_review_ready_v1(jsonb)';
+const targetSignatures = [...stageSql().map(stage => stage.signature), helperSignature];
+async function routineState(db) {
+  return (await db.query(`SELECT expected.signature,md5(pg_get_functiondef(p.oid)) AS md5,
+    p.proowner::regrole::text AS owner,p.proacl::text AS acl,
+    p.prosecdef AS definer,p.provolatile AS volatility,p.proconfig AS config
+    FROM unnest($1::text[]) expected(signature)
+    LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
+    ORDER BY expected.signature`, [targetSignatures])).rows;
+}
+
+async function replayWorkerDefinitions(db, files) {
+  // Function-body lineage only: do not call this a full migration replay.
+  // Whole-package data, dependencies, trigger and R10 effects need native replay.
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(sqlDir, file), 'utf8');
+    for (const match of sql.matchAll(/CREATE(?: OR REPLACE)? FUNCTION [\w.]+\([\s\S]*?AS \$function\$[\s\S]*?\$function\$/gi)) {
+      if (targetSignatures.includes(signatureOf(match[0]))) {
+        await db.exec(match[0].replace(/^CREATE FUNCTION/i, 'CREATE OR REPLACE FUNCTION') + ';');
+      }
+    }
+  }
+}
+
+async function readyReview(db) {
+  const proposal = { schema: 'CATALOG_PROPOSAL_V2', version: 1, catalogFingerprint: fingerprint,
+    action: 'REUSE_EXISTING', service, mode: 'REMOTE', categoryId: category };
+  await db.query(`INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
+    (id,purpose,account_id,conversation_id,source_fingerprint,catalog_version,catalog_resolution,proposals)
+    VALUES(pg_catalog.gen_random_uuid(),'WORKER_CAPABILITY',$1,$2,$3,1,$4::jsonb,$5::jsonb)`,
+  [account, conversation, 'ab'.repeat(32), JSON.stringify({ schema: 'CATALOG_CAPTURE_V2',
+    state: 'RESOLVED', catalogFingerprint: fingerprint }), JSON.stringify([proposal])]);
+  const result = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,true) AS doc',
+    [conversation])).rows[0].doc;
+  return { profile: result.profile, canAccept: result.canAccept,
+    classificationState: result.classificationState, reviewedServiceModes: result.reviewedServiceModes };
 }
 
 test('staged typed projection, ordinary review, confirmed review and activation replay together', async () => {
@@ -283,5 +339,87 @@ test('export privilege drift aborts the whole Worker package without replacing f
     assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
       'private.data_export_worker_candidate_v5(jsonb)'::regprocedure)) AS digest`)).rows[0].digest,
     'dab482e2cf98b49813d13e79e9898db2');
+  } finally { await db.close(); }
+});
+
+test('reconstructed Worker definitions and captured upgrade converge through replay, full rollback and replay', async () => {
+  const freshModule = await fixture();
+  const upgrade = await fixture();
+  try {
+    await installSnapshot(freshModule);
+    await installSnapshot(upgrade);
+    const baseline = await routineState(upgrade);
+    await replayWorkerDefinitions(freshModule, [
+      'v2_integral_dev_20261208.sql',
+      'classification_contract_v2_20261209.sql',
+      'worker_service_limit_20261209.sql',
+      'scope_witness_rationalization_20261209.sql',
+      'dispatch_all_relevant_20261210.sql',
+    ]);
+    assert.deepEqual(await routineState(freshModule), baseline,
+      'ordered final Worker writers must reproduce the captured preimages and ACLs');
+    let target;
+    let businessResult;
+    for (const db of [freshModule, upgrade]) {
+      const rowsBefore = (await db.query('SELECT to_jsonb(s) AS value FROM private.worker_ai_sessions s')).rows;
+      await assert.rejects(db.exec(rollbackSql), /WORKER_V2_INTEGRATED_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
+      await db.exec(integrated);
+      const state = await routineState(db);
+      if (target) assert.deepEqual(state, target); else target = state;
+      assert.equal(state.find(row => row.signature === helperSignature).md5, null);
+      assert.deepEqual((await db.query('SELECT to_jsonb(s) AS value FROM private.worker_ai_sessions s')).rows, rowsBefore);
+      const review = await readyReview(db);
+      assert.equal(review.canAccept, true);
+      assert.equal(review.classificationState, 'READY');
+      assert.deepEqual(Object.keys(review.profile).sort(), ['bio','displayName','location','skills','workAreas']);
+      if (businessResult) assert.deepEqual(review, businessResult); else businessResult = review;
+      await db.exec(rollback);
+      assert.deepEqual(await routineState(db), baseline, 'all ten old bodies, helper and ACLs must return');
+      assert.equal((await db.query("SELECT has_function_privilege('anon',$1,'EXECUTE') AS allowed",
+        [helperSignature])).rows[0].allowed, false, 'recreated helper must not inherit PUBLIC execute');
+      await db.exec(integrated);
+      assert.deepEqual(await routineState(db), target, 'second replay has the identical final contract');
+      assert.deepEqual(await readyReview(db), businessResult);
+    }
+  } finally { await freshModule.close(); await upgrade.close(); }
+});
+
+test('last-writer order rejects an obsolete mixed profile candidate and stale dispatch overwrite', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    const baseline = await routineState(db);
+    await replayWorkerDefinitions(db, ['need_mixed_execution_profile_offer_candidate.sql']);
+    await assert.rejects(db.exec(integrated), /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public.rpc_worker_service_from_application/);
+    await db.exec('ROLLBACK');
+    await installSnapshot(db);
+    assert.deepEqual(await routineState(db), baseline);
+    await db.exec(integrated);
+    await replayWorkerDefinitions(db, ['dispatch_all_relevant_20261210.sql']);
+    await assert.rejects(db.exec(rollback), /WORKER_V2_INTEGRATED_ROLLBACK_PREIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK');
+    assert.equal((await routineState(db)).find(row => row.signature === helperSignature).md5, null);
+  } finally { await db.close(); }
+});
+
+test('full Worker postflight failure rolls every replacement and helper retirement back', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    const before = await routineState(db);
+    const corrupted = integrated.replace("'WORKER_PROFILE_RESTRICTED'", "'WRONG_RESTRICTED_ERROR'");
+    assert.notEqual(corrupted, integrated);
+    await assert.rejects(db.exec(corrupted), /WORKER_V2_INTEGRATED_POSTIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await routineState(db), before);
+    await db.exec(integrated);
+    const applied = await routineState(db);
+    await db.exec('GRANT EXECUTE ON FUNCTION public.rpc_save_worker_ai_review(uuid,text,uuid) TO anon');
+    await assert.rejects(db.exec(rollback), /WORKER_V2_INTEGRATED_ROLLBACK_PREIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK');
+    await db.exec('REVOKE ALL ON FUNCTION public.rpc_save_worker_ai_review(uuid,text,uuid) FROM anon');
+    assert.deepEqual(await routineState(db), applied, 'failed rollback must leave other definitions untouched');
+    await db.exec(rollback);
+    assert.deepEqual(await routineState(db), before);
   } finally { await db.close(); }
 });

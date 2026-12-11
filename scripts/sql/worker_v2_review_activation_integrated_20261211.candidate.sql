@@ -1,16 +1,21 @@
 -- SOURCE ONLY. One ordered, reviewable V2 replay. Requires typed ROOT seed,
 -- current-schema/R10 rebaseline, and fresh/upgrade integration before execution.
--- Replay after dispatch_all_relevant_20261210.sql and
--- need_mixed_execution_profile_offer_candidate.sql; either later writer would
--- restore a retired Worker review/Save shape (or fail its old preimage guard).
+-- Worker-definition lineage into the captured baseline (not a whole-schema
+-- migration manifest): v2_integral_dev_20261208.sql ->
+-- classification_contract_v2_20261209.sql -> worker_service_limit_20261209.sql ->
+-- scope_witness_rationalization_20261209.sql -> dispatch_all_relevant_20261210.sql
+-- -> THIS PACKAGE LAST. The last three writers reproduce the exact captured
+-- Worker preimages. Do not rerun the historical AI12/15/16 specimens or the
+-- superseded need_mixed_execution_profile_offer_candidate.sql afterward.
+-- Their old SOURCE ONLY headers do not establish current deployment status.
 -- Worker initial/review/Save carry only active profile facts; typed-only
 -- context precedes its V2 projection/review callers, then Save follows activation.
 -- V1 Save receipt replay is retired.
 -- R10 Worker export uses the same five active profile fields, including for
 -- historical candidate JSON. This projection does not mutate stored rows or
--- grant an export. worker_v2_export_projection_20261211.rollback.sql restores
--- only this export segment; compose it with the rest of this package's exact
--- rollback before qualification/deployment. Neither file reopens R10 gates.
+-- grant an export. worker_v2_review_activation_integrated_20261211.rollback.sql
+-- restores all ten exact captured definitions and the retired helper. Neither
+-- file changes business rows, configuration, migration history or R10 pins.
 -- Retires only private.worker_remote_review_ready_v1 after its three external
 -- callers below are replaced; all other V1 helpers remain pending wider work.
 DO $source_only$ BEGIN
@@ -19,6 +24,10 @@ END $source_only$;
 
 BEGIN;
 DO $preimage$ BEGIN
+  IF md5(pg_get_functiondef(to_regprocedure('private.worker_remote_review_ready_v1(jsonb)')))
+      IS DISTINCT FROM '131796d67f0451c68760806e6b385a2b' THEN
+    RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_remote_review_ready_v1';
+  END IF;
   IF md5(pg_get_functiondef('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)'::regprocedure))
      IS DISTINCT FROM '219e7b0a76e1ae56cad37f4f87b1d7d3' THEN
     RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public.rpc_worker_service_from_application';
@@ -60,6 +69,29 @@ DO $preimage$ BEGIN
     RAISE EXCEPTION 'CATALOG_TREE_V2_REQUIRED';
   END IF;
 END $preimage$;
+
+DO $worker_integrated_metadata_preflight$
+DECLARE expected record;
+BEGIN
+  FOR expected IN SELECT * FROM (VALUES
+    ('private.worker_ai_source(uuid)','80b68ae6f3ab164eee3d9f3faad11b0d','{postgres=X/postgres}'),
+    ('private.worker_ai_initial(uuid)','e74f666d636b83d53e5795450a774202','{postgres=X/postgres}'),
+    ('private.worker_ai_service_mode_context_v1(uuid,uuid)','5a9ad6ac5c1e448a9eb46de3e30175e2','{postgres=X/postgres}'),
+    ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','9fcec389546775370e140dbe59956fe3','{postgres=X/postgres}'),
+    ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','849ab0e7a7234886df50419867e7db93','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)','7b11d5a60d017ec429be734c0ed8822f','{postgres=X/postgres,service_role=X/postgres}'),
+    ('private.complete_worker_profile_v1(uuid,uuid,text)','5a0c4377b6c390476b0e226c3b445ce8','{postgres=X/postgres}'),
+    ('public.rpc_save_worker_ai_review(uuid,text,uuid)','e80ae7a203e67d6b8418c88553c9f06f','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','219e7b0a76e1ae56cad37f4f87b1d7d3','{postgres=X/postgres,authenticated=X/postgres}'),
+    ('private.worker_remote_review_ready_v1(jsonb)','131796d67f0451c68760806e6b385a2b','{postgres=X/postgres}')
+  ) AS rows(signature,definition_md5,acl) LOOP
+    IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(expected.signature)
+      AND md5(pg_get_functiondef(p.oid))=expected.definition_md5
+      AND p.proowner='postgres'::regrole AND p.proacl::text=expected.acl) THEN
+      RAISE EXCEPTION 'WORKER_V2_INTEGRATED_METADATA_MISMATCH: %', expected.signature;
+    END IF;
+  END LOOP;
+END $worker_integrated_metadata_preflight$;
 
 DO $worker_export_preflight$ BEGIN
   IF md5(pg_get_functiondef('private.data_export_worker_candidate_v5(jsonb)'::regprocedure))
@@ -1411,4 +1443,30 @@ DO $retirement_preflight$ BEGIN
   END IF;
 END $retirement_preflight$;
 DROP FUNCTION private.worker_remote_review_ready_v1(jsonb) RESTRICT;
+
+DO $worker_integrated_postflight$
+DECLARE expected record;
+BEGIN
+  IF to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'WORKER_V2_INTEGRATED_POSTIMAGE_MISMATCH: retired helper state';
+  END IF;
+  FOR expected IN SELECT * FROM (VALUES
+    ('private.data_export_worker_candidate_v5(jsonb)','01ce86010f5c31e1ab1e0c7f9825b1fd','{postgres=X/postgres}'),
+    ('private.worker_ai_source(uuid)','fd9b2f0e982016647251848740ba6b86','{postgres=X/postgres}'),
+    ('private.worker_ai_initial(uuid)','70dc67f07c511a5f6a50395424ff8fbf','{postgres=X/postgres}'),
+    ('private.worker_ai_service_mode_context_v1(uuid,uuid)','1d961cb45abd5ca9e2f16746deec8996','{postgres=X/postgres}'),
+    ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','94fbf49647c826f70c26f5991d47e255','{postgres=X/postgres}'),
+    ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','10376e73f6d2701df821f38deddc7b9e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)','460e12a3514f75d0c28bf49c1da66cab','{postgres=X/postgres,service_role=X/postgres}'),
+    ('private.complete_worker_profile_v1(uuid,uuid,text)','82e7dcdfc1a132240aa69b83379b3c7b','{postgres=X/postgres}'),
+    ('public.rpc_save_worker_ai_review(uuid,text,uuid)','00c812fcf5192157599ee5283914498d','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','f3d60e45ef6f6ddd59085f75ecc0e080','{postgres=X/postgres,authenticated=X/postgres}')
+  ) AS rows(signature,definition_md5,acl) LOOP
+    IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(expected.signature)
+      AND md5(pg_get_functiondef(p.oid))=expected.definition_md5
+      AND p.proowner='postgres'::regrole AND p.proacl::text=expected.acl) THEN
+      RAISE EXCEPTION 'WORKER_V2_INTEGRATED_POSTIMAGE_MISMATCH: %', expected.signature;
+    END IF;
+  END LOOP;
+END $worker_integrated_postflight$;
 COMMIT;

@@ -12,10 +12,13 @@ const snapshotDir = path.join(__dirname, '../supabase/schema/current');
 const candidate = fs.readFileSync(path.join(__dirname,
   'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const rollback = fs.readFileSync(path.join(__dirname,
-  'sql/worker_v2_export_projection_20261211.rollback.sql'), 'utf8');
+  'sql/worker_v2_review_activation_integrated_20261211.rollback.sql'), 'utf8');
 const segment = candidate.slice(candidate.indexOf('DO $worker_export_preflight$'),
   candidate.indexOf('END $worker_export_postflight$;') + 'END $worker_export_postflight$;'.length);
-const undo = rollback.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+// Exercise this exact segment in isolation; the integration test executes the
+// complete rollback and verifies the other nine definitions and retired helper.
+const undo = 'BEGIN;\n' + rollback.slice(rollback.indexOf('DO $worker_export_rollback_preflight$'),
+  rollback.indexOf('END $worker_export_rollback_postflight$;') + 'END $worker_export_rollback_postflight$;'.length) + '\nCOMMIT;';
 const signature = 'private.data_export_worker_candidate_v5(jsonb)';
 const oldMd5 = 'dab482e2cf98b49813d13e79e9898db2';
 const newMd5 = '01ce86010f5c31e1ab1e0c7f9825b1fd';
@@ -153,7 +156,7 @@ test('export rollback is fenced, refuses drift, and restores the exact prior bod
     const before = await metadata(db);
     const previous = await project(db, historical);
     await apply(db);
-    await assert.rejects(db.exec(rollback), /WORKER_V2_EXPORT_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
+    await assert.rejects(db.exec(rollback), /WORKER_V2_INTEGRATED_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
     assert.equal(await md5(db), newMd5);
     await db.exec('BEGIN;');
     await db.exec(`GRANT EXECUTE ON FUNCTION ${signature} TO authenticated;`);
