@@ -9,7 +9,7 @@ const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',G='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbb
 const T0='2026-12-06T12:00:00.000Z',T48='2026-12-08T12:00:00.000Z';
 const proposal=(o={})=>({schema:'MUTUAL_CANCEL_V1',proposalId:P,agreementId:G,agreementVersion:1,status:'PENDING',proposedByMe:true,
  createdAt:T0,expiresAt:T48,respondedAt:null,note:null,...o});
-const state=(o={})=>({schema:'AGREEMENT_MUTUAL_CANCEL_V1',agreementId:G,latest:null,canPropose:true,asOf:T0,authoritative:true,...o});
+const state=(o={})=>({schema:'AGREEMENT_MUTUAL_CANCEL_V1',agreementId:G,latest:null,canPropose:true,reasonRequired:true,asOf:T0,authoritative:true,...o});
 function load(reply){
  const calls=[];
  const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return Promise.resolve(reply(name,args));}})},
@@ -20,6 +20,10 @@ function load(reply){
 test('decoders: exact shape, one open proposal, the Dogovor asked for',()=>{
  const {m}=load(()=>({}));
  assert.ok(m.decodeMutualCancelState(state(),G));
+ assert.equal(m.decodeMutualCancelState(state({reasonRequired:false}),G).reasonRequired,false,'authoritative privacy exception');
+ const oldDevState=state();delete oldDevState.reasonRequired;
+ assert.equal(m.decodeMutualCancelState(oldDevState,G).reasonRequired,true,'old DEV wire safely retains mandatory reason');
+ assert.equal(m.decodeMutualCancelState(state({reasonRequired:null}),G),null,'new wire requires a boolean reason policy');
  assert.equal(m.decodeMutualCancelState(state({latest:proposal()}),G),null,'an open proposal and canPropose cannot both be');
  assert.ok(m.decodeMutualCancelState(state({latest:proposal(),canPropose:false}),G));
  assert.equal(m.decodeMutualCancelState(state(),A),null,'another Dogovor');
@@ -48,6 +52,22 @@ test('service: one call each, the note is optional, answers from the wrong side 
  const refused=await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'',clientRequestId:K});
  assert.equal(refused.kod,'MUTUAL_CANCEL_PENDING');assert.ok(m.MUTUAL_CANCEL_REFUSALS.has(refused.kod));
  assert.equal((await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'x'.repeat(501),clientRequestId:K})).kod,'NOTE_TOO_LONG');
+});
+
+test('unilateral client forwards an empty reason to the guarded writer without inventing a receipt',async()=>{
+ const calls=[];
+ const h=createHarness({
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return Promise.resolve({data:null,error:null});}})},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id:A},accountRevision:1}),onAccountChange:()=>()=>{}},
+  'src/data/agreementRatingsRead.ts':{ratingReadOwnerCurrent:()=>true,withAgreementRatings:async x=>x},
+  'src/data/ownAgreementGroupsPage.ts':{decodeOwnAgreementPage:()=>null,isOwnAgreementPageRequest:()=>false},
+ });
+ const svc=h.load('src/data/agreementClientService.ts').agreementChangeService;
+ const result=await svc.cancel(G,'',1,{accountId:A,accountRevision:1});
+ assert.equal(result.ok,true);
+ assert.deepEqual(calls,[{name:'rpc_cancel_agreement',args:{p_agreement_id:G,p_reason:'',p_expected_terms_version:1}}]);
+ assert.equal((await svc.cancel(G,'x'.repeat(4001),1,{accountId:A,accountRevision:1})).ok,false);
+ assert.equal(calls.length,1);
 });
 
 test('words: every state is said, formally and without a gendered participle',()=>{
@@ -120,6 +140,40 @@ test('mutual cancellation parent refresh follows accepted state readback and sta
  assert.match(src,/await read\(true\)/);
  assert.doesNotMatch(src,/result\.status === 'ACCEPTED'\) onEnded\(/);
  assert.match(read('src/ui/agreements/AgreementActionsScreen.tsx'),/key=\{\x60\$\{accountId\}:\$\{accountRevision\}:\$\{agreementId\}/);
+});
+
+test('one-sided cancellation form asks for a reason only when the server can keep its message',async()=>{
+ const {React,RTR,mount,nodes,unmount}=require('./ux-component-harness.cjs');
+ const host=name=>p=>React.createElement(name,p,p.children,p.footer,p.right);
+ const h=createHarness({
+  'phosphor-react-native':{ArrowClockwise:host('ArrowClockwise')},
+  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
+  'src/ui/system/FlowFooter.tsx':{FlowFooter:host('FlowFooter')},
+  'src/ui/system/ScreenChrome.tsx':{ScreenChrome:host('ScreenChrome'),ChromeIconButton:host('ChromeIconButton')},
+  'src/ui/system/StateView.tsx':{StateView:host('StateView')},
+  'src/ui/system/SuccessMark.tsx':{SuccessMark:host('SuccessMark')},
+  'src/ui/v2/QuietReadState.tsx':{QuietReadState:host('QuietReadState')},
+  'src/ui/calendar/CalendarControls.tsx':{CivilField:host('CivilField')},
+  'src/ui/interFont.ts':{withInter:value=>value},
+ });
+ h.native.KeyboardAvoidingView='KeyboardAvoidingView';
+ const Presentation=h.load('src/ui/agreements/AgreementActionsPresentation.tsx').AgreementActionsPresentation;
+ const form={token:{},kind:'CANCEL',reentry:false,key:K,price:'',scope:'',reason:'',zone:'Europe/Belgrade',
+  startDate:'',startTime:'',endDate:'',endTime:'',priceChanged:false,scopeChanged:false,startChanged:false,endChanged:false};
+ const props={phase:'READY',snapshot:null,accountId:A,error:null,message:null,canRetry:false,needsReentry:false,journalKind:null,
+  form,review:null,proposed:null,cancelReasonRequired:true,onBack:()=>{},onRefresh:()=>{},onOpenForm:()=>{},onEdit:()=>{},
+  onPrepareForm:()=>{},onCloseForm:()=>{},onPrepare:()=>{},onSend:()=>{},onCloseReview:()=>{},onRetry:()=>{},onAcknowledge:()=>{}};
+ const r=await mount(Presentation,props);
+ try{
+  const button=()=>nodes(r,n=>n.props.label==='Pogledajte otkazivanje')[0];
+  assert.equal(button().props.disabled,true);
+  await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,cancelReasonRequired:false})));
+  assert.equal(button().props.disabled,false);
+  assert.ok(r.root.findAll(n=>typeof n.props.children==='string'&&n.props.children.includes('Razlog nije potreban')).length>0);
+  await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,form:{...form,reason:'Sačuvani nacrt'},cancelReasonRequired:false})));
+  assert.ok(r.root.findAll(n=>n.props.accessibilityLabel==='Razlog otkazivanja Dogovora').length>0,
+   'an earlier draft remains visible even though the reason cannot be delivered');
+ }finally{await unmount(r);}
 });
 
 test('confirmation is never transferred to a refreshed proposal and accepted initial read refreshes the parent',async()=>{

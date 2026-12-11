@@ -546,8 +546,10 @@ export const agreementChangeService = {
    * callers still read the canonical workspace before displaying CANCELLED. */
   cancel(agreementId: string, reason: string, expectedVersion: number, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
     const owner = changeAccount(account);
-    if (!owner || !uuid(agreementId) || !positiveInteger(expectedVersion) || typeof reason !== 'string' || !reason.trim() || Array.from(reason).length > 4000)
-      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Unesite razlog otkazivanja, do 4.000 znakova.'));
+    // The server permits an empty reason only when a blocked pair or closing
+    // account prevents the reason from being saved as an ordinary message.
+    if (!owner || !uuid(agreementId) || !positiveInteger(expectedVersion) || typeof reason !== 'string' || Array.from(reason).length > 4000)
+      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Razlog otkazivanja može imati najviše 4.000 znakova.'));
     return readOwnedResult({ ...changeOptions, account: owner, write: true,
       request: () => supabase.rpc('rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: reason.trim(), p_expected_terms_version: expectedVersion }),
       decode: raw => raw === null ? { acknowledged: true } : null,

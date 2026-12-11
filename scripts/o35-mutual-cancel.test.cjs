@@ -154,6 +154,48 @@ test('blocked or closing pair, strangers, keys and limits',async()=>{
  }finally{await f.db.close();}
 });
 
+test('O-35 unilateral reason exception is limited to blocked or closing pairs and rolls back exactly',async()=>{
+ const f=await fixture();try{
+  const forward=load('o35_unilateral_reason_exception_20261211.candidate.sql');
+  const reverse=load('o35_unilateral_reason_exception_20261211.rollback.sql');
+  const hashes=()=>f.q(`select oid::regprocedure::text as signature,md5(prosrc) as hash,to_jsonb(pg_proc)-'prosrc' as attrs
+    from pg_proc where oid in (to_regprocedure('public.rpc_cancel_agreement(uuid,text)'),
+      to_regprocedure('public.rpc_agreement_mutual_cancel_v1(uuid)')) order by 1`);
+  const before=await hashes();await f.db.exec(forward);const after=await hashes();
+  assert.deepEqual(after.map(x=>x.attrs),before.map(x=>x.attrs),'writer and reader keep ACL, owner and security attributes');
+  assert.equal(after.filter((x,i)=>x.hash!==before[i].hash).length,2);
+  await f.actor(W);
+  const normal=await f.agreement();
+  assert.equal((await f.read(normal)).reasonRequired,true);
+  await assert.rejects(f.cancel(normal,''),err('REASON_REQUIRED','P0001'));
+  assert.equal(await f.status(normal),'CONFIRMED');
+  const blocked=await f.agreement();await f.q('insert into private.fixture_blocks values($1,$2)',[R,W]);
+  assert.equal((await f.read(blocked)).reasonRequired,false);
+  await f.cancel(blocked,'');
+  assert.equal(await f.status(blocked),'CANCELLED');
+  assert.equal((await f.q('select id from public.agreement_messages where agreement_id=$1',[blocked])).length,0);
+  await f.q('delete from private.fixture_blocks');
+  const closing=await f.agreement();await f.q('insert into private.fixture_closing values($1)',[R]);
+  assert.equal((await f.read(closing)).reasonRequired,false);
+  await f.cancel(closing,null);
+  assert.equal(await f.status(closing),'CANCELLED');
+  assert.equal((await f.q('select id from public.agreement_messages where agreement_id=$1',[closing])).length,0);
+  await f.q('delete from private.fixture_closing');
+  const raced=await f.agreement();await f.q('insert into private.fixture_blocks values($1,$2)',[R,W]);
+  assert.equal((await f.read(raced)).reasonRequired,false);
+  await f.q('delete from private.fixture_blocks');
+  await assert.rejects(f.cancel(raced,''),err('REASON_REQUIRED','P0001'),'writer rechecks under its locks');
+  assert.equal(await f.status(raced),'CONFIRMED');
+  const stated=await f.agreement();await f.cancel(stated,'Razlog ostaje sačuvan.');
+  assert.deepEqual((await f.q('select body from public.agreement_messages where agreement_id=$1',[stated])).map(x=>x.body),
+    ['Otkazujem Dogovor. Razlog: Razlog ostaje sačuvan.']);
+  await assert.rejects(f.db.exec(forward),err('O35_REASON_PREIMAGE_MISMATCH','55000'));
+  await f.db.exec('rollback');
+  await f.db.exec(reverse);assert.deepEqual(await hashes(),before);
+  await assert.rejects(f.cancel(await f.agreement(),''),err('REASON_REQUIRED','P0001'));
+ }finally{await f.db.close();}
+});
+
 test('package text and rollback: preflight pins, writer untouched, rollback restores the preimage',async()=>{
  assert.match(pkg,/O35_PREFLIGHT_GATES_OPEN/);
  for(const f of pre.functions) assert.ok(pkg.includes(`is distinct from '${f.prosrc_md5}'`),f.signature);

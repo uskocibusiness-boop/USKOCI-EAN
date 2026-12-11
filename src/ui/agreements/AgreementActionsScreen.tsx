@@ -29,6 +29,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const draftScope = agreementUnsentDraftScope(accountId, accountRevision, agreementId);
   const [state, setState] = useState(initial), [form, setForm] = useState<Form | null>(null);
   const [review, setReview] = useState<AgreementActionCommand | null>(null), [error, setError] = useState<string | null>(null), [epoch, setEpoch] = useState(0);
+  const [reasonPolicy, setReasonPolicy] = useState<{ accountId: string; revision: number; agreementId: string; version: number; required: boolean } | null>(null);
   const owner = useRef<object | null>(null), engine = useRef<AgreementActionsController | null>(null), arrived = useRef(false);
   const leaving = useRef(false);
   const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
@@ -71,7 +72,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   useFocusEffect(useCallback(() => {
     const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;
     formRef.current = null; reviewRef.current = null;
-    setState(initial); setForm(null); setReview(null); setError(null);
+    setState(initial); setForm(null); setReview(null); setError(null); setReasonPolicy(null);
     const current = () => owner.current === scope && !['background','inactive'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const controller = new AgreementActionsController({ agreementId, account: { accountId, accountRevision }, current, storage: AsyncStorage });
@@ -104,6 +105,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
     && !['background','inactive'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision;
   const busy = state.phase === 'LOADING' || state.phase === 'SENDING', snapshot = state.snapshot;
+  const reasonRequired = !reasonPolicy || reasonPolicy.accountId !== accountId || reasonPolicy.revision !== accountRevision
+    || reasonPolicy.agreementId !== agreementId || reasonPolicy.version !== snapshot?.agreementVersion || reasonPolicy.required;
   const actionCurrent = () => current() && controller?.snapshot() === state;
   const openForm = (kind: Form['kind'], reentry = false) => {
     if (actionCurrent()) openFormFromState(kind, state, reentry);
@@ -134,8 +137,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (!form || formRef.current !== form || !current() || busy || !snapshot) return;
     const version = form.reentry ? state.journal!.agreementVersion : snapshot.agreementVersion;
     if (form.kind === 'CANCEL') {
-      if (!form.reason.trim()) { setError('Unesite razlog otkazivanja.'); return; }
-      prepare({ kind: 'CANCEL', agreementId, version, reason: form.reason }, true); return;
+      if (reasonRequired && !form.reason.trim()) { setError('Unesite razlog otkazivanja.'); return; }
+      prepare({ kind: 'CANCEL', agreementId, version, reason: reasonRequired || form.reentry ? form.reason : '' }, true); return;
     }
     const patch: { cenaIznos?: number; cenaValuta?: string; obim?: string; pocetakIso?: string; krajIso?: string } = {};
     if (form.priceChanged && (form.reentry || Number(form.price) !== snapshot.terms?.priceRsd)) {
@@ -231,11 +234,12 @@ export function AgreementActionsScreen({ agreementId, start }: {
     ? <MutualCancelSection key={`${accountId}:${accountRevision}:${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
       termsVersion={snapshot.agreementStatus === 'CONFIRMED' ? snapshot.agreementVersion : null} counterpartName={snapshot.counterpartName ?? null}
       current={mutualCurrent} disabled={busy || !!form || !!review} onEnded={() => run('refresh')}
+      onState={value => setReasonPolicy(value ? { accountId, revision: accountRevision, agreementId, version: snapshot.agreementVersion, required: value.reasonRequired } : null)}
       onCancelAlone={snapshot.actions.canCancel ? () => openForm('CANCEL') : undefined} />
     : undefined;
   return <AgreementActionsPresentation phase={state.phase} mutual={mutual} snapshot={snapshot} accountId={accountId} error={error || state.error} message={state.message}
     canRetry={state.canRetry} needsReentry={state.needsReentry} journalKind={state.journal?.kind ?? null}
-    form={form} review={review} proposed={proposed}
+    form={form} review={review} proposed={proposed} cancelReasonRequired={reasonRequired}
     onBack={back} onRefresh={() => run('refresh')} onOpenForm={openForm} onEdit={edit} onPrepareForm={prepareForm}
     onCloseForm={closeForm}
     onPrepare={command => prepare(command)} onSend={() => { void send(); }}

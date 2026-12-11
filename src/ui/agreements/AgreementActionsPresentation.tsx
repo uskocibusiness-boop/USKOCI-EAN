@@ -102,6 +102,7 @@ export type AgreementActionsPresentationProps = {
   /** The form's own error, or the controller's. */ error: string | null; message: string | null;
   canRetry: boolean; needsReentry: boolean; journalKind: string | null;
   form: AgreementActionForm | null; review: AgreementActionCommand | null; proposed: AgreementChangeTerms | null;
+  cancelReasonRequired: boolean;
   onBack: () => void; onRefresh: () => void; onOpenForm: (kind: 'PROPOSE' | 'CANCEL', reentry?: boolean) => void;
   onEdit: (patch: Partial<AgreementActionForm>) => void; onPrepareForm: () => void; onCloseForm: () => void;
   onPrepare: (command: AgreementActionCommand) => void; onSend: () => void; onCloseReview: () => void;
@@ -126,17 +127,17 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
   if (form) {
     chrome = <ScreenChrome variant="flow" onClose={p.onCloseForm} closeLabel="Odustanite od unosa" disabled={busy}
       title={form.reentry ? 'Ponovno slanje' : form.kind === 'CANCEL' ? 'Otkazivanje Dogovora' : 'Predlog izmene'} step="Korak 1 od 2" />;
-    body = <Form form={form} base={snapshot?.terms ?? null} busy={busy} onEdit={p.onEdit} />;
+    body = <Form form={form} base={snapshot?.terms ?? null} busy={busy} onEdit={p.onEdit} reasonRequired={p.cancelReasonRequired} />;
     // The step's one decision, pinned under the scroll; what stopped it is said right under the button it stopped. A cancellation
     // needs its reason: until one is chosen the decision is grey, with the reason why (plan 2.3), not a press that answers with an error.
-    const reasonMissing = form.kind === 'CANCEL' && !form.reason.trim();
+    const reasonMissing = form.kind === 'CANCEL' && p.cancelReasonRequired && !form.reason.trim();
     footer = <V2Action tone="neutral" label={form.kind === 'CANCEL' ? 'Pogledajte otkazivanje' : 'Pogledajte predlog'} style={brandAction}
       disabled={busy || reasonMissing} reason={reasonMissing && !busy ? (form.reentry ? 'Unesite razlog.' : 'Izaberite razlog.') : null}
       error={p.error} onPress={p.onPrepareForm} />;
   } else if (review) {
     chrome = <ScreenChrome variant="flow" onClose={p.onCloseReview} closeLabel="Odustanite od radnje" disabled={busy}
       title={reviewTitle(review)} step={review.kind === 'PROPOSE' || review.kind === 'CANCEL' ? 'Korak 2 od 2' : undefined} />;
-    body = <Review review={review} proposed={p.proposed} base={snapshot?.terms ?? null} snapshot={snapshot} />;
+    body = <Review review={review} proposed={p.proposed} base={snapshot?.terms ?? null} snapshot={snapshot} reasonRequired={p.cancelReasonRequired} />;
     footer = <V2Action tone="neutral" label={actionLabel(review)} kind={ending(review) ? 'destructive' : 'secondary'}
       style={ending(review) ? [s.danger, busy && !sending && s.dangerResting] : brandAction}
       loading={sending} disabled={busy && !sending} error={p.error} onPress={p.onSend} />;
@@ -248,7 +249,7 @@ function ReasonChip({ label, on, disabled, onPress }: { label: string; on: boole
   </Press>;
 }
 
-function Form({ form, base, busy, onEdit }: { form: AgreementActionForm; base: AgreementChangeTerms | null; busy: boolean;
+function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementActionForm; base: AgreementChangeTerms | null; busy: boolean; reasonRequired: boolean;
   onEdit: AgreementActionsPresentationProps['onEdit'] }) {
   // A form token owns this local reveal. A new form starts from its own source; once text was shown,
   // deleting it must not remove the focused input. Adjust before committing children, without a reset effect.
@@ -304,7 +305,8 @@ function Form({ form, base, busy, onEdit }: { form: AgreementActionForm; base: A
         : <V2Action label="Dodajte opis posla" kind="quiet" tone="neutral" disabled={busy}
           onPress={() => { if (currentScope.current.token === form.token && !currentScope.current.busy) setScopeEditor({ token: form.token, open: true }); }} style={s.scopeEntry} />}
     </> : null}
-    {choosing ? <View style={s.field}>
+    {form.kind === 'CANCEL' && !reasonRequired ? <T variant="copy" tone="muted">Razlog nije potreban: zbog blokade ili zatvaranja naloga poruka o razlogu ne može da se pošalje niti sačuva.</T> : null}
+    {choosing && reasonRequired ? <View style={s.field}>
       <T variant="meta">Razlog otkazivanja Dogovora</T>
       <View accessibilityRole="radiogroup" style={s.reasons}>
         {CANCEL_REASONS.map(reason => <ReasonChip key={reason} label={reason} on={chosen === reason} disabled={busy}
@@ -314,12 +316,13 @@ function Form({ form, base, busy, onEdit }: { form: AgreementActionForm; base: A
       </View>
       {writing ? <TextInput accessibilityLabel="Razlog otkazivanja Dogovora" value={form.reason} onChangeText={reason => onEdit({ reason })}
         editable={!busy} multiline maxLength={4000} autoFocus style={[s.input, s.multiline]} /> : null}
-    </View> : input(form.kind === 'CANCEL' ? 'Razlog otkazivanja Dogovora' : 'Razlog predloga — opciono', form.reason, reason => onEdit({ reason }), true)}
+    </View> : form.kind === 'CANCEL' && !reasonRequired && !form.reentry && !form.reason.trim() ? null
+      : input(form.kind === 'CANCEL' ? 'Razlog otkazivanja Dogovora' : 'Razlog predloga — opciono', form.reason, reason => onEdit({ reason }), true)}
   </View>;
 }
 
-function Review({ review, proposed, base, snapshot }: { review: AgreementActionCommand; proposed: AgreementChangeTerms | null;
-  base: AgreementChangeTerms | null; snapshot: AgreementChangeSnapshot | null }) {
+function Review({ review, proposed, base, snapshot, reasonRequired }: { review: AgreementActionCommand; proposed: AgreementChangeTerms | null;
+  base: AgreementChangeTerms | null; snapshot: AgreementChangeSnapshot | null; reasonRequired: boolean }) {
   const reason = review.kind === 'PROPOSE' ? review.value.razlog : review.kind === 'CANCEL' ? review.reason : review.proposal.reason;
   const cancelContext = review.kind === 'CANCEL' && snapshot?.agreementId === review.agreementId
     && snapshot.agreementVersion === review.version ? snapshot : null;
@@ -334,13 +337,14 @@ function Review({ review, proposed, base, snapshot }: { review: AgreementActionC
           <Fact art="calendar" label="Važeći termin" value={cancelContext?.terms ? schedule(cancelContext.terms) : 'Termin nije dostupan'} />
         </View>
         <T variant="copy">Dogovor se završava otkazivanjem. Podeljeni kontakt i tačna lokacija više nisu vidljivi.</T>
-        <T variant="meta" tone="muted">Razlog koji navedete druga strana dobija kao poruku o otkazivanju.</T>
+        <T variant="meta" tone="muted">{reasonRequired ? 'Razlog koji navedete druga strana dobija kao poruku o otkazivanju.'
+          : 'Zbog blokade ili zatvaranja naloga razlog se ne šalje niti čuva.'}</T>
       </>
       : <>
         <Terms terms={proposed} base={base} />
         <T variant="copy">{review.kind === 'PROPOSE' ? 'Uslovi se menjaju tek kada druga strana prihvati predlog.' : review.kind === 'WITHDRAW' ? 'Povlačite svoj predlog. Važeći uslovi ostaju.' : review.accept ? 'Prihvatanjem odmah počinju da važe prikazani novi uslovi. Raspored se ponovo proverava.' : 'Odbijate ovaj predlog. Važeći uslovi ostaju.'}</T>
       </>}
-    {reason ? <Reason text={reason} /> : null}
+    {reason && (review.kind !== 'CANCEL' || reasonRequired) ? <Reason text={reason} /> : null}
   </View>;
 }
 
