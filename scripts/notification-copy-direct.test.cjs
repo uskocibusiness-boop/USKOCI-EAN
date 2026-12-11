@@ -108,3 +108,17 @@ test('owned legacy notification writers have final copy before the translator is
   assert.match(sql, /drop function private\.in_quiet_hours\(public\.notification_preferences\);/);
   assert.match(sql, /drop function private\.notification_copy_v5\(text\);\s*COMMIT;\s*$/);
 });
+
+test('captured active SQL has no surviving caller of the two retired notification helpers', () => {
+  const current = path.join(__dirname, '..', 'supabase', 'schema', 'current');
+  const manifest = JSON.parse(fs.readFileSync(path.join(current, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.capturedCount, 784);
+  const callers = helper => manifest.entries.filter(entry => entry.name !== helper &&
+    new RegExp(`\\b(?:private\\.)?${helper}\\s*\\(`, 'i').test(fs.readFileSync(path.join(current, entry.file), 'utf8')))
+    .map(entry => entry.identity);
+  assert.deepEqual(callers('notification_copy_v5'), [
+    'private.emit_event(p_recipient uuid, p_role text, p_event_type text, p_entity_type text, p_entity_id uuid, p_entity_version integer, p_title text, p_body text, p_dedupe_key text, p_urgency text, p_payload jsonb, p_expires_at timestamp with time zone)',
+  ]);
+  assert.deepEqual(callers('in_quiet_hours'), []);
+  assert.doesNotMatch(emit, /private\.(notification_copy_v5|in_quiet_hours)\s*\(/i);
+});
