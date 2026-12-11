@@ -565,16 +565,13 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   // "not yet read back" only until the thread's last message is that very sentence.
   const sent=pendingShown?.text??null,lastMessage=data.messages[data.messages.length-1];
   const unread=sent&&!(lastMessage?.role==='USER'&&lastMessage.body.trim()===sent.trim())?sent:null;
-  // Legacy equipment alone is not a configured MVP work profile. The V1 wire
-  // still carries it for signed-review compatibility, but the conversation
-  // introduces services and work areas that route tasks.
   // Signed territories need not populate the legacy city. They are content
   // worth reviewing, not proof of completion, consent or activation readiness.
   const hasProfileContent = data.candidate.skills.length > 0 || data.candidate.bio.trim().length > 0
     || data.candidate.location.city.trim().length > 0 || (data.candidate.workAreas?.length ?? 0) > 0;
   const readyToReview=!reviewNeedsRestart&&workerReviewReady(data);
   const preparationProblem=preparationIssue?.conversationId===data.conversationId&&preparationIssue.revision===data.revision
-    ?preparationIssue.message:!readyToReview&&data.review&&!data.saved&&Date.parse(data.review.expiresAt)<=Date.now()
+    ?preparationIssue.message:!readyToReview&&data.review&&!data.saved&&reviewHasExpired
       ?'Pregled više nije aktuelan. Proverite razgovor pre nastavka.':null;
   const conversationError=editor.error??(turnIssue?.conversationId===data.conversationId?turnIssue.message:null);
   // The "+" selects a topic for the same conversation. Only an explicit message changes the proposal.
