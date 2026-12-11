@@ -78,8 +78,8 @@ test('extractor rejects malformed or oversized assistant text instead of guessin
   assert.throws(() => helper.createAssistantMessageExtractor().push(JSON.stringify({ assistantMessage: 'a'.repeat(1201) })), /AI_STREAM_INVALID/);
 });
 
-function gated(text, chunkSize = 1) {
-  const gate = helper.createProvisionalTextGate();
+function gated(text, chunkSize = 1, said = '') {
+  const gate = helper.createProvisionalTextGate(undefined, said);
   let shown = '';
   for (let i = 0; i < text.length; i += chunkSize) shown += gate.push(text.slice(i, i + chunkSize));
   return { shown, closed: gate.closed() };
@@ -88,7 +88,7 @@ function gated(text, chunkSize = 1) {
 test('gate releases only complete words, a prefix of the eventual message, without splitting graphemes', () => {
   const text = 'Razumem, treba Vam pomoć 🧑🏽‍🚀 oko selidbe u 15 časova sutra ujutru. Da li ima lifta?';
   for (const size of [1, 2, 3, 5, 11]) {
-    const { shown, closed } = gated(text, size);
+    const { shown, closed } = gated(text, size, 'Selidba u 15 časova.');
     assert.equal(closed, false);
     assert.ok(text.startsWith(shown) && shown.length > 20, JSON.stringify(shown));
     assert.ok(/\s$/.test(shown), 'only whitespace-terminated words are released');
@@ -114,7 +114,7 @@ test('gate suppresses money, house numbers, street numbers and completion claims
     assert.ok(text.startsWith(shown));
   }
   // Times and quantities are not addresses: they are shown once their context is complete.
-  const safe = gated('Može sutra u 15 časova, za 2 osobe i oko 3 sata rada ukupno. ');
+  const safe = gated('Može sutra u 15 časova, za 2 osobe i oko 3 sata rada ukupno. ', 1, 'Sutra u 15 časova, 2 osobe, 3 sata rada.');
   assert.equal(safe.closed, false);
   assert.ok(safe.shown.includes('15 časova') && safe.shown.includes('3 sata'), safe.shown);
 });
@@ -428,14 +428,14 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
 });
 
 test('a completed assistant string releases its safe last word; a closed gate or a digit tail stays held', () => {
-  const plain = helper.createProvisionalTextGate();
+  const plain = helper.createProvisionalTextGate(undefined, '');
   assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
   assert.equal(plain.flush(), 'majstor?');
   assert.equal(plain.flush(), '', 'released once');
-  const digit = helper.createProvisionalTextGate();
+  const digit = helper.createProvisionalTextGate(undefined, '');
   digit.push('Termin je u 15');
   assert.equal(digit.flush(), '', 'a number waits for its context');
-  const price = helper.createProvisionalTextGate();
+  const price = helper.createProvisionalTextGate(undefined, '');
   price.push('Budžet je 5000 dinara ukupno');
   assert.equal(price.closed(), true); assert.equal(price.flush(), '', 'money never leaks through the pause');
   const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
@@ -460,9 +460,9 @@ test('owner 27.11.2026: numbers the person said flow; a new number, an amount in
   const claim = helper.createProvisionalTextGate(undefined, said);
   claim.push('Zadatak je objavljen i vidljiv svima. ');
   assert.equal(claim.closed(), true, 'a completion claim');
-  const legacy = helper.createProvisionalTextGate();
-  legacy.push('Važi, za 5.000 dinara ukupno. ');
-  assert.equal(legacy.closed(), true, 'without what was said the old rule holds');
+  const unknown = helper.createProvisionalTextGate(undefined, '');
+  unknown.push('Važi, za 5.000 dinara ukupno. ');
+  assert.equal(unknown.closed(), true, 'without user evidence an invented amount stays hidden');
 });
 
 test('known user evidence is stable across every provider chunk size', () => {

@@ -92,24 +92,11 @@ export function assistantMessagePrefix(input: string): string {
   return extractor.push(input);
 }
 
-// Provisional text is never authoritative. Stop the preview (the final still
-// replaces it) as soon as text could state money, an exact address or a completed
-// save/publication that later guards may contradict or rewrite.
-// JavaScript word boundaries are ASCII-only, so Cyrillic/diacritic edges use lookarounds.
-const CURRENCY = /(?<![\p{L}\p{N}])(?:rsd|din|eur|eura|euro|usd|chf|рсд|дин)(?![\p{L}\p{N}])|din\.|dinar|динар|(?<![\p{L}\p{N}])(?:evr|евр)|€|\$/iu;
+// Provisional text is never authoritative. The final receipt replaces it.
+// User evidence is required so a numeric preview cannot claim an unknown fact.
 const NUMBER_WORDS = /hiljad|хиљад|stotin|стотин|milion|милион/iu;
-const PRICE_WITH_NUMBER = /(?:cen[aeiu]|цен[аеиу]|budžet|budzet|буџет|iznos|износ|honorar|хонорар|satnic|сатниц|plać|plac|плаћ|po satu|по сату)[^.!?\n]{0,40}\p{N}|\p{N}[^.!?\n]{0,40}(?:cen[aeiu]|цен[аеиу]|budžet|budzet|буџет|iznos|износ|honorar|хонорар|satnic|сатниц|po satu|по сату)/iu;
-const STREET_WITH_NUMBER = /(?<![\p{L}\p{N}])(?:ulic|улиц|ul\.|ул\.|bulevar|булевар|bul\.|trg|трг|adres|адрес|broj|број|br\.|бр\.)[^.!?\n]{0,40}\p{N}|(?<![\p{L}\p{N}])(?:bb|бб)(?![\p{L}\p{N}])/iu;
-// Case-sensitive on purpose: a capitalized name followed by a short house number
-// ("Takovska 12", "Булевар ослобођења 5а"), unless the number is a time/quantity.
-const NAME_WITH_HOUSE_NUMBER = /(?<![\p{L}\p{N}])\p{Lu}\p{Ll}+(?:\s+\p{Ll}+)?\s+\p{N}{1,4}\p{Ll}?(?![\p{N}.:,])(?!\s*(?:h|č|ч|sat|сат|min|мин|godin|годин|dan|дан|ljud|људ|osob|особ|radnik|радник|m2|m²|kvadrat|квадрат|km|км|kg|кг|%))/u;
 const COMPLETED_CLAIM = /objavlj|објављ|sačuvan|sacuvan|сачуван|aktivir|активир/iu;
 const DIGIT = /\p{N}/u, SPACE = /\s/u, CONTEXT_AFTER_DIGIT = /^\S*\s+\S+\s+\S+\s/u;
-
-export function provisionalTextSensitive(text: string): boolean {
-  return CURRENCY.test(text) || NUMBER_WORDS.test(text) || PRICE_WITH_NUMBER.test(text)
-    || STREET_WITH_NUMBER.test(text) || NAME_WITH_HOUSE_NUMBER.test(text) || COMPLETED_CLAIM.test(text);
-}
 
 /** Every number in a text, written the same way however it was grouped ("3.000", "3 000" and "3000" are one number). */
 function numbersIn(text: string): string[] {
@@ -153,12 +140,14 @@ export function provisionalTextSensitiveGiven(text: string, said: string): boole
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
  * Only complete whitespace-terminated words are released; a word containing a
- * digit waits for two following complete words so currency/street context is
- * known. Once anything sensitive appears, the gate latches closed for the turn. */
-export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS, said?: string) {
+ * digit waits for two following complete words so a grouped number cannot
+ * leak an unknown amount in pieces. Unknown numbers, new number words and
+ * unconfirmed completion claims close the gate for the turn. */
+export function createProvisionalTextGate(maxChars: number | undefined, said: string) {
   let all = '', emitted = 0, closed = false;
-  const given = typeof said === 'string' ? givenSensitivity(said) : null;
-  const sensitive = given?.sensitive ?? provisionalTextSensitive;
+  maxChars ??= ASSISTANT_MESSAGE_MAX_CHARS;
+  const given = givenSensitivity(said);
+  const sensitive = given.sensitive;
   return {
     push(delta: string): string {
       if (closed || typeof delta !== 'string' || !delta) return '';
@@ -166,7 +155,7 @@ export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS
       if (all.length > maxChars || FORBIDDEN_DECODED.test(all)) { closed = true; return ''; }
       let pendingStart = -1;
       if (sensitive(all)) {
-        pendingStart = given?.pendingNumberStart(all) ?? -1;
+        pendingStart = given.pendingNumberStart(all);
         if (pendingStart < emitted) { closed = true; return ''; }
       }
       let end = -1;
