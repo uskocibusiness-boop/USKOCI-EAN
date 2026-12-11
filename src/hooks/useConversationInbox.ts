@@ -29,6 +29,14 @@ export function useConversationInbox() {
     return () => subscription.remove();
   }, [model]);
   useFocusEffect(useCallback(() => {
+    if (!AppState.currentState || AppState.currentState === 'active') void model.start();
+    const subscription = AppState.addEventListener('change', value => {
+      if (value === 'active') void model.start();
+    });
+    return () => { subscription.remove(); model.stop(); };
+  }, [model]));
+  // Token renewal changes the Realtime owner, not the already loaded inbox.
+  useFocusEffect(useCallback(() => {
     let alive = true, foreground = !AppState.currentState || AppState.currentState === 'active';
     let stopIncoming: (() => void) | undefined;
     let stopRealtime: (() => void) | undefined;
@@ -57,13 +65,13 @@ export function useConversationInbox() {
         refresh: model.revalidate, isCurrent: current, onHint: coordinator.hint,
       });
     };
-    if (foreground) { void model.start(); listen(); }
+    if (foreground) listen();
     const subscription = AppState.addEventListener('change', value => {
       foreground = value === 'active';
-      if (foreground) { void model.start(); listen(); }
-      else { stopHints(); model.forget(); }
+      if (foreground) listen();
+      else stopHints();
     });
-    return () => { alive = false; stopHints(); subscription.remove(); model.stop(); };
+    return () => { alive = false; stopHints(); subscription.remove(); };
   }, [model, accountId, accountRevision, sessionEpoch]));
   return { state, model };
 }
