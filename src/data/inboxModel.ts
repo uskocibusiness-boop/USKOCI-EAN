@@ -18,11 +18,17 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
   let active = false;
   let epoch = 0;
   let messageRead: AbortController | null = null;
+  let pendingArrival = false;
   const listeners = new Set<() => void>();
   const valid = (token: number) => active && token === epoch && isCurrent();
   function set(patch: Partial<InboxState>) {
     state = {...state,...patch};
     listeners.forEach(fn => fn());
+  }
+  function drainArrival() {
+    if (!pendingArrival || !active || !isCurrent() || state.acting || state.loading || state.paging) return;
+    pendingArrival = false;
+    void arrived();
   }
   async function refresh() {
     if (!active || !isCurrent() || state.acting) return;
@@ -33,15 +39,16 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       if (valid(token)) set({page,loading:false});
     } catch {
       if (valid(token)) set({loading:false,error:'load'});
-    }
+    } finally { drainArrival(); }
   }
   /**
    * WI-39: something new arrived (a server hint, never content). The first page is read again quietly: no spinner, no
-   * error over what is shown, and older pages the person already loaded stay below the fresh head. While the person is
-   * acting, loading or paging the hint is left to that read or to the next one.
+   * error over what is shown, and older pages the person already loaded stay below the fresh head. A hint during an
+   * action, opening read or older-page read queues one fresh head read after that operation settles.
    */
   async function arrived() {
-    if (!active || !isCurrent() || state.acting || state.loading || state.paging) return;
+    if (!active || !isCurrent()) return;
+    if (state.acting || state.loading || state.paging) { pendingArrival = true; return; }
     if (!state.page) return refresh();
     const token = ++epoch;
     try {
@@ -67,7 +74,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       set({paging:false,page:{...next,items:[...state.page!.items,...next.items.filter(item=>!ids.has(item.id))]}});
     } catch {
       if (valid(token)) set({paging:false,error:'page'});
-    }
+    } finally { drainArrival(); }
   }
   async function open(item: InboxItem): Promise<InboxTarget | null> {
     if (!active || !isCurrent() || state.acting || state.loading || state.paging) return null;
@@ -117,6 +124,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     } finally {
       controller?.abort();
       if (messageRead === controller) messageRead = null;
+      drainArrival();
     }
   }
   async function readAll() {
@@ -128,17 +136,20 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       await port.readAll(through,role);
       if (!valid(token)) return;
       set({acting:null});
+      // This read starts after any hint held during read-all. Hints arriving
+      // while it runs will queue a new head read in refresh's finally block.
+      pendingArrival = false;
       await refresh(); // Server owns timestamps/count, including new arrivals.
     } catch {
       if (valid(token)) set({acting:null,error:'action'});
-    }
+    } finally { drainArrival(); }
   }
   return {
     canNavigate: () => active && isCurrent(),
     snapshot: () => state,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start() { if (active) return; active=true; set({acting:null}); void refresh(); },
-    stop() { active=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
+    stop() { active=false; pendingArrival=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
     refresh,arrived,more,open,readAll,
   };
 }

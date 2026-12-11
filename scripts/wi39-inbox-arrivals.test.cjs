@@ -101,6 +101,36 @@ test('a failed hint read keeps the list and shows no error; a hint while acting 
  assert.equal(m.snapshot().error,null);assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e1']);assert.equal(n,2);
  m.stop();await m.arrived();assert.equal(n,2,'a stopped list reads nothing');
 });
+test('an arrival during older-page loading re-reads the head after pagination settles',async()=>{
+ const p1={items:[item('e3','2026-12-06T10:03:00Z'),item('e2','2026-12-06T10:02:00Z')],hasMore:true,unreadCount:2,asOf:'x'};
+ const p2={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:2,asOf:'x'};
+ const head={items:[item('e4','2026-12-06T10:04:00Z'),item('e3','2026-12-06T10:03:00Z')],hasMore:true,unreadCount:3,asOf:'y'};
+ let releasePage;const pageWait=new Promise(resolve=>{releasePage=resolve;});let reads=0;
+ const h=load();
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{
+  reads++;return reads===1?p1:reads===2?pageWait:head;
+ },read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();
+ const paging=m.more();assert.equal(m.snapshot().paging,true);
+ await m.arrived();
+ releasePage(p2);await paging;await flush();
+ assert.equal(reads,3,'the older-page read cannot cover a new head event');
+ assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e4','e3','e2','e1']);
+ assert.equal(m.snapshot().page.unreadCount,3);
+});
+test('an arrival during the opening read catches up once, unless the inbox blurred',async()=>{
+ for(const blur of [false,true]){
+  const old={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:1,asOf:'x'};
+  const fresh={items:[item('e2','2026-12-06T10:02:00Z'),...old.items],hasMore:false,unreadCount:2,asOf:'y'};
+  let release;const waiting=new Promise(resolve=>{release=resolve;});let reads=0;
+  const h=load();const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{
+   reads++;return reads===1?waiting:fresh;
+  },read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+  m.start();await m.arrived();if(blur)m.stop();release(old);await flush();
+  assert.equal(reads,blur?1:2);
+  assert.deepEqual(m.snapshot().page?.items.map(x=>x.id)??[],blur?[]:['e2','e1']);
+ }
+});
 test('the inbox hook listens only while focused and in front, and never polls',()=>{
  const hook=fs.readFileSync(path.join(__dirname,'../src/hooks/useInbox.ts'),'utf8');
  assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, isCurrent: model\.canNavigate/);
