@@ -118,6 +118,13 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
   snapshot = build();
   const publish = () => { snapshot = build(); for (const listener of [...listeners]) { try { listener(); } catch { /* a screen's own failure never stops the model */ } } };
   const fail = (value: VoiceComposerError | null) => { failure = value; };
+  async function clearConfirmedUpload(ref: AgreementUploadRef, entry: ReturnType<Outbox['getSnapshot']>['entries'][number] | undefined, g: number) {
+    if (entry?.state !== 'confirmed' || entry.persisted !== true) return;
+    // A durable message receipt proves attachment, whether this visit recorded the
+    // bytes or recovered a READY upload from an earlier visit.
+    try { await options.journal.clear(options.accountId, ref, () => alive(g)); }
+    catch { /* recovery will clear the old key on its next authoritative read */ }
+  }
 
   function stopTicker() { if (ticker !== null) { timers.clearInterval(ticker); ticker = null; } }
   function unsubscribeRecording() { for (const off of unsubscribeRecorder.splice(0)) { try { off(); } catch { /* idempotent */ } } level = null; }
@@ -371,11 +378,8 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     // The confirmed outbox receipt already proves server attachment and owns the
     // message durably. Waiting for a future focus read would fill the three-slot
     // upload journal after three successful sends in one conversation visit.
-    if (captured.state === 'confirmed' && captured.persisted === true) {
-      try { await options.journal.clear(options.accountId, item.ref, () => alive(g)); }
-      catch { /* recovery will clear the old key on its next authoritative read */ }
-      if (!alive(g)) return;
-    }
+    await clearConfirmedUpload(item.ref, captured, g);
+    if (!alive(g)) return;
     await finishDelivered(g, item.ref);
   }
   async function finishDelivered(g: number, _ref: AgreementUploadRef) {
@@ -489,9 +493,11 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
   /** Another owner can capture a recovered READY asset while its recovery row is still visible.
    * Its outbox command owns all retries from that moment. Never create a second
    * client message ID or cancel the already-captured upload. */
-  function retireRecoveredIfOutboxed(item: RecoveredRecording): boolean {
-    const reserved = options.outbox.getSnapshot().entries.some(entry => entry.command.voice?.assetId === item.assetId);
+  async function retireRecoveredIfOutboxed(item: RecoveredRecording, g: number): Promise<boolean> {
+    const reserved = options.outbox.getSnapshot().entries.find(entry => entry.command.voice?.assetId === item.assetId);
     if (!reserved) return false;
+    await clearConfirmedUpload(item.ref, reserved, g);
+    if (!alive(g)) return true;
     recovered = recovered.filter(entry => entry.ref.clientRequestId !== item.ref.clientRequestId);
     fail(null);
     return true;
@@ -501,11 +507,15 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     if (!item || !options.isCurrent() || working || checkingRecovery || !agreementNow().writable || outboxBusy()) return;
     working = true; publish();
     try {
-      if (retireRecoveredIfOutboxed(item)) return;
+      if (await retireRecoveredIfOutboxed(item, g)) return;
       await options.outbox.sendVoice({ agreementVersion: item.ref.agreementVersion, assetId: item.assetId });
       if (!alive(g)) return;
-      const stored = options.outbox.getSnapshot().entries.some(entry => entry.command.voice?.assetId === item.assetId);
-      if (stored) { recovered = recovered.filter(entry => entry.ref.clientRequestId !== ref.clientRequestId); fail(null); }
+      const stored = options.outbox.getSnapshot().entries.find(entry => entry.command.voice?.assetId === item.assetId);
+      if (stored) {
+        await clearConfirmedUpload(item.ref, stored, g);
+        if (!alive(g)) return;
+        recovered = recovered.filter(entry => entry.ref.clientRequestId !== ref.clientRequestId); fail(null);
+      }
       else fail(error('SEND_NOT_STORED'));
     } catch { if (alive(g)) fail(error('SEND_NOT_STORED')); }
     finally { working = false; if (alive(g)) publish(); }
@@ -515,7 +525,7 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     if (!item || !options.isCurrent() || working || checkingRecovery) return;
     working = true; publish();
     try {
-      if (retireRecoveredIfOutboxed(item)) return;
+      if (await retireRecoveredIfOutboxed(item, g)) return;
       const result = await options.uploads.cancel(item.ref, scope, requestAbort.signal);
       if (!alive(g)) return;
       if (!result.ok || (!result.podatak.attachedMessageId && result.podatak.state !== 'CANCELLED' && result.podatak.state !== 'FAILED')) {

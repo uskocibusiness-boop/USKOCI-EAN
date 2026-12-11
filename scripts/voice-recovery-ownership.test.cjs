@@ -15,20 +15,21 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const accountId=uuid(1), agreementId=uuid(2), assetId=uuid(3);
 const ref={agreementId,agreementVersion:1,clientRequestId:uuid(4)};
 function fixture({listed=true}={}){
-  let entries=[], sends=0,cancels=0,reads=0,lists=0;
+  let entries=[], sends=0,cancels=0,reads=0,lists=0,clears=0;
   const ready={...ref,accountId,authoritative:true,state:'READY',assetId,voice:{durationMs:1500},attachedMessageId:null};
   const composer=mod.exports.createVoiceMessageComposer({
     accountId,accountRevision:1,agreementId,isCurrent:()=>true,
     agreement:()=>({version:1,writable:true}),
     recorder:{cancel:async()=>{}}, player:{stop:async()=>{},release:async()=>{}}, files:{remove:async()=>{}},
-    arbiter:{}, journal:{load:async()=>[ref],clear:async()=>{}},
+    arbiter:{}, journal:{load:async()=>[ref],clear:async()=>{clears++;}},
     uploads:{list:async()=>{lists++;return{ok:true,podatak:listed?[ready]:[]};},
       read:async()=>{reads++;return {ok:true,podatak:ready}},
       cancel:async()=>{cancels++;return {ok:true,podatak:{state:'CANCELLED',assetId,voice:null,attachedMessageId:null}}}},
     outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async()=>{sends++;entries=[...entries,{command:{voice:{assetId}}}];}},
     newRequestId:()=>uuid(5),timers:{setInterval:()=>1,clearInterval:()=>{}}
   });
-  return {composer,markCaptured(){entries=[{command:{voice:{assetId}}}]},stats:()=>({sends,cancels,reads,lists})};
+  return {composer,markCaptured(confirmed=false){entries=[{command:{voice:{assetId}},...(confirmed?{state:'confirmed',persisted:true}:{})}]},
+    cleared:()=>clears,stats:()=>({sends,cancels,reads,lists})};
 }
 test('voice recovery uses one inventory read and exact readback for an omitted key',async()=>{
   const listed=fixture(), omitted=fixture({listed:false});
@@ -49,6 +50,7 @@ test('recovered voice cannot be sent again after the outbox captures the asset',
     await f.composer.sendRecovered(ref);
     assert.equal(f.stats().sends,0,'second message key must not be generated');
     assert.equal(f.composer.getSnapshot().recovered.length,0,'already owned asset is not offered again');
+    assert.equal(f.cleared(),0,'unconfirmed outbox capture keeps the upload key');
   }finally{await f.composer.dispose()}
 });
 test('recovered voice cannot be cancelled after the outbox captures the asset',async()=>{
@@ -59,6 +61,19 @@ test('recovered voice cannot be cancelled after the outbox captures the asset',a
     f.markCaptured();
     await f.composer.discardRecovered(ref);
     assert.equal(f.stats().cancels,0,'a pending send must not lose its uploaded recording');
+    assert.equal(f.composer.getSnapshot().recovered.length,0);
+    assert.equal(f.cleared(),0,'unconfirmed outbox capture keeps the upload key');
+  }finally{await f.composer.dispose()}
+});
+test('a recovered upload already confirmed by the outbox frees its journal key without another send or cancel',async()=>{
+  const f=fixture();
+  try{
+    await f.composer.restore();
+    f.markCaptured(true);
+    await f.composer.sendRecovered(ref);
+    assert.equal(f.stats().sends,0);
+    assert.equal(f.stats().cancels,0);
+    assert.equal(f.cleared(),1);
     assert.equal(f.composer.getSnapshot().recovered.length,0);
   }finally{await f.composer.dispose()}
 });
@@ -72,6 +87,40 @@ test('an unowned recovered recording is still sendable with one durable capture'
     assert.equal(f.stats().cancels,0);
     assert.equal(f.composer.getSnapshot().recovered.length,0);
   }finally{await f.composer.dispose()}
+});
+test('confirmed recovered sends free upload journal capacity for a new recording in the same visit',async()=>{
+  const refs=[1,2,3].map(n=>({...ref,clientRequestId:uuid(400+n)}));
+  const saved=new Map(refs.map(item=>[item.clientRequestId,item]));
+  const entries=[];let nextId=500,uploads=0,sends=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>new ArrayBuffer(64),remove:async()=>{}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[...saved.values()],save:async(_account,item)=>{
+      if(!saved.has(item.clientRequestId)&&saved.size>=3)throw Error('VOICE_JOURNAL_CAPACITY');
+      saved.set(item.clientRequestId,item);
+    },clear:async(_account,item)=>{saved.delete(item.clientRequestId);}},
+    uploads:{list:async()=>({ok:true,podatak:refs.map((item,n)=>({...item,accountId,authoritative:true,state:'READY',assetId:uuid(600+n),
+      voice:{durationMs:1500},attachedMessageId:null}))}),
+      read:async()=>{throw Error('unexpected exact read')},
+      upload:async()=>{uploads++;return {ok:true,podatak:{state:'READY',assetId:uuid(700),attachedMessageId:null}};},
+      cancel:async()=>{throw Error('unexpected cancel')}},
+    outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async voice=>{sends++;entries.push({command:{voice},state:'confirmed',persisted:true});}},
+    newRequestId:()=>uuid(nextId++),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    await composer.restore();
+    assert.equal(composer.getSnapshot().recovered.length,3);
+    for(const item of refs) await composer.sendRecovered(item);
+    assert.equal(saved.size,0,'confirmed recovered messages release their upload identities immediately');
+    await composer.start();await composer.stop();await composer.send();
+    assert.equal(composer.getSnapshot().phase,'idle');
+    assert.equal(uploads,1);assert.equal(sends,4);
+  }finally{await composer.dispose();}
 });
 test('an unowned recovered recording can still be explicitly cancelled',async()=>{
   const f=fixture();
