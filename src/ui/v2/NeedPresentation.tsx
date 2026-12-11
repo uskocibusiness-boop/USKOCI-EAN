@@ -128,7 +128,7 @@ export function NeedPresentation(props: NeedPresentationProps) {
   const primaryPress = primaryOverride ? primaryOverride.onPress
     : primary?.kind === 'REVIEW' ? props.onReview : primary?.kind === 'EDIT' ? props.onEdit
       : primary?.kind === 'AGREEMENTS' ? props.onAgreements! : props.onCandidates;
-  const remote = need?.detalji?.geografija?.mode === 'REMOTE';
+  const remote = need?.detalji?.rezimLokacije === 'REMOTE';
   const selectable = need?.brojPrijavaZaIzbor;
   const counted = need ? applicationsDetail(need) : null;
   // The stops of a route, only for a task that moves: a task done in one place has its place in the facts and on the map, and a line that
