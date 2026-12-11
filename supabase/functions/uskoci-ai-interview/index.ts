@@ -1842,11 +1842,11 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // Direct explanations and genuine confirmations retain their own response.
     const pendingMapReview = dialogue?.next === 'REVIEW' && turn.locationAction !== 'CONFIRM_DISPLAYED'
       && (effectiveGeography as any)?.mode !== 'REMOTE';
-    return { ...turn, proposals, ...(pendingMapReview ? {
-      assistantMessage: contextualLocation.phase === 'PROPOSAL' || turn.locationAction === 'CORRECT'
+    if (pendingMapReview) return { ...turn, proposals, dialogue: { ...dialogue, next: 'ACK', questionKey: '' },
+      assistantMessage: replySafe ? turn.assistantMessage : contextualLocation.phase === 'PROPOSAL' || turn.locationAction === 'CORRECT'
         ? 'Još treba da proverite predloženo mesto na mapi i potvrdite potrebne tačke.'
-        : 'Za ovu tačku još nemamo jednoznačno mesto. U kom je gradu i koji naziv ili orijentir da potražimo?'
-    } : {}) };
+        : 'Za ovu tačku još nemamo jednoznačno mesto. U kom je gradu i koji naziv ili orijentir da potražimo?' };
+    return { ...turn, proposals };
   }
   if (!facts.has('need.people_needed') && dialogue?.next === 'REVIEW') {
     facts.set('need.people_needed', 1);
@@ -1896,7 +1896,9 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // REVIEW is a structured readiness claim. A missing required fact cannot
     // be papered over by a question mark elsewhere in the model's prose.
     const key = missing.find(candidate => candidate !== 'need.title' && candidate !== 'need.category' && NEED_MISSING_WORDS[candidate]);
-    assistantMessage = key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.`
+    // When only generated presentation fields are missing, a truthful Gemini
+    // explanation or answer is more useful than a generic preparation failure.
+    if (key || !replySafe) assistantMessage = key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.`
       : 'Nisam mogao da pripremim pregled zadatka. Pokušajte ponovo.';
     dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
   } else if (dialogue?.next === 'REVIEW' && mapPending === true) {

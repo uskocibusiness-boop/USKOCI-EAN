@@ -151,7 +151,8 @@ export function guardWorkerBiographyOutput(output, decision, existingBio, otherC
   }
   if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges) {
     return { output: { ...output, safety: 'CLARIFY', patch: {},
-      assistantMessage: 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
+      assistantMessage: decision.replySafe ? output.assistantMessage
+        : 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
       authorized: false };
   }
   return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true };

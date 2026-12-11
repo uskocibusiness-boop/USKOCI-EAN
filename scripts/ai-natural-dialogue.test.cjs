@@ -709,6 +709,15 @@ test('a REVIEW hint cannot claim readiness or ask the user to name Gemini-genera
   assert.doesNotMatch(out.assistantMessage, /pregledajte detalje/);
   assert.match(out.assistantMessage, /Nisam mogao da pripremim pregled zadatka/);
   assert.equal(out.proposals.some(p=>['need.title','need.category'].includes(p.key)),false);
+  const natural = 'Opis mesta je jasan. Recite mi još šta tačno treba očistiti, pa ćemo dovršiti nacrt.';
+  const safe = run(turn(natural, [], '', 'REVIEW'), 'Kako ide dalje?', cityOnlyFacts, [], time, false, null, false, true);
+  assert.equal(safe.assistantMessage, natural, 'a safe explanation is not replaced by a generic preparation failure');
+  assert.equal(safe.dialogue.next, 'ACK', 'missing generated fields still prevent REVIEW');
+  const missingPrice = cityOnlyFacts.filter(item => item.fact_key !== 'need.price_mode');
+  const askedPrice = run(turn(natural, [], '', 'REVIEW'), 'Kako ide dalje?', missingPrice, [], time, false, null, false, true);
+  assert.equal(askedPrice.dialogue.next, 'ASK');
+  assert.equal(askedPrice.dialogue.questionKey, 'need.price_mode');
+  assert.match(askedPrice.assistantMessage, /ponude|cenu/i, 'a required user choice still gets a concrete question');
 });
 
 test('ordinary Gemini answers and questions remain intact without lexical review or question-mark repairs',()=>{
@@ -1044,6 +1053,28 @@ test('AI-7: the server state of the map and the review reaches the model and dec
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.claimPlace({confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false}))), {confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false});
   for (const bad of [null, {confirmedSlots: ['start']}, {confirmedSlots: 'start', reviewPrepared: true}, {confirmedSlots: ['lat'], reviewPrepared: true},
     {confirmedSlots: [], reviewPrepared: 'yes'}, {confirmedSlots: [], reviewPrepared: true, extra: 1}]) assert.equal(sandbox.claimPlace(bad), null, JSON.stringify(bad));
+});
+
+test('a contextual map turn keeps a truthful Gemini reply while refusing premature REVIEW', () => {
+  const geography = {mode:'STATIONARY',start:{city:'Beograd',area:'Zemun',label:'Zemun'}};
+  const facts = active([['need.title','Prenos kutija'],['need.category','Nošenje'],
+    ['need.description','Prenos kutija iz stana'],['need.people_needed',1],['need.price_mode','OFFERS'],
+    ['need.schedule_kind','FLEXIBLE'],['need.task_country_code','RS'],['need.task_geography',geography]]);
+  const placeState = {confirmedSlots:[],reviewPrepared:false};
+  const natural = 'Razumem. Pogledajte tačku na mapi i potvrdite je kada bude tačna.';
+  const proposed = {...turn(natural,[],'','REVIEW'),locationAction:'CONTINUE'};
+  const safe = sandbox.run(proposed,'To je ta lokacija?',[],facts,time,{phase:'PROPOSAL'},placeState,false,true);
+  assert.equal(safe.assistantMessage,natural);
+  assert.equal(safe.dialogue.next,'ACK');
+  assert.equal(safe.locationAction,'CONTINUE');
+  const unverified = sandbox.run(proposed,'To je ta lokacija?',[],facts,time,{phase:'PROPOSAL'},placeState,false,false);
+  assert.match(unverified.assistantMessage,/mapi/);
+  assert.notEqual(unverified.assistantMessage,natural);
+  assert.equal(unverified.dialogue.next,'ACK');
+  const confirmed = sandbox.run({...proposed,locationAction:'CONFIRM_DISPLAYED'},'Da',[],facts,time,
+    {phase:'PROPOSAL'},placeState,false,true);
+  assert.equal(confirmed.assistantMessage,natural);
+  assert.equal(confirmed.dialogue.next,'REVIEW');
 });
 
 test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked reply is not replaced by "still checking the work"', () => {

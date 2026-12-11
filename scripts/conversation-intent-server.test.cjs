@@ -597,6 +597,31 @@ test('Worker biography intent admits semantic consent while preserving descripti
   assert.equal(hold.authorized,false);assert.equal(hold.output.safety,'BLOCK');
 });
 
+test('invalid biography-only writes keep safe Gemini prose but never claim a blocked edit',async()=>{
+  const h=await helper, current='Predložite mi opis.';
+  const proposal='Predlažem: „Radim lekturu i korekturu.“ Da li Vam ovaj opis odgovara?';
+  const output={safety:'ALLOW',assistantMessage:proposal,patch:{bio:'Radim lekturu i korekturu.',displayName:'Ana'}};
+  const safe=h.takeConversationIntent({conversationIntent:{kind:'WORKER_BIO'},claimsUnperformedAction:false},current);
+  const guarded=h.guardWorkerBiographyOutput(output,safe,'Stari opis.');
+  const final=h.applyWorkerServiceChanges(guarded.output,[],{skills:['Lektura']},current,safe);
+  assert.equal(guarded.authorized,false);
+  assert.equal(final.valid,true);
+  assert.equal(final.output.safety,'CLARIFY');
+  assert.deepEqual(final.output.patch,{},'the mixed biography/name write is still rejected');
+  assert.equal(final.output.assistantMessage,proposal,'the unsaved proposal remains a truthful question');
+  assert.doesNotMatch(final.output.assistantMessage,/promenjen|sačuvan|upisan/i);
+  for(const marker of [true,undefined]){
+    const claimed={...output,assistantMessage:'Sačuvao sam novi opis i ime.'};
+    const decision=h.takeConversationIntent({conversationIntent:{kind:'WORKER_BIO'},
+      ...(marker===undefined?{}:{claimsUnperformedAction:marker})},current);
+    const rejected=h.guardWorkerBiographyOutput(claimed,decision,'Stari opis.');
+    assert.equal(rejected.output.safety,'CLARIFY');
+    assert.deepEqual(rejected.output.patch,{});
+    assert.match(rejected.output.assistantMessage,/Opis nije promenjen/);
+    assert.doesNotMatch(rejected.output.assistantMessage,/Sačuvao sam/);
+  }
+});
+
 test('a new model biography proposal is displayed but not written before approval',async()=>{
   const h=await helper;
   const text='Predložite opis.';
