@@ -58,6 +58,12 @@ LAB preflight/postflight passed; no old urgency, charging, or payment switches
 were copied. Cron remains inactive and push Edge remains a 410 stub. The row
 alone is not dispatch qualification.
 
+Run the read-only `hosted_lab_native_readback_20261211.sql` after these
+reference seeds and each subsequent LAB DDL block. It checks the LAB marker,
+empty Auth/Storage, inactive Cron, polygon fingerprint, V2 reachability and
+the minimal reference rows. `checkpoint_pass=true` means only those listed
+invariants passed; it is not an end-to-end product qualification.
+
 Use `python scripts/lab/read_only_export_query.py` to emit the catalog-only
 export query without installing a temporary function. Keep captured chunks and
 assembled `schema_export.json` outside Git. `assemble_schema_export.py` rebuilds
