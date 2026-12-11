@@ -69,8 +69,18 @@ export function useGroupReading(input: Input) {
   };
   useEffect(() => {
     alive.current = true;
+    let wasForeground = foreground();
     const listener = AppState.addEventListener('change', value => {
-      if (value !== 'active') { cancel(); cancelAck(); visibilityEpoch.current++; }
+      const nextForeground = value === 'active';
+      if (nextForeground === wasForeground) return;
+      wasForeground = nextForeground;
+      if (!nextForeground) {
+        cancel(); cancelAck(); visibilityEpoch.current++; setEpoch(visibilityEpoch.current);
+      } else {
+        // The same measured page/viewport is still on screen. Start a full new
+        // dwell even when FlatList has no scroll or viewability change to report.
+        dwell();
+      }
     });
     return () => { alive.current = false; cancel(); cancelAck(); visibilityEpoch.current++; listener.remove(); };
   }, []); // the mounted presentation is the account/group/generation scope
