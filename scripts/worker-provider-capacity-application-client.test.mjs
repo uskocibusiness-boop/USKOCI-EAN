@@ -14,7 +14,7 @@ test('application declaration is exact and is preserved by durable journal and r
 test('composer asks only for missing authoritative declaration, no selection by default',()=>{
  const route=read('src/app/(app)/prilike/[id]/prijava.tsx'),ui=read('src/ui/v2/ApplicationComposerPresentation.tsx');
  assert.match(route,/askProviderCapacity=\{data.capacity\?\.capacity === 'UNKNOWN'\}/);
- assert.match(route,/reconcileApplicationCapacityDraft\(session.draft, capacity, need.revizija\)/);
+ assert.match(route,/reconcileApplicationCapacityDraft\(lease.current.draft, capacity, need.revizija\)/);
  assert.match(route,/draft.capacityDeclarationRevision === 0/);
  assert.match(ui,/askProviderCapacity && !draft.providerCapacity/);
 });
