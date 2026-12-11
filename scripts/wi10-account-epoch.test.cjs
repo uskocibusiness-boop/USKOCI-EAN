@@ -33,6 +33,26 @@ test('account change is announced synchronously: A -> B -> A and sign-out each f
  assert.deepEqual(seen,['A','B','A',null]);
  off();auth.listener('SIGNED_IN',session('C'));assert.equal(seen.length,4,'unsubscribe stops delivery');
 });
+test('duplicate startup and foreground Auth snapshots do not restart session-owned readers',async()=>{
+ const restore=deferred();const {s,auth}=store({restore});s.inicijalizujSesiju();
+ const stored=session('A');
+ restore.resolve({data:{session:stored},error:null});await flush();
+ const epoch=s.sesijaSada().sessionEpoch;
+ auth.listener('INITIAL_SESSION',{...stored,user:{...stored.user}});
+ auth.listener('SIGNED_IN',{...stored,user:{...stored.user}});
+ assert.equal(s.sesijaSada().sessionEpoch,epoch);
+ auth.listener('TOKEN_REFRESHED',{...stored,access_token:'rotated'});
+ assert.equal(s.sesijaSada().sessionEpoch,epoch+1,'new credentials are a new session incarnation');
+ auth.listener('USER_UPDATED',{...stored,access_token:'rotated'});
+ assert.equal(s.sesijaSada().sessionEpoch,epoch+2,'profile changes still publish');
+});
+test('a duplicate empty initial event after splash timeout does not discard a late stored session',async()=>{
+ const restore=deferred();const {s,auth,timers}=store({restore});s.inicijalizujSesiju();
+ timers.find(t=>t.ms===8000).fn();
+ auth.listener('INITIAL_SESSION',null);
+ restore.resolve({data:{session:session('A')},error:null});await flush();
+ assert.equal(s.sesijaSada().user?.id,'A');
+});
 test('F-314: a stored session that answers after the 8 s bound is accepted, not lost',async()=>{
  const restore=deferred();const {s,timers}=store({restore});s.inicijalizujSesiju();
  const bound=timers.find(t=>t.ms===8000);assert.ok(bound);bound.fn();

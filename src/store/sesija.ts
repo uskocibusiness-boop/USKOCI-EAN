@@ -66,7 +66,7 @@ export function inicijalizujSesiju() {
   // Auth events take precedence over the startup read. Keep the callback
   // synchronous; storage work must not hold up Supabase's event dispatch.
   supabase.auth.onAuthStateChange((event, session) => {
-    acceptSession(session, event === 'SIGNED_OUT');
+    acceptSession(session, event === 'SIGNED_OUT', event === 'USER_UPDATED');
     if (event === 'SIGNED_OUT') explainSignOut(supabase.auth);
   });
 
@@ -140,7 +140,17 @@ export function potvrdiRazlogOdjave(revision: number) {
   obavesti();
 }
 
-function acceptSession(session: Session | null, signedOut = false) {
+function acceptSession(session: Session | null, signedOut = false, userUpdated = false) {
+  const previous = trenutna.session;
+  // The startup getSession read and INITIAL_SESSION may report the same stored session. Supabase can also repeat
+  // SIGNED_IN when an already signed-in app returns to the foreground. Neither is a new session incarnation:
+  // publishing it would restart every sessionEpoch-owned reader and subscription for no change in credentials.
+  // USER_UPDATED always publishes, since profile metadata can change without rotating the token.
+  if (trenutna.isLoaded && !signedOut && !userUpdated &&
+    ((!previous && !session) || (previous && session &&
+      previous.user.id === session.user.id && previous.access_token === session.access_token &&
+      previous.refresh_token === session.refresh_token && previous.expires_at === session.expires_at &&
+      previous.user.updated_at === session.user.updated_at))) return;
   const previousUserId = trenutna.user?.id;
   const identityChanged = previousUserId !== session?.user.id;
   const changedAccount = !!previousUserId && previousUserId !== session?.user.id;
@@ -212,4 +222,3 @@ export function useSesija(): SesijaStanje {
     sesijaSada,
   );
 }
-
