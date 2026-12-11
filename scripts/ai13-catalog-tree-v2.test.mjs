@@ -35,9 +35,8 @@ test('AI-13.2 new child remains a structural proposal; no forced synonym lookup 
   'repeating the selected parent cannot reach the first-plan SQL writer');
  assert.throws(()=>check({...proposal,path:[{...path[0],aliases:['sinonim']}]}),/PATH_NODE_INVALID/);
 });
-test('AI-13.2 no catch-all, duplicate sibling, orphan, second root, disconnected cycle or mode on grouping node',()=>{
+test('AI-13.2 no duplicate sibling, orphan, second root, disconnected cycle or mode on grouping node',()=>{
  const bad=[
-  [...nodes,n(8,1,'GROUP','Ostalo')],
   [...nodes,n(8,3,'SERVICE','KREČENJE ZIDOVA',['ON_SITE'])],
   [...nodes,n(8,99,'SERVICE','Nova usluga',['ON_SITE'])],
   [...nodes,n(8,null,'ROOT','Drugi koren')],
@@ -143,16 +142,17 @@ test('AI-13.8 complete current seed prompt contains all typed nodes without alia
 });
 
 
-test('AI-13.11 exact typed UUID and database-sized labels; Serbian catch-all rejected in both scripts',()=>{
+test('AI-13.11 exact typed UUID and database-sized labels without control characters or surrounding whitespace',()=>{
  for(const bad of [
   {...snapshot(),rootId:[id(1)]},
   snapshot(nodes.map(x=>x.id===id(3)?{...x,id:[id(3)]}:x)),
   snapshot(nodes.map(x=>x.id===id(4)?{...x,parentId:[id(3)]}:x)),
-  ...['AB','x'.repeat(121),'Остало','Ostalo','Naziv\u0085test',' Naziv'].map(label=>snapshot([...nodes,n(8,2,'SERVICE',label,['ON_SITE'])]))
+  ...['AB','x'.repeat(121),'Naziv\u0085test',' Naziv'].map(label=>snapshot([...nodes,n(8,2,'SERVICE',label,['ON_SITE'])]))
  ])assert.throws(()=>validateCatalogTreeV2(bad));
  const tree=validateCatalogTreeV2(snapshot());
  assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:[id(3)]}),/PROPOSAL_INVALID/);
- assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'CREATE_CHILD',mode:'ON_SITE',parentId:id(2),path:[{kind:'SERVICE',label:'Остало',modes:['ON_SITE']}]}),/PATH_NODE_INVALID/);
+ for(const label of ['AB','x'.repeat(121),'Naziv\u0085test',' Naziv'])
+  assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'CREATE_CHILD',mode:'ON_SITE',parentId:id(2),path:[{kind:'SERVICE',label,modes:['ON_SITE']}]}),/PATH_NODE_INVALID/);
 });
 test('AI-13.11 two display names cannot silently create duplicate canonical worker service identities',async()=>{
  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');

@@ -12,7 +12,7 @@ BEGIN
  FOR item IN SELECT * FROM (VALUES
   ('private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)','7e8342ceb347cd2c8cdf306c604c4f1a'),
   ('public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)','6219f1a3be192e34507e20ee8a5983a7'),
-  ('private.taxonomy_risk_triage_v1(text)','01107566bd8357c21262fdac4077cbf1'),
+  ('private.taxonomy_risk_triage_v1(text)','93a9cc569b82380081a44ab1a21ef55e'),
   ('private.taxonomy_preview_v1(text)','621eecb4c5c3493212aa5eb6a347d7a6'),
   ('private.taxonomy_register_low_risk_v1(text,text,boolean)','e923f45d281d6f73b7b245997213679c'),
   ('private.taxonomy_resolve_turn_catalog_v1(uuid,text,jsonb,text)','d814157d31f569f59b8f15026e89a958'),

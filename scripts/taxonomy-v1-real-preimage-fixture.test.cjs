@@ -39,6 +39,7 @@ const r10Current = read('scripts/sql/r10_current_taxonomy_retirement_digest.fixt
 const r10Wi62 = read('scripts/sql/r10_wi62_taxonomy_retirement_digest.fixture.sql');
 const md5 = source => crypto.createHash('md5').update(source).digest('hex');
 const signatures = [
+  'private.taxonomy_catalog_snapshot_v2()',
   'private.taxonomy_risk_triage_v1(text)',
   'private.taxonomy_preview_v1(text)',
   'private.taxonomy_register_low_risk_v1(text,text,boolean)',
@@ -87,9 +88,10 @@ const capabilityTierRollbackDdl = withoutFenceOrTransaction(capabilityTierRollba
 const retirementFullDdl = withoutFenceOrTransaction(retirement);
 const taxonomyRollbackDdl = withoutFenceOrTransaction(taxonomyRollback);
 const postMd5 = new Map([
-  ['private.taxonomy_risk_triage_v1(text)', '01107566bd8357c21262fdac4077cbf1'],
-  ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', 'ba6a0019687e27a61df18d8e721bdc57'],
-  ['private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)', '52392bf1e793f9889c848550df8eb7ca'],
+  ['private.taxonomy_catalog_snapshot_v2()', '2da320be09d2d64d6cace898db035967'],
+  ['private.taxonomy_risk_triage_v1(text)', '93a9cc569b82380081a44ab1a21ef55e'],
+  ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', '76e8832454961f2a4a39e1a0406e3e64'],
+  ['private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)', 'fd9029bece1512847edf08c1a2c359a8'],
   ['private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)', '7c1e67c8f2411914d2881fcd523f1f01'],
   ['public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)', '9bb570b0ae665cea68632eccd6d0c516'],
 ]);
@@ -220,8 +222,8 @@ async function state(db, expectedRows = rows) {
 }
 
 async function installWorker(db) {
-  await db.exec(`CREATE TABLE private.work_taxonomy_categories(state text,node_kind text);
-    INSERT INTO private.work_taxonomy_categories VALUES('ESTABLISHED','ROOT');`);
+  await db.exec(`CREATE TABLE private.work_taxonomy_categories(state text,node_kind text,label text);
+    INSERT INTO private.work_taxonomy_categories VALUES('ESTABLISHED','ROOT','USKOČI');`);
   for (const row of workerRows) {
     await db.exec(`${row.definition};`);
     await restoreAcl(db, row);
@@ -390,7 +392,7 @@ async function linkedErasureDigest(db, catalog, postStructure) {
 }
 
 test('real captured taxonomy preimages and privileges survive local retirement rollback and replay', async () => {
-  assert.equal(rows.length, 19);
+  assert.equal(rows.length, 20);
   assert.equal(retired.length, 15);
   assert.deepEqual(new Set(retired).size, 15);
   const db = await fixture();
@@ -414,7 +416,7 @@ test('real captured taxonomy preimages and privileges survive local retirement r
       await db.exec('BEGIN;');
       await db.exec(semanticDdl);
       const semanticState = await state(db);
-      for (const signature of [...postMd5.keys()].slice(0, 3))
+      for (const signature of [...postMd5.keys()].slice(0, 4))
         assert.equal(semanticState.find(([name]) => name === signature)[1].body_md5, postMd5.get(signature), signature);
       await db.exec(retirementDdl);
       await db.exec('COMMIT;');
@@ -667,6 +669,10 @@ test('taxonomy, Worker, WI62, R10 and orphan retirements replay atomically', asy
       await db.exec('ALTER FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) SECURITY DEFINER;');
       await assert.rejects(db.exec(taxonomyRollbackDdl), /TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH/);
       await db.exec('ROLLBACK TO SAVEPOINT taxonomy_drift;');
+      await db.exec('SAVEPOINT taxonomy_data;');
+      await db.exec("INSERT INTO private.work_taxonomy_categories VALUES('ESTABLISHED','SERVICE','Ostalo');");
+      await assert.rejects(db.exec(taxonomyRollbackDdl), /TAXONOMY_V1_ROLLBACK_CATALOG_DATA_INCOMPATIBLE/);
+      await db.exec('ROLLBACK TO SAVEPOINT taxonomy_data;');
       await db.exec(taxonomyRollbackDdl);
       await db.exec('COMMIT;');
       await assertClosedGates(db);

@@ -40,18 +40,26 @@ const rootId = id(1), fingerprint = 'a'.repeat(64);
 test('source-only fence and exact current SQL preimages guard the coordinated package', async () => {
   const db = new PGlite();
   try {
-    await db.exec('CREATE SCHEMA private');
+    await db.exec('CREATE SCHEMA private; CREATE ROLE service_role;');
     for (const name of [
       'private.taxonomy_risk_triage_v1',
       'private.taxonomy_validate_capture_v2',
       'private.taxonomy_apply_reviewed_capture_v2',
+      'private.taxonomy_catalog_snapshot_v2',
     ]) await db.exec(currentFunction(name));
+    await db.exec(`REVOKE ALL ON FUNCTION private.taxonomy_catalog_snapshot_v2() FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION private.taxonomy_catalog_snapshot_v2() TO postgres, service_role;`);
     await assert.rejects(db.exec(candidate), /TAXONOMY_TRIAGE_SOURCE_ONLY_INTEGRATED_V2_REQUIRED/);
     const packageWithoutFence = candidate.replace(
       /DO \$source_only\$ BEGIN RAISE EXCEPTION '[^']+'; END \$source_only\$;/,
       '',
     );
     assert.notEqual(packageWithoutFence, candidate, 'test removed the source-only fence');
+    await db.exec('BEGIN; GRANT EXECUTE ON FUNCTION private.taxonomy_catalog_snapshot_v2() TO PUBLIC;');
+    await assert.rejects(db.exec(packageWithoutFence), /V2_CATALOG_SNAPSHOT_PREIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK;');
+    assert.match((await db.query("SELECT pg_get_functiondef('private.taxonomy_risk_triage_v1(text)'::regprocedure) body")).rows[0].body,
+      /ostalo\|drugo\|razno\|sve\|svasta/, 'preflight drift leaves all earlier definitions unchanged');
     await db.exec(packageWithoutFence);
     const bodies = await db.query(`SELECT
       pg_get_functiondef('private.taxonomy_risk_triage_v1(text)'::regprocedure) triage,

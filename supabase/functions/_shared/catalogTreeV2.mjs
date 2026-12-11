@@ -10,7 +10,8 @@ const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>record(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const key=label=>label.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr-Latn');
 function labelOk(label){
- return typeof label==='string'&&label===label.trim()&&Array.from(label).length>=3&&Array.from(label).length<=120&&!/\p{Cc}/u.test(label)&&!['ostalo','остало'].includes(key(label));
+ // Meaning and ambiguity belong to Gemini; admission checks technical shape.
+ return typeof label==='string'&&label===label.trim()&&Array.from(label).length>=3&&Array.from(label).length<=120&&!/\p{Cc}/u.test(label);
 }
 function validKindModes(kind,modes){
  return KINDS.has(kind)&&Array.isArray(modes)&&new Set(modes).size===modes.length&&modes.every(m=>MODES.has(m))

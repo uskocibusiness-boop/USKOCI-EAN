@@ -28,8 +28,17 @@ DO $preflight$ BEGIN
  IF to_regprocedure('private.taxonomy_risk_triage_v1(text)') IS NOT NULL THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_RETIRED_PRESENT: private.taxonomy_risk_triage_v1(text)'; END IF;
  IF to_regprocedure('private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)'))) IS DISTINCT FROM '7c1e67c8f2411914d2881fcd523f1f01' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)')) IS DISTINCT FROM '{postgres=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)'; END IF;
  IF to_regprocedure('public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)'))) IS DISTINCT FROM '9bb570b0ae665cea68632eccd6d0c516' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)'; END IF;
- IF to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'))) IS DISTINCT FROM 'ba6a0019687e27a61df18d8e721bdc57' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)')) IS DISTINCT FROM '{postgres=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'; END IF;
- IF to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'))) IS DISTINCT FROM '52392bf1e793f9889c848550df8eb7ca' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)')) IS DISTINCT FROM '{postgres=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'; END IF;
+ IF to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'))) IS DISTINCT FROM '76e8832454961f2a4a39e1a0406e3e64' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)')) IS DISTINCT FROM '{postgres=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'; END IF;
+ IF to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'))) IS DISTINCT FROM 'fd9029bece1512847edf08c1a2c359a8' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)')) IS DISTINCT FROM '{postgres=X/postgres}' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH: private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'; END IF;
+ IF to_regprocedure('private.taxonomy_catalog_snapshot_v2()') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_catalog_snapshot_v2()'))) IS DISTINCT FROM '2da320be09d2d64d6cace898db035967'
+  OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM 'postgres'
+  OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_SNAPSHOT_POSTIMAGE_MISMATCH'; END IF;
+ -- Restoring the old reader cannot strand names it used to reject. The final
+ -- cutover must undo/dispose of such test data before this definition rollback.
+ IF EXISTS (SELECT 1 FROM private.work_taxonomy_categories
+   WHERE state='ESTABLISHED' AND lower(label) IN ('ostalo','остало'))
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_CATALOG_DATA_INCOMPATIBLE'; END IF;
 END $preflight$;
 -- private.taxonomy_risk_triage_v1__04db07c98c7ffbd6.sql md5 a6736188c3d61a12bb47df00b969d0e1
 CREATE OR REPLACE FUNCTION private.taxonomy_risk_triage_v1(p_label text)
@@ -2074,7 +2083,62 @@ END
 $function$;
 REVOKE ALL ON FUNCTION private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid) FROM PUBLIC, anon, authenticated, service_role, postgres;
 GRANT EXECUTE ON FUNCTION private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid) TO postgres;
+-- private.taxonomy_catalog_snapshot_v2__147e30e0b4dfc2e7.sql md5 0bd7cbf5e210f90daf7ed9ab2d57c187
+CREATE OR REPLACE FUNCTION private.taxonomy_catalog_snapshot_v2()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_version bigint; v_root uuid; v_count bigint; v_reached bigint; v_nodes jsonb; v_snapshot jsonb;
+BEGIN
+ SELECT catalog_version INTO v_version FROM private.work_taxonomy_control WHERE singleton;
+ IF v_version IS NULL OR v_version NOT BETWEEN 1 AND 9007199254740991 THEN
+  RAISE EXCEPTION 'CATALOG_V2_VERSION_INVALID' USING ERRCODE='55000'; END IF;
+ SELECT count(*) INTO v_count FROM private.work_taxonomy_categories WHERE state='ESTABLISHED';
+ IF v_count NOT BETWEEN 1 AND 100000 OR EXISTS(
+  SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED'
+   AND (c.node_kind IS NULL OR c.label<>btrim(c.label) OR char_length(c.label) NOT BETWEEN 3 AND 120
+    OR c.label~'[[:cntrl:]]' OR c.label~'^[[:space:]]|[[:space:]]$' OR lower(c.label) IN ('ostalo','остало')
+    OR (c.node_kind='SERVICE') IS DISTINCT FROM EXISTS(
+     SELECT 1 FROM private.work_taxonomy_category_modes m WHERE m.category_id=c.id))) THEN
+  RAISE EXCEPTION 'CATALOG_V2_NODE_INVALID' USING ERRCODE='55000'; END IF;
+ SELECT id INTO v_root FROM private.work_taxonomy_categories
+ WHERE state='ESTABLISHED' AND node_kind='ROOT' AND parent_id IS NULL;
+ IF v_root IS NULL OR (SELECT count(*) FROM private.work_taxonomy_categories
+   WHERE state='ESTABLISHED' AND parent_id IS NULL)<>1 THEN
+  RAISE EXCEPTION 'CATALOG_V2_ROOT_INVALID' USING ERRCODE='55000'; END IF;
+ WITH RECURSIVE reachable(id) AS (
+  SELECT v_root UNION
+  SELECT c.id FROM reachable r JOIN private.work_taxonomy_categories c
+    ON c.parent_id=r.id AND c.state='ESTABLISHED'
+ ) SELECT count(*) INTO v_reached FROM reachable;
+ IF v_reached<>v_count THEN
+  RAISE EXCEPTION 'CATALOG_V2_DISCONNECTED' USING ERRCODE='55000'; END IF;
+ SELECT jsonb_agg(jsonb_build_object(
+   'id',c.id,'parentId',c.parent_id,'kind',c.node_kind,'label',c.label,
+   'modes',coalesce((SELECT jsonb_agg(m.execution_scope ORDER BY m.execution_scope COLLATE "C")
+    FROM private.work_taxonomy_category_modes m WHERE m.category_id=c.id),'[]'::jsonb)
+  ) ORDER BY c.id) INTO v_nodes
+ FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED';
+ IF octet_length(v_nodes::text)>4194304 THEN
+  RAISE EXCEPTION 'CATALOG_V2_TOO_LARGE' USING ERRCODE='54000'; END IF;
+ v_snapshot:=jsonb_build_object('version',v_version,'rootId',v_root,'nodes',v_nodes);
+ -- One deterministic, server-owned binding over the complete typed snapshot.
+ -- Stable node/mode order above; the PostgreSQL JSONB representation is the
+ -- canonical byte sequence for this contract. Consumers treat it as opaque.
+ RETURN jsonb_build_object('schema','CATALOG_TREE_V2','snapshot',v_snapshot,
+  'catalogFingerprint',encode(sha256(convert_to(v_snapshot::text,'UTF8')),'hex'));
+END
+$function$;
+REVOKE ALL ON FUNCTION private.taxonomy_catalog_snapshot_v2() FROM PUBLIC, anon, authenticated, service_role, postgres;
+GRANT EXECUTE ON FUNCTION private.taxonomy_catalog_snapshot_v2() TO postgres, service_role;
 DO $postflight$ BEGIN
+ IF to_regprocedure('private.taxonomy_catalog_snapshot_v2()') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_catalog_snapshot_v2()'))) IS DISTINCT FROM '0bd7cbf5e210f90daf7ed9ab2d57c187'
+  OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM 'postgres'
+  OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_SNAPSHOT_PREIMAGE_MISMATCH'; END IF;
+
  IF to_regprocedure('private.taxonomy_risk_triage_v1(text)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_risk_triage_v1(text)'))) IS DISTINCT FROM 'a6736188c3d61a12bb47df00b969d0e1' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_risk_triage_v1(text)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_risk_triage_v1(text)')) IS DISTINCT FROM 'postgres' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_PREIMAGE_MISMATCH: private.taxonomy_risk_triage_v1(text)'; END IF;
  IF to_regprocedure('private.taxonomy_preview_v1(text)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_preview_v1(text)'))) IS DISTINCT FROM '621eecb4c5c3493212aa5eb6a347d7a6' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_preview_v1(text)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_preview_v1(text)')) IS DISTINCT FROM 'postgres' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_PREIMAGE_MISMATCH: private.taxonomy_preview_v1(text)'; END IF;
  IF to_regprocedure('private.taxonomy_register_low_risk_v1(text,text,boolean)') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_register_low_risk_v1(text,text,boolean)'))) IS DISTINCT FROM 'e923f45d281d6f73b7b245997213679c' OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_register_low_risk_v1(text,text,boolean)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_register_low_risk_v1(text,text,boolean)')) IS DISTINCT FROM 'postgres' THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_PREIMAGE_MISMATCH: private.taxonomy_register_low_risk_v1(text,text,boolean)'; END IF;
