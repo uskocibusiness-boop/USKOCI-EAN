@@ -36,6 +36,26 @@ test('P6 multi-page restore enriches only the final visible window', async () =>
   c.retire();
 });
 
+test('paging past the enriched window reads new PAGE rows without rereading the unchanged overlay', async () => {
+  const server = syntheticServer(1000), rpc = rpcFor(server.answer), h = clients(rpc.client), c = h.coordinator();
+  try {
+    await c.open(h.view({ where: 'remote' })); await tick();
+    await c.nextPage(); await tick();
+    assert.equal(c.snapshot().screen.items.length, 100);
+    assert.equal(h.overlayCalls.filter(call => call.mode === 'relations').length, 2);
+    await c.nextPage(); await tick();
+    assert.equal(c.snapshot().screen.items.length, 150);
+    assert.equal(rpc.calls.filter(call => call.request.mode === 'PAGE').length, 3);
+    assert.equal(h.overlayCalls.filter(call => call.mode === 'relations').length, 2,
+      'rows 101-150 are outside the current 100-row overlay window');
+    assert.equal(h.overlayCalls.filter(call => call.mode === 'profiles').length, 2);
+    assert.equal(c.showRows(110, 115), true);
+    await tick();
+    assert.equal(h.overlayCalls.filter(call => call.mode === 'relations').length, 3,
+      'scrolling into those rows still enriches their window');
+  } finally { c.retire(); }
+});
+
 test('P6 rapid filter change fences a late previous PAGE and sends no remote MAP', async () => {
   const pending = deferred(), server = syntheticServer(1000);
   let delayed = false;

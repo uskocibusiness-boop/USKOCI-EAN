@@ -1,4 +1,4 @@
-import { createDiscoveryV1OverlayOwner, DISCOVERY_V1_OVERLAY_LIMIT, type DiscoveryV1OverlayLoaders } from './discoveryV1OverlayOwner';
+import { createDiscoveryV1OverlayOwner, discoveryV1OverlaySliceKey, DISCOVERY_V1_OVERLAY_LIMIT, type DiscoveryV1OverlayLoaders } from './discoveryV1OverlayOwner';
 import { discoveryV1ViewPlan, type DiscoveryV1MapMarker } from './discoveryV1MarketplaceAdapter';
 import { createDiscoveryV1ScreenSession, type DiscoveryV1ScreenSnapshot } from './discoveryV1ScreenSession';
 import { createDiscoveryV1SearchOwner } from './discoveryV1SearchOwner';
@@ -344,7 +344,12 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
       if(!current(g)||result.kind==='stale')return {kind:'stale' as const,snapshot:snapshot()};
       if(result.kind==='applied'){
         if(routeView)routeView={...routeView,pages:(routeView.pages??1)+1};
-        refreshOverlayInBackground(g);
+        const all=screen.snapshot().wireItems,start=windowStart(all.length),window=all.slice(start,start+DISCOVERY_V1_OVERLAY_LIMIT);
+        const existing=overlay.snapshot();
+        // PAGE can append rows beyond the current overlay window. Its existing relations and profiles
+        // are still for exactly the same row revisions; a scroll into the new rows moves the window.
+        if(existing.sliceKey!==discoveryV1OverlaySliceKey(window)||existing.errors.relations||existing.errors.profiles)
+          refreshOverlayInBackground(g);
         refreshSelectedExactInBackground(g,chosen);
       }
       return {kind:result.kind,snapshot:snapshot()};
