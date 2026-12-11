@@ -46,9 +46,10 @@ test('token refresh retains the account channel; a new account incarnation, back
 test('focused Inbox keeps its read and subscription through token rotation, then retires on account change',async()=>{
  const session={user:{id:A},accountRevision:1,sessionEpoch:1};
  const calls={start:0,stop:0,subscribe:0,unsubscribe:0};
+ const listeners=new Set();
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(fn,[fn])},
-  'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
+  'react-native':{AppState:{currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return{remove:()=>listeners.delete(fn)};}}},
   'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
   'src/data/inboxModel.ts':{createInboxModel:()=>{
    const state={page:null,loading:false,paging:false,acting:null,error:null,unavailable:false};
@@ -65,12 +66,17 @@ test('focused Inbox keeps its read and subscription through token rotation, then
  function Host(){useInbox(null);return null;}
  const rendered=await mount(Host,{});
  assert.deepEqual(calls,{start:1,stop:0,subscribe:1,unsubscribe:0});
+ await RTR.act(async()=>{for(const fn of listeners)fn('active');for(const fn of listeners)fn('active');});
+ assert.deepEqual(calls,{start:1,stop:0,subscribe:1,unsubscribe:0},'duplicate active signals retain the owned read and listener');
+ await RTR.act(async()=>{for(const fn of listeners)fn('background');});
+ await RTR.act(async()=>{for(const fn of listeners)fn('active');});
+ assert.deepEqual(calls,{start:2,stop:1,subscribe:2,unsubscribe:1},'a real foreground return refreshes once');
  session.sessionEpoch++;
  await RTR.act(async()=>rendered.update(React.createElement(Host)));
- assert.deepEqual(calls,{start:1,stop:0,subscribe:1,unsubscribe:0},'a refreshed token does not clear or reread the list');
+ assert.deepEqual(calls,{start:2,stop:1,subscribe:2,unsubscribe:1},'a refreshed token does not clear or reread the list');
  session.accountRevision++;
  await RTR.act(async()=>rendered.update(React.createElement(Host)));
- assert.deepEqual(calls,{start:2,stop:1,subscribe:2,unsubscribe:1},'new account incarnation replaces the old lease');
+ assert.deepEqual(calls,{start:3,stop:2,subscribe:3,unsubscribe:2},'new account incarnation replaces the old lease');
  await unmount(rendered);
 });
 

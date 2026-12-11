@@ -31,10 +31,14 @@ export function usePagedList<Scope, Pager extends PagerLike<Scope>>(create: (isC
   useFocusEffect(useCallback(() => {
     const begin = () => { if (focus === 'start') pager.start(); else pager.activate(); };
     // Never start a known-background read; every pause retires its epoch.
-    if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') begin();
+    let foreground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    if (foreground) begin();
     const subscription = AppState.addEventListener('change', value => {
       // Leaving the app is not leaving the screen: the recents switcher photographs what is on it, so that one forgets.
-      if (value === 'active') begin();
+      const nextForeground = value === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (foreground) begin();
       else pager.forget();
     });
     return () => { subscription.remove(); pager.stop(); };

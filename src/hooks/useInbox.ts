@@ -45,9 +45,13 @@ export function useInbox(role: InboxRole | null) {
       listening = subscribeInboxSignal({ accountId, accountRevision, isCurrent: model.canNavigate, onHint: () => coordinator.hint() });
     };
     const open = () => { model.start(); listen(); };
-    if (!AppState.currentState || AppState.currentState==='active') open();
+    let foreground = !AppState.currentState || AppState.currentState==='active';
+    if (foreground) open();
     const sub = AppState.addEventListener('change', value => {
-      if (value==='active') open(); else { quiet(); model.stop(); }
+      const nextForeground = value === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (foreground) open(); else { quiet(); model.stop(); }
     });
     return () => {sub.remove(); quiet(); model.stop();};
   },[model,accountId,accountRevision]));
