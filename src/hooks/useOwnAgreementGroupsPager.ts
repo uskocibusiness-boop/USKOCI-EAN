@@ -10,19 +10,21 @@ import { usePagedList } from './usePagedList';
 export function useOwnAgreementGroupsPager(readPage: (request: OwnAgreementPageRequest) => Promise<OwnAgreementPage>, view: OwnAgreementView) {
   const scope = ownAgreementScope(view);
   const [requestedScope, setRequestedScope] = useState(scope);
+  const before = ownAgreementViewFromScope(requestedScope);
+  const onlyQuery = before.section === view.section && before.role === view.role && before.outcome === view.outcome
+    && before.confirmationOnly === view.confirmationOnly && !!view.query;
+  // A filter switch owns its page immediately; only a search query waits for the debounce.
+  if (scope !== requestedScope && !onlyQuery) setRequestedScope(scope);
+  const activeScope = onlyQuery ? requestedScope : scope;
   useEffect(() => {
-    if (scope === requestedScope) return;
-    const before = ownAgreementViewFromScope(requestedScope);
-    const onlyQuery = before.section === view.section && before.role === view.role && before.outcome === view.outcome
-      && before.confirmationOnly === view.confirmationOnly && !!view.query;
-    if (!onlyQuery) { setRequestedScope(scope); return; }
+    if (scope === requestedScope || !onlyQuery) return;
     const timer = setTimeout(() => setRequestedScope(scope), 250);
     return () => clearTimeout(timer);
-  }, [scope, requestedScope]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope, requestedScope, onlyQuery]);
   const create = useCallback((isCurrent: () => boolean) => createPagedListPager<OwnAgreementGroup, string, OwnAgreementCursor, OwnAgreementCounts>({
     readPage: (request, signal) => readPage({ view: ownAgreementViewFromScope(request.scope), limit: request.limit, cursor: request.cursor, signal }),
     isCurrent, keyOf: item => item.key, limit: OWN_AGREEMENT_PAGE_LIMIT, countsByScope: true,
   }), [readPage]);
-  const { state, pager } = usePagedList(create, requestedScope, false, 'start');
-  return { state, pager, inView: scope === requestedScope && state.scope === scope };
+  const { state, pager } = usePagedList(create, activeScope, false, 'start');
+  return { state, pager, inView: scope === activeScope && state.scope === scope };
 }

@@ -34,39 +34,20 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const formRef = useRef(form); useSyncRef(formRef, form);
   const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const reviewBase = useRef(state.snapshot), reviewDraft = useRef<Form | null>(null), submitting = useRef(false);
-  useFocusEffect(useCallback(() => {
-    const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;
-    setState(initial); setForm(null); setReview(null); setError(null);
-    const current = () => owner.current === scope && !['background','inactive'].includes(AppState.currentState ?? '')
-      && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
-    const controller = new AgreementActionsController({ agreementId, account: { accountId, accountRevision }, current, storage: AsyncStorage });
-    engine.current = controller;
-    controller.subscribe(() => { if (current()) setState(controller.snapshot()); }); void controller.load();
-    const listener = AppState.addEventListener('change', next => {
-      if (leaving.current) return;
-      if (next !== 'active') { controller.dispose(); owner.current = null; }
-      else setEpoch(value => value + 1);
-    });
-    return () => { listener.remove(); controller.dispose(); if (owner.current === scope) owner.current = null; if (engine.current === controller) engine.current = null; };
-  }, [agreementId, accountId, accountRevision, epoch]));
-  const renderedOwner = owner.current, controller = engine.current;
-  const current = () => renderedOwner !== null && owner.current === renderedOwner && engine.current === controller
-    && !['background','inactive'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId
-    && sesijaSada().accountRevision === accountRevision;
-  const busy = state.phase === 'LOADING' || state.phase === 'SENDING', snapshot = state.snapshot;
-  const actionCurrent = () => current() && controller?.snapshot() === state;
-  const openForm = (kind: Form['kind'], reentry = false) => {
-    if (!actionCurrent() || !snapshot || busy || submitting.current || formRef.current || reviewRef.current) return;
-    if (reentry ? !state.journal || !state.canRetry || state.journal.kind !== kind
-      : state.phase !== 'READY' || !(kind === 'PROPOSE' ? snapshot.actions.canProposeChange && snapshot.terms : snapshot.actions.canCancel)) return;
-    const zone = DOGOVORENA_ZONA, terms = snapshot.terms;
+  const openFormFromState = useCallback((kind: Form['kind'], sourceState: AgreementActionsState, reentry = false) => {
+    const termsSnapshot = sourceState.snapshot;
+    if (!termsSnapshot || sourceState.phase === 'LOADING' || sourceState.phase === 'SENDING'
+      || submitting.current || formRef.current || reviewRef.current) return;
+    if (reentry ? !sourceState.journal || !sourceState.canRetry || sourceState.journal.kind !== kind
+      : sourceState.phase !== 'READY' || !(kind === 'PROPOSE' ? termsSnapshot.actions.canProposeChange && termsSnapshot.terms : termsSnapshot.actions.canCancel)) return;
+    const zone = DOGOVORENA_ZONA, terms = termsSnapshot.terms;
     const start = terms?.startsAt ? zonedParts(new Date(terms.startsAt), zone) : { date: '', time: '' };
     const end = terms?.endsAt ? zonedParts(new Date(terms.endsAt), zone) : { date: '', time: '' };
-    const next: Form = { token: {}, kind, reentry, key: reentry ? state.journal!.clientRequestId ?? '' : noviUuidZahtevId(),
+    const next: Form = { token: {}, kind, reentry, key: reentry ? sourceState.journal!.clientRequestId ?? '' : noviUuidZahtevId(),
       price: String(terms?.priceRsd ?? ''), scope: terms?.scopeNote ?? '', reason: '', zone,
       startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time,
       priceChanged: false, scopeChanged: false, startChanged: false, endChanged: false };
-    const saved = !reentry && !state.journal ? readAgreementUnsentDraft(draftScope) : null;
+    const saved = !reentry && !sourceState.journal ? readAgreementUnsentDraft(draftScope) : null;
     if (saved && saved.form.kind !== kind) clearAgreementUnsentDraft(draftScope);
     if (saved?.form.kind === kind) {
       // Keep only what the person typed. An unchanged field always displays the fresh accepted terms.
@@ -83,21 +64,46 @@ export function AgreementActionsScreen({ agreementId, start }: {
       }
     }
     formRef.current = next; setForm(next);
-    const versionChanged = !!saved && saved.form.kind === kind && saved.agreementVersion !== snapshot.agreementVersion;
-    setError(versionChanged
-      ? CHANGED_TERMS_NOTICE : null);
+    const versionChanged = !!saved && saved.form.kind === kind && saved.agreementVersion !== termsSnapshot.agreementVersion;
+    setError(versionChanged ? CHANGED_TERMS_NOTICE : null);
+  }, [draftScope]);
+  useFocusEffect(useCallback(() => {
+    const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;
+    formRef.current = null; reviewRef.current = null;
+    setState(initial); setForm(null); setReview(null); setError(null);
+    const current = () => owner.current === scope && !['background','inactive'].includes(AppState.currentState ?? '')
+      && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
+    const controller = new AgreementActionsController({ agreementId, account: { accountId, accountRevision }, current, storage: AsyncStorage });
+    engine.current = controller;
+    controller.subscribe(() => {
+      if (!current()) return;
+      const nextState = controller.snapshot();
+      setState(nextState);
+      // The controller's READY notification owns the arriving form. It is already
+      // fenced to this focus/account and avoids a second render after READY.
+      if (arrived.current || nextState.phase !== 'READY' || !nextState.snapshot || formRef.current || reviewRef.current) return;
+      const cached = readAgreementUnsentDraft(draftScope);
+      const kind = (start === 'CANCEL' ? undefined : start) ?? cached?.form.kind;
+      if (!kind) return;
+      arrived.current = true;
+      openFormFromState(kind, nextState);
+    }); void controller.load();
+    const listener = AppState.addEventListener('change', next => {
+      if (leaving.current) return;
+      if (next !== 'active') { controller.dispose(); owner.current = null; }
+      else setEpoch(value => value + 1);
+    });
+    return () => { listener.remove(); controller.dispose(); if (owner.current === scope) owner.current = null; if (engine.current === controller) engine.current = null; };
+  }, [agreementId, accountId, accountRevision, epoch, draftScope, start, openFormFromState]));
+  const renderedOwner = owner.current, controller = engine.current;
+  const current = () => renderedOwner !== null && owner.current === renderedOwner && engine.current === controller
+    && !['background','inactive'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId
+    && sesijaSada().accountRevision === accountRevision;
+  const busy = state.phase === 'LOADING' || state.phase === 'SENDING', snapshot = state.snapshot;
+  const actionCurrent = () => current() && controller?.snapshot() === state;
+  const openForm = (kind: Form['kind'], reentry = false) => {
+    if (actionCurrent()) openFormFromState(kind, state, reentry);
   };
-  // Arriving from the row (or the conversation's menu entry) "Izmenite uslove" or "Otkažite Dogovor": the form it names opens once, when the terms have been read and
-  // the command is permitted. `openForm` keeps every one of its own guards, so a command that is not allowed leaves the hub.
-  useEffect(() => {
-    if (arrived.current || state.phase !== 'READY' || !snapshot || form || review || !actionCurrent()) return;
-    const cached = readAgreementUnsentDraft(draftScope);
-    // O-35: "Otkažite Dogovor" opens the hub, where ending by agreement and the one-sided cancellation stand together.
-    const kind = (start === 'CANCEL' ? undefined : start) ?? cached?.form.kind;
-    if (!kind) return;
-    arrived.current = true;
-    openForm(kind);
-  });
   const edit = (patch: Partial<Form>) => { if (current() && !busy && form && formRef.current?.token === form.token && !reviewRef.current) setForm({ ...formRef.current, ...patch }); };
   useEffect(() => {
     if (!current()) return;

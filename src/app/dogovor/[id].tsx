@@ -127,6 +127,8 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // The visit is drawn from state (WI-40): the ref answers retained handlers, the state the render that made them.
   const [renderedChatVisit, setChatVisitShown] = useState<object>(() => ({}));
   const chatVisit = useRef<object>(renderedChatVisit), tabRef = useRef(tab);
+  useSyncRef(chatVisit, renderedChatVisit);
+  useSyncRef(tabRef, tab);
   const renewChatVisit = useCallback(() => { const visit = {}; chatVisit.current = visit; setChatVisitShown(visit); }, []);
   const setTab = useCallback((next: AgreementTab) => {
     if (next !== tabRef.current) { renewChatVisit(); tabRef.current = next; }
@@ -134,7 +136,11 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   }, [renewChatVisit]);
   // The router may retain this account/Agreement while changing its tab intent.
   // Consume that change once; later renders/focus must preserve the user's tab.
-  useEffect(() => { setTab(requestedTab); }, [requestedTab, requestedMessageId, setTab]);
+  const [seenIntent, setSeenIntent] = useState({ requestedTab, requestedMessageId });
+  if (seenIntent.requestedTab !== requestedTab || seenIntent.requestedMessageId !== requestedMessageId) {
+    setSeenIntent({ requestedTab, requestedMessageId });
+    if (tab !== requestedTab) { updateTab(requestedTab); setChatVisitShown({}); }
+  }
   // Survives the foreground freshness gate and the Pregled/Poruke switch, but not
   // a different account incarnation or Agreement (the route content is keyed above).
   // An arriving P4 target creates a fresh bounded B3 window/geometry owner. It does
@@ -339,11 +345,15 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // Owner's Dogovor concept (21.11.2026): a Dogovor lives on the screen of its task (people, steps, group, changes). Opened from
   // anywhere else (a notification, Home, the schedule, ratings), the overview hands over to that screen once it knows the task.
   const handedOver = useRef(false);
+  if (!requestedCompletion && !requestedProblem && tab === 'pregled' && dogovor) {
+    const needId = dogovor.izvor?.zadatakId, me = dogovor.ucesnici.find(party => party.viSte && party.id === accountId);
+    if (!needId || !me) { updateTab('poruke'); setChatVisitShown({}); }
+  }
   useEffect(() => {
     if (handedOver.current || requestedCompletion || requestedProblem || tab !== 'pregled' || !dogovor) return;
     const needId = dogovor.izvor?.zadatakId, me = dogovor.ucesnici.find(party => party.viSte && party.id === accountId);
     // Without its task (an old Dogovor) the conversation is what is left to open.
-    if (!needId || !me) { setTab('poruke'); return; }
+    if (!needId || !me) return;
     handedOver.current = true;
     router.replace({ pathname: '/dogovor/zadatak', params: { needId, role: me.uloga === 'uskocer' ? 'uskocer' : 'narucilac', title: dogovor.naslov, id } });
   }, [dogovor, requestedCompletion, requestedProblem, tab, accountId, id, setTab]);

@@ -348,7 +348,11 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const closeGallery = () => { covered.current = false; setGallery(null); reportDisplayed(); };
   // This render's props are what `source` will hold; the render asks them directly (WI-40: no ref read in render).
   const visibleGallery = gallery && galleryStillShows(gallery, { loading, error, outbox, photos, state, messages }) ? gallery : null;
-  useEffect(() => { if (gallery && !visibleGallery) closeGallery(); }, [gallery, visibleGallery]);
+  // A revoked photo/message must not revive if the same props arrive again later.
+  if (gallery && !visibleGallery) setGallery(null);
+  useEffect(() => {
+    if (covered.current && !visibleGallery) { covered.current = false; reportDisplayed(); }
+  }, [visibleGallery]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadHistory = (direction: 'older' | 'newer') => {
     if (!mounted.current || source.current.messages !== messages || loadingOlder || loadingNewer || loading || error) return;
     cancelFollow(); following.current = false; remember(); restoring.current = true;
