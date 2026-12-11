@@ -42,6 +42,7 @@ export function useReducedTransparency(): boolean {
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     let alive = true, revision = 0;
+    let active = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
     const ask = () => {
       revision += 1; const request = revision;
       // The safe fallback (a dim) remains when the preference cannot be read.
@@ -56,7 +57,11 @@ export function useReducedTransparency(): boolean {
     attemptSync(() => { preference = AccessibilityInfo.addEventListener?.('reduceTransparencyChanged', value => {
       if (alive) { revision += 1; setReduced(!!value); }
     }); });
-    attemptSync(() => { foreground = AppState.addEventListener?.('change', value => { if (value === 'active') ask(); }); });
+    attemptSync(() => { foreground = AppState.addEventListener?.('change', value => {
+      if (value === 'active') {
+        if (!active) { active = true; ask(); }
+      } else active = false;
+    }); });
     ask();
     return () => { alive = false; revision += 1; preference?.remove?.(); foreground?.remove?.(); };
   }, []);
