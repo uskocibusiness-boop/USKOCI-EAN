@@ -52,6 +52,12 @@ matches followed their actual polygons, while REMOTE did not use an area.
 This qualifies the district-reference data and those pure functions only; it
 does not qualify end-to-end matching or dispatch.
 
+`hosted_lab_dispatch_config_20261211.sql` adds just the current non-secret
+`match_v1_dispatch` technical row needed by the active dispatch writer. Its
+LAB preflight/postflight passed; no old urgency, charging, or payment switches
+were copied. Cron remains inactive and push Edge remains a 410 stub. The row
+alone is not dispatch qualification.
+
 Use `python scripts/lab/read_only_export_query.py` to emit the catalog-only
 export query without installing a temporary function. Keep captured chunks and
 assembled `schema_export.json` outside Git. `assemble_schema_export.py` rebuilds
