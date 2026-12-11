@@ -26,7 +26,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
-    potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prijaveZaPotrebu: async () => [] };
+    potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
+    prijaveZaPotrebu: async () => [] };
   const router = { navigate: route => navigation.push(route), replace: route => navigation.push(route),
     back: () => navigation.push('back'), canGoBack: () => false };
   const h = createHarness({
@@ -140,4 +141,17 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     assert.equal(navigation.length, 0);
     assert.ok(several.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length > 0);
   } finally { await unmount(several); }
+  // Requested capacity is not today's group membership for the worker either.
+  // The private conversation offers the authorized group channel after its context read.
+  items = [{ ...row(COMPLETE, 'CONFIRMED', 'Vlasnik'), ucesnici: [
+    party(A, 'narucilac', false, 'Vlasnik'), party(B, 'uskocer', true, 'Ja'),
+  ] }];
+  snapshot = { user: { id: B }, accountRevision: 1 };
+  navigation.length = 0;
+  const worker = await mount(Hub, { needId: TASK, role: 'uskocer', title: 'Selidba', initialPane: 'overview' });
+  try {
+    await RTR.act(async () => find(worker, 'TaskTopBar')[0].props.onSelect('messages'));
+    assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]', params: { id: COMPLETE, tab: 'poruke' } }]);
+    assert.equal(worker.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length, 0);
+  } finally { await unmount(worker); }
 });
