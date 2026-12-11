@@ -14,6 +14,9 @@ function screenHarness() {
   let resolvePage;
   let holdUpdates = false;
   let holdSelection = false;
+  let failRefresh = false;
+  let failPreview = false;
+  let previews = 0;
   const pendingUpdates = [];
   const pendingSelections = [];
   const persisted = [];
@@ -25,6 +28,8 @@ function screenHarness() {
       return holdSelection ? new Promise(resolve => pendingSelections.push(resolve)) : Promise.resolve({ kind: 'TASK', applied: true }); },
     clearPeek: () => { peek = null; selectedMarkerKey = null; },
     restore: async next => { view = next; return { kind: 'applied' }; },
+    open: async () => { if (failRefresh) throw Error('PAGE unavailable'); return { kind: 'applied' }; },
+    previewSearch: async () => { previews++; if (failPreview) throw Error('preview unavailable'); return { kind: 'applied' }; },
     updateView: next => { view = next; return holdUpdates
       ? new Promise(resolve => pendingUpdates.push(resolve)) : Promise.resolve({ kind: 'passive' }); },
     nextPage: () => resolvePage ? (loadingMore = true, new Promise(resolve => { resolvePage = resolve; })) : Promise.resolve({ kind: 'noop' }),
@@ -47,10 +52,38 @@ function screenHarness() {
   const props = { activity: {}, source: {}, scopeKey: 'account:visit', initialView, isCurrent: () => true,
     onPersistView: next => persisted.push(next), onOpen: () => {}, onProfile: () => {}, onNew: () => {}, onNotifications: () => {} };
   return { DiscoveryV1Screen, props, persisted, get bridge() { return bridgeProps; }, get renders() { return renders; },
+    get previews() { return previews; }, failRefresh(value) { failRefresh = value; }, failPreview(value) { failPreview = value; },
     holdUpdates() { holdUpdates = true; }, settleUpdate(index, kind) { pendingUpdates[index]({ kind }); },
     holdSelection() { holdSelection = true; }, settleSelection() { pendingSelections.shift()({ kind: 'TASK', applied: true }); },
     pendingPage() { resolvePage = true; }, settlePage(kind) { assert.equal(typeof resolvePage, 'function'); loadingMore = false; resolvePage({ kind }); resolvePage = null; } };
 }
+
+test('search preview cannot clear or create a main PAGE failure', async () => {
+  const h = screenHarness();
+  const tree = await mount(h.DiscoveryV1Screen, h.props);
+  const preview = async query => {
+    await RTR.act(async () => {
+      h.bridge.actions.onSearchDraft({ query }, null);
+      await new Promise(resolve => setTimeout(resolve, 320));
+    });
+  };
+  try {
+    h.failRefresh(true);
+    await RTR.act(async () => h.bridge.onRefresh());
+    assert.equal(h.bridge.error, true, 'failed main PAGE remains visible');
+    await preview('selidba');
+    assert.equal(h.previews, 1);
+    assert.equal(h.bridge.error, true, 'preview success does not repair the main PAGE');
+
+    h.failRefresh(false);
+    await RTR.act(async () => h.bridge.onRefresh());
+    assert.equal(h.bridge.error, false, 'a successful main PAGE does repair its own error');
+    h.failPreview(true);
+    await preview('ciscenje');
+    assert.equal(h.previews, 2);
+    assert.equal(h.bridge.error, false, 'preview failure does not invalidate the main PAGE');
+  } finally { await unmount(tree); }
+});
 
 test('Discovery screen publishes one passive view and skips a rejected paging request', async () => {
   const h = screenHarness();

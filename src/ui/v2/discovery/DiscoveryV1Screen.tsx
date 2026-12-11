@@ -122,7 +122,9 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }, [coordinator, live]);
   useInsertionEffect(() => { optionalCommit.set(commit); });
 
-  const execute = useCallback(async (action: () => Promise<unknown>, busy = false, publishPending = false) => {
+  // A search draft has its own PAGE/PLACES preview; its outcome cannot prove or invalidate the displayed list.
+  const execute = useCallback(async (action: () => Promise<unknown>, busy = false, publishPending = false,
+    readScope: 'list' | 'search' = 'list') => {
     if (!live()) return;
     if (busy && live()) { setLoading(true); setError(false); }
     let publishCompletion = true;
@@ -150,14 +152,15 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
         if ((kind === 'noop' || kind === 'stale') && !transientStart) { publishCompletion = false; return; }
         if (kind === 'passive' && publishedStart && !transientStart) { publishCompletion = false; return; }
         // A read that failed keeps the error state until a later read APPLIES: a passive or superseded action proves nothing.
-        if (live() && kind === 'applied') setError(false);
+        if (live() && kind === 'applied' && readScope === 'list') setError(false);
         return;
       }
       const failure = outcome.error;
       if (live()) {
         // The one refusal that is about the person and not about the read: the list is read again WITHOUT "Za mene" and the reason is said beside it.
         if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refusal.call(); return; }
-        traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure)); setError(true);
+        traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure));
+        if (readScope === 'list') setError(true);
       }
     }, () => {
       if (busy && live()) setLoading(false);
@@ -383,7 +386,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       if (generation !== searchGeneration.current || !live()) return;
-      void execute(() => coordinator.previewSearch(draft, mapArea));
+      void execute(() => coordinator.previewSearch(draft, mapArea), false, false, 'search');
     }, SEARCH_SETTLE_MS);
   }, [coordinator, execute, live]);
   const onNextSearchPlaces = useCallback(() => {
