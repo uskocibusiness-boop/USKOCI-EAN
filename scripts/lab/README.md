@@ -12,10 +12,15 @@ inputs and `pglast` to prepare small LAB-only transactions outside Git. The
 original SOURCE_ONLY candidates stay fenced. Before remote execution, verify
 the exact LAB project ref, marker, empty Auth/Storage and disabled Cron. A
 failed migration must be treated as an atomic failure and read back before
-proceeding. The V1 triage retirement currently stops at the R10 inventory
-postflight because the two closure digests still name retired RPCs; do not
-weaken that gate. LAB Edge functions remain no-network stubs and no Auth or
-paid AI calls have been exercised.
+proceeding. The V1 retirement initially stopped at the R10 inventory
+postflight because the two closure digests still named retired RPCs.
+`build_hosted_v1_r10_probe.py` now composes full pinned R10 definitions with
+the retirement in one LAB-only transaction. `build_hosted_v1_r10_rollback.py`
+restores Worker, both R10 definitions and the V1 chain in the required order.
+Native forward, rollback and replay succeeded with identical final body hashes
+and digests. This does not activate legal/retention/closure policies or qualify
+client/Edge flows. LAB Edge functions remain no-network stubs; no Auth or paid
+AI calls have been exercised.
 
 The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
 by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the

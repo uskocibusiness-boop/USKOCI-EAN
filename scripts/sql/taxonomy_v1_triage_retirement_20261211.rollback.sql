@@ -10,7 +10,14 @@ DO $preflight$ BEGIN
   OR md5(pg_get_functiondef('private.closure_source_digest_v5()'::regprocedure)) IS DISTINCT FROM '78f2a63e5594ad5feb30265d04e8a33e'
   OR md5(pg_get_functiondef('private.closure_erasure_program_digest_v5()'::regprocedure)) IS DISTINCT FROM '54105411b9d605f3e0b071ed0e0b635f'
  THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_R10_ORDER_MISMATCH'; END IF;
- IF private.data_export_policy_binding() IS NOT NULL OR private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL OR private.retention_execution_binding() IS NOT NULL OR private.retention_ai_source_ready() IS DISTINCT FROM false THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_R10_GATES_OPEN'; END IF;
+ -- The original 147-entry R10 source digest is temporarily NULL until the
+ -- four retired signatures below are restored. In that exact closed-gate
+ -- interval retention_ai_source_ready() is NULL, not TRUE.
+ IF private.data_export_policy_binding() IS NOT NULL OR private.closure_binding_v5() IS NOT NULL
+  OR private.closure_erasure_binding_v5() IS NOT NULL OR private.retention_execution_binding() IS NOT NULL
+  OR private.retention_ai_source_ready() IS TRUE
+  OR (private.retention_ai_source_ready() IS NULL AND private.closure_source_digest_v5() IS NOT NULL)
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_R10_GATES_OPEN'; END IF;
  IF to_regprocedure('public.rpc_taxonomy_worker_scoped_preview_service(text,text)') IS NOT NULL THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_RETIRED_PRESENT: public.rpc_taxonomy_worker_scoped_preview_service(text,text)'; END IF;
  IF to_regprocedure('private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[])') IS NOT NULL THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_RETIRED_PRESENT: private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[])'; END IF;
  IF to_regprocedure('public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])') IS NOT NULL THEN RAISE EXCEPTION 'TAXONOMY_V1_ROLLBACK_RETIRED_PRESENT: public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])'; END IF;
