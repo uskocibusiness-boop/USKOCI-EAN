@@ -12,7 +12,8 @@ export query without installing a temporary function. Keep captured chunks and
 assembled `schema_export.json` outside Git. `assemble_schema_export.py` rebuilds
 the input to this directory's existing loader; `assemble_catalog_capture.py`
 rebuilds the R01 bootstrap-generator input. Neither assembler connects to a
-database or includes business/Auth rows.
+database or includes business/Auth rows. `verify_snapshot.py` checks every
+untracked snapshot file against its SHA256 manifest before destructive work.
 
 The LAB overlay `hosted_lab_isolation_20261211.sql` checks for empty Auth and
 Storage, inactive Cron, and the expected push trigger. It marks the database as
