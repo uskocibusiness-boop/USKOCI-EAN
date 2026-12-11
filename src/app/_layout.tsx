@@ -97,7 +97,7 @@ export default function RootLayout() {
     if (!isLoaded || !routeResolved || !session || naOporavku) return;
     let aktivan = true;
     const isCurrent = () => aktivan && sesijaSada().sessionEpoch === sessionEpoch &&
-      sesijaSada().user?.id === session.user.id;
+      sesijaSada().accountRevision === accountRevision && sesijaSada().user?.id === session.user.id;
     void povratniCilj.consumeCompleted(session.user.id, isCurrent).then((record) => {
       if (!isCurrent()) return;
       // Where they were going wins over where the app would otherwise drop them. A person who was
@@ -127,7 +127,7 @@ export default function RootLayout() {
     return () => {
       aktivan = false;
     };
-  }, [isLoaded, routeResolved, session, sessionEpoch, returnTargetRevision, naOporavku, router]);
+  }, [isLoaded, routeResolved, session, sessionEpoch, accountRevision, returnTargetRevision, naOporavku, router]);
 
   const introSkip = reduced || !r46OrdinaryRoute(pathname, routeResolved) || naOporavku || closingShown
     || !!passwordRecoveryIntent.snapshot() || !!signupConfirmationIntent.snapshot();
