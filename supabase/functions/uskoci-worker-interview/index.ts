@@ -264,14 +264,14 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     try {fullCatalog=restorePreparedCatalog(catalog);}
     catch {research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
   } else if (singlePassActive) {
-    fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
-      (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-      research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null);
-    pendingWorkerClarificationHint = await fetchUnconsumedClarificationHint(
-      null,
-      input.conversationId,
-      context.revision
-    ).catch(() => null);
+    // Both reads are independent. Begin the hint read while the catalog is in flight,
+    // as MENI TREBA already does, so neither latency is added to the other.
+    [fullCatalog, pendingWorkerClarificationHint] = await Promise.all([
+      measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
+        (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
+        research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null),
+      fetchUnconsumedClarificationHint(null, input.conversationId, context.revision).catch(() => null),
+    ]);
   }
   let serviceModeContext: ReturnType<typeof readWorkerServiceModeContext> | null = null;
   if (singlePassActive) {
