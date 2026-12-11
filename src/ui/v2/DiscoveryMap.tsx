@@ -447,13 +447,20 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   };
   // A new TASK or PLACE choice centers its public point once, at neighbourhood scale or the person's closer zoom.
   // A saved choice on return stays put; later card measurements or bucket reads cannot replay the flight.
-  const serverChoice = useRef<string | null>(serverMap?.selectedKey ?? null);
+  const serverKey = serverMap?.selectedKey ?? null;
+  const serverChoice = useRef<string | null>(serverKey);
+  const initialServerMarker = serverMap?.selectedMarker?.key === serverKey ? serverMap.selectedMarker
+    : serverMap?.markers.find(candidate => candidate.key === serverKey) ?? null;
+  const serverChoicePoint = useRef(initialServerMarker?.point ?? null);
   useEffect(() => {
     const key = serverMap?.selectedKey ?? null;
-    const marker = serverMap?.markers.find(candidate => candidate.key === key)
-      ?? (serverMap?.selectedMarker?.key === key ? serverMap.selectedMarker : null);
-    if (key !== serverChoice.current) {
-      serverChoice.current = key; pendingServerFocus.current = null; resetSheetCamera();
+    const marker = serverMap?.selectedMarker?.key === key ? serverMap.selectedMarker
+      : serverMap?.markers.find(candidate => candidate.key === key) ?? null;
+    const pointChanged = !!key && !!marker && (marker.point.lat !== serverChoicePoint.current?.lat
+      || marker.point.lng !== serverChoicePoint.current?.lng);
+    if (key !== serverChoice.current || pointChanged) {
+      serverChoice.current = key; serverChoicePoint.current = marker?.point ?? null;
+      pendingServerFocus.current = null; resetSheetCamera();
       if (key && marker && marker.kind !== 'CLUSTER') pendingServerFocus.current = { key };
     }
     const request = pendingServerFocus.current;
@@ -470,7 +477,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       if (!previewCameraActive.current) previewReturnViewport.current = returnViewport;
       previewCameraActive.current = true;
     }
-  }, [serverMap?.selectedKey, props.coverBottom, props.focusBottom, status, frame, props.cameraLayoutReady, props.toolsBottom,
+  }, [serverMap?.selectedKey, serverMap?.selectedMarker?.point.lat, serverMap?.selectedMarker?.point.lng,
+    props.coverBottom, props.focusBottom, status, frame, props.cameraLayoutReady, props.toolsBottom,
     dataKey, props.fitTo?.key, props.centerNearby?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const returnViewport = previewReturnViewport.current ?? props.viewport;

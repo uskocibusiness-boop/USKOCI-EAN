@@ -33,7 +33,7 @@ test('a newly selected retained public marker still receives one camera focus wh
   const viewport = { center: [20, 45], zoom: 10, bounds: [19, 44, 21, 46] };
   const base = { items: [], selectedId: null, viewport, scopeKey: 'account', cameraLayoutReady: true,
     onSelect: () => {}, onViewport: () => {}, onArea: () => {}, onList: () => {} };
-  const seam = selectedKey => ({ markers: [], selectedKey, selectedMarker: marker, wholeBounds: viewport.bounds, onSelect: () => {} });
+  const seam = (selectedKey, selectedMarker = marker, markers = []) => ({ markers, selectedKey, selectedMarker, wholeBounds: viewport.bounds, onSelect: () => {} });
   let tree;
   await RTR.act(async () => { tree = RTR.create(React.createElement(DiscoveryMap, { ...base, p6Server: seam(null) })); });
   await RTR.act(async () => {
@@ -48,8 +48,14 @@ test('a newly selected retained public marker still receives one camera focus wh
 
   await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, { ...base, p6Server: seam(key) })); });
   assert.equal(moves.length, 1, 'an unchanged selection does not replay the flight');
+  const movedMarker = { ...marker, point: { lng: 19.92, lat: 45.3 } };
+  await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, { ...base, p6Server: seam(key, marker, [movedMarker]) })); });
+  assert.equal(moves.length, 1, 'a quiet MAP update cannot move the camera away from the chosen public point');
+  await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, { ...base, p6Server: seam(key, movedMarker) })); });
+  assert.equal(moves.length, 2, 'the same task touched at a changed public point receives a new camera focus');
+  assert.deepEqual(moves[1].center, [movedMarker.point.lng, movedMarker.point.lat]);
   await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, { ...base, p6Server: seam('task:different') })); });
-  assert.equal(moves.length, 1, 'a retained marker for another key never drives the camera');
+  assert.equal(moves.length, 2, 'a retained marker for another key never drives the camera');
   await RTR.act(async () => { tree.unmount(); });
 });
 
