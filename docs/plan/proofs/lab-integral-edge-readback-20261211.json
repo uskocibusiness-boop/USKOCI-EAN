@@ -1,0 +1,125 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceRef": "1be55ab11a8b6c9698ba813078cf580855d83ca3",
+  "status": "DEPLOYED_RUNTIME_FILES_BYTE_EQUAL",
+  "functions": [
+    {
+      "name": "uskoci-media",
+      "version": 13,
+      "status": "ACTIVE",
+      "verify_jwt": true,
+      "sourceRef": "1be55ab11a8b6c9698ba813078cf580855d83ca3",
+      "ezbr_sha256": "82e90f21c54d4df84f1fbcbbd6e847dc63d8dcb830f096da0fda66ff4d35bf7f",
+      "matched": [
+        "supabase/functions/_shared/groupMediaTransport.mjs",
+        "supabase/functions/_shared/mediaImageSanitizer.mjs",
+        "supabase/functions/_shared/mediaUploadAdmission.mjs",
+        "supabase/functions/_shared/supabaseKeys.mjs",
+        "supabase/functions/_shared/voiceM4a.mjs",
+        "supabase/functions/uskoci-media/index.ts"
+      ],
+      "missing": [
+        "supabase/functions/_shared/supabaseKeys.d.mts"
+      ],
+      "different": [],
+      "extra": []
+    },
+    {
+      "name": "uskoci-worker-interview",
+      "version": 13,
+      "status": "ACTIVE",
+      "verify_jwt": false,
+      "sourceRef": "1be55ab11a8b6c9698ba813078cf580855d83ca3",
+      "ezbr_sha256": "13af98d1ec579667f547dadbb6a867f948eccea4c8a9ecf706b0433c38e4e77b",
+      "matched": [
+        "src/contracts/aiAvailability.ts",
+        "src/contracts/aiProvisionalStream.ts",
+        "src/contracts/workerAreas.ts",
+        "src/contracts/workerRegions.ts",
+        "supabase/functions/_shared/aiPhaseTiming.mjs",
+        "supabase/functions/_shared/aiTestBudget.ts",
+        "supabase/functions/_shared/assistantMessageStream.ts",
+        "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+        "supabase/functions/_shared/catalogTreeV2.mjs",
+        "supabase/functions/_shared/classificationEngine.mjs",
+        "supabase/functions/_shared/completeFirstPlan.ts",
+        "supabase/functions/_shared/conversationIntent.mjs",
+        "supabase/functions/_shared/geminiContextCache.mjs",
+        "supabase/functions/_shared/geminiTaskStream.ts",
+        "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+        "supabase/functions/_shared/preparedAiInput.ts",
+        "supabase/functions/_shared/researchDeadline.ts",
+        "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+        "supabase/functions/_shared/serviceHandoff.mjs",
+        "supabase/functions/_shared/singlePassTaxonomy.mjs",
+        "supabase/functions/_shared/supabaseKeys.mjs",
+        "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+        "supabase/functions/_shared/technicalResultReply.ts",
+        "supabase/functions/_shared/workerAreaAdmission.mjs",
+        "supabase/functions/_shared/workerAreaResolver.mjs",
+        "supabase/functions/_shared/workerConversationInstruction.mjs",
+        "supabase/functions/_shared/workerConversationIntentInstruction.mjs",
+        "supabase/functions/_shared/workerLocalityBoundary.mjs",
+        "supabase/functions/_shared/workerRegions.mjs",
+        "supabase/functions/_shared/workerServiceModeContext.mjs",
+        "supabase/functions/uskoci-worker-interview/index.ts"
+      ],
+      "missing": [
+        "supabase/functions/_shared/classificationEngine.d.mts",
+        "supabase/functions/_shared/geminiContextCache.d.mts",
+        "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+        "supabase/functions/_shared/serviceHandoff.d.mts",
+        "supabase/functions/_shared/supabaseKeys.d.mts",
+        "supabase/functions/_shared/workerServiceModeContext.d.mts"
+      ],
+      "different": [],
+      "extra": []
+    }
+  ],
+  "notes": [
+    "Only runtime files count toward byte comparison. Missing files are .d.mts declarations omitted by bundler; no runtime files missing or different.",
+    "No paid provider call or user messaging performed. Anonymous probes exercise only denial."
+  ],
+  "anonymousProbes": {
+    "observedAt": "2026-12-11T21:14:26.371746+00:00",
+    "probes": [
+      {
+        "name": "uskoci-media",
+        "status": 401,
+        "body": {
+          "code": "UNAUTHORIZED_NO_AUTH_HEADER",
+          "message": "Missing authorization header"
+        }
+      },
+      {
+        "name": "uskoci-worker-interview",
+        "status": 401,
+        "body": {
+          "code": "AUTH_REQUIRED"
+        }
+      }
+    ]
+  },
+  "deploymentResults": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"id\":\"0a01aa46-2059-46e3-9626-e0fe4dc6e2d6\",\"slug\":\"uskoci-media\",\"name\":\"uskoci-media\",\"status\":\"ACTIVE\",\"version\":13,\"created_at\":1794270016668,\"updated_at\":1797023487388,\"verify_jwt\":true,\"import_map\":false,\"entrypoint_path\":\"file:///tmp/user_fn_fvyqqudqvizjrxaflhex_0a01aa46-2059-46e3-9626-e0fe4dc6e2d6_13/source/supabase/functions/uskoci-media/index.ts\",\"ezbr_sha256\":\"82e90f21c54d4df84f1fbcbbd6e847dc63d8dcb830f096da0fda66ff4d35bf7f\"}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"id\":\"d96f84dd-a4be-4a8d-8392-19ce5c86a698\",\"slug\":\"uskoci-worker-interview\",\"name\":\"uskoci-worker-interview\",\"status\":\"ACTIVE\",\"version\":13,\"created_at\":1794269985691,\"updated_at\":1797023490868,\"verify_jwt\":false,\"import_map\":false,\"entrypoint_path\":\"file:///tmp/user_fn_fvyqqudqvizjrxaflhex_d96f84dd-a4be-4a8d-8392-19ce5c86a698_13/source/supabase/functions/uskoci-worker-interview/index.ts\",\"ezbr_sha256\":\"13af98d1ec579667f547dadbb6a867f948eccea4c8a9ecf706b0433c38e4e77b\"}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: preimage is the exact DEV body and shows the defect: a confirmed-deleted unverified artifact blocks forever
+ok 1 - preimage is the exact DEV body and shows the defect: a confirmed-deleted unverified artifact blocks forever
+  ---
+  duration_ms: 4583.036637
+  type: 'test'
+  ...
+# Subtest: candidate: only a deleted, lease-expired, not-in-cleanup unverified artifact is settled
+ok 2 - candidate: only a deleted, lease-expired, not-in-cleanup unverified artifact is settled
+  ---
+  duration_ms: 9950.262677
+  type: 'test'
+  ...
+# Subtest: other blockers are unchanged (negative: an active hold still blocks with the same code)
+ok 3 - other blockers are unchanged (negative: an active hold still blocks with the same code)
+  ---
+  duration_ms: 1779.36308
+  type: 'test'
+  ...
+# Subtest: preflight refuses drift; post md5 and rollback restore the exact preimage
+ok 4 - preflight refuses drift; post md5 and rollback restore the exact preimage
+  ---
+  duration_ms: 1534.912547
+  type: 'test'
+  ...
+# Subtest: preimages are the byte-exact DEV bodies; the candidate leaves them unchanged and its overloads match the header
+ok 5 - preimages are the byte-exact DEV bodies; the candidate leaves them unchanged and its overloads match the header
+  ---
+  duration_ms: 4616.281733
+  type: 'test'
+  ...
+# Subtest: defect on the preimage: no command can say which terms it was shown, so a stale screen still finishes the Dogovor
+ok 6 - defect on the preimage: no command can say which terms it was shown, so a stale screen still finishes the Dogovor
+  ---
+  duration_ms: 1738.000024
+  type: 'test'
+  ...
+# Subtest: cancel: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+ok 7 - cancel: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+  ---
+  duration_ms: 1905.443143
+  type: 'test'
+  ...
+# Subtest: mark: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+ok 8 - mark: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+  ---
+  duration_ms: 1620.495113
+  type: 'test'
+  ...
+# Subtest: confirm: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+ok 9 - confirm: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+  ---
+  duration_ms: 1718.789119
+  type: 'test'
+  ...
+# Subtest: report: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+ok 10 - report: a stale version is refused with STALE_REVIEW_REQUIRED and changes nothing; the shown current version runs the writer
+  ---
+  duration_ms: 1742.74514
+  type: 'test'
+  ...
+# Subtest: an installed APK without a version behaves exactly as before (same writer, same result)
+ok 11 - an installed APK without a version behaves exactly as before (same writer, same result)
+  ---
+  duration_ms: 13616.086313
+  type: 'test'
+  ...
+# Subtest: replay of the same command returns the same receipt, even after the Dogovor settled
+ok 12 - replay of the same command returns the same receipt, even after the Dogovor settled
+  ---
+  duration_ms: 3451.951451
+  type: 'test'
+  ...
+# Subtest: no version leaks to a stranger; a missing version is refused; signed out stays refused
+ok 13 - no version leaks to a stranger; a missing version is refused; signed out stays refused
+  ---
+  duration_ms: 1816.030706
+  type: 'test'
+  ...
+# Subtest: grants: the versioned commands are for signed-in people only, the helper for nobody; preflight drift and exact rollback
+ok 14 - grants: the versioned commands are for signed-in people only, the helper for nobody; preflight drift and exact rollback
+  ---
+  duration_ms: 3796.217232
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 36291.767382

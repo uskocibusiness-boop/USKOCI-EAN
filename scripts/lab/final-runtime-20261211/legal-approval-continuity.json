@@ -1,0 +1,24 @@
+{
+  "observedAt": "2026-12-11",
+  "approvalAuthority": "docs/plan/CODEX_PLAN_RADA.md — 2026-12-05 — Odluke vlasnika: O-03 C, O-04 da, sopstvena fotografija u memoriji, pravni tekstovi; O-07 pročitan",
+  "approvalRegister": "docs/plan/proofs/r45b-work-items/22_ODLUKE_VLASNIKA.csv — O-09 and O-10",
+  "ownerReportedLegalApproval": true,
+  "approvedSourceCommit": "c87365a31",
+  "currentByteHashesMatchApprovedDocuments": true,
+  "documents": {
+    "docs/legal/uslovi-koriscenja.html": "fd65c929bdb9ed8f795e519a50b8bb7b4662cc68bf47f1f96cdefcf7362d1539",
+    "docs/legal/politika-privatnosti.html": "c015ab2f743db770c37729a7589572554b93df033c05a8428a99c22735fdc996",
+    "docs/legal/brisanje-naloga.html": "1ecd7c453ca3fd162f126dcb48424c7cc08867d3632725f0ed41ec8b900f9e2a",
+    "docs/legal/podrska.html": "cdf22b65767edfe19b8bcb02a41b6e9f266bb1348cf133340fe278f129852e4f"
+  },
+  "approvedPrincipalPeriods": {
+    "abandonedDraftsAndTasksWithoutAgreementDays": 30,
+    "completedAgreementCoreYears": 3,
+    "agreementMessagesPhotosVoiceYears": 1,
+    "exportArtifactDays": 7
+  },
+  "approvalLimit": "Publication/activation, documented legal exceptions and executable coverage are separate WI-70 work; approval is not fabricated from this synthetic SQL fixture.",
+  "supersedesEarlierConclusion": "The November quarantine and draft labels do not establish that December O-09 approval is absent.",
+  "currentPublicationState": "HTML still contains draft/noindex and no effective date. Public HTTPS paths could not be retrieved by the web tool; accessibility/hash is not established.",
+  "nativeErasureBoundary": "OWNER_AF_D22_EVENT_ERASURE_V1 is owner-directed technical erasure with legalPolicyAttested=false; independent current-source and lifecycle qualification is still required."
+}

@@ -280,16 +280,36 @@ test('Worker territory resolution never authors or appends a biography',async()=
     ts.forEachChild(node,visit);
   };visit(ast);assert.equal(nodes.length,1);
   const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply,biographyAuthorized=false){let areaCheckFailed=false,areaFailure=null;'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-  const run=new Function(code+';return run;')();
+  const {WORKER_AREA_LOOKUP_DEADLINE_MS}=await import('../supabase/functions/_shared/workerAreaResolver.mjs');
+  const boundaryChecks=[];let boundaryFailure=false;
+  const ensureWorkerCityBoundaries=async(checked,options)=>{
+    boundaryChecks.push(checked);
+    assert.equal(typeof options.readReferences,'function');
+    assert.equal(typeof options.storeReference,'function');
+    assert.ok(Number.isFinite(options.deadlineAt));
+    if(boundaryFailure)throw Error('WORKER_AREA_BOUNDARY_UNRESOLVED');
+  };
+  // This focused biography fixture owns both geographic dependencies explicitly.
+  // Their actual provider/cache admission is covered by worker-locality-boundary.
+  const run=new Function('ensureWorkerCityBoundaries','WORKER_AREA_LOOKUP_DEADLINE_MS','rpc',code+';return run;')(
+    ensureWorkerCityBoundaries,WORKER_AREA_LOOKUP_DEADLINE_MS,async()=>{throw Error('Unexpected geographic RPC in biography fixture');});
   const areas=[{kind:'CITY',city:'Novi Sad'},{kind:'CITY',city:'Beograd'}];
   for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',skills:['Lektura']}]) {
     const out=await run({safety:'ALLOW',patch,assistantMessage:'U redu.'},async()=>areas,{env:{get:()=>undefined}},null,null,[],()=>{throw Error('unexpected failure')});
     const {areaRequests,...independent}=patch;
     assert.deepEqual(out.patch,{...independent,workAreas:areas});assert.equal(out.assistantMessage,'U redu.');
   }
+  assert.deepEqual(boundaryChecks,[areas,areas,areas,areas]);
   const fail=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Novo područje.',displayName:'Ana',skills:['Lektura']},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.');
   assert.deepEqual(fail.patch,{displayName:'Ana',skills:['Lektura']});assert.equal(fail.safety,'CLARIFY');assert.equal(fail.assistantMessage,'Proverite područje.');
   const independentBio=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Radim lekturu.',displayName:'Ana'},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.',true);
   assert.deepEqual(independentBio.patch,{bio:'Radim lekturu.',displayName:'Ana'});
   assert.equal(independentBio.safety,'CLARIFY');assert.equal(independentBio.assistantMessage,'Proverite područje.');
+  boundaryFailure=true;
+  for(const authorized of [false,true]){
+    const unresolved=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Radim lekturu.',displayName:'Ana'},assistantMessage:'U redu.'},
+      async()=>areas,{env:{get:()=>undefined}},null,null,[],()=> 'Potvrdite područje.',authorized);
+    assert.deepEqual(unresolved.patch,authorized?{bio:'Radim lekturu.',displayName:'Ana'}:{displayName:'Ana'});
+    assert.equal(unresolved.safety,'CLARIFY');assert.equal(unresolved.assistantMessage,'Potvrdite područje.');
+  }
 });

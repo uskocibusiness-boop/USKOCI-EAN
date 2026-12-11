@@ -27,7 +27,7 @@ if (typeof AppState?.addEventListener === 'function') {
 type PhotoAttempt = { visit: object; binding: string; abort: AbortController; phase: 'loading' | 'image' | 'failed' };
 type PhotoState = { attempt: PhotoAttempt; uri: string | null } | null;
 
-export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId?: string; caseId?: string; agreementId?: string; messageId?: string; label: string; style?: StyleProp<ViewStyle>; contentFit?: 'contain' | 'cover';
+export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId?: string; caseId?: string; agreementId?: string; groupId?: string; messageId?: string; label: string; style?: StyleProp<ViewStyle>; contentFit?: 'contain' | 'cover';
   /** Only a loaded image can open its viewer; failure recovery stays a separate target. */
   open?: { label: string; hint?: string; onPress: () => void; onLongPress?: () => void };
   /** Optional decorative identity while authorization/image data is pending; never a retained photo. */ pending?: ReactNode;
@@ -35,11 +35,11 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
   /** The signed-in person's OWN photograph: it is remembered in memory for a while (`ownPhotoCache`) and drawn at once when the screen is entered again,
    * instead of the stand-in that waits for the read. Anyone else's photograph is never remembered, whatever this says. */ own?: boolean }) {
   const { user, accountRevision } = useSesija(), userId = user?.id;
-  const binding = `${userId}:${accountRevision}:${p.assetId}:${p.needId ?? ''}:${p.profileId ?? ''}:${p.caseId ?? ''}:${p.agreementId ?? ''}:${p.messageId ?? ''}`;
+  const binding = `${userId}:${accountRevision}:${p.assetId}:${p.needId ?? ''}:${p.profileId ?? ''}:${p.caseId ?? ''}:${p.agreementId ?? ''}:${p.groupId ?? ''}:${p.messageId ?? ''}`;
   // Private conversation/support media must re-authorize every focused visit.
   // Previously downloaded bytes are not a new permission after membership or
   // access changes. Only the currently focused image remains in its component.
-  const canRemember = !p.agreementId && !p.caseId;
+  const canRemember = !p.agreementId && !p.groupId && !p.caseId;
   // A remembered picture is kept under the exact account, revision, profile and asset that read it (null: nothing about this photograph is remembered).
   const scope = useMemo(() => canRemember && p.own && userId ? { accountId: userId, accountRevision } : null, [canRemember, p.own, userId, accountRevision]);
   const profileKey = p.profileId ?? '';
@@ -82,7 +82,7 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
       // `try … catch` as values (WI-40): any throw, from the read or from drawing its bytes, fails this attempt as before.
       const response = await attemptRun(() => mediaClientService.readMedia(p.assetId, { ...(p.needId ? { needId: p.needId } : {}),
         ...(p.profileId ? { profileId: p.profileId } : {}), ...(p.caseId ? { caseId: p.caseId } : {}),
-        ...(p.agreementId ? { agreementId: p.agreementId } : {}), ...(p.messageId ? { messageId: p.messageId } : {}) }, { signal: attempt.abort.signal }));
+        ...(p.agreementId ? { agreementId: p.agreementId } : {}), ...(p.groupId ? { groupId: p.groupId } : {}), ...(p.messageId ? { messageId: p.messageId } : {}) }, { signal: attempt.abort.signal }));
       if (response.threw) { fail(attempt); return; }
       const result = response.value;
       if (!current(attempt)) return;
@@ -95,7 +95,7 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
       });
       if (!drawn) fail(attempt);
     })();
-  }, [binding, current, fail, ownsVisit, scope, canRemember, profileKey, p.assetId, p.needId, p.profileId, p.caseId, p.agreementId, p.messageId]);
+  }, [binding, current, fail, ownsVisit, scope, canRemember, profileKey, p.assetId, p.needId, p.profileId, p.caseId, p.agreementId, p.groupId, p.messageId]);
   useFocusEffect(useCallback(() => {
     const activate = () => {
       if (active.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;

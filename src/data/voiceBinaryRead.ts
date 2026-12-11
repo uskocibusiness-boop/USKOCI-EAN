@@ -11,7 +11,7 @@ const invalid = () => ({ data: null, error: null });
  * the Agreement, the asset and (for a received or already sent message) the canonical message id; the server authorizes that exact message twice.
  * The service receipt owner supplies the one deadline/cancellation signal, covering session lookup, fetch and the complete body read. */
 export async function readVoiceBinary(input: {
-  account: ReceiptAccount; body: Readonly<Record<string, string>>; signal: AbortSignal;
+  account: ReceiptAccount; body: Readonly<Record<string, string>>; signal: AbortSignal; operation?: 'agreement-voice-read'|'group-media-read'|'read';
 }) {
   let retired = false;
   const current = () => !retired && !input.signal.aborted
@@ -38,7 +38,7 @@ export async function readVoiceBinary(input: {
       const response = await fetch(endpoint.href, {
         method: 'POST', signal: input.signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
         headers: { 'Content-Type': 'application/json', Accept: 'audio/mp4', apikey: publicKey,
-          Authorization: `Bearer ${session.access_token}`, 'x-media-operation': 'agreement-voice-read' },
+          Authorization: `Bearer ${session.access_token}`, 'x-media-operation': input.operation??'agreement-voice-read' },
         body: JSON.stringify(input.body),
       });
       if (!current() || !response.ok || response.redirected || response.headers.get('x-relay-error') === 'true') return unavailable();

@@ -12,7 +12,7 @@ export type MediaAsset = Readonly<{ assetId:string; accountId:string; scope:'TAS
 export type TaskPhotos = Readonly<{ conversationId:string; accountId:string; photos:MediaAsset[]; ready:boolean; authoritative:true }>;
 export type MediaUpload = Readonly<{ clientRequestId:string; bytes:ArrayBuffer; contentType:'image/jpeg'|'image/png'|'image/webp' }>;
 export type MediaRequestOptions = Readonly<{ signal?:AbortSignal }>;
-export type MediaReadContext = Readonly<{needId?:string;profileId?:string;caseId?:string;agreementId?:string;messageId?:string}>;
+export type MediaReadContext = Readonly<{needId?:string;profileId?:string;caseId?:string;agreementId?:string;groupId?:string;messageId?:string}>;
 export type MediaImage = Readonly<{ bytes:ArrayBuffer; contentType:'image/jpeg'; assetId:string }>;
 export type AvatarSaved = Readonly<{ profileId:string; accountId:string; assetId:string; avatarPath:string; saved:true; authoritative:true }>;
 export type ProfileAvatar = Readonly<{ profileId:string; accountId:string; avatarPath:string|null; authoritative:true }>;
@@ -144,19 +144,19 @@ export const mediaClientService={
     const owner=sesijaSada();if(!owner.user?.id)return failure('AUTH_REQUIRED',errors.AUTH_REQUIRED);
     const account={accountId:owner.user.id,accountRevision:owner.accountRevision};
     const input=record(context),values=input?Object.values(input).filter(v=>v!==undefined):[];
-    const agreement = context.agreementId !== undefined;
-    if(!uuid(assetId)||!input||Object.keys(input).some(k=>!['needId','profileId','caseId','agreementId','messageId'].includes(k))
-      ||(agreement ? !uuid(context.agreementId)||context.needId!==undefined||context.profileId!==undefined||context.caseId!==undefined
+    const agreement = context.agreementId !== undefined, group = context.groupId !== undefined;
+    if(!uuid(assetId)||!input||Object.keys(input).some(k=>!['needId','profileId','caseId','agreementId','groupId','messageId'].includes(k))
+      ||(agreement&&group)||((agreement||group) ? !(agreement?uuid(context.agreementId):uuid(context.groupId))||context.needId!==undefined||context.profileId!==undefined||context.caseId!==undefined
         : values.length>1||context.messageId!==undefined)
       ||values.some(v=>!uuid(v))||options.signal?.aborted)return failure('MEDIA_NOT_FOUND',errors.MEDIA_NOT_FOUND);
     const readContext={...(context.needId?{needId:context.needId}:{}),...(context.profileId?{profileId:context.profileId}:{}),
       ...(context.caseId?{caseId:context.caseId}:{}), ...(context.agreementId?{agreementId:context.agreementId}:{}),
-      ...(context.messageId?{messageId:context.messageId}:{})};
+      ...(context.groupId?{groupId:context.groupId}:{}),...(context.messageId?{messageId:context.messageId}:{})};
     // FA-057: one network read per exact account, revision, asset and context while it is in flight.
-    const key=JSON.stringify([account.accountId,account.accountRevision,assetId,agreement?'agreement-read':'read',
-      readContext.needId??null,readContext.profileId??null,readContext.caseId??null,readContext.agreementId??null,readContext.messageId??null]);
+    const key=JSON.stringify([account.accountId,account.accountRevision,assetId,group?'group-media-read':agreement?'agreement-read':'read',
+      readContext.needId??null,readContext.profileId??null,readContext.caseId??null,readContext.agreementId??null,readContext.groupId??null,readContext.messageId??null]);
     return mediaReads.join(key,signal=>readOwnedResult({account,errors,fallback:'MEDIA_UNAVAILABLE',invalid:'MEDIA_INVALID_RESPONSE',signal,timeoutMs:30_000,request:async signal=>{
-      const result=await readMediaBinary({account,body:{assetId,...readContext},operation:agreement?'agreement-read':'read',signal});
+      const result=await readMediaBinary({account,body:{assetId,...readContext},operation:group?'group-media-read':agreement?'agreement-read':'read',signal});
       return result.data ? {data:{...result.data,assetId},error:null} : result;
     },decode:raw=>{const r=record(raw);return r&&r.bytes instanceof ArrayBuffer&&r.contentType==='image/jpeg'&&sameId(r.assetId,assetId)
       ?{bytes:r.bytes,contentType:'image/jpeg',assetId}:null;}}),options.signal,()=>failure('MEDIA_UNAVAILABLE','Podaci trenutno nisu dostupni. Pokušajte ponovo da ih učitate.'));

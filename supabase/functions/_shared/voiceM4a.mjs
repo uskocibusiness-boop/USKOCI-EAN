@@ -5,6 +5,7 @@ const MAX_SAMPLES = Math.ceil(MAX_DURATION_MS * 48_000 / 1000 / 1024);
 const BRAND = new Set(['M4A ', 'isom', 'iso2', 'mp41', 'mp42']);
 const MAX_PRIMING = 4096; // Encoder delay in samples (ffmpeg 1024, Apple 2112); larger edits are not a priming offset.
 const MAX_UDTA_BYTES = 4096;
+const MAX_MDTA_KEYS = 16;
 const SAMPLE_RATES = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000];
 
 export class VoiceM4aError extends Error {
@@ -57,6 +58,56 @@ function group(items, required, optional = [], repeated = []) {
   }
   if (required.some(type => !byType[type])) invalid();
   return byType;
+}
+// Android MPEG4Writer emits a QuickTime-style moov/meta (no full-box header)
+// with hdlr(mdta), keys and numeric ilst entries, including com.android.version.
+// Admit only that bounded structure. Metadata never supplies audio or URLs and
+// is not interpreted as a duration, sample table or external media reference.
+function androidMetadata(bytes, meta, budget) {
+  if (length(meta) > MAX_UDTA_BYTES) unsupported();
+  const children = group(boxes(bytes, meta.data, meta.end, budget), ['hdlr', 'keys', 'ilst']);
+  const { hdlr, keys, ilst } = children;
+  full(bytes, hdlr); requireLength(hdlr, 25);
+  if (u32(bytes, hdlr.data + 4) || text4(bytes, hdlr.data + 8) !== 'mdta'
+    || !zero(bytes, hdlr.data + 12, hdlr.end)) unsupported();
+  full(bytes, keys);
+  if (length(keys) < 8) invalid();
+  const count = u32(bytes, keys.data + 4);
+  if (!count) invalid();
+  if (count > MAX_MDTA_KEYS) unsupported();
+  const names = new Set(); let at = keys.data + 8;
+  for (let i = 0; i < count; i++) {
+    if (keys.end - at < 9) invalid();
+    const size = u32(bytes, at);
+    if (size < 9 || size > keys.end - at) invalid();
+    if (size > 136 || text4(bytes, at + 4) !== 'mdta') unsupported();
+    const key = String.fromCharCode(...bytes.subarray(at + 8, at + size));
+    if (!/^[\x20-\x7e]+$/.test(key)) unsupported();
+    if (names.has(key)) invalid();
+    names.add(key); at += size;
+  }
+  if (at !== keys.end) invalid();
+  // Numeric ilst atom identifiers are indexes into keys, not four-character box
+  // names. Parse them here without relaxing the general ASCII box parser.
+  const indexes = new Set(); at = ilst.data;
+  while (at < ilst.end) {
+    if (ilst.end - at < 8 || ++budget.boxes > 256) invalid();
+    const size = u32(bytes, at), index = u32(bytes, at + 4);
+    if (size < 8 || size > ilst.end - at || index < 1 || index > count || indexes.has(index)) invalid();
+    const data = group(boxes(bytes, at + 8, at + size, budget), ['data']).data;
+    if (length(data) < 8) invalid();
+    const kind = u32(bytes, data.data), payload = length(data) - 8;
+    if (u32(bytes, data.data + 4)) unsupported(); // Writer uses the unspecified locale.
+    if (kind === 1) {
+      if (payload > 512) unsupported();
+      try { new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(data.data + 8, data.end)); }
+      catch { invalid(); }
+    } else if ([23, 67, 77].includes(kind)) {
+      if (payload !== 4) invalid(); // Float32, signed int32 or unsigned int32.
+    } else unsupported();
+    indexes.add(index); at += size;
+  }
+  if (indexes.size !== count) invalid();
 }
 function clock(bytes, box, movie) {
   if (length(box) < 4) invalid();
@@ -234,8 +285,9 @@ function sampleTables(bytes, tables, media, mdat) {
 
 /**
  * Source-only admission for one self-contained, non-fragmented mono AAC-LC track.
- * Accepted extras (WI-35, FFmpeg/Android writers): opaque moov/udta up to 4 KiB, one
- * priming-only edit list and AAC 'roll' sample groups. Other edits, metadata tracks
+ * Accepted extras (WI-35, FFmpeg/Android writers): opaque moov/udta up to 4 KiB,
+ * bounded Android moov/meta(mdta), one priming-only edit list and AAC 'roll'
+ * sample groups. Other edits, metadata tracks
  * and encrypted/fragmented media are rejected. Sample bytes are opaque: this is NOT decoding, playability proof,
  * sanitization or a claim that Android/iOS recorder output has been accepted.
  */
@@ -247,8 +299,9 @@ export function inspectVoiceM4a(input) {
   const brands = [text4(input, top.ftyp.data)];
   for (let at = top.ftyp.data + 8; at < top.ftyp.end; at += 4) brands.push(text4(input, at));
   if (!brands.some(brand => BRAND.has(brand))) unsupported();
-  const moov = group(boxes(input, top.moov.data, top.moov.end, budget), ['mvhd', 'trak'], ['udta']);
+  const moov = group(boxes(input, top.moov.data, top.moov.end, budget), ['mvhd', 'trak'], ['udta', 'meta']);
   if (moov.udta && length(moov.udta) > MAX_UDTA_BYTES) unsupported(); // Opaque metadata, never interpreted.
+  if (moov.meta) androidMetadata(input, moov.meta, budget);
   const movie = clock(input, moov.mvhd, true);
   const trak = group(boxes(input, moov.trak.data, moov.trak.end, budget), ['tkhd', 'mdia'], ['edts']);
   trackHeader(input, trak.tkhd, movie);

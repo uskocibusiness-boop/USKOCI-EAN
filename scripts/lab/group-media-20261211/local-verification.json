@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-11",
+  "sourceBase": "0838907d6481eaa84b2d37cdc908dfe4194d2531",
+  "groupTests": {
+    "passed": 19,
+    "failed": 0,
+    "evidence": "local-tests.tap"
+  },
+  "connectedTests": {
+    "passed": 134,
+    "failed": 0,
+    "command": "node --test scripts/group-conversation-lifecycle.test.cjs scripts/group-reading-foreground-mounted.test.cjs scripts/r09-agreement-groups-client.test.cjs scripts/media-handler-admission.test.cjs scripts/photo-cache-privacy.test.cjs scripts/media-binary-deadline.test.cjs scripts/group-media-edge.test.mjs"
+  },
+  "voiceExistingAndInitialGroupTests": {
+    "passed": 64,
+    "failed": 0,
+    "includesFourArchivedM4aFixtures": true
+  },
+  "typecheck": "PASS",
+  "privateVoiceDevReadonlyAggregate": {
+    "failed": 7,
+    "cancelled": 1,
+    "failureReasonNull": 8,
+    "lastAttempt": "2026-12-06T08:49:16.204696Z"
+  },
+  "native": "NOT_EXECUTED_BY_THIS_AGENT",
+  "physical": "UNPROVEN",
+  "voiceCodecAndActualHandler": {
+    "passed": 30,
+    "failed": 0,
+    "evidence": "voice-tests.tap",
+    "compatibilityProof": "voice-compatibility.json",
+    "syntheticAndroidMetadataFixture": true,
+    "physicalDeviceEvidence": false
+  },
+  "targetedLint": "PASS_NO_WARNINGS",
+  "groupSignatureNormalization": {
+    "capturedIdentities": 42,
+    "normalizedGeneratedIdentities": 24,
+    "actualRegprocedureLookup": "PASS"
+  },
+  "nativeFixtureBinding": "PASS_REAL_ACTIVATION_TRIGGER_HEADCOUNT_POSITIVE_AND_NEGATIVE"
+}

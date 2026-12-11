@@ -21,7 +21,7 @@ function Action({ label, onPress, disabled = false, primary = false }: {
   </Press>;
 }
 
-export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }) {
+export function AgreementVoiceMic({ voice }: { voice: Pick<AgreementVoiceController,'screenReader'|'review'|'begin'|'release'|'cancel'> & {recording:Pick<AgreementVoiceController['recording'],'phase'|'canRecord'>} }) {
   const held = useRef(false), startX = useRef(0), startY = useRef(0);
   const lift = usePressLift(sys.motion.scale.button);
   const state = voice.recording;

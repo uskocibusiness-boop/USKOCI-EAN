@@ -14,11 +14,11 @@ const preimageBytes = fs.readFileSync(path.join(__dirname, 'media-v28.preimage.j
 assert.equal(createHash('sha256').update(preimageBytes).digest('hex'), 'f88b3d710976e718d1c1e460dfcb346bbd7643860a2f00042de68b40821a8fa6');
 const preimage = JSON.parse(preimageBytes);
 assert.equal(createHash('sha256').update(preimage.file.content).digest('hex'), preimage.file.sha256);
-// WI-35 changed only voiceM4a.mjs (FA-019 layouts; scripts/wi35-voice-m4a-layouts.test.mjs). Its v28 hash
-// stays pinned in the preimage and the source must be exactly the reviewed WI-35 revision.
+// WI-35 changed only voiceM4a.mjs (FA-019 and bounded Android mdta layouts;
+// scripts/wi35-voice-m4a-layouts.test.mjs). The v28 hash remains pinned separately.
 const REVIEWED_SOURCE = { 'functions/_shared/voiceM4a.mjs': {
   v28: 'f3b073845d08f3c81ac48ae48ffee4d93e48f460a971fed2c3f9ef1f3b17a6fe',
-  source: 'c12427640a6aa838adb38dee5f67dd1ad77f89ca96f265c050eff004ffcea449' } };
+  source: '61804ac558101431f361be706782d0a5333252ef0b90a1fd512c7397651b7e2b' } };
 for (const f of preimage.full_package_manifest.filter(x => !x.name.endsWith('/uskoci-media/index.ts'))) {
   const actual = createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'supabase', f.name))).digest('hex');
   const reviewed = REVIEWED_SOURCE[f.name];
@@ -349,8 +349,9 @@ test('successful TASK and Agreement photo uploads keep canonical claim-stage-dis
   }
 });
 
-test('archived mono AAC-LC M4A reaches READY through actual voice admission and Storage readback', async () => {
-  const audio = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', 'v2_16k_default.m4a')));
+for (const fixture of ['v2_16k_default.m4a', 'v5_android_mdta_synthetic.m4a'])
+test(`${fixture} reaches READY through actual voice admission and Storage readback`, async () => {
+  const audio = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', fixture)));
   const original = audio.slice(), h = harness({ full: true });
   const uploaded = await h.decode(request('VOICE', { body: body([audio]) }));
   assert.equal(uploaded.status, 200);

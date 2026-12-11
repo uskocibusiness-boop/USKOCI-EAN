@@ -70,7 +70,7 @@ test('a decoded image failure is read again after gallery retry while unrelated 
   assert.equal(other.root.findAllByType('ExpoImage').length, 1);
   await unmount(failed); await unmount(other);
 });
-for (const privateContext of [{ agreementId: 'agreement', messageId: 'message' }, { caseId: 'case' }]) {
+for (const privateContext of [{ agreementId: 'agreement', messageId: 'message' }, { caseId: 'case' }, {groupId:'group',messageId:'group-message'}]) {
   test('private media rechecks access on a new visit and never displays cached bytes after denial: ' + JSON.stringify(privateContext), async () => {
     let reads = 0, allowed = true;
     const session = { user: { id: 'owner' }, accountRevision: 1 };

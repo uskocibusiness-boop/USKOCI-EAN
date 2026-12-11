@@ -1,0 +1,113 @@
+{
+  "clientDate": "2026-12-11",
+  "timezone": "Europe/Belgrade",
+  "baseHeadAtQualification": "8fde41c241054e48d5248f31ceeb7e65ea9a3116",
+  "qualificationScope": "Working tree source pins below; final integration commit assigned by coordinator.",
+  "status": "SOURCE_LOCAL_PASS_DEVICE_UNVERIFIED",
+  "node": "v24.24.0",
+  "focusedTests": {
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "newMountedTests": 8,
+    "tap": "docs/plan/proofs/profile-refresh-integral-20261211.tap"
+  },
+  "redEvidence": {
+    "initialTests": 3,
+    "failedOnOldSource": 3,
+    "tap": "docs/plan/proofs/profile-refresh-integral-red-20261211.tap"
+  },
+  "checks": {
+    "typescriptExit": 0,
+    "targetedLintExit": 0,
+    "targetedLintErrors": 0,
+    "targetedLintWarnings": 1,
+    "warning": "Existing conditional require of ReviewCommentsSection in PublicProfileSheet; unchanged import.",
+    "diffWhitespaceExit": 0
+  },
+  "unchangedSharedResourceFiles": [
+    "src/data/focusedResource.ts",
+    "src/hooks/useFocusedResource.ts"
+  ],
+  "remoteMutations": false,
+  "deviceQualification": false,
+  "newApkBuilt": false,
+  "files": [
+    {
+      "path": "src/app/(app)/profil.tsx",
+      "bytes": 14382,
+      "sha256": "d34a4af1a1f7cd516d6f24b799a3678aa31ae5c13ae711a5ea1c2d02c8869239"
+    },
+    {
+      "path": "src/ui/profile/ProfileHubPresentation.tsx",
+      "bytes": 14402,
+      "sha256": "ac08fff51c73bb596ae11303b20c7d55a33b8dd4057dc05e4b25fd27a4095c08"
+    },
+    {
+      "path": "src/ui/profile/ProfileFigures.tsx",
+      "bytes": 8693,
+      "sha256": "db9b157f84e487f92acbebb1a708f7053dd2d277ccd920762474174cefa4b161"
+    },
+    {
+      "path": "src/ui/profile/ProfileWorkSummary.tsx",
+      "bytes": 5177,
+      "sha256": "c1cd3009dd02e31f51b54fb9d5a5f0cd9b59ae4462e808fd0d9228a2aec05d27"
+    },
+    {
+      "path": "src/ui/profile/ProfileStats.tsx",
+      "bytes": 2388,
+      "sha256": "9a46a185552d382b4e31da1748278b24cc0f7b8ce0de0d9c06f2b36c1f394295"
+    },
+    {
+      "path": "src/ui/reviews/AccountReputation.tsx",
+      "bytes": 3556,
+      "sha256": "d5c44fb858a42dfa9cf7335212548db758d9f69e5022de45641925e6456a7e62"
+    },
+    {
+      "path": "src/ui/system/PublicProfileSheet.tsx",
+      "bytes": 13402,
+      "sha256": "2397f9ba1d558251f5f78c29c28e0033bae26c6b93f843b4b8e9e63d244a18e6"
+    },
+    {
+      "path": "scripts/profile-refresh-integral.test.cjs",
+      "bytes": 16707,
+      "sha256": "88f2d59a1f805a9d45b017d3927d5a70568638bb71a2ef99dc0aa95e58864324"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-52.md",
+      "bytes": 14233,
+      "sha256": "b7a19833d3f8cc064157314a2c11eab106fba398edfc5fb2d8f1b6b7d0fa51f5"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-55.md",
+      "bytes": 5713,
+      "sha256": "5d3f5821e9f84fae35d0d4defea00ba37455e19965b0886a2a876638e29c1f23"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-62.md",
+      "bytes": 3345,
+      "sha256": "ff93274dc5b60b9ab2cf4259c0265ff3c6889d1d8e27f7e89b79d3924cdc2cfd"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-71.md",
+      "bytes": 6967,
+      "sha256": "957357e088864d07d8a91c79cb09cdf3d1ffe437d747c223f11ac4ec3b9d035a"
+    },
+    {
+      "path": "docs/plan/proofs/profile-refresh-integral-20261211.md",
+      "bytes": 5299,
+      "sha256": "58f3420ea0b517b4ce00b3561fcc556ab853a95b802ed51d9eeeaf0efb43ef05"
+    },
+    {
+      "path": "docs/plan/proofs/profile-refresh-integral-20261211.tap",
+      "bytes": 5839,
+      "sha256": "91889c1a6e67de1b7b0c0f45188136ab2b2be2bb99f5fdc584d4617fb8112496"
+    },
+    {
+      "path": "docs/plan/proofs/profile-refresh-integral-red-20261211.tap",
+      "bytes": 2958,
+      "sha256": "b5218b927be803679212f3fdfa6cced5ad3eb4584b779b3589b38801026b75d9"
+    }
+  ]
+}

@@ -87,7 +87,7 @@ function PlayPause({ playing, color }: { playing: boolean; color: string }) {
  * said in the player's own plain sentence under the bubble's body.
  */
 export function VoiceBubble({ voice, message, mine, first, last, afterSeparator, summary, mark, testID }:
-  Omit<Common, 'failed'> & { voice: AgreementVoiceController; message: ThreadMessage }) {
+  Omit<Common, 'failed'> & { voice: Pick<AgreementVoiceController,'playback'|'toggle'>; message: ThreadMessage }) {
   const glas = message.glas;
   if (!glas) return null;
   const active = voice.playback.assetId === glas.assetId;

@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: one batch fit preserves canonical scalar JSON including first-refusal precedence across 160 scope/geography/hard/time combinations
+ok 1 - one batch fit preserves canonical scalar JSON including first-refusal precedence across 160 scope/geography/hard/time combinations
+  ---
+  duration_ms: 6015.845018
+  type: 'test'
+  ...
+# Subtest: batch current gates use exact response revision, historical withdrawal, account identity, opt-in and immutable publication clock
+ok 2 - batch current gates use exact response revision, historical withdrawal, account identity, opt-in and immutable publication clock
+  ---
+  duration_ms: 3169.733322
+  type: 'test'
+  ...
+# Subtest: shared batch taxonomy preserves exact/inherited/sibling and every provenance refusal for all accounts together
+ok 3 - shared batch taxonomy preserves exact/inherited/sibling and every provenance refusal for all accounts together
+  ---
+  duration_ms: 5194.337633
+  type: 'test'
+  ...
+# Subtest: SQL-M02 original membership survives later service, area, mode-independent, opt-in, block, calendar, world and identity changes
+ok 4 - SQL-M02 original membership survives later service, area, mode-independent, opt-in, block, calendar, world and identity changes
+  ---
+  duration_ms: 4106.574629
+  type: 'test'
+  ...
+# Subtest: SQL-M02 empty original audience stays empty, and missing classification rolls publication back atomically
+ok 5 - SQL-M02 empty original audience stays empty, and missing classification rolls publication back atomically
+  ---
+  duration_ms: 2671.074608
+  type: 'test'
+  ...
+# Subtest: SQL-M02 membership and capture are private, and live eligibility never grants an absent original membership
+ok 6 - SQL-M02 membership and capture are private, and live eligibility never grants an absent original membership
+  ---
+  duration_ms: 2462.078053
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9519.530892

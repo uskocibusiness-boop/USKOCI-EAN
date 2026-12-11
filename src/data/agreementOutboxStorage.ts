@@ -41,6 +41,7 @@ export function prepareAgreementOutboxErasure(accountId: string, storage: Erasur
   const before = [...(history.get(accountId) ?? [])]; newEpoch(accountId);
   const prefixes = [`uskoci:agreement-outbox:v1:${accountId}:`, `uskoci:agreement-draft:v1:${accountId}:`,
     `uskoci:agreement-voice-outbox:v1:${accountId}:`, `uskoci:agreement-voice-draft:v1:${accountId}:`,
+    `uskoci.group.media.v1.${accountId}.`,
     `uskoci.agreement.photos.v1.${accountId}.`, `uskoci.agreement.voice.v1.${accountId}.`,
     // WI-15: exact addresses an older build may have stored for this account.
     `${LEGACY_AGREEMENT_LOCATION_PREFIX}${accountId}:`,

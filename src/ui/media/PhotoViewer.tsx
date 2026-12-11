@@ -17,7 +17,7 @@ import { useReducedMotion } from '../system/motion';
  * Where a photo is read from: a published task (`needId`), a Dogovor (`agreementId`, with `messageId` for a sent message),
  * or nothing for the owner's own draft. Each key reaches the existing contextual reader exactly as given.
  */
-export type PhotoReadContext = Readonly<{ needId?: string; agreementId?: string; messageId?: string }>;
+export type PhotoReadContext = Readonly<{ needId?: string; agreementId?: string; groupId?: string; messageId?: string }>;
 /** A page needs only the photo's identity; the reader authorizes it in its context. */
 export type PagePhoto = Readonly<{ assetId: string }>;
 

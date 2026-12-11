@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-11",
+  "sourceBase": "0838907d6481eaa84b2d37cdc908dfe4194d2531",
+  "primarySource": {
+    "url": "https://android.googlesource.com/platform/frameworks/av/+/master/media/libstagefright/MPEG4Writer.cpp",
+    "blob": "a83fd8a98d0f85d8294f3b04459bf934d301a40e",
+    "functions": [
+      "start",
+      "writeMoovBox",
+      "writeMoovLevelMetaBox",
+      "writeHdlr",
+      "writeKeys",
+      "writeIlst"
+    ],
+    "finding": "AOSP MPEG4Writer emits moov-level meta containing mdta handler, keys and indexed ilst scalar values; old local parser rejected meta before examining audio."
+  },
+  "fixture": {
+    "path": "scripts/fixtures/voice-m4a/v5_android_mdta_synthetic.m4a",
+    "sha256": "3d73a7d8dd19ed1b90fd68055680503c869929e84eeb02849b6f9f938645a4b6",
+    "bytes": 4433,
+    "provenance": "SYNTHETIC_AOSP_METADATA_APPENDED_TO_ARCHIVED_FFMPEG_AAC; not a phone recording",
+    "generator": "node scripts/fixtures/voice-m4a/android-mdta-fixture.cjs"
+  },
+  "before": {
+    "sourceSha256": "c12427640a6aa838adb38dee5f67dd1ad77f89ca96f265c050eff004ffcea449",
+    "rejected": "VOICE_FORMAT_UNSUPPORTED"
+  },
+  "after": {
+    "sourceSha256": "61804ac558101431f361be706782d0a5333252ef0b90a1fd512c7397651b7e2b",
+    "durationMs": 1000,
+    "byteSize": 4433,
+    "contentType": "audio/mp4"
+  },
+  "tests": {
+    "passed": 30,
+    "failed": 0,
+    "evidence": "voice-tests.tap",
+    "scope": "current parser, malformed metadata controls, actual Edge handler with local Auth/RPC/Storage seams"
+  },
+  "historicalFailureCause": "UNPROVEN_WITHOUT_FAILED_DEVICE_BYTES",
+  "physicalPlayback": "UNPROVEN"
+}

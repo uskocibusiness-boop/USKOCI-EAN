@@ -12,7 +12,7 @@ const invalid = () => ({ data: null, error: null });
  * storage URL, persistent image cache, SDK patch or text-to-byte reconstruction is introduced. */
 export async function readMediaBinary(input: {
   account: ReceiptAccount; body: Readonly<Record<string, string>>;
-  operation: 'read' | 'agreement-read'; signal?: AbortSignal;
+  operation: 'read' | 'agreement-read' | 'group-media-read'; signal?: AbortSignal;
 }) {
   const controller = new AbortController();
   let retired = false;

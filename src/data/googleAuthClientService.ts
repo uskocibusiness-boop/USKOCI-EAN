@@ -60,6 +60,11 @@ export function createGoogleSignIn(deps: Dependencies) {
       const adopted = await deps.main().auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
       if (adopted.error || adopted.data.session?.user.id !== user.id) throw new Error(FAILURE);
       return 'SIGNED_IN';
+    } catch (error) {
+      // AuthScreen displays this message directly. Provider/native transport
+      // errors must not expose a callback URL, code or platform diagnostic.
+      if (error instanceof Error && error.message === CHANGED) throw error;
+      throw new Error(FAILURE);
     } finally { transport?.dispose(); running = false; }
   };
 }

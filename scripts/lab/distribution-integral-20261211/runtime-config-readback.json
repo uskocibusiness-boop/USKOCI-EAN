@@ -1,0 +1,21 @@
+{
+  "recorded_at_utc": "2026-12-11T20:39:43.680159+00:00",
+  "read_only": true,
+  "query": "marketplace_config match_v1_dispatch and retired routine existence",
+  "result": [
+    {
+      "runtime": {
+        "config": {
+          "match_v1_dispatch": {
+            "owner": "Dopuna 10 2026-12-10: all relevant at once",
+            "validMinutes": 1440,
+            "tickBudgetSeconds": 40,
+            "workerNotifyPerTransaction": 1000
+          }
+        },
+        "target": "fvyqqudqvizjrxaflhex",
+        "retiredRoutines": null
+      }
+    }
+  ]
+}

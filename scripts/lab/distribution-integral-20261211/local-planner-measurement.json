@@ -1,0 +1,23 @@
+{
+  "scope": "PGLITE_CONTROLLED_PATH_HANDOFF_1003_ACCOUNTS_NOT_NATIVE_TIMING",
+  "current": {
+    "label": "CURRENT_CANONICAL_OWNER",
+    "rows": 1002,
+    "batchMs": 145.00184200000012,
+    "scalar10Ms": 25.92244299999993
+  },
+  "sqlPlan": {
+    "label": "SAME_QUERY_SQL_LANGUAGE_IN_LOCAL_DB_ONLY",
+    "rows": 1002,
+    "batchMs": 92.37937199999988,
+    "scalar10Ms": 559.1081049999998
+  },
+  "customPlan": {
+    "label": "SAME_SQL_PLPGSQL_CUSTOM_PLAN_IN_LOCAL_DB_ONLY",
+    "rows": 1002,
+    "batchMs": 73.00522899999987,
+    "scalar10Ms": 632.5194619999997
+  },
+  "originalScalar10Ms": 404.1914850000003,
+  "persistedDatabaseMutations": false
+}

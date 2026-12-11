@@ -1,0 +1,489 @@
+{
+  "agent": "audit_continuity",
+  "date": "2026-12-11",
+  "workItemsReadInFull": 38,
+  "repoFilesReadInFull": [
+    {
+      "path": "AGENTS.md",
+      "readScope": "FULL",
+      "bytes": 12534,
+      "lines": 74,
+      "sha256": "3fb9ae93c676601af132cbae068c0b928d7f57cbbeeea8ec6208f990834b4f57"
+    },
+    {
+      "path": "CLAUDE.md",
+      "readScope": "FULL",
+      "bytes": 2811,
+      "lines": 16,
+      "sha256": "d64e0e4f11a48d97bbb0ddb92714c36280febcdf7f900c87a068cc94fcb4d95d"
+    },
+    {
+      "path": ".claude/skills/uskoci-baza/SKILL.md",
+      "readScope": "FULL",
+      "bytes": 2748,
+      "lines": 33,
+      "sha256": "9161089d76564a2a9163cf8d7047e9dbc7b32a0de24b2730457e34ae0e35e949"
+    },
+    {
+      "path": ".claude/skills/uskoci-provera/SKILL.md",
+      "readScope": "FULL",
+      "bytes": 1500,
+      "lines": 24,
+      "sha256": "dc749bd3e7b273e0b5ce6a97ab4675df6f3b914d9efb30c925a9eec2cc2483d9"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-00.md",
+      "readScope": "FULL",
+      "bytes": 2598,
+      "lines": 51,
+      "sha256": "5d1cac309cf9a87e6e40a0a7e16ea3496e3a6774d004183215350b64ebf162aa"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-01.md",
+      "readScope": "FULL",
+      "bytes": 3118,
+      "lines": 51,
+      "sha256": "2f69eb03110c81a9a3c54c4df22f76de67724a1b135cc10c08e133071ef36ec6"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-02.md",
+      "readScope": "FULL",
+      "bytes": 3775,
+      "lines": 53,
+      "sha256": "8838c6f2562678bab220ef303bee4321fe2cae04510ed8a6a458cef9879d31ed"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-03.md",
+      "readScope": "FULL",
+      "bytes": 5421,
+      "lines": 70,
+      "sha256": "fd0d798ce40b3a2043b6a70471fc62fba4f776e4b72363ad97904a2558bde8fe"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-10.md",
+      "readScope": "FULL",
+      "bytes": 2968,
+      "lines": 51,
+      "sha256": "7330ef90854068fb3ab5947e3c6a88c51cc7f384acf44f34baae6fafc87a07ff"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-11.md",
+      "readScope": "FULL",
+      "bytes": 2969,
+      "lines": 51,
+      "sha256": "b09d09a749e25b03fe93c36b9644eab6c976a1a6e4844c8e70a3d7bfa0667d27"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-12.md",
+      "readScope": "FULL",
+      "bytes": 2503,
+      "lines": 53,
+      "sha256": "62c7e1db879c3830c2751397f772f6fc0c46ce83f9845f079602ce680f709a6c"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-13.md",
+      "readScope": "FULL",
+      "bytes": 1993,
+      "lines": 51,
+      "sha256": "3186fc5a4b53353f8ba21e1cad938311ef83a418ecede87233f751f99bce7552"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-14.md",
+      "readScope": "FULL",
+      "bytes": 2464,
+      "lines": 51,
+      "sha256": "e8ba03fc0a245f0f5a6a61dd29a36c95d9afd65b5cb7834e1a31af475ea173bd"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-15.md",
+      "readScope": "FULL",
+      "bytes": 7479,
+      "lines": 51,
+      "sha256": "a5204eefd0dda987ad7a54e00be76326268d85bcb399f16c72fb5b9430805aef"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-16.md",
+      "readScope": "FULL",
+      "bytes": 3769,
+      "lines": 51,
+      "sha256": "329ed08d1a9bd9250809dd684857a864a4283ed4a42b1d0bf1bf4b25262de8e6"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-17.md",
+      "readScope": "FULL",
+      "bytes": 9146,
+      "lines": 51,
+      "sha256": "3c1687dac858cbab0e2566e4b5aa0d4d721a72e5a7fba66b18be48fc8f3d5bda"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-20.md",
+      "readScope": "FULL",
+      "bytes": 5060,
+      "lines": 51,
+      "sha256": "71d3dc9bf415b515927a43fe650f38bf9c9717b50c086fdde2e5f8ae82acc400"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-21.md",
+      "readScope": "FULL",
+      "bytes": 2945,
+      "lines": 51,
+      "sha256": "11ad88563a8360ff871d030f5ec525c6975044a889611fbd248750d6bb068b2a"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-22.md",
+      "readScope": "FULL",
+      "bytes": 4081,
+      "lines": 57,
+      "sha256": "4ea17ccf7a75625570bdf53c2e93846b3490c34e21e4758a4ccd89e716dcaeb8"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-23.md",
+      "readScope": "FULL",
+      "bytes": 5613,
+      "lines": 51,
+      "sha256": "000ff165b7ac697ec101b2ecc2ca75c5a32d72da82db28b52c743d93fab1c2e8"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-24.md",
+      "readScope": "FULL",
+      "bytes": 4341,
+      "lines": 57,
+      "sha256": "60dbb568466763c485a74fe08463dd926eac123eec374b8760d37a89c30d4cc4"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-30.md",
+      "readScope": "FULL",
+      "bytes": 5713,
+      "lines": 61,
+      "sha256": "66cbf72b69a3bd15a5ba0b6ac8285c46ee6b4493d447da4fa2ab18f15297c798"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-31.md",
+      "readScope": "FULL",
+      "bytes": 3962,
+      "lines": 59,
+      "sha256": "f9f5d41c76dff49e63fb4c050efd3efa8958dde2f7e444a2af65eba112c41942"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-32.md",
+      "readScope": "FULL",
+      "bytes": 2910,
+      "lines": 55,
+      "sha256": "3c4e1daf934af5afa72cb8973fbbab1a98bcc70676e6cd8e18ca8c32bd65ad08"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-33.md",
+      "readScope": "FULL",
+      "bytes": 3513,
+      "lines": 61,
+      "sha256": "4069e1b0bfda4f5fdb87902c531ba0f29603f57c5a925eddb8f467c8e743c765"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-34.md",
+      "readScope": "FULL",
+      "bytes": 3427,
+      "lines": 57,
+      "sha256": "29c875bf442c58acac80cd782c96a572cf3fc6692b0b16a2bc5481168abe4bee"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-35.md",
+      "readScope": "FULL",
+      "bytes": 3035,
+      "lines": 57,
+      "sha256": "11ddad83baf706ebd945fcfc420c6ad9a6df312dc39bbd6f21c391c0753e5b81"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-36.md",
+      "readScope": "FULL",
+      "bytes": 2006,
+      "lines": 53,
+      "sha256": "dfa23269123a992600ca00ff2fbdde50215ea45c7bc684ddd3f5f234fa3969d5"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-37.md",
+      "readScope": "FULL",
+      "bytes": 2773,
+      "lines": 55,
+      "sha256": "ffea821499ea4fe6ed044e353b6fe72cc2253e93ac9f2e178a4179af3b48e7ca"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-38.md",
+      "readScope": "FULL",
+      "bytes": 3157,
+      "lines": 53,
+      "sha256": "e5a4dcadde512f7e08883ec1e570d5026c10195ac44cbe6e29d9bfeca47d824a"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-39.md",
+      "readScope": "FULL",
+      "bytes": 4455,
+      "lines": 55,
+      "sha256": "91285b8878eccd03515ec0d0a03f99ee93687e8210e59c6c74a0701b86cd68db"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-40.md",
+      "readScope": "FULL",
+      "bytes": 3439,
+      "lines": 53,
+      "sha256": "9b346c4edde2e0516496738369699125f133a29b42424aa2a0af0cb8e8322d6e"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-50.md",
+      "readScope": "FULL",
+      "bytes": 3027,
+      "lines": 51,
+      "sha256": "f4b8b77607de287c675220cdac30070c7ae83f1cf732925df58233ed70d1fe0d"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-51.md",
+      "readScope": "FULL",
+      "bytes": 4785,
+      "lines": 57,
+      "sha256": "77c312fd5df26fefb3a20e63e0e54800d047b13ef7d2d4d7504fabfc9f80059b"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-52.md",
+      "readScope": "FULL",
+      "bytes": 11297,
+      "lines": 73,
+      "sha256": "743ee85af374839f1d194d86cb36501a4079aace8c5c848deb9a1cda560f2cbf"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-53.md",
+      "readScope": "FULL",
+      "bytes": 4080,
+      "lines": 53,
+      "sha256": "54716991feeb46112e63b6972116e82c6950a46750853d643e96f4333da6492f"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-55.md",
+      "readScope": "FULL",
+      "bytes": 4251,
+      "lines": 55,
+      "sha256": "d30c553146696392ef1aa980ad43f1785ac11c044a66875733a2f36522341f11"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-60.md",
+      "readScope": "FULL",
+      "bytes": 1986,
+      "lines": 51,
+      "sha256": "5ea24c6eb6fefa23a0e1c795f5b104912aa63abdf2b2d43282d2531475bef658"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-61.md",
+      "readScope": "FULL",
+      "bytes": 2294,
+      "lines": 51,
+      "sha256": "50035ac10ddc449dfcfbc13076f811c1fd9d990fae79cceadf3e9e127b033c87"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-62.md",
+      "readScope": "FULL",
+      "bytes": 2303,
+      "lines": 51,
+      "sha256": "be85c8e68585d6df24aece4ed472074b73842c34b0ef03189f3775d321a87e67"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-70.md",
+      "readScope": "FULL",
+      "bytes": 2378,
+      "lines": 51,
+      "sha256": "0646a7d2682d2222f5f6b16c1601b8edeeab2083812ad12caee2b5e8cd45474c"
+    },
+    {
+      "path": "docs/plan/proofs/r45b-work-items/work_items/WI-71.md",
+      "readScope": "FULL",
+      "bytes": 2949,
+      "lines": 53,
+      "sha256": "ecbd7b683efa2aeb52bfc8991ed00c3715c119fecaa8c2fbf9a9862f2d82ec76"
+    }
+  ],
+  "repoRangesReadInFull": [
+    {
+      "path": "docs/plan/CODEX_PLAN_RADA.md",
+      "sourceCommit": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+      "readScope": "COMPLETE_CONTIGUOUS_ASSIGNED_RANGE",
+      "fromLine": 161,
+      "throughLine": 5000,
+      "rangeSha256": "9452f8adf77e22b0c4d14d7c9d33d550cb80c1f42f8d86f0b40210098c7c83e2",
+      "totalFileLines": 9562,
+      "fullFileSha256": "497818b7b5450ec7eac573bf21dc420d38b677d8732773a06e9490cdb93cca0a"
+    },
+    {
+      "path": "docs/plan/ROOT_MASTER_KOMANDA.md",
+      "sourceCommit": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+      "readScope": "COMPLETE_CONTIGUOUS_ASSIGNED_RANGE",
+      "fromLine": 149,
+      "throughLine": 2200,
+      "rangeSha256": "7d3bcbaa3f4e4c9b57667d6160f70ec019ff5fa08ca0e3c77f8e8c80e9ba600f",
+      "totalFileLines": 6353,
+      "fullFileSha256": "2504815246b88301dc67aa1d7f95f852a2b8b8a76f4f5cc606af2aa2417056f0"
+    }
+  ],
+  "handoffFilesReadInFull": [
+    {
+      "path": "00_MASTER_IZVRSNA_KOMANDA.md",
+      "readScope": "FULL",
+      "bytes": 20332,
+      "lines": 64,
+      "sha256": "cfd67311494a97d71a71d4eaf10e80eb7c603b678abacc90b6d192eced11779f"
+    },
+    {
+      "path": "01_AKTUELNI_CHECKPOINT_I_IZVRSNI_DOKAZI.md",
+      "readScope": "FULL",
+      "bytes": 12737,
+      "lines": 65,
+      "sha256": "2fe5b4fe3c65f4fe045a147663ad402300948aebaf119a79ccf5f159ecd4e867"
+    },
+    {
+      "path": "02_UX_UI_VLASNICKE_SMERnice.md",
+      "readScope": "FULL",
+      "bytes": 6272,
+      "lines": 20,
+      "sha256": "e1d34d70e947c9bef53b2991379cb3f039d244520932b323b3960df3abd4ea49"
+    },
+    {
+      "path": "05_RANIJA_PRIMOPREDAJA_ISTORIJSKI.md",
+      "readScope": "FULL",
+      "bytes": 7692,
+      "lines": 50,
+      "sha256": "3a51cb1c4a29e845dbfeeaeb1d6460dbe2ac7116dc798a6116d88f31b6b45553"
+    },
+    {
+      "path": "06_RANIJA_MASTER_KOMANDA_ISTORIJSKA.md",
+      "readScope": "FULL",
+      "bytes": 15402,
+      "lines": 59,
+      "sha256": "4ad12cd0eea2ffd58787ba0a2d41f84d0faccd1ad53e2d8d5291e39a6368f3cd"
+    },
+    {
+      "path": "independent_audit/PROCITAJTE_PRVO.md",
+      "readScope": "FULL",
+      "bytes": 3069,
+      "lines": 31,
+      "sha256": "4994de993e2c00072a492d064e80bf130b8cda133720be44b5dee0d85212fbb1"
+    },
+    {
+      "path": "independent_audit/USKOCI_PREOSTALI_ZAHVATI_DO_IZDANJA.md",
+      "readScope": "FULL",
+      "bytes": 18642,
+      "lines": 145,
+      "sha256": "680ca153dc9456ebb412c8ddc410ab6b419b247ce3307d58eb04784c68f93a21"
+    },
+    {
+      "path": "independent_audit/USKOCI_DOKAZI_REVIZIJE.md",
+      "readScope": "FULL",
+      "bytes": 16096,
+      "lines": 159,
+      "sha256": "6d12abb8702e5b7f0b1fb8378d4d199213f9270064945be3aab5d541739dadbb"
+    },
+    {
+      "path": "independent_audit/USKOCI_NEZAVISNA_INTEGRALNA_REVIZIJA.md",
+      "readScope": "FULL",
+      "bytes": 123990,
+      "lines": 860,
+      "sha256": "4117997ea52ad795743324c6e42b864be1d1f6e39f089a0a7e869a0618f57b6b"
+    },
+    {
+      "path": "independent_audit/USKOCI_SQL_KONSOLIDACIJA_I_CISTA_BAZA.md",
+      "readScope": "FULL",
+      "bytes": 91842,
+      "lines": 803,
+      "sha256": "ef4280bd8392c8e650e4b50302ea0c78885692ba0f3a35b39584802ef9992beb"
+    },
+    {
+      "path": "independent_audit/USKOCI_ROOT_WI_MATRICA_REALIZACIJE.md",
+      "readScope": "FULL",
+      "bytes": 200931,
+      "lines": 924,
+      "sha256": "fcadcb28a6cb5bc3b73b08fe4d9b183763e615cc79b3d29ba4d088c1ade56b91"
+    },
+    {
+      "path": "independent_audit/USKOCI_V2_KATALOG_369.md",
+      "readScope": "FULL",
+      "bytes": 45992,
+      "lines": 375,
+      "sha256": "33f39a572ef57be0730bdb6de67b82fc7bbb83612cc23d89653a3f6b8c61954f"
+    },
+    {
+      "path": "independent_audit/dokazi/ai_independent_probes.json",
+      "readScope": "FULL",
+      "bytes": 1131,
+      "lines": 48,
+      "sha256": "bd5651cdb571b1fb8e95293c55ae9e0e1c4045463d191ee240feb43eaee62cd2"
+    },
+    {
+      "path": "independent_audit/dokazi/worker_last_service_probe.json",
+      "readScope": "FULL",
+      "bytes": 3849,
+      "lines": 114,
+      "sha256": "c14b56fc1d2937fddd7c5d71d6c8cfdcec8a12c91b7064099181f310d751879a"
+    },
+    {
+      "path": "independent_audit/dokazi/worker_catalog_version_probe.json",
+      "readScope": "FULL",
+      "bytes": 758,
+      "lines": 28,
+      "sha256": "a9c7e9c318c78dc980a7a777a1e77c3c6d00b08729966b2b371f59497cd833b3"
+    },
+    {
+      "path": "independent_audit/dokazi/sql_independent_reproduction_results.json",
+      "readScope": "FULL",
+      "bytes": 1545,
+      "lines": 50,
+      "sha256": "e9c3b4ce0401b2e673d3d5528b521363eccfef9b7ca1593b7fa60e787da27488"
+    },
+    {
+      "path": "independent_audit/dokazi/push_independent_probe.json",
+      "readScope": "FULL",
+      "bytes": 1158,
+      "lines": 25,
+      "sha256": "ccb71cb7cfd882b802be57bbdbe43b2e1f3547182a0b698af764fb0a99a9dc31"
+    },
+    {
+      "path": "independent_audit/dokazi/o35_reason_exception_review.md",
+      "readScope": "FULL",
+      "bytes": 2967,
+      "lines": 27,
+      "sha256": "6b7e98327d0e63b7ae50e9c67224e82e15bcca1f6fd7e5ed9007a7e054c7c6a1"
+    },
+    {
+      "path": "independent_audit/dokazi/odobreni_pravni_sha.json",
+      "readScope": "FULL",
+      "bytes": 1271,
+      "lines": 31,
+      "sha256": "3d8a935f50164ac836e60707228511b89a506aae78fecdd9344204e641d90645"
+    },
+    {
+      "path": "independent_audit/dokazi/dev_policy_readback.json",
+      "readScope": "FULL",
+      "bytes": 192,
+      "lines": 9,
+      "sha256": "0d1412ebe9875a56a6dff42b7e1beaa9b14958439a4823b742550e7a5b008ebd"
+    },
+    {
+      "path": "independent_audit/dokazi/source_integrity.json",
+      "readScope": "FULL",
+      "bytes": 368,
+      "lines": 15,
+      "sha256": "339cf18d184db12df7617c2a2d2bff38e92926c74c40ef71a6a2005f8c0cd2c2"
+    },
+    {
+      "path": "independent_audit/dokazi/test_results.json",
+      "readScope": "FULL",
+      "bytes": 4177,
+      "lines": 140,
+      "sha256": "bfa3ac11a31a80f443db9748992a91527f6e336f21feb57c804d99e6a3841d3d"
+    },
+    {
+      "path": "independent_audit/dokazi/matrix_completeness.json",
+      "readScope": "FULL",
+      "bytes": 506,
+      "lines": 46,
+      "sha256": "483c6a544908406b2a358e606284738cedbcc617cf28d455580b3bcfeef558f8"
+    }
+  ],
+  "coverageMethod": "Complete ordered text chunks; truncated gaps were reread. The later ten-line parent insertion at the top of CODEX_PLAN was accounted for by rereading original base lines 4991-5010 directly from Git. The additional original lines 161-500 were read directly from checkpoint Git in contiguous chunks, including rereading the truncated gap 287-300. Hash inventory alone is not counted as reading.",
+  "notClaimed": "This agent does not claim all remaining archive evidence files, historical HTML, entire repository source census or other agents allocated ROOT/plan ranges. Team-level coverage belongs to the central coordinator.",
+  "implementation": "WI55/WI62/O35 integration applied and natively qualified by root; scripts/lab/account-integral-20261211/native-execution.json is separate execution evidence."
+}

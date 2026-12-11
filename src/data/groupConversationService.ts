@@ -1,11 +1,12 @@
 import { failure, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
+import { decodeGroupMediaAsset, type GroupMediaAsset } from './groupMediaService';
 import { agreementPayloadHash } from '../ui/agreements/agreementActionsModel';
 export type GroupMember={accountId:string;profileId:string;displayName:string;role:'REQUESTER'|'PARTICIPANT'};
 export type GroupManagement={agreementId:string;accountId:string;status:'CONFIRMED'|'SUPERSEDED'|'COMPLETED'|'CANCELLED';executionState:'CONFIRMED'|'AWAITING_REQUESTER'|'COMPLETED'|'CANCELLED'|null;problemOpened:boolean};
 export type GroupContext={accountId:string;agreementId:string;needId:string;available:boolean;authoritative:true;
  group:null|{groupId:string;title:string;canSend:boolean;terminal:boolean;role:'REQUESTER'|'PARTICIPANT';members:GroupMember[];
  management:GroupManagement[]|null;managementNextId:string|null;unreadCount:number}};
-export type GroupMessage={messageId:string;sequence:string;senderAccountId:string;body:string;createdAt:string;mine:boolean};
+export type GroupMessage={messageId:string;sequence:string;senderAccountId:string;body:string;createdAt:string;mine:boolean;media?:GroupMediaAsset};
 export type GroupPage={accountId:string;groupId:string;messages:GroupMessage[];nextBeforeSequence:string|null;nextAfterSequence:string|null;authoritative:true};
 export type GroupJournal={version:1;groupId:string;clientRequestId:string;bodySha256:string};
 export type GroupReceipt={accountId:string;groupId:string;clientRequestId:string;messageId:string;sequence:string;bodySha256:string;createdAt:string;idempotentReplay:boolean;authoritative:true};
@@ -67,8 +68,8 @@ export const groupConversationService={
   const after=cursor.after??null,before=cursor.before??null;
   return readReceipt<GroupPage>({...options,readTransportUnavailable:'GROUP_PAGE_TRANSPORT_UNAVAILABLE',account,rpc:'rpc_read_group_messages_v5',args:{p_expected_user_id:account.accountId,p_group_id:groupId,p_after_sequence:after,p_before_sequence:before},decode:raw=>{
    const r=record(raw);if(!envelope(r,account,groupId)||!r||!keys(r,['accountId','groupId','messages','nextBeforeSequence','nextAfterSequence','authoritative'])||!Array.isArray(r.messages)||r.messages.length>50)return null;
-   let last=0;const ids=new Set<string>();for(const value of r.messages){const m=record(value);if(!m||!keys(m,['messageId','sequence','senderAccountId','body','createdAt','mine'])||!uuid(m.messageId)||!uuid(m.senderAccountId)
-    ||!groupSequence(m.sequence)||!groupBody(m.body)||!timestamp(m.createdAt)||typeof m.mine!=='boolean'||m.mine!==sameId(m.senderAccountId,account.accountId)||ids.has(m.messageId.toLowerCase())
+   let last=0;const ids=new Set<string>();for(const value of r.messages){const m=record(value);if(!m||!keys(m,['messageId','sequence','senderAccountId','body','createdAt','mine',...(Object.hasOwn(m,'media')?['media']:[])])||!uuid(m.messageId)||!uuid(m.senderAccountId)
+    ||!groupSequence(m.sequence)||!(groupBody(m.body)||(m.body===''&&decodeGroupMediaAsset(m.media)))||(Object.hasOwn(m,'media')&&!decodeGroupMediaAsset(m.media))||!timestamp(m.createdAt)||typeof m.mine!=='boolean'||m.mine!==sameId(m.senderAccountId,account.accountId)||ids.has(m.messageId.toLowerCase())
     ||Number(m.sequence)<=last||(after!==null&&Number(m.sequence)<=Number(after))||(before!==null&&Number(m.sequence)>=Number(before)))return null;ids.add(m.messageId.toLowerCase());last=Number(m.sequence);}
    for(const field of ['nextBeforeSequence','nextAfterSequence'])if(r[field]!==null&&!groupSequence(r[field]))return null;
    if(r.messages.length===0){if(r.nextBeforeSequence!==null||r.nextAfterSequence!==null)return null;}

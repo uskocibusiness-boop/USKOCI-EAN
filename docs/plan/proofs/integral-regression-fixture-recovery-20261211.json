@@ -1,0 +1,20 @@
+{
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "--test-concurrency=4",
+    "scripts/wi12-unverified-export-settled.test.cjs",
+    "scripts/wi21-expected-terms-version.test.cjs"
+  ],
+  "startedAtUtc": "2026-12-11T21:14:30.520106+00:00",
+  "completedAtUtc": "2026-12-11T21:15:06.926999+00:00",
+  "exitCode": 0,
+  "status": "PASS",
+  "sourceSha256": {
+    "scripts/wi12-unverified-export-settled.test.cjs": "280dda1c8c7d92a3cee0f7dacff4dc190991e42d5cbaaccf307509b19267801a",
+    "scripts/wi21-expected-terms-version.test.cjs": "bfdfa583a335f62e6786dbb1f8397a8b969984a82702eefacb8d830d55535798"
+  },
+  "logSha256": "7d117ae9d5219260f494ab345cdf12b4953123300cf093e749942e34a0432741",
+  "scope": "PGlite fixture lifecycle only; SQL and assertions unchanged; global suite is not repeated or replaced."
+}

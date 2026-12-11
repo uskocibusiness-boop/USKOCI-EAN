@@ -5,6 +5,7 @@ import { isNeedFactV2Key } from '../../contracts/needFactsV2';
 import { record, uuid } from '../../data/serverReceipt';
 import { BEZ_IZNOSA, novac } from '../../lib/novac';
 import type { SupportSnapshot } from '../../data/supportCaseTypes';
+import { AuthorizedSupportVoice } from '../media/AuthorizedSupportVoice';
 import { AuthorizedPhoto } from '../media/AuthorizedPhoto';
 import { SettingsText as T } from '../settings/SettingsPresentation';
 import { Surface } from '../system/Surface';
@@ -24,7 +25,7 @@ export function SupportReferenceView({ value, caseId }: { value: SupportSnapshot
   // generic object, link, signed URL, storage path or policy digest is rendered.
   // Agreement photos are readable here only as an explicitly captured message
   // snapshot. The case gateway, not Agreement membership, authorizes each byte.
-  const media = ['TASK', 'TASK_REVIEW', 'AGREEMENT_MESSAGE'].includes(snapshot.kind) && Array.isArray(content.media) ? content.media : [];
+  const media = ['TASK', 'TASK_REVIEW', 'AGREEMENT_MESSAGE','GROUP_MESSAGE'].includes(snapshot.kind) && Array.isArray(content.media) ? content.media : [];
   const facts = snapshot.kind === 'TASK_REVIEW' && Array.isArray(content.publicFacts) ? content.publicFacts : [];
   const evaluation = record(content.evaluation);
   // A block on the quiet wash, as a quoted thing: its name, when it was, and only the decoded words. The revision is
@@ -47,7 +48,7 @@ export function SupportReferenceView({ value, caseId }: { value: SupportSnapshot
     {evaluation && typeof evaluation.outcome === 'string' && outcomes[evaluation.outcome]
       ? <T>{outcomes[evaluation.outcome]}</T> : null}
     {media.map((raw, index) => { const m = record(raw); return m && uuid(m.assetId)
-      ? <AuthorizedPhoto key={m.assetId} assetId={m.assetId} caseId={caseId} label={`Izabrani fotografski dokaz ${index + 1}`} /> : null; })}
+      ? m.kind==='VOICE'&&typeof m.durationMs==='number'?<AuthorizedSupportVoice key={m.assetId} assetId={m.assetId} caseId={caseId} durationMs={m.durationMs}/>:<AuthorizedPhoto key={m.assetId} assetId={m.assetId} caseId={caseId} label={`Izabrani fotografski dokaz ${index + 1}`} /> : null; })}
   </Surface>;
 }
 

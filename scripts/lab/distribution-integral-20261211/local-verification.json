@@ -1,0 +1,27 @@
+{
+  "recorded_at_utc": "2026-12-11T21:09:22.992382+00:00",
+  "scope": "LOCAL_PGLITE_CANONICAL_SQL_AND_CONTROLLED_LEAF_FACTS_NOT_NATIVE_R13_QUALIFICATION",
+  "tests": 6,
+  "pass": 6,
+  "fail": 0,
+  "duration_ms": 9519.530892,
+  "behavioral_coverage": {
+    "fit_combinations": 160,
+    "first_refusal_variants_per_combination": 2,
+    "taxonomy_accounts": 3,
+    "taxonomy_scopes": 2,
+    "taxonomy_mutations": 27,
+    "publication_tests": 3
+  },
+  "sha256": {
+    "batch-matcher.sql": "7b12d266effe5aea425c8d492a81ba121930a7d2472dfb903257854516e839e5",
+    "core.sql": "266af26e91286debbdb8b9051111da9ef0b370e45b29ecb41e66e658d098108d",
+    "build.cjs": "f3f75c53bd756ed90b25e343494127b283669d7ab2a8207727d0f18d80c1adab",
+    "measurement-fixture.sql": "d706afbcf0b39e57a268a6be5cf132291690530216c7e65282287d68bc1a31ab",
+    "explain-fixture.sql": "7bcb673626c6466c6a4f84d744c16c615f1492b682baeb54ed93c62aba382f30",
+    "compiled.sql": "8276378d59951cb4ac60ab76da934873a193ec3a294b8ca46eff98443d0b6e4a",
+    "orchestration.sql": "afdb08a12e7c7acac5c392312f14afc6fa181d455e6128f21c91815e0967e4c3",
+    "native-measurement-report.sql": "1c04784e1aabe7f78c480b972fcc1e7172375a68ff3ae7e089078ebb9cd09402",
+    "local-tests.tap": "63684ed9d5da2951cc73eb7b64ec2ea37f2a3095413fb77fa3530632baf9e135"
+  }
+}

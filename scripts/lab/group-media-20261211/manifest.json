@@ -1,0 +1,180 @@
+{
+  "package": "MB07_O27_GROUP_MEDIA",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "status": "SOURCE_AND_LOCAL_PROBE_ONLY_UNTIL_NATIVE_EXECUTION",
+  "baseCommit": "0838907d6481eaa84b2d37cdc908dfe4194d2531",
+  "modifiedFunctions": 15,
+  "newFunctions": 9,
+  "newTables": [
+    "private.group_media_uploads_v5"
+  ],
+  "expectedFunctions": [
+    {
+      "signature": "private.group_media_metadata_v5(private.group_media_uploads_v5)",
+      "sourceMd5": "b50ed87be684e30043f3885b26b353de"
+    },
+    {
+      "signature": "private.group_media_document_v5(private.group_media_uploads_v5)",
+      "sourceMd5": "d551f8f2c4c3a9817af538658b5c783f"
+    },
+    {
+      "signature": "public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
+      "sourceMd5": "498782a64a82e1d7e1db28a289a7c342"
+    },
+    {
+      "signature": "public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid)",
+      "sourceMd5": "b2796d12f619abf51f9a04696ba0c9e4"
+    },
+    {
+      "signature": "private.group_message_write_v5(uuid,uuid,uuid,text,uuid)",
+      "sourceMd5": "fb2dd4eaa00e6deb15b7d2dda1deeff8"
+    },
+    {
+      "signature": "public.rpc_send_group_message_v5(uuid,uuid,uuid,text)",
+      "sourceMd5": "8b4661d2eefdd45a657dbd629142b66a"
+    },
+    {
+      "signature": "public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)",
+      "sourceMd5": "82056cb19968b87ed722fb2d11daa74e"
+    },
+    {
+      "signature": "private.group_message_receipt_v5(private.group_messages_v5,boolean)",
+      "sourceMd5": "486f06e500d001d9bd6c0b4307e03a9b"
+    },
+    {
+      "signature": "public.rpc_read_group_messages_v5(uuid,uuid,text,text)",
+      "sourceMd5": "790dcba68b1971210ac569af16e2a885"
+    },
+    {
+      "signature": "private.group_can_send_v5(private.group_conversations_v5,uuid)",
+      "sourceMd5": "d834f3772d7eb244d3e83eed0efc0a06"
+    },
+    {
+      "signature": "private.closure_redaction_relations_v5()",
+      "sourceMd5": "5af9b960f7d9b9cb98522c98e1f38995"
+    },
+    {
+      "signature": "private.closure_redaction_scope_v5(text)",
+      "sourceMd5": "f8bb43faca5a441713ceda781716eab9"
+    },
+    {
+      "signature": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
+      "sourceMd5": "b2971a9cdcb4a0c170d73a217cba95a0"
+    },
+    {
+      "signature": "private.closure_blockers_v5(uuid)",
+      "sourceMd5": "57a95d1a1161cc533a2acb295b9f3b28"
+    },
+    {
+      "signature": "private.closure_erasure_media_protected_v5(uuid,text)",
+      "sourceMd5": "5516ec22a1f0ac4532af570d5caff061"
+    },
+    {
+      "signature": "private.agreement_voice_storage_guard_v1()",
+      "sourceMd5": "09bf5fe5aa0cfa2e5dd58f489de29093"
+    },
+    {
+      "signature": "private.data_export_dataset_catalog()",
+      "sourceMd5": "24dc8fc28fae04c3f63b92d96dff758d"
+    },
+    {
+      "signature": "private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)",
+      "sourceMd5": "bcceb3ee52af479b869b33c3f97f5ee6"
+    },
+    {
+      "signature": "private.support_reference_v5(uuid,jsonb)",
+      "sourceMd5": "ba8976e5780ce7795ddba42ab6156802"
+    },
+    {
+      "signature": "private.support_capture_media_v5(uuid,integer,jsonb)",
+      "sourceMd5": "ad74c4fb596f2dadd5e9df18283e0e7f"
+    },
+    {
+      "signature": "public.rpc_support_media_service_v5(uuid,uuid,uuid,uuid)",
+      "sourceMd5": "8f945d9ea4ddb4d39b99add38656e4ad"
+    },
+    {
+      "signature": "private.group_media_message_guard_v5()",
+      "sourceMd5": "52bc4d5689c51234081ec0562d2911ab"
+    },
+    {
+      "signature": "private.group_media_link_guard_v5()",
+      "sourceMd5": "37c43f0a802c2899d512cec4df8f4e2a"
+    },
+    {
+      "signature": "private.group_media_storage_guard_v5()",
+      "sourceMd5": "9f56c1752070603b9ed83478cd1e4a4c"
+    }
+  ],
+  "files": {
+    "behavioral-probe.sql": {
+      "bytes": 17791,
+      "sha256": "c41efc134b82000a460bfb2cb3e916ff4fb46ab6ecea94f5332ec7e126eba8a7"
+    },
+    "build.py": {
+      "bytes": 22123,
+      "sha256": "9d00277bd5c89b83f9f41aec30756b9198a5414219f4b4efb71b16d0996353ac"
+    },
+    "core.sql": {
+      "bytes": 17031,
+      "sha256": "4d2cc3f37fbbd73f4383fba929c3d45128d33419530de9b8577e615187ba9898"
+    },
+    "derived.sql": {
+      "bytes": 99346,
+      "sha256": "7282c2d1d19da6c99f217ad96682f570741fdf1810d355584d6da494958845df"
+    },
+    "domain.sql": {
+      "bytes": 27342,
+      "sha256": "98d2c56f86fdea718301be63236e3c3c0494e5214f1cbdb8ba37f037c8f0dd2c"
+    },
+    "forward.sql": {
+      "bytes": 127026,
+      "sha256": "e5f66d9dab089af3ceefe27805edeaa8cda1a1b03d0e7eec2b6f7bdd359b0542"
+    },
+    "guards.sql": {
+      "bytes": 6146,
+      "sha256": "314a40efd662fd4fff9b799e7932b76d78e6cf62d0741d7c2e5ae12079cf3d12"
+    },
+    "live-preimage.json": {
+      "bytes": 203987,
+      "sha256": "614040917c99d3962616fea1f363b8fdcca3e614d4b83e70591b79044e8488e5"
+    },
+    "native-replay-probe.sql": {
+      "bytes": 374659,
+      "sha256": "1aa70cb4a018e1582138e0ec26c39633b81bfca7f16a59283f2cd2e47e3a33f5"
+    },
+    "native-rollback-probe.sql": {
+      "bytes": 144820,
+      "sha256": "4b53423bcfc1b85f74973cf7b492f71a2b747f6523a4f79de319f4bc01e7e828"
+    },
+    "preflight-pins.json": {
+      "bytes": 3100,
+      "sha256": "b22f1de3d3d988c55f298d56ecdfa6d7660e66f8060e19cefd71c64cc8f9e803"
+    },
+    "preflight.sql": {
+      "bytes": 4644,
+      "sha256": "32af37e649ed2cf68f6e7c854db956f1703aab4d0ffed861336a1d760f63489b"
+    },
+    "privacy-source-signatures.json": {
+      "bytes": 550,
+      "sha256": "468ab71ba4477c4994bc287977de0044814c5881d15ae5a89ae196fa65eac484"
+    },
+    "readback.sql": {
+      "bytes": 8205,
+      "sha256": "15a03bd2e6b2966af4669b613bac73c8d8d33bea89a40ffb70a98392e75b4c18"
+    },
+    "rollback.sql": {
+      "bytes": 95273,
+      "sha256": "79e534437109984db960903463ea0f1f41b3a4b93d78b6a4d2b040c0a1a7ed48"
+    },
+    "voice-compatibility.json": {
+      "bytes": 1614,
+      "sha256": "a1b2e706f2ac45be0ad6e082ab5472fc2fe2336c94b19e8ca33477057b241bf5"
+    }
+  },
+  "boundaries": [
+    "SQL roles and Storage metadata do not prove actual Storage bytes, JWT or Edge requests",
+    "No R10 policy or certificate is fabricated",
+    "Physical S23/HONOR audio remains unproven"
+  ]
+}

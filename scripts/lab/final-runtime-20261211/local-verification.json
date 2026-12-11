@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-11",
+  "validatorAndProducerIdentityTests": {"passed": 3, "failed": 0, "evidence": "local-tests.tap"},
+  "actualCapturedValidatorCounterexample": "81_ITEM_GATE_REJECTS_COMPLETE_76_ITEM_CURRENT_CATALOG",
+  "fixedValidator": "CURRENT_CATALOG_COMPLETENESS_AND_NEGATIVE_CONTROLS_PASS",
+  "sqlSyntax": "PGLAST_POSTGRESQL_PARSE_PASS",
+  "nativeExecution": "PENDING_ROOT_SERIALIZED_EXECUTION",
+  "nativeFreshInstall": "NOT_AVAILABLE_NO_LOCAL_PG17_POSTGIS_RUNTIME",
+  "legalActivationByThisPackage": false,
+  "existingO09DocumentApprovalFound": true,
+  "r10ErasureCertificate": false,
+  "readinessPredicateChanged": false
+}

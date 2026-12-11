@@ -254,7 +254,7 @@ test('one Google attempt owns the browser; completion and failure both release i
   const retry = moduleFixture({ after: stage => {
     if (stage === 'begin' && fails) { fails = false; throw new Error('temporary'); }
   } });
-  await assert.rejects(retry.signIn(true, retry.current), /temporary/);
+  await assert.rejects(retry.signIn(true, retry.current), /Google prijava nije završena/);
   assert.equal(await retry.signIn(true, retry.current), 'SIGNED_IN');
   assert.equal(retry.calls.filter(c => c[0] === 'dispose').length, 2);
 });
@@ -343,4 +343,11 @@ test('native entropy, provider exchange and environment failures never fall back
       assert.equal(f.calls.some(c => c[0] === 'browser' || c[0] === 'exchange-http'), false);
     }
   }
+});
+
+
+test('provider failures never expose credentials or callback details through AuthScreen copy', async () => {
+  const f = moduleFixture({ after: stage => { if (stage === 'begin') throw new Error('provider https://callback.invalid?code=private-code'); } });
+  await assert.rejects(f.signIn(true, f.current), error => error.message === 'Google prijava nije završena. Pokušajte ponovo.');
+  assert.equal(f.calls.at(-1)[0], 'dispose');
 });

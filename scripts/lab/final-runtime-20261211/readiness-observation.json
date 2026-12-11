@@ -1,0 +1,25 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "date": "2026-12-11",
+  "scope": "READ_ONLY_EXISTING_PREDICATE_CONJUNCTS_EXACT_PG_CATALOG_SEARCH_PATH",
+  "result": {
+    "ready": false,
+    "policies": 0,
+    "predicates": {
+      "source_seal": false,
+      "base_relations": true,
+      "no_inheritance": true,
+      "message_columns": true,
+      "trigger_options": true,
+      "cascade_fk_shapes": true,
+      "pin_result_columns": true,
+      "closure_helper_pins": true,
+      "pin_pending_columns": true,
+      "conversation_columns": true,
+      "no_incoming_message_fk": true,
+      "trigger_body_event_pins": true,
+      "incoming_conversation_fks": true
+    },
+    "activeLegal": 0
+  }
+}

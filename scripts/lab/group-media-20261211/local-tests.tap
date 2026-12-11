@@ -1,0 +1,124 @@
+TAP version 13
+# Subtest: group media capture precedes upload, exact same key retries unknown send and never consumes text
+ok 1 - group media capture precedes upload, exact same key retries unknown send and never consumes text
+  ---
+  duration_ms: 3.36125
+  type: 'test'
+  ...
+# Subtest: group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+ok 2 - group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+  ---
+  duration_ms: 0.530407
+  type: 'test'
+  ...
+# Subtest: group cold recovery reads pending identity and cancellation tombstone clears only that identity
+ok 3 - group cold recovery reads pending identity and cancellation tombstone clears only that identity
+  ---
+  duration_ms: 2.476726
+  type: 'test'
+  ...
+# Subtest: group voice released during permission asks records and sends nothing
+ok 4 - group voice released during permission asks records and sends nothing
+  ---
+  duration_ms: 0.606879
+  type: 'test'
+  ...
+# Subtest: group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+ok 5 - group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+  ---
+  duration_ms: 0.764652
+  type: 'test'
+  ...
+# Subtest: group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+ok 6 - group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+  ---
+  duration_ms: 0.348248
+  type: 'test'
+  ...
+# Subtest: group cancellation during delayed native stop never uploads or sends the retired capture
+ok 7 - group cancellation during delayed native stop never uploads or sends the retired capture
+  ---
+  duration_ms: 0.286944
+  type: 'test'
+  ...
+# Subtest: group native stop failure retries teardown while preserving the audio exclusion until success
+ok 8 - group native stop failure retries teardown while preserving the audio exclusion until success
+  ---
+  duration_ms: 0.572354
+  type: 'test'
+  ...
+# Subtest: group PHOTO: exact upload admission, immutable write/readback, repeat does not POST again
+ok 9 - group PHOTO: exact upload admission, immutable write/readback, repeat does not POST again
+  ---
+  duration_ms: 9.257555
+  type: 'test'
+  ...
+# Subtest: group VOICE: exact upload admission, immutable write/readback, repeat does not POST again
+ok 10 - group VOICE: exact upload admission, immutable write/readback, repeat does not POST again
+  ---
+  duration_ms: 1.815456
+  type: 'test'
+  ...
+# Subtest: group upload READ recovers only a positive same-path readback and never redispatches an unknown write
+ok 11 - group upload READ recovers only a positive same-path readback and never redispatches an unknown write
+  ---
+  duration_ms: 2.060141
+  type: 'test'
+  ...
+# Subtest: group binary read rechecks exact membership after Storage await and clears revoked bytes
+ok 12 - group binary read rechecks exact membership after Storage await and clears revoked bytes
+  ---
+  duration_ms: 0.704039
+  type: 'test'
+  ...
+# Subtest: group binary transport refuses injected owner/context and malformed receipts
+ok 13 - group binary transport refuses injected owner/context and malformed receipts
+  ---
+  duration_ms: 0.623329
+  type: 'test'
+  ...
+# Subtest: group malformed M4A persists finite failure phase and never dispatches Storage
+ok 14 - group malformed M4A persists finite failure phase and never dispatches Storage
+  ---
+  duration_ms: 0.675616
+  type: 'test'
+  ...
+# Subtest: generated group preflight/readback identities resolve native regprocedure with all argument names removed
+ok 15 - generated group preflight/readback identities resolve native regprocedure with all argument names removed
+  ---
+  duration_ms: 2888.585788
+  type: 'test'
+  ...
+# Subtest: O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+ok 16 - O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+  ---
+  duration_ms: 1853.872046
+  type: 'test'
+  ...
+# Subtest: group media session, ownership, immutable Storage and cancel-before-claim fences
+ok 17 - group media session, ownership, immutable Storage and cancel-before-claim fences
+  ---
+  duration_ms: 1766.661659
+  type: 'test'
+  ...
+# Subtest: an expired unknown dispatch resolves only after its SQL fence excludes a late Storage INSERT
+ok 18 - an expired unknown dispatch resolves only after its SQL fence excludes a late Storage INSERT
+  ---
+  duration_ms: 1715.303254
+  type: 'test'
+  ...
+# Subtest: native group fixture binds activation units to the actual selected headcount without weakening the trigger
+ok 19 - native group fixture binds activation units to the actual selected headcount without weakening the trigger
+  ---
+  duration_ms: 2927.80458
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8398.354358

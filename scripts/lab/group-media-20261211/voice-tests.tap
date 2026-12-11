@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: captured v28 rejects a second image and voice while the first image holds its global flag
+ok 1 - captured v28 rejects a second image and voice while the first image holds its global flag
+  ---
+  duration_ms: 390.673765
+  type: 'test'
+  ...
+# Subtest: two image requests complete FIFO; a waiting image never reads its upload body
+ok 2 - two image requests complete FIFO; a waiting image never reads its upload body
+  ---
+  duration_ms: 265.287285
+  type: 'test'
+  ...
+# Subtest: two voice requests progress independently from a held image; the third voice waits
+ok 3 - two voice requests progress independently from a held image; the third voice waits
+  ---
+  duration_ms: 197.000923
+  type: 'test'
+  ...
+# Subtest: image queue holds at most four requests and preserves each established refusal code
+ok 4 - image queue holds at most four requests and preserves each established refusal code
+  ---
+  duration_ms: 298.224564
+  type: 'test'
+  ...
+# Subtest: waiting deadline refuses without reading bytes; the next upload can use the freed place
+ok 5 - waiting deadline refuses without reading bytes; the next upload can use the freed place
+  ---
+  duration_ms: 149.841458
+  type: 'test'
+  ...
+# Subtest: cancelling a queued upload removes it without consuming body or another admission
+ok 6 - cancelling a queued upload removes it without consuming body or another admission
+  ---
+  duration_ms: 126.799558
+  type: 'test'
+  ...
+# Subtest: active body cancellation and body error wipe received bytes and release the waiting image
+ok 7 - active body cancellation and body error wipe received bytes and release the waiting image
+  ---
+  duration_ms: 213.12538
+  type: 'test'
+  ...
+# Subtest: an oversized just-received chunk is wiped together with all earlier chunks
+ok 8 - an oversized just-received chunk is wiped together with all earlier chunks
+  ---
+  duration_ms: 332.844917
+  type: 'test'
+  ...
+# Subtest: a chunk resolved immediately before cancellation is still cleared before refusal
+ok 9 - a chunk resolved immediately before cancellation is still cleared before refusal
+  ---
+  duration_ms: 222.699433
+  type: 'test'
+  ...
+# Subtest: server ownership and six-photo-limit refusals survive admission and free the next request
+ok 10 - server ownership and six-photo-limit refusals survive admission and free the next request
+  ---
+  duration_ms: 402.361904
+  type: 'test'
+  ...
+# Subtest: upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+ok 11 - upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+  ---
+  duration_ms: 278.013835
+  type: 'test'
+  ...
+# Subtest: successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+ok 12 - successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+  ---
+  duration_ms: 212.031475
+  type: 'test'
+  ...
+# Subtest: v2_16k_default.m4a reaches READY through actual voice admission and Storage readback
+ok 13 - v2_16k_default.m4a reaches READY through actual voice admission and Storage readback
+  ---
+  duration_ms: 139.594077
+  type: 'test'
+  ...
+# Subtest: v5_android_mdta_synthetic.m4a reaches READY through actual voice admission and Storage readback
+ok 14 - v5_android_mdta_synthetic.m4a reaches READY through actual voice admission and Storage readback
+  ---
+  duration_ms: 78.61957
+  type: 'test'
+  ...
+# Subtest: sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+ok 15 - sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+  ---
+  duration_ms: 176.285267
+  type: 'test'
+  ...
+# Subtest: lost Storage response can reconcile the same upload without a second POST
+ok 16 - lost Storage response can reconcile the same upload without a second POST
+  ---
+  duration_ms: 118.702326
+  type: 'test'
+  ...
+# Subtest: private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+ok 17 - private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+  ---
+  duration_ms: 169.380216
+  type: 'test'
+  ...
+# Subtest: voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+ok 18 - voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+  ---
+  duration_ms: 94.514618
+  type: 'test'
+  ...
+# Subtest: voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+ok 19 - voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+  ---
+  duration_ms: 87.9176
+  type: 'test'
+  ...
+# Subtest: voice admission wait consumes the original deadline instead of starting a fresh timer
+ok 20 - voice admission wait consumes the original deadline instead of starting a fresh timer
+  ---
+  duration_ms: 72.379928
+  type: 'test'
+  ...
+# Subtest: voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+ok 21 - voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+  ---
+  duration_ms: 98.57569
+  type: 'test'
+  ...
+# Subtest: photo upload retains its 25s absolute deadline including auth and body
+ok 22 - photo upload retains its 25s absolute deadline including auth and body
+  ---
+  duration_ms: 103.391774
+  type: 'test'
+  ...
+# Subtest: F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+ok 23 - F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+  ---
+  duration_ms: 292.037261
+  type: 'test'
+  ...
+# Subtest: four archived AAC-LC fixtures and one synthetic Android metadata layout retain presented duration
+ok 24 - four archived AAC-LC fixtures and one synthetic Android metadata layout retain presented duration
+  ---
+  duration_ms: 6.604334
+  type: 'test'
+  ...
+# Subtest: AOSP-style mdta metadata is admitted without changing the existing audio sample bytes
+ok 25 - AOSP-style mdta metadata is admitted without changing the existing audio sample bytes
+  ---
+  duration_ms: 3.458532
+  type: 'test'
+  ...
+# Subtest: Android metadata cannot introduce another handler, bad indexes, extra values or unbounded payload
+ok 26 - Android metadata cannot introduce another handler, bad indexes, extra values or unbounded payload
+  ---
+  duration_ms: 6.792062
+  type: 'test'
+  ...
+# Subtest: edit lists other than a priming trim are rejected
+ok 27 - edit lists other than a priming trim are rejected
+  ---
+  duration_ms: 6.522361
+  type: 'test'
+  ...
+# Subtest: sample groups other than consistent AAC roll groups are rejected
+ok 28 - sample groups other than consistent AAC roll groups are rejected
+  ---
+  duration_ms: 2.436832
+  type: 'test'
+  ...
+# Subtest: AAC config extensions other than the SBR-absent sync extension are rejected
+ok 29 - AAC config extensions other than the SBR-absent sync extension are rejected
+  ---
+  duration_ms: 2.272546
+  type: 'test'
+  ...
+# Subtest: metadata stays opaque, small and only in moov; structure damage is still invalid
+ok 30 - metadata stays opaque, small and only in moov; structure damage is still invalid
+  ---
+  duration_ms: 4.447962
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5123.814176

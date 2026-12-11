@@ -9,6 +9,7 @@ import { subscribeAgreementInvalidations } from '../../data/agreementInvalidatio
 import { groupBody,normalizeGroupBody } from '../../data/groupConversationService';
 import { createGroupConversationDraft } from '../../data/groupConversationDraft';
 import { GroupConversationController,initialGroupState } from './GroupConversationController';
+import { GroupMediaEntry } from './GroupMediaEntry';
 import { GroupConversationPresentation } from './GroupConversationPresentation';
 import { privateConversationChoices } from './ConversationChannels';
 import { ProfilePhoto } from '../media/ContextPhotos';
@@ -88,17 +89,19 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
  // The conversation was opened from its Dogovor: back returns there, and only a cold start (no stack) opens it anew.
  const back=()=>{if(!current())return;if(router.canGoBack())router.back();else if(fromInbox)router.replace('/poruke');else router.replace({pathname:'/dogovor/[id]',params:{id:agreementId}});};
  const ready=state.phase==='READY',group=state.context?.group;
+ const mediaCurrent=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot().context?.group?.groupId===group?.groupId
+  &&!['background','inactive'].includes(AppState.currentState??'')&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
  const body=normalizeGroupBody(draft),capture=draftState.capture;
  const retryBody=retry&&capture&&!capture.confirmed&&capture.clientRequestId===state.journal?.clientRequestId
   &&capture.bodySha256===state.journal?.bodySha256?capture.body??undefined:undefined;
- return <GroupConversationPresentation embedded={embedded} state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} draftEditable={draftEditable} draftError={draftState.error} draftSaving={draftState.saving} retryBody={retryBody} newerDraft={draftState.newerThanCapture} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
+ return <GroupMediaEntry input={{account:{accountId,accountRevision},groupId:group?.groupId??null,writable:ready&&!!group?.canSend&&!state.syncUnavailable,current:mediaCurrent,sent:()=>controller?.syncLatest()}}>{media=><GroupConversationPresentation attachment={media.attachment} mediaComposer={media.composer} embedded={embedded} state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} draftEditable={draftEditable} draftError={draftState.error} draftSaving={draftState.saving} retryBody={retryBody} newerDraft={draftState.newerThanCapture} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
   onBack={back} backLabel={fromInbox?'Nazad na Poruke':'Nazad na Dogovor'} onTogglePeople={()=>{if(current())setShowPeople(x=>!x);}} onRefresh={()=>invoke('refresh')} onOlder={()=>invoke('older')}
   onManagementNext={()=>invoke('managementNext')} onOpenAgreement={openAgreement} onPrivate={openPrivate} onDraft={change} onAcknowledge={()=>invoke('acknowledge')}
   onSaveDraft={()=>{if(current()&&draftEditable)void draftModel.flush().catch(()=>undefined);}}
   onSend={()=>{if(current()){if(retry)void controller?.retry(draftModel.getSnapshot().text);else void controller?.send(draftModel.getSnapshot().text);}}}
   photo={(member,fallback)=><ProfilePhoto profileId={member.profileId} size={40} fallback={fallback}/>}
-  support={group?item=><SupportContextEntry reference={{kind:'GROUP_MESSAGE',id:item.messageId,revision:null}} previewText={item.body}
+  support={group?item=><SupportContextEntry reference={{kind:'GROUP_MESSAGE',id:item.messageId,revision:null}} previewText={item.body||(item.media?.kind==='PHOTO'?'Fotografija u grupi':'Glasovna poruka u grupi')}
    label="Izaberite ovu poruku za podršku" disabled={!ready}
    canAct={()=>current()&&ready&&state.messages.some(message=>message.messageId===item.messageId)}
-   navigate={action=>{if(current()&&ready){owner.current=null;controller?.dispose();setState(initialGroupState);action();}}}/>:undefined}/>;
+   navigate={action=>{if(current()&&ready){owner.current=null;controller?.dispose();setState(initialGroupState);action();}}}/>:undefined}/>}</GroupMediaEntry>;
 }

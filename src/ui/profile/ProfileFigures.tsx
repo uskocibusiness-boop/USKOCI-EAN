@@ -34,6 +34,9 @@ export type Figure = {
   hint?: string;
 };
 
+/** A failed refresh keeps the last verified figure and offers its own read again. */
+export type FigureRefresh = { refreshing: boolean; error: boolean; retryLabel: string; onRetry: () => void };
+
 /** A rating the Serbian way: "4,8", "5,0", and two decimals only when the average really has two. */
 export const ratingText = publicRatingText;
 /** The words of the reliability figure everywhere it is said (the sentence under the figure). */
@@ -64,7 +67,9 @@ export function FigureRow({ children, testID }: { children: ReactNode; testID?: 
  * One figure: the figure at 24/700 (or its words at 16/600), and what it is under it. With `onPress` it is a way in (the rating opens
  * "Ocene", the finished count opens the finished Dogovori) and says so with the quiet arrow every way onward ends in, and with its hint.
  */
-export function FigureCell({ figure, onPress, testID }: { figure: Figure; onPress?: () => void; testID?: string }) {
+export function FigureCell({ figure, onPress, testID, refresh }: {
+  figure: Figure; onPress?: () => void; testID?: string; refresh?: FigureRefresh;
+}) {
   const spoken = figure.spoken ?? `${figure.value ?? figure.word ?? ''} ${figure.label}`.trim();
   const body = <>
     {figure.value ? <View style={s.valueRow}>
@@ -76,6 +81,17 @@ export function FigureCell({ figure, onPress, testID }: { figure: Figure; onPres
       {onPress ? <Glyph name="caret-right" size={16} tone="muted" /> : null}
     </View>
   </>;
+  if (refresh?.refreshing || refresh?.error) return <View testID={testID} style={s.cell}>
+    {onPress ? <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={figure.hint}
+      scaleTo={sys.motion.scale.row} onPress={onPress} style={s.retainedFigure}>{body}</Press>
+      : <View accessible accessibilityRole="text" accessibilityLabel={spoken} accessibilityHint={figure.hint} style={s.retainedFigure}>{body}</View>}
+    {refresh.refreshing ? <T variant="note" tone="muted" accessibilityLiveRegion="polite" style={s.center}>Osvežavamo…</T>
+      : <Press accessibilityRole="button" accessibilityLabel={refresh.retryLabel}
+        accessibilityHint="Prikazan je poslednji učitani podatak. Ponovo proverava stanje." onPress={refresh.onRetry} style={s.refreshAction}>
+        <T variant="note" tone="muted" style={s.center}>Nije osveženo</T>
+        <T variant="note" style={s.action}>Osvežite</T>
+      </Press>}
+  </View>;
   if (!onPress) return <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={spoken} accessibilityHint={figure.hint} style={s.cell}>{body}</View>;
   return <Press testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={figure.hint}
     scaleTo={sys.motion.scale.row} onPress={onPress} style={s.cell}>{body}</Press>;
@@ -105,6 +121,8 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, paddingVertical: sys.space.sm,
     paddingHorizontal: sys.space.xs, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
+  retainedFigure: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: sys.space.xs },
+  refreshAction: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, maxWidth: '100%' },
   ink: { color: sys.color.ink },
   word: { color: sys.color.ink, textAlign: 'center' },
