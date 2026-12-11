@@ -144,7 +144,7 @@ function PublicLegalContents() {
   const current = (token: object | null) => !!token && scope.current === token &&
     sesijaSada().user?.id === owner.current.user?.id && sesijaSada().accountRevision === owner.current.accountRevision;
   const read = useCallback(async () => {
-    const token = {}; scope.current = token; setLoading(true); setError(null); setBundle(null);
+    const token = {}; scope.current = token;
     await settle(async () => {
       const run = await attempt(() => boundedLegalRead(() => legalClientService.readBundle()));
       if (!current(token)) return;
@@ -162,7 +162,8 @@ function PublicLegalContents() {
       if ((await attempt(() => Linking.openURL(url))).threw && current(token)) setError('Dokument nije otvoren. Pokušajte ponovo.');
     }, () => { opening.current = false; });
   };
-  return <PublicLegalBody loading={loading} bundle={bundle} error={error} onOpen={doc => { void open(doc); }} onRefresh={() => { void read(); }} />;
+  return <PublicLegalBody loading={loading} bundle={bundle} error={error} onOpen={doc => { void open(doc); }}
+    onRefresh={() => { setLoading(true); setError(null); setBundle(null); void read(); }} />;
 }
 
 /** The sheet's content, drawn from what it has read (the gallery draws it from fixtures). */
