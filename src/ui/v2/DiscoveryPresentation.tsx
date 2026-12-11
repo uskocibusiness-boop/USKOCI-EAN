@@ -187,6 +187,7 @@ const SHEET_KICK_PX = 0.01;
 export const RESTORE_STALL_MS = 4_000;
 const RESTORE_STALL_RETRIES = 2;
 const SNAP_NAME: readonly DiscoverySnap[] = ['peek', 'half', 'full'];
+const NO_PORTRAITS: ReadonlySet<string> = new Set();
 /** Nothing to show yet (reading) or at all (a failed read). */
 const NOTHING: DiscoveryShown = { mapped: [], inArea: [], withoutPoint: [], listed: [] };
 type ListSection = { kind: 'map' | 'remote' | 'unlocated' | 'offMap'; label: string; count: number; partial?: boolean };
@@ -360,7 +361,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!p6PlaceStorage) return;
     let current = true;
     const mutation = placeMutation.current;
-    setRestoredMapPlace({ scopeKey: props.scopeKey, place: null });
     void readSettledMapPlace(placeAccount).then(place => {
       if (current && placeMutation.current === mutation) setRestoredMapPlace({ scopeKey: props.scopeKey, place });
     }, () => {
@@ -433,8 +433,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const recents = useRecentSearches(props.scopeKey, panel === 'search');
   // "Nisu na mapi" is a view of actual point-free rows, not a new server filter. A total is shown only
   // when the scope's server count is usable or the complete result has been read.
-  const [offMap, setOffMap] = useState(false);
-  useEffect(() => { setOffMap(false); }, [props.scopeKey]);
+  const [offMapSelection, setOffMapSelection] = useState<{ scopeKey: string; value: boolean } | null>(null);
+  const offMap = offMapSelection?.scopeKey === props.scopeKey && offMapSelection.value;
+  const setOffMap = (value: boolean) => setOffMapSelection({ scopeKey: props.scopeKey, value });
   const searchBlurTarget = useRef<ViewInstance | null>(null);
   // The list is read from what filters it and nothing else: moving the map or choosing a pin changes the view, and must
   // not hand the map a new list (the native source would be set again on every pan). The map's own set leaves the area
@@ -1369,7 +1370,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // The render window is wider than the visible list. Start authorized photo reads only for settled visible rows,
   // and unmount them when the sheet is hidden or this route loses focus; AuthorizedPhoto aborts on unmount.
   // Gorhom sizes its content to the highest detent even at half height, so native viewability is trusted only at full.
-  const [portraitIds, setPortraitIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [portraitSelection, setPortraitSelection] = useState<{ scopeKey: string; ids: ReadonlySet<string> } | null>(null);
+  const portraitIds = portraitSelection?.scopeKey === props.scopeKey ? portraitSelection.ids : NO_PORTRAITS;
+  const portraitScopeRef = useRef(props.scopeKey); useSyncRef(portraitScopeRef, props.scopeKey);
   const [portraitViewability] = useState(() => ({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }));
   const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); useSyncRef(visibleRangeRef, props.p6Seam?.onVisibleRange);
   const sourceIndexes = useMemo(() => new Map(mapped.map((item, index) => [item.id, index])), [mapped]);
@@ -1381,13 +1384,16 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!currentListRef.current()) return;
     const shown = viewableItems.filter(token => token.isViewable);
     const next = new Set(shown.slice(0, 6).map(token => token.item.id));
-    setPortraitIds(current => current.size === next.size && [...next].every(id => current.has(id)) ? current : next);
+    setPortraitSelection(current => {
+      const scopeKey = portraitScopeRef.current;
+      return current?.scopeKey === scopeKey && current.ids.size === next.size && [...next].every(id => current.ids.has(id))
+        ? current : { scopeKey, ids: next };
+    });
     // P6: the rows on screen get their optional details (relation, publisher), not only the first hundred of the list.
     // A section, publication promotion or point-free lens changes display indexes, never the P6 source indexes.
     const indexes = shown.map(token => sourceIndexesRef.current.get(token.item.id)).filter((index): index is number => index !== undefined);
     if (indexes.length) visibleRangeRef.current?.(Math.min(...indexes), Math.max(...indexes));
   }, []);
-  useEffect(() => { setPortraitIds(new Set()); }, [props.scopeKey]);
   const showPortraits = focused && !cardShown && sheetIndex > SNAP.peek;
   const renderItem = useCallback(({ item, index }: ListRenderItemInfo<MarketplaceItem>) =>
     <DiscoveryRow item={item} index={index} animate={appearRef.current.isNew(keyOf(item))} relation={relation(item)} onOpen={openItem}
