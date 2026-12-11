@@ -31,6 +31,11 @@ absent. Native forward, rollback and replay completed on LAB, leaving 126
 catalog relations and no old pending-review tables/helpers/triggers. This
 proves that DDL chain only; closure/export execution remains unqualified.
 
+`build_hosted_orphan_retirement.py` rehearses the two already prepared V1
+grammar and capability-tier retirement pairs with exact source pins. Both
+pairs completed native forward, rollback and replay; the four functions are
+absent on LAB and R10 digests did not change.
+
 The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
 by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
 exact project ref before **every** remote operation; the Dashboard may still show
