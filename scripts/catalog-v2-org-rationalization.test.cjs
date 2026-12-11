@@ -9,6 +9,8 @@ const { PGlite } = require('@electric-sql/pglite');
 const read = relative => fs.readFileSync(path.join(__dirname, relative), 'utf8');
 const forward = read('sql/catalog_v2_org_rationalization_20261211.candidate.sql');
 const rollback = read('sql/catalog_v2_org_rationalization_20261211.rollback.sql');
+const retireVariants = read('sql/catalog_v2_retire_test_variants_20261211.candidate.sql');
+const restoreVariants = read('sql/catalog_v2_retire_test_variants_20261211.rollback.sql');
 const executable = sql => sql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const currentSnapshotFunction = read('../supabase/schema/current/private.taxonomy_catalog_snapshot_v2__147e30e0b4dfc2e7.sql');
 const currentPathFunction = read('../supabase/schema/current/private.taxonomy_service_path_witness_v2__c8fadafce6dd47ff.sql');
@@ -148,4 +150,47 @@ test('existing test-only narrower claim or changed preimage aborts atomically', 
       assert.deepEqual(after, before);
     } finally { await db.close(); }
   }
+});
+
+test('15 DEV-only task variants retire without widening retained capabilities', async () => {
+  const db = await fixture();
+  try {
+    const before = await snapshot(db);
+    const { validateCatalogTreeV2, catalogServiceAncestorsV2 } = await import('../supabase/functions/_shared/catalogTreeV2.mjs');
+    const oldTree = validateCatalogTreeV2(before.snapshot);
+    const removed = new Set(devRows.filter(row => !target.has(row.id)).map(row => row.id));
+    assert.equal(removed.size, 15);
+    assert.equal([...removed].every(categoryId => oldTree.byId.get(categoryId).kind === 'SERVICE'), true);
+    await assert.rejects(db.exec(retireVariants), /CATALOG_V2_VARIANTS_SOURCE_ONLY_NOT_DEV_READY/);
+    await db.exec(executable(retireVariants));
+    const after = await snapshot(db);
+    const newTree = validateCatalogTreeV2(after.snapshot);
+    assert.equal(after.snapshot.nodes.length, 369);
+    assert.deepEqual([...newTree.byId.keys()].sort(), [...target.keys()].sort());
+    for (const node of after.snapshot.nodes) {
+      assert.deepEqual(node, before.snapshot.nodes.find(previous => previous.id === node.id));
+      if (node.kind !== 'SERVICE') continue;
+      for (const mode of node.modes) {
+        const scope = tree => catalogServiceAncestorsV2(tree, node.id, mode).map(ancestor => ancestor.categoryId);
+        assert.deepEqual(scope(newTree), scope(oldTree), node.id);
+      }
+    }
+    assert.equal((await db.query('SELECT count(*)::int AS count FROM private.work_taxonomy_categories WHERE state=$1', ['RETIRED'])).rows[0].count, 15);
+    await db.exec(executable(restoreVariants));
+    const restored = await snapshot(db);
+    assert.deepEqual(restored.snapshot.nodes, before.snapshot.nodes);
+    assert.equal(restored.snapshot.version, 3);
+  } finally { await db.close(); }
+});
+
+test('retiring a test variant refuses an undisposed worker claim', async () => {
+  const db = await fixture();
+  try {
+    await db.query('INSERT INTO private.work_taxonomy_worker_capabilities VALUES($1,$2)',
+      [id(82), '00000000-0000-4000-8000-000000000099']);
+    const before = await snapshot(db);
+    await assert.rejects(db.exec(executable(retireVariants)), /CATALOG_V2_VARIANTS_TEST_REFERENCES_REQUIRE_DISPOSITION/);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await snapshot(db), before);
+  } finally { await db.close(); }
 });
