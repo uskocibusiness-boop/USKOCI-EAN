@@ -4,8 +4,8 @@ DO $source_only$ BEGIN RAISE EXCEPTION 'CANDIDATE_EVIDENCE_SOURCE_ONLY'; END $so
 BEGIN;
 DO $preimage$ DECLARE f record; BEGIN
  FOR f IN SELECT * FROM (VALUES
- ('public.rpc_list_need_candidates(uuid)','61040ecff99c332b462949b8622e9c1f'),
- ('public.rpc_list_need_candidates_page(uuid,integer,timestamptz,uuid)','e4c37cb681951329f6c91028074fc93c')) v(signature,body_md5) LOOP
+ ('public.rpc_list_need_candidates(uuid)','de1129b349092b267043ad98c174369e'),
+ ('public.rpc_list_need_candidates_page(uuid,integer,timestamptz,uuid)','bf81b442d060cf12281add487c5b6a18')) v(signature,body_md5) LOOP
   IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(f.signature) AND md5(p.prosrc)=f.body_md5
    AND p.prosecdef AND p.provolatile='s' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
    AND pg_get_userbyid(p.proowner)='postgres'
@@ -56,6 +56,7 @@ begin
     select
       r.id as response_id,
       r.worker_profile_id,
+      r.worker_account_id,
       r.status as raw_response_status,
       r.current_version,
       r.submitted_against_need_revision,
@@ -71,6 +72,8 @@ begin
       snap.pricing_mode as application_price_mode,
       snap.provider_capacity,
       snap.provider_capacity_category_id,
+      snap.provider_capacity_revision,
+      snap.execution_scope,
       public.rpc_get_public_profile(r.worker_profile_id) as public_profile,
       exists(
         select 1
@@ -91,7 +94,14 @@ begin
   ), classified as (
     select
       c.*,
-      states.candidate_state
+      states.candidate_state,
+      CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
+        WHEN (private.taxonomy_need_mixed_declared_v2(v_need.id) OR (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE'))) THEN NOT coalesce(c.execution_scope=ANY(
+          private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
+          WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
+          OR NOT coalesce(c.execution_scope=ANY(private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        ELSE false END AS execution_scope_review_required
     from candidate_rows c
     join private.need_candidate_states_v5(p_need_id) states on states.response_id=c.response_id
   )
@@ -105,8 +115,10 @@ begin
         'version', c.current_version,
         'contentHash', c.content_hash,
         'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+        'executionScope', c.execution_scope,
+        'executionScopeReviewRequired', c.execution_scope_review_required,
         'state', c.candidate_state,
-        'canSelect', c.candidate_state = 'SELECTABLE' and coalesce(c.application_price_basis = (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),false),
+        'canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce(c.provider_capacity IN ('PRIVATE','BUSINESS') and c.provider_capacity_revision>0 and c.provider_capacity_category_id=v_need.category_id,false) and coalesce(c.application_price_basis = (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),false),
           'priceReviewRequired', c.application_price_basis is distinct from (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),
         'priceRsd', c.price_rsd,
           'applicationPriceBasis', c.application_price_basis,
@@ -206,6 +218,7 @@ begin
       r.id as response_id,
       sh.sort_at,
       r.worker_profile_id,
+      r.worker_account_id,
       r.current_version,
       v.need_revision as version_need_revision,
       v.content_hash,
@@ -217,7 +230,9 @@ begin
       v.scope_note,
       snap.pricing_mode as application_price_mode,
       snap.provider_capacity,
-      snap.provider_capacity_category_id
+      snap.provider_capacity_category_id,
+      snap.provider_capacity_revision,
+      snap.execution_scope
     from shown sh
     join public.marketplace_responses r on r.id = sh.response_id
     left join public.marketplace_response_versions v
@@ -229,7 +244,14 @@ begin
   ), classified as (
     select
       c.*,
-      states.candidate_state
+      states.candidate_state,
+      CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
+        WHEN (private.taxonomy_need_mixed_declared_v2(v_need.id) OR (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE'))) THEN NOT coalesce(c.execution_scope=ANY(
+          private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
+          WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
+          OR NOT coalesce(c.execution_scope=ANY(private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        ELSE false END AS execution_scope_review_required
     from candidate_rows c
     join private.need_candidate_states_v5(p_need_id, (select array_agg(sh.response_id) from shown sh)) states on states.response_id = c.response_id
   )
@@ -244,8 +266,10 @@ begin
           'version', c.current_version,
           'contentHash', c.content_hash,
         'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+          'executionScope', c.execution_scope,
+          'executionScopeReviewRequired', c.execution_scope_review_required,
           'state', c.candidate_state,
-          'canSelect', c.candidate_state = 'SELECTABLE' and coalesce(c.application_price_basis = (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),false),
+          'canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce(c.provider_capacity IN ('PRIVATE','BUSINESS') and c.provider_capacity_revision>0 and c.provider_capacity_category_id=v_need.category_id,false) and coalesce(c.application_price_basis = (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),false),
           'priceReviewRequired', c.application_price_basis is distinct from (case when v_need.mode='MY_PRICE' and v_need.price_basis='HOURLY' then 'HOURLY' else 'TOTAL' end),
           'priceRsd', c.price_rsd,
           'applicationPriceBasis', c.application_price_basis,
@@ -283,8 +307,8 @@ end
 $function$;
 DO $postimage$ DECLARE f record; BEGIN
  FOR f IN SELECT * FROM (VALUES
- ('public.rpc_list_need_candidates(uuid)','610f77f8c8a3b67657f1cd6a9b207866'),
- ('public.rpc_list_need_candidates_page(uuid,integer,timestamptz,uuid)','8311e0e2cefbde790bde3b0e5d360913')) v(signature,body_md5) LOOP
+ ('public.rpc_list_need_candidates(uuid)','b52cad31f917bacd60b156c09fb32bf8'),
+ ('public.rpc_list_need_candidates_page(uuid,integer,timestamptz,uuid)','31fda0d5d8a777c65e924ee50cd01ade')) v(signature,body_md5) LOOP
   IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(f.signature) AND md5(p.prosrc)=f.body_md5
    AND p.prosecdef AND p.provolatile='s' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
    AND pg_get_userbyid(p.proowner)='postgres'
