@@ -1,12 +1,12 @@
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import type { Pokrivenost, StanjePotrebe } from '../../contracts/projections';
-import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
-import { acceptsRemoteAlternative, type MarketplaceItem } from '../../data/marketplaceView';
+import type { MarketplaceItem } from '../../data/marketplaceView';
 import type { FactArtKind } from '../system/FactArt';
 import { osobuAkuz, plural } from '../system/plural';
 import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { TITLE_SIZE } from './cardHeadFit';
+export { taskPlace } from './taskPlace';
 
 /**
  * A compact work brief: conditional state, title with truthful terms, grouped place/time/material requirements,
@@ -39,19 +39,6 @@ export const VALUE_WORDS = { offers: 'Tražim ponude', unpriced: 'Cena nije nave
 /** The value slot as it is heard: the amount with what it buys, or the word. */
 export const valueSpoken = (value: TaskValue) => value.kind === 'amount'
   ? value.basis ? value.basis.startsWith('/') ? `${value.amount}${value.basis}` : `${value.amount} ${value.basis}` : value.amount : VALUE_WORDS[value.kind];
-
-/** Where the task starts, from public data only. Route cards show the pickup/start area only;
- * the full A→B route belongs on detail/map, not in a dense discovery card. */
-export function taskPlace(item: Pick<MarketplaceItem, 'detalji' | 'podrucjeTekst'>): { remote: boolean; text: string } {
-  if (item.detalji?.rezimLokacije === 'REMOTE') return { remote: true, text: 'Na daljinu' };
-  const geography = item.detalji?.geografija;
-  if (geography?.mode === 'POINT_TO_POINT' || geography?.mode === 'MULTI_STOP') {
-    const from = publicName(geography.start);
-    if (from) return { remote: false, text: from };
-  }
-  return { remote: false, text: acceptsRemoteAlternative(item) ? `${item.podrucjeTekst} · ili na daljinu` : item.podrucjeTekst };
-}
-const publicName = (point: NeedTaskGeographyPoint | undefined) => point?.label?.trim() || point?.area?.trim() || point?.city?.trim() || null;
 
 /**
  * The one requirement a worker decides on, from the task's own conditions, then its vehicles, then its tools. Skills

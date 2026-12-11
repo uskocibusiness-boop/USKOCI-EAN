@@ -1,6 +1,6 @@
 import type { PrilikaProjekcija } from '../../../contracts/projections';
 import { readableTitle } from '../../../data/needDetailPresentation';
-import { taskPlace } from '../TaskFace';
+import { taskPlace } from '../taskPlace';
 
 /**
  * What a task says when it leaves the app through the system's share sheet (UX plan R35): its name and its public area, and nothing else.
