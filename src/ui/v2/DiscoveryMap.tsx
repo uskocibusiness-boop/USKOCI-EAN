@@ -192,7 +192,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   /** The members' bounds a tapped P6 cluster asked the camera to show, and when (see CLUSTER_OPEN_MS). */
   const openedCluster = useRef<{ bounds: PublicBounds; at: number } | null>(null);
   const pendingFocus = useRef<{ key: string; dataKey: string; center: [number, number]; publicationToken?: string } | null>(null);
-  const pendingServerFocus = useRef<{ key: string; dataKey: string; center: [number, number] } | null>(null);
+  const pendingServerFocus = useRef<{ key: string } | null>(null);
   /** The first fit covers the server buckets already read; only its own native settle may skip another MAP read. */
   const skipSettledRefresh = useRef(false);
   const sheetCamera = useRef<{ detent: number | undefined; baseZoom: number | null; center: [number, number] | null }>(
@@ -450,21 +450,21 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const serverChoice = useRef<string | null>(serverMap?.selectedKey ?? null);
   useEffect(() => {
     const key = serverMap?.selectedKey ?? null;
+    const marker = serverMap?.markers.find(candidate => candidate.key === key)
+      ?? (serverMap?.selectedMarker?.key === key ? serverMap.selectedMarker : null);
     if (key !== serverChoice.current) {
       serverChoice.current = key; pendingServerFocus.current = null; resetSheetCamera();
-      const marker = serverMap?.markers.find(candidate => candidate.key === key)
-        ?? (serverMap?.selectedMarker?.key === key ? serverMap.selectedMarker : null);
-      if (key && marker && marker.kind !== 'CLUSTER') pendingServerFocus.current = { key, dataKey, center: [marker.point.lng, marker.point.lat] };
+      if (key && marker && marker.kind !== 'CLUSTER') pendingServerFocus.current = { key };
     }
     const request = pendingServerFocus.current;
     if (!request) return;
-    if (!owns() || key !== request.key || request.dataKey !== dataKey || (props.fitTo && props.fitTo.key !== fitted.current)
+    if (!owns() || key !== request.key || !marker || marker.kind === 'CLUSTER' || (props.fitTo && props.fitTo.key !== fitted.current)
       || (props.centerNearby && props.centerNearby.key !== centeredNearby.current)) { pendingServerFocus.current = null; return; }
     if (status !== 'ready' || !frame || props.cameraLayoutReady === false || !camera.current) return;
     pendingServerFocus.current = null; initialFitPending.current = false;
     cancelArea(); intent.current = 0; openedCluster.current = null;
     const returnViewport = viewport.current ?? props.viewport;
-    const dispatched = moveCamera({ center: request.center, zoom: Math.min(18, Math.max(NEARBY_ZOOM, settledZoom.current ?? NEARBY_ZOOM)),
+    const dispatched = moveCamera({ center: [marker.point.lng, marker.point.lat], zoom: Math.min(18, Math.max(NEARBY_ZOOM, settledZoom.current ?? NEARBY_ZOOM)),
       padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.coverBottom || props.focusBottom || 0) }, sys.motion.camera);
     if (dispatched) {
       if (!previewCameraActive.current) previewReturnViewport.current = returnViewport;
