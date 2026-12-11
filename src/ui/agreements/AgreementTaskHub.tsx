@@ -21,6 +21,7 @@ import { AgreementPrivateLocation } from '../AgreementPrivateLocation';
 import { GroupConversationScreen } from '../groups/GroupConversationScreen';
 import { ratingWords } from '../v2/TaskFace';
 import { applicationPriceBasisText, BEZ_IZNOSA } from '../../lib/novac';
+import { publicRatingText } from '../../lib/publicRatingText';
 import { needScheduleText } from '../../data/needDetailPresentation';
 import { V2Action } from '../v2/V2Action';
 import { isNoTermText } from '../v2/AgreementPresentation';
@@ -241,7 +242,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const visiblePane = (pane === 'messages' || pane === 'group') && !live.length ? owner ? 'agreed' : 'overview' : pane;
   const ratingOf = (profileId: string | null) => {
     const trust = profileId ? profiles.get(profileId)?.poverenje : null;
-    return trust?.ocenaDostupna && trust.ocenaProsek != null ? ratingWords(trust.ocenaProsek.toFixed(1), trust.brojRecenzija)?.text ?? null : null;
+    return trust?.ocenaDostupna && trust.ocenaProsek != null ? ratingWords(publicRatingText(trust.ocenaProsek), trust.brojRecenzija)?.text ?? null : null;
   };
   const openProfile = (profileId: string | null) => {
     if (!profileId) return;

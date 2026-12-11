@@ -53,7 +53,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },
     'src/ui/v2/AgreementPresentation.tsx': { isNoTermText: () => true },
-    'src/ui/v2/TaskFace.tsx': { ratingWords: () => null },
+    'src/ui/v2/TaskFace.tsx': { ratingWords: rating => ({ text: rating }) },
     'src/ui/agreements/AgreementStatusChip.tsx': { AgreementStatusChip: () => null },
     'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: p => React.createElement('ApplicationSwipeCard', p) },
     'src/ui/agreements/TaskTabs.tsx': { TaskTopBar: p => React.createElement('TaskTopBar', p) },
@@ -190,13 +190,17 @@ test('task hub keeps card actions, cancellation and period ownership across an a
 
   // The batch service returns a Map, not an array. The already authorized
   // profile should open immediately without another individual network read.
-  const known = { profilId: id(99), ime: 'Radnik A', poverenje: { ocenaDostupna: false } };
+  const known = { profilId: id(99), ime: 'Radnik A', poverenje: {
+    ocenaDostupna: true, ocenaProsek: 4.75, brojRecenzija: 4, zavrseniBroj: 7,
+  } };
   batchProfiles = new Map([[id(99), known]]);
   items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
   items[0].ucesnici[1].profilId = id(99);
   snapshot = { user: { id: A }, accountRevision: 4 };
   const cached = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
   try {
+    assert.ok(cached.root.findAll(n => n.props.children === '4,75').length > 0,
+      'Dogovor card uses the same public rating text as the profile sheet');
     await RTR.act(async () => cached.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0].props.onPress());
     assert.deepEqual(find(cached, 'PublicProfileSheet')[0].props.state, { loading: false, data: known });
   } finally { await unmount(cached); }

@@ -7,6 +7,7 @@ import { novac } from '../lib/novac';
 import { dogovorenoVreme } from '../lib/dogovorenoVreme';
 import { inicijali } from '../lib/inicijali';
 import { plural } from '../ui/system/plural';
+import { publicRatingText } from '../lib/publicRatingText';
 
 type CandidateService = Pick<Izvor, 'prijaveZaPotrebu' | 'prijaveZaPotrebuStrana'>;
 
@@ -78,7 +79,7 @@ function mapCandidate(raw: any): KandidatProjekcija {
     ime,
     // From the published name only: "Ime nije dostupno" is our sentence, not the person's name, so it gives no letters.
     inicijali: inicijali(typeof profile?.displayName === 'string' ? profile.displayName : null) ?? '',
-    ocenaTekst: rating === null ? '—' : rating.toLocaleString('sr-Latn-RS', { maximumFractionDigits: 1 }),
+    ocenaTekst: rating === null ? '—' : publicRatingText(rating),
     // "4,7 · 3 ocene": the count a rating stands on is said in the words of the rating (plan 2.11), not as a second noun.
     recenzijeTekst: reviews !== null ? plural(reviews, 'ocena', 'ocene', 'ocena')
       : completed !== null ? plural(completed, 'završen zadatak', 'završena zadatka', 'završenih zadataka') : '',

@@ -29,6 +29,7 @@ function extract(file, names, dependencies = {}) {
   return module.exports;
 }
 const money = extract('src/lib/novac.ts', ['LOCALE', 'iznos', 'novac', 'applicationPriceBasisText']);
+const { publicRatingText } = extract('src/lib/publicRatingText.ts', ['publicRatingText']);
 const { fixedApplicationPrice } = extract('src/data/needDetailPresentation.ts', ['fixedApplicationPrice']);
 const { candidateValue, candidateStatus } = extract('src/ui/v2/CandidateFace.tsx', ['candidateValue', 'candidateStatus', 'CANDIDATE_REASON'], money);
 const { applicationValue } = extract('src/ui/v2/ApplicationFace.tsx', ['applicationValue'], money);
@@ -93,7 +94,7 @@ test('partial list and nonselectable candidates cannot claim cheapest', () => {
   assert.equal(selection.candidateMeasures([{...rows[0],mozeIzabrati:false}, rows[1]], true).size, 0);
 });
 const { mapCandidate } = extract('src/data/candidateClientService.ts', ['mapCandidate', 'rsd', 'STATES'], {
-  ...money, uuid: value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value),
+  ...money, publicRatingText, uuid: value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value),
   positiveInteger: value => Number.isSafeInteger(value) && value > 0,
   calendarInstant: value => value === null ? null : Date.parse(value),
   dogovorenoVreme: () => 'Fleksibilno', inicijali: () => 'AB', plural: value => `${value} ocena`,
@@ -106,6 +107,10 @@ test('candidate decoder preserves explicit hourly price and people', () => {
   const row=mapCandidate({...wire,applicationPriceBasis:'HOURLY'});
   assert.equal(row.cena.iznos,1200); assert.equal(row.cena.valuta,'RSD');
   assert.equal(row.osnovaCene,'HOURLY'); assert.equal(row.pokrivaMesta,2); assert.equal(row.mozeIzabrati,true);
+});
+test('candidate public rating keeps the same precision as the public profile', () => {
+  const row=mapCandidate({...wire,publicProfile:{displayName:'Test',trust:{ratingAverage:4.75,reviewCount:4}}});
+  assert.equal(row.ocenaTekst,'4,75');
 });
 test('candidate projection excludes retired permanent inventory evidence', () => {
   const row=mapCandidate({...wire,applicationPriceBasis:'TOTAL',applicationEvidence:{

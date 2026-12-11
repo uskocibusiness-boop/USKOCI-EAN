@@ -6,6 +6,7 @@ import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { plural } from '../system/plural';
 import { sys } from '../system/tokens';
+import { publicRatingText } from '../../lib/publicRatingText';
 
 /**
  * The three figures of a profile (owner's pick of 8 Oct 2026, "Lice i tri broja"): rating, finished and how reliably the person comes
@@ -34,7 +35,7 @@ export type Figure = {
 };
 
 /** A rating the Serbian way: "4,8", "5,0", and two decimals only when the average really has two. */
-export const ratingText = (value: number) => value.toLocaleString('sr-Latn-RS', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+export const ratingText = publicRatingText;
 /** The words of the reliability figure everywhere it is said (the sentence under the figure). */
 export const RELIABILITY_UNDER = 'dolazi kako je dogovoreno';
 
