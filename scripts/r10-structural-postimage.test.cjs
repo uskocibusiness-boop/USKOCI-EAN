@@ -93,27 +93,18 @@ test('full captured schema input predicts an exact WI62 structural postimage and
   } finally { await db.close(); }
 });
 
-test('score retirement projects the exact two-column R10 schema delta from the captured preimage', async () => {
+test('score retirement preserves the R10 delivery structure pending a separate data disposition', async () => {
   assert.match(scoreRetirement, /DO \$source_only\$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'/);
-  assert.match(scoreRetirement, /ALTER TABLE public\.opportunity_deliveries\s+DROP COLUMN match_score RESTRICT,\s+DROP COLUMN score_components RESTRICT;/);
+  assert.doesNotMatch(scoreRetirement, /^\s*(?:ALTER TABLE|DROP COLUMN)\b/im);
+  assert.match(scoreRetirement, /MATCH_SCORE_DEFAULT_PREIMAGE_DRIFT/);
   const before = preimage.schemaTables.find(table => table.table === 'public.opportunity_deliveries');
   assert.ok(before);
-  const removed = ['match_score', 'score_components'];
-  assert.deepEqual(before.columns.filter(column => removed.includes(column[0])), [
+  assert.deepEqual(before.columns.filter(column => ['match_score', 'score_components'].includes(column[0])), [
     ['match_score', 'numeric(6,2)', true], ['score_components', 'jsonb', true],
   ]);
-  const policy = preimage.rowPolicies.filter(row => row.table === before.table);
-  const capturedStructuralReferences = JSON.stringify({ constraints: before.constraints,
-    triggers: before.triggers, policy });
-  assert.doesNotMatch(capturedStructuralReferences, /match_score|score_components/);
-  const after = structuredClone(preimage.schemaTables);
-  const delivery = after.find(table => table.table === before.table);
-  delivery.columns = delivery.columns.filter(column => !removed.includes(column[0]));
-  assert.equal(delivery.columns.length, before.columns.length - 2);
   const db = new PGlite();
   try {
     assert.equal(await schemaDigest(db, preimage.schemaTables), preimage.schemaDigest);
-    assert.equal(await schemaDigest(db, after),
-      '2b6fc6ce33cc6f5ec0bf1383788109f806d7536d3c9840881a91f6e3ccc82831');
+    assert.equal(await schemaDigest(db, structuredClone(preimage.schemaTables)), preimage.schemaDigest);
   } finally { await db.close(); }
 });

@@ -1,17 +1,39 @@
 -- SOURCE-ONLY CANDIDATE. Compose with the final R10 whole-schema source rebaseline before promotion.
--- Removes the unused numeric worker ranking and score storage; keeps admission,
+-- Removes unused numeric worker ranking and stops writing new scores; keeps admission,
 -- safety, calendar, user push consent, stable-keyset dispatch, and deduplication.
 -- This is the single dispatch writer for score retirement and direct notification
 -- copy. The earlier copy-only writer targeted the old preimage and inserted score
 -- columns; its preimage hash cannot qualify this combined definition.
--- The current source snapshot has no score-column dependents beyond the writer.
--- RESTRICT keeps unknown dependents safe.
+-- The existing score columns and row values remain for a function-level rollback.
+-- A separate, later data-disposition decision is required before DROP COLUMN.
 DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;
 BEGIN;
 
-ALTER TABLE public.opportunity_deliveries
-  DROP COLUMN match_score RESTRICT,
-  DROP COLUMN score_components RESTRICT;
+-- The writer below omits both columns; the current defaults must fill new rows.
+-- The captured R10 projection does not include defaults, so fail closed on live
+-- catalogue drift before replacing either function.
+DO $pre$ BEGIN
+  IF (SELECT count(*) FROM pg_catalog.pg_attribute a
+      JOIN pg_catalog.pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+      WHERE a.attrelid='public.opportunity_deliveries'::regclass AND NOT a.attisdropped
+        AND (a.attname='match_score' AND pg_catalog.format_type(a.atttypid,a.atttypmod)='numeric(6,2)'
+          AND a.attnotnull AND pg_catalog.pg_get_expr(d.adbin,d.adrelid)='0'
+        OR a.attname='score_components' AND pg_catalog.format_type(a.atttypid,a.atttypmod)='jsonb'
+          AND a.attnotnull AND pg_catalog.pg_get_expr(d.adbin,d.adrelid)='''{}''::jsonb')) <> 2
+  THEN RAISE EXCEPTION 'MATCH_SCORE_DEFAULT_PREIMAGE_DRIFT'; END IF;
+  IF (SELECT pg_catalog.md5(p.prosrc) FROM pg_catalog.pg_proc p
+      WHERE p.oid='private.match_detail_without_calendar(uuid,uuid)'::regprocedure
+        AND pg_catalog.pg_get_userbyid(p.proowner)='postgres'
+        AND p.proacl::text='{postgres=X/postgres}' AND p.prosecdef AND p.provolatile='s'
+        AND p.proconfig=ARRAY['search_path=pg_catalog']) IS DISTINCT FROM '702c72a94ba546662829910f628ff7bf'
+  THEN RAISE EXCEPTION 'MATCH_SCORE_DETAIL_PREIMAGE_DRIFT'; END IF;
+  IF (SELECT pg_catalog.md5(p.prosrc) FROM pg_catalog.pg_proc p
+      WHERE p.oid='private.dispatch_next_wave(uuid)'::regprocedure
+        AND pg_catalog.pg_get_userbyid(p.proowner)='postgres'
+        AND p.proacl::text='{postgres=X/postgres}' AND p.prosecdef AND p.provolatile='v'
+        AND p.proconfig=ARRAY['search_path=pg_catalog']) IS DISTINCT FROM 'd8ec398f7ec8008b8b10c61fcaa5b4a6'
+  THEN RAISE EXCEPTION 'MATCH_SCORE_DISPATCH_PREIMAGE_DRIFT'; END IF;
+END $pre$;
 
 CREATE OR REPLACE FUNCTION private.match_detail_without_calendar(nid uuid, pid uuid)
  RETURNS jsonb
@@ -188,5 +210,18 @@ begin
     'selectedSlots', selected, 'remainingSlots', remaining, 'validUntil', valid_until, 'authoritative', true);
 end;
 $function$;
+
+DO $post$ BEGIN
+  IF (SELECT pg_catalog.md5(p.prosrc) FROM pg_catalog.pg_proc p
+      WHERE p.oid='private.match_detail_without_calendar(uuid,uuid)'::regprocedure
+        AND p.proacl::text='{postgres=X/postgres}' AND p.prosecdef AND p.provolatile='s')
+      IS DISTINCT FROM '0a71464a3fcd29b5f0e8480e09268b54'
+  THEN RAISE EXCEPTION 'MATCH_SCORE_DETAIL_POSTIMAGE_DRIFT'; END IF;
+  IF (SELECT pg_catalog.md5(p.prosrc) FROM pg_catalog.pg_proc p
+      WHERE p.oid='private.dispatch_next_wave(uuid)'::regprocedure
+        AND p.proacl::text='{postgres=X/postgres}' AND p.prosecdef AND p.provolatile='v')
+      IS DISTINCT FROM '51ed7a3a9d3973e0dcd6a7cfcd7e7492'
+  THEN RAISE EXCEPTION 'MATCH_SCORE_DISPATCH_POSTIMAGE_DRIFT'; END IF;
+END $post$;
 
 COMMIT;

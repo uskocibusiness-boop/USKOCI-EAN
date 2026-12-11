@@ -7,9 +7,13 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = join(__dirname, '..');
 const candidate = readFileSync(join(__dirname, 'sql/match_score_retirement_20261210.candidate.sql'), 'utf8');
+const rollback = readFileSync(join(__dirname, 'sql/match_score_retirement_20261210.rollback.sql'), 'utf8');
 const currentDetail = readFileSync(join(root, 'supabase/schema/current/private.match_detail_without_calendar__05670453b0d508e9.sql'), 'utf8');
+const currentDispatch = readFileSync(join(root, 'supabase/schema/current/private.dispatch_next_wave__ac15645af224f91d.sql'), 'utf8');
 const sourceFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;";
+const rollbackFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_ROLLBACK_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;";
 assert.equal(candidate.split(sourceFence).length,2);
+assert.equal(rollback.split(rollbackFence).length,2);
 const calendar = readFileSync(join(root, 'supabase/schema/current/private.match_detail_for_calendar_interval__a7540ffc5bad2e38.sql'), 'utf8');
 const detail = readFileSync(join(root, 'supabase/schema/current/private.match_detail__09da690b8179782a.sql'), 'utf8');
 const candidates = readFileSync(join(root, 'supabase/schema/current/private.dispatch_candidates_v2__f1bd00c24a69d86c.sql'), 'utf8');
@@ -20,8 +24,10 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const need = id(1), requester = id(2), allowedAccount = id(3), blockedAccount = id(4);
 const allowedProfile = id(13), blockedProfile = id(14);
 
-test('retired score has no remaining candidate calculation, storage or notification dependency', () => {
-  assert.match(candidate, /DROP COLUMN match_score RESTRICT,\s*DROP COLUMN score_components RESTRICT/);
+test('retired score has no remaining candidate calculation or notification dependency while stored values survive', () => {
+  assert.doesNotMatch(candidate, /^\s*(?:ALTER TABLE|DROP COLUMN)\b/im);
+  assert.match(candidate, /MATCH_SCORE_DEFAULT_PREIMAGE_DRIFT/);
+  assert.match(rollback, /MATCH_SCORE_DETAIL_POSTIMAGE_DRIFT/);
   assert.doesNotMatch(candidate, /account_reputation|rating_worker|exposure|NEWCOMER_FAIRNESS|\bscoreComponents\b|'score'/);
   assert.match(candidate, /for c in select \* from private\.dispatch_candidates_v2\(n\.id, lim\) loop/);
   assert.match(candidate, /on conflict do nothing/);
@@ -64,7 +70,7 @@ test('manual admission, calendar safety and real wave writer survive score retir
         proactive_notifications boolean, approximate_geog text);
       create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,category_id uuid);
       create table public.opportunity_deliveries(worker_account_id uuid, worker_profile_id uuid, need_id uuid,
-        need_revision integer, dispatch_round_id uuid, match_score numeric not null default 0,
+        need_revision integer, dispatch_round_id uuid, match_score numeric(6,2) not null default 0,
         score_components jsonb not null default '{}'::jsonb, reason_codes text[] not null,
         status text, expires_at timestamptz, created_at timestamptz default now(),
         unique(worker_account_id,need_id,need_revision));
@@ -114,11 +120,18 @@ test('manual admission, calendar safety and real wave writer survive score retir
     `);
     await db.exec(emitEvent);
     await db.exec(currentDetail + ';');
+    await db.exec(currentDispatch + ';');
+    await db.exec(`revoke all on function private.match_detail_without_calendar(uuid,uuid) from public;
+      revoke all on function private.dispatch_next_wave(uuid) from public;`);
     await db.query(`insert into public.needs(id,requester_account_id,execution_location_mode,status,required_slots,revision,title)
       values($1,$2,'STATIONARY','PUBLISHED',1,1,'Pomoć')`, [need,requester]);
     await db.query(`insert into public.app_profiles(id,account_id,kind,profile_status)
       values($1,$2,'WORKER','ACTIVE'),($3,$4,'WORKER','ACTIVE')`,
       [allowedProfile,allowedAccount,blockedProfile,blockedAccount]);
+    await db.query(`insert into public.opportunity_deliveries
+      (worker_account_id,worker_profile_id,need_id,need_revision,match_score,score_components,reason_codes,status)
+      values($1,$2,$3,1,42.25,'{"legacy":42}'::jsonb,'{}'::text[],'READY')`,
+      [id(99),id(199),id(91)]);
     await db.exec("select set_config('fixture.calendar','open',false)");
     const match = async profile => (await db.query('select private.match_detail_without_calendar($1,$2) v',[need,profile])).rows[0].v;
     const currentBlocked = await match(blockedProfile);
@@ -130,7 +143,10 @@ test('manual admission, calendar safety and real wave writer survive score retir
     await db.exec(detail + ';');
     await db.exec(candidates + ';');
     assert.deepEqual((await db.query(`select column_name from information_schema.columns
-      where table_schema='public' and table_name='opportunity_deliveries' and column_name in ('match_score','score_components')`)).rows, []);
+      where table_schema='public' and table_name='opportunity_deliveries' and column_name in ('match_score','score_components')
+      order by column_name`)).rows, [{column_name:'match_score'},{column_name:'score_components'}]);
+    assert.deepEqual((await db.query(`select match_score,score_components from public.opportunity_deliveries
+      where need_id=$1`,[id(91)])).rows,[{match_score:'42.25',score_components:{legacy:42}}]);
     const allowed = await match(allowedProfile);
     assert.equal(allowed.responseAllowed, true);
     assert.equal(allowed.dispatchEligible, true);
@@ -150,13 +166,28 @@ test('manual admission, calendar safety and real wave writer survive score retir
     await db.exec("select set_config('fixture.calendar','open',false)");
     const wave = async () => (await db.query('select private.dispatch_next_wave($1) v',[need])).rows[0].v;
     assert.equal((await wave()).inserted,1);
-    assert.deepEqual((await db.query('select worker_account_id from public.opportunity_deliveries')).rows,[{worker_account_id:allowedAccount}]);
+    assert.deepEqual((await db.query('select worker_account_id from public.opportunity_deliveries where need_id=$1',[need])).rows,[{worker_account_id:allowedAccount}]);
+    assert.deepEqual((await db.query('select match_score,score_components from public.opportunity_deliveries where need_id=$1',[need])).rows,
+      [{match_score:'0.00',score_components:{}}]);
     assert.deepEqual((await db.query('select recipient_user_id,channel,state,title,body from public.notification_deliveries order by channel')).rows,[
       {recipient_user_id:allowedAccount,channel:'IN_APP',state:'CREATED',title:'Pojavio se novi zadatak za Vas',body:'Pomoć'},
       {recipient_user_id:allowedAccount,channel:'PUSH',state:'SUPPRESSED',title:'Pojavio se novi zadatak za Vas',body:'Pomoć'},
     ]);
     assert.equal((await db.query('select count(*)::int n from public.user_activity_events')).rows[0].n,1);
     assert.equal((await wave()).inserted,0);
-    assert.equal((await db.query('select count(*)::int n from public.opportunity_deliveries')).rows[0].n,1);
+    assert.equal((await db.query('select count(*)::int n from public.opportunity_deliveries')).rows[0].n,2);
+    await assert.rejects(db.exec(rollback), /MATCH_SCORE_RETIREMENT_ROLLBACK_SOURCE_ONLY_R10_REBASELINE_REQUIRED/);
+    await db.exec(rollback.replace(rollbackFence,''));
+    const restored = await match(allowedProfile);
+    assert.equal(Object.hasOwn(restored,'score'),true);
+    assert.equal(Object.hasOwn(restored,'scoreComponents'),true);
+    assert.deepEqual((await db.query(`select match_score,score_components from public.opportunity_deliveries
+      where need_id=$1`,[id(91)])).rows,[{match_score:'42.25',score_components:{legacy:42}}]);
+    await assert.rejects(db.exec(candidate), /MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED/);
+    await db.exec('alter table public.opportunity_deliveries alter column match_score set default 1');
+    await assert.rejects(db.exec(candidate.replace(sourceFence,'')), /MATCH_SCORE_DEFAULT_PREIMAGE_DRIFT/);
+    await db.exec('rollback;');
+    assert.equal(Object.hasOwn(await match(allowedProfile),'score'),true,
+      'a failed preflight leaves the captured function active');
   } finally { await db.close(); }
 });
