@@ -210,15 +210,16 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const visibilityFrame = useRef<number | null>(null);
   const scrollObserved = useRef(false);
   const pendingHistory = useRef<PorukaProjekcija[] | null>(null);
-  const layoutIdentity = useMemo(() => JSON.stringify([textScale, chosen, messages.map(message =>
-    [message.id, message.telo, message.vremeTekst, message.createdAt, message.moja, message.fotografije, message.glas])]), [messages, textScale, chosen]);
-  const previousLayout = useRef(layoutIdentity);
+  const messageLayoutIdentity = useMemo(() => JSON.stringify(messages.map(message =>
+    [message.id, message.telo, message.vremeTekst, message.createdAt, message.moja, message.fotografije, message.glas])), [messages]);
+  const previousLayout = useRef({ messageLayoutIdentity, textScale, chosen });
   // Insertion, eviction, a changed bubble/day/photo or font size retires old native
   // measurements. In particular an unchanged first ID does not prove the rest stayed put.
   // Ran in render; an insertion effect keeps it before every child effect and native layout event of the commit (WI-40).
   useInsertionEffect(() => {
-    if (previousLayout.current === layoutIdentity) return;
-    previousLayout.current = layoutIdentity;
+    const previous = previousLayout.current;
+    if (previous.messageLayoutIdentity === messageLayoutIdentity && previous.textScale === textScale && previous.chosen === chosen) return;
+    previousLayout.current = { messageLayoutIdentity, textScale, chosen };
     if (!following.current) restoring.current = true;
     rowPositions.current.clear();
     bubblePositions.current.clear();
