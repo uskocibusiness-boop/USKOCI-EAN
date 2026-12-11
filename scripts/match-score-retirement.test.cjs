@@ -7,6 +7,7 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = join(__dirname, '..');
 const candidate = readFileSync(join(__dirname, 'sql/match_score_retirement_20261210.candidate.sql'), 'utf8');
+const currentDetail = readFileSync(join(root, 'supabase/schema/current/private.match_detail_without_calendar__05670453b0d508e9.sql'), 'utf8');
 const sourceFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;";
 assert.equal(candidate.split(sourceFence).length,2);
 const calendar = readFileSync(join(root, 'supabase/schema/current/private.match_detail_for_calendar_interval__a7540ffc5bad2e38.sql'), 'utf8');
@@ -25,6 +26,25 @@ test('retired score has no remaining candidate calculation, storage or notificat
   assert.match(candidate, /ACCOUNT_BLOCKED/);
 });
 
+test('manual submit, selection and candidate state consume the calendar detail admission', () => {
+  const source = name => readFileSync(join(root, `supabase/schema/current/${name}`), 'utf8');
+  for (const name of [
+    'public.rpc_submit_response_with_scope_v2__3111338e9e558ef3.sql',
+    'public.rpc_select_response__d61a019e4e9457fc.sql',
+    'private.need_candidate_states_v5__777b521f9ef715ab.sql',
+  ]) {
+    const sql = source(name);
+    assert.match(sql, /private\.match_detail_for_calendar_interval\(/, name);
+    assert.match(sql, /->>'responseAllowed'/, name);
+  }
+  assert.match(calendar, /result:=private\.match_detail_without_calendar\(nid,pid\)/);
+  const guard = source('private.safety_guard_interaction_write__1e8cfc0d5fb2fe63.sql');
+  assert.match(guard, /tg_table_name='marketplace_responses'[\s\S]*?private\.safety_assert_pair\(new\.worker_account_id,other\)/);
+  const structure = JSON.parse(readFileSync(join(root, 'supabase/schema/current/r10-digest-structure-preimage-20261211.json'), 'utf8'));
+  assert.ok(structure.triggerState.some(t => t[0] === 'public.marketplace_responses'
+    && t[1] === 'pre_v3_safety_response' && t[2] === 'O'));
+});
+
 test('manual admission, calendar safety and real wave writer survive score retirement', async () => {
   const db = new PGlite();
   try {
@@ -35,14 +55,16 @@ test('manual admission, calendar safety and real wave writer survive score retir
         execution_location_mode text, verified_identity_required boolean default false,
         status text, remaining_search_closed_at timestamptz, required_slots integer, revision integer, title text,
         approx_geog text);
-      create table public.app_profiles(id uuid primary key, account_id uuid, kind text, profile_status text);
+      create table public.app_profiles(id uuid primary key, account_id uuid, kind text, profile_status text,
+        rating_worker numeric);
       create table public.worker_match_preferences(worker_profile_id uuid primary key, timezone text,
         proactive_notifications boolean, approximate_geog text);
       create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,category_id uuid);
       create table public.opportunity_deliveries(worker_account_id uuid, worker_profile_id uuid, need_id uuid,
         need_revision integer, dispatch_round_id uuid, match_score numeric not null default 0,
         score_components jsonb not null default '{}'::jsonb, reason_codes text[] not null,
-        status text, expires_at timestamptz, unique(worker_account_id,need_id,need_revision));
+        status text, expires_at timestamptz, created_at timestamptz default now(),
+        unique(worker_account_id,need_id,need_revision));
       create table public.need_selections(need_id uuid,status text,covered_slots integer);
       create table public.dispatch_rounds(id uuid default gen_random_uuid(),need_id uuid,need_revision integer,
         round_no integer,urgency text,batch_size integer,target_responses integer,candidate_limit_used integer,
@@ -59,6 +81,7 @@ test('manual admission, calendar safety and real wave writer survive score retir
         from public.app_profiles p where p.id=pid$$;
       create function private.accounts_same_world(uuid,uuid) returns boolean language sql stable as $$select true$$;
       create function private.identity_admitted(uuid) returns boolean language sql stable as $$select true$$;
+      create function private.account_reputation(uuid) returns jsonb language sql stable as $$select '{}'::jsonb$$;
       create function private.worker_calendar_conflict(uuid,timestamptz,timestamptz,uuid)
         returns boolean language sql stable as $$select current_setting('fixture.calendar',true)='blocked'$$;
       create function public.need_time_open_v1(text,timestamptz,timestamptz,timestamptz,text,timestamptz)
@@ -78,18 +101,24 @@ test('manual admission, calendar safety and real wave writer survive score retir
         p_urgency text,p_payload jsonb,p_expires_at timestamptz)
         returns void language sql as $$insert into private.probe_events values(p_recipient,p_dedupe_key,p_payload) on conflict do nothing$$;
     `);
+    await db.exec(currentDetail + ';');
+    await db.query(`insert into public.needs(id,requester_account_id,execution_location_mode,status,required_slots,revision,title)
+      values($1,$2,'STATIONARY','PUBLISHED',1,1,'Pomoć')`, [need,requester]);
+    await db.query(`insert into public.app_profiles(id,account_id,kind,profile_status)
+      values($1,$2,'WORKER','ACTIVE'),($3,$4,'WORKER','ACTIVE')`,
+      [allowedProfile,allowedAccount,blockedProfile,blockedAccount]);
+    await db.exec("select set_config('fixture.calendar','open',false)");
+    const match = async profile => (await db.query('select private.match_detail_without_calendar($1,$2) v',[need,profile])).rows[0].v;
+    const currentBlocked = await match(blockedProfile);
+    assert.equal(currentBlocked.responseAllowed,true, 'current snapshot omits ACCOUNT_BLOCKED from manual admission');
+    assert.equal(currentBlocked.dispatchEligible,false, 'the shared fit still blocks dispatch');
+    assert.deepEqual(currentBlocked.hardBlockers,[]);
     await db.exec(candidate.replace(sourceFence,''));
     await db.exec(calendar + ';');
     await db.exec(detail + ';');
     await db.exec(candidates + ';');
-    await db.query(`insert into public.needs(id,requester_account_id,execution_location_mode,status,required_slots,revision,title)
-      values($1,$2,'STATIONARY','PUBLISHED',1,1,'Pomoć')`, [need,requester]);
-    await db.query(`insert into public.app_profiles values($1,$2,'WORKER','ACTIVE'),($3,$4,'WORKER','ACTIVE')`,
-      [allowedProfile,allowedAccount,blockedProfile,blockedAccount]);
-    await db.exec("select set_config('fixture.calendar','open',false)");
     assert.deepEqual((await db.query(`select column_name from information_schema.columns
       where table_schema='public' and table_name='opportunity_deliveries' and column_name in ('match_score','score_components')`)).rows, []);
-    const match = async profile => (await db.query('select private.match_detail_without_calendar($1,$2) v',[need,profile])).rows[0].v;
     const allowed = await match(allowedProfile);
     assert.equal(allowed.responseAllowed, true);
     assert.equal(allowed.dispatchEligible, true);
