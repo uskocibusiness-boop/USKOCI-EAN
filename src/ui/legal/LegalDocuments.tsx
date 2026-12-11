@@ -12,7 +12,7 @@ import { FactArt, type FactArtKind } from '../system/FactArt';
 import { brandAction, sys } from '../system/tokens';
 import { QuietReadState } from '../v2/QuietReadState';
 import { V2Action } from '../v2/V2Action';
-import { boundedLegalRead, legalHttpsUrl, reviewedDocuments, type LegalReviewState } from './legalReview';
+import { boundedLegalRead, legalHttpsUrl, receiptMatchesDocuments, reviewedDocuments, type LegalReviewState } from './legalReview';
 import { attempt, settle } from '../../lib/settle';
 
 const legalTitle = (kind: LegalDocumentKind) => kind === 'TERMS' ? 'Uslovi korišćenja' : 'Politika privatnosti';
@@ -90,8 +90,7 @@ export function LegalReviewView({ state, onBack, action, actionReason = null, li
   linkError: string | null; onOpen: (document: LegalDocument) => void; onOpenUrl: (url: string) => void; onRefresh: () => void;
 }) {
   const documents = reviewedDocuments(state.bundle);
-  const receiptCurrent = state.receipt && documents && documents[0].sha256 === state.receipt.termsSha256 && documents[1].sha256 === state.receipt.privacySha256;
-  const confirmed = state.bundle?.acceptedCurrentBundle || !!receiptCurrent;
+  const confirmed = state.bundle?.acceptedCurrentBundle || receiptMatchesDocuments(state.receipt, documents);
   const processors = state.processors?.ready ? state.processors : null;
   // The first read has nothing to show yet; a re-read keeps what was read on screen, with the refresh at the end at work.
   const firstRead = state.loading && !state.bundle && !state.processors;

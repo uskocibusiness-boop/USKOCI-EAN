@@ -13,6 +13,11 @@ export function reviewedDocuments(bundle: LegalBundleStatus | null): [LegalDocum
   const privacy = bundle.documents.find(doc => doc.kind === 'PRIVACY');
   return terms && privacy && [terms, privacy].every(doc => /^[0-9a-f]{64}$/.test(doc.sha256) && legalHttpsUrl(doc.url)) ? [terms, privacy] : null;
 }
+export function receiptMatchesDocuments(receipt: LegalAcceptanceReceipt | null, documents: [LegalDocument, LegalDocument] | null): boolean {
+  return !!receipt && !!documents &&
+    receipt.termsVersion === documents[0].version && receipt.termsSha256 === documents[0].sha256 &&
+    receipt.privacyVersion === documents[1].version && receipt.privacySha256 === documents[1].sha256;
+}
 export async function boundedLegalRead<T>(read: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([Promise.resolve().then(read), new Promise<never>((_, reject) => {
@@ -94,7 +99,7 @@ export class LegalReviewController {
       const documents = reviewedDocuments(this.state.bundle);
       if (!documents || this.state.pending || this.state.bundle?.acceptedCurrentBundle) return;
       const [terms, privacy] = documents;
-      if (this.state.receipt?.termsSha256 === terms.sha256 && this.state.receipt.privacySha256 === privacy.sha256) return;
+      if (receiptMatchesDocuments(this.state.receipt, documents)) return;
       intent = { key: this.deps.newId(), terms: terms.sha256, privacy: privacy.sha256 };
       this.retain(intent);
     }

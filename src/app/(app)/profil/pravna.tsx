@@ -8,7 +8,7 @@ import { noviUuidZahtevId } from '../../../lib/idempotencija';
 import { sesijaSada, useSesija } from '../../../store/sesija';
 
 import { LegalReviewView } from '../../../ui/legal/LegalDocuments';
-import { LegalReviewController, legalHttpsUrl, reviewedDocuments, sessionLegalIntentJournal } from '../../../ui/legal/legalReview';
+import { LegalReviewController, legalHttpsUrl, receiptMatchesDocuments, reviewedDocuments, sessionLegalIntentJournal } from '../../../ui/legal/legalReview';
 import { SettingsAction } from '../../../ui/settings/SettingsPresentation';
 
 type LinkAttempt = { focus: object; timer?: ReturnType<typeof setTimeout> };
@@ -58,8 +58,7 @@ function OwnedLegal() {
     catch { settle(true); }
   };
   const documents = reviewedDocuments(state.bundle);
-  const receiptCurrent = state.receipt && documents && documents[0].sha256 === state.receipt.termsSha256 && documents[1].sha256 === state.receipt.privacySha256;
-  const confirmed = state.bundle?.acceptedCurrentBundle || !!receiptCurrent;
+  const confirmed = state.bundle?.acceptedCurrentBundle || receiptMatchesDocuments(state.receipt, documents);
   // The pressed command keeps its words while it runs, with a spinner: an acceptance in flight already counts as one to
   // read back (the controller marks it so before the write), and must not read "Proverite ishod" while it is still sending.
   const [working, setWorking] = useState<'accept' | 'read' | 'replay' | null>(null);
