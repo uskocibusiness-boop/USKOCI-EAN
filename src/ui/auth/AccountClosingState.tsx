@@ -123,8 +123,18 @@ export function useAccountClosing(scope: AccountClosingScope) {
   const setMessage = useCallback((value: string | null) => setMessageRecord({ key, value }), [key]);
   // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
   const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
+  const readInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
 
-  const read = useCallback((manual: boolean) => readClosingStanding(manual, visit, setFound, setWorking, setMessage), [setWorking, setMessage]);
+  const read = useCallback((manual: boolean) => {
+    const owner = visit.current;
+    if (!owner) return Promise.resolve();
+    if (readInFlight.current?.owner === owner) return readInFlight.current.promise;
+    const promise = readClosingStanding(manual, visit, setFound, setWorking, setMessage);
+    readInFlight.current = { owner, promise };
+    const clear = () => { if (readInFlight.current?.promise === promise) readInFlight.current = null; };
+    void promise.then(clear, clear);
+    return promise;
+  }, [setWorking, setMessage]);
 
   // The scope is sampled when the account incarnation (`key`) changes, never on its own: a token refresh is not a new
   // account and asks nothing again. Read through an effect event so the effect's dependencies are complete (WI-40).
