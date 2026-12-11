@@ -31,8 +31,8 @@ test('worker card: the task owner on one side, me on the other, never other work
   assert.ok(s.people.every(p=>p.role==='narucilac'));
 });
 
-test('remote task and different prices are said plainly', () => {
-  const s=model.agreementTaskSummary({key:'k',items:[row('a',{rezim:'DALJINSKI'}),row('b',{cena:{prikaz:'1.500 RSD'}})]});
+test('remote agreements and different prices are said plainly', () => {
+  const s=model.agreementTaskSummary({key:'k',items:[row('a',{rezim:'DALJINSKI'}),row('b',{rezim:'DALJINSKI',cena:{prikaz:'1.500 RSD'}})]});
   assert.equal(s.placeText,'Na daljinu'); assert.equal(s.remote,true); assert.equal(s.priceText,'Različite cene po osobi');
   assert.equal(s.priceCommon,false);
 });
@@ -41,6 +41,19 @@ test('a partly missing price does not make one worker price look common to every
   const s=model.agreementTaskSummary({key:'k',items:[row('a'),row('b',{cena:{prikaz:null},osnovaCene:null})]});
   assert.equal(s.priceText,'Cena nije sačuvana za sve Dogovore');
   assert.equal(s.priceCommon,false);
+});
+
+test('different accepted places and terms are not presented as one shared agreement fact', () => {
+  const s=model.agreementTaskSummary({key:'k',items:[row('a'),row('b',{
+    putanjaTekst:'Jugovićevo · Novi Sad', vremeTekst:'30. novembar u 12:00',
+  })]});
+  assert.equal(s.placeText,'Različita mesta po Dogovorima');
+  assert.equal(s.placeCommon,false);
+  assert.equal(s.whenText,'Različiti termini po Dogovorima');
+  assert.equal(s.whenCommon,false);
+  const mixed=model.agreementTaskSummary({key:'k',items:[row('a'),row('b',{rezim:'DALJINSKI'})]});
+  assert.equal(mixed.placeText,'Različiti načini izvršenja po Dogovoru');
+  assert.equal(mixed.remote,false);
 });
 
 test('the task screen: back and four premium 3D icons on top (handshake, blue paper plane, chat, notepad for edits); overview below', () => {

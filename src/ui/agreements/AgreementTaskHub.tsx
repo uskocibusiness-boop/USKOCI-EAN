@@ -215,6 +215,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const summary = useMemo(() => items?.length ? agreementTaskSummary({ key: needId, items }) : null, [items, needId]);
   const now = new Date();
   const anchor = items?.find(isOpenAgreement) ?? items?.find(isLiveAgreement) ?? items?.[0] ?? null;
+  const oneShownAgreement = (items?.filter(isLiveAgreement).length || items?.length) === 1;
   const openAgreement = (id: string, tab?: 'poruke') => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: tab ?? 'poruke' } }));
   const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
   const people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : []) : [];
@@ -335,8 +336,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         <FactRow art={summary.remote ? 'remote' : 'pin'} value={summary.placeText} size="detail" />
         {/* Owner, 26.11.2026: a task with its own day is in the schedule by itself; only a flexible one asks which day, here. */}
         {(() => {
-          const mine = anchor?.stanje === 'CONFIRMED' ? periods?.get(anchor.id.toLowerCase()) ?? null : null;
-          const flexible = !!anchor && isLiveAgreement(anchor) && anchor.stanje === 'CONFIRMED' && (isNoTermText(anchor.vremeTekst) || !anchor.prihvacenPocetak);
+          const mine = oneShownAgreement && anchor?.stanje === 'CONFIRMED' ? periods?.get(anchor.id.toLowerCase()) ?? null : null;
+          const flexible = oneShownAgreement && !!anchor && isLiveAgreement(anchor) && anchor.stanje === 'CONFIRMED'
+            && (isNoTermText(anchor.vremeTekst) || !anchor.prihvacenPocetak);
           const text = mine ? periodLine(mine) : summary.whenText;
           return (flexible || mine) && (periodSnapshot || periodError) ? <Press accessibilityRole="button" accessibilityLabel={periodError ? 'Ponovo učitajte Vaše vreme' : mine ? `U Vašem rasporedu: ${text}` : `${text}. Dodajte u raspored`}
             onPress={() => openPeriod(anchor!.id)} style={s.calendarRow}>
@@ -345,7 +347,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           </Press> : <FactRow art="calendar" value={text} size="detail" />;
         })()}
         {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Opis</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
-        {!summary.remote && anchor && isLiveAgreement(anchor)
+        {!summary.placeCommon ? <T variant="meta" tone="muted">Mesto svakog Dogovora navedeno je uz odgovarajuću osobu.</T>
+          : !summary.remote && anchor && isLiveAgreement(anchor)
           ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, 'poruke')} />
           : !summary.remote && approx ? <View style={s.block}>
             <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: approx.lat, longitude: approx.lng }]} coarse height={184} scopeKey={`dogovor:${needId}`} />
