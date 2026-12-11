@@ -10,7 +10,7 @@ import { supabaseKlijent } from './supabaseClient';
  * account is shared by every mounted reader (the bell and the list), and it closes with the last of them.
  */
 export type InboxSignalScope = {
-  accountId: string; accountRevision: number; sessionEpoch: number;
+  accountId: string; accountRevision: number;
   /** The caller's own focus/role/account fence. */
   isCurrent: () => boolean;
   onHint: () => void;
@@ -20,7 +20,7 @@ export type InboxSignalTransport = {
   subscribe: (callback: (status: string) => void) => void;
   remove: () => unknown;
 };
-type Owner = { accountId: string | null; accountRevision: number; sessionEpoch: number };
+type Owner = { accountId: string | null; accountRevision: number };
 type Dependencies = {
   open: (topic: string) => InboxSignalTransport;
   owner: () => Owner;
@@ -41,7 +41,7 @@ export function createInboxSignalService(dependencies: Dependencies) {
     try {
       const owner = dependencies.owner();
       return dependencies.activity() === 'active' && scope.isCurrent() && owner.accountId === scope.accountId
-        && owner.accountRevision === scope.accountRevision && owner.sessionEpoch === scope.sessionEpoch;
+        && owner.accountRevision === scope.accountRevision;
     } catch { return false; }
   };
   const deliver = (target: Hub) => {
@@ -60,9 +60,9 @@ export function createInboxSignalService(dependencies: Dependencies) {
       own.listeners.delete(input);
       if (own.listeners.size === 0) close(own);
     };
-    if (!uuid(input.accountId) || !revision(input.accountRevision) || !revision(input.sessionEpoch) || !live(input)) return stop;
-    const key = `${input.accountId}:${input.accountRevision}:${input.sessionEpoch}`;
-    if (hub && hub.key !== key) close(hub); // Another account or session: the old channel never serves the new one.
+    if (!uuid(input.accountId) || !revision(input.accountRevision) || !live(input)) return stop;
+    const key = `${input.accountId}:${input.accountRevision}`;
+    if (hub && hub.key !== key) close(hub); // Another account incarnation: the old channel never serves the new one.
     if (hub) { hub.listeners.add(input); return stop; }
     const next: Hub = { key, channel: null, listeners: new Set([input]), joined: false };
     hub = next;
@@ -81,11 +81,11 @@ export function createInboxSignalService(dependencies: Dependencies) {
   };
 }
 
-/** The authenticated singleton already forwards Auth token changes to Realtime; nothing here freezes a JWT. */
+/** The authenticated singleton forwards Auth token changes to Realtime; one account channel survives token refresh. */
 export const subscribeInboxSignal = createInboxSignalService({
   owner: () => {
     const session = sesijaSada();
-    return { accountId: session.session?.user.id ?? null, accountRevision: session.accountRevision, sessionEpoch: session.sessionEpoch };
+    return { accountId: session.session?.user.id ?? null, accountRevision: session.accountRevision };
   },
   activity: () => AppState.currentState ?? null,
   open: topic => {

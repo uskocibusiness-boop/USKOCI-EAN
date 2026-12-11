@@ -2,7 +2,7 @@
 // WI-39 client: a server hint re-reads the notification list quietly; one shared channel per account; no polling.
 // Real TS through the harness with an inert transport. Hosted Realtime and Android are not proven here.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {createHarness}=require('./ux-component-harness.cjs');
+const {createHarness,React,RTR,mount,unmount}=require('./ux-component-harness.cjs');
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const load=()=>createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}});
 
@@ -14,7 +14,7 @@ function signal(owner){
    return {broadcast:cb=>{ch.broadcast=cb;},subscribe:cb=>{ch.status=cb;},remove:()=>{ch.removed++;}};}});
  return {opened,make};
 }
-const scope=(owner,hits,extra={})=>({accountId:owner.accountId,accountRevision:owner.accountRevision,sessionEpoch:owner.sessionEpoch,isCurrent:()=>true,onHint:()=>hits.push(1),...extra});
+const scope=(owner,hits,extra={})=>({accountId:owner.accountId,accountRevision:owner.accountRevision,isCurrent:()=>true,onHint:()=>hits.push(1),...extra});
 
 test('one private topic per account is shared by the bell and the list and closes with the last reader',()=>{
  const owner={accountId:A,accountRevision:1,sessionEpoch:2},{opened,make}=signal(owner),bell=[],list=[];
@@ -29,16 +29,49 @@ test('the first join is the opening read; a rejoin catches up once',()=>{
  make(scope(owner,hits));opened[0].status('SUBSCRIBED');assert.equal(hits.length,0);
  opened[0].status('CHANNEL_ERROR');assert.equal(hits.length,0);opened[0].status('SUBSCRIBED');assert.equal(hits.length,1);
 });
-test('another account, a changed session, the background or a blurred reader never receives a hint',()=>{
+test('token refresh retains the account channel; a new account incarnation, background or blur does not receive old hints',()=>{
  const owner={accountId:A,accountRevision:1,sessionEpoch:2},{opened,make}=signal(owner),hits=[],blurred=[];
  make(scope(owner,hits));make(scope(owner,blurred,{isCurrent:()=>false}));
- owner.sessionEpoch=3;opened[0].broadcast();assert.equal(hits.length,0,'old session');owner.sessionEpoch=2;
- owner.activity='background';opened[0].broadcast();assert.equal(hits.length,0,'background');owner.activity='active';
- opened[0].broadcast();assert.equal(hits.length,1);assert.equal(blurred.length,0);
+ owner.sessionEpoch=3;opened[0].broadcast();assert.equal(hits.length,1,'token rotation keeps the same account channel');
+ const refreshed=[];const stopRefreshed=make(scope(owner,refreshed));
+ assert.equal(opened.length,1,'token rotation opens no second channel');stopRefreshed();
+ owner.activity='background';opened[0].broadcast();assert.equal(hits.length,1,'background');owner.activity='active';
+ opened[0].broadcast();assert.equal(hits.length,2);assert.equal(blurred.length,0);
+ owner.accountRevision=2;opened[0].broadcast();assert.equal(hits.length,2,'old account incarnation');
  owner.accountId=B;const other=[];make(scope(owner,other));
  assert.equal(opened[0].removed,1,'the old account channel closes');assert.equal(opened[1].topic,'inbox:'+B);
- opened[0].broadcast();assert.equal(hits.length,1);
- assert.equal(make(scope({accountId:'not-a-uuid',accountRevision:1,sessionEpoch:2},[]))(),undefined);assert.equal(opened.length,2);
+ opened[0].broadcast();assert.equal(hits.length,2);
+ assert.equal(make(scope({accountId:'not-a-uuid',accountRevision:1},[]))(),undefined);assert.equal(opened.length,2);
+});
+test('focused Inbox keeps its read and subscription through token rotation, then retires on account change',async()=>{
+ const session={user:{id:A},accountRevision:1,sessionEpoch:1};
+ const calls={start:0,stop:0,subscribe:0,unsubscribe:0};
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(fn,[fn])},
+  'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
+  'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
+  'src/data/inboxModel.ts':{createInboxModel:()=>{
+   const state={page:null,loading:false,paging:false,acting:null,error:null,unavailable:false};
+   return {subscribe:()=>()=>{},snapshot:()=>state,canNavigate:()=>true,
+    start(){calls.start++;},stop(){calls.stop++;},arrived:async()=>{}};
+  }},
+  'src/data/inboxClientService.ts':{inboxClientService:{}},
+  'src/data/activityMessageTargetService.ts':{activityMessageTargetService:{}},
+  'src/data/activityApplicationTargetService.ts':{activityApplicationTargetService:{}},
+  'src/data/inboxSignalService.ts':{subscribeInboxSignal:()=>{calls.subscribe++;return()=>{calls.unsubscribe++;};}},
+  'src/data/agreementIncomingRefresh.ts':{createAgreementIncomingRefresh:()=>({hint(){},stop(){}})},
+ });
+ const {useInbox}=h.load('src/hooks/useInbox.ts');
+ function Host(){useInbox(null);return null;}
+ const rendered=await mount(Host,{});
+ assert.deepEqual(calls,{start:1,stop:0,subscribe:1,unsubscribe:0});
+ session.sessionEpoch++;
+ await RTR.act(async()=>rendered.update(React.createElement(Host)));
+ assert.deepEqual(calls,{start:1,stop:0,subscribe:1,unsubscribe:0},'a refreshed token does not clear or reread the list');
+ session.accountRevision++;
+ await RTR.act(async()=>rendered.update(React.createElement(Host)));
+ assert.deepEqual(calls,{start:2,stop:1,subscribe:2,unsubscribe:1},'new account incarnation replaces the old lease');
+ await unmount(rendered);
 });
 
 const item=(id,at,read=null)=>({id,eventType:'RESPONSE_RECEIVED',role:'REQUESTER',occurredAt:at,readAt:read,title:'t',body:'b',family:'f'});
@@ -70,7 +103,8 @@ test('a failed hint read keeps the list and shows no error; a hint while acting 
 });
 test('the inbox hook listens only while focused and in front, and never polls',()=>{
  const hook=fs.readFileSync(path.join(__dirname,'../src/hooks/useInbox.ts'),'utf8');
- assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, sessionEpoch, isCurrent: model\.canNavigate/);
+ assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, isCurrent: model\.canNavigate/);
+ assert.doesNotMatch(hook,/sessionEpoch/, 'a token refresh must not stop and restart the list');
  assert.match(hook,/refresh: \(\) => model\.arrived\(\)/);
  assert.match(hook,/else \{ quiet\(\); model\.stop\(\); \}/);
  assert.doesNotMatch(hook,/setInterval|setTimeout/);

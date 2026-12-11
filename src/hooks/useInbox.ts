@@ -11,7 +11,7 @@ import { subscribeInboxSignal } from '../data/inboxSignalService';
 import { createAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
 
 export function useInbox(role: InboxRole | null) {
-  const {user, accountRevision, sessionEpoch} = useSesija();
+  const {user, accountRevision} = useSesija();
   const accountId = user?.id;
   const model = useMemo(() => createInboxModel(inboxClientService,role,
     () => !!accountId && sesijaSada().user?.id===accountId && sesijaSada().accountRevision===accountRevision,
@@ -42,7 +42,7 @@ export function useInbox(role: InboxRole | null) {
       if (!accountId || !model.canNavigate()) return;
       const coordinator = createAgreementIncomingRefresh({ refresh: () => model.arrived(), isCurrent: model.canNavigate });
       arrivals = coordinator;
-      listening = subscribeInboxSignal({ accountId, accountRevision, sessionEpoch, isCurrent: model.canNavigate, onHint: () => coordinator.hint() });
+      listening = subscribeInboxSignal({ accountId, accountRevision, isCurrent: model.canNavigate, onHint: () => coordinator.hint() });
     };
     const open = () => { model.start(); listen(); };
     if (!AppState.currentState || AppState.currentState==='active') open();
@@ -50,6 +50,6 @@ export function useInbox(role: InboxRole | null) {
       if (value==='active') open(); else { quiet(); model.stop(); }
     });
     return () => {sub.remove(); quiet(); model.stop();};
-  },[model,accountId,accountRevision,sessionEpoch]));
+  },[model,accountId,accountRevision]));
   return {state,model};
 }
