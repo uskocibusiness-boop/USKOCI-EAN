@@ -22,6 +22,15 @@ and digests. This does not activate legal/retention/closure policies or qualify
 client/Edge flows. LAB Edge functions remain no-network stubs; no Auth or paid
 AI calls have been exercised.
 
+The DEV closure dataset catalog contains 15 non-user reference classes and
+127 relation names. Its pinned JSON lives in this directory; use
+`build_hosted_closure_reference.py` for a guarded LAB seed. After that seed,
+`build_hosted_wi62_pending_probe.py` and its rollback generator compose the
+existing SOURCE_ONLY WI-62 retirement with the four V1 R10 signatures already
+absent. Native forward, rollback and replay completed on LAB, leaving 126
+catalog relations and no old pending-review tables/helpers/triggers. This
+proves that DDL chain only; closure/export execution remains unqualified.
+
 The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
 by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
 exact project ref before **every** remote operation; the Dashboard may still show
