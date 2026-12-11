@@ -51,15 +51,13 @@ export function workerServiceModeSchema(schema) {
   return { ...schema, properties: { ...schema.properties, serviceModeChangesJson: { type: 'STRING' } } };
 }
 
-export function workerServiceModeInstruction(context, includeContext = true, includeClassification = true) {
+export function workerServiceModeInstruction() {
   return 'Per-service modes/handoff: draftServices replace savedServices for that service; otherwise preserve owned choices. No change or activation from catalog modes or unrelated edits. serviceModeChangesJson is a STRING array of {service,modes,handoff?}, or "[]" for no change. service exactly matches an offered skill; modes is the COMPLETE intended REMOTE/ON_SITE set. No quote or citation is required. '
     + 'Interpret a short answer about execution mode from the actual conversation and identify the one service it concerns. If that service or the intended mode is unclear, ask naturally; never assign a mode to another service. Return the selected set; no new handoff from a short answer. Obvious initial work establishes mode without asking; include an entry for each newly offered service. '
     + 'handoff requires REMOTE; handoff-only changes preserve modes and omission preserves handoff. '
-    + (includeClassification ? 'Its handoff must equal the new REMOTE classification proposal. ' : 'Declare handoff here once; the server attaches it to classification. ')
+    + 'Declare handoff here once; the server attaches it to classification. '
     + 'Unchanged owned choices need no repeated declaration. Emit a mode change only when the current user turn offers a new service or changes its mode/handoff, including a short answer to the preceding scoped question. Do not replay historical choices during unrelated edits. WORKER_BIO and WORKER_FINISH return []; an unresolved service still needs a clear choice before Save. Never extend an old group answer to later additions, infer consent from assistant/catalog/bio, or default BOTH. Ask only for genuinely unclear execution. '
-    + (includeClassification ? 'Keep classificationShadowJson full snapshot consistent with these choices. ' : '')
-    + 'Draft until explicit Save.'
-    + (includeContext ? ' Server-owned service mode context: ' + JSON.stringify(context) + '.' : '');
+    + 'Draft until explicit Save.';
 }
 
 /** Structural admission only. The signed review and Save authorize a mode change. */

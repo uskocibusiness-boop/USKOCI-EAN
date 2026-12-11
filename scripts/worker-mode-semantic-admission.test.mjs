@@ -1,13 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizedClassificationIdentity } from '../supabase/functions/_shared/classificationEngine.mjs';
-import { inspectWorkerModeRequests } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+import { inspectWorkerModeRequests, workerServiceModeInstruction } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 
 const service = 'Časovi francuskog jezika';
 const key = normalizedClassificationIdentity(service);
 const offered = new Map([[key, service]]);
 const inspect = (modes, serviceName = service, extra = {}) => inspectWorkerModeRequests(
   JSON.stringify([{ service: serviceName, modes, ...extra }]), offered);
+
+test('active Worker mode prompt uses one declaration and no retired classification shadow', () => {
+  const prompt = workerServiceModeInstruction();
+  assert.match(prompt, /Declare handoff here once; the server attaches it to classification/);
+  assert.match(prompt, /WORKER_BIO and WORKER_FINISH return \[\]/);
+  assert.doesNotMatch(prompt, /classificationShadowJson|Server-owned service mode context/);
+});
 
 test('Gemini mode choice needs no quote or server word dictionary', () => {
   const online = inspect(['REMOTE']);

@@ -7,7 +7,7 @@ export type WorkerServiceModeContext = {
 };
 export function readWorkerServiceModeContext(context: Record<string, any>): WorkerServiceModeContext;
 export function workerServiceModeSchema(schema: Record<string, any>): Record<string, any>;
-export function workerServiceModeInstruction(context: WorkerServiceModeContext, includeContext?: boolean, includeClassification?: boolean): string;
+export function workerServiceModeInstruction(): string;
 export type WorkerModeRequest = {service: string; modes: Array<'REMOTE' | 'ON_SITE'>; handoff?: ServiceHandoff};
 export function inspectWorkerModeRequests(serviceModeChangesJson: unknown,
   offered: ReadonlyMap<string, unknown>): {requests: Map<string, WorkerModeRequest>; invalidServices: Set<string>};

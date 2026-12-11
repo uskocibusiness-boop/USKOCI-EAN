@@ -286,7 +286,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   const history=context.messages.slice(-30).map((row:any)=>({role:row.role==='ASSISTANT'?'model':'user',parts:[{text:String(row.body).slice(0,4000)}]}));
   // Keep a stable instruction prefix; current owned data always follows it.
   const stableParts=[{text:instruction()}, {text:serviceExecutionInstruction('WORKER_CAPABILITY')}];
-  const modeParts=serviceModeContext ? [{text:workerServiceModeInstruction(serviceModeContext,false,false)}] : [];
+  const modeParts=serviceModeContext ? [{text:workerServiceModeInstruction()}] : [];
   const runtimePart={text:workerRuntimeContext(context,new Date().toISOString())};
   const modeContextParts=serviceModeContext ? [{text:'Server-owned service mode context: '+JSON.stringify({
     savedServices: serviceModeContext.savedServices, draftServices: serviceModeContext.draftServices,
