@@ -25,6 +25,17 @@ WITH RECURSIVE tree AS (
     (SELECT count(*) FROM private.work_taxonomy_category_modes) AS v2_modes,
     (SELECT count(*) FROM private.closure_dataset_catalog_v5) AS closure_categories,
     (SELECT count(*) FROM private.marketplace_config) AS marketplace_config_rows,
+    (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname IN ('private', 'public') AND p.prokind IN ('f','p')) AS app_routines,
+    to_regprocedure('public.rpc_get_worker_availability()') IS NULL
+      AND to_regprocedure('public.rpc_save_worker_availability(text,jsonb)') IS NULL
+      AND to_regprocedure('private.worker_availability_document(uuid)') IS NULL
+      AND to_regprocedure('private.availability_is_future(text,timestamptz,timestamptz,timestamptz)') IS NULL
+      AND to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)') IS NULL
+      AS retired_availability_absent,
+    private.closure_source_digest_v5() AS closure_source_digest,
+    private.closure_erasure_program_digest_v5() AS closure_erasure_digest,
+    private.closure_schema_digest_v5_139() AS closure_schema_digest,
     (SELECT value FROM private.marketplace_config
       WHERE key = 'match_v1_dispatch') AS dispatch_config,
     (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -37,6 +48,10 @@ SELECT *,
        AND districts = 25 AND district_fingerprint = 'c1f800218e17cfa100e6ecea6ec62fa1'
        AND v2_active = 369 AND v2_reachable = v2_active AND v2_modes = 392
        AND closure_categories = 15 AND marketplace_config_rows = 1
+       AND app_routines = 757 AND retired_availability_absent
+       AND closure_source_digest = 'd01e9d45ddd50a4a121c2a893983ef8d849c0c25ac7f30786ae6336774d14384'
+       AND closure_erasure_digest = '92d636202d67022442b68b73addff21b6a075f4984489814a1ce9bb95b5f5add'
+       AND closure_schema_digest = 'a2c8a02d236d44e578f39b4b76343de32445f2e167f725e4272817e58e11310a'
        AND (dispatch_config->>'workerNotifyPerTransaction')::integer = 1000
        AS checkpoint_pass
   FROM facts;

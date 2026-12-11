@@ -58,6 +58,17 @@ LAB preflight/postflight passed; no old urgency, charging, or payment switches
 were copied. Cron remains inactive and push Edge remains a 410 stub. The row
 alone is not dispatch qualification.
 
+`build_hosted_worker_availability_retirement.py` pins and composes the two
+SOURCE_ONLY Worker availability retirement candidates into a single LAB-only
+DDL migration. It checks the exact LAB marker, five preimage definitions and
+ACLs, closed R10 gates, routine count and all three R10 digests before and
+after `DROP ... RESTRICT`. Migration
+`hosted_lab_worker_availability_retirement_20261211` succeeded; readback
+confirmed five functions absent, 757 remaining public/private routines, zero
+active SQL callers and unchanged R10 digests. The candidate fences remain in
+Git; the generated applied SQL is outside Git. This is not a Worker business
+scenario or an Auth/dispatch/release qualification.
+
 Run the read-only `hosted_lab_native_readback_20261211.sql` after these
 reference seeds and each subsequent LAB DDL block. It checks the LAB marker,
 empty Auth/Storage, inactive Cron, polygon fingerprint, V2 reachability and
