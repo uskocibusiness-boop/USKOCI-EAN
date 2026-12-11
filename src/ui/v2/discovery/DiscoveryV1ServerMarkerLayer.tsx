@@ -23,6 +23,7 @@ type LayerProps = ComponentProps<typeof Layer>;
 export const SERVER_MARKER_SOURCE_ID = 'p6-buckets';
 export const SERVER_PRICE_SOURCE_ID = 'p6-prices';
 export const SERVER_SELECTED_SOURCE_ID = 'p6-selected';
+const EMPTY_FEATURES = '{"type":"FeatureCollection","features":[]}';
 
 /** The capsule sprites (scripts/design/generate_p6_pins.py), 4 px per dp. The map registers them with its other pin images. */
 export const DISCOVERY_V1_PIN_IMAGES = {
@@ -111,7 +112,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   // its ordinary sprite at the same point.
   const selectedData = useMemo(() => {
     const marker = byKey.get(chosen);
-    if (!marker) return null;
+    if (!marker) return EMPTY_FEATURES;
     const spec = specs.find(candidate => candidate.marker.key === chosen)
       ?? discoveryV1ServerMarkerSpecs([marker], null)[0];
     const pin = spread.find(candidate => candidate.marker.key === chosen);
@@ -145,7 +146,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadTask']}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
   </GeoJSONSource>
-  {selectedData ? <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
+  <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
     onPress={event => { event.stopPropagation(); const marker = byKey.get(chosen); if (marker) props.onSelect(marker); }}>
     <Layer id="p6-chosen" type="symbol"
       layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
@@ -158,6 +159,6 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
         'text-anchor': 'top', 'text-offset': ['get', 'textOffset'], 'text-max-width': 18, 'text-justify': 'center',
         'text-allow-overlap': true, 'text-ignore-placement': true }}
       paint={{ 'text-color': sys.color.orangeInk, 'text-halo-color': sys.color.surface, 'text-halo-width': 2.5 }} />
-  </GeoJSONSource> : null}
+  </GeoJSONSource>
   </>;
 });
