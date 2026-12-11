@@ -20,6 +20,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const listeners = new Set(), navigation = [], periodReads = [];
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
+  let finishProfileRead;
+  const pendingProfileRead = new Promise(resolve => { finishProfileRead = resolve; });
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
@@ -37,10 +39,11 @@ test('task hub keeps card actions, cancellation and period ownership across an a
       title === 'Checking current status' ? pendingRead : items },
     'src/data/applicationDeclineClientService.ts': { declineApplication: async () => ({ ok: false }) },
     'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
-      periodReads.push(owner.accountId); return { ok: true, podatak: [] }; } },
+      periodReads.push(owner.accountId); return owner.accountId === B
+        ? { ok: false, poruka: 'Vreme nije učitano.' } : { ok: true, podatak: [] }; } },
     'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
       podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
-    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => [], javniProfil: async () => null } },
+    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => [], javniProfil: async () => pendingProfileRead } },
     'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },
@@ -81,10 +84,20 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   await RTR.act(async () => { account = B; revision++; snapshot = { user: { id: account }, accountRevision: revision };
     items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A', B), row(PERIOD, 'CONFIRMED', 'Radnik B', B),
       row(CANCELLED, 'CANCELLED', 'Radnik C', B)];
+    items[0].ucesnici[1].profilId = id(99);
     for (const listener of listeners) listener(); });
   assert.deepEqual(periodReads, [A, B]);
   await RTR.act(async () => oldPeriodPress());
   assert.equal(find(tree, 'MyPeriodSheet').length, 0, 'old account period callback is retired');
+  const profilePress = tree.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0];
+  await RTR.act(async () => profilePress.props.onPress());
+  assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.loading, true);
+  const retryPeriod = tree.root.findAll(n => n.props.accessibilityLabel === 'Ponovo učitajte Vaše vreme')[0];
+  assert.ok(retryPeriod);
+  await RTR.act(async () => retryPeriod.props.onPress());
+  await RTR.act(async () => finishProfileRead({ profilId: id(99) }));
+  assert.equal(find(tree, 'PublicProfileSheet')[0].props.state, null,
+    'a profile response from before the same-account refresh cannot reopen its closed sheet');
   await RTR.act(async () => tree.update(React.createElement(Hub,
     { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Učitavamo Dogovor…'),

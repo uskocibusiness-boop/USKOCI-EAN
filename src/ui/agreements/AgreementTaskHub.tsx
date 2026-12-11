@@ -164,6 +164,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
 
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
+    profileRequest.current++;
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
     // The previous task read cannot speak for this run while its accepted status is being checked.
     setLoaded(null);
