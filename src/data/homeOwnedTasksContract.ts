@@ -17,7 +17,7 @@ export type HomeOwnedTasksSummary = {
 
 const COUNT_KEYS = ['total', 'active', 'drafts', 'history', 'waiting'] as const;
 const SUMMARY_KEYS = ['schemaVersion', 'accountId', 'asOf', 'counts', 'items', 'freshDraft'] as const;
-const PREVIEW_STATES = ['OBJAVLJENA', 'U_IZBORU', 'DOGOVORENA', 'U_TOKU'] as const;
+const PREVIEW_STATES = ['OBJAVLJENA', 'CEKA_PRIJAVE', 'DELIMICNO_POPUNJENA', 'POPUNJENA'] as const;
 const DAY_MS = 86_400_000;
 const keys = (value: Record<string, unknown>, expected: readonly string[]) =>
   Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));

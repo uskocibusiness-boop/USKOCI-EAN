@@ -339,7 +339,7 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
 
   const opportunityItems = opportunities ? opportunities.slice(0, 6) : undefined;
   const ownTaskItems = ownedSummary ? ownedSummary.items : needs
-    ? needs.filter(row => ['OBJAVLJENA', 'U_IZBORU', 'DOGOVORENA', 'U_TOKU'].includes(row.stanje)
+    ? needs.filter(row => ['OBJAVLJENA', 'CEKA_PRIJAVE', 'DELIMICNO_POPUNJENA', 'POPUNJENA'].includes(row.stanje)
       || (row.stanje === 'NACRT' && readableTitle(row.naslov) && draftIsFresh(row.azurirano, now))).slice(0, 6)
     : undefined;
   const applicationItems = applications ? applications.slice(0, 6) : undefined;
