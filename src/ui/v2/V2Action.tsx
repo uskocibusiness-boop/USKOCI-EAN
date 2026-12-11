@@ -123,14 +123,16 @@ function useAnnouncedReason(why: string | null, loading: boolean) {
 
 /** True for `ACTION_SUCCESS_MS` after `success` turns on; a caller that keeps it on does not keep the check. */
 function useConfirmed(success: boolean): boolean {
-  const [shown, setShown] = useState(success);
+  const [display, setDisplay] = useState({ success, shown: success });
+  // A new server-confirmed transition owns a new check; derive its first frame during render.
+  // The effect below only schedules expiry, so it cannot create an extra post-commit flash.
+  if (display.success !== success) setDisplay({ success, shown: success });
   useEffect(() => {
-    if (!success) { setShown(false); return; }
-    setShown(true);
-    const timer = setTimeout(() => setShown(false), ACTION_SUCCESS_MS);
+    if (!success || !display.shown) return;
+    const timer = setTimeout(() => setDisplay(current => current.success ? { ...current, shown: false } : current), ACTION_SUCCESS_MS);
     return () => clearTimeout(timer);
-  }, [success]);
-  return shown;
+  }, [success, display.shown]);
+  return success && display.shown;
 }
 
 /** The check settles in with a short scale on a real confirmation; under reduced motion it is simply there. */
