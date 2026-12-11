@@ -728,6 +728,8 @@ test('a REVIEW hint cannot claim readiness or ask the user to name Gemini-genera
   assert.equal(askedPrice.dialogue.next, 'ASK');
   assert.equal(askedPrice.dialogue.questionKey, 'need.price_mode');
   assert.match(askedPrice.assistantMessage, /ponude|cenu/i, 'a required user choice still gets a concrete question');
+  assert.equal(askedPrice.technicalResult?.code, 'REVIEW_INCOMPLETE', 'a rejected readiness claim reaches Gemini for natural wording');
+  assert.equal(askedPrice.safety, 'CLARIFY');
 });
 
 test('ordinary Gemini answers and questions remain intact without lexical review or question-mark repairs',()=>{

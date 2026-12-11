@@ -85,6 +85,15 @@ test('MENI TREBA (Dopuna 8 t.4): a refused time, amount, task or place reaches G
   assert.equal(await setup({ reply: 'Sačuvao sam cenu.', claimsSuccessfulSave: true,
     result: { operation: 'NEED_TURN', code: 'PRICE_NOT_STATED' } }).run(), null);
 });
+test('MENI TREBA: incomplete review asks for the one missing user fact through the existing Gemini reply path', async () => {
+  const h = setup({ reply: 'Da li želite da navedete budžet ili da primate ponude?',
+    result: { operation: 'NEED_TURN', code: 'REVIEW_INCOMPLETE', detail: 'da li imate okvirni budžet ili želite ponude' } });
+  assert.match(await h.run(), /budžet ili da primate ponude/);
+  const instruction = h.provider[0].body.systemInstruction.parts[0].text;
+  assert.match(instruction, /Pregled NIJE spreman/);
+  assert.match(instruction, /Pitajte samo za nedostajući korisnički podatak/);
+  assert.doesNotMatch(instruction, /ne tvrdite da je to sačuvano/);
+});
 test('MENI TREBA: every server check that replaces the reply names its result; the reply is replaced only while unchanged', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   for (const code of ['TASK_RELATION_DIFFERENT', 'TASK_RELATION_UNCLEAR', 'PRICE_CURRENCY_UNSUPPORTED', 'PRICE_NOT_STATED', 'PLACE_NOT_ACCEPTED'])

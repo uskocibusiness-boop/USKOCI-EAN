@@ -1810,6 +1810,11 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // explanation or answer is more useful than a generic preparation failure.
     if (key || !replySafe) assistantMessage = key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.`
       : 'Nisam mogao da pripremim pregled zadatka. Pokušajte ponovo.';
+    // A false readiness claim is one rejected answer, not an instruction for
+    // the server to conduct the next conversation. The existing result-reply
+    // path lets Gemini phrase the missing user fact before the final reply.
+    if (key) turn = { ...turn, safety: 'CLARIFY',
+      technicalResult: { code: 'REVIEW_INCOMPLETE', detail: NEED_MISSING_WORDS[key] } };
     dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
   } else if (dialogue?.next === 'REVIEW' && mapPending === true) {
     // Map confirmation is authoritative, but a model reply that truthfully
