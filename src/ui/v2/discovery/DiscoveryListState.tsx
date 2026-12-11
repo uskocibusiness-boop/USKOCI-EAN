@@ -37,7 +37,7 @@ export const LIST_STATE_WORDS = {
   filteredTitle: 'Nema zadataka u ovom prikazu', filteredBody: 'Nijedan zadatak ne odgovara ovim uslovima.',
   remoteTitle: 'Nema zadataka na daljinu', remoteBody: 'Nijedan zadatak na daljinu ne odgovara ovim uslovima.',
   onsiteTitle: 'Nema zadataka na lokaciji', onsiteBody: 'Zadaci na daljinu nisu na mapi. Prikažite ih zajedno sa ostalima.', showBoth: 'Prikažite i zadatke na daljinu',
-  forMeTitle: 'Za sada nema zadataka za Vas', forMeBody: 'Gledamo potvrđene usluge koje nudite, područje i dostupnost. Ako ste upravo podesili profil, proverite da li su Vaše usluge sačuvane i potvrđene.',
+  forMeTitle: 'Za sada nema zadataka za Vas', forMeBody: 'Gledamo usluge koje ste potvrdili, način rada i područje za zadatke na lokaciji. Ako ste upravo uredili radni profil, proverite da li su izmene sačuvane.',
   forMeEdit: 'Otvorite radni profil',
   noneTitle: 'Još niko nije tražio pomoć', noneBody: 'Čim neko objavi zadatak, pojaviće se ovde i na mapi.',
   refresh: 'Osvežite', publish: 'Objavi zadatak',

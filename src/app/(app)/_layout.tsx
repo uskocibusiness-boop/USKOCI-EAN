@@ -269,7 +269,6 @@ export default function TabLayout() {
     <Tabs.Screen name="podrska/[id]" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="podrska/operator" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/lokacija" options={{ ...OFF_BAR, ...FULL }} />
-    <Tabs.Screen name="profil/dostupnost" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/izvoz" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/privatnost" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/obavestenja" options={{ ...OFF_BAR, ...FULL }} />

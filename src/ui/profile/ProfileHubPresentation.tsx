@@ -100,14 +100,14 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
         style={s.publicButton} labelStyle={s.linkTitle} /> : null}
     </View>}
 
-    <ProfileLink icon="tool" label="Radni profil" subtitle="Usluge, područje i dostupnost" detail={capabilityDetail}
+    <ProfileLink icon="tool" label="Radni profil" subtitle="Usluge i područje rada" detail={capabilityDetail}
       attention={capabilityNeedsAttention} disabled={busy} onPress={go('/profil/radnik')}
       onRetry={capabilityError ? onRetryCapability : undefined} />
     <Section title="Moje aktivnosti">
       <View style={s.activityLinks}>
         <ProfileLink icon="tasks" label="Moji zadaci" subtitle="Vaše objave i izbor ko uskače" disabled={busy} onPress={go('/potrebe')} />
         <ProfileLink icon="applications" label="Moje prijave" subtitle="Pogledajte status i odgovore" disabled={busy} onPress={go('/moje-prijave')} />
-        <ProfileLink icon="calendar" label="Moj raspored" subtitle="Dogovori i dostupnost" disabled={busy} onPress={go('/raspored')} />
+        <ProfileLink icon="calendar" label="Moj raspored" subtitle="Dogovori i Vaši termini" disabled={busy} onPress={go('/raspored')} />
       </View>
     </Section>
     <Section title="Nalog">
