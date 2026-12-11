@@ -123,7 +123,12 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
     const subscription = AppState.addEventListener('change', next => {
       active.current = next === 'active';
       if (leaving.current) return;
-      if (!active.current) { focus.current = null; locked.current = false; flow.current.retireQuestion(); }
+      if (!active.current) {
+        focus.current = null; locked.current = false; flow.current.retireQuestion();
+        // The native recents snapshot must not keep the closure review or a previously read execution.
+        // The saved intent remains in its journal and is read again on the next foreground visit.
+        setReview(null); setIntent(null); setState(null); setAbsent(false); setMessage(''); setBusy(true); setWorking(null);
+      }
       // Back in the foreground the flow reads again, and says so on its own check button (round 5 review: every button
       // went grey with no spinner and no words).
       else if (focus.current === null) { const foreground = {}; focus.current = foreground; setVisit(foreground); void run(restore, 'refresh', foreground); }
