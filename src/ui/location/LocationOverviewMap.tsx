@@ -106,10 +106,10 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
         accessibilityLabel={props.coarse ? 'Mapa približnih mesta' : 'Mapa potvrđenih mesta'}
         onDidFinishLoadingMap={loaded} onDidFailLoadingMap={fail}>
         <Camera ref={camera} initialViewState={{ center: [first.longitude, first.latitude], zoom }} minZoom={0} maxZoom={props.coarse ? 15 : 18} />
-        {groups.map((group, index) => {
+        {groups.map(group => {
           const selected = group.some(point => point.id === props.selectedId);
           const spoken = group.map(point => `${point.number}. ${point.label}`).join('; ');
-          return <Marker key={`${index}:${selected}`} id={`location-overview-${index}`} lngLat={[group[0].longitude, group[0].latitude]}
+          return <Marker key={group[0].id} id={`location-overview-${group[0].id}`} lngLat={[group[0].longitude, group[0].latitude]}
             anchor={points.length > 1 ? 'center' : 'bottom'} onPress={() => select(group)}>
             <View collapsable={false} accessible accessibilityRole={props.interactive && props.onSelectPoint ? 'button' : 'image'}
               accessibilityLabel={`${props.coarse ? 'Približno mesto' : 'Potvrđeno mesto'}: ${spoken}`}
