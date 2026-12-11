@@ -155,12 +155,12 @@ export function HomePresentation(p: HomePresentationProps) {
       </ScrollView>
     </Section> : null}
 
-    {home?.ownTaskItems && home.ownTaskItems.length > 0 ? <Section title="Vaši objavljeni zadaci"
+    {home?.ownTaskItems && home.ownTaskItems.length > 0 ? <Section title="Vaši zadaci"
       action={{ label: 'Svi zadaci', onPress: p.onMyTasks }}>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.carousel} style={s.carouselScroll}>
         {home.ownTaskItems.map(item => <View key={item.id} style={[s.carouselCard, widthFor(home.ownTaskItems?.length ?? 0)]}>
-          <OwnTaskCard item={item} sectionSays
+          <OwnTaskCard item={item}
             onOpen={() => p.onOpen({ kind: 'NEED', needId: item.id })}
             onApplications={() => p.onOpen({ kind: 'CANDIDATES', needId: item.id })} />
         </View>)}
