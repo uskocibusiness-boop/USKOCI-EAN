@@ -122,7 +122,7 @@ test('finalizing voice has one pending user bubble in the conversation thread', 
   assert.equal(h.tree.root.findAll(node => node.type === 'View' && node.props.accessibilityLabel === `Vi, šalje se: ${text}`).length, 1);
 }));
 
-test('first live chunk stays monotone through frames and snapshots; the paced reveal stops when caught up', () => scenario({}, async h => {
+test('first live chunk appears immediately and safe prefixes remain monotone without reveal frames', () => scenario({}, async h => {
   await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Važi' });
   const first = h.preview(); assert.ok(first.length >= 2, 'the first word replaces the dots at once');
   await h.frame(); assert.ok(h.preview().startsWith(first), 'a later frame cannot retract visible text');
@@ -130,12 +130,7 @@ test('first live chunk stays monotone through frames and snapshots; the paced re
   const long = 'Važi, pitam samo neophodno. Gde je zadatak?';
   await h.update({ streamingText: long });
   assert.ok(h.preview().startsWith(first));
-  let previous = h.preview();
-  while (h.frames.size) {
-    await h.frame(); const shown = h.preview();
-    assert.ok(shown.startsWith(previous) && long.startsWith(shown), 'append only, never beyond what was received');
-    previous = shown;
-  }
+  assert.equal(h.frames.size, 0, 'a received prefix needs no client reveal frames');
   const extended = h.preview(); assert.equal(extended, 'Važi, pitam samo neophodno. Gde je zadatak');
   for (const streamingText of ['Va', 'Drugi odgovor koji zamenjuje prethodni.']) {
     await h.update({ streamingText }); await h.settle(); assert.equal(h.preview(), extended, 'same attempt cannot overwrite its preview');
@@ -178,9 +173,9 @@ test('conversation replacement clears preview ownership in its first committed r
 test('explicit clear and back-to-back new drafts each reset a stream without remounting', () => scenario({}, async h => {
   await h.update({ pending: true, sentMessage: 'Prva poruka', streamingText: 'Prvi odgovor.' });
   await h.update({ streamingText: '' }); assert.equal(h.preview(), '');
-  await h.update({ streamingText: 'Ponovo isti zahtev.' }); assert.equal(h.preview(), 'Ponovo ', 'a cleared stream starts a fresh reveal');
+  await h.update({ streamingText: 'Ponovo isti zahtev.' }); assert.equal(h.preview(), 'Ponovo isti zahtev', 'a cleared stream shows the safe received prefix immediately');
   await h.settle(); assert.equal(h.preview(), 'Ponovo isti zahtev');
-  await h.update({ sentMessage: 'Druga poruka', streamingText: 'Drugi odgovor.' }); assert.equal(h.preview(), 'Drugi ');
+  await h.update({ sentMessage: 'Druga poruka', streamingText: 'Drugi odgovor.' }); assert.equal(h.preview(), 'Drugi odgovor');
   await h.settle(); assert.equal(h.preview(), 'Drugi odgovor');
 }));
 
@@ -188,7 +183,7 @@ test('a new pending turn with the same user text is distinct from its completed 
   await h.update({ pending: true, sentMessage: 'Da', streamingText: 'Prvi odgovor.' });
   const messages = [{ id: 'u1', fromAi: false, body: 'Da' }, { id: 'a1', fromAi: true, body: 'Potvrđen prvi odgovor.' }];
   await h.update({ messages, pending: false, sentMessage: null }); assert.equal(h.preview(), '');
-  await h.update({ pending: true, sentMessage: 'Da', streamingText: 'Drugi odgovor.' }); assert.equal(h.preview(), 'Drugi ');
+  await h.update({ pending: true, sentMessage: 'Da', streamingText: 'Drugi odgovor.' }); assert.equal(h.preview(), 'Drugi odgovor');
   await h.settle(); assert.equal(h.preview(), 'Drugi odgovor');
 }));
 
@@ -228,7 +223,7 @@ test('live reduced-motion changes keep Unicode-safe text immediate without repla
   await h.motion(false); assert.equal(h.preview(), next); assert.equal(h.frames.size, 0);
 }));
 
-test('send shows the dots at once; the same row reveals words and continues into the completed reply', () => scenario({}, async h => {
+test('send shows the dots at once; safe streamed text and the completed reply occupy one row without pacing', () => scenario({}, async h => {
   const prior = [{ id: 'a0', fromAi: true, body: 'Šta Vam treba?' }];
   await h.update({ messages: prior });
   await h.update({ pending: true, busy: true, sentMessage: 'Selidba' });
@@ -237,19 +232,15 @@ test('send shows the dots at once; the same row reveals words and continues into
   assert.equal(typing[0].props.accessibilityLabel, 'USKOČI piše odgovor');
   const final = 'Razumem, selidba sutra ujutru. Koliko ima stvari i da li zgrada ima lift?';
   await h.update({ streamingText: 'Razumem, selidba sutra ' });
-  assert.equal(h.preview(), 'Razumem, ', 'the first word replaces the dots without waiting');
+  assert.equal(h.preview(), 'Razumem, selidba sutra', 'all safe received words replace the dots without waiting');
   assert.equal(h.tree.root.findAll(node => node.type === 'View' && node.props.testID === 'ai-typing').length, 0);
-  await h.frame(); await h.frame();
-  const before = h.preview(); assert.ok(before.length > 'Razumem, '.length && final.startsWith(before));
+  const before = h.preview(); assert.ok(final.startsWith(before));
   const messages = [...prior, { id: 'u1', fromAi: false, body: 'Selidba' }, { id: 'a1', fromAi: true, body: final }];
   await h.update({ messages, pending: false, busy: false, sentMessage: null, streamingText: '' });
   assert.equal(h.preview(), '', 'the preview row became the completed row');
   const row = () => h.tree.root.findAll(node => node.type === 'View' && node.props.accessibilityLabel === `USKOČI: ${final}`)[0];
   const text = () => row().findAll(node => node.type === 'T' && node.props.selectable)[0].props.children;
-  assert.equal(text(), before, 'no remount and no snap: the completed reply continues from the words already shown');
-  let previous = text();
-  while (h.frames.size) { await h.frame(); assert.ok(text().startsWith(previous) && final.startsWith(text())); previous = text(); }
-  assert.equal(text(), final, 'the reveal finishes on the completed reply');
+  assert.equal(text(), final, 'canonical text replaces the safe preview in the same row immediately');
   assert.deepEqual(h.announcements, [`USKOČI: ${final}`]);
 }));
 

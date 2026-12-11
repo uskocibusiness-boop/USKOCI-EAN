@@ -20,7 +20,7 @@ import { sys } from '../system/tokens';
 import { VOICE_PROCESSING_NOTICE } from '../../features/voice/useHoldToTalk';
 import { HOLD_HINT, VoiceComposer, VoiceNotice, type VoiceInput } from './VoiceComposer';
 import { useConversationArrival } from './useConversationArrival';
-import { usePacedReveal, useStreamDisplay } from './useStreamDisplay';
+import { useStreamDisplay } from './useStreamDisplay';
 import type { AiCorrectionIntent } from '../../data/aiCorrectionIntent';
 
 export type ConversationMessage = { id: string; fromAi: boolean; body: string };
@@ -252,9 +252,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const typingShown = !!p.busy && !p.busyLabel;
   const live = useStreamDisplay({ ...p, typing: typingShown });
   const streamText = live.committedId ? '' : live.text;
-  // The live row is still adding words: its growth may glide the thread instead of stepping it.
-  const revealing = useRef(false);
-  const setRevealing = useCallback((value: boolean) => { revealing.current = value; }, []);
   const notice = useConfirmSheet({ reduced });
   const arrival = useConversationArrival(p);
   const compact = keyboard || height < 760 || textScale >= 1.3 || p.pending;
@@ -439,10 +436,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
         // The first pending turn already belongs at the bottom, even before the server returns a message ID.
         onContentSizeChange={(_width, content) => {
           if (!Number.isFinite(content) || content < 0 || geometry.current.content === content) return;
-          const grew = content - geometry.current.content;
           geometry.current.content = content; revealContext();
-          // A reply growing by a line glides the end into view; any other change (or reduced motion) stays an instant jump.
-          followAfterLayout(revealing.current && !reduced && grew > 0 && grew <= 96 * textScale);
+          followAfterLayout();
         }}>
         {/* Always mounted: inserting/removing inline context preserves the sentence being read below it. */}
         <View testID="ai-inline-context" style={pinned && inlineSummary && !cardAtEnd ? s.inlineContext : undefined} onLayout={event => {
@@ -495,7 +490,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
             collapsable={false} testID={replyKey === message.id ? 'ai-latest-reply' : undefined} onLayout={replyKey === message.id ? () => followAfterLayout() : undefined}>
           {message.id === live.committedId
             // The reply that was being written keeps its row and continues to its end; it gets no second entrance.
-            ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={setRevealing}
+            ? <LiveReply text={message.body} reduced={reduced} typing={false}
                 showSpeaker={index === 0 || !p.messages[index - 1].fromAi} accessibilityLabel={`USKOČI: ${message.body}`}
                 textStyle={!p.questionFocus || p.closed ? s.answer : index === p.messages.length - 1 && !p.sentMessage ? s.question : s.earlier} />
             : <Turn {...message}
@@ -515,11 +510,11 @@ export function AiConversationShell(p: AiConversationShellProps) {
           // words fade in where they stood. Under reduced motion the dots stand still and text is shown whole.
           ...(!live.committedId && (streamText || typingShown) ? [<View key={LIVE_ROW} collapsable={false}>
             {streamText
-              ? <LiveReply testID="ai-stream-preview" owner={live.owner} text={streamText} committed={false} reduced={reduced} typing={false}
-                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
+              ? <LiveReply testID="ai-stream-preview" text={streamText} reduced={reduced} typing={false}
+                  showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
                   textStyle={p.questionFocus ? s.question : s.answer} />
-              : <LiveReply testID="ai-typing" owner={live.owner} text="" committed={false} reduced={reduced} typing
-                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
+              : <LiveReply testID="ai-typing" text="" reduced={reduced} typing
+                  showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
                   textStyle={p.questionFocus ? s.question : s.answer} />}
           </View>] : [])]}
         {p.busy && !streamText && p.busyLabel ? <View testID="ai-command-progress"
@@ -677,23 +672,18 @@ const LIVE_ROW = 'ai-live-reply';
 const TEXT_FADE = FadeIn.duration(sys.motion.enter).easing(ReanimatedEasing.bezier(...sys.motion.easeOut));
 
 /**
- * The assistant row of the current turn. One instance draws the dots, then the received words at a steady pace
- * (`usePacedReveal`: never beyond what arrived, faster when far behind), then the completed reply, which continues
- * from the words already shown. A completed reply that differs from the preview is swapped in once, whole: a crossfade
- * would stack two texts of different heights and move the thread. Only this row re-renders per added word.
+ * The assistant row of the current turn draws the dots, then each safe received
+ * stream prefix immediately. The completed reply occupies the same row.
  */
-const LiveReply = memo(function LiveReply({ owner, text, committed, reduced, typing, showSpeaker, textStyle, testID, accessibilityLabel, onRevealing }: {
-  owner: object; text: string; committed: boolean; reduced: boolean; typing: boolean; showSpeaker: boolean;
-  textStyle: TextStyle; testID?: string; accessibilityLabel: string; onRevealing: (revealing: boolean) => void;
+const LiveReply = memo(function LiveReply({ text, reduced, typing, showSpeaker, textStyle, testID, accessibilityLabel }: {
+  text: string; reduced: boolean; typing: boolean; showSpeaker: boolean;
+  textStyle: TextStyle; testID?: string; accessibilityLabel: string;
 }) {
-  const shown = usePacedReveal(owner, text, { reduced, committed });
-  useLayoutEffect(() => { onRevealing(!!text && shown !== text); });
-  useEffect(() => () => onRevealing(false), [onRevealing]);
   return <View testID={testID} accessibilityLabel={accessibilityLabel}
-    accessibilityLiveRegion={typing && !shown ? 'polite' : 'none'} style={s.assistant}>
+    accessibilityLiveRegion={typing && !text ? 'polite' : 'none'} style={s.assistant}>
     {showSpeaker ? <Mark /> : null}
-    {shown
-      ? <Animated.View entering={reduced ? undefined : TEXT_FADE}><T selectable style={textStyle}>{shown}</T></Animated.View>
+    {text
+      ? <Animated.View entering={reduced ? undefined : TEXT_FADE}><T selectable style={textStyle}>{text}</T></Animated.View>
       : <View style={s.typing}>
           <View style={s.dots}>{[0, 1, 2].map(index => <TypingDot key={index} index={index} reduced={reduced} />)}</View>
         </View>}

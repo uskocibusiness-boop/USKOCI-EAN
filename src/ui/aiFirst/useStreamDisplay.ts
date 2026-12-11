@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type Input = {
   conversationKey?: string;
@@ -40,11 +40,6 @@ try {
   const Constructor = (Intl as unknown as { Segmenter?: new (locale: string, options: { granularity: 'grapheme' }) => GraphemeSegmenter }).Segmenter;
   if (Constructor) segmenter = new Constructor('sr', { granularity: 'grapheme' });
 } catch { /* Word boundaries remain available when Intl/Segmenter is absent. */ }
-
-// A boundary after ASCII whitespace and before an ordinary Serbian/ASCII
-// character cannot split a grapheme.
-const SAFE_AFTER_SPACE = /[!-~ČĆŠĐŽčćšđžА-Яа-яЂЈЉЊЋЏђјљњћџ]/;
-const SPACE = /[ \t\r\n]/;
 
 /**
  * The final grapheme may still receive a combining mark, skin tone or ZWJ
@@ -107,126 +102,6 @@ export function quietStreamText(raw: string): string {
   return raw;
 }
 
-/**
- * Positions where a paced reveal may stop: the start of each next word (after
- * whitespace) when that position is also a grapheme boundary, and the end.
- * `text` must already be safe to show whole (a stable prefix or a completed message).
- */
-export function revealBoundaries(text: string): number[] {
-  const out: number[] = [];
-  let graphemes: Set<number> | null = null;
-  if (segmenter) {
-    try { graphemes = new Set(Array.from(segmenter.segment(text), part => part.index)); } catch { graphemes = null; }
-  }
-  for (let i = 1; i < text.length; i++) {
-    if (!SPACE.test(text[i - 1]) || SPACE.test(text[i])) continue;
-    if (graphemes ? graphemes.has(i) : SAFE_AFTER_SPACE.test(text[i])) out.push(i);
-  }
-  if (text.length) out.push(text.length);
-  return out;
-}
-
-/**
- * About one word every 32 ms. A reply that arrives whole is written out evenly over up to ~1.2 s, not dropped as a block (owner, 26.11.2026). What still waits never needs more than that: when more arrived at once,
- * the excess is caught up within a few frames (about a quarter of it per frame), so a burst reads as fast streaming, not as a block or a lag.
- */
-export const REVEAL_PACE = { wordMs: 32, maxLagMs: 1200, frameMs: 16, catchUpFrames: 4 } as const;
-
-/**
- * What a render may show for `target`, given what was shown before (`previous`).
- * Never beyond `target`. Reduced motion shows all of it. The first word appears
- * at once (no extra wait after the dots). A completed reply that contradicts the
- * shown preview replaces it in one direct swap; a provisional target never shrinks it.
- */
-export function resolveReveal(target: string, previous: string, options: { reduced: boolean; committed: boolean }, boundaries?: readonly number[]): string {
-  if (!target) return '';
-  if (options.reduced) return target;
-  if (previous && target.startsWith(previous)) return previous;
-  if (previous && !options.committed) {
-    // Defensive only (received text is append-only): keep the longest still-valid word prefix.
-    const kept = (boundaries ?? revealBoundaries(target)).filter(end => previous.startsWith(target.slice(0, end))).at(-1);
-    if (kept) return target.slice(0, kept);
-  }
-  // A different completed reply: one swap to the whole text, no retyping of words already read.
-  if (previous) return target;
-  return target.slice(0, (boundaries ?? revealBoundaries(target))[0]);
-}
-
-/** Advance a reveal by `elapsedMs`; `carry` is the fractional word budget kept between frames. */
-export function advanceReveal(target: string, shown: string, elapsedMs: number, carry = 0, boundaries?: readonly number[]): { text: string; carry: number } {
-  if (!target.startsWith(shown)) return { text: shown, carry: 0 };
-  const ends = boundaries ?? revealBoundaries(target);
-  // Boundaries are sorted: locate the first unseen word without allocating a
-  // filtered array or segmenting the entire reply on each animation frame.
-  let first = 0, limit = ends.length;
-  while (first < limit) {
-    const middle = first + Math.floor((limit - first) / 2);
-    if (ends[middle] <= shown.length) first = middle + 1;
-    else limit = middle;
-  }
-  const remaining = ends.length - first;
-  if (!remaining) return { text: shown, carry: 0 };
-  const budget = carry + Math.max(0, elapsedMs) / REVEAL_PACE.wordMs;
-  let words = Math.floor(budget);
-  const excess = remaining - Math.floor(REVEAL_PACE.maxLagMs / REVEAL_PACE.wordMs);
-  const frames = Math.max(1, (Math.max(0, elapsedMs) || REVEAL_PACE.frameMs) / REVEAL_PACE.frameMs);
-  if (excess > 0) words = Math.max(words, Math.ceil(excess * Math.min(1, frames / REVEAL_PACE.catchUpFrames)));
-  words = Math.min(remaining, words);
-  if (words <= 0) return { text: shown, carry: budget };
-  return { text: target.slice(0, ends[first + words - 1]), carry: words === remaining ? 0 : Math.max(0, budget - words) };
-}
-
-/**
- * Paces `target` word by word on animation frames. Only the component that
- * draws the text re-renders, at most once per frame and only when a word is
- * added; the loop stops as soon as it has caught up. A new `owner` starts from nothing.
- */
-export function usePacedReveal(owner: object, target: string, options: { reduced: boolean; committed: boolean }): string {
-  const [paced, setPaced] = useState<{ owner: object; text: string }>(() => ({ owner, text: '' }));
-  const boundaries = useMemo(() => revealBoundaries(target), [target]);
-  const shown = resolveReveal(target, paced.owner === owner ? paced.text : '', options, boundaries);
-  const latest = useRef({ owner, target, shown, boundaries });
-  const loop = useRef<{ frame: number | null; last: number | null; carry: number }>({ frame: null, last: null, carry: 0 });
-  useLayoutEffect(() => {
-    if (latest.current.owner !== owner) {
-      const clock = loop.current;
-      if (clock.frame !== null) cancelAnimationFrame(clock.frame);
-      clock.frame = null; clock.last = null; clock.carry = 0;
-    }
-    latest.current = { owner, target, shown, boundaries };
-  });
-  // What was shown (first word, a reduced-motion whole text, a swap) becomes the base of the next render, so turning
-  // reduced motion off again, or any later render, can never retract it.
-  const stale = paced.owner !== owner || paced.text !== shown;
-  useEffect(() => { if (stale) setPaced({ owner, text: shown }); }, [stale, owner, shown]);
-  useEffect(() => {
-    const clock = loop.current;
-    if (options.reduced || shown === target || !target.startsWith(shown)) {
-      if (clock.frame !== null) cancelAnimationFrame(clock.frame);
-      clock.frame = null; clock.last = null; clock.carry = 0;
-      return;
-    }
-    if (clock.frame !== null) return;
-    const tick = (time: number) => {
-      clock.frame = null;
-      const now = latest.current;
-      // Constant/unknown frame stamps still advance by one frame; a restarted loop never "catches up" a pause.
-      const elapsed = clock.last !== null && time > clock.last ? time - clock.last : REVEAL_PACE.frameMs;
-      clock.last = time;
-      const step = advanceReveal(now.target, now.shown, elapsed, clock.carry, now.boundaries);
-      clock.carry = step.carry;
-      if (step.text !== now.shown) setPaced({ owner: now.owner, text: step.text });
-      else if (now.shown !== now.target) clock.frame = requestAnimationFrame(tick);
-    };
-    clock.frame = requestAnimationFrame(tick);
-  }, [owner, target, shown, options.reduced]);
-  useEffect(() => () => {
-    if (loop.current.frame !== null) cancelAnimationFrame(loop.current.frame);
-    loop.current.frame = null;
-  }, []);
-  return shown;
-}
-
 function sameMemory(a: Memory | null, b: Memory): boolean {
   return !!a && a.owner === b.owner && a.key === b.key && a.sent === b.sent && a.pending === b.pending && a.baseline === b.baseline
     && a.received === b.received && a.target === b.target && a.live === b.live && a.committedId === b.committedId && a.ended === b.ended;
@@ -235,7 +110,7 @@ function sameMemory(a: Memory | null, b: Memory): boolean {
 /**
  * Presentation only: which received text belongs to the live assistant row and
  * which completed row has taken that row over. Real deltas only; a readback row
- * always wins. Pacing happens where the text is drawn (usePacedReveal).
+ * always wins. Received text is drawn immediately, without a second client-side reveal clock.
  */
 export function useStreamDisplay(input: Input): StreamDisplay {
   // WI-40: the previous turn is React state, updated during render when it changes ("storing information from
