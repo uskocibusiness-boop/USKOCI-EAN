@@ -136,6 +136,8 @@ export function createExpoPcmCapture(): NativePcmModule {
         shouldPlayInBackground: false, allowsBackgroundRecording: false });
       if (session.cancelled) return;
       if (AppState.currentState !== 'active') throw new Error('MIC_BACKGROUND');
+      // NativeAudioModule declares AudioStream, but import/namespace only sees the JS re-export surface.
+      // eslint-disable-next-line import/namespace
       const stream = new AudioModule.AudioStream({ sampleRate: SPEECH_LIMITS.sampleRate, channels: 1, encoding: 'int16' });
       session.stream = stream;
       session.subscriptions.push(stream.addListener('audioStreamBuffer', value => buffer(session, value)));
