@@ -49,7 +49,8 @@ export function useAuthFormCommand() {
       if (outcome.threw && current()) failure(outcome.error);
     }, () => {
       inFlight.current = false;
-      if (current()) setBusy(false);
+      // Completion always releases this mount's form, even if a new account made its result stale.
+      if (mounted.current && lifetime.current === ownLifetime) setBusy(false);
     });
   }, [renderedRevision, accountAtRender, signedOutAtRender]);
   return { busy, changeForm, run };

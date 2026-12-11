@@ -41,11 +41,13 @@ export function useAuthAvailability(enabled: boolean) {
     });
   }, [cancel]);
   useEffect(() => {
-    active.current = enabled;
+    const foreground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    active.current = enabled && foreground;
     if (!enabled) return;
-    void retry();
+    if (foreground) void retry();
     const subscription = AppState.addEventListener('change', value => {
       if (value === 'active') {
+        if (active.current) return;
         active.current = true;
         void retry();
       } else {
