@@ -282,6 +282,7 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     if (name === 'rpc_ai_dispatch_need_turn_v2_service') return json(true);
     if (name === 'rpc_dispatch_worker_ai_turn_service') return json({ dispatched: true, turn: processing });
     if (name === 'rpc_taxonomy_fetch_snapshot_v1') {
+      if (options.typedCatalog) return json(options.typedCatalog);
       const categories = options.catalog ?? [{ categoryId: id(20), label: 'Fizička pomoć pri selidbi', parentId: null, isLeaf: true, aliases: [], modes: ['ON_SITE'] }];
       return json({ catalogVersion: 1, catalogFingerprint: 'fixture-catalog', count: categories.length, categories });
     }
@@ -330,6 +331,7 @@ function providerNeed(kind, text, patch = {}) {
 }
 function providerWorker(kind, text, patch = {}) {
   return { assistantMessage: 'Proverite sledeći korak.', safety: 'ALLOW', patch: {},
+    biographyAction:kind==='WORKER_BIO'?(patch.patch?.bio===''?'CLEAR':'SET'):'UNCHANGED',
     serviceChanges: [], conversationIntent: { kind, evidence: text }, ...patch };
 }
 
@@ -1411,5 +1413,46 @@ test('Worker actual Edge: biography consent has the same contract in compact and
     assert.equal(result.writes[0].args.p_output.assistantMessage,naturalReply);
     assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
+  }
+});
+
+test('Worker actual Edge: explicit biography and service facts survive the same typed V2 turn',async()=>{
+  const service='Lektura',bio='Imam deset godina iskustva.';
+  const typedCatalog={schema:'CATALOG_TREE_V2',catalogFingerprint:'a'.repeat(64),
+    snapshot:{version:1,rootId:id(20),nodes:[
+      {id:id(20),parentId:null,kind:'ROOT',label:'USKOČI',modes:[]},
+      {id:id(21),parentId:id(20),kind:'SERVICE',label:service,modes:['ON_SITE']},
+    ]}};
+  for(const transport of [undefined,'compact-v1','json-only-v1']){
+  for(const [action,text,value] of [
+    ['SET',`Dodajte lekturu na lokaciji. Moj opis neka bude: ${bio}`,bio],
+    ['CLEAR','Dodajte lekturu na lokaciji i uklonite moj stari opis.',''],
+    ['UNCHANGED','Dodajte lekturu na lokaciji i predložite opis.',bio],
+  ]){
+    const reply=action==='UNCHANGED'?`Predlažem: „${bio}“ Da li Vam odgovara?`:'Obe izmene su u nacrtu.';
+    const result=await handlerHarness('WORKER',text,args=>{
+      if(!transport){
+        assert.deepEqual(args.generationConfig.responseSchema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
+        assert.ok(args.generationConfig.responseSchema.required.includes('biographyAction'));
+      }
+      assert.match(JSON.stringify(args),/biographyAction/);
+      assert.match(JSON.stringify(args),/A new\/revised proposal, example, declined proposal or service offer alone is UNCHANGED/);
+      assert.doesNotMatch(JSON.stringify(args),/do not generate or rewrite patch.bio during service changes/);
+      return providerWorker('WORKER_ADD_SERVICE',text,{
+      biographyAction:action,
+      safety:action==='UNCHANGED'?'CLARIFY':'ALLOW',assistantMessage:reply,claimsUnperformedAction:false,
+      patch:{bio:value},serviceChanges:[{action:'ADD',service,replacement:''}],
+      serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}]),
+      taxonomyDecisions:[{service,mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(21),parentId:'',path:[],ambiguityPrompt:''}],
+    });},{singlePass:true,typedCatalog,bio:'Prethodni opis.',env:transport?{USKOCI_GEMINI_SCHEMA_MODE:transport}:{}}).run();
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
+    assert.equal(result.writes[0].name,'rpc_complete_worker_ai_turn_with_first_plan_service');
+    assert.deepEqual(result.writes[0].args.p_output.patch,action==='UNCHANGED'?{skills:[service]}:{bio:value,skills:[service]},
+      'an explicit description choice and an admitted service are independent facts');
+    assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId,id(21));
+    assert.equal(result.writes[0].args.p_output.assistantMessage,reply);
+    assert.equal(Object.hasOwn(result.writes[0].args.p_output,'biographyAction'),false,'semantic metadata is not a profile field');
+    assertOnePaidAttempt(result);
+  }
   }
 });

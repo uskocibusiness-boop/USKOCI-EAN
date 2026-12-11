@@ -144,6 +144,29 @@ test('Worker actual handler: cold retry resumes exact input without another cont
   assert.deepEqual(s.bodies,[frozen.input.providerRequest]);assert.equal(s.state.reservations,1);
   assert.equal(s.calls.slice(checkpoint).some(call=>['rpc_read_worker_ai_context_service','rpc_taxonomy_fetch_snapshot_v1','rpc_ai_prepare_input_service'].includes(call.name)),false);
 });
+test('Worker biography admission follows the frozen prepared schema; fresh responses need the independent choice',async()=>{
+  const bio='Imam deset godina iskustva.';
+  const providerOutput={assistantMessage:'U redu.',safety:'ALLOW',patch:{bio},serviceChanges:[],
+    conversationIntent:{kind:'WORKER_BIO'},claimsUnperformedAction:false};
+  const fresh=server({providerOutput});
+  assert.equal((await fresh.run()).events.at(-1)?.kind,'final');
+  assert.deepEqual(fresh.calls.find(call=>call.name==='rpc_complete_worker_ai_turn_service').args.p_output.patch,{},
+    'WORKER_BIO alone cannot replace the required choice on a fresh request');
+  const old=server({stopBeforeDispatch:true,providerOutput});
+  await old.run();
+  // An already prepared pre-change schema has no independent biography signal.
+  // Recovery must send that frozen provider input without re-reserving/rebuilding.
+  const schema=old.state.prepared.input.providerRequest.generationConfig.responseSchema;
+  delete schema.properties.biographyAction;
+  schema.required=schema.required.filter(key=>key!=='biographyAction');
+  const frozen=clone(old.state.prepared.input.providerRequest);
+  old.state.options.stopBeforeDispatch=false;old.state.options.forbidContextReload=true;
+  assert.equal((await old.run()).events.at(-1)?.kind,'final');
+  assert.deepEqual(old.bodies,[frozen]);
+  assert.equal(old.state.reservations,1);
+  assert.equal(count(old,'rpc_ai_prepare_input_service'),1);
+  assert.deepEqual(old.calls.find(call=>call.name==='rpc_complete_worker_ai_turn_service').args.p_output.patch,{bio});
+});
 test('Worker actual handler: lost prepare ACK uses readback, never a second reservation',async()=>{
   const s=server({prepareUnknown:true});const result=await s.run();assert.equal(result.events.at(-1)?.kind,'final');
   assert.equal(s.bodies.length,1);assert.equal(s.state.reservations,1);assert.equal(count(s,'rpc_ai_prepare_input_service'),1);

@@ -31,22 +31,23 @@ export function clarificationQuestion(value) {
 export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     claimsUnperformedAction: { type: 'BOOLEAN' },
+    ...(workerFinish ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'] } } : {}),
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
       properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS } },
       required: ['kind'] },
     ...schema.properties,
-  }, required: [...(schema.required ?? []), 'conversationIntent', 'claimsUnperformedAction'] };
+  }, required: [...(schema.required ?? []), 'conversationIntent', 'claimsUnperformedAction', ...(workerFinish ? ['biographyAction'] : [])] };
 }
 
 
 export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
-  const { conversationIntent, claimsUnperformedAction, ...output } = value;
+  const { conversationIntent, claimsUnperformedAction, biographyAction, ...output } = value;
   const valid = (exact(conversationIntent, ['kind']) || exact(conversationIntent, ['kind', 'evidence']))
     && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
     && typeof currentText === 'string'
     && (!Object.hasOwn(conversationIntent, 'evidence') || safeText(conversationIntent.evidence, 500));
-  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid,
+  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid, biographyAction,
     // The provider describes its own prose, as in technicalResultReply. A
     // missing field on a prepared old request does not grant reply authority.
     replySafe: claimsUnperformedAction === false,
@@ -129,33 +130,38 @@ export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERV
 
 export function workerServiceChangesInstruction() {
   return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement}; replacement="" for ADD/REMOVE. Use the current message and owned conversation context to understand what changed; no verbatim quote or separate citation is required. '
-    + 'Preserve unmentioned services. Description-only acceptance is WORKER_BIO; do not generate or rewrite patch.bio during service changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
+    + 'Preserve unmentioned services. A service edit alone never authorizes rewriting patch.bio. If the same message explicitly supplies, accepts or clears the description, carry that independent biographyAction and patch.bio alongside serviceChanges; do not drop either fact. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
 /**
  * The provider decides whether the current turn explicitly accepts, supplies,
- * changes or clears the biography. Keep only the structural write boundary:
- * a safe description-only WORKER_BIO may edit it, never another profile field.
- * A frozen request with the old schema continues through its original guard.
+ * changes or clears the biography independently of other current-user facts.
+ * Only frozen requests whose original schema lacks biographyAction retain the
+ * earlier description-only intent contract; never reinterpret a prepared call.
  */
-export function guardWorkerBiographyOutput(output, decision, existingBio, otherChanges = false) {
+export function guardWorkerBiographyOutput(output, decision, existingBio, otherChanges = false, independentBiography = false) {
   const unchanged = { output, authorized: false };
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
   const patch = { ...output.patch };
   const bio = patch.bio;
-  if (decision.intent.kind !== 'WORKER_BIO') {
+  const descriptionOnly = decision.intent.kind === 'WORKER_BIO';
+  const selected = independentBiography ? ['SET', 'CLEAR'].includes(decision.biographyAction) : descriptionOnly;
+  if (!selected) {
     if (!Object.hasOwn(patch, 'bio')) return unchanged;
     delete patch.bio;
     if (bio === existingBio) return { ...unchanged, output: { ...output, patch } };
     return { output: { ...output, safety: 'CLARIFY', patch }, authorized: false };
   }
-  if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges) {
-    return { output: { ...output, safety: 'CLARIFY', patch: {},
+  if (!safeText(bio, 4000) || descriptionOnly && (Object.keys(patch).some(key => key !== 'bio') || otherChanges)
+      || independentBiography && (decision.biographyAction === 'SET' ? !bio.trim() : bio !== '')) {
+    delete patch.bio;
+    return { output: { ...output, safety: 'CLARIFY', patch: descriptionOnly ? {} : patch,
       assistantMessage: decision.replySafe ? output.assistantMessage
         : 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
       authorized: false };
   }
-  return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true };
+  if (bio === existingBio) delete patch.bio;
+  return { output: { ...output, patch }, authorized: true };
 }
 
 /** Apply the model's structured service edit against the owned draft list. */

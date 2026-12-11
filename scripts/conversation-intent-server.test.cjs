@@ -640,6 +640,39 @@ test('a new model biography proposal is displayed but not written before approva
   assert.equal(Object.hasOwn(result,'followup'),false);
 });
 
+test('one Worker response admits explicit biography independently of its service intent, never from a proposal alone',async()=>{
+  const h=await helper;
+  const schema=h.withConversationIntentSchema({properties:{},required:[]},true);
+  assert.deepEqual(schema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
+  assert.ok(schema.required.includes('biographyAction'));
+  assert.equal(Object.hasOwn(h.withConversationIntentSchema({properties:{}}).properties,'biographyAction'),false);
+  const text='Dodajte lekturu. Moj opis neka bude: Imam iskustva.',bio='Imam iskustva.';
+  const output={safety:'ALLOW',assistantMessage:'Izmene su u nacrtu.',patch:{bio,displayName:'Ana'}};
+  const changes=[{action:'ADD',service:'Lektura',replacement:''}];
+  for(const [biographyAction,value,accepted] of [['SET',bio,true],['CLEAR','',true],['UNCHANGED',bio,false],
+    ['SET','',false],['CLEAR',bio,false],['INVALID',bio,false],[undefined,bio,false]]){
+    const d=h.takeConversationIntent({conversationIntent:{kind:'WORKER_ADD_SERVICE'},biographyAction,claimsUnperformedAction:false},text);
+    assert.equal(Object.hasOwn(d.output,'biographyAction'),false);
+    const guarded=h.guardWorkerBiographyOutput({...output,patch:{...output.patch,bio:value}},d,'Stari opis.',false,true);
+    assert.equal(guarded.authorized,accepted,String(biographyAction));
+    const applied=h.applyWorkerServiceChanges(guarded.output,changes,{skills:[]},text,d);
+    assert.deepEqual(applied.output.patch,{displayName:'Ana',...(accepted?{bio:value}:{}),skills:['Lektura']});
+  }
+  const d=h.takeConversationIntent({conversationIntent:{kind:'WORKER_ADD_SERVICE'},biographyAction:'SET'},text);
+  assert.equal(h.guardWorkerBiographyOutput(output,d,'Stari opis.').authorized,false,
+    'a frozen request without the independent signal schema keeps its original admission contract');
+  const old=h.takeConversationIntent({conversationIntent:{kind:'WORKER_BIO'}},'Odgovara mi.');
+  assert.equal(h.guardWorkerBiographyOutput({...output,patch:{bio}},old,'Stari opis.').authorized,true);
+  assert.equal(h.guardWorkerBiographyOutput({...output,patch:{bio}},old,'Stari opis.',false,true).authorized,false,
+    'a fresh schema requires its explicit biography choice even for description-only intent');
+  for(const kind of ['QUESTION','MIXED','NEED_REQUEST']){
+    const readOnly=h.takeConversationIntent({conversationIntent:{kind},biographyAction:'SET',claimsUnperformedAction:false},text);
+    const guarded=h.guardInterviewIntentOutput({...output,serviceChanges:changes},readOnly,'WORKER');
+    assert.deepEqual(guarded.patch,{},'a biography choice never overrides the selected-domain/read-only gate');
+    assert.equal(h.guardWorkerBiographyOutput(guarded,readOnly,'Stari opis.',false,true).authorized,false);
+  }
+});
+
 test('ROOT MASTER 09.12.2026: no 12-service limit; the one technical profile bound (100) holds and a reduction is always written',async()=>{
   const {WORKER_SERVICE_LIMIT:LIMIT}=await import('../supabase/functions/_shared/workerRegions.mjs');
   assert.equal(LIMIT,100);
