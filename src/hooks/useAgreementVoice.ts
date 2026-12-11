@@ -110,7 +110,7 @@ export function useAgreementVoice(options: Options) {
     return () => { focused = false; admissionChanged.current = () => {}; app.remove(); retire(); };
   }, [options.accountId, options.accountRevision, options.agreementId, options.version, outbox]));
   const admitted = options.isCurrent();
-  useLayoutEffect(() => { admissionChanged.current(); }, [admitted, options.version]);
+  useLayoutEffect(() => { admissionChanged.current(); }, [admitted]);
 
   const recording = useSyncExternalStore(runtime?.composer.subscribe ?? noSubscribe,
     runtime?.composer.getSnapshot ?? (() => EMPTY_RECORDING), () => EMPTY_RECORDING);

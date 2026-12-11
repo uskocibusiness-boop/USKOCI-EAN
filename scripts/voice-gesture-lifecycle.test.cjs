@@ -62,6 +62,15 @@ for(const permission of ['later','denied','blocked','unavailable'])test(`voice m
   assert.equal(h.recorder().state.permissionAsked,2);assert.equal(h.voice().recording.phase,'recording');assert.equal(h.calls.upload.length,0);
  }finally{await h.stop();}
 });
+
+test('agreement version change creates one replacement voice runtime',async()=>{
+ const h=await fixture();try{
+  const before=h.recorders.length;
+  h.options.version+=1;await h.rerender();
+  assert.equal(h.recorders.length-before,1,'one version transition owns one new recorder');
+  await h.grant();assert.equal(h.voice().recording.phase,'recording');
+ }finally{await h.stop();}
+});
 test('voice mic can retry a failed native start with the same conversation owner',async()=>{
  const h=await fixture({startError:true});try{
   await h.grant();assert.equal(h.voice().recording.error.code,'RECORDING_FAILED');assert.equal(h.recorder().state.cancelled,1);
