@@ -59,8 +59,9 @@ test('a reply that claims saving, a budget refusal, a replay or a provider error
 });
 test('the worker asks Gemini only for unresolved/invalid areas, never for an outage, and falls back to the structured reply', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.match(src, /\['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'\]\.includes\(code\)/);
-  assert.match(src, /assistantMessage:informed\?\?workerAreaFailureReply\(code,place\)/);
+  assert.match(src, /\['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'\]\.includes\(areaFailure\.code\)/);
+  assert.match(src, /assistantMessage:workerAreaFailureReply\(code,place\)/);
+  assert.match(src, /if\(informed\) output=\{\.\.\.output,assistantMessage:informed\}/);
 });
 
 test('an ambiguous real place reaches Gemini as ambiguity, never as a nonexistent place', async () => {

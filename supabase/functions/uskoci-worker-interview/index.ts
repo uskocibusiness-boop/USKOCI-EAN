@@ -503,6 +503,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
         let output = preparedOutput;
         let areaCheckFailed = false;
+        let areaFailure: {code: string; place?: string} | null = null;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
         // bounded persistence; explicit cancellation is still checked by SQL.
@@ -525,16 +526,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
               const place=(error as {place?:unknown})?.place as string|undefined;
-              // Gemini gets the structured result before the person sees the reply (only on this failure, reply text only).
-              // An outage stays a technical status; any failure of this call keeps the structured server reply.
-              const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'].includes(code)
-                ? await measureAiPhase('WORKER_AREA_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
-                  accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-                  result:{operation:'WORKER_AREA',code,place},signal:completionSignal,
-                  recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
-                    p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
-                : null;
-              output={...output,safety:'CLARIFY',patch:areaIndependent,assistantMessage:informed??workerAreaFailureReply(code,place)};
+              areaFailure={code,place};
+              output={...output,safety:'CLARIFY',patch:areaIndependent,assistantMessage:workerAreaFailureReply(code,place)};
             }
           }
         }
@@ -572,6 +565,20 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         let catalogCaptureIssue: string | null = null;
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
+        if (areaFailure) {
+          // Wait for the local catalog check before paying for area wording that its final reply would replace.
+          // An outage stays a technical status; failure of this call keeps the structured server reply.
+          const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'].includes(areaFailure.code)
+            && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
+              && ['ALLOW','CLARIFY'].includes(output.safety))
+            ? await measureAiPhase('WORKER_AREA_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
+              accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
+              result:{operation:'WORKER_AREA',code:areaFailure.code,place:areaFailure.place},signal:completionSignal,
+              recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
+                p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
+            : null;
+          if(informed) output={...output,assistantMessage:informed};
+        }
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
         if (invalidModeRequest) {
