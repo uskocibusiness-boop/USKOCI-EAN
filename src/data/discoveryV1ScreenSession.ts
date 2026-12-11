@@ -1,5 +1,5 @@
 import type { MarketplaceView, PublicBounds } from './marketplaceView';
-import { pointKey, publicBounds } from './marketplaceView';
+import { pointKey, publicBounds, sameBounds } from './marketplaceView';
 import { createDiscoveryV1Owner, wireBounds, type DiscoveryV1OwnerTransport, type DiscoveryV1PageState, type DiscoveryV1PlacesState,
   type DiscoveryV1Point } from './discoveryV1Owner';
 import { discoveryV1MapMarkers, discoveryV1Opportunities, discoveryV1PlaceSuggestions, discoveryV1ViewPlan,
@@ -212,9 +212,14 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
    */
   async function settleMap(listBounds:PublicBounds,mapBounds:PublicBounds=listBounds){
     if(!view) return {kind:'noop' as const,snapshot:snapshot()};
+    const area=bounds(listBounds),frame=bounds(mapBounds),shown=owner.snapshot();
+    // Native can report the same settled move again after the first PAGE/MAP completed. The accepted
+    // page and buckets already describe both regions; a repeated settle must not reopen that traversal.
+    if(!view.pinPlace&&sameBounds(view.area,area)&&shown.page&&shown.map&&!mapRead.loading&&!mapRead.error
+      &&nearBounds(shown.map.coverageBounds,wireBounds(frame)))
+      return {kind:'noop' as const,snapshot:snapshot()};
     const selection=selectionSequence,list=++listSequence,generation=mapGeneration;
     const currentList=()=>list===listSequence&&generation===mapGeneration&&isCurrent();
-    const area=bounds(listBounds),frame=bounds(mapBounds);
     view={...view,area:[...area] as PublicBounds,pinPlace:null};
     owner.setScope({kind:'AREA',bounds:[...area] as PublicBounds});
     const pagePromise=owner.firstPage().then(result=>{if(currentList()&&result.kind==='applied') reconcileChosenWithPage(selection);return result;});
