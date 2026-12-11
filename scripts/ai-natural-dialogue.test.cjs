@@ -258,7 +258,8 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   assert.match(scope.prompt,/Keep known areas and ask only the missing extent/);
   assert.match(scope.prompt,/preserve unmentioned services and keep distinct services separate/);
   assert.match(scope.prompt,/Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent/);
-  assert.match(scope.prompt,/edit services only through serviceChanges/);
+  assert.match(scope.prompt,/serviceChanges is the ONLY service edit plan; NEVER output patch.skills/);
+  assert.match(scope.prompt,/process an explicit new offer through serviceChanges and taxonomy in the same turn, never infer an offer from the bio alone/);
   assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
   assert.match(scope.prompt,/TERMINI: Nedeljna\/ručna dostupnost nije deo profila ni preporuka\. Ne pitajte\/upisujte raspored/);
   assert.doesNotMatch(scope.prompt,/Weekly working days\/hours and manual availability are retired/,
