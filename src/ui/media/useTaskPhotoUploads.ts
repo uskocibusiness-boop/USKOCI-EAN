@@ -109,8 +109,8 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       if (!current()) return;
       if (receipt.ok) await settle(receipt.podatak, current);
       else {
-        // PKG-008: absence alone is never success and never erases the identity. The owner keeps
-        // the same-key retry while the bytes exist and always has the authoritative cancel below.
+        // PKG-008: absence alone is never success and never erases the identity.
+        // Same-key retry requires a confirmed absence and retained local bytes.
         const missing = receipt.kod === 'MEDIA_NOT_FOUND', retained = !!pending.current?.photo;
         // Only a confirmed missing command permits reusing its key. A network,
         // auth or undecodable read leaves the first upload's outcome unknown.
