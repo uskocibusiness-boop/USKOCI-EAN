@@ -75,7 +75,7 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
         <ListRow title="Način rada" subtitle={modeLabel} leading={<FactArt kind={remote && !onSite ? 'remote' : 'tasks'} size={32} />}
           last={!onSite} />
         {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
-        {/* An old saved area does not turn a confirmed REMOTE-only service into a visit. */}
+        {/* A confirmed REMOTE-only service does not display an unrelated physical territory. */}
         {onSite ? readOnly ? <ListRow title="Područje dolaska" value={area || 'Nije navedeno'} leading={<FactArt kind="pin" size={32} />} />
           : <SettingsRow label="Područje dolaska" value={area || undefined} detail={area ? undefined : 'Recite gde dolazite na zadatak'} icon={<FactArt kind="pin" size={32} />}
             disabled={disabled} onPress={() => openConversation('area')} last />

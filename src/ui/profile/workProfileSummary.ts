@@ -17,7 +17,7 @@ const STATE_WORD: Record<StanjeProfila, string> = { ACTIVE: 'Aktivan', DRAFT: 'N
 
 /**
  * What the work profile says about itself in the ONE line under its row on the profile (owner's phone, 8 Oct 2026: "Profil je aktivan."
- * and two rows under it for the area and the week said less than this): state, first skill (and how many more), confirmed remote work
+ * and two rows under it for the area said less than this): state, first skill (and how many more), confirmed remote work
  * and an explicitly named area for visits. The area never reads as a limit on remote work. A part that does not exist is not said;
  * a draft with nothing at all is "Nacrt". No profile is "Još nije podešen"; a suspended one says what to do; a state the app does
  * not know says nothing (never "Aktivan").

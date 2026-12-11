@@ -23,7 +23,7 @@ import { attempt, settle } from '../../lib/settle';
 
 type ActionScope = { accountId: string; accountRevision: number; busy: boolean };
 /** The work profile's saved skills and territory, as read by the profile screen. */
-type WorkCapability = OwnProfileIdentity & Pick<RadnikProfilProjekcija, 'vestine' | 'radijusKm' | 'workAreas'>;
+type WorkCapability = OwnProfileIdentity & Pick<RadnikProfilProjekcija, 'vestine' | 'workAreas'>;
 
 /** The visit's own busy flag lives on its scope object, which handlers share; set outside render (WI-40). */
 function markBusy(scope: ActionScope, busy: boolean) { scope.busy = busy; }
@@ -42,7 +42,7 @@ export default function Profil() {
   const loadCapability = useCallback(async (): Promise<WorkCapability | null> => {
     const worker = await izvor.mojRadnikProfil();
     const capability: WorkCapability | null = worker ? { accountId: accountId ?? '', profileId: worker.id, kind: 'WORKER', ime: worker.ime.trim() || null,
-      grad: worker.grad.trim() || null, stanje: worker.stanje, vestine: worker.vestine, radijusKm: worker.radijusKm, workAreas: worker.workAreas } : null;
+      grad: worker.grad.trim() || null, stanje: worker.stanje, vestine: worker.vestine, workAreas: worker.workAreas } : null;
     return capability;
   }, [accountId, izvor]);
   const requesterRead = useFocusedResource(loadIdentity);
