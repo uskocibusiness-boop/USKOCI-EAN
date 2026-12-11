@@ -552,6 +552,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     initialFitPending.current = false; retirePublicationFocus();
     fitted.current = request.key;
     resetSheetCamera();
+    cancelArea();
     intent.current = 0; openedCluster.current = null;
     skipSettledRefresh.current = false;
     camera.current?.fitBounds?.(request.bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, request.bottom),
