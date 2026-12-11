@@ -79,7 +79,8 @@ const CLIP_OFFSCREEN = Platform.OS === 'android';
 const minuteOf = (now?: Date) => Math.floor((now ?? new Date()).getTime() / 60_000) * 60_000;
 /** Count the tasks shown in this group, not the separate people collaborating on each task. */
 /** A civil day in Serbian time, YYYY-MM-DD. */
-const serbianDayOf = (date: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Belgrade', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+const serbianDayFormatter = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Belgrade', year: 'numeric', month: '2-digit', day: '2-digit' });
+const serbianDayOf = (date: Date) => serbianDayFormatter.format(date);
 const dayLabel = (day: string) => { const [y, m, d] = day.split('-'); return `${Number(d)}. ${Number(m)}. ${y}.`; };
 /** A task is in the date range when one of its Dogovori starts on a day inside it; no range keeps everything. */
 function inRange(task: AgreementTaskGroup, range: { from: string; to: string | null } | null): boolean {
