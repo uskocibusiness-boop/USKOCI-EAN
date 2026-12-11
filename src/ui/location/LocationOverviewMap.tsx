@@ -150,13 +150,19 @@ export function LocationOverviewMap(props: LocationOverviewMapProps) {
   const [owner, setOwner] = useState<Owner | null>(null), ownerRef = useRef<Owner | null>(null), epoch = useRef(0);
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(useCallback(() => {
-    const enter = (active = foreground()) => {
+    const enter = (active: boolean) => {
       if (ownerRef.current) ownerRef.current.active = false;
       const next = accountId && props.scopeKey && active ? { active: true, epoch: ++epoch.current, accountId, accountRevision, scopeKey: props.scopeKey } : null;
       ownerRef.current = next; setOwner(next);
     };
-    enter();
-    const subscription = AppState.addEventListener('change', value => enter(value === 'active'));
+    let active = foreground();
+    enter(active);
+    const subscription = AppState.addEventListener('change', value => {
+      const nextActive = value === 'active';
+      if (nextActive === active) return;
+      active = nextActive;
+      enter(active);
+    });
     return () => { subscription.remove(); if (ownerRef.current) ownerRef.current.active = false; ownerRef.current = null; setOwner(null); };
   }, [accountId, accountRevision, props.scopeKey]));
   const owns = () => !!owner && owner.active && ownerRef.current === owner && owner.accountId === accountId
