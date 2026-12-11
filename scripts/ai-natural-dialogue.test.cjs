@@ -129,6 +129,11 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   vm.runInNewContext(compiled + '\nthis.prompt = v2Instruction([], {}, false, false);', scope);
+  const { serviceExecutionInstruction } = await import('../supabase/functions/_shared/serviceExecutionInstruction.mjs');
+  const assembledNeedPrompt = `${scope.prompt}\n${serviceExecutionInstruction('NEED_SERVICE', false)}`;
+  assert.match(assembledNeedPrompt, /Pickup\/shipping is handoff, not a work pin/);
+  assert.doesNotMatch(assembledNeedPrompt, /Provider pickup\/shipping belongs to need\.handoff, not a work pin/,
+    'the handoff/work-pin rule comes once from serviceExecutionInstruction');
   assert.match(scope.prompt, /claimsUnperformedAction=true.*prepared the review when the server state says it is not ready/);
   assert.match(scope.prompt, /rewrite the complete title and description from the correction/);
   assert.match(scope.prompt, /A date, price or location correction alone does not replace the task/);
