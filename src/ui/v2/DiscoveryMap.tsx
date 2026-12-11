@@ -202,8 +202,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     pendingFocus.current = null;
     pendingServerFocus.current = null;
   };
+  /** A native cluster answer belongs only to the map action that requested it. */
+  const clusterRead = useRef(0);
   const manualMapIntent = () => {
     if (!owns()) return;
+    clusterRead.current++;
     workAreaMayApply.current = false;
     resetSheetCamera();
     latest.current.props.onUserIntent?.();
@@ -335,18 +338,20 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     const properties = feature.properties;
     if (properties?.cluster === true && Number.isInteger(properties.cluster_id)) {
       initialFitPending.current = false; manualMapIntent();
+      const read = clusterRead.current;
       const place = await stackOf(properties.cluster_id, Number(properties.point_count));
-      if (!owns() || load.current !== 'ready') return;
+      if (!owns() || load.current !== 'ready' || read !== clusterRead.current) return;
       if (place) { latest.current.props.onSelectPlace?.(place); return; }
       // The native source may retire during a refresh: a failure makes no invented selection.
       await attempt(async () => {
         const zoom = await source.current?.getClusterExpansionZoom(properties.cluster_id);
-        if (!owns() || load.current !== 'ready' || typeof zoom !== 'number' || !Number.isFinite(zoom)) return;
+        if (!owns() || load.current !== 'ready' || read !== clusterRead.current || typeof zoom !== 'number' || !Number.isFinite(zoom)) return;
         // Opening a cluster is the person's move, though the camera makes it: the list follows where it lands.
         intent.current = Date.now();
         moveCamera({ center: [coordinates[0], coordinates[1]] as [number, number], zoom: Math.min(18, Math.max(0, zoom)) }, sys.motion.camera);
       });
     } else if (typeof properties?.needId === 'string') {
+      clusterRead.current++;
       const actual = latest.current.props.items.find(item => item.id === properties.needId), point = actual && publicPoint(actual);
       // Android reports rendered/tile geometry, which need not equal source
       // doubles. Resolve the current public item by ID; its canonical coarse
@@ -413,6 +418,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     ? { text: zadataka(place.ids.length), tone: 'count', spoken: placeWords(place) } : pinLabel(byId.get(place.ids[0])!);
   const pressLegacyPill = (place: PinPlace) => {
     if (!owns() || load.current !== 'ready') return;
+    clusterRead.current++;
     pillTap.current = Date.now();
     const callbacks = latest.current.props;
     if (place.ids.length > 1 && callbacks.onSelectPlace) callbacks.onSelectPlace(place.key);
