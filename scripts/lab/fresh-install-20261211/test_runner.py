@@ -110,6 +110,30 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('application-reader-retirement'"),
                         run.index("self.json_query('inbox-lifecycle'"))
 
+    def test_sql019_manual_application_overlay_is_pinned_after_baseline(self):
+        overlay = (HERE / 'source/sql019-manual-application.sql').read_bytes()
+        forward = (HERE.parent.parent / 'sql/sql019_manual_application.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['sql019-manual-application.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
+                        run.index("self.json_query('sql019-manual-application'"))
+        self.assertLess(run.index("self.json_query('inbox-lifecycle'"),
+                        run.index("self.json_query('sql019-manual-application'"))
+
+    def test_group_inbox_media_overlay_is_the_lab_package(self):
+        overlay = (HERE / 'source/group-inbox-media.sql').read_bytes()
+        forward = (HERE.parent / 'group-inbox-media-20261212/forward.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['group-inbox-media.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('inbox-lifecycle'"),
+                        run.index("self.json_query('group-inbox-media'"))
+        self.assertLess(run.index("self.json_query('group-inbox-media'"),
+                        run.index("self.json_query('sql019-manual-application'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

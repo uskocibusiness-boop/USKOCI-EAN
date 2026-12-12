@@ -1,0 +1,25 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "migration_version": "20261212221846",
+  "migration_name": "sql019_manual_application_20261212",
+  "source": "scripts/sql/sql019_manual_application.sql",
+  "rollback": "scripts/sql/sql019_manual_application.rollback.sql",
+  "forward_sha256": "4cdd801ae68f55e8592eaad214512ea01556da5e56ee5a92cff4dec39dbedf8e",
+  "rollback_sha256": "ee10c6bc7528a5c750747ca10a075865138e0b0718b7bb0a1fb0140c48569235",
+  "active_body_md5": {
+    "private.need_candidate_states_v5(uuid)": "33f3648030e8b5cd955a52bdcf6c4ccd",
+    "private.need_candidate_states_v5(uuid,uuid[])": "446dccffa05d408fa8d4235345f0952d",
+    "public.rpc_resolve_stale_response_with_scope_v2": "43d073cc7c41c4c1c93c47f37fac54c5",
+    "public.rpc_select_response": "e66d8406dffe1c890c1b3b15bdcf066e",
+    "public.rpc_submit_response_with_scope_v2": "1e7dc99ab6a175643c5862d89693c40b"
+  },
+  "source_digest_before_after": "da475b329f540dc9821291a7de2c99a2d838fa289628b1de94810b44236cf50e",
+  "erasure_digest_before_after": "71e11c6c52900b19bc48278d8c0dc3d56a7dcc39d2c7d97d5d9338e14a3ba47d",
+  "schema_digest_before_after": "0de68e06817295f4537d568210a0eada4350d796d8aa217eae0466143a5693f4",
+  "qualification": "LAB_SQL_READBACK",
+  "local": ["FIVE_FORWARD_AND_ROLLBACK_BODIES_COMPILE", "FRESH_OVERLAY_HASH_MATCH"],
+  "not_qualified": ["AUTHENTICATED_MANUAL_APPLICATION", "CONCURRENT_SELECTION", "FRESH_INSTALL_NATIVE_REPLAY", "DEVICE", "APK"],
+  "scope_limit": "Existing ACTIVE worker profile with no services; new DRAFT/absent worker profile remains blocked.",
+  "dev_changed": false
+}

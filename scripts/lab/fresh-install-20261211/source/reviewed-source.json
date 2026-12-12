@@ -14,7 +14,9 @@
     "inventory-review.json": "357fe59a6668b369f38ec26c4dbda71ed104366b90b981a81b9c126a57e5ac53",
     "d12-review-retirement.sql": "517e115e786a74aa649d9e73dd8b1d6c3fc655003bca87f7c5a2f204c6da07a7",
     "application-reader-retirement.sql": "33c2bd473dd8b6b0fbf61f4a44eba423e3ba32c73bb25637ac730d84f4ddd3f8",
-    "inbox-lifecycle.sql": "e61194689b945715a0aaab9d09ab44b1dd7a4c198d94a40f7dc5b04b6ba38d37"
+    "inbox-lifecycle.sql": "e61194689b945715a0aaab9d09ab44b1dd7a4c198d94a40f7dc5b04b6ba38d37",
+    "group-inbox-media.sql": "a8dcf390397a7bf51e7a34b774c020c3c1e84ce5be2301f0a07de2a5fb1acd78",
+    "sql019-manual-application.sql": "4cdd801ae68f55e8592eaad214512ea01556da5e56ee5a92cff4dec39dbedf8e"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [

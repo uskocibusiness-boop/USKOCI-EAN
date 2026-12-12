@@ -52,7 +52,7 @@ function item(raw: unknown): ConversationInboxItem | null {
     || (value.kind === 'GROUP' ? value.closed !== null : typeof value.closed !== 'boolean')) return null;
   if (value.counterpart !== null && (!counterpart || !exact(counterpart, ['profileId', 'displayName'])
     || !id(counterpart.profileId) || !text(counterpart.displayName, 200))) return null;
-  if (value.kind === 'GROUP' ? value.counterpart !== null || message.kind !== 'TEXT'
+  if (value.kind === 'GROUP' ? value.counterpart !== null
     : value.unreadMessageCount !== null || !sameId(value.routeAgreementId, value.id)) return null;
   return {
     kind: value.kind, id: value.id, routeAgreementId: value.routeAgreementId,

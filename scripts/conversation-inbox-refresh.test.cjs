@@ -26,6 +26,11 @@ test('inbox decodes private lifecycle on its own page and never infers group clo
   const read = decode(page(at, [groupRow, privateRow], false), ACCOUNT);
   assert.equal(read.items[0].closed, null);
   assert.equal(read.items[1].closed, true);
+  for (const kind of ['PHOTO', 'VOICE']) {
+    const media = { ...groupRow, lastMessage: { ...message, kind, preview: kind === 'PHOTO' ? 'Radovi' : null } };
+    assert.equal(decode(page(at, [media], false), ACCOUNT)?.items[0].lastMessage.kind, kind);
+  }
+  assert.equal(decode(page(at, [{ ...groupRow, lastMessage: { ...message, kind: 'VOICE', preview: 'lažni tekst' } }], false), ACCOUNT), null);
   assert.equal(decode(page(at, [{ ...privateRow, closed: null }], false), ACCOUNT), null);
   assert.equal(decode(page(at, [{ ...groupRow, closed: false }], false), ACCOUNT), null);
 });

@@ -106,7 +106,8 @@ def reviewed_inputs():
     require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
-                'application-reader-retirement.sql', 'inbox-lifecycle.sql')
+                'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
+                'sql019-manual-application.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -546,6 +547,16 @@ class Runner:
                 and inbox.get('bodyMd5') == '15c915b725ef1eeed561f1cc1535eb66',
                 'FRESH_INBOX_LIFECYCLE_READBACK_FAILED')
         write_json(self.proofs / 'inbox-lifecycle.json', inbox)
+        group_inbox = self.json_query('group-inbox-media', source_text(SOURCE / 'group-inbox-media.sql'), bootstrap=True)
+        require(group_inbox.get('status') == 'GROUP_INBOX_MEDIA_FORWARD_PASS'
+                and group_inbox.get('bodyMd5') == '5a741ac5c0ce2535125d8c968f0d4377',
+                'FRESH_GROUP_INBOX_MEDIA_READBACK_FAILED')
+        write_json(self.proofs / 'group-inbox-media.json', group_inbox)
+        manual = self.json_query('sql019-manual-application',
+                                 source_text(SOURCE / 'sql019-manual-application.sql'), bootstrap=True)
+        require(manual.get('status') == 'SQL019_FORWARD_PASS' and manual.get('routines') == 5,
+                'FRESH_SQL019_MANUAL_APPLICATION_READBACK_FAILED')
+        write_json(self.proofs / 'sql019-manual-application.json', manual)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -574,6 +585,8 @@ class Runner:
                    'postCaptureD12LegacyCount': d12['legacyCount'],
                    'postCaptureApplicationReaderOverlaySha256': review['files']['application-reader-retirement.sql'],
                    'postCaptureInboxLifecycleOverlaySha256': review['files']['inbox-lifecycle.sql'],
+                   'postCaptureGroupInboxMediaOverlaySha256': review['files']['group-inbox-media.sql'],
+                   'postCaptureSql019ManualApplicationOverlaySha256': review['files']['sql019-manual-application.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

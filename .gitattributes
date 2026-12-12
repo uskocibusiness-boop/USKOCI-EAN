@@ -112,5 +112,6 @@ scripts/lab/checkpoint-20261211/** -text -whitespace
 scripts/lab/fresh-install-20261211/source/** -text -whitespace
 # The inbox migration embeds the exact CRLF pg_proc preimage/body recorded on LAB.
 scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
+scripts/lab/group-inbox-media-20261212/** -text -whitespace
 # Preserve the raw public HTTP response bytes recorded by the publication readback.
 docs/plan/proofs/legal-publication-20261211/**/*.html -text -whitespace
