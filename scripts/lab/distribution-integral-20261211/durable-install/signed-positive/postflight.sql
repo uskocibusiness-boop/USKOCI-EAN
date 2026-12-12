@@ -1,0 +1,16 @@
+-- Read-only verification after the rollback-only signed M02 probe.
+SELECT (SELECT project_ref FROM uskoci_lab.environment_marker) AS project_ref,
+ (SELECT count(*) FROM auth.users) AS auth_users,
+ (SELECT count(*) FROM public.app_accounts) AS app_accounts,
+ (SELECT count(*) FROM public.needs) AS needs,
+ (SELECT count(*) FROM private.dispatch_match_facts_v1) AS match_facts,
+ (SELECT count(*) FROM private.dispatch_publications_v1) AS publications,
+ (SELECT count(*) FROM private.dispatch_publication_members_v1) AS audience_members,
+ (SELECT count(*) FROM public.opportunity_deliveries) AS opportunity_deliveries,
+ (SELECT count(*) FROM public.user_activity_events) AS activity_events,
+ (SELECT count(*) FROM public.notification_deliveries) AS notifications,
+ (SELECT count(*) FROM net.http_request_queue) AS net_requests,
+ (SELECT count(*) FROM cron.job WHERE active) AS active_cron,
+ private.closure_binding_v5() IS NULL AS closure_binding_null,
+ private.closure_erasure_binding_v5() IS NULL AS erasure_binding_null,
+ private.data_export_policy_binding() IS NULL AS export_binding_null;

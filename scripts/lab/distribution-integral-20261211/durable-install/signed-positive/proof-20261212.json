@@ -1,0 +1,42 @@
+{
+  "checked_at_utc": "2026-12-12T15:16:47Z",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "source": "probe.sql",
+  "probe_sha256": "1f96c6b3483ed8d115698c8cb4ac91bdc24be0c0379f72a2920f6f7cdc61a634",
+  "canonical_publication_fixture_sha256": "345404cb4fa74c05c481b6ed591cb36cbecaf816d2871d04bfc68088d3cc57a3",
+  "measurement_fixture_sha256": "eb491f8532f0ab1b5b7b7808339a7a50a2e60002be1b277a433f57da563ece03",
+  "result": {
+    "status": "SIGNED_M02_LAB_ROLLBACK_PASS",
+    "canonicalSignedPublished": true,
+    "eligibleWorker": true,
+    "audienceMembers": 1,
+    "opportunityDeliveries": 1,
+    "activityEvents": 1,
+    "inAppCreated": 1,
+    "pushCreated": 0,
+    "netRequests": 0,
+    "replayInserted": 0,
+    "transaction": "ROLLBACK"
+  },
+  "separate_read_only_postflight": {
+    "auth_users": 0,
+    "app_accounts": 0,
+    "needs": 0,
+    "match_facts": 0,
+    "publications": 0,
+    "audience_members": 0,
+    "opportunity_deliveries": 0,
+    "activity_events": 0,
+    "notifications": 0,
+    "net_requests": 0,
+    "active_cron": 3,
+    "closure_binding_null": true,
+    "erasure_binding_null": true,
+    "export_binding_null": true
+  },
+  "limits": [
+    "Worker source rows use the pinned measurement fixture with temporary replication-role bypass; canonical requester and dispatch operations use normal triggers.",
+    "Classification and evaluator outcomes are controlled synthetic inputs; no external provider or device delivery was tested."
+  ]
+}
