@@ -1,6 +1,17 @@
 # SQL-M02 — original publication audience, measured continuation
 
-## Current preflight checkpoint — 2026-12-12
+## Active LAB status — 2026-12-12
+
+The durable M02 package in `durable-install/` was installed on the isolated
+LAB project `fvyqqudqvizjrxaflhex` by migration `20261212150211` and passed
+its exact postflight readback. A later rollback-only signed Publish probe
+reached one original member, one opportunity and one in-app event without a
+duplicate on replay. See the latest M02 checkpoint in
+`docs/plan/CODEX_PLAN_RADA.md`. The dated preparation notes below describe
+the source-only state *before* installation. Do not rerun the original
+`durable-install/forward.sql` against the active LAB project.
+
+## Historical pre-install preflight — 2026-12-12
 
 The seven pinned as-of source SHA256 values still match `asof-checkpoint.json`.
 The focused local suite passed **27/27** sequentially. On the exact LAB project,
@@ -12,8 +23,8 @@ closure/export body hashes, 76 export datasets, and null closure, erasure and
 export bindings. Exact source hashes and results are recorded in
 `m02-preflight-20261212.json`.
 
-This establishes source integrity and a reversible definition composition. M02
-remains **uninstalled**. A durable LAB application still requires a true native
+This established source integrity and a reversible definition composition. At
+that checkpoint M02 was **uninstalled**. A durable LAB application still required a true native
 two-session publication/edit and publication/GC proof; signed canonical and AI
 publish through actual queue chunks and outcomes at target scale; actual R10
 worker export and owner/peer closure with hold/erasure behavior; then fresh
@@ -73,8 +84,9 @@ queue, account export and closure through the real workers. The existing
 `preflight.sql` must still pass. Do not deploy M02 partially; the current
 package has no approved durable forward migration.
 
-This folder belongs to existing SQL-M02 / WI-33/34 / O-10. **M02 is not installed
-and this folder is not yet a deployable migration.** It preserves rejected native
+This folder belongs to existing SQL-M02 / WI-33/34 / O-10. At the historical
+checkpoint described here, **M02 was not installed and this folder was not yet
+a deployable migration.** It preserves rejected native
 experiments and the connected asynchronous continuation, within the existing
 plan. The authoritative current implementation sources are the `asof-*` files;
 `compiled.sql` and `batch-matcher.sql` remain historical diagnostic comparators.

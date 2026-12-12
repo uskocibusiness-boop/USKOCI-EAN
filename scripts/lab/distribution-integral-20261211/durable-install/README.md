@@ -1,5 +1,13 @@
 # SQL-M02 durable LAB install package
 
+**Current LAB status (2026-12-12):** this historical install package was
+applied once to `fvyqqudqvizjrxaflhex` as migration `20261212150211` and
+passed exact postflight readback. The installation steps and qualification
+boundary below describe the package *before* application; do not run
+`forward.sql` again on LAB. Subsequent changes require a new qualified,
+reproducible SQL package against the active definitions. The latest M02
+checkpoint is recorded in `docs/plan/CODEX_PLAN_RADA.md`.
+
 This directory is the single generated SQL package for the isolated LAB project
 `fvyqqudqvizjrxaflhex`. It composes the seven pinned M02 sources, bounded
 fact GC, and the existing R10 closure/export definitions into one transaction.
@@ -57,12 +65,13 @@ and asserts the preimage hashes before committing. If durable use has generated
 rows, preserve them and prepare a separate data-aware reversal; never force
 the empty-LAB rollback.
 
-## Qualification boundary
+## Qualification boundary at package preparation
 
 The native source proof was on disposable local PostgreSQL/PostGIS. The signed
 queue fixture confirmed signed admission and replay dedupe, but reported zero
 delivery events in that fixture. The R10 behavior proof covered direct export,
 scope, hold and erasure predicates; it did not run the full closure action
-worker or activate R10 policy bindings. The package itself has not been
-executed on hosted LAB. Its preflight is a current read-only result; forward,
-rollback and postflight remain to be observed during the controlled install.
+worker or activate R10 policy bindings. At package preparation, the package
+had not yet been executed on hosted LAB. Its preflight was then a read-only
+result; the durable execution and exact postflight are recorded in the latest
+central M02 checkpoint.
