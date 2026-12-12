@@ -37,6 +37,7 @@ test('LAB phone target keeps the authentic native client and reviewed certificat
   assert.equal(candidate.environment.EXPO_PUBLIC_SUPABASE_URL, LAB_URL);
   assert.equal(candidate.environment.EXPO_PUBLIC_SUPABASE_ANON_KEY, LAB_PUBLIC_KEY);
   assert.equal(candidate.environment.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL, '1');
+  assert.equal(candidate.environment.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2, '1');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_SUPABASE_URL, DEV_URL, 'historical DEV profile remains explicit');
   assert.doesNotThrow(() => assertLabBuildContract(environment()));
   assert.throws(() => assertDevBuildContract(environment()), /canonical DEV/);
@@ -71,15 +72,18 @@ test('LAB source refuses swapped public credentials, unknown profiles and dilute
     { USKOCI_OTA_TARGET: 'preview' }, { USKOCI_PHONE_PREVIEW_BUILD: '0' },
     { USKOCI_LAB_PHONE_PREVIEW_BUILD: '0' }, { USKOCI_PUSH_PROOF_BUILD: '0' },
     { EXPO_PUBLIC_USE_FAKE_SOURCE: '1' }, { EXPO_PUBLIC_APPLICATION_SCOPE_V2: '0' },
+    { EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '0' },
   ]) {
     const env = { ...environment(), ...change };
-    assert.throws(() => assertTestBuildContract(env), /USKOCI_LAB_/);
+    assert.throws(() => assertTestBuildContract(env), /USKOCI_(LAB_|APPLICATION_CONTRACT_NOT_QUALIFIED)/);
     assert.notEqual(resolved(env).status, 0, Object.keys(change).join(','));
   }
   for (const flag of ['EAS_BUILD_PROFILE', 'USKOCI_OTA_TARGET']) {
     assert.throws(() => assertLabBuildContract({ ...environment(), [flag]: 'production', USKOCI_ALLOW_STORE_BUILD: 'true' }), /USKOCI_PRODUCTION_NOT_CONFIGURED/);
   }
-  assert.throws(() => assertLabBuildContract({ ...environment(), EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1' }), /NOT_QUALIFIED/);
+  assert.doesNotThrow(() => assertLabBuildContract(environment()));
+  assert.throws(() => assertDevBuildContract({ ...eas.build.preview.env,
+    EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1' }), /NOT_QUALIFIED/);
 });
 
 test('remote build variables cannot enable group media before the Edge/Storage and R10 qualification', () => {

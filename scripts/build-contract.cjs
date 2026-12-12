@@ -27,12 +27,16 @@ function assertProductionTarget(environment) {
   }
 }
 
-// These independent application contracts are SOURCE candidates until their own
-// hosted signature/readback and end-to-end qualification. A remote EAS env or
-// OTA override cannot stand in for that evidence.
+// The signed direct offer has passed LAB HTTP Prepare/Save/readback and is
+// available only in the explicitly targeted LAB phone preview. DEV and the
+// unconfigured store profile must not inherit that qualification.
 function assertCandidateContractsDisabled(environment) {
-  for (const key of ['EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2']) {
-    if (environment[key] === '1') throw new Error(`USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:${key}`);
+  if (environment.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2 === '1') {
+    const labPhone = environment.EAS_BUILD_PROFILE === LAB_PROFILE
+      && environment.USKOCI_OTA_TARGET === LAB_PROFILE
+      && environment.USKOCI_LAB_PHONE_PREVIEW_BUILD === '1'
+      && environment.EXPO_PUBLIC_SUPABASE_URL === LAB_URL;
+    if (!labPhone) throw new Error('USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2');
   }
   // Source and hosted media contracts are insufficient without the matching
   // Edge/Storage privacy and R10 proof. A remote build variable cannot admit it.
@@ -61,7 +65,7 @@ function assertLabBuildContract(environment) {
   for (const [key, value] of Object.entries({ ...DEV_REQUIRED_BUILD_ENV,
     EAS_BUILD_PROFILE: LAB_PROFILE, USKOCI_OTA_TARGET: LAB_PROFILE,
     USKOCI_LAB_PHONE_PREVIEW_BUILD: '1', USKOCI_PHONE_PREVIEW_BUILD: '1', USKOCI_PUSH_PROOF_BUILD: '1',
-    EXPO_PUBLIC_USE_FAKE_SOURCE: '0',
+    EXPO_PUBLIC_USE_FAKE_SOURCE: '0', EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1',
   })) {
     if (environment[key] !== value) throw new Error(`USKOCI_LAB_BUILD_CONTRACT_MISMATCH:${key}`);
   }
