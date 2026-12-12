@@ -1,5 +1,18 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Mapa — povratak sa pina pre prvog native viewport-a — 12.12.2026.
+
+U tačnom izvoru `efd4cf324dcf4810b98c3de4ec56c3a767d22899` pregledan je ceo tok P6 pina, kamere, zatvaranja kartice, MAP osvežavanja i vlasništva posete. Preostali kvar je precizan: kada pin preuzme kameru pre prvog native potvrđenog pregleda, `previewReturnViewport` ostaje null; zatvaranje izlazi bez povratka i bez povlačenja preview stanja. To je potvrda toka izvornog koda, ne tvrdnja o reprodukovanom native ANR-u.
+
+**SOURCE IMPLEMENTED, CI pending:** `DiscoveryMap.tsx` čuva stvarno montirani/poslati cilj kamere za pregled sa kopijom njegovih granica i padding-a. Preview pina ne menja taj cilj. Postojeći potvrđeni viewport zadržava prednost; rezervni cilj koristi se samo kada njega nema. Povratna komanda ne izmišlja viewport: stvarni native settle objavljuje pregled i traži njegove MAP rezultate. Oba ručna gesture puta povlače rezervni povratak; postojeće account/scope vlasništvo ostaje.
+
+Postojeći `discovery-initial-fit-pin-settle.test.cjs` proširen je sa jednog na sedam mounted scenarija: prvo kadriranje, izbor koji potpuno preuzme prvo kadriranje, radno područje, pretraga, Nearby, ručni pomeraj i promena naloga sa zakasnelim callback-om. Raniji test zatvaranja uz poznati native viewport i zakašnjeli route prop ostaje neizmenjen. Izmena i testovi imaju dva nezavisna pregleda izvora; izvršni test/TypeScript/uređaj PASS još nije naveden. Tačni pre/post Git blobovi i scenariji: `docs/plan/proofs/map-first-visit-return-20261212.json`.
+
+**GitHub kvalifikacija:** postojeći run `48906925728` proverava prethodni objedinjeni `efd4cf32`. Nova izmena ide kroz isti već odobreni QA/APK postupak na `work/lab-runtime-apk-20261211`, bez menjanja admission uslova, produkcije, DEV-a ili zasebne `work/lab-integral-resume-20261211` grane. Taj workflow izvršava punu regresiju, TypeScript i native APK provere; ne izvršava globalni lint.
+
+**Čista instalacija:** pregled stvarnog run-a `48892547082` / job `150362592000` na `f6a4c082` potvrđuje `FRESH_STAGE_FAILED_PREPARE_EMPTY_VAULT`. Prethodne TCP/CIDR provere sada prolaze; aplikaciona šema nije instalirana, cleanup sopstvenog runtime-a je uspešan. Tačan sanitizovani SQL razlog nalazi se u `prepare-empty-vault-failure.json`, u artifact-u `16579297607` (6.847 bajtova; ZIP SHA256 `657d80f014529923706c861e1a3b64a38a49977836f1d2586162856428d2dcce`). Zbog nedostupnog radnog okruženja nije raspakovan; uzrok se ne nagađa i isti fresh CI nije slepo ponovljen.
+
+
 ## Potvrđeni GitHub izvor i prekid izvršnog okruženja — 12.12.2026.
 
 **Sačuvan izvor:** `368f22fe4a0958fce6b61b1c364da3eb080ed85a`, stablo `87d60783faf82c7db304fdaf925363cc991fd19f`, na `work/lab-integral-finalization-20261211`. Ovaj stvarno udaljeni merge čuva oba roditelja `770a113895db87b56092f0e372d14a86d455963b` i `f6a4c08201a3932bad661e1ce9030966906b1da1`. Novi izvršni Auth/medijski kod i njegovi lokalni dokazi su sačuvani; rezultat ne zavisi od privremenog radnog direktorijuma.
@@ -8,7 +21,7 @@
 
 **Puna regresija nije izmišljena:** pokrenuti `npm test` nad 3.370 inventarisanih ulaza poslednji put je javio 2.043 završena top-level slučaja bez tadašnje greške. Konačni zbir, exit code i završna globalna lint/TypeScript provera nisu primljeni posle gubitka okruženja. Inventar pre pokretanja ima agregatni SHA256 `d0a9e15f6de38953c76802b92419c85d1cc7780b5d538d6fe92134aca0704102`. Ranijih fokusiranih 108 Auth, 219 media i 5 SQL lokalnih PASS ostaju ograničeni svojim stvarnim obimom. Postojeći GitHub QA postupak ponovo će proveriti tačan sačuvani izvor pre novog LAB APK-a; on sam ne izvršava globalni `npm run lint`.
 
-**M02 dopuna nakon čitanja aktuelnog as-of izvora:** `distribution-optimization-20261211` je istorijski komparator, nije aktuelni installer. Njegov `compiled.sql` i native komparator ne smeju zameniti nove as-of vlasnike: vratili bi prethodnu sinhronu putanju i čitanje aktuelnog kalendara. Novi as-of kontekst već izdvaja zajednički Need i istorijske činjenice; dalja optimizacija mora polaziti od stvarnog merenja trenutnog reda i porcija obrade. Deset dodatnih testova kompatibilnosti prošlo je lokalno, ali tri završna dopunska dokumentaciona fajla/log nisu preživela do udaljenog checkpointa; ne predstavljaju se kao ponovo dostupni sirovi dokazi. Nema nove M02 hosted primene.
+**M02 dopuna nakon čitanja aktuelnog as-of izvora:** `distribution-optimization-20261211` je istorijski komparator, nije aktuelni installer. Njegov `compiled.sql` i native komparator ne smeju zameniti nove as-of vlasnike: vratili bi prethodnu sinhronu putanju i čitanje aktuelnog kalendara. Novi as-of kontekst već izdvaja zajednički Need i istorijske činjenice; dalja optimizacija mora polaziti od stvarnog merenja trenutnog reda i porcija obrade. Deset dodatnih testova kompatibilnosti prošlo je lokalno, ali tri završna dopunska dokumentaciona fajla/log nisu uključena u udaljeni checkpoint, a lokalne kopije su trenutno nedostupne; ne predstavljaju se kao ponovo dostupni sirovi dokazi. Nema nove M02 hosted primene.
 
 **Prethodni APK:** GitHub run `48856025071` na `8b2884e0cd769a31073c93bdf824ad044bdb2b4d` završio je uspešno, sa **3.220/3.220 PASS**. Stvarni `USKOCI-LAB-PHONE-PREVIEW-8b2884e0c.apk` ima 109.968.862 bajta i SHA256 `70d37b0c4f7fbf5ab419960e3ec6bed756c061a8c6b5b6f26ffb02077a61e9cd`; isporučen je kao zasebna preuzimljiva datoteka. To je postojeći LAB preview, bez novih izmena iz `368f22fe`, bez tvrdnje o fizičkom uređaju ili finalnom Play AAB-u.
 

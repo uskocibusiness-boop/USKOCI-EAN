@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_IMPLEMENTED_CI_PENDING",
+  "baseCommit": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
+  "finding": "Closing a pin opened before the first native browse-camera settle had no return viewport; preview ownership remained active.",
+  "evidenceBoundary": "Confirmed by complete source event flow and existing first-fit event fixture. No native ANR, device reproduction, or executed red/green test is claimed.",
+  "changedFiles": [
+    {
+      "path": "src/ui/v2/DiscoveryMap.tsx",
+      "beforeBlob": "e211a1619c026b9837a2809f2970db16f849a444",
+      "afterBlob": "2cb3482ee26463e011eb04f53c870e2db388a867"
+    },
+    {
+      "path": "scripts/discovery-initial-fit-pin-settle.test.cjs",
+      "beforeBlob": "a90fd3fb3f0a6da57d33da68f2d4ef1a65ae63ab",
+      "afterBlob": "15595c8c69667e57135484df6a909e9af2d873a8"
+    }
+  ],
+  "behavior": [
+    "Remember the actual mounted or dispatched browse camera, copying bounds and padding.",
+    "Pin preview commands cannot replace the browse return target.",
+    "A confirmed native viewport keeps existing precedence.",
+    "A command-only return does not publish an invented viewport; the native settle publishes it and refreshes MAP.",
+    "Manual gestures retire return ownership; new account scopes reject old callbacks."
+  ],
+  "regressionScenarios": [
+    "First fit dispatched, pin before native settle, close, restore, native return, MAP read.",
+    "Pin supersedes measured first fit entirely; restore mounted initial camera.",
+    "Restore saved work-area command and padding.",
+    "Restore explicit search command and padding.",
+    "Restore Nearby command and padding.",
+    "Manual gesture supersedes return target.",
+    "Account scope changes; old native callback cannot publish or read."
+  ],
+  "qualification": {
+    "scenarioCount": 7,
+    "oldScenarioCount": 1,
+    "testExecution": "PENDING_GITHUB_CI",
+    "typecheck": "PENDING_GITHUB_CI",
+    "device": "NOT_PERFORMED",
+    "reviews": [
+      "implementing agent",
+      "independent source reviewer",
+      "root complete diff and fixture review"
+    ]
+  },
+  "existingChecksPreserved": [
+    "discovery-pin-close-pending-viewport.test.cjs",
+    "native map geometry/source ownership",
+    "exact server public points",
+    "existing LAB build admission"
+  ],
+  "workflow": {
+    "unchanged": true,
+    "name": "USKOCI Android test APK proof",
+    "previousRunId": 48906925728,
+    "previousRunSource": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
+    "newRun": "PENDING_REVIEWED_MILESTONE_PUSH"
+  },
+  "backendMutation": false
+}
