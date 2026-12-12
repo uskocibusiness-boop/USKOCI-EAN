@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "status": "BUILD_SUCCESS_NOT_PHYSICAL_DEVICE_QUALIFICATION",
+  "sourceCommit": "cf9b291a49a15a909e44f255662f8019155c9177",
+  "sourceTree": "fc34d9c39c53a0450958c2ab5103e0115de0a26a",
+  "runId": 48908405509,
+  "jobId": 150424429993,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48908405509",
+  "runUpdatedAt": "2026-12-12T01:32:34Z",
+  "statistics": {
+    "tests": 3413,
+    "suites": 4,
+    "pass": 3413,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 576966.431534
+  },
+  "typeScript": "PASS",
+  "migrationIntegrity": "PASS: 269 files",
+  "apkChecks": "PASS: LAB identity, Android package, expected template-debug signature, ARM64, React Native/Hermes, embedded JS, OTA disabled, Firebase app identity and exact bundled native audio resources",
+  "newMapFixIncluded": true,
+  "mapScenarios": {
+    "passed": 7,
+    "failed": 0,
+    "logLines": [
+      "2026-12-12T01:08:44.3286113Z ✔ pin focus before the initial native settle refreshes MAP and closing restores the commanded browse camera (320.548574ms)",
+      "2026-12-12T01:08:44.3288550Z ✔ pin selection that defeats the measured first fit can return to the mounted initial camera (373.583025ms)",
+      "2026-12-12T01:08:44.3290765Z ✔ first-visit pin close restores the dispatched saved work area target with its own padding (163.648343ms)",
+      "2026-12-12T01:08:44.3292980Z ✔ first-visit pin close restores the dispatched explicit search fit target with its own padding (122.46728ms)",
+      "2026-12-12T01:08:44.3295258Z ✔ first-visit pin close restores the dispatched Nearby target with its own padding (98.924288ms)",
+      "2026-12-12T01:08:44.3297652Z ✔ a manual map move retires the first-visit fallback instead of snapping back when the card closes (153.385904ms)",
+      "2026-12-12T01:08:44.3298923Z ✔ a changed account scope cannot restore a prior pin fallback or publish a retired native settle (214.205409ms)"
+    ]
+  },
+  "globalLint": "NOT_EXECUTED_BY_THIS_WORKFLOW",
+  "newAuthAndMediaSqlDeltasApplied": false,
+  "physicalDeviceTests": "NOT_PERFORMED",
+  "artifacts": [
+    {
+      "id": 16589861248,
+      "name": "uskoci-lab-phone-preview-apk-493",
+      "zipBytes": 74052268,
+      "zipSha256": "sha256:9393a0273e33772d9572bf768f998080eb21cd05b07f6d7d96a361e928946fff",
+      "expiresAt": "2026-12-19T01:32:25Z",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48908405509/artifacts/16589861248"
+    },
+    {
+      "id": 16589105678,
+      "name": "uskoci-checks-cf9b291a49a15a909e44f255662f8019155c9177",
+      "zipBytes": 124143,
+      "zipSha256": "sha256:e5162c14f97351c11f35782b81f9851f4d90b8716ccb0e928b031fb365cfcd69",
+      "expiresAt": "2026-12-15T01:17:19Z",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48908405509/artifacts/16589105678"
+    },
+    {
+      "id": 16588643450,
+      "name": "uskoci-source-cf9b291a49a15a909e44f255662f8019155c9177",
+      "zipBytes": 97172212,
+      "zipSha256": "sha256:155899745796976bb26fcb2d9f14438b845d17774a34a78e966b6df53deff423",
+      "expiresAt": "2026-12-15T01:06:38Z",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48908405509/artifacts/16588643450"
+    },
+    {
+      "id": 16587562923,
+      "name": "uskoci-test-runtime-cf9b291a49a15a909e44f255662f8019155c9177",
+      "zipBytes": 14887881,
+      "zipSha256": "sha256:c441aed7c2ad46c58e9f9bd7d94b8ee05c43f9fd2992fe1117b279be1c8df468",
+      "expiresAt": "2026-12-15T01:07:24Z",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48908405509/artifacts/16587562923"
+    }
+  ],
+  "artifactBoundary": "The ZIP was uploaded by the successful workflow and downloaded by the GitHub artifact tool. No local extraction was possible after the exec-server HTTP 502 failure. ZIP size/digest are not an individual APK size/digest; none is inferred here.",
+  "scopeBoundary": "The workflow qualifies the exact source and actual APK. It does not apply SQL, enable external providers, prove provider delivery, perform device testing or publish a Play AAB.",
+  "independentReview": "Run, job, complete test summary, seven map scenarios and artifact/source binding independently verified by ci_admission_review without discrepancy.",
+  "previousBuild": {
+    "sourceCommit": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
+    "runId": 48906925728,
+    "tests": 3407,
+    "proof": "docs/plan/proofs/lab-apk-efd4cf324-20261212-ci.json"
+  }
+}

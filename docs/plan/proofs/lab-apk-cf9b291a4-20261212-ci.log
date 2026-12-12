@@ -1,0 +1,23 @@
+2026-12-12T01:07:26.5585739Z npx tsc --noEmit 2>&1 | tee "$RUNNER_TEMP/uskoci-checks/typescript.txt"
+2026-12-12T01:08:44.3286113Z ✔ pin focus before the initial native settle refreshes MAP and closing restores the commanded browse camera (320.548574ms)
+2026-12-12T01:08:44.3288550Z ✔ pin selection that defeats the measured first fit can return to the mounted initial camera (373.583025ms)
+2026-12-12T01:08:44.3290765Z ✔ first-visit pin close restores the dispatched saved work area target with its own padding (163.648343ms)
+2026-12-12T01:08:44.3292980Z ✔ first-visit pin close restores the dispatched explicit search fit target with its own padding (122.46728ms)
+2026-12-12T01:08:44.3295258Z ✔ first-visit pin close restores the dispatched Nearby target with its own padding (98.924288ms)
+2026-12-12T01:08:44.3297652Z ✔ a manual map move retires the first-visit fallback instead of snapping back when the card closes (153.385904ms)
+2026-12-12T01:08:44.3298923Z ✔ a changed account scope cannot restore a prior pin fallback or publish a retired native settle (214.205409ms)
+2026-12-12T01:17:08.3421888Z ℹ tests 3413
+2026-12-12T01:17:08.3422930Z ℹ suites 4
+2026-12-12T01:17:08.3423245Z ℹ pass 3413
+2026-12-12T01:17:08.3423502Z ℹ fail 0
+2026-12-12T01:17:08.3423749Z ℹ cancelled 0
+2026-12-12T01:17:08.3424026Z ℹ skipped 0
+2026-12-12T01:17:08.3424302Z ℹ todo 0
+2026-12-12T01:17:08.3424653Z ℹ duration_ms 576966.431534
+2026-12-12T01:17:19.1270324Z PASS migration_integrity files=269 live_snapshot=87 pending=60 physical_suffix=43 oct26_suffix=3 nov7_suffix=7 r13_push_wake=1 r09_activation=1 r09_applicant=1 post_qa92_readmission=3 worker_shared_reuse=1 worker_draft_activation=1 worker_application_areas=1 worker_candidate_areas=1 urgency_retirement=1 forward_20261121=15 forward_20261129=13 forward_20261130=3 forward_20261201=1 nov7_forward=3 r08_forward=1 r01_forward=1 r08_reviews_forward=1 r05_forward=1 continuation_forward=2 recovery_export_forward=2 191500=RECORDED_STATEMENT_RECONSTRUCTION exact_byte_mirror=false participant_contract=PASS
+2026-12-12T01:17:21.1996633Z Reviewed package, LAB backend and embedded-only source PASS
+2026-12-12T01:17:25.6579202Z Generated Android manifest: embedded source only PASS
+2026-12-12T01:32:23.3694024Z BUILD SUCCESSFUL in 14m 54s
+2026-12-12T01:32:25.4852085Z Final APK: arm64-v8a, React Native/Hermes, embedded bundle, OTA disabled PASS
+2026-12-12T01:32:29.8620675Z Artifact uskoci-lab-phone-preview-apk-493.zip successfully finalized. Artifact ID 16589861248
+2026-12-12T01:32:29.8622213Z Artifact uskoci-lab-phone-preview-apk-493 has been successfully uploaded! Final size is 74052268 bytes. Artifact ID is 16589861248

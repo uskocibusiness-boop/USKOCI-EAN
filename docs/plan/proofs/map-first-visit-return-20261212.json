@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "status": "SOURCE_IMPLEMENTED_CI_PENDING",
+  "status": "SOURCE_AND_GITHUB_CI_PASS_DEVICE_OPEN",
   "baseCommit": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
   "finding": "Closing a pin opened before the first native browse-camera settle had no return viewport; preview ownership remained active.",
-  "evidenceBoundary": "Confirmed by complete source event flow and existing first-fit event fixture. No native ANR, device reproduction, or executed red/green test is claimed.",
+  "evidenceBoundary": "Confirmed from the complete source event flow; all seven mounted scenario tests passed on the exact GitHub build source. The prior source was not rerun to claim an executed red baseline; no native ANR or physical-device reproduction is claimed.",
   "changedFiles": [
     {
       "path": "src/ui/v2/DiscoveryMap.tsx",
@@ -35,13 +35,31 @@
   "qualification": {
     "scenarioCount": 7,
     "oldScenarioCount": 1,
-    "testExecution": "PENDING_GITHUB_CI",
-    "typecheck": "PENDING_GITHUB_CI",
+    "testExecution": "PASS_GITHUB_CI_7_OF_7",
+    "typecheck": "PASS_GITHUB_CI",
     "device": "NOT_PERFORMED",
     "reviews": [
       "implementing agent",
       "independent source reviewer",
-      "root complete diff and fixture review"
+      "root complete diff and fixture review",
+      "independent completed CI and artifact review"
+    ],
+    "fullSuite": {
+      "tests": 3413,
+      "pass": 3413,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "executedLogLines": [
+      "2026-12-12T01:08:44.3286113Z ✔ pin focus before the initial native settle refreshes MAP and closing restores the commanded browse camera (320.548574ms)",
+      "2026-12-12T01:08:44.3288550Z ✔ pin selection that defeats the measured first fit can return to the mounted initial camera (373.583025ms)",
+      "2026-12-12T01:08:44.3290765Z ✔ first-visit pin close restores the dispatched saved work area target with its own padding (163.648343ms)",
+      "2026-12-12T01:08:44.3292980Z ✔ first-visit pin close restores the dispatched explicit search fit target with its own padding (122.46728ms)",
+      "2026-12-12T01:08:44.3295258Z ✔ first-visit pin close restores the dispatched Nearby target with its own padding (98.924288ms)",
+      "2026-12-12T01:08:44.3297652Z ✔ a manual map move retires the first-visit fallback instead of snapping back when the card closes (153.385904ms)",
+      "2026-12-12T01:08:44.3298923Z ✔ a changed account scope cannot restore a prior pin fallback or publish a retired native settle (214.205409ms)"
     ]
   },
   "existingChecksPreserved": [
@@ -55,7 +73,13 @@
     "name": "USKOCI Android test APK proof",
     "previousRunId": 48906925728,
     "previousRunSource": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
-    "newRun": "PENDING_REVIEWED_MILESTONE_PUSH"
+    "newRun": {
+      "id": 48908405509,
+      "source": "cf9b291a49a15a909e44f255662f8019155c9177",
+      "status": "completed",
+      "conclusion": "success",
+      "artifactId": 16589861248
+    }
   },
   "backendMutation": false
 }
