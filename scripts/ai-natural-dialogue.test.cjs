@@ -785,15 +785,17 @@ test('a refused daily rate keeps the clean job description',()=>{
   assert.equal(out.proposals.some(p=>p.key==='need.price_rsd'),false);
 });
 
-test('a daily rate becomes a confirmed total for the whole period; an amount from nowhere is never written',()=>{
+test('a daily rate without a stated duration cannot become an invented total',()=>{
   const ask=turn('To je 5 dana po 1.000 dinara, ukupno 5.000 dinara. Važi li tako?',[fact('need.price_rsd',1000,'1000 dinara dnevno')],'','ASK');
   ask.dialogue.priceUnit='PER_DAY';
   const first=run(ask,'1000 dinara dnevno');
-  assert.match(first.assistantMessage,/ukupno 5\.000 dinara/u,'Gemini asks to confirm its computed total');
+  assert.doesNotMatch(first.assistantMessage,/5\.000 dinara/u,'the user never stated five days');
   assert.equal(first.proposals.some(p=>p.key==='need.price_rsd'),false,'nothing is written before the confirmation');
   const history=[{role:'USER',body:'1000 dinara dnevno'},{role:'ASSISTANT',body:first.assistantMessage}];
-  const confirmed=run(turn('Upisao sam 5.000 dinara ukupno.',[fact('need.price_mode','MY_PRICE','važi'),fact('need.price_rsd',5000,'važi'),fact('need.price_basis','TOTAL','važi')],'','ACK'),'Važi',[],history);
-  assert.equal(confirmed.proposals.find(p=>p.key==='need.price_rsd')?.value,5000);
+  const unconfirmed=run(turn('Upisao sam 5.000 dinara ukupno.',[fact('need.price_mode','MY_PRICE','važi'),fact('need.price_rsd',5000,'važi'),fact('need.price_basis','TOTAL','važi')],'','ACK'),'Važi',[],history);
+  assert.equal(unconfirmed.proposals.some(p=>p.key==='need.price_rsd'),false,'a bare acknowledgement cannot confirm an amount that was never asked');
+  const confirmed=run(turn('Upisao sam 5.000 dinara ukupno.',[fact('need.price_mode','MY_PRICE','5000'),fact('need.price_rsd',5000,'5000'),fact('need.price_basis','TOTAL','ukupno')],'','ACK'),'Ukupno nudim 5000 dinara',[],history);
+  assert.equal(confirmed.proposals.find(p=>p.key==='need.price_rsd')?.value,5000,'an explicit total remains valid');
   const invented=run(turn('Upisao sam 7.000 dinara.',[fact('need.price_mode','MY_PRICE','važi'),fact('need.price_rsd',7000,'važi'),fact('need.price_basis','TOTAL','važi')],'','ACK'),'Važi',[],history);
   assert.equal(invented.proposals.some(p=>p.key==='need.price_rsd'),false,'an amount nobody said or asked about is dropped');
 });
@@ -816,10 +818,11 @@ test('after our price question, "Subota, 5000" is the price; a date, time or hea
   assert.equal(people.proposals.find(p=>p.key==='need.people_needed')?.value,5);
 });
 
-test('an amount Gemini computed is asked back for confirmation, not replaced by a canned question',()=>{
+test('a computed amount without a stated quantity is not shown as the user’s price',()=>{
   const asked=[{role:'ASSISTANT',body:'Imate li okvirni budžet?'}];
   const out=run(turn('To je 30 m² po 600 dinara, ukupno 18.000 dinara. Da li je tako u redu?',[fact('need.price_rsd',18000,'600 dinara po kvadratu')],'','ASK'),'Za dve nedelje, 600 dinara po kvadratu',[],asked);
-  assert.match(out.assistantMessage,/ukupno 18\.000 dinara/u);
+  assert.doesNotMatch(out.assistantMessage,/18\.000 dinara/u,'the user never stated 30 m² or approved the computed total');
+  assert.equal(out.technicalResult?.code,'PRICE_NOT_STATED');
   assert.equal(out.proposals.some(p=>p.key==='need.price_rsd'),false,'nothing is written before the yes');
 });
 
