@@ -6,9 +6,8 @@ const LAB_URL = 'https://fvyqqudqvizjrxaflhex.supabase.co';
 const LAB_PUBLIC_KEY = 'sb_publishable_Uy4WcXRTWYy9xzoqRrMgYQ_jtaMii-a';
 const LAB_PROFILE = 'lab-preview';
 const LAB_RUNTIME = 'uskoci-v2-lab-r1';
-// EAS, CI and OTA must select the same bounded own-task/application/candidate readers.
+// EAS, CI and OTA must select the same bounded application/candidate readers.
 const PAGED_READ_ENV = Object.freeze({
-  EXPO_PUBLIC_EX04_OWN_TASKS_PAGED: '1',
   EXPO_PUBLIC_EX04_OWN_APPLICATIONS_PAGED: '1',
   EXPO_PUBLIC_EX04_CANDIDATES_PAGED: '1',
 });

@@ -144,7 +144,7 @@ test('a source endpoint, matching Firebase client or old override cannot confer 
 test('release source inspection detects an APK profile, missing review and DEV leakage', () => {
   const candidate = structuredClone(eas);
   candidate.build.production.android.buildType = 'apk';
-  candidate.build.production.env.EXPO_PUBLIC_EX04_OWN_TASKS_PAGED = '0';
+  candidate.build.production.env.EXPO_PUBLIC_EX04_CANDIDATES_PAGED = '0';
   candidate.build.production.env.EXPO_PUBLIC_SUPABASE_URL = preview.EXPO_PUBLIC_SUPABASE_URL;
   candidate.build.production.env.USKOCI_PUSH_PROOF_BUILD = '1';
   const report = inspectAndroidRelease({ app: require('../app.json'), eas: candidate, firebase: null });

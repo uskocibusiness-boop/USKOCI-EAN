@@ -5,35 +5,23 @@ import { AppState } from 'react-native';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
 import type { PotrebaProjekcija } from '../../contracts/projections';
-import { useFocusedResource } from '../../hooks/useFocusedResource';
 import { useOwnTasksPager } from '../../hooks/useOwnTasksPager';
 import { initialMarketplaceView, type MarketplaceItem, type MarketplaceView } from '../../data/marketplaceView';
 import { ownTasksRefined, ownTasksScope, type OwnTasksPageRequest } from '../../data/ownTasksPage';
-import { ownTasksPagedBuilt } from '../../data/ownTasksPagedGate';
 import type { Izvor } from '../../data/ports';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { MarketplacePresentation, type MarketplacePaging } from '../../ui/v2/MarketplacePresentation';
 import { useSyncRef } from '../../hooks/useSyncRef';
-import { withDeadline } from '../../lib/settle';
 
 export default function Potrebe() {
   const { user, accountRevision } = useSesija();
   return <OwnedCollection key={`${user?.id ?? ''}:${accountRevision}`} />;
 }
 
-/** What the screen needs from either read of my own tasks: the list, how it is doing, and (paged builds only) what the pages say. */
+/** The paged own-task read and its visible state. */
 type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refreshing: boolean; error: boolean; refreshError: boolean;
-  refresh: () => void; paging?: MarketplacePaging };
-
-/** The whole list in one read: every build before the backend carries the ex04a package. */
-function useWholeListTasks(source: Izvor, _view: MarketplaceView): OwnedTasks {
-  const load = useCallback(() => withDeadline(() => source.mojePotrebe(), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')), [source]);
-  const resource = useFocusedResource(load);
-  return { items: resource.data ?? [], loading: resource.loading, refreshing: resource.refreshing, error: !!resource.error,
-    refreshError: !!resource.refreshError,
-    refresh: () => { void resource.refresh(true); } };
-}
+  refresh: () => void; paging: MarketplacePaging };
 
 const NO_TASKS: readonly PotrebaProjekcija[] = [];
 /**
@@ -41,7 +29,7 @@ const NO_TASKS: readonly PotrebaProjekcija[] = [];
  * search or the price filter is on, the rest of the set is read so what they say is complete. Until the pager has answered for the set now asked for,
  * the screen is loading, never showing another set's tasks under this one's title.
  */
-function usePagedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
+function useOwnedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
   const readPage = useCallback((request: OwnTasksPageRequest, signal?: AbortSignal) => source.mojePotrebeStrana(request, { signal }), [source]);
   const scope = ownTasksScope(view);
   const pager = useOwnTasksPager(readPage, scope, ownTasksRefined(view));
@@ -52,9 +40,6 @@ function usePagedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
     paging: { counts: pager.counts, hasMore: settled && pager.hasMore, loadingMore: settled && pager.loadingMore, moreError: settled && pager.moreError,
       onLoadMore: () => { void pager.loadMore(); } } };
 }
-// One reader per build: a compile-time flag, so the order of hooks never changes while the app runs.
-const useOwnedTasks = ownTasksPagedBuilt() ? usePagedTasks : useWholeListTasks;
-
 function OwnedCollection() {
   const source = useIzvor(), { user, accountRevision } = useSesija();
   const focus = useRef<object | null>(null), navigating = useRef(false);

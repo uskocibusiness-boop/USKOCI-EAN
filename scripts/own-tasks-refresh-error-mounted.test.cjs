@@ -17,7 +17,6 @@ test('paged own-task route carries a failed retained refresh to its presentation
     'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
     'src/store/uloga.ts': { useIzvor: () => source, izvorSada: () => source },
     'src/data/supabaseClient.ts': { supabaseKlijent: () => ({}) },
-    'src/data/ownTasksPagedGate.ts': { ownTasksPagedBuilt: () => true },
     'src/hooks/useOwnTasksPager.ts': { useOwnTasksPager: () => ({ scope: 'ACTIVE', items: [task], counts: null,
       loading: false, refreshing: false, error: false, refreshError: true, hasMore: false, loadingMore: false, moreError: false,
       refresh() {}, loadMore() {} }) },
