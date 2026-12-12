@@ -17,12 +17,16 @@ const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && 
 // Preserve a useful local clarification, without retaining a prefixed claim
 // of Save/publication/navigation. This is formatting admission, not an intent
 // classifier; the structured decision still freezes all proposed writes.
-export function clarificationQuestion(value) {
+export function clarificationQuestion(value, requireSeparateSentence = false) {
   if (!safeText(value, 500)) return null;
   // WI-30 (DEV probe 06.12.2026): an abbreviation ("npr.", "tj.") is not the end of a sentence; it cut a question in half
   // ("ulica ili bliža odrednica), i da li…"). Hide their dots while splitting, then put them back.
   const masked = value.trim().replace(/(^|[^\p{L}])(npr|tj|itd|ul|br|sl|odn|нпр|тј|итд|ул|бр)\./giu, '$1$2\u2024');
   const match = masked.match(/(?:^|[.!]\s+)([^.!?]+\?)$/u);
+  // If the provider marked its own reply as claiming an unperformed action,
+  // a comma within the same sentence does not separate that claim from the
+  // question. Only an independently punctuated final sentence can survive.
+  if (requireSeparateSentence && (!match || match.index === 0)) return null;
   const question = match?.[1]?.trim().replace(/\u2024/gu, '.');
   if (!question) return null;
   return question;
@@ -88,7 +92,11 @@ export function guardInterviewIntentOutput(value, decision, domain) {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
     const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
-    assistantMessage = decision.replySafe ? value.assistantMessage : localQuestion;
+    // An unperformed-action claim cannot reach the user. When Gemini also
+    // asked a standalone clarification, keep that useful question instead
+    // of restarting the conversation with a generic server prompt.
+    assistantMessage = decision.replySafe ? value.assistantMessage
+      : clarificationQuestion(value.assistantMessage, true) ?? localQuestion;
   }
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') {

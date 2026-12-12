@@ -135,7 +135,7 @@ test('validated UNCLEAR preserves the model-owned reply instead of restarting ro
   }
   const unsafeDecision=h.takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:current},claimsUnperformedAction:true},current);
   const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},unsafeDecision,'NEED');
-  assert.equal(prefixed.assistantMessage,'Koji zadatak Vam je potreban?');
+  assert.equal(prefixed.assistantMessage,'Šta želite da promenite?');
   const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},unsafeDecision,'NEED');
   assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
 });
@@ -487,7 +487,8 @@ test('MIXED keeps a local natural clarification, freezes both write paths and do
     if(domain==='NEED')assert.deepEqual(out.facts,[]);
     else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.providerCapacityChangesJson,'[]');}
     const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},unsafeDecision,domain,current);
-    assert.equal(prefixed.assistantMessage,domain==='NEED'?'Koji zadatak Vam je potreban?':'Koju uslugu želite da ponudite?');
+    assert.equal(prefixed.assistantMessage,reply);
+    assert.equal(domain==='NEED'?prefixed.facts.length:prefixed.serviceChanges.length,0);
   }
 });
 
