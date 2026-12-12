@@ -171,7 +171,6 @@ type SupabaseIzvor = Omit<
   | 'lokacijskaDozvola'
   | 'podeliTacnuLokaciju'
   | 'opoziviTacnuLokaciju'
-  | 'azurirajRadnikProfil'
   | 'javniProfil'
   | 'mojePrijaveStrana'
   | 'paznjaZaPocetnu'

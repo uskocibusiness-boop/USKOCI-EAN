@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Press } from '../Press';
-import { InlineNote } from '../privacy/InlineNote';
-import { SettingsAction, SettingsGroup, SettingsRow, SettingsText as T } from '../settings/SettingsPresentation';
+import { SettingsGroup, SettingsRow, SettingsText as T } from '../settings/SettingsPresentation';
 import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { InfoButton } from '../system/InfoButton';
@@ -28,8 +27,8 @@ export const EDIT_PHOTO = 96;
  *   not here any more: the profile has it.
  * Presentation only: the route reads, navigates and owns every guard.
  *
- * ONE NAME (owner, 8 Oct 2026): the name saved here is the name of the account AND of the work profile, if the account has one. When the second
- * write did not take, `WorkNameNotice` says so, with its one way to try that write again; it is never left silent.
+ * ONE NAME (owner, 8 Oct 2026): one confirmed save changes the name of both
+ * profile roles atomically when a work profile exists.
  */
 
 /** The longest stretch of "O meni" shown in a row; the whole text is on the work profile it opens. */
@@ -67,7 +66,6 @@ export const VISIBLE_TO_OTHERS = 'Ime, fotografija, grad, „O meni“ i ocene v
 /** The other half, behind the "ⓘ" of that sentence: what other people do not see unless the rules of the cooperation give them access. */
 export const SHARED_ONLY_BY_RULES = 'Tačna privatna lokacija i kontakt dele se samo kada pravila saradnje daju pristup.';
 /** The second write did not take: the name is on the account, and the work profile still carries what it had. */
-export const WORK_NAME_NOT_WRITTEN = 'Ime je sačuvano na nalogu, ali nije upisano u radni profil.';
 
 /** The photo, one control: the picture the way others see it, the camera mark on its edge, and under it what pressing does. */
 export function ProfilePhotoBlock({ photo, ready, onOpen }: { photo: ReactNode; ready: boolean; onOpen: () => void }) {
@@ -109,21 +107,9 @@ export function VisibilityNote() {
   </View>;
 }
 
-/**
- * The name is saved on the account and the work profile did not take it. Said where the name is, with the one thing that can be done: write the
- * name into the work profile again (the account's own save is done and is not repeated).
- */
-export function WorkNameNotice({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
-  return <View testID="work-name-notice" style={s.workName}>
-    <InlineNote tone="warn" art="info" alert>{WORK_NAME_NOT_WRITTEN}</InlineNote>
-    <SettingsAction label="Pokušajte ponovo" loading={retrying} disabled={retrying} onPress={onRetry} />
-  </View>;
-}
-
 const s = StyleSheet.create({
   visibility: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
   visibilityCopy: { flex: 1, minWidth: 0 },
-  workName: { gap: sys.space.md },
   photoBlock: { alignItems: 'center' },
   photoPress: { alignItems: 'center', gap: sys.space.md, minHeight: sys.touch.min },
   photoFrame: { width: EDIT_PHOTO, height: EDIT_PHOTO },

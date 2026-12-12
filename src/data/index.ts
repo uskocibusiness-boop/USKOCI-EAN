@@ -10,7 +10,6 @@ import { publicProfileClientService } from './publicProfileClientService';
 import { responseClientService } from './responseClientService';
 import { supabaseIzvor } from './supabaseIzvor';
 import { supabaseKonfigurisan } from './supabaseClient';
-import { workerProfileClientService } from './workerProfileClientService';
 import { Izvor } from './ports';
 import { homeAttentionClientService } from './homeAttentionClientService';
 import { homeAgreementsClientService } from './homeAgreementsClientService';
@@ -42,7 +41,6 @@ const produkcijskiIzvor: Izvor = {
   ...applicationClientService,
   ...applicationSelectionClientService,
   ...candidateClientService,
-  ...workerProfileClientService,
   ...publicProfileClientService,
   ...contactClientService,
   ...responseClientService,

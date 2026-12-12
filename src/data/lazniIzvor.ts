@@ -741,14 +741,4 @@ export const lazniIzvor: Izvor = {
     return fakePublicProfile(profileId.trim());
   },
 
-  async azurirajRadnikProfil(k) {
-    await kasnjenje();
-    // Demo must respect the same name-only product boundary as production.
-    if (!k || Object.keys(k).some(key => key !== 'ime' && key !== 'zavrsi')
-      || (k.zavrsi !== undefined && k.zavrsi !== false) || typeof k.ime !== 'string' || !k.ime.trim()) {
-      return { ok: false, kod: 'PROFILE_FIELDS_REQUIRE_REVIEW', poruka: 'Radni profil menjajte kroz razgovor JA MOGU.' };
-    }
-    stanje.profil.ime = k.ime;
-    return { ok: true, podatak: null };
-  },
 };

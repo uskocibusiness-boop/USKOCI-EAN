@@ -204,18 +204,8 @@ export interface ProfilCitanje {
   javniProfil(profileId: string): Promise<JavniProfilProjekcija | null>;
 }
 
-/** Compatibility command name: synchronizes the account's name only. */
-export type AzurirajProfilKomanda = {
-  ime: string;
-  zavrsi?: false;
-};
-
-export interface ProfilKomande {
-  azurirajRadnikProfil(k: AzurirajProfilKomanda): Promise<Ishod<null>>;
-}
-
 /** Sve na jednom mestu — jedan objekat koji ekrani dobijaju. */
-export interface Izvor extends PotrebeCitanje, PrijaveCitanje, DogovoriCitanje, Komande, ProfilCitanje, ProfilKomande {
+export interface Izvor extends PotrebeCitanje, PrijaveCitanje, DogovoriCitanje, Komande, ProfilCitanje {
   /** 'lazni' dok ne odobrimo Supabase; kasnije 'supabase'. */
   readonly poreklo: 'lazni' | 'supabase';
 }

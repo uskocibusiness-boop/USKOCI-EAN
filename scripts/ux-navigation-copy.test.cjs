@@ -146,8 +146,7 @@ test('settings retains each destination once and leaves logout to the profile',a
 
 async function personalDataRoute(workAreas,grad='',workFailure=false){
  const session={user:{id:'owner'},accountRevision:1},writes=[],routes=[];
- const source={mojRadnikProfil:async()=>{if(workFailure)throw Error('OFFLINE');return{ime:'Milan',biografija:'Dostava',grad,workAreas};},
-  azurirajRadnikProfil:async command=>{writes.push(command);throw Error('UNEXPECTED_WRITE');}};
+ const source={mojRadnikProfil:async()=>{if(workFailure)throw Error('OFFLINE');return{ime:'Milan',biografija:'Dostava',grad,workAreas};}};
  const h=createHarness({
   'expo-router':{router:{navigate:path=>routes.push(path)},useFocusEffect:fn=>React.useEffect(fn,[fn])},
   'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
@@ -225,7 +224,7 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
  const profile={id:'profile',stanje:'DRAFT',ime:'Milan',grad:'',biografija:'Dostavljam pakete i pomažem pri selidbi.',
   vestine:['Kurirske dostave','Nabavka i kupovina','Pomoć pri selidbi'],alati:[],vozila:[],licence:[],radijusKm:0,dostupanOdmah:false,
   workAreas:[WORKER_AREA_CITY],...profilePatch};
- const source={mojRadnikProfil:async()=>{profileReads++;return profile;},azurirajRadnikProfil:async command=>{writes.push(command);return{ok:false,kod:'UNEXPECTED_WRITE'};}};
+ const source={mojRadnikProfil:async()=>{profileReads++;return profile;}};
  const control={modes:modeView},router={navigate:route=>routes.push(route),canGoBack:()=>true,back:()=>{},replace:route=>routes.push(route)};
  const h=createHarness({
   'expo-router':{router,useLocalSearchParams:()=>({}),useFocusEffect:fn=>React.useEffect(fn,[fn])},

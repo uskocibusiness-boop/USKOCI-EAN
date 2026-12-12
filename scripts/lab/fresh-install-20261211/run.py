@@ -109,7 +109,7 @@ def reviewed_inputs():
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
                 'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
                 'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
-                'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql')
+                'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -596,6 +596,12 @@ class Runner:
         require(duplicate_indexes.get('status') == 'DUPLICATE_INDEX_RETIREMENT_PASS',
                 'FRESH_DUPLICATE_INDEX_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'duplicate-index-retirement.json', duplicate_indexes)
+        one_name = self.json_query('profile-one-name', source_text(SOURCE / 'profile-one-name.sql'), bootstrap=True)
+        require(one_name.get('status') == 'PROFILE_ONE_NAME_PASS'
+                and one_name.get('bodyMd5') == '3a50ca1bff4a8f7fbf491c75720ab258'
+                and one_name.get('workerSync') is True,
+                'FRESH_PROFILE_ONE_NAME_READBACK_FAILED')
+        write_json(self.proofs / 'profile-one-name.json', one_name)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -632,6 +638,7 @@ class Runner:
                    'postCaptureAgreementTaskGroupFilterOverlaySha256': review['files']['agreement-task-group-filter.sql'],
                    'postCaptureAgreementTaskGroupUuidFixOverlaySha256': review['files']['agreement-task-group-uuid-fix.sql'],
                    'postCaptureDuplicateIndexRetirementOverlaySha256': review['files']['duplicate-index-retirement.sql'],
+                   'postCaptureProfileOneNameOverlaySha256': review['files']['profile-one-name.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})
