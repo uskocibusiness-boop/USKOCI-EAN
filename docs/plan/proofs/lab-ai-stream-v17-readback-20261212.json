@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "USKOCI_LAB_AI_STREAM_EDGE_READBACK_V1",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceSha": "fd83b0b69a2f601608d229a062392c9b36715209",
+  "sourceBranch": "work/codex-integral-resume-20261212",
+  "qualification": "LAB_EDGE_READBACK",
+  "preflight": {
+    "projectStatus": "ACTIVE_HEALTHY",
+    "previousNeedVersion": 16,
+    "previousWorkerVersion": 16,
+    "previousRuntimeFilesIdenticalToLocalExcept": [
+      "supabase/functions/_shared/assistantMessageStream.ts",
+      "supabase/functions/uskoci-ai-interview/index.ts",
+      "supabase/functions/uskoci-worker-interview/index.ts"
+    ]
+  },
+  "postflight": {
+    "need": {
+      "slug": "uskoci-ai-interview",
+      "version": 17,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "internalApplicationAuthPreserved": true,
+      "runtimeFilesExact": "33/33",
+      "bundleSha256": "5846a95515f80105a1504db4f2a09fa899abb963e1768345dccfb3dbcabe73fd",
+      "anonymousPostStatus": 401
+    },
+    "worker": {
+      "slug": "uskoci-worker-interview",
+      "version": 17,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "internalApplicationAuthPreserved": true,
+      "runtimeFilesExact": "31/31",
+      "bundleSha256": "eacc374c4bbdb275ca15fc744ec037342cbaac6840774a3ce307dcb0b4395212",
+      "anonymousPostStatus": 401
+    },
+    "uploadedDeclarationFilesOmittedByPlatform": 6
+  },
+  "boundaries": {
+    "devChanged": false,
+    "paidGeminiCalled": false,
+    "authenticatedHttpConversationTested": false,
+    "physicalDeviceTested": false,
+    "ttftMeasured": false
+  }
+}
