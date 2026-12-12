@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-12",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "connection": "Supabase connector project list, link_6ad1e26804608191a73b151132c871be; named USKOCI-PROD in the dashboard but owner-designated LAB",
+  "method": "read-only execute_sql using r10-binding-readonly.sql after project-ref verification",
+  "result": {
+    "database": "postgres",
+    "groupMedia": true,
+    "retiredPhoto": false,
+    "closureBinding": null,
+    "erasureBinding": null,
+    "exportBinding": null,
+    "retentionBinding": null,
+    "retentionAiSourceReady": false,
+    "closureSourceDigest": "da475b329f540dc9821291a7de2c99a2d838fa289628b1de94810b44236cf50e",
+    "erasureProgramDigest": "71e11c6c52900b19bc48278d8c0dc3d56a7dcc39d2c7d97d5d9338e14a3ba47d",
+    "exportProjectionSha": "a7d73233e002ba90e6ac8e846b274cea54182ee9640d4cb1ddbd27ac9bbdfdcd",
+    "ownGroupMedia": 1,
+    "policySets": 0,
+    "policyRules": 0,
+    "legalDocuments": 0
+  },
+  "decision": "R10 binding installation is NO-GO. The canonical group-media relation and export catalog entry are present, but no effective legal document or executable retention policy exists; changing source digests or bypassing predicates would not qualify export, closure, or retention.",
+  "rollback": "Not applicable: no LAB mutation occurred.",
+  "readback": "The same read-only query is the current-state readback; binding fields are still null and source readiness is false.",
+  "devChanged": false,
+  "limits": [
+    "The query does not execute authenticated export, closure, or Storage deletion.",
+    "The query does not prove the current public legal version is mapped to owner-approved canonical bytes.",
+    "The live digest values are observations, not approval to repin retention source readiness."
+  ]
+}

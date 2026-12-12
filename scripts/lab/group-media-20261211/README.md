@@ -24,6 +24,8 @@ Storage namespace je privatan; client rolama zabranjen direktan pristup. Svako b
 
 Edge `uskoci-media` mora biti postavljen sa `_shared/groupMediaTransport.mjs` i ostalim importima. `EXPO_PUBLIC_GROUP_MEDIA=1` se uključuje samo u usaglašenom build-u nakon LAB/Edge prenosa i konkretne R10 kvalifikacije, nikada kao zamena za nju.
 
+12.12.2026: `r10-binding-readonly.sql` je ponovljiv preflight za već instalirani kanonski PHOTO/VOICE put. Njegov tačan LAB readback je u `r10-binding-readonly-20261212.json`: `ownGroupMedia=1`, ali četiri binding-a su NULL, `retention_ai_source_ready=false`, a pravnih dokumenata, policy setova i pravila je 0. Zato nema forward binding migracije ni rollback-a; nijedan red nije menjan. Potvrda izvora i odobrena izvršna politika prethode svakoj aktivaciji.
+
 ## Izvršene lokalne provere
 
 `local-tests.tap` beleži 19/19 testova nakon popravki: stvarne PGlite funkcije, regprocedure identiteti i activation headcount fixture (5), transport (6), controller (8). Povezani postojeći group/media/photo/binary testovi: 134/134 PASS; postojeći voice lifecycle/recovery i četiri arhivirana M4A fixture-a: 64/64 PASS uključujući tadašnjih 6 group controller testova. Posle dodatne Android metadata popravke `voice-tests.tap` beleži 30/30 prolaza parsera i stvarnog Edge handlera sa lokalnim Auth/RPC/Storage seam-ovima. TypeScript i ciljani lint prolaze bez grešaka i upozorenja. Ovo nisu hosted SQL, JWT, Storage-byte ili phone dokazi; native izvršavanje se beleži zasebno u `native-execution.json` ako ga root zaista izvrši.
