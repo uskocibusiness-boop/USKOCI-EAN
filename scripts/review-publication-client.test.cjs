@@ -41,17 +41,15 @@ function loader(overrides) {
   return load;
 }
 
-function serviceHarness(reply, v2 = false) {
+function serviceHarness(reply) {
   const session = { user: { id: ACCOUNT }, accountRevision: 1 }, calls = [];
   const load = loader({
-    'src/store/sesija.ts': { sesijaSada: () => session },
+    'src/store/sesija.ts': { sesijaSada: () => session, onAccountChange: () => () => {} },
     'src/data/supabaseClient.ts': { supabaseKlijent: () => ({ rpc: async (name, args) => {
       calls.push({ name, args }); return reply(name, args);
     } }) },
-    'src/data/reviewCommentGate.ts': { reviewCommentBuilt: () => v2 },
   });
-  const api = v2 ? load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService
-    : load('src/data/reviewsClientService.ts').reviewsClientService;
+  const api = load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
   return { api, session, calls, load };
 }
 
@@ -125,15 +123,13 @@ test('task replacement rejects a command that points back to the old source task
   assert.equal(h.calls.length, 1);
 });
 
-test('14-day refusal maps to the same known explanation in legacy and comment-enabled review writers', async () => {
-  for (const v2 of [false, true]) {
-    const h = serviceHarness(async () => ({ data: null, error: { code: 'P0001', message: 'REVIEW_WINDOW_CLOSED' } }), v2);
-    const result = await h.api.submit(command());
-    assert.equal(result.ok, false); assert.equal(result.kod, 'REVIEW_WINDOW_CLOSED');
-    assert.equal(result.poruka, 'Istekao je rok od 14 dana za ocenjivanje ove saradnje.');
-    assert.equal(h.calls.length, 1);
-    assert.equal(h.calls[0].name, v2 ? 'rpc_submit_agreement_review_v2' : 'rpc_submit_agreement_review');
-  }
+test('14-day refusal maps to the known explanation in the canonical review writer', async () => {
+  const h = serviceHarness(async () => ({ data: null, error: { code: 'P0001', message: 'REVIEW_WINDOW_CLOSED' } }));
+  const result = await h.api.submit(command());
+  assert.equal(result.ok, false); assert.equal(result.kod, 'REVIEW_WINDOW_CLOSED');
+  assert.equal(result.poruka, 'Istekao je rok od 14 dana za ocenjivanje ove saradnje.');
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].name, 'rpc_submit_agreement_review_v2');
 });
 
 test('own saved review stays readable while an expired empty context remains unavailable without invented publication fields', () => {
@@ -149,36 +145,42 @@ test('own saved review stays readable while an expired empty context remains una
   assert.equal(h.calls.length, 0);
 });
 
-test('exact same-key review replay preserves the authoritative own receipt in both writers', async () => {
-  for (const v2 of [false, true]) {
-    const h = serviceHarness(async () => ({ data: receipt({ idempotentReplay: true, ...(v2 ? { comment: null } : {}) }), error: null }), v2);
-    const result = await h.api.submit(command());
-    assert.equal(result.ok, true, result.kod);
-    assert.equal(result.podatak.idempotentReplay, true);
-    assert.equal(result.podatak.clientRequestId, REQUEST);
-    assert.equal(result.podatak.reviewerAccountId, ACCOUNT);
-    assert.equal(h.calls.length, 1);
-    assert.equal(h.calls[0].args.p_client_request_id, REQUEST);
-  }
+test('completed Agreement rating enrichment reads the canonical D12 context', async () => {
+  const h = serviceHarness(async () => ({ data: context({ commentPolicy: { supported: true, maxLength: 500, version: 'REVIEW_COMMENT_V1' } }), error: null }));
+  const rows = [{ id: AGREEMENT, stanje: 'COMPLETED' }];
+  const result = await h.load('src/data/agreementRatingsRead.ts').withAgreementRatings(rows, { accountId: ACCOUNT, accountRevision: 1 });
+  assert.equal(result[0].stanjeProvereOcene, 'DUE');
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].name, 'rpc_get_my_agreement_review_v2');
+  assert.deepEqual(h.calls[0].args, { p_agreement_id: AGREEMENT });
+});
+
+test('exact same-key review replay preserves the authoritative own receipt', async () => {
+  const h = serviceHarness(async () => ({ data: receipt({ idempotentReplay: true, comment: null }), error: null }));
+  const result = await h.api.submit(command());
+  assert.equal(result.ok, true, result.kod);
+  assert.equal(result.podatak.idempotentReplay, true);
+  assert.equal(result.podatak.clientRequestId, REQUEST);
+  assert.equal(result.podatak.reviewerAccountId, ACCOUNT);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].args.p_client_request_id, REQUEST);
 });
 
 test('mismatched review identity, value or authority never becomes saved success', async () => {
   for (const patch of [{ clientRequestId: id(8) }, { targetAccountId: id(9) }, { reviewerAccountId: TARGET },
     { authoritative: false }, { rating: 4 }, { tags: ['ON_TIME'] }]) {
-    const h = serviceHarness(async () => ({ data: receipt(patch), error: null }));
+    const h = serviceHarness(async () => ({ data: receipt({ comment: null, ...patch }), error: null }));
     const result = await h.api.submit(command());
     assert.equal(result.ok, false); assert.equal(result.kod, 'REVIEW_INVALID_RECEIPT');
     assert.equal(h.calls.length, 1);
   }
 });
 
-test('a lost review answer stays unknown and does not replay or fall back to another writer', async () => {
-  for (const v2 of [false, true]) {
-    const h = serviceHarness(async () => { throw new Error('Synthetic transport loss'); }, v2);
-    const result = await h.api.submit(command());
-    assert.equal(result.ok, false); assert.equal(result.kod, 'REVIEW_OUTCOME_UNKNOWN');
-    await Promise.resolve(); assert.equal(h.calls.length, 1);
-  }
+test('a lost review answer stays unknown and does not replay to another writer', async () => {
+  const h = serviceHarness(async () => { throw new Error('Synthetic transport loss'); });
+  const result = await h.api.submit(command());
+  assert.equal(result.ok, false); assert.equal(result.kod, 'REVIEW_OUTCOME_UNKNOWN');
+  await Promise.resolve(); assert.equal(h.calls.length, 1);
 });
 
 test('a late review receipt cannot cross a changed account generation', async () => {
@@ -187,7 +189,7 @@ test('a late review receipt cannot cross a changed account generation', async ()
   const pending = h.api.submit(command());
   await new Promise(resolve => setImmediate(resolve));
   h.session.accountRevision += 1;
-  finish({ data: receipt(), error: null });
+  finish({ data: receipt({ comment: null }), error: null });
   const result = await pending;
   assert.equal(result.ok, false); assert.equal(result.kod, 'AUTH_ACCOUNT_CHANGED');
   assert.equal(h.calls.length, 1);

@@ -202,7 +202,7 @@ test('retained figures expose distinct navigation and retry controls without nes
 });
 
 test('public profile presents an accessible skeleton then retained public facts with a retry, without reintroducing loading', async () => {
-  const h = createHarness({ 'src/data/reviewCommentGate.ts': { reviewCommentBuilt: () => false } });
+  const h = createHarness({ 'src/ui/reviews/ReviewCommentsSection.tsx': { ReviewCommentsSection: () => null } });
   h.stubs['src/ui/product/ProductSheet.tsx'] = { ProductSheet: props => React.createElement('ProductSheet', props, props.children()) };
   h.stubs['src/ui/system/Avatar.tsx'] = { Avatar: h.host('Avatar'), FaceEdge: h.host('FaceEdge') };
   h.stubs['src/ui/system/FactRow.tsx'] = { FactRow: h.host('FactRow') };

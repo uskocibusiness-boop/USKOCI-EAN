@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { React, createHarness, mount, nodes, unmount } = require('./ux-component-harness.cjs');
 
 function sheet() {
-  const h = createHarness({ 'src/data/reviewCommentGate.ts': { reviewCommentBuilt: () => false } });
+  const h = createHarness({ 'src/ui/reviews/ReviewCommentsSection.tsx': { ReviewCommentsSection: () => null } });
   h.stubs['src/ui/product/ProductSheet.tsx'] = { ProductSheet: ({ children }) => React.createElement('Sheet', null, children()) };
   // Inert drawing parts: this test reads what the sheet chooses to show, not how each part draws.
   h.stubs['src/ui/Text.tsx'] = { T: h.host('T') };

@@ -5,10 +5,10 @@ const ROOT=path.resolve(__dirname,'..');
 const id=n=>`abcdefab-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const accountId=id(1),agreementId=id(2),groupId=id(3),other=id(4),assetId=id(5),requestId=id(6);
 const stamp='2026-12-08T12:00:00Z';
-function harness(reviewComments=false){
+function harness(){
  const session={user:{id:accountId},accountRevision:1},calls=[],cache=new Map();let result;
  const transport=async(name,args)=>{calls.push({name,args});return typeof result==='function'?result(name,args):result;};
- const stubs={'src/data/reviewCommentGate.ts':{reviewCommentBuilt:()=>reviewComments},'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:transport,functions:{invoke:transport}})},
+ const stubs={'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:transport,functions:{invoke:transport}})},
   'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_PROVIDER_CALL');}},
   'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');},resumeAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');}}};
  function load(input){
@@ -439,35 +439,36 @@ test('application decline receipt and RPC are bound to the dispatched immutable 
 const reviewMissing=()=>({data:null,error:{code:'PGRST202',message:'missing function'}});
 const reviewCommand=()=>({agreementId,targetAccountId:other,rating:5,tags:['AS_AGREED'],clientRequestId:requestId});
 const reviewReceipt=()=>({...reviewCommand(),reviewId:id(70),reviewerAccountId:accountId,createdAt:stamp,idempotentReplay:false,authoritative:true});
-test('D12 fallback preserves the original rating command and owner when the v2 function is absent',async()=>{
- const h=harness(true),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
+test('D12 missing function never dispatches a second review writer',async()=>{
+ const h=harness(),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
  const command=reviewCommand(),scope={...h.scope};let finish;
- h.set((name,args)=>name.endsWith('_v2')?new Promise(resolve=>{finish=resolve;}):response(reviewReceipt()));
+ h.set(()=>new Promise(resolve=>{finish=resolve;}));
  const pending=svc.submit(command,scope);
  command.agreementId=id(71);command.targetAccountId=id(72);command.clientRequestId=id(73);command.rating=1;command.tags.push('ON_TIME');
  scope.accountId=other;scope.accountRevision=2;
  finish(reviewMissing());const result=await pending;
- assert.equal(result.ok,true,result.kod);assert.equal(h.calls.length,2);
- assert.deepEqual(h.calls[1],{name:'rpc_submit_agreement_review',args:{p_agreement_id:agreementId,p_target_account_id:other,p_rating:5,p_tags:['AS_AGREED'],p_client_request_id:requestId}});
+ assert.equal(result.kod,'REVIEW_OUTCOME_UNKNOWN');assert.equal(h.calls.length,1);
+ assert.deepEqual(h.calls[0],{name:'rpc_submit_agreement_review_v2',args:{p_agreement_id:agreementId,p_target_account_id:other,p_rating:5,p_tags:['AS_AGREED'],p_client_request_id:requestId}});
 });
 test('D12 missing-function responses never restart a command or read under a replacement account',async()=>{
  for(const operation of ['submit','context','list'])for(const sameAccount of [false,true]){
-  const h=harness(true),mod=h.load('src/data/reviewCommentsClientService.ts'),svc=mod.reviewCommentsClientService;let finish;
+  const h=harness(),mod=h.load('src/data/reviewCommentsClientService.ts'),svc=mod.reviewCommentsClientService;let finish;
   h.set(()=>new Promise(resolve=>{finish=resolve;}));
   const pending=operation==='submit'?svc.submit(reviewCommand()):operation==='context'?svc.context(agreementId):svc.list(id(74));
   h.session.accountRevision++;if(!sameAccount)h.session.user.id=other;
   finish(reviewMissing());const result=await pending;
-  assert.equal(result.kod,'AUTH_ACCOUNT_CHANGED',operation);assert.equal(h.calls.length,1);assert.equal(mod.reviewCommentCapability(),'unknown');
+  assert.equal(result.kod,'AUTH_ACCOUNT_CHANGED',operation);assert.equal(h.calls.length,1);
  }
 });
 test('D12 absence cannot silently drop a comment or replay an ambiguous response',async()=>{
- const h=harness(true),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
- h.set(reviewMissing());assert.equal((await svc.submit({...reviewCommand(),comment:'Одлично!'})).kod,'REVIEW_COMMENT_UNAVAILABLE');assert.equal(h.calls.length,1);
- const ambiguous=harness(true),client=ambiguous.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
+ const h=harness(),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
+ h.set(reviewMissing());assert.equal((await svc.submit({...reviewCommand(),comment:'Одлично!'})).kod,'REVIEW_OUTCOME_UNKNOWN');assert.equal(h.calls.length,1);
+ assert.equal(h.calls[0].args.p_comment,'Одлично!');
+ const ambiguous=harness(),client=ambiguous.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
  ambiguous.set({data:null,error:{code:'57014',message:'timeout'}});assert.equal((await client.submit(reviewCommand())).kod,'REVIEW_OUTCOME_UNKNOWN');assert.equal(ambiguous.calls.length,1);
 });
 test('D12 public comment pagination snapshots the cursor and rejects duplicate logical review ids',async()=>{
- const h=harness(true),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
+ const h=harness(),svc=h.load('src/data/reviewCommentsClientService.ts').reviewCommentsClientService;
  const profileId=id(74),after={createdAt:stamp,reviewId:id(75)};let finish;
  h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=svc.list(profileId,{after});
  after.reviewId=id(76);after.createdAt='2026-12-09T12:00:00Z';

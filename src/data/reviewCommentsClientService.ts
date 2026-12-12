@@ -1,22 +1,18 @@
 import type { Ishod } from './ports';
-import { reviewCommentBuilt } from './reviewCommentGate';
 import { REVIEW_COMMENT_MAX_CODE_POINTS, REVIEW_COMMENT_MESSAGES, REVIEW_COMMENT_PAGE_MAX, REVIEW_COMMENT_PAGE_SIZE, prepareReviewComment } from './reviewCommentText';
-import { decodeReviewContext, reviewInternals, reviewsClientService, type ReviewCommand, type ReviewContext, type ReviewReceipt } from './reviewsClientService';
+import { decodeReviewContext, reviewInternals, type ReviewCommand, type ReviewContext, type ReviewReceipt } from './reviewsClientService';
 import { failure, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 
 /**
- * The client of the optional written comment with a review (D12). The server contract is
- * `supabase/candidates/d12_review_comment.sql` (APPLIED to canonical DEV on 2026-10-02):
+ * The client of the written comment with a review (D12). The canonical server contract is
  *
  *   rpc_get_my_agreement_review_v2(p_agreement_id)
  *   rpc_submit_agreement_review_v2(p_agreement_id, p_target_account_id, p_rating jsonb, p_tags jsonb, p_client_request_id, p_comment jsonb default null)
  *   rpc_list_review_comments_v1(p_profile_id, p_limit default 20, p_after jsonb default null)  -- keyset {createdAt, reviewId}
  *
- * This is the one door the review screen and the profile use. Without the build flag (`reviewCommentGate`) it hands every call to the
- * legacy review service unchanged and sends nothing new, so a build without the flag behaves exactly as before. With the flag it
- * asks the backend whether it has the package: a missing v2 function (PostgREST `PGRST202`) means "no comments", the legacy pair is
- * used for the rest of the session, and the verdict is cached so nothing loops. Any other error is the ordinary error path.
+ * This is the one door the review screen and the profile use. A missing D12 function is a contract error; a write is never
+ * retried through the old writer because the first attempt may already have committed.
  *
  * It keeps the legacy command discipline: one immutable command per attempt, the SAME client request id on a retry, no automatic
  * write replay, every answer fenced to the account that asked. A review is immutable: the comment is sent once, with the stars, and
@@ -26,11 +22,6 @@ import { supabaseKlijent } from './supabaseClient';
  * else: no log, no analytics, no breadcrumb, no storage, no cache. An error carries its code only; the text of a backend error
  * (which may quote a fragment of the body) is never read. `review-comment-service.test.ts` spies every output channel on every failure.
  */
-type Capability = 'unknown' | 'supported' | 'unsupported';
-let capability: Capability = 'unknown';
-/** What this session knows about the backend: `unknown` until the first v2 answer, then `supported` or `unsupported` for good. */
-export const reviewCommentCapability = (): Capability => capability;
-
 /** Where the page sizes are written down is `reviewCommentText` (the screens read them from there, without loading this service). */
 export { REVIEW_COMMENT_PAGE_MAX, REVIEW_COMMENT_PAGE_SIZE };
 
@@ -64,8 +55,6 @@ const errorCode = (response: unknown): string | null => {
   const code = record(record(response)?.error)?.code;
   return typeof code === 'string' ? code : null;
 };
-/** PostgREST answers PGRST202 when the function is not in its schema cache: the backend has no D12 package. */
-const functionMissing = (response: unknown) => errorCode(response) === 'PGRST202';
 /** A comment as the server stores it: text of 1 to 500 code points (the table's own CHECK). Anything else is not a comment. */
 const storedComment = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && Array.from(value).length <= REVIEW_COMMENT_MAX_CODE_POINTS;
@@ -141,38 +130,23 @@ const pageLimit = (value: unknown): number => typeof value === 'number' && Numbe
 /** The one door for the review screen and the profile; see the header of this file. */
 export const reviewCommentsClientService = {
   /**
-   * The own review context. Flag off, or a backend known to lack D12: the legacy context, untouched. Otherwise the v2 context:
-   * the legacy context plus `commentPolicy` (the field is drawn only when it is there) and the own comment inside `review`.
+   * The own review context: the existing receipt plus `commentPolicy` and the own comment inside `review`.
    */
   context(agreementId: string, explicit?: ReceiptAccount): Promise<Ishod<ReviewContext>> {
-    if (!reviewCommentBuilt() || capability === 'unsupported') return reviewsClientService.context(agreementId, explicit);
     const account = reviewInternals.scope(explicit);
     if (!account) return refuse('AUTH_REQUIRED', reviewInternals.errors);
     if (!uuid(agreementId)) return refuse('REVIEW_NOT_ALLOWED', reviewInternals.errors);
-    let missing = false;
     return readOwnedResult({ account, errors: reviewInternals.errors, fallback: 'REVIEW_READ_UNAVAILABLE', invalid: 'REVIEW_INVALID_RECEIPT',
-      request: async () => {
-        const response = await supabaseKlijent().rpc('rpc_get_my_agreement_review_v2', { p_agreement_id: agreementId });
-        if (functionMissing(response)) missing = true;
-        return response;
-      },
-      decode: raw => decodeContextV2(raw, account.accountId, agreementId) }).then(result => {
-      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
-      if (missing) { capability = 'unsupported'; return reviewsClientService.context(agreementId, account); }
-      if (result.ok) capability = 'supported';
-      return result;
-    });
+      request: () => supabaseKlijent().rpc('rpc_get_my_agreement_review_v2', { p_agreement_id: agreementId }),
+      decode: raw => decodeContextV2(raw, account.accountId, agreementId) });
   },
 
   /**
-   * One review, sent once. Flag off: the legacy command, and a typed comment is REFUSED (never dropped silently). Flag on: v2, with
-   * `p_comment` only when the person wrote one (trimmed, NFC), and the echoed comment compared with what was sent.
+   * One review, sent once through D12. `p_comment` is included only when the person wrote one (trimmed, NFC); the echoed
+   * comment is compared with what was sent.
    */
   submit(input: ReviewCommand, explicit?: ReceiptAccount): Promise<Ishod<ReviewReceipt>> {
     const prepared = prepareReviewComment(input?.comment);
-    if (!reviewCommentBuilt()) {
-      return prepared.kind === 'none' ? reviewsClientService.submit(input, explicit) : refuse('REVIEW_COMMENT_UNAVAILABLE');
-    }
     const account = reviewInternals.scope(explicit);
     if (!account) return refuse('AUTH_REQUIRED');
     if (!input || !uuid(input.agreementId) || !uuid(input.targetAccountId) || sameId(input.targetAccountId, account.accountId)
@@ -183,40 +157,28 @@ export const reviewCommentsClientService = {
     const text = prepared.kind === 'text' ? prepared.text : null;
     const withoutComment: ReviewCommand = { agreementId: input.agreementId, targetAccountId: input.targetAccountId,
       rating: input.rating, tags: safeTags, clientRequestId: input.clientRequestId };
-    if (capability === 'unsupported') return text === null ? reviewsClientService.submit(withoutComment, account) : refuse('REVIEW_COMMENT_UNAVAILABLE');
     const args = { p_agreement_id: withoutComment.agreementId, p_target_account_id: withoutComment.targetAccountId, p_rating: withoutComment.rating,
       p_tags: withoutComment.tags, p_client_request_id: withoutComment.clientRequestId, ...(text !== null ? { p_comment: text } : null) };
-    let missing = false;
     return readOwnedResult({ account, errors: submitErrors(), write: true, fallback: 'REVIEW_OUTCOME_UNKNOWN', invalid: 'REVIEW_INVALID_RECEIPT',
       request: async () => {
         const response = await supabaseKlijent().rpc('rpc_submit_agreement_review_v2', args);
         const code = errorCode(response);
-        if (code === 'PGRST202') { missing = true; return response; }
         // A NUL or a lone surrogate in the comment is refused by PostgreSQL before the function runs: nothing was stored, and its
         // message may quote the body, so it is replaced by a name and never read.
         if (text !== null && (code === '22P05' || code === '22P02')) return { error: { message: 'REVIEW_COMMENT_INVALID' } };
         return response;
       },
-      decode: raw => decodeReceiptV2(raw, account.accountId, args) }).then(result => {
-      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
-      if (missing) {
-        capability = 'unsupported';
-        return text === null ? reviewsClientService.submit(withoutComment, account) : refuse('REVIEW_COMMENT_UNAVAILABLE');
-      }
-      if (!result.ok) return result;
-      capability = 'supported';
-      return result.podatak.comment === text ? result : failure('REVIEW_COMMENT_MISMATCH', REVIEW_COMMENT_MESSAGES.REVIEW_COMMENT_MISMATCH);
-    });
+      decode: raw => decodeReceiptV2(raw, account.accountId, args) }).then(result =>
+      result.ok && result.podatak.comment !== text
+        ? failure('REVIEW_COMMENT_MISMATCH', REVIEW_COMMENT_MESSAGES.REVIEW_COMMENT_MISMATCH) : result);
   },
 
   /**
    * One page of the comments ABOUT a person, keyed by their profile (the reader is gated like the public profile). `podatak: null`
-   * is "nothing here" (a blocked pair, a closed account, another world, or a backend without D12), not an error and not an empty
+   * is "nothing here" (a blocked pair, a closed account or another world), not an error and not an empty
    * list. The cursor of `nextAfter` goes back as `after` exactly as it came.
    */
   list(profileId: string, page?: { after?: ReviewCommentCursor | null; limit?: number }, explicit?: ReceiptAccount): Promise<Ishod<ReviewCommentPage | null>> {
-    if (!reviewCommentBuilt()) return refuse('REVIEW_COMMENTS_UNAVAILABLE', LIST_ERRORS);
-    if (capability === 'unsupported') return Promise.resolve({ ok: true, podatak: null });
     const account = reviewInternals.scope(explicit);
     if (!account) return refuse('AUTH_REQUIRED', LIST_ERRORS);
     const cursor = page?.after;
@@ -225,20 +187,12 @@ export const reviewCommentsClientService = {
       return refuse('REVIEW_COMMENTS_UNAVAILABLE', LIST_ERRORS);
     }
     const limit = pageLimit(page?.limit);
-    let missing = false;
     return readOwnedResult<{ page: ReviewCommentPage | null }>({ account, errors: LIST_ERRORS, fallback: 'REVIEW_COMMENTS_READ_UNAVAILABLE',
       invalid: 'REVIEW_COMMENTS_INVALID_RECEIPT',
-      request: async () => {
-        const response = await supabaseKlijent().rpc('rpc_list_review_comments_v1',
-          { p_profile_id: profileId, p_limit: limit, ...(after !== null ? { p_after: after } : null) });
-        if (functionMissing(response)) missing = true;
-        return response;
-      },
+      request: () => supabaseKlijent().rpc('rpc_list_review_comments_v1',
+        { p_profile_id: profileId, p_limit: limit, ...(after !== null ? { p_after: after } : null) }),
       decode: raw => raw === null ? { page: null } : decodePage(raw, profileId, limit) }).then((result): Ishod<ReviewCommentPage | null> => {
-      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
-      if (missing) { capability = 'unsupported'; return { ok: true, podatak: null }; }
       if (!result.ok) return result;
-      capability = 'supported';
       return { ok: true, podatak: result.podatak.page };
     });
   },

@@ -108,7 +108,7 @@ export function shortPlaceLabel(label: string, localities: readonly (string | nu
 export type OwnerPlaceSource =
   /** The confirmed point's own address (or, for a provider point without one, the conversation's place): what the person confirmed. */
   | 'POINT'
-  /** A hand-placed pin with no address: the pin is the place, and no other text is put in its mouth. */
+  /** A hand-placed pin with no address: only its confirmed public locality, if known. */
   | 'MAP'
   /** No confirmed point for this slot yet: the task's own words (label, city, area), the only text there is. */
   | 'GEOGRAPHY';
@@ -140,7 +140,7 @@ const present = (value: string | undefined): value is string => typeof value ===
  * nothing rewrites it when a point is confirmed somewhere else. The confirmed point's own address is what the person actually
  * confirmed. For the owner's own reading the point wins, in the short form the conversation already uses ("Pavla Ivića 6, Novi
  * Sad", `shortPlaceLabel`), and the geography's words are used only for a slot that has no confirmed point at all. A hand-placed
- * pin without an address says "Tačka na mapi" and nothing else: its slot's geography text is exactly what such a pin outdates.
+ * pin without an address may show the confirmed public city/area, but never an old free-text landmark as an address.
  *
  * THIS IS FOR THE OWNER ONLY. It reads a private address; a public surface (a task card, the detail a stranger reads, discovery)
  * takes its words from the public topology and the approximate area and never calls this (`place-line-privacy.test.ts` holds that).
@@ -150,7 +150,18 @@ export function ownerPlace(slot: LocationSlot, input: OwnerPlaceInput): OwnerPla
   const point = input.points?.find(item => item.slot === slot);
   if (point) {
     const own = confirmedPointText(point, input);
-    if (!own) return { slot, source: 'MAP', main: 'tačka na mapi', locality: null, text: 'Tačka na mapi', spoken: 'tačka na mapi' };
+    if (!own) {
+      // The saved geography is bound to this confirmed pin. A reverse result can update
+      // its city/area even when it cannot name a street; show that useful locality without
+      // presenting the old free-text label as the pin's address.
+      const area = place?.area?.trim(), city = place?.city?.trim();
+      if (!area && !city) return { slot, source: 'MAP', main: 'tačka na mapi', locality: null,
+        text: 'Tačka na mapi', spoken: 'tačka na mapi' };
+      const locality = area && city && normalizedPlaceText(area) !== normalizedPlaceText(city) ? city : null;
+      const name = area || city!;
+      const text = locality ? `${name}, ${locality}` : name;
+      return { slot, source: 'MAP', main: name, locality, text, spoken: text };
+    }
     const short = shortPlaceLabel(own, [place?.city]);
     return { slot, source: 'POINT', main: short.main, locality: short.locality,
       text: short.locality ? `${short.main}, ${short.locality}` : short.main, spoken: toSerbianLatin(own) };

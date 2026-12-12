@@ -62,6 +62,20 @@ test('the final review map asks about the same public place before accepting its
 // WI-16/FA-072 (owner, 09.12.2026, Dopuna 3 tačka 9): the provider's structured locality of a moved pin replaces the
 // public place of that slot in the same confirmed save; never parsed from the address; without it the person is asked.
 const {geographyWithPinPlace}=createHarness().load('src/ui/location/publicPlaceCheck.ts');
+const {ownerPlace,confirmedPlaceEntries}=createHarness().load('src/ui/location/placeText.ts');
+test('a confirmed manual pin without a street still shows its new public locality in the conversation',()=>{
+ const moved=geographyWithPinPlace({mode:'STATIONARY',start:{city:'Novi Sad',area:'Grbavica',label:'kod stare pijace'}},
+   'start',{city:'Novi Sad',area:'Novo naselje'});
+ const point=P('start',45260000,19810000);
+ const displayed=ownerPlace('start',{geography:moved,exactAddress:null,points:[point]});
+ assert.equal(displayed.text,'Novo naselje, Novi Sad');
+ assert.equal(displayed.source,'MAP','no unverified street is claimed');
+ assert.equal(confirmedPlaceEntries([point],{geography:moved,exactAddress:null})[0].spoken,
+   'Potvrđeno mesto: Novo naselje, Novi Sad');
+ assert.doesNotMatch(displayed.text,/Grbavica|pijace/);
+ assert.equal(ownerPlace('start',{geography:{mode:'STATIONARY',start:{label:'kod stare pijace'}},
+   exactAddress:null,points:[point]}).text,'Tačka na mapi','a landmark alone is not certified by the pin');
+});
 test('Grbavica -> pin on Novo naselje: the slot public place becomes the provider locality, no street or number',()=>{
  const next=geographyWithPinPlace({mode:'STATIONARY',start:{area:'Grbavica',city:'Novi Sad',label:'kod pijace na Grbavici'}},'start',{city:'Novi Sad',area:'Novo naselje'});
  assert.deepEqual(next,{mode:'STATIONARY',start:{city:'Novi Sad',area:'Novo naselje'}},'the old label with the old place is not kept');

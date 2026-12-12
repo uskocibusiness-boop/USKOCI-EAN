@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { reviewCommentBuilt } from '../../../data/reviewCommentGate';
 import { accountReputationLabel, reviewsClientService, type AccountReputation } from '../../../data/reviewsClientService';
 import { useFocusedResource } from '../../../hooks/useFocusedResource';
 import { useSesija } from '../../../store/sesija';
@@ -10,12 +9,12 @@ import type { ReceivedReviewPhoto } from '../../../ui/reviews/ReceivedReviewsLis
 import { ReceivedReviewsSection } from '../../../ui/reviews/ReceivedReviewsSection';
 import { useGivenRatings } from '../../../ui/reviews/useGivenRatings';
 
-/** A reviewer's photo under "Komentari" (D12, only in a build with the flag): the same profile photo as everywhere, at the size asked for. */
+/** A reviewer's photo under "Komentari": the same profile photo as everywhere, at the size asked for. */
 const commentPhoto: ReceivedReviewPhoto = (profileId, size, fallback) => <ProfilePhoto profileId={profileId} size={size} fallback={fallback} />;
 
 /**
  * Ocene (T4a, 2026-10-07): where the rating line of the profile leads. "Primljene" is what the account's own reputation read and, in
- * a build with the written comments, the reviews the person received, page by page (PROFILE-TRUST, R30: `rpc_list_received_reviews_v1`, and
+ * the reviews the person received, page by page (PROFILE-TRUST, R30: `rpc_list_received_reviews_v1`, and
  * which of them are listed is the server's answer); "Date" is the ratings the person left, read from their finished
  * Dogovori only when the tab is opened. `?tab=date` opens it on "Date". The screen reads and navigates; what is drawn is
  * `RatingsPresentation`.
@@ -51,14 +50,13 @@ function OwnedRatings({ accountId }: { accountId: string | null }) {
     if (!result.ok) throw new Error('REPUTATION_NOT_AVAILABLE');
     return result.podatak;
   }, [accountId]));
-  // The received reviews are the signed-in account's own (the function answers only for the caller); only a build with the comments reads them.
-  const commentsBuilt = reviewCommentBuilt();
+  // The received reviews are the signed-in account's own; the function answers only for the caller.
 
   const choose = (next: RatingsTab) => { setTab(next); if (next === 'given') setGivenOpened(true); };
   return <RatingsScreen tab={tab} onTab={choose} givenOpened={givenOpened}
     onBack={() => go(() => router.canGoBack() ? router.back() : router.replace('/profil'))}
     received={<ReceivedRatings view={receivedView(reputation, () => { void reputation.refresh(); })}
-      comments={commentsBuilt ? <ReceivedReviewsSection photo={commentPhoto} refreshRevision={reviewRevision} /> : null} />}
+      comments={<ReceivedReviewsSection photo={commentPhoto} refreshRevision={reviewRevision} />} />}
     given={<GivenTab open={agreementId => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: agreementId } }))} />} />;
 }
 

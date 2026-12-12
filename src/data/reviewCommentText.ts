@@ -87,7 +87,7 @@ export function prepareReviewComment(value: unknown): PreparedReviewComment {
 }
 
 /**
- * What a person reads for every outcome of a comment, in the "ti" voice without grammatical gender: what happened, and what to
+ * What a person reads for every outcome of a comment, in the formal "Vi" voice without grammatical gender: what happened, and what to
  * do. No technical code is ever shown, no word "server", and the contact-detail refusal says only that contact details are not
  * shown publicly (never which rule caught the text).
  */
@@ -96,7 +96,6 @@ export const REVIEW_COMMENT_MESSAGES = {
   REVIEW_COMMENT_TOO_LONG: `Komentar može imati najviše ${REVIEW_COMMENT_MAX_CODE_POINTS} znakova. Skratite ga pa pošaljite ponovo.`,
   REVIEW_COMMENT_CONTACT_NOT_PUBLIC: 'Kontakt podaci se ne prikazuju javno. Uklonite ih iz komentara pa pošaljite ponovo.',
   REVIEW_COMMENT_MISMATCH: 'Komentar nije sačuvan onako kako je napisan. Proverite sačuvanu ocenu.',
-  REVIEW_COMMENT_UNAVAILABLE: 'Komentari još nisu dostupni. Pošaljite ocenu bez komentara.',
   REQUEST_ID_REUSED: 'Ovaj zahtev je već iskorišćen za drugu ocenu ili komentar. Proverite sačuvanu ocenu.',
   REVIEW_ALREADY_SUBMITTED: 'Ovaj Dogovor je već ocenjen, a ocena se ne menja. Proverite sačuvanu ocenu.',
   REVIEW_NOT_COMPLETED: 'Ocena je dostupna tek kad se Dogovor završi. Vratite se kasnije.',

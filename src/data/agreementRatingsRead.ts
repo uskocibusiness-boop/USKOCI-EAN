@@ -36,7 +36,7 @@ export async function withAgreementRatings(rows: DogovorProjekcija[], owner: Rec
     while (current() && next < finished.length) {
       const row = finished[next++];
       try {
-        const request = supabaseKlijent().rpc('rpc_get_my_agreement_review', { p_agreement_id: row.id });
+        const request = supabaseKlijent().rpc('rpc_get_my_agreement_review_v2', { p_agreement_id: row.id });
         // Real PostgREST reads support abortSignal. The PromiseLike fallback accommodates
         // offline/test adapters; stop/current still fence their late answers and queue.
         const response = await (typeof request.abortSignal === 'function' ? request.abortSignal(abort.signal) : request);

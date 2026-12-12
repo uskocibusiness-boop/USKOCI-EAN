@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { JavniProfilPoverenje, JavniProfilProjekcija } from '../../contracts/projections';
 import type { PublicWorkTrust } from '../../data/workTrustClientService';
-import { reviewCommentBuilt } from '../../data/reviewCommentGate';
 import { inicijali } from '../../lib/inicijali';
 import { plural } from './plural';
 import { FigureCell, FigureRow, NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
@@ -83,8 +82,8 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
   const initials = profile ? inicijali(profile.ime) : null;
   // Present only when the person wrote something; shown exactly as written.
   const about = profile?.biografija && profile.biografija.trim() ? profile.biografija : null;
-  // The public sheet is also used by the offline Design Lab. Load the data-reading child only for an admitted profile in a D12 build.
-  const CommentsSection = profile && reviewCommentBuilt()
+  // The public sheet is also used by the offline Design Lab. Load the data-reading child only for an admitted profile.
+  const CommentsSection = profile
     ? (require('../reviews/ReviewCommentsSection') as typeof import('../reviews/ReviewCommentsSection')).ReviewCommentsSection
     : null;
   return <ProductSheet title={name ?? 'Javni profil'} closeLabel="Zatvorite javni profil" backdropHint="Zatvara javni profil." onClose={onClose}>

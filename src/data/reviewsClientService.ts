@@ -9,12 +9,11 @@ export const REVIEW_TAGS = ['AS_AGREED', 'CAREFUL', 'CLEAR_COMMUNICATION', 'ON_T
 export type ReviewTag = typeof REVIEW_TAGS[number];
 export type ReviewCommand = { agreementId: string; targetAccountId: string; rating: number;
   tags: readonly ReviewTag[]; clientRequestId: string;
-  /** D12 (build flag EXPO_PUBLIC_D12_REVIEW_COMMENT): the optional written comment, already prepared by `reviewCommentText`.
-   *  THIS service never reads, sends or echoes it: only `reviewCommentsClientService` does, and it refuses to drop one silently. */
+  /** Optional D12 comment, prepared by `reviewCommentText`; only `reviewCommentsClientService` sends it. */
   comment?: string | null };
 export type ReviewReceipt = ReviewCommand & { reviewId: string; reviewerAccountId: string;
   createdAt: string; idempotentReplay: boolean; authoritative: true };
-/** What the v2 context says about comments (D12); only `reviewCommentsClientService` ever fills it, so a legacy read has none. */
+/** What the canonical D12 context says about comments. */
 export type ReviewCommentPolicy = { supported: true; maxLength: 500; version: 'REVIEW_COMMENT_V1' };
 export type ReviewContext = { accountId: string; agreementId: string; targetAccountId: string;
   eligible: boolean; review: ReviewReceipt | null; authoritative: true;
@@ -54,7 +53,7 @@ function receipt(raw: unknown, account: string, agreement: string, target: strin
     rating: r.rating, tags: safeTags, clientRequestId: r.clientRequestId, createdAt: r.createdAt,
     idempotentReplay: r.idempotentReplay, authoritative: true };
 }
-function bad<T>(code: string): Promise<Ishod<T>> { return Promise.resolve(failure(code, errors[code])); }
+function bad(code: string) { return Promise.resolve(failure(code, errors[code])); }
 /** The collection and the review screen admit the same account-bound server receipt. */
 export function decodeReviewContext(raw: unknown, accountId: string, agreementId: string): ReviewContext | null {
   const r = record(raw), catalog = record(r?.tagCatalog);
@@ -70,31 +69,8 @@ export function decodeReviewContext(raw: unknown, accountId: string, agreementId
 export function accountReputationLabel(value: AccountReputation): string {
   return value.reviewCount === 0 ? 'Još nema ocena' : `${value.averageRating?.toLocaleString('sr-Latn-RS', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} · ${plural(value.reviewCount, 'ocena', 'ocene', 'ocena')}`;
 }
-/** One own-review receipt and one account aggregate. No optimistic review,
- * inferred reciprocal state, raw table access, or automatic mutation replay. */
+/** One account aggregate. Own review reads and writes use the D12 service. */
 export const reviewsClientService = {
-  context(agreementId: string, explicit?: ReceiptAccount): Promise<Ishod<ReviewContext>> {
-    const account = scope(explicit); if (!account) return bad('AUTH_REQUIRED');
-    if (!uuid(agreementId)) return bad('REVIEW_NOT_ALLOWED');
-    return readOwnedResult({ account, errors, fallback: 'REVIEW_READ_UNAVAILABLE', invalid: 'REVIEW_INVALID_RECEIPT',
-      request: () => supabaseKlijent().rpc('rpc_get_my_agreement_review', { p_agreement_id: agreementId }),
-      decode: raw => decodeReviewContext(raw, account.accountId, agreementId) });
-  },
-  submit(input: ReviewCommand, explicit?: ReceiptAccount): Promise<Ishod<ReviewReceipt>> {
-    const account = scope(explicit); if (!account) return bad('AUTH_REQUIRED');
-    if (!input || !uuid(input.agreementId) || !uuid(input.targetAccountId) || sameId(input.targetAccountId, account.accountId) ||
-        !uuid(input.clientRequestId) || !rating(input.rating)) return bad('REVIEW_INPUT_INVALID');
-    const safeTags = tags(input.tags); if (safeTags === null) return bad('REVIEW_TAGS_INVALID');
-    const args = { p_agreement_id: input.agreementId, p_target_account_id: input.targetAccountId, p_rating: input.rating,
-      p_tags: safeTags, p_client_request_id: input.clientRequestId };
-    return readOwnedResult({ account, errors, write: true, fallback: 'REVIEW_OUTCOME_UNKNOWN', invalid: 'REVIEW_INVALID_RECEIPT',
-      request: () => supabaseKlijent().rpc('rpc_submit_agreement_review', args), decode: raw => {
-        const r = receipt(raw, account.accountId, args.p_agreement_id, args.p_target_account_id);
-        if (!r || !sameId(r.clientRequestId, args.p_client_request_id) || r.rating !== args.p_rating ||
-            JSON.stringify(r.tags) !== JSON.stringify(args.p_tags)) return null;
-        return r;
-      } });
-  },
   reputation(accountId: string, explicit?: ReceiptAccount): Promise<Ishod<AccountReputation>> {
     const account = scope(explicit); if (!account) return bad('AUTH_REQUIRED');
     if (!uuid(accountId)) return bad('REPUTATION_NOT_AVAILABLE');
@@ -112,8 +88,5 @@ export const reviewsClientService = {
       } });
   },
 };
-/**
- * The pieces the D12 comment client (`reviewCommentsClientService`) shares with this service, so the comment path validates
- * and decodes exactly as the legacy path does and there is one copy of each rule. Nothing here changes what this service does.
- */
+/** Shared D12 receipt validation and aggregate error vocabulary. */
 export const reviewInternals = { errors, isRating: rating, normalizeTags: tags, scope, decodeReceipt: receipt } as const;

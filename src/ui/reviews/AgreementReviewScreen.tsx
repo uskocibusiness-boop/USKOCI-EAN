@@ -18,8 +18,7 @@ export { AgreementReviewPresentation, type ReviewPerson, type ReviewView } from 
  * command is released, the text and the stars stay on screen, and the person edits the comment and sends it as a new attempt.
  * Everything else that can go wrong keeps the unknown-outcome rule of this screen (the choice is frozen until the person checks).
  */
-const COMMENT_REFUSALS: ReadonlySet<string> = new Set(['REVIEW_COMMENT_INVALID', 'REVIEW_COMMENT_TOO_LONG', 'REVIEW_COMMENT_CONTACT_NOT_PUBLIC',
-  'REVIEW_COMMENT_UNAVAILABLE']);
+const COMMENT_REFUSALS: ReadonlySet<string> = new Set(['REVIEW_COMMENT_INVALID', 'REVIEW_COMMENT_TOO_LONG', 'REVIEW_COMMENT_CONTACT_NOT_PUBLIC']);
 
 export function backFromReview() { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }
 /** The rating opened from a Dogovor: Back returns there, and with no history (a cold link) it opens that Dogovor, as it says. */
@@ -51,8 +50,7 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
   /** What the person is to me, in the Dogovor's own words; the route hands it in so this screen loads no media code. */
   roleOf?: (person: UcesnikProjekcija) => string;
 }) {
-  // The one door to the review reads and writes. Without the D12 build flag, or against a backend without the package, it hands
-  // every call to the legacy review service unchanged, and this screen is exactly the screen it was before comments existed.
+  // The one door to D12 review reads and writes.
   const read = useCallback(() => reviewCommentsClientService.context(agreementId, { accountId, accountRevision }),
     [agreementId, accountId, accountRevision]);
   const workspace = useOwnedEditor(read);
@@ -92,7 +90,7 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
     return () => { current = false; };
   }, [foreground, resumeRequired, workspaceBusy, refreshWorkspace]);
   const context = workspace.data, receipt = context?.review;
-  // Only a v2 context carries a comment policy, so a build without the flag (or a backend without D12) can never have a field.
+  // The server context carries the comment policy.
   const commentPolicy = context?.commentPolicy ?? null, commentOn = commentPolicy !== null;
   const prepared = commentOn ? prepareReviewComment(commentText) : null;
   const refusedNow = refusal !== null && refusal.text === commentText ? refusal.message : null;

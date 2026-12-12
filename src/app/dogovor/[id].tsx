@@ -33,7 +33,7 @@ import { AgreementThreadPresentation } from '../../ui/v2/AgreementThreadPresenta
 import { useGroupContext } from '../../ui/groups/useGroupContext';
 import { ConversationChannels, privateConversationChoices } from '../../ui/groups/ConversationChannels';
 import { agreementProblemService, knownProblemRefusal, type AgreementProblemSnapshot } from '../../data/agreementClientService';
-import { reviewsClientService } from '../../data/reviewsClientService';
+import { reviewCommentsClientService } from '../../data/reviewCommentsClientService';
 import { completionDenial } from '../../data/agreementCompletion';
 import { calendarInstant } from '../../lib/calendarTime';
 import { agreementProblemDraftScope, clearAgreementProblemDraft, readAgreementProblemDraft, rememberAgreementProblemDraft } from '../../ui/agreements/agreementProblemDraft';
@@ -74,7 +74,7 @@ async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccoun
     if (data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)) {
       // It runs after the workspace read, before the Dogovor first shows; a failed read changes nothing (the rating
       // stays on offer), so it gets 5 s rather than the 15 s a command gets.
-      const review = await bounded(() => reviewsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null);
+      const review = await bounded(() => reviewCommentsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null);
       if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
       ownRating = !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
     }
