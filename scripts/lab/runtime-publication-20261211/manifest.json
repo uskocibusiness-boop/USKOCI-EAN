@@ -31,7 +31,7 @@
     "scripts/sql/canonical_publish_v2_binding_20261211.rollback.sql": "c5cc18b8d55f1ed440fb44487584ba0302fb89b57b1020b627de4705e7db4727",
     "scripts/lab/runtime-reference-20261211/captured-reference.json": "8777071ac94c541ca49ceec68b72b98b9d7ddaae17589b26180d0352b2748f3d",
     "scripts/lab/runtime-20261211/manifest.json": "9ad2fc806427387a074f4714be13a0af37ef755a6bd8c8c2a7d45e4a36309985",
-    "scripts/lab/runtime-publication-20261211/behavioral-probe.sql": "85404674f7c9bac556d936e09a797e7f20ff999056d9100a0d9fc22e1a5ad789"
+    "scripts/lab/runtime-publication-20261211/behavioral-probe.sql": "533eef3eccbb06f03a65d7b85155e64035939c5114809054ff5bd3db6987a5a0"
   },
   "generator_sha256": "0902171a1c94bdfc85f340324a78b9525b92a8617d828096cbdcbfe6142bd4e8",
   "core_prerequisites": [
@@ -86,8 +86,8 @@
       "bytes": 16679
     },
     "native-rollback-probe.sql": {
-      "sha256": "77ad3272e125f3afc84e5f1525dd2e042fa5563c879a704a07d29accff3ae0ab",
-      "bytes": 70096
+      "sha256": "25964b814abe0f71e81cc029dacd14b17f31ab1d3e5496b3056c22e19bfd4106",
+      "bytes": 70126
     }
   },
   "proof_scope": "Native real prepare/accept/draft/evaluator-record/publish/dispatch/replay; controlled model and decision fixtures; no provider/network call.",

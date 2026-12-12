@@ -8,7 +8,7 @@
 SELECT set_config('request.jwt.claims','{}',true);
 INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
  VALUES('00000000-0000-4000-8000-00000000c601','synthetic-publication@lab.uskoci.invalid',now(),
-   '{"full_name":"Sintetička provera objave"}'::jsonb);
+   '{"full_name":"Sintetička provera objave","adult_self_attested_v1":true}'::jsonb);
 INSERT INTO public.ai_conversations(id,account_id,purpose,status,fact_schema_version)
  VALUES
  ('00000000-0000-4000-8000-00000000c611','00000000-0000-4000-8000-00000000c601','NEED_INTAKE','OPEN','NEED_FACT_V2'),
