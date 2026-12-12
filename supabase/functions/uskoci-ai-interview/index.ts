@@ -2125,7 +2125,10 @@ Deno.serve(async (req: Request) => {
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
-        else if (aiTurn.intentAllowsChanges) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
+        else if (aiTurn.intentAllowsChanges) aiTurn = { ...aiTurn,
+          // Only the confirmed completion below exposes this text. A failed
+          // optional prose repair must not discard independently valid facts.
+          assistantMessage: 'Zadatak nije objavljen. Nacrt možete pregledati i potvrditi za objavu.' };
       }
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {

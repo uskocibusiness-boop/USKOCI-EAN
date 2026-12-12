@@ -644,10 +644,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
               p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
           if (informed) completionOutput={...completionOutput,assistantMessage:informed};
-          else if (intentAllowsChanges) {
-            if (draftChangesAllowed) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
-            completionOutput={...completionOutput,assistantMessage:'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.'};
-          }
+          else if (intentAllowsChanges) completionOutput={...completionOutput,assistantMessage:draftChangesAllowed
+            ? 'Radni profil nije aktiviran. Predložene izmene možete pregledati pre potvrde čuvanja.'
+            : 'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.'};
         }
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
           &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){

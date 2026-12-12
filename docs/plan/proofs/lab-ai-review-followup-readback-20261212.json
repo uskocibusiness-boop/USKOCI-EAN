@@ -1,0 +1,16 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "source_commit": "97969cb6707b2772325bcf0002578af24c0b48da",
+  "function": "uskoci-ai-interview",
+  "active_version": 22,
+  "active_ezbr_sha256": "21099508a169c38ddc2d22cf2ef0a46c3cd48ccb9fb5c8bb988277e0b7c3b165",
+  "downloaded_runtime_files": 34,
+  "byte_equal_source_files": 34,
+  "different_files": 0,
+  "anonymous_post_status": 401,
+  "worker_interview_unchanged_version": 19,
+  "qualification": "LAB_EDGE_READBACK",
+  "not_qualified": ["LIVE_GEMINI", "DEVICE", "APK"],
+  "dev_changed": false
+}

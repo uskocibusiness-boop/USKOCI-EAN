@@ -201,7 +201,6 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;
   const serviceMutation = ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE'].includes(kind);
-  const servicePlanAllowed = serviceMutation || kind === 'QUESTION';
   const rejected = () => {
     // The preceding biography admission accepts only the user's separate,
     // explicit SET/CLEAR choice. A rejected service edit cannot revoke that
@@ -228,9 +227,9 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     if (serviceMutation) return rejected();
     return { output, valid: true };
   }
-  // A safe question may accompany an explicit structured service edit. The
-  // edit plan, not wording in the question, identifies the requested change.
-  if (!servicePlanAllowed) return rejected();
+  // The typed edit plan owns each service operation. The primary conversation
+  // intent can be CONTINUE or CORRECTION for the same valid edit (or a question
+  // can accompany it); it must not classify each action a second time.
 
   const next = [...base], touched = new Set();
   // The model names a service; the server may mutate only an exact owned
@@ -240,9 +239,7 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     if (!(exact(change, ['action', 'service', 'replacement']) || exact(change, ['action', 'service', 'replacement', 'evidence']))
         || !['ADD', 'REMOVE', 'REPLACE'].includes(change.action) || !skillLabel(change.service)
         || Object.hasOwn(change, 'evidence') && !safeText(change.evidence, 500)
-        || touched.has(change.service)
-        || kind === 'WORKER_ADD_SERVICE' && change.action !== 'ADD'
-        || kind === 'WORKER_REMOVE_SERVICE' && change.action !== 'REMOVE') return rejected();
+        || touched.has(change.service)) return rejected();
     touched.add(change.service);
     if (change.action === 'ADD') {
       if (change.replacement !== '') return rejected();

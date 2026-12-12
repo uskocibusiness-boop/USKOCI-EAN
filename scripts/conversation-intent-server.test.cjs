@@ -221,10 +221,10 @@ test('vehicle absence or ownership with no service plan adds nothing',async()=>{
   }
 });
 
-test('missing owned labels, duplicate or mismatched operations cannot mutate services or biography',async()=>{
+test('missing owned labels and malformed operations cannot mutate services or biography',async()=>{
   const current='Više ne radim selidbe.';
   const cases=[undefined,[change('REMOVE','Selidbe',current)], // no exact owned target
-    [change('REMOVE','Nepostojeći prevoz','Stari citat')], [change('ADD','Popravka slavina',current)],
+    [change('REMOVE','Nepostojeći prevoz','Stari citat')],
     [change('REMOVE','Prevoz',current),change('REMOVE','Prevoz',current)],
     [change('REMOVE','Prevoz',current,'Nova usluga')],
     [{...change('REMOVE','Prevoz',current),categoryId:'untrusted'}]];
@@ -489,7 +489,7 @@ test('generic bio edits retain ordinary vehicle facts without classifying them a
   }
 });
 
-test('generic CONTINUE and CORRECTION cannot authorize worker service ADD/REMOVE/REPLACE',async()=>{
+test('typed Worker service edits survive CONTINUE and CORRECTION intent labels',async()=>{
   const cases=[
     {action:'ADD',service:'Košenje trave',current:'Dodaj košenje trave.',base:['Prevoz']},
     {action:'REMOVE',service:'Selidbe',current:'Više ne radim selidbe.',base:['Prevoz','Selidbe']},
@@ -499,11 +499,32 @@ test('generic CONTINUE and CORRECTION cannot authorize worker service ADD/REMOVE
   for(const kind of ['CONTINUE','CORRECTION']) for(const item of cases) {
     const out=await mutation({kind,current:item.current,base:item.base,
       changes:[change(item.action,item.service,item.current,item.replacement??'')]});
-    assert.equal(out.valid,false,kind+' cannot authorize '+item.action);
-    assert.equal(out.output.safety,'CLARIFY');
-    assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
-    assert.equal(Object.hasOwn(out.output.patch,'bio'),false);
+    assert.equal(out.valid,true,kind+' admits '+item.action);
+    assert.equal(out.output.safety,'ALLOW');
+    assert.equal(Object.hasOwn(out.output.patch,'skills'),true);
   }
+});
+
+test('one typed service plan may add and remove services under one primary intent',async()=>{
+  const current='Više ne radim selidbe, ali nudim lekturu.';
+  for(const kind of ['WORKER_ADD_SERVICE','WORKER_REMOVE_SERVICE','CORRECTION','CONTINUE']) {
+    const out=await mutation({kind,current,base:['Selidbe','Prevoz'],patch:{displayName:'Ana'},changes:[
+      change('REMOVE','Selidbe',current),change('ADD','Lektura',current),
+    ]});
+    assert.equal(out.valid,true,kind);
+    assert.deepEqual(out.output.patch,{displayName:'Ana',skills:['Prevoz','Lektura']});
+  }
+  const missing=await mutation({kind:'CORRECTION',current,base:['Selidbe','Prevoz'],changes:[
+    change('REMOVE','Nepostojeća usluga',current),change('ADD','Lektura',current),
+  ],patch:{displayName:'Ana'}});
+  assert.equal(missing.valid,false,'an unknown owned target still rejects the entire service plan');
+  assert.deepEqual(missing.output.patch,{displayName:'Ana'});
+  const h=await helper;
+  const opposite=h.takeConversationIntent({conversationIntent:{kind:'NEED_REQUEST'},claimsUnperformedAction:false},current);
+  const guarded=h.guardInterviewIntentOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{},serviceChanges:[
+    change('REMOVE','Selidbe',current),change('ADD','Lektura',current),
+  ]},opposite,'WORKER');
+  assert.deepEqual(guarded.serviceChanges,[],'a different interview domain still freezes writes');
 });
 
 test('QUESTION without an explicit safe-reply signal preserves prose but freezes proposals',async()=>{
