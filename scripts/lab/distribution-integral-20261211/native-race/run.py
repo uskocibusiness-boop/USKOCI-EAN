@@ -124,10 +124,10 @@ DO $verify$ DECLARE p private.dispatch_publications_v1; original jsonb; current_
  SELECT * INTO p FROM private.dispatch_publications_v1 WHERE need_id={NEED};
  IF NOT FOUND THEN RAISE EXCEPTION 'M02_RACE_PUBLICATION_MISSING'; END IF;
  SELECT jsonb_object_agg(value->>'worker_account_id',(value->>'active')::boolean) INTO original
- FROM private.dispatch_match_fact_rows_v1(5,p.publication_snapshot,p.publisher_xid,p.fact_barrier,
+ FROM private.dispatch_match_fact_rows_v1(5::smallint,p.publication_snapshot,p.publisher_xid,p.fact_barrier,
   ARRAY[{WORKER_1},{WORKER_2}],NULL) value;
  SELECT jsonb_object_agg(value->>'worker_account_id',(value->>'active')::boolean) INTO current_rows
- FROM private.dispatch_match_current_rows_v1(5,ARRAY[{WORKER_1},{WORKER_2}],NULL) value;
+ FROM private.dispatch_match_current_rows_v1(5::smallint,ARRAY[{WORKER_1},{WORKER_2}],NULL) value;
  SELECT count(*) INTO late_count FROM private.dispatch_match_facts_v1 f WHERE f.source_kind=5
   AND f.owner_account_id IN({WORKER_1},{WORKER_2}) AND f.revision<p.fact_barrier
   AND NOT pg_visible_in_snapshot(f.writer_xid,p.publication_snapshot);
