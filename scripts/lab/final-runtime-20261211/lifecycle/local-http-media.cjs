@@ -504,13 +504,34 @@ async function run() {
     for (const [name, agreementId] of [['photo', context.privateAgreementId], ['voice', context.secondAgreementId]]) {
       await rpc(name, 'rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: 'Lokalna provera zatvaranja probnog naloga.', p_expected_terms_version: 1 });
     }
+    // The positive WI-23 scenario deliberately publishes a need and submits an
+    // application. Close that synthetic business state through the same owner
+    // command as the app before testing account closure; closure must still
+    // refuse an open task or application.
+    const wi23BeforeClosure = execute(`SELECT jsonb_build_object(
+      'status',(SELECT status FROM public.needs WHERE id=${sql(direct.needId)}),
+      'revision',(SELECT revision FROM public.needs WHERE id=${sql(direct.needId)}),
+      'responseStatus',(SELECT status FROM public.marketplace_responses WHERE id=${sql(direct.applicationId)}));`).at(-1);
+    demand(wi23BeforeClosure.status === 'PUBLISHED' && Number.isInteger(wi23BeforeClosure.revision)
+      && wi23BeforeClosure.responseStatus === 'SUBMITTED', 'LOCAL_WI23_PRE_CLOSURE_STATE_CHANGED');
+    const wi23Cancelled = await rpc('requester', 'rpc_cancel_need', {
+      p_need_id: direct.needId, p_need_revision: wi23BeforeClosure.revision,
+      p_reason: 'Završetak izolovane provere direktnog dodavanja usluge.' });
+    const wi23AfterClosure = execute(`SELECT jsonb_build_object(
+      'status',(SELECT status FROM public.needs WHERE id=${sql(direct.needId)}),
+      'responseStatus',(SELECT status FROM public.marketplace_responses WHERE id=${sql(direct.applicationId)}));`).at(-1);
+    demand(wi23Cancelled.authoritative === true && wi23Cancelled.status === 'CANCELLED'
+      && wi23Cancelled.affectedResponses === 1 && wi23AfterClosure.status === 'CANCELLED'
+      && wi23AfterClosure.responseStatus === 'EXPIRED', 'LOCAL_WI23_OWNER_CANCELLATION_FAILED');
+    record('wi23OwnerCancellationExpiresApplicationBeforeAccountClosure', { ownerCommand: true, affectedResponses: 1 });
     const beforeCleanup = execute("SELECT jsonb_build_object('objects',(SELECT count(*) FROM storage.objects),'activeUsers',(SELECT count(*) FROM auth.users WHERE deleted_at IS NULL));").at(-1);
     demand(beforeCleanup.objects === 4 && beforeCleanup.activeUsers === ACTORS.length, 'LOCAL_HTTP_FIXTURE_OBJECT_COUNT_MISMATCH');
     record('realStorageObjectsBeforeCleanup', beforeCleanup);
     for (const name of ['photo', 'voice', 'outsider', 'retention', 'requester']) {
       await rpc(name, 'rpc_prepare_account_closure', { p_expected_user_id: actors[name].id, p_expected_revision: 0, p_client_request_id: crypto.randomUUID() });
       const reviewed = await rpc(name, 'rpc_review_account_closure_execution', { p_expected_user_id: actors[name].id });
-      demand(reviewed.ready === true, 'LOCAL_CLOSURE_REVIEW_NOT_READY');
+      demand(reviewed.ready === true, 'LOCAL_CLOSURE_REVIEW_NOT_READY_' + name.toUpperCase()
+        + '_' + (Array.isArray(reviewed.blockers) ? reviewed.blockers.join('_') : 'NO_BLOCKER_LIST'));
       const command = { p_expected_user_id: actors[name].id, p_request_id: reviewed.requestId, p_expected_revision: reviewed.revision,
         p_client_request_id: crypto.randomUUID(), p_policy_sha256: reviewed.policySha256 };
       const started = await rpc(name, 'rpc_start_account_closure_execution', command);
