@@ -6,9 +6,9 @@ const {GroupMediaController}=load('src/ui/groups/GroupMediaController.ts',{'../.
 const {createAudioArbiter}=load('src/features/voiceMessages/ports.ts');
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,A=id(1),G=id(2),AS=id(3);const deferred=()=>{let resolve;return{promise:new Promise(r=>resolve=r),resolve};};
 function fixture(){
- let current=true,writable=true,key=10,rows=[],sent=0,starts=0,cancels=0,removed=0,permission=null,saveWait=null,uploadWait=null,unknownSend=false,stopWait=null,stopFailure=false,cancelFailures=0;const calls=[];const file=new Uint8Array([1,2,3]);
+ let current=true,writable=true,key=10,rows=[],sent=0,starts=0,cancels=0,removed=0,permission=null,saveWait=null,uploadWait=null,unknownSend=false,stopWait=null,stopFailure=false,cancelFailures=0,listFailed=false;const calls=[];const file=new Uint8Array([1,2,3]);
  const receipt=ref=>({accountId:A,...ref,assetId:AS,state:'READY',attachedMessageId:null,media:{assetId:AS,kind:ref.kind,byteSize:3,...(ref.kind==='PHOTO'?{contentType:'image/jpeg',width:20,height:20}:{contentType:'audio/mp4',durationMs:2000})},authoritative:true});
- const service={list:async()=>({ok:true,podatak:[]}),read:async ref=>{calls.push(['READ',ref]);return{ok:true,podatak:{...receipt(ref),state:'ABSENT',assetId:null,media:null,kind:null}};},
+ const service={list:async()=>listFailed?{ok:false,poruka:'Provera priloga nije uspela.'}:{ok:true,podatak:[]},read:async ref=>{calls.push(['READ',ref]);return{ok:true,podatak:{...receipt(ref),state:'ABSENT',assetId:null,media:null,kind:null}};},
   upload:async(ref)=>{calls.push(['UPLOAD',ref]);if(uploadWait)await uploadWait.promise;return{ok:true,podatak:receipt(ref)};},
   send:async(ref)=>{calls.push(['SEND',ref]);return unknownSend?{ok:false,kod:'UNKNOWN',poruka:'Proverite isto slanje.'}:{ok:true,podatak:{messageId:id(90),mediaAssetId:AS}};},
   cancel:async ref=>{calls.push(['CANCEL',ref]);return{ok:true,podatak:{...receipt(ref),state:'CANCELLED',media:null}};}};
@@ -16,8 +16,15 @@ function fixture(){
  const model=new GroupMediaController({account:{accountId:A,accountRevision:1},groupId:G,current:()=>current,writable:()=>writable,newId:()=>id(key++),sent:()=>{sent++;},service,journal,arbiter:(service.arbiter=createAudioArbiter()),
   recorder:{requestPermission:async()=>permission?permission.promise:'granted',start:async()=>{starts++;},stop:async()=>{if(stopWait)await stopWait.promise;if(stopFailure)throw Error('NATIVE_STOP_FAILED');return{uri:'cache/safe.m4a',durationMs:2000};},cancel:async()=>{cancels++;if(cancelFailures-->0)throw Error('NATIVE_CANCEL_FAILED');},onInterrupted:()=>()=>{},onLevel:()=>()=>{}},
   files:{read:async()=>file.buffer,remove:async()=>{removed++;}}});
- return{model,service,calls,file,receipt,get rows(){return rows;},get sent(){return sent;},get starts(){return starts;},get removed(){return removed;},setCurrent:v=>{current=v;},setWritable:v=>{writable=v;},permission:v=>{permission=v;},waitSave:v=>{saveWait=v;},waitUpload:v=>{uploadWait=v;},unknown:v=>{unknownSend=v;},waitStop:v=>{stopWait=v;},failStop:v=>{stopFailure=v;},failCancel:v=>{cancelFailures=v;}};
+ return{model,service,calls,file,receipt,get rows(){return rows;},get sent(){return sent;},get starts(){return starts;},get removed(){return removed;},setCurrent:v=>{current=v;},setWritable:v=>{writable=v;},listFailure:v=>{listFailed=v;},permission:v=>{permission=v;},waitSave:v=>{saveWait=v;},waitUpload:v=>{uploadWait=v;},unknown:v=>{unknownSend=v;},waitStop:v=>{stopWait=v;},failStop:v=>{stopFailure=v;},failCancel:v=>{cancelFailures=v;}};
 }
+test('group upload stays closed after an unverified recovery list and reopens on explicit successful retry',async()=>{const f=fixture();try{
+ f.listFailure(true);await f.model.refresh();assert.equal(f.model.snapshot().loaded,false);assert.equal(f.model.snapshot().error,'Provera priloga nije uspela.');
+ await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');assert.equal(f.calls.length,0);
+ f.listFailure(false);await f.model.refresh();assert.equal(f.model.snapshot().loaded,true);assert.equal(f.model.snapshot().error,null);
+ await f.model.upload('PHOTO',new Uint8Array([2]).buffer,'image/jpeg');assert.equal(f.calls.filter(x=>x[0]==='UPLOAD').length,1);
+ f.listFailure(true);await f.model.refresh();assert.equal(f.model.snapshot().loaded,false,'a later failed refresh also closes new uploads');
+}finally{await f.model.dispose();}});
 test('group media capture precedes upload, exact same key retries unknown send and never consumes text',async()=>{const f=fixture();try{
  await f.model.refresh();const data=new Uint8Array([8,9]);await f.model.upload('PHOTO',data.buffer,'image/jpeg');assert.equal(f.rows.length,1);assert.equal(f.calls[0][0],'UPLOAD');assert.ok(data.every(x=>x===0));
  const item=f.model.snapshot().items[0];f.unknown(true);await f.model.send(item);assert.equal(f.rows.length,1);assert.equal(f.sent,0);f.unknown(false);await f.model.send(item);

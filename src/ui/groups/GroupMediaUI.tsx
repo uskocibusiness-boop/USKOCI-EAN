@@ -97,6 +97,7 @@ export function useGroupMedia(input:Input){
   {(state.phase==='requesting'||state.phase==='recording')?<View style={s.row}><T variant="note">{state.phase==='requesting'?'Pripremamo mikrofon…':`Snimanje · ${voiceTime(state.elapsedMs)}`}</T><V2Action label="Odustanite" compact kind="quiet" onPress={()=>run(r=>r.controller.cancelRecording())}/></View>:null}
   {picking||['uploading','sending','recovering'].includes(state.phase)?<View style={s.row}><ActivityIndicator color={sys.color.ink}/><T variant="note">{picking?'Pripremamo fotografiju…':state.phase==='sending'?'Čekamo potvrdu poruke…':'Proveravamo prilog…'}</T></View>:null}
   {state.error||error?<T variant="note" tone="danger" accessibilityLiveRegion="polite">{state.error??error}</T>:null}
+  {!state.loaded&&state.error?<V2Action label="Proverite priloge ponovo" compact kind="quiet" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.refresh())}/>:null}
   {input.writable?<View style={s.row}>
    <Press accessibilityRole="button" accessibilityLabel="Dodajte fotografiju grupi" accessibilityState={{disabled:!canAdd}} disabled={!canAdd} onPress={()=>setSheet(true)} style={s.tool}><Glyph name="image" size={24}/></Press>
    {(Platform.OS==='android'||Platform.OS==='ios')?<AgreementVoiceMic voice={{screenReader,review:screenReader||review,

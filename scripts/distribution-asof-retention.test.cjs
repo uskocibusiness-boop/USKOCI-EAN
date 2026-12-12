@@ -84,3 +84,22 @@ test('erasure refuses pending audience and hold, then removes owner and peer cop
   assert.equal((await db.query('SELECT count(*)::int n FROM private.dispatch_match_facts_v1 WHERE peer_account_id=$1',[B])).rows[0].n,0);
  }finally{await db.close();}
 });
+
+test('requester erasure removes its publication and linked membership, and can be repeated',async()=>{
+ const db=await setup();
+ try{
+  const generation=id(100);
+  await db.query('INSERT INTO private.closure_executions_v5 VALUES($1,$2,$3)',[B,generation,'EXECUTING']);
+  await db.query(`INSERT INTO private.dispatch_publications_v1
+   (need_id,requester_account_id,captured_revision,published_at,captured_at,audience_completed_at)
+   VALUES($1,$2,1,now(),now(),now())`,[NEED,B]);
+  await db.query(`INSERT INTO private.dispatch_publication_members_v1
+   (need_id,worker_account_id,worker_profile_id,captured_revision) VALUES($1,$2,$3,1)`,[NEED,A,PROFILE]);
+  const first=(await db.query('SELECT private.dispatch_personal_erasure_v1($1,$2) value',[B,generation])).rows[0].value;
+  assert.equal(first.publications,1);
+  assert.equal((await db.query('SELECT count(*)::int n FROM private.dispatch_publication_members_v1')).rows[0].n,0);
+  assert.equal((await db.query('SELECT count(*)::int n FROM private.dispatch_publications_v1')).rows[0].n,0);
+  const repeated=(await db.query('SELECT private.dispatch_personal_erasure_v1($1,$2) value',[B,generation])).rows[0].value;
+  assert.deepEqual(repeated,{facts:0,publications:0,memberships:0});
+ }finally{await db.close();}
+});

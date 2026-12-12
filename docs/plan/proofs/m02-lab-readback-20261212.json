@@ -1,0 +1,49 @@
+{
+  "checked_at_utc": "2026-12-12T10:02:34Z",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "project_status": "ACTIVE_HEALTHY",
+  "database_version": "PostgreSQL 17.11",
+  "scope": "read-only hosted LAB M02 source-to-runtime boundary",
+  "source_checkpoint": "scripts/lab/distribution-integral-20261211/asof-checkpoint.json",
+  "source_status": "SOURCE_ONLY_NOT_DEPLOYABLE",
+  "pinned_source_sha256_parity": "7/7 current SQL files match asof-checkpoint.json",
+  "lab": {
+    "auth_users": 0,
+    "storage_objects": 0,
+    "needs": 0,
+    "worker_profiles": 0,
+    "dispatch_schedule_rows": 0,
+    "dispatch_rounds": 0,
+    "opportunity_deliveries": 0,
+    "active_cron": [
+      "uskoci_marketplace_tick",
+      "uskoci_dispatch_drain",
+      "uskoci_cron_log_cleanup"
+    ],
+    "m02_relations": {
+      "private.dispatch_match_facts_v1": false,
+      "private.dispatch_publications_v1": false,
+      "private.dispatch_publication_members_v1": false
+    },
+    "active_dispatch_function_md5": {
+      "private.dispatch_cheap_candidate_admitted(uuid,uuid)": "d641ca3c1ad2748c2377371f303e4aa6",
+      "private.enqueue_on_need_change()": "55e67bd7bb86b6767fd7207a39c41347",
+      "private.enqueue_dispatch(uuid,timestamptz)": "53bba3e9fcfee73220957a5ef1cea131",
+      "private.dispatch_candidates_v2(uuid,integer)": "898936bf63b2beb3b09ed9f556ed1c91",
+      "private.dispatch_next_wave(uuid)": "9715b573594a15f7c6af40fd56111ea9"
+    }
+  },
+  "finding": "The active cheap candidate predicate checks immutable first-activation clock and the worker's current matching state, but has no original-publication membership guard. A profile that becomes relevant after a task's publication can therefore enter a later queued dispatch, subject to the other active predicates. The M02 as-of audience source is not installed on LAB.",
+  "qualification": "Read-only catalog/function readback, not an executed retroactive-delivery scenario. No hosted synthetic rows, SQL deployment, Edge deployment, provider calls or external effects occurred.",
+  "focused_local_test": {
+    "command": "node --test scripts/distribution-asof-retention.test.cjs",
+    "result": "4/4 PASS",
+    "new_case": "Requester erasure removes a completed publication and its worker membership; repeating the same generation yields zero further deletions.",
+    "limit": "PGlite fixture only; not a full R10 closure, native MVCC or hosted LAB proof."
+  },
+  "not_ready_for_hosted_install": [
+    "Compose the seven pinned M02 SQL sources with asof-retention.sql and active R10 closure_redaction_relations_v5, closure_redaction_scope_v5, closure_redaction_patch_v5, closure_erasure_refresh_steps_v5, closure_erasure_program_digest_v5, data_export_dataset_catalog, data_export_snapshot and their binding/digests",
+    "Qualify actual concurrent publication/profile change and publication/GC on native PostgreSQL/PostGIS",
+    "Prove signed Publish through full queue/outcome and original audience parity before a controlled LAB forward"
+  ]
+}
