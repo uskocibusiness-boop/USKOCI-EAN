@@ -134,6 +134,16 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('group-inbox-media'"),
                         run.index("self.json_query('sql019-manual-application'"))
 
+    def test_home_owned_tasks_overlay_is_the_lab_package(self):
+        overlay = (HERE / 'source/home-owned-tasks.sql').read_bytes()
+        forward = (HERE.parent / 'home-owned-tasks-20261212/forward.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['home-owned-tasks.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('sql019-manual-application'"),
+                        run.index("self.json_query('home-owned-tasks'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

@@ -187,7 +187,7 @@ export const needClientService: NeedReadService = {
     return data.map(row => mapNeed(row));
   },
 
-  /** Home-only bounded summary; its RPC is called only after the matching DEV build gate is enabled. */
+  /** Home-only bounded summary from the owner-scoped LAB RPC. */
   async mojePotrebeZaPocetnu(options) {
     const session = sesijaSada(), account = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
     const result = await readOwnedResult({ account, signal: options?.signal,

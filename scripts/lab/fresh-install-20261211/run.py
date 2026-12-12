@@ -107,7 +107,7 @@ def reviewed_inputs():
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
-                'sql019-manual-application.sql')
+                'sql019-manual-application.sql', 'home-owned-tasks.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -557,6 +557,11 @@ class Runner:
         require(manual.get('status') == 'SQL019_FORWARD_PASS' and manual.get('routines') == 5,
                 'FRESH_SQL019_MANUAL_APPLICATION_READBACK_FAILED')
         write_json(self.proofs / 'sql019-manual-application.json', manual)
+        home_tasks = self.json_query('home-owned-tasks', source_text(SOURCE / 'home-owned-tasks.sql'), bootstrap=True)
+        require(home_tasks.get('status') == 'HOME_OWNED_TASKS_FORWARD_PASS'
+                and home_tasks.get('bodyMd5') == '7e697409d8d111de9d59a1eb8a2a5ddb',
+                'FRESH_HOME_OWNED_TASKS_READBACK_FAILED')
+        write_json(self.proofs / 'home-owned-tasks.json', home_tasks)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -587,6 +592,7 @@ class Runner:
                    'postCaptureInboxLifecycleOverlaySha256': review['files']['inbox-lifecycle.sql'],
                    'postCaptureGroupInboxMediaOverlaySha256': review['files']['group-inbox-media.sql'],
                    'postCaptureSql019ManualApplicationOverlaySha256': review['files']['sql019-manual-application.sql'],
+                   'postCaptureHomeOwnedTasksOverlaySha256': review['files']['home-owned-tasks.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

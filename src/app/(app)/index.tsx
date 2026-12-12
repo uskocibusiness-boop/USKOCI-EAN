@@ -13,9 +13,7 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { HomePresentation } from '../../ui/home/HomePresentation';
 import { IntakeResume } from '../../ui/home/IntakeResume';
-import { homeOwnedTasksSummaryBuilt } from '../../data/homeOwnedTasksSummaryGate';
 import type { HomeOwnedTasksSummary } from '../../data/homeOwnedTasksContract';
-import type { PotrebaProjekcija } from '../../contracts/projections';
 
 /**
  * Početna: the root of the one shell (owner decision 1, 2026-09-19). This route used to be a
@@ -58,9 +56,8 @@ function Home() {
   // Each bounded read owns its own cancellation and retained refresh. The old
   // Promise.all held every section behind the slowest one, even when the others
   // had already returned. Agreement prompt pages still belong only to the panel.
-  const loadNeeds = useCallback((signal: AbortSignal) => readHomeOptional<PotrebaProjekcija[] | HomeOwnedTasksSummary>(readSignal =>
-    homeOwnedTasksSummaryBuilt() ? source.mojePotrebeZaPocetnu({ signal: readSignal })
-      : source.mojePotrebe({ signal: readSignal }), signal), [source]);
+  const loadNeeds = useCallback((signal: AbortSignal) => readHomeOptional<HomeOwnedTasksSummary>(readSignal =>
+    source.mojePotrebeZaPocetnu({ signal: readSignal }), signal), [source]);
   const loadApplications = useCallback((signal: AbortSignal) => readHomeOptional(async readSignal => {
     const page = await source.mojePrijaveStrana({ scope: 'ALL', limit: 6, cursor: null }, { signal: readSignal });
     if (!page.counts) throw new Error('HOME_APPLICATION_COUNTS_UNAVAILABLE');

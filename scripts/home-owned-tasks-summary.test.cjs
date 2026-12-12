@@ -3,12 +3,20 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {PGlite}=require('@electric-sql/pglite'),{createHarness}=require('./ux-component-harness.cjs');
 const sql=fs.readFileSync(path.join(__dirname,'sql/home_owned_tasks_summary_20261119.candidate.sql'),'utf8');
 const fast=fs.readFileSync(path.join(__dirname,'sql/selectable_application_count_fast_path_20261119.candidate.sql'),'utf8');
+const promoted=fs.readFileSync(path.join(__dirname,'lab/home-owned-tasks-20261212/forward.sql'),'utf8');
 const executable=source=>{
  const fence=/^DO \$source_only\$ BEGIN RAISE EXCEPTION '[A-Z_]+_SOURCE_ONLY'; END \$source_only\$;\r?\n/m;
  assert.match(source,fence);
  return source.replace(fence,'');
 };
 const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002',id=n=>`20000000-0000-4000-8000-${String(n).padStart(12,'0')}`,known=value=>({kind:'known',value});
+test('promoted LAB function is exactly the PGlite-qualified summary body with the current selectable-count preflight',()=>{
+ const body=source=>source.slice(source.indexOf('CREATE FUNCTION public.rpc_home_owned_tasks_summary_v1()'),source.indexOf('GRANT EXECUTE ON FUNCTION public.rpc_home_owned_tasks_summary_v1() TO authenticated;')+'GRANT EXECUTE ON FUNCTION public.rpc_home_owned_tasks_summary_v1() TO authenticated;'.length);
+ assert.equal(body(promoted),body(sql));
+ assert.match(promoted,/fe53442f8b661d6f33d22a54e2a468a8/);
+ assert.doesNotMatch(promoted,/HOME_TASK_SUMMARY_SOURCE_ONLY/);
+ assert.match(promoted,/HOME_OWNED_TASKS_POSTFLIGHT_FAILED/);
+});
 async function fixture({apply=true}={}){
  const db=new PGlite();
  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema private;
@@ -90,7 +98,7 @@ test('decoder rejects wrong owner, broken counts, wrong order and stale drafts w
  assert.equal(decode({...base,items:[a,stale],freshDraft:stale},A,map),null);
 });
 
-test('Home composition, RPC transport and build gate preserve the staged rollout',async()=>{
+test('Home composition and RPC transport use the bounded owner summary',async()=>{
  const stubs={'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}},h=createHarness(stubs);
  const {composeHome}=h.load('src/data/homeSnapshot.ts'),items=[{id:id(1),stanje:'OBJAVLJENA',naslov:'First'},{id:id(2),stanje:'OBJAVLJENA',naslov:'Second'}],draft={id:id(3),stanje:'NACRT',naslov:'Fresh',azurirano:'2026-11-19T09:00:00Z'};
  const summary={schemaVersion:1,accountId:A,asOf:'2026-11-19T10:00:00Z',counts:{total:9,active:5,drafts:2,history:2,waiting:1},items,freshDraft:draft};
@@ -100,6 +108,5 @@ test('Home composition, RPC transport and build gate preserve the staged rollout
  const client=createHarness({'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>({abortSignal:async signal=>{calls.push({name,args,signal});return {data:payload,error:null};}})})}});
  const service=client.load('src/data/needClientService.ts').needClientService,controller=new AbortController(),read=await service.mojePotrebeZaPocetnu({signal:controller.signal});
  assert.equal(calls.length,1);assert.equal(calls[0].name,'rpc_home_owned_tasks_summary_v1');assert.deepEqual(calls[0].args,{});assert.equal(typeof calls[0].signal?.aborted,'boolean');assert.equal(calls[0].signal.aborted,false);assert.equal(read.counts.total,0);
- const gate=client.load('src/data/homeOwnedTasksSummaryGate.ts');assert.equal(gate.homeOwnedTasksSummaryBuilt(undefined),false);assert.equal(gate.homeOwnedTasksSummaryBuilt('true'),false);assert.equal(gate.homeOwnedTasksSummaryBuilt('1'),true);
- const route=fs.readFileSync(path.join(__dirname,'../src/app/(app)/index.tsx'),'utf8');assert.match(route,/homeOwnedTasksSummaryBuilt\(\)/);assert.match(route,/source\.mojePotrebeZaPocetnu\(/);assert.match(route,/source\.mojePotrebe\(\{ signal: readSignal \}\)/);assert.doesNotMatch(route,/includeUrgency/);
+ const route=fs.readFileSync(path.join(__dirname,'../src/app/(app)/index.tsx'),'utf8');assert.match(route,/source\.mojePotrebeZaPocetnu\(/);assert.doesNotMatch(route,/source\.mojePotrebe\(/);assert.doesNotMatch(route,/homeOwnedTasksSummaryBuilt|includeUrgency/);
 });

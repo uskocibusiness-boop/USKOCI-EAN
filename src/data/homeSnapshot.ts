@@ -22,7 +22,7 @@ import { isHomePreviewState } from './homeTaskPreviewState';
  * historical SQL proof oracle and test-source adapter, never a production fallback after an RPC failure.
  * Production application totals use the first-page aggregate. Agreement facts use their
  * dedicated bounded summary; full Agreement arrays are the explicit fake/proof adapter only.
- * The bounded task summary is staged behind its own build gate; until its exact DEV RPC is installed, the complete owner read remains authoritative.
+ * Production reads the bounded task summary; full owner arrays remain useful only to proof and fake adapters.
  *
  * Raspored (owner, 2026-10-07): the next accepted appointment is told day first in Serbian time, from its accepted
  * instants and from nothing else (`ui/home/raspored.ts`); no new read is made for it. With no appointment ahead, active
