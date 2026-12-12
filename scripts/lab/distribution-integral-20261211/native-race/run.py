@@ -11,6 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[4]
 M02 = ROOT / 'scripts/lab/distribution-integral-20261211'
+SIGNED_PUBLICATION_FIXTURE = ROOT / 'scripts/lab/runtime-publication-20261211/behavioral-probe.sql'
 sys.path.insert(0, str(ROOT / 'scripts/lab/fresh-install-20261211'))
 from run import Runner, read_json, write_json, require, source_text  # noqa: E402
 
@@ -47,6 +48,9 @@ def pinned_sources():
                 and hashlib.sha256((M02 / name).read_bytes()).hexdigest() == expected,
                 'M02_RACE_COMPANION_HASH_CHANGED_' + name)
     require(len(manifest['companionSha256']) == 2, 'M02_RACE_COMPANION_SET_CHANGED')
+    require(hashlib.sha256(SIGNED_PUBLICATION_FIXTURE.read_bytes()).hexdigest()
+            == manifest['signedPublicationFixtureSha256'],
+            'M02_SIGNED_PUBLICATION_FIXTURE_CHANGED')
     return checkpoint
 
 
@@ -215,6 +219,67 @@ COMMIT;
 """
 
 
+SIGNED_PUBLICATION_WITNESS = """
+DO $m02_signed$ DECLARE signed jsonb:=current_setting('uskoci.lab_publication_signed')::jsonb;
+ unsigned jsonb:=current_setting('uskoci.lab_publication_unsigned')::jsonb;
+ witness private.dispatch_publications_v1; BEGIN
+ SELECT * INTO witness FROM private.dispatch_publications_v1 WHERE need_id=(signed->>'needId')::uuid;
+ IF NOT FOUND OR witness.requester_account_id<>'00000000-0000-4000-8000-00000000c601'::uuid
+  OR witness.captured_revision<>(signed->>'needRevision')::integer
+  OR witness.task_inputs IS NULL OR witness.audience_completed_at IS NOT NULL
+  OR (SELECT count(*) FROM private.dispatch_publications_v1 WHERE need_id=(signed->>'needId')::uuid)<>1
+  OR EXISTS(SELECT 1 FROM private.dispatch_publications_v1 WHERE need_id=(unsigned->>'needId')::uuid)
+  OR (SELECT count(*) FROM private.dispatch_schedule WHERE need_id=(signed->>'needId')::uuid)<>1
+  OR EXISTS(SELECT 1 FROM private.dispatch_schedule WHERE need_id=(unsigned->>'needId')::uuid)
+  OR EXISTS(SELECT 1 FROM public.opportunity_deliveries WHERE need_id=(signed->>'needId')::uuid)
+ THEN RAISE EXCEPTION 'M02_SIGNED_PUBLISH_WITNESS_OR_QUEUE_INVALID'; END IF;
+END $m02_signed$;
+SELECT jsonb_build_object('status','M02_NATIVE_SIGNED_PUBLISH_QUEUE_PASS',
+ 'signedNeed',(current_setting('uskoci.lab_publication_signed')::jsonb->>'needId')::uuid,
+ 'unsignedNeedExcluded',true,'publishReplayDeduplicated',true) AS proof;
+"""
+
+
+SIGNED_PUBLICATION_DISPATCH = """
+BEGIN; SET LOCAL statement_timeout='60s';
+DO $dispatch$ DECLARE nid uuid; first jsonb; replay jsonb; deliveries integer; events integer;
+ members integer; BEGIN
+ SELECT n.id INTO STRICT nid FROM public.needs n
+  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid
+   AND n.status='PUBLISHED';
+ first:=private.dispatch_next_wave(nid);
+ replay:=private.dispatch_next_wave(nid);
+ SELECT count(*) INTO deliveries FROM public.opportunity_deliveries d WHERE d.need_id=nid;
+ SELECT count(*) INTO events FROM public.user_activity_events e
+  WHERE e.entity_type='NEED' AND e.entity_id=nid AND e.event_type='OPPORTUNITY_AVAILABLE';
+ SELECT count(*) INTO members FROM private.dispatch_publication_members_v1 m WHERE m.need_id=nid;
+ IF first->>'status' IS DISTINCT FROM 'COMPLETE'
+  OR replay->>'status' IS DISTINCT FROM 'COMPLETE'
+  OR (replay->>'inserted')::integer<>0
+  OR (first->>'inserted')::integer<>deliveries OR events<>deliveries
+  OR (SELECT count(*) FROM private.dispatch_publications_v1 p WHERE p.need_id=nid
+   AND p.audience_completed_at IS NOT NULL AND p.distribution_completed_at IS NOT NULL)<>1
+  OR EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1 m WHERE m.need_id=nid
+   AND m.delivery_checked_at IS NULL)
+  OR EXISTS(SELECT 1 FROM public.opportunity_deliveries d WHERE d.need_id=nid
+   GROUP BY d.worker_account_id HAVING count(*)>1)
+  OR EXISTS(SELECT 1 FROM public.user_activity_events e WHERE e.entity_type='NEED'
+   AND e.entity_id=nid AND e.event_type='OPPORTUNITY_AVAILABLE'
+   GROUP BY e.recipient_user_id HAVING count(*)>1)
+ THEN RAISE EXCEPTION 'M02_SIGNED_PUBLISH_DISPATCH_OR_DEDUP_INVALID first=% replay=% deliveries=% events=% members=%',
+  first,replay,deliveries,events,members; END IF;
+END $dispatch$;
+SELECT jsonb_build_object('status','M02_NATIVE_SIGNED_PUBLISH_DISPATCH_PASS',
+ 'signedNeed',(SELECT n.id FROM public.needs n
+  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid AND n.status='PUBLISHED'),
+ 'deliveryCount',(SELECT count(*) FROM public.opportunity_deliveries d JOIN public.needs n ON n.id=d.need_id
+  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid),
+ 'eventCount',(SELECT count(*) FROM public.user_activity_events e JOIN public.needs n ON n.id=e.entity_id
+  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid AND e.event_type='OPPORTUNITY_AVAILABLE')) AS proof;
+COMMIT;
+"""
+
+
 def concurrent(runner, pair, scripts, expected):
     processes = {}
     streams = {}
@@ -298,9 +363,24 @@ def main():
     gc = runner.json_query('m02-race-gc-readback', GC_READBACK, bootstrap=True)
     require(gc.get('status') == 'M02_NATIVE_PUBLICATION_GC_RACE_PASS',
             'M02_RACE_GC_READBACK_FAILED')
+    # The existing native signed-review fixture runs after the race cases so
+    # its pending audience cannot make the GC assertion pass for the wrong Need.
+    signed = runner.database('m02-signed-publish',
+        'BEGIN; SET LOCAL statement_timeout=\'60s\';\n' + LOCAL_GUARD
+        + source_text(SIGNED_PUBLICATION_FIXTURE) + SIGNED_PUBLICATION_WITNESS + 'COMMIT;',
+        bootstrap=True)
+    signed_rows = [json.loads(line) for line in signed.splitlines()
+                   if 'M02_NATIVE_SIGNED_PUBLISH_QUEUE_PASS' in line]
+    require(len(signed_rows) == 1 and signed_rows[0].get('status')
+            == 'M02_NATIVE_SIGNED_PUBLISH_QUEUE_PASS', 'M02_SIGNED_PUBLISH_QUEUE_NOT_PROVEN')
+    signed_dispatch = runner.json_query('m02-signed-dispatch', SIGNED_PUBLICATION_DISPATCH, bootstrap=True)
+    require(signed_dispatch.get('status') == 'M02_NATIVE_SIGNED_PUBLISH_DISPATCH_PASS',
+            'M02_SIGNED_PUBLISH_DISPATCH_NOT_PROVEN')
     proof = {'status': 'M02_NATIVE_TWO_SESSION_RACES_PASS', 'sourceSha': args.source_sha,
              'scope': 'TRANSIENT_LOCAL_POSTGRES_POSTGIS_ONLY', 'pinnedSources': 7,
              'profile': profile, 'audience': audience, 'gc': gc,
+             'signedPublication': {'queue': signed_rows[0], 'dispatch': signed_dispatch,
+                 'fixtureSha256': hashlib.sha256(SIGNED_PUBLICATION_FIXTURE.read_bytes()).hexdigest()},
              'sessions': {'profile': profile_sessions, 'gc': gc_sessions},
              'durableHostedLabInstall': False, 'devWrites': False}
     write_json(runner.proofs / 'm02-native-races.json', proof)

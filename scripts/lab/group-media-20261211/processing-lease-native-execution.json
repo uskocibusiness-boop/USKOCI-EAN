@@ -34,6 +34,27 @@
     "sourceDigest": "cd36a85e344bbf51e25734c6bec542ec953a3680df4cf23824018871d6dba2a8",
     "erasureDigest": "e045da417614a5e8568267572e42f6992c46aa601ef88219731eb11aad71fc5f"
   },
+  "durableLabInstall": {
+    "applied": true,
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "migrationName": "group_media_processing_lease_20261212",
+    "preflight": {
+      "labMarker": 1,
+      "uploadRpcMd5": "498782a64a82e1d7e1db28a289a7c342",
+      "uploads": 0,
+      "storageObjects": 0,
+      "authUsers": 0
+    },
+    "applyMigrationSuccess": true,
+    "readbackPassed": true,
+    "uploadRpcMd5": "a6f9d59888bc29c7bee7543b16268227",
+    "sourceDigest": "8e73042cdfc35e72cf24871f4c8dd54246d52c1cdb04f4439cf2e3c3e7e2d2d2",
+    "erasureDigest": "03f39698cc7e81a249d586f2d95f70bbc4be20e19354a44c68a5a4b9128fe5e8",
+    "sourceBinding": null,
+    "erasureBinding": null,
+    "exportBinding": null,
+    "retentionBinding": null
+  },
   "transientFinalRuntimeReadback": {
     "status": "FINAL_RUNTIME_INVENTORY_AND_EXPORT_VALIDATOR_INSTALLED",
     "catalogCount": 76,
@@ -44,7 +65,6 @@
     "retentionReady": false
   },
   "limitations": [
-    "No permanent LAB installation",
     "No actual Storage binary transfer, external Edge call, Gemini call, or physical device proof",
     "R10 privacy bindings remain closed; no certificate was fabricated"
   ]
