@@ -54,5 +54,22 @@ test('a newer list scope retires an earlier pending map area', async () => {
     } }); });
     await RTR.act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
     assert.deepEqual(areas, [nextPan], 'a later genuine pan still updates the list');
+    const clusterBounds = [30, 49, 31, 50];
+    const cluster = { kind: 'CLUSTER', key: 'cluster:far', taskCount: 4, distinctPointCount: 4,
+      point: { lng: 30.5, lat: 49.5 }, memberBounds: clusterBounds };
+    await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, {
+      ...props, p6Server: { ...props.p6Server, markers: [cluster] },
+    })); });
+    await RTR.act(async () => { tree.root.findByType('ServerMarkers').props.onSelect(cluster); });
+    await RTR.act(async () => { tree.root.findByType('Map').props.onRegionDidChange({ nativeEvent: {
+      viewport: { center: [21, 45], zoom: 10, bounds: nextPan },
+    } }); });
+    await RTR.act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
+    assert.deepEqual(areas, [nextPan], 'a late settle of the old camera cannot start a PAGE/MAP read for the tapped cluster');
+    await RTR.act(async () => { tree.root.findByType('Map').props.onRegionDidChange({ nativeEvent: {
+      viewport: { center: [30.5, 49.5], zoom: 10, bounds: [29.8, 48.8, 31.2, 50.2] },
+    } }); });
+    await RTR.act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
+    assert.deepEqual(areas.at(-1), [29.8, 48.8, 31.2, 50.2], 'the actual cluster destination still reads its visible area');
   } finally { if (tree) await RTR.act(async () => tree.unmount()); }
 });

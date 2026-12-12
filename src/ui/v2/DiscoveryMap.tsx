@@ -660,6 +660,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           if (!value || (restoring ? !restoredCameraReached(value, restoring) : !showsBounds(value.bounds, restoringBounds!))) return;
           previewRestore.current = null; previewRestoreBounds.current = null;
         } else if (userMove) { previewRestore.current = null; previewRestoreBounds.current = null; }
+        const opened = openedCluster.current;
+        // A native settle from the camera we just left may arrive after a cluster/Nearby fit was dispatched.
+        // Its old bounds are not the person's requested destination and must not start a PAGE/MAP traversal.
+        if (opened && !userMove && Date.now() - opened.at <= CLUSTER_OPEN_MS
+          && (!value || !showsBounds(value.bounds, opened.bounds))) return;
         viewport.current = value;
         if (value) settledZoom.current = value.zoom;
         if (userMove) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; manualMapIntent(); }
@@ -673,7 +678,6 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           if (!previewFocus || event.nativeEvent?.userInteraction === true) latest.current.props.onViewport(value);
           // Only the person's own move makes the list follow the map: a drag or a pinch (the map says so), or a cluster or "moja
           // lokacija" they tapped. The camera's own moves (the first fit, a chosen pin, a chosen place) never.
-          const opened = openedCluster.current;
           const showsOpened = !!opened && Date.now() - opened.at <= CLUSTER_OPEN_MS && showsBounds(value.bounds, opened.bounds);
           const own = event.nativeEvent?.userInteraction === true || (intent.current > 0 && Date.now() - intent.current <= INTENT_MS) || showsOpened;
           intent.current = 0;
