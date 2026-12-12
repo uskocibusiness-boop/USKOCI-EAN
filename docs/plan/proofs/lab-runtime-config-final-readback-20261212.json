@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "cf9b291a49a15a909e44f255662f8019155c9177",
+  "readOnly": true,
+  "secretValuesRead": false,
+  "providerCalls": 0,
+  "remoteWrites": 0,
+  "lab": {
+    "cron": [
+      {
+        "active": true,
+        "jobName": "uskoci_cron_log_cleanup",
+        "schedule": "23 3 * * *"
+      },
+      {
+        "active": true,
+        "jobName": "uskoci_dispatch_drain",
+        "schedule": "10 seconds"
+      },
+      {
+        "active": false,
+        "jobName": "uskoci_edge_workers",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "jobName": "uskoci_marketplace_tick",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": false,
+        "jobName": "uskoci_taxonomy_postsave_tick_prod",
+        "schedule": "* * * * *"
+      }
+    ],
+    "budget": {
+      "rows": 0,
+      "config": null,
+      "reservations": {
+        "audio": 0,
+        "count": 0,
+        "measured": 0,
+        "estimated": 0,
+        "unsettled": 0,
+        "failedNoUsage": 0,
+        "sumSettledMicrousd": 0,
+        "sumSettledOrReservedMicrousd": 0
+      },
+      "reserveSourceMd5": "f0717025d3d0ce880702d6a3b33ee92e"
+    },
+    "marker": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "authUsers": 0,
+    "capturedAt": "2026-12-12T01:00:53.351857+00:00",
+    "networkQueue": 0,
+    "vaultPresence": [
+      {
+        "name": "uskoci_edge_base_url",
+        "present": true
+      },
+      {
+        "name": "uskoci_edge_worker_key",
+        "present": false
+      }
+    ],
+    "storageObjects": 0,
+    "googleAdmission": {
+      "present": true,
+      "sourceMd5": "244d0c605a6a965f5ff7d4874bf1d29e"
+    }
+  },
+  "dev": {
+    "budget": {
+      "rows": 1,
+      "config": {
+        "enabled": true,
+        "ceilingMicrousd": 100000000,
+        "priceValidUntil": "2027-01-01T00:00:00+00:00",
+        "reservedMicrousd": 87797216,
+        "remainingMicrousd": 12202784,
+        "reservationCapEnforced": true
+      },
+      "reservations": {
+        "audio": 849,
+        "count": 3556,
+        "measured": 2284,
+        "estimated": 293,
+        "unsettled": 1,
+        "failedNoUsage": 129,
+        "sumSettledMicrousd": 87597216,
+        "sumSettledOrReservedMicrousd": 87797216
+      },
+      "reserveSourceMd5": "f0717025d3d0ce880702d6a3b33ee92e"
+    },
+    "capturedAt": "2026-12-12T01:00:52.62912+00:00",
+    "projectRef": "leqcwgzvjsxugfgzdmth"
+  },
+  "edgeFunctions": [
+    {
+      "slug": "cf-inject-qz3qzv",
+      "version": 3,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "0d74b8f82bfe102d16811d21b355c435026f1633669a2fab68cc56b044772a36"
+    },
+    {
+      "slug": "uskoci-data-export-download",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "dd4a68f9537a4c9edc68136ab886e16d525c0ed7f55165c358bbe6e17ea81f8f"
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "version": 13,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "bundleSha256": "13af98d1ec579667f547dadbb6a867f948eccea4c8a9ecf706b0433c38e4e77b"
+    },
+    {
+      "slug": "uskoci-taxonomy-postsave-worker",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "93cdcdb57dcdac08d82040be033258208fd27380cfe16cf3be8dc63ef9a22d31"
+    },
+    {
+      "slug": "uskoci-data-export-worker",
+      "version": 13,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "bundleSha256": "b7f1f3938fed16e2378a5936852bda0c301aaef4376af56514f4749bd779aca6"
+    },
+    {
+      "slug": "uskoci-speech-session",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "b54e916e366e586eae0edb2de1ca7b5cd0e5467eda33a4f114e5341b995c2386"
+    },
+    {
+      "slug": "uskoci-location-search",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "416389c040b4d890a51cf5eca042b4482be928fe9c0e68f7e9cbc67c246d325d"
+    },
+    {
+      "slug": "uskoci-account-closure-worker",
+      "version": 13,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "bundleSha256": "8de0295e7437bfdf2f7f86fe5a9d832292a3328ad61aefd92d2ae3dfd0e9a796"
+    },
+    {
+      "slug": "uskoci-publication-evaluate",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "e33ac2be5cb15b825f37ee331d298334dc8259acc22605711073e04d8b780839"
+    },
+    {
+      "slug": "uskoci-push-transport",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "bundleSha256": "b21c1e54099404ba49ba86e4e5b8d0d57a3b00f2aca179f060d7037f5f561eee"
+    },
+    {
+      "slug": "uskoci-qa-classify",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "bfe96680066968dd0bf6462324d406c3562b1065997a62279f0cfddc162f29ca"
+    },
+    {
+      "slug": "uskoci-media",
+      "version": 14,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "bundleSha256": "629c7a6ca2e5216b65b288c142418a0c1c624aee2144e53c392d69385830ffcc"
+    },
+    {
+      "slug": "uskoci-ai-interview",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "bundleSha256": "505d8533d94b047ef1b2cc34ef223b2141a35d9821262d5c3144565dffd2319c"
+    }
+  ],
+  "edgeBoundary": "Metadata only; two historical slugs remain retired stubs according to prior pinned source evidence. ACTIVE is not provider/device qualification.",
+  "authProviderState": "Not reread in this probe; latest public HTTP settings proof remains 2026-12-11T20:49Z.",
+  "queries": {
+    "lab": "select jsonb_build_object(\n 'capturedAt',statement_timestamp(),\n 'marker',(select jsonb_agg(jsonb_build_object('projectRef',project_ref,'purpose',purpose)) from uskoci_lab.environment_marker),\n 'vaultPresence',(select jsonb_agg(jsonb_build_object('name',wanted.name,'present',exists(select 1 from vault.secrets s where s.name=wanted.name)) order by wanted.name)\n from (values ('uskoci_edge_base_url'),('uskoci_edge_worker_key')) wanted(name)),\n 'cron',(select jsonb_agg(jsonb_build_object('jobName',jobname,'active',active,'schedule',schedule) order by jobname) from cron.job where jobname like 'uskoci%'),\n 'budget',jsonb_build_object(\n 'rows',(select count(*) from private.ai_test_budget_v5),\n 'config',(select jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'reservedMicrousd',reserved_microusd,\n 'remainingMicrousd',ceiling_microusd-reserved_microusd,'priceValidUntil',price_valid_until,\n 'reservationCapEnforced',reservation_cap_enforced) from private.ai_test_budget_v5 where singleton),\n 'reservations',(select jsonb_build_object('count',count(*),'unsettled',count(*) filter(where settled_microusd is null),\n 'measured',count(*) filter(where settlement_basis='MEASURED'),\n 'estimated',count(*) filter(where settlement_basis='CONSERVATIVE_ESTIMATE_UNMEASURED'),\n 'audio',count(*) filter(where settlement_basis='AUDIO_DURATION_AT_PUBLISHED_RATE'),\n 'failedNoUsage',count(*) filter(where settlement_basis='FAILED_NO_USAGE'),\n 'sumSettledMicrousd',coalesce(sum(settled_microusd),0),\n 'sumSettledOrReservedMicrousd',coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0))\n from private.ai_test_reservations_v5),\n 'reserveSourceMd5',(select md5(prosrc) from pg_proc where oid=to_regprocedure('public.rpc_ai_test_budget_reserve_service(uuid,uuid,text,bigint)'))\n),\n 'authUsers',(select count(*) from auth.users),\n 'storageObjects',(select count(*) from storage.objects),\n 'networkQueue',(select count(*) from net.http_request_queue),\n 'googleAdmission',(select jsonb_build_object('present',true,'sourceMd5',md5(prosrc)) from pg_proc where oid=to_regprocedure('public.rpc_complete_google_registration_v1(uuid,boolean)'))\n) as readiness;",
+    "dev": "select jsonb_build_object('capturedAt',statement_timestamp(),'projectRef','leqcwgzvjsxugfgzdmth','budget',jsonb_build_object(\n 'rows',(select count(*) from private.ai_test_budget_v5),\n 'config',(select jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'reservedMicrousd',reserved_microusd,\n 'remainingMicrousd',ceiling_microusd-reserved_microusd,'priceValidUntil',price_valid_until,\n 'reservationCapEnforced',reservation_cap_enforced) from private.ai_test_budget_v5 where singleton),\n 'reservations',(select jsonb_build_object('count',count(*),'unsettled',count(*) filter(where settled_microusd is null),\n 'measured',count(*) filter(where settlement_basis='MEASURED'),\n 'estimated',count(*) filter(where settlement_basis='CONSERVATIVE_ESTIMATE_UNMEASURED'),\n 'audio',count(*) filter(where settlement_basis='AUDIO_DURATION_AT_PUBLISHED_RATE'),\n 'failedNoUsage',count(*) filter(where settlement_basis='FAILED_NO_USAGE'),\n 'sumSettledMicrousd',coalesce(sum(settled_microusd),0),\n 'sumSettledOrReservedMicrousd',coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0))\n from private.ai_test_reservations_v5),\n 'reserveSourceMd5',(select md5(prosrc) from pg_proc where oid=to_regprocedure('public.rpc_ai_test_budget_reserve_service(uuid,uuid,text,bigint)'))\n)) as readiness;"
+  }
+}
