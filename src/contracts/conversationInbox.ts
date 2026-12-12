@@ -21,6 +21,8 @@ export type ConversationInboxItem = Readonly<{
   }>;
   /** Unknown is null. Private conversations have no authoritative unread counter. */
   unreadMessageCount: number | null;
+  /** Private Agreement lifecycle; group membership has no equivalent single-Agreement status. */
+  closed: boolean | null;
 }>;
 export type ConversationInboxPage = Readonly<{
   schema: 'MY_CONVERSATIONS_PAGE_V1';

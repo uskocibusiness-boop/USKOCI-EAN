@@ -13,6 +13,23 @@ const page = (snapshotAt, items, more) => ({
 });
 const ok = podatak => ({ ok: true, podatak });
 
+test('inbox decodes private lifecycle on its own page and never infers group closure', () => {
+  const decode = createHarness({ 'src/data/supabaseClient.ts': { supabaseKlijent: () => ({}) },
+    'src/store/sesija.ts': { sesijaSada: () => ({}) } })
+    .load('src/data/conversationInboxClientService.ts').decodeConversationInboxPage;
+  const at = '2026-12-11T10:00:00Z';
+  const message = { id: id(8), createdAt: at, mine: false, kind: 'TEXT', preview: 'Dobar dan' };
+  const privateRow = { kind: 'AGREEMENT', id: id(4), routeAgreementId: id(4), task: { id: id(2), title: 'Časovi' },
+    counterpart: null, lastMessage: message, unreadMessageCount: null, closed: true };
+  const groupRow = { kind: 'GROUP', id: id(3), routeAgreementId: id(4), task: { id: id(2), title: 'Časovi' },
+    counterpart: null, lastMessage: message, unreadMessageCount: 0, closed: null };
+  const read = decode(page(at, [groupRow, privateRow], false), ACCOUNT);
+  assert.equal(read.items[0].closed, null);
+  assert.equal(read.items[1].closed, true);
+  assert.equal(decode(page(at, [{ ...privateRow, closed: null }], false), ACCOUNT), null);
+  assert.equal(decode(page(at, [{ ...groupRow, closed: false }], false), ACCOUNT), null);
+});
+
 test('pull refresh keeps the loaded conversation chain until all pages are confirmed', async () => {
   const freshTail = deferred(), calls = [];
   const oldAt = '2026-12-11T10:00:00Z', newAt = '2026-12-11T10:01:00Z';

@@ -106,7 +106,7 @@ def reviewed_inputs():
     require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
-                'application-reader-retirement.sql')
+                'application-reader-retirement.sql', 'inbox-lifecycle.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -541,6 +541,11 @@ class Runner:
                 and 'rpc_list_my_applications_page' in str(application_reader.get('pagedReader')),
                 'FRESH_APPLICATION_READER_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'application-reader-retirement.json', application_reader)
+        inbox = self.json_query('inbox-lifecycle', source_text(SOURCE / 'inbox-lifecycle.sql'), bootstrap=True)
+        require(inbox.get('status') == 'INBOX_LIFECYCLE_FORWARD_PASS'
+                and inbox.get('bodyMd5') == '15c915b725ef1eeed561f1cc1535eb66',
+                'FRESH_INBOX_LIFECYCLE_READBACK_FAILED')
+        write_json(self.proofs / 'inbox-lifecycle.json', inbox)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -568,6 +573,7 @@ class Runner:
                    'postCaptureD12ReviewOverlaySha256': review['files']['d12-review-retirement.sql'],
                    'postCaptureD12LegacyCount': d12['legacyCount'],
                    'postCaptureApplicationReaderOverlaySha256': review['files']['application-reader-retirement.sql'],
+                   'postCaptureInboxLifecycleOverlaySha256': review['files']['inbox-lifecycle.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

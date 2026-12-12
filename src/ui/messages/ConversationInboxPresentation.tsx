@@ -20,11 +20,10 @@ import { ILLUSTRATION_ASSETS } from '../v3/UskociVisuals';
 
 /**
  * The admitted reader's contract owns these facts (`MY_CONVERSATIONS_PAGE_V1`). Two things the Poruke design draws are NOT in that
- * projection today, so nothing supplies them yet and nothing is invented: that the conversation is closed, and how
- * many people a group has ("Grupa · 3 osobe"). A reader that learns them fills these optional fields and the row draws them; the route
- * fills private Agreement closure from the Dogovori it already reads. Group lifecycle needs its own witness.
+ * projection today, so nothing invents group size ("Grupa · 3 osobe"). The inbox
+ * reader supplies private Agreement closure; group lifecycle remains unknown.
  */
-export type ConversationInboxRow = ConversationInboxItem & Readonly<{ closed?: boolean; memberCount?: number }>;
+export type ConversationInboxRow = ConversationInboxItem & Readonly<{ memberCount?: number }>;
 export const conversationRowKey = (row: ConversationInboxRow): string => `${row.kind}:${row.id}`;
 
 export type ConversationInboxPresentationProps = {
@@ -44,12 +43,6 @@ export type ConversationInboxPresentationProps = {
   titleInHeader?: boolean;
   /** The existing Dogovori screen includes Agreements without messages. Optional real route callback only. */
   onAgreements?: () => void;
-  /**
-   * R17: the Dogovori that are over (ids), read by the route from the Dogovori the app already reads. An explicit `closed` on a row takes
-   * precedence. Only rows with a known status are separated into "Aktivni" and "Istorija"; unknown rows remain visible in both views.
-   * With `null` (not read yet, or the read failed) and no `closed` on the rows there is one list and no control: nothing is guessed.
-   */
-  closedAgreements?: ReadonlySet<string> | null;
   bottomInset?: number; zona?: string; sada?: Date;
 };
 
@@ -59,15 +52,10 @@ type ListItem = { key: string; item: ConversationInboxRow; moment: Trenutak | nu
  * One row per conversation, in the server's order. Do not sort/group by counterpart or event time: multiple tasks with one
  * person are distinct conversations. The moment of the last message is read in SERBIAN time unless the caller names a zone.
  */
-export function conversationInboxRows(items: readonly ConversationInboxRow[], options: { zona?: string; sada?: Date;
-  closedAgreements?: ReadonlySet<string> | null } = {}): ListItem[] {
+export function conversationInboxRows(items: readonly ConversationInboxRow[], options: { zona?: string; sada?: Date } = {}): ListItem[] {
   const zone = { zona: options.zona ?? DOGOVORENA_ZONA, ...(options.sada ? { sada: options.sada } : {}) };
-  // Whether the Dogovor is over: what the row says, else what the Dogovori read says; undefined is "not known", never "open".
-  const closedOf = (item: ConversationInboxRow) => item.closed !== undefined ? item.closed
-    // A group's route points at one bilateral Agreement. Its completion/cancellation says nothing
-    // about the remaining group members; only an explicit group status may classify that row.
-    : item.kind === 'AGREEMENT' && options.closedAgreements ? options.closedAgreements.has(item.routeAgreementId) : undefined;
-  return items.map(item => ({ key: conversationRowKey(item), item, moment: trenutak(item.lastMessage.createdAt, zone), closed: closedOf(item) }));
+  return items.map(item => ({ key: conversationRowKey(item), item, moment: trenutak(item.lastMessage.createdAt, zone),
+    closed: item.closed ?? undefined }));
 }
 
 /**
@@ -101,9 +89,9 @@ const rowKey = (row: ListItem) => row.key;
 
 export function ConversationInboxPresentation({ items, loading, refreshing, error, paging, pageError, hasMore,
   disabled = false, openingDisabled = false, openingKey = null, unavailableKeys = EMPTY_KEYS, openErrorKey = null,
-  onOpen, onRefresh, onLoadMore, renderAvatar, header, titleInHeader = false, onAgreements, closedAgreements = null, bottomInset = 0, zona, sada,
+  onOpen, onRefresh, onLoadMore, renderAvatar, header, titleInHeader = false, onAgreements, bottomInset = 0, zona, sada,
 }: ConversationInboxPresentationProps) {
-  const rows = useMemo(() => conversationInboxRows(items ?? EMPTY_ITEMS, { zona, sada, closedAgreements }), [items, zona, sada, closedAgreements]);
+  const rows = useMemo(() => conversationInboxRows(items ?? EMPTY_ITEMS, { zona, sada }), [items, zona, sada]);
   const shown = rows;
   const reading = loading || refreshing;
   const readDisabled = disabled || reading || paging;

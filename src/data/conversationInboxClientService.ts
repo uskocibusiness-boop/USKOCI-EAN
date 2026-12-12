@@ -39,7 +39,7 @@ export function compareConversationInboxCursors(left: ConversationInboxCursor, r
 }
 function item(raw: unknown): ConversationInboxItem | null {
   const value = record(raw);
-  if (!value || !exact(value, ['kind', 'id', 'routeAgreementId', 'task', 'counterpart', 'lastMessage', 'unreadMessageCount'])
+  if (!value || !exact(value, ['kind', 'id', 'routeAgreementId', 'task', 'counterpart', 'lastMessage', 'unreadMessageCount', 'closed'])
     || !kind(value.kind) || !id(value.id) || !id(value.routeAgreementId)) return null;
   const task = record(value.task), message = record(value.lastMessage), counterpart = record(value.counterpart);
   if (!task || !exact(task, ['id', 'title']) || !id(task.id) || !text(task.title, 1000)
@@ -48,7 +48,8 @@ function item(raw: unknown): ConversationInboxItem | null {
     || (message.kind !== 'TEXT' && message.kind !== 'PHOTO' && message.kind !== 'VOICE')
     || (message.preview !== null && !text(message.preview, 240))
     || (message.kind === 'VOICE' && message.preview !== null)
-    || (value.unreadMessageCount !== null && !integer(value.unreadMessageCount, 0, Number.MAX_SAFE_INTEGER))) return null;
+    || (value.unreadMessageCount !== null && !integer(value.unreadMessageCount, 0, Number.MAX_SAFE_INTEGER))
+    || (value.kind === 'GROUP' ? value.closed !== null : typeof value.closed !== 'boolean')) return null;
   if (value.counterpart !== null && (!counterpart || !exact(counterpart, ['profileId', 'displayName'])
     || !id(counterpart.profileId) || !text(counterpart.displayName, 200))) return null;
   if (value.kind === 'GROUP' ? value.counterpart !== null || message.kind !== 'TEXT'
@@ -59,6 +60,7 @@ function item(raw: unknown): ConversationInboxItem | null {
     counterpart: counterpart ? { profileId: counterpart.profileId as string, displayName: counterpart.displayName as string } : null,
     lastMessage: { id: message.id, createdAt: message.createdAt, mine: message.mine, kind: message.kind, preview: message.preview as string | null },
     unreadMessageCount: value.unreadMessageCount as number | null,
+    closed: value.closed as boolean | null,
   };
 }
 const rowCursor = (row: ConversationInboxItem, snapshotAt: string): ConversationInboxCursor =>

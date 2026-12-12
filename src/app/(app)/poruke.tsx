@@ -6,7 +6,6 @@ import type { ConversationInboxItem } from '../../contracts/conversationInbox';
 import { useConversationInbox } from '../../hooks/useConversationInbox';
 import { useSesija, sesijaSada } from '../../store/sesija';
 import { ConversationInboxPresentation } from '../../ui/messages/ConversationInboxPresentation';
-import { useClosedAgreements } from '../../ui/messages/useClosedAgreements';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
 import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { sys } from '../../ui/system/tokens';
@@ -18,8 +17,6 @@ export default function Poruke() {
 
 function ConversationInbox() {
   const { state, model } = useConversationInbox();
-  // R17: which of my Dogovori are over, so the list can tell the active conversations from the finished ones (null: not known, one list).
-  const closedAgreements = useClosedAgreements();
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const visit = useRef<object | null>(null), navigating = useRef(false);
@@ -44,7 +41,7 @@ function ConversationInbox() {
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: sys.color.surface }}>
     <ConversationInboxPresentation items={state.page?.items ?? null} loading={state.loading} refreshing={state.refreshing}
       error={(!state.page && !!state.error) || state.error === 'load' || state.error === 'refresh'} paging={state.paging} pageError={state.error === 'page'}
-      hasMore={!!state.page?.nextCursor} openingDisabled={state.stale} onOpen={onOpen} closedAgreements={closedAgreements}
+      hasMore={!!state.page?.nextCursor} openingDisabled={state.stale} onOpen={onOpen}
       onRefresh={() => { if (active()) void model.refresh(); }} onLoadMore={() => { if (active()) void model.more(); }}
       onAgreements={() => navigate(() => router.push('/dogovori'))}
       // The visible section title is owned by this fixed header, not repeated in the scrolling list.

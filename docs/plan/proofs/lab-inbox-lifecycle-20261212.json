@@ -1,0 +1,18 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "migration_version": "20261212220556",
+  "migration_name": "inbox_private_lifecycle_20261212",
+  "source": "scripts/lab/inbox-lifecycle-20261212/forward.sql",
+  "rollback": "scripts/lab/inbox-lifecycle-20261212/rollback.sql",
+  "routine": "public.rpc_list_my_conversations_v1(uuid,integer,jsonb)",
+  "preimage_body_md5": "44eaee57a94e27da01a2fc73e2a9ca42",
+  "active_body_md5": "15c915b725ef1eeed561f1cc1535eb66",
+  "active_acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+  "source_digest_before_after": "da475b329f540dc9821291a7de2c99a2d838fa289628b1de94810b44236cf50e",
+  "erasure_digest_before_after": "71e11c6c52900b19bc48278d8c0dc3d56a7dcc39d2c7d97d5d9338e14a3ba47d",
+  "schema_digest_before_after": "0de68e06817295f4537d568210a0eada4350d796d8aa217eae0466143a5693f4",
+  "qualification": "LAB_SQL_READBACK",
+  "not_qualified": ["AUTHENTICATED_LAB_USER_FLOW", "FRESH_INSTALL_NATIVE_REPLAY", "DEVICE", "APK"],
+  "dev_changed": false
+}
