@@ -96,7 +96,7 @@ export function assistantMessagePrefix(input: string): string {
 // User evidence is required so a numeric preview cannot claim an unknown fact.
 const NUMBER_WORDS = /hiljad|хиљад|stotin|стотин|milion|милион/iu;
 const COMPLETED_CLAIM = /objavlj|објављ|sačuvan|sacuvan|сачуван|aktivir|активир/iu;
-const DIGIT = /\p{N}/u, SPACE = /\s/u, CONTEXT_AFTER_DIGIT = /^\S*\s+\S+\s+\S+\s/u;
+const DIGIT = /\p{N}/u, SPACE = /\s/u;
 
 /** Every number in a text, written the same way however it was grouped ("3.000", "3 000" and "3000" are one number). */
 function numbersIn(text: string): string[] {
@@ -139,9 +139,9 @@ export function provisionalTextSensitiveGiven(text: string, said: string): boole
 }
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
- * Only complete whitespace-terminated words are released; a word containing a
- * digit waits for two following complete words so a grouped number cannot
- * leak an unknown amount in pieces. Unknown numbers, new number words and
+ * Only complete whitespace-terminated words are released. A known grouped
+ * number waits until its numeric token is complete, without also waiting for
+ * two unrelated words. Unknown numbers, new number words and
  * unconfirmed completion claims close the gate for the turn. */
 export function createProvisionalTextGate(maxChars: number | undefined, said: string) {
   let all = '', emitted = 0, closed = false;
@@ -162,16 +162,6 @@ export function createProvisionalTextGate(maxChars: number | undefined, said: st
       // Never release a partial number, including grouped digits separated by spaces.
       const limit = pendingStart >= 0 ? pendingStart : all.length;
       for (let i = limit - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
-      if (end <= emitted) return '';
-      // Every digit needs its own word plus two complete following words; the
-      // first digit without that context holds back its whole word and the rest.
-      for (let i = emitted; i < end; i++) {
-        if (!DIGIT.test(all[i]) || CONTEXT_AFTER_DIGIT.test(all.slice(i))) continue;
-        let wordStart = i;
-        while (wordStart > emitted && !SPACE.test(all[wordStart - 1])) wordStart--;
-        end = wordStart;
-        break;
-      }
       if (end <= emitted) return '';
       const out = all.slice(emitted, end); emitted = end;
       return out;

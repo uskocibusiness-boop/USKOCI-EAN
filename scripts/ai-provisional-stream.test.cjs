@@ -497,6 +497,18 @@ test('a completed assistant string releases a known numeric tail; unknown number
   assert.ok(worker.includes('onTextComplete:relay.onTextComplete'));
 });
 
+test('known numeric fact appears when its word ends, without two following words', () => {
+  const direct = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
+  assert.equal(direct.push('Cena je 3000 '), 'Cena je 3000 ');
+  const grouped = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
+  assert.equal(grouped.push('Cena je 3 '), 'Cena je ');
+  assert.equal(grouped.push('000 '), '3 000 ');
+  const unknown = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
+  assert.equal(unknown.push('Cena je 3 '), 'Cena je ');
+  assert.equal(unknown.push('500 '), '');
+  assert.equal(unknown.closed(), true);
+});
+
 
 test('owner 27.11.2026: numbers the person said flow; a new number, an amount in new words or a completion claim still stop', () => {
   const said = 'Treba mi krečenje sobe od 12 m2 na Limanu, 29. novembra od 9 do 13 sati, plaćam 5000 dinara ukupno';
