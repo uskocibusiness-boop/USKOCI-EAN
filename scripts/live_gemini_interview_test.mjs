@@ -80,7 +80,7 @@ async function measureTurn({endpoint,conversationId,clientRequestId,text,token,k
  const turn=response.data;
  const succeeded=!response.error&&turn?.state==='SUCCEEDED'&&same(turn.conversationId,conversationId)&&same(turn.clientRequestId,clientRequestId)&&uuid(turn.turnId);
  return {turn,succeeded,metrics:{httpStatus,requests,headersMs,firstTextMs,completeMs:Math.round(performance.now()-started),
-  textChunks:chunks,previewCharacters:chars,terminalSucceeded:succeeded,intentKind:response.conversationIntent?.kind??null}};
+  textChunks:chunks,streamCharacters:chars,terminalSucceeded:succeeded,intentKind:response.conversationIntent?.kind??null}};
 }
 function requiredQaEnv(name){
  const v=process.env[name];if(typeof v!=='string'||!v.trim())throw Error('MISSING_QA_ENV:'+name);return v;
@@ -222,15 +222,16 @@ async function selfTest(){
  assert.equal(summary.headersMs.n,1);
  const conversationId=randomUUID(),clientRequestId=randomUUID(),turnId=randomUUID(),attemptId=randomUUID();
  const event=(sequence,kind,extra={})=>({conversationId,clientRequestId,turnId,attemptId,sequence,kind,...extra});
- const frames=[event(1,'accepted'),event(2,'text_delta',{text:'Razumem.',provisional:true}),
+ const frames=[event(1,'accepted'),event(2,'text_delta',{text:'Razumem.'}),
   event(3,'final',{turn:{conversationId,clientRequestId,turnId,attemptId,state:'SUCCEEDED'}})];
  let calls=0;
  const result=await measureTurn({endpoint:'uskoci-ai-interview',conversationId,clientRequestId,text:'Test',token:'fixture',key:'fixture',
   fetcher:async(url,init)=>{calls++;assert.equal(url,DEV+'/functions/v1/uskoci-ai-interview');
-   assert.equal(init.headers['x-uskoci-ai-provisional-stream'],'v1');assert.equal(init.headers['x-uskoci-need-facts'],'registry-v1');
+   assert.equal(init.headers['x-uskoci-ai-provisional-stream'],undefined,'current client does not request unverified prose');
+   assert.equal(init.headers['x-uskoci-need-facts'],'registry-v1');
    return new Response(frames.map(f=>'data: '+JSON.stringify(f)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
   }});
- assert.equal(calls,1);assert.equal(result.succeeded,true);assert.equal(result.metrics.previewCharacters,8);
+ assert.equal(calls,1);assert.equal(result.succeeded,true);assert.equal(result.metrics.streamCharacters,8);
  assert.ok(Number.isFinite(result.metrics.firstTextMs));assert.ok(result.metrics.completeMs>=result.metrics.firstTextMs);
  assert.ok(checkFacts('WORKER',WORKER[0],{candidate:{skills:['Časovi francuskog']},profileStatus:'DRAFT',status:'OPEN'}).every(x=>x.passed));
  console.log('AI DEV benchmark offline fixture passed (no network, no provider)');
