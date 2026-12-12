@@ -584,7 +584,10 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // A place chosen in the search: the camera brings its pins into view once, as its own move (never an area).
   useEffect(() => {
     const request = props.fitTo;
-    if (status !== 'ready' || !request || fitted.current === request.key || !owns() || !frame || props.cameraLayoutReady === false) return;
+    if (!request || fitted.current === request.key || !owns()) return;
+    // The new destination owns the camera even while its sheet layout is still being measured.
+    clusterRead.current++;
+    if (status !== 'ready' || !frame || props.cameraLayoutReady === false) return;
     retirePreviewReturn(request.bounds);
     initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     fitted.current = request.key;
@@ -603,8 +606,10 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // after a drag or a cluster. The dot that shows where they are is drawn by the screen's own layer (`me`), only for as long as this visit lasts.
   useEffect(() => {
     const target = props.centerNearby;
-    if (status !== 'ready' || !target || target.key === centeredNearby.current || !owns() || !camera.current || !frame || props.cameraLayoutReady === false) return;
+    if (!target || target.key === centeredNearby.current || !owns()) return;
     if (target.center.length !== 2 || !target.center.every(Number.isFinite) || Math.abs(target.center[0]) > 180 || Math.abs(target.center[1]) > 90) return;
+    clusterRead.current++;
+    if (status !== 'ready' || !camera.current || !frame || props.cameraLayoutReady === false) return;
     initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     centeredNearby.current = target.key;
     resetSheetCamera();

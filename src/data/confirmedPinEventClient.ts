@@ -22,7 +22,7 @@ export async function confirmSavedPin(conversationId: string, locationRevision: 
   });
 }
 
-export type ConfirmedPinState = { state: 'PENDING'; revision: string | null } | { state: 'SETTLED' } | { state: 'LEGACY' };
+export type ConfirmedPinState = { state: 'PENDING'; revision: string | null } | { state: 'SETTLED' };
 
 /** Read the SQL-owned pending marker before preparing a signed task review. */
 export async function readConfirmedPinState(conversationId: string): Promise<Ishod<ConfirmedPinState>> {
@@ -36,9 +36,6 @@ export async function readConfirmedPinState(conversationId: string): Promise<Ish
     const result = await request.abortSignal(abort.signal);
     if (sesijaSada().user?.id !== accountId || sesijaSada().accountRevision !== revision)
       return failure('PIN_EVENT_OWNER_CHANGED', 'Nalog se promenio. Učitajte razgovor ponovo.');
-    // Remove this compatibility bridge after the pin SQL package is applied
-    // and its owner-read RPC has been read back on DEV.
-    if (result.error?.code === 'PGRST202') return { ok: true, podatak: { state: 'LEGACY' } };
     if (result.error || abort.signal.aborted) return failure('PIN_EVENT_READ_FAILED', 'Stanje potvrđenog mesta nije dostupno. Proverite vezu.');
     const value = record(result.data);
     if (value?.state === 'SETTLED' && Object.keys(value).length === 1)

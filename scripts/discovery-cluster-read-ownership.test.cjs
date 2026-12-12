@@ -3,10 +3,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { React, RTR, createHarness, deferred } = require('./ux-component-harness.cjs');
 
-test('a late legacy cluster answer cannot move the camera after a newer map tap', async () => {
-  const moves = [], pending = [];
+async function withClusterMap(run) {
+  const moves = [], fits = [], pending = [];
   const Camera = React.forwardRef((props, ref) => {
-    React.useImperativeHandle(ref, () => ({ jumpTo: options => moves.push(options), easeTo: options => moves.push(options), fitBounds: () => {} }));
+    React.useImperativeHandle(ref, () => ({ jumpTo: options => moves.push(options), easeTo: options => moves.push(options),
+      fitBounds: bounds => fits.push(bounds) }));
     return React.createElement('Camera', props);
   });
   const GeoJSONSource = React.forwardRef((props, ref) => {
@@ -37,11 +38,13 @@ test('a late legacy cluster answer cannot move the camera after a newer map tap'
   });
   const DiscoveryMap = h.load('src/ui/v2/DiscoveryMap.tsx').DiscoveryMap;
   const viewport = { center: [20, 45], zoom: 10, bounds: [19, 44, 21, 46] };
-  let tree;
-  await RTR.act(async () => { tree = RTR.create(React.createElement(DiscoveryMap, {
+  const render = props => React.createElement(DiscoveryMap, {
     items: [], selectedId: null, viewport, scopeKey: 'account', cameraLayoutReady: true,
     onSelect: () => {}, onViewport: () => {}, onArea: () => {}, onList: () => {}, onClear: () => { clears++; },
-  })); });
+    ...props,
+  });
+  let tree;
+  await RTR.act(async () => { tree = RTR.create(render()); });
   const cluster = () => tree.root.findByType('GeoJSONSource').props.onPress({ stopPropagation() {}, nativeEvent: { features: [{
     geometry: { type: 'Point', coordinates: [20, 45] }, properties: { cluster: true, cluster_id: 7, point_count: 3 },
   }] } });
@@ -50,6 +53,15 @@ test('a late legacy cluster answer cannot move the camera after a newer map tap'
       tree.root.find(node => node.props.onLayout && node.props.testID === undefined).props.onLayout({ nativeEvent: { layout: { width: 390, height: 750 } } });
       tree.root.findByType('Map').props.onDidFinishLoadingMap();
     });
+    await run({ tree, render, cluster, moves, fits, pending, clearCount: () => clears });
+  } finally {
+    for (const gate of pending) gate.resolve(13);
+    await RTR.act(async () => { tree.unmount(); });
+  }
+}
+
+test('a late legacy cluster answer cannot move the camera after a newer map tap', async () => {
+  await withClusterMap(async ({ tree, cluster, moves, pending, clearCount }) => {
     await RTR.act(async () => { cluster(); await Promise.resolve(); });
     assert.equal(pending.length, 1);
     await RTR.act(async () => { pending[0].resolve(13); await Promise.resolve(); });
@@ -58,11 +70,34 @@ test('a late legacy cluster answer cannot move the camera after a newer map tap'
     await RTR.act(async () => { cluster(); await Promise.resolve(); });
     assert.equal(pending.length, 2);
     await RTR.act(async () => { tree.root.findByType('Map').props.onPress(); });
-    assert.equal(clears, 1, 'the newer ground tap clears the selection');
+    assert.equal(clearCount(), 1, 'the newer ground tap clears the selection');
     await RTR.act(async () => { pending[1].resolve(14); await Promise.resolve(); });
     assert.equal(moves.length, 1, 'the old cluster no longer owns the camera');
-  } finally {
-    for (const gate of pending) gate.resolve(13);
-    await RTR.act(async () => { tree.unmount(); });
-  }
+  });
 });
+
+for (const [name, destination] of [
+  ['search place', { fitTo: { key: 1, bounds: [21, 45, 22, 46], bottom: 100 } }],
+  ['nearby or confirmed place', { centerNearby: { key: 1, center: [22, 46] } }],
+]) {
+  for (const cameraLayoutReady of [true, false]) {
+    test(`a newer ${name} retires a pending cluster answer when camera layout is ${cameraLayoutReady ? 'ready' : 'pending'}`, async () => {
+      await withClusterMap(async ({ tree, render, cluster, moves, fits, pending }) => {
+        await RTR.act(async () => { cluster(); await Promise.resolve(); });
+        assert.equal(pending.length, 1);
+        await RTR.act(async () => { tree.update(render({ ...destination, cameraLayoutReady })); });
+        assert.equal(fits.length, cameraLayoutReady ? 1 : 0);
+        await RTR.act(async () => { pending[0].resolve(14); await Promise.resolve(); });
+        assert.equal(moves.length, 0, 'the old cluster cannot replace the newer destination');
+
+        await RTR.act(async () => { tree.update(render(destination)); });
+        assert.equal(fits.length, 1, 'the new destination is fitted once when layout is ready');
+        if (destination.fitTo) assert.deepEqual(fits[0], destination.fitTo.bounds);
+
+        await RTR.act(async () => { cluster(); await Promise.resolve(); });
+        await RTR.act(async () => { pending[1].resolve(13); await Promise.resolve(); });
+        assert.equal(moves.length, 1, 'a later cluster tap still owns its answer');
+      });
+    });
+  }
+}
