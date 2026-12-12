@@ -272,6 +272,35 @@ async function run() {
     sessions.set('outsider', { accessToken: signedAgain.access_token, refreshToken: signedAgain.refresh_token, sessionId: againClaims.session_id });
     demand((await rpc('outsider', 'rpc_get_data_export_status', {})).hasRequest === false, 'LOCAL_AUTH_RELOGIN_NOT_ADMITTED');
     record('realSignOutRevokesPostgrestSessionAndReloginRestoresIt');
+    // WI-23 transport preflight: these are real authenticated PostgREST calls
+    // with the current exact 10-argument signature. This fixture has no
+    // submitted OFFER/signed application snapshot, so it cannot claim a
+    // positive Prepare -> Save qualification.
+    phase = 'wi23_http_transport';
+    const directAddApplicationId = crypto.randomUUID();
+    const directAddProfile = execute(`SELECT jsonb_build_object('id',id) FROM public.app_profiles
+      WHERE account_id=${sql(actors.photo.id)} AND kind='WORKER';`).at(-1);
+    demand(UUID.test(directAddProfile?.id), 'LOCAL_WI23_WORKER_PROFILE_MISSING');
+    const beforeDirectAdd = execute(`SELECT jsonb_build_object('sessions',(SELECT count(*) FROM private.worker_ai_sessions),
+      'reviews',(SELECT count(*) FROM private.worker_ai_reviews),'saves',(SELECT count(*) FROM private.worker_ai_saves));`).at(-1);
+    const prepareDenied = await (await request('photo', '/rest/v1/rpc/rpc_worker_service_from_application', {
+      body: { p_expected_user_id: actors.photo.id, p_application_id: directAddApplicationId,
+        p_worker_profile_id: directAddProfile.id, p_expected_application_version: 1, p_prepare: true,
+        p_execution_modes: ['REMOTE'], p_provider_capacity: 'PRIVATE', p_expected_capacity_revision: 0,
+        p_expected_category_id: crypto.randomUUID(), p_expected_service_label: 'Sintetička usluga' }, statuses: [403] })).json();
+    demand(prepareDenied.code === '42501' && prepareDenied.message === 'APPLICATION_SERVICE_DENIED',
+      'LOCAL_WI23_TEN_ARG_HTTP_ROUTE_OR_OWNERSHIP_INVALID');
+    const saveDenied = await (await request('photo', '/rest/v1/rpc/rpc_save_worker_ai_review', {
+      body: { p_review_id: crypto.randomUUID(), p_displayed_digest: '0'.repeat(64),
+        p_client_request_id: directAddApplicationId }, statuses: [403] })).json();
+    demand(saveDenied.code === '42501' && saveDenied.message === 'WORKER_AI_DENIED',
+      'LOCAL_WI23_SAVE_HTTP_ROUTE_OR_REVIEW_OWNERSHIP_INVALID');
+    const afterDirectAdd = execute(`SELECT jsonb_build_object('sessions',(SELECT count(*) FROM private.worker_ai_sessions),
+      'reviews',(SELECT count(*) FROM private.worker_ai_reviews),'saves',(SELECT count(*) FROM private.worker_ai_saves));`).at(-1);
+    demand(JSON.stringify(afterDirectAdd) === JSON.stringify(beforeDirectAdd), 'LOCAL_WI23_DENIED_HTTP_MUTATED_REVIEW_STATE');
+    record('wi23AuthenticatedTenArgPrepareAndSaveDenialTransport', {
+      prepareSqlstate: prepareDenied.code, saveSqlstate: saveDenied.code,
+      reviewStateUnchanged: true, positivePrepareSaveQualified: false });
     phase = 'business_fixture';
     const business = businessSQL(actors, crypto.randomUUID()), context = execute(business.source).at(-1);
     demand(context && ['needId', 'groupId', 'privateAgreementId', 'secondAgreementId'].every(k => UUID.test(context[k])), 'LOCAL_GROUP_CONTEXT_INVALID');

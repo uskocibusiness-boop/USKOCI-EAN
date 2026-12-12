@@ -50,7 +50,9 @@ test('the final review map asks about the same public place before accepting its
  assert.match(body,/movedPointNeedsPlaceCheck\(geography, restored\?\.points \?\? \[\], point\)/);
  assert.match(body,/confirmation\.ask\(\{ title: 'Da li je mesto isto\?'/);
  assert.match(body,/onConfirm: \(\) => acceptPoint\.current\(point\)/);
- assert.match(body,/onCancel: \(\) => \{ if \(alive\.current && ownsReview\(\)\) onEditInConversation\?\.\(\); \}/);
+ assert.match(body,/holdDeclinedPoint\(`\$\{review\.accountId\}:\$\{session\.accountRevision\}:\$\{review\.conversationId\}`, point\)/,
+   'a declined pin remains available to the same conversation for correction');
+ assert.match(body,/onEditInConversation\?\.\(\)/);
  assert.doesNotMatch(body,/point\.address|point\.origin/,'the public-place question never uses a private address or unverified geocoder label');
  assert.match(body,/if \(pinPlace\) \{ acceptPoint\.current\(point, geographyWithPinPlace\(geography, point\.slot, pinPlace\) \?\? undefined\); return; \}/);
  const form=src.slice(src.indexOf('const submit = () =>'));

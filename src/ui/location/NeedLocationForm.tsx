@@ -13,7 +13,8 @@ import { LocationChoice, LocationDetails } from './LocationControls';
 import { countryName, selectableCountry, useCountryOptions, type CountryOptions } from './CountryField';
 import { LocationPointEditor } from './LocationPointEditor';
 import { normalizedPlaceText } from './placeText';
-import { confirmedAddressChanged, geographyWithPinPlace, movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { confirmedAddressChanged, geographyWithPinPlace, holdDeclinedPoint, movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { sesijaSada } from '../../store/sesija';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
 import { useSyncRef } from '../../hooks/useSyncRef';
@@ -177,7 +178,15 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
             message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
             confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto',
             onConfirm: () => acceptPoint.current(point),
-            onCancel: () => { if (alive.current && ownsReview()) onEditInConversation?.(); } });
+            onCancel: () => {
+              if (!alive.current || !ownsReview()) return;
+              // The same conversation editor already holds declined points. Preserve this exact
+              // unconfirmed pin across the final-review → conversation correction as well.
+              const session = sesijaSada();
+              if (session.user?.id === review.accountId)
+                holdDeclinedPoint(`${review.accountId}:${session.accountRevision}:${review.conversationId}`, point);
+              onEditInConversation?.();
+            } });
         }} /> : null}
     </> : null}
     {!remote && (options.error || (!options.loading && !options.countries.length)) ? <View style={f.place}>

@@ -1,0 +1,42 @@
+{
+  "workItem": "WI-23",
+  "capturedAtUtc": "2026-12-12T09:33:24Z",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "projectRole": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "projectStatus": "ACTIVE_HEALTHY",
+  "region": "eu-central-1",
+  "identityMethod": "Supabase get_project followed by read-only SQL against the same exact project ref",
+  "source": {
+    "gitHead": "63c5d25cf27a0fd00a519bb78c64d659222f1565",
+    "directRpcFile": "supabase/schema/current/public.rpc_worker_service_from_application__2d69dc39d42e8fb6.sql",
+    "directRpcFileSha256": "1cd808a1effc435ef3112c489d9452a3f77b7d29706f97c4d417342b50ca0c67",
+    "workerClientFile": "src/data/workerAiClientService.ts",
+    "workerClientFileSha256": "3fd39e21a8c0443b16995e260ad528786c8d1cc01b48d230187cb49e8d251fe5"
+  },
+  "hostedReadOnlyPreflight": {
+    "markerProjectRef": "fvyqqudqvizjrxaflhex",
+    "markerPurpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+    "directRpcTenArgPresent": true,
+    "directRpcOwner": "postgres",
+    "directRpcAcl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "directRpcPgGetFunctiondefMd5": "367686db733e13cba69a6e7245da8be3",
+    "authUsers": 0,
+    "storageObjects": 0,
+    "activeCronJobs": 3,
+    "closureErasureBinding": null
+  },
+  "httpPrepareSave": {
+    "status": "NOT_RUN",
+    "reason": "No qualified hosted cleanup authority: closure_erasure_binding_v5() returned NULL. Email signup also requires confirmation, and no synthetic authenticated session exists. A committed Auth, Need, application and profile fixture would outlive this test without a proven complete cleanup path.",
+    "buildFlagActivated": false,
+    "paidProviderCalls": 0,
+    "googleCalls": 0
+  },
+  "cleanup": {
+    "fixtureCreated": false,
+    "hostedRowsAdded": 0,
+    "hostedRowsRemoved": 0,
+    "required": false
+  },
+  "scope": "Project identity, RPC presence/owner/ACL and cleanup readiness only. This is not an authenticated HTTP Prepare, Save, binder or profile readback PASS."
+}

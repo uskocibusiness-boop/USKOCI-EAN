@@ -401,12 +401,14 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
 
   const editingSavedRoute = slots.length > 1 && shownBaseline.length === slots.length;
 
+  const heldPoint = activeSlot ? heldDeclinedPoint(holdScope, activeSlot) : undefined;
   return <View style={{ gap: 14 }}>
     {editingSavedRoute ? <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {slots.map(slot => {
-        const pending = pendingSlot === slot;
+        const held = heldDeclinedPoint(holdScope, slot);
+        const pending = pendingSlot === slot || !!held;
         const status = pending ? 'Čeka potvrdu' : placed.has(slot) ? 'Potvrđeno' : 'Nije potvrđeno';
-        const label = title(slot, geography), place = points.find(point => point.slot === slot)?.address || seed(slot, review.value);
+        const label = title(slot, geography), place = held?.address || points.find(point => point.slot === slot)?.address || seed(slot, review.value);
         return <Press key={slot} accessibilityRole="radio" accessibilityLabel={`${label}${place ? `, ${place}` : ''}, ${status}`}
           accessibilityState={{ selected: slot === activeSlot, disabled: state.kind === 'SAVING' || inactive }}
           disabled={state.kind === 'SAVING' || inactive} onPress={() => select(slot)}
@@ -421,15 +423,15 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     </View> : null}
     {state.kind === 'SAVING' ? <T accessibilityLiveRegion="polite" tone="muted">Čuvamo mesto…</T> : null}
     {activeSlot ? <LocationPointEditor key={`${editorEpoch}:${activeSlot}`} slot={activeSlot} title={title(activeSlot, geography)}
-      point={points.find(point => point.slot === activeSlot)}
-      heldPoint={points.some(point => point.slot === activeSlot) ? undefined : heldDeclinedPoint(holdScope, activeSlot)} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
+      point={heldPoint ? undefined : points.find(point => point.slot === activeSlot)}
+      heldPoint={heldPoint} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
       countryCode={country} initialQuery={seed(activeSlot, review.value)} autoLocate={!inactive} resolver={resolver}
       initialQuestion={!points.some(point => point.slot === activeSlot) && slotNeedsCloserPlace(activeSlot, review.value)
         ? `${title(activeSlot, geography)} — koja ulica, objekat ili bliže mesto?` : undefined}
       // A city alone is only where the map looks first; it is never proposed as the point (owner, 06.12.2026).
       allowCityContextLookup presentation="conversation" onCorrectInConversation={leave}
       conversationSummary={slots.length > 1 ? { title: title(activeSlot, geography),
-        description: points.find(point => point.slot === activeSlot)?.address || seed(activeSlot, review.value) } : undefined}
+        description: heldPoint?.address || points.find(point => point.slot === activeSlot)?.address || seed(activeSlot, review.value) } : undefined}
       onPromptReady={registerEditorPrompt}
       disabled={state.kind === 'SAVING' || inactive} onInvalidate={() => {
         if (canAct() && state.kind === 'READY') setPendingSlot(activeSlot);
