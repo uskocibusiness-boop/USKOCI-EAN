@@ -100,7 +100,8 @@ export class Transport {
     if (!raw || !anon) throw new Rejected(503, 'EXPORT_UNAVAILABLE');
     const url = new URL(raw);
     if (url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)
-      || (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]', 'kong'].includes(url.hostname)))) throw new Rejected(503, 'EXPORT_UNAVAILABLE');
+      || (url.protocol !== 'https:' && !(url.protocol === 'http:' && (['127.0.0.1', 'localhost', '[::1]', 'kong'].includes(url.hostname)
+        || (url.hostname === 'host.supabase.internal' && url.port !== ''))))) throw new Rejected(503, 'EXPORT_UNAVAILABLE');
     this.base = url.origin; this.anon = anon; this.authorization = req.headers.get('authorization') ?? '';
     this.incoming = new Headers(req.headers);
     // A person comes with a Bearer session token. The scheduled tick comes with the server key on `apikey`: on a

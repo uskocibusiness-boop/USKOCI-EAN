@@ -53,14 +53,15 @@ function asset(raw:unknown,aid?:string):Row{
  if(a.state==='READY'&&(!hash(a.sha256)||a.ref!==`${a.accountId}/v5/${a.assetId}/${a.sha256}.jpg`||!Number.isInteger(a.byteSize)||a.byteSize<1||a.byteSize>5242880||a.contentType!=='image/jpeg'))throw new Error('INVALID_ASSET');
  return a;
 }
-function supportSession(authorization:string,accountId:string,origin:string):string{
- // Auth /user has already verified this exact bearer. Decode only its signed
- // human/session binding, never a client JSON/header account/session override.
+function supportSession(authorization:string,accountId:string):string{
+ // Auth /user has already verified this exact bearer. Its signed issuer can
+ // differ from the internal gateway origin used by a local stack. Decode only
+ // the verified human/session binding, never a client account/session override.
  try{
   const parts=authorization.slice(7).split('.');if(parts.length!==3||parts.some(x=>!x||!/^[A-Za-z0-9_-]+$/.test(x)))throw new Error();
   const encoded=parts[1].replace(/-/g,'+').replace(/_/g,'/'),raw=atob(encoded+'='.repeat((4-encoded.length%4)%4));
   const claims=row(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(raw,x=>x.charCodeAt(0)))));
-  if(!claims||claims.sub!==accountId||claims.role!=='authenticated'||!id(claims.session_id)||claims.iss!==origin+'/auth/v1'
+  if(!claims||claims.sub!==accountId||claims.role!=='authenticated'||!id(claims.session_id)
    ||!Number.isSafeInteger(claims.exp)||claims.exp<=Math.floor(Date.now()/1000))throw new Error();return claims.session_id;
  }catch{throw new Safe('AUTH_REQUIRED',401);}
 }
@@ -123,7 +124,7 @@ export async function handleMedia(req:Request):Promise<Response>{
  if(req.method!=='POST')return json(405,{code:'METHOD_NOT_ALLOWED'});
  const authorization=req.headers.get('authorization')??'',base=Deno.env.get('SUPABASE_URL')??'',anon=readSupabasePublishableKey((name: string)=>Deno.env.get(name))??'',service=readSupabaseServiceKey((name: string)=>Deno.env.get(name))??'';
  if(!/^Bearer [^\s]+$/.test(authorization)||authorization.length>16384)return json(401,{code:'AUTH_REQUIRED'});
- let url:URL;try{url=new URL(base);if((url.protocol!=='https:'&&!(url.protocol==='http:'&&(['127.0.0.1','localhost','[::1]'].includes(url.hostname)||(url.hostname==='kong'&&url.port==='8000'))))||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!anon||!service)throw new Error();}catch{return json(503,{code:'MEDIA_UNAVAILABLE'});}
+ let url:URL;try{url=new URL(base);if((url.protocol!=='https:'&&!(url.protocol==='http:'&&(['127.0.0.1','localhost','[::1]'].includes(url.hostname)||(url.hostname==='kong'&&url.port==='8000')||(url.hostname==='host.supabase.internal'&&url.port!==''))))||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!anon||!service)throw new Error();}catch{return json(503,{code:'MEDIA_UNAVAILABLE'});}
  const op=req.headers.get('x-media-operation');
  // One absolute budget includes auth, admission, body, Storage and SQL. Voice
  // leaves 5s below the client's 55s deadline; never restart after admission.
@@ -141,10 +142,10 @@ export async function handleMedia(req:Request):Promise<Response>{
   const user=row(parse(await bytes(auth,65536,abort.signal)));if(!id(user?.id))return json(401,{code:'AUTH_REQUIRED'});const aid=user.id;
   const preview=(a:Row)=>({assetId:a.assetId,width:a.width,height:a.height,contentType:'image/jpeg'});
   if(op?.startsWith('group-media-')){
-   const sessionId=supportSession(authorization,aid,url.origin);
+   const sessionId=supportSession(authorization,aid);
    return await handleGroupMedia(req,{accountId:aid,sessionId,operation:op,signal:abort.signal,rpc,bytes,parse,digest,reply:json,cors,
     refuse:(code:string,status=400)=>new Safe(code,status),admission:(kind:string)=>kind==='PHOTO'?imageAdmission:voiceAdmission,
-    reauthorize:()=>supportSession(authorization,aid,url.origin),inspectVoice:inspectVoiceM4a,
+    reauthorize:()=>supportSession(authorization,aid),inspectVoice:inspectVoiceM4a,
     sanitize:async(input:Uint8Array,type:string)=>sanitizeImage(input,type,await loadMediaRuntime()),
     readObject:async(bucket:string,path:string,sha:string,size:number,mime:string)=>{
      const r=await fetchBound(url.origin+'/storage/v1/object/'+bucket+'/'+path,{headers:supabaseServiceHeaders(service)});
@@ -155,7 +156,7 @@ export async function handleMedia(req:Request):Promise<Response>{
   }
   if(op?.startsWith('agreement-voice-')){
    // Voice messages (B1-c). The original bytes ARE the stored bytes: one validated self-contained mono AAC-LC M4A, no transcoding, never a URL.
-   const sessionId=supportSession(authorization,aid,url.origin);
+   const sessionId=supportSession(authorization,aid);
    const voiceBytes=async(path:string,expected:string,size:number)=>{const r=await fetchBound(url.origin+'/storage/v1/object/agreement-voice/'+path,{headers:supabaseServiceHeaders(service)});
     if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='audio/mp4')throw new Error('STORAGE_UNCONFIRMED');
     const b=await bytes(r,VOICE_MAX,abort.signal);if(b.length!==size||await digest(b)!==expected)throw new Error('STORAGE_UNCONFIRMED');return b;};
@@ -234,7 +235,7 @@ export async function handleMedia(req:Request):Promise<Response>{
    }finally{input?.fill(0);}
   }
   if(op?.startsWith('agreement-')){
-   const sessionId=supportSession(authorization,aid,url.origin);
+   const sessionId=supportSession(authorization,aid);
    if(op==='agreement-read'){
     const i=row(parse(await bytes(req,2048,abort.signal)));if(!i||!id(i.agreementId)||!id(i.assetId)
     ||!(exact(i,['agreementId','assetId'])||(exact(i,['agreementId','assetId','messageId'])&&id(i.messageId))))throw new Safe('MEDIA_INPUT_INVALID');
@@ -340,7 +341,7 @@ export async function handleMedia(req:Request):Promise<Response>{
     ||(input.needId!==undefined&&!id(input.needId))||(input.profileId!==undefined&&!id(input.profileId))||(input.caseId!==undefined&&!id(input.caseId))
     ||[input.needId,input.profileId,input.caseId].filter(v=>v!==undefined).length>1)throw new Safe('MEDIA_INPUT_INVALID');
    if(input.caseId!==undefined){
-    const caseId=input.caseId,assetId=input.assetId,sessionId=supportSession(authorization,aid,url.origin);
+    const caseId=input.caseId,assetId=input.assetId,sessionId=supportSession(authorization,aid);
     const authorize=async()=>{
      const r=await fetchBound(url.origin+'/rest/v1/rpc/rpc_support_media_service_v5',{method:'POST',headers:serviceHeaders,
       body:JSON.stringify({p_account_id:aid,p_session_id:sessionId,p_case_id:caseId,p_asset_id:assetId})});
@@ -358,7 +359,7 @@ export async function handleMedia(req:Request):Promise<Response>{
     try{
      // The private Storage await must not outlive a revoked grant/session. No
      // bytes reach the caller until the same exact authority is checked again.
-     supportSession(authorization,aid,url.origin);const current=await authorize();
+     supportSession(authorization,aid);const current=await authorize();
      if(current.path!==admitted.path||current.sha256!==admitted.sha256||current.byteSize!==admitted.byteSize||current.bucket!==admitted.bucket||current.contentType!==admitted.contentType)throw new Error('SUPPORT_MEDIA_CHANGED');
      if(abort.signal.aborted)throw new Error('CANCELLED');
      return new Response(new Uint8Array(b).buffer,{status:200,headers:{...cors,'Content-Type':admitted.contentType,'Content-Length':String(b.length)}});

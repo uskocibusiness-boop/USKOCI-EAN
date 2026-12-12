@@ -3,11 +3,10 @@
 CI48952734636 je prošao praznu Vault pripremu 0.3.1, kompletnu instalaciju,
 objektni paritet, tri privatna Storage bucket-a i početni stvarni Auth/session
 tok. Stao je na prvom media HTTP zahtevu sa `503 MEDIA_UNAVAILABLE`. Pinovani
-CLI 3.6.0 postavlja internu Edge adresu `http://kong:8000`; media handler je
-priznavao samo loopback HTTP. Aktuelni izvor dopušta isključivo ovaj lokalni
-interni host i port, sa Auth proverom bez zaobilaženja. Lokalni JWT issuer
-je poravnat sa tim internim Auth originom; Mailpit linkovi ostaju na spoljašnjem
-lokalnom API URL-u. `scripts/media-handler-admission.test.cjs`
+Početna pretpostavka da CLI 3.6.0 postavlja internu Edge adresu
+`http://kong:8000` bila je pogrešna za ovaj eksperimentalni stack. Stvarni
+interni URL i razlika u JWT issuer-u utvrđeni su narednim izolovanim CI probama.
+`scripts/media-handler-admission.test.cjs`
 proverava prihvat i odbijanje drugog HTTP hosta/porta. Potpun HTTP i MVCC rezultat
 čeka sledeći izolovani CI; LAB i DEV nisu promenjeni ovim pokušajem.
 
@@ -17,8 +16,15 @@ booleane o čitljivosti ključeva i dopuštenu klasu internog URL-a, bez vrednos
 promenljivih. Njegov readback treba koristiti za konkretnu sledeću ispravku;
 ne smatra se hosted Edge funkcijom niti kvalifikacijom medija.
 
-Ovaj paket nastavlja postojeći R01 generator. **Oba stvarna CI pokušaja su
-zaustavljena pre aplikacionog DDL-a; oba sopstvena stack-a su uklonjena.** Prvi
+CI48954213360 je utvrdio stvarni interni `host.supabase.internal` sa dinamičkim
+portom, uz čitljiva oba moderna ključa. Media i export transport prihvataju baš
+taj lokalni hostname sa eksplicitnim portom. Lokalni JWT issuer ostaje spoljašnji
+API URL, pa se posle stvarne Auth `/user` provere identitet/sesija više ne poredi
+sa internim transportnim originom. Sve ostale sesijske i Storage provere ostaju.
+Ovaj izvor još čeka pun izolovani CI readback.
+
+Ovaj paket nastavlja postojeći R01 generator. Prva dva pokušaja su
+zaustavljena pre aplikacionog DDL-a; oba sopstvena stack-a su uklonjena. Prvi
 CI48887411229 na e3869b9 otkrio je native socket/proxy problem. Drugi CI48891600908
 na5311c74 potvrdio je ispravan Docker/TCP transport i otkrio preusku Python proveru
 kanonskog PostgreSQL INET teksta. Ona je ispravljena uz stvarni artefakt kao

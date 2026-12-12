@@ -215,7 +215,7 @@ async function run() {
   save();
   try {
     const configuration = await (await request(null, '/functions/v1/uskoci-local-config-probe', { service: true, body: {} })).json();
-    const readback = { urlKind: ['kong8000', 'loopback', 'https'].includes(configuration?.urlKind) ? configuration.urlKind : 'invalid',
+    const readback = { urlKind: ['kong8000', 'stackGateway', 'loopback', 'https'].includes(configuration?.urlKind) ? configuration.urlKind : 'invalid',
       urlShape: configuration?.urlShape && typeof configuration.urlShape === 'object' ? {
         scheme: ['http', 'https', 'other', 'missing'].includes(configuration.urlShape.scheme) ? configuration.urlShape.scheme : 'other',
         hostClass: ['kong', 'loopback', 'other', 'missing'].includes(configuration.urlShape.hostClass) ? configuration.urlShape.hostClass : 'other',
@@ -228,7 +228,7 @@ async function run() {
       modernPublishablePresent: configuration?.modernPublishablePresent === true, modernServicePresent: configuration?.modernServicePresent === true,
       legacyEnabled: ['unset', 'true', 'false'].includes(configuration?.legacyEnabled) ? configuration.legacyEnabled : 'other' };
     record('isolatedEdgeConfigReadback', readback);
-    demand(configuration && ['kong8000', 'loopback', 'https'].includes(configuration.urlKind)
+    demand(configuration && ['kong8000', 'stackGateway', 'loopback', 'https'].includes(configuration.urlKind)
       && typeof configuration.publishableUsable === 'boolean' && typeof configuration.serviceUsable === 'boolean',
     'LOCAL_EDGE_CONFIG_PROBE_INVALID');
     record('isolatedEdgeConfigReadback', configuration);

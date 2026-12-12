@@ -220,7 +220,7 @@ function harness(options = {}) {
 }
 
 test('local HTTP Supabase origins still require verified Auth before reading media bytes', async () => {
-  for (const origin of ['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321', 'http://kong:8000']) {
+  for (const origin of ['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321', 'http://kong:8000', 'http://host.supabase.internal:22798']) {
     const h = harness({ env: { SUPABASE_URL: origin }, authDenied: true }), req = request();
     assert.deepEqual(await h.decode(req), { status: 401, body: { code: 'AUTH_REQUIRED' } });
     assert.equal(h.calls.filter(c => c.name === 'auth').length, 1);
@@ -228,8 +228,16 @@ test('local HTTP Supabase origins still require verified Auth before reading med
   }
 });
 
+test('verified user JWT can use the isolated stack gateway when its public issuer differs', async () => {
+  const h = harness({ env: { SUPABASE_URL: 'http://host.supabase.internal:22798' } });
+  const result = await h.decode(request());
+  assert.equal(result.status, 200);
+  assert.equal(h.calls.filter(c => c.name === 'auth').length, 1);
+});
+
 test('nonlocal HTTP and credential/path-bearing origins remain rejected before network access', async () => {
   for (const origin of ['http://media-fixture.supabase.invalid', 'http://localhost.example.invalid', 'http://kong:8001',
+    'http://host.supabase.internal', 'http://host.supabase.internal.evil:22798',
     'http://user@127.0.0.1:54321', 'http://127.0.0.1:54321/private', 'http://127.0.0.1:54321/?key=bad']) {
     const h = harness({ env: { SUPABASE_URL: origin } }), req = request();
     assert.deepEqual(await h.decode(req), { status: 503, body: { code: 'MEDIA_UNAVAILABLE' } });
