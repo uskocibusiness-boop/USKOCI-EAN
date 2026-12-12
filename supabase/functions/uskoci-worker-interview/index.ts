@@ -6,7 +6,7 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION } from '../../../src/contracts/aiAvailability.ts';
 import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/assistantMessageStream.ts';
+import { createProvisionalTextRelay } from '../_shared/assistantMessageStream.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
@@ -498,7 +498,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // provisional deltas; they are never persisted and the final replaces them.
         const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);
         const relay=createProvisionalTextRelay({
-          enabled:wantsProvisional,said:provisionalUserEvidence(context.messages,input.text),
+          enabled:wantsProvisional,
           current:()=>!abort.signal.aborted,recordFirstText,
           emit:text=>send('text_delta',{text,provisional:true}),
         });

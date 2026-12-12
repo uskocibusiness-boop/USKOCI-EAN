@@ -54,6 +54,28 @@ test('service: one call each, the note is optional, answers from the wrong side 
  assert.equal((await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'x'.repeat(501),clientRequestId:K})).kod,'NOTE_TOO_LONG');
 });
 
+test('a settled proposal only confirms the action that was actually requested',async()=>{
+ for(const [accept,status] of [[true,'ACCEPTED'],[false,'DECLINED']]){
+  const h=load(()=>({data:proposal({proposedByMe:false,status,respondedAt:T48}),error:null}));
+  assert.equal((await h.m.mutualCancelService.respond(proposal(),accept)).ok,true);
+ }
+ const competing=[
+  [true,'DECLINED'],[true,'EXPIRED'],[true,'SUPERSEDED'],[false,'ACCEPTED'],[false,'WITHDRAWN'],
+ ];
+ for(const [accept,status] of competing){
+  const h=load(()=>({data:proposal({proposedByMe:false,status,respondedAt:T48}),error:null}));
+  const result=await h.m.mutualCancelService.respond(proposal(),accept);
+  assert.equal(result.ok,false,`${accept ? 'accept' : 'decline'} must not claim ${status}`);
+  assert.equal(result.kod,'MUTUAL_CANCEL_OUTCOME_CHANGED');
+ }
+ for(const status of ['WITHDRAWN','ACCEPTED','DECLINED','EXPIRED','SUPERSEDED']){
+  const h=load(()=>({data:proposal({status,respondedAt:T48}),error:null}));
+  const result=await h.m.mutualCancelService.withdraw(proposal());
+  assert.equal(result.ok,status==='WITHDRAWN',`withdraw and ${status}`);
+  if(status!=='WITHDRAWN') assert.equal(result.kod,'MUTUAL_CANCEL_OUTCOME_CHANGED');
+ }
+});
+
 test('unilateral client forwards an empty reason to the guarded writer without inventing a receipt',async()=>{
  const calls=[];
  const h=createHarness({

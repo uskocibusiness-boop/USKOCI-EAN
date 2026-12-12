@@ -1,5 +1,5 @@
 'use strict';
-// Provisional assistant text: incremental JSON-string extraction, the display gate,
+// Provisional assistant text: incremental JSON-string extraction, the display relay,
 // the client decoder and both actual Edge handlers. Only HTTP is substituted; no
 // provider, SQL mutation, account or paid call is used.
 const test = require('node:test');
@@ -78,8 +78,8 @@ test('extractor rejects malformed or oversized assistant text instead of guessin
   assert.throws(() => helper.createAssistantMessageExtractor().push(JSON.stringify({ assistantMessage: 'a'.repeat(1201) })), /AI_STREAM_INVALID/);
 });
 
-function gated(text, chunkSize = 1, said = '') {
-  const gate = helper.createProvisionalTextGate(undefined, said);
+function gated(text, chunkSize = 1) {
+  const gate = helper.createProvisionalTextGate();
   let shown = '';
   for (let i = 0; i < text.length; i += chunkSize) shown += gate.push(text.slice(i, i + chunkSize));
   return { shown, closed: gate.closed() };
@@ -88,35 +88,28 @@ function gated(text, chunkSize = 1, said = '') {
 test('gate releases only complete words, a prefix of the eventual message, without splitting graphemes', () => {
   const text = 'Razumem, treba Vam pomoć 🧑🏽‍🚀 oko selidbe u 15 časova sutra ujutru. Da li ima lifta?';
   for (const size of [1, 2, 3, 5, 11]) {
-    const { shown, closed } = gated(text, size, 'Selidba u 15 časova.');
+    const { shown, closed } = gated(text, size);
     assert.equal(closed, false);
     assert.ok(text.startsWith(shown) && shown.length > 20, JSON.stringify(shown));
     assert.ok(/\s$/.test(shown), 'only whitespace-terminated words are released');
   }
 });
 
-test('gate suppresses money, house numbers, street numbers and completion claims, even across chunks', () => {
-  const sensitive = [
-    ['Zabeležio sam budžet od 3 000 RSD za ceo posao. Da li', '3'],
-    ['U redu, 50 € je okvirni iznos za ovaj posao danas.', '50'],
-    ['Okvirno 2500 dinara po satu, da li Vam odgovara to?', '2500'],
-    ['Cena od 1500 za ceo posao je zabeležena u nacrtu sada.', '1500'],
-    ['Dolazim na Takovska 12 sutra ujutru, da li je to tačno?', '12'],
-    ['Adresa je ulica Njegoševa broj 5 u centru grada danas.', '5'],
-    ['Адреса је Булевар ослобођења 5а у центру, да ли тако?', '5'],
-    ['Super, zadatak je objavljen i radnici ga vide odmah sada.', 'objavljen'],
-    ['To je oko tri hiljade dinara za ceo posao, da li može?', 'hiljade'],
-  ];
-  for (const [text, forbidden] of sensitive) for (const size of [1, 4, 9]) {
-    const { shown, closed } = gated(text, size);
-    assert.equal(closed, true, text);
-    assert.ok(!shown.includes(forbidden), `${JSON.stringify(shown)} must not include ${forbidden}`);
-    assert.ok(text.startsWith(shown));
+test('ordinary numeric replies keep streaming; unconfirmed completion claims stop', () => {
+  for (const text of ['Termin je u 15 časova.', 'Budžet je 3000 RSD.', 'Adresa je Takovska 12.', 'Treba nekoliko hiljada dinara.']) {
+    for (const size of [1, 4, 9]) {
+      const { shown, closed } = gated(text + ' Da li Vam odgovara? ', size);
+      assert.equal(closed, false, text);
+      assert.ok(shown.includes(text), `${text} / ${shown}`);
+    }
   }
-  // Times and quantities are not addresses: they are shown once their context is complete.
-  const safe = gated('Može sutra u 15 časova, za 2 osobe i oko 3 sata rada ukupno. ', 1, 'Sutra u 15 časova, 2 osobe, 3 sata rada.');
-  assert.equal(safe.closed, false);
-  assert.ok(safe.shown.includes('15 časova') && safe.shown.includes('3 sata'), safe.shown);
+  for (const claim of ['Zadatak je objavljen.', 'Profil je sačuvan.', 'Profil je aktiviran.']) {
+    for (const size of [1, 4, 9]) {
+      const { shown, closed } = gated(claim, size);
+      assert.equal(closed, true, claim);
+      assert.ok(!shown.includes(claim), shown);
+    }
+  }
 });
 
 test('Gemini SSE adapter emits incremental assistant deltas that equal the final message', async () => {
@@ -341,12 +334,24 @@ for (const domain of ['NEED', 'WORKER']) {
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: provisional money text is suppressed; final still arrives`, async () => {
+  test(`${domain} actual Edge: numeric reply streams before final and persists only through canonical receipt`, async () => {
     const h = handlerHarness(domain, 'Zabeležio sam budžet od 3000 RSD za ceo posao. Da li je to u redu za Vas danas?');
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
       const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
-      assert.ok(!/3000|RSD/.test(shown), shown);
+      assert.match(shown, /3000 RSD/);
+      assert.ok(events.findIndex(e => e.kind === 'final') > events.findLastIndex(e => e.kind === 'text_delta'));
+      assert.equal(events.at(-1).kind, 'final');
+      assert.equal(persisted(h.calls).length, 1);
+    } finally { h.restore(); }
+  });
+
+  test(`${domain} actual Edge: unconfirmed Save or Publish claim stays out of preview`, async () => {
+    const h = handlerHarness(domain, domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan.');
+    try {
+      const events = parseEvents(await (await h.start()).text()); await h.settle();
+      const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
+      assert.doesNotMatch(shown, /objavljen|sačuvan/);
       assert.equal(events.at(-1).kind, 'final');
     } finally { h.restore(); }
   });
@@ -475,73 +480,33 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
   } finally { h.restore(); }
 });
 
-test('a completed assistant string releases a known numeric tail; unknown numbers remain held', () => {
-  const plain = helper.createProvisionalTextGate(undefined, '');
+test('a completed assistant string releases its final word before facts and SQL finish', () => {
+  const plain = helper.createProvisionalTextGate();
   assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
   assert.equal(plain.flush(), 'majstor?');
   assert.equal(plain.flush(), '', 'released once');
-  const digit = helper.createProvisionalTextGate(undefined, '');
-  digit.push('Termin je u 15');
-  assert.equal(digit.flush(), '', 'a number waits for its context');
-  const knownDigit = helper.createProvisionalTextGate(undefined, 'Termin je u 15 časova.');
-  assert.equal(knownDigit.push('Termin je u 15'), 'Termin je u ');
-  assert.equal(knownDigit.flush(), '', 'a transport pause cannot prove a number complete');
-  assert.equal(knownDigit.flush(true), '15', 'a completed known number need not wait for facts or SQL');
-  assert.equal(knownDigit.flush(), '', 'the complete known tail is released once');
-  const price = helper.createProvisionalTextGate(undefined, '');
-  price.push('Budžet je 5000 dinara ukupno');
-  assert.equal(price.closed(), true); assert.equal(price.flush(), '', 'money never leaks through the pause');
+  const digit = helper.createProvisionalTextGate();
+  assert.equal(digit.push('Termin je u 15'), 'Termin je u ');
+  assert.equal(digit.flush(), '15', 'a completed number need not wait for facts or SQL');
+  assert.equal(digit.flush(), '', 'the complete tail is released once');
   const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   const worker = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   assert.ok(src.includes('execute(relay.onText, abort.signal, relay.onTextComplete)') && !src.includes('tailTimer'));
   assert.ok(worker.includes('onTextComplete:relay.onTextComplete'));
 });
 
-test('known numeric fact appears when its word ends, without two following words', () => {
-  const direct = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
-  assert.equal(direct.push('Cena je 3000 '), 'Cena je 3000 ');
-  const grouped = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
-  assert.equal(grouped.push('Cena je 3 '), 'Cena je ');
-  assert.equal(grouped.push('000 '), '3 000 ');
-  const unknown = helper.createProvisionalTextGate(undefined, 'Cena je 3000 dinara.');
-  assert.equal(unknown.push('Cena je 3 '), 'Cena je ');
-  assert.equal(unknown.push('500 '), '');
-  assert.equal(unknown.closed(), true);
-});
-
-
-test('owner 27.11.2026: numbers the person said flow; a new number, an amount in new words or a completion claim still stop', () => {
-  const said = 'Treba mi krečenje sobe od 12 m2 na Limanu, 29. novembra od 9 do 13 sati, plaćam 5000 dinara ukupno';
-  const flow = helper.createProvisionalTextGate(undefined, said);
-  const shown = flow.push('Važi, krečenje sobe od 12 m2 za 5.000 dinara, 29. novembra od 9 do 13 sati. Da li su zidovi ');
-  assert.equal(flow.closed(), false);
-  assert.ok(shown.startsWith('Važi, krečenje sobe od 12 m2 za 5.000 dinara'), shown);
-  const invented = helper.createProvisionalTextGate(undefined, said);
-  invented.push('Predlažem budžet od 7.000 dinara za ovaj posao, da li ');
-  assert.equal(invented.closed(), true, 'a number the person never said');
-  const words = helper.createProvisionalTextGate(undefined, said);
-  words.push('Za to je obično potrebno nekoliko hiljada dinara, da li ');
-  assert.equal(words.closed(), true, 'an amount in words the person never used');
-  const claim = helper.createProvisionalTextGate(undefined, said);
-  claim.push('Zadatak je objavljen i vidljiv svima. ');
-  assert.equal(claim.closed(), true, 'a completion claim');
-  const unknown = helper.createProvisionalTextGate(undefined, '');
-  unknown.push('Važi, za 5.000 dinara ukupno. ');
-  assert.equal(unknown.closed(), true, 'without user evidence an invented amount stays hidden');
-});
-
-test('known user evidence is stable across every provider chunk size', () => {
-  const said = 'Termin 12. decembra u 9 sati, 3.000 RSD, dve osobe.';
+test('numeric replies flow across provider chunk sizes; completion claims cannot leak', () => {
   for (const message of ['Razumem. Cena je 3000 RSD, a termin 12. decembra u 9 sati. Da li Vam odgovara?',
     'Cena je 4000 RSD za posao.', 'Zadatak je objavljen.', 'Imate li još nešto da dodate?']) {
     for (const size of [1, 2, 3, 7, 19, message.length]) {
-      const gate = helper.createProvisionalTextGate(undefined, said);
+      const gate = helper.createProvisionalTextGate();
       let shown = '';
       for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
       shown += gate.flush();
       assert.ok(message.startsWith(shown));
-      if (!gate.closed()) assert.equal(helper.provisionalTextSensitiveGiven(message, said), false);
-      if (message.includes('4000') || message.includes('objavljen')) assert.equal(gate.closed(), true);
+      assert.equal(gate.closed(), message.includes('objavljen'));
+      if (!gate.closed()) assert.equal(shown, message);
+      else assert.doesNotMatch(shown, /objavljen/);
     }
   }
 });
@@ -555,12 +520,11 @@ test('client stream text bound uses cumulative UTF-16 length across deltas', () 
   assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
 });
 
-test('known numeric facts stream across arbitrary provider splits, without revealing unfinished or unknown numbers', () => {
-  const said = 'Plaćam 3000 dinara, 12. decembra u 9 sati, u Takovskoj 25.';
-  for (const number of ['3000', '3.000', '3 000', '3,000', '12', '25', '9']) {
+test('numbers and address fragments stream across arbitrary provider splits', () => {
+  for (const number of ['3000', '3.000', '3 000', '3,000', '12', '25', '9', '9999']) {
     const message = 'Razumem. ' + number + ' je podatak koji ste naveli. Da li Vam odgovara?';
     for (let size = 1; size <= message.length; size++) {
-      const gate = helper.createProvisionalTextGate(undefined, said);
+      const gate = helper.createProvisionalTextGate();
       let shown = '';
       for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
       shown += gate.flush();
@@ -568,47 +532,29 @@ test('known numeric facts stream across arbitrary provider splits, without revea
       assert.equal(shown, message);
     }
   }
-  for (const number of ['4', '30', '3001', '3.001', '3 001', '123', '250', '30000', '9999', '3 0 0 0']) {
-    const message = 'Cena je ' + number + ' dinara za ceo posao. Da li Vam odgovara?';
-    for (let size = 1; size <= message.length; size++) {
-      const gate = helper.createProvisionalTextGate(undefined, said);
-      let shown = '';
-      for (let i = 0; i < message.length; i += size) {
-        shown += gate.push(message.slice(i, i + size)) + gate.flush();
-        assert.doesNotMatch(shown, /\p{N}/u);
-      }
-      assert.equal(gate.closed(), true);
-    }
-  }
 });
 
 test('both interview relays release only on actual message close, never on a pause, and never after disconnect', () => {
   const out=[], recorded=[]; let current=true;
-  const relay=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:t=>recorded.push(t),emit:t=>out.push(t)});
+  const relay=helper.createProvisionalTextRelay({enabled:true,current:()=>current,recordFirstText:t=>recorded.push(t),emit:t=>out.push(t)});
   relay.onText('Kada Vam odgovara?');
   assert.equal(out.join(''),'Kada Vam ');
   relay.onTextComplete(); relay.onTextComplete();
   assert.equal(out.join(''),'Kada Vam odgovara?');
   const knownOut=[];
-  const knownRelay=helper.createProvisionalTextRelay({enabled:true,said:'Termin je u 15 časova.',current:()=>true,
+  const knownRelay=helper.createProvisionalTextRelay({enabled:true,current:()=>true,
     recordFirstText:()=>{},emit:text=>knownOut.push(text)});
   knownRelay.onText('Termin je u 15');
   assert.equal(knownOut.join(''),'Termin je u ');
   knownRelay.onTextComplete();
-  assert.equal(knownOut.join(''),'Termin je u 15','known number appears before the structured facts and SQL receipt');
+  assert.equal(knownOut.join(''),'Termin je u 15','number appears before the structured facts and SQL receipt');
   assert.deepEqual(recorded,['Kada Vam odgovara?']);
-  const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
+  const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
   unsafe.onText('Zadatak je objav'); unsafe.onText('ljen.');
   unsafe.onTextComplete();
   assert.doesNotMatch(partial.join(''),/objav/);
-  const disconnected=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:()=>{},emit:()=>assert.fail('disconnected delivery')});
+  const disconnected=helper.createProvisionalTextRelay({enabled:true,current:()=>current,recordFirstText:()=>{},emit:()=>assert.fail('disconnected delivery')});
   current=false; disconnected.onText('Bez isporuke.'); disconnected.onTextComplete();
-});
-test('provisional evidence only includes actual user text visible in the provider history window',()=>{
-  const history=[{role:'USER',body:'9999'},...Array.from({length:28},()=>({role:'USER',body:'Dobro'})),{role:'ASSISTANT',body:'5000 RSD'},{role:'SYSTEM',body:'8000 RSD'},{role:'USER',body:'x'.repeat(4000)+'7777'}];
-  const said=helper.provisionalUserEvidence(history,'Mogu u 12 sati.');
-  assert.doesNotMatch(said,/9999|5000|8000|7777/);
-  assert.match(said,/12 sati/);
 });
 
 function mobileStreamFixture(fetch, clock = {}) {

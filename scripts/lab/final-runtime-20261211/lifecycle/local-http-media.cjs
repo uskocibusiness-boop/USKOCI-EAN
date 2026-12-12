@@ -336,9 +336,12 @@ async function run() {
       reviewStateUnchanged: true, positivePrepareSaveQualified: false });
     phase = 'wi23_http_prepare_save';
     const direct = execute(wi23SQL(actors)).at(-1);
-    demand(UUID.test(direct?.needId) && UUID.test(direct?.applicationId) && UUID.test(direct?.workerProfileId)
-      && UUID.test(direct?.categoryId) && typeof direct?.serviceLabel === 'string'
-      && direct.workerActive === true && direct.scopeAdmitted === true, 'LOCAL_WI23_SYNTHETIC_APPLICATION_INVALID');
+    const directShape = [UUID.test(direct?.needId), UUID.test(direct?.applicationId),
+      UUID.test(direct?.workerProfileId), UUID.test(direct?.categoryId),
+      typeof direct?.serviceLabel === 'string', direct?.workerActive === true,
+      direct?.scopeAdmitted === true];
+    demand(directShape.every(Boolean), 'LOCAL_WI23_SYNTHETIC_APPLICATION_INVALID_'
+      + directShape.map(value => value ? '1' : '0').join(''));
     const forMeRequest = { mode: 'PAGE', filter: { text: '', price: 'all', where: 'any', places: 1,
       when: 'any', dates: null, place: null, forMe: true }, anchor: null, scope: { kind: 'ALL' }, limit: 50, after: null };
     const forMeBefore = await rpc('photo', 'rpc_discovery_v1', { p_request: forMeRequest });

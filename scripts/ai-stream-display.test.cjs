@@ -141,6 +141,28 @@ test('first live chunk appears immediately and safe prefixes remain monotone wit
   assert.deepEqual(h.announcements, [], 'provider fragments are never final accessibility announcements');
 }));
 
+for (const role of ['MENI TREBA', 'JA MOGU']) test(`${role} relay shows a numeric answer in the mounted conversation before canonical readback`, () => scenario({}, async h => {
+  const { createProvisionalTextRelay } = h.load('supabase/functions/_shared/assistantMessageStream.ts');
+  const parts = [];
+  const relay = createProvisionalTextRelay({ enabled: true, current: () => true,
+    recordFirstText() {}, emit: text => parts.push(text) });
+  await h.update({ pending: true, busy: true, sentMessage: role === 'MENI TREBA' ? 'U 15 časova' : 'Mogu u 15 časova' });
+  for (const chunk of ['Termin je u ', '15 ', 'časova. Da li Vam ', 'odgovara?']) {
+    relay.onText(chunk);
+    await h.update({ streamingText: parts.join('') });
+  }
+  relay.onTextComplete();
+  await h.update({ streamingText: parts.join('') });
+  assert.match(h.preview(), /15 časova/);
+  assert.deepEqual(h.announcements, [], 'preview has no confirmation announcement');
+  const final = 'Termin u 15 časova je zabeležen u predlogu.';
+  await h.update({ messages: [{ id: 'u1', fromAi: false, body: 'U 15 časova' }, { id: 'a1', fromAi: true, body: final }],
+    pending: false, busy: false, sentMessage: null });
+  assert.equal(h.preview(), '');
+  assert.equal(h.tree.root.findAll(node => node.type === 'T' && node.props.selectable && node.props.children === final).length, 1);
+  assert.deepEqual(h.announcements, [`USKOČI: ${final}`]);
+}));
+
 test('conversation and sent-message changes clear earlier-reading controls in the committed view', () => scenario({}, async h => {
   const thread = () => h.tree.root.findByProps({ testID: 'ai-conversation-thread' });
   const latest = () => h.tree.root.findAll(node => node.props.testID === 'ai-latest-region');
@@ -361,8 +383,8 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   // Older clients (no opt-in header) keep the exact accepted→final event shape.
   assert.ok(needEdge.includes('req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION'));
   const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
-  assert.match(relaySource, /const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
-  assert.match(needEdge, /const relay = createProvisionalTextRelay\(\{\s*enabled: wantsProvisional, said: provisionalUserEvidence\(history,effectiveUserMessage\)/);
+  assert.match(relaySource, /const gate = input\.enabled \? createProvisionalTextGate\(\) : null;/);
+  assert.match(needEdge, /const relay = createProvisionalTextRelay\(\{\s*enabled: wantsProvisional,/);
   assert.match(needEdge, /execute\(relay\.onText, abort\.signal, relay\.onTextComplete\)/);
   assert.match(needEdge, /emit\(\{ kind: 'text_delta', text, provisional: true \}\)/);
   assert.equal((needEdge.match(/kind: 'text_delta'/g) ?? []).length, 1, 'NEED emits text only through the provisional gate');
@@ -371,7 +393,7 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.doesNotMatch(workerEdge, /previewStream/);
   assert.ok(workerEdge.includes('x-uskoci-worker-preview-stream'), 'legacy preflight remains accepted while the old preview flag is ignored');
   assert.ok(workerEdge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"));
-  assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/);
+  assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,/);
   assert.ok(workerProviderCallBindsRelay(workerEdge),'the WORKER provider call binds both relay callbacks');
   assert.equal(workerProviderCallBindsRelay(workerEdge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));

@@ -132,3 +132,65 @@ test('an interrupted group CLAIM expires before a late STAGE and releases its ac
   }
  }finally{await db.close();}
 });
+
+test('group PHOTO and VOICE cross real SQL admission, codecs, Storage rows and Edge Request/Response',async()=>{
+ const crypto=require('node:crypto');
+ const magick=require('@imagemagick/magick-wasm');
+ const {handleGroupMedia}=await import('../supabase/functions/_shared/groupMediaTransport.mjs');
+ const {sanitizeImage,configureImageLimits}=await import('../supabase/functions/_shared/mediaImageSanitizer.mjs');
+ const {inspectVoiceM4a}=await import('../supabase/functions/_shared/voiceM4a.mjs');
+ const {png}=require('./lab/final-runtime-20261211/lifecycle/local-http-media.cjs');
+ await magick.initializeImageMagick(fs.readFileSync(require.resolve('@imagemagick/magick-wasm/magick.wasm')));
+ configureImageLimits(magick);
+ const f=await fixture(),stored=new Map();
+ const digest=async b=>crypto.createHash('sha256').update(b).digest('hex');
+ const bytes=async req=>new Uint8Array(await req.arrayBuffer());
+ const parse=b=>JSON.parse(new TextDecoder().decode(b));
+ const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+ const refuse=(code,status=400)=>Object.assign(new Error(code),{status});
+ try{
+  for(const [kind,key,payload,type] of [
+   ['PHOTO',id(71),png(),'image/png'],
+   ['VOICE',id(72),fs.readFileSync(path.join(__dirname,'fixtures/voice-m4a/v5_android_mdta_synthetic.m4a')),'audio/mp4'],
+  ]){
+   const owner=W1,request=()=>new Request('https://isolated.invalid/functions/v1/uskoci-media',{method:'POST',headers:{
+    'x-media-target':f.G,'x-media-request-id':key,'x-media-scope':kind,'content-type':type},body:new Uint8Array(payload)});
+   const ctx={accountId:owner,sessionId:S,operation:'group-media-upload',signal:new AbortController().signal,cors:{'Cache-Control':'no-store'},
+    bytes,parse,digest,reply,refuse,reauthorize:()=>{},admission:()=>({acquire:async()=>()=>{}}),
+    sanitize:(input,contentType)=>sanitizeImage(input,contentType,magick),inspectVoice:inspectVoiceM4a,
+    rpc:async(name,args)=>{
+     assert.equal(args.p_group_id,f.G);assert.equal(args.p_session_id,S);
+     if(name==='rpc_group_media_upload_service_v5')return f.call(args.p_account_id,args.p_client_request_id,args.p_operation,args.p_input);
+     if(name==='rpc_group_media_read_service_v5')return f.read(args.p_account_id,args.p_message_id,args.p_asset_id);
+     throw Error('UNEXPECTED_GROUP_RPC');
+    },
+    writeObject:async(bucket,objectPath,mime,data)=>{
+     assert.equal(bucket,kind==='PHOTO'?'profile-media':'agreement-voice');assert.equal(mime,kind==='PHOTO'?'image/jpeg':'audio/mp4');
+     await f.db.query('insert into storage.objects(bucket_id,name) values($1,$2)',[bucket,objectPath]);
+     stored.set(`${bucket}/${objectPath}`,new Uint8Array(data));return new Response('',{status:200});
+    },
+    readObject:async(bucket,objectPath,sha,size,mime)=>{
+     const row=(await f.db.query('select count(*)::int n from storage.objects where bucket_id=$1 and name=$2',[bucket,objectPath])).rows[0];
+     const b=stored.get(`${bucket}/${objectPath}`);assert.equal(row.n,1);assert.ok(b);assert.equal(b.length,size);assert.equal(await digest(b),sha);
+     assert.equal(mime,kind==='PHOTO'?'image/jpeg':'audio/mp4');return new Uint8Array(b);
+    }};
+   const upload=await handleGroupMedia(request(),ctx),receipt=await upload.json();
+   assert.equal(upload.status,200);assert.equal(receipt.state,'READY');assert.equal(receipt.media.kind,kind);
+   const storedEntry=[...stored].find(([objectPath])=>objectPath.includes(`/${receipt.assetId}/`));
+   assert.ok(storedEntry);assert.equal(receipt.media.byteSize,storedEntry[1].length);
+   if(kind==='PHOTO'){
+    assert.equal(receipt.media.contentType,'image/jpeg');assert.equal(receipt.media.width,24);assert.equal(receipt.media.height,24);
+    assert.deepEqual([...storedEntry[1].subarray(0,3)],[255,216,255]);
+   }else{assert.equal(receipt.media.contentType,'audio/mp4');assert.ok(receipt.media.durationMs>=300);}
+   const replay=await(await handleGroupMedia(request(),ctx)).json();assert.equal(replay.assetId,receipt.assetId);
+   assert.equal((await f.db.query('select count(*)::int n from storage.objects')).rows[0].n,stored.size,'replay creates no second Storage object');
+   const sent=await f.send(owner,key,receipt.assetId);assert.equal(sent.mediaAssetId,receipt.assetId);
+   const readRequest=()=>new Request('https://isolated.invalid/functions/v1/uskoci-media',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({groupId:f.G,assetId:receipt.assetId,messageId:sent.messageId})});
+   const read=await handleGroupMedia(readRequest(),{...ctx,accountId:R,operation:'group-media-read'});
+   assert.equal(read.status,200);assert.equal(read.headers.get('content-type'),kind==='PHOTO'?'image/jpeg':'audio/mp4');
+   assert.deepEqual(new Uint8Array(await read.arrayBuffer()),storedEntry[1]);
+   await assert.rejects(handleGroupMedia(readRequest(),{...ctx,accountId:OUT,operation:'group-media-read'}),/GROUP_NOT_AVAILABLE/);
+  }
+ }finally{await f.db.close();}
+});

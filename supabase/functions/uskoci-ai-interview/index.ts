@@ -6,7 +6,7 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 // New taxonomy operations have a single explicit server-side rollout owner.
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION, AI_AVAILABILITY_HEADER } from '../../../src/contracts/aiAvailability.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/assistantMessageStream.ts';
+import { createProvisionalTextRelay } from '../_shared/assistantMessageStream.ts';
 // USKOCI server-side AI intake boundary.
 // Provider secrets live only in Supabase Edge Function environment. Never expose
 // GEMINI_API_KEY / SUPABASE_SERVICE_ROLE_KEY to Expo, source or logs.
@@ -2223,11 +2223,10 @@ Deno.serve(async (req: Request) => {
           if (event.kind === 'text_delta') recordStreamDelivery(event.text);
         };
         emit({ kind: 'accepted' });
-        // Provisional text is display-only: never persisted, suppressed for
-        // money/address/completion claims, and always replaced by `final`.
+        // Provisional text is display-only and always replaced by `final`.
         const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);
         const relay = createProvisionalTextRelay({
-          enabled: wantsProvisional, said: provisionalUserEvidence(history,effectiveUserMessage),
+          enabled: wantsProvisional,
           current: () => !closed && !abort.signal.aborted, recordFirstText,
           emit: text => emit({ kind: 'text_delta', text, provisional: true }),
         });

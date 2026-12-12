@@ -93,88 +93,34 @@ export function assistantMessagePrefix(input: string): string {
 }
 
 // Provisional text is never authoritative. The final receipt replaces it.
-// User evidence is required so a numeric preview cannot claim an unknown fact.
-const NUMBER_WORDS = /hiljad|хиљад|stotin|стотин|milion|милион/iu;
+// Keep an unfinished word off screen so a split completion claim cannot appear
+// before the server has confirmed Save or Publish.
 const COMPLETED_CLAIM = /objavlj|објављ|sačuvan|sacuvan|сачуван|aktivir|активир/iu;
-const DIGIT = /\p{N}/u, SPACE = /\s/u;
-
-/** Every number in a text, written the same way however it was grouped ("3.000", "3 000" and "3000" are one number). */
-function numbersIn(text: string): string[] {
-  return (text.match(/\p{N}(?:[\p{N}]|[.,\u00a0 ](?=\p{N}{3}(?!\p{N})))*/gu) ?? []).map(token => token.replace(/[^\p{N}]/gu, ''));
-}
-
-/**
- * Owner, 27.11.2026: a reply that repeats what the person already said (their amount, their house number, their square metres)
- * may flow as it is written. Only a number the person never said, an amount in words they never used, or a claim that something
- * was published or saved still stops the preview; the final, guarded message still replaces it.
- */
-/** Compile the unchanged user evidence once per turn, not once per provider delta. */
-function givenSensitivity(said: string) {
-  const known = new Set(numbersIn(said));
-  const knownNumberWords = NUMBER_WORDS.test(said);
-  const sensitive = (text: string): boolean => COMPLETED_CLAIM.test(text)
-    || numbersIn(text).some(number => !known.has(number))
-    || (NUMBER_WORDS.test(text) && !knownNumberWords);
-  // A chunk can end at "3", "3." or "3.00" while the provider is writing the
-  // user's known 3000. Do not permanently close the preview on that unfinished
-  // number. Nothing from this suffix may be displayed until it validates.
-  const pendingNumberStart = (text: string): number => {
-    const tail = text.match(/[\p{N}.,\u00a0 ]+$/u)?.[0];
-    if (!tail) return -1;
-    const offset = text.length - tail.length;
-    for (const part of tail.matchAll(/\p{N}+/gu)) {
-      const suffix = tail.slice(part.index);
-      if (!/^\p{N}+(?:[.,\u00a0 ]\p{N}{3})*(?:[.,\u00a0 ]\p{N}{0,2})?$/u.test(suffix)) continue;
-      const digits = suffix.replace(/[^\p{N}]/gu, '');
-      const start = offset + part.index;
-      if ([...known].some(number => number.startsWith(digits)) && !sensitive(text.slice(0, start))) return start;
-    }
-    return -1;
-  };
-  return { sensitive, pendingNumberStart };
-}
-
-export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
-  return givenSensitivity(said).sensitive(text);
-}
+const SPACE = /\s/u;
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
- * Only complete whitespace-terminated words are released. A known grouped
- * number waits until its numeric token is complete, without also waiting for
- * two unrelated words. Unknown numbers, new number words and
- * unconfirmed completion claims close the gate for the turn. */
-export function createProvisionalTextGate(maxChars: number | undefined, said: string) {
+ * Only complete whitespace-terminated words are released. The unfinished
+ * suffix protects against a completion claim split across provider chunks;
+ * no comparison of prices, times or addresses delays the reply. */
+export function createProvisionalTextGate(maxChars?: number) {
   let all = '', emitted = 0, closed = false;
   maxChars ??= ASSISTANT_MESSAGE_MAX_CHARS;
-  const given = givenSensitivity(said);
-  const sensitive = given.sensitive;
   return {
     push(delta: string): string {
       if (closed || typeof delta !== 'string' || !delta) return '';
       all += delta;
       if (all.length > maxChars || FORBIDDEN_DECODED.test(all)) { closed = true; return ''; }
-      let pendingStart = -1;
-      if (sensitive(all)) {
-        pendingStart = given.pendingNumberStart(all);
-        if (pendingStart < emitted) { closed = true; return ''; }
-      }
+      if (COMPLETED_CLAIM.test(all)) { closed = true; return ''; }
       let end = -1;
-      // Never release a partial number, including grouped digits separated by spaces.
-      const limit = pendingStart >= 0 ? pendingStart : all.length;
-      for (let i = limit - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
+      for (let i = all.length - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
       if (end <= emitted) return '';
       const out = all.slice(emitted, end); emitted = end;
       return out;
     },
-    /** Only a closing assistantMessage quote can prove a numeric tail complete.
-     * Without that proof a transport pause retains the existing safe behavior. */
-    flush(messageComplete = false): string {
+    /** Only a closing assistantMessage quote releases the unfinished tail. */
+    flush(): string {
       if (closed || emitted >= all.length) return '';
       const tail = all.slice(emitted);
-      // The complete message has already been checked against the person's
-      // numeric evidence. Holding a known final number here delays it until
-      // the unrelated structured facts and SQL completion have finished.
-      if (sensitive(all) || (DIGIT.test(tail) && !messageComplete)) return '';
       emitted = all.length;
       return tail;
     },
@@ -182,21 +128,14 @@ export function createProvisionalTextGate(maxChars: number | undefined, said: st
   };
 }
 
-/** Owned user evidence only, bounded to what the provider can actually see.
- * Never let assistant guesses or system/catalog text authorize a numeric preview. */
-export function provisionalUserEvidence(history: readonly {role?: unknown; body?: unknown}[], current: string): string {
-  return [...history.slice(-30).filter(row=>row?.role==='USER' && typeof row.body==='string')
-    .map(row=>(row.body as string).slice(0,4000)),current].join('\n');
-}
-
 /** Identical delivery policy for both interviews. A disconnect stops preview,
- * not the already-dispatched paid turn. A completed assistant string can release
- * its safe final word immediately while the provider is still emitting facts. */
+ * not the already-dispatched paid turn. A completed assistant string releases
+ * its final word while the provider is still emitting structured facts. */
 export function createProvisionalTextRelay(input: {
-  enabled: boolean; said: string; current: () => boolean;
+  enabled: boolean; current: () => boolean;
   recordFirstText: (delta: string) => void; emit: (text: string) => void;
 }) {
-  const gate = input.enabled ? createProvisionalTextGate(undefined,input.said) : null;
+  const gate = input.enabled ? createProvisionalTextGate() : null;
   let completed = false;
   const emit = (text: string) => { if (text && input.current()) input.emit(text); };
   return {
@@ -208,7 +147,7 @@ export function createProvisionalTextRelay(input: {
     onTextComplete() {
       if (completed) return;
       completed = true;
-      if (gate && input.current()) emit(gate.flush(true));
+      if (gate && input.current()) emit(gate.flush());
     },
   };
 }

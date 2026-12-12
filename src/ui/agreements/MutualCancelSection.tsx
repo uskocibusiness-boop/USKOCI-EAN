@@ -88,7 +88,7 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
       const result = await work();
       if (!mounted.current || !current()) return;
       if (result.ok) { after?.(result.podatak); }
-      else setError(MUTUAL_CANCEL_REFUSALS.has(result.kod) ? result.poruka : UNKNOWN);
+      else setError(MUTUAL_CANCEL_REFUSALS.has(result.kod) || result.kod === 'MUTUAL_CANCEL_OUTCOME_CHANGED' ? result.poruka : UNKNOWN);
       await read(true);
     } finally { inFlight.current = false; if (mounted.current && current()) setBusy(false); }
   };

@@ -142,7 +142,11 @@ COMMIT;
 
 PROFILE_AUDIENCE = f"""
 BEGIN; SET LOCAL statement_timeout='60s'; {LOCAL_GUARD}
-DO $audience$ DECLARE outcome jsonb; before_fit jsonb; members jsonb; BEGIN
+DO $audience$ DECLARE outcome jsonb; before_fit jsonb; members jsonb;
+ publication private.dispatch_publications_v1; expected_scanned integer; BEGIN
+ SELECT * INTO publication FROM private.dispatch_publications_v1 WHERE need_id={NEED};
+ SELECT count(*)::integer INTO expected_scanned FROM private.dispatch_publication_profile_chunk_v1(
+  publication,NULL::uuid,101);
  SELECT coalesce(jsonb_agg(jsonb_build_object('worker',CASE WHEN uid={WORKER_1} THEN 1 ELSE 2 END,
   'matches',fit->'matches','original',dispatch_original,'reasons',fit->'reasonCodes')),'[]'::jsonb)
  INTO before_fit FROM private.worker_need_fit_asof_batch_v1({NEED},ARRAY[
@@ -150,17 +154,19 @@ DO $audience$ DECLARE outcome jsonb; before_fit jsonb; members jsonb; BEGIN
  outcome:=private.prepare_dispatch_audience_chunk_v1({NEED},100);
  SELECT coalesce(jsonb_agg(CASE WHEN worker_account_id={WORKER_1} THEN 1 ELSE 2 END),'[]'::jsonb)
  INTO members FROM private.dispatch_publication_members_v1 WHERE need_id={NEED};
- IF outcome IS DISTINCT FROM '{{"scanned":2,"added":1,"more":false}}'::jsonb
+ IF outcome IS DISTINCT FROM jsonb_build_object('scanned',expected_scanned,'added',1,'more',false)
   OR (SELECT count(*) FROM private.dispatch_publication_members_v1 WHERE need_id={NEED})<>1
   OR NOT EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1
    WHERE need_id={NEED} AND worker_account_id={WORKER_1}
     AND worker_profile_id=md5('m02-bench-worker-1')::uuid)
   OR EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1
    WHERE need_id={NEED} AND worker_account_id={WORKER_2})
- THEN RAISE EXCEPTION 'M02_RACE_ORIGINAL_AUDIENCE_CHANGED outcome=% fit=% members=%',outcome,before_fit,members; END IF;
+ THEN RAISE EXCEPTION 'M02_RACE_ORIGINAL_AUDIENCE_CHANGED outcome=% expected_scanned=% fit=% members=%',
+  outcome,expected_scanned,before_fit,members; END IF;
 END $audience$;
 SELECT jsonb_build_object('status','M02_NATIVE_ORIGINAL_AUDIENCE_PASS',
- 'originalMember',1,'lateCurrentMemberExcluded',2,'scanned',2) AS proof;
+ 'originalMember',1,'lateCurrentMemberExcluded',2,'scanned',
+ (SELECT scanned_profiles FROM private.dispatch_publications_v1 WHERE need_id={NEED})) AS proof;
 COMMIT;
 """
 

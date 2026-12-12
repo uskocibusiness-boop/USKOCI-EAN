@@ -210,8 +210,8 @@ test('Worker Gemini text reaches legacy clients only after completion; opted-in 
   assert.doesNotMatch(edge,/previewStream/,'the server has no pre-confirmation preview branch');
   assert.ok(edge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"),'provider chunks are measured internally');
   const relaySource=fs.readFileSync(path.join(root,'supabase/functions/_shared/assistantMessageStream.ts'),'utf8');
-  assert.match(relaySource,/const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
-  assert.match(edge,/const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/,'provisional text exists only behind the versioned opt-in and its gate');
+  assert.match(relaySource,/const gate = input\.enabled \? createProvisionalTextGate\(\) : null;/);
+  assert.match(edge,/const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,/,'provisional text exists only behind the versioned opt-in and its gate');
   assert.ok(workerProviderCallBindsRelay(edge),'the WORKER provider call binds both relay callbacks');
   assert.equal(workerProviderCallBindsRelay(edge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   const provider=edge.indexOf("const raw=await measureAiPhase('PROVIDER'");

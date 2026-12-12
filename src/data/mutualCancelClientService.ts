@@ -75,6 +75,7 @@ export function decodeMutualCancelState(raw: unknown, agreementId: string): Mutu
 }
 
 const common = { errors: MUTUAL_CANCEL_ERRORS, invalid: 'MUTUAL_CANCEL_INVALID' };
+const changedOutcome = () => failure('MUTUAL_CANCEL_OUTCOME_CHANGED', 'Predlog je već drugačije završen. Pogledajte trenutno stanje.');
 
 export const mutualCancelService = {
   /** Null when the Dogovor is not the caller's (the server says nothing about it). */
@@ -99,18 +100,20 @@ export const mutualCancelService = {
       decode: raw => { const row = record(raw), p = decodeMutualCancelProposal(raw, agreementId);
         return p && p.proposedByMe && row?.agreementVersion === termsVersion && p.note === (note || null) ? p : null; } });
   },
-  respond(identity: ProposalIdentity, accept: boolean, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
+  async respond(identity: ProposalIdentity, accept: boolean, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
     const { proposalId, agreementId, agreementVersion } = identity;
-    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion) || typeof accept !== 'boolean') return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
-    return readReceipt({ ...common, account, write: true, rpc: 'rpc_respond_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
+    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion) || typeof accept !== 'boolean') return failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL);
+    const result = await readReceipt({ ...common, account, write: true, rpc: 'rpc_respond_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId, p_accept: accept },
       decode: raw => { const p = decodeMutualCancelProposal(raw, agreementId); return p && sameId(p.proposalId, proposalId) && p.agreementVersion === agreementVersion && !p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
+    return result.ok && result.podatak.status !== (accept ? 'ACCEPTED' : 'DECLINED') ? changedOutcome() : result;
   },
-  withdraw(identity: ProposalIdentity, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
+  async withdraw(identity: ProposalIdentity, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
     const { proposalId, agreementId, agreementVersion } = identity;
-    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion)) return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
-    return readReceipt({ ...common, account, write: true, rpc: 'rpc_withdraw_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
+    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion)) return failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL);
+    const result = await readReceipt({ ...common, account, write: true, rpc: 'rpc_withdraw_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId },
       decode: raw => { const p = decodeMutualCancelProposal(raw, agreementId); return p && sameId(p.proposalId, proposalId) && p.agreementVersion === agreementVersion && p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
+    return result.ok && result.podatak.status !== 'WITHDRAWN' ? changedOutcome() : result;
   },
 };
