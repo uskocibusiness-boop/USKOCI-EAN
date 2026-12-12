@@ -410,6 +410,14 @@ SAVEPOINT publication_owned_fixture;
 -- synthetic inputs. They do not claim an external Gemini evaluation occurred.
 
 SELECT set_config('request.jwt.claims','{}',true);
+-- Other fresh qualification stages may already have activated R10 policies.
+-- Publication must leave their exact bindings unchanged, not assume NULL.
+SELECT set_config('uskoci.lab_publication_closure_binding_md5',
+  coalesce(md5(private.closure_binding_v5()::text),'NULL'),true);
+SELECT set_config('uskoci.lab_publication_erasure_binding_md5',
+  coalesce(md5(private.closure_erasure_binding_v5()::text),'NULL'),true);
+SELECT set_config('uskoci.lab_publication_export_binding_md5',
+  coalesce(md5(private.data_export_policy_binding()::text),'NULL'),true);
 INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
  VALUES('00000000-0000-4000-8000-00000000c601','synthetic-publication@lab.uskoci.invalid',now(),
    '{"full_name":"Sintetička provera objave","adult_self_attested_v1":true}'::jsonb);
@@ -608,8 +616,12 @@ DO $publication_final_assertions$ DECLARE s jsonb:=current_setting('uskoci.lab_p
    OR EXISTS (SELECT 1 FROM private.dispatch_schedule WHERE need_id=(u->>'needId')::uuid)
    OR EXISTS (SELECT 1 FROM net.http_request_queue) OR EXISTS (SELECT 1 FROM cron.job WHERE active)
    OR EXISTS (SELECT 1 FROM storage.objects)
-   OR private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL
-   OR private.data_export_policy_binding() IS NOT NULL THEN
+   OR coalesce(md5(private.closure_binding_v5()::text),'NULL') IS DISTINCT FROM
+     current_setting('uskoci.lab_publication_closure_binding_md5')
+   OR coalesce(md5(private.closure_erasure_binding_v5()::text),'NULL') IS DISTINCT FROM
+     current_setting('uskoci.lab_publication_erasure_binding_md5')
+   OR coalesce(md5(private.data_export_policy_binding()::text),'NULL') IS DISTINCT FROM
+     current_setting('uskoci.lab_publication_export_binding_md5') THEN
    RAISE EXCEPTION 'PUBLICATION_FINAL_STATE_OR_ISOLATION_FAILED: %', jsonb_build_object(
      'signedStatus',(SELECT status FROM public.needs WHERE id=(s->>'needId')::uuid),
      'unsignedStatus',(SELECT status FROM public.needs WHERE id=(u->>'needId')::uuid),
@@ -620,9 +632,9 @@ DO $publication_final_assertions$ DECLARE s jsonb:=current_setting('uskoci.lab_p
      'netQueue',(SELECT count(*) FROM net.http_request_queue),
      'activeCron',(SELECT count(*) FROM cron.job WHERE active),
      'storageObjects',(SELECT count(*) FROM storage.objects),
-     'closureBinding',private.closure_binding_v5(),
-     'erasureBinding',private.closure_erasure_binding_v5(),
-     'exportBinding',private.data_export_policy_binding());
+     'closureBindingMd5',coalesce(md5(private.closure_binding_v5()::text),'NULL'),
+     'erasureBindingMd5',coalesce(md5(private.closure_erasure_binding_v5()::text),'NULL'),
+     'exportBindingMd5',coalesce(md5(private.data_export_policy_binding()::text),'NULL'));
  END IF;
 END $publication_final_assertions$;
 SELECT jsonb_build_object('signed_publish',true,'unsigned_rejected',true,'accept_replay',true,

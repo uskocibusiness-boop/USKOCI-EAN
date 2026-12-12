@@ -42,7 +42,12 @@ BEGIN READ ONLY;
 SELECT jsonb_build_object('status','M02_R10_BEHAVIOR_PREFLIGHT_PASS',
  'publicationCount',(SELECT count(*) FROM private.dispatch_publications_v1),
  'membershipCount',(SELECT count(*) FROM private.dispatch_publication_members_v1),
- 'factCount',(SELECT count(*) FROM private.dispatch_match_facts_v1)) AS proof;
+ 'factCount',(SELECT count(*) FROM private.dispatch_match_facts_v1),
+ 'holdPresent',EXISTS(SELECT 1 FROM private.retention_holds
+  WHERE hold_key='M02_SYNTHETIC_HOLD'),
+ 'closureBindingMd5',md5(coalesce(private.closure_binding_v5()::text,'NULL')),
+ 'erasureBindingMd5',md5(coalesce(private.closure_erasure_binding_v5()::text,'NULL')),
+ 'exportBindingMd5',md5(coalesce(private.data_export_policy_binding()::text,'NULL'))) AS proof;
 COMMIT;
 """, bootstrap=True)
     require(before.get('status') == 'M02_R10_BEHAVIOR_PREFLIGHT_PASS',
@@ -64,7 +69,9 @@ SELECT jsonb_build_object('status','M02_R10_ROLLBACK_POSTFLIGHT_PASS',
  'factCount',(SELECT count(*) FROM private.dispatch_match_facts_v1),
  'holdPresent',EXISTS(SELECT 1 FROM private.retention_holds
   WHERE hold_key='M02_SYNTHETIC_HOLD'),
- 'exportVersion',private.data_export_policy_binding(),
+ 'closureBindingMd5',md5(coalesce(private.closure_binding_v5()::text,'NULL')),
+ 'erasureBindingMd5',md5(coalesce(private.closure_erasure_binding_v5()::text,'NULL')),
+ 'exportBindingMd5',md5(coalesce(private.data_export_policy_binding()::text,'NULL')),
  'snapshotBodyMd5',(SELECT md5(prosrc) FROM pg_proc
   WHERE oid=to_regprocedure('private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)')),
  'closureBodyMd5',(SELECT md5(prosrc) FROM pg_proc
@@ -75,9 +82,8 @@ COMMIT;
     bodies = {x['signature']: x['body_md5'] for x in pre['functions']}
     require(post.get('status') == 'M02_R10_ROLLBACK_POSTFLIGHT_PASS'
             and all(post.get(key) == before.get(key) for key in
-                    ('publicationCount', 'membershipCount', 'factCount'))
-            and post.get('holdPresent') is False
-            and post.get('exportVersion') is None
+                    ('publicationCount', 'membershipCount', 'factCount', 'holdPresent',
+                     'closureBindingMd5', 'erasureBindingMd5', 'exportBindingMd5'))
             and post.get('snapshotBodyMd5') == bodies['private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)']
             and post.get('closureBodyMd5') == bodies['private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)'],
             'M02_R10_ROLLBACK_POSTFLIGHT_INVALID')
@@ -91,7 +97,7 @@ COMMIT;
                         'worker/member legal hold',
                         'closure scope and released DELETE patch', 'transaction rollback'],
              'postflight': post,
-             'limits': ['No active R10 policy binding or full account closure worker flow.',
+             'limits': ['No M02-updated R10 policy binding or full account closure worker flow.',
                         'No hosted LAB installation or phone test.']}
     write_json(runner.proofs / 'm02-native-r10-behavior.json', proof)
     print(json.dumps({'status': proof['status'], 'sourceSha': args.source_sha}))

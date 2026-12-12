@@ -5,7 +5,7 @@
     "asof-gc.sql": "3f3759979556c8c853e74d8aa07950a7d8f3bf702311f1cc66db8d58b3327e81",
     "measurement-fixture.sql": "eb491f8532f0ab1b5b7b7808339a7a50a2e60002be1b277a433f57da563ece03"
   },
-  "signedPublicationFixtureSha256": "5d54c3bc3dfbc9e607a6b6df50ab054c3bf721808afa3940e2cc4f44ab5189a6",
+  "signedPublicationFixtureSha256": "345404cb4fa74c05c481b6ed591cb36cbecaf816d2871d04bfc68088d3cc57a3",
   "runsAfter": "Fresh current-application install and local HTTP qualification in the owned CI stack",
   "nativePairs": [
     "profile capability edit overlaps actual capture_dispatch_publication_v1 and preserves original membership",

@@ -10,10 +10,7 @@ DO $pre$ BEGIN
   OR to_regclass('private.dispatch_publications_v1') IS NULL
   OR to_regclass('private.dispatch_match_facts_v1') IS NULL
   OR to_regclass('private.dispatch_publication_members_v1') IS NULL
-  OR private.closure_binding_v5() IS NOT NULL
-  OR private.closure_erasure_binding_v5() IS NOT NULL
-  OR private.data_export_policy_binding() IS NOT NULL
- THEN RAISE EXCEPTION 'M02_R10_BEHAVIOR_REQUIRES_OWN_UNBOUND_STACK'; END IF;
+ THEN RAISE EXCEPTION 'M02_R10_BEHAVIOR_REQUIRES_OWN_LOCAL_STACK'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.app_accounts WHERE id=md5('m02-bench-account-0')::uuid)
   OR NOT EXISTS(SELECT 1 FROM public.app_accounts WHERE id=md5('m02-bench-account-1')::uuid)
   OR NOT EXISTS(SELECT 1 FROM private.dispatch_publications_v1
