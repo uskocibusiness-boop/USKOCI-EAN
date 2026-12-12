@@ -610,7 +610,19 @@ DO $publication_final_assertions$ DECLARE s jsonb:=current_setting('uskoci.lab_p
    OR EXISTS (SELECT 1 FROM storage.objects)
    OR private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL
    OR private.data_export_policy_binding() IS NOT NULL THEN
-   RAISE EXCEPTION 'PUBLICATION_FINAL_STATE_OR_ISOLATION_FAILED';
+   RAISE EXCEPTION 'PUBLICATION_FINAL_STATE_OR_ISOLATION_FAILED: %', jsonb_build_object(
+     'signedStatus',(SELECT status FROM public.needs WHERE id=(s->>'needId')::uuid),
+     'unsignedStatus',(SELECT status FROM public.needs WHERE id=(u->>'needId')::uuid),
+     'commands',(SELECT count(*) FROM private.need_publish_commands
+       WHERE requester_account_id='00000000-0000-4000-8000-00000000c601'),
+     'signedSchedule',(SELECT count(*) FROM private.dispatch_schedule WHERE need_id=(s->>'needId')::uuid),
+     'unsignedSchedule',(SELECT count(*) FROM private.dispatch_schedule WHERE need_id=(u->>'needId')::uuid),
+     'netQueue',(SELECT count(*) FROM net.http_request_queue),
+     'activeCron',(SELECT count(*) FROM cron.job WHERE active),
+     'storageObjects',(SELECT count(*) FROM storage.objects),
+     'closureBinding',private.closure_binding_v5(),
+     'erasureBinding',private.closure_erasure_binding_v5(),
+     'exportBinding',private.data_export_policy_binding());
  END IF;
 END $publication_final_assertions$;
 SELECT jsonb_build_object('signed_publish',true,'unsigned_rejected',true,'accept_replay',true,

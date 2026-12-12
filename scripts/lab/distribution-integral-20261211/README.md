@@ -269,7 +269,10 @@ The generated R10 composition wires those operations into the existing closure
 and export owners; it is not installed. Authorized source erasure no longer
 appends fresh personal tombstones. The generated closure fence also covers a
 worker whose closure begins after publication. Pending audiences defer erasure
-rather than silently losing facts needed for matching.
+of their own publication/member rows and fact versions visible in their
+original snapshot. An unrelated settled publication or a fact written after
+the pending witness does not block closure merely because another task is
+draining. The closure worker retains the shared publication/GC advisory lock.
 
 `dispatch_publications_v1` belongs to its requester through `needs`. Requester
 export includes its own aggregate header, not identities of all recipients.

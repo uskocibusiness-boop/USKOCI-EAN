@@ -74,7 +74,15 @@ begin
  if r is null or t is null or a is null or g is null or not(r=any(private.closure_redaction_relations_v5()))
  then raise exception 'ERASURE_RELATION_NOT_ADMITTED';end if;
  if r=ANY(ARRAY['private.dispatch_publication_members_v1','private.dispatch_publications_v1','private.dispatch_match_facts_v1']::text[]) then
-  if exists(select 1 from private.dispatch_publications_v1 where audience_completed_at is null and stopped_at is null)
+  -- Only an original as-of fact or a row of this pending publication can
+  -- still be needed. An unrelated pending task must not stall account closure.
+  if exists(select 1 from private.dispatch_publications_v1 p
+   where p.audience_completed_at is null and p.stopped_at is null
+    and ((r in('private.dispatch_publications_v1','private.dispatch_publication_members_v1')
+      and p.need_id=(t->>'need_id')::uuid)
+     or (r='private.dispatch_match_facts_v1' and (t->>'revision')::bigint<p.fact_barrier
+      and ((t->>'writer_xid')::xid8=p.publisher_xid
+       or pg_visible_in_snapshot((t->>'writer_xid')::xid8,p.publication_snapshot)))))
   then raise exception 'ERASURE_PRODUCER_UNSETTLED';end if;
   if exists(select 1 from private.retention_holds h where h.active and h.account_id in(a,
      nullif(t->>'owner_account_id','')::uuid,nullif(t->>'peer_account_id','')::uuid))
@@ -296,8 +304,6 @@ begin
  if found then
   if s.relation_name=ANY(ARRAY['private.dispatch_publication_members_v1','private.dispatch_publications_v1','private.dispatch_match_facts_v1']::text[]) then
    perform pg_advisory_xact_lock(hashtextextended('uskoci:dispatch-fact-gc:v1',0));
-   if exists(select 1 from private.dispatch_publications_v1 where audience_completed_at is null and stopped_at is null)
-   then raise exception 'ERASURE_PRODUCER_UNSETTLED';end if;
   end if;
   where_sql:=private.closure_redaction_scope_v5(s.relation_name);rel:=s.relation_name::regclass;
   if where_sql is null then raise exception 'ERASURE_RELATION_NOT_ADMITTED';end if;
