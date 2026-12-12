@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, REPOSITORY, REF, MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -13,6 +13,22 @@ test('isolated qualification admits only the exact reviewed branch, commit and m
   dispatch.eventName = 'workflow_dispatch';
   dispatch.event.inputs = { reviewed_sha: sha };
   assert.equal(admit(dispatch), true);
+  const resume = push();
+  resume.ref = resume.event.ref = RESUME_REF;
+  resume.event.head_commit.message = RESUME_MARKER;
+  assert.equal(admit(resume), true);
+  resume.eventName = 'workflow_dispatch';
+  resume.event.inputs = { reviewed_sha: sha };
+  assert.equal(admit(resume), true);
+});
+
+test('each qualification marker is bound to its own branch', () => {
+  const original = push();
+  original.event.head_commit.message = RESUME_MARKER;
+  assert.equal(admit(original), false);
+  const resume = push();
+  resume.ref = resume.event.ref = RESUME_REF;
+  assert.equal(admit(resume), false);
 });
 
 test('ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification', () => {

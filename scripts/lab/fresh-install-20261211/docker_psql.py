@@ -137,26 +137,27 @@ def discover(config, observe=None):
     return config, proof
 
 
-def psql_command(config, arguments, env):
+def psql_command(config, arguments, env, administrative=False):
     require(tuple(arguments) in PSQL_ARGS, 'FRESH_DOCKER_PSQL_ARGUMENT_OVERRIDE_REFUSED')
+    role = 'supabase_admin' if administrative else 'postgres'
     require(env.get('PGHOST') == config.get('externalHost')
             and env.get('PGPORT') == str(config.get('externalPort'))
-            and env.get('PGUSER') == env.get('PGDATABASE') == 'postgres'
+            and env.get('PGUSER') == role and env.get('PGDATABASE') == 'postgres'
             and bool(env.get('PGPASSWORD')), 'FRESH_DOCKER_PSQL_CALLER_TARGET_MISMATCH')
     # The password is inherited by name, never included in argv or proof output.
     return docker_args(config, ['exec', '--interactive', '--env', 'PGPASSWORD',
         '--env', 'PGCONNECT_TIMEOUT=15', '--env', 'PGSSLMODE=disable', '--env', 'PSQL_HISTORY=/dev/null',
-        config['containerId'], 'psql', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-d', 'postgres', *arguments])
+        config['containerId'], 'psql', '-h', '127.0.0.1', '-p', '5432', '-U', role, '-d', 'postgres', *arguments])
 
 
-def main(config_path, arguments):
+def main(config_path, arguments, administrative=False):
     try:
         path = Path(config_path)
         require(path.is_absolute() and path.is_file() and not path.is_symlink()
                 and stat.S_IMODE(path.stat().st_mode) == 0o600, 'FRESH_DOCKER_PRIVATE_ADAPTER_CONFIG_REQUIRED')
         config = json.loads(path.read_text())
         require(config.get('schemaVersion') == SCHEMA, 'FRESH_DOCKER_ADAPTER_SCHEMA_MISMATCH')
-        command = psql_command(config, arguments, os.environ)
+        command = psql_command(config, arguments, os.environ, administrative)
         inspect_owned(config)  # Recheck the exact container and storage before every SQL connection.
         env = {key: value for key, value in os.environ.items() if key in ('PATH', 'LANG', 'PGPASSWORD')}
         # Preserve SQL stdin/stdout byte-for-byte, including captured CRLF bodies.

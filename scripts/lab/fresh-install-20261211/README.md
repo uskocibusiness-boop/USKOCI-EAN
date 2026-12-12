@@ -144,13 +144,20 @@ beleži16/16 ciljnih runner provera ovog zahvata.
 
 Prvi artefakt je takođe pokazao instaliran Vault0.3.2 i dostupnu0.3.1.
 `platform/prepare-empty-vault-031.sql` dozvoljava isključivo ovu poznatu razliku
-na sopstvenom praznom disposable stack-u, pre instalacije aplikacije. Ponovo
-zahteva LOCAL_ONLY, stvarni loopback/PG17/postgres NOSUPERUSER/supautils i prazne
-aplikacione šeme; zaključava i proverava da su Auth, Storage i Vault prazni.
+na sopstvenom praznom disposable stack-u, pre instalacije aplikacije. Treći CI
+je dokazao da `postgres` NOSUPERUSER ne može zadati verziju ekstenzije: Supabase
+instalira podrazumevanu 0.3.2 i obavezni readback pravilno odbija rezultat.
+Zato jedini platform-preparation poziv sada koristi lokalnog `supabase_admin`
+SUPERUSER-a u istom tačno identifikovanom kontejneru. SQL ponovo zahteva
+LOCAL_ONLY, stvarni loopback/PG17, odvojenu `postgres` NOSUPERUSER ulogu,
+supautils i prazne aplikacione šeme; zaključava i proverava da su Auth, Storage
+i Vault prazni. Sve aplikacione definicije, test SQL i naknadni readback i dalje
+idu kroz neprivilegovanog `postgres` korisnika.
 `DROP EXTENSION ... RESTRICT` i tačan `CREATE ... VERSION '0.3.1'` čine jednu
-transakciju sa readback-om. Nema CASCADE, promene role, čitanja tajni ili hosted
-izvršavanja. Svaka spoljna zavisnost, nedostupna verzija ili nedovoljno stvarno
-pravo zaustavlja posao. To nije postupak promene verzije postojeće korisničke baze.
+transakciju sa readback-om. Nema CASCADE, promene managed setting-a, čitanja
+tajni ili hosted izvršavanja. Svaka spoljna zavisnost, nedostupna verzija ili
+nedovoljno stvarno pravo zaustavlja posao. To nije postupak promene verzije
+postojeće korisničke baze. Novi CI prolaz tek treba da potvrdi ovu ispravku.
 
 Posle instalacije isti read-only catalog capture i isti stdlib generator
 proveravaju tačne aplikacione objekte, potpise/tela/vlasnike/ACL, kolone,

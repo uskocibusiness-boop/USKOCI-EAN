@@ -1,7 +1,9 @@
 -- The pinned supported platform initializes Vault 0.3.2 while this reviewed
 -- application cohort requires 0.3.1. Recreate only the empty extension in this
--- job's own pristine disposable stack. No hosted execution, CASCADE, role
--- elevation, managed-setting override or secret value read is permitted.
+-- job's own pristine disposable stack. The platform-only preparation uses
+-- its local supabase_admin role; all application SQL still uses non-superuser
+-- postgres. No hosted execution, CASCADE, managed-setting override or secret
+-- value read is permitted.
 BEGIN;
 SET LOCAL search_path = pg_catalog;
 SET LOCAL lock_timeout = '5s';
@@ -10,16 +12,17 @@ SET LOCAL statement_timeout = '30s';
 DO $guard$
 BEGIN
   IF current_setting('uskoci.r01.bootstrap', true) IS DISTINCT FROM 'LOCAL_ONLY'
-     OR current_database() <> 'postgres' OR current_user <> 'postgres'
+     OR current_database() <> 'postgres' OR current_user <> 'supabase_admin'
+     OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND rolsuper)
      OR inet_server_addr() IS NULL
      OR inet_server_addr() NOT IN ('127.0.0.1'::inet, '::1'::inet)
      OR inet_server_port() IS DISTINCT FROM 5432
      OR current_setting('server_version_num')::integer / 10000 <> 17
-     OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND NOT rolsuper)
+     OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres' AND NOT rolsuper)
      OR NOT EXISTS (
        SELECT 1 FROM pg_settings s JOIN pg_roles r ON r.rolname = s.setting
        WHERE s.name = 'supautils.privileged_role' AND s.setting = 'supabase_privileged_role'
-         AND s.context = 'sighup' AND pg_has_role(current_user, r.oid, 'USAGE')
+         AND s.context = 'sighup' AND pg_has_role('postgres', r.oid, 'USAGE')
      )
   THEN RAISE EXCEPTION 'FRESH_EMPTY_VAULT_TARGET_REFUSED'; END IF;
   IF NOT EXISTS (

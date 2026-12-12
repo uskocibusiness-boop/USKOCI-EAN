@@ -202,6 +202,36 @@ class FreshAdmission(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(runner.docker_psql.DockerBoundaryError):
                 runner.docker_psql.psql_command(config, runner.docker_psql.PSQL_ARGS[0], env | mutation)
 
+    def test_empty_vault_admin_transport_is_explicit_and_cannot_change_target(self):
+        config, _, _ = docker_fixture()
+        secret = 'ephemeral-test-password'
+        env = {'PGHOST': config['externalHost'], 'PGPORT': str(config['externalPort']),
+               'PGUSER': 'supabase_admin', 'PGDATABASE': 'postgres', 'PGPASSWORD': secret}
+        command = runner.docker_psql.psql_command(config, runner.docker_psql.PSQL_ARGS[0], env, True)
+        self.assertEqual(command[command.index('psql'):command.index('psql') + 9],
+            ['psql', '-h', '127.0.0.1', '-p', '5432', '-U', 'supabase_admin', '-d', 'postgres'])
+        self.assertNotIn(secret, repr(command))
+        with self.assertRaises(runner.docker_psql.DockerBoundaryError):
+            runner.docker_psql.psql_command(config, runner.docker_psql.PSQL_ARGS[0], env)
+        for mutation in ({'PGHOST': 'remote'}, {'PGPORT': '5433'}, {'PGUSER': 'postgres'},
+                         {'PGDATABASE': 'other'}, {'PGPASSWORD': ''}):
+            with self.subTest(mutation=mutation), self.assertRaises(runner.docker_psql.DockerBoundaryError):
+                runner.docker_psql.psql_command(config, runner.docker_psql.PSQL_ARGS[0], env | mutation, True)
+        for args in (['-h', 'remote'], ['-U', 'postgres'], ['-c', 'select 1']):
+            with self.subTest(args=args), self.assertRaises(runner.docker_psql.DockerBoundaryError):
+                runner.docker_psql.psql_command(config, args, env, True)
+
+    def test_empty_vault_admin_sql_keeps_local_and_empty_guards(self):
+        sql = (HERE / 'platform/prepare-empty-vault-031.sql').read_text()
+        for invariant in ("current_user <> 'supabase_admin'", 'AND rolsuper',
+                          "rolname = 'postgres' AND NOT rolsuper", "uskoci.r01.bootstrap",
+                          'FRESH_EMPTY_VAULT_APPLICATION_NOT_EMPTY',
+                          'FRESH_EMPTY_VAULT_PERSONAL_OR_SECRET_DATA_PRESENT',
+                          'DROP EXTENSION supabase_vault RESTRICT',
+                          "CREATE EXTENSION supabase_vault WITH SCHEMA vault VERSION '0.3.1'",
+                          'FRESH_EMPTY_VAULT_VERSION_READBACK_FAILED'):
+            self.assertIn(invariant, sql)
+
     def test_manifest_parity_detects_acl_shape_and_prerequest_drift(self):
         expected = {'sections': {'function_inventory': {'sha256': 'a'}}, 'sequence_options_sha256': 'b',
                     'captured_view_definition_sha256': 'c', 'application_event_triggers_sha256': 'd',

@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - work/lab-integral-resume-20261211
+      - work/codex-integral-resume-20261212
 permissions:
   contents: read
 concurrency:
@@ -18,9 +19,10 @@ jobs:
   fresh-docker:
     if: >-
       github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
-      github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
-      (github.event_name == 'workflow_dispatch' ||
-       github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')
+      ((github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')) ||
+       (github.ref == 'refs/heads/work/codex-integral-resume-20261212' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212')))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:

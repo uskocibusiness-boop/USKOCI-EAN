@@ -217,6 +217,7 @@ class Runner:
         self.home = self.work / 'supabase-home'
         self.runtime = None
         self.psql = None
+        self.admin_psql = None
         self.secrets = []
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(('SUPABASE_', 'PG', 'DOCKER_'))}
@@ -279,6 +280,15 @@ class Runner:
             + repr(str(HERE)) + ')\nfrom docker_psql import main\nmain('
             + repr(str(config_path)) + ', sys.argv[1:])\n')
         Path(self.psql).chmod(0o700)
+        # A separate private transport is used exactly once, before any app
+        # object exists, because supautils ignores a requested Vault version
+        # for the regular non-superuser postgres role. The normal transport
+        # remains the only path for all application DDL and test SQL.
+        self.admin_psql = str(self.private / 'psql-empty-vault-admin')
+        Path(self.admin_psql).write_text('#!' + sys.executable + '\nimport sys\nsys.path.insert(0, '
+            + repr(str(HERE)) + ')\nfrom docker_psql import main\nmain('
+            + repr(str(config_path)) + ', sys.argv[1:], True)\n')
+        Path(self.admin_psql).chmod(0o700)
         self.owner['databaseContainerId'] = config['containerId']
         self.owner['dockerDaemonId'] = config['daemonId']
         write_json(self.private / 'owner.json', self.owner, True)
@@ -294,6 +304,18 @@ class Runner:
         prefix = "SET uskoci.r01.bootstrap='LOCAL_ONLY';\n" if bootstrap else ''
         return self.command(name, [self.psql, '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
                             input_text=prefix + sql, env=self.database_env(), timeout=180)
+
+    def prepare_empty_vault(self):
+        require(self.admin_psql is not None and self.psql is not None,
+                'FRESH_OWN_DATABASE_TRANSPORT_REQUIRED')
+        sql = source_text(HERE / 'platform/prepare-empty-vault-031.sql')
+        env = dict(self.database_env(), PGUSER='supabase_admin')
+        result = self.command('prepare-empty-vault',
+            [self.admin_psql, '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
+            input_text="SET uskoci.r01.bootstrap='LOCAL_ONLY';\n" + sql, env=env, timeout=180)
+        lines = [line for line in result.splitlines() if line.strip()]
+        require(len(lines) == 1, 'FRESH_EXPECTED_ONE_JSON_RESULT')
+        return json.loads(lines[0])
 
     def json_query(self, name, sql, bootstrap=False):
         lines = [line for line in self.database(name, sql, bootstrap).splitlines() if line.strip()]
@@ -312,7 +334,7 @@ class Runner:
         for action, required in actions:
             name = required['name']
             if action == 'prepare-empty-vault':
-                result = self.json_query('prepare-empty-vault', source_text(HERE / 'platform/prepare-empty-vault-031.sql'), bootstrap=True)
+                result = self.prepare_empty_vault()
                 require(result.get('status') == 'OWN_EMPTY_LOCAL_VAULT_031_PREPARED', 'FRESH_EMPTY_VAULT_PREPARATION_UNCONFIRMED')
                 write_json(self.proofs / 'empty-vault-version-preparation.json', dict(result, sourceSha=self.source_sha,
                            scope='EMPTY_OWN_DISPOSABLE_STACK_BEFORE_APPLICATION_INSTALL'))
