@@ -3,7 +3,7 @@ import type { GroupMessage } from '../../data/groupConversationService';
 import type { ReceiptAccount } from '../../data/serverReceipt';
 import type { GroupAttachmentBubbleProps } from './GroupMediaUI';
 export type GroupMediaSlots={attachment:(message:GroupMessage,common:GroupAttachmentBubbleProps)=>ReactNode;composer:ReactNode};
-export type GroupMediaInput={account:ReceiptAccount;groupId:string|null;writable:boolean;current():boolean;sent():void|Promise<void>};
+export type GroupMediaInput={account:ReceiptAccount;agreementId:string;groupId:string|null;writable:boolean;current():boolean;sent():void|Promise<void>};
 const EMPTY:GroupMediaSlots={attachment:()=>null,composer:null};
 /** A disabled build never imports native picker, recorder or player modules. */
 export function GroupMediaEntry({input,children}:{input:GroupMediaInput;children:(slots:GroupMediaSlots)=>ReactNode}){

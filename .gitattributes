@@ -108,3 +108,7 @@ docs/continuation/*.py text eol=lf
 
 # Preserve exact generated LAB checkpoint bytes and their recorded SHA256 hashes.
 scripts/lab/checkpoint-20261211/** -text -whitespace
+# Preserve the current fresh-install function bodies and their reviewed byte hashes.
+scripts/lab/fresh-install-20261211/source/** -text -whitespace
+# Preserve the raw public HTTP response bytes recorded by the publication readback.
+docs/plan/proofs/legal-publication-20261211/**/*.html -text -whitespace

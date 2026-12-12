@@ -1,0 +1,17 @@
+✔ isolated qualification admits only the exact reviewed branch, commit and marker (1.30193ms)
+✔ ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification (0.635081ms)
+✔ only the observed recipient and one exact local Auth verification URL can leave the mailbox parser (3.122375ms)
+✔ actual selected application clients load with native-only dependencies fenced and retain callback/recovery separation (355.619995ms)
+✔ legal fixture is visibly synthetic and cannot create consent, identities, sessions or a source certificate (0.405143ms)
+✔ local qualification accepts literal loopback only; URL normalization never turns an unapproved address into authority (3.349688ms)
+✔ runtime source, purpose and roles cannot be substituted with hosted fixture keys (1.749163ms)
+✔ cross-request test input preserves complete R10 predicate and explicit scope without manufacturing identities, Storage absences or redaction receipts (3.358344ms)
+✔ business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship (3.095335ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 935.035529

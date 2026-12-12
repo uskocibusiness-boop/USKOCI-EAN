@@ -1,0 +1,52 @@
+{
+  "scope": "LOCAL_NATIVE_CI_ONLY_NOT_HOSTED_LAB",
+  "guard": "LOCAL_ONLY connection GUC + SQL loopback + PostgreSQL17 + postgres database/user + NOSUPERUSER",
+  "concurrency": "Two independent psql sessions, started concurrently and both awaited; never concatenate writer then publication.",
+  "expected_exit_codes": {
+    "setup": 0,
+    "writer": 0,
+    "publication": 0,
+    "readback": 0,
+    "cleanup": 0
+  },
+  "required_psql_options": [
+    "-X",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-h",
+    "127.0.0.1"
+  ],
+  "connection_note": "For a Docker-mapped host port inet_server_addr may be a container address. Run psql inside that isolated Postgres container with -h 127.0.0.1, rather than weakening the SQL loopback guard.",
+  "files": [
+    {
+      "name": "setup.sql",
+      "hosted_source_sha256": "90bafe7a0bbc773f26df5b970a618e0b2ab20ac11c1ff967323eb9b8d9881a98",
+      "local_sha256": "24731b2b5a946beabb9aad3183e018b9e0bb6b665ec53aa2aa95074c0f261b17",
+      "business_assertions_unchanged": true
+    },
+    {
+      "name": "session-writer.sql",
+      "hosted_source_sha256": "2e19d75a2431a983d7befc35a30630ba0d44fd117b9b3db6cf165fb439d7c7e4",
+      "local_sha256": "f012c8eac3d3d8b788e212c067133af01e858e0c4577807220418cbed1d13c02",
+      "business_assertions_unchanged": true
+    },
+    {
+      "name": "session-publication.sql",
+      "hosted_source_sha256": "691484ffd83ffb27dfba8adff6e0cd0e964df7bb41750e1ad90914873709c657",
+      "local_sha256": "2eeeffe5cbcfa0bbe1c6831181bbb080d80ff1ae4186962c812f07bd0caf1a37",
+      "business_assertions_unchanged": true
+    },
+    {
+      "name": "readback.sql",
+      "hosted_source_sha256": "fb7034e32c27065152fa0c53b9764c63921f16782b95b71e366a2f240bb5514c",
+      "local_sha256": "3e7559f2119ea02301cbbaa949b7685bbb4c28a03f8e84de006fb8833eae8907",
+      "business_assertions_unchanged": true
+    },
+    {
+      "name": "cleanup.sql",
+      "hosted_source_sha256": "9e98008496e82696c07417650b7bd9f7d1084446428e6aa1fb4aee5a7c3aa885",
+      "local_sha256": "78fbcb9434191536b7f1252ea496f4397e75c50a8083e8595ebb5ff35aa6c9de",
+      "business_assertions_unchanged": true
+    }
+  ]
+}

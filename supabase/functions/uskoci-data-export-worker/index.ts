@@ -7,7 +7,8 @@ async function prepare(transport: Transport, receiptId: string | null, accountId
   if (claim?.kind === 'NONE' && only(claim, ['kind'])) return { kind: 'NOT_READY', code: 'NOT_AVAILABLE' };
   if (claim?.kind === 'NOT_READY' && only(claim, ['kind', 'code'])
     && ['EXPORT_POLICY_NOT_READY', 'EXPORT_POLICY_CHANGED', 'EXPORT_SNAPSHOT_TOO_LARGE', 'EXPORT_ACCOUNT_UNAVAILABLE'].includes(String(claim.code))) {
-    return { kind: 'NOT_READY', code: claim.code === 'EXPORT_POLICY_NOT_READY' || claim.code === 'EXPORT_POLICY_CHANGED' ? 'POLICY_NOT_READY' : 'NOT_AVAILABLE' };
+    return { kind: 'NOT_READY', code: claim.code === 'EXPORT_POLICY_NOT_READY' || claim.code === 'EXPORT_POLICY_CHANGED' ? 'POLICY_NOT_READY'
+      : claim.code === 'EXPORT_SNAPSHOT_TOO_LARGE' ? 'SNAPSHOT_TOO_LARGE' : 'NOT_AVAILABLE' };
   }
   if (!claim || !only(claim, ['kind', 'receiptId', 'accountId', 'attemptId', 'leaseExpiresAt', 'snapshotText', 'byteLength', 'sha256', 'md5', 'bucket', 'objectPath', 'artifactExpiresAt'])
     || claim.kind !== 'CLAIMED' || !uuid(claim.receiptId) || !uuid(claim.accountId) || !uuid(claim.attemptId)

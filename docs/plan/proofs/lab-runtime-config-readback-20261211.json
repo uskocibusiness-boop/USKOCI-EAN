@@ -1,0 +1,387 @@
+{
+  "schema": "LAB_RUNTIME_CONFIG_READBACK_V1",
+  "clientDate": "2026-12-11",
+  "timezone": "Europe/Belgrade",
+  "readOnly": true,
+  "secretValuesRead": false,
+  "providerCalls": false,
+  "remoteWrites": false,
+  "projectChecks": [
+    {
+      "ref": "fvyqqudqvizjrxaflhex",
+      "name": "USKOCI-PROD",
+      "status": "ACTIVE_HEALTHY",
+      "databaseVersion": "17.11.0.018"
+    },
+    {
+      "ref": "leqcwgzvjsxugfgzdmth",
+      "name": "My Project",
+      "status": "ACTIVE_HEALTHY",
+      "databaseVersion": "17.6.1.165"
+    }
+  ],
+  "lab": {
+    "cron": [
+      {
+        "active": true,
+        "jobName": "uskoci_cron_log_cleanup",
+        "schedule": "23 3 * * *"
+      },
+      {
+        "active": true,
+        "jobName": "uskoci_dispatch_drain",
+        "schedule": "10 seconds"
+      },
+      {
+        "active": false,
+        "jobName": "uskoci_edge_workers",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "jobName": "uskoci_marketplace_tick",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": false,
+        "jobName": "uskoci_taxonomy_postsave_tick_prod",
+        "schedule": "* * * * *"
+      }
+    ],
+    "budget": {
+      "rows": 0,
+      "config": null,
+      "reservations": {
+        "audio": 0,
+        "count": 0,
+        "measured": 0,
+        "estimated": 0,
+        "unsettled": 0,
+        "failedNoUsage": 0,
+        "sumSettledMicrousd": 0,
+        "sumSettledOrReservedMicrousd": 0
+      },
+      "reserveSourceMd5": "f0717025d3d0ce880702d6a3b33ee92e"
+    },
+    "marker": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "authUsers": 0,
+    "capturedAt": "2026-12-11T20:49:52.297314+00:00",
+    "networkQueue": 0,
+    "vaultPresence": [
+      {
+        "name": "uskoci_edge_base_url",
+        "present": true
+      },
+      {
+        "name": "uskoci_edge_worker_key",
+        "present": false
+      }
+    ],
+    "storageObjects": 0,
+    "googleAdmission": {
+      "present": true,
+      "sourceMd5": "244d0c605a6a965f5ff7d4874bf1d29e"
+    }
+  },
+  "dev": {
+    "budget": {
+      "rows": 1,
+      "config": {
+        "enabled": true,
+        "ceilingMicrousd": 100000000,
+        "priceValidUntil": "2027-01-01T00:00:00+00:00",
+        "reservedMicrousd": 87797216,
+        "remainingMicrousd": 12202784,
+        "reservationCapEnforced": true
+      },
+      "reservations": {
+        "audio": 849,
+        "count": 3556,
+        "measured": 2284,
+        "estimated": 293,
+        "unsettled": 1,
+        "failedNoUsage": 129,
+        "sumSettledMicrousd": 87597216,
+        "sumSettledOrReservedMicrousd": 87797216
+      },
+      "reserveSourceMd5": "f0717025d3d0ce880702d6a3b33ee92e"
+    },
+    "capturedAt": "2026-12-11T20:49:51.288544+00:00",
+    "projectRef": "leqcwgzvjsxugfgzdmth"
+  },
+  "publicAuth": {
+    "checkedAtUtc": "2026-12-11T20:49:06.309917+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "endpoint": "/auth/v1/settings",
+    "httpStatus": 200,
+    "settings": {
+      "disable_signup": false,
+      "mailer_autoconfirm": false,
+      "phone_autoconfirm": false,
+      "external": {
+        "anonymous_users": false,
+        "apple": false,
+        "azure": false,
+        "bitbucket": false,
+        "discord": false,
+        "facebook": false,
+        "snapchat": false,
+        "figma": false,
+        "fly": false,
+        "github": false,
+        "gitlab": false,
+        "google": false,
+        "keycloak": false,
+        "kakao": false,
+        "linkedin": false,
+        "linkedin_oidc": false,
+        "notion": false,
+        "spotify": false,
+        "slack": false,
+        "slack_oidc": false,
+        "workos": false,
+        "twitch": false,
+        "twitter": false,
+        "email": true,
+        "phone": false,
+        "zoom": false
+      },
+      "saml_enabled": false
+    }
+  },
+  "edgeFunctions": [
+    {
+      "slug": "uskoci-ai-interview",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": false,
+      "sourceBundleSha256": "505d8533d94b047ef1b2cc34ef223b2141a35d9821262d5c3144565dffd2319c",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": false,
+      "sourceBundleSha256": "aff27e2fcff5656c1cb4ae5dbef5e128f24b1fd870fa1f38ff2864693f8873bd",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-location-search",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "416389c040b4d890a51cf5eca042b4482be928fe9c0e68f7e9cbc67c246d325d",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-data-export-download",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "dd4a68f9537a4c9edc68136ab886e16d525c0ed7f55165c358bbe6e17ea81f8f",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-qa-classify",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "bfe96680066968dd0bf6462324d406c3562b1065997a62279f0cfddc162f29ca",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-taxonomy-postsave-worker",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "93cdcdb57dcdac08d82040be033258208fd27380cfe16cf3be8dc63ef9a22d31",
+      "historicalStub": true
+    },
+    {
+      "slug": "uskoci-publication-evaluate",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "e33ac2be5cb15b825f37ee331d298334dc8259acc22605711073e04d8b780839",
+      "historicalStub": false
+    },
+    {
+      "slug": "cf-inject-qz3qzv",
+      "status": "ACTIVE",
+      "version": 3,
+      "verifyJwt": true,
+      "sourceBundleSha256": "0d74b8f82bfe102d16811d21b355c435026f1633669a2fab68cc56b044772a36",
+      "historicalStub": true
+    },
+    {
+      "slug": "uskoci-push-transport",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": false,
+      "sourceBundleSha256": "b21c1e54099404ba49ba86e4e5b8d0d57a3b00f2aca179f060d7037f5f561eee",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-media",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "77e52a2e121d95c0ac1df56db91c9acee363d9f2c701c286a5d79da2a4c56e74",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-speech-session",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": true,
+      "sourceBundleSha256": "b54e916e366e586eae0edb2de1ca7b5cd0e5467eda33a4f114e5341b995c2386",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-account-closure-worker",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": false,
+      "sourceBundleSha256": "8784d3448bea1e75112452a872c8a4e8738292b681032c70fd4e40a8bfd65ae7",
+      "historicalStub": false
+    },
+    {
+      "slug": "uskoci-data-export-worker",
+      "status": "ACTIVE",
+      "version": 12,
+      "verifyJwt": false,
+      "sourceBundleSha256": "d05d9990c95fd3c9f3e512ead7d2f8eb538df943222452745642075675ca15f4",
+      "historicalStub": false
+    }
+  ],
+  "sourceConfiguration": {
+    "expoAccount": "sljivas-team",
+    "expoSlug": "uskoci",
+    "expoProjectId": "1e6cc490-9851-4741-9226-128612122db6",
+    "firebaseProjectId": "uskoci-ed59b",
+    "androidPackage": "rs.uskoci.preview",
+    "runtime": "uskoci-v2-lab-r1",
+    "googleReturn": "uskociapp://auth?oauth=google",
+    "googleProviderCallback": "https://fvyqqudqvizjrxaflhex.supabase.co/auth/v1/callback"
+  },
+  "adminAccess": {
+    "source": "Coordinator's session observations",
+    "localBrowserExtensionAvailable": false,
+    "cloudDashboardAuthenticated": false,
+    "relevantManagementTokenAvailable": false,
+    "attachedAuthConfigOrSecretManagementTools": false
+  },
+  "readQueries": {
+    "lab": "select jsonb_build_object(\n 'capturedAt',statement_timestamp(),\n 'marker',(select jsonb_agg(jsonb_build_object('projectRef',project_ref,'purpose',purpose)) from uskoci_lab.environment_marker),\n 'vaultPresence',(select jsonb_agg(jsonb_build_object('name',wanted.name,'present',exists(select 1 from vault.secrets s where s.name=wanted.name)) order by wanted.name)\n from (values ('uskoci_edge_base_url'),('uskoci_edge_worker_key')) wanted(name)),\n 'cron',(select jsonb_agg(jsonb_build_object('jobName',jobname,'active',active,'schedule',schedule) order by jobname) from cron.job where jobname like 'uskoci%'),\n 'budget',jsonb_build_object(\n 'rows',(select count(*) from private.ai_test_budget_v5),\n 'config',(select jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'reservedMicrousd',reserved_microusd,\n 'remainingMicrousd',ceiling_microusd-reserved_microusd,'priceValidUntil',price_valid_until,\n 'reservationCapEnforced',reservation_cap_enforced) from private.ai_test_budget_v5 where singleton),\n 'reservations',(select jsonb_build_object('count',count(*),'unsettled',count(*) filter(where settled_microusd is null),\n 'measured',count(*) filter(where settlement_basis='MEASURED'),\n 'estimated',count(*) filter(where settlement_basis='CONSERVATIVE_ESTIMATE_UNMEASURED'),\n 'audio',count(*) filter(where settlement_basis='AUDIO_DURATION_AT_PUBLISHED_RATE'),\n 'failedNoUsage',count(*) filter(where settlement_basis='FAILED_NO_USAGE'),\n 'sumSettledMicrousd',coalesce(sum(settled_microusd),0),\n 'sumSettledOrReservedMicrousd',coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0))\n from private.ai_test_reservations_v5),\n 'reserveSourceMd5',(select md5(prosrc) from pg_proc where oid=to_regprocedure('public.rpc_ai_test_budget_reserve_service(uuid,uuid,text,bigint)'))\n),\n 'authUsers',(select count(*) from auth.users),\n 'storageObjects',(select count(*) from storage.objects),\n 'networkQueue',(select count(*) from net.http_request_queue),\n 'googleAdmission',(select jsonb_build_object('present',true,'sourceMd5',md5(prosrc)) from pg_proc where oid=to_regprocedure('public.rpc_complete_google_registration_v1(uuid,boolean)'))\n) as readiness;",
+    "dev": "select jsonb_build_object('capturedAt',statement_timestamp(),'projectRef','leqcwgzvjsxugfgzdmth','budget',jsonb_build_object(\n 'rows',(select count(*) from private.ai_test_budget_v5),\n 'config',(select jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'reservedMicrousd',reserved_microusd,\n 'remainingMicrousd',ceiling_microusd-reserved_microusd,'priceValidUntil',price_valid_until,\n 'reservationCapEnforced',reservation_cap_enforced) from private.ai_test_budget_v5 where singleton),\n 'reservations',(select jsonb_build_object('count',count(*),'unsettled',count(*) filter(where settled_microusd is null),\n 'measured',count(*) filter(where settlement_basis='MEASURED'),\n 'estimated',count(*) filter(where settlement_basis='CONSERVATIVE_ESTIMATE_UNMEASURED'),\n 'audio',count(*) filter(where settlement_basis='AUDIO_DURATION_AT_PUBLISHED_RATE'),\n 'failedNoUsage',count(*) filter(where settlement_basis='FAILED_NO_USAGE'),\n 'sumSettledMicrousd',coalesce(sum(settled_microusd),0),\n 'sumSettledOrReservedMicrousd',coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0))\n from private.ai_test_reservations_v5),\n 'reserveSourceMd5',(select md5(prosrc) from pg_proc where oid=to_regprocedure('public.rpc_ai_test_budget_reserve_service(uuid,uuid,text,bigint)'))\n)) as readiness;"
+  },
+  "primaryDocs": [
+    "https://supabase.com/changelog/scoped-personal-access-tokens-ga",
+    "https://supabase.com/docs/guides/platform/personal-access-tokens",
+    "https://supabase.com/docs/reference/api/v1-get-auth-service-config",
+    "https://supabase.com/docs/reference/api/v1-update-auth-service-config",
+    "https://supabase.com/docs/reference/api/v1-list-all-secrets",
+    "https://supabase.com/docs/reference/api/v1-bulk-create-secrets",
+    "https://supabase.com/docs/guides/auth/social-sign-in/auth-google",
+    "https://supabase.com/docs/guides/auth/auth-smtp",
+    "https://supabase.com/docs/guides/auth/redirect-urls",
+    "https://supabase.com/docs/guides/platform/access-control",
+    "https://docs.expo.dev/accounts/account-types/",
+    "https://docs.expo.dev/eas/protected-resources/",
+    "https://docs.expo.dev/push-notifications/fcm-credentials/",
+    "https://docs.cloud.google.com/iam/docs/roles-permissions/oauthconfig"
+  ],
+  "sourceHeadAtDocumentation": "1be55ab11a8b6c9698ba813078cf580855d83ca3",
+  "customEdgeCredentialNames": [
+    "GEMINI_API_KEY",
+    "LOCATIONIQ_ACCESS_TOKEN",
+    "EXPO_ACCESS_TOKEN"
+  ],
+  "conditionalEdgeCredentialNames": [
+    "EXPO_ACCESS_TOKEN"
+  ],
+  "sourcePins": [
+    {
+      "path": "src/data/googleAuthClientService.ts",
+      "sha256": "b1bb2e363e524e32e3e58b975d7b2e545c35591aa39636bd8c38c23b9e4c3c64"
+    },
+    {
+      "path": "src/data/googleAuthReturn.ts",
+      "sha256": "2d4be45caa09895a37187da0c9ed447c2e92e565901fc8eddc0bf80d98b4c0a1"
+    },
+    {
+      "path": "src/data/authAvailabilityClientService.ts",
+      "sha256": "ed3b31413be9cf596c7b30a64560d0d2e725952978c25c28e74b900f818b9bd6"
+    },
+    {
+      "path": "supabase/functions/_shared/supabaseKeys.mjs",
+      "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+    },
+    {
+      "path": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+      "sha256": "5a41a1a179704b5878f44414923319b6b074449dbe30a6bd380f899656d8dfc5"
+    },
+    {
+      "path": "supabase/functions/_shared/preparedAiInput.ts",
+      "sha256": "70468918604f8439a7bb3ac22ee55062a6a016b412823a081769e94dce2af7b7"
+    },
+    {
+      "path": "supabase/functions/uskoci-ai-interview/index.ts",
+      "sha256": "9ab499f3557a7d6b47d1b1a0b220f715769ea6faa7d3f598ad742cb379b3575d"
+    },
+    {
+      "path": "supabase/functions/uskoci-worker-interview/index.ts",
+      "sha256": "c4e2887901d8aad43adc203081c39bdd13b9a05cd448945b7a17ef9bc38f213f"
+    },
+    {
+      "path": "supabase/functions/uskoci-publication-evaluate/index.ts",
+      "sha256": "77a9fda041c7b0216fb57e559f5d98bf0646b91e3d0917919d38f8882f8de7bb"
+    },
+    {
+      "path": "supabase/functions/uskoci-qa-classify/index.ts",
+      "sha256": "9a41c121c13d33ca75b82479948c7b938f2f1b54c0b5ded166376f46e38602c5"
+    },
+    {
+      "path": "supabase/functions/uskoci-speech-session/index.ts",
+      "sha256": "9829fb3eae4a29e6438d33b5d519e29b4ad343fbed2605cc65b3571864000dc9"
+    },
+    {
+      "path": "supabase/functions/uskoci-location-search/index.ts",
+      "sha256": "bcdbf5010696efde5cf42369dd2636fd71034c0328e5618394da5a482b128cfb"
+    },
+    {
+      "path": "supabase/functions/uskoci-push-transport/index.ts",
+      "sha256": "c8489101e05fa4f33d8a57d4f1975443ace31e09f23fb0e0d28c7c4b7330e469"
+    },
+    {
+      "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+      "sha256": "0f87d3abbb09ecd29720da54e023b3d327bf13cce4f688fde3731e06013bc36b"
+    },
+    {
+      "path": "supabase/schema/current/private.edge_worker_tick_v5__deaf2dc9d31bd93f.sql",
+      "sha256": "bc56c35decfe4fabee113dac63a799ab52d474c2ab443d51c37880acf2d8696b"
+    },
+    {
+      "path": "app.json",
+      "sha256": "3eda3f92b2b1ffa74622231981642efc22e9bbcdf1635bc8e93b95836a8b018d"
+    },
+    {
+      "path": "eas.json",
+      "sha256": "df60d00a26ef8a7b5714f9e448eef2bbb9aaa22348a33a84b714a5297a810252"
+    },
+    {
+      "path": "config/firebase/google-services.json",
+      "sha256": "44d16e473ec04afa35df40fd7fa5eb9d79c6c341f348236355f8098b369fcb91"
+    },
+    {
+      "path": "docs/plan/proofs/lab-runtime-config-blockers-20261211.md",
+      "sha256": "dc2f763917dde0cf17a0f83ac4335c17abd973fcc62177f7c3a29ecd6eb8a572"
+    }
+  ]
+}

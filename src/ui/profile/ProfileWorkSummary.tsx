@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 import { publicProfileClientService } from '../../data/publicProfileClientService';
 import { workTrustClientService, type MyWorkStats } from '../../data/workTrustClientService';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
-import { FigureCell, FigureCellError, FigureCellPlaceholder, finishedFigure } from './ProfileFigures';
+import { FigureCell, FigureCellError, FigureCellPlaceholder, finishedFigure, type FigureRefresh } from './ProfileFigures';
 import { ReliabilityFigure, type ProfileStatsState } from './ProfileStats';
 
 /** One account-wide count, or null when it could not be read (never a made-up zero). */
-export type FinishedView = { kind: 'loading' } | { kind: 'ready'; count: number | null };
+export type FinishedView = { kind: 'loading' } | { kind: 'ready'; count: number | null; refresh?: FigureRefresh };
 
 /**
  * "Završeno" as the profile draws it (8 Oct 2026, "Lice i tri broja"): the second of the three figures, the number of Dogovori the person
@@ -25,7 +25,8 @@ export function FinishedAgreements({ view, onOpen, onRefresh }: {
     return <FigureCellError message="Broj završenih trenutno nije dostupan." retryLabel="Osvežite pregled završenih Dogovora" onRetry={onRefresh} />;
   }
   const figure = finishedFigure(view.count);
-  return <FigureCell testID="profile-work-summary" figure={onOpen ? { ...figure, hint: 'Otvara završene Dogovore.' } : figure} onPress={onOpen} />;
+  return <FigureCell testID="profile-work-summary" figure={onOpen ? { ...figure, hint: 'Otvara završene Dogovore.' } : figure}
+    onPress={onOpen} refresh={view.refresh} />;
 }
 
 /**
@@ -53,16 +54,20 @@ export function ProfileWorkSummary({ requesterProfileId, workerProfileId, onOpen
       typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) throw new Error('REQUESTER_COUNT_UNAVAILABLE');
     return count;
   }, [requesterId]);
-  const worker = useFocusedResource(loadWorker);
-  const requester = useFocusedResource(loadRequester);
+  const worker = useFocusedResource(loadWorker, { retainOnRefresh: true, coalesce: true });
+  const requester = useFocusedResource(loadRequester, { retainOnRefresh: true, coalesce: true });
   if (!requesterProfileId && !workerProfileId) return null;
   const refreshCount = () => { if (requesterId) void requester.refresh(); else if (workerProfileId) void worker.refresh(); };
   const refreshWorker = () => { if (workerProfileId) void worker.refresh(); };
+  const countRead = requesterId ? requester : worker;
+  const countRefresh: FigureRefresh = { refreshing: countRead.refreshing, error: !!countRead.refreshError,
+    retryLabel: 'Osvežite pregled završenih Dogovora', onRetry: refreshCount };
   const view: FinishedView = requesterId
-    ? requester.loading ? { kind: 'loading' } : { kind: 'ready', count: requester.error ? null : requester.data }
-    : worker.loading ? { kind: 'loading' } : { kind: 'ready', count: worker.error ? null : worker.data?.agreementsCompleted ?? null };
+    ? requester.loading ? { kind: 'loading' } : { kind: 'ready', count: requester.error ? null : requester.data, refresh: countRefresh }
+    : worker.loading ? { kind: 'loading' } : { kind: 'ready', count: worker.error ? null : worker.data?.agreementsCompleted ?? null, refresh: countRefresh };
   const stats: ProfileStatsState = worker.loading ? { kind: 'loading' }
-    : worker.error || !worker.data ? { kind: 'error', onRetry: refreshWorker } : { kind: 'ready', stats: worker.data };
+    : worker.error || !worker.data ? { kind: 'error', onRetry: refreshWorker } : { kind: 'ready', stats: worker.data,
+      refresh: { refreshing: worker.refreshing, error: !!worker.refreshError, retryLabel: 'Osvežite podatke o Dogovorima', onRetry: refreshWorker } };
   return <><FinishedAgreements view={view} onOpen={onOpen} onRefresh={refreshCount} />
     {workerProfileId ? <ReliabilityFigure state={stats} /> : null}</>;
 }

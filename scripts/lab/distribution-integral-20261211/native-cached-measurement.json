@@ -1,0 +1,640 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "status": "ROLLBACK_NATIVE_PARITY_AND_MEASUREMENT_PASSED_NOT_FORWARD_QUALIFIED",
+  "sourceReportSha256": "1418f4e3b32c818dc0d7ffebf977f6bde5316ee7d1826ffa2eaf25b78d62d64b",
+  "metric": {
+    "scope": "NATIVE_REAL_MATCHER_SYNTHETIC_RECEIPTS",
+    "device": false,
+    "members": 1000,
+    "workers": 1000,
+    "captureMs": 531.614,
+    "batchFitMs": 760.357,
+    "scalarMaxMs": 5.413,
+    "r13Qualified": false,
+    "scalarTotalMs": 50.119,
+    "legacyParityMs": 6681.903,
+    "scalarProbeCount": 10,
+    "lateServiceExcluded": true,
+    "originalScalarMaxMs": 3.275,
+    "taxonomyGenericPlan": {
+      "costlyNodes": [
+        {
+          "plan": {
+            "node": "Aggregate",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": null,
+            "actualTotalMs": 3.209,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Aggregate",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 31.068,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Result",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.571,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 2.769,
+            "estimatedRows": 1000,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Sort",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": null,
+            "actualTotalMs": 3.202,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Result",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.489,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 2.639,
+            "estimatedRows": 1000,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Sort",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 30.658,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.566,
+            "estimatedRows": 1,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "CTE Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.572,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Function Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.193,
+            "estimatedRows": 1000,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.197,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.485,
+            "estimatedRows": 1,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "CTE Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.488,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Function Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.146,
+            "estimatedRows": 1000,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 30.17,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Index Scan",
+            "index": "needs_pkey",
+            "loops": 1,
+            "relation": "needs",
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.557,
+            "estimatedRows": 1,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.196,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Index Scan",
+            "index": "needs_pkey",
+            "loops": 1,
+            "relation": "needs",
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 1.477,
+            "estimatedRows": 1,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 27.856,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": null,
+            "actualTotalMs": 3.195,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 25.307,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.195,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 22.552,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.194,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 19.301,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.193,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 15.401,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.192,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Nested Loop",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 10.212,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Hash Join",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 0,
+            "joinRemoved": 0,
+            "actualTotalMs": 3.191,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "Hash Join",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": 0,
+            "actualTotalMs": 9.372,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "CTE Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 2.748,
+            "estimatedRows": 500,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "scalar"
+        },
+        {
+          "plan": {
+            "node": "CTE Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1,
+            "joinRemoved": null,
+            "actualTotalMs": 2.637,
+            "estimatedRows": 500,
+            "filterRemoved": 0,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Hash",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 2.604,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "Hash Join",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 2.217,
+            "estimatedRows": 1,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        },
+        {
+          "plan": {
+            "node": "CTE Scan",
+            "index": null,
+            "loops": 1,
+            "relation": null,
+            "actualRows": 1000,
+            "joinRemoved": null,
+            "actualTotalMs": 1.058,
+            "estimatedRows": 1010,
+            "filterRemoved": null,
+            "tempReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          "scope": "all"
+        }
+      ],
+      "allPlanningMs": 0.074,
+      "allExecutionMs": 31.389,
+      "scalarPlanningMs": 56.563,
+      "scalarExecutionMs": 3.52
+    },
+    "originalScalarTotalMs": 30.953,
+    "canonicalFitParityPairs": 2002,
+    "currentEligibilityRechecked": true,
+    "canonicalFitParityMismatches": 0
+  },
+  "nativeResponse": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":{\"name\":\"HttpException\",\"message\":\"Failed to apply database migration: ERROR:  P0001: M02_MEASUREMENT_ROLLBACK:{\\\"scope\\\": \\\"NATIVE_REAL_MATCHER_SYNTHETIC_RECEIPTS\\\", \\\"device\\\": false, \\\"members\\\": 1000, \\\"workers\\\": 1000, \\\"captureMs\\\": 531.614000, \\\"batchFitMs\\\": 760.357000, \\\"scalarMaxMs\\\": 5.413000, \\\"r13Qualified\\\": false, \\\"scalarTotalMs\\\": 50.119000, \\\"legacyParityMs\\\": 6681.903000, \\\"scalarProbeCount\\\": 10, \\\"lateServiceExcluded\\\": true, \\\"originalScalarMaxMs\\\": 3.275000, \\\"taxonomyGenericPlan\\\": {\\\"costlyNodes\\\": [{\\\"plan\\\": {\\\"node\\\": \\\"Aggregate\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 3.209, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Aggregate\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 31.068, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Result\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.571, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.769, \\\"estimatedRows\\\": 1000, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Sort\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 3.202, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Result\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.489, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.639, \\\"estimatedRows\\\": 1000, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Sort\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 30.658, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.566, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"CTE Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.572, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Function Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.193, \\\"estimatedRows\\\": 1000, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.197, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.485, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"CTE Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.488, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Function Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.146, \\\"estimatedRows\\\": 1000, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 30.170, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Index Scan\\\", \\\"index\\\": \\\"needs_pkey\\\", \\\"loops\\\": 1, \\\"relation\\\": \\\"needs\\\", \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.557, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.196, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Index Scan\\\", \\\"index\\\": \\\"needs_pkey\\\", \\\"loops\\\": 1, \\\"relation\\\": \\\"needs\\\", \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.477, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 27.856, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 3.195, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 25.307, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.195, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 22.552, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.194, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 19.301, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.193, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 15.401, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.192, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Nested Loop\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 10.212, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Hash Join\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 0, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 3.191, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Hash Join\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": 0, \\\"actualTotalMs\\\": 9.372, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"CTE Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.748, \\\"estimatedRows\\\": 500, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"scalar\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"CTE Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.637, \\\"estimatedRows\\\": 500, \\\"filterRemoved\\\": 0, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Hash\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.604, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"Hash Join\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 2.217, \\\"estimatedRows\\\": 1, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}, {\\\"plan\\\": {\\\"node\\\": \\\"CTE Scan\\\", \\\"index\\\": null, \\\"loops\\\": 1, \\\"relation\\\": null, \\\"actualRows\\\": 1000, \\\"joinRemoved\\\": null, \\\"actualTotalMs\\\": 1.058, \\\"estimatedRows\\\": 1010, \\\"filterRemoved\\\": null, \\\"tempReadBlocks\\\": 0, \\\"tempWrittenBlocks\\\": 0}, \\\"scope\\\": \\\"all\\\"}], \\\"allPlanningMs\\\": 0.074, \\\"allExecutionMs\\\": 31.389, \\\"scalarPlanningMs\\\": 56.563, \\\"scalarExecutionMs\\\": 3.520}, \\\"originalScalarTotalMs\\\": 30.953000, \\\"canonicalFitParityPairs\\\": 2002, \\\"currentEligibilityRechecked\\\": true, \\\"canonicalFitParityMismatches\\\": 0}\\nDETAIL:  Expected diagnostic rollback after all probe assertions; no schema, fixture or runtime configuration change persists.\\nCONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE\\n\"}}"
+      }
+    ],
+    "structuredContent": {
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  },
+  "notes": [
+    "Only exact expected diagnostic rollback after all assertions counts as completed measurement. No M02 schema or fixture persisted.",
+    "Initial interrupted approval had no result and no active DB statement; current operation was separately resubmitted after source and environment verification."
+  ]
+}

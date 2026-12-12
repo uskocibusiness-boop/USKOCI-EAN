@@ -1,0 +1,64 @@
+{
+  "schema": "USKOCI_AUTH_SESSION_ADOPTION_PROOF_V1",
+  "date": "2026-12-11",
+  "sourceBoundary": "WORKTREE_FILES_PINNED_BELOW_NOT_A_RELEASE_OR_PROVIDER_QUALIFICATION",
+  "runtime": {
+    "supabaseJs": "2.120.0",
+    "authJs": "2.120.0"
+  },
+  "tests": {
+    "tests": 108,
+    "pass": 108,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "tap": "docs/plan/proofs/auth-session-adoption-20261211.tap",
+    "tapSha256": "fa06b97b4679ab67b04ef82e377b185f4a14d0a7b8fb6f04a6cd1432f8239407",
+    "realSdkTests": 14,
+    "network": "FAKE_FETCH_ONLY_NO_REMOTE_AUTH_REQUESTS",
+    "storageAndSdkTests": 15
+  },
+  "typecheck": {
+    "command": "npx tsc --noEmit",
+    "exitCode": 0,
+    "log": "docs/plan/proofs/auth-session-adoption-20261211.typecheck.log"
+  },
+  "lint": {
+    "status": "NOT_QUALIFIED_LOCAL_ESLINT_NOT_INSTALLED",
+    "observation": "The local runtime could not resolve eslint/package.json; no dependency manifest changed."
+  },
+  "sourceFiles": {
+    "src/data/ownedAuthSessionStorage.ts": "65adc72740c72a19f520d0f212f4f52ad3f9e70c5cb7b6748b12eb9053e740ac",
+    "src/data/supabaseClient.ts": "aecb2efdbcb90c4da1e197841bd8894bae3484d0b5d871c8073f80a01d6d0ed7",
+    "src/data/authClientService.ts": "f204aaf8f676b61e1dc9085a985551fca85bc8f658f57f5dd3719bfd1f5bb5eb",
+    "src/data/signupConfirmationClientService.ts": "94092d5926efe0d4b78263667748dde852f5670f1dc16bb1904b69799b6827f3",
+    "src/data/googleAuthClientService.ts": "93279409ac10e68100a50787177ad53f0e861a05056f00d2db2bdc03ff271ded",
+    "src/store/sesija.ts": "1e522a096ee2ecebac8d3cc67a39c15fb7b39daf8a3f9c83b6b654dbf9d29b2e"
+  },
+  "testFiles": {
+    "scripts/google-auth-flow.test.cjs": "79382b6b20a7a2cf085dc402bd8c44c6d21bff2714d290453944a2f953fb1a82",
+    "scripts/google-auth-mounted.test.cjs": "e866b24794bf1b5ca4cc1d570dc97e9ef49d6eadf3c3436ebb60bbb3878b7607",
+    "scripts/google-auth-route-mounted.test.cjs": "fa231a85a99b8e4081fad25b1de1f520a259c3314361637562ed6c058d815242",
+    "scripts/google-auth-storage.test.cjs": "9888a55dc983e518370a9b4261ee18a6a0fd8ced3475ec059c611d49d53f5f52",
+    "scripts/auth-route-form-mounted.test.cjs": "715a0526976ef3db4a20aea43a680c0ff4a0e7c2bf9e5c18295878886bb49f1d",
+    "scripts/age18-signup-admission.test.cjs": "e1d7fb8b92522c3da84a43433532b7438af48db00ff035f3a52ae689b4a4f4b0",
+    "scripts/signup-confirmation-auto-login.test.cjs": "642590adf18575c0532f228ce5fb8ca079f42a195ac519f3cb45a7564df7128c",
+    "scripts/wi10-account-epoch.test.cjs": "3576ff95b0f8176b943c4c27cf646d9a177dafe77fe7467540ad180f8997ca44"
+  },
+  "behavior": [
+    "Each valid sign-in attempt obtains a lease before its first await; a newer attempt retires an older attempt even when the newer attempt fails.",
+    "Password, signup, OTP verification, email confirmation and Google identities remain in an isolated nonpersistent client until the one main adoption boundary.",
+    "All main Auth storage writes and removals share one serialized queue; the installed main SDK also receives an explicit operation lock.",
+    "Loss of ownership before or during persistence restores only the same uncommitted write, preserving a newer account.",
+    "The central session owner checks the current storage receipt for both Auth events and startup snapshots; late A does not replace accepted B.",
+    "JWT subject and actual expiry are checked before adoption; a token expiring while queued cannot dispatch a main refresh using the pending lease.",
+    "An expired email confirmation refreshes inside its isolated client before main adoption.",
+    "Existing Google safe error messages, warm and cold callback behavior, legal/adult entry, ordinary Auth errors, logout erasure and account epochs are preserved."
+  ],
+  "limits": [
+    "No Google provider configuration was changed or exercised.",
+    "No LAB or DEV mutation was performed by this client work.",
+    "React tests use inert native UI boundaries; physical-device OAuth and native storage timing remain device qualification.",
+    "The explicit SDK lock is deprecated in the installed SDK and must be requalified before a future major SDK change."
+  ]
+}

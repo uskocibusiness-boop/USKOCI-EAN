@@ -1,0 +1,154 @@
+{
+  "format_version": 1,
+  "unit": "R01_BOOTSTRAP_GENERATION_COVERAGE",
+  "result": "SOURCE_GENERATED_RUNTIME_UNVERIFIED",
+  "counts": {
+    "tables": 169,
+    "views": 0,
+    "sequences": 9,
+    "functions": 777,
+    "constraints": 1183,
+    "explicit_constraints": 1176,
+    "indexes": 391,
+    "standalone_indexes": 142,
+    "policies": 94,
+    "triggers": 167,
+    "dropped_column_slots": 6,
+    "application_event_triggers": 1
+  },
+  "publication_risks": {
+    "blocking": [],
+    "warnings": [
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "ai_turn_sweep_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 4,
+        "lines": [
+          43,
+          57,
+          63,
+          73
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "closure_erasure_refresh_steps_v5",
+        "identity_arguments": "e private.closure_executions_v5",
+        "count": 1,
+        "lines": [
+          12
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "closure_taxonomy_export_rows_v1",
+        "identity_arguments": "a uuid",
+        "count": 1,
+        "lines": [
+          11
+        ]
+      },
+      {
+        "rule": "outbound_http",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 1,
+        "lines": [
+          59
+        ]
+      },
+      {
+        "rule": "vault_secret_access",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 2,
+        "lines": [
+          24,
+          25
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 1,
+        "lines": [
+          27
+        ]
+      },
+      {
+        "rule": "outbound_http",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          29
+        ]
+      },
+      {
+        "rule": "vault_secret_access",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 2,
+        "lines": [
+          19,
+          20
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          21
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "public",
+        "name": "rls_auto_enable",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          18
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "public",
+        "name": "rpc_redact_account_closure_step_service",
+        "identity_arguments": "p_account_id uuid, p_generation uuid, p_action_id uuid, p_attempt_id uuid",
+        "count": 4,
+        "lines": [
+          21,
+          27,
+          30,
+          35
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "identity": "constraints:private.legal_document_versions.legal_document_public_url_chk:definition",
+        "count": 1
+      },
+      {
+        "rule": "url_literal",
+        "identity": "constraints:private.processor_map_entries.processor_entry_privacy_url_chk:definition",
+        "count": 1
+      }
+    ]
+  },
+  "input_capture_sha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
+  "output_sql_sha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237"
+}

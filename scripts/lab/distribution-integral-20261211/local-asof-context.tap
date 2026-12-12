@@ -1,0 +1,10 @@
+✔ full shared geography/time input context compiles against real source types and preserves current output (4376.900921ms)
+✔ one lightweight publication captures no members and the background uses frozen actual provenance/area/calendar/consent facts (1945.37689ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6568.534881

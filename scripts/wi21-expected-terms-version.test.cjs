@@ -24,9 +24,17 @@ const NEW = { helper: 'private.agreement_terms_current_v1(uuid,integer)', cancel
 const md5 = t => crypto.createHash('md5').update(t, 'utf8').digest('hex');
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const REQ = uid(1), WRK = uid(2), OTHER = uid(3), NEED = uid(10), AGR = uid(20), SEL = uid(21), RESP = uid(22);
+const openDatabases = new Set();
+async function closeDb(d) {
+  if (openDatabases.delete(d)) await d.close();
+}
+test.afterEach(async () => {
+  for (const d of [...openDatabases]) await closeDb(d);
+});
 
 async function db(useCandidate, pre = PRE) {
   const d = new PGlite();
+  openDatabases.add(d);
   await d.exec(`create schema private; create schema auth;
     do $$ begin
       if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -115,9 +123,11 @@ for (const k of ['cancel', 'mark', 'confirm', 'report']) {
 test('an installed APK without a version behaves exactly as before (same writer, same result)', async () => {
   for (const k of ['cancel', 'mark', 'confirm', 'report']) {
     const old = await db(false), now = await db(true);
-    await as(old, actor[k]); await as(now, actor[k]);
-    await call(old, ...cmd[k]()); await call(now, ...cmd[k]());
-    assert.deepEqual(await state(now), await state(old), k);
+    try {
+      await as(old, actor[k]); await as(now, actor[k]);
+      await call(old, ...cmd[k]()); await call(now, ...cmd[k]());
+      assert.deepEqual(await state(now), await state(old), k);
+    } finally { await closeDb(now); await closeDb(old); }
   }
 });
 

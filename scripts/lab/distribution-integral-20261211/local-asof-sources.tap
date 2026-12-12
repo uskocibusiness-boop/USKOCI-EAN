@@ -1,0 +1,13 @@
+✔ all 14 actual source triggers journal minimal matching inputs and skip unrelated writes (4761.21343ms)
+✔ publication reads original versions for every mutable source after later service, territory, consent and suppression changes (1822.929703ms)
+✔ source deletes create tombstones while original publication facts remain reconstructible (1910.81161ms)
+✔ historical owner/key/Need changes cannot resurrect another owner's stale source row (1656.958725ms)
+✔ recursive AFTER writers journal the current final row, and aborted changes leave no factual version (1715.966475ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12045.711107

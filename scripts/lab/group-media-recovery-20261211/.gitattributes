@@ -1,0 +1,4 @@
+# Preserve the exact captured function bodies and their PostgreSQL MD5 pins.
+*.sql -text -whitespace
+# Raw tool logs retain the terminal's final blank line.
+*.log whitespace=-blank-at-eof

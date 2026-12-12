@@ -1,0 +1,80 @@
+name: USKOCI isolated fresh qualification
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact reviewed commit SHA on the approved LAB branch
+        required: true
+        type: string
+  push:
+    branches:
+      - work/lab-integral-resume-20261211
+permissions:
+  contents: read
+concurrency:
+  group: uskoci-fresh-qualification-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  fresh-docker:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      SUPABASE_EXPERIMENTAL_STACK_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit only the reviewed source event
+        run: node scripts/lab/fresh-install-20261211/admit.cjs
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Validate the exact-source local runner admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/fresh-qualification-admission.test.cjs
+          python3 -B scripts/lab/fresh-install-20261211/test_runner.py
+          python3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py
+      - name: Install the pinned local Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v docker
+          docker --host unix:///var/run/docker.sock info --format '{{.OSType}}'
+          command -v tar
+          npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
+      - name: Install and qualify the isolated current schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/lab/fresh-install-20261211/run.py run \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
+      - name: Destroy only this job's isolated local runtime
+        if: always()
+        shell: bash
+        run: |
+          python3 scripts/lab/fresh-install-20261211/run.py cleanup \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
+      - name: Publish sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-fresh-qualification-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-fresh-qualification/proofs/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6

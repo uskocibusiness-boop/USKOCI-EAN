@@ -38,6 +38,10 @@ const googleUser = () => ({ id: ID, email_confirmed_at: '2026-12-11T20:00:00Z', 
 const googleSession = () => ({ access_token: ACCESS, refresh_token: 'refresh-for-this-google-attempt',
   user: googleUser() });
 const admitted = () => ({ schema: 'GOOGLE_ACCOUNT_ADMISSION_V1', accountId: ID, ready: true, created: true });
+// The real persistent authority is exercised with the actual SDK in the
+// storage suite; these transport tests keep that boundary inert.
+const admission = current => ({ assertCurrent() { assert.equal(current(), true); },
+  async adopt(auth, session) { assert.equal(current(), true); return auth.setSession(session); }, release() {} });
 
 function moduleFixture(options = {}) {
   let owner = { isLoaded: true, user: null, accountRevision: 7 };
@@ -69,6 +73,7 @@ function moduleFixture(options = {}) {
     },
   } };
   const deps = {
+    admission,
     owner: () => owner,
     main: () => main,
     transport: () => {
@@ -90,7 +95,7 @@ function moduleFixture(options = {}) {
     'react-native': { Platform: { OS: 'android' } },
     './publicSupabaseConfig': { readPublicSupabaseConfig: () => ({ url: 'https://lab.example.invalid', anonKey: 'public-anon' }) },
     './backendPersistence': { backendPersistenceScope: () => ({ authStorageKey: 'lab-auth-storage' }) },
-    './supabaseClient': { supabaseKlijent: () => main },
+    './supabaseClient': { supabaseKlijent: () => main, beginAuthSessionAdmission: admission },
     '../store/sesija': { sesijaSada: deps.owner },
     './googleAuthReturn': parser,
   });
@@ -254,7 +259,7 @@ test('one Google attempt owns the browser; completion and failure both release i
   const retry = moduleFixture({ after: stage => {
     if (stage === 'begin' && fails) { fails = false; throw new Error('temporary'); }
   } });
-  await assert.rejects(retry.signIn(true, retry.current), /temporary/);
+  await assert.rejects(retry.signIn(true, retry.current), /Google prijava nije završena/);
   assert.equal(await retry.signIn(true, retry.current), 'SIGNED_IN');
   assert.equal(retry.calls.filter(c => c[0] === 'dispose').length, 2);
 });
@@ -293,7 +298,7 @@ function nativeTransportFixture(options = {}) {
     'react-native': { Platform: { OS: options.platform ?? 'android' } },
     './publicSupabaseConfig': { readPublicSupabaseConfig: () => options.noConfig ? null : ({ url: 'https://lab.example.invalid', anonKey: 'public-anon' }) },
     './backendPersistence': { backendPersistenceScope: () => ({ authStorageKey: 'lab-auth-storage' }) },
-    './supabaseClient': { supabaseKlijent: () => main },
+    './supabaseClient': { supabaseKlijent: () => main, beginAuthSessionAdmission: admission },
     '../store/sesija': { sesijaSada: () => ({ isLoaded: true, user: null, accountRevision: 7 }) },
     './googleAuthReturn': parser,
   }, { fetch: async (url, request) => {
@@ -343,4 +348,11 @@ test('native entropy, provider exchange and environment failures never fall back
       assert.equal(f.calls.some(c => c[0] === 'browser' || c[0] === 'exchange-http'), false);
     }
   }
+});
+
+
+test('provider failures never expose credentials or callback details through AuthScreen copy', async () => {
+  const f = moduleFixture({ after: stage => { if (stage === 'begin') throw new Error('provider https://callback.invalid?code=private-code'); } });
+  await assert.rejects(f.signIn(true, f.current), error => error.message === 'Google prijava nije završena. Pokušajte ponovo.');
+  assert.equal(f.calls.at(-1)[0], 'dispose');
 });

@@ -1,0 +1,17 @@
+{
+  "recorded_at_utc": "2026-12-11 20:53:46 UTC",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "executor": "root via Supabase apply_migration with intentional diagnostic rollback",
+  "result_tag": "M02_MEASUREMENT_ROLLBACK",
+  "compiled_source_sha256": "2ba9d6fdb1d0ab479a4eed393266965627b1498965bc0e5e0de1f7903d1537e8",
+  "report_sql_sha256": "341474e4aae3db7471c531692d31a846b0d83ce235fd7f9bcd8e8045a1d44e65",
+  "workers": 1000,
+  "members": 1000,
+  "captureMs": 7689.598,
+  "lateServiceExcluded": true,
+  "currentEligibilityRechecked": true,
+  "r13Qualified": false,
+  "scope": "NATIVE_REAL_MATCHER_SYNTHETIC_RECEIPTS",
+  "outcome": "REJECTED_SYNCHRONOUS_HELPER_LOOP_TOO_SLOW_FOR_AUTHENTICATED_8S_PUBLICATION",
+  "persisted_mutations": false
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "USKOCI_FRESH_CLI_TRANSPORT_SOURCE_REVIEW_V1",
+  "cliVersion": "3.6.0",
+  "releaseUrl": "https://github.com/supabase/cli/releases/tag/v3.6.0",
+  "runtimeDocumentation": "https://supabase.com/docs/guides/local-development/docker-and-native-runtimes",
+  "files": [
+    {
+      "path": "packages/stack/src/services/Database.ts",
+      "url": "https://github.com/supabase/cli/blob/v3.6.0/packages/stack/src/services/Database.ts",
+      "gitBlob": "02429e0eadc1e4d5ce2573c10431df989d87e32f",
+      "sha256": "bf7a519ad9e2a9d8ea51376325de1d2c98e992a550fffd1b116b66e6c3a98840",
+      "bytes": 48186
+    },
+    {
+      "path": "packages/stack/src/runtime/Container.ts",
+      "url": "https://github.com/supabase/cli/blob/v3.6.0/packages/stack/src/runtime/Container.ts",
+      "gitBlob": "0eb3c0d53f9b1f6181bf58b90cfb8a93d527518d",
+      "sha256": "dcd68891f2c1aea0c5c42765d9b485d8637ce8fea6260478b397d9f2d750a39d",
+      "bytes": 60641
+    },
+    {
+      "path": "packages/stack/src/storage/DockerDatabaseStorage.ts",
+      "url": "https://github.com/supabase/cli/blob/v3.6.0/packages/stack/src/storage/DockerDatabaseStorage.ts",
+      "gitBlob": "a392b977317e60549493187b879318cd9d95e892",
+      "sha256": "51f505b9a7eb9744d9939cbe2002512a1306bee59ca28526dece0d1c48268199",
+      "bytes": 62080
+    },
+    {
+      "path": "packages/stack/src/namespace/Paths.ts",
+      "url": "https://github.com/supabase/cli/blob/v3.6.0/packages/stack/src/namespace/Paths.ts",
+      "gitBlob": "35cfe439e03d33cec3b18419d348876c9da01d1b",
+      "sha256": "80be195a93d49fd02bc0c88000b4f52c9434e3434e4e83eadb692742c579082c",
+      "bytes": 8989
+    }
+  ],
+  "findings": {
+    "native": "Database.ts uses listen_addresses empty, private unix_socket_directories, BackendEndpoint kind unix and a TCP proxy; actual SQL address/port are NULL. Managed isolation overrides are forbidden.",
+    "docker": "The supported Docker launch uses listen_addresses=* and port5432. The runner selects the exact owned stack database container, checks actual labels/image/root-key/data mounts/storage marker and opens TCP127.0.0.1:5432 as postgres.",
+    "ownership": "Container.ts labels com.supabase.stack/instance/stack-root/service; Paths.ts canonical root is SUPABASE_HOME/stacks/id/data; DockerDatabaseStorage.ts fixes instance namespace and volume subpath."
+  },
+  "sourceOnly": true,
+  "actualDockerQualification": "PENDING_REAL_CI",
+  "originalFailureRun": 48887411229
+}

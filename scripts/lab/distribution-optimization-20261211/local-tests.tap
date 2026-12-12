@@ -1,0 +1,18 @@
+✔ one batch fit preserves canonical scalar JSON including first-refusal precedence across 160 scope/geography/hard/time combinations (4917.517232ms)
+✔ batch current gates use exact response revision, historical withdrawal, account identity, opt-in and immutable publication clock (1743.948352ms)
+✔ shared batch taxonomy preserves exact/inherited/sibling and every provenance refusal for all accounts together (2703.736891ms)
+✔ M02 optimized batch keeps exact original scalar fit across scopes, actual geography, first refusals, world, block and identity (3055.900642ms)
+✔ M02 precomputed time context preserves actual calendar union, point boundaries, relative deadlines, invalid and unbounded terms (5058.020563ms)
+✔ M02 geography input acquisition retains saved review ordering, CITY exact point, AREA_BASED serviceArea, absent point and other area semantics (2129.845148ms)
+✔ M02 optimization retains dispatch clocks, response suppression and private-only helper ACLs (1628.793043ms)
+✔ SQL-M02 original membership survives later service, area, mode-independent, opt-in, block, calendar, world and identity changes (2104.171102ms)
+✔ SQL-M02 empty original audience stays empty, and missing classification rolls publication back atomically (1564.228787ms)
+✔ SQL-M02 membership and capture are private, and live eligibility never grants an absent original membership (1735.01333ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27321.402557

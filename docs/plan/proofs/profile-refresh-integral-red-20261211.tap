@@ -1,0 +1,73 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✖ profile identity retains the verified snapshot on failed refresh and exposes a working retry (432.874259ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✖ own public profile re-read retains data only within its visit; absence clears it and closing aborts the read (213.645636ms)
+✖ account-wide count and shared rating remain visible after a failed refresh, then recover independently (52.535233ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1202.119527
+
+✖ failing tests:
+
+test at scripts/profile-refresh-integral.test.cjs:53:1
+✖ profile identity retains the verified snapshot on failed refresh and exposes a working retry (432.874259ms)
+  AssertionError [ERR_ASSERTION]: a failed silent refresh must be visible without clearing the valid identity
+  + actual - expected
+
+  + undefined
+  - true
+
+      at TestContext.<anonymous> (/workspace/scratch/39c3f7afd407/repo/scripts/profile-refresh-integral.test.cjs:63:12)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/profile-refresh-integral.test.cjs:74:1
+✖ own public profile re-read retains data only within its visit; absence clears it and closing aborts the read (213.645636ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - 'Milan'
+
+      at TestContext.<anonymous> (/workspace/scratch/39c3f7afd407/repo/scripts/profile-refresh-integral.test.cjs:82:12)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'Milan',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/profile-refresh-integral.test.cjs:100:1
+✖ account-wide count and shared rating remain visible after a failed refresh, then recover independently (52.535233ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - true
+
+      at TestContext.<anonymous> (/workspace/scratch/39c3f7afd407/repo/scripts/profile-refresh-integral.test.cjs:130:12)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

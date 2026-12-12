@@ -94,9 +94,11 @@ export function createVoiceMessagePlayback<T extends VoicePlaybackContext = {agr
       const { durationMs: _duration, ...reference } = target;
       const result = await options.service.playback(reference as Readonly<T & {assetId:string;messageId?:string}>, scope, requestAbort.signal);
       if (abort === requestAbort) abort = null;
-      if (!alive(token, g) || !lease.isCurrent()) return;
+      if (!alive(token, g) || !lease.isCurrent()) { if (result.ok) new Uint8Array(result.podatak.bytes).fill(0); return; }
       if (!result.ok) { publish(failure(target, result.kod === 'MEDIA_NOT_FOUND' || result.kod === 'MEDIA_UNAVAILABLE' ? 'PLAYBACK_UNAVAILABLE' : 'PLAYBACK_FAILED')); await teardown(); return; }
-      const uri = await options.files.writeTemp(`voice-${target.assetId}-${instance}-${g}.m4a`, result.podatak.bytes);
+      let uri: string;
+      try { uri = await options.files.writeTemp(`voice-${target.assetId}-${instance}-${g}.m4a`, result.podatak.bytes); }
+      finally { new Uint8Array(result.podatak.bytes).fill(0); }
       if (!alive(token, g)) { try { await options.files.remove(uri); } catch { /* purged later */ } return; }
       tempUri = uri;
       await options.player.load(uri);

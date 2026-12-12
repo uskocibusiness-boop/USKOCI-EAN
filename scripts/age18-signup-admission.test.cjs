@@ -20,7 +20,11 @@ test('email and phone signup transport carries only an explicit adult declaratio
   const authSource = fs.readFileSync(path.join(__dirname, '../src/data/authClientService.ts'), 'utf8');
   const output = ts.transpileModule(authSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const moduleExports = {};
-  vm.runInNewContext(output, { exports: moduleExports, require: id => id === './supabaseClient' ? { supabaseKlijent: () => client }
+  vm.runInNewContext(output, { exports: moduleExports, require: id => id === './supabaseClient' ? { supabaseKlijent: () => client,
+    createSignInTransport: () => ({ auth: client.auth, dispose() {} }),
+    beginAuthSessionAdmission: current => ({ assertCurrent() { assert.equal(current(), true); }, release() {},
+      adopt() { throw new Error('A confirmation-required signup must not adopt a session'); } }) }
+    : id === '../store/sesija' ? { sesijaSada: () => ({ isLoaded: true, user: null, accountRevision: 1 }) }
     : id === './authSignupRedirect' ? { signupConfirmationRedirect: () => 'https://example.invalid/confirm' }
       : {}, Error, Response });
   const service = moduleExports.authClientService;

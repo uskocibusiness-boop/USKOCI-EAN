@@ -14,11 +14,11 @@ const preimageBytes = fs.readFileSync(path.join(__dirname, 'media-v28.preimage.j
 assert.equal(createHash('sha256').update(preimageBytes).digest('hex'), 'f88b3d710976e718d1c1e460dfcb346bbd7643860a2f00042de68b40821a8fa6');
 const preimage = JSON.parse(preimageBytes);
 assert.equal(createHash('sha256').update(preimage.file.content).digest('hex'), preimage.file.sha256);
-// WI-35 changed only voiceM4a.mjs (FA-019 layouts; scripts/wi35-voice-m4a-layouts.test.mjs). Its v28 hash
-// stays pinned in the preimage and the source must be exactly the reviewed WI-35 revision.
+// WI-35 changed only voiceM4a.mjs (FA-019 and bounded Android mdta layouts;
+// scripts/wi35-voice-m4a-layouts.test.mjs). The v28 hash remains pinned separately.
 const REVIEWED_SOURCE = { 'functions/_shared/voiceM4a.mjs': {
   v28: 'f3b073845d08f3c81ac48ae48ffee4d93e48f460a971fed2c3f9ef1f3b17a6fe',
-  source: 'c12427640a6aa838adb38dee5f67dd1ad77f89ca96f265c050eff004ffcea449' } };
+  source: '61804ac558101431f361be706782d0a5333252ef0b90a1fd512c7397651b7e2b' } };
 for (const f of preimage.full_package_manifest.filter(x => !x.name.endsWith('/uskoci-media/index.ts'))) {
   const actual = createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'supabase', f.name))).digest('hex');
   const reviewed = REVIEWED_SOURCE[f.name];
@@ -107,7 +107,7 @@ function harness(options = {}) {
     } finally { signal.removeEventListener('abort', cancel); }
   };
   const network = async (raw, init = {}) => {
-    const url = new URL(raw); assert.equal(url.origin, ORIGIN, 'No external request escapes this fixture');
+    const url = new URL(raw); assert.equal(url.origin, new URL(config.env?.SUPABASE_URL ?? ORIGIN).origin, 'No external request escapes this fixture');
     if (init.signal?.aborted) throw new Error('synthetic aborted fetch');
     const headers = new Headers(init.headers);
     const observed = { path: url.pathname, method: init.method ?? 'GET', headers };
@@ -242,6 +242,24 @@ function harness(options = {}) {
     decode: async req => { const r = await handler(req); return { status: r.status, body: await r.json() }; } };
 }
 
+test('local HTTP Supabase origins still require verified Auth before reading media bytes', async () => {
+  for (const origin of ['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321']) {
+    const h = harness({ env: { SUPABASE_URL: origin }, authDenied: true }), req = request();
+    assert.deepEqual(await h.decode(req), { status: 401, body: { code: 'AUTH_REQUIRED' } });
+    assert.equal(h.calls.filter(c => c.name === 'auth').length, 1);
+    assert.equal(req.stream.stats.acquired, 0, 'Local transport does not bypass authentication');
+  }
+});
+
+test('nonlocal HTTP and credential/path-bearing origins remain rejected before network access', async () => {
+  for (const origin of ['http://media-fixture.supabase.invalid', 'http://localhost.example.invalid',
+    'http://user@127.0.0.1:54321', 'http://127.0.0.1:54321/private', 'http://127.0.0.1:54321/?key=bad']) {
+    const h = harness({ env: { SUPABASE_URL: origin } }), req = request();
+    assert.deepEqual(await h.decode(req), { status: 503, body: { code: 'MEDIA_UNAVAILABLE' } });
+    assert.equal(h.calls.length, 0); assert.equal(req.stream.stats.acquired, 0);
+  }
+});
+
 test('captured v28 rejects a second image and voice while the first image holds its global flag', async () => {
   const h = harness({ old: true }), first = request('TASK', { bodyOptions: { holdAt: 0 } });
   const pending = h.decode(first); await until(() => first.stream.stats.reads === 1);
@@ -372,8 +390,9 @@ test('successful TASK and Agreement photo uploads keep canonical claim-stage-dis
   }
 });
 
-test('archived mono AAC-LC M4A reaches READY through actual voice admission and Storage readback', async () => {
-  const audio = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', 'v2_16k_default.m4a')));
+for (const fixture of ['v2_16k_default.m4a', 'v5_android_mdta_synthetic.m4a'])
+test(`${fixture} reaches READY through actual voice admission and Storage readback`, async () => {
+  const audio = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', fixture)));
   const original = audio.slice(), h = harness({ full: true });
   const uploaded = await h.decode(request('VOICE', { body: body([audio]) }));
   assert.equal(uploaded.status, 200);

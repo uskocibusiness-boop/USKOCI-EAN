@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "USKOCI_FRESH_DOCKER_RETRY_LOCAL_VALIDATION_V1",
+  "status": "LOCAL_SOURCE_AND_TRANSPORT_BOUNDARIES_PASS_RUNTIME_RETRY_PENDING",
+  "baseSourceSha": "e33c8b0f93078679626a5b224eb99ebf99f3e830",
+  "workingTreeChangesIncluded": true,
+  "firstActualCiRun": 48887411229,
+  "firstActualCiStatus": "FAILED_BEFORE_APPLICATION_DDL_WITH_CONFIRMED_OWN_CLEANUP",
+  "localTests": {
+    "runner": {
+      "pass": 14,
+      "fail": 0
+    },
+    "r01Generator": {
+      "pass": 13,
+      "fail": 0
+    },
+    "eventAdmissionAndActualHttpDriverBoundaries": {
+      "pass": 9,
+      "fail": 0
+    },
+    "total": {
+      "pass": 36,
+      "fail": 0
+    }
+  },
+  "syntax": {
+    "pythonFiles": 3,
+    "vaultPreparationSqlStatements": 12,
+    "parser": "pglast7.25",
+    "nativeSqlExecution": false
+  },
+  "cliConfiguration": {
+    "cliVersion": "3.6.0",
+    "exitCode": 0,
+    "valid": true,
+    "complete": true,
+    "errors": 0,
+    "warnings": 0,
+    "remotes": []
+  },
+  "unchangedReviewedInputs": {
+    "captureSha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
+    "applicationSqlSha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+    "referenceSqlSha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e",
+    "reviewedFilesVerified": 9,
+    "requiredExtensions": 8
+  },
+  "sourceFiles": {
+    ".github/workflows/uskoci-fresh-qualification.yml": "0fef954f86c62c0ca983eb8a4eca16d4592656746c660ace3707e62509557cbc",
+    "scripts/lab/fresh-install-20261211/run.py": "cb61794053862fabb47ca62c2a78dcdb1c517c2d50e2f51ea808215993b81691",
+    "scripts/lab/fresh-install-20261211/docker_psql.py": "98be8328559f2454d6708f7e38bab69b7cad24f4e93fb5267fcf07e430c05d01",
+    "scripts/lab/fresh-install-20261211/test_runner.py": "28638ac4d14ce6329661f2fdbd9f58e926542d5811dd6c65a5bbaa67d79eee1b",
+    "scripts/lab/fresh-install-20261211/platform/prepare-empty-vault-031.sql": "fa283a5f1ec2eb2502c2449956c7e2152663e9dadfcac2e7543e60d0003a37ee",
+    "scripts/lab/fresh-install-20261211/platform/cli-3.6.0-source-review.json": "a6bd9c9bdee355858b2a2a869661e2b107b9582ceb8755aa90d91f6ee0f00034"
+  },
+  "proofFiles": {
+    "platform/docker-runner-tests.txt": "32716fd99d5f06f2f451d3f55d3df7ba6213699dd8559954c34597e5f0aaf90e",
+    "platform/docker-generator-tests.txt": "b986091cdd4d7aeb1185de9a51d74065913d71702d10fa5dada3e4c584a2ddd7",
+    "platform/docker-admission-driver-tests.tap": "d47dc85512e8cb120c14232b8a58158cf017b47cef45fcd55e2e51bf01eada2a",
+    "ci/run-48887411229/manifest.json": "97b64ddd37179b6f203cbccc613458904d8970ace95e4de7c2442911514f87b8"
+  },
+  "limits": {
+    "dockerRuntimeStartedHere": false,
+    "freshInstallerQualified": false,
+    "httpAuthStorageQualified": false,
+    "hostedProjectChanged": false,
+    "physicalDeviceQualified": false,
+    "m02GcOrFullQueueIncluded": false
+  }
+}

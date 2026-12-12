@@ -1,0 +1,351 @@
+{
+  "columns": [
+    {
+      "type": "uuid",
+      "attnum": 1,
+      "attname": "id",
+      "attnotnull": true,
+      "default_expr": "gen_random_uuid()"
+    },
+    {
+      "type": "uuid",
+      "attnum": 2,
+      "attname": "group_id",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "uuid",
+      "attnum": 3,
+      "attname": "account_id",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "uuid",
+      "attnum": 4,
+      "attname": "client_request_id",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "uuid",
+      "attnum": 5,
+      "attname": "attempt_id",
+      "attnotnull": true,
+      "default_expr": "gen_random_uuid()"
+    },
+    {
+      "type": "text",
+      "attnum": 6,
+      "attname": "kind",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 7,
+      "attname": "state",
+      "attnotnull": true,
+      "default_expr": "'PROCESSING'::text"
+    },
+    {
+      "type": "text",
+      "attnum": 8,
+      "attname": "input_sha256",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "integer",
+      "attnum": 9,
+      "attname": "input_bytes",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 10,
+      "attname": "input_type",
+      "attnotnull": true,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 11,
+      "attname": "sanitized_sha256",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 12,
+      "attname": "storage_path",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "integer",
+      "attnum": 13,
+      "attname": "width",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "integer",
+      "attnum": 14,
+      "attname": "height",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "integer",
+      "attnum": 15,
+      "attname": "duration_ms",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "integer",
+      "attnum": 16,
+      "attname": "byte_size",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 17,
+      "attname": "dispatch_state",
+      "attnotnull": true,
+      "default_expr": "'NOT_DISPATCHED'::text"
+    },
+    {
+      "type": "text",
+      "attnum": 18,
+      "attname": "dispatch_outcome",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "timestamp with time zone",
+      "attnum": 19,
+      "attname": "dispatch_deadline",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "uuid",
+      "attnum": 20,
+      "attname": "attached_message_id",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "timestamp with time zone",
+      "attnum": 21,
+      "attname": "admitted_at",
+      "attnotnull": true,
+      "default_expr": "clock_timestamp()"
+    },
+    {
+      "type": "timestamp with time zone",
+      "attnum": 22,
+      "attname": "cancelled_at",
+      "attnotnull": false,
+      "default_expr": null
+    },
+    {
+      "type": "text",
+      "attnum": 23,
+      "attname": "failure_reason",
+      "attnotnull": false,
+      "default_expr": null
+    }
+  ],
+  "indexes": [
+    {
+      "indexdef": "CREATE INDEX group_media_uploads_admission_v5 ON private.group_media_uploads_v5 USING btree (account_id, kind, admitted_at DESC)",
+      "indexname": "group_media_uploads_admission_v5"
+    },
+    {
+      "indexdef": "CREATE INDEX group_media_uploads_unattached_v5 ON private.group_media_uploads_v5 USING btree (account_id, group_id, admitted_at DESC) WHERE ((attached_message_id IS NULL) AND ((state <> ALL (ARRAY['FAILED'::text, 'CANCELLED'::text])) OR (dispatch_state = 'DISPATCHING'::text)))",
+      "indexname": "group_media_uploads_unattached_v5"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX group_media_uploads_v5_account_id_client_request_id_key ON private.group_media_uploads_v5 USING btree (account_id, client_request_id)",
+      "indexname": "group_media_uploads_v5_account_id_client_request_id_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX group_media_uploads_v5_attached_message_id_key ON private.group_media_uploads_v5 USING btree (attached_message_id)",
+      "indexname": "group_media_uploads_v5_attached_message_id_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX group_media_uploads_v5_pkey ON private.group_media_uploads_v5 USING btree (id)",
+      "indexname": "group_media_uploads_v5_pkey"
+    }
+  ],
+  "constraints": [
+    {
+      "conname": "group_media_failure_state_v5",
+      "definition": "CHECK (failure_reason IS NULL OR state = 'FAILED'::text)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_ready_transfer_v5",
+      "definition": "CHECK (state <> 'READY'::text OR dispatch_state = 'SETTLED'::text AND dispatch_outcome = 'STORED'::text AND storage_path IS NOT NULL)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_account_id_client_request_id_key",
+      "definition": "UNIQUE (account_id, client_request_id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_account_id_fkey",
+      "definition": "FOREIGN KEY (account_id) REFERENCES app_accounts(id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_attached_message_id_fkey",
+      "definition": "FOREIGN KEY (attached_message_id) REFERENCES private.group_messages_v5(id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_attached_message_id_key",
+      "definition": "UNIQUE (attached_message_id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_byte_size_check",
+      "definition": "CHECK (byte_size >= 1 AND byte_size <= 5242880)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check",
+      "definition": "CHECK (kind = 'PHOTO'::text AND (input_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])) AND duration_ms IS NULL OR kind = 'VOICE'::text AND input_type = 'audio/mp4'::text AND input_bytes <= 4194304 AND width IS NULL AND height IS NULL)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check1",
+      "definition": "CHECK ((storage_path IS NULL) = (sanitized_sha256 IS NULL))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check2",
+      "definition": "CHECK (storage_path IS NULL OR byte_size IS NOT NULL AND (kind = 'PHOTO'::text AND width IS NOT NULL AND height IS NOT NULL OR kind = 'VOICE'::text AND duration_ms IS NOT NULL))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check3",
+      "definition": "CHECK ((dispatch_state = 'SETTLED'::text) = (dispatch_outcome IS NOT NULL))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check4",
+      "definition": "CHECK ((dispatch_state = 'NOT_DISPATCHED'::text) = (dispatch_deadline IS NULL))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check5",
+      "definition": "CHECK (attached_message_id IS NULL OR state = 'READY'::text)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_check6",
+      "definition": "CHECK (kind <> 'VOICE'::text OR byte_size <= 4194304)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_dispatch_outcome_check",
+      "definition": "CHECK (dispatch_outcome = ANY (ARRAY['STORED'::text, 'REJECTED'::text]))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_dispatch_state_check",
+      "definition": "CHECK (dispatch_state = ANY (ARRAY['NOT_DISPATCHED'::text, 'DISPATCHING'::text, 'SETTLED'::text]))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_duration_ms_check",
+      "definition": "CHECK (duration_ms >= 300 AND duration_ms <= 300000)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_failure_reason_check",
+      "definition": "CHECK (failure_reason = ANY (ARRAY['VOICE_SIZE_INVALID'::text, 'VOICE_CONTAINER_INVALID'::text, 'VOICE_FORMAT_UNSUPPORTED'::text, 'VOICE_DURATION_INVALID'::text, 'VOICE_PARSER_EXCEPTION'::text, 'MEDIA_SANITIZATION_FAILED'::text]))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_group_id_fkey",
+      "definition": "FOREIGN KEY (group_id) REFERENCES private.group_conversations_v5(id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_height_check",
+      "definition": "CHECK (height >= 1 AND height <= 1600)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_input_bytes_check",
+      "definition": "CHECK (input_bytes >= 1 AND input_bytes <= 10485760)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_input_sha256_check",
+      "definition": "CHECK (input_sha256 ~ '^[a-f0-9]{64}$'::text)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_kind_check",
+      "definition": "CHECK (kind = ANY (ARRAY['PHOTO'::text, 'VOICE'::text]))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_pkey",
+      "definition": "PRIMARY KEY (id)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_sanitized_sha256_check",
+      "definition": "CHECK (sanitized_sha256 ~ '^[a-f0-9]{64}$'::text)",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_state_check",
+      "definition": "CHECK (state = ANY (ARRAY['PROCESSING'::text, 'STAGED'::text, 'READY'::text, 'FAILED'::text, 'CANCELLED'::text]))",
+      "condeferred": false,
+      "condeferrable": false
+    },
+    {
+      "conname": "group_media_uploads_v5_width_check",
+      "definition": "CHECK (width >= 1 AND width <= 1600)",
+      "condeferred": false,
+      "condeferrable": false
+    }
+  ]
+}

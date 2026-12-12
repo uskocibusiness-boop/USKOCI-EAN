@@ -1,0 +1,33 @@
+✔ local HTTP Supabase origins still require verified Auth before reading media bytes (744.153966ms)
+✔ nonlocal HTTP and credential/path-bearing origins remain rejected before network access (685.087915ms)
+✔ captured v28 rejects a second image and voice while the first image holds its global flag (90.916268ms)
+✔ two image requests complete FIFO; a waiting image never reads its upload body (80.718105ms)
+✔ two voice requests progress independently from a held image; the third voice waits (218.24724ms)
+✔ image queue holds at most four requests and preserves each established refusal code (182.901269ms)
+✔ waiting deadline refuses without reading bytes; the next upload can use the freed place (93.204874ms)
+✔ cancelling a queued upload removes it without consuming body or another admission (74.300542ms)
+✔ active body cancellation and body error wipe received bytes and release the waiting image (187.52625ms)
+✔ an oversized just-received chunk is wiped together with all earlier chunks (246.670461ms)
+✔ a chunk resolved immediately before cancellation is still cleared before refusal (117.688789ms)
+✔ server ownership and six-photo-limit refusals survive admission and free the next request (230.36371ms)
+✔ upload identity comes from Auth; a foreign authoritative receipt is refused before Storage (226.614005ms)
+✔ successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle (162.269208ms)
+✔ v2_16k_default.m4a reaches READY through actual voice admission and Storage readback (95.392718ms)
+✔ v5_android_mdta_synthetic.m4a reaches READY through actual voice admission and Storage readback (78.783042ms)
+✔ sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected (196.086526ms)
+✔ lost Storage response can reconcile the same upload without a second POST (88.327889ms)
+✔ private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant (167.366558ms)
+✔ voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline (98.553897ms)
+✔ voice auth can use its bounded upload budget without the old unrelated 25s cutoff (71.576838ms)
+✔ voice admission wait consumes the original deadline instead of starting a fresh timer (70.165777ms)
+✔ voice deadline preserves a previously dispatched unknown outcome and recovery never reposts (83.577296ms)
+✔ photo upload retains its 25s absolute deadline including auth and body (81.585721ms)
+✔ F-276: a rejected voice upload logs only the finite parser phase and keeps the public code (268.918095ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5305.285904

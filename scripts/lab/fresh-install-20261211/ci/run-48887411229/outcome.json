@@ -1,0 +1,7 @@
+{
+  "status": "FAILED",
+  "operation": "run",
+  "code": "FRESH_NATIVE_POSTGRES_TARGET_MISMATCH",
+  "type": "Refused",
+  "sourceSha": "e3869b9f961d75e595752f3ce98c42f6d06c3d54"
+}

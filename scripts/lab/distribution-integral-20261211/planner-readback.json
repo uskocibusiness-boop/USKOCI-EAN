@@ -1,0 +1,16 @@
+{
+  "read_at_utc": "2026-12-11T21:07:22.333676+00:00",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "read_only": true,
+  "settings": {
+    "from_collapse_limit": "8",
+    "geqo_threshold": "12",
+    "jit": "off",
+    "jit_above_cost": "100000",
+    "jit_inline_above_cost": "500000",
+    "jit_optimize_above_cost": "500000",
+    "join_collapse_limit": "8",
+    "plan_cache_mode": "auto",
+    "work_mem": "2184kB"
+  }
+}

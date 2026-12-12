@@ -1,0 +1,245 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "read_only": true,
+  "scope": "Actual canonical dependency preimages for M02 optimization only; no SQL applied",
+  "functions": [
+    {
+      "signature": "private.account_lineage(uuid)",
+      "name": "account_lineage",
+      "definition": "CREATE OR REPLACE FUNCTION private.account_lineage(p_account_id uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select coalesce((select l.lineage from private.account_lineage_v5 l where l.account_id = p_account_id), 'UNCLASSIFIED');\n$function$\n",
+      "source_md5": "c08602534ee5e0f0aa826db0913fde81",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.account_visibility_world(uuid)",
+      "name": "account_visibility_world",
+      "definition": "CREATE OR REPLACE FUNCTION private.account_visibility_world(p_account_id uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case when coalesce(private.account_lineage(p_account_id), 'UNCLASSIFIED')\n                in ('DEV_ACCEPTANCE_QA','SYNTHETIC_ACCEPTANCE_FIXTURE','OPERATOR',\n                    -- PKG-029e, owner decision 2026-09-21 (\"dok testiramo\"): the owner's own accounts share the\n                    -- test world while testing. Take these two out again before real users arrive.\n                    'OWNER_PERSONAL','OWNER_BUSINESS') then 'TEST' else 'REAL' end;\n$function$\n",
+      "source_md5": "876cfc16f0ed1c4d32b128e8e18bdcda",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.accounts_same_world(uuid,uuid)",
+      "name": "accounts_same_world",
+      "definition": "CREATE OR REPLACE FUNCTION private.accounts_same_world(p_a uuid, p_b uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select private.account_visibility_world(p_a) = private.account_visibility_world(p_b);\n$function$\n",
+      "source_md5": "16f541f952d4e1e2dbb4fc87e594d572",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.availability_timezone_valid(text)",
+      "name": "availability_timezone_valid",
+      "definition": "CREATE OR REPLACE FUNCTION private.availability_timezone_valid(value text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  -- ZONE-PERF (2026-10-07). The zone catalog pg_timezone_names reads every zone file of the server (1,196 zones, about 52 ms in CI and\n  -- 70-110 ms on canonical DEV per call, warm or cold) and this helper runs for every worker x task pair of the matcher, for every\n  -- relative deadline and for every availability save. The two names below are the product's own zones and are known to be in the\n  -- catalog (the candidate refuses to apply otherwise); they need no scan. Every other value is judged by exactly the expression\n  -- used before, so what is accepted and what is refused is unchanged.\n  select case\n    when value is null or length(value)>100 then false\n    when value in ('Europe/Belgrade','UTC') then true\n    else (value='UTC' or position('/' in value)>0)\n      and value not like 'posix/%' and value not like 'right/%'\n      and exists(select 1 from pg_catalog.pg_timezone_names z where z.name=value)\n  end;\n$function$\n",
+      "source_md5": "be95520dabe35febd8e9fa15f0ce0309",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.effective_radius_km(integer)",
+      "name": "effective_radius_km",
+      "definition": "CREATE OR REPLACE FUNCTION private.effective_radius_km(base_radius integer)\n RETURNS numeric\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$ select greatest(1, least(1000, coalesce(base_radius, 15)))::numeric; $function$\n",
+      "source_md5": "ed003276f5aa5d3cfd9c655330a3415f",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.haversine_km(numeric,numeric,numeric,numeric)",
+      "name": "haversine_km",
+      "definition": "CREATE OR REPLACE FUNCTION private.haversine_km(lat1 numeric, lng1 numeric, lat2 numeric, lng2 numeric)\n RETURNS numeric\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case\n    when lat1 is null or lng1 is null or lat2 is null or lng2 is null then null\n    else round((6371.0 * 2 * asin(least(1, sqrt(\n        power(sin(radians((lat2-lat1)::double precision)/2),2) +\n        cos(radians(lat1::double precision))*cos(radians(lat2::double precision)) *\n        power(sin(radians((lng2-lng1)::double precision)/2),2)\n      ))))::numeric, 2)\n  end;\n$function$\n",
+      "source_md5": "027cf272c3616d952c7f241353ffd5a2",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.identity_admitted(uuid)",
+      "name": "identity_admitted",
+      "definition": "CREATE OR REPLACE FUNCTION private.identity_admitted(p_account uuid)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select false;\n$function$\n",
+      "source_md5": "9f4684bfd84df734cb8438b14aff0c16",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "need_relative_schedule_end_v1(text,timestamp with time zone,text)",
+      "name": "need_relative_schedule_end_v1",
+      "definition": "CREATE OR REPLACE FUNCTION public.need_relative_schedule_end_v1(p_kind text, p_published timestamp with time zone, p_timezone text)\n RETURNS timestamp with time zone\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  -- The end of a relative period (today / tomorrow / this week) from its publication; only the given values are read.\n  select private.relative_schedule_end_v5(p_kind,p_published,p_timezone);\n$function$\n",
+      "source_md5": "f7d5011fd19b0c9ea412396a0c6fa98e",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.need_search_time_admitted_v1(uuid,timestamp with time zone)",
+      "name": "need_search_time_admitted_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.need_search_time_admitted_v1(p_need_id uuid, p_at timestamp with time zone DEFAULT statement_timestamp())\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  n public.needs%rowtype;\n  execution_end timestamptz;\nbegin\n  if p_need_id is null or p_at is null or not isfinite(p_at) then return false; end if;\n  select * into n from public.needs where id=p_need_id;\n  if not found then return false; end if;\n  -- Dopuna 7 (owner): there is no separate application deadline; the task's own time is the only search window.\n  -- Dopuna 9 t.13: the one rule lives in need_time_open_v1 (row columns), so the lists can apply it without a read per task.\n  return public.need_time_open_v1(n.schedule_kind,n.starts_at,n.ends_at,n.published_at,n.task_timezone,p_at);\nend\n$function$\n",
+      "source_md5": "f1e2d9f7c5f86e016e5509af6e2404fc",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "need_time_open_v1(text,timestamp with time zone,timestamp with time zone,timestamp with time zone,text,timestamp with time zone)",
+      "name": "need_time_open_v1",
+      "definition": "CREATE OR REPLACE FUNCTION public.need_time_open_v1(p_kind text, p_starts timestamp with time zone, p_ends timestamp with time zone, p_published timestamp with time zone, p_timezone text, p_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE sql\n STABLE\nAS $function$\n  -- Dopuna 7/9: is a task still searching at p_at, from its own time alone (no application deadline exists). The one rule:\n  -- need_search_time_admitted_v1 reads it for one task, the lists for each listed row. Plain SQL without SET so the planner\n  -- inlines it into each list (no call per row); every name is schema-qualified.\n  select case\n    when p_at is null or not pg_catalog.isfinite(p_at) then false\n    when p_starts is not null and not pg_catalog.isfinite(p_starts) then false\n    when p_ends is not null and (not pg_catalog.isfinite(p_ends) or p_ends <= p_at or (p_starts is not null and p_starts >= p_ends)) then false\n    -- A fixed window ends at its end, or at its start when it names no end.\n    when p_kind = 'FIXED_WINDOW' then coalesce(pg_catalog.isfinite(coalesce(p_ends,p_starts)) and p_at < coalesce(p_ends,p_starts), false)\n    -- A specified completion deadline wins over a derived publication-period end.\n    when p_kind in ('TODAY_FLEXIBLE','TOMORROW_FLEXIBLE','WEEK_FLEXIBLE') then coalesce(pg_catalog.isfinite(coalesce(p_ends, public.need_relative_schedule_end_v1(p_kind,p_published,p_timezone)))\n      and p_at < coalesce(p_ends, public.need_relative_schedule_end_v1(p_kind,p_published,p_timezone)), false)\n    -- An explicit generic end is honoured above. A start alone is NOT an invented end.\n    when p_kind in ('FLEXIBLE','REMOTE_ANYTIME') then true\n    -- Unrecognised time semantics cannot license automatic matching.\n    else false end;\n$function$\n",
+      "source_md5": "0058c8a7c01c504b7e77b448f42152e2",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": false,
+      "config": null
+    },
+    {
+      "signature": "private.relative_schedule_end_v5(text,timestamp with time zone,text)",
+      "name": "relative_schedule_end_v5",
+      "definition": "CREATE OR REPLACE FUNCTION private.relative_schedule_end_v5(p_kind text, p_published_at timestamp with time zone, p_timezone text)\n RETURNS timestamp with time zone\n LANGUAGE sql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case\n    when p_published_at is null or not isfinite(p_published_at) then null\n    when p_kind = 'TODAY_FLEXIBLE'\n      then (date_trunc('day', p_published_at at time zone tz) + interval '1 day') at time zone tz\n    when p_kind = 'TOMORROW_FLEXIBLE'\n      then (date_trunc('day', p_published_at at time zone tz) + interval '2 days') at time zone tz\n    when p_kind = 'WEEK_FLEXIBLE'\n      then (date_trunc('week', p_published_at at time zone tz) + interval '1 week') at time zone tz\n  end\n  from (select case when private.availability_timezone_valid(p_timezone)\n    then p_timezone else 'Europe/Belgrade' end as tz) resolved\n$function$\n",
+      "source_md5": "f6e229652da38131289ff3a23c733269",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.rs_district_at_v1(numeric,numeric)",
+      "name": "rs_district_at_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.rs_district_at_v1(lat numeric, lng numeric)\n RETURNS text\n LANGUAGE sql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n select b.code from private.rs_district_boundary b\n where lat is not null and lng is not null\n   and extensions.st_covers(b.geom, extensions.st_setsrid(extensions.st_makepoint(lng::float8, lat::float8), 4326))\n order by b.code limit 1;\n$function$\n",
+      "source_md5": "e5a1c857266f3d119a1f256f92a75f2e",
+      "owner": "postgres",
+      "acl": null,
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.safety_pair_blocked(uuid,uuid)",
+      "name": "safety_pair_blocked",
+      "definition": "CREATE OR REPLACE FUNCTION private.safety_pair_blocked(a uuid, b uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$ select exists(select 1 from private.account_blocks x where x.active\n and ((x.blocker_account_id=a and x.blocked_account_id=b) or (x.blocker_account_id=b and x.blocked_account_id=a))); $function$\n",
+      "source_md5": "698fb21abb0379743bc7ab09d9f946ad",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_area_fit_v1(jsonb,text,text,text,numeric,numeric)",
+      "name": "worker_area_fit_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_area_fit_v1(areas jsonb, mode text, country text, city text, lat numeric, lng numeric)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE a jsonb; district text; district_known boolean:=false;\nBEGIN\n IF jsonb_array_length(areas)=0 OR mode='REMOTE' THEN RETURN NULL; END IF;\n IF mode NOT IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') OR country IS DISTINCT FROM 'RS' THEN RETURN false; END IF;\n FOR a IN SELECT value FROM jsonb_array_elements(areas) LOOP\n  IF a->>'kind'='COUNTRY' THEN RETURN true; END IF;\n  IF a->>'kind'='CITY' AND lat IS NOT NULL AND lng IS NOT NULL AND EXISTS (\n   SELECT 1 FROM private.locality_boundaries_v1 b\n   WHERE b.source_ref=a->>'sourceRef' AND b.country_code=country\n    AND extensions.ST_Covers(b.boundary,extensions.ST_SetSRID(extensions.ST_MakePoint(lng::double precision,lat::double precision),4326))) THEN RETURN true; END IF;\n  IF a->>'kind'='RADIUS' AND lat IS NOT NULL AND lng IS NOT NULL\n   AND private.haversine_km(lat,lng,(a->>'latitude')::numeric,(a->>'longitude')::numeric)<=(a->>'radiusKm')::numeric THEN RETURN true; END IF;\n  IF a->>'kind'='REGION' AND lat IS NOT NULL AND lng IS NOT NULL THEN\n   IF NOT district_known THEN district:=private.rs_district_at_v1(lat,lng); district_known:=true; END IF;\n   IF district IS NOT NULL AND district=ANY(private.worker_region_districts_v1(substr(a->>'sourceRef',8))) THEN RETURN true; END IF;\n  END IF;\n END LOOP;\n RETURN false;\nEND $function$\n",
+      "source_md5": "fb48916a3ccd49d442c2baab24becdc0",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_calendar_conflict(uuid,timestamp with time zone,timestamp with time zone,uuid)",
+      "name": "worker_calendar_conflict",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_calendar_conflict(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid DEFAULT NULL::uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case\n    when p_worker_profile_id is null or p_starts_at is null or p_ends_at is null then false\n    when p_starts_at >= p_ends_at then false\n    else exists (\n      select 1\n      from private.worker_calendar_events e\n      where e.worker_profile_id = p_worker_profile_id\n        and e.state = 'BLOCKING'\n        and (p_exclude_agreement_id is null or e.agreement_id <> p_exclude_agreement_id)\n        and e.starts_at < p_ends_at\n        and e.ends_at > p_starts_at\n    )\n  end;\n$function$\n",
+      "source_md5": "417c9db16bbe70ed9ad652380790900c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_need_fit_v1(uuid,uuid,boolean)",
+      "name": "worker_need_fit_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_need_fit_v1(nid uuid, pid uuid, p_first_refusal boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  n public.needs; p public.app_profiles; v_geo record; v_geo_read boolean := false;\n  hard text[]:='{}'; svc boolean := false; area boolean; dist numeric; radius numeric; tier integer;\n  v_tax_tier text; v_on_tier text; v_remote_tier text; v_scopes text[]:='{}'; v_match_scope text;\nbegin\n  select * into n from public.needs where id=nid;\n  if not found then\n    return jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,\n      'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('NEED_NOT_FOUND'));\n  end if;\n  select * into p from public.app_profiles where id=pid and kind='WORKER';\n  if not found then\n    return jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,\n      'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('WORKER_PROFILE_NOT_FOUND'));\n  end if;\n  if p.profile_status<>'ACTIVE' then hard:=array_append(hard,'ACCOUNT_OR_PROFILE_RESTRICTED'); end if;\n  if n.requester_account_id=p.account_id then hard:=array_append(hard,'OWN_NEED'); end if;\n  -- Dopuna 9 t.18: a blocked pair can neither apply nor talk (guards on responses, Dogovori, messages, deliveries), so the\n  -- worker is not offered the task: no opportunity, no daily-cap use, no place in a wave, nothing in \"Za mene\".\n  if private.safety_pair_blocked(n.requester_account_id,p.account_id) then hard:=array_append(hard,'ACCOUNT_BLOCKED'); end if;\n  if p_first_refusal and cardinality(hard)>0 then return jsonb_build_object('matches',false,'hard',to_jsonb(hard)); end if;\n\n  -- WI-20 / O-01 (owner 2026-12-04): \"Za mene\" and push candidates come ONLY from a service the worker confirmed in\n  -- JA MOGU for this exact execution scope. Unconditional: no runtime switch and no city fallback to free-text skills.\n  -- Dopuna 10 t.14 / WI-62: only the V2 tree decides; the V1 branches (word stems of work kinds, free-text skills and exclusions,\n  -- the lexical check of a task's old required_skills list) are retired. V2 exclusions are part of the service path (scope fit).\n  -- Dopuna 9 t.21: for the boolean match (notifications, \"Za mene\") the place is read before the service path. An on-site\n  -- task outside the worker's area can then only match through its REMOTE alternative, so the costly on-site path check is\n  -- skipped. Same outcome as before: such a worker ended at the area step with matches=false, area=false.\n  IF p_first_refusal AND n.execution_location_mode<>'REMOTE' THEN\n    v_geo:=private.worker_need_geo_area_v1(n,p); v_geo_read:=true;\n    IF v_geo.area IS NOT TRUE\n       AND private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE') NOT IN ('EXACT','INHERITED_STANDARD') THEN\n      RETURN jsonb_build_object('matches',false,'area',false);\n    END IF;\n  END IF;\n  v_on_tier:=private.taxonomy_scope_fit_v2(n.id,p.account_id,'ON_SITE');\n  v_remote_tier:=private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE');\n\n  -- 1. Area filter (radijus / mesto / workAreas)\n  radius:=private.effective_radius_km(p.radius_km);\n  if n.execution_location_mode='REMOTE' then\n    dist:=null; area:=v_remote_tier IN ('EXACT','INHERITED_STANDARD');\n  elsif v_on_tier NOT IN ('EXACT','INHERITED_STANDARD') then\n    area:=false;dist:=null;radius:=null;\n  else\n    -- The one geographic predicate (worker_need_geo_area_v1), read once per call.\n    if not v_geo_read then v_geo:=private.worker_need_geo_area_v1(n,p); end if;\n    area:=v_geo.area; dist:=v_geo.dist; radius:=v_geo.radius;\n  end if;\n  BEGIN\n    IF v_on_tier IN ('EXACT','INHERITED_STANDARD') AND area IS TRUE AND n.execution_location_mode<>'REMOTE' THEN v_scopes:=array_append(v_scopes,'ON_SITE'); END IF;\n    IF v_remote_tier IN ('EXACT','INHERITED_STANDARD') THEN v_scopes:=array_append(v_scopes,'REMOTE'); END IF;\n    -- Local preference affects display/score only; application still selects mode.\n    v_match_scope:=v_scopes[1];\n    IF v_match_scope='REMOTE' THEN dist:=NULL;radius:=NULL; END IF;\n    area:=cardinality(v_scopes)>0;\n    svc:=v_on_tier IN ('EXACT','INHERITED_STANDARD') OR v_remote_tier IN ('EXACT','INHERITED_STANDARD');\n    v_tax_tier:=CASE v_match_scope WHEN 'ON_SITE' THEN v_on_tier WHEN 'REMOTE' THEN v_remote_tier ELSE 'NO_SAFE_MATCH' END;\n  END;\n  if p_first_refusal and area IS NOT TRUE then return jsonb_build_object('matches',false,'area',false); end if;\n\n  if not private.accounts_same_world(n.requester_account_id,p.account_id) then hard:=array_append(hard,'OTHER_WORLD'); end if;\n  if n.verified_identity_required and not private.identity_admitted(p.account_id)\n    then hard:=array_append(hard,'IDENTITY_VERIFICATION_NOT_ADMITTED'); end if;\n  if p_first_refusal and cardinality(hard)>0 then return jsonb_build_object('matches',false,'hard',to_jsonb(hard)); end if;\n\n  if p_first_refusal and not svc then return jsonb_build_object('matches',false,'service',false); end if;\n\n  -- 3. Exclusions: the V2 exclusions on the service path are already part of the scope tiers above.\n\n  -- 4. Time filter\n  tier:=private.worker_need_time_tier_v1(nid,pid);\n  return jsonb_build_object('matches',cardinality(hard)=0 and svc and area and tier is not null,\n    'service',svc,'area',area,'timeTier',tier,'distanceKm',dist,'effectiveRadiusKm',radius,'hard',to_jsonb(hard),\n    'taxonomyTier',v_tax_tier,\n    'matchingExecutionScopes',CASE WHEN cardinality(hard)=0 AND svc AND area AND tier IS NOT NULL THEN to_jsonb(v_scopes) ELSE '[]'::jsonb END,\n    'matchingScope',CASE WHEN cardinality(hard)=0 AND svc AND area AND tier IS NOT NULL THEN v_match_scope ELSE NULL END);\nend;\n$function$\n",
+      "source_md5": "c2794453fc59fe770c714ae5af5bd440",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_need_geo_area_v1(needs,app_profiles)",
+      "name": "worker_need_geo_area_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_need_geo_area_v1(n needs, p app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric)\n RETURNS record\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE saved_areas jsonb; city_areas jsonb; other_areas jsonb; private_point jsonb;\n exact_lat numeric; exact_lng numeric; city_fits boolean:=false; other_fits boolean:=false;\n pref public.worker_match_preferences;\nBEGIN\n IF n.execution_location_mode='REMOTE' THEN area:=NULL; dist:=NULL; radius:=NULL; RETURN; END IF;\n saved_areas:=private.worker_saved_areas_v1(p.account_id);\n IF jsonb_array_length(saved_areas)>0 THEN\n  radius:=NULL; dist:=NULL;\n  SELECT coalesce(jsonb_agg(a.value) FILTER (WHERE a.value->>'kind'='CITY'),'[]'::jsonb),\n   coalesce(jsonb_agg(a.value) FILTER (WHERE a.value->>'kind'<>'CITY'),'[]'::jsonb)\n  INTO city_areas,other_areas FROM jsonb_array_elements(saved_areas) a(value);\n  IF jsonb_array_length(city_areas)>0 THEN\n   -- Current private, user-confirmed geometry is already atomically bound by\n   -- materialize_resolved_location/check_need_resolved_location_binding.\n   -- Rounding the point before a boundary check can put it across that boundary.\n   SELECT point.value INTO private_point FROM public.need_sensitive s\n   CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.resolved_location#>'{value,points}','[]'::jsonb)) point(value)\n   WHERE s.need_id=n.id AND point.value->>'slot'=CASE\n    WHEN n.execution_location_mode='AREA_BASED' AND (s.resolved_location#>'{value,binding,geography}') ? 'serviceArea'\n     THEN 'serviceArea' ELSE 'start' END;\n   exact_lat:=(private_point->>'latitudeE6')::numeric/1000000;\n   exact_lng:=(private_point->>'longitudeE6')::numeric/1000000;\n   city_fits:=coalesce(private.worker_area_fit_v1(city_areas,n.execution_location_mode,n.task_country_code,\n     NULL,exact_lat,exact_lng),false);\n  END IF;\n  -- Existing RADIUS/REGION/COUNTRY semantics and geographic precision stay as\n  -- before; only CITY uses the actual private point. No coordinate is returned.\n  IF jsonb_array_length(other_areas)>0 THEN\n   other_fits:=coalesce(private.worker_area_fit_v1(other_areas,n.execution_location_mode,n.task_country_code,\n     n.approximate_city,n.approximate_lat,n.approximate_lng),false);\n  END IF;\n  area:=city_fits OR other_fits;\n ELSE\n  -- A genuine saved point/radius still works. A profile's administrative city\n  -- spelling alone has never proved a work territory or a Need locality.\n  radius:=private.effective_radius_km(p.radius_km);\n  SELECT * INTO pref FROM public.worker_match_preferences WHERE worker_profile_id=p.id;\n  dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);\n  area:=coalesce(dist<=radius,false);\n END IF;\nEND $function$\n",
+      "source_md5": "20145d224f3a40c0f382bd5be73b1104",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_need_time_tier_v1(uuid,uuid)",
+      "name": "worker_need_time_tier_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_need_time_tier_v1(nid uuid, pid uuid)\n RETURNS integer\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  n public.needs; at_now timestamptz:=statement_timestamp();\n  ws timestamptz; we timestamptz; tz text; day0 date;\n  blocked tstzmultirange; remaining tstzmultirange;\nbegin\n  select * into n from public.needs where id=nid;\n  if not found then return null; end if;\n  if not exists(select 1 from public.app_profiles p where p.id=pid and p.kind='WORKER' and p.profile_status='ACTIVE') then return null; end if;\n  -- Task deadlines and confirmed agreement conflicts remain authoritative.\n  -- No weekly preferences, manually entered windows or current-status flags.\n  if not private.need_search_time_admitted_v1(nid,at_now) then return null; end if;\n  if n.schedule_kind='FIXED_WINDOW' then\n    if n.starts_at is null then return null; end if;\n    if n.ends_at is null then\n      if exists(select 1 from private.worker_calendar_events c where c.worker_profile_id=pid\n        and c.state='BLOCKING' and c.starts_at<=n.starts_at and c.ends_at>n.starts_at) then return null; end if;\n    elsif private.worker_calendar_conflict(pid,n.starts_at,n.ends_at,null) then return null;\n    end if;\n    return 2;\n  end if;\n  ws:=greatest(coalesce(n.starts_at,at_now),at_now);\n  we:=n.ends_at;\n  if n.schedule_kind in ('TODAY_FLEXIBLE','TOMORROW_FLEXIBLE','WEEK_FLEXIBLE') then\n    if n.published_at is null or not isfinite(n.published_at) then return null; end if;\n    tz:=case when private.availability_timezone_valid(n.task_timezone) then n.task_timezone else 'Europe/Belgrade' end;\n    day0:=(n.published_at at time zone tz)::date;\n    if n.schedule_kind='TOMORROW_FLEXIBLE' then\n      ws:=greatest(ws,(day0+1)::timestamp at time zone tz);\n    end if;\n    we:=coalesce(we,private.relative_schedule_end_v5(n.schedule_kind,n.published_at,n.task_timezone));\n    if we is null then return null; end if;\n  end if;\n  if we is null then\n    -- No known interval to exclude; exact proposed agreement is checked later.\n    return case when n.starts_at is null then 1 else 2 end;\n  end if;\n  if not isfinite(ws) or not isfinite(we) or ws>=we then return null; end if;\n  select coalesce(range_agg(tstzrange(greatest(c.starts_at,ws),least(c.ends_at,we),'[)')),'{}'::tstzmultirange)\n    into blocked from private.worker_calendar_events c\n    where c.worker_profile_id=pid and c.state='BLOCKING'\n      and c.starts_at<we and c.ends_at>ws and c.starts_at<c.ends_at;\n  remaining:=tstzmultirange(tstzrange(ws,we,'[)'))-blocked;\n  if remaining='{}'::tstzmultirange then return null; end if;\n  return 2;\nend;\n$function$\n",
+      "source_md5": "442f5e53eebd5f53647b3cb5decf7356",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_region_districts_v1(text)",
+      "name": "worker_region_districts_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_region_districts_v1(code text)\n RETURNS text[]\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n select case code\n  when 'RS-VO' then array['RS-01','RS-02','RS-03','RS-04','RS-05','RS-06','RS-07']\n  when 'RS-BG' then array['RS-00']\n  when 'RS-SZ' then array['RS-08','RS-09','RS-12','RS-13','RS-16','RS-17','RS-18','RS-19']\n  when 'RS-JI' then array['RS-10','RS-11','RS-14','RS-15','RS-20','RS-21','RS-22','RS-23','RS-24']\n  when 'RS-BACKA' then array['RS-01','RS-05','RS-06']\n  when 'RS-BANAT' then array['RS-02','RS-03','RS-04']\n  when 'RS-SREM' then array['RS-07']\n  else case when code ~ '^RS-(0[1-9]|1[0-9]|2[0-4])$' then array[code] end\n end;\n$function$\n",
+      "source_md5": "e1ccd35f4ae75ff02a375a434dea7998",
+      "owner": "postgres",
+      "acl": null,
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.worker_saved_areas_v1(uuid)",
+      "name": "worker_saved_areas_v1",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_saved_areas_v1(aid uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n select coalesce((select r.envelope#>'{profile,workAreas}' from private.worker_ai_saves s\n join private.worker_ai_reviews r on r.id=s.review_id and r.account_id=s.account_id\n where s.account_id=aid order by s.created_at desc,s.review_id desc limit 1),'[]'::jsonb);\n$function$\n",
+      "source_md5": "f8bf79ee54bd283d226e607d51e89291",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    }
+  ]
+}

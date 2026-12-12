@@ -1,58 +1,37 @@
-# MB07 / O27 — grupne fotografije i glasovne poruke
+# MB07 / O27 — grupne fotografije i glas
 
-Ovaj paket nastavlja postojeći grupni razgovor. Fotografija ili glasovni snimak postaje jedna poruka u istom grupnom sekvenceru, sa istim istorijskim pravima čitanja, vidljivošću pojedinačnih poruka i postojećim signalima za osvežavanje. Privatni razgovor Dogovora zadržava svoje postojeće vlasnike i protokole.
+Projekat je izolovani LAB `fvyqqudqvizjrxaflhex`. Izvor nastavlja `0838907d6481eaa84b2d37cdc908dfe4194d2531` i oporavljene nekomitovane izmene prethodnog razgovora. DEV ostaje samo za čitanje.
 
-## Izvršni status i granice dokaza
+## Izvršni ugovor
 
-- Cilj je isključivo LAB `fvyqqudqvizjrxaflhex`. DEV `leqcwgzvjsxugfgzdmth` ostaje read-only.
-- `forward.sql`, `rollback.sql`, `readback.sql` i `native-rollback-probe.sql` nastaju offline komandom `python3 scripts/lab/group-media-20261211/build.py`.
-- Većina preimage-a je svež, read-only LAB snimak koji je dostavio root; nalazi se u `live-preimage.json`.
-- `inbox-preimage.json` je za sada izdvojen iz tačnog checkpoint SQL izvora `8b2884e`, uz očuvane CRLF bajtove tela. Oznaka porekla izričito traži svežu LAB potvrdu pre primene. Native preflight odbija nepodudaranje definicije, vlasnika ili ACL-a.
-- Ovaj direktorijum **sam po sebi nije potvrda da je paket primenjen na LAB-u**, da je izvršen njegov native probe ili da je završen stvarni prenos binarnih fajlova. Root upisuje rezultat stvarnog izvršenja zasebno.
-- Klijent izlaže komande samo u buildu sa `EXPO_PUBLIC_GROUP_MEDIA=1`. Flag se uključuje tek nakon uparene SQL/Edge primene i odgovarajuće kvalifikacije. Isključen flag ne učitava native recorder/player/picker.
+Fotografija i glas koriste postojeće grupne poruke, sekvencu, prava `group_message_visibility_v5` konkretne poruke i WI-38 invalidation. Jedan korisnik sa više mesta ne formira grupu; 1→2→1→0 stvarnih članova zadržava postojeće granice. Bivši član čita samo svoje ranije dodeljene poruke; novi član dobija istoriju samo kroz važeći O28 admission.
 
-## Celovit funkcionalni tok
+`private.group_media_uploads_v5` sadrži obe vrste priloga. Upload prvo dobija SQL admission, zatim obradu fotografije ili proveru AAC-LC/M4A, nepromenljivu Storage putanju, proveru bajtova i autoritativni READY. Grupna poruka i vezivanje priloga upisuju se atomski. Klijentski dnevnik čuva samo identitete pokušaja, ne fotografiju, audio ili tekst razgovora. Neizvestan ishod čita isti ključ; drugi key nije automatski pokušaj iste poruke.
 
-| Površina | Ponašanje |
-|---|---|
-| Fotografija | Postojeći native picker, sanitizacija na Edge-u, JPEG bez izvornih metapodataka, do 1600 px i 5 MiB posle obrade. Ulaz je najviše 10 MiB. Jedna fotografija po poruci. |
-| Glas | Postojeći native recorder, AAC/M4A provera, najviše 4 MiB i 5 minuta; isti audio arbitar i playback engine. Držanje/puštanje šalje, screen reader i izbor preslušavanja traže eksplicitno slanje. Dosegnuti maksimum trajanja zahteva pregled. |
-| Trajni oporavak | Pre prvog prenosa čuva se samo identitet account/group/request/kind. Nema fotografije, audio sadržaja ili teksta poruke u journalu. Nepotvrđena poruka ponavlja isti identitet. Tekstualni nacrt ostaje samostalan. |
-| Nepoznat Storage ishod | Jedan nepromenljiv POST. Pozitivan readback istog path/hash/size/MIME potvrđuje STORED. Izostanak odgovora nije dokaz neuspeha. SQL `EXPIRE` može posle roka potvrditi odsustvo uz isti ledger lock koji koristi prvi Storage INSERT. |
-| Otkaz prenosa | CANCEL za novi ključ pravi tombstone pre zakasnelog CLAIM-a. CANCEL koji dobije ledger lock pre prvog INSERT-a trajno odbija taj INSERT. `CANCELLING` ostaje vidljiv i u journalu dok se postojeći objekt ne proveri ili SQL ne potvrdi bezbedan negativni ishod. |
-| Poruke inbox | Postojeći `rpc_list_my_conversations_v1` prepoznaje PHOTO/VOICE iz tačno vezanog READY asset-a. Isti DTO i postojeći prikaz daju „Fotografija” ili „Glasovna poruka”; privatna projekcija ostaje ista. |
-| Grupa | Jedan Worker sa više pokrivenih mesta ne otvara grupu. Dva različita izabrana naloga je otvaraju. Jedan preostali član može da nastavi; sa nula aktivnih članova i Naručilac dobija read-only. |
-| Istorija | O28 daje raniju dozvoljenu istoriju pri prvom prijemu naloga. Izostavljen grant zbog blokiranja ne dopunjava se naknadno. O29 čuva završene članove do konačnog kraja grupe. Bivši član ne dobija nove poruke. |
-| Privatni binarni sadržaj | Samo service RPC posle žive sesije i tačnog group/message/asset granta. Posle Storage await-a autorizacija se ponavlja. Direktni client pristup grupnim namespace-ovima u oba privatna bucket-a je zabranjen. |
+DISPATCH admission traje najviše 60 sekundi (Edge budžet je 50). Storage INSERT zaključava isti upload red i odbija isteklu dozvolu. Posle isteka, READ sme proglasiti REJECTED samo kada u zasebnom čitanju posle zaključavanja ne postoji konkretan Storage objekat. Već postojeći objekat zahteva pozitivnu proveru hash-a kroz Edge. Ovo rešava trajno zaglavljen DISPATCHING bez pretpostavke da mrežni prekid znači rollback. Zatvaranje naloga blokira aktivnu dozvolu; istekla dozvola ne dozvoljava zakašneli upis.
 
-`group_media_uploads_v5` je jedini novi ledger za oba tipa priloga. Unos je ograničen po nalogu, uključujući novi cancel-before-claim tombstone; otkaz već postojećeg pokušaja ostaje dozvoljen. Najviše šest nerešenih priloga pripada jednom grupnom toku. Pri zatvaranju ili promeni naloga native snimanje i playback se povlače, dok se nerešen trajni identitet ne briše zbog obične navigacije.
+Storage namespace je privatan; client rolama zabranjen direktan pristup. Svako binarno čitanje potvrđuje isti nalog/sesiju, konkretan asset i message ID pre i posle Storage čekanja. Izabrani dokaz podrške ima zasebno case ovlašćenje. Export ima `ownGroupMedia`, a erasure uklanja vezu iz poruke pre upload reda i fizički Storage pre metadata brisanja. Postojeće R10 kapije ostaju aktivne; ovaj paket ne pravi privacy certifikat niti aktivira pravnu politiku.
 
-## Privatnost, izvoz i podrška
+## Reprodukcija i primena
 
-Nova tabela pripada postojećoj `MEDIA_OBJECTS` klasi i postojećoj inventuri redakcije. Izvoz dodaje samo metadata sopstvenih grupnih priloga; ne isporučuje sirove bajtove, Storage putanju ili internu SHA kolonu. Grupna poruka gubi vezu ka prilogu u postojećoj redakciji poruke.
+1. `python scripts/lab/group-media-20261211/build.py` generiše tačne fajlove iz `core.sql`, `guards.sql`, snimljenih funkcija i postojećeg writer kandidata.
+2. `preflight.sql`: provera projekta, praznog i nevezanog LAB-a, 15 postojećih definicija/ACL-a, odsustva ranijeg delimičnog paketa.
+3. `native-replay-probe.sql`: forward → stvarni empty-data rollback → jednakost početnih funkcija → forward replay → sintetički korisnici/sesije, stvarni trigger-i/role, membership, fotografija+glas, replay/konflikt, kasni član, otkazivanje i privatnost → spoljašnji ROLLBACK.
+4. Tek posle uspešne native probe `forward.sql` trajno instalira paket; `readback.sql` proverava 24 konkretna function-body hash-a, privatne ACL/RLS i stvarne R10 digest-e.
+5. `rollback.sql` je samo za prazan paket. Odbija povrat ako postoje prilozi, Storage objekti ili poruke sa prilogom; nakon upotrebe ide data-preserving forward popravka.
 
-Nerešen stvarni dispatch blokira zatvaranje. Oporavljen negativni ishod ima konačan SETTLED/REJECTED zapis; ne oživljava se istim ključem. Za normalno brisanje Storage objekta postojeći closure izvršilac mora imati stvaran EXECUTING plan, tačnu DISPATCHED STORAGE_DELETE akciju i važeće tekuće vezivanje. Izabrani Support ili drugi zaštićeni dokaz ostaje zaštićen.
+Edge `uskoci-media` mora biti postavljen sa `_shared/groupMediaTransport.mjs` i ostalim importima. `EXPO_PUBLIC_GROUP_MEDIA=1` se uključuje samo u usaglašenom build-u nakon LAB/Edge prenosa i konkretne R10 kvalifikacije, nikada kao zamena za nju.
 
-Support preuzima **tačno izabrani GROUP_MESSAGE**. Njegov snapshot sadrži ograničenu PHOTO/VOICE metadata i hash dokaza. Media reference pripada konkretnom slučaju i njegovoj verziji. Pristup slučaju ne daje pristup ostatku grupe. Voice dokaz koristi isti provereni binarni endpoint i audio vlasnika; autor/operator se ponovo proverava posle čitanja bajtova.
+## Izvršene lokalne provere
 
-Paket ne stvara privacy/retention/export odluke, seal ili sertifikat. Root mora spojiti `privacy-source-signatures.json` sa ostalim paketima u postojeće source/program digest vlasnike. Postojeći `group_member_v5`, `group_can_send_v5`, reader/receipt/writer i inbox zavisnosti takođe treba obuhvatiti završnom proverom izvornog grafa. Promenjeni katalog, schema i source prirodno zahtevaju novu kvalifikaciju postojećih vezivanja.
+`local-tests.tap` beleži 19/19 testova nakon popravki: stvarne PGlite funkcije, regprocedure identiteti i activation headcount fixture (5), transport (6), controller (8). Povezani postojeći group/media/photo/binary testovi: 134/134 PASS; postojeći voice lifecycle/recovery i četiri arhivirana M4A fixture-a: 64/64 PASS uključujući tadašnjih 6 group controller testova. Posle dodatne Android metadata popravke `voice-tests.tap` beleži 30/30 prolaza parsera i stvarnog Edge handlera sa lokalnim Auth/RPC/Storage seam-ovima. TypeScript i ciljani lint prolaze bez grešaka i upozorenja. Ovo nisu hosted SQL, JWT, Storage-byte ili phone dokazi; native izvršavanje se beleži zasebno u `native-execution.json` ako ga root zaista izvrši.
 
-## Native rehearsal i rollback
+## Granica poznatog privatnog audio problema
 
-Native proba koristi stvarne PostgreSQL role, `auth.sessions`, constraint-e, trigger-e i postojeće javne RPC-ove. Sintetički Auth fixture ima eksplicitni boolean `adult_self_attested_v1:true`. Proba obuhvata:
+Read-only agregat DEV-a 11.12.2026: sedam FAILED i jedan CANCELLED pokušaj; svih osam `failure_reason` je NULL; poslednji neuspeh 06.12.2026. Među dostupnim fajlovima nema neuspelog S23/HONOR snimka. Bez tog snimka nije dokazan uzrok svih istorijskih neuspeha.
 
-1. Stvarni prijem različitih Worker naloga i ciklus 1→2→3→2→1→0, PHOTO/VOICE sekvence, replay i odbijanje promene već prihvaćene komande.
-2. Istorijski i strani član, pogrešnu sesiju, readonly nakon poslednjeg izlaska i vlasnički izvoz.
-3. Dispatch pre roka, istek bez objekta, kasni INSERT, CANCEL bez objekta i postojeći metadata objekt koji sam ne dokazuje READY/REJECTED. Vreme se pomera samo na sintetičkom ledger redu.
-4. Stvarni CREATE/REPLY Support tok: izabrana fotografija, odbijeni neizabrani voice i strani autor slučaja, zatim voice odobren tek posle eksplicitnog dodavanja dokaza. Proverava se i zaštita izabranog dokaza od redakcije.
-5. `ROLLBACK TO SAVEPOINT` uklanja sve fixtures. Zatim se izvršava **stvarni sadržaj rollback.sql**, proveravaju originalne definicije/ACL i sva četiri početna schema/source/erasure/export digest-a, pa se isti forward ponavlja sa postflight proverom. Spoljašnji `ROLLBACK` ostavlja LAB neizmenjenim.
+Dokazana je posebna, konkretna nekompatibilnost: [AOSP MPEG4Writer](https://android.googlesource.com/platform/frameworks/av/+/master/media/libstagefright/MPEG4Writer.cpp) zapisuje `com.android.version` kroz `moov/meta`, `hdlr(mdta)`, `keys` i numeričke `ilst` stavke. Parser sa osnovnog commita odbija taj `meta` pre provere audio podataka. Novi parser prima isključivo ograničenu strukturu tog metadata kontejnera, uz iste mono AAC-LC, trajanje, veličinu, uzorke, lokalne reference i granice broja box-ova. Ne dodaje metadata track ni mogućnost spoljašnjeg izvora.
 
-Ovo je SQL i metadata dokaz. Storage fixtures su samo DB metadata; proba ne potvrđuje stvarnu binarnu obradu, JWT/HTTP Edge tok, rad na telefonu ili korisnički legalni izvoz/brisanje.
+`voice-compatibility.json` sadrži stvarni pre/posle rezultat, hash-eve, provereni AOSP blob i granice dokaza. Peti M4A fixture se reprodukuje skriptom `scripts/fixtures/voice-m4a/android-mdta-fixture.cjs`: metadata struktura dodata je postojećem arhiviranom audio ulazu bez promene ijednog AAC bajta ili offseta. To je sintetički container dokaz, ne snimak telefona. Stvarni Edge handler lokalno prolazi upload, hash Storage readback, READY i dvostruko autorizovano čitanje tog fajla. Negativne probe obuhvataju pogrešan handler/namespace, broj i indekse ključeva, duplikate, strukturu, nepodržan tip, locale, nevažeći UTF-8, prevelike vrednosti i truncation.
 
-Samostalni rollback odbija sve prihvaćene ili nerešene grupne medije i pripada samo praznoj primeni ovog paketa. Pre njegove upotrebe posle rootovog zajedničkog digest spajanja mora se uskladiti i taj spoljašnji digest paket. Za postojeće korisničke priloge potreban je očuvavajući forward repair.
-
-## Lokalna kvalifikacija
-
-`local-tests.tap` beleži **184/184 PASS**, bez fail/skip/todo: postojeći group i private voice tokovi, novi SQL/Edge/controller/mounted testovi, privatni photo cache, binarni rokovi, postojeći admission i Support/inbox lifecycle. `sql-final-tests.tap` ponavlja **6/6** SQL testova posle poslednje dopune constraint-a. `handler-final-tests.tap` beleži **24/24**, uključujući dva dodatna testa stvarnog `uskoci-media/index.ts` handlera za grupni PHOTO i arhivski AAC/M4A: stvarna sanitizacija/parser, tačan Auth/session/RPC prenos, jedan POST, hash/size/MIME readback i dva autorizaciona čitanja. `controller-final-tests.tap` beleži **13/13**, uključujući dodatni mounted dokaz da prekid audio fokusa čuva snimak za eksplicitni pregled i ne šalje ga sam. Ukupno je provereno **187 različitih testova**; ponovljeni podskupovi ne sabiraju se kao novi testovi. `typecheck.log` i `lint.log` beleže zasebne provere bez TypeScript ili ESLint grešaka.
-
-Native result, svež inbox preimage, stvarni Edge deploy/readback, upareni flag-on APK, pravi PHOTO/M4A prenos na dva fizička naloga/uređaja i završni privacy režim ostaju zasebni dokazi. Samsung/HONOR M4A problem se ne proglašava rešenim iz parser/mocked-native testova.
+Ostale popravke pokrivaju prekid tokom finalizacije grupnog snimka, ponovno bezbedno oslobađanje native audio vlasništva, background/focus povlačenje i brisanje preuzetih audio bajtova posle privremenog upisa. S23→HONOR i HONOR→S23 ostaju fizička kvalifikacija.

@@ -60,6 +60,7 @@ export class GroupMediaController{
  cancel=(item:GroupMediaPending)=>this.work('recovering',async signal=>{const r=await this.service.cancel(item.ref,this.options.account,signal);if(r.ok)await this.accept(item.ref,r.podatak);else this.update({error:r.poruka});});
  begin(review:boolean):Promise<void>{
   if(!this.current()||!this.options.writable()||!this.state.loaded||this.busy||this.hold||this.state.phase!=='idle'||this.state.items.length>=6)return Promise.resolve();
+  if(this.lease)return this.cancelRecording().then(()=>this.begin(review),()=>undefined);
   const hold={released:false,cancelled:false,review,start:Promise.resolve()};this.hold=hold;this.update({phase:'requesting',error:null,elapsedMs:0});
   hold.start=(async()=>{
    const allowed=await this.options.recorder.requestPermission();
@@ -74,21 +75,32 @@ export class GroupMediaController{
   return hold.start;
  }
  release=async(forceReview=false)=>{
-  const hold=this.hold;if(!hold||hold.released)return;hold.released=true;await hold.start;
+  const hold=this.hold;if(!hold)return;if(forceReview)hold.review=true;if(hold.released)return;hold.released=true;await hold.start;
   if(!this.current()||this.hold!==hold||hold.cancelled||this.state.phase!=='recording'){if(this.hold===hold)await this.cancelRecording();return;}
-  this.hold=null;if(this.tick!==null){this.timers.clearInterval(this.tick);this.tick=null;}this.update({phase:'uploading'});
-  let uri:string|null=null;
+  if(this.tick!==null){this.timers.clearInterval(this.tick);this.tick=null;}this.update({phase:'uploading'});
+  const lease=this.lease;let uri:string|null=null;
+  // Keep the capture token until finalization is over: cancellation or a new
+  // audio owner must retire a delayed stop/read before it can send that file.
+  const ownsCapture=()=>this.current()&&this.hold===hold&&!hold.cancelled&&this.options.writable();
   try{
-   const file=await this.options.recorder.stop();uri=file.uri;this.lease?.();this.lease=null;
-   if(!this.current()||!this.options.writable())return;const bytes=await this.options.files.read(file.uri);
-   if(!this.current()){new Uint8Array(bytes).fill(0);return;}
-   await this.upload('VOICE',bytes,'audio/mp4',!hold.review&&!forceReview);
-  }catch{this.update({phase:'idle',error:'Snimak nije pripremljen. Snimite ponovo.'});}
-  finally{if(uri){try{await this.options.files.remove(uri);}catch{/* owner erasure removes a remaining cache copy */}}if(!this.busy)this.update({phase:'idle'});}
+   const file=await this.options.recorder.stop();uri=file.uri;lease?.();if(this.lease===lease)this.lease=null;
+   if(!ownsCapture())return;const bytes=await this.options.files.read(file.uri);
+   if(!ownsCapture()){new Uint8Array(bytes).fill(0);return;}
+   this.hold=null;await this.upload('VOICE',bytes,'audio/mp4',!hold.review&&!forceReview);
+  }catch{
+   if(this.hold===hold){try{await this.cancelRecording();}catch{/* retained arbiter lease retries native teardown */}
+    this.update({phase:'idle',error:'Snimak nije pripremljen. Snimite ponovo.'});}
+  }finally{
+   if(this.hold===hold){this.hold=null;this.update({phase:'idle'});}
+   if(uri){try{await this.options.files.remove(uri);}catch{/* owner erasure removes a remaining cache copy */}}
+  }
  };
  cancelRecording=async()=>{
   const hold=this.hold;if(hold)hold.cancelled=true;this.hold=null;if(this.tick!==null){this.timers.clearInterval(this.tick);this.tick=null;}
-  await this.options.recorder.cancel();this.lease?.();this.lease=null;if(!this.busy)this.update({phase:'idle',elapsedMs:0,level:null});
+  const lease=this.lease;
+  try{await this.options.recorder.cancel();lease?.();if(this.lease===lease)this.lease=null;}
+  catch(error){this.update({error:'Mikrofon još nije oslobođen. Pokušajte ponovo.'});throw error;}
+  finally{if(!this.busy)this.update({phase:'idle',elapsedMs:0,level:null});}
  };
  async dispose(){this.disposed=true;this.abort?.abort();this.interrupt();this.levels();this.listeners.clear();await this.cancelRecording();this.state={...emptyGroupMediaState};}
 }

@@ -205,7 +205,12 @@ DO $google_readback$ BEGIN
     AND event_type='AGE_18_SELF_ATTESTED_V1')<>1 THEN RAISE EXCEPTION 'AUTH_PROBE_GOOGLE_STATE'; END IF;
 END $google_readback$;
 
+-- Seed an existing profile as the fixture owner; this checks admission replay,
+-- not the separate requester/worker identity writer. RESET ROLE does not clear
+-- request.jwt.claims, so explicitly leave the previous authenticated context.
+SELECT set_config('request.jwt.claims','{}',true);
 UPDATE public.app_profiles SET display_name='Sačuvano ime' WHERE account_id='00000000-0000-4000-8000-00000000ab02';
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000ab02","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT public.rpc_complete_google_registration_v1('00000000-0000-4000-8000-00000000ab02',true);
 RESET ROLE;

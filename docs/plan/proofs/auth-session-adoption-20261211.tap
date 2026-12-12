@@ -1,0 +1,689 @@
+TAP version 13
+# Subtest: email and phone signup transport carries only an explicit adult declaration
+ok 1 - email and phone signup transport carries only an explicit adult declaration
+  ---
+  duration_ms: 303.733682
+  type: 'test'
+  ...
+# Subtest: new Auth users require an exact adult declaration; old users are not silently attested
+ok 2 - new Auth users require an exact adult declaration; old users are not silently attested
+  ---
+  duration_ms: 5209.77105
+  type: 'test'
+  ...
+# Subtest: private outbox: late logout cannot erase new same-account text or voice drafts
+ok 3 - private outbox: late logout cannot erase new same-account text or voice drafts
+  ---
+  duration_ms: 872.908788
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private outbox: current authoritative CLOSED purges text/voice, retires mounted writers and rejects a late send receipt
+ok 4 - private outbox: current authoritative CLOSED purges text/voice, retires mounted writers and rejects a late send receipt
+  ---
+  duration_ms: 919.8173
+  type: 'test'
+  ...
+# Subtest: private outbox: failed Auth leaves old and queued new edits usable without erasure
+ok 5 - private outbox: failed Auth leaves old and queued new edits usable without erasure
+  ---
+  duration_ms: 458.215029
+  type: 'test'
+  ...
+# Subtest: private outbox: logout waits for an admitted storage write and preserves other accounts and group identities
+ok 6 - private outbox: logout waits for an admitted storage write and preserves other accounts and group identities
+  ---
+  duration_ms: 288.818364
+  type: 'test'
+  ...
+# Subtest: private upload journal: photos already-writing identity is removed after logout and never restored by that old call
+ok 7 - private upload journal: photos already-writing identity is removed after logout and never restored by that old call
+  ---
+  duration_ms: 440.07542
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private upload journal: voice already-writing identity is removed after logout and never restored by that old call
+ok 8 - private upload journal: voice already-writing identity is removed after logout and never restored by that old call
+  ---
+  duration_ms: 181.616003
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private outbox: unrelated, stale, offline or nonauthoritative closing reads cannot erase local payloads
+ok 9 - private outbox: unrelated, stale, offline or nonauthoritative closing reads cannot erase local payloads
+  ---
+  duration_ms: 1223.505669
+  type: 'test'
+  ...
+# Subtest: private outbox: disk erasure failure retires old writers, reports incomplete closure and does not undo successful logout
+ok 10 - private outbox: disk erasure failure retires old writers, reports incomplete closure and does not undo successful logout
+  ---
+  duration_ms: 339.376048
+  type: 'test'
+  ...
+# Subtest: private outbox: cold recovery and delayed receipt preserve a newer identical draft without automatically resending
+ok 11 - private outbox: cold recovery and delayed receipt preserve a newer identical draft without automatically resending
+  ---
+  duration_ms: 143.56626
+  type: 'test'
+  ...
+# Subtest: private outbox: ordinary text and voice send/retry remain isolated, and acknowledged cache pruning does not deadlock
+ok 12 - private outbox: ordinary text and voice send/retry remain isolated, and acknowledged cache pruning does not deadlock
+  ---
+  duration_ms: 177.600853
+  type: 'test'
+  ...
+# Subtest: private outbox: an unresolved ordinary message retry preserves its command identity and newest draft
+ok 13 - private outbox: an unresolved ordinary message retry preserves its command identity and newest draft
+  ---
+  duration_ms: 136.927172
+  type: 'test'
+  ...
+# Subtest: F-348: clearing the last photos identity removes the key; an old empty envelope still reads as empty
+ok 14 - F-348: clearing the last photos identity removes the key; an old empty envelope still reads as empty
+  ---
+  duration_ms: 138.817861
+  type: 'test'
+  ...
+# Subtest: F-348: clearing the last voice identity removes the key; an old empty envelope still reads as empty
+ok 15 - F-348: clearing the last voice identity removes the key; an old empty envelope still reads as empty
+  ---
+  duration_ms: 151.441205
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: Auth availability waits for foreground when mounted in background and reads once on return
+ok 16 - Auth availability waits for foreground when mounted in background and reads once on return
+  ---
+  duration_ms: 245.578296
+  type: 'test'
+  ...
+# Subtest: logout from a protected screen does not send the next account to that screen
+ok 17 - logout from a protected screen does not send the next account to that screen
+  ---
+  duration_ms: 153.827883
+  type: 'test'
+  ...
+# Subtest: a fresh guest deep link after logout still resumes after sign-in
+ok 18 - a fresh guest deep link after logout still resumes after sign-in
+  ---
+  duration_ms: 31.481034
+  type: 'test'
+  ...
+# Subtest: logout on the auth route clears an older pending destination
+ok 19 - logout on the auth route clears an older pending destination
+  ---
+  duration_ms: 11.61424
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: an Auth command that settles after an account change releases the form busy state
+ok 20 - an Auth command that settles after an account change releases the form busy state
+  ---
+  duration_ms: 295.998476
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a recovery deep link received during a failed sign-in opens after the command settles
+ok 21 - a recovery deep link received during a failed sign-in opens after the command settles
+  ---
+  duration_ms: 529.105125
+  type: 'test'
+  ...
+# Subtest: no executable provider commands means no social sign-in section
+ok 22 - no executable provider commands means no social sign-in section
+  ---
+  duration_ms: 4.927382
+  type: 'test'
+  ...
+# Subtest: only a connected provider is offered and preserves its actual command
+ok 23 - only a connected provider is offered and preserves its actual command
+  ---
+  duration_ms: 0.542819
+  type: 'test'
+  ...
+# Subtest: both connected providers respect the existing busy state
+ok 24 - both connected providers respect the existing busy state
+  ---
+  duration_ms: 0.301982
+  type: 'test'
+  ...
+# Subtest: website describes the existing AI service profile, not retired availability
+ok 25 - website describes the existing AI service profile, not retired availability
+  ---
+  duration_ms: 0.457891
+  type: 'test'
+  ...
+# Subtest: Google callback accepts only its exact native code return
+ok 26 - Google callback accepts only its exact native code return
+  ---
+  duration_ms: 4.389912
+  type: 'test'
+  ...
+# Subtest: Google native callbacks are scrubbed before routing and never become email confirmation
+ok 27 - Google native callbacks are scrubbed before routing and never become email confirmation
+  ---
+  duration_ms: 95.088012
+  type: 'test'
+  ...
+# Subtest: Google admission needs the explicit declaration and a loaded signed-out owner
+ok 28 - Google admission needs the explicit declaration and a loaded signed-out owner
+  ---
+  duration_ms: 332.117573
+  type: 'test'
+  ...
+# Subtest: verified Google identity is admitted before the main session is adopted
+ok 29 - verified Google identity is admitted before the main session is adopted
+  ---
+  duration_ms: 24.158178
+  type: 'test'
+  ...
+# Subtest: back or a different owner at each asynchronous boundary prevents main adoption
+ok 30 - back or a different owner at each asynchronous boundary prevents main adoption
+  ---
+  duration_ms: 336.13876
+  type: 'test'
+  ...
+# Subtest: cancel, dismiss and malformed returns cannot exchange or admit an identity
+ok 31 - cancel, dismiss and malformed returns cannot exchange or admit an identity
+  ---
+  duration_ms: 319.842244
+  type: 'test'
+  ...
+# Subtest: unverified, anonymous, different or non-Google users cannot be admitted
+ok 32 - unverified, anonymous, different or non-Google users cannot be admitted
+  ---
+  duration_ms: 187.117818
+  type: 'test'
+  ...
+# Subtest: failed exchange or an untrusted admission receipt never reaches the main session
+ok 33 - failed exchange or an untrusted admission receipt never reaches the main session
+  ---
+  duration_ms: 335.766995
+  type: 'test'
+  ...
+# Subtest: one Google attempt owns the browser; completion and failure both release it
+ok 34 - one Google attempt owns the browser; completion and failure both release it
+  ---
+  duration_ms: 106.085269
+  type: 'test'
+  ...
+# Subtest: a failed or wrong main adoption is not reported as a successful sign-in
+ok 35 - a failed or wrong main adoption is not reported as a successful sign-in
+  ---
+  duration_ms: 21.192505
+  type: 'test'
+  ...
+# Subtest: native Google transport uses native 256-bit entropy and a matching S256 verifier without persistent isolated storage
+ok 36 - native Google transport uses native 256-bit entropy and a matching S256 verifier without persistent isolated storage
+  ---
+  duration_ms: 24.960563
+  type: 'test'
+  ...
+# Subtest: native entropy, provider exchange and environment failures never fall back to a plain or main session
+ok 37 - native entropy, provider exchange and environment failures never fall back to a plain or main session
+  ---
+  duration_ms: 110.28073
+  type: 'test'
+  ...
+# Subtest: provider failures never expose credentials or callback details through AuthScreen copy
+ok 38 - provider failures never expose credentials or callback details through AuthScreen copy
+  ---
+  duration_ms: 10.405478
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: mounted Google flow requires an explicit 18+ declaration before opening the provider
+ok 39 - mounted Google flow requires an explicit 18+ declaration before opening the provider
+  ---
+  duration_ms: 683.254716
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: mounted form retires the Google owner when a warm recovery route replaces its incarnation
+ok 40 - mounted form retires the Google owner when a warm recovery route replaces its incarnation
+  ---
+  duration_ms: 473.094167
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: unmount retires a pending Google callback before it can return to AuthScreen
+ok 41 - unmount retires a pending Google callback before it can return to AuthScreen
+  ---
+  duration_ms: 205.758646
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: the mounted form only offers and starts a currently available Google provider
+ok 42 - the mounted form only offers and starts a currently available Google provider
+  ---
+  duration_ms: 347.217977
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: mounted Google form requires the legal/adult step and warm native return keeps the same admission owner
+ok 43 - mounted Google form requires the legal/adult step and warm native return keeps the same admission owner
+  ---
+  duration_ms: 717.180752
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a cold Google callback opens clean login and cannot manufacture a lost PKCE attempt
+ok 44 - a cold Google callback opens clean login and cannot manufacture a lost PKCE attempt
+  ---
+  duration_ms: 366.076499
+  type: 'test'
+  ...
+# Subtest: unmounting the Google form before native return retires the browser attempt without adopting an account
+ok 45 - unmounting the Google form before native return retires the browser attempt without adopting an account
+  ---
+  duration_ms: 328.208109
+  type: 'test'
+  ...
+# GoTrueClient@offline-auth-admission-proof:1 (2.120.0) 2026-12-11T22:39:31.714Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+# Subtest: real SDK: late A after accepted B cannot write, emit accepted SIGNED_IN, or restore A
+ok 46 - real SDK: late A after accepted B cannot write, emit accepted SIGNED_IN, or restore A
+  ---
+  duration_ms: 94.892869
+  type: 'test'
+  ...
+# Subtest: a newer failed attempt still retires the previous provider owner
+ok 47 - a newer failed attempt still retires the previous provider owner
+  ---
+  duration_ms: 10.495363
+  type: 'test'
+  ...
+# Subtest: an old startup storage read cannot acquire the epoch of a newer explicit sign-in choice
+ok 48 - an old startup storage read cannot acquire the epoch of a newer explicit sign-in choice
+  ---
+  duration_ms: 1.092141
+  type: 'test'
+  ...
+# Subtest: all main storage writes and removals serialize; a stale in-flight A write cannot erase B
+ok 49 - all main storage writes and removals serialize; a stale in-flight A write cannot erase B
+  ---
+  duration_ms: 4.863744
+  type: 'test'
+  ...
+# Subtest: loss of ownership after persistence but before the central SIGNED_IN event restores only that write
+ok 50 - loss of ownership after persistence but before the central SIGNED_IN event restores only that write
+  ---
+  duration_ms: 3.867471
+  type: 'test'
+  ...
+# Subtest: a driver failure before writing does not poison the previous stored account
+ok 51 - a driver failure before writing does not poison the previous stored account
+  ---
+  duration_ms: 3.067844
+  type: 'test'
+  ...
+# Subtest: expired or mismatched JWTs cannot trigger a main refresh rotation even with misleading metadata
+ok 52 - expired or mismatched JWTs cannot trigger a main refresh rotation even with misleading metadata
+  ---
+  duration_ms: 10.832521
+  type: 'test'
+  ...
+# Subtest: real SDK expiry while waiting for the main lock cannot rotate past the token-bound lease
+ok 53 - real SDK expiry while waiting for the main lock cannot rotate past the token-bound lease
+  ---
+  duration_ms: 3.219406
+  type: 'test'
+  ...
+# Subtest: main SDK lock keeps ordinary refresh and local logout consistent with accepted ownership
+ok 54 - main SDK lock keeps ordinary refresh and local logout consistent with accepted ownership
+  ---
+  duration_ms: 5.574165
+  type: 'test'
+  ...
+# Subtest: a direct unleased new identity cannot bypass the isolated admission path
+ok 55 - a direct unleased new identity cannot bypass the isolated admission path
+  ---
+  duration_ms: 3.663581
+  type: 'test'
+  ...
+# Subtest: a main verification response for another user is rejected before persistence and SIGNED_IN
+ok 56 - a main verification response for another user is rejected before persistence and SIGNED_IN
+  ---
+  duration_ms: 4.748158
+  type: 'test'
+  ...
+# Subtest: real SDK password, OTP and immediate signup identities use the same persistent adoption authority
+ok 57 - real SDK password, OTP and immediate signup identities use the same persistent adoption authority
+  ---
+  duration_ms: 452.479705
+  type: 'test'
+  ...
+# Subtest: confirmation-required signup and classified login refusal leave the main session untouched
+ok 58 - confirmation-required signup and classified login refusal leave the main session untouched
+  ---
+  duration_ms: 336.430962
+  type: 'test'
+  ...
+# Subtest: real SDK late password A cannot replace a newer ordinary B admission
+ok 59 - real SDK late password A cannot replace a newer ordinary B admission
+  ---
+  duration_ms: 133.558401
+  type: 'test'
+  ...
+# Subtest: expired email confirmation refreshes in isolation before exactly one main adoption
+ok 60 - expired email confirmation refreshes in isolation before exactly one main adoption
+  ---
+  duration_ms: 93.13155
+  type: 'test'
+  ...
+# GoTrueClient@sb-fvyqqudqvizjrxaflhex-auth-token:0 (2.120.0) 2026-12-11T22:39:33.633Z The "lock" option is deprecated and will be removed in v3. The client now coordinates session refreshes without a lock, so most apps can drop the option. See https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md
+# Subtest: LAB reads and erases only its own identical logical keys (removeMany)
+ok 61 - LAB reads and erases only its own identical logical keys (removeMany)
+  ---
+  duration_ms: 644.128696
+  type: 'test'
+  ...
+# Subtest: LAB reads and erases only its own identical logical keys (multiRemove)
+ok 62 - LAB reads and erases only its own identical logical keys (multiRemove)
+  ---
+  duration_ms: 289.419285
+  type: 'test'
+  ...
+# Subtest: LAB reads and erases only its own identical logical keys (item fallback)
+ok 63 - LAB reads and erases only its own identical logical keys (item fallback)
+  ---
+  duration_ms: 190.418613
+  type: 'test'
+  ...
+# Subtest: a cold LAB sign-in cannot adopt or complete a pending DEV auth return intent
+ok 64 - a cold LAB sign-in cannot adopt or complete a pending DEV auth return intent
+  ---
+  duration_ms: 105.913926
+  type: 'test'
+  ...
+# Subtest: application recovery cannot read or retire a DEV command with the same account and task IDs
+ok 65 - application recovery cannot read or retire a DEV command with the same account and task IDs
+  ---
+  duration_ms: 196.446903
+  type: 'test'
+  ...
+# Subtest: restored Agreement text and outbox read only the selected project storage
+ok 66 - restored Agreement text and outbox read only the selected project storage
+  ---
+  duration_ms: 499.347838
+  type: 'test'
+  ...
+# Subtest: invalid backend configuration never touches native application storage
+ok 67 - invalid backend configuration never touches native application storage
+  ---
+  duration_ms: 9.691992
+  type: 'test'
+  ...
+# Subtest: full backend origin prevents custom-host and local-port storage collisions
+ok 68 - full backend origin prevents custom-host and local-port storage collisions
+  ---
+  duration_ms: 6.207937
+  type: 'test'
+  ...
+# Subtest: the installed Auth SDK never restores or refreshes a DEV token on LAB
+ok 69 - the installed Auth SDK never restores or refreshes a DEV token on LAB
+  ---
+  duration_ms: 69.125806
+  type: 'test'
+  ...
+# Subtest: LAB finalized voice bytes cannot read, overwrite or erase the historical DEV cache
+ok 70 - LAB finalized voice bytes cannot read, overwrite or erase the historical DEV cache
+  ---
+  duration_ms: 100.67773
+  type: 'test'
+  ...
+# Subtest: native application storage has no unscoped persistence bypass outside Auth and legacy deletion
+ok 71 - native application storage has no unscoped persistence bypass outside Auth and legacy deletion
+  ---
+  duration_ms: 57.968501
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: recovery keeps a rejected password draft and clears fields for a different link
+ok 72 - recovery keeps a rejected password draft and clears fields for a different link
+  ---
+  duration_ms: 220.998895
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: recovery retires an in-flight write when a new callback arrives
+ok 73 - recovery retires an in-flight write when a new callback arrives
+  ---
+  duration_ms: 126.398229
+  type: 'test'
+  ...
+# Subtest: a confirmed password refusal keeps the verified form available for correction
+ok 74 - a confirmed password refusal keeps the verified form available for correction
+  ---
+  duration_ms: 100.085099
+  type: 'test'
+  ...
+# Subtest: only the exact signup callback yields transient session tokens
+ok 75 - only the exact signup callback yields transient session tokens
+  ---
+  duration_ms: 13.605555
+  type: 'test'
+  ...
+# Subtest: confirmation credentials are handed over once and cleared on replacement
+ok 76 - confirmation credentials are handed over once and cleared on replacement
+  ---
+  duration_ms: 23.592405
+  type: 'test'
+  ...
+# Subtest: verified confirmation adopts exactly that account without asking for the password
+ok 77 - verified confirmation adopts exactly that account without asking for the password
+  ---
+  duration_ms: 25.895997
+  type: 'test'
+  ...
+# Subtest: unconfirmed, changed-account, and inactive callbacks cannot adopt a session
+ok 78 - unconfirmed, changed-account, and inactive callbacks cannot adopt a session
+  ---
+  duration_ms: 60.318745
+  type: 'test'
+  ...
+# Subtest: preview appears only on signup; existing submit action remains owned by auth
+ok 79 - preview appears only on signup; existing submit action remains owned by auth
+  ---
+  duration_ms: 1.18961
+  type: 'test'
+  ...
+# Subtest: both existing public document choices open and close without an acceptance action
+ok 80 - both existing public document choices open and close without an acceptance action
+  ---
+  duration_ms: 0.792432
+  type: 'test'
+  ...
+# Subtest: busy signup cannot open a new legal sheet even if a stale press reaches its handler
+ok 81 - busy signup cannot open a new legal sheet even if a stale press reaches its handler
+  ---
+  duration_ms: 0.191636
+  type: 'test'
+  ...
+# Subtest: voice logout: late old cleanup preserves same-account new session files and recording
+ok 82 - voice logout: late old cleanup preserves same-account new session files and recording
+  ---
+  duration_ms: 738.874913
+  type: 'test'
+  ...
+# Subtest: voice logout: late old cleanup preserves different account files and recording
+ok 83 - voice logout: late old cleanup preserves different account files and recording
+  ---
+  duration_ms: 383.670029
+  type: 'test'
+  ...
+# Subtest: voice logout: pre-Auth reservation holds new same-account work until old content is erased
+ok 84 - voice logout: pre-Auth reservation holds new same-account work until old content is erased
+  ---
+  duration_ms: 366.718363
+  type: 'test'
+  ...
+# Subtest: voice logout: pre-Auth reservation holds new foreign-account work until old content is erased
+ok 85 - voice logout: pre-Auth reservation holds new foreign-account work until old content is erased
+  ---
+  duration_ms: 353.342028
+  type: 'test'
+  ...
+# Subtest: voice logout: Auth failure cancels reservation without stopping old audio or deleting content
+ok 86 - voice logout: Auth failure cancels reservation without stopping old audio or deleting content
+  ---
+  duration_ms: 195.265962
+  type: 'test'
+  ...
+# Subtest: voice logout: new session during old native prepare waits for late SDK output and cleanup
+ok 87 - voice logout: new session during old native prepare waits for late SDK output and cleanup
+  ---
+  duration_ms: 158.769075
+  type: 'test'
+  ...
+# Subtest: voice logout: new session during old native stop waits for late SDK output and cleanup
+ok 88 - voice logout: new session during old native stop waits for late SDK output and cleanup
+  ---
+  duration_ms: 199.110557
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice logout: captured player is released and a new player survives later logout cleanup
+ok 89 - voice logout: captured player is released and a new player survives later logout cleanup
+  ---
+  duration_ms: 172.473093
+  type: 'test'
+  ...
+# Subtest: voice erasure: pre-boundary queued work cannot revive after confirmation; cancellation preserves it
+ok 90 - voice erasure: pre-boundary queued work cannot revive after confirmation; cancellation preserves it
+  ---
+  duration_ms: 359.501474
+  type: 'test'
+  ...
+# Subtest: voice logout: failed native release preserves the active file and denies new audio work without undoing Auth logout
+ok 91 - voice logout: failed native release preserves the active file and denies new audio work without undoing Auth logout
+  ---
+  duration_ms: 180.022808
+  type: 'test'
+  ...
+# Subtest: voice erasure: failed disk purge can retry and never removes foreign SDK cache leaves
+ok 92 - voice erasure: failed disk purge can retry and never removes foreign SDK cache leaves
+  ---
+  duration_ms: 192.786861
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice CLOSED: authoritative current closure erases cache and retires mounted native writers
+ok 93 - voice CLOSED: authoritative current closure erases cache and retires mounted native writers
+  ---
+  duration_ms: 454.929252
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice CLOSED: stale account incarnation, foreign receipt and unconfirmed closure cannot purge
+ok 94 - voice CLOSED: stale account incarnation, foreign receipt and unconfirmed closure cannot purge
+  ---
+  duration_ms: 842.533702
+  type: 'test'
+  ...
+# Subtest: voice CLOSED: disk failure reports incomplete local erasure and never claims removed bytes
+ok 95 - voice CLOSED: disk failure reports incomplete local erasure and never claims removed bytes
+  ---
+  duration_ms: 180.796322
+  type: 'test'
+  ...
+# Subtest: voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes
+ok 96 - voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes
+  ---
+  duration_ms: 153.862007
+  type: 'test'
+  ...
+# Subtest: F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works
+ok 97 - F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works
+  ---
+  duration_ms: 166.149002
+  type: 'test'
+  ...
+# Subtest: F-352: a transient native release failure holds the fence, then a retry releases and audio resumes
+ok 98 - F-352: a transient native release failure holds the fence, then a retry releases and audio resumes
+  ---
+  duration_ms: 152.760435
+  type: 'test'
+  ...
+# Subtest: F-356: voice read and remove touch only plain files inside the voice directory
+ok 99 - F-356: voice read and remove touch only plain files inside the voice directory
+  ---
+  duration_ms: 152.803444
+  type: 'test'
+  ...
+# Subtest: account change is announced synchronously: A -> B -> A and sign-out each fire once; token refresh does not
+ok 100 - account change is announced synchronously: A -> B -> A and sign-out each fire once; token refresh does not
+  ---
+  duration_ms: 100.339625
+  type: 'test'
+  ...
+# Subtest: duplicate startup and foreground Auth snapshots do not restart session-owned readers
+ok 101 - duplicate startup and foreground Auth snapshots do not restart session-owned readers
+  ---
+  duration_ms: 25.523855
+  type: 'test'
+  ...
+# Subtest: a duplicate empty initial event after splash timeout does not discard a late stored session
+ok 102 - a duplicate empty initial event after splash timeout does not discard a late stored session
+  ---
+  duration_ms: 22.533308
+  type: 'test'
+  ...
+# Subtest: F-314: a stored session that answers after the 8 s bound is accepted, not lost
+ok 103 - F-314: a stored session that answers after the 8 s bound is accepted, not lost
+  ---
+  duration_ms: 25.351034
+  type: 'test'
+  ...
+# Subtest: an explicit sign-in choice retires an unresolved restore without accepting its late session
+ok 104 - an explicit sign-in choice retires an unresolved restore without accepting its late session
+  ---
+  duration_ms: 21.265501
+  type: 'test'
+  ...
+# Subtest: F-314: a late restore never overrides a newer Auth decision
+ok 105 - F-314: a late restore never overrides a newer Auth decision
+  ---
+  duration_ms: 25.762869
+  type: 'test'
+  ...
+# Subtest: a late startup restriction cannot label a different account after its sign-out
+ok 106 - a late startup restriction cannot label a different account after its sign-out
+  ---
+  duration_ms: 34.38335
+  type: 'test'
+  ...
+# Subtest: a late startup restriction still explains the original signed-out entry
+ok 107 - a late startup restriction still explains the original signed-out entry
+  ---
+  duration_ms: 13.717293
+  type: 'test'
+  ...
+# Subtest: the three readers use the subscription, not a 100 ms interval
+ok 108 - the three readers use the subscription, not a 100 ms interval
+  ---
+  duration_ms: 0.869737
+  type: 'test'
+  ...
+1..108
+# tests 108
+# suites 0
+# pass 108
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13862.606157

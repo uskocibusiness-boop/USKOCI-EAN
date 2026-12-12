@@ -19,6 +19,6 @@ export const authCopy = {
   /** The one sentence for a failure nobody can say more about. It names the next step. */
   failed: 'Nešto nije uspelo. Pokušajte ponovo.',
   oneAccount: 'Jedan nalog za sve: objavite zadatak ili uskočite.',
-  /** Said instead of a tick that recorded nothing (owner rule PKG-031), while the legal documents are not published. */
-  legal: 'Uslovi korišćenja i Politika privatnosti još nisu objavljeni.',
+  /** The server bundle must be ready before acceptance; public website availability is a separate fact. */
+  legal: 'Prihvatanje uslova trenutno nije dostupno. Pokušajte ponovo kasnije.',
 } as const;

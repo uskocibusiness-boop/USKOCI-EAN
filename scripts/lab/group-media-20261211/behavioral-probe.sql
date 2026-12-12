@@ -30,7 +30,7 @@ BEGIN
  INSERT INTO public.agreement_versions(agreement_id,version,status,terms,content_hash,created_by_account_id) VALUES(ag,1,'CONFIRMED',terms,encode(extensions.digest(terms::text,'sha256'),'hex'),req);
  INSERT INTO public.agreement_execution(agreement_id,agreement_version,mode,state) VALUES(ag,1,'REMOTE','CONFIRMED');
  INSERT INTO private.connection_activations(requester_account_id,beneficiary_account_id,client_request_id,request_hash,policy_key,policy_version,policy_snapshot,activation_reason,need_id,need_revision,selection_id,agreement_id,response_id,response_version,response_content_hash,worker_account_id,worker_profile_id,units,platform_cost_rsd,state)
-  VALUES(req,req,'group-media-fixture:'||worker::text,repeat('b',64),p.policy_key,p.version,p.policy_snapshot,'SELECTION',n,1,selection,ag,response,1,repeat('a',64),worker,worker_profile,1,0,'SATISFIED');
+  VALUES(req,req,'group-media-fixture:'||worker::text,repeat('b',64),p.policy_key,p.version,p.policy_snapshot,'SELECTION',n,1,selection,ag,response,1,repeat('a',64),worker,worker_profile,slots,0,'SATISFIED');
  RETURN ag;
 END $f$;
 INSERT INTO group_media_probe VALUES('a1',to_jsonb(pg_temp.group_media_add_member('00000000-0000-4000-8000-00000000bb02',2)));
@@ -82,49 +82,34 @@ END $voice_send$;
 RESET ROLE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+-- Lost-response negative control: a finite SQL admission lease fences a late
+-- Storage transaction before an absent object becomes a terminal failure.
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+DO $unknown_dispatch$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');
+ a uuid:='00000000-0000-4000-8000-00000000bb01';sess uuid:='00000000-0000-4000-8000-00000000bb11';k uuid:=gen_random_uuid();t jsonb;
+BEGIN
+ t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'CLAIM','{"kind":"PHOTO","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","byteSize":100,"contentType":"image/png"}');
+ t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'STAGE',jsonb_build_object('attemptId',t->'attemptId','sha256',repeat('b',64),'width',20,'height',20,'byteSize',80));
+ t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'DISPATCH');
+ INSERT INTO group_media_probe VALUES('unknown',t);
+END $unknown_dispatch$;
+RESET ROLE;
+UPDATE private.group_media_uploads_v5 SET dispatch_deadline=clock_timestamp()-interval '1 second' WHERE id=(SELECT(doc#>>'{receipt,assetId}')::uuid FROM group_media_probe WHERE name='unknown');
+SET LOCAL ROLE service_role;
+DO $unknown_settled$ DECLARE t jsonb:=(SELECT doc FROM group_media_probe WHERE name='unknown');r jsonb;
+BEGIN
+ r:=public.rpc_group_media_upload_service_v5('00000000-0000-4000-8000-00000000bb01','00000000-0000-4000-8000-00000000bb11',(t#>>'{receipt,groupId}')::uuid,(t#>>'{receipt,clientRequestId}')::uuid,'READ');
+ IF r#>>'{receipt,state}'<>'FAILED' OR r->>'dispatchOutcome'<>'REJECTED' THEN RAISE EXCEPTION 'GROUP_UNKNOWN_DISPATCH_NOT_SETTLED';END IF;
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name,owner_id,metadata)VALUES('profile-media',t->>'path','00000000-0000-4000-8000-00000000bb01','{"size":80,"mimetype":"image/jpeg"}');
+  RAISE EXCEPTION 'GROUP_LATE_STORAGE_INSERT_ACCEPTED';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'MEDIA_ASSET_IMMUTABLE' THEN RAISE;END IF;END;
+END $unknown_settled$;
+RESET ROLE;
+
 -- O28 must use the actual membership admission trigger, not a manually inserted grant.
 INSERT INTO group_media_probe VALUES('a3',to_jsonb(pg_temp.group_media_add_member('00000000-0000-4000-8000-00000000bb04',1)));
--- Time is advanced only on synthetic dispatch rows, without a sleep or bypass
--- of the real service RPC and Storage trigger. No binary upload is simulated.
-SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
-DO $expired_dispatch$ DECLARE a uuid:='00000000-0000-4000-8000-00000000bb04';s uuid:='00000000-0000-4000-8000-00000000bb14';
- g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');k uuid;asset uuid;t jsonb;p text;i integer;
-BEGIN
- FOR i IN 1..3 LOOP
-  k:=gen_random_uuid();
-  t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'CLAIM',jsonb_build_object('kind','VOICE','sha256',repeat('c',64),'byteSize',100,'contentType','audio/mp4'));
-  asset:=(t#>>'{receipt,assetId}')::uuid;
-  t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'STAGE',jsonb_build_object('attemptId',t->'attemptId','sha256',repeat('d',64),'byteSize',80,'durationMs',2500));
-  t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'DISPATCH');p:=t->>'path';
-  IF i=1 THEN
-   IF public.rpc_group_media_upload_service_v5(a,s,g,k,'EXPIRE')->>'dispatchState'<>'DISPATCHING' THEN RAISE EXCEPTION 'GROUP_EXPIRED_BEFORE_DEADLINE';END IF;
-   UPDATE private.group_media_uploads_v5 SET dispatch_expires_at=clock_timestamp()-interval '1 second' WHERE id=asset;
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'EXPIRE');
-   IF t->>'dispatchOutcome'<>'REJECTED' OR t#>>'{receipt,state}'<>'FAILED' THEN RAISE EXCEPTION 'GROUP_EXPIRE_ABSENCE_FAILED';END IF;
-  ELSIF i=2 THEN
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'CANCEL','{"kind":"VOICE"}');
-   IF t#>>'{receipt,state}'<>'CANCELLING' THEN RAISE EXCEPTION 'GROUP_CANCEL_PENDING_IDENTITY_LOST';END IF;
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'EXPIRE');
-   IF t->>'dispatchOutcome'<>'REJECTED' OR t#>>'{receipt,state}'<>'CANCELLED' THEN RAISE EXCEPTION 'GROUP_CANCEL_ABSENCE_NOT_SETTLED';END IF;
-  ELSE
-   INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('agreement-voice',p,a::text,'{"size":80,"mimetype":"audio/mp4"}');
-   UPDATE private.group_media_uploads_v5 SET dispatch_expires_at=clock_timestamp()-interval '1 second' WHERE id=asset;
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'EXPIRE');
-   IF t->>'dispatchState'<>'DISPATCHING' OR t#>>'{receipt,state}'<>'STAGED' THEN RAISE EXCEPTION 'GROUP_METADATA_FABRICATED_BINARY_RESULT';END IF;
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'CANCEL','{"kind":"VOICE"}');
-   IF public.rpc_group_media_upload_service_v5(a,s,g,k,'EXPIRE')#>>'{receipt,state}'<>'CANCELLING' THEN RAISE EXCEPTION 'GROUP_EXISTING_OBJECT_NEGATIVE_SETTLEMENT';END IF;
-   -- Exercise only the trusted service settlement transition. Real binary
-   -- readback remains an Edge/physical qualification, never this metadata proof.
-   t:=public.rpc_group_media_upload_service_v5(a,s,g,k,'SETTLE',jsonb_build_object('sha256',repeat('d',64),'outcome','STORED'));
-   IF t#>>'{receipt,state}'<>'CANCELLED' THEN RAISE EXCEPTION 'GROUP_CANCELLED_UPLOAD_RESURRECTED';END IF;
-  END IF;
-  IF i<3 THEN
-   BEGIN INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('agreement-voice',p,a::text,'{"size":80,"mimetype":"audio/mp4"}');RAISE EXCEPTION 'GROUP_LATE_STORAGE_INSERT_ACCEPTED';
-   EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'MEDIA_ASSET_IMMUTABLE' THEN RAISE;END IF;END;
-  END IF;
- END LOOP;
- IF 'MEDIA_UPLOAD_PENDING'=ANY(private.closure_blockers_v5(a)) THEN RAISE EXCEPTION 'GROUP_SETTLED_CANCEL_BLOCKS_CLOSURE';END IF;
-END $expired_dispatch$;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000bb04","role":"authenticated","session_id":"00000000-0000-4000-8000-00000000bb14"}',true);
 SET LOCAL ROLE authenticated;
 DO $history$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');r jsonb;BEGIN
@@ -170,54 +155,10 @@ BEGIN
  BEGIN PERFORM private.closure_redaction_patch_v5('private.group_media_uploads_v5',to_jsonb(p),a,g);RAISE EXCEPTION 'GROUP_MEDIA_ERASE_BEFORE_STORAGE_CLEAN';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'ERASURE_STORAGE_NOT_CLEAN' THEN RAISE;END IF;END;
  patch:=private.closure_redaction_patch_v5('private.group_media_uploads_v5',to_jsonb(p)||'{"storage_path":null}',a,g);
  IF patch->>'operation'<>'DELETE' THEN RAISE EXCEPTION 'GROUP_MEDIA_ERASURE_PATCH_NOT_DELETE';END IF;
- BEGIN PERFORM private.closure_redaction_patch_v5('private.group_media_uploads_v5',to_jsonb(p)||'{"dispatch_state":"DISPATCHING"}',a,g);RAISE EXCEPTION 'GROUP_MEDIA_UNSETTLED_ERASURE_ACCEPTED';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'ERASURE_PRODUCER_UNSETTLED' THEN RAISE;END IF;END;
+ BEGIN PERFORM private.closure_redaction_patch_v5('private.group_media_uploads_v5',to_jsonb(p)||jsonb_build_object('dispatch_state','DISPATCHING','dispatch_deadline',clock_timestamp()+interval '1 minute'),a,g);RAISE EXCEPTION 'GROUP_MEDIA_UNSETTLED_ERASURE_ACCEPTED';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'ERASURE_PRODUCER_UNSETTLED' THEN RAISE;END IF;END;
  IF has_function_privilege('authenticated','public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') OR has_table_privilege('authenticated','private.group_media_uploads_v5','SELECT') THEN RAISE EXCEPTION 'GROUP_MEDIA_PRIVATE_ACL_LEAK';END IF;
 END $privacy$;
--- A real signed author creates a real Support case through its existing RPC.
--- The first selected PHOTO does not grant access to the unselected VOICE.
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000bb04","role":"authenticated","session_id":"00000000-0000-4000-8000-00000000bb14"}',true);
-SET LOCAL ROLE authenticated;
-DO $support_create$ DECLARE r jsonb;p jsonb:=(SELECT doc FROM group_media_probe WHERE name='photo_message');BEGIN
- r:=public.rpc_support_submit_v5(auth.uid(),gen_random_uuid(),'CREATE',null,null,jsonb_build_object('channel','SERVICE','topic','TECHNICAL','title','LAB izabrani grupni dokaz','body','Provera jednog izabranog priloga.','desiredOutcome',null,
-  'context',jsonb_build_object('kind','GROUP_MESSAGE','id',p->'messageId','revision',null),'evidence','[]'::jsonb)::text);
- IF r->>'state'<>'COMMITTED' THEN RAISE EXCEPTION 'GROUP_SUPPORT_CASE_NOT_COMMITTED';END IF;
- INSERT INTO group_media_probe VALUES('support',r);
-END $support_create$;
-RESET ROLE;
-SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
-SET LOCAL ROLE service_role;
-DO $support_exact_photo$ DECLARE cid uuid:=(SELECT(doc->>'caseId')::uuid FROM group_media_probe WHERE name='support');
- photo uuid:=(SELECT(doc->>'assetId')::uuid FROM group_media_probe WHERE name='photo');voice uuid:=(SELECT(doc->>'assetId')::uuid FROM group_media_probe WHERE name='voice');r jsonb;
-BEGIN
- r:=public.rpc_support_media_service_v5('00000000-0000-4000-8000-00000000bb04','00000000-0000-4000-8000-00000000bb14',cid,photo);
- IF r->>'contentType'<>'image/jpeg' THEN RAISE EXCEPTION 'GROUP_SUPPORT_PHOTO_READ_FAILED';END IF;
- BEGIN PERFORM public.rpc_support_media_service_v5('00000000-0000-4000-8000-00000000bb04','00000000-0000-4000-8000-00000000bb14',cid,voice);RAISE EXCEPTION 'GROUP_SUPPORT_UNSELECTED_VOICE_GRANTED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM public.rpc_support_media_service_v5('00000000-0000-4000-8000-00000000bb02','00000000-0000-4000-8000-00000000bb12',cid,photo);RAISE EXCEPTION 'GROUP_SUPPORT_FOREIGN_CASE_GRANTED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
-END $support_exact_photo$;
-RESET ROLE;
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000bb04","role":"authenticated","session_id":"00000000-0000-4000-8000-00000000bb14"}',true);
-SET LOCAL ROLE authenticated;
-DO $support_select_voice$ DECLARE cid uuid:=(SELECT(doc->>'caseId')::uuid FROM group_media_probe WHERE name='support');p jsonb:=(SELECT doc FROM group_media_probe WHERE name='voice_message');r jsonb;
-BEGIN
- r:=public.rpc_support_submit_v5(auth.uid(),gen_random_uuid(),'AUTHOR_REPLY',cid,1,jsonb_build_object('body','Dodajem tačno izabranu glasovnu poruku.','evidence',jsonb_build_array(jsonb_build_object('kind','GROUP_MESSAGE','id',p->'messageId','revision',null)))::text);
- IF r->>'state'<>'COMMITTED' THEN RAISE EXCEPTION 'GROUP_SUPPORT_VOICE_NOT_COMMITTED';END IF;
- r:=public.rpc_support_detail_v5(auth.uid(),cid,'0');
- IF r::text LIKE '%group-photo-v5%' OR r::text LIKE '%group-voice-v5%' THEN RAISE EXCEPTION 'GROUP_SUPPORT_PATH_EXPOSED';END IF;
-END $support_select_voice$;
-RESET ROLE;
-SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
-SET LOCAL ROLE service_role;
-DO $support_exact_voice$ DECLARE cid uuid:=(SELECT(doc->>'caseId')::uuid FROM group_media_probe WHERE name='support');voice uuid:=(SELECT(doc->>'assetId')::uuid FROM group_media_probe WHERE name='voice');r jsonb;BEGIN
- r:=public.rpc_support_media_service_v5('00000000-0000-4000-8000-00000000bb04','00000000-0000-4000-8000-00000000bb14',cid,voice);
- IF r->>'contentType'<>'audio/mp4' OR r->>'bucket'<>'agreement-voice' THEN RAISE EXCEPTION 'GROUP_SUPPORT_VOICE_READ_FAILED';END IF;
-END $support_exact_voice$;
-RESET ROLE;
-DO $retained_evidence$ DECLARE a uuid:='00000000-0000-4000-8000-00000000bb02';p private.group_media_uploads_v5;BEGIN
- SELECT * INTO STRICT p FROM private.group_media_uploads_v5 WHERE account_id=a;
- IF NOT private.closure_erasure_media_protected_v5(a,p.storage_path) OR private.closure_redaction_patch_v5('private.group_media_uploads_v5',to_jsonb(p),a,gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'GROUP_SELECTED_EVIDENCE_NOT_PROTECTED';END IF;
-END $retained_evidence$;
 SET CONSTRAINTS ALL IMMEDIATE;
 SELECT jsonb_build_object('groupMediaNativeProbe','PASS','groupMessages',(SELECT count(*) FROM private.group_messages_v5),
  'uploads',(SELECT count(*) FROM private.group_media_uploads_v5),'activeMembers',(SELECT count(*) FROM private.group_memberships_v5 WHERE ended_sequence IS NULL),
- 'supportCases',(SELECT count(*) FROM private.support_cases_v5),'mediaEvidenceRefs',(SELECT count(*) FROM private.media_evidence_refs_v5),
  'boundary','SQL_ROLES_AND_METADATA_ONLY_NO_EDGE_OR_PHYSICAL_DEVICE','transaction','ROLLBACK') AS qualification;

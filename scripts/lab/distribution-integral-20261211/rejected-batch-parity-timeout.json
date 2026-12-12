@@ -1,0 +1,16 @@
+{
+  "status": "REJECTED_SCALAR_PARITY_TIMEOUT_NO_DEPLOY",
+  "artifactSha256": "790f604de2ad80c1e3a87c1dbb8802d6271dde8835be5f80f4d6f041815a8438",
+  "nativeResult": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":{\"name\":\"HttpException\",\"message\":\"Failed to apply database migration: ERROR:  57014: canceling statement due to statement timeout\\nCONTEXT:  SQL function \\\"taxonomy_scope_fit_batch_v2\\\" during startup\\nSQL function \\\"worker_need_fit_batch_v1\\\" statement 1\\nSQL statement \\\"SELECT fit            FROM private.worker_need_fit_batch_v1(nid,ARRAY[pid]) b WHERE b.pid=worker_need_fit_v1.pid\\\"\\nPL/pgSQL function private.worker_need_fit_v1(uuid,uuid,boolean) line 7 at SQL statement\\nSQL statement \\\"SELECT count(*)                 FROM m02_bench_accounts a CROSS JOIN (VALUES(false),(true)) flag(first_refusal)\\n WHERE a.n>0 AND private.worker_need_fit_before_m02(md5('m02-bench-need')::uuid,a.worker_profile_id,flag.first_refusal)\\n  IS DISTINCT FROM private.worker_need_fit_v1(md5('m02-bench-need')::uuid,a.worker_profile_id,flag.first_refusal)\\\"\\nPL/pgSQL function inline_code_block line 5 at SQL statement\\n\"}}"
+      }
+    ],
+    "structuredContent": {
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  }
+}

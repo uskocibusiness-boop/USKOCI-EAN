@@ -11,7 +11,7 @@ function store({restore,restricted=false}){
  const auth={listener:null};
  const timers=[];
  const h=createHarness({
-  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({auth:{onAuthStateChange:fn=>{auth.listener=fn;},getSession:()=>restore.promise}})},
+  'src/data/supabaseClient.ts':{authSessionAllowed:()=>true,supabaseKlijent:()=>({auth:{onAuthStateChange:fn=>{auth.listener=fn;},getSession:()=>restore.promise}})},
   'src/data/authFailureClasses.ts':{isRestrictedAccountSignal:()=>restricted,restrictedRefreshRefusal:()=>null},
   'src/store/povratniCilj.ts':{povratniCilj:{captureSessionCleanup:()=>null,snapshot:async()=>null}},
   react:{useSyncExternalStore:()=>null},

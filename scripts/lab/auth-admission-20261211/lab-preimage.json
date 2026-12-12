@@ -1,0 +1,90 @@
+[
+  {
+    "signature": "public.handle_uskoci_auth_user_created()",
+    "definition": "CREATE OR REPLACE FUNCTION public.handle_uskoci_auth_user_created()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n IF NEW.raw_user_meta_data->'adult_self_attested_v1'='true'::jsonb THEN\n  PERFORM private.initialize_auth_account_v1(NEW.id,true);\n ELSIF NEW.raw_app_meta_data->>'provider'='google' AND NOT coalesce(NEW.is_anonymous,false) THEN\n  -- raw_app_meta_data is set by Auth, not the client-controlled user metadata.\n  -- Google does not forward our checkbox. Await the own authenticated admission RPC.\n  RETURN NEW;\n ELSE\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEND;\n$function$\n",
+    "definition_md5": "060a9a527921ca4872142417060c22c3",
+    "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres,service_role=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=\"\""
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "private.closure_account_restricted(uuid)",
+    "definition": "CREATE OR REPLACE FUNCTION private.closure_account_restricted(a uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$ select exists(select 1 from private.account_closure_requests r where r.account_id=a\n and r.state in('READY','EXECUTING','FAILED','CLOSED')); $function$\n",
+    "definition_md5": "9ce14bacf456210147ba14235d7ba8de",
+    "acl": "{postgres=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "private.closure_assert_open(uuid,uuid)",
+    "definition": "CREATE OR REPLACE FUNCTION private.closure_assert_open(a uuid, b uuid DEFAULT NULL::uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare u uuid;\nbegin\n if a is null then raise exception 'CLOSURE_CONTEXT_INVALID' using errcode='42501'; end if;\n for u in select distinct x from unnest(array[a,b]) x where x is not null order by x loop\n  perform pg_advisory_xact_lock_shared(private.closure_account_key(u));\n  if private.closure_account_restricted(u) then raise exception 'ACCOUNT_CLOSING' using errcode='42501'; end if;\n end loop;\nend;\n$function$\n",
+    "definition_md5": "1d0e22224d546c4756f216acfe103246",
+    "acl": "{postgres=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "private.initialize_auth_account_v1(uuid,boolean)",
+    "definition": "CREATE OR REPLACE FUNCTION private.initialize_auth_account_v1(p_account_id uuid, p_adult_self_attested boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE u auth.users; profile_name text; profile_city text; profile_phone text; initial_mode text;\nBEGIN\n IF p_adult_self_attested IS DISTINCT FROM true THEN\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514'; END IF;\n SELECT * INTO u FROM auth.users WHERE id=p_account_id FOR UPDATE;\n IF NOT FOUND OR coalesce(u.is_anonymous,false) OR u.deleted_at IS NOT NULL\n  OR (u.banned_until IS NOT NULL AND u.banned_until>statement_timestamp()) THEN\n  RAISE EXCEPTION 'AUTH_ACCOUNT_UNAVAILABLE' USING ERRCODE='42501'; END IF;\n IF EXISTS(SELECT 1 FROM public.app_accounts WHERE id=u.id) THEN RETURN false; END IF;\n profile_name:=coalesce(nullif(btrim(u.raw_user_meta_data->>'full_name'),''),'USKOČI korisnik');\n profile_city:=coalesce(nullif(btrim(u.raw_user_meta_data->>'city'),''),'');\n profile_phone:=coalesce(nullif(btrim(u.phone),''),nullif(btrim(u.raw_user_meta_data->>'phone'),''),'');\n initial_mode:=CASE WHEN u.raw_user_meta_data->>'mode'='worker' THEN 'worker' ELSE 'requester' END;\n INSERT INTO public.app_accounts(id,email,full_name,city,phone,active_mode,onboarding_complete)\n VALUES(u.id,coalesce(u.email,''),profile_name,profile_city,profile_phone,initial_mode,false);\n INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,radius_km)\n VALUES(u.id,'REQUESTER',profile_name,profile_city,'','',10),\n       (u.id,'WORKER',profile_name,profile_city,'','',15);\n -- The user statement is not verified birth date or versioned legal acceptance.\n -- Metadata never creates a Worker skill/capability or activates a service.\n PERFORM private.audit_marketplace(u.id,'AGE_18_SELF_ATTESTED_V1','SYSTEM',u.id,1,\n  jsonb_build_object('minimumAge',18,'declaration','SELF_ATTESTED_V1'));\n RETURN true;\nEND;\n$function$\n",
+    "definition_md5": "010645967f09f54cb3755a472a29caa4",
+    "acl": "{postgres=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "private.push_session_valid(uuid,uuid)",
+    "definition": "CREATE OR REPLACE FUNCTION private.push_session_valid(p_user uuid, p_session uuid)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n select p_session is not null and exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id\n where s.id=p_session and s.user_id=p_user and (s.not_after is null or s.not_after>clock_timestamp())\n and u.deleted_at is null and (u.banned_until is null or u.banned_until<=clock_timestamp()));\n$function$\n",
+    "definition_md5": "3d0299868f2b0057dfa58e78eb43a34b",
+    "acl": "{postgres=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "public.rpc_closure_api_guard()",
+    "definition": "CREATE OR REPLACE FUNCTION public.rpc_closure_api_guard()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare u uuid:=auth.uid();path text:=coalesce(current_setting('request.path',true),'');sid text;begin\n -- WI-11: one session-aware admission for every PostgREST request of a signed-in person. A token whose Auth session\n -- was ended (sign-out, revoked refresh, banned or deleted user) stops at once instead of living until it expires.\n -- The closure status read stays reachable: finalising a closure deliberately ends every session first.\n if auth.role()='authenticated' and path<>'/rpc/rpc_read_account_closure_execution' then\n  sid:=auth.jwt()->>'session_id';\n  if u is null or sid is null or sid !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'\n     or not private.push_session_valid(u,sid::uuid) then\n   raise exception 'SESSION_NOT_ACTIVE' using errcode='28000';\n  end if;\n end if;\n if auth.role()='authenticated' and private.closure_account_restricted(u) then\n  if path in('/rpc/rpc_read_account_closure_execution','/rpc/rpc_start_account_closure_execution') then return;end if;\n  if path in('/rpc/rpc_support_capabilities_v5','/rpc/rpc_support_inbox_v5','/rpc/rpc_support_detail_v5',\n   '/rpc/rpc_support_find_context_v5','/rpc/rpc_support_mark_read_v5','/rpc/rpc_support_read_command_v5',\n   '/rpc/rpc_support_cancel_command_v5','/rpc/rpc_support_submit_v5') then\n   perform private.support_auth_v5(u);return;\n  end if;\n  raise exception 'ACCOUNT_CLOSING' using errcode='42501';\n end if;\nend $function$\n",
+    "definition_md5": "7d9068075a3087da415640ce828da754",
+    "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "public.rpc_complete_google_registration_v1(uuid,boolean)",
+    "definition": "CREATE OR REPLACE FUNCTION public.rpc_complete_google_registration_v1(p_expected_account_id uuid, p_adult_self_attested boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE uid uuid:=auth.uid(); u auth.users; created boolean;\nBEGIN\n IF uid IS NULL OR p_expected_account_id IS DISTINCT FROM uid THEN\n  RAISE EXCEPTION 'AUTH_CONTEXT_CHANGED' USING ERRCODE='28000'; END IF;\n IF p_adult_self_attested IS DISTINCT FROM true THEN\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514'; END IF;\n SELECT * INTO u FROM auth.users WHERE id=uid FOR UPDATE;\n IF NOT FOUND OR u.email_confirmed_at IS NULL OR coalesce(u.is_anonymous,false)\n  OR u.deleted_at IS NOT NULL OR (u.banned_until IS NOT NULL AND u.banned_until>statement_timestamp())\n  OR NOT (coalesce(u.raw_app_meta_data->>'provider'='google',false)\n   OR coalesce(u.raw_app_meta_data->'providers' ? 'google',false)) THEN\n  RAISE EXCEPTION 'GOOGLE_IDENTITY_REQUIRED' USING ERRCODE='42501'; END IF;\n IF private.closure_account_restricted(uid) THEN\n  RAISE EXCEPTION 'ACCOUNT_CLOSING' USING ERRCODE='42501'; END IF;\n created:=private.initialize_auth_account_v1(uid,true);\n RETURN jsonb_build_object('schema','GOOGLE_ACCOUNT_ADMISSION_V1','accountId',uid,'ready',true,'created',created);\nEND;\n$function$\n",
+    "definition_md5": "2670f92cb98c52c56ba0b3ad683ff794",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  },
+  {
+    "signature": "public.rpc_storage_account_open()",
+    "definition": "CREATE OR REPLACE FUNCTION public.rpc_storage_account_open()\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n begin if auth.uid() is null then return false;end if;perform private.closure_assert_open(auth.uid());return true;end;\n$function$\n",
+    "definition_md5": "04337720544e1f60b8ba635ea01e4814",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "owner": "postgres",
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "security_definer": true
+  }
+]

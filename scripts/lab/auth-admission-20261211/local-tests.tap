@@ -1,0 +1,13 @@
+✔ captured live preimage reproduces pending-account API and Storage admission (4315.609346ms)
+✔ new bodies execute full admission, real RLS denial, negative identities and closure exceptions (1582.924415ms)
+✔ whole guarded native script proves actual definition/ACL/owner rollback and replay (1794.145355ms)
+✔ guard refuses owner, execution privilege, body and hook drift before replacement (1643.404794ms)
+✔ generated file pins and independent captured function digests remain exact (2.919661ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9596.702208

@@ -1,0 +1,78 @@
+{
+  "schema": "LAB_EXPORT_OUTCOME_V1",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "status": "SOURCE_PREPARED_NATIVE_PENDING",
+  "sourcePreimage": "scripts/lab/final-runtime-20261211/lifecycle-preimage.json",
+  "changed": {
+    "signature": "public.rpc_claim_data_export(uuid,uuid)",
+    "preSourceMd5": "e345ff7df6247b4cb0ca4dc431eed196",
+    "postSourceMd5": "10f6b04f90bd008cd95ede956c1eedb7"
+  },
+  "preserved": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.data_export_lock(uuid,uuid,boolean)",
+      "sourceMd5": "01fcd1415e5d629b4df7497a23a17bd5",
+      "definitionMd5": "19f6f474393a8bbfcf37ffb8025c8736",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)",
+      "sourceMd5": "bcceb3ee52af479b869b33c3f97f5ee6",
+      "definitionMd5": "96311fc503e6f02ff3cff39aa124f26b",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_get_data_export_status()",
+      "sourceMd5": "ecf0c54d28e3c3bc6b206e79acc923df",
+      "definitionMd5": "026205e5e77b85ab975845b9ae731736",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_request_data_export(text)",
+      "sourceMd5": "1276797dea9502ea261e2dead96ba9ff",
+      "definitionMd5": "18b93809f994d2dce6a9e097af96d99d",
+      "securityDefiner": true
+    }
+  ],
+  "existingMaxBytes": 8388608,
+  "policyActivated": false,
+  "largeExportDeliveryQualified": false,
+  "nativeFixture": {
+    "policySource": "scripts/lab/final-runtime-20261211/policy-probe.sql",
+    "policySourceSha256": "fcdf82251ec80ecd9d917ec93bad1457d46a15d19b8633d50fb8110ee5dfe6a6",
+    "snapshotPayloadStandIn": true,
+    "restoredBeforeReadback": true,
+    "authSessionsSynthetic": true,
+    "externalIo": false
+  },
+  "files": {
+    "behavioral-probe.sql": "15079ea899194811dc81df2055fcc9d9900592f61eba3d7193bb0c5217b3e495",
+    "definitions.sql": "fe34fcb1edbaf12355ebacd8273927a3ca9094b39f0065b3d91fc9144ae874b6",
+    "forward.sql": "18b04d7f35eebba977b2584a6688d171d53b8295e1c9089eb79c21d8110793ef",
+    "native-replay-probe.sql": "9b93ecd7dfc4382b09d0580b6541cf70dcdea53f3800b0b0dbbb8bffa660877b",
+    "preflight.sql": "d4a7d115565ab0e0feee435d5bc3097a5cc0b2551c332b219da3f8d41c1a8418",
+    "readback.sql": "ed03020597c244aa9b802720ae873fce3b37694b0db1da548c9e3d5cb74fa091",
+    "rollback-definitions.sql": "b5003205bc8ad820443af1dde43bbaf9409f143255cbe2185432c3b8065719d5",
+    "rollback.sql": "f69087801475db7e87d53471c8e1d240cd10c375048b9ccf9e0551a7ebd3e7f2"
+  }
+}

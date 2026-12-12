@@ -1,0 +1,12 @@
+✔ local qualification accepts literal loopback only; URL normalization never turns an unapproved address into authority (2.791876ms)
+✔ runtime source, purpose and roles cannot be substituted with hosted fixture keys (1.602442ms)
+✔ cross-request test input preserves complete R10 predicate and explicit scope without manufacturing identities, Storage absences or redaction receipts (1.963194ms)
+✔ business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship (2.661654ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.053271

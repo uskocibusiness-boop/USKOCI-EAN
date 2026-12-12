@@ -22,8 +22,9 @@ export function decodeAction(value:unknown,accountId:string,generation:string):C
   if(!['profile-media','data-export-artifacts','agreement-voice'].includes(String(a.bucket))||typeof a.objectPath!=='string'||a.objectPath.length>1024
    ||!a.objectPath.startsWith(accountId+'/')||!a.objectPath.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part)&&part!=='.'&&part!=='..'))throw failure();
   if(a.bucket==='data-export-artifacts'&&!new RegExp('^'+accountId+'/[a-f0-9-]{36}/[a-f0-9-]{36}\\.json$').test(a.objectPath))throw failure();
-  // A voice object has exactly one shape: <account>/agreement-voice-v1/<asset id>/<validated sha256>.m4a.
-  if(a.bucket==='agreement-voice'&&!new RegExp('^'+accountId+'/agreement-voice-v1/[a-f0-9-]{36}/[a-f0-9]{64}\\.m4a$').test(a.objectPath))throw failure();
+  // Both private and group voice use the same bucket and immutable owner,
+  // asset and validated-content identities. SQL admits the exact owned path.
+  if(a.bucket==='agreement-voice'&&!new RegExp('^'+accountId+'/(?:agreement-voice-v1|group-voice-v5)/[a-f0-9-]{36}/[a-f0-9]{64}\\.m4a$').test(a.objectPath))throw failure();
  }else if(!['AUTH_IDENTITY_ERASE','RELATIONAL_REDACT'].includes(String(a.kind))||a.bucket!==null||a.objectPath!==null)throw failure();
  return a as ClosureAction;
 }

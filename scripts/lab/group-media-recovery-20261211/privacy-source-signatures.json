@@ -1,0 +1,7 @@
+[
+  "private.group_media_document_v5(private.group_media_uploads_v5)",
+  "private.group_media_storage_guard_v5()",
+  "public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
+  "public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)",
+  "public.rpc_list_my_conversations_v1(uuid,integer,jsonb)"
+]

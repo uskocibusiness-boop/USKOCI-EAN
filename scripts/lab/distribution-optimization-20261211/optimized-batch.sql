@@ -1,0 +1,221 @@
+-- Shared canonical batch owner. Scalar callers are rebound below; there is no
+-- second matching classifier. One task/path admission is evaluated per scope.
+CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_batch_v2(
+ p_need_id uuid,p_worker_account_ids uuid[],p_scope text)
+RETURNS TABLE(worker_account_id uuid,tier text)
+LANGUAGE plpgsql STABLE SET search_path TO 'pg_catalog'
+SET plan_cache_mode TO 'force_generic_plan'
+AS $function$
+BEGIN
+ RETURN QUERY
+ WITH need AS MATERIALIZED (
+  SELECT n.id,n.category_id,n.requester_account_id,d.handoff
+  FROM public.needs n LEFT JOIN public.need_requirement_details d ON d.need_id=n.id
+  WHERE n.id=p_need_id AND n.category_id IS NOT NULL AND n.revision IS NOT NULL
+   AND n.requester_account_id IS NOT NULL AND p_scope IN ('ON_SITE','REMOTE')
+   AND n.execution_location_mode IN ('REMOTE','STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED')
+   AND (p_scope<>'ON_SITE' OR n.execution_location_mode<>'REMOTE')
+   AND (p_scope<>'REMOTE' OR private.taxonomy_handoff_valid_v1(d.handoff) IS TRUE)
+   AND private.taxonomy_need_scope_admitted_v2(n.id,p_scope) IS TRUE
+ ), path AS MATERIALIZED (
+  SELECT w.* FROM need n CROSS JOIN LATERAL private.taxonomy_service_path_witness_v2(n.category_id,p_scope) w
+ ), selected_modes AS MATERIALIZED (
+  -- Separate data-access branches let PostgreSQL use worker/category indexes
+  -- for a scalar request. An optional-array OR generated a global join plan on
+  -- LAB and failed the scalar qualification before capture was measured.
+  SELECT m.* FROM private.taxonomy_confirmed_worker_modes_v1 m
+  WHERE p_worker_account_ids IS NULL AND m.active AND m.execution_scope=p_scope
+   AND m.category_id=ANY(ARRAY(SELECT category_id FROM path WHERE mode_supported))
+  UNION ALL
+  SELECT m.* FROM (SELECT DISTINCT account_id FROM unnest(p_worker_account_ids) a(account_id)) a
+  JOIN private.taxonomy_confirmed_worker_modes_v1 m ON m.worker_account_id=a.account_id
+  WHERE p_worker_account_ids IS NOT NULL AND m.active AND m.execution_scope=p_scope
+   AND m.category_id=ANY(ARRAY(SELECT category_id FROM path WHERE mode_supported))
+ )
+ SELECT m.worker_account_id,CASE WHEN min(w.depth)=0 THEN 'EXACT' ELSE 'INHERITED_STANDARD' END
+ FROM need n CROSS JOIN path w
+ JOIN selected_modes m ON m.category_id=w.category_id
+ JOIN private.work_taxonomy_worker_capabilities cap ON cap.worker_account_id=m.worker_account_id
+  AND cap.category_id=m.category_id AND NOT cap.excluded AND cap.origin='WORKER_CONFIRMED'
+  AND cap.confirmed_at=m.confirmed_at AND cap.updated_at<=m.confirmed_at
+ JOIN private.worker_ai_saves saved ON saved.account_id=m.worker_account_id
+  AND saved.review_id=m.source_review_id AND saved.client_request_id=m.source_request_key
+ JOIN private.work_taxonomy_review_batches_v1 batch ON batch.owner_account_id=m.worker_account_id
+  AND batch.request_key=m.source_request_key AND batch.source_review_id=m.source_review_id
+  AND batch.purpose='WORKER_CAPABILITY'
+ JOIN private.work_taxonomy_worker_bindings_v1 b ON b.owner_account_id=m.worker_account_id
+  AND b.request_key=m.source_request_key AND b.source_review_id=m.source_review_id
+  AND b.catalog_version=batch.catalog_version AND b.bound_at=m.confirmed_at
+ JOIN public.app_profiles profile ON profile.id=b.profile_id AND profile.account_id=m.worker_account_id
+  AND profile.kind='WORKER' AND profile.profile_status='ACTIVE'
+ JOIN private.worker_execution_mode_choices choice ON choice.worker_profile_id=b.profile_id
+  AND choice.worker_account_id=m.worker_account_id
+ WHERE w.mode_supported AND m.worker_account_id<>n.requester_account_id
+  AND choice.consent_source='EXPLICIT_PROFILE_REVIEW' AND choice.confirmed_at=m.confirmed_at
+  AND p_scope=ANY(choice.modes)
+  AND saved.receipt->'saved'='true'::jsonb AND saved.receipt->'authoritative'='true'::jsonb
+  AND saved.receipt->>'profileStatus'='ACTIVE' AND saved.receipt->>'profileId'=b.profile_id::text
+  AND b.bound_at>=saved.created_at
+  AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
+  AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
+  AND NOT EXISTS(SELECT 1 FROM private.worker_ai_saves newer
+   WHERE newer.account_id=saved.account_id AND newer.review_id<>saved.review_id
+    AND newer.receipt->>'profileId'=b.profile_id::text AND newer.created_at>=saved.created_at)
+  AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
+   THEN batch.result->'items' ELSE '[]'::jsonb END) item
+   WHERE item->>'categoryId'=w.category_id::text AND item->>'mode'=p_scope
+    AND (p_scope='ON_SITE' OR item->'handoff' IS NOT DISTINCT FROM m.handoff))
+  AND NOT EXISTS(SELECT 1 FROM path blocked
+   JOIN private.work_taxonomy_worker_capabilities exclusion ON exclusion.category_id=blocked.category_id
+    AND exclusion.worker_account_id=m.worker_account_id AND exclusion.excluded
+   WHERE blocked.depth<=w.depth)
+  AND (p_scope='ON_SITE' OR private.taxonomy_handoff_compatible_v1(n.handoff,m.handoff) IS TRUE)
+ GROUP BY m.worker_account_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.taxonomy_scope_fit_batch_v2(uuid,uuid[],text) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_v2(p_need_id uuid,p_worker_account_id uuid,p_scope text)
+RETURNS text LANGUAGE sql STABLE SET search_path TO 'pg_catalog'
+AS $function$
+ SELECT coalesce((SELECT tier FROM private.taxonomy_scope_fit_batch_v2(p_need_id,ARRAY[p_worker_account_id],p_scope)
+  WHERE worker_account_id=p_worker_account_id),'NO_SAFE_MATCH');
+$function$;
+
+CREATE OR REPLACE FUNCTION private.worker_need_fit_batch_v1(nid uuid,p_profile_ids uuid[])
+RETURNS TABLE(pid uuid,uid uuid,fit jsonb,dispatch_current boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
+SET plan_cache_mode TO 'force_generic_plan'
+AS $function$
+BEGIN
+ RETURN QUERY
+ WITH need_row AS MATERIALIZED (SELECT n FROM public.needs n WHERE n.id=nid),
+ need AS MATERIALIZED (
+  SELECT nr.n,private.worker_need_time_context_v1(nr.n,statement_timestamp()) AS time_context,
+   private.account_visibility_world((nr.n).requester_account_id) AS requester_world,
+   point.exact_lat,point.exact_lng
+  FROM need_row nr LEFT JOIN LATERAL (
+   SELECT (point.value->>'latitudeE6')::numeric/1000000 AS exact_lat,
+    (point.value->>'longitudeE6')::numeric/1000000 AS exact_lng
+   FROM public.need_sensitive s
+   CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.resolved_location#>'{value,points}','[]'::jsonb)) point(value)
+   WHERE s.need_id=(nr.n).id AND (nr.n).execution_location_mode<>'REMOTE'
+    AND point.value->>'slot'=CASE WHEN (nr.n).execution_location_mode='AREA_BASED'
+     AND(s.resolved_location#>'{value,binding,geography}')?'serviceArea' THEN 'serviceArea' ELSE 'start' END
+   LIMIT 1
+  ) point ON true
+ ),
+ profiles AS MATERIALIZED (
+  SELECT p FROM public.app_profiles p WHERE p_profile_ids IS NULL AND p.kind='WORKER' AND p.profile_status='ACTIVE'
+  UNION ALL
+  SELECT p FROM public.app_profiles p WHERE p_profile_ids IS NOT NULL AND p.kind='WORKER' AND p.id=ANY(p_profile_ids)
+ ), account_ids AS MATERIALIZED (
+  SELECT CASE WHEN p_profile_ids IS NULL THEN NULL::uuid[] ELSE coalesce(array_agg((p).account_id),'{}'::uuid[]) END ids FROM profiles
+ ), on_modes AS MATERIALIZED (
+  SELECT m.* FROM account_ids ids CROSS JOIN LATERAL private.taxonomy_scope_fit_batch_v2(nid,ids.ids,'ON_SITE') m
+ ), remote_modes AS MATERIALIZED (
+  SELECT m.* FROM account_ids ids CROSS JOIN LATERAL private.taxonomy_scope_fit_batch_v2(nid,ids.ids,'REMOTE') m
+ ), input AS (
+  SELECT p.p,n.n,coalesce(om.tier,'NO_SAFE_MATCH') on_tier,coalesce(rm.tier,'NO_SAFE_MATCH') remote_tier,
+   array_remove(ARRAY[
+    CASE WHEN (p.p).profile_status<>'ACTIVE' THEN 'ACCOUNT_OR_PROFILE_RESTRICTED' END,
+    CASE WHEN (n.n).requester_account_id=(p.p).account_id THEN 'OWN_NEED' END,
+    CASE WHEN private.safety_pair_blocked((n.n).requester_account_id,(p.p).account_id) THEN 'ACCOUNT_BLOCKED' END],NULL) early_hard,
+   n.requester_world=private.account_visibility_world((p.p).account_id) same_world,
+   CASE WHEN (n.n).verified_identity_required THEN private.identity_admitted((p.p).account_id) ELSE true END identity_ok,
+   coalesce(pref.proactive_notifications,true) proactive,n.time_context,n.exact_lat,n.exact_lng,
+   pref.approximate_lat AS pref_lat,pref.approximate_lng AS pref_lng,coalesce(saved.areas,'[]'::jsonb) saved_areas
+  FROM need n CROSS JOIN profiles p
+  LEFT JOIN on_modes om ON om.worker_account_id=(p.p).account_id
+  LEFT JOIN remote_modes rm ON rm.worker_account_id=(p.p).account_id
+  LEFT JOIN public.worker_match_preferences pref ON pref.worker_profile_id=(p.p).id
+  LEFT JOIN LATERAL (
+   SELECT review.envelope#>'{profile,workAreas}' AS areas FROM private.worker_ai_saves saved
+   JOIN private.worker_ai_reviews review ON review.id=saved.review_id AND review.account_id=saved.account_id
+   WHERE saved.account_id=(p.p).account_id ORDER BY saved.created_at DESC,saved.review_id DESC LIMIT 1
+  ) saved ON true
+ ), geography AS MATERIALIZED (
+  SELECT (i.p).id pid,(i.p).account_id uid,(i.p).profile_status profile_status,
+   (i.p).radius_km profile_radius,(i.p).worker_dispatch_eligible_since eligible_since,
+   (i.n).execution_location_mode task_mode,(i.n).published_at published_at,(i.n).revision need_revision,
+   i.on_tier,i.remote_tier,i.early_hard,i.same_world,i.identity_ok,i.proactive,i.time_context,
+   g.area geo_area,g.dist geo_dist,g.radius geo_radius
+  FROM input i LEFT JOIN LATERAL private.worker_need_geo_area_inputs_v1(i.n,i.p,i.saved_areas,i.pref_lat,i.pref_lng,i.exact_lat,i.exact_lng) g
+   ON (i.n).execution_location_mode<>'REMOTE' AND i.on_tier IN ('EXACT','INHERITED_STANDARD')
+ ), semantics AS MATERIALIZED (
+  SELECT g.*,
+   early_hard||array_remove(ARRAY[CASE WHEN NOT same_world THEN 'OTHER_WORLD' END,
+    CASE WHEN NOT identity_ok THEN 'IDENTITY_VERIFICATION_NOT_ADMITTED' END],NULL) hard,
+   array_remove(ARRAY[
+    CASE WHEN on_tier IN ('EXACT','INHERITED_STANDARD') AND geo_area IS TRUE AND task_mode<>'REMOTE' THEN 'ON_SITE' END,
+    CASE WHEN remote_tier IN ('EXACT','INHERITED_STANDARD') THEN 'REMOTE' END],NULL) scopes,
+   on_tier IN ('EXACT','INHERITED_STANDARD') OR remote_tier IN ('EXACT','INHERITED_STANDARD') service,
+   private.worker_need_time_tier_inputs_v1(g.pid,g.profile_status,g.time_context) time_tier
+  FROM geography g
+ ), full_fit AS MATERIALIZED (
+  SELECT s.*,
+   jsonb_build_object('matches',cardinality(hard)=0 AND service AND cardinality(scopes)>0 AND time_tier IS NOT NULL,
+    'service',service,'area',cardinality(scopes)>0,'timeTier',time_tier,
+    'distanceKm',CASE WHEN scopes[1]='REMOTE' OR task_mode='REMOTE' OR on_tier NOT IN ('EXACT','INHERITED_STANDARD') THEN NULL ELSE geo_dist END,
+    'effectiveRadiusKm',CASE WHEN scopes[1]='REMOTE' THEN NULL
+      WHEN task_mode='REMOTE' THEN private.effective_radius_km(profile_radius)
+      WHEN on_tier NOT IN ('EXACT','INHERITED_STANDARD') THEN NULL ELSE geo_radius END,
+    'hard',to_jsonb(hard),'taxonomyTier',CASE scopes[1] WHEN 'ON_SITE' THEN on_tier WHEN 'REMOTE' THEN remote_tier ELSE 'NO_SAFE_MATCH' END,
+    'matchingExecutionScopes',CASE WHEN cardinality(hard)=0 AND service AND cardinality(scopes)>0 AND time_tier IS NOT NULL THEN to_jsonb(scopes) ELSE '[]'::jsonb END,
+    'matchingScope',CASE WHEN cardinality(hard)=0 AND service AND cardinality(scopes)>0 AND time_tier IS NOT NULL THEN scopes[1] ELSE NULL END,
+    '_earlyHard',to_jsonb(early_hard),'_geoArea',geo_area,'_remoteTier',remote_tier) document
+  FROM semantics s
+ )
+ SELECT f.pid,f.uid,f.document,
+  coalesce((f.document->>'matches')::boolean,false)
+  AND f.profile_status='ACTIVE' AND f.proactive
+  AND f.eligible_since IS NOT NULL AND f.published_at>f.eligible_since
+  AND (SELECT r.status FROM public.marketplace_responses r
+   WHERE r.need_id=nid AND r.worker_account_id=f.uid AND r.status<>'DRAFT'
+   ORDER BY r.created_at DESC,r.id DESC LIMIT 1) IS DISTINCT FROM 'WITHDRAWN'
+  AND NOT EXISTS(SELECT 1 FROM public.marketplace_responses r
+   WHERE r.need_id=nid AND r.worker_account_id=f.uid AND r.submitted_against_need_revision=f.need_revision
+    AND r.response_kind='OFFER' AND r.status IN ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED'))
+  AND NOT EXISTS(SELECT 1 FROM public.opportunity_deliveries od
+   WHERE od.worker_account_id=f.uid AND od.need_id=nid AND od.need_revision=f.need_revision)
+ FROM full_fit f;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.worker_need_fit_batch_v1(uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.worker_need_fit_document_v1(value jsonb,p_task_mode text,p_first_refusal boolean)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path TO 'pg_catalog'
+AS $function$
+BEGIN
+ IF p_first_refusal THEN
+  IF jsonb_array_length(value->'_earlyHard')>0 THEN RETURN jsonb_build_object('matches',false,'hard',value->'_earlyHard'); END IF;
+  IF p_task_mode<>'REMOTE' AND (value->>'_geoArea')::boolean IS NOT TRUE
+   AND value->>'_remoteTier' NOT IN ('EXACT','INHERITED_STANDARD') THEN RETURN jsonb_build_object('matches',false,'area',false); END IF;
+  IF value->'area' IS DISTINCT FROM 'true'::jsonb THEN RETURN jsonb_build_object('matches',false,'area',false); END IF;
+  IF jsonb_array_length(value->'hard')>0 THEN RETURN jsonb_build_object('matches',false,'hard',value->'hard'); END IF;
+  IF value->'service' IS DISTINCT FROM 'true'::jsonb THEN RETURN jsonb_build_object('matches',false,'service',false); END IF;
+ END IF;
+ RETURN value-ARRAY['_earlyHard','_geoArea','_remoteTier'];
+END $function$;
+REVOKE ALL ON FUNCTION private.worker_need_fit_document_v1(jsonb,text,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.worker_need_fit_v1(nid uuid,pid uuid,p_first_refusal boolean)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE n public.needs; value jsonb;
+BEGIN
+ SELECT * INTO n FROM public.needs WHERE id=nid;
+ IF NOT FOUND THEN RETURN jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,
+  'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('NEED_NOT_FOUND')); END IF;
+ SELECT fit INTO value FROM private.worker_need_fit_batch_v1(nid,ARRAY[pid]) b WHERE b.pid=worker_need_fit_v1.pid;
+ IF NOT FOUND THEN RETURN jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,
+  'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('WORKER_PROFILE_NOT_FOUND')); END IF;
+ RETURN private.worker_need_fit_document_v1(value,n.execution_location_mode,p_first_refusal);
+END $function$;
+
+CREATE OR REPLACE FUNCTION private.dispatch_current_candidate_admitted_v2(nid uuid,pid uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $function$
+ SELECT coalesce((SELECT dispatch_current FROM private.worker_need_fit_batch_v1($1,ARRAY[$2]) b WHERE b.pid=$2),false);
+$function$;
+REVOKE ALL ON FUNCTION private.dispatch_current_candidate_admitted_v2(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;

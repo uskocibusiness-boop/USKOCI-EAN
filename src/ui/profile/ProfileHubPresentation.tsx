@@ -33,6 +33,7 @@ export type ProfileHubIdentity =
   | { state: 'loading' }
   | { state: 'error'; retry: () => void }
   | { state: 'ready'; name: string | null; place: string | null;
+      refreshError?: boolean; refreshing?: boolean; onRefresh?: () => void;
       /** The photo or what stands in for it, using PROFILE_AVATAR. */ photo: ReactNode;
       /** The photo screen can be opened (a profile exists and the read settled). */ photoReady: boolean; openPhoto: () => void;
       /** The rating, the first of the figures under the name (a cell of their row), or nothing. */ reputation: ReactNode };
@@ -40,7 +41,7 @@ export type ProfileHubIdentity =
 /** Identity, activity and the account's logout. Other account controls live in settings.
  * The route owns reads, navigation admission and public-profile privacy; this view only arranges them.
  */
-export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttention = false, capabilityError = false, onRetryCapability,
+export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttention = false, capabilityError = false, capabilityRefreshError = false, onRetryCapability,
   workSummary, stats, busy, open, onBack, email, logoutError, onLogout,
   onViewPublic, sheet }: {
   identity: ProfileHubIdentity;
@@ -50,6 +51,8 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
   capabilityNeedsAttention?: boolean;
   /** An optional work read failed; identity and other destinations stay available. */
   capabilityError?: boolean;
+  /** The saved work facts remain visible while a failed refresh can be retried. */
+  capabilityRefreshError?: boolean;
   /** Retry only the work read, without reloading identity or inventing an empty work profile. */
   onRetryCapability?: () => void;
   /** The second figure: how many Dogovori were finished (it opens them). */ workSummary?: ReactNode;
@@ -98,11 +101,16 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       </View> : null}
       {onViewPublic ? <V2Action label="Pogledajte javni profil" tone="neutral" disabled={busy} onPress={onViewPublic}
         style={s.publicButton} labelStyle={s.linkTitle} /> : null}
+      {identity.refreshing ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Osvežavamo profil…</T>
+        : identity.refreshError ? <View style={s.refreshNotice}>
+          <T variant="note" tone="muted" accessibilityLiveRegion="polite" style={s.center}>Profil nije osvežen. Prikazani su poslednji učitani podaci.</T>
+          {identity.onRefresh ? <SettingsAction label="Osvežite profil" kind="secondary" onPress={identity.onRefresh} disabled={busy} /> : null}
+        </View> : null}
     </View>}
 
     <ProfileLink icon="tool" label="Radni profil" subtitle="Usluge i područje rada" detail={capabilityDetail}
       attention={capabilityNeedsAttention} disabled={busy} onPress={go('/profil/radnik')}
-      onRetry={capabilityError ? onRetryCapability : undefined} />
+      refreshError={capabilityRefreshError} onRetry={capabilityError ? onRetryCapability : undefined} />
     <Section title="Moje aktivnosti">
       <View style={s.activityLinks}>
         <ProfileLink icon="tasks" label="Moji zadaci" subtitle="Vaše objave i izbor ko uskače" disabled={busy} onPress={go('/potrebe')} />
@@ -127,9 +135,10 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
 }
 
 /** Figma profile destination cards, with the route retaining navigation admission. */
-function ProfileLink({ icon, label, subtitle, detail, attention, settings, disabled, onPress, onRetry }: {
+function ProfileLink({ icon, label, subtitle, detail, attention, settings, disabled, onPress, onRetry, refreshError }: {
   icon: FactArtKind; label: string; subtitle: string; detail?: string; attention?: boolean; settings?: boolean; disabled: boolean; onPress: () => void;
   onRetry?: () => void;
+  refreshError?: boolean;
 }) {
   const content = <>
     <View style={s.linkIconWell}>
@@ -138,6 +147,7 @@ function ProfileLink({ icon, label, subtitle, detail, attention, settings, disab
     <View style={s.linkCopy}>
       <T tone={disabled ? 'muted' : 'ink'} style={s.linkTitle}>{label}</T>
       <T tone="muted" style={s.detail}>{detail || subtitle}</T>
+      {refreshError ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Osvežavanje nije uspelo.</T> : null}
     </View>
     {attention ? <View style={s.attention} /> : null}
     {onRetry ? null : <Glyph name={settings ? 'settings' : 'caret-right'} size={20} tone={disabled ? 'muted' : 'ink'} />}
@@ -188,6 +198,7 @@ const s = StyleSheet.create({
   shrink: { flexShrink: 1 },
   retry: { alignSelf: 'center', marginTop: sys.space.xs },
   reading: { minHeight: 240, justifyContent: 'center', paddingHorizontal: sys.space.xl },
+  refreshNotice: { alignSelf: 'stretch', gap: sys.space.xs },
   skeletonAvatar: { width: PROFILE_AVATAR, height: PROFILE_AVATAR, borderRadius: PROFILE_AVATAR / 2, backgroundColor: sys.color.wash },
   skeletonTitle: { width: 168, height: 24, borderRadius: 8, backgroundColor: sys.color.wash },
   skeletonSubtitle: { width: 120, height: 16, borderRadius: 6, backgroundColor: sys.color.wash },

@@ -1,0 +1,54 @@
+{
+  "status": "LOCAL_DELTA_VERIFIED_NATIVE_RESULT_PENDING",
+  "historicalAppliedPackage": {
+    "checkpoint": "e3869b9f961d75e595752f3ce98c42f6d06c3d54",
+    "exactFiles": 22,
+    "byteForByteEqual": true
+  },
+  "builderReproduction": {
+    "files": 13,
+    "identical": true
+  },
+  "tests": {
+    "tests": 219,
+    "pass": 219,
+    "fail": 0,
+    "skipped": 0,
+    "todo": 0,
+    "cancelled": 0
+  },
+  "typecheck": {
+    "exitCode": 0
+  },
+  "eslint": {
+    "exitCode": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "nativeExecution": null,
+  "remoteWritesByThisAgent": 0,
+  "paidProviderCalls": 0,
+  "pickerIntegration": {
+    "mountedScenarios": 3,
+    "includedInTests": true,
+    "duplicateActivationGuard": true,
+    "retiredStartGuard": true,
+    "pickerIO": "controlled test seam; physical Android Activity not yet qualified",
+    "lintLog": "picker-lint.log",
+    "independentReview": {
+      "reviewer": "/root/audit_continuity",
+      "scope": "full picker/visit/foreground flow and exact final guards",
+      "mountedTestsReported": 9,
+      "mountedPassReported": 9,
+      "confirmedOpenBlockers": 0,
+      "source": "reviewer message; no independent TAP artifact copied"
+    }
+  },
+  "sqlGitAttributes": "Package-local *.sql -text -whitespace preserves captured CRLF in function bodies.",
+  "gitBytePreservation": {
+    "packageFiles": 42,
+    "indexEqualsWorktree": true,
+    "nativeBytes": 167009,
+    "nativeSha256": "944974e9a68cfa3e1bb4bb016ed3e80ec1cf19d67a085511006cede4a6aa9cd1"
+  }
+}

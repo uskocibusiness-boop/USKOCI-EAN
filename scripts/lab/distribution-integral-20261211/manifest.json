@@ -1,0 +1,28 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "status": "ROLLBACK_MEASUREMENT_ONLY_NOT_DEPLOYABLE",
+  "scope": "SQL_M02_ORIGINAL_MEMBERSHIP_R13_LATENCY",
+  "inputs": {
+    "lab-preimages.json": "4798cd52301309941f6564c465a6588b7f3754ae89eba9edbc926336b6ec49a2",
+    "core.sql": "266af26e91286debbdb8b9051111da9ef0b370e45b29ecb41e66e658d098108d",
+    "batch-matcher.sql": "47b02fdfdac47f9a30d5cef07896b97c435786e752ad60d757d33b094b0a4476",
+    "build.cjs": "e906755907ff1020b1bbd6761b7319fe343594393928442dd008f789ba060d9b",
+    "measurement-fixture.sql": "eb491f8532f0ab1b5b7b7808339a7a50a2e60002be1b277a433f57da563ece03",
+    "explain-fixture.sql": "7bcb673626c6466c6a4f84d744c16c615f1492b682baeb54ed93c62aba382f30"
+  },
+  "outputs": {
+    "compiled.sql": "8d2ee8e8ad03f80285e4edff24e18b6c944ec39f19b8bc8bcd7c653b11a68daa",
+    "orchestration.sql": "afdb08a12e7c7acac5c392312f14afc6fa181d455e6128f21c91815e0967e4c3",
+    "preflight.sql": "152d63e29b809b863c9cf14ac1b7e27503f42fdc5966f122ce7a31d8031eb41f",
+    "native-measurement.sql": "856963b84b48164152f5590023e9d7dad47847ffaa032e698f04e27c99b2f711",
+    "native-measurement-report.sql": "1418f4e3b32c818dc0d7ffebf977f6bde5316ee7d1826ffa2eaf25b78d62d64b",
+    "native-measurement-12000.sql": "83026d81fb8132896fc0a9537f2c2bf2c7f7e10d6af212e284ed310934b4b5c4",
+    "native-measurement-12000-report.sql": "105f7e1a51f4cfbdfc8709b5b8d238aa90ba853542bc113d880b875901df5e8e"
+  },
+  "missing_before_deployment": [
+    "R13 real current-schema load qualification",
+    "Publication concurrent edit/revision tests",
+    "Integrated requester/worker export and account closure",
+    "New current R10 source/schema/erasure qualification"
+  ]
+}

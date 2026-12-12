@@ -1,0 +1,425 @@
+'use strict';
+/**
+ * Real Auth, PostgREST, Storage and Edge qualification on a disposable local
+ * Supabase stack. This file cannot target a hosted project. The workflow owns
+ * stack creation/status verification/disposal; credentials stay outside Git and
+ * artifacts. Explicit test policies/source input below are not legal approval
+ * or a hosted source certificate. Every external deletion uses the real worker.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { spawnSync } = require('node:child_process');
+const ROOT = path.resolve(__dirname, '../../../..');
+const ACTORS = ['requester', 'photo', 'voice', 'outsider', 'retention'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HASH = /^[0-9a-f]{64}$/;
+const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const sql = value => "'" + String(value).replaceAll("'", "''") + "'";
+const json = value => JSON.stringify(value, null, 2) + '\n';
+const demand = (condition, code) => { if (!condition) throw new Error(code); };
+const within = (child, parent) => child === parent || child.startsWith(parent + path.sep);
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function localURL(value, database = false) {
+  demand(typeof value === 'string', 'LOCAL_RUNTIME_URL_MISSING');
+  // Inspect the original authority too: URL normalizes decimal/hex IP aliases.
+  const match = value.match(database
+    ? /^(?:postgres|postgresql):\/\/([^/?#]+)\/postgres$/
+    : /^http:\/\/([^/?#]+)\/?$/);
+  demand(match, 'LOCAL_RUNTIME_LITERAL_LOOPBACK_REQUIRED');
+  const authority = database ? match[1].slice(match[1].lastIndexOf('@') + 1) : match[1];
+  demand(/^(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?$/.test(authority), 'LOCAL_RUNTIME_LITERAL_LOOPBACK_REQUIRED');
+  let url; try { url = new URL(value); } catch { throw new Error('LOCAL_RUNTIME_URL_INVALID'); }
+  demand(!url.search && !url.hash && (!url.port || Number(url.port) <= 65535), 'LOCAL_RUNTIME_URL_INVALID');
+  if (database) demand(decodeURIComponent(url.username) === 'postgres' && url.pathname === '/postgres' && url.password, 'LOCAL_RUNTIME_POSTGRES_REQUIRED');
+  else demand(!url.username && !url.password && url.pathname === '/', 'LOCAL_RUNTIME_API_ORIGIN_REQUIRED');
+  return url;
+}
+
+function validateRuntime(value, sourceSha) {
+  demand(value && value.schemaVersion === 'USKOCI_ISOLATED_LOCAL_RUNTIME_V1', 'LOCAL_RUNTIME_SCHEMA_INVALID');
+  demand(typeof value.stackId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value.stackId), 'LOCAL_RUNTIME_STACK_INVALID');
+  demand(/^[0-9a-f]{40}$/.test(value.sourceSha) && value.sourceSha === sourceSha, 'LOCAL_RUNTIME_SOURCE_SHA_MISMATCH');
+  const api = localURL(value.apiUrl), database = localURL(value.databaseUrl, true);
+  for (const [name, role] of [['anonKey', 'anon'], ['serviceRoleKey', 'service_role']]) {
+    const key = value[name];
+    demand(typeof key === 'string' && key.length >= 32 && key.length <= 4096 && !/\s/.test(key), 'LOCAL_RUNTIME_KEY_INVALID');
+    if (key.split('.').length === 3) {
+      let claims; try { claims = JSON.parse(Buffer.from(key.split('.')[1], 'base64url')); } catch { throw new Error('LOCAL_RUNTIME_KEY_INVALID'); }
+      demand(claims.role === role && !['fvyqqudqvizjrxaflhex', 'leqcwgzvjsxugfgzdmth'].includes(claims.ref), 'LOCAL_RUNTIME_HOSTED_OR_WRONG_ROLE_KEY');
+    } else demand(key.startsWith(role === 'anon' ? 'sb_publishable_' : 'sb_secret_'), 'LOCAL_RUNTIME_KEY_KIND_INVALID');
+  }
+  return { ...value, api, database };
+}
+
+function readRuntime(env = process.env) {
+  const file = env.USKOCI_LOCAL_RUNTIME_FILE, proof = env.USKOCI_LOCAL_PROOF_DIR;
+  demand(file && proof && path.isAbsolute(file) && path.isAbsolute(proof), 'LOCAL_RUNTIME_ABSOLUTE_PATHS_REQUIRED');
+  const actual = fs.realpathSync(file), info = fs.statSync(actual);
+  demand(info.isFile() && (info.mode & 0o077) === 0 && !within(actual, ROOT), 'LOCAL_RUNTIME_PRIVATE_FILE_REQUIRED');
+  fs.mkdirSync(proof, { recursive: true });
+  const proofDir = fs.realpathSync(proof);
+  demand(!within(actual, proofDir) && !within(proofDir, ROOT), 'LOCAL_RUNTIME_SECRET_ARTIFACT_SEPARATION_REQUIRED');
+  const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  demand(revision.status === 0, 'LOCAL_RUNTIME_GIT_SOURCE_UNAVAILABLE');
+  return { runtime: validateRuntime(JSON.parse(fs.readFileSync(actual, 'utf8')), revision.stdout.trim()), proofDir };
+}
+
+function databaseClient(runtime) {
+  const u = runtime.database;
+  // Never put a DSN/password/token in argv or a proof. Ignore ambient PG
+  // routing/service settings; the validated literal address is authoritative.
+  const env = { PATH: process.env.PATH, LANG: 'C.UTF-8', PGHOST: u.hostname.replace(/^\[|\]$/g, ''),
+    PGPORT: u.port || '5432', PGDATABASE: 'postgres', PGUSER: 'postgres', PGPASSWORD: decodeURIComponent(u.password),
+    PGSSLMODE: 'disable', PGCONNECT_TIMEOUT: '10', PSQL_HISTORY: '/dev/null' };
+  return function execute(source) {
+    const result = spawnSync(process.env.USKOCI_LOCAL_PSQL || 'psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'],
+      { input: source, env, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 180000 });
+    if (result.status !== 0 || result.error) {
+      const state = (result.stderr || '').match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1];
+      const code = (result.stderr || '').match(/ERROR:\s+[A-Z0-9]{5}:\s+([A-Z][A-Z0-9_]{2,100})(?:\s|$)/)?.[1];
+      throw new Error('LOCAL_SQL_FAILED' + (state ? '_' + state : '') + (code ? '_' + code : ''));
+    }
+    return result.stdout.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  };
+}
+
+function cohortPins() {
+  const main = JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8'));
+  const closure = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8'));
+  const overflow = JSON.parse(fs.readFileSync(path.join(__dirname, '../../export-outcome-20261211/manifest.json'), 'utf8'));
+  const pins = new Map([...main.changedFunctions, ...main.preservedFunctions, ...main.cohortFunctions, ...closure.after]
+    .map(item => [item.signature, item]));
+  pins.set(overflow.changed.signature, { signature: overflow.changed.signature, sourceMd5: overflow.changed.postSourceMd5 });
+  return [...pins.values()];
+}
+
+function initialSQL() {
+  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
+DO $local_target$ BEGIN
+ IF current_user<>'postgres' OR current_database()<>'postgres' OR current_setting('server_version_num')::int<170000
+ OR NOT (inet_server_addr() <<= '127.0.0.0/8'::inet OR inet_server_addr()='::1'::inet)
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_WRONG_DATABASE'; END IF;
+ IF to_regclass('uskoci_lab.environment_marker') IS NOT NULL THEN
+  IF EXISTS(SELECT 1 FROM uskoci_lab.environment_marker) THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN';END IF;
+ END IF;
+ IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects)
+ OR EXISTS(SELECT 1 FROM private.retention_policy_sets) OR EXISTS(SELECT 1 FROM private.legal_document_versions WHERE is_active)
+ OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5) OR private.retention_ai_source_ready() IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_EMPTY_UNBOUND_STACK_REQUIRED';END IF;
+ IF (SELECT count(*) FROM private.closure_dataset_catalog_v5)<>15
+ OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='MEDIA_OBJECTS' AND 'private.group_media_uploads_v5'=ANY(relations))
+ OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='AI_VOLATILE'
+ AND ARRAY['private.ai_confirmed_pin_pending','private.ai_confirmed_pin_results']::text[] <@ relations)
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_CURRENT_REFERENCE_SEED_REQUIRED';END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(${sql(JSON.stringify(cohortPins()))}::jsonb) e
+ LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e->>'signature')
+ WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM e->>'sourceMd5'
+ OR pg_get_userbyid(p.proowner) IS DISTINCT FROM coalesce(e->>'owner','postgres')
+ OR (e?'acl' AND ARRAY(SELECT a::text FROM unnest(p.proacl) a ORDER BY a::text)
+ IS DISTINCT FROM ARRAY(SELECT a::text FROM unnest((e->>'acl')::aclitem[]) a ORDER BY a::text)))
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_COHORT_DRIFT';END IF;
+END $local_target$;
+SELECT jsonb_build_object('sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5(),
+ 'catalogDatasets',jsonb_array_length(private.data_export_dataset_catalog()),'postgresVersion',current_setting('server_version'));
+ROLLBACK;`;
+}
+
+function qualificationInputSQL() {
+  const policy = fs.readFileSync(path.join(__dirname, '../policy-probe.sql'), 'utf8');
+  const original = fs.readFileSync(path.join(__dirname, 'technical-fixture.sql'), 'utf8');
+  const split = original.indexOf('-- Prepared by real AI pin RPCs.');
+  demand(split > 0, 'LOCAL_QUALIFICATION_TECHNICAL_FIXTURE_BOUNDARY_MISSING');
+  // The same complete predicate and mismatch controls as the native rollback
+  // proof. Here it persists only in this isolated runtime because HTTP requests
+  // use independent DB transactions. It is explicitly NOT a durable LAB seal.
+  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';\n${policy}\n${original.slice(0, split)}
+SELECT jsonb_build_object('qualificationInput',true,'hostedActivation',false,'legalApproval',false,
+ 'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5(),
+ 'exportBinding',private.data_export_policy_binding() IS NOT NULL,'erasureBinding',private.closure_erasure_binding_v5() IS NOT NULL);
+COMMIT;`;
+}
+
+function businessSQL(actors, needId) {
+  const source = fs.readFileSync(path.join(ROOT, 'scripts/lab/group-media-20261211/behavioral-probe.sql'), 'utf8');
+  const start = source.indexOf('INSERT INTO public.needs('), end = source.indexOf("INSERT INTO group_media_probe VALUES('a1'");
+  demand(start >= 0 && end > start, 'LOCAL_GROUP_FIXTURE_SOURCE_MISSING');
+  let fragment = source.slice(start, end).replace("'executionScope','REMOTE');", "'executionScope','REMOTE','scope_note','');");
+  for (let i = 0; i < ACTORS.length; i++) fragment = fragment.replaceAll(`00000000-0000-4000-8000-00000000bb0${i + 1}`, actors[ACTORS[i]].id);
+  fragment = fragment.replaceAll('00000000-0000-4000-8000-00000000bb20', needId);
+  const helper = fragment.slice(fragment.indexOf('CREATE FUNCTION pg_temp.group_media_add_member'));
+  return { helper, source: `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
+SELECT set_config('request.jwt.claims','{}',true);
+${fragment}
+CREATE TEMP TABLE local_media_context(name text PRIMARY KEY,id uuid NOT NULL);
+INSERT INTO local_media_context VALUES('privateAgreement',pg_temp.group_media_add_member(${sql(actors.photo.id)},2)),
+ ('secondAgreement',pg_temp.group_media_add_member(${sql(actors.voice.id)},1));
+SET CONSTRAINTS ALL IMMEDIATE;
+SELECT jsonb_build_object('needId',${sql(needId)},'groupId',(SELECT id FROM private.group_conversations_v5 WHERE need_id=${sql(needId)}),
+ 'privateAgreementId',(SELECT id FROM local_media_context WHERE name='privateAgreement'),
+ 'secondAgreementId',(SELECT id FROM local_media_context WHERE name='secondAgreement'));
+COMMIT;` };
+}
+
+function png() {
+  const crc = bytes => { let c = 0xffffffff; for (const x of bytes) { c ^= x; for (let n = 0; n < 8; n++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); } return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (name, data) => { const type = Buffer.from(name), head = Buffer.alloc(4), tail = Buffer.alloc(4); head.writeUInt32BE(data.length); tail.writeUInt32BE(crc(Buffer.concat([type, data]))); return Buffer.concat([head, type, data, tail]); };
+  const header = Buffer.alloc(13); header.writeUInt32BE(24, 0); header.writeUInt32BE(24, 4); header[8] = 8; header[9] = 2;
+  const rows = Buffer.alloc(24 * 73); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const k = y * 73 + 1 + x * 3; rows[k] = 26; rows[k + 1] = 138; rows[k + 2] = 86; }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+async function run() {
+  const { runtime, proofDir } = readRuntime();
+  const execute = databaseClient(runtime), actors = {}, sessions = new Map();
+  const evidence = { schemaVersion: 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1', status: 'RUNNING', sourceSha: runtime.sourceSha,
+    stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {},
+    boundaries: { isolatedLocalRuntime: true, hostedMutation: false, physicalPhone: false, externalProviderCalls: false,
+      syntheticPolicyInput: true, syntheticSourceInput: true, legalApproval: false, hostedR10Certificate: false,
+      authRowsCreatedByAdminHTTP: true, storageObjectsCreatedAndDeletedByHTTP: true, applicationSourceUnmodifiedByFixture: false } };
+  for (const file of ['supabase/functions/uskoci-media/index.ts', 'supabase/functions/uskoci-account-closure-worker/closure.ts',
+    'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
+    'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/final-runtime-20261211/policy-probe.sql',
+    'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
+  const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
+  let phase = 'preflight';
+  const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localQualificationStep: name, status: 'PASS' }).trim()); };
+  async function request(actor, endpoint, { body, binary = false, method = 'POST', headers = {}, statuses = [200], service = false } = {}) {
+    demand(endpoint.startsWith('/') && !endpoint.startsWith('//') && !endpoint.includes('..'), 'LOCAL_HTTP_ENDPOINT_INVALID');
+    const key = service ? runtime.serviceRoleKey : runtime.anonKey;
+    const auth = service ? (key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key })
+      : actor ? { Authorization: 'Bearer ' + sessions.get(actor).accessToken } : {};
+    const init = { method, headers: { apikey: key, ...auth, ...headers }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(60000) };
+    if (body !== undefined) { init.body = binary ? body : JSON.stringify(body); if (!binary) init.headers['Content-Type'] = 'application/json'; }
+    const response = await fetch(runtime.api.origin + endpoint, init);
+    if (!statuses.includes(response.status)) {
+      // Only a finite code is saved. Error descriptions may contain input data.
+      let code; try { const r = await response.json(); code = typeof r.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(r.code) ? r.code : undefined; } catch { /* no raw payload */ }
+      throw new Error('LOCAL_HTTP_STATUS_' + response.status + (code ? '_' + code : ''));
+    }
+    return response;
+  }
+  const rpc = async (actor, name, args, options = {}) => {
+    const response = await request(actor, '/rest/v1/rpc/' + name, { body: args, statuses: [200, 204], ...options });
+    return response.status === 204 ? null : response.json();
+  };
+  const media = (actor, operation, body, options = {}) => request(actor, '/functions/v1/uskoci-media', { body, ...options, headers: { 'x-media-operation': operation, ...options.headers } });
+  const serviceRPC = (name, args) => rpc(null, name, args, { service: true });
+  async function denied(actor, endpoint, options = {}) {
+    const r = await request(actor, endpoint, { ...options, statuses: [400, 401, 403, 404, 409] });
+    demand(!r.ok, 'LOCAL_HTTP_FOREIGN_AUTHORITY_ACCEPTED'); await r.body?.cancel(); return r.status;
+  }
+  save();
+  try {
+    const preflight = execute(initialSQL()).at(-1);
+    demand(preflight && HASH.test(preflight.sourceSha256) && HASH.test(preflight.erasureSha256), 'LOCAL_SOURCE_DIGEST_UNAVAILABLE');
+    record('nativeCurrentCohortAndEmptyLocalStack', preflight);
+    phase = 'explicit_isolated_qualification_input';
+    const input = execute(qualificationInputSQL()).at(-1);
+    demand(input?.exportBinding === true && input?.erasureBinding === true, 'LOCAL_QUALIFICATION_INPUT_REJECTED');
+    record('explicitDisposablePolicyAndExactSourceInput', input);
+
+    phase = 'real_auth';
+    // A missing 18+ statement must fail before any application identity exists.
+    const noAdult = await request(null, '/auth/v1/admin/users', { service: true, statuses: [400, 422, 500],
+      body: { email: `local-unattested-${crypto.randomUUID()}@uskoci.invalid`, password: crypto.randomBytes(32).toString('base64url'), email_confirm: true, user_metadata: { full_name: 'Local denied registration' } } });
+    await noAdult.body?.cancel();
+    const rejected = execute("SELECT jsonb_build_object('users',(SELECT count(*) FROM auth.users),'accounts',(SELECT count(*) FROM public.app_accounts));").at(-1);
+    demand(rejected.users === 0 && rejected.accounts === 0, 'LOCAL_AGE_REJECTION_LEFT_IDENTITY');
+    record('realAuthRejectsMissingAdultDeclaration');
+    for (const name of ACTORS) {
+      const actor = { email: `local-${name}-${crypto.randomUUID()}@uskoci.invalid`, password: crypto.randomBytes(32).toString('base64url') };
+      const created = await (await request(null, '/auth/v1/admin/users', { service: true, statuses: [200, 201],
+        body: { email: actor.email, password: actor.password, email_confirm: true, user_metadata: { full_name: 'Local qualification ' + name, adult_self_attested_v1: true } } })).json();
+      demand(UUID.test(created.id), 'LOCAL_AUTH_CREATED_ID_INVALID'); actor.id = created.id; actors[name] = actor;
+      const signed = await (await request(null, '/auth/v1/token?grant_type=password', { body: { email: actor.email, password: actor.password } })).json();
+      demand(signed.user?.id === actor.id && typeof signed.access_token === 'string' && typeof signed.refresh_token === 'string', 'LOCAL_AUTH_PASSWORD_SIGN_IN_FAILED');
+      const claims = JSON.parse(Buffer.from(signed.access_token.split('.')[1], 'base64url'));
+      demand(claims.sub === actor.id && claims.role === 'authenticated' && UUID.test(claims.session_id), 'LOCAL_AUTH_SESSION_CONTEXT_INVALID');
+      sessions.set(name, { accessToken: signed.access_token, refreshToken: signed.refresh_token, sessionId: claims.session_id });
+      const user = await (await request(name, '/auth/v1/user', { method: 'GET' })).json(); demand(user.id === actor.id, 'LOCAL_AUTH_LIVE_USER_MISMATCH');
+      record('realConfirmedPasswordSignIn', { actor: name });
+    }
+    const beforeSignOut = await rpc('outsider', 'rpc_get_data_export_status', {});
+    demand(beforeSignOut.hasRequest === false, 'LOCAL_SESSION_GUARD_BASELINE_UNAVAILABLE');
+    const signOut = await request('outsider', '/auth/v1/logout?scope=local', { statuses: [200, 204] }); await signOut.body?.cancel();
+    const endedSession = await request('outsider', '/rest/v1/rpc/rpc_get_data_export_status', { body: {}, statuses: [401, 403] }); await endedSession.body?.cancel();
+    const signedAgain = await (await request(null, '/auth/v1/token?grant_type=password', { body: { email: actors.outsider.email, password: actors.outsider.password } })).json();
+    const againClaims = JSON.parse(Buffer.from(signedAgain.access_token.split('.')[1], 'base64url'));
+    demand(signedAgain.user?.id === actors.outsider.id && UUID.test(againClaims.session_id)
+      && againClaims.session_id !== sessions.get('outsider').sessionId, 'LOCAL_AUTH_RELOGIN_SESSION_INVALID');
+    sessions.set('outsider', { accessToken: signedAgain.access_token, refreshToken: signedAgain.refresh_token, sessionId: againClaims.session_id });
+    demand((await rpc('outsider', 'rpc_get_data_export_status', {})).hasRequest === false, 'LOCAL_AUTH_RELOGIN_NOT_ADMITTED');
+    record('realSignOutRevokesPostgrestSessionAndReloginRestoresIt');
+    phase = 'business_fixture';
+    const business = businessSQL(actors, crypto.randomUUID()), context = execute(business.source).at(-1);
+    demand(context && ['needId', 'groupId', 'privateAgreementId', 'secondAgreementId'].every(k => UUID.test(context[k])), 'LOCAL_GROUP_CONTEXT_INVALID');
+    record('nativeBoundAgreementFixture', { workerAccounts: 2, declaredSlots: 3, activationUnitsMatchSlots: true });
+
+    phase = 'media_http';
+    const voice = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/voice-m4a/v5_android_mdta_synthetic.m4a')), photo = png(), assets = [];
+    for (const kind of ['PHOTO', 'VOICE']) {
+      const name = kind === 'PHOTO' ? 'photo' : 'voice', bytes = kind === 'PHOTO' ? photo : voice, key = crypto.randomUUID();
+      const headers = { 'x-media-target': context.groupId, 'x-media-request-id': key, 'x-media-scope': kind, 'Content-Type': kind === 'PHOTO' ? 'image/png' : 'audio/mp4' };
+      // Deliberately discard the first committed HTTP response. Reconciliation
+      // uses the same command; this is not described as a physical network loss.
+      const first = await media(name, 'group-media-upload', bytes, { binary: true, headers }); await first.body?.cancel();
+      const receipt = await (await media(name, 'group-media-upload', bytes, { binary: true, headers })).json();
+      demand(receipt.state === 'READY' && receipt.kind === kind && receipt.groupId === context.groupId, 'LOCAL_GROUP_UPLOAD_REPLAY_NOT_READY');
+      const sent = await rpc(name, 'rpc_send_group_media_message_v5', { p_expected_user_id: actors[name].id, p_group_id: context.groupId, p_client_request_id: key, p_body: '', p_media_asset_id: receipt.assetId });
+      const repeated = await rpc(name, 'rpc_send_group_media_message_v5', { p_expected_user_id: actors[name].id, p_group_id: context.groupId, p_client_request_id: key, p_body: '', p_media_asset_id: receipt.assetId });
+      demand(sent.authoritative === true && sent.mediaAssetId === receipt.assetId && UUID.test(sent.messageId) && repeated.messageId === sent.messageId && repeated.idempotentReplay === true, 'LOCAL_GROUP_SEND_REPLAY_FAILED');
+      const target = { groupId: context.groupId, messageId: sent.messageId, assetId: receipt.assetId };
+      const own = Buffer.from(await (await media(name, 'group-media-read', target)).arrayBuffer());
+      const peer = Buffer.from(await (await media('requester', 'group-media-read', target)).arrayBuffer());
+      demand(own.length === receipt.media.byteSize && sha(own) === sha(peer) && (kind !== 'VOICE' || sha(own) === sha(voice)), 'LOCAL_GROUP_BINARY_ROUNDTRIP_FAILED');
+      await denied('outsider', '/functions/v1/uskoci-media', { headers: { 'x-media-operation': 'group-media-read' }, body: target });
+      const stored = execute(`SELECT jsonb_build_object('path',storage_path,'bucket',CASE kind WHEN 'PHOTO' THEN 'profile-media' ELSE 'agreement-voice' END,
+        'matchingRows',(SELECT count(*) FROM private.group_media_uploads_v5 WHERE account_id=${sql(actors[name].id)} AND client_request_id=${sql(key)}))
+        FROM private.group_media_uploads_v5 WHERE id=${sql(receipt.assetId)};`).at(-1);
+      demand(stored.matchingRows === 1 && typeof stored.path === 'string', 'LOCAL_GROUP_REPLAY_DUPLICATED_UPLOAD');
+      await denied(name, `/storage/v1/object/${stored.bucket}/${stored.path}`, { method: 'GET' });
+      await denied(name, `/storage/v1/object/sign/${stored.bucket}/${stored.path}`, { body: { expiresIn: 60 } });
+      assets.push({ ...target, kind, sha256: sha(own), byteLength: own.length }); own.fill(0); peer.fill(0);
+      record('realGroupMediaUploadAndMessageScopedRead', { kind, bytes: receipt.media.byteSize, responseDiscardReplay: true, foreignDenied: true, directStorageDenied: true });
+    }
+    await denied('requester', '/functions/v1/uskoci-media', { headers: { 'x-media-operation': 'group-media-read' },
+      body: { groupId: context.groupId, messageId: assets[1].messageId, assetId: assets[0].assetId } });
+    record('concreteGroupMessageAssetMismatchDenied');
+
+    const privateKey = crypto.randomUUID();
+    const privateReceipt = await (await media('photo', 'agreement-voice-upload', voice, { binary: true,
+      headers: { 'x-media-target': context.privateAgreementId, 'x-media-version': '1', 'x-media-request-id': privateKey, 'Content-Type': 'audio/mp4' } })).json();
+    demand(privateReceipt.state === 'READY', 'LOCAL_PRIVATE_VOICE_UPLOAD_NOT_READY');
+    const privateSent = await rpc('photo', 'rpc_send_agreement_voice_message_v1', { p_expected_user_id: actors.photo.id, p_agreement_id: context.privateAgreementId, p_expected_version: 1, p_client_message_id: privateKey, p_asset_id: privateReceipt.assetId });
+    const privateTarget = { agreementId: context.privateAgreementId, messageId: privateSent.messageId, assetId: privateReceipt.assetId };
+    const privateBytes = Buffer.from(await (await media('requester', 'agreement-voice-read', privateTarget)).arrayBuffer());
+    demand(sha(privateBytes) === sha(voice), 'LOCAL_PRIVATE_ANDROID_VOICE_ROUNDTRIP_FAILED'); privateBytes.fill(0);
+    await denied('voice', '/functions/v1/uskoci-media', { headers: { 'x-media-operation': 'agreement-voice-read' }, body: privateTarget });
+    record('realPrivateAndroidLayoutVoiceRoundtrip', { byteLength: voice.length, sha256: sha(voice), physicalPhoneRecording: false, foreignGroupPeerDenied: true });
+    voice.fill(0); photo.fill(0);
+
+    // The real membership writer grants the old concrete messages to a later
+    // participant; leaving retains that history but creates no arbitrary grant.
+    const late = execute(`BEGIN; SET LOCAL search_path=pg_catalog; ${business.helper}
+      SELECT jsonb_build_object('agreementId',pg_temp.group_media_add_member(${sql(actors.outsider.id)},1)); SET CONSTRAINTS ALL IMMEDIATE; COMMIT;`).at(-1);
+    demand(UUID.test(late?.agreementId), 'LOCAL_LATE_MEMBERSHIP_FAILED');
+    for (const a of assets) { const r = await media('outsider', 'group-media-read', { groupId: a.groupId, messageId: a.messageId, assetId: a.assetId }); demand(sha(Buffer.from(await r.arrayBuffer())) === a.sha256, 'LOCAL_LATE_MEMBER_HISTORY_FAILED'); }
+    await rpc('outsider', 'rpc_cancel_agreement', { p_agreement_id: late.agreementId, p_reason: 'Lokalna provera završetka probnog učešća.', p_expected_terms_version: 1 });
+    const historical = await media('outsider', 'group-media-read', { groupId: assets[0].groupId, messageId: assets[0].messageId, assetId: assets[0].assetId }); await historical.body?.cancel();
+    record('realLaterMembershipAndFormerMemberHistory');
+
+    phase = 'pin_and_export';
+    const conversationId = crypto.randomUUID();
+    execute(`BEGIN; SET LOCAL search_path=pg_catalog;
+      INSERT INTO public.ai_conversations(id,account_id,purpose,status,fact_schema_version) VALUES(${sql(conversationId)},${sql(actors.photo.id)},'NEED_INTAKE','OPEN','NEED_FACT_V2');
+      INSERT INTO public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value,status,source,scope,confidence,confirmed_by_user_id,confirmed_at,fact_schema_version,value_type,display_value)
+      VALUES(${sql(actors.photo.id)},${sql(conversationId)},'need.title','"Lokalni privatni pin"','CONFIRMED','EXPLICIT_USER_ANSWER','NEED_DRAFT',1,${sql(actors.photo.id)},statement_timestamp(),'NEED_FACT_V2','TEXT','Lokalni privatni pin'); COMMIT;`);
+    const review = await rpc('photo', 'rpc_get_need_location_review', { p_conversation_id: conversationId });
+    const location = { taskCountryCode: 'RS', geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } }, exactAddress: null, accessNotes: 'Local private access only',
+      resolvedLocation: { version: 1, binding: { taskCountryCode: 'RS', geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } }, exactAddress: null }, points: [{ slot: 'start', latitudeE6: 45260000, longitudeE6: 19810000, origin: { kind: 'MANUAL_PIN' } }] } };
+    const saved = await rpc('photo', 'rpc_save_need_location_review', { p_conversation_id: conversationId, p_expected_revision: review.revision, p_value: location, p_confirmed: true });
+    demand(saved.saved === true && typeof saved.review?.revision === 'string', 'LOCAL_PIN_SAVE_FAILED');
+    const pin = await serviceRPC('rpc_ai_confirmed_pin_context_service', { p_account_id: actors.photo.id, p_conversation_id: conversationId, p_location_revision: saved.review.revision });
+    demand(pin.state === 'READY', 'LOCAL_PIN_PREPARED_CONTEXT_FAILED');
+    await serviceRPC('rpc_ai_store_confirmed_pin_result_service', { p_account_id: actors.photo.id, p_conversation_id: conversationId, p_location_revision: saved.review.revision,
+      p_context_hash: pin.contextHash, p_assistant_message: 'Izričito sintetički odgovor za lokalnu proveru privatnosti.', p_title_depends: false, p_title: null, p_description_depends: false, p_description: null });
+    record('actualPinReviewAndExplicitSyntheticPreparedResult', { geminiCalled: false, geocoderCalled: false });
+    const exportKey = 'local_' + crypto.randomUUID();
+    const requested = await rpc('photo', 'rpc_request_data_export', { p_client_request_id: exportKey });
+    const requestReplay = await rpc('photo', 'rpc_request_data_export', { p_client_request_id: exportKey });
+    demand(UUID.test(requested.receiptId) && requestReplay.receiptId === requested.receiptId && requestReplay.idempotentReplay === true, 'LOCAL_EXPORT_REQUEST_REPLAY_FAILED');
+    const prepared = await (await request('photo', '/functions/v1/uskoci-data-export-worker', { body: { action: 'prepare', receiptId: requested.receiptId } })).json();
+    demand(prepared.kind === 'READY', 'LOCAL_EXPORT_WORKER_NOT_READY');
+    const status = await rpc('photo', 'rpc_get_data_export_status', {});
+    const generation = status.fulfillment?.artifactGeneration;
+    demand(UUID.test(generation), 'LOCAL_EXPORT_GENERATION_MISSING');
+    await denied('voice', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
+    const download = await request('photo', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
+    const exported = Buffer.from(await download.arrayBuffer()), document = JSON.parse(exported.toString('utf8'));
+    demand(sha(exported) === download.headers.get('x-uskoci-export-sha256') && document.datasetCounts?.ownGroupMedia === 1
+      && document.datasets.ownGroupMedia[0].kind === 'PHOTO' && document.datasetCounts.aiPinPending === 1 && document.datasetCounts.aiPinResults === 1,
+    'LOCAL_EXPORT_BINARY_OR_OWNERSHIP_FAILED');
+    demand(!JSON.stringify(document.datasets.ownGroupMedia).match(/storage_path|group-photo-v5|group-voice-v5|sanitized_sha256/)
+      && !JSON.stringify(document.datasets.aiPinResults).includes('contextHash'), 'LOCAL_EXPORT_PRIVATE_INTERNAL_FIELDS_LEAKED');
+    record('realExportStorageWorkerDownload', { sha256: sha(exported), byteLength: exported.length, foreignDenied: true, ownGroupMedia: 1, ownPinSidecars: 2 }); exported.fill(0);
+    const revoked = await rpc('photo', 'rpc_revoke_data_export_download', { p_receipt_id: requested.receiptId });
+    demand(revoked && typeof revoked === 'object', 'LOCAL_EXPORT_REVOCATION_FAILED');
+    // Download reserves are intentionally spaced by the production 1s guard.
+    await pause(1100);
+    await denied('photo', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
+    record('realExportRevocationPreventsRedelivery');
+
+    phase = 'retention';
+    const retentionSource = fs.readFileSync(path.join(__dirname, 'retention-probe.sql'), 'utf8');
+    let retentionFixture = retentionSource.replaceAll('00000000-0000-4000-8000-00000000bb05', actors.retention.id)
+      .replaceAll('00000000-0000-4000-8000-00000000fc21', crypto.randomUUID()).replaceAll('00000000-0000-4000-8000-00000000fc22', crypto.randomUUID());
+    // Reuse all already qualified native hold/stale-attempt/policy-race controls;
+    // these are actual database calls, not an HTTP claim about a retention job.
+    execute(`BEGIN; SET LOCAL search_path=pg_catalog; CREATE TEMP TABLE lifecycle_observations(name text PRIMARY KEY,document jsonb NOT NULL);
+      GRANT SELECT,INSERT,UPDATE ON lifecycle_observations TO authenticated,service_role;
+      ${retentionFixture} COMMIT;`);
+    record('nativeObservedRetentionHoldRaceAndReplay', { syntheticRetentionSeconds: 1, abandonedTimestampBackdated: false, serviceHTTPClaimed: false });
+
+    phase = 'closure_http';
+    for (const [name, agreementId] of [['photo', context.privateAgreementId], ['voice', context.secondAgreementId]]) {
+      await rpc(name, 'rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: 'Lokalna provera zatvaranja probnog naloga.', p_expected_terms_version: 1 });
+    }
+    const beforeCleanup = execute("SELECT jsonb_build_object('objects',(SELECT count(*) FROM storage.objects),'activeUsers',(SELECT count(*) FROM auth.users WHERE deleted_at IS NULL));").at(-1);
+    demand(beforeCleanup.objects === 4 && beforeCleanup.activeUsers === ACTORS.length, 'LOCAL_HTTP_FIXTURE_OBJECT_COUNT_MISMATCH');
+    record('realStorageObjectsBeforeCleanup', beforeCleanup);
+    for (const name of ['photo', 'voice', 'outsider', 'retention', 'requester']) {
+      await rpc(name, 'rpc_prepare_account_closure', { p_expected_user_id: actors[name].id, p_expected_revision: 0, p_client_request_id: crypto.randomUUID() });
+      const reviewed = await rpc(name, 'rpc_review_account_closure_execution', { p_expected_user_id: actors[name].id });
+      demand(reviewed.ready === true, 'LOCAL_CLOSURE_REVIEW_NOT_READY');
+      const command = { p_expected_user_id: actors[name].id, p_request_id: reviewed.requestId, p_expected_revision: reviewed.revision,
+        p_client_request_id: crypto.randomUUID(), p_policy_sha256: reviewed.policySha256 };
+      const started = await rpc(name, 'rpc_start_account_closure_execution', command);
+      const replayed = await rpc(name, 'rpc_start_account_closure_execution', command);
+      demand(started.state === 'EXECUTING' && UUID.test(started.generation) && replayed.generation === started.generation && replayed.idempotentReplay === true, 'LOCAL_CLOSURE_START_REPLAY_FAILED');
+      let result, iterations = 0;
+      for (; iterations < 700; iterations++) {
+        result = await (await request(null, '/functions/v1/uskoci-account-closure-worker', { service: true, body: { accountId: actors[name].id, generation: started.generation } })).json();
+        if (result.state === 'CLOSED') break;
+        demand(['STEP_VERIFIED', 'RELATIONAL_PROGRESS'].includes(result.kind), 'LOCAL_CLOSURE_NO_AUTHORITATIVE_PROGRESS_' + String(result.kind).replace(/[^A-Z_]/g, ''));
+      }
+      demand(result?.state === 'CLOSED' && result.authoritative === true && result.mediaOutcome === 'OWNED_OBJECTS_DELETED'
+        && result.authOutcome === 'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED' && result.relationalOutcome === 'ORDINARY_PERSONAL_CONTENT_ERASED', 'LOCAL_CLOSURE_NOT_COMPLETED');
+      const closedReplay = await (await request(null, '/functions/v1/uskoci-account-closure-worker', { service: true, body: { accountId: actors[name].id, generation: started.generation } })).json();
+      demand(JSON.stringify(closedReplay) === JSON.stringify(result), 'LOCAL_CLOSURE_COMPLETION_REPLAY_CHANGED');
+      await denied(name, '/auth/v1/user', { method: 'GET' });
+      await denied(null, '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: sessions.get(name).refreshToken } });
+      record('realStorageAndAuthClosure', { actor: name, iterations: iterations + 1, subjectRetained: true, liveSessionRevoked: true, refreshTokenRejected: true });
+    }
+    phase = 'final_readback';
+    const final = execute(`SELECT jsonb_build_object('storageObjects',(SELECT count(*) FROM storage.objects),
+      'activeAuthUsers',(SELECT count(*) FROM auth.users WHERE deleted_at IS NULL),'softDeletedSubjects',(SELECT count(*) FROM auth.users WHERE deleted_at IS NOT NULL),
+      'sessions',(SELECT count(*) FROM auth.sessions),'groupMediaUploads',(SELECT count(*) FROM private.group_media_uploads_v5),
+      'privateVoiceUploads',(SELECT count(*) FROM private.agreement_voice_uploads_v1),'pinPending',(SELECT count(*) FROM private.ai_confirmed_pin_pending),
+      'pinResults',(SELECT count(*) FROM private.ai_confirmed_pin_results),'aiMessages',(SELECT count(*) FROM public.ai_messages),
+      'redactionCertificateResidue',(SELECT count(*) FROM private.closure_redaction_certificate_v5),
+      'closedExecutions',(SELECT count(*) FROM private.closure_executions_v5 WHERE state='CLOSED'),
+      'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5());`).at(-1);
+    demand(['storageObjects', 'activeAuthUsers', 'sessions', 'groupMediaUploads', 'privateVoiceUploads', 'pinPending', 'pinResults', 'aiMessages', 'redactionCertificateResidue'].every(k => final[k] === 0)
+      && final.softDeletedSubjects === ACTORS.length && final.closedExecutions === ACTORS.length, 'LOCAL_FINAL_PERSONAL_CONTENT_OR_AUTH_RESIDUE');
+    demand(final.sourceSha256 === preflight.sourceSha256 && final.erasureSha256 === preflight.erasureSha256, 'LOCAL_SOURCE_CHANGED_DURING_QUALIFICATION');
+    record('finalNativeAbsenceAndPseudonymousSubjectReadback', final);
+    evidence.status = 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'; evidence.finishedAt = new Date().toISOString();
+    evidence.boundaries.applicationSourceUnmodifiedByFixture = false; // exact readiness digest test input only
+    evidence.boundaries.readinessPredicateStructuralAndEqualityChecksPreserved = true;
+    evidence.boundaries.fixtureTechnicalSealMustNotBePromoted = true;
+    save(); console.log(json({ status: evidence.status, sourceSha: evidence.sourceSha, steps: evidence.steps.length }).trim());
+  } catch (error) {
+    evidence.status = 'ISOLATED_LOCAL_QUALIFICATION_FAILED';
+    evidence.failure = { phase, code: typeof error.message === 'string' && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_TRANSPORT_OR_RESPONSE_FAILURE' };
+    evidence.finishedAt = new Date().toISOString(); save(); throw new Error(evidence.failure.code);
+  } finally {
+    sessions.clear(); for (const actor of Object.values(actors)) actor.password = '';
+    runtime.serviceRoleKey = ''; runtime.anonKey = ''; runtime.databaseUrl = '';
+  }
+}
+
+if (require.main === module) run().catch(error => { console.error(error.message && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_QUALIFICATION_FAILED'); process.exitCode = 1; });
+module.exports = { localURL, validateRuntime, readRuntime, databaseClient, initialSQL, qualificationInputSQL, businessSQL, png };

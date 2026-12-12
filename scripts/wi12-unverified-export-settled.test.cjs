@@ -16,8 +16,16 @@ const PRE = 'a1e1bcf61d729f7a63e41cd50a207fae';
 const POST = candidate.match(/Expected post md5 ([0-9a-f]{32})/)[1];
 const A = '00000000-0000-4000-8000-000000000001';
 const md5 = t => crypto.createHash('md5').update(t, 'utf8').digest('hex');
+const openDatabases = new Set();
+async function closeDb(d) {
+  if (openDatabases.delete(d)) await d.close();
+}
+test.afterEach(async () => {
+  for (const d of [...openDatabases]) await closeDb(d);
+});
 async function db(body) {
   const d = new PGlite();
+  openDatabases.add(d);
   await d.exec(`create schema private; create schema storage;
     create table private.retention_holds(account_id uuid, active boolean);
     create table public.agreements(requester_account_id uuid, worker_account_id uuid, status text);
@@ -64,8 +72,10 @@ test('candidate: only a deleted, lease-expired, not-in-cleanup unverified artifa
     ['producer lease still running', [null, past, true, null, future]],
   ]) {
     const e = await db(noPreflight);
-    await artifact(e, cols);
-    assert.deepEqual(await blockers(e), ['STORAGE_PRODUCER_UNSETTLED'], label);
+    try {
+      await artifact(e, cols);
+      assert.deepEqual(await blockers(e), ['STORAGE_PRODUCER_UNSETTLED'], label);
+    } finally { await closeDb(e); }
   }
   const v = await db(noPreflight);
   await artifact(v, [past, null, null, null, past]);

@@ -5,23 +5,6 @@ DO $rollback$ BEGIN
  IF current_user<>'postgres' OR NOT EXISTS(SELECT 1 FROM uskoci_lab.environment_marker WHERE project_ref='fvyqqudqvizjrxaflhex' AND purpose='ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION') THEN RAISE EXCEPTION 'GROUP_MEDIA_WRONG_TARGET';END IF;
  IF EXISTS(SELECT 1 FROM private.group_media_uploads_v5) OR EXISTS(SELECT 1 FROM storage.objects WHERE split_part(name,'/',2) IN('group-photo-v5','group-voice-v5')) OR EXISTS(SELECT 1 FROM private.group_messages_v5 WHERE media_asset_id IS NOT NULL) THEN RAISE EXCEPTION 'GROUP_MEDIA_ROLLBACK_HAS_DATA';END IF;
 END $rollback$;
-DO $postflight$ BEGIN
- IF EXISTS(SELECT 1 FROM jsonb_array_elements('[{"signature":"private.group_message_receipt_v5(private.group_messages_v5, boolean)","definition_md5":"534400ff363d771c4945fd6c0d1c046d","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_read_group_messages_v5(uuid, uuid, text, text)","definition_md5":"f3b7a6be1fe7eac0912b62dc14b783fc","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"},{"signature":"private.group_can_send_v5(private.group_conversations_v5, uuid)","definition_md5":"bf5f44bdbd1ff1e536402f1b65a3f7af","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_list_my_conversations_v1(uuid, integer, jsonb)","definition_md5":"4e542fca7d77959d4fb489c0f31ab151","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"},{"signature":"private.closure_redaction_relations_v5()","definition_md5":"530bcac8e68c06135216bd3d48976b72","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_redaction_scope_v5(text)","definition_md5":"b9af3f6410724faa9de97d16ec5f5e0c","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_redaction_patch_v5(text, jsonb, uuid, uuid)","definition_md5":"8b891642bb5fd2a0c8bc347fe077ad21","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_blockers_v5(uuid)","definition_md5":"f6306a54e61b06c2c4d3862605d9676c","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_erasure_media_protected_v5(uuid, text)","definition_md5":"02a3829407964f10e9c9d596dc5a64a8","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.agreement_voice_storage_guard_v1()","definition_md5":"657eb4d94e4fd1f1f8fc0248338a3547","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.data_export_dataset_catalog()","definition_md5":"e9058376dc3e181c082c073b5c764774","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.data_export_snapshot(uuid, uuid, jsonb, timestamp with time zone)","definition_md5":"96311fc503e6f02ff3cff39aa124f26b","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.support_reference_v5(uuid, jsonb)","definition_md5":"a17c1aba9f4dedfaa4c8611072421bca","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.support_capture_media_v5(uuid, integer, jsonb)","definition_md5":"4ef441d70ef89b9dd84725a7f166890f","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_support_media_service_v5(uuid, uuid, uuid, uuid)","definition_md5":"1ef566a959000bd97fc67038e2a3ebe9","owner":"postgres","acl":"{postgres=X/postgres,service_role=X/postgres}"},{"signature":"public.rpc_send_group_message_v5(uuid, uuid, uuid, text)","definition_md5":"2e5fadd3de759d555809c4c007f73f76","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"}]'::jsonb) v LEFT JOIN pg_proc p ON p.oid=to_regprocedure(v->>'signature')
-  WHERE p.oid IS NULL OR md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM v->>'definition_md5' OR p.proacl::text IS DISTINCT FROM v->>'acl' OR pg_get_userbyid(p.proowner) IS DISTINCT FROM v->>'owner') THEN RAISE EXCEPTION 'GROUP_MEDIA_POSTIMAGE_DRIFT';END IF;
- IF EXISTS(SELECT 1 FROM jsonb_array_elements('[{"signature":"private.group_media_metadata_v5(private.group_media_uploads_v5)","source_md5":"b50ed87be684e30043f3885b26b353de","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":["a"],"result_type":"jsonb","language":"sql","security_definer":false,"volatility":"s","config":["search_path=pg_catalog"]},{"signature":"private.group_media_document_v5(private.group_media_uploads_v5)","source_md5":"448d1c1a372c393634415e4eebaf24ca","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":["a"],"result_type":"jsonb","language":"sql","security_definer":false,"volatility":"s","config":["search_path=pg_catalog"]},{"signature":"private.group_message_write_v5(uuid,uuid,uuid,text,uuid)","source_md5":"fb2dd4eaa00e6deb15b7d2dda1deeff8","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":["p_user","p_group_id","p_client_request_id","p_body","p_media_asset_id"],"result_type":"jsonb","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]},{"signature":"private.group_media_message_guard_v5()","source_md5":"52bc4d5689c51234081ec0562d2911ab","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":null,"result_type":"trigger","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]},{"signature":"private.group_media_link_guard_v5()","source_md5":"37c43f0a802c2899d512cec4df8f4e2a","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":null,"result_type":"trigger","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]},{"signature":"private.group_media_storage_guard_v5()","source_md5":"62582b98a4c6e6d375a3bf744293ec24","owner":"postgres","acl":"{postgres=X/postgres}","argument_names":null,"result_type":"trigger","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]},{"signature":"public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)","source_md5":"6888ee76167e57a2faa78abf1ffe7f7c","owner":"postgres","acl":"{postgres=X/postgres,service_role=X/postgres}","argument_names":["p_account_id","p_session_id","p_group_id","p_client_request_id","p_operation","p_input"],"result_type":"jsonb","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]},{"signature":"public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid)","source_md5":"b2796d12f619abf51f9a04696ba0c9e4","owner":"postgres","acl":"{postgres=X/postgres,service_role=X/postgres}","argument_names":["p_account_id","p_session_id","p_group_id","p_message_id","p_asset_id"],"result_type":"jsonb","language":"plpgsql","security_definer":true,"volatility":"s","config":["search_path=pg_catalog"]},{"signature":"public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)","source_md5":"82056cb19968b87ed722fb2d11daa74e","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres}","argument_names":["p_expected_user_id","p_group_id","p_client_request_id","p_body","p_media_asset_id"],"result_type":"jsonb","language":"plpgsql","security_definer":true,"volatility":"v","config":["search_path=pg_catalog"]}]'::jsonb) v LEFT JOIN pg_proc p ON p.oid=to_regprocedure(v->>'signature') LEFT JOIN pg_language l ON l.oid=p.prolang
-  WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM v->>'source_md5' OR p.proacl::text IS DISTINCT FROM v->>'acl'
-  OR pg_get_userbyid(p.proowner) IS DISTINCT FROM v->>'owner' OR to_jsonb(p.proargnames) IS DISTINCT FROM nullif(v->'argument_names','null'::jsonb)
-  OR pg_get_function_result(p.oid) IS DISTINCT FROM v->>'result_type' OR l.lanname IS DISTINCT FROM v->>'language'
-  OR p.prosecdef IS DISTINCT FROM (v->>'security_definer')::boolean OR p.provolatile::text IS DISTINCT FROM v->>'volatility'
-  OR to_jsonb(p.proconfig) IS DISTINCT FROM v->'config') THEN RAISE EXCEPTION 'GROUP_MEDIA_NEW_SOURCE_DRIFT';END IF;
- IF to_regclass('private.group_media_uploads_v5') IS NULL OR NOT(SELECT relrowsecurity FROM pg_class WHERE oid='private.group_media_uploads_v5'::regclass)
-  OR has_table_privilege('authenticated','private.group_media_uploads_v5','SELECT') OR has_table_privilege('service_role','private.group_media_uploads_v5','SELECT')
-  OR NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='private.group_messages_v5'::regclass AND attname='media_asset_id' AND atttypid='uuid'::regtype AND NOT attisdropped)
-  OR (SELECT count(*) FROM pg_trigger WHERE tgname IN('group_media_message_guard_v5','group_media_link_guard_v5','group_media_storage_guard_v5') AND NOT tgisinternal AND tgenabled='O')<>3
-  OR NOT EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='storage.objects'::regclass AND polname='group_media_no_client_v5' AND NOT polpermissive AND polcmd='*')
-  OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='MEDIA_OBJECTS' AND 'private.group_media_uploads_v5'=ANY(relations)) THEN RAISE EXCEPTION 'GROUP_MEDIA_SCHEMA_OR_ACL_DRIFT';END IF;
-END $postflight$;
-
 DROP TRIGGER group_media_message_guard_v5 ON private.group_messages_v5;
 DROP TRIGGER group_media_link_guard_v5 ON private.group_messages_v5;
 DROP TRIGGER group_media_storage_guard_v5 ON storage.objects;
@@ -74,129 +57,6 @@ AS $function$
  and exists(select 1 from public.needs n where n.id=g.need_id and n.status not in('COMPLETED','CANCELLED','EXPIRED','ARCHIVED'))
  and (g.requester_account_id=u or (exists(select 1 from private.group_memberships_v5 m where m.group_id=g.id and m.account_id=u and m.ended_sequence is null)
  and not private.safety_pair_blocked(u,g.requester_account_id)));
-$function$
-;
-CREATE OR REPLACE FUNCTION public.rpc_list_my_conversations_v1(p_expected_user_id uuid, p_limit integer DEFAULT 30, p_cursor jsonb DEFAULT NULL::jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  u uuid := private.support_auth_v5(p_expected_user_id);
-  snapshot_at timestamptz := statement_timestamp();
-  cursor_at timestamptz; cursor_kind text; cursor_id uuid;
-  selected jsonb; items jsonb; tail jsonb; next_cursor jsonb := null;
-begin
-  if private.closure_account_restricted(u) then
-    raise exception 'ACCOUNT_CLOSING' using errcode = '42501';
-  end if;
-  if p_limit is null or p_limit not between 1 and 50 then
-    raise exception 'INBOX_LIMIT_INVALID' using errcode = '22023';
-  end if;
-  if p_cursor is not null then
-    if jsonb_typeof(p_cursor) is distinct from 'object' then
-      raise exception 'INBOX_CURSOR_INVALID' using errcode = '22023';
-    end if;
-    if (select count(*) from jsonb_object_keys(p_cursor)) <> 4
-       or not (p_cursor ?& array['snapshotAt','lastAt','kind','id'])
-       or jsonb_typeof(p_cursor->'snapshotAt') is distinct from 'string'
-       or jsonb_typeof(p_cursor->'lastAt') is distinct from 'string'
-       or jsonb_typeof(p_cursor->'kind') is distinct from 'string'
-       or jsonb_typeof(p_cursor->'id') is distinct from 'string'
-       or p_cursor->>'kind' not in ('AGREEMENT','GROUP')
-       or (p_cursor->>'id') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-       or length(p_cursor->>'snapshotAt') > 40 or length(p_cursor->>'lastAt') > 40
-       or (p_cursor->>'snapshotAt') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$'
-       or (p_cursor->>'lastAt') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$' then
-      raise exception 'INBOX_CURSOR_INVALID' using errcode = '22023';
-    end if;
-    begin
-      snapshot_at := (p_cursor->>'snapshotAt')::timestamptz;
-      cursor_at := (p_cursor->>'lastAt')::timestamptz;
-      cursor_kind := p_cursor->>'kind'; cursor_id := (p_cursor->>'id')::uuid;
-    exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then
-      raise exception 'INBOX_CURSOR_INVALID' using errcode = '22023';
-    end;
-    if not isfinite(snapshot_at) or not isfinite(cursor_at)
-       or snapshot_at > statement_timestamp() or cursor_at > snapshot_at then
-      raise exception 'INBOX_CURSOR_INVALID' using errcode = '22023';
-    end if;
-  end if;
-
-  -- Positive party test is the same read boundary as agreement_voice_context_v1(false).
-  -- Do not filter by writable state: closed Agreements retain their admitted history.
-  with own_agreements as materialized (
-    select a.* from public.agreements a
-    where a.requester_account_id = u or a.worker_account_id = u
-  ), private_rows as (
-    select 'AGREEMENT'::text kind, a.id, m.created_at last_at,
-      jsonb_build_object('kind','AGREEMENT','id',a.id,'routeAgreementId',a.id,
-        'task',jsonb_build_object('id',a.need_id,'title',left(coalesce(nullif(btrim(n.title),''),'Zadatak'),1000)),
-        'counterpart',case when p.id is null or private.closure_account_restricted(p.account_id) then null
-          else jsonb_build_object('profileId',p.id,'displayName',left(coalesce(nullif(btrim(p.display_name),''),'Učesnik'),200)) end,
-        'lastMessage',jsonb_build_object('id',m.id,'createdAt',m.created_at,'mine',m.sender_account_id = u,
-          'kind',case when m.voice_asset_id is not null then 'VOICE'
-            when cardinality(m.photo_asset_ids) > 0 then 'PHOTO' else 'TEXT' end,
-          'preview',case when m.voice_asset_id is not null then null else nullif(left(btrim(m.body),240),'') end),
-        -- Legacy Agreement read_at is not maintained by the measured-message ACK.
-        'unreadMessageCount',null) document
-    from own_agreements a join public.needs n on n.id = a.need_id
-    left join public.app_profiles p on p.id = case when a.requester_account_id = u then a.worker_profile_id else a.requester_profile_id end
-    join lateral (
-      select x.* from public.agreement_messages x
-      where x.agreement_id = a.id and x.created_at <= snapshot_at
-      order by x.created_at desc,x.id desc limit 1
-    ) m on true
-  ), own_groups as materialized (
-    select g.*, route.id route_agreement_id
-    from private.group_conversations_v5 g
-    join lateral (
-      select a.id from own_agreements a where a.need_id = g.need_id order by a.id limit 1
-    ) route on true
-    where private.group_member_v5(g,u)
-  ), group_rows as (
-    select 'GROUP'::text kind,g.id,m.created_at last_at,
-      jsonb_build_object('kind','GROUP','id',g.id,'routeAgreementId',g.route_agreement_id,
-        'task',jsonb_build_object('id',g.need_id,'title',left(coalesce(nullif(btrim(n.title),''),'Zadatak'),1000)),
-        'counterpart',null,
-        'lastMessage',jsonb_build_object('id',m.id,'createdAt',m.created_at,'mine',m.sender_account_id = u,
-          'kind','TEXT','preview',nullif(left(btrim(m.body),240),'')),
-        'unreadMessageCount',(select count(*) from private.group_messages_v5 gm
-          join private.group_message_visibility_v5 visible on visible.message_id = gm.id and visible.account_id = u
-          where gm.group_id = g.id and gm.created_at <= snapshot_at and visible.read_at is null)) document
-    from own_groups g join public.needs n on n.id = g.need_id
-    join lateral (
-      -- Membership does not imply access to messages sent before admission or after removal.
-      select x.id,x.created_at,x.sender_account_id,x.body from private.group_messages_v5 x
-      join private.group_message_visibility_v5 visible on visible.message_id = x.id and visible.account_id = u
-      where x.group_id = g.id and x.created_at <= snapshot_at
-      order by x.created_at desc,x.id desc limit 1
-    ) m on true
-  ), conversations as (
-    select * from private_rows union all select * from group_rows
-  ), page as (
-    select c.* from conversations c
-    where cursor_id is null or (c.last_at,c.kind collate "C",c.id) < (cursor_at,cursor_kind collate "C",cursor_id)
-    order by c.last_at desc,c.kind collate "C" desc,c.id desc limit p_limit + 1
-  )
-  select coalesce(jsonb_agg(document order by page.last_at desc,kind collate "C" desc,id desc),'[]'::jsonb)
-    into selected from page;
-
-  select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into items
-    from jsonb_array_elements(selected) with ordinality r(value,ord) where ord <= p_limit;
-  if jsonb_array_length(selected) > p_limit then
-    tail := items->(p_limit - 1);
-    next_cursor := jsonb_build_object('snapshotAt',snapshot_at,'lastAt',tail->'lastMessage'->'createdAt',
-      'kind',tail->'kind','id',tail->'id');
-  end if;
-  perform private.support_auth_v5(u);
-  if private.closure_account_restricted(u) then
-    raise exception 'ACCOUNT_CLOSING' using errcode = '42501';
-  end if;
-  return jsonb_build_object('schema','MY_CONVERSATIONS_PAGE_V1','accountId',u,'authoritative',true,
-    'asOf',statement_timestamp(),'snapshotAt',snapshot_at,'items',items,'nextCursor',next_cursor);
-end
 $function$
 ;
 CREATE OR REPLACE FUNCTION private.closure_redaction_relations_v5()
@@ -888,9 +748,7 @@ DROP FUNCTION private.group_media_document_v5(private.group_media_uploads_v5);
 DROP FUNCTION private.group_media_metadata_v5(private.group_media_uploads_v5);
 ALTER TABLE private.group_messages_v5 DROP CONSTRAINT group_messages_v5_content_check;
 ALTER TABLE private.group_messages_v5 DROP COLUMN media_asset_id;
-ALTER TABLE private.group_messages_v5 ADD CONSTRAINT group_messages_v5_body_check CHECK(char_length(body)>=1 and char_length(body)<=2000 and body=btrim(body));
+ALTER TABLE private.group_messages_v5 ADD CONSTRAINT group_messages_v5_body_check CHECK(char_length(body) between 1 and 2000 and body=btrim(body));
 DROP TABLE private.group_media_uploads_v5;
 UPDATE private.closure_dataset_catalog_v5 SET relations=array_remove(relations,'private.group_media_uploads_v5') WHERE data_class='MEDIA_OBJECTS';
-DO $pins$ BEGIN IF EXISTS(SELECT 1 FROM jsonb_array_elements('[{"signature":"private.group_message_receipt_v5(private.group_messages_v5, boolean)","definition_md5":"0f7bcd581ab0739612511c18b1bb7c9c","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_read_group_messages_v5(uuid, uuid, text, text)","definition_md5":"944e9683f66c3b0bfc29d3f7106de695","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"},{"signature":"private.group_can_send_v5(private.group_conversations_v5, uuid)","definition_md5":"3ba1a952ff1d5f3689ab04025f07d765","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_list_my_conversations_v1(uuid, integer, jsonb)","definition_md5":"76e3223c0351bdda02f4db266291ddc0","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"},{"signature":"private.closure_redaction_relations_v5()","definition_md5":"edbb65e7c8bd3636e9f2aa86669e7dd1","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_redaction_scope_v5(text)","definition_md5":"b91723291eabf859253b8c7b2a4b679b","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_redaction_patch_v5(text, jsonb, uuid, uuid)","definition_md5":"d8cd6a8a43af4f255883711044e5ffdb","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_blockers_v5(uuid)","definition_md5":"45721884afe82c86c8300048a3612e60","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.closure_erasure_media_protected_v5(uuid, text)","definition_md5":"f8242ab2841ab43e02b714df627cfc42","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.agreement_voice_storage_guard_v1()","definition_md5":"3497f68ce6ec5d678a84bbac1c282fc5","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.data_export_dataset_catalog()","definition_md5":"b00d9a38e432b0b4d297e954777d1128","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.data_export_snapshot(uuid, uuid, jsonb, timestamp with time zone)","definition_md5":"5d414d95b059a573dd6bc5df9cc97b98","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.support_reference_v5(uuid, jsonb)","definition_md5":"ea9b2aba6d443e2e7f341b388d36de9d","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"private.support_capture_media_v5(uuid, integer, jsonb)","definition_md5":"2e6d3de321cd2bd38399589420aa7892","owner":"postgres","acl":"{postgres=X/postgres}"},{"signature":"public.rpc_support_media_service_v5(uuid, uuid, uuid, uuid)","definition_md5":"f16dbd518d9c71c8ec382fbb462084e1","owner":"postgres","acl":"{postgres=X/postgres,service_role=X/postgres}"},{"signature":"public.rpc_send_group_message_v5(uuid, uuid, uuid, text)","definition_md5":"06713a81adad22877f46de7de071ecc3","owner":"postgres","acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"}]'::jsonb) v LEFT JOIN pg_proc p ON p.oid=to_regprocedure(v->>'signature') WHERE p.oid IS NULL OR md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM v->>'definition_md5' OR p.proacl::text IS DISTINCT FROM v->>'acl' OR pg_get_userbyid(p.proowner) IS DISTINCT FROM v->>'owner') THEN RAISE EXCEPTION 'GROUP_MEDIA_PREIMAGE_DRIFT';END IF;END $pins$;
-DO $restored$ BEGIN IF to_regclass('private.group_media_uploads_v5') IS NOT NULL OR EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='private.group_messages_v5'::regclass AND attname='media_asset_id' AND NOT attisdropped) THEN RAISE EXCEPTION 'GROUP_MEDIA_ROLLBACK_SCHEMA_REMAINS';END IF;END $restored$;
 COMMIT;

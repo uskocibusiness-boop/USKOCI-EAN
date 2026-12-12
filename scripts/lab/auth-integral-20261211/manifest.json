@@ -23,8 +23,8 @@
       "sha256": "ff92d8789fad2f2f7cd07cca42de4e3d2692d3f2175c5f88deadf00ad09034df"
     },
     "native-rollback-probe.sql": {
-      "bytes": 28656,
-      "sha256": "919d6b6f47b4f454730d3c30ae3acedf7d673f11353dee47e991d77d3fea2343"
+      "bytes": 29064,
+      "sha256": "4d71cdfb53e97d1aa4e5d0a2aa725f7eb8da528ba913c83dbe300feb75d52be0"
     }
   }
 }

@@ -168,6 +168,12 @@ def default_acl_statements(rows: list[dict[str, Any]]) -> list[str]:
     return result
 
 
+def admit_inventory_shape(shape: tuple[int, int, int, int]) -> None:
+    # Current 2026-12-11 delta is recorded in fresh-install-20261211/source/inventory-review.json.
+    require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1), (777, 178, 169, 0)),
+            "Unreviewed bootstrap inventory shape")
+
+
 def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
     raw = capture_path.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == expected_sha256, "Capture SHA256 mismatch")
@@ -191,8 +197,11 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
     require(len({(r['schema'], r['name']) for r in relations}) == len(relations), "Duplicate application relation identity")
     tables = [r for r in relations if r["kind"] == "r"]
     views = [r for r in relations if r["kind"] == "v"]
-    require((len(functions), len(relations), len(tables), len(views)) in
-            ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1)), "Unreviewed bootstrap inventory shape")
+    # The 2026-12-11 current LAB capture adds AI pin/group media/CITY objects and
+    # removes the retired taxonomy pending/availability contracts. Its exact
+    # object delta is recorded in fresh-install-20261211/source/inventory-review.json.
+    # This admission does not relax any owner, ACL, extension or platform check.
+    admit_inventory_shape((len(functions), len(relations), len(tables), len(views)))
     view_definitions = data.get("view_definitions", [])
     require(len(view_definitions) == len(views), "Missing captured view definition")
     if views:

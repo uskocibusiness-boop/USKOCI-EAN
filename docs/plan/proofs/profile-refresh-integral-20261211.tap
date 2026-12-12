@@ -1,0 +1,132 @@
+TAP version 13
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: own public profile sheet belongs to the account visit that opened it
+ok 1 - own public profile sheet belongs to the account visit that opened it
+  ---
+  duration_ms: 803.116679
+  type: 'test'
+  ...
+# Subtest: task poster sheet follows the displayed task and account, not a late profile read
+ok 2 - task poster sheet follows the displayed task and account, not a late profile read
+  ---
+  duration_ms: 300.338235
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: profile identity retains the verified snapshot on failed refresh and exposes a working retry
+ok 3 - profile identity retains the verified snapshot on failed refresh and exposes a working retry
+  ---
+  duration_ms: 692.357647
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: own public profile re-read retains data only within its visit; absence clears it and closing aborts the read
+ok 4 - own public profile re-read retains data only within its visit; absence clears it and closing aborts the read
+  ---
+  duration_ms: 194.405901
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a fallback worker identity retries the failed requester read instead of trapping its refresh error
+ok 5 - a fallback worker identity retries the failed requester read instead of trapping its refresh error
+  ---
+  duration_ms: 182.36773
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: background retires the public profile and its pending read; foreground starts from a fresh explicit visit
+ok 6 - background retires the public profile and its pending read; foreground starts from a fresh explicit visit
+  ---
+  duration_ms: 166.613961
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: account-wide count and shared rating remain visible after a failed refresh, then recover independently
+ok 7 - account-wide count and shared rating remain visible after a failed refresh, then recover independently
+  ---
+  duration_ms: 45.51393
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: retained figures expose distinct navigation and retry controls without nested presses or false zeroes
+ok 8 - retained figures expose distinct navigation and retry controls without nested presses or false zeroes
+  ---
+  duration_ms: 19.350123
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: public profile presents an accessible skeleton then retained public facts with a retry, without reintroducing loading
+ok 9 - public profile presents an accessible skeleton then retained public facts with a retry, without reintroducing loading
+  ---
+  duration_ms: 86.199048
+  type: 'test'
+  ...
+# Subtest: profile presentation keeps identity and work detail while rendering their independent refresh actions
+ok 10 - profile presentation keeps identity and work detail while rendering their independent refresh actions
+  ---
+  duration_ms: 34.229239
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: an unsaved name cannot be lost through the photo entry
+ok 11 - an unsaved name cannot be lost through the photo entry
+  ---
+  duration_ms: 447.456288
+  type: 'test'
+  ...
+# Subtest: WI-55 candidate preimage is the checked-in current-schema public reader
+ok 12 - WI-55 candidate preimage is the checked-in current-schema public reader
+  ---
+  duration_ms: 1.44631
+  type: 'test'
+  ...
+# Subtest: WI-55 forward refuses changed reader body or ACL before replacing it
+ok 13 - WI-55 forward refuses changed reader body or ACL before replacing it
+  ---
+  duration_ms: 4343.840759
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: WI-55 account completed count is the same in both roles; rollback restores the exact prior reader
+ok 14 - WI-55 account completed count is the same in both roles; rollback restores the exact prior reader
+  ---
+  duration_ms: 1787.526546
+  type: 'test'
+  ...
+# Subtest: the preimage is the exact DEV body; the package drops only the city and keeps the ACL
+ok 15 - the preimage is the exact DEV body; the package drops only the city and keeps the ACL
+  ---
+  duration_ms: 4280.677752
+  type: 'test'
+  ...
+# Subtest: drift is refused without change; rollback is exact and only from the post-image
+ok 16 - drift is refused without change; rollback is exact and only from the post-image
+  ---
+  duration_ms: 1794.452281
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: public profile: name, description, rating and completed count; no city or task history
+ok 17 - public profile: name, description, rating and completed count; no city or task history
+  ---
+  duration_ms: 371.803357
+  type: 'test'
+  ...
+# Subtest: an unrated profile still says "Nova ocena", never a false zero average
+ok 18 - an unrated profile still says "Nova ocena", never a false zero average
+  ---
+  duration_ms: 84.142202
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16359.120288

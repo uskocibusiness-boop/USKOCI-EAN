@@ -1,0 +1,1458 @@
+TAP version 13
+# Subtest: captured closure incorrectly queues protected group voice; repaired start leaves both media bucket holds intact
+ok 1 - captured closure incorrectly queues protected group voice; repaired start leaves both media bucket holds intact
+  ---
+  duration_ms: 6691.5476
+  type: 'test'
+  ...
+# Subtest: resolved scoped group voice evidence is scheduled once before relational work resumes
+ok 2 - resolved scoped group voice evidence is scheduled once before relational work resumes
+  ---
+  duration_ms: 1595.665762
+  type: 'test'
+  ...
+# Subtest: dispatch refuses protected group voice before recording any destructive admission
+ok 3 - dispatch refuses protected group voice before recording any destructive admission
+  ---
+  duration_ms: 2046.300513
+  type: 'test'
+  ...
+# Subtest: unavailable policy offers the existing private support action while closure stays disabled
+ok 4 - unavailable policy offers the existing private support action while closure stays disabled
+  ---
+  duration_ms: 4.483357
+  type: 'test'
+  ...
+# Subtest: busy state disables support; preparation does not show a redundant link
+ok 5 - busy state disables support; preparation does not show a redundant link
+  ---
+  duration_ms: 1.176248
+  type: 'test'
+  ...
+# Subtest: existing exception support is not duplicated
+ok 6 - existing exception support is not duplicated
+  ---
+  duration_ms: 0.863606
+  type: 'test'
+  ...
+# Subtest: native export waits for async write and deletes only its own stale file
+ok 7 - native export waits for async write and deletes only its own stale file
+  ---
+  duration_ms: 114.301995
+  type: 'test'
+  ...
+# Subtest: pull refresh keeps the loaded conversation chain until all pages are confirmed
+ok 8 - pull refresh keeps the loaded conversation chain until all pages are confirmed
+  ---
+  duration_ms: 176.753025
+  type: 'test'
+  ...
+# Subtest: a failed pull retains private previews but cannot open them until a complete readback
+ok 9 - a failed pull retains private previews but cannot open them until a complete readback
+  ---
+  duration_ms: 74.062092
+  type: 'test'
+  ...
+# Subtest: account retirement rejects a late pull result and clears the old previews
+ok 10 - account retirement rejects a late pull result and clears the old previews
+  ---
+  duration_ms: 38.090947
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: renewing the same account session keeps loaded Poruke and only reconnects arrival listeners
+ok 11 - renewing the same account session keeps loaded Poruke and only reconnects arrival listeners
+  ---
+  duration_ms: 146.484936
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group roster ignores repeated active notifications but rereads after a real background return
+ok 12 - group roster ignores repeated active notifications but rereads after a real background return
+  ---
+  duration_ms: 194.389067
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: repeated active event retains the current conversation and typed draft without extra reads
+ok 13 - group: repeated active event retains the current conversation and typed draft without extra reads
+  ---
+  duration_ms: 576.190167
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: token renewal replaces the Realtime listener without reloading the conversation or draft
+ok 14 - group: token renewal replaces the Realtime listener without reloading the conversation or draft
+  ---
+  duration_ms: 250.185797
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: an unsent draft survives a cold screen remount without sending or creating a command
+ok 15 - group: an unsent draft survives a cold screen remount without sending or creating a command
+  ---
+  duration_ms: 240.578986
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: invalid text never captures a journal; the editable draft and valid Serbian/emoji text are preserved
+ok 16 - group: invalid text never captures a journal; the editable draft and valid Serbian/emoji text are preserved
+  ---
+  duration_ms: 227.229885
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: repeated active during journal persistence does not cancel the admitted send
+ok 17 - group: repeated active during journal persistence does not cancel the admitted send
+  ---
+  duration_ms: 197.888852
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: repeated active while send response is pending preserves one command and its original text
+ok 18 - group: repeated active while send response is pending preserves one command and its original text
+  ---
+  duration_ms: 244.46034
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: real background retires late responses and reconciles the same journal on return without resending
+ok 19 - group: real background retires late responses and reconciles the same journal on return without resending
+  ---
+  duration_ms: 250.712815
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: real background and in-app Back preserve only the same unsent draft
+ok 20 - group: real background and in-app Back preserve only the same unsent draft
+  ---
+  duration_ms: 115.537002
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: warm return retains the exact pending text after an unknown send without automatic resubmission
+ok 21 - group: warm return retains the exact pending text after an unknown send without automatic resubmission
+  ---
+  duration_ms: 231.250923
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: pending text restores only for the authenticated account and matching command, including a fresh account incarnation
+ok 22 - group: pending text restores only for the authenticated account and matching command, including a fresh account incarnation
+  ---
+  duration_ms: 578.729441
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: leaving during journal persistence retains text and admits no delayed old-owner write
+ok 23 - group: leaving during journal persistence retains text and admits no delayed old-owner write
+  ---
+  duration_ms: 114.872648
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: returning before a journal write becomes visible waits for its identity instead of admitting a fresh command
+ok 24 - group: returning before a journal write becomes visible waits for its identity instead of admitting a fresh command
+  ---
+  duration_ms: 83.003129
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: delayed confirmed cleanup cannot erase a replacement owner's next command
+ok 25 - group: delayed confirmed cleanup cannot erase a replacement owner's next command
+  ---
+  duration_ms: 116.11408
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: failed delayed storage releases recovery without a send or lost draft
+ok 26 - group: failed delayed storage releases recovery without a send or lost draft
+  ---
+  duration_ms: 107.473166
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: a delayed journal of account A never blocks or supplies text to account B
+ok 27 - group: a delayed journal of account A never blocks or supplies text to account B
+  ---
+  duration_ms: 80.558535
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: explicit saved-message retry keeps a newer draft and cannot change the original payload
+ok 28 - group: explicit saved-message retry keeps a newer draft and cannot change the original payload
+  ---
+  duration_ms: 153.014793
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: confirming the old command preserves a different newer draft without reusing its identity
+ok 29 - group: confirming the old command preserves a different newer draft without reusing its identity
+  ---
+  duration_ms: 107.994137
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: a newer draft survives a confirmed old journal cleanup failure and gets a new identity only after retirement
+ok 30 - group: a newer draft survives a confirmed old journal cleanup failure and gets a new identity only after retirement
+  ---
+  duration_ms: 152.317993
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: confirmed recovery isolates accounts while allowing the same account to restore its durable newer draft
+ok 31 - group: confirmed recovery isolates accounts while allowing the same account to restore its durable newer draft
+  ---
+  duration_ms: 222.383479
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: account or group changes never restore a foreign draft or admit a captured action
+ok 32 - group: account or group changes never restore a foreign draft or admit a captured action
+  ---
+  duration_ms: 146.946804
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: opening in background performs no reads before one actual foreground transition
+ok 33 - group: opening in background performs no reads before one actual foreground transition
+  ---
+  duration_ms: 101.259333
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: cold restart preserves both original pending payload and the newer SENDING edit
+ok 34 - group durable draft: cold restart preserves both original pending payload and the newer SENDING edit
+  ---
+  duration_ms: 207.409298
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: input waits for durable capture, then an identically retyped newer revision survives the old ACK
+ok 35 - group durable draft: input waits for durable capture, then an identically retyped newer revision survives the old ACK
+  ---
+  duration_ms: 300.058192
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: a new identical draft revision survives readback of an older unknown send
+ok 36 - group: a new identical draft revision survives readback of an older unknown send
+  ---
+  duration_ms: 90.73987
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: crash after capture but before command journal reconstructs only the original identity
+ok 37 - group durable draft: crash after capture but before command journal reconstructs only the original identity
+  ---
+  duration_ms: 202.287497
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: ACK disk failure retains the journal across cold restart and never converts confirmed text into a new send
+ok 38 - group durable draft: ACK disk failure retains the journal across cold restart and never converts confirmed text into a new send
+  ---
+  duration_ms: 181.989628
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: delayed ACK write keeps its command and cannot erase a newer edit made during reconciliation
+ok 39 - group durable draft: delayed ACK write keeps its command and cannot erase a newer edit made during reconciliation
+  ---
+  duration_ms: 111.623642
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: confirmed marker forbids retry when a leftover journal has no current server readback
+ok 40 - group durable draft: confirmed marker forbids retry when a leftover journal has no current server readback
+  ---
+  duration_ms: 197.030635
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: local save retry preserves editable text and makes cold recovery possible without any send
+ok 41 - group durable draft: local save retry preserves editable text and makes cold recovery possible without any send
+  ---
+  duration_ms: 198.386631
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: account switch fences late writes and callbacks without letting another account see the text
+ok 42 - group durable draft: account switch fences late writes and callbacks without letting another account see the text
+  ---
+  duration_ms: 100.52055
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: explicit logout waits for admitted writes, erases only its draft namespace and cannot be rewritten by old callbacks
+ok 43 - group durable draft: explicit logout waits for admitted writes, erases only its draft namespace and cannot be rewritten by old callbacks
+  ---
+  duration_ms: 165.93741
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: a late old logout cannot erase or retire a newer login of the same account
+ok 44 - group durable draft: a late old logout cannot erase or retire a newer login of the same account
+  ---
+  duration_ms: 179.435538
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: rejected Auth logout cancels the reserved erasure and releases ordinary save operations
+ok 45 - group durable draft: rejected Auth logout cancels the reserved erasure and releases ordinary save operations
+  ---
+  duration_ms: 162.098767
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: corrupt or foreign records and confirmed-command mismatches fail closed without deleting their evidence
+ok 46 - group durable draft: corrupt or foreign records and confirmed-command mismatches fail closed without deleting their evidence
+  ---
+  duration_ms: 1151.273397
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: offline context never exposes stored text, and unknown readback never automatically resends it
+ok 47 - group durable draft: offline context never exposes stored text, and unknown readback never automatically resends it
+  ---
+  duration_ms: 222.506628
+  type: 'test'
+  ...
+# Subtest: group durable draft: late disk read preserves a newer local edit and a stale instance cannot overwrite a later durable revision
+ok 48 - group durable draft: late disk read preserves a newer local edit and a stale instance cannot overwrite a later durable revision
+  ---
+  duration_ms: 129.666383
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: authoritative CLOSED retires mounted writers before disk erasure and preserves another account
+ok 49 - group durable draft: authoritative CLOSED retires mounted writers before disk erasure and preserves another account
+  ---
+  duration_ms: 218.22697
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: stale CLOSED after A to B to A cannot retire the new incarnation before React effects catch up
+ok 50 - group durable draft: stale CLOSED after A to B to A cannot retire the new incarnation before React effects catch up
+  ---
+  duration_ms: 211.084509
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group durable draft: only current authoritative CLOSED erases text, and an erasure failure gives the available logout action
+ok 51 - group durable draft: only current authoritative CLOSED erases text, and an erasure failure gives the available logout action
+  ---
+  duration_ms: 1165.998034
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: actual composer separates local typing, stored-message retry and receipt recovery
+ok 52 - group: actual composer separates local typing, stored-message retry and receipt recovery
+  ---
+  duration_ms: 131.890178
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: closed-account draft cleanup error offers the stated formal sign-out action
+ok 53 - group: closed-account draft cleanup error offers the stated formal sign-out action
+  ---
+  duration_ms: 85.85238
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group: repeated visibility acknowledges a message once and failed ACK remains retryable
+ok 54 - group: repeated visibility acknowledges a message once and failed ACK remains retryable
+  ---
+  duration_ms: 84.294664
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group WI-38: an Agreement reread hint pulls the group tail; recovery read is 60 s and both stop on blur
+ok 55 - group WI-38: an Agreement reread hint pulls the group tail; recovery read is 60 s and both stop on blur
+  ---
+  duration_ms: 92.691009
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group WI-38: a hint during the recovery tail read is not delayed until the next poll
+ok 56 - group WI-38: a hint during the recovery tail read is not delayed until the next poll
+  ---
+  duration_ms: 78.642733
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: group WI-38: a message hint during read acknowledgement is read after ACK, not at the next 60 s recovery
+ok 57 - group WI-38: a message hint during read acknowledgement is read after ACK, not at the next 60 s recovery
+  ---
+  duration_ms: 88.961352
+  type: 'test'
+  ...
+# Subtest: group WI-38: a message hint during manual refresh reads the new tail after refresh
+ok 58 - group WI-38: a message hint during manual refresh reads the new tail after refresh
+  ---
+  duration_ms: 99.39617
+  type: 'test'
+  ...
+# Subtest: closure accepts exact group and private M4A namespaces while rejecting foreign or malformed paths
+ok 59 - closure accepts exact group and private M4A namespaces while rejecting foreign or malformed paths
+  ---
+  duration_ms: 3.262617
+  type: 'test'
+  ...
+# Subtest: group voice closure performs one admitted exact-path delete and separate positive absence readback
+ok 60 - group voice closure performs one admitted exact-path delete and separate positive absence readback
+  ---
+  duration_ms: 5.275
+  type: 'test'
+  ...
+# Subtest: unknown group voice deletion reconciles without reissuing DELETE or fabricating completion
+ok 61 - unknown group voice deletion reconciles without reissuing DELETE or fabricating completion
+  ---
+  duration_ms: 0.766956
+  type: 'test'
+  ...
+# Subtest: a group voice scoped-evidence refusal prevents every Storage request
+ok 62 - a group voice scoped-evidence refusal prevents every Storage request
+  ---
+  duration_ms: 0.605566
+  type: 'test'
+  ...
+# Subtest: group media capture precedes upload, exact same key retries unknown send and never consumes text
+ok 63 - group media capture precedes upload, exact same key retries unknown send and never consumes text
+  ---
+  duration_ms: 5.151069
+  type: 'test'
+  ...
+# Subtest: group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+ok 64 - group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+  ---
+  duration_ms: 0.52155
+  type: 'test'
+  ...
+# Subtest: group cold recovery reads pending identity and cancellation tombstone clears only that identity
+ok 65 - group cold recovery reads pending identity and cancellation tombstone clears only that identity
+  ---
+  duration_ms: 0.483008
+  type: 'test'
+  ...
+# Subtest: group voice released during permission asks records and sends nothing
+ok 66 - group voice released during permission asks records and sends nothing
+  ---
+  duration_ms: 0.526799
+  type: 'test'
+  ...
+# Subtest: group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+ok 67 - group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+  ---
+  duration_ms: 0.853016
+  type: 'test'
+  ...
+# Subtest: group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+ok 68 - group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+  ---
+  duration_ms: 0.517001
+  type: 'test'
+  ...
+# Subtest: group cancellation during delayed native stop never uploads or sends the retired capture
+ok 69 - group cancellation during delayed native stop never uploads or sends the retired capture
+  ---
+  duration_ms: 0.277706
+  type: 'test'
+  ...
+# Subtest: group native stop failure retries teardown while preserving the audio exclusion until success
+ok 70 - group native stop failure retries teardown while preserving the audio exclusion until success
+  ---
+  duration_ms: 0.447813
+  type: 'test'
+  ...
+# Subtest: five-minute voice limit stops recording and requires explicit review, even in hold-to-send mode
+ok 71 - five-minute voice limit stops recording and requires explicit review, even in hold-to-send mode
+  ---
+  duration_ms: 7.427673
+  type: 'test'
+  ...
+# Subtest: cancelled but unsettled transfer retains its durable identity until the server returns terminal cancellation
+ok 72 - cancelled but unsettled transfer retains its durable identity until the server returns terminal cancellation
+  ---
+  duration_ms: 0.948293
+  type: 'test'
+  ...
+# Subtest: audio focus lost during delayed native stop upgrades the same capture to review
+ok 73 - audio focus lost during delayed native stop upgrades the same capture to review
+  ---
+  duration_ms: 0.8873
+  type: 'test'
+  ...
+# Subtest: group PHOTO: exact upload admission, immutable write/readback, repeat does not POST again
+ok 74 - group PHOTO: exact upload admission, immutable write/readback, repeat does not POST again
+  ---
+  duration_ms: 11.83
+  type: 'test'
+  ...
+# Subtest: group VOICE: exact upload admission, immutable write/readback, repeat does not POST again
+ok 75 - group VOICE: exact upload admission, immutable write/readback, repeat does not POST again
+  ---
+  duration_ms: 1.93032
+  type: 'test'
+  ...
+# Subtest: group upload READ recovers only a positive same-path readback and never redispatches an unknown write
+ok 76 - group upload READ recovers only a positive same-path readback and never redispatches an unknown write
+  ---
+  duration_ms: 2.856303
+  type: 'test'
+  ...
+# Subtest: group binary read rechecks exact membership after Storage await and clears revoked bytes
+ok 77 - group binary read rechecks exact membership after Storage await and clears revoked bytes
+  ---
+  duration_ms: 0.747109
+  type: 'test'
+  ...
+# Subtest: group binary transport refuses injected owner/context and malformed receipts
+ok 78 - group binary transport refuses injected owner/context and malformed receipts
+  ---
+  duration_ms: 0.664396
+  type: 'test'
+  ...
+# Subtest: group malformed M4A persists finite failure phase and never dispatches Storage
+ok 79 - group malformed M4A persists finite failure phase and never dispatches Storage
+  ---
+  duration_ms: 0.677159
+  type: 'test'
+  ...
+# Subtest: lost first Storage write recovers to a finite SQL-authorized rejection, without a second POST
+ok 80 - lost first Storage write recovers to a finite SQL-authorized rejection, without a second POST
+  ---
+  duration_ms: 2.631124
+  type: 'test'
+  ...
+# Subtest: cancelled unknown dispatch keeps an explicit pending identity until SQL absence or positive bytes settle it
+ok 81 - cancelled unknown dispatch keeps an explicit pending identity until SQL absence or positive bytes settle it
+  ---
+  duration_ms: 0.938375
+  type: 'test'
+  ...
+# Subtest: group inbox accepts authoritative TEXT, PHOTO and VOICE through the existing single page contract
+ok 82 - group inbox accepts authoritative TEXT, PHOTO and VOICE through the existing single page contract
+  ---
+  duration_ms: 3.211182
+  type: 'test'
+  ...
+# Subtest: group attachments do not loosen inbox ownership, cursor, media privacy or counterpart boundaries
+ok 83 - group attachments do not loosen inbox ownership, cursor, media privacy or counterpart boundaries
+  ---
+  duration_ms: 1.212675
+  type: 'test'
+  ...
+# Subtest: O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+ok 84 - O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+  ---
+  duration_ms: 2766.527907
+  type: 'test'
+  ...
+# Subtest: group media session, ownership, immutable Storage and cancel-before-claim fences
+ok 85 - group media session, ownership, immutable Storage and cancel-before-claim fences
+  ---
+  duration_ms: 1690.227876
+  type: 'test'
+  ...
+# Subtest: O29 completed members retain their group authority; block omissions at first admission never backfill later
+ok 86 - O29 completed members retain their group authority; block omissions at first admission never backfill later
+  ---
+  duration_ms: 2087.601426
+  type: 'test'
+  ...
+# Subtest: dispatch expiry and cancellation serialize a missing first Storage object into a finite rejected attempt
+ok 87 - dispatch expiry and cancellation serialize a missing first Storage object into a finite rejected attempt
+  ---
+  duration_ms: 2166.928218
+  type: 'test'
+  ...
+# Subtest: new cancel-before-claim tombstones share admission budgets while existing attempts remain cancellable
+ok 88 - new cancel-before-claim tombstones share admission budgets while existing attempts remain cancellable
+  ---
+  duration_ms: 2205.238302
+  type: 'test'
+  ...
+# Subtest: recovery postflight pins exact canonical functions, constraints and indexes and refuses drift
+ok 89 - recovery postflight pins exact canonical functions, constraints and indexes and refuses drift
+  ---
+  duration_ms: 1966.191688
+  type: 'test'
+  ...
+# Subtest: generated group preflight/readback identities resolve native regprocedure with all argument names removed
+ok 90 - generated group preflight/readback identities resolve native regprocedure with all argument names removed
+  ---
+  duration_ms: 2017.226952
+  type: 'test'
+  ...
+# Subtest: an expired unknown dispatch resolves only after its SQL fence excludes a late Storage INSERT
+ok 91 - an expired unknown dispatch resolves only after its SQL fence excludes a late Storage INSERT
+  ---
+  duration_ms: 1732.566194
+  type: 'test'
+  ...
+# Subtest: closure restriction still fences the first group Storage insert before expiry
+ok 92 - closure restriction still fences the first group Storage insert before expiry
+  ---
+  duration_ms: 1795.674206
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: disabled group-media build imports no recorder or player and performs no attachment reads
+ok 93 - disabled group-media build imports no recorder or player and performs no attachment reads
+  ---
+  duration_ms: 322.099502
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: enabled group microphone uses the real hold gesture, same upload identity and explicit audio cleanup
+ok 94 - enabled group microphone uses the real hold gesture, same upload identity and explicit audio cleanup
+  ---
+  duration_ms: 251.342054
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: first render after account change hides old pending media and late microphone permission cannot record
+ok 95 - first render after account change hides old pending media and late microphone permission cannot record
+  ---
+  duration_ms: 149.30293
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: readonly group history can inspect a recovered attachment without offering a new write
+ok 96 - readonly group history can inspect a recovered attachment without offering a new write
+  ---
+  duration_ms: 109.35768
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: audio-focus interruption preserves the valid group recording for explicit review and never sends it
+ok 97 - audio-focus interruption preserves the valid group recording for explicit review and never sends it
+  ---
+  duration_ms: 108.093272
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: background retires the group native owner and foreground creates a fresh guarded owner
+ok 98 - background retires the group native owner and foreground creates a fresh guarded owner
+  ---
+  duration_ms: 94.178551
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: native photo Activity return survives context reload and uploads only through the fresh foreground owner
+ok 99 - native photo Activity return survives context reload and uploads only through the fresh foreground owner
+  ---
+  duration_ms: 96.697302
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: native photo Activity never hands returned bytes to a changed account or Agreement visit
+ok 100 - native photo Activity never hands returned bytes to a changed account or Agreement visit
+  ---
+  duration_ms: 155.821519
+  type: 'test'
+  ...
+# Subtest: a retained photo sheet callback cannot start a native picker after its foreground owner retires
+ok 101 - a retained photo sheet callback cannot start a native picker after its foreground owner retires
+  ---
+  duration_ms: 83.219925
+  type: 'test'
+  ...
+# Subtest: native group fixture binds activation units to the actual selected headcount without weakening the trigger
+ok 102 - native group fixture binds activation units to the actual selected headcount without weakening the trigger
+  ---
+  duration_ms: 2449.690992
+  type: 'test'
+  ...
+# Subtest: selected group PHOTO and VOICE evidence retains exact bounded metadata alongside existing text snapshot
+ok 103 - selected group PHOTO and VOICE evidence retains exact bounded metadata alongside existing text snapshot
+  ---
+  duration_ms: 2.380066
+  type: 'test'
+  ...
+# Subtest: selected group evidence rejects storage URLs, cross-kind shape, duplicate or over-limit media
+ok 104 - selected group evidence rejects storage URLs, cross-kind shape, duplicate or over-limit media
+  ---
+  duration_ms: 0.534294
+  type: 'test'
+  ...
+# Subtest: MB-07 photo SQL is fenced, compiles in PGlite, and grants media only to message-visible members
+ok 105 - MB-07 photo SQL is fenced, compiles in PGlite, and grants media only to message-visible members
+  ---
+  duration_ms: 2419.492307
+  type: 'test'
+  ...
+# Subtest: MB-07 empty source package rolls back to the original text contract
+ok 106 - MB-07 empty source package rolls back to the original text contract
+  ---
+  duration_ms: 1823.570118
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a visible group message gets a fresh dwell after returning to foreground without a scroll
+ok 107 - a visible group message gets a fresh dwell after returning to foreground without a scroll
+  ---
+  duration_ms: 150.780267
+  type: 'test'
+  ...
+# Subtest: local qualification accepts literal loopback only; URL normalization never turns an unapproved address into authority
+ok 108 - local qualification accepts literal loopback only; URL normalization never turns an unapproved address into authority
+  ---
+  duration_ms: 2.995751
+  type: 'test'
+  ...
+# Subtest: runtime source, purpose and roles cannot be substituted with hosted fixture keys
+ok 109 - runtime source, purpose and roles cannot be substituted with hosted fixture keys
+  ---
+  duration_ms: 1.320576
+  type: 'test'
+  ...
+# Subtest: cross-request test input preserves complete R10 predicate and explicit scope without manufacturing identities, Storage absences or redaction receipts
+ok 110 - cross-request test input preserves complete R10 predicate and explicit scope without manufacturing identities, Storage absences or redaction receipts
+  ---
+  duration_ms: 2.870688
+  type: 'test'
+  ...
+# Subtest: business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship
+ok 111 - business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship
+  ---
+  duration_ms: 2.253591
+  type: 'test'
+  ...
+# Subtest: authorized photo can finish after 16s within its 30s owner budget
+ok 112 - authorized photo can finish after 16s within its 30s owner budget
+  ---
+  duration_ms: 231.123236
+  type: 'test'
+  ...
+# Subtest: authorized photo can finish after 25s within its 30s owner budget
+ok 113 - authorized photo can finish after 25s within its 30s owner budget
+  ---
+  duration_ms: 114.908066
+  type: 'test'
+  ...
+# Subtest: authorized photo can finish after 29s within its 30s owner budget
+ok 114 - authorized photo can finish after 29s within its 30s owner budget
+  ---
+  duration_ms: 76.912535
+  type: 'test'
+  ...
+# Subtest: one deadline includes Auth, fetch headers and body, without resetting at each stage
+ok 115 - one deadline includes Auth, fetch headers and body, without resetting at each stage
+  ---
+  duration_ms: 100.976237
+  type: 'test'
+  ...
+# Subtest: at 30s an unfinished image body aborts transport and a late success cannot replace failure
+ok 116 - at 30s an unfinished image body aborts transport and a late success cannot replace failure
+  ---
+  duration_ms: 52.485929
+  type: 'test'
+  ...
+# Subtest: Auth shares the 30s bound and cannot dispatch fetch after the owner times out
+ok 117 - Auth shares the 30s bound and cannot dispatch fetch after the owner times out
+  ---
+  duration_ms: 59.288058
+  type: 'test'
+  ...
+# Subtest: standalone binary boundary also allows 29s and bounds a stalled body at 30s
+ok 118 - standalone binary boundary also allows 29s and bounds a stalled body at 30s
+  ---
+  duration_ms: 21.730322
+  type: 'test'
+  ...
+# Subtest: external cancellation still aborts both boundaries immediately, without replay
+ok 119 - external cancellation still aborts both boundaries immediately, without replay
+  ---
+  duration_ms: 40.57669
+  type: 'test'
+  ...
+# Subtest: a late A-to-B-to-A session response cannot publish the original private photo
+ok 120 - a late A-to-B-to-A session response cannot publish the original private photo
+  ---
+  duration_ms: 47.64716
+  type: 'test'
+  ...
+# Subtest: local HTTP Supabase origins still require verified Auth before reading media bytes
+ok 121 - local HTTP Supabase origins still require verified Auth before reading media bytes
+  ---
+  duration_ms: 680.891567
+  type: 'test'
+  ...
+# Subtest: nonlocal HTTP and credential/path-bearing origins remain rejected before network access
+ok 122 - nonlocal HTTP and credential/path-bearing origins remain rejected before network access
+  ---
+  duration_ms: 739.414793
+  type: 'test'
+  ...
+# Subtest: captured v28 rejects a second image and voice while the first image holds its global flag
+ok 123 - captured v28 rejects a second image and voice while the first image holds its global flag
+  ---
+  duration_ms: 79.217091
+  type: 'test'
+  ...
+# Subtest: two image requests complete FIFO; a waiting image never reads its upload body
+ok 124 - two image requests complete FIFO; a waiting image never reads its upload body
+  ---
+  duration_ms: 174.003187
+  type: 'test'
+  ...
+# Subtest: two voice requests progress independently from a held image; the third voice waits
+ok 125 - two voice requests progress independently from a held image; the third voice waits
+  ---
+  duration_ms: 97.777247
+  type: 'test'
+  ...
+# Subtest: image queue holds at most four requests and preserves each established refusal code
+ok 126 - image queue holds at most four requests and preserves each established refusal code
+  ---
+  duration_ms: 230.209513
+  type: 'test'
+  ...
+# Subtest: waiting deadline refuses without reading bytes; the next upload can use the freed place
+ok 127 - waiting deadline refuses without reading bytes; the next upload can use the freed place
+  ---
+  duration_ms: 85.964088
+  type: 'test'
+  ...
+# Subtest: cancelling a queued upload removes it without consuming body or another admission
+ok 128 - cancelling a queued upload removes it without consuming body or another admission
+  ---
+  duration_ms: 94.157594
+  type: 'test'
+  ...
+# Subtest: active body cancellation and body error wipe received bytes and release the waiting image
+ok 129 - active body cancellation and body error wipe received bytes and release the waiting image
+  ---
+  duration_ms: 193.576216
+  type: 'test'
+  ...
+# Subtest: an oversized just-received chunk is wiped together with all earlier chunks
+ok 130 - an oversized just-received chunk is wiped together with all earlier chunks
+  ---
+  duration_ms: 250.60825
+  type: 'test'
+  ...
+# Subtest: a chunk resolved immediately before cancellation is still cleared before refusal
+ok 131 - a chunk resolved immediately before cancellation is still cleared before refusal
+  ---
+  duration_ms: 96.059307
+  type: 'test'
+  ...
+# Subtest: server ownership and six-photo-limit refusals survive admission and free the next request
+ok 132 - server ownership and six-photo-limit refusals survive admission and free the next request
+  ---
+  duration_ms: 347.900432
+  type: 'test'
+  ...
+# Subtest: upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+ok 133 - upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+  ---
+  duration_ms: 213.2592
+  type: 'test'
+  ...
+# Subtest: successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+ok 134 - successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+  ---
+  duration_ms: 145.81285
+  type: 'test'
+  ...
+# Subtest: v2_16k_default.m4a reaches READY through actual voice admission and Storage readback
+ok 135 - v2_16k_default.m4a reaches READY through actual voice admission and Storage readback
+  ---
+  duration_ms: 117.793672
+  type: 'test'
+  ...
+# Subtest: v5_android_mdta_synthetic.m4a reaches READY through actual voice admission and Storage readback
+ok 136 - v5_android_mdta_synthetic.m4a reaches READY through actual voice admission and Storage readback
+  ---
+  duration_ms: 82.144785
+  type: 'test'
+  ...
+# Subtest: sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+ok 137 - sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+  ---
+  duration_ms: 180.223403
+  type: 'test'
+  ...
+# Subtest: lost Storage response can reconcile the same upload without a second POST
+ok 138 - lost Storage response can reconcile the same upload without a second POST
+  ---
+  duration_ms: 67.067356
+  type: 'test'
+  ...
+# Subtest: private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+ok 139 - private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+  ---
+  duration_ms: 149.140198
+  type: 'test'
+  ...
+# Subtest: voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+ok 140 - voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+  ---
+  duration_ms: 66.105587
+  type: 'test'
+  ...
+# Subtest: voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+ok 141 - voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+  ---
+  duration_ms: 89.646607
+  type: 'test'
+  ...
+# Subtest: voice admission wait consumes the original deadline instead of starting a fresh timer
+ok 142 - voice admission wait consumes the original deadline instead of starting a fresh timer
+  ---
+  duration_ms: 77.378276
+  type: 'test'
+  ...
+# Subtest: voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+ok 143 - voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+  ---
+  duration_ms: 85.647228
+  type: 'test'
+  ...
+# Subtest: photo upload retains its 25s absolute deadline including auth and body
+ok 144 - photo upload retains its 25s absolute deadline including auth and body
+  ---
+  duration_ms: 78.230887
+  type: 'test'
+  ...
+# Subtest: F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+ok 145 - F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+  ---
+  duration_ms: 223.170896
+  type: 'test'
+  ...
+# Subtest: actual group PHOTO Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+ok 146 - actual group PHOTO Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+  ---
+  duration_ms: 89.586721
+  type: 'test'
+  ...
+# Subtest: actual group VOICE Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+ok 147 - actual group VOICE Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+  ---
+  duration_ms: 68.882649
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: photo cache enforces both byte and entry budgets and evicts least recently used data
+ok 148 - photo cache enforces both byte and entry budgets and evicts least recently used data
+  ---
+  duration_ms: 1.422976
+  type: 'test'
+  ...
+# Subtest: expired, future-dated and replaced photos release the retained byte budget
+ok 149 - expired, future-dated and replaced photos release the retained byte budget
+  ---
+  duration_ms: 0.194772
+  type: 'test'
+  ...
+# Subtest: background invalidation prevents late network reads from repopulating the cache
+ok 150 - background invalidation prevents late network reads from repopulating the cache
+  ---
+  duration_ms: 0.251638
+  type: 'test'
+  ...
+# Subtest: forget evicts only the failed binding and releases its bytes without clearing other reads
+ok 151 - forget evicts only the failed binding and releases its bytes without clearing other reads
+  ---
+  duration_ms: 0.173332
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a decoded image failure is read again after gallery retry while unrelated cached photos remain
+ok 152 - a decoded image failure is read again after gallery retry while unrelated cached photos remain
+  ---
+  duration_ms: 200.625802
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private media rechecks access on a new visit and never displays cached bytes after denial: {"agreementId":"agreement","messageId":"message"}
+ok 153 - private media rechecks access on a new visit and never displays cached bytes after denial: {"agreementId":"agreement","messageId":"message"}
+  ---
+  duration_ms: 86.883318
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private media rechecks access on a new visit and never displays cached bytes after denial: {"caseId":"case"}
+ok 154 - private media rechecks access on a new visit and never displays cached bytes after denial: {"caseId":"case"}
+  ---
+  duration_ms: 65.098976
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: private media rechecks access on a new visit and never displays cached bytes after denial: {"groupId":"group","messageId":"group-message"}
+ok 155 - private media rechecks access on a new visit and never displays cached bytes after denial: {"groupId":"group","messageId":"group-message"}
+  ---
+  duration_ms: 85.075501
+  type: 'test'
+  ...
+# Subtest: private photo leaves the mounted screen in background and rechecks access on foreground
+ok 156 - private photo leaves the mounted screen in background and rechecks access on foreground
+  ---
+  duration_ms: 79.116252
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: support context ignores duplicate active while a context read is pending, but refreshes after a real return
+ok 157 - support context ignores duplicate active while a context read is pending, but refreshes after a real return
+  ---
+  duration_ms: 185.626797
+  type: 'test'
+  ...
+# Subtest: only the five finite phases, only on a FAILED attempt, set by FAIL from PROCESSING
+ok 158 - only the five finite phases, only on a FAILED attempt, set by FAIL from PROCESSING
+  ---
+  duration_ms: 1.092061
+  type: 'test'
+  ...
+# Subtest: the Edge sends the same finite phase it logs, never bytes or names
+ok 159 - the Edge sends the same finite phase it logs, never bytes or names
+  ---
+  duration_ms: 0.326306
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: the first render of another agreement never shows the previous voice capture
+ok 160 - the first render of another agreement never shows the previous voice capture
+  ---
+  duration_ms: 419.859478
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: the first render after an account switch never shows the previous account voice capture
+ok 161 - the first render after an account switch never shows the previous account voice capture
+  ---
+  duration_ms: 185.116673
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry after later without leaving the conversation
+ok 162 - voice mic can retry after later without leaving the conversation
+  ---
+  duration_ms: 100.946481
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry after denied without leaving the conversation
+ok 163 - voice mic can retry after denied without leaving the conversation
+  ---
+  duration_ms: 97.850013
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry after blocked without leaving the conversation
+ok 164 - voice mic can retry after blocked without leaving the conversation
+  ---
+  duration_ms: 114.450024
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry after unavailable without leaving the conversation
+ok 165 - voice mic can retry after unavailable without leaving the conversation
+  ---
+  duration_ms: 89.59994
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: agreement version change creates one replacement voice runtime
+ok 166 - agreement version change creates one replacement voice runtime
+  ---
+  duration_ms: 130.072798
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry a failed native start with the same conversation owner
+ok 167 - voice mic can retry a failed native start with the same conversation owner
+  ---
+  duration_ms: 85.560628
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice mic can retry after a system interruption discards a too-short recording
+ok 168 - voice mic can retry after a system interruption discards a too-short recording
+  ---
+  duration_ms: 112.373422
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: interrupted valid recording requires explicit send and does not block the next recording
+ok 169 - interrupted valid recording requires explicit send and does not block the next recording
+  ---
+  duration_ms: 91.495305
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: interruption while native start is still resolving cannot leave a dead recording on screen
+ok 170 - interruption while native start is still resolving cannot leave a dead recording on screen
+  ---
+  duration_ms: 72.037037
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: maximum-duration stop keeps review explicit and releases the old gesture for another recording
+ok 171 - maximum-duration stop keeps review explicit and releases the old gesture for another recording
+  ---
+  duration_ms: 75.495229
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: ordinary explicit finger release still sends one recording and permits the next hold
+ok 172 - ordinary explicit finger release still sends one recording and permits the next hold
+  ---
+  duration_ms: 88.878268
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: failed voice upload keeps its visible error without an unrelated history refresh
+ok 173 - failed voice upload keeps its visible error without an unrelated history refresh
+  ---
+  duration_ms: 76.08732
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: failed voice upload after gesture release does not refresh conversation history
+ok 174 - failed voice upload after gesture release does not refresh conversation history
+  ---
+  duration_ms: 101.443228
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: recovered recording refreshes history only after outbox capture clears its prior failure
+ok 175 - recovered recording refreshes history only after outbox capture clears its prior failure
+  ---
+  duration_ms: 78.752597
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: release during permission request cannot send or open a late microphone
+ok 176 - release during permission request cannot send or open a late microphone
+  ---
+  duration_ms: 85.388041
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: background and unmount cancel microphone, clear subscriptions and never send
+ok 177 - background and unmount cancel microphone, clear subscriptions and never send
+  ---
+  duration_ms: 67.46776
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: screen-reader recording keeps the explicit review and send step
+ok 178 - screen-reader recording keeps the explicit review and send step
+  ---
+  duration_ms: 87.213201
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: finished preview releases audio ownership and a second listen starts from the recording
+ok 179 - finished preview releases audio ownership and a second listen starts from the recording
+  ---
+  duration_ms: 72.255113
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: late permission from a retired visit cannot clear or send the new visit hold
+ok 180 - late permission from a retired visit cannot clear or send the new visit hold
+  ---
+  duration_ms: 80.831215
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: message switching and unmount release the player and remove private temporary files
+ok 181 - message switching and unmount release the player and remove private temporary files
+  ---
+  duration_ms: 65.914038
+  type: 'test'
+  ...
+# Subtest: FA-107: write admission lost after READY ends in a visible failure; retry sends the same asset once without re-uploading
+ok 182 - FA-107: write admission lost after READY ends in a visible failure; retry sends the same asset once without re-uploading
+  ---
+  duration_ms: 89.239215
+  type: 'test'
+  ...
+# Subtest: voice logout: late old cleanup preserves same-account new session files and recording
+ok 183 - voice logout: late old cleanup preserves same-account new session files and recording
+  ---
+  duration_ms: 550.300201
+  type: 'test'
+  ...
+# Subtest: voice logout: late old cleanup preserves different account files and recording
+ok 184 - voice logout: late old cleanup preserves different account files and recording
+  ---
+  duration_ms: 252.537465
+  type: 'test'
+  ...
+# Subtest: voice logout: pre-Auth reservation holds new same-account work until old content is erased
+ok 185 - voice logout: pre-Auth reservation holds new same-account work until old content is erased
+  ---
+  duration_ms: 203.061878
+  type: 'test'
+  ...
+# Subtest: voice logout: pre-Auth reservation holds new foreign-account work until old content is erased
+ok 186 - voice logout: pre-Auth reservation holds new foreign-account work until old content is erased
+  ---
+  duration_ms: 187.017945
+  type: 'test'
+  ...
+# Subtest: voice logout: Auth failure cancels reservation without stopping old audio or deleting content
+ok 187 - voice logout: Auth failure cancels reservation without stopping old audio or deleting content
+  ---
+  duration_ms: 158.304364
+  type: 'test'
+  ...
+# Subtest: voice logout: new session during old native prepare waits for late SDK output and cleanup
+ok 188 - voice logout: new session during old native prepare waits for late SDK output and cleanup
+  ---
+  duration_ms: 146.981792
+  type: 'test'
+  ...
+# Subtest: voice logout: new session during old native stop waits for late SDK output and cleanup
+ok 189 - voice logout: new session during old native stop waits for late SDK output and cleanup
+  ---
+  duration_ms: 143.497942
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice logout: captured player is released and a new player survives later logout cleanup
+ok 190 - voice logout: captured player is released and a new player survives later logout cleanup
+  ---
+  duration_ms: 149.372089
+  type: 'test'
+  ...
+# Subtest: voice erasure: pre-boundary queued work cannot revive after confirmation; cancellation preserves it
+ok 191 - voice erasure: pre-boundary queued work cannot revive after confirmation; cancellation preserves it
+  ---
+  duration_ms: 469.505253
+  type: 'test'
+  ...
+# Subtest: voice logout: failed native release preserves the active file and denies new audio work without undoing Auth logout
+ok 192 - voice logout: failed native release preserves the active file and denies new audio work without undoing Auth logout
+  ---
+  duration_ms: 145.494376
+  type: 'test'
+  ...
+# Subtest: voice erasure: failed disk purge can retry and never removes foreign SDK cache leaves
+ok 193 - voice erasure: failed disk purge can retry and never removes foreign SDK cache leaves
+  ---
+  duration_ms: 144.531435
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice CLOSED: authoritative current closure erases cache and retires mounted native writers
+ok 194 - voice CLOSED: authoritative current closure erases cache and retires mounted native writers
+  ---
+  duration_ms: 162.246326
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: voice CLOSED: stale account incarnation, foreign receipt and unconfirmed closure cannot purge
+ok 195 - voice CLOSED: stale account incarnation, foreign receipt and unconfirmed closure cannot purge
+  ---
+  duration_ms: 733.690589
+  type: 'test'
+  ...
+# Subtest: voice CLOSED: disk failure reports incomplete local erasure and never claims removed bytes
+ok 196 - voice CLOSED: disk failure reports incomplete local erasure and never claims removed bytes
+  ---
+  duration_ms: 156.754707
+  type: 'test'
+  ...
+# Subtest: voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes
+ok 197 - voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes
+  ---
+  duration_ms: 143.276631
+  type: 'test'
+  ...
+# Subtest: F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works
+ok 198 - F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works
+  ---
+  duration_ms: 134.461848
+  type: 'test'
+  ...
+# Subtest: F-352: a transient native release failure holds the fence, then a retry releases and audio resumes
+ok 199 - F-352: a transient native release failure holds the fence, then a retry releases and audio resumes
+  ---
+  duration_ms: 140.07118
+  type: 'test'
+  ...
+# Subtest: F-356: voice read and remove touch only plain files inside the voice directory
+ok 200 - F-356: voice read and remove touch only plain files inside the voice directory
+  ---
+  duration_ms: 348.273293
+  type: 'test'
+  ...
+# Subtest: voice recovery uses one inventory read and exact readback for an omitted key
+ok 201 - voice recovery uses one inventory read and exact readback for an omitted key
+  ---
+  duration_ms: 3.128068
+  type: 'test'
+  ...
+# Subtest: recovered voice cannot be sent again after the outbox captures the asset
+ok 202 - recovered voice cannot be sent again after the outbox captures the asset
+  ---
+  duration_ms: 0.614273
+  type: 'test'
+  ...
+# Subtest: recovered voice cannot be cancelled after the outbox captures the asset
+ok 203 - recovered voice cannot be cancelled after the outbox captures the asset
+  ---
+  duration_ms: 0.487697
+  type: 'test'
+  ...
+# Subtest: a recovered upload already confirmed by the outbox frees its journal key without another send or cancel
+ok 204 - a recovered upload already confirmed by the outbox frees its journal key without another send or cancel
+  ---
+  duration_ms: 0.358507
+  type: 'test'
+  ...
+# Subtest: an unowned recovered recording is still sendable with one durable capture
+ok 205 - an unowned recovered recording is still sendable with one durable capture
+  ---
+  duration_ms: 0.493698
+  type: 'test'
+  ...
+# Subtest: confirmed recovered sends free upload journal capacity for a new recording in the same visit
+ok 206 - confirmed recovered sends free upload journal capacity for a new recording in the same visit
+  ---
+  duration_ms: 1.779681
+  type: 'test'
+  ...
+# Subtest: an unowned recovered recording can still be explicitly cancelled
+ok 207 - an unowned recovered recording can still be explicitly cancelled
+  ---
+  duration_ms: 0.473591
+  type: 'test'
+  ...
+# Subtest: discard keeps an unsent recording visible until its durable journal key is removed
+ok 208 - discard keeps an unsent recording visible until its durable journal key is removed
+  ---
+  duration_ms: 0.874917
+  type: 'test'
+  ...
+# Subtest: terminal failed uploads release their journal keys before each retry
+ok 209 - terminal failed uploads release their journal keys before each retry
+  ---
+  duration_ms: 0.88159
+  type: 'test'
+  ...
+# Subtest: confirmed voice sends free upload journal capacity without leaving the conversation
+ok 210 - confirmed voice sends free upload journal capacity without leaving the conversation
+  ---
+  duration_ms: 0.894143
+  type: 'test'
+  ...
+# Subtest: unsupported voice bytes offer a new recording, not another upload of the same file
+ok 211 - unsupported voice bytes offer a new recording, not another upload of the same file
+  ---
+  duration_ms: 0.508977
+  type: 'test'
+  ...
+# Subtest: a terminal readback releases the old key before retrying an unknown upload
+ok 212 - a terminal readback releases the old key before retrying an unknown upload
+  ---
+  duration_ms: 0.885508
+  type: 'test'
+  ...
+# Subtest: four archived AAC-LC fixtures and one synthetic Android metadata layout retain presented duration
+ok 213 - four archived AAC-LC fixtures and one synthetic Android metadata layout retain presented duration
+  ---
+  duration_ms: 4.963723
+  type: 'test'
+  ...
+# Subtest: AOSP-style mdta metadata is admitted without changing the existing audio sample bytes
+ok 214 - AOSP-style mdta metadata is admitted without changing the existing audio sample bytes
+  ---
+  duration_ms: 1.979172
+  type: 'test'
+  ...
+# Subtest: Android metadata cannot introduce another handler, bad indexes, extra values or unbounded payload
+ok 215 - Android metadata cannot introduce another handler, bad indexes, extra values or unbounded payload
+  ---
+  duration_ms: 3.602482
+  type: 'test'
+  ...
+# Subtest: edit lists other than a priming trim are rejected
+ok 216 - edit lists other than a priming trim are rejected
+  ---
+  duration_ms: 3.165759
+  type: 'test'
+  ...
+# Subtest: sample groups other than consistent AAC roll groups are rejected
+ok 217 - sample groups other than consistent AAC roll groups are rejected
+  ---
+  duration_ms: 1.547979
+  type: 'test'
+  ...
+# Subtest: AAC config extensions other than the SBR-absent sync extension are rejected
+ok 218 - AAC config extensions other than the SBR-absent sync extension are rejected
+  ---
+  duration_ms: 1.978951
+  type: 'test'
+  ...
+# Subtest: metadata stays opaque, small and only in moov; structure damage is still invalid
+ok 219 - metadata stays opaque, small and only in moov; structure damage is still invalid
+  ---
+  duration_ms: 4.018665
+  type: 'test'
+  ...
+1..219
+# tests 219
+# suites 0
+# pass 219
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26529.230286

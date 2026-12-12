@@ -1,0 +1,34 @@
+[
+  {
+    "document": "uslovi-koriscenja",
+    "oldLines": 28,
+    "newLines": 59,
+    "equalText": false,
+    "diffChars": 23935,
+    "publicExtractedTextSha256": "490acfbbf937fbaebf4010be0155c1f3acd020475c91998bbbd2fc7981878a86"
+  },
+  {
+    "document": "politika-privatnosti",
+    "oldLines": 23,
+    "newLines": 94,
+    "equalText": false,
+    "diffChars": 21884,
+    "publicExtractedTextSha256": "af7b8212c4956f3deb74ffdbe8d279a8cfebd6306c2ea49e6b6c09014f6d207c"
+  },
+  {
+    "document": "brisanje-naloga",
+    "oldLines": 16,
+    "newLines": 25,
+    "equalText": false,
+    "diffChars": 6532,
+    "publicExtractedTextSha256": "cf76a41aca6c587ee5cb101de20cdf62ad80b94eda99ae69408d292e35ba296b"
+  },
+  {
+    "document": "podrska",
+    "oldLines": 16,
+    "newLines": 27,
+    "equalText": false,
+    "diffChars": 8064,
+    "publicExtractedTextSha256": "a39c613be3b0a94d06921834d302d59a6c9f828bd67dc9e8259102b837671e61"
+  }
+]

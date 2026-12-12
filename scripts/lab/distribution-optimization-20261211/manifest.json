@@ -1,0 +1,30 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "status": "ROLLBACK_MEASUREMENT_ONLY_NOT_DEPLOYABLE",
+  "scope": "M02_CANONICAL_INPUT_PRECOMPUTATION_NO_PRODUCT_RULE_CHANGE",
+  "historical": {
+    "batch-matcher.sql": "47b02fdfdac47f9a30d5cef07896b97c435786e752ad60d757d33b094b0a4476",
+    "orchestration.sql": "afdb08a12e7c7acac5c392312f14afc6fa181d455e6128f21c91815e0967e4c3",
+    "measurement-fixture.sql": "eb491f8532f0ab1b5b7b7808339a7a50a2e60002be1b277a433f57da563ece03",
+    "lab-preimages.json": "4798cd52301309941f6564c465a6588b7f3754ae89eba9edbc926336b6ec49a2"
+  },
+  "inputs": {
+    "lab-dependencies.json": "39e161cf33815dd7182a71a4b4e582e46c4892e33076ee1686192f336283e658",
+    "definitions.sql": "52c38c7d1dfb1ccc423233a7c6ce5222d306e0ba57403c3af26386f5bd872643",
+    "build.cjs": "d04fbb396b3fbc426700cd375fe5c914f6881a5e59e0f233c461f38b32b8a253",
+    "fixture.sql": "e7fb1c807a595115f2524e354b51c0db90724c2a407d66a576aa0e718d0305ac",
+    "component-measurement.sql": "7be2746daf13b0ad7fa172fc00b2a6cb9d9b8674233a52dbc67479a7b39c4405",
+    "optimized-components.sql": "a467317af9137a1dfe7502115edf2a6641133f2832cedceb6bd1c26a475f4d68",
+    "whole-fit-explain.sql": "0c35f5a85a2bc576dddbad7516b52c60aabf31cd6fd8f63d1b204d3be65616d5"
+  },
+  "outputs": {
+    "optimized-batch.sql": "60ef73dba6874e4672ea31cff6e7336b5ef403aa07997cf7cf538e6dd4c76ae0",
+    "compiled.sql": "8eb7d19e3d9d0848ca06a481d027d49e91910e4b48cbf714d9d6c9cbb75c7527",
+    "preflight.sql": "a7a1f4b6dfd08ff5af12b2f2b7a6b7dfe7417fcb992fdfab5167ae54d587b45e",
+    "parity-aliases.sql": "6be9c54226701b58fd2253ebcf3ef4faa90cc51649f8a11e49fdceda3fd12e87",
+    "native-component-measurement.sql": "effd45c52e7da121c14c63b7ae5888a46cee96eb20427ad27074ccb28b989f63",
+    "native-component-measurement-12000.sql": "6d839c0771e7f9b8613842398b8c2ce9453989a8454b5c0b2f07871b1c49950b"
+  },
+  "test_sha256": "1fbbc862d307c0f1722c999b57afc95fba222f995fe225f58e6fc74bf3c366c0",
+  "evidenceBoundary": "Source/local parity does not establish native latency, publication concurrency, privacy or release readiness."
+}

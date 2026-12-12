@@ -1,0 +1,4 @@
+SELECT jsonb_build_object(
+ 'columns',(SELECT jsonb_agg(jsonb_build_object('attnum',a.attnum,'attname',a.attname,'type',format_type(a.atttypid,a.atttypmod),'attnotnull',a.attnotnull,'default_expr',pg_get_expr(d.adbin,d.adrelid)) ORDER BY a.attnum) FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid='private.group_media_uploads_v5'::regclass AND a.attnum>0 AND NOT a.attisdropped),
+ 'constraints',(SELECT jsonb_agg(jsonb_build_object('conname',c.conname,'definition',pg_get_constraintdef(c.oid,true),'condeferrable',c.condeferrable,'condeferred',c.condeferred) ORDER BY c.conname) FROM pg_constraint c WHERE c.conrelid='private.group_media_uploads_v5'::regclass AND c.contype<>'n'),
+ 'indexes',(SELECT jsonb_agg(jsonb_build_object('indexname',indexname,'indexdef',indexdef) ORDER BY indexname) FROM pg_indexes WHERE schemaname='private' AND tablename='group_media_uploads_v5'));

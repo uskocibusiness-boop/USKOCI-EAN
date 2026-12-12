@@ -52,7 +52,7 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
    else setEpoch(x=>x+1);
   });
   return()=>{clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
- },[agreementId,accountId,accountRevision,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
+ },[agreementId,accountId,accountRevision,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence])); // eslint-disable-line react-hooks/exhaustive-deps -- Foreground epoch and a new deep-link target must recreate the owner.
  const renderedOwner=shownOwner,controller=shownEngine;
  // A token renewal changes only the Realtime authorization owner. The active
  // conversation, its loaded window and unsent draft still belong to the same
@@ -94,7 +94,7 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
  const body=normalizeGroupBody(draft),capture=draftState.capture;
  const retryBody=retry&&capture&&!capture.confirmed&&capture.clientRequestId===state.journal?.clientRequestId
   &&capture.bodySha256===state.journal?.bodySha256?capture.body??undefined:undefined;
- return <GroupMediaEntry input={{account:{accountId,accountRevision},groupId:group?.groupId??null,writable:ready&&!!group?.canSend&&!state.syncUnavailable,current:mediaCurrent,sent:()=>controller?.syncLatest()}}>{media=><GroupConversationPresentation attachment={media.attachment} mediaComposer={media.composer} embedded={embedded} state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} draftEditable={draftEditable} draftError={draftState.error} draftSaving={draftState.saving} retryBody={retryBody} newerDraft={draftState.newerThanCapture} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
+ return <GroupMediaEntry input={{account:{accountId,accountRevision},agreementId,groupId:group?.groupId??null,writable:ready&&!!group?.canSend&&!state.syncUnavailable,current:mediaCurrent,sent:()=>controller?.syncLatest()}}>{media=><GroupConversationPresentation attachment={media.attachment} mediaComposer={media.composer} embedded={embedded} state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} draftEditable={draftEditable} draftError={draftState.error} draftSaving={draftState.saving} retryBody={retryBody} newerDraft={draftState.newerThanCapture} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
   onBack={back} backLabel={fromInbox?'Nazad na Poruke':'Nazad na Dogovor'} onTogglePeople={()=>{if(current())setShowPeople(x=>!x);}} onRefresh={()=>invoke('refresh')} onOlder={()=>invoke('older')}
   onManagementNext={()=>invoke('managementNext')} onOpenAgreement={openAgreement} onPrivate={openPrivate} onDraft={change} onAcknowledge={()=>invoke('acknowledge')}
   onSaveDraft={()=>{if(current()&&draftEditable)void draftModel.flush().catch(()=>undefined);}}

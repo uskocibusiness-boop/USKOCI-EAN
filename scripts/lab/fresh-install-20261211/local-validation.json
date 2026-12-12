@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "USKOCI_FRESH_LOCAL_VALIDATION_V1",
+  "status": "LOCAL_SOURCE_VALIDATED_RUNTIME_NOT_EXECUTED",
+  "recordedAt": "2026-12-11T22:11:34.663894+00:00",
+  "baseHead": "a0db80150e309802f07428963c44f0ead8651856",
+  "uncommittedSourceIsPinnedByFiles": true,
+  "tests": [
+    {
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "scripts/fresh-qualification-admission.test.cjs"
+      ],
+      "exitCode": 0,
+      "assertedTests": 2,
+      "output": "scripts/lab/fresh-install-20261211/admission-tests.tap",
+      "outputSha256": "4e825ec91916635cdade8cae8f804ac5c8c9033aa28d66d7806e8b4222062f0a"
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "scripts/lab/fresh-install-20261211/test_runner.py"
+      ],
+      "exitCode": 0,
+      "assertedTests": 9,
+      "output": "scripts/lab/fresh-install-20261211/runner-tests.txt",
+      "outputSha256": "948bcbf69977be37a9efbc057c4c0cbfedc33e1ee78b228416e48b353d15ebdb"
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/bootstrap",
+        "-p",
+        "test_generate.py"
+      ],
+      "exitCode": 0,
+      "assertedTests": 13,
+      "output": "scripts/lab/fresh-install-20261211/generator-tests.txt",
+      "outputSha256": "b986091cdd4d7aeb1185de9a51d74065913d71702d10fa5dada3e4c584a2ddd7"
+    }
+  ],
+  "totalTests": 24,
+  "parser": {
+    "version": "v7.25",
+    "statements": {
+      "current-application.sql": 6641,
+      "reference-seed.sql": 60
+    },
+    "notRuntimeProof": true
+  },
+  "reproduction": {
+    "applicationSqlSha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+    "referenceSqlSha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e",
+    "result": "BYTE_IDENTICAL"
+  },
+  "cliConfiguration": {
+    "cliVersion": "3.6.0",
+    "valid": true,
+    "complete": true,
+    "errors": 0,
+    "warnings": 0,
+    "remoteProjects": [],
+    "command": [
+      "supabase",
+      "config",
+      "validate",
+      "--output-format",
+      "json",
+      "--agent=no"
+    ],
+    "runtimeStarted": false
+  },
+  "limits": {
+    "nativePlatform": false,
+    "actualHTTP": false,
+    "MVCCRuntime": false,
+    "hostedMutation": false,
+    "productionQualification": false
+  },
+  "sourceFiles": {
+    "scripts/bootstrap/generate.py": "f6321581a9de038ece1d4f5e8f2d86f143322629f52f63ec019b49751b438374",
+    "scripts/bootstrap/function_sources.py": "9a1fe43faa34eaf6fc6ad204255f42611db856d95ceb3e8f0a7a53cad1377d04",
+    "scripts/bootstrap/test_generate.py": "349421edae15f5babe77ffccac75f47aad6ece0c19fb4027fae3e235d10ce029",
+    ".github/workflows/uskoci-fresh-qualification.yml": "d6980784da16b506e6b10de127a85ec9d4903cb87e49b5fdb93bab110ffd2ccd",
+    "scripts/fresh-qualification-admission.test.cjs": "f0a8bdaad5040805b1132baddf860db4a18b6df50bad2e49c47f570d94096bd5",
+    "scripts/lab/fresh-install-20261211/run.py": "3ce53deeca0a22105075ce74608ce6224973ff9ea90fb8d2755f0753b94d3bb5",
+    "scripts/lab/fresh-install-20261211/test_runner.py": "2578493b3d5643c023615ccd73eaddac382c9000c621a3aebb2823e374cb2bd7",
+    "scripts/lab/fresh-install-20261211/build_reference.py": "16d09c3a50b41d5cee046d087eab7be20b5cd72eae105d2466d83274b514c14d",
+    "scripts/lab/fresh-install-20261211/config.jsonc": "ebef298b9ff53b3d72a6c5b2ede936fdd54a7b827ba22708fd733b453fad8536",
+    "scripts/lab/fresh-install-20261211/supabase.lock": "bc942f4db27701f1589ea399686e6d08cdd4e2372c955fe25d1e6408b82511e5",
+    "scripts/lab/fresh-install-20261211/source/reviewed-source.json": "f3fbbf6d48be27133e3d2b4dcf967b1a216e7350df9610f969e5498d6e7c3463",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs": "6b534d63d2312329ab6e1339d9a8e494fa9efc46f7aadd8e87324d5b718cd26b",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs": "fd4cd6a1023e9d613f0b39ac0412bc57dc50a7290941d98bb2786b66214ff391",
+    ".gitattributes": "b71afef8c545fcc8cc668637721e7f7f52c35b5581b995dbd60df26111bf9936"
+  },
+  "gitBytePreservation": {
+    "status": "PASS",
+    "index": "ISOLATED_TEMPORARY_INDEX_NOT_SHARED_WORK_INDEX",
+    "attributes": "scripts/lab/fresh-install-20261211/source/** -text -whitespace",
+    "files": {
+      "scripts/lab/fresh-install-20261211/source/current-application.sql": {
+        "sha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/current-generation-manifest.json": {
+        "sha256": "093ab43906c66cfb695d8200b26577455362304327543d57ecd27b460320a052",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/current-generation-coverage.json": {
+        "sha256": "a638dc43e5655b729ae0aed9b708dd5cf8a54d59d3c43b3fd7b57a7974ceaf1c",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/storage-buckets.json": {
+        "sha256": "031f33837fba1b3e42b114e8f6ce56224c0ebd1533128831e9c98a7ef48e7354",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/reference-seed.sql": {
+        "sha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/reference-manifest.json": {
+        "sha256": "dc110458d501db5b0b315158a3a27c15a7d9f682f45e35164c06da615d66a0aa",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/runtime-reference.json": {
+        "sha256": "f09648f545d9fa837f89174169092a94fb6dabf0e224fbb35039f26cc51b50f9",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/closure-dataset-catalog.json": {
+        "sha256": "58b503cefc69a985240ad52b41e11934510f670c7442f5ae3e4d62ae1ab6727c",
+        "matchesReviewedBytes": true
+      },
+      "scripts/lab/fresh-install-20261211/source/inventory-review.json": {
+        "sha256": "357fe59a6668b369f38ec26c4dbda71ed104366b90b981a81b9c126a57e5ac53",
+        "matchesReviewedBytes": true
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "signature": "private.group_media_document_v5(private.group_media_uploads_v5)",
+    "definition_md5": "fed18122b87bf63b1c9de99736f77cc7",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres}"
+  },
+  {
+    "signature": "private.group_media_storage_guard_v5()",
+    "definition_md5": "6f495f8480827960d98f663b5bb48989",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres}"
+  },
+  {
+    "signature": "public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
+    "definition_md5": "7949dc087a58b1ee3d86ec928adbbf4a",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)",
+    "definition_md5": "4876a0ca65b284e3a5d317365ef900c6",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "public.rpc_list_my_conversations_v1(uuid,integer,jsonb)",
+    "definition_md5": "4e542fca7d77959d4fb489c0f31ab151",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  }
+]

@@ -33,16 +33,16 @@ begin
  b:=case when tg_op='INSERT' then new.bucket_id else old.bucket_id end;
  p:=case when tg_op='INSERT' then new.name else old.name end;
  if not((b='profile-media' and split_part(p,'/',2)='group-photo-v5')or(b='agreement-voice' and split_part(p,'/',2)='group-voice-v5')) then return case when tg_op='DELETE' then old else new end;end if;
- if tg_op='INSERT' then
-  -- Same lock as CANCEL/SETTLE/EXPIRE. Do not take it on closure DELETE:
-  -- closure then evidence remains the existing erasure lock order.
-  select * into a from private.group_media_uploads_v5 where storage_path=p for update;
- else select * into a from private.group_media_uploads_v5 where storage_path=p;end if;
+ select * into a from private.group_media_uploads_v5 where storage_path=p;
+ if found and tg_op='INSERT' then
+  perform pg_advisory_xact_lock_shared(private.closure_account_key(a.account_id));
+  select * into a from private.group_media_uploads_v5 where id=a.id for update;
+ end if;
  if not found or b is distinct from (case a.kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end) then raise exception 'MEDIA_ASSET_IMMUTABLE' using errcode='55000';end if;
  if tg_op='INSERT' then
   -- Client roles are denied by the restrictive policy. Storage's own service connection
   -- may omit request JWT claims, so the immutable admitted dispatch is the SQL authority.
-  if a.state<>'STAGED' or a.dispatch_state<>'DISPATCHING' or a.dispatch_expires_at<=clock_timestamp() then raise exception 'MEDIA_ASSET_IMMUTABLE' using errcode='55000';end if;
+  if a.dispatch_state<>'DISPATCHING' or a.dispatch_deadline<=clock_timestamp() or private.closure_account_restricted(a.account_id) then raise exception 'MEDIA_ASSET_IMMUTABLE' using errcode='55000';end if;
   return new;
  elsif tg_op='UPDATE' then
   if(to_jsonb(new)-array['last_accessed_at']) is distinct from(to_jsonb(old)-array['last_accessed_at']) then raise exception 'MEDIA_ASSET_IMMUTABLE' using errcode='55000';end if;
@@ -66,5 +66,5 @@ update private.closure_dataset_catalog_v5 set relations=array_append(relations,'
 
 revoke all on function private.group_media_metadata_v5(private.group_media_uploads_v5),private.group_media_document_v5(private.group_media_uploads_v5),
  private.group_media_message_guard_v5(),private.group_media_link_guard_v5(),private.group_media_storage_guard_v5() from public,anon,authenticated,service_role;
-revoke all on function public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb),public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb),public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb),public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid) to service_role;

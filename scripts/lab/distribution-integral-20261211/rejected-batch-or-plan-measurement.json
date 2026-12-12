@@ -1,0 +1,14 @@
+{
+  "recorded_at_utc": "2026-12-11T21:04:57.644338+00:00",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "compiled_source_sha256": "8c76ab97590064c3ff4c526335cd866b9bfce789b4aaf7db6766f12b0d392769",
+  "report_sql_sha256": "790f604de2ad80c1e3a87c1dbb8802d6271dde8835be5f80f4d6f041815a8438",
+  "outcome": "REJECTED_SCALAR_PARITY_STATEMENT_TIMEOUT_BEFORE_CAPTURE_MEASUREMENT",
+  "sqlstate": "57014",
+  "local_probe_statement_timeout_seconds": 110,
+  "failing_stage": "taxonomy_scope_fit_batch_v2 during startup, called by worker_need_fit_batch_v1 via scalar wrapper in 2002 old/new parity comparisons",
+  "capture_measured": false,
+  "r13Qualified": false,
+  "persisted_mutations": false,
+  "raw_result_holder": "root m02_set_owner_measurement"
+}

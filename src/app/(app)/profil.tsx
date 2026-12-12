@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { JavniProfilProjekcija, RadnikProfilProjekcija } from '../../contracts/projections';
 import { sesijaSada, useSesija } from '../../store/sesija';
@@ -38,16 +39,18 @@ export default function Profil() {
   // the photo, the other says whether tasks can be offered to this person at all. The work profile is
   // read by its own projection (the one the work profile screen reads), because its one line on the hub
   // names its skills and area as well as its state (owner's phone, 8 Oct 2026).
-  const loadIdentity = useCallback(() => ownProfileClientService.read(accountId ?? '', 'narucilac'), [accountId]);
-  const loadCapability = useCallback(async (): Promise<WorkCapability | null> => {
+  // A successfully absent optional profile is a verified snapshot too. Wrapping it
+  // keeps null separate from the resource's "not read yet" marker on a re-read.
+  const loadIdentity = useCallback(async () => ({ identity: await ownProfileClientService.read(accountId ?? '', 'narucilac') }), [accountId]);
+  const loadCapability = useCallback(async (): Promise<{ capability: WorkCapability | null }> => {
     const worker = await izvor.mojRadnikProfil();
     const capability: WorkCapability | null = worker ? { accountId: accountId ?? '', profileId: worker.id, kind: 'WORKER', ime: worker.ime.trim() || null,
       grad: worker.grad.trim() || null, stanje: worker.stanje, vestine: worker.vestine, workAreas: worker.workAreas } : null;
-    return capability;
+    return { capability };
   }, [accountId, izvor]);
-  const requesterRead = useFocusedResource(loadIdentity);
-  const capabilityRead = useFocusedResource(loadCapability);
-  const executionModes = useWorkerExecutionModes(capabilityRead.data?.profileId ?? null);
+  const requesterRead = useFocusedResource(loadIdentity, { retainOnRefresh: true, coalesce: true });
+  const capabilityRead = useFocusedResource(loadCapability, { retainOnRefresh: true, coalesce: true });
+  const executionModes = useWorkerExecutionModes(capabilityRead.data?.capability?.profileId ?? null);
   const actionScope = useRef<ActionScope | null>(null);
   const logoutQuestion = useRef<ActionScope | null>(null);
   const [renderedScope, setRenderedScope] = useState<ActionScope | null>(null);
@@ -58,8 +61,12 @@ export default function Profil() {
   // press and retired with the focus and the account, like every sheet of a read that can arrive late.
   const [publicState, setPublicState] = useState<{ scope: ActionScope; view: PublicProfileState } | null>(null);
   const publicRequest = useRef(0);
+  const publicReadAbort = useRef<AbortController | null>(null);
   const publicView = publicState?.scope === renderedScope && renderedScope?.accountId === accountId &&
     renderedScope.accountRevision === accountRevision ? publicState.view : null;
+  const closePublicProfile = useCallback(() => {
+    publicRequest.current++; publicReadAbort.current?.abort(); publicReadAbort.current = null; setPublicState(null);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     const scope: ActionScope | null = accountId ? { accountId, accountRevision, busy: false } : null;
@@ -67,10 +74,15 @@ export default function Profil() {
     setRenderedScope(scope);
     setBusy(false);
     setLogoutError(false);
+    const subscription = AppState.addEventListener('change', next => {
+      // The independently loaded sheet follows the same foreground boundary as
+      // profile resources; it must not remain above their cleared private data.
+      if (next !== 'active') closePublicProfile();
+    });
     return () => { if (actionScope.current === scope) actionScope.current = null;
       if (logoutQuestion.current === scope) logoutQuestion.current = null;
-      retireConfirmation(); publicRequest.current++; setPublicState(null); };
-  }, [accountId, accountRevision, retireConfirmation]));
+      subscription.remove(); retireConfirmation(); closePublicProfile(); };
+  }, [accountId, accountRevision, retireConfirmation, closePublicProfile]));
 
   function isCurrent(scope: ActionScope) {
     return actionScope.current === scope && sesijaSada().user?.id === scope.accountId &&
@@ -119,10 +131,10 @@ export default function Profil() {
     void refresh();
   }
 
-  const requesterMissing = !requesterRead.loading && !requesterRead.error && requesterRead.data === null;
-  const identity: OwnProfileIdentity | null = requesterRead.data ??
-    (requesterMissing && !capabilityRead.loading && !capabilityRead.error ? capabilityRead.data : null);
-  const capability = capabilityRead.loading || capabilityRead.error ? null : capabilityRead.data;
+  const requesterMissing = !requesterRead.loading && !requesterRead.error && requesterRead.data?.identity === null;
+  const identity: OwnProfileIdentity | null = requesterRead.data?.identity ??
+    (requesterMissing && !capabilityRead.loading && !capabilityRead.error ? capabilityRead.data?.capability ?? null : null);
+  const capability = capabilityRead.loading || capabilityRead.error ? null : capabilityRead.data?.capability ?? null;
   // Most accounts have a requester row. If that row is genuinely absent, wait for the work row
   // before deciding whether a fallback identity exists. A failed optional work read is never "no profile".
   const identityLoading = requesterRead.loading || (requesterMissing && capabilityRead.loading);
@@ -146,20 +158,28 @@ export default function Profil() {
   const publicProfileId = (capability?.stanje === 'ACTIVE' ? capability.profileId : null) ?? identity?.profileId ?? null;
   function openPublicProfile() {
     const scope = renderedScope, profileId = publicProfileId;
-    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope) || !profileId || publicView?.loading) return;
+    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope) || !profileId || publicReadAbort.current || publicView?.loading || publicView?.refreshing) return;
     const request = ++publicRequest.current;
-    setPublicState({ scope, view: { loading: true, data: null } });
-    const settle = (data: JavniProfilProjekcija | null, notFound = false) => {
-      if (request === publicRequest.current && isCurrent(scope)) setPublicState({ scope, view: { loading: false, data, ...(notFound ? { notFound: true } : {}) } });
+    const controller = new AbortController(); publicReadAbort.current = controller;
+    const retained = publicView?.data?.profilId === profileId ? publicView.data : null;
+    setPublicState({ scope, view: retained ? { loading: false, refreshing: true, data: retained } : { loading: true, data: null } });
+    const settle = (data: JavniProfilProjekcija | null, notFound = false, refreshError = false) => {
+      if (request === publicRequest.current && isCurrent(scope)) {
+        publicReadAbort.current = null;
+        setPublicState({ scope, view: { loading: false, data,
+          ...(notFound ? { notFound: true } : {}), ...(refreshError ? { refreshError: true } : {}) } });
+      }
     };
-    void publicProfileClientService.javniProfil(profileId)
-      .then(value => settle(value?.profilId === profileId ? value : null, value === null)).catch(() => settle(null));
+    void publicProfileClientService.javniProfil(profileId, controller.signal)
+      .then(value => settle(value?.profilId === profileId ? value : null, value === null)).catch(() => settle(retained, false, !!retained));
   }
-  const closePublicProfile = () => { publicRequest.current++; setPublicState(null); };
   const identityReady = !identityLoading && !identityError;
   const hubIdentity: ProfileHubIdentity = identityLoading ? { state: 'loading' }
     : identityError ? { state: 'error', retry: () => retryRead(retryIdentity) }
       : { state: 'ready', name: identity?.ime || null,
+        refreshError: !!requesterRead.refreshError || (requesterMissing && !!capabilityRead.refreshError),
+        refreshing: requesterRead.refreshing || (requesterMissing && capabilityRead.refreshing),
+        onRefresh: () => retryRead(requesterRead.refreshError || !requesterMissing ? requesterRead.refresh : capabilityRead.refresh),
         // The place under the name is the one the account really has: the requester row's city, or else the work area's.
         // Nothing in the app sets the requester's city, so "Grad još nije unet" invited an action that did not exist.
         place: city ? cityLabel(city) : null,
@@ -171,7 +191,8 @@ export default function Profil() {
   // Something waits for the person when the work profile is not set up or is still a draft: the row says so with its dot (and says nothing while it reads).
   const capabilityNeedsAttention = !capabilityRead.loading && !capabilityRead.error && (!capability || capability.stanje === 'DRAFT');
   return <><ProfileHub identity={hubIdentity} capabilityDetail={capabilityDetail} capabilityNeedsAttention={capabilityNeedsAttention}
-    capabilityError={capabilityRead.error} onRetryCapability={() => retryRead(capabilityRead.refresh)}
+    capabilityError={capabilityRead.error || !!capabilityRead.refreshError} capabilityRefreshError={!!capabilityRead.refreshError}
+    onRetryCapability={() => retryRead(capabilityRead.refresh)}
     busy={busy} email={user?.email} logoutError={logoutError} onLogout={askLogout}
     workSummary={identityReady ? <ProfileWorkSummary
       requesterProfileId={identity?.kind === 'REQUESTER' ? identity.profileId : null}

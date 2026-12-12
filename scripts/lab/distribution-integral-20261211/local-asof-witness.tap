@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: publication witness keeps original service/area/opt-in/calendar/block/lineage versions after later commits
+ok 1 - publication witness keeps original service/area/opt-in/calendar/block/lineage versions after later commits
+  ---
+  duration_ms: 4632.596183
+  type: 'test'
+  ...
+# Subtest: same-transaction publication includes earlier own facts and excludes later own commands with the sequence barrier
+ok 2 - same-transaction publication includes earlier own facts and excludes later own commands with the sequence barrier
+  ---
+  duration_ms: 1801.029406
+  type: 'test'
+  ...
+# Subtest: row deletion tombstones and transaction/savepoint rollback preserve the factual preimage without commit-status guessing
+ok 3 - row deletion tombstones and transaction/savepoint rollback preserve the factual preimage without commit-status guessing
+  ---
+  duration_ms: 1524.520517
+  type: 'test'
+  ...
+# Subtest: an explicit in-progress xid is excluded even when its sequence was allocated before publication
+ok 4 - an explicit in-progress xid is excluded even when its sequence was allocated before publication
+  ---
+  duration_ms: 1541.28392
+  type: 'test'
+  ...
+# Subtest: native two-session probe source is isolated and rejects a sequential writer-before-publication negative control
+ok 5 - native two-session probe source is isolated and rejects a sequential writer-before-publication negative control
+  ---
+  duration_ms: 1623.871894
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11398.020734

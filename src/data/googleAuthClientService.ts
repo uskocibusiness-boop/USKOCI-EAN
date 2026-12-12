@@ -39,8 +39,10 @@ export function createGoogleSignIn(deps: Dependencies) {
       admission = deps.admission(current);
       transport = deps.transport();
       const authorizeUrl = await transport.begin();
+      admission.assertCurrent();
       if (!current()) throw new Error(CHANGED);
       const returned = await deps.open(authorizeUrl, GOOGLE_AUTH_REDIRECT);
+      admission.assertCurrent();
       if (!current()) throw new Error(CHANGED);
       if (returned.type === 'cancel' || returned.type === 'dismiss') return 'CANCELLED';
       const code = returned.type === 'success' && returned.url ? googleAuthCode(returned.url) : null;
@@ -48,18 +50,21 @@ export function createGoogleSignIn(deps: Dependencies) {
       const exchanged = await transport.exchange(code);
       const session = exchanged.data.session;
       if (exchanged.error || !session?.access_token || !session.refresh_token || !current()) throw new Error(FAILURE);
+      admission.assertCurrent();
       const verified = await transport.client.auth.getUser(session.access_token);
       const user = verified.data.user;
       if (verified.error || !user || user.id !== session.user.id || !user.email_confirmed_at || user.is_anonymous
         || !(user.app_metadata.provider === 'google' || (Array.isArray(user.app_metadata.providers)
           && user.app_metadata.providers.includes('google')))) throw new Error(FAILURE);
       if (!current()) throw new Error(CHANGED);
+      admission.assertCurrent();
       const admitted = await transport.client.rpc('rpc_complete_google_registration_v1', {
         p_expected_account_id: user.id, p_adult_self_attested: true,
       });
       if (admitted.error || admitted.data?.schema !== 'GOOGLE_ACCOUNT_ADMISSION_V1'
         || admitted.data?.accountId !== user.id || admitted.data?.ready !== true) throw new Error(FAILURE);
       if (!current()) throw new Error(CHANGED);
+      admission.assertCurrent();
       // No other persistent client, redirect token or guessed profile becomes session authority.
       const adopted = await admission.adopt(deps.main().auth, session);
       if (adopted.error || adopted.data.session?.user.id !== user.id) throw new Error(FAILURE);

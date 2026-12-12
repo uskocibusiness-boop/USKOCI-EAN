@@ -1,0 +1,307 @@
+{
+  "schema": "USKOCI_LAB_APK_PREPARATION_V1",
+  "status": "SOURCE_PREPARED_NO_NEW_BUILD",
+  "remote": {
+    "workflow": {
+      "id": 405865666,
+      "path": ".github/workflows/uskoci-qa-apk.yml",
+      "state": "active",
+      "apiTitle": "USKOCI temporary isolated Android APK proof",
+      "metadataDefaultBranchUrl": "https://github.com/uskocibusiness-boop/USKOCI-EAN/blob/work/uskoci-ui-unification-20260924/.github/workflows/uskoci-qa-apk.yml"
+    },
+    "workflowDispatchToolAvailable": false,
+    "workflowWriteInvoked": false,
+    "previousRunId": 48856025071,
+    "artifacts": [
+      {
+        "id": 16562951321,
+        "name": "uskoci-lab-phone-preview-apk-485",
+        "size_in_bytes": 73988520,
+        "expired": false,
+        "created_at": "2026-12-11T19:42:18Z",
+        "expires_at": "2026-12-18T19:42:14Z",
+        "digest": "sha256:0a1b4cce196335d6a852f06ed6b7792318aaff13c5d4cd7dadb666efdfd7f736",
+        "workflow_run": {
+          "id": 48856025071,
+          "repository_id": 1408220883,
+          "head_repository_id": 1408220883,
+          "head_branch": "work/lab-runtime-apk-20261211",
+          "head_sha": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d"
+        }
+      },
+      {
+        "id": 16562740505,
+        "name": "uskoci-checks-8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+        "size_in_bytes": 116308,
+        "expired": false,
+        "created_at": "2026-12-11T19:25:45Z",
+        "expires_at": "2026-12-14T19:25:45Z",
+        "digest": "sha256:ae68141c81c74f19c91ff77d7ef490d362beb70f18f84462725f62ec7e751a52",
+        "workflow_run": {
+          "id": 48856025071,
+          "repository_id": 1408220883,
+          "head_repository_id": 1408220883,
+          "head_branch": "work/lab-runtime-apk-20261211",
+          "head_sha": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d"
+        }
+      },
+      {
+        "id": 16561700912,
+        "name": "uskoci-source-8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+        "size_in_bytes": 94439811,
+        "expired": false,
+        "created_at": "2026-12-11T19:14:37Z",
+        "expires_at": "2026-12-14T19:14:34Z",
+        "digest": "sha256:34c4e8f4a6faae3d2cb3615a4ab1c6a1cdd359f630822cd445e9475f589f46a8",
+        "workflow_run": {
+          "id": 48856025071,
+          "repository_id": 1408220883,
+          "head_repository_id": 1408220883,
+          "head_branch": "work/lab-runtime-apk-20261211",
+          "head_sha": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d"
+        }
+      },
+      {
+        "id": 16560855976,
+        "name": "uskoci-test-runtime-8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+        "size_in_bytes": 14891723,
+        "expired": false,
+        "created_at": "2026-12-11T19:15:11Z",
+        "expires_at": "2026-12-14T19:15:10Z",
+        "digest": "sha256:55afa7ea9a9420f34205aa0e8944d37f01a16a31024308375115aafa8e70d6ca",
+        "workflow_run": {
+          "id": 48856025071,
+          "repository_id": 1408220883,
+          "head_repository_id": 1408220883,
+          "head_branch": "work/lab-runtime-apk-20261211",
+          "head_sha": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d"
+        }
+      }
+    ],
+    "downloadProof": {
+      "artifactId": 16562740505,
+      "fileName": "uskoci-prior-checks-48856025071.zip",
+      "mimeType": "application/zip",
+      "fileId": "file_0000000004cc82109fb6a2bf370de639",
+      "toolSucceeded": true,
+      "downloadUrlRetained": false
+    }
+  },
+  "recordedAtUtc": "2026-12-11T21:07:05.263843+00:00",
+  "observedHead": "1be55ab11a8b6c9698ba813078cf580855d83ca3",
+  "branch": "work/lab-integral-resume-20261211",
+  "integralBuildMessage": "Build reviewed integral LAB phone-preview 20261211",
+  "buildStarted": false,
+  "groupMediaEnabled": false,
+  "groupMediaBoundary": "SOURCE_DISABLED_PENDING_EDGE_STORAGE_R10",
+  "checks": {
+    "buildAndProductionGuards": {
+      "tests": 29,
+      "pass": 29,
+      "fail": 0,
+      "exitCode": 0
+    },
+    "mountedGoogleNativeReturn": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "exitCode": 0
+    },
+    "workflowStructure": "PASS",
+    "pythonGradleBootstrap": {
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0
+    },
+    "globalRegressionReceipt": "docs/plan/proofs/integral-regression-20261211.json",
+    "globalRegression": {
+      "status": "FAIL",
+      "exitCode": 1,
+      "stats": {
+        "tests": 3295,
+        "pass": 3292,
+        "fail": 3,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sourceChangesDuringRun": [
+        "scripts/closure-group-storage-lifecycle.test.cjs",
+        "scripts/distribution-batch-taxonomy-parity.test.cjs",
+        "scripts/distribution-batch-taxonomy.fixture.cjs",
+        "scripts/final-runtime-privacy.test.cjs",
+        "scripts/group-media-closure.test.cjs",
+        "scripts/lab/distribution-integral-20261211/batch-matcher.sql",
+        "scripts/lab/distribution-integral-20261211/build.cjs",
+        "scripts/lab/distribution-integral-20261211/compiled.sql",
+        "scripts/lab/distribution-integral-20261211/explain-fixture.sql",
+        "scripts/lab/distribution-integral-20261211/measure-local-planner.cjs",
+        "scripts/lab/distribution-integral-20261211/measured-sql-language-batch-native.sql",
+        "scripts/lab/distribution-integral-20261211/measured-sql-language-batch.sql",
+        "scripts/lab/distribution-integral-20261211/measurement-fixture.sql",
+        "scripts/lab/distribution-integral-20261211/native-measurement-report.sql",
+        "scripts/lab/distribution-integral-20261211/native-measurement.sql",
+        "scripts/lab/final-runtime-20261211/behavioral-probe.sql",
+        "scripts/lab/final-runtime-20261211/build.py",
+        "scripts/lab/final-runtime-20261211/definitions.sql",
+        "scripts/lab/final-runtime-20261211/forward.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/build.py",
+        "scripts/lab/final-runtime-20261211/lifecycle/definitions.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/forward.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/preflight.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/readback.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/rollback-definitions.sql",
+        "scripts/lab/final-runtime-20261211/lifecycle/rollback.sql",
+        "scripts/lab/final-runtime-20261211/native-rollback-probe.sql",
+        "scripts/lab/final-runtime-20261211/preflight.sql",
+        "scripts/lab/final-runtime-20261211/readback.sql",
+        "scripts/lab/final-runtime-20261211/rollback.sql",
+        "supabase/functions/uskoci-account-closure-worker/closure.ts"
+      ],
+      "logSha256": "7d514d9e3835fbb73d1581fb97577740308375479696ed186c6dd34085ccf189",
+      "followupFixtureRecovery": "docs/plan/proofs/integral-regression-fixture-recovery-20261211.json",
+      "notLatestCheckpointQualification": true
+    }
+  },
+  "dependencyReadback": {
+    "nativeDependencies": {
+      "expo": {
+        "requested": "~58.1.2",
+        "lockRoot": "~58.1.2",
+        "locked": "58.1.2",
+        "installed": "58.1.2",
+        "expoBundledRange": null,
+        "lockIntegrity": "sha512-zun8n8D56MR683MG+Pa79aqEXCgXBYSlnuzXQ27/plcyFXUo6zeRl8It2azjlyb3igpFBVpFTVOfFXRtI6rlHw==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-crypto": {
+        "requested": "~58.0.9",
+        "lockRoot": "~58.0.9",
+        "locked": "58.0.9",
+        "installed": "58.0.9",
+        "expoBundledRange": "~58.0.9",
+        "lockIntegrity": "sha512-+3IFQfHZKpGBxdtKQuCGB24HfnL7ZPq1HAVTjlO5LXwu+cqt4dvgRIDrCs07HPMj+a+ZRQnVrKDbXoo1Yq+PxQ==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-web-browser": {
+        "requested": "~58.1.0",
+        "lockRoot": "~58.1.0",
+        "locked": "58.1.0",
+        "installed": "58.1.0",
+        "expoBundledRange": "~58.1.0",
+        "lockIntegrity": "sha512-WNMMTyrXkKQt6Id7u4GnwrWO8UFw/cVl7oSUUwyo1X14lKdc7uE+1poW9VCuXzOog7QOjmQytBclWdeDW75K1A==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-linking": {
+        "requested": "~58.0.17",
+        "lockRoot": "~58.0.17",
+        "locked": "58.0.17",
+        "installed": "58.0.17",
+        "expoBundledRange": "~58.0.17",
+        "lockIntegrity": "sha512-NFOt1L+FdW1uwjnwvvW+1oZ8j0W1IpYydKKuqny7tCiDVmHLxDYiYgXbyuHNAMLdQYjCBknq4910DmTM1x/XGw==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-router": {
+        "requested": "~58.0.35",
+        "lockRoot": "~58.0.35",
+        "locked": "58.0.35",
+        "installed": "58.0.35",
+        "expoBundledRange": "~58.0.35",
+        "lockIntegrity": "sha512-ZOjwZXo6URyOTNocpBySwwOsnCMEVuY3CJyre27tMj7K4KW/CCG+29X1AiN6GadN8LTYchdIz1rlYsaY6mjEUw==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "react-native": {
+        "requested": "0.88.1",
+        "lockRoot": "0.88.1",
+        "locked": "0.88.1",
+        "installed": "0.88.1",
+        "expoBundledRange": "0.88.2",
+        "lockIntegrity": "sha512-wajWcLZ93GCN7k4Uwh4CS4L2Ah8ohcvkOXnvIYmh4Yvuqho5j3APZ9qozK+nQrHWSgauq4h8D3HN5DKK84SrHA==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": false
+      },
+      "expo-audio": {
+        "requested": "~58.0.12",
+        "lockRoot": "~58.0.12",
+        "locked": "58.0.12",
+        "installed": "58.0.12",
+        "expoBundledRange": "~58.0.12",
+        "lockIntegrity": "sha512-PNVqGyxZET+hSQ/JfX29VPzdj+W5qo7zRSQabN4T/0+EmnnMvyPf5u6FbaGWQuerXKMvKIy7RwSc13ldaye1RA==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-image-picker": {
+        "requested": "~58.0.10",
+        "lockRoot": "~58.0.10",
+        "locked": "58.0.10",
+        "installed": "58.0.10",
+        "expoBundledRange": "~58.0.10",
+        "lockIntegrity": "sha512-yqQC9UYMWSUxk6U0jaS1vE1w+b9Ru0FJmQ3KjUf9Q9oVg5xBxmg8+Ts+usazMAuPoskNIXJ++VZ+uK6br9yUGQ==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      },
+      "expo-location": {
+        "requested": "~58.0.24",
+        "lockRoot": "~58.0.24",
+        "locked": "58.0.24",
+        "installed": "58.0.24",
+        "expoBundledRange": "~58.0.24",
+        "lockIntegrity": "sha512-kFKAvaIeG2GFFyaGrg+V0S5zBtUZ/GAEmDPWds9vKHW4HoR7mIinzNA2w7DWe0oQB6xmi7cd5IKqdqQ63/54zA==",
+        "packageAndLockAgree": true,
+        "installedMatchesLock": true,
+        "satisfiesDeclared": true,
+        "satisfiesExpo": true
+      }
+    },
+    "mismatches": [
+      "react-native"
+    ],
+    "installedNativeSourceSha256": {
+      "node_modules/expo-crypto/src/Crypto.ts": "95b1872420ba1bfd357dd6b64b8e188ebef9444c351ed27073eebdaa02c89cc6",
+      "node_modules/expo-crypto/android/src/main/java/expo/modules/crypto/CryptoModule.kt": "8254916bccf0944b824a42e63f39e30db34e85713db00583f72227e472c174e1",
+      "node_modules/expo-crypto/expo-module.config.json": "403d3bfe9f2cca2e60a8b3eeba9e4eaac9c0080e4295026f79bb01a0c2b47d1d",
+      "node_modules/expo-web-browser/src/WebBrowser.ts": "509546ce42a8bc7a2e093b7c353154d91a3953c51e7ba04e3748c958fb87b2ff",
+      "node_modules/expo-web-browser/expo-module.config.json": "c719245140dd5a8d5937d5053c69a4f790a8d99721404cefa87efa59abae0367",
+      "node_modules/expo-router/build/link/linking.js": "7f7b6c5e5947693b61a282deb2995e98fd506d50c997b1a0e75be7ac70be7fc3",
+      "node_modules/expo-router/build/getLinkingConfig.js": "aa3f1513e41faf95b290b515741e93ba2223c11860dc82c374d8408900ea4c55"
+    }
+  },
+  "sourceSha256": {
+    ".github/workflows/uskoci-qa-apk.yml": "b9350ea67a35bdeb43a40bdeea2238e4f23f9d930905f01b741a9640984b2846",
+    "scripts/android-test-candidate.cjs": "8c1c7403b35b654813aaed58a47a4eaa3fe30325450dc869d7498560ca5afc16",
+    "scripts/build-contract.cjs": "7764a04cf2d23c95f2ac50f4c63386104b2d69be6a8a0b899029bf0e1d60196a",
+    "scripts/lab-preview-build.test.cjs": "136770d7d4601d46e625a77fc738f4e32760f8c73393d7322f41de44021659c5",
+    "scripts/google-auth-route-mounted.test.cjs": "98d546b2554e848674a57a1e30db2a3cac955e9c0850a7aece2ca69743a43c28",
+    "app.json": "3eda3f92b2b1ffa74622231981642efc22e9bbcdf1635bc8e93b95836a8b018d",
+    "app.config.js": "cf333cb5c2f1bb3af88fe68d9e7be4e909371772e17ad7a06640e91db7bc8c03",
+    "eas.json": "df60d00a26ef8a7b5714f9e448eef2bbb9aaa22348a33a84b714a5297a810252",
+    "package.json": "c71f59b31bcc2e7510a2c1c67c3aa9bfffb42f37c3903099f04138a788c46b59",
+    "package-lock.json": "aefdc9984c19cf74785a4f94b4eda1eefb19ccb66358cd04fe1a803048eb4706",
+    "src/app/+native-intent.tsx": "4e7092b4182805b8d06dcbc929db14597e44dd217d71cea26609d779330ac1da",
+    "src/data/googleAuthReturn.ts": "2d4be45caa09895a37187da0c9ed447c2e92e565901fc8eddc0bf80d98b4c0a1",
+    "src/data/googleAuthClientService.ts": "b1bb2e363e524e32e3e58b975d7b2e545c35591aa39636bd8c38c23b9e4c3c64",
+    "src/app/auth.tsx": "229392c58149a665d08264940b1fe6e99f01d0f4a3d0694e352f3ce05ac8df24"
+  }
+}

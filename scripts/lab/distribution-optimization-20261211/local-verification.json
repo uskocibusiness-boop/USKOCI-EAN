@@ -1,0 +1,43 @@
+{
+  "recorded_at_utc": "2026-12-11T22:40:41.364234+00:00",
+  "scope": "LOCAL_EXACT_CANONICAL_SQL_PARITY_WITH_CONTROLLED_TAXONOMY_AND_GEOMETRY_LEAVES",
+  "results": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "native_execution": false,
+  "r13_qualified": false,
+  "source_manifest_sha256": "40a61b90bcc05f2bb7a25536565810413a2cb6ccf2b7c25f29402c6904dd7c6d",
+  "test_log_sha256": "8da3888a6f7077f2556f1fdb5a698519b28812f8e0d880e36942a8635b0195c4",
+  "new_test_file_sha256": "1fbbc862d307c0f1722c999b57afc95fba222f995fe225f58e6fc74bf3c366c0",
+  "coverage": [
+    "128 scalar fit combinations, two first-refusal modes",
+    "Actual old/new calendar bodies; finite and unbounded terms, relative dates, half-open conflict boundaries and multirange union",
+    "Current M01 CITY private point and AREA_BASED serviceArea; no missing-point fallback",
+    "Exact saved review ordering and current dispatch suppression",
+    "Prior 160-case fit, actual taxonomy provenance mutation suite and original publication membership regression remain passing"
+  ],
+  "additional_harness_run": {
+    "tests": 1,
+    "pass": 1,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "test_log_sha256": "b30252923934e5b58fa1fd0632495b01c78aabe670dad8cd14d8bbcd5b18e5e9",
+    "scope": "Exact component runner and dynamically extracted whole-fit EXPLAIN; no native timing claim"
+  },
+  "distinct_passed_tests_across_two_runs": 11,
+  "status": "HISTORICAL_COMPARATOR_NOT_CURRENT_ASOF_INSTALLER",
+  "native_measurement_status": "PREPARED_NOT_EXECUTED_SUPERSEDED_SYNCHRONOUS_CAPTURE",
+  "compatibility_review": {
+    "recorded_at_utc": "2026-12-12T00:04:38.107302+00:00",
+    "source_checkpoint": "f6a4c08201a3932bad661e1ce9030966906b1da1",
+    "authoritative_continuation": "scripts/lab/distribution-integral-20261211/asof-*",
+    "current_asof_code_modified": false,
+    "legacy_measurements_executed": false,
+    "reason_no_port": "Current-adapter native evidence measures ten scalar calls, not an attributed time-context bottleneck or asynchronous chunk throughput. Retain the indexed current adapter and shared historical calendar; do not install the earlier batch wrappers."
+  }
+}

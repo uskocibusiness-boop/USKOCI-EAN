@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { reviewsClientService, type AccountReputation as Reputation } from '../../data/reviewsClientService';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
-import { FigureCell, FigureCellError, FigureCellPlaceholder, NEW_RATING, ratingFigure } from '../profile/ProfileFigures';
+import { FigureCell, FigureCellError, FigureCellPlaceholder, NEW_RATING, ratingFigure, type FigureRefresh } from '../profile/ProfileFigures';
 
 /**
  * Only a real aggregate is drawn: anything without a numeric count (a read that is not this one) draws nothing, and a
@@ -30,9 +30,11 @@ export function AccountReputation({ accountId, onOpen }: {
     if (!result.ok) throw new Error('REPUTATION_NOT_AVAILABLE');
     return result.podatak;
   }, [accountId]);
-  const reputation = useFocusedResource(load);
+  const reputation = useFocusedResource(load, { retainOnRefresh: true, coalesce: true });
+  const onRetry = () => { void reputation.refresh(); };
   return <ReputationFigure state={reputation.loading ? 'loading' : reputation.error ? 'error' : reputation.data}
-    onRetry={() => { void reputation.refresh(); }} onOpen={onOpen} />;
+    onRetry={onRetry} onOpen={onOpen} refresh={{ refreshing: reputation.refreshing, error: !!reputation.refreshError,
+      retryLabel: 'Osvežite ocene', onRetry }} />;
 }
 
 /**
@@ -41,10 +43,12 @@ export function AccountReputation({ accountId, onOpen }: {
  * average and never a star. When the read fails: one short line and "Osvežite" in the same place. Anything else draws nothing, never
  * "undefined". With `onOpen` an answer (ratings or none) is a way in that says where it goes ("Otvara ocene.") and ends in the arrow.
  */
-export function ReputationFigure({ state, onRetry, onOpen }: { state: 'loading' | 'error' | unknown; onRetry: () => void; onOpen?: () => void }) {
+export function ReputationFigure({ state, onRetry, onOpen, refresh }: {
+  state: 'loading' | 'error' | unknown; onRetry: () => void; onOpen?: () => void; refresh?: FigureRefresh;
+}) {
   if (state === 'loading') return <FigureCellPlaceholder label="Proveravamo ocene…" />;
   if (state === 'error') return <FigureCellError message="Ocene trenutno nisu dostupne." retryLabel="Osvežite ocene" onRetry={onRetry} />;
   if (!isReputation(state)) return null;
   const figure = state.reviewCount === 0 || state.averageRating === null ? NEW_RATING : ratingFigure(state.averageRating, state.reviewCount);
-  return <FigureCell testID="reputation-figure" figure={onOpen ? { ...figure, hint: 'Otvara ocene.' } : figure} onPress={onOpen} />;
+  return <FigureCell testID="reputation-figure" figure={onOpen ? { ...figure, hint: 'Otvara ocene.' } : figure} onPress={onOpen} refresh={refresh} />;
 }

@@ -1,9 +1,10 @@
 import type { MyWorkStats } from '../../data/workTrustClientService';
-import { FigureCell, reliabilityFigure } from './ProfileFigures';
+import { FigureCell, reliabilityFigure, type FigureRefresh } from './ProfileFigures';
 import { RELIABILITY_MEANING } from './workTrustModel';
 
 /** What the reliability figure holds: it is still reading, it could not be read, or it is read (`MyWorkStats` of the server). */
-export type ProfileStatsState = { kind: 'loading' } | { kind: 'error'; onRetry: () => void } | { kind: 'ready'; stats: MyWorkStats };
+export type ProfileStatsState = { kind: 'loading' } | { kind: 'error'; onRetry: () => void }
+  | { kind: 'ready'; stats: MyWorkStats; refresh?: FigureRefresh };
 
 /**
  * "Dolazi kako je dogovoreno" as the profile draws it (8 Oct 2026, "Lice i tri broja"): the third of the three figures, the person's own
@@ -24,5 +25,5 @@ export function ReliabilityFigure({ state }: { state: ProfileStatsState }) {
   const { stats } = state;
   if (!stats.hasWorkerProfile || stats.reliabilityState !== 'AVAILABLE' || stats.reliabilityPercent === null) return null;
   // What the percentage is made of stays a hint for a screen reader, so the explanation is not lost, only no longer a paragraph.
-  return <FigureCell testID="profile-stats" figure={{ ...reliabilityFigure(stats.reliabilityPercent), hint: RELIABILITY_MEANING }} />;
+  return <FigureCell testID="profile-stats" figure={{ ...reliabilityFigure(stats.reliabilityPercent), hint: RELIABILITY_MEANING }} refresh={state.refresh} />;
 }

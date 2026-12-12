@@ -10,7 +10,8 @@ const root = path.resolve(__dirname, '..');
 const eas = require('../eas.json');
 const { LAB_URL, LAB_PUBLIC_KEY, LAB_PROFILE, LAB_RUNTIME, DEV_URL, assertLabBuildContract,
   assertDevBuildContract, assertTestBuildContract } = require('./build-contract.cjs');
-const { selectTestCandidate, DEBUG_CERTIFICATE_SHA256, LAB_BUILD_REF, LAB_BUILD_MESSAGE } = require('./android-test-candidate.cjs');
+const { selectTestCandidate, DEBUG_CERTIFICATE_SHA256, LAB_BUILD_REF, LAB_BUILD_MESSAGE,
+  INTEGRAL_LAB_BUILD_REF, INTEGRAL_LAB_BUILD_MESSAGE, LAB_BUILD_MILESTONES } = require('./android-test-candidate.cjs');
 const { validatePreview } = require('./check-eas-preview.cjs');
 const lab = options => selectTestCandidate({ target: 'lab-phone-preview', eventName: 'workflow_dispatch', gitRef: LAB_BUILD_REF,
   previewEnvironment: eas.build.preview.env, labEnvironment: eas.build[LAB_PROFILE].env, ...options });
@@ -41,8 +42,17 @@ test('LAB phone target keeps the authentic native client and reviewed certificat
 });
 
 test('LAB automatic build admits only its reviewed ref and entire milestone message', () => {
-  assert.equal(lab({ eventName: 'push', commitMessage: LAB_BUILD_MESSAGE }).backend, 'LAB');
+  for (const [gitRef, commitMessage] of Object.entries(LAB_BUILD_MILESTONES)) {
+    assert.equal(lab({ eventName: 'push', gitRef, commitMessage }).backend, 'LAB');
+    assert.equal(lab({ eventName: 'workflow_dispatch', gitRef }).backend, 'LAB');
+    for (const message of [undefined, 'ordinary follow-up', commitMessage + '\n', commitMessage.toLowerCase()]) {
+      assert.throws(() => lab({ eventName: 'push', gitRef, commitMessage: message }), /LAB_PHONE_PREVIEW_REQUIRES/);
+    }
+  }
   for (const change of [{ gitRef: 'refs/heads/main' }, { gitRef: 'refs/heads/work/codex-integral-lab-handoff-20261211' },
+    { gitRef: '__proto__' }, { gitRef: 'toString' },
+    { gitRef: INTEGRAL_LAB_BUILD_REF, eventName: 'push', commitMessage: LAB_BUILD_MESSAGE },
+    { gitRef: LAB_BUILD_REF, eventName: 'push', commitMessage: INTEGRAL_LAB_BUILD_MESSAGE },
     { eventName: 'push' }, { eventName: 'pull_request', commitMessage: LAB_BUILD_MESSAGE },
     { eventName: 'push', commitMessage: LAB_BUILD_MESSAGE + '\n' },
     { eventName: 'push', commitMessage: 'ordinary follow-up' }]) {
@@ -69,6 +79,19 @@ test('LAB source refuses swapped public credentials, unknown profiles and dilute
   assert.throws(() => assertLabBuildContract({ ...environment(), EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1' }), /NOT_QUALIFIED/);
 });
 
+test('remote build variables cannot enable group media before the Edge/Storage and R10 qualification', () => {
+  for (const base of [environment(), { ...eas.build.preview.env, EAS_BUILD_PROFILE: 'preview', EAS_BUILD_PLATFORM: 'android' }]) {
+    const env = { ...base, EXPO_PUBLIC_GROUP_MEDIA: '1' };
+    assert.throws(() => assertTestBuildContract(env), /USKOCI_GROUP_MEDIA_NOT_QUALIFIED/);
+    assert.notEqual(resolved(env).status, 0);
+    const preinstall = spawnSync(process.execPath, ['scripts/check-eas-preview.cjs'], { cwd: root,
+      env: { ...process.env, ...env }, encoding: 'utf8' });
+    assert.equal(preinstall.status, 1);
+    assert.match(preinstall.stderr, /USKOCI_GROUP_MEDIA_NOT_QUALIFIED/);
+  }
+  for (const profile of ['preview', LAB_PROFILE]) assert.notEqual(eas.build[profile].env.EXPO_PUBLIC_GROUP_MEDIA, '1');
+});
+
 test('actual Expo config embeds the LAB identity with OTA off and existing Firebase bytes', () => {
   const output = resolved(environment());
   assert.equal(output.status, 0, output.stderr);
@@ -84,6 +107,14 @@ test('actual Expo config embeds the LAB identity with OTA off and existing Fireb
   assert.equal(config.updates.enabled, false);
   assert.equal(config.updates.checkAutomatically, 'NEVER');
   assert.equal(config.updates.useEmbeddedUpdate, true);
+  assert.equal(config.scheme, 'uskociapp', 'native Google/email/recovery callbacks need the installed custom scheme');
+  const plugin = name => config.plugins.find(item => Array.isArray(item) && item[0] === name)?.[1];
+  assert.equal(plugin('expo-audio').recordAudioAndroid, true);
+  assert.equal(plugin('expo-audio').enableBackgroundRecording, false);
+  assert.equal(plugin('expo-audio').enableBackgroundPlayback, false);
+  assert.equal(plugin('expo-location').isAndroidBackgroundLocationEnabled, false);
+  assert.equal(plugin('expo-location').isAndroidForegroundServiceEnabled, false);
+  assert.ok(config.android.blockedPermissions.includes('android.permission.SYSTEM_ALERT_WINDOW'));
   assert.doesNotThrow(() => validatePreview({ app: { expo: config }, eas, env: environment(),
     firebase: require('../config/firebase/google-services.json') }));
   assert.notEqual(resolved(environment(), 'rs.uskoci.preview.qa').status, 0);
@@ -107,20 +138,46 @@ test('LAB EAS preflight rejects a DEV runtime, enabled updates or wrong backend 
 const workflowText = fs.readFileSync(path.join(root, '.github/workflows/uskoci-qa-apk.yml'), 'utf8');
 const workflow = yaml.load(workflowText);
 const condition = (expression, github, inputs = {}) => new Function('github', 'inputs', `return (${expression});`)(github, inputs);
+const expressionValue = (expression, github, inputs = {}) => condition(expression.replace(/^\$\{\{\s*|\s*\}\}$/g, ''), github, inputs);
+const interpolated = (value, github, inputs = {}) => value.replace(/\$\{\{(.*?)\}\}/g,
+  (_, expression) => String(condition(expression, github, inputs)));
 test('real workflow starts LAB only for manual LAB dispatch or the bounded reviewed push', () => {
-  const branch = LAB_BUILD_REF.slice('refs/heads/'.length);
-  assert.ok(workflow.on.push.branches.includes(branch));
   assert.equal(workflow.on.push.branches.some(value => /[\*?]/.test(value)), false);
   assert.ok(workflow.on.workflow_dispatch.inputs.target.options.includes('lab-phone-preview'));
   const accepts = (ref, event, message, target) => condition(workflow.jobs['qa-apk'].if,
     { ref, event_name: event, event: { head_commit: { message } } }, { target });
-  assert.equal(accepts(LAB_BUILD_REF, 'push', LAB_BUILD_MESSAGE), true);
-  assert.equal(accepts(LAB_BUILD_REF, 'workflow_dispatch', '', 'lab-phone-preview'), true);
+  for (const [ref, message] of Object.entries(LAB_BUILD_MILESTONES)) {
+    assert.ok(workflow.on.push.branches.includes(ref.slice('refs/heads/'.length)));
+    assert.equal(accepts(ref, 'push', message), true);
+    assert.equal(accepts(ref, 'workflow_dispatch', '', 'lab-phone-preview'), true);
+    assert.equal(accepts(ref, 'push', 'ordinary follow-up'), false);
+    assert.equal(accepts(ref, 'workflow_dispatch', '', 'phone-preview'), false);
+    assert.equal(accepts(ref, 'push', message + '\n'), false);
+    const github = { ref, event_name: 'push', event: { head_commit: { message } } };
+    assert.equal(expressionValue(workflow.jobs['qa-apk'].env.USKOCI_ANDROID_TEST_TARGET, github), 'lab-phone-preview');
+  }
   for (const [ref, event, message, target] of [[LAB_BUILD_REF, 'push', 'ordinary follow-up'],
     [LAB_BUILD_REF, 'push', LAB_BUILD_MESSAGE + '\n'], [LAB_BUILD_REF, 'pull_request', LAB_BUILD_MESSAGE],
     [LAB_BUILD_REF, 'workflow_dispatch', '', 'phone-preview'], ['refs/heads/main', 'push', LAB_BUILD_MESSAGE],
-    ['refs/heads/work/codex-integral-lab-handoff-20261211', 'push', LAB_BUILD_MESSAGE]]) {
+    ['refs/heads/work/codex-integral-lab-handoff-20261211', 'push', LAB_BUILD_MESSAGE],
+    [INTEGRAL_LAB_BUILD_REF, 'push', LAB_BUILD_MESSAGE],
+    [LAB_BUILD_REF, 'push', INTEGRAL_LAB_BUILD_MESSAGE]]) {
     assert.equal(accepts(ref, event, message, target), false);
+  }
+});
+
+test('ordinary LAB checkpoint pushes cannot cancel or replace a running or pending admitted APK', () => {
+  for (const [ref, message] of Object.entries(LAB_BUILD_MILESTONES)) {
+    const admitted = { ref, sha: '1'.repeat(40), event_name: 'push', event: { head_commit: { message } } };
+    const ordinary = { ...admitted, sha: '2'.repeat(40), event: { head_commit: { message: 'Save development checkpoint' } } };
+    const manual = { ...admitted, event_name: 'workflow_dispatch', event: {} };
+    const group = github => interpolated(workflow.concurrency.group, github, { target: 'lab-phone-preview' });
+    assert.equal(group(admitted), group(manual), 'explicit LAB builds keep one serial build group');
+    assert.notEqual(group(admitted), group(ordinary), 'a skipped push must never replace the admitted pending run');
+    assert.notEqual(group(ordinary), group({ ...ordinary, sha: '3'.repeat(40) }));
+    for (const github of [admitted, ordinary, manual]) {
+      assert.equal(expressionValue(workflow.concurrency['cancel-in-progress'], github), false);
+    }
   }
 });
 
@@ -139,8 +196,8 @@ test('actual workflow receipt reports the selected LAB backend/runtime and never
     fs.writeFileSync(path.join(directory, 'native-receipt.json'), JSON.stringify({ abis: ['arm64-v8a'],
       embeddedBundle: true, otaEnabled: false, firebaseConfigured: true, certificateSha256: DEBUG_CERTIFICATE_SHA256 }));
     const result = spawnSync(process.execPath, ['-e', code], { cwd: temporary, encoding: 'utf8', env: { ...process.env,
-      GITHUB_SHA: '1'.repeat(40), GITHUB_REF: LAB_BUILD_REF, GITHUB_EVENT_NAME: 'push',
-      USKOCI_HEAD_COMMIT_MESSAGE: LAB_BUILD_MESSAGE, USKOCI_ANDROID_TEST_TARGET: 'lab-phone-preview' } });
+      GITHUB_SHA: '1'.repeat(40), GITHUB_REF: INTEGRAL_LAB_BUILD_REF, GITHUB_EVENT_NAME: 'push',
+      USKOCI_HEAD_COMMIT_MESSAGE: INTEGRAL_LAB_BUILD_MESSAGE, USKOCI_ANDROID_TEST_TARGET: 'lab-phone-preview' } });
     assert.equal(result.status, 0, result.stderr);
     const receipt = JSON.parse(fs.readFileSync(path.join(directory, 'build-receipt.json'), 'utf8'));
     assert.equal(receipt.backend, 'LAB'); assert.equal(receipt.backendProjectRef, 'fvyqqudqvizjrxaflhex');

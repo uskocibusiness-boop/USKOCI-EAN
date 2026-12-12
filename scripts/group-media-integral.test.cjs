@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const {PGlite}=require('@electric-sql/pglite');
-const ROOT=path.join(__dirname,'lab/group-media-20261211');const pre=JSON.parse(fs.readFileSync(path.join(ROOT,'live-preimage.json'),'utf8'));
+const ROOT=path.join(__dirname,'lab/group-media-20261211'),RECOVERY=path.join(__dirname,'lab/group-media-recovery-20261211');const pre=JSON.parse(fs.readFileSync(path.join(ROOT,'live-preimage.json'),'utf8'));
 const source=name=>pre.find(x=>x.signature.startsWith(name+'(')).definition+';';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;const R=id(1),W1=id(2),W2=id(3),W3=id(4),OUT=id(5),N=id(10),A1=id(20),A2=id(21),A3=id(22),S=id(90);
 const set=(db,who,role='authenticated')=>db.query("select set_config('test.uid',$1,false),set_config('test.role',$2,false)",[who,role]);
@@ -43,6 +43,7 @@ async function fixture(){const db=new PGlite();try{await db.exec(`create role an
  await db.exec(source('private.group_member_v5')+source('private.group_can_send_v5')+source('private.group_sync_agreement_v5'));
  await db.exec(fs.readFileSync(path.join(ROOT,'domain.sql'),'utf8'));
  await db.exec(fs.readFileSync(path.join(ROOT,'guards.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(RECOVERY,'domain.sql'),'utf8'));
  const add=async(agreement,worker)=>{await db.query('insert into public.agreements(id,need_id,requester_account_id,worker_account_id,worker_profile_id,status) values($1,$2,$3,$4,$4,\'CONFIRMED\')',[agreement,N,R,worker]);await db.query('select private.group_sync_agreement_v5(a) from public.agreements a where id=$1',[agreement]);};
  await add(A1,W1);assert.equal((await db.query('select count(*)::int n from private.group_conversations_v5')).rows[0].n,0);
  await add(A2,W2);const G=(await db.query('select id from private.group_conversations_v5')).rows[0].id;
@@ -109,7 +110,7 @@ test('dispatch expiry and cancellation serialize a missing first Storage object 
   async function staged(key){let t=await f.call(W1,key,'CLAIM',{kind:'VOICE',sha256:'a'.repeat(64),byteSize:100,contentType:'audio/mp4'});
    await f.call(W1,key,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,durationMs:2500});return f.call(W1,key,'DISPATCH');}
   const first=await staged(id(61));assert.equal((await f.call(W1,id(61),'EXPIRE')).dispatchState,'DISPATCHING');
-  await db.query("update private.group_media_uploads_v5 set dispatch_expires_at=clock_timestamp()-interval '1 second' where id=$1",[first.receipt.assetId]);
+  await db.query("update private.group_media_uploads_v5 set dispatch_deadline=clock_timestamp()-interval '1 second' where id=$1",[first.receipt.assetId]);
   await assert.rejects(db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['agreement-voice',first.path]),/MEDIA_ASSET_IMMUTABLE/);
   const expired=await f.call(W1,id(61),'EXPIRE');assert.equal(expired.receipt.state,'FAILED');assert.equal(expired.dispatchOutcome,'REJECTED');assert.equal((await f.call(W1,id(61),'EXPIRE')).dispatchOutcome,'REJECTED');
   await assert.rejects(db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['agreement-voice',first.path]),/MEDIA_ASSET_IMMUTABLE/);
@@ -118,7 +119,7 @@ test('dispatch expiry and cancellation serialize a missing first Storage object 
   await assert.rejects(db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['agreement-voice',second.path]),/MEDIA_ASSET_IMMUTABLE/);
   const cancelled=await f.call(W1,id(62),'EXPIRE');assert.equal(cancelled.receipt.state,'CANCELLED');assert.equal(cancelled.dispatchState,'SETTLED');assert.equal((await f.call(W1,null,'LIST')).uploads.length,0);
   const third=await staged(id(63));await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['agreement-voice',third.path]);
-  await db.query("update private.group_media_uploads_v5 set dispatch_expires_at=clock_timestamp()-interval '1 second' where id=$1",[third.receipt.assetId]);
+  await db.query("update private.group_media_uploads_v5 set dispatch_deadline=clock_timestamp()-interval '1 second' where id=$1",[third.receipt.assetId]);
   assert.equal((await f.call(W1,id(63),'EXPIRE')).receipt.state,'STAGED','metadata existence never proves READY');
   await assert.rejects(f.call(W1,id(63),'SETTLE',{sha256:'b'.repeat(64),outcome:'REJECTED'}),/MEDIA_COMMAND_CONFLICT/);
  }finally{await db.close();}
@@ -131,21 +132,64 @@ test('new cancel-before-claim tombstones share admission budgets while existing 
   assert.equal((await f.call(W1,id(70),'CLAIM',{kind:'VOICE',sha256:'a'.repeat(64),byteSize:100,contentType:'audio/mp4'})).receipt.state,'CANCELLED');
  }finally{await f.db.close();}
 });
-test('generated routine postflight pins match PostgreSQL canonical definitions and refuse source drift',async()=>{
+test('recovery postflight pins exact canonical functions, constraints and indexes and refuses drift',async()=>{
  const f=await fixture(),{db}=f;try{
-  // This isolated catalog proof creates the privacy routine bodies without
-  // their full domain tables. Native execution remains the separate LAB gate.
-  await db.exec('set check_function_bodies=off');
-  const derived=fs.readFileSync(path.join(ROOT,'derived.sql'),'utf8');
-  const bodyStart=derived.indexOf('CREATE OR REPLACE FUNCTION private.group_message_receipt_v5');
-  await db.exec(derived.slice(bodyStart));
-  const pins=JSON.parse(fs.readFileSync(path.join(ROOT,'postflight-pins.json'),'utf8'));
-  for(const pin of pins.existing){
+  const pins=JSON.parse(fs.readFileSync(path.join(RECOVERY,'postflight-pins.json'),'utf8'));
+  for(const pin of pins){
    await db.exec(`revoke all on function ${pin.signature} from public,anon,authenticated,service_role`);
    for(const role of pin.acl.matchAll(/(?:\{|,)(authenticated|service_role)=X\/postgres/g))await db.exec(`grant execute on function ${pin.signature} to ${role[1]}`);
   }
-  await db.exec(fs.readFileSync(path.join(ROOT,'postflight.sql'),'utf8'));
-  await db.exec("create or replace function private.group_media_metadata_v5(a private.group_media_uploads_v5)returns jsonb language sql stable set search_path=pg_catalog as $$select '{}'::jsonb$$");
-  await assert.rejects(db.exec(fs.readFileSync(path.join(ROOT,'postflight.sql'),'utf8')),/GROUP_MEDIA_NEW_SOURCE_DRIFT/);
+  await db.exec('set search_path=public,pg_catalog');
+  const actualSchema=(await db.query(fs.readFileSync(path.join(RECOVERY,'schema-readback-query.sql'),'utf8'))).rows[0].jsonb_build_object;
+  assert.deepEqual(actualSchema,JSON.parse(fs.readFileSync(path.join(RECOVERY,'schema-postimage.json'),'utf8')));
+  const postflight=fs.readFileSync(path.join(RECOVERY,'postflight.sql'),'utf8');await db.exec(postflight);
+  await db.exec('drop index private.group_media_uploads_unattached_v5;create index group_media_uploads_unattached_v5 on private.group_media_uploads_v5(account_id) where false');
+  await assert.rejects(db.exec(postflight),/GROUP_RECOVERY_POSTIMAGE_SCHEMA_DRIFT/);
+  await db.exec("create or replace function private.group_media_document_v5(a private.group_media_uploads_v5)returns jsonb language sql stable set search_path=pg_catalog as $$select '{}'::jsonb$$");
+  await assert.rejects(db.exec(postflight),/GROUP_RECOVERY_POSTIMAGE_DRIFT/);
+ }finally{await db.close();}
+});
+
+test('generated group preflight/readback identities resolve native regprocedure with all argument names removed',async()=>{
+ const db=new PGlite();try{
+  await db.exec('create schema private;create table private.group_messages_v5(id uuid);create table private.group_conversations_v5(id uuid);create table private.group_media_uploads_v5(id uuid);');
+  const pins=JSON.parse(fs.readFileSync(path.join(ROOT,'preflight-pins.json'),'utf8'));
+  const post=JSON.parse(fs.readFileSync(path.join(ROOT,'manifest.json'),'utf8')).expectedFunctions;
+  assert.equal(pins.find(p=>p.signature.startsWith('private.support_capture_media_v5(')).signature,'private.support_capture_media_v5(uuid,integer,jsonb)');
+  assert.ok(pre.some(p=>p.signature==='private.support_capture_media_v5(cid uuid, ver integer, snapshot jsonb)'), 'named source metadata is preserved');
+  const signatures=[...new Set([...pins,...post].map(p=>p.signature))];
+  for(const signature of signatures){
+   await db.exec(`create function ${signature} returns void language sql as $$select$$;`);
+   assert.ok((await db.query('select to_regprocedure($1)::text identity',[signature])).rows[0].identity,signature);
+   await db.exec(`drop function ${signature};`);
+  }
+ }finally{await db.close();}
+});
+
+test('an expired unknown dispatch resolves only after its SQL fence excludes a late Storage INSERT',async()=>{
+ const f=await fixture(),{db,G}=f;try{
+  const key=id(51);let t=await f.call(W1,key,'CLAIM',{kind:'PHOTO',sha256:'a'.repeat(64),byteSize:100,contentType:'image/png'});
+  t=await f.call(W1,key,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,width:20,height:20});
+  t=await f.call(W1,key,'DISPATCH');const objectPath=t.path;
+  assert.equal((await f.call(W1,key,'READ')).receipt.state,'STAGED','no speculative timeout rejection before the storage fence');
+  await db.query("update private.group_media_uploads_v5 set dispatch_deadline=clock_timestamp()-interval '1 second' where client_request_id=$1",[key]);
+  t=await f.call(W1,key,'READ');assert.equal(t.receipt.state,'FAILED');assert.equal(t.dispatchOutcome,'REJECTED');
+  await assert.rejects(db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['profile-media',objectPath]),/MEDIA_ASSET_IMMUTABLE/);
+  const storedKey=id(52);t=await f.call(W1,storedKey,'CLAIM',{kind:'PHOTO',sha256:'a'.repeat(64),byteSize:100,contentType:'image/png'});
+  t=await f.call(W1,storedKey,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,width:20,height:20});t=await f.call(W1,storedKey,'DISPATCH');
+  await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['profile-media',t.path]);
+  await db.query("update private.group_media_uploads_v5 set dispatch_deadline=clock_timestamp()-interval '1 second' where client_request_id=$1",[storedKey]);
+  t=await f.call(W1,storedKey,'READ');assert.equal(t.receipt.state,'STAGED','already stored bytes require positive Edge digest readback');
+  t=await f.call(W1,storedKey,'SETTLE',{sha256:'b'.repeat(64),outcome:'STORED'});assert.equal(t.receipt.state,'READY');
+ }finally{await db.close();}
+});
+
+test('closure restriction still fences the first group Storage insert before expiry',async()=>{
+ const f=await fixture(),{db}=f;try{
+  const key=id(81);let t=await f.call(W1,key,'CLAIM',{kind:'PHOTO',sha256:'a'.repeat(64),byteSize:100,contentType:'image/png'});
+  t=await f.call(W1,key,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,width:20,height:20});t=await f.call(W1,key,'DISPATCH');
+  await db.query('insert into private.test_closed values($1)',[W1]);
+  await assert.rejects(db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['profile-media',t.path]),/MEDIA_ASSET_IMMUTABLE/);
+  assert.equal((await db.query('select count(*)::int n from storage.objects')).rows[0].n,0);
  }finally{await db.close();}
 });

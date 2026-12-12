@@ -1,0 +1,31 @@
+{
+  "recorded_at_utc": "2026-12-11 20:42:55 UTC",
+  "target": "fvyqqudqvizjrxaflhex",
+  "read_only": true,
+  "query": "pg_roles timeout settings only; no secret configs selected",
+  "result": [
+    {
+      "rolname": "anon",
+      "timeout_settings": [
+        "statement_timeout=3s"
+      ]
+    },
+    {
+      "rolname": "authenticated",
+      "timeout_settings": [
+        "statement_timeout=8s"
+      ]
+    },
+    {
+      "rolname": "authenticator",
+      "timeout_settings": [
+        "statement_timeout=8s",
+        "lock_timeout=8s"
+      ]
+    },
+    {
+      "rolname": "service_role",
+      "timeout_settings": []
+    }
+  ]
+}

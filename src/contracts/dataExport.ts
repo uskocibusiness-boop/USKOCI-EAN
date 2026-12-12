@@ -59,6 +59,6 @@ export type DataExportFile = DataExportDownloadRequest & {
 export type DataExportPreparation = {
   receiptId: string;
   kind: 'READY' | 'PROCESSING' | 'NOT_READY';
-  code?: 'POLICY_NOT_READY' | 'BUSY' | 'RETRY_REQUIRED' | 'NOT_AVAILABLE';
+  code?: 'POLICY_NOT_READY' | 'BUSY' | 'RETRY_REQUIRED' | 'NOT_AVAILABLE' | 'SNAPSHOT_TOO_LARGE';
 };
 export type DataExportRevocation = { receiptId: string; status: 'EXPIRED' | 'CANCELLED'; revoked: true; idempotentReplay: boolean };

@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: isolated qualification admits only the exact reviewed branch, commit and marker
+ok 1 - isolated qualification admits only the exact reviewed branch, commit and marker
+  ---
+  duration_ms: 1.294738
+  type: 'test'
+  ...
+# Subtest: ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+ok 2 - ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+  ---
+  duration_ms: 0.98991
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 162.560987

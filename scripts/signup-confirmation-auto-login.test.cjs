@@ -73,7 +73,13 @@ function serviceFixture(options = {}) {
     },
   };
   const service = load('src/data/signupConfirmationClientService.ts', {
-    './supabaseClient': { supabaseKlijent: () => ({ auth }) },
+    './supabaseClient': { supabaseKlijent: () => ({ auth }),
+      createSignInTransport: () => ({ auth: { async setSession(tokens) {
+        const verified = await auth.getUser(tokens.access_token);
+        return { data: { session: { ...tokens, user: verified.data.user } }, error: verified.error };
+      } }, dispose() {} }),
+      beginAuthSessionAdmission: current => ({ assertCurrent() { assert.equal(current(), true); },
+        async adopt(main, value) { assert.equal(current(), true); return main.setSession(value); }, release() {} }) },
     '../store/sesija': { sesijaSada: () => account },
   });
   return { service, calls, account };
