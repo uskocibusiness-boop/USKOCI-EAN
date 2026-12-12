@@ -181,7 +181,8 @@ async function run() {
       authRowsCreatedByAdminHTTP: true, storageObjectsCreatedAndDeletedByHTTP: true, applicationSourceUnmodifiedByFixture: false } };
   for (const file of ['supabase/functions/uskoci-media/index.ts', 'supabase/functions/uskoci-account-closure-worker/closure.ts',
     'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
-    'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/final-runtime-20261211/policy-probe.sql',
+    'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/fresh-install-20261211/local-config-probe/index.ts',
+    'scripts/lab/final-runtime-20261211/policy-probe.sql',
     'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
   let phase = 'preflight';
@@ -213,6 +214,11 @@ async function run() {
   }
   save();
   try {
+    const configuration = await (await request(null, '/functions/v1/uskoci-local-config-probe', { service: true, body: {} })).json();
+    demand(configuration && ['kong8000', 'loopback', 'https'].includes(configuration.urlKind)
+      && typeof configuration.publishableUsable === 'boolean' && typeof configuration.serviceUsable === 'boolean',
+    'LOCAL_EDGE_CONFIG_PROBE_INVALID');
+    record('isolatedEdgeConfigReadback', configuration);
     const preflight = execute(initialSQL()).at(-1);
     demand(preflight && HASH.test(preflight.sourceSha256) && HASH.test(preflight.erasureSha256), 'LOCAL_SOURCE_DIGEST_UNAVAILABLE');
     record('nativeCurrentCohortAndEmptyLocalStack', preflight);

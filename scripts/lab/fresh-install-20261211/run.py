@@ -459,6 +459,7 @@ class Runner:
         for name in (*FUNCTIONS, '_shared'):
             shutil.copytree(ROOT / 'supabase' / 'functions' / name, self.project / 'supabase' / 'functions' / name,
                             ignore=shutil.ignore_patterns('.env', '.env.*'))
+        shutil.copytree(HERE / 'local-config-probe', self.project / 'supabase' / 'functions' / 'uskoci-local-config-probe')
         copied = []
         for name in (*FUNCTIONS, '_shared'):
             for source in sorted((ROOT / 'supabase/functions' / name).rglob('*')):

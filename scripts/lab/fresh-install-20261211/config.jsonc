@@ -42,6 +42,7 @@
     "secrets": { "USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED": "true" }
   },
   "functions": {
+    "uskoci-local-config-probe": { "enabled": true, "verify_jwt": false },
     "uskoci-media": { "enabled": true, "verify_jwt": false },
     "uskoci-account-closure-worker": { "enabled": true, "verify_jwt": false },
     "uskoci-data-export-worker": { "enabled": true, "verify_jwt": false },

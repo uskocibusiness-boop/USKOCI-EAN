@@ -11,6 +11,12 @@ lokalnom API URL-u. `scripts/media-handler-admission.test.cjs`
 proverava prihvat i odbijanje drugog HTTP hosta/porta. Potpun HTTP i MVCC rezultat
 čeka sledeći izolovani CI; LAB i DEV nisu promenjeni ovim pokušajem.
 
+CI48953342550 je zatim ponovio `503 MEDIA_UNAVAILABLE` nakon uske izmene.
+Prolazni `uskoci-local-config-probe` pripada isključivo CI stack-u i vraća samo
+booleane o čitljivosti ključeva i dopuštenu klasu internog URL-a, bez vrednosti
+promenljivih. Njegov readback treba koristiti za konkretnu sledeću ispravku;
+ne smatra se hosted Edge funkcijom niti kvalifikacijom medija.
+
 Ovaj paket nastavlja postojeći R01 generator. **Oba stvarna CI pokušaja su
 zaustavljena pre aplikacionog DDL-a; oba sopstvena stack-a su uklonjena.** Prvi
 CI48887411229 na e3869b9 otkrio je native socket/proxy problem. Drugi CI48891600908
