@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-12",
+  "project": "fvyqqudqvizjrxaflhex",
+  "environment": "ISOLATED_LAB",
+  "sourceCommit": "27589f940cab979c213521e193af65b1dd4ce7bc",
+  "changedFile": "supabase/functions/_shared/assistantMessageStream.ts",
+  "preflight": "Both active packages contained the exact prior committed shared file; only this file was replaced in each complete package.",
+  "functions": [
+    {
+      "name": "uskoci-ai-interview",
+      "version": 15,
+      "bundleSha256": "c31eb85994c7273e857c35756abdbc7cdc2c8adf06d96fff4f79fcaad64d5237",
+      "exactReadbackFiles": "33/33",
+      "anonymousPostStatus": 401,
+      "verifyJwt": false
+    },
+    {
+      "name": "uskoci-worker-interview",
+      "version": 16,
+      "bundleSha256": "0c1def144becd4b0e18801e01f74fe24975e0e03c9657f6f851c80b1f2e0d57b",
+      "exactReadbackFiles": "31/31",
+      "anonymousPostStatus": 401,
+      "verifyJwt": false
+    }
+  ],
+  "qualification": "LAB_EDGE_READBACK; neither authenticated Gemini conversation nor visible phone TTFT was tested.",
+  "devChanged": false
+}

@@ -1,0 +1,30 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "observed": "2026-12-12",
+  "status": "source_only_not_installed",
+  "read_only_preflight": "M02_R10_PREFLIGHT_PASS",
+  "native_transaction": {
+    "script": "native-r10-replay.sql",
+    "final_marker": "M02_NATIVE_R10_DEFINITIONS_RESTORED",
+    "transaction_result": "ROLLBACK",
+    "scope": "as-of sources, bounded GC, full R10 forward definitions, assertions, exact R10 rollback definitions"
+  },
+  "postflight": {
+    "m02_tables_present": false,
+    "closure_redaction_relations_v5_body_md5": "5af9b960f7d9b9cb98522c98e1f38995",
+    "data_export_snapshot_body_md5": "bcceb3ee52af479b869b33c3f97f5ee6",
+    "data_export_catalog_count": 76
+  },
+  "local_tests": {
+    "command": "node --test --test-concurrency=1 scripts/distribution-asof-context.test.cjs scripts/distribution-asof-fit.test.cjs scripts/distribution-asof-queue.test.cjs scripts/distribution-asof-retention.test.cjs scripts/distribution-asof-sources.test.cjs scripts/distribution-asof-taxonomy.test.cjs scripts/distribution-asof-witness.test.cjs scripts/distribution-asof-r10-composition.test.cjs",
+    "passed": 27,
+    "failed": 0
+  },
+  "limits": [
+    "No durable LAB installation or activation was performed.",
+    "No true native two-session race or signed publish-to-delivery flow has passed.",
+    "No real R10 worker export or closure flow with synthetic accounts has passed.",
+    "The installed LAB export and closure policy still has no M02 binding."
+  ]
+}

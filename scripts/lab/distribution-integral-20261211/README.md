@@ -1,6 +1,6 @@
 # SQL-M02 — original publication audience, measured continuation
 
-## LAB verification on 2026-12-12
+## LAB verification and R10 composition on 2026-12-12
 
 Read-only verification of the explicit LAB project `fvyqqudqvizjrxaflhex`
 confirmed the `ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION` marker, zero
@@ -13,7 +13,11 @@ function was changed. `private.identity_admitted(uuid)` is the installed
 immutable `select false` function, so identity-required publication behavior
 must be qualified before release if that option is available to users.
 
-The seven as-of SQL sources and `asof-retention.sql` remain **source only**.
+The seven as-of SQL sources remain **source only**. The retained
+`asof-retention.sql` is an earlier source-only experiment; only its bounded
+GC function is selected into generated `asof-gc.sql`. Its separate export and
+erasure helpers are not part of the proposed active system. The existing R10
+closure and export own those operations.
 Their 24 focused PGlite tests passed sequentially on 2026-12-12 with
 `node --test --test-concurrency=1 scripts/distribution-asof-{context,fit,queue,retention,sources,taxonomy,witness}.test.cjs`
 (Windows PowerShell requires the seven explicit paths). These tests do not
@@ -21,17 +25,33 @@ prove the native two-session publication/GC race, full R10 inventory and
 export/erasure composition, or a real end-to-end published task. The earlier
 parallel run exhausted PGlite WASM memory; the sequential run passed.
 
-Before LAB activation, compose the M02 relations into the existing R10
-`closure_redaction_relations_v5`, `closure_redaction_scope_v5`,
-`closure_redaction_patch_v5`, source/schema/erasure digests, export catalog,
-snapshot and projection version. Do not activate only the private erasure
-helper: the real R10 closure worker must actually reach these rows, and the
-export policy must make an explicit decision for each new dataset. Pin the
-current LAB preimages again before generating full function definitions;
-the recorded hashes are drift evidence, not authority to overwrite a later
-LAB edit. Native replay, rollback, two-session concurrency, synthetic
-account export/closure and postflight readback are required before an
-application deploy. The current package has no approved forward migration.
+`build-r10-composition.cjs` now composes the three M02 relations into the
+existing R10 closure relation/scope/patch and service worker, plus three
+explicit export datasets, snapshot rows and `OWN_ACCOUNT_V5_20`. It emits
+complete functions (`r10-forward.sql`) and exact original definitions
+(`r10-rollback.sql`) from `r10-preimages-20261212.json`. The dynamic R10
+schema/erasure digests include the changed table/closure program; the export
+projection SHA includes the changed catalog and snapshot. No new closure or
+export entry point is added. A future policy must explicitly decide all three
+new datasets; no policy is activated by this package.
+
+Read-only `r10-preflight.sql` returned `M02_R10_PREFLIGHT_PASS` on LAB. The
+entire as-of source, GC, R10 forward, R10 rollback and integrity assertion
+chain ran in **one native PostgreSQL LAB transaction** and ended with
+`M02_NATIVE_R10_DEFINITIONS_RESTORED`, then `ROLLBACK`. Postflight readback
+confirmed that M02 tables do not exist and the preimage R10 bodies and 76-key
+export catalog are unchanged. Three focused R10 PGlite tests pass, covering
+relation scope, pending audience refusal, a legal hold and catalog/snapshot
+agreement. This is a native DDL/replay/rollback proof, not an end-to-end
+closure, export or dispatch proof. The complete focused run passed 27/27
+sequential tests. `r10-native-proof-20261212.json` records the exact markers,
+postflight hashes and limits without personal data or secrets.
+
+Before durable LAB activation, pin current LAB preimages again, run a true
+two-session publication/GC/erasure race, and execute synthetic signed publish,
+queue, account export and closure through the real workers. The existing
+`preflight.sql` must still pass. Do not deploy M02 partially; the current
+package has no approved durable forward migration.
 
 This folder belongs to existing SQL-M02 / WI-33/34 / O-10. **M02 is not installed
 and this folder is not yet a deployable migration.** It preserves rejected native
@@ -68,8 +88,9 @@ plan. The authoritative current implementation sources are the `asof-*` files;
   and closure-validated owner/peer erasure helpers. The source trigger now
   suppresses journal writes from R10-certified redaction; publication takes
   the shared GC gate. The seven matching/queue SQL files remain the pinned
-  source set. The hardcoded current R10 relation inventory, export snapshot,
-  erasure steps and digests still need final composition and qualification.
+  source set. The R10 inventory, export snapshot and erasure steps now have a
+  generated source-only composition above; native end-to-end qualification
+  remains open.
 
 Local evidence currently covers 19 passing tests across the witness, source,
 taxonomy, full-fit, context and actual queue files. This includes 27 independent
@@ -224,18 +245,16 @@ R13 publication requirement, separately from total delivery throughput.
 ## Privacy integration boundary
 
 `dispatch_match_facts_v1` requires owner/peer erasure and own-owner-only export.
-The new helper supplies those operations, but the current R10 fixed inventory
-does not call it yet. Authorized source erasure no longer appends fresh personal
-tombstones. Derived member producers still need an R10 closure fence, including
-a worker whose closure begins after publication. Pending audiences currently
-defer erasure rather than silently losing facts needed for matching.
+The generated R10 composition wires those operations into the existing closure
+and export owners; it is not installed. Authorized source erasure no longer
+appends fresh personal tombstones. The generated closure fence also covers a
+worker whose closure begins after publication. Pending audiences defer erasure
+rather than silently losing facts needed for matching.
 
 `dispatch_publications_v1` belongs to its requester through `needs`. Requester
-export may include its own aggregate header, not identities of all recipients.
-`dispatch_publication_members_v1` is a personal account/task relationship. Before
-permanent installation it requires own-worker export scope, removal of an
-account's membership on closure, retained-task semantics, source inventory and
-the real schema/erasure qualification. FK cascade on physical account deletion
-is proven locally; that is **not** a complete closure or R10 proof. Root composes
-this with the newer group-media privacy definitions; no old privacy body should
-overwrite that package. No global R10 controls or certificates are changed here.
+export includes its own aggregate header, not identities of all recipients.
+`dispatch_publication_members_v1` is a personal account/task relationship;
+generated R10 scope and patch remove the account's memberships and constrain
+own-worker export. Native source replay and rollback passed, but actual worker
+closure/export, signed publish and concurrent operation remain unqualified.
+No global R10 controls or certificates were changed in the installed LAB state.
