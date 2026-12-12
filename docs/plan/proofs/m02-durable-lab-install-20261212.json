@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-12",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "projectPurpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "sourceCommit": "f5068a52f60ed1d118950290ee60f491fb61db7e",
+  "package": "scripts/lab/distribution-integral-20261211/durable-install/",
+  "forwardSha256": "8305f3457df737a0ffdf402867cc6da5792127723e581fee15a2e0188919a828",
+  "preflight": "M02_DURABLE_PREFLIGHT_PASS",
+  "migration": {
+    "name": "m02_durable_dispatch_matching_20261212",
+    "ledgerVersion": "20261212150211",
+    "applyMigration": "success"
+  },
+  "postflight": "M02_DURABLE_POSTFLIGHT_PASS",
+  "readback": {
+    "labMarkerRows": 1,
+    "relations": [
+      "private.dispatch_match_facts_v1",
+      "private.dispatch_publications_v1",
+      "private.dispatch_publication_members_v1"
+    ],
+    "authUsers": 0,
+    "needs": 0,
+    "publicationRows": 0,
+    "closureBindingNull": true,
+    "erasureBindingNull": true,
+    "exportBindingNull": true
+  },
+  "limits": [
+    "No positive hosted delivery recipient or device push result was measured.",
+    "R10 policy bindings remain inactive; legal approval was not inferred.",
+    "Rollback package was prepared but not executed after durable installation."
+  ],
+  "devChanged": false
+}
