@@ -105,7 +105,7 @@ def reviewed_inputs():
     review = read_json(SOURCE / 'reviewed-source.json')
     require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
-                'storage-buckets.json', 'group-media-processing-lease.sql')
+                'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -525,6 +525,14 @@ class Runner:
                 and lease.get('sourceMd5') == 'a6f9d59888bc29c7bee7543b16268227',
                 'FRESH_GROUP_MEDIA_PROCESSING_LEASE_READBACK_FAILED')
         write_json(self.proofs / 'group-media-processing-lease.json', lease)
+        d12 = self.json_query('d12-review-retirement',
+                              source_text(SOURCE / 'd12-review-retirement.sql'), bootstrap=True)
+        require(d12.get('status') == 'FRESH_D12_REVIEW_RETIREMENT_PASS'
+                and d12.get('legacyCount') == 0 and d12.get('v2Count') == 2
+                and all(isinstance(d12.get(key), str) and len(d12[key]) == 64
+                        for key in ('sourceDigest', 'erasureDigest', 'schemaDigest')),
+                'FRESH_D12_REVIEW_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'd12-review-retirement.json', d12)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -549,6 +557,8 @@ class Runner:
                    'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
                    'postCaptureGroupMediaOverlaySha256': review['files']['group-media-processing-lease.sql'],
                    'postCaptureGroupMediaSourceMd5': lease['sourceMd5'],
+                   'postCaptureD12ReviewOverlaySha256': review['files']['d12-review-retirement.sql'],
+                   'postCaptureD12LegacyCount': d12['legacyCount'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

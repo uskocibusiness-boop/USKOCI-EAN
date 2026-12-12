@@ -11,7 +11,8 @@
     "reference-manifest.json": "dc110458d501db5b0b315158a3a27c15a7d9f682f45e35164c06da615d66a0aa",
     "runtime-reference.json": "f09648f545d9fa837f89174169092a94fb6dabf0e224fbb35039f26cc51b50f9",
     "closure-dataset-catalog.json": "58b503cefc69a985240ad52b41e11934510f670c7442f5ae3e4d62ae1ab6727c",
-    "inventory-review.json": "357fe59a6668b369f38ec26c4dbda71ed104366b90b981a81b9c126a57e5ac53"
+    "inventory-review.json": "357fe59a6668b369f38ec26c4dbda71ed104366b90b981a81b9c126a57e5ac53",
+    "d12-review-retirement.sql": "517e115e786a74aa649d9e73dd8b1d6c3fc655003bca87f7c5a2f204c6da07a7"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [

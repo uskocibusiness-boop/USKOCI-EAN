@@ -1,0 +1,26 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "observedAtUtc": "2026-12-12T16:30:30Z",
+  "scope": "LAB_NATIVE_FORWARD_ROLLBACK_FORWARD_REPLAY",
+  "migrationNames": [
+    "d12_legacy_review_rpc_retirement_20261212",
+    "d12_legacy_review_rpc_retirement_rollback_20261212",
+    "d12_legacy_review_rpc_retirement_replay_20261212"
+  ],
+  "rollbackReadback": {
+    "legacyReaderMd5": "50ac52d8051ab4bed9c8cc212e6b0eac",
+    "legacyWriterMd5": "e33d97a04f2948175a74148cd8c525af",
+    "legacyAcl": ["postgres=X/postgres", "authenticated=X/postgres", "service_role=X/postgres"]
+  },
+  "finalReadback": {
+    "legacyCount": 0,
+    "qualifiedV2Count": 2,
+    "authenticatedReaderExecute": true,
+    "authenticatedWriterExecute": true,
+    "sourceDigest": "da475b329f540dc9821291a7de2c99a2d838fa289628b1de94810b44236cf50e",
+    "erasureDigest": "71e11c6c52900b19bc48278d8c0dc3d56a7dcc39d2c7d97d5d9338e14a3ba47d",
+    "schemaDigest": "0de68e06817295f4537d568210a0eada4350d796d8aa217eae0466143a5693f4"
+  },
+  "preflightDependentCount": 0,
+  "devChanged": false
+}

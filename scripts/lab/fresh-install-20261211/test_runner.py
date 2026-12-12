@@ -77,6 +77,19 @@ class FreshAdmission(unittest.TestCase):
         review, _ = runner.reviewed_inputs()
         self.assertEqual(runner.sha(overlay.encode()), review['files']['group-media-processing-lease.sql'])
 
+    def test_d12_overlay_is_pinned_after_baseline_parity(self):
+        overlay = runner.source_text(HERE / 'source/d12-review-retirement.sql')
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(runner.sha(overlay.encode()), review['files']['d12-review-retirement.sql'])
+        self.assertIn("current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'", overlay)
+        self.assertIn('D12_LEGACY_PREIMAGE_DRIFT', overlay)
+        self.assertIn('D12_V2_REPLACEMENT_DRIFT', overlay)
+        self.assertIn('D12_RETIREMENT_POSTFLIGHT_FAILED', overlay)
+        self.assertEqual(overlay.count('DROP FUNCTION public.rpc_'), 2)
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
+                        run.index("self.json_query('d12-review-retirement'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')
