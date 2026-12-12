@@ -20,7 +20,7 @@ const REVISION = 'a'.repeat(64), HASH = 'b'.repeat(64);
 const budget = value => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
-function harness({ state = 'READY', admitted = true, providerOk = true, rewrite = true,
+function harness({ state = 'READY', admitted = true, providerOk = true, providerEnabled = true, apiKey = 'fixture', rewrite = true,
   finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false } = {}) {
   const calls = [], provider = [], reservations = [];
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
@@ -51,7 +51,7 @@ function harness({ state = 'READY', admitted = true, providerOk = true, rewrite 
   };
   const run = () => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid', serviceRoleKey: 'sb_secret_fixture',
     accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
-    revision: REVISION, apiKey: 'fixture', model: 'gemini-3.8-flash' });
+    revision: REVISION, apiKey, model: 'gemini-3.8-flash', providerEnabled });
   return { run, calls, provider, reservations };
 }
 test('confirmed pin is a typed result: Gemini sees the new public place and SQL writes one assistant acknowledgement', async () => {
@@ -83,6 +83,16 @@ test('a saved acknowledgement replays without another paid call or another messa
   const h = harness({ state: 'DONE' });
   assert.equal((await h.run()).status, 200);
   assert.equal(h.calls.length, 1); assert.equal(h.provider.length, 0); assert.equal(h.reservations.length, 0);
+});
+test('durable DONE and PREPARED pin results recover while Gemini is unavailable; READY does not infer', async () => {
+  for (const state of ['DONE', 'PREPARED']) {
+    const h = harness({ state, apiKey: '', providerEnabled: false });
+    assert.equal((await h.run()).status, 200);
+    assert.equal(h.provider.length, 0); assert.equal(h.reservations.length, 0);
+  }
+  const fresh = harness({ state: 'READY', apiKey: '', providerEnabled: false });
+  assert.deepEqual(await fresh.run(), { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } });
+  assert.equal(fresh.provider.length, 0); assert.equal(fresh.reservations.length, 0);
 });
 test('a durable prepared answer completes after the previous completion failed, without budget or Gemini', async () => {
   const first = harness({ completionFails: true });
@@ -127,6 +137,11 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   assert.match(edge, /const allowedKeys = pinMode \? \['mode', 'conversationId', 'locationRevision'\]/);
   assert.match(edge, /\(!pinMode && !isUuid\(body\.clientRequestId\)\)/);
+  const pinHandler = edge.slice(edge.indexOf('if (pinMode) {', edge.indexOf('const allowedKeys = pinMode')),
+    edge.indexOf('let history: any[]', edge.indexOf('const allowedKeys = pinMode')));
+  assert.match(pinHandler, /providerEnabled: Deno\.env\.get\('AI_PROVIDER'\) === 'gemini'/);
+  assert.doesNotMatch(pinHandler, /return response\(503, \{ code: 'AI_PROVIDER_NOT_CONFIGURED' \}\)/,
+    'a durable result must reach the SQL-owned recovery before fresh-provider admission');
   const signedReview = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261021101159_staged_task_replacement.sql'), 'utf8');
   assert.match(signedReview, /source_hash:=encode\(extensions\.digest\(private\.ai_task_review_source\(c\.id\)::text,'sha256'\),'hex'\)/);
   assert.match(signedReview, /if source_hash<>r\.source_hash then raise exception 'TASK_REVIEW_STALE'/);

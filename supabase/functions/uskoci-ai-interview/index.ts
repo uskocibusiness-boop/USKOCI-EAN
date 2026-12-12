@@ -1842,12 +1842,12 @@ Deno.serve(async (req: Request) => {
     if (pinMode) {
       if (rows[0].status !== 'OPEN')
         return response(409, { code: 'PIN_EVENT_STALE' });
-      if (Deno.env.get('AI_PROVIDER') !== 'gemini' || Deno.env.get('GEMINI_MODEL') !== 'gemini-3.8-flash'
-        || !Deno.env.get('GEMINI_API_KEY') || !aiProviderRuntimeEnabled(name => Deno.env.get(name)))
-        return response(503, { code: 'AI_PROVIDER_NOT_CONFIGURED' });
       const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
         revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
-        model: Deno.env.get('GEMINI_MODEL') ?? '', signal: req.signal,
+        model: Deno.env.get('GEMINI_MODEL') ?? '',
+        providerEnabled: Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
+          && aiProviderRuntimeEnabled(name => Deno.env.get(name)),
+        signal: req.signal,
         recordUsage: (operationId, usage) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', {
           p_operation_id: operationId, p_model: Deno.env.get('GEMINI_MODEL') ?? '',
           p_prompt_tokens: usage.promptTokens, p_output_tokens: usage.outputTokens, p_total_tokens: usage.totalTokens,

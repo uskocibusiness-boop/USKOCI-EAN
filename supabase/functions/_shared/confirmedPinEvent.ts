@@ -15,7 +15,7 @@ const safeText = (value: unknown, max: number): value is string => typeof value 
 /** A typed server result for one confirmed pin; no USER message or coordinates enter the model history. */
 export async function confirmedPinEvent(input: {
   rpc: Rpc; supabaseUrl: string; serviceRoleKey: string; accountId: string; conversationId: string; revision: string;
-  apiKey: string; model: string; signal?: AbortSignal;
+  apiKey: string; model: string; providerEnabled: boolean; signal?: AbortSignal;
   recordUsage?: (operationId: string, usage: { promptTokens: number; outputTokens: number; totalTokens: number }) => void;
   fetcher?: typeof fetch;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -49,9 +49,13 @@ export async function confirmedPinEvent(input: {
     return complete(saved);
   }
   const context = read.data as Context;
+  // A durable DONE/PREPARED result above needs no provider. Only a fresh
+  // inference must depend on the current provider configuration.
+  if (!input.providerEnabled || !input.apiKey || !input.model)
+    return { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } };
   if (context?.state !== 'READY' || !digest(context.contextHash) || !Array.isArray(context.history)
     || !Array.isArray(context.confirmedSlots) || !context.confirmedSlots.every(slot => typeof slot === 'string')
-    || !context.geography || typeof context.geography !== 'object' || !input.apiKey || !input.model)
+    || !context.geography || typeof context.geography !== 'object')
     return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
   const operationId = await technicalReplyOperationId(input.conversationId, `CONFIRMED_PIN:${input.revision}`);
   const reserved = await reserveAiTestBudget({ supabaseUrl: input.supabaseUrl, serviceRoleKey: input.serviceRoleKey,
