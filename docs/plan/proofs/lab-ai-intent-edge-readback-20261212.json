@@ -1,0 +1,32 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment_marker": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "source_head": "50d2d30d27d9c9959063cf43dc49dbad37a7a7c6",
+  "source_branch": "work/codex-integral-resume-20261212",
+  "changed_executable_file": "supabase/functions/_shared/conversationIntent.mjs",
+  "before_deploy_source_comparison": "41 unique active executable files matched the local HEAD except the intended changed shared file",
+  "deployments": [
+    {
+      "slug": "uskoci-ai-interview",
+      "version_before": 13,
+      "version_after": 14,
+      "active": true,
+      "verify_jwt": false,
+      "executable_files_exact_readback": "33/33",
+      "bundle_sha256": "3a0d1b44d6a86caac834ae9ff37bb1bcc32a2806b980c70136f27702bd33ad49",
+      "unauthenticated_empty_post_status": 401
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "version_before": 14,
+      "version_after": 15,
+      "active": true,
+      "verify_jwt": false,
+      "executable_files_exact_readback": "31/31",
+      "bundle_sha256": "5f6b94d4755333d3ec07a28953a98ba332610a6936f4ea303ed279c02a39cc03",
+      "unauthenticated_empty_post_status": 401
+    }
+  ],
+  "scope": "LAB_EDGE_READBACK and negative unauthenticated transport only; no paid Gemini request or authenticated device scenario",
+  "dev_changed": false
+}
