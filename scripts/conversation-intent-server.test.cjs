@@ -117,8 +117,27 @@ test('Need QUESTION preserves an independent typed fact and the natural answer',
   const claimed=h.takeConversationIntent({conversationIntent:{kind:'QUESTION'},claimsUnperformedAction:true},phrase);
   const unsafe=h.guardInterviewIntentOutput({...source,
     assistantMessage:'Zadatak je objavljen. Koliko ljudi Vam treba?'},claimed,'NEED');
-  assert.deepEqual(unsafe.facts,[]);
+  assert.deepEqual(unsafe.facts,source.facts,'the unsafe prose does not revoke a separate typed fact');
   assert.equal(unsafe.assistantMessage,'Koliko ljudi Vam treba?');
+});
+
+test('QUESTION with an unperformed-action claim keeps independent Worker changes but never exposes that claim',async()=>{
+  const h=await helper,current='Dodajte lekturu i recite kako biram područje rada?';
+  const d=h.takeConversationIntent({conversationIntent:{kind:'QUESTION'},claimsUnperformedAction:true,
+    biographyAction:'UNCHANGED'},current);
+  const source={...worker(),safety:'ALLOW',assistantMessage:'Usluga je aktivirana. Kako želite da odredite područje rada?',
+    serviceChanges:[{action:'ADD',service:'Lektura',replacement:''}],patch:{displayName:'Ana'}};
+  const out=h.guardInterviewIntentOutput(source,d,'WORKER');
+  assert.equal(h.intentAllowsDomain(d,'WORKER'),true);
+  assert.equal(out.assistantMessage,'Kako želite da odredite područje rada?');
+  assert.deepEqual(out.serviceChanges,source.serviceChanges);
+  assert.deepEqual(out.patch,source.patch);
+  const applied=h.applyWorkerServiceChanges(out,out.serviceChanges,{skills:['Prevoz']},current,d);
+  assert.equal(applied.valid,true);
+  assert.deepEqual(applied.output.patch.skills,['Prevoz','Lektura']);
+  const noQuestion=h.guardInterviewIntentOutput({...source,assistantMessage:'Usluga je aktivirana.'},d,'WORKER');
+  assert.equal(noQuestion.assistantMessage,'Usluga je aktivirana.',
+    'the existing result-reply path must replace a claim without a safe standalone question before persistence');
 });
 
 test('unknown metadata asks intent without breaking the strict old parser shape',async()=>{
@@ -484,7 +503,9 @@ test('QUESTION without an explicit safe-reply signal preserves prose but freezes
   const current='Da li je zadatak objavljen?';
   const claimed=h.takeConversationIntent({conversationIntent:{kind:'QUESTION',evidence:current},claimsUnperformedAction:true},current);
   const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Da, zadatak je objavljen.'},claimed,'NEED');
-  assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
+  assert.equal(h.intentAllowsDomain(claimed,'NEED'),true);
+  assert.equal(unsafe.assistantMessage,'Da, zadatak je objavljen.',
+    'with no safe standalone question the existing Gemini result-reply path must correct the claim before persistence');
 });
 test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
   const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.';

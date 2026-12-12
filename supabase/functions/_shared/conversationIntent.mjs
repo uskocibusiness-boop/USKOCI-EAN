@@ -65,9 +65,11 @@ export function intentAllowsDomain(decision, domain) {
   const kind = decision.intent.kind;
   if (['CONTINUE', 'CORRECTION'].includes(kind)) return true;
   // A question may accompany independent facts in the selected interview.
-  // Admit the model's typed proposals only when it also explicitly marks its
-  // own reply safe; a question without proposals still has nothing to write.
-  if (kind === 'QUESTION') return decision.replySafe === true;
+  // An unperformed-action claim is a defect in the prose, not in otherwise
+  // independently admitted facts. The reply is corrected below (or by the
+  // result-reply path), while the ordinary field and SQL checks still apply.
+  // A missing safety signal on an older/malformed output remains read-only.
+  if (kind === 'QUESTION') return decision.replySafe === true || decision.replyClaimed === true;
   return domain === 'NEED'
     ? ['NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH'].includes(kind)
     : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
@@ -79,6 +81,14 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
   if (!safetyHold && intentAllowsDomain(decision, domain)) {
+    if (decision.intent.kind === 'QUESTION' && decision.replyClaimed) {
+      // Keep an independently punctuated question, never the preceding claim
+      // that Save/Publish already happened. If there is no safe question, leave
+      // the original text for the existing Gemini result-reply correction;
+      // its failure cannot persist a claimed successful business operation.
+      const question = clarificationQuestion(value.assistantMessage, true);
+      if (question) value = { ...value, assistantMessage: question };
+    }
     if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
       // Finish is read-only for new facts. The Worker still revalidates any
       // earlier unresolved mode evidence against the owned conversation.

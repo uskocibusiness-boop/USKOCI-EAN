@@ -469,6 +469,66 @@ for (const domain of ['NEED', 'WORKER']) {
     }
   });
 
+  test(`${domain} actual Edge: unsafe prose in a question does not discard an independent fact`, async () => {
+    const text = domain === 'NEED'
+      ? 'Tražim ponude. Kako se objavljuje zadatak?'
+      : 'Zovem se Ana. Kako se uređuje radni profil?';
+    const question = domain === 'NEED'
+      ? 'Kako želite da nastavite sa pripremom zadatka?'
+      : 'Koje usluge želite da ponudite?';
+    const output = domain === 'NEED'
+      ? providerNeed('QUESTION', text, { claimsUnperformedAction: true,
+        assistantMessage: `Zadatak je objavljen. ${question}`,
+        facts: [{ key: 'need.price_mode', valueJson: '"OFFERS"', displayValue: 'Tražim ponude',
+          evidence: 'Tražim ponude', confidence: 1 }] })
+      : providerWorker('QUESTION', text, { claimsUnperformedAction: true,
+        assistantMessage: `Profil je aktiviran. ${question}`, patch: { displayName: 'Ana' } });
+    const result = await handlerHarness(domain, text, output).run();
+    assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+    assert.equal(result.writes.length, 1);
+    const args = result.writes[0].args;
+    assert.equal(domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage, question);
+    if (domain === 'NEED') assert.deepEqual(args.p_proposals.map(fact => [fact.key, fact.value]), [['need.price_mode', 'OFFERS']]);
+    else assert.equal(args.p_output.patch.displayName, 'Ana');
+    assert.equal(providerCalls(result, domain).length, 1,
+      'a safe standalone question needs neither a second paid reply nor a template');
+    assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
+  });
+
+  test(`${domain} actual Edge: a question with only a false success claim uses one correction or withholds completion`, async () => {
+    const text = domain === 'NEED'
+      ? 'Tražim ponude. Kako se objavljuje zadatak?'
+      : 'Zovem se Ana. Kako se uređuje profil?';
+    const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je aktiviran.';
+    const corrected = domain === 'NEED'
+      ? 'Tražićete ponude u nacrtu. Da li želite da nastavite?'
+      : 'Ime je u nacrtu. Koju uslugu želite da ponudite?';
+    const output = domain === 'NEED'
+      ? providerNeed('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim,
+        facts: [{ key: 'need.price_mode', valueJson: '"OFFERS"', displayValue: 'Tražim ponude',
+          evidence: 'Tražim ponude', confidence: 1 }] })
+      : providerWorker('QUESTION', text, { claimsUnperformedAction: true,
+        assistantMessage: falseClaim, patch: { displayName: 'Ana' } });
+    for (const correctionClaimsSuccessfulSave of [false, true]) {
+      const result = await handlerHarness(domain, text, output,
+        { correctionReply: corrected, correctionClaimsSuccessfulSave }).run();
+      assert.equal(providerCalls(result, domain).length, 1);
+      assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1,
+        'there is exactly one bounded correction, never a model retry loop');
+      if (correctionClaimsSuccessfulSave) {
+        assert.equal(result.writes.length, 0, 'a second false claim cannot be persisted');
+        assert.equal(result.events.at(-1)?.kind, 'safe_error');
+        continue;
+      }
+      assert.equal(result.events.at(-1)?.kind, 'final');
+      assert.equal(result.writes.length, 1);
+      const args = result.writes[0].args;
+      assert.equal(domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage, corrected);
+      if (domain === 'NEED') assert.deepEqual(args.p_proposals.map(fact => [fact.key, fact.value]), [['need.price_mode', 'OFFERS']]);
+      else assert.equal(args.p_output.patch.displayName, 'Ana');
+    }
+  });
+
   test(`${domain} actual Edge: claimed unperformed action and old schema keep the safe local reply`, async () => {
     const kind = domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST';
     const text = domain === 'NEED' ? 'Nudim časove francuskog.' : 'Treba mi pomoć oko slavine.';
