@@ -21,7 +21,7 @@ import { attempt, withDeadline } from '../../lib/settle';
  * addresses now redirect here, so an old notification, a remembered route or a deep link still lands on it. Since owner
  * step 4 (2026-09-24) the map and the list are one screen: the map under a list sheet (DiscoveryPresentation).
  *
- * A confirmed publication no longer lands here: it lands on the task's own overview (`publishedTaskRoute`), so this route reads no
+ * A confirmed publication no longer lands here: it lands on the task's own overview (`confirmedPublicationRoute`), so this route reads no
  * publication hand-off any more (2026-10-07). An old link that still carries those parameters opens Zadaci as it is.
  */
 export default function Zadaci() {

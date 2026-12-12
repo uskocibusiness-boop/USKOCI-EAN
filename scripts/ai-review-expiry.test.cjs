@@ -117,7 +117,7 @@ function harness(kind = 'task', options = {}) {
     'src/data/aiOpenIntakes.ts': { readIntakeLifecycle: async () => ({ status: 'OPEN', boundNeedId: null }) },
     'src/data/aiNeedV2Ui.ts': { factLabel: x => x }, 'src/data/needDetailPresentation.ts': { needRequirementRows: () => [] },
     'src/data/reviewFactProblem.ts': { REVIEW_FACT_COPY: {}, reviewDraftWriteProblem: () => null, reviewFactProblem: () => null },
-    'src/data/publicationHandoff.ts': {}, 'src/data/intakeReviewReturn.ts': { readIntakeReviewReturn: () => null },
+    'src/data/confirmedPublicationRoute.ts': {}, 'src/data/intakeReviewReturn.ts': { readIntakeReviewReturn: () => null },
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
     'src/data/workerExecutionModeClientService.ts': {},
     'src/data/productionLocationResolver.ts': { createProductionLocationResolver: () => ({ cancel() {} }) },

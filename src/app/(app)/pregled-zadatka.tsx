@@ -7,7 +7,7 @@ import { SupportContextEntry } from '../../ui/support/SupportContextEntry';
 import { aiTaskReviewClientService, type AiTaskReviewEnvelope, type AiTaskReviewFact,
   type AiTaskPublicationCommand } from '../../data/aiTaskReviewClientService';
 import { REVIEW_FACT_COPY, reviewDraftWriteProblem, reviewFactProblem } from '../../data/reviewFactProblem';
-import { publishedTaskRoute, rememberPublication } from '../../data/publicationHandoff';
+import { confirmedPublicationRoute } from '../../data/confirmedPublicationRoute';
 import { readIntakeReviewReturn } from '../../data/intakeReviewReturn';
 import { rememberAiCorrection, taskCorrectionTarget, type AiCorrectionTarget } from '../../data/aiCorrectionIntent';
 import { aiNeedV2Izvor, izvor } from '../../data';
@@ -461,10 +461,10 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const openPublished = (): boolean => {
     if (!canAct() || !published || !review || !command || !accountId
       || AppState.currentState === 'background' || AppState.currentState === 'inactive') return false;
-    const handoff = rememberPublication({ review, command, publishedReadback: true }, { accountId, accountRevision });
-    if (!handoff) return false;
+    const destination = confirmedPublicationRoute({ review, command, publishedReadback: true }, { accountId, accountRevision });
+    if (!destination) return false;
     markPublishedHere(false);
-    navigate(() => router.replace(publishedTaskRoute(handoff)));
+    navigate(() => router.replace(destination));
     return navigating.current;
   };
   // Only a command completed on this visit shows the "Objavljeno" moment, once, and only after the editor has accepted the canonical
