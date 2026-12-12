@@ -40,8 +40,6 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
           };
           return { abortSignal: operation, then: (ok, fail) => operation().then(ok, fail) };
         } }) },
-      'src/data/agreementRatingsRead.ts': { ratingReadOwnerCurrent: owner => owner.accountId === session.user?.id && owner.accountRevision === session.accountRevision,
-        withAgreementRatings: async () => assert.fail('No per-row review call') },
     });
     const client = h.load('src/data/homeAgreementsClientService.ts').homeAgreementsClientService;
     const contract = h.load('src/data/homeAgreementsContract.ts');

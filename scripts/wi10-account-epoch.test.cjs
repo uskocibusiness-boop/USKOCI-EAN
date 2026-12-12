@@ -94,8 +94,8 @@ test('a late startup restriction still explains the original signed-out entry',a
  restore.resolve({data:{session:null},error:{code:'user_banned'}});await flush();
  assert.equal(s.sesijaSada().signOutReason?.kind,'RESTRICTED_ACCOUNT');
 });
-test('the three readers use the subscription, not a 100 ms interval',()=>{
- for(const f of ['src/data/agreementRatingsRead.ts','src/data/publicProfileEnrichment.ts','src/data/agreementClientService.ts']){
+test('the remaining readers use the subscription, not a 100 ms interval',()=>{
+ for(const f of ['src/data/publicProfileEnrichment.ts','src/data/agreementClientService.ts']){
   const src=fs.readFileSync(path.join(ROOT,f),'utf8');
   assert.doesNotMatch(src,/setInterval\(/,f);
   assert.match(src,/onAccountChange\(\(\) => \{ if \(!/,f);

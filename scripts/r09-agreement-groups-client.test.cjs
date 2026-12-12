@@ -23,8 +23,6 @@ function serviceHarness(options={}){
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({auth:{getUser:options.auth??(async()=>({data:{user:session.user},error:null}))},rpc:(name,args)=>{
    calls.push({name,args});return{abortSignal:signal=>{signals.push(signal);return options.reply?options.reply(name,args):Promise.resolve({data,error:null});}};
   }})},
-  'src/data/agreementRatingsRead.ts':{ratingReadOwnerCurrent:o=>o.accountId===session.user?.id&&o.accountRevision===session.accountRevision,
-   withAgreementRatings:()=>{throw new Error('Unexpected rating enrichment');}},
  },options.clock?{'src/data/agreementClientService.ts':{setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout:()=>{}}}:{});
  return{...h,...h.load('src/data/ownAgreementGroupsPage.ts'),client:h.load('src/data/agreementClientService.ts').agreementClientService,session,calls,signals,timers};
 }

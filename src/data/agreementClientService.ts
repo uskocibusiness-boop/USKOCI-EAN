@@ -13,12 +13,16 @@ import { novac as novacTekst } from '../lib/novac';
 import { vreme } from '../lib/vreme';
 import { inicijali } from '../lib/inicijali';
 import { onAccountChange, sesijaSada } from '../store/sesija';
-import { ratingReadOwnerCurrent, withAgreementRatings } from './agreementRatingsRead';
 import { decodeOwnAgreementPage, isOwnAgreementPageRequest } from './ownAgreementGroupsPage';
 
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
 });
+
+const ratingReadOwnerCurrent = (owner: ReceiptAccount) => {
+  const session = sesijaSada();
+  return session.user?.id === owner.accountId && session.accountRevision === owner.accountRevision;
+};
 
 type AgreementService = Pick<
   Izvor,
@@ -736,17 +740,15 @@ export const agreementClientService: AgreementService = {
     // Calendar and support use Agreement facts, not rating actions. An omitted read is unknown, never NOT_DUE.
     if (options?.includeRatings === false) return agreements.map(row => row.stanje === 'COMPLETED'
       ? { ...row, ocenaMoguca: false, stanjeProvereOcene: 'UNAVAILABLE' as const } : row);
-    // EX-04 S3 (RC-03). A server that says, in the page itself, whether MY rating of a finished Dogovor is still due (`ratingDue`, the same answer as
-    // rpc_get_my_agreement_review_v2's `eligible`) makes the per-row review reads unnecessary: no request per finished Dogovor, nothing for a stalled read to
-    // withhold. All or none: one finished Dogovor without the fact means an older server, and then every row is asked the old way, never a mixture.
+    // The canonical list supplies ratingDue for every completed Agreement.
+    // A missing fact is an invalid server projection, never a reason to fan out
+    // into per-Agreement review context reads.
     const finished = agreements.map((row, index) => ({ row, raw: rows[index] as { ratingDue?: unknown } })).filter(entry => entry.row.stanje === 'COMPLETED');
-    if (finished.every(entry => typeof entry.raw.ratingDue === 'boolean')) {
-      if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
-      const due = new Map(finished.map(entry => [entry.row.id, entry.raw.ratingDue === true]));
-      return agreements.map(row => row.stanje === 'COMPLETED'
-        ? { ...row, ocenaMoguca: due.get(row.id) === true, stanjeProvereOcene: due.get(row.id) === true ? 'DUE' as const : 'NOT_DUE' as const } : row);
-    }
-    return withAgreementRatings(agreements, owner);
+    if (finished.some(entry => typeof entry.raw.ratingDue !== 'boolean')) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
+    if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
+    const due = new Map(finished.map(entry => [entry.row.id, entry.raw.ratingDue === true]));
+    return agreements.map(row => row.stanje === 'COMPLETED'
+      ? { ...row, ocenaMoguca: due.get(row.id) === true, stanjeProvereOcene: due.get(row.id) === true ? 'DUE' as const : 'NOT_DUE' as const } : row);
   },
 
   async dogovor(id) {

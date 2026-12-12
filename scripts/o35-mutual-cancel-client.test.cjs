@@ -81,7 +81,6 @@ test('unilateral client forwards an empty reason to the guarded writer without i
  const h=createHarness({
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return Promise.resolve({data:null,error:null});}})},
   'src/store/sesija.ts':{sesijaSada:()=>({user:{id:A},accountRevision:1}),onAccountChange:()=>()=>{}},
-  'src/data/agreementRatingsRead.ts':{ratingReadOwnerCurrent:()=>true,withAgreementRatings:async x=>x},
   'src/data/ownAgreementGroupsPage.ts':{decodeOwnAgreementPage:()=>null,isOwnAgreementPageRequest:()=>false},
  });
  const svc=h.load('src/data/agreementClientService.ts').agreementChangeService;

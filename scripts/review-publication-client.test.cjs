@@ -145,16 +145,6 @@ test('own saved review stays readable while an expired empty context remains una
   assert.equal(h.calls.length, 0);
 });
 
-test('completed Agreement rating enrichment reads the canonical D12 context', async () => {
-  const h = serviceHarness(async () => ({ data: context({ commentPolicy: { supported: true, maxLength: 500, version: 'REVIEW_COMMENT_V1' } }), error: null }));
-  const rows = [{ id: AGREEMENT, stanje: 'COMPLETED' }];
-  const result = await h.load('src/data/agreementRatingsRead.ts').withAgreementRatings(rows, { accountId: ACCOUNT, accountRevision: 1 });
-  assert.equal(result[0].stanjeProvereOcene, 'DUE');
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0].name, 'rpc_get_my_agreement_review_v2');
-  assert.deepEqual(h.calls[0].args, { p_agreement_id: AGREEMENT });
-});
-
 test('exact same-key review replay preserves the authoritative own receipt', async () => {
   const h = serviceHarness(async () => ({ data: receipt({ idempotentReplay: true, comment: null }), error: null }));
   const result = await h.api.submit(command());

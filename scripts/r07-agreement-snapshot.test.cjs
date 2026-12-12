@@ -66,10 +66,6 @@ function harness(raw, accountId = requester, controls = {}) {
   const overrides = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => transport },
     'src/store/sesija.ts': { sesijaSada: () => session },
-    'src/data/agreementRatingsRead.ts': {
-      ratingReadOwnerCurrent: owner => owner.accountId === session.user.id && owner.accountRevision === session.accountRevision,
-      withAgreementRatings: async rows => rows,
-    },
   };
   const cache = new Map();
   function load(relative) {
@@ -122,6 +118,17 @@ test('both participants and the paged list read the same frozen terms', async ()
       assert.equal(row.ucesnici.find(person => person.uloga === 'uskocer').mesta, 2);
     }
   }
+});
+
+test('completed Agreement rating state comes from the list page, and omission is an invalid projection', async () => {
+  const completed = { ...workspace(), status: 'COMPLETED', agreementStatus: 'COMPLETED', ratingDue: true };
+  const admitted = harness(completed);
+  const [listed] = await admitted.agreementClientService.mojiDogovori();
+  assert.equal(listed.stanjeProvereOcene, 'DUE');
+  assert.equal(admitted.calls.filter(call => call.name === 'rpc_get_my_agreement_review_v2').length, 0);
+  const malformed = harness({ ...completed, ratingDue: undefined });
+  await assert.rejects(malformed.agreementClientService.mojiDogovori(), /AGREEMENT_LIST_INVALID_PROJECTION/);
+  assert.equal(malformed.calls.filter(call => call.name === 'rpc_get_my_agreement_review_v2').length, 0);
 });
 
 test('TOTAL is the accepted application amount, even for a partially covered task', async () => {

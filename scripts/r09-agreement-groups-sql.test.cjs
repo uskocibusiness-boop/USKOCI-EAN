@@ -28,8 +28,6 @@ test('R09 complete Agreement groups: scoped SQL, real client decoder, keysets an
     calls.push({name,args});assert.equal(name,'rpc_list_my_agreement_groups_page');
     return {abortSignal:async signal=>{assert.equal(signal.aborted,false);return{data:await sql(args.p_view,args.p_limit,args.p_cursor),error:null};}};
    }})},
-   'src/data/agreementRatingsRead.ts':{ratingReadOwnerCurrent:owner=>owner.accountId===session.user?.id&&owner.accountRevision===session.accountRevision,
-    withAgreementRatings:async()=>{throw new Error('No per-row rating reads are allowed');}},
   });
   const {agreementClientService:client}=h.load('src/data/agreementClientService.ts');
   const {ownAgreementView,decodeOwnAgreementPage}=h.load('src/data/ownAgreementGroupsPage.ts');
