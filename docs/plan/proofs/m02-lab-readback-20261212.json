@@ -34,6 +34,18 @@
     }
   },
   "finding": "The active cheap candidate predicate checks immutable first-activation clock and the worker's current matching state, but has no original-publication membership guard. A profile that becomes relevant after a task's publication can therefore enter a later queued dispatch, subject to the other active predicates. The M02 as-of audience source is not installed on LAB.",
+  "r10_integration_boundary": {
+    "active_function_bytes": {
+      "private.closure_redaction_relations_v5()": 3532,
+      "private.closure_redaction_scope_v5(text)": 6636,
+      "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)": 18521,
+      "private.closure_erasure_refresh_steps_v5(private.closure_executions_v5)": 1235,
+      "private.closure_erasure_program_digest_v5()": 18061,
+      "private.data_export_dataset_catalog()": 14142,
+      "private.data_export_snapshot(uuid,uuid,jsonb,timestamptz)": 25812
+    },
+    "smallest_safe_next_step": "Compose M02's three private relations and their account-scoped deletion into the existing R10 redaction list, scope and patch; include the M02 private export in the existing dataset catalog/snapshot; then regenerate the fixed source, schema, erasure and export digests and prove rollback/replay, owner/peer closure and native concurrency as one connected package. The current asof-retention.sql helpers cannot be installed alone."
+  },
   "qualification": "Read-only catalog/function readback, not an executed retroactive-delivery scenario. No hosted synthetic rows, SQL deployment, Edge deployment, provider calls or external effects occurred.",
   "focused_local_test": {
     "command": "node --test scripts/distribution-asof-retention.test.cjs",
