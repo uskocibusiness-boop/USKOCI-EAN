@@ -17,6 +17,9 @@ const rollback = rollbackSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$sour
 const withdrawalSql = fs.readFileSync(path.join(sqlDir,
   'worker_last_service_signed_withdrawal_20261211.candidate.sql'), 'utf8');
 const withdrawal = withdrawalSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+const workerNameForward = fs.readFileSync(path.join(root, 'scripts/lab/worker-name-review-20261213/forward.sql'), 'utf8');
+const workerNameSave = workerNameForward.match(/CREATE OR REPLACE FUNCTION public\.rpc_save_worker_ai_review\([\s\S]*?\$function\$;/)?.[0];
+assert.ok(workerNameSave, 'one complete Worker Save definition');
 const availabilitySql = fs.readFileSync(path.join(sqlDir,
   'worker_legacy_availability_rpc_retirement_20261211.candidate.sql'), 'utf8');
 const availabilityRollbackSql = fs.readFileSync(path.join(sqlDir,
@@ -350,6 +353,9 @@ test('signed removal of the final Worker service revokes matching rights without
       AFTER UPDATE OF skills ON public.app_profiles FOR EACH ROW
       EXECUTE FUNCTION private.worker_profile_sync_taxonomy_capabilities_trg_fn()`);
     await db.exec(withdrawal);
+    await db.exec(workerNameSave);
+    await db.query(`INSERT INTO public.app_profiles(id,account_id,kind,profile_status,display_name,bio,city,skills)
+      VALUES(pg_catalog.gen_random_uuid(),$1,'REQUESTER','ACTIVE','Test radnik','','',ARRAY[]::text[])`, [account]);
     await db.exec(`CREATE TRIGGER worker_capacity_bind_trg
       AFTER INSERT ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW
       EXECUTE FUNCTION private.worker_provider_capacity_bind_review_v1()`);
@@ -393,6 +399,12 @@ test('signed removal of the final Worker service revokes matching rights without
     const request = '00000000-0000-4000-8000-000000000007';
     await assert.rejects(db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3)`,
       [review.reviewId, '0'.repeat(64), request]), /WORKER_AI_DENIED/);
+    await db.query(`UPDATE public.app_profiles SET display_name='Novo ime' WHERE account_id=$1 AND kind='REQUESTER'`, [account]);
+    await assert.rejects(db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3)`,
+      [review.reviewId, review.displayedContentDigest, request]), /WORKER_AI_STALE/);
+    assert.equal((await db.query(`SELECT display_name FROM public.app_profiles WHERE id=$1`, [profile])).rows[0].display_name,
+      'Test radnik', 'a stale review cannot overwrite the Worker name');
+    await db.query(`UPDATE public.app_profiles SET display_name='Test radnik' WHERE account_id=$1 AND kind='REQUESTER'`, [account]);
     const saved = (await db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3) AS receipt`,
       [review.reviewId, review.displayedContentDigest, request])).rows[0].receipt;
     assert.equal(saved.saved, true);
