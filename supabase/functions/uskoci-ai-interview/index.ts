@@ -1840,8 +1840,6 @@ Deno.serve(async (req: Request) => {
     serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
     if (pinMode) {
-      if (rows[0].status !== 'OPEN')
-        return response(409, { code: 'PIN_EVENT_STALE' });
       const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
         revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
         model: Deno.env.get('GEMINI_MODEL') ?? '',

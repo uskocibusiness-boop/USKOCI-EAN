@@ -142,6 +142,8 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   assert.match(pinHandler, /providerEnabled: Deno\.env\.get\('AI_PROVIDER'\) === 'gemini'/);
   assert.doesNotMatch(pinHandler, /return response\(503, \{ code: 'AI_PROVIDER_NOT_CONFIGURED' \}\)/,
     'a durable result must reach the SQL-owned recovery before fresh-provider admission');
+  assert.doesNotMatch(pinHandler, /rows\[0\]\.status !== 'OPEN'/,
+    'a late replay after publication must reach the SQL-owned DONE result');
   const signedReview = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261021101159_staged_task_replacement.sql'), 'utf8');
   assert.match(signedReview, /source_hash:=encode\(extensions\.digest\(private\.ai_task_review_source\(c\.id\)::text,'sha256'\),'hex'\)/);
   assert.match(signedReview, /if source_hash<>r\.source_hash then raise exception 'TASK_REVIEW_STALE'/);
