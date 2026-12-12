@@ -42,7 +42,7 @@ const CLEAN = [
   'src/app/(app)/prilike/[id].tsx', 'src/app/(app)/profil.tsx', 'src/app/(app)/profil/blokirani.tsx', 'src/app/(app)/profil/izvoz.tsx',
   'src/app/(app)/profil/lozinka.tsx', 'src/app/(app)/profil/podaci.tsx', 'src/hooks/useAuthAvailability.ts', 'src/hooks/useAuthFormCommand.ts',
   'src/hooks/usePasswordRecovery.ts', 'src/ui/agreements/AgreementActionsScreen.tsx', 'src/ui/auth/RestrictedAccountPanel.tsx',
-  'src/ui/groups/useGroupContext.ts', 'src/ui/legal/LegalDocuments.tsx', 'src/ui/notifications/useInboxReads.ts', 'src/ui/support/SupportNewScreen.tsx',
+  'src/ui/groups/useGroupContext.ts', 'src/ui/legal/LegalDocuments.tsx', 'src/ui/support/SupportNewScreen.tsx',
   // captured counters, ||=, default-parameter expressions
   'src/hooks/useWorkerExecutionModes.ts', 'src/ui/notifications/NotificationAudioPreferences.tsx',
   'src/ui/notifications/PushRuntime.tsx', 'src/ui/v2/MarketplacePresentation.tsx', 'src/ui/v2/discovery/SearchBackdrop.tsx',

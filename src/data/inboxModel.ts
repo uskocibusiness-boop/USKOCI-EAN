@@ -127,6 +127,26 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       drainArrival();
     }
   }
+  async function markRead(item: InboxItem): Promise<boolean> {
+    if (!active || !isCurrent() || state.acting || state.loading || state.paging || item.readAt) return false;
+    if (!state.page?.items.some(row => row.id === item.id && row.eventType === item.eventType
+      && row.role === item.role && row.occurredAt === item.occurredAt && row.readAt === null)) return false;
+    const token = ++epoch;
+    set({acting:item.id,error:null,unavailable:false});
+    try {
+      const readAt = await port.read(item.id);
+      if (!valid(token)) return false;
+      const previous = state.page;
+      if (!previous) return false;
+      const wasUnread = previous.items.some(row => row.id === item.id && row.readAt === null);
+      set({acting:null,page:{...previous,items:previous.items.map(row => row.id === item.id ? {...row,readAt} : row),
+        unreadCount:Math.max(0,previous.unreadCount-(wasUnread ? 1 : 0))}});
+      return true;
+    } catch {
+      if (valid(token)) set({acting:null,error:'action'});
+      return false;
+    } finally { drainArrival(); }
+  }
   async function readAll() {
     if (!active || !isCurrent() || state.acting || state.loading || state.paging || !state.page) return;
     const token = ++epoch;
@@ -150,6 +170,6 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start() { if (active) return; active=true; set({acting:null}); void refresh(); },
     stop() { active=false; pendingArrival=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
-    refresh,arrived,more,open,readAll,
+    refresh,arrived,more,open,markRead,readAll,
   };
 }

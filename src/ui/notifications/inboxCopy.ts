@@ -1,4 +1,4 @@
-import type { InboxItem, InboxPage, InboxRole } from '../../contracts/inbox';
+import type { InboxItem, InboxRole } from '../../contracts/inbox';
 import { MUTUAL_CANCEL_NOTICE_TITLES } from '../../data/mutualCancelClientService';
 
 /**
@@ -49,39 +49,11 @@ export function inboxActionLabel(item: Pick<InboxItem, 'eventType' | 'role'> & {
     'Otvara Dogovor': 'Otvorite Dogovor',
     'Otvara zadatak': 'Pogledajte zadatak',
     'Otvara prijave za Vaš zadatak': 'Pregledajte prijave',
-    'Otvara prijave za tvoj zadatak': 'Pregledajte prijave',
     'Otvara Vašu prijavu': 'Pogledajte prijavu',
-    'Otvara tvoju prijavu': 'Pogledajte prijavu',
     'Otvara Vaš zadatak': 'Pogledajte svoj zadatak',
-    'Otvara tvoj zadatak': 'Pogledajte svoj zadatak',
     'Otvara Vaše prijave': 'Pogledajte svoje prijave',
-    'Otvara tvoje prijave': 'Pogledajte svoje prijave',
     'Otvara pitanja o zadatku': 'Pogledajte pitanja',
   } as Record<string, string>)[destination] ?? null : null;
-}
-
-/** Events the person marked read one at a time (a swipe), each with the moment the server gave back. */
-export type ReadStamps = Readonly<Record<string, string>>;
-
-/**
- * The page as the person sees it after reading rows one by one: an event the server confirmed as read shows as read, and
- * the count that was above the list goes down by exactly those events (never below zero). The model owns the page and has
- * no call for a single row that is not opened, so the confirmed read lives beside it and is laid over it here. A page that
- * already carries the read (the next refresh) is returned as it is, so nothing is counted twice; with nothing to lay over,
- * the very same object comes back, which keeps a memoised list still.
- */
-export function applyLocalReads<S extends { page: InboxPage | null }>(state: S, stamps: ReadStamps): S {
-  const page = state.page;
-  if (!page) return state;
-  let cleared = 0;
-  const items = page.items.map(item => {
-    const stamp = stamps[item.id];
-    if (!stamp || item.readAt) return item;
-    cleared += 1;
-    return { ...item, readAt: stamp };
-  });
-  if (cleared === 0) return state;
-  return { ...state, page: { ...page, items, unreadCount: Math.max(0, page.unreadCount - cleared) } };
 }
 
 /** Whether a row can be marked read on its own: it is unread, and the screen offers the command at all. */

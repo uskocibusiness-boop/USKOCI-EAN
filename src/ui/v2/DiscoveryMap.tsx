@@ -65,6 +65,9 @@ const restoredCameraReached = (actual: PublicViewport, expected: PublicViewport)
     && Math.abs(actual.center[0] - expected.center[0]) <= longitudeSlack
     && Math.abs(actual.center[1] - expected.center[1]) <= latitudeSlack;
 };
+const sameViewport = (a: PublicViewport | null, b: PublicViewport) => !!a && a.zoom === b.zoom
+  && a.center[0] === b.center[0] && a.center[1] === b.center[1]
+  && a.bounds.every((bound, index) => bound === b.bounds[index]);
 /** A pill's own press may also reach the map as a tap on empty ground; within this long it is not one. */
 const PILL_TAP_MS = 400;
 /** A public pin selection opens at neighbourhood scale; this never increases coordinate precision. */
@@ -218,6 +221,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const pendingServerFocus = useRef<{ key: string } | null>(null);
   /** The first fit covers the server buckets already read; only its own native settle may skip another MAP read. */
   const skipSettledRefresh = useRef(false);
+  /** MapLibre can repeat an unchanged settle after a pin or price layer update. */
+  const lastReadyViewport = useRef<PublicViewport | null>(null);
   const sheetCamera = useRef<{ detent: number | undefined; baseZoom: number | null; center: [number, number] | null }>(
     { detent: listDetent, baseZoom: null, center: null });
   const resetSheetCamera = () => { sheetCamera.current = { detent: listDetent, baseZoom: null, center: null }; };
@@ -323,7 +328,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     await attempt(async () => {
       const features = await map.current?.queryRenderedFeatures?.({ layers: ['need-pins'] });
       if (!owns() || ask !== query.current || !Array.isArray(features)) return;
-      setVisibleIds([...new Set(features.flatMap(feature => typeof feature?.properties?.needId === 'string' ? [feature.properties.needId as string] : []))]);
+      const ids = [...new Set(features.flatMap(feature => typeof feature?.properties?.needId === 'string' ? [feature.properties.needId as string] : []))];
+      setVisibleIds(current => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
     });
   };
   useEffect(() => {
@@ -640,7 +646,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     <Map ref={map} style={s.map} mapStyle={props.mapStyle} androidView="texture" logo={false}
       attribution={false} tintColor={sys.color.muted}
       touchPitch={false} touchRotate={false} accessibilityLabel="Mapa približnih lokacija zadatka"
-      onDidFinishLoadingMap={() => { if (owns()) traceLoad('map-loaded'); mark('ready'); void readVisiblePins(); }}
+      onDidFinishLoadingMap={() => { if (owns()) traceLoad('map-loaded'); mark('ready'); }}
       onDidFailLoadingMap={() => { if (owns()) traceLoad('native-error'); mark('failed'); }}
       // One real native frame per focus entry, not a timer or per-frame state updates. Map readiness alone
       // may survive a detached route while its annotation bitmap is stale. Stop listening as soon as it returns.
@@ -674,6 +680,10 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
         if (value) settledZoom.current = value.zoom;
         if (userMove) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; manualMapIntent(); }
         if (value && load.current === 'ready' && !initialFitPending.current) {
+          // A layer refresh can emit another settle with exactly the same camera. Neither the route nor either
+          // pin reader has new geometry to consume. A real gesture still runs, even if it ends at the same view.
+          if (!userMove && sameViewport(lastReadyViewport.current, value)) return;
+          lastReadyViewport.current = { ...value, center: [...value.center] as [number, number], bounds: [...value.bounds] as PublicBounds };
           // A pin's quiet focus is temporary preview geometry. Persisting it made Back from details reopen
           // the map at the pin's artificial zoom instead of the person's previous area. A hand-driven move
           // still becomes the new remembered viewport, even while a preview is open.

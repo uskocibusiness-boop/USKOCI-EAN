@@ -56,6 +56,10 @@ test('closing a first-visit pin restores the settled map while the route has not
     await RTR.act(async () => { tree.root.findByType('Map').props.onRegionDidChange({ nativeEvent: { viewport: baseViewport } }); });
     assert.equal(remembered.length, 1, 'the restored first viewport is published to the route');
     assert.deepEqual(mapReads.at(-1), baseViewport.bounds, 'the marker read follows the restored browse area');
+    const readsAfterRestore = mapReads.length;
+    await RTR.act(async () => { tree.root.findByType('Map').props.onRegionDidChange({ nativeEvent: { viewport: baseViewport } }); });
+    assert.equal(remembered.length, 1, 'the duplicate settle does not publish another route viewport');
+    assert.equal(mapReads.length, readsAfterRestore, 'the same native settle after a layer update does not repeat the MAP traversal');
     const beforeClose = fits.length;
     await RTR.act(async () => { tree.update(React.createElement(DiscoveryMap, props(key))); });
     assert.equal(moves.length, 2, 'each pin starts its preview camera');

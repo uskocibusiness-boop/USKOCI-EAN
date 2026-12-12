@@ -1,64 +1,55 @@
 'use strict';
-// WI-52 / F-180 (preserved control): a notification becomes read only when the server returned the moment it was read. A press, a
-// pending call or a failure never marks it; a failure says so and leaves the row unread.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, RTR, createHarness, mount, unmount } = require('./ux-component-harness.cjs');
+const { createHarness } = require('./ux-component-harness.cjs');
 
-function hookWith(read) {
+const row = { id:'e1', eventType:'RESPONSE_RECEIVED', role:'REQUESTER', occurredAt:'2026-12-06T10:00:00Z', readAt:null };
+const page = { items:[row], hasMore:false, unreadCount:1, asOf:'2026-12-06T10:01:00Z' };
+
+function model(read) {
   const h = createHarness();
-  h.stubs['src/data/inboxClientService.ts'] = { inboxClientService: { read } };
-  const { useInboxReads } = h.load('src/ui/notifications/useInboxReads.ts');
-  const owner = {};
-  let api;
-  const Probe = () => { api = useInboxReads(owner, () => true, read); return null; };
-  return { Probe, get: () => api };
+  const create = h.load('src/data/inboxModel.ts').createInboxModel;
+  return create({ list:async()=>page, read, readAll:async()=>0, resolve:async()=>({kind:'UNAVAILABLE'}) },null,()=>true);
 }
+const flush = () => new Promise(resolve => setImmediate(resolve));
 
-test('F-180: nothing is read while the call is pending, and a failure leaves the row unread', async () => {
-  let fail;
-  const { Probe, get } = hookWith(() => new Promise((_, reject) => { fail = reject; }));
-  const r = await mount(Probe, {});
-  let done;
-  await RTR.act(async () => { done = get().markRead({ id: 'e1', readAt: null }); });
-  assert.equal(get().pending, 'e1');
-  assert.deepEqual(get().stamps, {});
-  await RTR.act(async () => { fail(new Error('network')); await done; });
-  assert.deepEqual(get().stamps, {});
-  assert.equal(get().failed, true);
-  await unmount(r);
+test('F-180: pending and failed swipe do not change the row or count', async () => {
+  let rejectRead;
+  const m = model(() => new Promise((_, reject) => { rejectRead = reject; }));
+  m.start(); await flush();
+  const done = m.markRead(row);
+  assert.equal(m.snapshot().acting,'e1');
+  assert.equal(m.snapshot().page.items[0].readAt,null);
+  assert.equal(m.snapshot().page.unreadCount,1);
+  rejectRead(new Error('network'));
+  assert.equal(await done,false);
+  assert.equal(m.snapshot().page.items[0].readAt,null);
+  assert.equal(m.snapshot().page.unreadCount,1);
+  assert.equal(m.snapshot().error,'action');
 });
 
-test('F-180: the row is read with the server moment only after the server answered', async () => {
-  const { Probe, get } = hookWith(async () => '2026-12-06T10:00:00Z');
-  const r = await mount(Probe, {});
-  let ok;
-  await RTR.act(async () => { ok = await get().markRead({ id: 'e1', readAt: null }); });
-  assert.equal(ok, true);
-  assert.deepEqual(get().stamps, { e1: '2026-12-06T10:00:00Z' });
-  await unmount(r);
+test('F-180: confirmed swipe updates the one owned row and unread count once', async () => {
+  let releaseRead, calls = 0;
+  const m = model(() => { calls++; return new Promise(resolve => { releaseRead = resolve; }); });
+  m.start(); await flush();
+  const done = m.markRead(row);
+  assert.equal(m.snapshot().page.items[0].readAt,null);
+  releaseRead('2026-12-06T10:02:00Z');
+  assert.equal(await done,true);
+  assert.equal(m.snapshot().page.items[0].readAt,'2026-12-06T10:02:00Z');
+  assert.equal(m.snapshot().page.unreadCount,0);
+  assert.equal(await m.markRead(row),false,'a stale unread row cannot issue another command');
+  assert.equal(calls,1);
 });
 
-test('F-180: an old account read cannot block or replace a new account read', async () => {
-  const waiting = new Map();
-  const h = createHarness();
-  h.stubs['src/data/inboxClientService.ts'] = { inboxClientService: { read: () => Promise.resolve('') } };
-  const { useInboxReads } = h.load('src/ui/notifications/useInboxReads.ts');
-  let api;
-  const Probe = ({ owner, owns }) => { api = useInboxReads(owner, owns, id => new Promise(resolve => waiting.set(id, resolve))); return null; };
-  const first = {}, second = {};
-  let current = first;
-  const r = await mount(Probe, { owner: first, owns: () => current === first });
-  let oldDone, newDone;
-  await RTR.act(async () => { oldDone = api.markRead({ id: 'old', readAt: null }); });
-  current = second;
-  await RTR.act(async () => { r.update(React.createElement(Probe, { owner: second, owns: () => current === second })); });
-  await RTR.act(async () => { newDone = api.markRead({ id: 'new', readAt: null }); });
-  assert.equal(api.pending, 'new');
-  assert.equal(waiting.has('new'), true);
-  await RTR.act(async () => { waiting.get('old')('2026-12-06T10:00:00Z'); await oldDone; });
-  assert.equal(api.pending, 'new');
-  await RTR.act(async () => { waiting.get('new')('2026-12-06T10:01:00Z'); await newDone; });
-  assert.deepEqual(api.stamps, { new: '2026-12-06T10:01:00Z' });
-  await unmount(r);
+test('F-180: a blurred or replaced account cannot publish a late read', async () => {
+  let releaseRead;
+  const m = model(() => new Promise(resolve => { releaseRead = resolve; }));
+  m.start(); await flush();
+  const done = m.markRead(row);
+  m.stop();
+  releaseRead('2026-12-06T10:02:00Z');
+  assert.equal(await done,false);
+  assert.equal(m.snapshot().page,null);
+  assert.equal(await m.markRead(row),false);
 });
