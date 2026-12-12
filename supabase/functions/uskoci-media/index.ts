@@ -123,7 +123,7 @@ export async function handleMedia(req:Request):Promise<Response>{
  if(req.method!=='POST')return json(405,{code:'METHOD_NOT_ALLOWED'});
  const authorization=req.headers.get('authorization')??'',base=Deno.env.get('SUPABASE_URL')??'',anon=readSupabasePublishableKey((name: string)=>Deno.env.get(name))??'',service=readSupabaseServiceKey((name: string)=>Deno.env.get(name))??'';
  if(!/^Bearer [^\s]+$/.test(authorization)||authorization.length>16384)return json(401,{code:'AUTH_REQUIRED'});
- let url:URL;try{url=new URL(base);if((url.protocol!=='https:'&&!(url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)))||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!anon||!service)throw new Error();}catch{return json(503,{code:'MEDIA_UNAVAILABLE'});}
+ let url:URL;try{url=new URL(base);if((url.protocol!=='https:'&&!(url.protocol==='http:'&&(['127.0.0.1','localhost','[::1]'].includes(url.hostname)||(url.hostname==='kong'&&url.port==='8000'))))||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!anon||!service)throw new Error();}catch{return json(503,{code:'MEDIA_UNAVAILABLE'});}
  const op=req.headers.get('x-media-operation');
  // One absolute budget includes auth, admission, body, Storage and SQL. Voice
  // leaves 5s below the client's 55s deadline; never restart after admission.

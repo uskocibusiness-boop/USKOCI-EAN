@@ -18,6 +18,10 @@
   "auth": {
     "enabled": true,
     "site_url": "http://127.0.0.1:3000",
+    // The CLI serves Edge over kong:8000 inside this disposable stack. Keep
+    // the signed session issuer equal to that trusted internal Auth origin;
+    // email links still use the independently configured external API URL.
+    "jwt_issuer": "http://kong:8000/auth/v1",
     "additional_redirect_urls": ["uskociapp://auth", "uskociapp://auth?oauth=google", "uskociapp://auth?form=login", "uskociapp://oporavak"],
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,

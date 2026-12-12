@@ -1,5 +1,16 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+CI48952734636 je prošao praznu Vault pripremu 0.3.1, kompletnu instalaciju,
+objektni paritet, tri privatna Storage bucket-a i početni stvarni Auth/session
+tok. Stao je na prvom media HTTP zahtevu sa `503 MEDIA_UNAVAILABLE`. Pinovani
+CLI 3.6.0 postavlja internu Edge adresu `http://kong:8000`; media handler je
+priznavao samo loopback HTTP. Aktuelni izvor dopušta isključivo ovaj lokalni
+interni host i port, sa Auth proverom bez zaobilaženja. Lokalni JWT issuer
+je poravnat sa tim internim Auth originom; Mailpit linkovi ostaju na spoljašnjem
+lokalnom API URL-u. `scripts/media-handler-admission.test.cjs`
+proverava prihvat i odbijanje drugog HTTP hosta/porta. Potpun HTTP i MVCC rezultat
+čeka sledeći izolovani CI; LAB i DEV nisu promenjeni ovim pokušajem.
+
 Ovaj paket nastavlja postojeći R01 generator. **Oba stvarna CI pokušaja su
 zaustavljena pre aplikacionog DDL-a; oba sopstvena stack-a su uklonjena.** Prvi
 CI48887411229 na e3869b9 otkrio je native socket/proxy problem. Drugi CI48891600908
