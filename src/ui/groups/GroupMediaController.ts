@@ -37,19 +37,20 @@ export class GroupMediaController{
   this.update({loaded:false});
   const refs=await this.journal.load(this.options.account.accountId,this.options.groupId);if(!this.current())return;
   this.update({items:refs.map(ref=>({ref,upload:null}))});
-  // LIST covers active unattached uploads. Only keys absent from that
-  // authoritative list need an individual read (attached/cancelled/unknown).
+  // LIST identifies active uploads, but only READ performs the Edge Storage
+  // readback for an uncertain dispatch and expires a stale PROCESSING lease.
   const all=await this.service.list(this.options.groupId,this.options.account,signal);
   if(!this.current())return;
-  const listed=new Set<string>();
-  if(all.ok){for(const u of all.podatak){const ref=this.ref(u);listed.add(ref.clientRequestId);
+  const needsRead=new Map<string,GroupMediaRef>(refs.map(ref=>[ref.clientRequestId,ref]));
+  if(all.ok){for(const u of all.podatak){const ref=this.ref(u);
+   if(u.state==='READY')needsRead.delete(ref.clientRequestId);else needsRead.set(ref.clientRequestId,ref);
    await this.journal.save(this.options.account.accountId,ref,this.current);await this.accept(ref,u);if(!this.current())return;}}
   else this.update({error:all.poruka});
-  const missing=refs.filter(ref=>!listed.has(ref.clientRequestId));
-  const recovered=await Promise.all(missing.map(ref=>this.service.read(ref,this.options.account,signal)));
+  const unsettled=[...needsRead.values()];
+  const recovered=await Promise.all(unsettled.map(ref=>this.service.read(ref,this.options.account,signal)));
   if(!this.current())return;
-  for(let index=0;index<missing.length;index++){
-   const r=recovered[index],ref=missing[index];
+  for(let index=0;index<unsettled.length;index++){
+   const r=recovered[index],ref=unsettled[index];
    if(r.ok)await this.accept(ref,r.podatak);else this.update({error:r.poruka});
    if(!this.current())return;
   }

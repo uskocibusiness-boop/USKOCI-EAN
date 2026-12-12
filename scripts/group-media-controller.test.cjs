@@ -51,6 +51,28 @@ test('group cold recovery reuses the authoritative list without redundant per-up
  f.service.list=async()=>({ok:true,podatak:active});f.service.read=async()=>{throw Error('REDUNDANT_GROUP_MEDIA_READ');};
  await f.model.refresh();assert.equal(f.model.snapshot().loaded,true);assert.equal(f.model.snapshot().items.length,2);assert.equal(f.calls.length,0);
  }finally{await f.model.dispose();}});
+test('group refresh settles a listed STAGED dispatch through the exact Edge readback',async()=>{const f=fixture();try{
+ await f.model.refresh();const ref={groupId:G,clientRequestId:id(41),kind:'PHOTO'};
+ const staged={...f.receipt(ref),state:'STAGED',media:null};
+ f.service.list=async()=>({ok:true,podatak:[staged]});
+ f.service.read=async actual=>{f.calls.push(['READ',actual]);return{ok:true,podatak:f.receipt(actual)};};
+ await f.model.refresh();
+ assert.deepEqual(f.calls,[['READ',ref]]);
+ assert.equal(f.model.snapshot().items[0].upload.state,'READY');
+ assert.equal(f.rows.length,1,'discovered command identity remains durable');
+ assert.equal(f.model.snapshot().loaded,true);
+ }finally{await f.model.dispose();}});
+test('group refresh expires a listed PROCESSING lease through the exact Edge read',async()=>{const f=fixture();try{
+ await f.model.refresh();const ref={groupId:G,clientRequestId:id(42),kind:'VOICE'};
+ const processing={...f.receipt(ref),state:'PROCESSING',media:null};
+ f.service.list=async()=>({ok:true,podatak:[processing]});
+ f.service.read=async actual=>{f.calls.push(['READ',actual]);return{ok:true,podatak:{...processing,state:'FAILED'}};};
+ await f.model.refresh();
+ assert.deepEqual(f.calls,[['READ',ref]]);
+ assert.equal(f.model.snapshot().items.length,0);
+ assert.equal(f.rows.length,0,'terminal command identity is cleared');
+ assert.match(f.model.snapshot().error,/nije obrađen/);
+ }finally{await f.model.dispose();}});
 test('group voice released during permission asks records and sends nothing',async()=>{const f=fixture();try{
  await f.model.refresh();const permission=deferred();f.permission(permission);const begin=f.model.begin(false),release=f.model.release();permission.resolve('granted');await begin;await release;assert.equal(f.starts,0);assert.equal(f.calls.length,0);assert.equal(f.model.snapshot().phase,'idle');
  }finally{await f.model.dispose();}});
