@@ -53,6 +53,7 @@ export type WorkerApplicationServiceSource = Readonly<{
 export type WorkerAiReview = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; reviewId:string; conversationId:string; accountId:string;
   profileId:string; revision:number; profile:WorkerAiProfile; activate:boolean; missingRequired:string[]; canAccept:boolean;
   expiresAt:string; displayedContentDigest:string; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
+  equipmentPolicy?:'PRESERVE_LEGACY_NO_WRITE_V1';
   providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[];
   applicationServiceSource?:WorkerApplicationServiceSource }> & WorkerAiReviewClassification;
 export type WorkerAiSaved = Readonly<{ reviewId:string; conversationId:string; accountId:string; profileId:string;
@@ -175,11 +176,13 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   const v=record(raw),profile=decodeWorkerAiProfile(v?.profile);
   const base=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
+  const equipment=!!v&&Object.hasOwn(v,'equipmentPolicy');
   const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
   const applicationSource=!!v&&Object.hasOwn(v,'applicationServiceSource');
-  const keys=[...base,...classKeys,'classificationCatalogSchema',...(applicationSource?['applicationServiceSource']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
+  const keys=[...base,...classKeys,'classificationCatalogSchema',...(applicationSource?['applicationServiceSource']:[]),...(areas?['workAreaPolicy']:[]),...(equipment?['equipmentPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
   if(!v||!exact(v,keys)
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
+    ||(equipment&&v.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)
     ||!revision(v.revision)||!profile||typeof v.activate!=='boolean'||typeof v.canAccept!=='boolean'||!Array.isArray(v.missingRequired)
     ||v.missingRequired.length>(capacity?12:4)||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu',...(capacity?[WORKER_PROVIDER_CAPACITY_MISSING,'Usluge','Način rada','Područje rada']:[])].includes(x))
@@ -207,7 +210,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
       ||!classification.reviewedServiceModes.length||classification.reviewedServiceModes.some(mode=>mode.mode!=='REMOTE')))return null;
   return {schemaVersion:'WORKER_PROFILE_V1',reviewId:v.reviewId,conversationId:v.conversationId,accountId:v.accountId,profileId:v.profileId,
     revision:v.revision,profile,activate:v.activate,missingRequired:[...v.missingRequired],canAccept:v.canAccept,expiresAt:v.expiresAt,displayedContentDigest:v.displayedContentDigest,
-    ...classification,...(source?{applicationServiceSource:source}:{}),...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
+    ...classification,...(source?{applicationServiceSource:source}:{}),...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{})};
 }
 function decodeWorkerAiSaved(raw:unknown,review:WorkerAiReview):WorkerAiSaved|null {
   const v=record(raw);

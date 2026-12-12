@@ -237,10 +237,41 @@ function typedApplicationReview(id){
   activate:false,missingRequired:[],canAccept:true,expiresAt:new Date(Date.now()+60000).toISOString(),displayedContentDigest:'b'.repeat(64),
   classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fingerprint,
   classificationCandidates:slots.map(slot=>({...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',categoryId:id})),
-  reviewedServiceModes:slots,providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',reviewedProviderCapacities:[{service,categoryId:id,capacity:'PRIVATE',previousRevision:1}],
+  reviewedServiceModes:slots,equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1',providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',reviewedProviderCapacities:[{service,categoryId:id,capacity:'PRIVATE',previousRevision:1}],
   applicationServiceSource:{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:id,applicationVersion:1,needId:id,needRevision:3,categoryId:id,service,
    applicationScope:mode,selectedModes:[mode],capacity:'PRIVATE',previousRevision:1}};
 }
+test('current 10-argument SQL review shape reaches the one signed Save',async()=>{
+ const sql=fs.readFileSync(path.join(ROOT,'supabase/schema/current/public.rpc_worker_service_from_application__2d69dc39d42e8fb6.sql'),'utf8');
+ assert.match(sql,/'equipmentPolicy','PRESERVE_LEGACY_NO_WRITE_V1'/,'fixture includes a field emitted by the current server');
+ const id='11111111-1111-4111-8111-111111111111';
+ const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
+ const review=typedApplicationReview(id);
+ const payload={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',
+  service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review,selectedModes:['ON_SITE']};
+ const calls=[];
+ const h=createHarness({
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>true},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{
+   calls.push({name,args});
+   const data=name==='rpc_worker_service_from_application'?payload:{reviewId:review.reviewId,conversationId:review.conversationId,
+    accountId:id,profileId:id,profileStatus:'ACTIVE',saved:true,authoritative:true};
+   return {abortSignal:async()=>({data,error:null})};
+  }})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_AI_IN_DIRECT_OFFER');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ });
+ const service=h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService;
+ const prepared=await service.read(intent,true,['ON_SITE'],{capacity:'PRIVATE',previousRevision:1},{categoryId:id,service:'Krečenje'});
+ assert.equal(prepared.ok,true);
+ assert.equal(prepared.podatak.review.equipmentPolicy,'PRESERVE_LEGACY_NO_WRITE_V1');
+ const saved=await service.save(intent,prepared.podatak);
+ assert.equal(saved.ok,true);
+ assert.deepEqual(calls.map(c=>c.name),['rpc_worker_service_from_application','rpc_save_worker_ai_review']);
+ assert.equal(calls[1].args.p_review_id,review.reviewId);
+ assert.equal(calls[1].args.p_client_request_id,id);
+});
 test('typed application origin remains outside raw proposals and binds direct receipt to exact signed review',()=>{
  const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
@@ -255,7 +286,8 @@ test('typed application origin remains outside raw proposals and binds direct re
  assert.deepEqual(worker.decodeWorkerAiReview(review,id,id).applicationServiceSource,source);
  for(const retired of ['tools','vehicles','licenses','teamCapacity','availability'])
   assert.equal(worker.decodeWorkerAiReview({...review,profile:{...review.profile,[retired]:[]}},id,id),null,retired);
- assert.equal(worker.decodeWorkerAiReview({...review,equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1'},id,id),null);
+ assert.equal(worker.decodeWorkerAiReview(review,id,id).equipmentPolicy,'PRESERVE_LEGACY_NO_WRITE_V1','current SQL signed review retains the exact policy marker');
+ assert.equal(worker.decodeWorkerAiReview({...review,equipmentPolicy:'ALLOW_EQUIPMENT_WRITE'},id,id),null);
  assert.equal(direct.decodeApplicationServiceResult(receipt,intent).declaration.capacity,'PRIVATE');
  for(const changed of [{applicationVersion:0},{needRevision:0},{categoryId:other},{capacity:'BUSINESS'},{previousRevision:2},{selectedModes:['REMOTE']},{selectedModes:['ON_SITE','ON_SITE']},{reason:'APPLICATION_SERVICE'}]){
   const bad={...review,applicationServiceSource:{...source,...changed}};
