@@ -1,8 +1,8 @@
 /**
  * Independent release gates for two different server contracts.
- * Both default OFF until their own DEV signatures and end-to-end behavior
- * are qualified. Enabling mixed application scope must not also enable the
- * older optional signed profile offer. The normal JA MOGU suggestion remains.
+ * Both default OFF. The mixed application scope is enabled in DEV and LAB;
+ * the signed profile offer is enabled only in the LAB phone-preview build
+ * after its authenticated HTTP qualification. The normal JA MOGU path remains.
  */
 export function applicationServiceOfferV2Built(flag: unknown = process.env.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2): boolean {
   return flag === '1';

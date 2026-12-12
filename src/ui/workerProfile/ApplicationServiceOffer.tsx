@@ -213,7 +213,7 @@ const styles = StyleSheet.create({ body: { gap: 12 } });
 
 /**
  * WI-23 phase A (O-01, O-11). After a successful manual application the worker is always offered to add the service to
- * JA MOGU. While the server has no 10-argument contract (flag off), nothing is read or written here: the action opens
+ * JA MOGU. In builds without the signed direct-offer contract, nothing is read or written here: the action opens
  * the existing JA MOGU conversation with the service as an editable suggestion; nothing is sent until the person sends it.
  */
 export function ApplicationServiceSuggestion({ input, service, openConversation, onDismiss }: {
