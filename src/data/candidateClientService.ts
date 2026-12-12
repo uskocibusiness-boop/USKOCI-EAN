@@ -126,7 +126,7 @@ export const candidateClientService: CandidateService = {
 
   /**
    * EX-04 S4 (A11): the same applications a keyset page at a time, in the same order, every document through the same `mapCandidate`; the first page also answers how many there are. A page that does
-   * not add up is an invalid read, never a short one. Needs the ex04d server contract: a build flag keeps the screen on `prijaveZaPotrebu` until DEV has it.
+   * not add up is an invalid read, never a short one. The ex04d server contract is active in LAB and DEV.
    */
   async prijaveZaPotrebuStrana(potrebaId, request, options) {
     const id = potrebaId.trim();

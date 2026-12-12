@@ -8,7 +8,6 @@ import { applicationScopeV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } fro
 import { readApplicationCommandState, readExistingApplicationInterval, readStaleApplicationCapacity, type StaleApplicationCapacity, type ApplicationCommandState } from '../../data/myApplicationsClientService';
 import { applicationSection } from '../../data/myApplicationsView';
 import { ownApplicationsScope, type OwnApplicationsPageRequest } from '../../data/ownApplicationsPage';
-import { ownApplicationsPagedBuilt } from '../../data/ownApplicationsPagedGate';
 import { ru4Production, type Ru4RazresiPrijavuInput } from '../../data/ru4Production';
 import { positiveInteger, sameId } from '../../data/serverReceipt';
 import { fixedApplicationPrice, readableTitle } from '../../data/needDetailPresentation';
@@ -25,7 +24,7 @@ import { poruka } from '../../ui/system/Poruka';
 type Intent = { kind: 'withdraw'; command: PovuciPrijavuKomanda } | { kind: 'resolve'; command: Ru4RazresiPrijavuInput };
 type Pending = { expectedPriceBasis: 'TOTAL' | 'HOURLY'; intent: Intent; row: MojaPrijavaProjekcija; inFlight: boolean; reconciled: boolean;
   result: 'receipt' | 'unknown' | 'rejected' | null; code: string | null };
-type Loaded = { rows: MojaPrijavaProjekcija[]; notice: string | null };
+type Loaded = { notice: string | null };
 type Session = { focused: boolean; active: boolean; token: number; readRevision: number; reading: boolean;
   editRevision: number; editingLoading: boolean; tab: ApplicationsTab; hardReload: boolean;
   expanded: string | null; draft: OfferEdit | null; original: OfferEdit | null; draftFor: string | null;
@@ -50,11 +49,6 @@ function usePagedApplications(source: Izvor, tab: ApplicationsTab, destination: 
     paging: { counts: state.counts, hasMore: settled && state.hasMore, loadingMore: settled && state.loadingMore, moreError: settled && state.moreError,
       onLoadMore: () => { void pager.loadMore(); } } satisfies ApplicationsPaging };
 }
-type PagedApplications = ReturnType<typeof usePagedApplications>;
-const useNoPagedApplications = (_source: Izvor, _tab: ApplicationsTab, _destination: string | null): PagedApplications | null => null;
-// One reader per build: a compile-time flag, so the order of hooks never changes while the app runs.
-const usePagedApplicationRows: (source: Izvor, tab: ApplicationsTab, destination: string | null) => PagedApplications | null =
-  ownApplicationsPagedBuilt() ? usePagedApplications : useNoPagedApplications;
 function pricedOffer(draft: OfferEdit): OfferEdit {
   const people = draft.people;
   const price = draft.pricing.rezimCene === 'MY_PRICE'
@@ -117,7 +111,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
   const askedLanding = useRef<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
-  // Paged builds only: a named application is not necessarily on the first page, so while it has not been met the rest of the set is read.
+  // A named application is not necessarily on the first page, so read until it is met.
   const [landingActive, setLandingActive] = useState(false);
   // Async commands and lifecycle listeners use the lease; render reads the published snapshot.
   const [session, setSession] = useState(newSession);
@@ -133,16 +127,16 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
       if (!active || landing.current !== named) return;
       setFocusId(null); setFreshId(null);
       // A named destination waits for the person's decision while another offer has unsaved edits.
-      // In a paged build, changing the set now would hide that editor before the question appears.
-      if (ownApplicationsPagedBuilt() && named && !(lease.current.expanded !== named && changedOffer(lease.current.draft, lease.current.original))) {
+      // Changing the set now would hide that editor before the question appears.
+      if (named && !(lease.current.expanded !== named && changedOffer(lease.current.draft, lease.current.original))) {
         lease.current.tab = 'all'; setLandingActive(true); publish();
       } else { setLandingActive(false); publish(); }
     });
     return () => { active = false; };
   }, [named, publish]);
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close, askConfirmation = confirmation.ask;
-  const paged = usePagedApplicationRows(izvor, session.tab, landingActive ? named : null);
-  const pager = paged?.pager;
+  const paged = usePagedApplications(izvor, session.tab, landingActive ? named : null);
+  const pager = paged.pager;
   const accountCurrent = useCallback(() => !!accountId && sesijaSada().user?.id === accountId &&
     sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   // Every retirement below also makes an open withdrawal question stale (its answer checks `editRevision`), so the
@@ -178,10 +172,9 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     if (pending) lease.current.pending!.reconciled = false;
     const hard = lease.current.hardReload; lease.current.hardReload = false;
     try {
-      const [rows, named] = await Promise.all([
-        // Paged: the first page of the shown set is the read (the rows live in the pager); a page that did not arrive is a read that failed, like the whole list.
-        pager ? boundedApplicationSelectionRead(pager.reload(hard ? 'keep' : 'auto')).then(fresh => { if (!fresh) throw new Error('APPLICATIONS_PAGE_NOT_READ'); return NO_ROWS; })
-          : boundedApplicationSelectionRead(izvor.mojePrijave()),
+      const [, named] = await Promise.all([
+        // The first page of the shown set is the read. Rows live in the pager.
+        boundedApplicationSelectionRead(pager.reload(hard ? 'keep' : 'auto')).then(fresh => { if (!fresh) throw new Error('APPLICATIONS_PAGE_NOT_READ'); }),
         pending ? readApplicationCommandState(pending.row) : Promise.resolve(null),
       ]);
       if (!owned()) return { ok: false, kod: 'STALE_READ', poruka: 'Učitajte trenutne prijave.' };
@@ -197,15 +190,16 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
           lease.current.pending = null; clearReview(); publish();
         } else if (pending.result === 'receipt') notice = 'Radnja je uspela, ali je prijava u međuvremenu promenjena. Pregledajte je ponovo.';
       }
-      return { ok: true, podatak: { rows, notice } };
+      return { ok: true, podatak: { notice } };
     // The failure's cause is not known here, so the words do not guess one (verify r4b item B).
-    } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Pokušajte ponovo za trenutak.' }; }
+    } catch { return owned()
+      ? { ok: false, kod: 'READ_FAILED', poruka: 'Pokušajte ponovo za trenutak.' }
+      : { ok: false, kod: 'STALE_READ', poruka: 'Učitajte trenutne prijave.' }; }
     finally { if (generation === lease.current.readRevision) lease.current.reading = false; }
   // Resume retires the hook's old owner and reads before showing actions.
-  }, [izvor, accountCurrent, retireReview, clearReview, resume, pager, publish]);
+  }, [accountCurrent, retireReview, clearReview, resume, pager, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
-  // The applications on screen: the whole list's rows, or (paged) what the pager holds for the tab asked for.
-  const shownRows = paged ? paged.rows : data?.rows ?? NO_ROWS;
+  const shownRows = paged.rows;
   // A named row opens once its owned read arrives. An already edited offer stays visible
   // until the person chooses whether to open a different named application.
   useEffect(() => {
@@ -229,7 +223,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
         onConfirm: () => {
           if (landing.current !== id || lease.current.editRevision !== review || !lease.current.focused || !lease.current.active || !accountCurrent()) return;
           askedLanding.current = null; clearReview();
-          if (ownApplicationsPagedBuilt()) { lease.current.tab = 'all'; setLandingActive(true); }
+          lease.current.tab = 'all'; setLandingActive(true);
           publish();
         } });
       return;
@@ -281,7 +275,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
       const fresh = await read();
       if (!fresh.ok) return { ok: false, kod: 'APPLICATION_REFRESH_REQUIRED', poruka: 'Radnja je uspela, ali se lista nije osvežila. Osvežite je.' };
       // A command moves an application between sections: the sets that are not shown are read again as new when they are asked for.
-      pager?.forgetOtherSets();
+      pager.forgetOtherSets();
       return fresh;
     });
   };
@@ -396,11 +390,11 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
   const editedRow = session.expanded ? shownRows.find(p => p.prijavaId === session.expanded) : null;
   const draftStale = !!session.draft && (!editedRow || session.draftFor !== identity(editedRow));
   // Paged: nothing of another set is shown under this tab's title, a refresh keeps what is on screen, and a destination that is not in the shown set is never called missing.
-  const reading = !session.focused || !session.active || (paged ? !paged.settled || paged.state.loading || (editor.loading && shownRows.length === 0) : editor.loading && shownRows.length === 0);
-  const wholeSetKnown = !paged || (paged.settled && session.tab === 'all' && !paged.state.loading && !paged.state.hasMore && !paged.state.loadingMore);
-  return <><MyApplicationsPresentation rows={visible ? shownRows as MojaPrijavaProjekcija[] : []} loading={reading} paging={paged?.paging}
-    refreshing={!reading && (editor.loading || !!paged?.state.refreshing)}
-    unavailable={!data || (!!paged && paged.settled && paged.state.error)} message={session.message ?? editor.error} notice={data?.notice ?? null}
+  const reading = !session.focused || !session.active || !paged.settled || paged.state.loading || (editor.loading && shownRows.length === 0);
+  const wholeSetKnown = paged.settled && session.tab === 'all' && !paged.state.loading && !paged.state.hasMore && !paged.state.loadingMore;
+  return <><MyApplicationsPresentation rows={visible ? shownRows : []} loading={reading} paging={paged.paging}
+    refreshing={!reading && (editor.loading || paged.state.refreshing)}
+    unavailable={!data || (paged.settled && paged.state.error)} message={session.message ?? editor.error} notice={data?.notice ?? null}
     tab={session.tab} onTab={tab => { if (current() && tab !== lease.current.tab) discardIfDirty(() => { clearReview(); lease.current.tab = tab; publish(); }); }}
     focusId={visible ? focusId : null} freshId={visible ? freshId : null} requestedId={visible && wholeSetKnown ? named : null}
     expanded={visible ? session.expanded : null} draft={visible ? session.draft : null} draftStale={visible && draftStale}

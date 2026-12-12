@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { assertProductionTarget, assertCandidateContractsDisabled, DEV_URL, REQUIRED_BUILD_ENV } = require('./build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, DEV_URL } = require('./build-contract.cjs');
 const { buildIdentity } = require('./build-identity.cjs');
 const { androidReleaseIdentity } = require('../app.config.js');
 
@@ -25,12 +25,11 @@ function inspectAndroidRelease({ app, eas, firebase, identity = androidReleaseId
   add('store-profile', bundleProfile ? 'PASS' : 'BLOCKED', bundleProfile
     ? 'The production profile selects a store AAB, production environment/channel and remote version increment.'
     : 'The production profile must select the reviewed store AAB, production environment/channel and version increment.');
-  const flagsValid = Object.entries(REQUIRED_BUILD_ENV).every(([key, value]) => env[key] === value)
-    && env.EXPO_PUBLIC_USE_FAKE_SOURCE === '0'
+  const flagsValid = env.EXPO_PUBLIC_USE_FAKE_SOURCE === '0'
     && env.USKOCI_PUSH_PROOF_BUILD !== '1' && env.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL !== '1';
   add('production-flags', flagsValid ? 'PASS' : 'BLOCKED', flagsValid
-    ? 'Signed review and bounded readers are enabled; DEV auto-enrollment and fake data are disabled.'
-    : 'Required production review/reader flags are missing or DEV/test behavior is enabled.');
+    ? 'DEV auto-enrollment and fake data are disabled.'
+    : 'DEV/test behavior is enabled.');
   try {
     for (const candidate of [env, eas?.build?.preview?.env ?? {}]) assertCandidateContractsDisabled(candidate);
     add('candidate-contracts', 'PASS', 'Tracked preview/store profiles do not enable the unqualified V2 application contracts.');

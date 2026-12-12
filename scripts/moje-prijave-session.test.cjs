@@ -16,11 +16,12 @@ async function harness() {
   let hold = null;
   const sessionListeners = new Set(), focusListeners = new Set(), paramListeners = new Set();
   const backListeners = new Set(), activityListeners = new Set(), readers = [], listReads = [], navigation = [];
-  const source = { mojePrijave: async () => {
+  const source = { mojePrijave: async () => { throw Error('Whole-list read must not run'); }, mojePrijaveStrana: async request => {
     const owner = account.user.id, gate = hold;
-    listReads.push(owner);
+    listReads.push({ owner, request });
     if (gate) await gate.promise;
-    return [row(owner), { ...row(owner), prijavaId: id(13) }];
+    return { items: [row(owner), { ...row(owner), prijavaId: id(13) }], counts: { total: 2, attention: 0, active: 2, finished: 0 },
+      cursor: null, hasMore: false, asOf: '2026-12-12T00:00:00Z' };
   } };
   const h = createHarness({
     'src/store/sesija.ts': { sesijaSada: () => account, useSesija: () => React.useSyncExternalStore(
@@ -40,12 +41,10 @@ async function harness() {
       readExistingApplicationInterval: async () => ({ ok: true, podatak: { start: null, end: null,
         pricing: { rezimCene: 'OFFERS', pokrivenost: { ukupno: 2 } } } }), readStaleApplicationCapacity: async () => ({ ok: false }) },
     'src/data/myApplicationsView.ts': { applicationSection: () => 'active' },
-    'src/data/ownApplicationsPage.ts': { ownApplicationsScope: () => 'ALL' },
-    'src/data/ownApplicationsPagedGate.ts': { ownApplicationsPagedBuilt: () => false },
+    'src/data/ownApplicationsPage.ts': { ownApplicationsScope: () => 'ALL', OWN_APPLICATIONS_PAGE_LIMIT: 30 },
     'src/data/ru4Production.ts': { ru4Production: { resolveChangedApplication: async () => ({ ok: false }) } },
     'src/data/serverReceipt.ts': { positiveInteger: Number.isInteger, sameId: (a, b) => a === b },
     'src/data/needDetailPresentation.ts': { fixedApplicationPrice: () => null, readableTitle: title => title },
-    'src/hooks/useOwnApplicationsPager.ts': { useOwnApplicationsPager: () => { throw Error('paging disabled'); } },
     'src/lib/idempotencija.ts': { noviZahtevId: () => 'request' },
     'src/lib/calendarTime.ts': { calendarInstant: () => null },
     'src/ui/v2/MyApplicationsPresentation.tsx': { MyApplicationsPresentation: p => React.createElement('MyApplicationsPresentation', p) },
@@ -102,18 +101,19 @@ test('account switch retires an old read and captured card action', async () => 
     await h.flush();
     assert.equal(h.props().rows[0].prijavaId, row(FIRST).prijavaId);
     assert.equal(h.listReads.length, 1, 'publishing the session does not restart the editor read');
-    assert.deepEqual(h.listenerCounts(), [1, 1]);
+    assert.deepEqual(h.listenerCounts(), [1, 2]);
     const oldAction = h.props().onReview, oldReader = h.readers.at(-1);
     const gate = h.gate();
     let pending;
     await RTR.act(async () => { pending = oldReader(); await tick(); });
+    h.ungate();
     await h.account(SECOND);
     await RTR.act(async () => { oldAction(row(FIRST)); });
     assert.equal(h.props().expanded, null);
     await RTR.act(async () => { gate.resolve(); await tick(); });
     assert.equal((await pending).kod, 'STALE_READ');
     assert.equal(h.props().rows[0].prijavaId, row(SECOND).prijavaId);
-    assert.deepEqual(h.listenerCounts(), [1, 1]);
+    assert.deepEqual(h.listenerCounts(), [1, 2]);
     assert.deepEqual(h.navigation, []);
   } finally { await h.stop(); }
 });
@@ -153,7 +153,7 @@ test('a named destination waits for explicit discard of an unsaved offer', async
     assert.equal(h.props().expanded, id(13));
     assert.equal(h.props().draft, null);
     assert.equal(h.listReads.length, 1, 'destination and discard do not loop through server reads');
-    assert.deepEqual(h.listenerCounts(), [1, 1]);
+    assert.deepEqual(h.listenerCounts(), [1, 2]);
   } finally { await h.stop(); }
 });
 
@@ -170,6 +170,6 @@ test('background retires old actions and resume performs one owned read', async 
     await h.flush();
     assert.equal(h.listReads.length, 2);
     assert.equal(h.props().rows[0].prijavaId, row(FIRST).prijavaId);
-    assert.deepEqual(h.listenerCounts(), [1, 1]);
+    assert.deepEqual(h.listenerCounts(), [1, 2]);
   } finally { await h.stop(); }
 });

@@ -3,25 +3,16 @@ import { AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConversationInboxItem } from '../../contracts/conversationInbox';
-import { conversationInboxBuilt } from '../../data/conversationInboxGate';
 import { useConversationInbox } from '../../hooks/useConversationInbox';
 import { useSesija, sesijaSada } from '../../store/sesija';
 import { ConversationInboxPresentation } from '../../ui/messages/ConversationInboxPresentation';
 import { useClosedAgreements } from '../../ui/messages/useClosedAgreements';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
 import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
-import { DetailTopBar } from '../../ui/system/DetailTopBar';
-import { StateView } from '../../ui/system/StateView';
 import { sys } from '../../ui/system/tokens';
 import { useSyncRef } from '../../hooks/useSyncRef';
 
 export default function Poruke() {
-  // An unpaired build never probes for a missing reader or calls notifications a conversation list.
-  if (!conversationInboxBuilt()) return <SafeAreaView style={{ flex: 1, backgroundColor: sys.color.surface }}>
-    <DetailTopBar title="Poruke" onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')} />
-    <StateView kind="empty" title="Razgovori su u Dogovorima" body="Otvorite Dogovor da nastavite dopisivanje."
-      primary={{ label: 'Otvorite Dogovore', onPress: () => router.replace('/dogovori') }} />
-  </SafeAreaView>;
   return <ConversationInbox />;
 }
 

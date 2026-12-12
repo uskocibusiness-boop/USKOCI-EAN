@@ -9,7 +9,6 @@ import { selectionCommandJournal } from '../../../../data/selectionCommandJourna
 import { ownProfileClientService } from '../../../../data/ownProfileClientService';
 import { workTrustClientService } from '../../../../data/workTrustClientService';
 import type { CandidatesPageRequest } from '../../../../data/candidatesPage';
-import { candidatesPagedBuilt } from '../../../../data/candidatesPagedGate';
 import { useCandidatesPager } from '../../../../hooks/useCandidatesPager';
 import { useFocusedResource } from '../../../../hooks/useFocusedResource';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
@@ -82,11 +81,6 @@ function useOwnIdentity(wanted: boolean, accountId: string | undefined) {
   const resource = useFocusedResource(read);
   return !resource.loading && !resource.error && resource.data?.accountId === accountId ? resource.data : null;
 }
-type PagedCandidates = ReturnType<typeof usePagedCandidates>;
-const useNoPagedCandidates = (_source: Izvor, _taskId: string | undefined, _complete: boolean, _focusId: string | null): PagedCandidates | null => null;
-// One reader per build: a compile-time flag, so the order of hooks never changes while the app runs.
-const usePagedCandidateRows: (source: Izvor, taskId: string | undefined, complete: boolean, focusId: string | null) => PagedCandidates | null =
-  candidatesPagedBuilt() ? usePagedCandidates : useNoPagedCandidates;
 export default function Kandidati() {
   const params = useLocalSearchParams<{ id?: string; prijavaId?: string }>();
   const id = typeof params.id === 'string' ? params.id : undefined;
@@ -115,9 +109,9 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
   const sortScope = `${id ?? ''}:${accountId ?? ''}:${accountRevision}`;
   const [sorted, setSorted] = useState<{ scope: string; sort: CandidateSort } | null>(null);
   const sort = sorted?.scope === sortScope ? sorted.sort : 'ARRIVAL';
-  // Paged builds only. The order by price and the comparison are only right over every application: while either is on, the rest of the set is read, a page at a time and up to a bound.
-  const paged = usePagedCandidateRows(izvor, id, sort !== 'ARRIVAL' || session.compare, focusId);
-  const pager = paged?.pager;
+  // The order by price and the comparison are only right over every application: while either is on, the rest of the set is read, a page at a time and up to a bound.
+  const paged = usePagedCandidates(izvor, id, sort !== 'ARRIVAL' || session.compare, focusId);
+  const pager = paged.pager;
   // A person's photo by their verified public profile id; without one (or while it cannot be read) the one Avatar with the
   // letters the candidate read already carries. One function for the life of the screen, so the memoised rows keep.
   const photo = useCallback((k: KandidatProjekcija, size: AvatarSize) => <ProfilePhoto profileId={k.radnikProfilId} size={size} initial={null}
@@ -197,9 +191,8 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
       };
       let need: PotrebaProjekcija | null, candidates: KandidatProjekcija[];
       try { [need, candidates] = await boundedApplicationSelectionRead(Promise.all([izvor.potreba(id),
-        // Paged: the first page of the set is the read (the rows live in the pager); a page that did not arrive is a read that failed, like the whole list.
-        pager ? pager.reload(hard ? 'keep' : 'auto').then(fresh => { if (!fresh) throw new Error('CANDIDATES_PAGE_NOT_READ'); return pager.snapshot().items as KandidatProjekcija[]; })
-          : izvor.prijaveZaPotrebu(id)])); }
+        // The first page is the read; a page that did not arrive is a failed read.
+        pager.reload(hard ? 'keep' : 'auto').then(fresh => { if (!fresh) throw new Error('CANDIDATES_PAGE_NOT_READ'); return pager.snapshot().items as KandidatProjekcija[]; })])); }
       catch { return recoveryOnly('Prijave trenutno nisu učitane. Sačuvani izbor ostaje isti; možete proveriti njegov ishod.'); }
       if (!need) return request ? recoveryOnly('Zadatak trenutno nije dostupan. Proverite ishod prethodnog izbora.')
         : { ok: false, kod: 'UNAVAILABLE', poruka: 'Ovaj zadatak više nije dostupan. Vratite se na zadatke.' };
@@ -223,13 +216,13 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
         }
       }
       const result = lease.current.pending?.result;
-      return { ok: true, podatak: { need, candidates: pager ? NO_ROWS : candidates, receipt: result?.ok ? result.podatak : null } };
+      return { ok: true, podatak: { need, candidates: NO_ROWS, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Prijave trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
     finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
   }, [id, izvor, currentAccount, resume, pager, accountId, accountRevision, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
-  // The applications on screen: the whole list's rows, or (paged) what the pager holds for this task.
-  const shownRows = paged ? paged.rows : data?.candidates ?? NO_ROWS;
+  // The applications on screen come from the pager for this task.
+  const shownRows = paged.rows;
   const pending = session.pending;
   // The notification target is part of the current read, not another mutable
   // screen command. Keep its sheet derived until Back explicitly dismisses it.
@@ -381,16 +374,16 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
       else if (lease.current.targetMissing || lease.current.targetIncomplete) {
         lease.current.targetMissing = false; lease.current.targetIncomplete = false; publish();
       }
-    } else if (!paged?.state.hasMore && !paged?.state.loadingMore) {
+    } else if (!paged.state.hasMore && !paged.state.loadingMore) {
       lease.current.targetHandled = true; lease.current.targetMissing = true; lease.current.targetIncomplete = false; publish();
-    } else if ((paged?.state.moreError || paged?.state.pageBoundReached) && !paged.state.loadingMore && !lease.current.targetMissing) {
+    } else if ((paged.state.moreError || paged.state.pageBoundReached) && !paged.state.loadingMore && !lease.current.targetMissing) {
       // Automatic search stopped, while manual Load more or refresh can still find it.
       lease.current.targetMissing = true; lease.current.targetIncomplete = true; publish();
     }
     // Each render owns its current focus/read/account fence; the session marker
     // prevents opening the same offer again after the viewed receipt comes back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, data, shownRows, paged?.state.hasMore, paged?.state.loadingMore, paged?.state.moreError, paged?.state.pageBoundReached,
+  }, [focusId, data, shownRows, paged.state.hasMore, paged.state.loadingMore, paged.state.moreError, paged.state.pageBoundReached,
     session.focused, session.active, session.reading]);
   // The row at the top of the list opens the Task itself, whichever screen the list was opened from.
   const openTask = () => {
@@ -409,11 +402,11 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
   }, [needId, chosenId, focusToken, readRevision, accountId, accountRevision]);
   // Paged: a later page may have been read after the task changed under the first one. Applications of two revisions are never shown together: the same refusal the whole list makes,
   // unless a choice is already being decided (its sheet is what matters then).
-  const mixed = !!paged && !!data?.need && !pending && paged.rows.some(k => k.potrebaRevizija !== data.need!.revizija);
+  const mixed = !!data?.need && !pending && paged.rows.some(k => k.potrebaRevizija !== data.need!.revizija);
   // Keep one coherent, same-account snapshot while the independent task/page reads settle.
   // A newer page must not appear beside an older task's capacity or revision.
   const [retained, setRetained] = useState<{ data: Loaded; rows: typeof shownRows; paging: CandidatesPaging | undefined } | null>(null);
-  const paging = paged?.paging;
+  const paging = paged.paging;
   if (!editor.loading && data && !mixed && (retained?.data !== data || retained.rows !== shownRows ||
     retained.paging?.total !== paging?.total || retained.paging?.hasMore !== paging?.hasMore ||
     retained.paging?.loadingMore !== paging?.loadingMore || retained.paging?.moreError !== paging?.moreError))
@@ -429,7 +422,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
     error={session.notice ?? editor.error ?? refusal?.poruka ?? null} reset={refusal && !editor.uncertain ? resetPending : undefined} />;
   if (!data.need) return <SelectionUnavailable loading={editor.loading} message="Prijave nisu dostupne." retry={refresh} back={back} />;
   // Step 7 (2026-09-24): the list stays under an opened offer, which is a sheet over it; closing the sheet is `back`.
-  const list = data.receipt?.agreementStatus ? null : <CandidateListPresentation need={data.need} candidates={snapshot?.rows ?? shownRows} back={back} refresh={refresh} paging={snapshot ? snapshot.paging : paged?.paging}
+  const list = data.receipt?.agreementStatus ? null : <CandidateListPresentation need={data.need} candidates={snapshot?.rows ?? shownRows} back={back} refresh={refresh} paging={snapshot ? snapshot.paging : paged.paging}
     refreshing={editor.loading}
     targetNotice={session.targetMissing ? session.targetIncomplete
       ? 'Nismo pronašli ovu prijavu u učitanom delu. Osvežite listu ili učitajte još prijava.'

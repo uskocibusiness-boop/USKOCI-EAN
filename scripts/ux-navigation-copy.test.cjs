@@ -608,7 +608,6 @@ test('tab layout keeps one animation value and ignores obsolete native label mea
   'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:12})},
   'src/ui/system/textScale.ts':{useTextScale:()=>scale},
   'src/hooks/useSystemReducedMotion.ts':{useSystemReducedMotion:()=>true},
-  'src/data/conversationInboxGate.ts':{conversationInboxBuilt:()=>true},
  });
  const Tabs=h.host('Tabs');Tabs.Screen=h.host('TabScreen');
  h.stubs['expo-router']={Tabs};

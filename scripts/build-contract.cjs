@@ -6,17 +6,11 @@ const LAB_URL = 'https://fvyqqudqvizjrxaflhex.supabase.co';
 const LAB_PUBLIC_KEY = 'sb_publishable_Uy4WcXRTWYy9xzoqRrMgYQ_jtaMii-a';
 const LAB_PROFILE = 'lab-preview';
 const LAB_RUNTIME = 'uskoci-v2-lab-r1';
-// EAS, CI and OTA must select the same bounded application/candidate readers.
-const PAGED_READ_ENV = Object.freeze({
-  EXPO_PUBLIC_EX04_OWN_APPLICATIONS_PAGED: '1',
-  EXPO_PUBLIC_EX04_CANDIDATES_PAGED: '1',
-});
 // Dopuna 10 t.28: the mixed (on site OR remote) application contract is qualified for DEV: the DEV signatures of
 // rpc_submit_response_with_scope_v2 / rpc_get_application_provider_capacity_v1 / rpc_resolve_stale_response_with_scope_v2 were read
 // back and the whole server flow passed in the lab (scripts/lab/scenarios/mixed_application.sql). A DEV build therefore carries it.
-const REQUIRED_BUILD_ENV = Object.freeze({ ...PAGED_READ_ENV });
 // DEV only until PROD carries the same functions (the production profile follows PROD; see Dopuna 10 t.45).
-const DEV_REQUIRED_BUILD_ENV = Object.freeze({ ...REQUIRED_BUILD_ENV, EXPO_PUBLIC_APPLICATION_SCOPE_V2: '1' });
+const DEV_REQUIRED_BUILD_ENV = Object.freeze({ EXPO_PUBLIC_APPLICATION_SCOPE_V2: '1' });
 
 function assertProductionTarget(environment) {
   if (environment.EAS_BUILD_PROFILE === 'production' || environment.USKOCI_OTA_TARGET === 'production') {
@@ -78,12 +72,12 @@ function assertTestBuildContract(environment) {
   } else assertDevBuildContract(environment);
 }
 
-module.exports = { DEV_URL, LAB_URL, LAB_PUBLIC_KEY, LAB_PROFILE, LAB_RUNTIME, PAGED_READ_ENV, REQUIRED_BUILD_ENV,
+module.exports = { DEV_URL, LAB_URL, LAB_PUBLIC_KEY, LAB_PROFILE, LAB_RUNTIME,
   assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract, assertLabBuildContract, assertTestBuildContract };
 if (require.main === module) {
   try {
     assertTestBuildContract(process.env);
-    console.log(`${process.env.EXPO_PUBLIC_SUPABASE_URL === LAB_URL ? 'LAB' : 'DEV'} build contract PASS: reviewed public target and required reader flags.`);
+    console.log(`${process.env.EXPO_PUBLIC_SUPABASE_URL === LAB_URL ? 'LAB' : 'DEV'} build contract PASS: reviewed public target and required contracts.`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -8,12 +8,11 @@ import { PorukaHost } from '../../ui/system/Poruka';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
 import { sys } from '../../ui/system/tokens';
 import { Press } from '../../ui/Press';
-import { conversationInboxBuilt } from '../../data/conversationInboxGate';
 import { ZadaciBarContext, zadaciBarStyle } from '../../ui/v2/discovery/zadaciBar';
 import { ZadaciNavigationBar } from '../../ui/v2/discovery/ZadaciNavigationBar';
 
 /**
- * One shell for one account: Početna | Zadaci | Dogovori | Poruke (inbox paired with its DEV reader).
+ * One shell for one account: Početna | Zadaci | Dogovori | Poruke.
  * The original owner decision 1, 2026-09-19,
  * supersedes the two intent-shaped shells of 2026-09-16; the middle tab is Zadaci since the owner's
  * information architecture of 2026-09-23, which retired the Mapa tab and the duplicate `/prilike` root).
@@ -246,7 +245,7 @@ export default function TabLayout() {
     <Tabs.Screen name="prilike" options={{ ...OFF_BAR, ...REDIRECT }} />
     <Tabs.Screen name="mapa" options={{ ...OFF_BAR, ...REDIRECT }} />
     <Tabs.Screen name="dogovori" options={{ title: PRIMARY_LABEL.dogovori, tabBarAccessibilityLabel: PRIMARY_LABEL.dogovori }} />
-    <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke, ...(conversationInboxBuilt() ? {} : { ...OFF_BAR, ...FULL }) }} />
+    <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke }} />
     <Tabs.Screen name="profil" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/podesavanja" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="ai-istorija/index" options={{ ...OFF_BAR, ...FULL }} />

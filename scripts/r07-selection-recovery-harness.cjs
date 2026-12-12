@@ -130,8 +130,12 @@ function harness(wireResult = found(), options = {}) {
   const currentAccount = () => auth.user?.id === account.accountId && auth.accountRevision === account.accountRevision;
   const izvor = {
     async potreba() { sourceCalls.push('need'); if (control.sourceHook) await control.sourceHook(); if (control.sourceThrows) throw new Error('task unavailable'); return control.needMissing ? null : need; },
-    async prijaveZaPotrebu() { sourceCalls.push('candidates'); if (control.sourceThrows) throw new Error('candidates unavailable'); return control.candidates ?? [candidate]; },
     izaberiPrijavu: service.applicationSelectionClientService.izaberiPrijavu,
+  };
+  let pageRows = [];
+  const pager = {
+    async reload() { sourceCalls.push('candidates-page'); if (control.sourceThrows) throw new Error('candidates unavailable'); pageRows = control.candidates ?? [candidate]; return true; },
+    snapshot() { return { items: pageRows }; },
   };
   let read;
   const bindings = () => {
@@ -139,7 +143,7 @@ function harness(wireResult = found(), options = {}) {
     const current = () => currentAccount() && session.focused && session.active && session.focusToken === focus && session.readRevision === generation;
     // The production callbacks mutate lease.current; this non-React harness inspects that same owned object directly.
     const lease = { current: session };
-    return { lease, publish: () => {}, session, id: needId, izvor, pager: null, boundedApplicationSelectionRead: service.boundedApplicationSelectionRead,
+    return { lease, publish: () => {}, session, id: needId, izvor, pager, boundedApplicationSelectionRead: service.boundedApplicationSelectionRead,
       readSelectionResult: service.readSelectionResult, selectionCommandJournal: journal,
       currentAccount, user, accountId: account.accountId, accountRevision: account.accountRevision, current, NO_ROWS: [],
       candidate: session.pending ? session.pending.candidate : candidate, pending: session.pending,

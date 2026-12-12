@@ -139,6 +139,6 @@ test('named application review reads forward the exact owned abort signal on all
  await mod.exports.readApplicationCommandState(p,true);
  await mod.exports.readExistingApplicationInterval(p);
  await mod.exports.readStaleApplicationCapacity(p);
- assert.deepEqual(calls,[['owned-row',signal],['rpc_read_own_application_command_state_v1',signal],
+ assert.deepEqual(calls,[['rpc_read_own_application_command_state_v1',signal],['rpc_read_own_application_command_state_v1',signal],
    ['owned-row',signal],['rpc_get_stale_response_capacity_v1',signal]]);
 });
