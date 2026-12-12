@@ -109,7 +109,8 @@ def reviewed_inputs():
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
                 'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
                 'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
-                'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql')
+                'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
+                'retired-platform-price.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -602,6 +603,12 @@ class Runner:
                 and one_name.get('workerSync') is True,
                 'FRESH_PROFILE_ONE_NAME_READBACK_FAILED')
         write_json(self.proofs / 'profile-one-name.json', one_name)
+        retired_platform_price = self.json_query('retired-platform-price',
+            source_text(SOURCE / 'retired-platform-price.sql'), bootstrap=True)
+        require(retired_platform_price.get('status') == 'RETIRED_PLATFORM_PRICE_PASS'
+                and retired_platform_price.get('remainingFunctions') == 0,
+                'FRESH_RETIRED_PLATFORM_PRICE_READBACK_FAILED')
+        write_json(self.proofs / 'retired-platform-price.json', retired_platform_price)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -639,6 +646,7 @@ class Runner:
                    'postCaptureAgreementTaskGroupUuidFixOverlaySha256': review['files']['agreement-task-group-uuid-fix.sql'],
                    'postCaptureDuplicateIndexRetirementOverlaySha256': review['files']['duplicate-index-retirement.sql'],
                    'postCaptureProfileOneNameOverlaySha256': review['files']['profile-one-name.sql'],
+                   'postCaptureRetiredPlatformPriceOverlaySha256': review['files']['retired-platform-price.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})
