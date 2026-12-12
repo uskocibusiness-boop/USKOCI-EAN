@@ -64,6 +64,10 @@ export function intentAllowsDomain(decision, domain) {
   if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return false;
   const kind = decision.intent.kind;
   if (['CONTINUE', 'CORRECTION'].includes(kind)) return true;
+  // A question may accompany independent facts in the selected interview.
+  // Admit the model's typed proposals only when it also explicitly marks its
+  // own reply safe; a question without proposals still has nothing to write.
+  if (kind === 'QUESTION') return decision.replySafe === true;
   return domain === 'NEED'
     ? ['NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH'].includes(kind)
     : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
@@ -84,8 +88,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
     return value;
   }
   const kind = decision.intent.kind;
-  // A validated QUESTION is read-only irrespective of incidental role phrases.
-  // Freeze writes for every mismatched or unclear intent. A model-marked
+  // Freeze writes for every mismatched, unsafe or unclear intent. A model-marked
   // reply can still explain the current conversation in its own words.
   let assistantMessage = value.assistantMessage;
   if (!safetyHold && (kind !== 'QUESTION' || decision.replyClaimed)) {
@@ -188,6 +191,7 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;
   const serviceMutation = ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE'].includes(kind);
+  const servicePlanAllowed = serviceMutation || kind === 'QUESTION';
   const rejected = () => {
     // The preceding biography admission accepts only the user's separate,
     // explicit SET/CLEAR choice. A rejected service edit cannot revoke that
@@ -209,10 +213,9 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     if (serviceMutation) return rejected();
     return { output, valid: true };
   }
-  // Generic CONTINUE/CORRECTION may preserve the current conversation domain,
-  // but they are not authorization to mutate the provider's service list.
-  // Only an explicit service-intent kind may carry ADD/REMOVE/REPLACE writes.
-  if (!serviceMutation) return rejected();
+  // A safe question may accompany an explicit structured service edit. The
+  // edit plan, not wording in the question, identifies the requested change.
+  if (!servicePlanAllowed) return rejected();
 
   const next = [...base], touched = new Set();
   // The model names a service; the server may mutate only an exact owned
