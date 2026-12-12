@@ -1,5 +1,38 @@
 # SQL-M02 — original publication audience, measured continuation
 
+## LAB verification on 2026-12-12
+
+Read-only verification of the explicit LAB project `fvyqqudqvizjrxaflhex`
+confirmed the `ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION` marker, zero
+pending `net.http_request_queue` requests, no installed
+`private.dispatch_publications_v1`, and no active R10 closure, erasure, or
+export policy binding. The five execution-owner `prosrc` hashes in
+`preflight.sql` still match LAB. The eight R10 function hashes needed for a
+future composition are recorded in `r10-readback-20261212.json`; no R10
+function was changed. `private.identity_admitted(uuid)` is the installed
+immutable `select false` function, so identity-required publication behavior
+must be qualified before release if that option is available to users.
+
+The seven as-of SQL sources and `asof-retention.sql` remain **source only**.
+Their 24 focused PGlite tests passed sequentially on 2026-12-12 with
+`node --test --test-concurrency=1 scripts/distribution-asof-{context,fit,queue,retention,sources,taxonomy,witness}.test.cjs`
+(Windows PowerShell requires the seven explicit paths). These tests do not
+prove the native two-session publication/GC race, full R10 inventory and
+export/erasure composition, or a real end-to-end published task. The earlier
+parallel run exhausted PGlite WASM memory; the sequential run passed.
+
+Before LAB activation, compose the M02 relations into the existing R10
+`closure_redaction_relations_v5`, `closure_redaction_scope_v5`,
+`closure_redaction_patch_v5`, source/schema/erasure digests, export catalog,
+snapshot and projection version. Do not activate only the private erasure
+helper: the real R10 closure worker must actually reach these rows, and the
+export policy must make an explicit decision for each new dataset. Pin the
+current LAB preimages again before generating full function definitions;
+the recorded hashes are drift evidence, not authority to overwrite a later
+LAB edit. Native replay, rollback, two-session concurrency, synthetic
+account export/closure and postflight readback are required before an
+application deploy. The current package has no approved forward migration.
+
 This folder belongs to existing SQL-M02 / WI-33/34 / O-10. **M02 is not installed
 and this folder is not yet a deployable migration.** It preserves rejected native
 experiments and the connected asynchronous continuation, within the existing
