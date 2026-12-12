@@ -96,19 +96,14 @@ export type DiscoveryV1PresentationSeam = {
 
 export type DiscoveryPresentationProps = { items: readonly MarketplaceItem[]; loading: boolean; refreshing?: boolean; error: boolean;
   errorReason?: ReadFailureReason;
-  /** An exact published row can be shown while the independent collection is incomplete. */
-  collectionStatus?: 'loading' | 'error';
   /** One-shot locality fallback, never a filter, task point or GPS marker. */
   initialWorkArea?: WorkAreaCamera | null; onInitialWorkAreaHandled?: (key: string) => void;
   /** P6 task-detail return only. Native map still requires ready state and a retired interaction lease. */
   canRetainMap?: () => boolean;
   scopeKey: string; view: MarketplaceView; onView: (value: MarketplaceView) => void; onRefresh: () => void;
-  /** Explicit interaction supersedes an automatic publication landing still waiting for its read. */
+  /** Explicit interaction retires pending map and list requests. */
   onUserIntent?: () => void;
   onBack?: () => void; onOpen: (item: MarketplaceItem) => void; onProfile: () => void; onNew?: () => void; onNotifications?: () => void;
-  /** A confirmed publication, resolved against a fresh public list by the route. */
-  publicationFocus?: { token: string; id: string; kind: 'map' | 'list' };
-  publicationUnavailable?: 'missing' | 'error'; onOpenPublishedTask?: () => void;
   /** Account-owned answers, only for the IDs the read covered. Missing coverage remains UNKNOWN. */
   relations?: TaskRelationIndex;
   /** These labels do not delay public rows, counts, map fit or the sheet's initial position. */
@@ -450,57 +445,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // out, so a move of the map never takes a pin away; only the list follows the area. "Now" is read again with every new
   // read, every time choice and every opening of the panel, so "Danas" and the past days of its grid are today's.
   const { query, price, area, when, where, places: freePlaces, place: chosenPlace, dates, pinPlace } = view;
-  // The screen outlives each native MapSession. Keep the publication camera's acknowledgement here so returning from
-  // a task detail restores the saved viewport instead of treating the same publication as a fresh camera command.
-  const cameraFilterKey = JSON.stringify([query, price, area, when, where, freePlaces, chosenPlace, dates, pinPlace, view.forMe === true]);
-  const [cameraIntent, setCameraIntent] = useState<{ token: string; scopeKey: string; filterKey: string;
-    status: 'pending' | 'consumed' | 'retired' } | null>(null);
-  const publicationToken = props.publicationFocus?.kind === 'map' ? props.publicationFocus.token : null;
-  const cameraOwner = useRef({ token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
-    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
-  // Published after commit (insertion effects run before every layout/passive effect and native callback).
-  useSyncRef(cameraOwner, { token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
-    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
-  useEffect(() => {
-    setCameraIntent(current => {
-      const owner = cameraOwner.current;
-      if (owner.token !== publicationToken || owner.scopeKey !== props.scopeKey) return current;
-      return publicationToken ? current?.token === publicationToken && current.scopeKey === props.scopeKey ? current
-        : { token: publicationToken, scopeKey: props.scopeKey, filterKey: owner.filterKey, status: 'pending' } : null;
-    });
-  }, [publicationToken, props.scopeKey]);
-  const retireCameraIntent = useCallback((token?: string, sourceScopeKey?: string) => {
-    const owner = cameraOwner.current, target = token ?? owner.token;
-    if (!target || target !== owner.token || (sourceScopeKey && sourceScopeKey !== owner.scopeKey)) return;
-    setCameraIntent(current => {
-      const live = cameraOwner.current;
-      if (live.token !== target || live.scopeKey !== owner.scopeKey) return current;
-      if (current?.token === target && current.scopeKey === live.scopeKey) return current.status === 'pending'
-        ? { ...current, status: 'retired' } : current;
-      return { token: target, scopeKey: live.scopeKey, filterKey: live.filterKey, status: 'retired' };
-    });
-  }, []);
-  useEffect(() => {
-    if (!focused || (cameraIntent?.token === publicationToken && cameraIntent.scopeKey === props.scopeKey
-      && cameraIntent.filterKey !== cameraFilterKey)) retireCameraIntent(publicationToken ?? undefined, props.scopeKey);
-  }, [focused, props.scopeKey, cameraFilterKey, cameraIntent, publicationToken, retireCameraIntent]);
-  // A newly arrived token is already actionable on this render: the native map's effect can run before this screen's
-  // initializing effect. Its acknowledgement below still wins whichever state updater runs first.
-  const activeIntent = cameraIntent?.token === publicationToken && cameraIntent.scopeKey === props.scopeKey ? cameraIntent : null;
-  const cameraRequestToken = focused && publicationToken && props.publicationFocus?.id === view.selectedId
-    && (!activeIntent || (activeIntent.status === 'pending' && activeIntent.filterKey === cameraFilterKey))
-    ? publicationToken : null;
-  const consumeCameraIntent = useCallback((token: string, sourceScopeKey: string) => {
-    const owner = cameraOwner.current;
-    if (token !== owner.token || sourceScopeKey !== owner.scopeKey || !owner.selected || !owner.focused) return;
-    setCameraIntent(current => {
-      const live = cameraOwner.current;
-      if (live.token !== token || live.scopeKey !== owner.scopeKey || !live.selected || !live.focused) return current;
-      if (current?.token === token && current.scopeKey === live.scopeKey) return current.status === 'pending'
-        ? { ...current, status: 'consumed' } : current;
-      return { token, scopeKey: live.scopeKey, filterKey: live.filterKey, status: 'consumed' };
-    });
-  }, []);
   const now = useMemo(() => new Date(), [items, when, dates, panel]); // eslint-disable-line react-hooks/exhaustive-deps
   const sharedFilters = useMemo(() => ({ ...initialMarketplaceView(), query, price, when, where, places: freePlaces, place: chosenPlace, dates }),
     [query, price, when, where, freePlaces, chosenPlace, dates]);
@@ -519,7 +463,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     && mapped.length >= (props.p6Seam?.counts?.listed ?? mapped.length);
   const exactPinless = where === 'remote' ? 0 : p6WholeList ? mappedWithoutPin
     : props.p6Seam?.counts?.withoutPoint ?? mappedWithoutPin;
-  const clearOffMap = !loading && !refreshing && !error && !props.collectionStatus
+  const clearOffMap = !loading && !refreshing && !error
     && pinlessCountKnown && exactPinless === 0;
   const offMap = !!offMapSelection?.value && offMapSelection.scopeKey === props.scopeKey && !clearOffMap;
   // A completed read with no point-free rows invalidates this choice before children render;
@@ -527,28 +471,12 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   if (clearOffMap && offMapSelection?.value && offMapSelection.scopeKey === props.scopeKey) {
     setOffMapSelection({ scopeKey: props.scopeKey, value: false });
   }
-  const [retiredListFocus, setRetiredListFocus] = useState<{ token: string; scopeKey: string } | null>(null);
-  const retireListFocus = () => {
-    const request = props.publicationFocus;
-    if (request?.kind === 'list') setRetiredListFocus(current => current?.token === request.token && current.scopeKey === props.scopeKey
-      ? current : { token: request.token, scopeKey: props.scopeKey });
-  };
-  // A published task without a public point cannot be selected on the map. Put its existing
-  // public row first in the open list; membership and the count remain exactly those of the read.
-  // A later map-area choice restores the usual area-first / point-free section order.
-  const listFocusId = props.publicationFocus?.kind === 'list' && !view.area && !view.pinPlace
-    && (retiredListFocus?.token !== props.publicationFocus.token || retiredListFocus.scopeKey !== props.scopeKey)
-    ? props.publicationFocus.id : null;
   // P6's ALL page interleaves map and point-free work by publication time. Present two distinct sections,
   // preserving the server order within each; pagination/cursors and the map's own rows stay untouched.
   const groupedList = useMemo(() => serverOwned ? [...inArea, ...withoutPoint] : ordinaryList,
     [serverOwned, inArea, withoutPoint, ordinaryList]);
   const lensed = useMemo(() => offMap ? groupedList.filter(item => !publicPoint(item)) : groupedList, [groupedList, offMap]);
-  const listed = useMemo(() => {
-    if (!listFocusId) return lensed;
-    const chosen = lensed.find(item => item.id === listFocusId);
-    return chosen ? [chosen, ...lensed.filter(item => item.id !== listFocusId)] : lensed;
-  }, [lensed, listFocusId]);
+  const listed = lensed;
   const sections = useMemo(() => {
     const result = new Map<number, ListSection>();
     if (serverOwned) {
@@ -566,9 +494,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       }
       return result;
     }
-    // Publication remains the first, highlighted row; its temporary promotion does not turn
-    // following map tasks into remote work or create a duplicate remote section above it.
-    let at = listFocusId && listed[0]?.id === listFocusId ? 1 : 0;
+    let at = 0;
     while (at < listed.length) {
       const kind = listKind(listed[at]);
       let end = at + 1;
@@ -579,7 +505,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       at = end;
     }
     return result;
-  }, [listed, listFocusId, withoutPoint.length, pinPlace, area, serverOwned, props.p6Seam?.pageHasMore]);
+  }, [listed, withoutPoint.length, pinPlace, area, serverOwned, props.p6Seam?.pageHasMore]);
   const sectionsSignature = JSON.stringify([...sections]);
   const groups = useMemo(() => pinPlaces(mapped), [mapped]);
   const byId = useMemo(() => new Map(mapped.map(item => [item.id, item] as const)), [mapped]);
@@ -595,8 +521,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const scope: ScopeKey = props.scope ?? (view.forMe ? 'forMe' : 'all');
   const forMeOn = !!props.forMeAvailable && scope === 'forMe';
   // Ownership only labels rows: counts describe the same public subset before and after the overlay arrives.
-  const readiness: SearchReadiness = loading || props.collectionStatus === 'loading' ? 'loading'
-    : error || props.collectionStatus === 'error' ? 'error' : 'ready';
+  const readiness: SearchReadiness = loading ? 'loading' : error ? 'error' : 'ready';
 
   // Where the sheet rests is remembered in the route's view; a view that has one is where the sheet starts again.
   // A ready cold screen must give native its actual first detent at mount. Previously it mounted at half, then the
@@ -614,13 +539,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     sheetCommand.current = next; applySheet(next);
     sheetAnimatedIndex.set(index);
   }, [trace, sheetAnimatedIndex, applySheet]);
-  const appliedPublication = useRef<string | null>(null);
-  useEffect(() => {
-    const request = props.publicationFocus;
-    if (!focused || !request || loading || error || appliedPublication.current === request.token) return;
-    appliedPublication.current = request.token;
-    setSheetIndex(request.kind === 'map' ? SNAP.peek : SNAP.full);
-  }, [focused, props.publicationFocus, loading, error, setSheetIndex]);
   const acceptSheetIndex = useCallback((index: number) => {
     const command = sheetCommand.current;
     // Native observations may reconcile a drag, but cannot cancel an explicit target before its spring starts.
@@ -672,19 +590,17 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // and native lifetime; unmounting it here discards its camera and pins, then reloads them on retry.
   const mapShown = where !== 'remote' && !loading;
   // An empty full list keeps its own recovery action and a quiet, gesture-free return to the map.
-  const emptyOverMap = !loading && !error && !props.collectionStatus && !listed.length && mapShown;
+  const emptyOverMap = !loading && !error && !listed.length && mapShown;
 
   // A chosen pin: one task, or a place several tasks share, of what the map shows. The list's area never takes it away;
   // a new read that no longer has it does.
   const selectedPoint = useRef<{ id: string; key: string } | null>(null);
-  const pointWitnessOwner = useRef<{ scopeKey: string; token: string | null }>({ scopeKey: props.scopeKey, token: null });
+  const pointWitnessOwner = useRef(props.scopeKey);
   useEffect(() => {
     if (props.p6Seam || loading || error) return;
-    const publication = props.publicationFocus?.token ?? null;
-    if (pointWitnessOwner.current.scopeKey !== props.scopeKey
-      || (publication && pointWitnessOwner.current.token !== publication)) {
+    if (pointWitnessOwner.current !== props.scopeKey) {
       selectedPoint.current = null;
-      pointWitnessOwner.current = { scopeKey: props.scopeKey, token: publication };
+      pointWitnessOwner.current = props.scopeKey;
     }
     const { selectedId, selectedPlace } = latestView.current;
     const item = selectedId ? byId.get(selectedId) : null;
@@ -695,7 +611,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     selectedPoint.current = !lostTask && selectedId && key ? { id: selectedId, key } : null;
     const lostPlace = !!selectedPlace && !groups.has(selectedPlace);
     if (lostTask || lostPlace) change({ ...(lostTask ? { selectedId: null } : {}), ...(lostPlace ? { selectedPlace: null } : {}) });
-  }, [loading, error, byId, groups, change, props.scopeKey, props.publicationFocus?.token, view.selectedId, view.selectedPlace, props.p6Seam]);
+  }, [loading, error, byId, groups, change, props.scopeKey, view.selectedId, view.selectedPlace, props.p6Seam]);
   const selectedItem = view.selectedId ? byId.get(view.selectedId) ?? null : null;
   const place = view.selectedPlace ? groups.get(view.selectedPlace) : undefined;
   const legacyPlaceTasks = useMemo(() => place && place.ids.length > 1 ? place.ids.flatMap(id => byId.get(id) ?? []) : [], [place, byId]);
@@ -705,7 +621,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const select = (id: string) => {
     const item = byId.get(id), point = item && publicPoint(item);
     if (!point) return;
-    userIntent?.(); retireCameraIntent();
+    userIntent?.();
     const shared = groups.get(pointKey(point));
     change(shared && shared.ids.length > 1 ? { selectedId: null, selectedPlace: shared.key } : { selectedId: id, selectedPlace: null });
     setSheetIndex(SNAP.peek);
@@ -713,7 +629,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const selectPlace = (key: string) => {
     const shared = groups.get(key);
     if (!shared) return;
-    userIntent?.(); retireCameraIntent();
+    userIntent?.();
     change(shared.ids.length > 1 ? { selectedId: null, selectedPlace: key } : { selectedId: shared.ids[0], selectedPlace: null });
     setSheetIndex(SNAP.peek);
   };
@@ -724,14 +640,14 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const seam = props.p6Seam;
     if (!seam) return;
     if (marker.kind === 'CLUSTER') { seam.map.onSelect(marker); return; }
-    userIntent?.(); retireCameraIntent();
+    userIntent?.();
     seam.map.onSelect(marker);
     setSheetIndex(SNAP.peek);
   };
   const clearSelection = () => {
-    if (props.p6Seam) { retireCameraIntent(); props.p6Seam.onClearPeek(); return; }
+    if (props.p6Seam) { props.p6Seam.onClearPeek(); return; }
     if (latestView.current.selectedId || latestView.current.selectedPlace) {
-      retireCameraIntent(); change({ selectedId: null, selectedPlace: null });
+      change({ selectedId: null, selectedPlace: null });
     }
   };
   // "Prikažite sve u listi": the mapped part narrows to this one public point; tasks without a
@@ -739,16 +655,16 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const showPlace = () => {
     if (props.p6Seam) {
       if (!props.p6Seam.peek?.place.length) return;
-      userIntent?.(); retireCameraIntent(); retireListFocus(); props.p6Seam.onShowPlace(); setSheetIndex(SNAP.full); return;
+      userIntent?.(); props.p6Seam.onShowPlace(); setSheetIndex(SNAP.full); return;
     }
     if (!place) return;
-    userIntent?.(); retireCameraIntent(); retireListFocus();
+    userIntent?.();
     change({ pinPlace: place.key, selectedId: null, selectedPlace: null });
     setSheetIndex(SNAP.full);
   };
   // Every task again: the map's area and the one point are gone (the pill's "×", or an empty list's way back).
   const showAll = () => {
-    userIntent?.(); retireCameraIntent(); retireListFocus(); setAppliedMapPlace(null); pendingMapPlace.current = null;
+    userIntent?.(); setAppliedMapPlace(null); pendingMapPlace.current = null;
     if (props.p6Seam) { areaIntentVersion.current++; props.p6Seam.onShowAll(); } else change({ area: null, pinPlace: null });
   };
   const announceBarRef = useRef<((next: boolean) => void) | null>(null);
@@ -757,7 +673,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // Declared before `followArea`, which clears it (WI-40: no use before declaration).
   const [geocodedTarget, setGeocodedTarget] = useState<NearbyCameraTarget | null>(null);
   const followArea = (bounds: PublicBounds, frame?: PublicBounds) => {
-    userIntent?.(); retireListFocus();
+    userIntent?.();
     const pending = pendingMapPlace.current;
     pendingMapPlace.current = null;
     if (pending?.scopeKey === props.scopeKey) {
@@ -1033,7 +949,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   };
   const apply = (draft: SearchDraft, options?: { clearMapPlace?: boolean }) => {
     const before = latestView.current.place;
-    userIntent?.(); retireCameraIntent(); retireListFocus();
+    userIntent?.();
     if (options?.clearMapPlace || draft.where === 'remote' || (panel === 'search' && (!draft.area || !!draft.place))) {
       setAppliedMapPlace(null); pendingMapPlace.current = null;
     }
@@ -1058,7 +974,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     setGeocodedTarget({ key: --geocodedKey.current, center: [position.longitude, position.latitude] });
   };
   // "Poništite filtere" takes the conditions away, not the scope: "Za mene" is a choice of which tasks the list is about, so it stays.
-  const reset = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); setOffMap(false); setAppliedMapPlace(null); pendingMapPlace.current = null;
+  const reset = () => { userIntent?.(); setOffMap(false); setAppliedMapPlace(null); pendingMapPlace.current = null;
     if (props.p6Seam) areaIntentVersion.current++;
     props.onView({ ...initialMarketplaceView(), ...(props.p6Seam ? { where: 'onsite' as const } : {}), mode: view.mode, viewport: view.viewport, sheet: view.sheet, ...(view.forMe ? { forMe: true } : {}) }); };
 
@@ -1075,7 +991,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const timed = useMemo(() => p6 ? !!availability?.hasKnownSchedule : saysWhen(items, now), [p6, availability, items, now]);
   const workModes = useMemo(() => p6 ? !!availability?.hasKnownWorkMode : saysWorkMode(items), [p6, availability, items]);
   const priceSaid = (key: 'MY_PRICE' | 'OFFERS') => p6 ? !!availability?.priceModes.includes(key) : items.some(item => item.rezimCene === key);
-  const toggle = (patch: Partial<MarketplaceView>) => { userIntent?.(); retireCameraIntent(); retireListFocus();
+  const toggle = (patch: Partial<MarketplaceView>) => { userIntent?.();
     if (patch.where === 'remote') { setAppliedMapPlace(null); pendingMapPlace.current = null; }
     change({ ...patch, selectedId: null, selectedPlace: null }); };
   // The scope is the route's when it owns one; otherwise it is the view's own `forMe`, which the server reader sends as the filter's one optional key.
@@ -1458,11 +1374,11 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     : forMeOn && !conditionsOn ? { kind: 'forMe' }
       : onlyOnsite || conditionsOn ? { kind: 'filtered' }
         : { kind: 'none' };
-  const canConfirmEmpty = !loading && !refreshing && !props.collectionStatus && !offMapMore && !p6?.loadingMore;
+  const canConfirmEmpty = !loading && !refreshing && !offMapMore && !p6?.loadingMore;
   const heldEmpty = useConfirmedEmpty(emptyKey, error || listed.length ? null : emptyDescriptor,
-    canConfirmEmpty, refreshing && !loading && !error && !props.collectionStatus);
-  const computedState: DiscoveryListStateKind = loading || (refreshing && !heldEmpty) || props.collectionStatus === 'loading' || offMapMore || (offMap && !!p6?.loadingMore && !listed.length) ? { kind: 'loading' }
-    : error || props.collectionStatus === 'error' ? { kind: 'error', onRetry: refreshList, errorReason: props.errorReason }
+    canConfirmEmpty, refreshing && !loading && !error);
+  const computedState: DiscoveryListStateKind = loading || (refreshing && !heldEmpty) || offMapMore || (offMap && !!p6?.loadingMore && !listed.length) ? { kind: 'loading' }
+    : error ? { kind: 'error', onRetry: refreshList, errorReason: props.errorReason }
       // Only the map's area or its one point leaves nothing: the tasks are elsewhere on the map, one move or one tap away.
       : emptyDescriptor.kind === 'place' ? { ...emptyDescriptor, onShowAll: showAll }
         : emptyDescriptor.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
@@ -1485,23 +1401,21 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
 
   const line = countLineWords({ status: loading ? 'loading' : error ? 'error' : 'ready', listed: exactListed, inArea: exactInArea,
     withoutPoint: exactWithoutPoint, pinless: exactPinless, area: !!area, pinPlace: !!pinPlace });
-  const collectionWords = props.collectionStatus === 'loading' ? 'Učitavamo ostale zadatke…'
-    : props.collectionStatus === 'error' ? 'Ostali zadaci nisu učitani' : null;
   const replacingWords = refreshing && !loading ? 'Osvežavamo zadatke…' : null;
   // The focused point-free list distinguishes an exact total from a still-partial loaded count.
   // On the map (where !== 'remote' and !offMap), count only tasks with a map point (or in the map area), never remote tasks.
   const mapTaskCount = area || pinPlace ? exactInArea : Math.max(0, exactListed - exactPinless);
   const shownCount = offMap && !loading && !error ? exactPinless : view.where === 'remote' ? exactListed : mapTaskCount;
   const offMapCountWords = pinlessCountKnown ? countWords(shownCount) : `${OFF_MAP_CHIP} · učitano: ${listed.length}`;
-  const spoken = replacingWords ?? collectionWords ?? (offMap && !loading && !error
+  const spoken = replacingWords ?? (offMap && !loading && !error
     ? pinlessCountKnown ? `${offMapCountWords} · ${OFF_MAP_CHIP.toLocaleLowerCase('sr-Latn-RS')}` : offMapCountWords : `${line.words}${line.extra}`);
   // The top edge is a glanceable count of the actual list. Area and pinless context remain in its
   // accessible name, the search summary and the list's own section heading.
   const count = <T variant="note" style={s.count}>
-    {replacingWords ?? collectionWords ?? (loading || error ? line.words : offMap ? offMapCountWords : countWords(shownCount))}
+    {replacingWords ?? (loading || error ? line.words : offMap ? offMapCountWords : countWords(shownCount))}
   </T>;
   // The server reads the open tasks newest first (UX plan 2.14), and says so over the list: only a P6 page that holds more than one.
-  const sorted = !!p6 && !loading && !refreshing && !error && !collectionWords && shownCount > 1;
+  const sorted = !!p6 && !loading && !refreshing && !error && shownCount > 1;
   const sortedWords = !offMap && inArea.length > 0 && withoutPoint.length > 0 ? 'Najnovije prvo u odeljku' : NEWEST_FIRST;
   // A passive map pan must not grow the top bar or move its chips. Its reset belongs beside the list count.
   const areaOnly = !!area && !view.place && !view.query.trim() && !pinPlace;
@@ -1518,10 +1432,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (pinPlace || (!words && area)) showAll();
   };
   // The row under the top line (the way in to "Nisu na mapi"): only while some are not on the map and the list is the whole list.
-  const showOffMap = !offMap && where !== 'remote' && !loading && !refreshing && !error && !collectionWords
+  const showOffMap = !offMap && where !== 'remote' && !loading && !refreshing && !error
     && (!pinlessCountKnown || exactPinless > 0);
   const offMapEntryWords = pinlessCountKnown ? offMapWords(exactPinless) : OFF_MAP_CHIP;
-  const openOffMap = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); clearSelection(); setOffMap(true); setSheetIndex(SNAP.half); };
+  const openOffMap = () => { userIntent?.(); clearSelection(); setOffMap(true); setSheetIndex(SNAP.half); };
   // iOS has no live region: a screen reader hears the new count once the list's area has stayed still for a second.
   const spokenRef = useRef(spoken); useSyncRef(spokenRef, spoken);
   const whereKey = JSON.stringify([area ?? null, pinPlace ?? null]), lastWhere = useRef(whereKey);
@@ -1575,17 +1489,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         <T variant="action" style={p6.mapRead.loading ? s.mapRetryBusy : s.relationsRetryText}>Pokušajte ponovo sa mapom</T>
       </Press>
     </View> : null}
-    {props.collectionStatus === 'error' ? <View style={s.relationsRecovery}>
-      <T variant="note" style={s.relationsMessage}>Vaš zadatak je objavljen. Osvežite listu da vidite i ostale.</T>
-      <Press accessibilityRole="button" accessibilityLabel="Osvežite ostale zadatke" onPress={refreshList}
-        style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Osvežite</T></Press>
-    </View> : null}
-    {props.publicationUnavailable ? <View style={s.relationsRecovery}>
-      <T variant="note" style={s.relationsMessage}>{props.publicationUnavailable === 'missing'
-        ? 'Objavljen zadatak trenutno nije dostupan u pretrazi.' : 'Prikaz objavljenog zadatka nije potvrđen.'}</T>
-      {props.onOpenPublishedTask ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Vaš objavljen zadatak"
-        onPress={props.onOpenPublishedTask} style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Otvorite Vaš zadatak</T></Press> : null}
-    </View> : null}
     {!loading && !error && items.length > 0 && props.relationsError ? <View style={s.relationsRecovery}>
       <T variant="note" tone="muted" style={s.relationsMessage}>Vaš status uz zadatke nije učitan.</T>
       <Press accessibilityRole="button" accessibilityLabel="Proverite status zadataka" onPress={refreshList}
@@ -1605,8 +1508,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           p6Server={props.p6Seam ? { ...props.p6Seam.map, onSelect: selectServerMarker, onClear: props.p6Seam.onClearPeek } : undefined}
           relations={relations}
           onUserIntent={userIntent}
-          publicationCameraToken={cameraRequestToken && props.publicationFocus?.id === chosen?.id ? cameraRequestToken : null}
-          onPublicationCameraConsumed={consumeCameraIntent} onPublicationCameraRetired={retireCameraIntent}
           initialWorkArea={props.initialWorkArea} onInitialWorkAreaHandled={props.onInitialWorkAreaHandled}
           viewport={view.viewport} scopeKey={props.scopeKey} onSelect={select} onSelectPlace={selectPlace} onClear={clearSelection}
           onViewport={rememberViewport} onArea={followArea} areaIntentVersion={areaIntentVersion} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}

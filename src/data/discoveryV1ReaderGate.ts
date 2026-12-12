@@ -18,19 +18,15 @@ export function discoveryV1ProductionReaderBuilt(buildFlag: unknown = process.en
 /**
  * Which reader the Zadaci route mounts.
  *
- * - An authentic publication handoff (this session's own confirmed publication) keeps the separately proved exact-public landing
- *   reader: the P6 route has no publication landing, so it must not take that visit over.
- * - Otherwise the production build flag selects P6; the fail-closed native proof gate (parameter + compile flag + DEV package)
+ * - The production build flag selects P6; the fail-closed native proof gate (parameter + compile flag + DEV package)
  *   can still ADD the P6 reader to a proof build, and can never remove it from a production build.
  */
 export function selectDiscoveryReader(input: {
-  publicationHandoff: boolean;
   proofParam: unknown;
   productionFlag?: unknown;
   proofFlag?: unknown;
   androidPackage?: unknown;
 }): DiscoveryReader {
-  if (input.publicationHandoff) return 'LEGACY';
   // An omitted value falls back to the build's own compile-time setting; tests pass explicit values.
   const production = discoveryV1ProductionReaderBuilt(input.productionFlag);
   const proof = discoveryV1NativeProofAllowed(input.proofParam, input.proofFlag, input.androidPackage);

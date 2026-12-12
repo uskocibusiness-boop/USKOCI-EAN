@@ -202,20 +202,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const intent = useRef(0);
   /** The members' bounds a tapped P6 cluster asked the camera to show, and when (see CLUSTER_OPEN_MS). */
   const openedCluster = useRef<{ bounds: PublicBounds; at: number } | null>(null);
-  const pendingFocus = useRef<{ key: string; dataKey: string; center: [number, number]; publicationToken?: string } | null>(null);
+  const pendingFocus = useRef<{ key: string; dataKey: string; center: [number, number] } | null>(null);
   const pendingServerFocus = useRef<{ key: string } | null>(null);
   /** The first fit covers the server buckets already read; only its own native settle may skip another MAP read. */
   const skipSettledRefresh = useRef(false);
   const sheetCamera = useRef<{ detent: number | undefined; baseZoom: number | null; center: [number, number] | null }>(
     { detent: listDetent, baseZoom: null, center: null });
   const resetSheetCamera = () => { sheetCamera.current = { detent: listDetent, baseZoom: null, center: null }; };
-  const retirePublicationFocus = () => {
-    if (!owns()) return;
-    const token = latest.current.props.publicationCameraToken;
-    if (token) latest.current.props.onPublicationCameraRetired?.(token, props.scopeKey);
-    pendingFocus.current = null;
-    pendingServerFocus.current = null;
-  };
   /** A native cluster answer belongs only to the map action that requested it. */
   const clusterRead = useRef(0);
   const manualMapIntent = () => {
@@ -225,7 +218,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     workAreaMayApply.current = false;
     resetSheetCamera();
     latest.current.props.onUserIntent?.();
-    retirePublicationFocus();
+    pendingFocus.current = null;
+    pendingServerFocus.current = null;
   };
   const settledZoom = useRef(props.viewport?.zoom ?? null);
   const fitted = useRef<number | null>(null), centeredNearby = useRef<number | null>(null);
@@ -380,20 +374,16 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // A new choice gets a neighborhood view, never a tighter location: the target is still the rounded public point.
   // Native padding and zoom are applied together, avoiding a geographic offset computed at the old, possibly
   // continent-wide zoom. A closer settled/user-requested zoom survives; a choice restored on mount stays put.
-  const focus = useRef<string | null>(props.publicationCameraToken || props.focusSelectionOnMount ? null
-    : props.selectedPlace ? `place:${props.selectedPlace}` : props.selectedId ? `task:${props.selectedId}` : null);
-  const focusToken = useRef<string | null>(null);
+  const focus = useRef<string | null>(props.selectedPlace ? `place:${props.selectedPlace}` : props.selectedId ? `task:${props.selectedId}` : null);
   useEffect(() => {
     const key = props.selectedPlace ? `place:${props.selectedPlace}` : props.selectedId ? `task:${props.selectedId}` : null;
-    const publicationToken = props.publicationCameraToken ?? null;
-    if (pendingFocus.current?.publicationToken && pendingFocus.current.publicationToken !== publicationToken) pendingFocus.current = null;
-    if (key !== focus.current || (publicationToken && publicationToken !== focusToken.current)) {
-      focus.current = key; focusToken.current = publicationToken; pendingFocus.current = null;
+    if (key !== focus.current) {
+      focus.current = key; pendingFocus.current = null;
       const target = selectedPlace?.point ?? point;
       if (key && target && owns()) {
         initialFitPending.current = false;
         cancelArea(); intent.current = 0; openedCluster.current = null;
-        pendingFocus.current = { key, dataKey, center: [target.lng, target.lat], ...(publicationToken ? { publicationToken } : {}) };
+        pendingFocus.current = { key, dataKey, center: [target.lng, target.lat] };
       }
     }
     const request = pendingFocus.current;
@@ -403,7 +393,6 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     if (!owns() || request.key !== key || request.dataKey !== dataKey
       || (props.fitTo && props.fitTo.key !== fitted.current)
       || (props.centerNearby && props.centerNearby.key !== centeredNearby.current)) {
-      if (request.publicationToken) props.onPublicationCameraRetired?.(request.publicationToken, props.scopeKey);
       pendingFocus.current = null; return;
     }
     if (status !== 'ready' || !frame || props.cameraLayoutReady === false || !camera.current) return;
@@ -417,9 +406,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       if (!previewCameraActive.current) previewReturnViewport.current = returnViewport;
       previewCameraActive.current = true;
     }
-    if (dispatched && request.publicationToken) props.onPublicationCameraConsumed?.(request.publicationToken, props.scopeKey);
   }, [props.selectedId, props.selectedPlace, status, frame, props.cameraLayoutReady, props.toolsBottom, props.focusBottom,
-    dataKey, props.fitTo?.key, props.centerNearby?.key, props.publicationCameraToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    dataKey, props.fitTo?.key, props.centerNearby?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // The pins that stand on their own become pills; a point shared by several tasks is one pill that says how many.
   const pills = useMemo(() => {
     const seen = new Set<string>(), shown: PinPlace[] = [];
@@ -539,10 +527,10 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     camera.current.fitBounds(bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56), duration: 0 });
   }, [status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom, dataKey, props.fitTo?.key, props.centerNearby?.key, props.initialWorkArea?.key, serverMap?.wholeBounds]); // eslint-disable-line react-hooks/exhaustive-deps
   // The route owns this optional first-camera lifetime; fields and public GeoJSON never change.
-  // Remembered viewport, publication, selected pin, search, Nearby and manual gestures win.
+  // Remembered viewport, selected pin, search, Nearby and manual gestures win.
   useEffect(() => {
     if (!owns() || !workAreaMayApply.current) return;
-    if (props.selectedId || props.selectedPlace || props.publicationCameraToken || props.fitTo || props.centerNearby) {
+    if (props.selectedId || props.selectedPlace || props.fitTo || props.centerNearby) {
       workAreaMayApply.current = false; return;
     }
     const request = props.initialWorkArea;
@@ -558,13 +546,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     }
     props.onInitialWorkAreaHandled?.(request.key);
   }, [props.initialWorkArea, status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom,
-    props.selectedId, props.selectedPlace, props.publicationCameraToken, props.fitTo, props.centerNearby]); // eslint-disable-line react-hooks/exhaustive-deps
+    props.selectedId, props.selectedPlace, props.fitTo, props.centerNearby]); // eslint-disable-line react-hooks/exhaustive-deps
   // A place chosen in the search: the camera brings its pins into view once, as its own move (never an area).
   useEffect(() => {
     const request = props.fitTo;
     if (status !== 'ready' || !request || fitted.current === request.key || !owns() || !frame || props.cameraLayoutReady === false) return;
     previewRestore.current = null;
-    initialFitPending.current = false; retirePublicationFocus();
+    initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     fitted.current = request.key;
     resetSheetCamera();
     cancelArea();
@@ -583,7 +571,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     if (status !== 'ready' || !target || target.key === centeredNearby.current || !owns() || !camera.current || !frame || props.cameraLayoutReady === false) return;
     previewRestore.current = null;
     if (target.center.length !== 2 || !target.center.every(Number.isFinite) || Math.abs(target.center[0]) > 180 || Math.abs(target.center[1]) > 90) return;
-    initialFitPending.current = false; retirePublicationFocus();
+    initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     centeredNearby.current = target.key;
     resetSheetCamera();
     cancelArea(); intent.current = 0; openedCluster.current = null;

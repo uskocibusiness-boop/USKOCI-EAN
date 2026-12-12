@@ -28,7 +28,7 @@ export default function Zadaci() {
   const { user, accountRevision } = useSesija();
   const proofParams = useLocalSearchParams<{ p6Proof?: string | string[] }>();
   const proofParam = Array.isArray(proofParams.p6Proof) ? proofParams.p6Proof[0] : proofParams.p6Proof;
-  const reader = selectDiscoveryReader({ publicationHandoff: false, proofParam });
+  const reader = selectDiscoveryReader({ proofParam });
   return reader === 'P6'
     ? <DiscoveryV1Route key={`p6:${user?.id ?? ''}:${accountRevision}`} />
     : <Discovery key={`${user?.id ?? ''}:${accountRevision}`} />;

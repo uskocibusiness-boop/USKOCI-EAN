@@ -32,14 +32,6 @@ export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; selectedId:
   areaIntentVersion?: { readonly current: number };
   /** Immediate manual interaction, distinct from camera/layout observations. */
   onUserIntent?: () => void;
-  /** Legacy fixture entry; publication navigation uses a one-shot token below. */
-  focusSelectionOnMount?: boolean;
-  /** Pending camera move for the confirmed public task. The screen owns its lifetime across native map remounts. */
-  publicationCameraToken?: string | null;
-  /** Called only after the native camera method has been invoked for this token. */
-  onPublicationCameraConsumed?: (token: string, scopeKey: string) => void;
-  /** A gesture or competing camera request cancels an undelivered publication move. */
-  onPublicationCameraRetired?: (token: string, scopeKey: string) => void;
   /**
    * The list follows the map (Discovery V47): once a move of the person's own (a drag, a pinch, a zoom button, a cluster
    * tap) has settled and stayed still for `AREA_SETTLE_MS`, the map hands up what the person can see of it (`bounds`: below
