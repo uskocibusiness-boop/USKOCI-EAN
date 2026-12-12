@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "368f22fe4a0958fce6b61b1c364da3eb080ed85a",
+  "sourceTree": "87d60783faf82c7db304fdaf925363cc991fd19f",
+  "status": "SOURCE_SAVED_NATIVE_DELTA_NOT_APPLIED_FULL_REGRESSION_UNCONFIRMED",
+  "interruption": {
+    "operation": "lab_auth_media_integral_rehearsal_20261212",
+    "toolResult": "aborted by user after 1012.6s",
+    "host": "exec-server HTTP 502 Bad Gateway; selected environment unavailable",
+    "resultNotReceived": true,
+    "retriedAfterAbort": false
+  },
+  "liveReadback": {
+    "counts": {
+      "accounts": 0,
+      "authUsers": 0,
+      "groupMedia": 0,
+      "storageObjects": 0
+    },
+    "functions": [
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "signature": "private.group_media_document_v5(private.group_media_uploads_v5)",
+        "definitionMd5": "65a7df0f29dac9a085bb5018ba231e5a"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "signature": "private.group_media_storage_guard_v5()",
+        "definitionMd5": "fa1350f5dfb1a2e7ab8d580fb7425fde"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_closure_api_guard()",
+        "definitionMd5": "7d9068075a3087da415640ce828da754"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_complete_google_registration_v1(uuid,boolean)",
+        "definitionMd5": "2670f92cb98c52c56ba0b3ad683ff794"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
+        "definitionMd5": "e17dbfeefd59dfa715c04770f31e1b87"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_list_my_conversations_v1(uuid,integer,jsonb)",
+        "definitionMd5": "76e3223c0351bdda02f4db266291ddc0"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)",
+        "definitionMd5": "4876a0ca65b284e3a5d317365ef900c6"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "signature": "rpc_storage_account_open()",
+        "definitionMd5": "04337720544e1f60b8ba635ea01e4814"
+      }
+    ],
+    "migrations": [],
+    "pendingIndex": "CREATE INDEX group_media_uploads_unattached_v5 ON private.group_media_uploads_v5 USING btree (account_id, group_id, admitted_at DESC) WHERE ((attached_message_id IS NULL) AND (state <> ALL (ARRAY['FAILED'::text, 'CANCELLED'::text])))",
+    "observedAtUtc": "2026-12-12T00:34:37.021765Z",
+    "projectMarker": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "recoveryConstraints": []
+  },
+  "interpretation": {
+    "authAdmission": "three preimage definitions remain; no new rehearsal migration",
+    "mediaRecovery": "four preimage definitions and old send ACL/index remain; two new constraints absent",
+    "nativePass": false,
+    "forwardApplied": false,
+    "devicePass": false
+  },
+  "qualification": {
+    "authFocused": {
+      "tests": 108,
+      "passed": 108,
+      "scope": "SDK isolation, owned storage/session adoption, mounted auth, local controlled transport"
+    },
+    "mediaFocused": {
+      "tests": 219,
+      "passed": 219,
+      "scope": "merged group media, voice/photo/privacy/controller local tests"
+    },
+    "authSqlLocal": {
+      "tests": 5,
+      "passed": 5,
+      "scope": "PGlite SQL/RLS and generated native fixture with platform-controlled inputs"
+    },
+    "fullRegression": {
+      "status": "UNCONFIRMED_AFTER_WORKSPACE_LOSS",
+      "startedCommand": "npm test",
+      "inputFiles": 3370,
+      "preRunInputAggregateSha256": "d0a9e15f6de38953c76802b92419c85d1cc7780b5d538d6fe92134aca0704102",
+      "lastProgress": {
+        "completedTopLevelCases": 2043,
+        "finalSummaryReceived": false,
+        "exitCodeReceived": false
+      },
+      "globalLint": "NOT_CONFIRMED",
+      "finalTypecheck": "NOT_CONFIRMED"
+    }
+  },
+  "apk": {
+    "sourceCommit": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+    "runId": 48856025071,
+    "status": "SUCCESS_BUILD_OUTPUT_NOT_DEVICE_E2E",
+    "tests": 3220,
+    "sha256": "70d37b0c4f7fbf5ab419960e3ec6bed756c061a8c6b5b6f26ffb02077a61e9cd",
+    "bytes": 109968862,
+    "filename": "USKOCI-LAB-PHONE-PREVIEW-8b2884e0c.apk",
+    "containsNew368Changes": false
+  },
+  "pending": [
+    "existing full QA and LAB APK workflow on saved descendant",
+    "native Auth and media recovery rehearsal then separate forward/readback when execution approved and available",
+    "current as-of M02 full native qualification",
+    "fresh current database installation and HTTP proof",
+    "external OAuth/email/AI budget/Edge secret/worker key setup",
+    "physical device qualification and final store AAB approvals"
+  ]
+}
