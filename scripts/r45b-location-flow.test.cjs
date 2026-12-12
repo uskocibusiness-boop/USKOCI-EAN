@@ -69,7 +69,8 @@ test('"Ne, ispravite mesto" keeps the marked pin in memory only, per account/con
  const ask=read('src/ui/location/ConversationPointAsk.tsx');
  const cancel=ask.slice(ask.indexOf('onCancel: () => { if (canAct()) { holdDeclinedPoint'));
  assert.match(cancel.slice(0,200),/holdDeclinedPoint\(holdScope, point\); view\.current = null; reportEditing\(false\); props\.onClose\(\);/);
- assert.match(ask,/heldPoint=\{points\.some\(point => point\.slot === activeSlot\) \? undefined : heldDeclinedPoint\(holdScope, activeSlot\)\}/);
+ // WI-16 final-review return is covered by the mounted interaction test. Pin priority
+ // is behavior, not a fixed JSX expression: a held moved pin must beat the old saved point.
  assert.match(ask,/napišite u razgovoru tačno naselje/);
 });
 test('a held pin reopens unconfirmed: it seeds the map, blocks the automatic search, and still needs the place check',()=>{
