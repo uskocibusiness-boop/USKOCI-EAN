@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-12",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "method": "read-only PostgreSQL catalog and function-definition checks after M02 durable installation",
+  "canonicalRelation": "private.group_media_uploads_v5",
+  "canonicalRelationPresent": true,
+  "retiredCandidateRelation": "private.group_photo_uploads_v5",
+  "retiredCandidateRelationPresent": false,
+  "closureRelationsIncludeCanonical": true,
+  "closureScopeIncludesCanonical": true,
+  "closurePatchIncludesCanonical": true,
+  "closureBlockersIncludeCanonical": true,
+  "closureStorageDeletionIncludesCanonical": true,
+  "exportCatalogOwnGroupMediaEntries": 1,
+  "closureBindingNull": true,
+  "exportBindingNull": true,
+  "conclusion": "The separate group_photo_uploads_v5 source-only candidate is not the LAB media architecture. Preserve and qualify the existing group_media_uploads_v5 path; do not deploy a parallel photo table.",
+  "limits": [
+    "Function-source membership does not prove successful authorized closure or export execution.",
+    "R10 legal and retention bindings remain inactive.",
+    "No physical photo or voice roundtrip was performed."
+  ],
+  "devChanged": false
+}
