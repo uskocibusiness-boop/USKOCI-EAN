@@ -11,7 +11,8 @@ const eas = require('../eas.json');
 const { LAB_URL, LAB_PUBLIC_KEY, LAB_PROFILE, LAB_RUNTIME, DEV_URL, assertLabBuildContract,
   assertDevBuildContract, assertTestBuildContract } = require('./build-contract.cjs');
 const { selectTestCandidate, DEBUG_CERTIFICATE_SHA256, LAB_BUILD_REF, LAB_BUILD_MESSAGE,
-  INTEGRAL_LAB_BUILD_REF, INTEGRAL_LAB_BUILD_MESSAGE, LAB_BUILD_MILESTONES } = require('./android-test-candidate.cjs');
+  INTEGRAL_LAB_BUILD_REF, INTEGRAL_LAB_BUILD_MESSAGE, CODEX_INTEGRAL_LAB_BUILD_REF,
+  CODEX_INTEGRAL_LAB_BUILD_MESSAGE, LAB_BUILD_MILESTONES } = require('./android-test-candidate.cjs');
 const { validatePreview } = require('./check-eas-preview.cjs');
 const lab = options => selectTestCandidate({ target: 'lab-phone-preview', eventName: 'workflow_dispatch', gitRef: LAB_BUILD_REF,
   previewEnvironment: eas.build.preview.env, labEnvironment: eas.build[LAB_PROFILE].env, ...options });
@@ -53,6 +54,8 @@ test('LAB automatic build admits only its reviewed ref and entire milestone mess
     { gitRef: '__proto__' }, { gitRef: 'toString' },
     { gitRef: INTEGRAL_LAB_BUILD_REF, eventName: 'push', commitMessage: LAB_BUILD_MESSAGE },
     { gitRef: LAB_BUILD_REF, eventName: 'push', commitMessage: INTEGRAL_LAB_BUILD_MESSAGE },
+    { gitRef: CODEX_INTEGRAL_LAB_BUILD_REF, eventName: 'push', commitMessage: INTEGRAL_LAB_BUILD_MESSAGE },
+    { gitRef: INTEGRAL_LAB_BUILD_REF, eventName: 'push', commitMessage: CODEX_INTEGRAL_LAB_BUILD_MESSAGE },
     { eventName: 'push' }, { eventName: 'pull_request', commitMessage: LAB_BUILD_MESSAGE },
     { eventName: 'push', commitMessage: LAB_BUILD_MESSAGE + '\n' },
     { eventName: 'push', commitMessage: 'ordinary follow-up' }]) {
@@ -161,7 +164,9 @@ test('real workflow starts LAB only for manual LAB dispatch or the bounded revie
     [LAB_BUILD_REF, 'workflow_dispatch', '', 'phone-preview'], ['refs/heads/main', 'push', LAB_BUILD_MESSAGE],
     ['refs/heads/work/codex-integral-lab-handoff-20261211', 'push', LAB_BUILD_MESSAGE],
     [INTEGRAL_LAB_BUILD_REF, 'push', LAB_BUILD_MESSAGE],
-    [LAB_BUILD_REF, 'push', INTEGRAL_LAB_BUILD_MESSAGE]]) {
+    [LAB_BUILD_REF, 'push', INTEGRAL_LAB_BUILD_MESSAGE],
+    [CODEX_INTEGRAL_LAB_BUILD_REF, 'push', INTEGRAL_LAB_BUILD_MESSAGE],
+    [INTEGRAL_LAB_BUILD_REF, 'push', CODEX_INTEGRAL_LAB_BUILD_MESSAGE]]) {
     assert.equal(accepts(ref, event, message, target), false);
   }
 });
@@ -196,8 +201,8 @@ test('actual workflow receipt reports the selected LAB backend/runtime and never
     fs.writeFileSync(path.join(directory, 'native-receipt.json'), JSON.stringify({ abis: ['arm64-v8a'],
       embeddedBundle: true, otaEnabled: false, firebaseConfigured: true, certificateSha256: DEBUG_CERTIFICATE_SHA256 }));
     const result = spawnSync(process.execPath, ['-e', code], { cwd: temporary, encoding: 'utf8', env: { ...process.env,
-      GITHUB_SHA: '1'.repeat(40), GITHUB_REF: INTEGRAL_LAB_BUILD_REF, GITHUB_EVENT_NAME: 'push',
-      USKOCI_HEAD_COMMIT_MESSAGE: INTEGRAL_LAB_BUILD_MESSAGE, USKOCI_ANDROID_TEST_TARGET: 'lab-phone-preview' } });
+      GITHUB_SHA: '1'.repeat(40), GITHUB_REF: CODEX_INTEGRAL_LAB_BUILD_REF, GITHUB_EVENT_NAME: 'push',
+      USKOCI_HEAD_COMMIT_MESSAGE: CODEX_INTEGRAL_LAB_BUILD_MESSAGE, USKOCI_ANDROID_TEST_TARGET: 'lab-phone-preview' } });
     assert.equal(result.status, 0, result.stderr);
     const receipt = JSON.parse(fs.readFileSync(path.join(directory, 'build-receipt.json'), 'utf8'));
     assert.equal(receipt.backend, 'LAB'); assert.equal(receipt.backendProjectRef, 'fvyqqudqvizjrxaflhex');

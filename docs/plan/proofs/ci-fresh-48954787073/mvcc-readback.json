@@ -1,0 +1,15 @@
+{
+  "scope": "NATIVE_POSTGRES_MVCC_PRIMITIVE_NOT_COMPLETE_MATCHER",
+  "status": "M02_REAL_TWO_SESSION_MVCC_PASS",
+  "currentAudience": [
+    "B"
+  ],
+  "originalAudience": [
+    "A"
+  ],
+  "lateCommitExcluded": true,
+  "businessDataTouched": false,
+  "lateEarlierSequenceExcluded": true,
+  "eligibleOriginalAfterCurrentRecheck": [],
+  "sourceSha": "7e3fba64c8ae83bd692cb19f7b4415ffaddbbb52"
+}

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1",
+  "status": "ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS",
+  "sourceSha": "7e3fba64c8ae83bd692cb19f7b4415ffaddbbb52",
+  "stackId": "f5f31a34d0011c3f94ad6e31bc7d7adca61dadd768c9588ed023e535b523c19c",
+  "startedAt": "2026-12-12T08:58:15.684Z",
+  "steps": [
+    {
+      "name": "actualEmailConfirmationConfigurationAndDisposableLegalFixture",
+      "status": "PASS",
+      "previousSoftDeletedSubjects": 5,
+      "at": "2026-12-12T08:58:16.280Z"
+    },
+    {
+      "name": "existingClientAndActualPublicSignupAdultGates",
+      "status": "PASS",
+      "at": "2026-12-12T08:58:16.532Z"
+    },
+    {
+      "name": "realSignupEmailResendConfirmationAndExistingClientAutoLogin",
+      "status": "PASS",
+      "actor": "a",
+      "selfAttestationOnly": true,
+      "legalAcceptanceNotAutomatic": true,
+      "at": "2026-12-12T08:58:18.143Z"
+    },
+    {
+      "name": "existingReviewedLegalClientAgainstRealLedger",
+      "status": "PASS",
+      "syntheticDocuments": true,
+      "idempotentEvents": 1,
+      "wrongHashDenied": true,
+      "at": "2026-12-12T08:58:18.329Z"
+    },
+    {
+      "name": "actualSessionRefreshAndLocalLogout",
+      "status": "PASS",
+      "actor": "a",
+      "at": "2026-12-12T08:58:18.375Z"
+    },
+    {
+      "name": "actualAccountSwitchAndExistingCallbackFence",
+      "status": "PASS",
+      "foreignCallbackAdoptionDenied": true,
+      "foreignReceiptDenied": true,
+      "at": "2026-12-12T08:58:18.930Z"
+    },
+    {
+      "name": "realMailRecoveryThroughExistingIsolatedRecoveryClient",
+      "status": "PASS",
+      "oldPasswordDenied": true,
+      "newPasswordAdmitted": true,
+      "consumedLinkDenied": true,
+      "marketplaceSessionStayedEmptyUntilSignIn": true,
+      "at": "2026-12-12T08:58:19.305Z"
+    },
+    {
+      "name": "realRegisteredAccountClosure",
+      "status": "PASS",
+      "actor": "a",
+      "iterations": 100,
+      "retainedSubject": true,
+      "at": "2026-12-12T08:58:43.212Z"
+    },
+    {
+      "name": "realRegisteredAccountClosure",
+      "status": "PASS",
+      "actor": "b",
+      "iterations": 100,
+      "retainedSubject": true,
+      "at": "2026-12-12T08:59:07.444Z"
+    },
+    {
+      "name": "finalAuthAndOwnedMailAbsenceReadback",
+      "status": "PASS",
+      "sessions": 0,
+      "activeUsers": 0,
+      "sourceSha256": "015adbbbbd1f5b3760eb892d8c530df36484762901fb94bc79c7fe1f24f78309",
+      "erasureSha256": "19d68f1d3788d0356bd653e25323fbba671c5aa87bfd03504d77270758b6bc99",
+      "storageObjects": 0,
+      "closedExecutions": 7,
+      "softDeletedSubjects": 7,
+      "removedLocalMessages": 4,
+      "at": "2026-12-12T08:59:07.701Z"
+    }
+  ],
+  "sourceFiles": {
+    "src/data/authClientService.ts": "eca33e84b8ff15dbdeb813aca481020ada3343ff85acde81d9cadd5c88a94a4d",
+    "src/data/authSignupRedirect.ts": "cf7a04392d6ed00c386e237eca594d98cd662453207afade648f6f945e6363d5",
+    "src/data/authFailureClasses.ts": "b523a721b738334c56d09a412965be07d03354505b2bde0080ef2a4efafa5bc6",
+    "src/data/signupConfirmationReturn.ts": "df37d71817948e5d56cb7e207cce2657d2d2dc1670791d3237270d69d3e3275e",
+    "src/data/signupConfirmationClientService.ts": "023fe99bdbe2201bf4722630f35fa1d7caea07a419fe94cc3e1406f70f3be6eb",
+    "src/data/passwordRecoveryClientService.ts": "722929d38436fb64cb66366e3892df935673fcdf859f1fc06b14f59f8a24a66e",
+    "src/data/passwordRecoveryLink.ts": "667aff14fa35611f8c2e207e08d31b6c9695db14ab9a8b790b9361d72b6b98eb",
+    "src/data/passwordRecoveryErrors.ts": "0b2b23fb60fe1819888f305ca11f808192ef881d82f047ba823717a8bd9c5b83",
+    "src/contracts/passwordRecovery.ts": "e22fbfa22f035fa61a7b58e70b0d1d982be8be5200d22ef97751936c432ce11a",
+    "src/data/legalClientService.ts": "4437b6415bc4151b792f521e4c7b4ca39f0fc592590c72ca6d110b6b84026ab8",
+    "src/data/serverReceipt.ts": "4a30984f4380cae901a7241ea83c20b43ec7a32bac0daab80cfb09b767042738",
+    "src/lib/calendarTime.ts": "c260f30104b2efab3c62f3da2d61facb0168612f06cca63143fa72f9ce418c12",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs": "fd4cd6a1023e9d613f0b39ac0412bc57dc50a7290941d98bb2786b66214ff391"
+  },
+  "boundaries": {
+    "localMailpitOnly": true,
+    "externalSMTP": false,
+    "googleOAuth": false,
+    "physicalPhone": false,
+    "adminCreatedUsers": false,
+    "sqlAuthMutation": false,
+    "syntheticLegalDocuments": true,
+    "actualOwnerLegalApproval": false,
+    "applicationAuthClientExecuted": true,
+    "nativeCacheAndNavigationQualified": false
+  },
+  "finishedAt": "2026-12-12T08:59:07.701Z"
+}

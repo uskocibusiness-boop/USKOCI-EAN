@@ -1,5 +1,16 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+CI [48954787073](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48954787073)
+na `7e3fba64` je prvi potpuni izolovani PASS za tačnu aplikacionu šemu,
+objektni paritet, lokalni Auth/Email/Storage/Media/Export/Closure HTTP i
+dvosession MVCC primitiv. Sačuvani sanitizovani izvodi nalaze se u
+`docs/plan/proofs/ci-fresh-48954787073/`. Proba koristi sintetičke naloge,
+lokalni Mailpit i izričito sintetičku policy/source konfiguraciju. Ne dokazuje
+hosted LAB/DEV deploy, kompletan M02 matcher, pravno odobrenje, spoljni servis
+ili fizički uređaj. Sopstveni stack je uklonjen.
+
+## Istorija dijagnostike pre uspešnog prolaza
+
 CI48952734636 je prošao praznu Vault pripremu 0.3.1, kompletnu instalaciju,
 objektni paritet, tri privatna Storage bucket-a i početni stvarni Auth/session
 tok. Stao je na prvom media HTTP zahtevu sa `503 MEDIA_UNAVAILABLE`. Pinovani

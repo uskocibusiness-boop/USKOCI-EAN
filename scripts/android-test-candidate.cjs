@@ -8,9 +8,12 @@ const LAB_BUILD_REF = 'refs/heads/work/lab-runtime-apk-20261211';
 const LAB_BUILD_MESSAGE = 'Build reviewed LAB phone-preview 20261211';
 const INTEGRAL_LAB_BUILD_REF = 'refs/heads/work/lab-integral-resume-20261211';
 const INTEGRAL_LAB_BUILD_MESSAGE = 'Build reviewed integral LAB phone-preview 20261211';
+const CODEX_INTEGRAL_LAB_BUILD_REF = 'refs/heads/work/codex-integral-resume-20261212';
+const CODEX_INTEGRAL_LAB_BUILD_MESSAGE = 'Build reviewed Codex integral LAB phone-preview 20261212';
 const LAB_BUILD_MILESTONES = Object.freeze({
   [LAB_BUILD_REF]: LAB_BUILD_MESSAGE,
   [INTEGRAL_LAB_BUILD_REF]: INTEGRAL_LAB_BUILD_MESSAGE,
+  [CODEX_INTEGRAL_LAB_BUILD_REF]: CODEX_INTEGRAL_LAB_BUILD_MESSAGE,
 });
 
 function selectTestCandidate({ target = 'isolated-qa', eventName, gitRef, commitMessage, previewEnvironment, labEnvironment }) {
@@ -51,4 +54,5 @@ function selectTestCandidate({ target = 'isolated-qa', eventName, gitRef, commit
 }
 
 module.exports = { selectTestCandidate, DEBUG_CERTIFICATE_SHA256, LAB_BUILD_REF, LAB_BUILD_MESSAGE,
-  INTEGRAL_LAB_BUILD_REF, INTEGRAL_LAB_BUILD_MESSAGE, LAB_BUILD_MILESTONES };
+  INTEGRAL_LAB_BUILD_REF, INTEGRAL_LAB_BUILD_MESSAGE, CODEX_INTEGRAL_LAB_BUILD_REF,
+  CODEX_INTEGRAL_LAB_BUILD_MESSAGE, LAB_BUILD_MILESTONES };

@@ -1,0 +1,13 @@
+{
+  "status": "FRESH_APPLICATION_AND_LOCAL_HTTP_PASS",
+  "sourceSha": "7e3fba64c8ae83bd692cb19f7b4415ffaddbbb52",
+  "captureSha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
+  "sourceSqlSha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+  "twoSessionMvcc": "PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION",
+  "limits": {
+    "hostedDeployment": false,
+    "physicalDevice": false,
+    "externalProviders": false,
+    "productionPlatformApproved": false
+  }
+}

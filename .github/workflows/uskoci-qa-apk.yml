@@ -14,7 +14,7 @@ on:
         type: choice
         options: [isolated-qa, phone-preview, emulator-qa, lab-phone-preview]
   push:
-    branches: [work/uskoci-cist-proizvod-20261104, work/uskoci-integration-20261129, work/lab-runtime-apk-20261211, work/lab-integral-resume-20261211]
+    branches: [work/uskoci-cist-proizvod-20261104, work/uskoci-integration-20261129, work/lab-runtime-apk-20261211, work/lab-integral-resume-20261211, work/codex-integral-resume-20261212]
     paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
@@ -22,16 +22,16 @@ permissions:
 
 concurrency:
   # Skipped ordinary LAB pushes must not replace a pending admitted APK run.
-  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' || github.ref == 'refs/heads/work/lab-integral-resume-20261211') && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}-${{ github.event_name == 'push' && ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && github.event.head_commit.message != 'Build reviewed LAB phone-preview 20261211') || (github.ref == 'refs/heads/work/lab-integral-resume-20261211' && github.event.head_commit.message != 'Build reviewed integral LAB phone-preview 20261211')) && github.sha || 'admitted' }}
+  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' || github.ref == 'refs/heads/work/lab-integral-resume-20261211' || github.ref == 'refs/heads/work/codex-integral-resume-20261212') && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}-${{ github.event_name == 'push' && ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && github.event.head_commit.message != 'Build reviewed LAB phone-preview 20261211') || (github.ref == 'refs/heads/work/lab-integral-resume-20261211' && github.event.head_commit.message != 'Build reviewed integral LAB phone-preview 20261211') || (github.ref == 'refs/heads/work/codex-integral-resume-20261212' && github.event.head_commit.message != 'Build reviewed Codex integral LAB phone-preview 20261212')) && github.sha || 'admitted' }}
   # Let an admitted integration or LAB APK finish while later work is saved.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/work/uskoci-integration-20261129' && github.ref != 'refs/heads/work/lab-runtime-apk-20261211' && github.ref != 'refs/heads/work/lab-integral-resume-20261211' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/work/uskoci-integration-20261129' && github.ref != 'refs/heads/work/lab-runtime-apk-20261211' && github.ref != 'refs/heads/work/lab-integral-resume-20261211' && github.ref != 'refs/heads/work/codex-integral-resume-20261212' }}
 
 jobs:
   qa-apk:
     # The owner approved (05.12.2026) a free phone-preview APK of the R45b review branch: manual dispatch only, same checks.
     # Owner, 11.12.2026: LAB phone preview on its work branch, manual or one reviewed milestone message only.
     # Owner, 08.12.2026: integral V2 preview APK of the AI12 working branch, same manual phone-preview dispatch and checks.
-    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.event_name == 'push' && github.event.head_commit.message == 'Build approved DEV phone-preview milestone 20261201'))) || (github.ref == 'refs/heads/claude/r45b-location-flow-20261204' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/ai12-retired-profile-cleanup-20261207' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/codex-integral-cleanup-20261210' && github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed LAB phone-preview 20261211'))) || (github.ref == 'refs/heads/work/lab-integral-resume-20261211' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed integral LAB phone-preview 20261211')))
+    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.event_name == 'push' && github.event.head_commit.message == 'Build approved DEV phone-preview milestone 20261201'))) || (github.ref == 'refs/heads/claude/r45b-location-flow-20261204' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/ai12-retired-profile-cleanup-20261207' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/codex-integral-cleanup-20261210' && github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed LAB phone-preview 20261211'))) || (github.ref == 'refs/heads/work/lab-integral-resume-20261211' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed integral LAB phone-preview 20261211'))) || (github.ref == 'refs/heads/work/codex-integral-resume-20261212' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed Codex integral LAB phone-preview 20261212')))
     runs-on: ubuntu-latest
     outputs:
       ux_tests: ${{ steps.source_checks.outputs.ux_tests }}
@@ -42,7 +42,7 @@ jobs:
       EAS_BUILD_PROFILE: preview
       USKOCI_OTA_TARGET: preview
       USKOCI_HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' || github.ref == 'refs/heads/work/lab-integral-resume-20261211') && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
+      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || ((github.ref == 'refs/heads/work/lab-runtime-apk-20261211' || github.ref == 'refs/heads/work/lab-integral-resume-20261211' || github.ref == 'refs/heads/work/codex-integral-resume-20261212') && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
     steps:
       - name: Check out exact source
         uses: actions/checkout@v4

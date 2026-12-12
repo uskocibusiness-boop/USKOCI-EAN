@@ -1,0 +1,290 @@
+{
+  "schemaVersion": "USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1",
+  "status": "ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS",
+  "sourceSha": "7e3fba64c8ae83bd692cb19f7b4415ffaddbbb52",
+  "stackId": "f5f31a34d0011c3f94ad6e31bc7d7adca61dadd768c9588ed023e535b523c19c",
+  "startedAt": "2026-12-12T08:56:09.174Z",
+  "steps": [
+    {
+      "name": "isolatedEdgeConfigReadback",
+      "status": "PASS",
+      "urlKind": "stackGateway",
+      "urlShape": {
+        "scheme": "http",
+        "hostClass": "other",
+        "host": "host.supabase.internal",
+        "portClass": "other",
+        "port": "27778",
+        "rootPath": true,
+        "noCredentials": true,
+        "noQuery": true
+      },
+      "publishableUsable": true,
+      "serviceUsable": true,
+      "modernPublishablePresent": true,
+      "modernServicePresent": true,
+      "legacyEnabled": "unset",
+      "at": "2026-12-12T08:56:09.288Z"
+    },
+    {
+      "name": "isolatedEdgeConfigReadback",
+      "status": "PASS",
+      "urlKind": "stackGateway",
+      "urlShape": {
+        "scheme": "http",
+        "hostClass": "other",
+        "host": "host.supabase.internal",
+        "portClass": "other",
+        "port": "27778",
+        "rootPath": true,
+        "noCredentials": true,
+        "noQuery": true
+      },
+      "publishableUsable": true,
+      "serviceUsable": true,
+      "modernPublishablePresent": true,
+      "modernServicePresent": true,
+      "legacyEnabled": "unset",
+      "at": "2026-12-12T08:56:09.288Z"
+    },
+    {
+      "name": "nativeCurrentCohortAndEmptyLocalStack",
+      "status": "PASS",
+      "sourceSha256": "015adbbbbd1f5b3760eb892d8c530df36484762901fb94bc79c7fe1f24f78309",
+      "erasureSha256": "19d68f1d3788d0356bd653e25323fbba671c5aa87bfd03504d77270758b6bc99",
+      "catalogDatasets": 76,
+      "postgresVersion": "17.12",
+      "at": "2026-12-12T08:56:09.588Z"
+    },
+    {
+      "name": "explicitDisposablePolicyAndExactSourceInput",
+      "status": "PASS",
+      "sourceSha256": "015adbbbbd1f5b3760eb892d8c530df36484762901fb94bc79c7fe1f24f78309",
+      "erasureSha256": "19d68f1d3788d0356bd653e25323fbba671c5aa87bfd03504d77270758b6bc99",
+      "exportBinding": true,
+      "legalApproval": false,
+      "erasureBinding": true,
+      "hostedActivation": false,
+      "qualificationInput": true,
+      "at": "2026-12-12T08:56:10.427Z"
+    },
+    {
+      "name": "realAuthRejectsMissingAdultDeclaration",
+      "status": "PASS",
+      "at": "2026-12-12T08:56:10.695Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "requester",
+      "at": "2026-12-12T08:56:10.913Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "photo",
+      "at": "2026-12-12T08:56:11.109Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "voice",
+      "at": "2026-12-12T08:56:11.303Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "outsider",
+      "at": "2026-12-12T08:56:11.491Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "retention",
+      "at": "2026-12-12T08:56:11.679Z"
+    },
+    {
+      "name": "realSignOutRevokesPostgrestSessionAndReloginRestoresIt",
+      "status": "PASS",
+      "at": "2026-12-12T08:56:11.830Z"
+    },
+    {
+      "name": "nativeBoundAgreementFixture",
+      "status": "PASS",
+      "workerAccounts": 2,
+      "declaredSlots": 3,
+      "activationUnitsMatchSlots": true,
+      "at": "2026-12-12T08:56:12.042Z"
+    },
+    {
+      "name": "realGroupMediaUploadAndMessageScopedRead",
+      "status": "PASS",
+      "kind": "PHOTO",
+      "bytes": 293,
+      "responseDiscardReplay": true,
+      "foreignDenied": true,
+      "directStorageDenied": true,
+      "at": "2026-12-12T08:56:13.487Z"
+    },
+    {
+      "name": "realGroupMediaUploadAndMessageScopedRead",
+      "status": "PASS",
+      "kind": "VOICE",
+      "bytes": 4433,
+      "responseDiscardReplay": true,
+      "foreignDenied": true,
+      "directStorageDenied": true,
+      "at": "2026-12-12T08:56:14.378Z"
+    },
+    {
+      "name": "concreteGroupMessageAssetMismatchDenied",
+      "status": "PASS",
+      "at": "2026-12-12T08:56:14.497Z"
+    },
+    {
+      "name": "realPrivateAndroidLayoutVoiceRoundtrip",
+      "status": "PASS",
+      "byteLength": 4433,
+      "sha256": "3d73a7d8dd19ed1b90fd68055680503c869929e84eeb02849b6f9f938645a4b6",
+      "physicalPhoneRecording": false,
+      "foreignGroupPeerDenied": true,
+      "at": "2026-12-12T08:56:14.922Z"
+    },
+    {
+      "name": "realLaterMembershipAndFormerMemberHistory",
+      "status": "PASS",
+      "at": "2026-12-12T08:56:15.508Z"
+    },
+    {
+      "name": "actualPinReviewAndExplicitSyntheticPreparedResult",
+      "status": "PASS",
+      "geminiCalled": false,
+      "geocoderCalled": false,
+      "at": "2026-12-12T08:56:15.721Z"
+    },
+    {
+      "name": "realExportStorageWorkerDownload",
+      "status": "PASS",
+      "sha256": "10f0ec52c2bcc1cb10e5fd1c407a927819c90e76bdcd51bb968d7bea8d8eaaea",
+      "byteLength": 9494,
+      "foreignDenied": true,
+      "ownGroupMedia": 1,
+      "ownPinSidecars": 2,
+      "at": "2026-12-12T08:56:16.104Z"
+    },
+    {
+      "name": "realExportRevocationPreventsRedelivery",
+      "status": "PASS",
+      "at": "2026-12-12T08:56:17.267Z"
+    },
+    {
+      "name": "nativeObservedRetentionHoldRaceAndReplay",
+      "status": "PASS",
+      "syntheticRetentionSeconds": 1,
+      "abandonedTimestampBackdated": false,
+      "serviceHTTPClaimed": false,
+      "at": "2026-12-12T08:56:18.729Z"
+    },
+    {
+      "name": "realStorageObjectsBeforeCleanup",
+      "status": "PASS",
+      "objects": 4,
+      "activeUsers": 5,
+      "at": "2026-12-12T08:56:18.896Z"
+    },
+    {
+      "name": "realStorageAndAuthClosure",
+      "status": "PASS",
+      "actor": "photo",
+      "iterations": 103,
+      "subjectRetained": true,
+      "liveSessionRevoked": true,
+      "refreshTokenRejected": true,
+      "at": "2026-12-12T08:56:42.549Z"
+    },
+    {
+      "name": "realStorageAndAuthClosure",
+      "status": "PASS",
+      "actor": "voice",
+      "iterations": 101,
+      "subjectRetained": true,
+      "liveSessionRevoked": true,
+      "refreshTokenRejected": true,
+      "at": "2026-12-12T08:57:05.795Z"
+    },
+    {
+      "name": "realStorageAndAuthClosure",
+      "status": "PASS",
+      "actor": "outsider",
+      "iterations": 100,
+      "subjectRetained": true,
+      "liveSessionRevoked": true,
+      "refreshTokenRejected": true,
+      "at": "2026-12-12T08:57:28.434Z"
+    },
+    {
+      "name": "realStorageAndAuthClosure",
+      "status": "PASS",
+      "actor": "retention",
+      "iterations": 100,
+      "subjectRetained": true,
+      "liveSessionRevoked": true,
+      "refreshTokenRejected": true,
+      "at": "2026-12-12T08:57:51.534Z"
+    },
+    {
+      "name": "realStorageAndAuthClosure",
+      "status": "PASS",
+      "actor": "requester",
+      "iterations": 100,
+      "subjectRetained": true,
+      "liveSessionRevoked": true,
+      "refreshTokenRejected": true,
+      "at": "2026-12-12T08:58:15.200Z"
+    },
+    {
+      "name": "finalNativeAbsenceAndPseudonymousSubjectReadback",
+      "status": "PASS",
+      "sessions": 0,
+      "aiMessages": 0,
+      "pinPending": 0,
+      "pinResults": 0,
+      "sourceSha256": "015adbbbbd1f5b3760eb892d8c530df36484762901fb94bc79c7fe1f24f78309",
+      "erasureSha256": "19d68f1d3788d0356bd653e25323fbba671c5aa87bfd03504d77270758b6bc99",
+      "storageObjects": 0,
+      "activeAuthUsers": 0,
+      "closedExecutions": 5,
+      "groupMediaUploads": 0,
+      "privateVoiceUploads": 0,
+      "softDeletedSubjects": 5,
+      "redactionCertificateResidue": 0,
+      "at": "2026-12-12T08:58:15.447Z"
+    }
+  ],
+  "sourceFiles": {
+    "supabase/functions/uskoci-media/index.ts": "e3929df25c487e3cf6c170f67341a2b0718abc062bfdab5b2dd5d339f8543039",
+    "supabase/functions/uskoci-account-closure-worker/closure.ts": "e8c6e49c6d2f74891feb4e678b2fd74b39c56207018edaf0c73d911fe6a0c93e",
+    "supabase/functions/uskoci-data-export-worker/index.ts": "e8f400e24253b890dfe77bda9f1be210e1704eb7217670812c029374dde42f81",
+    "supabase/functions/uskoci-data-export-download/index.ts": "c12ef1ddadde14964cfbb74950b14530e8aaa9a467550c2b1b8fb94dfe25abc0",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs": "db76fb2c89a239263825cf74636a14c44f777c75cdb37b1dcba4a0eb629d8629",
+    "scripts/lab/fresh-install-20261211/local-config-probe/index.ts": "ecf491fa55fe802b5238b7abf9b30cb58274d64823dc37aaa01e9b53a007ab93",
+    "scripts/lab/final-runtime-20261211/policy-probe.sql": "fcdf82251ec80ecd9d917ec93bad1457d46a15d19b8633d50fb8110ee5dfe6a6",
+    "scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql": "ad30f433e3a393ca74e92eb8962313306f1178f6f9f70f08e671bc6a2955adb1"
+  },
+  "boundaries": {
+    "isolatedLocalRuntime": true,
+    "hostedMutation": false,
+    "physicalPhone": false,
+    "externalProviderCalls": false,
+    "syntheticPolicyInput": true,
+    "syntheticSourceInput": true,
+    "legalApproval": false,
+    "hostedR10Certificate": false,
+    "authRowsCreatedByAdminHTTP": true,
+    "storageObjectsCreatedAndDeletedByHTTP": true,
+    "applicationSourceUnmodifiedByFixture": false,
+    "readinessPredicateStructuralAndEqualityChecksPreserved": true,
+    "fixtureTechnicalSealMustNotBePromoted": true
+  },
+  "finishedAt": "2026-12-12T08:58:15.448Z"
+}
