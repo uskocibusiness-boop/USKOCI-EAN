@@ -9,6 +9,8 @@ test('owned overview shows only the current task gate and recovery owner',async(
  let account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  let source={potreba:async()=>need};
  const gateReads=[],profileReads=[],controllers=[];
+ let ownedRead;
+ const ru4={remainingSearchState:async()=>({closed:false})};
  const initial=()=>({phase:'LOADING',snapshot:null,command:null,result:null,error:null,retryAllowed:false});
  class RecoveryController{
   constructor(){this.view=initial();this.listeners=new Set();controllers.push(this);}
@@ -26,13 +28,13 @@ test('owned overview shows only the current task gate and recovery owner',async(
   '@react-native-async-storage/async-storage':{default:{}},
   'src/store/sesija.ts':{useSesija:()=>({user:{id:account},accountRevision:1}),sesijaSada:()=>({user:{id:account},accountRevision:1})},
   'src/store/uloga.ts':{useIzvor:()=>source},
-  'src/hooks/useOwnedEditor.ts':{useOwnedEditor:()=>({data:{need,remainingClosed:false},loading:false,error:null,busy:false,uncertain:false,refresh(){},save(){}})},
+  'src/hooks/useOwnedEditor.ts':{useOwnedEditor:read=>{ownedRead=read;return {data:{need,remainingClosed:false},loading:false,error:null,busy:false,uncertain:false,refresh(){},save(){}};}},
   'src/contracts/projections.ts':{STANJA_POTREBE:['NACRT','OBJAVLJENA']},
   'src/data/index.ts':{aiNeedV2Izvor:{}},
   'src/data/ownProfileClientService.ts':{ownProfileClientService:{read:()=>{const d=deferred();profileReads.push(d);return d.promise;}}},
   'src/data/reviewsClientService.ts':{reviewsClientService:{reputation:async()=>({ok:false})}},
   'src/data/serverReceipt.ts':{failure:(kod,poruka)=>({ok:false,kod,poruka}),positiveInteger:Number.isInteger,sameId:(a,b)=>a===b,uuid:()=>true},
-  'src/data/ru4Production.ts':{ru4Production:{},knownRemainingSearchRefusal:()=>false},
+  'src/data/ru4Production.ts':{ru4Production:ru4,knownRemainingSearchRefusal:()=>false},
   'src/data/needSearchRecoveryClientService.ts':{needSearchRecoveryClientService:{},knownSearchRecoveryRefusal:()=>false},
   'src/data/remainingSearchCloseAttempt.ts':{retainRemainingSearchCloseAttempt:()=>null},
   'src/data/needPublicationReadiness.ts':{needPublicationReadiness:{read:()=>{const d=deferred();gateReads.push(d);return d.promise;}}},
@@ -59,6 +61,20 @@ test('owned overview shows only the current task gate and recovery owner',async(
  const r=await mount(C,{});
  const overview=()=>r.root.findByType('NeedPresentation');
  try{
+  const task=deferred(),search=deferred(),calls=[];
+  source.potreba=()=>{calls.push('task');return task.promise;};
+  ru4.remainingSearchState=()=>{calls.push('search');return search.promise;};
+  const load=ownedRead();
+  assert.deepEqual(calls.sort(),['search','task'],'independent reads start before either answer');
+  task.resolve(null);
+  assert.equal((await load).kod,'NEED_UNAVAILABLE','missing task retains its own failure without waiting for search state');
+  search.reject(new Error('late search read failed'));
+  const task2=deferred(),search2=deferred();
+  source.potreba=()=>task2.promise;
+  ru4.remainingSearchState=()=>search2.promise;
+  const load2=ownedRead();
+  search2.resolve({closed:true});task2.resolve(need);
+  assert.deepEqual(await load2,{ok:true,podatak:{need,remainingClosed:true}});
   assert.equal(gateReads.length,1);
   await RTR.act(async()=>gateReads[0].resolve({ok:true,podatak:{kind:'READY'}}));
   assert.deepEqual(overview().props.readiness,{kind:'READY'});
@@ -74,8 +90,14 @@ test('owned overview shows only the current task gate and recovery owner',async(
   assert.equal(controllers.length,2);
   await RTR.act(async()=>gateReads[1].resolve({ok:true,podatak:{kind:'READY'}}));
   assert.equal(overview().props.readiness,null,'a late gate answer cannot cross the new owner');
+  const lateTask=deferred(),lateSearch=deferred();
+  source.potreba=()=>lateTask.promise;
+  ru4.remainingSearchState=()=>lateSearch.promise;
+  const lateLoad=ownedRead();
   account=NEXT_ACCOUNT;
   await RTR.act(async()=>r.update(React.createElement(C)));
+  lateSearch.resolve({closed:true});lateTask.resolve(need);
+  assert.equal((await lateLoad).kod,'REVIEW_CHANGED','late task and search reads cannot cross an account change');
   await RTR.act(async()=>profileReads[0].resolve({ime:'Stari nalog',profileId:null}));
   assert.equal(overview().props.publisher.props.name,'Vi (Domaćin zadatka)','old account identity stays retired');
   await RTR.act(async()=>profileReads.at(-1).resolve({ime:'Novi nalog',profileId:'requester-profile',kind:'REQUESTER'}));

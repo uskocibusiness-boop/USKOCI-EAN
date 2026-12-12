@@ -99,12 +99,20 @@ function OwnedNeed({ id }: { id: string }) {
     const load = async (): Promise<Ishod<Snapshot>> => {
       if (!current()) return changed();
       if (!uuid(id)) return failure('NEED_REQUIRED', 'Zadatak nije izabran.');
+      // Both reads belong to this task id. Start the search-state read now, but
+      // handle its rejection so an unavailable task still gets its own result.
+      const searchRead = ru4Production.remainingSearchState(id).then(
+        value => ({ ok: true as const, value }),
+        error => ({ ok: false as const, error }),
+      );
       const need = await izvor.potreba(id);
       if (!current()) return changed();
       if (!need || !sameId(need.id, id) || !positiveInteger(need.revizija) || !STANJA_POTREBE.includes(need.stanje)) {
         return failure('NEED_UNAVAILABLE', 'Zadatak nije pronađen ili više nije dostupan.');
       }
-      const search = await ru4Production.remainingSearchState(id);
+      const searchResult = await searchRead;
+      if (!searchResult.ok) throw searchResult.error;
+      const search = searchResult.value;
       if (!current()) return changed();
       if (!search || typeof search.closed !== 'boolean') return failure('NEED_INVALID_RESPONSE', 'Pregled zadatka nije potvrđen.');
       return { ok: true, podatak: { need, remainingClosed: search.closed } };
