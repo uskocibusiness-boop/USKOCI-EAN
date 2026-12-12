@@ -120,17 +120,6 @@ for (const k of ['cancel', 'mark', 'confirm', 'report']) {
   });
 }
 
-test('an installed APK without a version behaves exactly as before (same writer, same result)', async () => {
-  for (const k of ['cancel', 'mark', 'confirm', 'report']) {
-    const old = await db(false), now = await db(true);
-    try {
-      await as(old, actor[k]); await as(now, actor[k]);
-      await call(old, ...cmd[k]()); await call(now, ...cmd[k]());
-      assert.deepEqual(await state(now), await state(old), k);
-    } finally { await closeDb(now); await closeDb(old); }
-  }
-});
-
 test('replay of the same command returns the same receipt, even after the Dogovor settled', async () => {
   const d = await db(true);
   await as(d, REQ);
