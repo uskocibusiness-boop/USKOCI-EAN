@@ -2,7 +2,6 @@ import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION, 
 import { uuid, record, sameId } from './serverReceipt';
 import { fetch as expoFetch } from 'expo/fetch';
 import { NEED_FACT_TURN_CAPABILITY_HEADER, NEED_FACT_TURN_CAPABILITY_VERSION } from '../contracts/needFactsV2';
-import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../contracts/aiProvisionalStream';
 import { AI_CONVERSATION_INTENT_HEADER, AI_CONVERSATION_INTENT_CAPABILITY, decodeAiConversationIntent, type AiConversationIntent } from '../contracts/aiConversationIntent';
 
 export type AiTurnStreamOptions = { onText: (delta: string) => void; signal?: AbortSignal;
@@ -96,8 +95,6 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
       method: 'POST', signal: abort.signal, redirect: 'error',
       headers: { Authorization: 'Bearer ' + input.accessToken, apikey: input.anonKey, 'Content-Type': 'application/json', Accept: input.preparedMode === 'CHECK_PREPARED' ? 'application/json' : 'text/event-stream', [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION,
         ...(input.onConversationIntent && !input.preparedMode ? { [AI_CONVERSATION_INTENT_HEADER]: AI_CONVERSATION_INTENT_CAPABILITY } : {}),
-        // Display-only preview; final receipt/readback replaces it, safe_error drops it.
-        ...(input.preparedMode !== 'CHECK_PREPARED' ? { [AI_PROVISIONAL_STREAM_HEADER]: AI_PROVISIONAL_STREAM_VERSION } : {}),
         ...(input.endpoint === 'uskoci-worker-interview' ? {} : { [NEED_FACT_TURN_CAPABILITY_HEADER]: NEED_FACT_TURN_CAPABILITY_VERSION }) },
       body: JSON.stringify({
         conversationId: input.conversationId,

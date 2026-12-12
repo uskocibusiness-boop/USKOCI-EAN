@@ -85,6 +85,14 @@ test('MENI TREBA (Dopuna 8 t.4): a refused time, amount, task or place reaches G
   assert.equal(await setup({ reply: 'Sačuvao sam cenu.', claimsSuccessfulSave: true,
     result: { operation: 'NEED_TURN', code: 'PRICE_NOT_STATED' } }).run(), null);
 });
+test('MENI TREBA: rejected daily rate reaches Gemini as a fact-specific result for a natural question', async () => {
+  const h = setup({ reply: 'Za pet dana po 1000 dinara to bi bilo 5000 dinara ukupno. Da li Vam taj iznos odgovara?',
+    result: { operation: 'NEED_TURN', code: 'PRICE_BASIS_UNSUPPORTED' } });
+  assert.match(await h.run(), /5000 dinara ukupno/);
+  const instruction = h.provider[0].body.systemInstruction.parts[0].text;
+  assert.match(instruction, /cena po danu.*NIJE upisana/);
+  assert.match(instruction, /predložite ga kao pitanje za potvrdu/);
+});
 test('MENI TREBA: incomplete review asks for the one missing user fact through the existing Gemini reply path', async () => {
   const h = setup({ reply: 'Da li želite da navedete budžet ili da primate ponude?',
     result: { operation: 'NEED_TURN', code: 'REVIEW_INCOMPLETE', detail: 'da li imate okvirni budžet ili želite ponude' } });
@@ -96,7 +104,7 @@ test('MENI TREBA: incomplete review asks for the one missing user fact through t
 });
 test('MENI TREBA: every server check that replaces the reply names its result; the reply is replaced only while unchanged', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  for (const code of ['TASK_RELATION_DIFFERENT', 'TASK_RELATION_UNCLEAR', 'PRICE_CURRENCY_UNSUPPORTED', 'PRICE_NOT_STATED', 'PLACE_NOT_ACCEPTED'])
+  for (const code of ['TASK_RELATION_DIFFERENT', 'TASK_RELATION_UNCLEAR', 'PRICE_CURRENCY_UNSUPPORTED', 'PRICE_NOT_STATED', 'PRICE_BASIS_UNSUPPORTED', 'REPEATED_SCHEDULE_UNSUPPORTED', 'PLACE_NOT_ACCEPTED'])
     assert.match(src, new RegExp(`'${code}'`), code);
   assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT'/);
   assert.match(src, /guardReply = aiTurn\.technicalResult \? aiTurn\.assistantMessage : null;/);

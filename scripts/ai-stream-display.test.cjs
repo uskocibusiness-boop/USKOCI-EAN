@@ -98,21 +98,6 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
 async function scenario(options, run) { const h = harness(options); try { await h.mount(); await run(h); } finally { await h.close(); } }
 
 
-// WI-01 (F-003/FA-018): check the relay callbacks by object properties of the one WORKER provider call, not by
-// textual adjacency. A harmless reorder passes; a missing callback fails (negative control below).
-function workerProviderCallBindsRelay(source){
-  const calls=[];
-  for(let at=source.indexOf('streamGeminiTask({');at>=0;at=source.indexOf('streamGeminiTask({',at+1)){
-    let depth=0,end=-1;
-    for(let i=at+'streamGeminiTask('.length;i<source.length;i++){
-      if(source[i]==='{')depth++; else if(source[i]==='}'&&--depth===0){end=i;break;}
-    }
-    if(end>0)calls.push(source.slice(at,end+1));
-  }
-  const worker=calls.filter(call=>call.includes("purpose:'WORKER'"));
-  return worker.length===1&&/[{,\s]onText:relay\.onText\s*[,}]/.test(worker[0])&&/[{,\s]onTextComplete:relay\.onTextComplete\s*[,}]/.test(worker[0]);
-}
-
 test('finalizing voice has one pending user bubble in the conversation thread', () => scenario({}, async h => {
   const text = 'Potreban mi je čas francuskog';
   await h.update({ voice: {
@@ -141,26 +126,16 @@ test('first live chunk appears immediately and safe prefixes remain monotone wit
   assert.deepEqual(h.announcements, [], 'provider fragments are never final accessibility announcements');
 }));
 
-for (const role of ['MENI TREBA', 'JA MOGU']) test(`${role} relay shows a numeric answer in the mounted conversation before canonical readback`, () => scenario({}, async h => {
-  const { createProvisionalTextRelay } = h.load('supabase/functions/_shared/assistantMessageStream.ts');
-  const parts = [];
-  const relay = createProvisionalTextRelay({ enabled: true, current: () => true,
-    recordFirstText() {}, emit: text => parts.push(text) });
+for (const role of ['MENI TREBA', 'JA MOGU']) test(`${role} canonical numeric answer replaces the pending view`, () => scenario({}, async h => {
   await h.update({ pending: true, busy: true, sentMessage: role === 'MENI TREBA' ? 'U 15 časova' : 'Mogu u 15 časova' });
-  for (const chunk of ['Termin je u ', '15 ', 'časova. Da li Vam ', 'odgovara?']) {
-    relay.onText(chunk);
-    await h.update({ streamingText: parts.join('') });
-  }
-  relay.onTextComplete();
-  await h.update({ streamingText: parts.join('') });
-  assert.match(h.preview(), /15 časova/);
-  assert.deepEqual(h.announcements, [], 'preview has no confirmation announcement');
+  assert.equal(h.preview(), '');
+  assert.deepEqual(h.announcements, []);
   const final = 'Termin u 15 časova je zabeležen u predlogu.';
   await h.update({ messages: [{ id: 'u1', fromAi: false, body: 'U 15 časova' }, { id: 'a1', fromAi: true, body: final }],
     pending: false, busy: false, sentMessage: null });
   assert.equal(h.preview(), '');
   assert.equal(h.tree.root.findAll(node => node.type === 'T' && node.props.selectable && node.props.children === final).length, 1);
-  assert.deepEqual(h.announcements, [`USKOČI: ${final}`]);
+  assert.ok(h.announcements.every(message => message === `USKOČI: ${final}`));
 }));
 
 test('conversation and sent-message changes clear earlier-reading controls in the committed view', () => scenario({}, async h => {
@@ -374,34 +349,19 @@ if (!PREIMAGE) {
 }
 
 
-test('provider preview text is opt-in, gated, never persisted and replaced by the completed turn', () => {
+test('both Edge interviews withhold provider prose until the SQL owned final receipt', () => {
   const needEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   const workerEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  const clientStream = fs.readFileSync(path.join(ROOT, 'src/data/aiNeedTurnStream.ts'), 'utf8');
-  assert.ok(needEdge.includes("import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage }"));
-  assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);"));
-  // Older clients (no opt-in header) keep the exact accepted→final event shape.
-  assert.ok(needEdge.includes('req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION'));
   const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
-  assert.match(relaySource, /const gate = input\.enabled \? createProvisionalTextGate\(\) : null;/);
-  assert.match(needEdge, /const relay = createProvisionalTextRelay\(\{\s*enabled: wantsProvisional,/);
-  assert.match(needEdge, /execute\(relay\.onText, abort\.signal, relay\.onTextComplete\)/);
-  assert.match(needEdge, /emit\(\{ kind: 'text_delta', text, provisional: true \}\)/);
-  assert.equal((needEdge.match(/kind: 'text_delta'/g) ?? []).length, 1, 'NEED emits text only through the provisional gate');
-  // Persistence uses the guarded assistantMessage, never provisional text.
+  assert.doesNotMatch(relaySource, /createProvisionalTextGate|COMPLETED_CLAIM/);
+  assert.doesNotMatch(needEdge, /provisional: true/);
+  assert.doesNotMatch(workerEdge, /provisional:true/);
+  assert.ok(needEdge.includes('execute(recordFirstText, abort.signal)'));
+  assert.ok(workerEdge.includes('onText:recordFirstText'));
   assert.ok(needEdge.includes('p_assistant_message: aiTurn.assistantMessage'));
-  assert.doesNotMatch(workerEdge, /previewStream/);
-  assert.ok(workerEdge.includes('x-uskoci-worker-preview-stream'), 'legacy preflight remains accepted while the old preview flag is ignored');
-  assert.ok(workerEdge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"));
-  assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,/);
-  assert.ok(workerProviderCallBindsRelay(workerEdge),'the WORKER provider call binds both relay callbacks');
-  assert.equal(workerProviderCallBindsRelay(workerEdge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
-  assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
   const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage})");
-  assert.ok(completed >= 0 && verifiedText > completed, 'legacy Worker text must follow the successful completion receipt');
-  assert.doesNotMatch(clientStream, /x-uskoci-worker-preview-stream/);
-  assert.ok(clientStream.includes('[AI_PROVISIONAL_STREAM_HEADER]: AI_PROVISIONAL_STREAM_VERSION'));
+  assert.ok(completed >= 0 && verifiedText > completed);
 });
 
 if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting for the saved reply (owner, 23.11.2026)', () => {

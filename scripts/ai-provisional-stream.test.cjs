@@ -78,40 +78,6 @@ test('extractor rejects malformed or oversized assistant text instead of guessin
   assert.throws(() => helper.createAssistantMessageExtractor().push(JSON.stringify({ assistantMessage: 'a'.repeat(1201) })), /AI_STREAM_INVALID/);
 });
 
-function gated(text, chunkSize = 1) {
-  const gate = helper.createProvisionalTextGate();
-  let shown = '';
-  for (let i = 0; i < text.length; i += chunkSize) shown += gate.push(text.slice(i, i + chunkSize));
-  return { shown, closed: gate.closed() };
-}
-
-test('gate releases only complete words, a prefix of the eventual message, without splitting graphemes', () => {
-  const text = 'Razumem, treba Vam pomoć 🧑🏽‍🚀 oko selidbe u 15 časova sutra ujutru. Da li ima lifta?';
-  for (const size of [1, 2, 3, 5, 11]) {
-    const { shown, closed } = gated(text, size);
-    assert.equal(closed, false);
-    assert.ok(text.startsWith(shown) && shown.length > 20, JSON.stringify(shown));
-    assert.ok(/\s$/.test(shown), 'only whitespace-terminated words are released');
-  }
-});
-
-test('ordinary numeric replies keep streaming; unconfirmed completion claims stop', () => {
-  for (const text of ['Termin je u 15 časova.', 'Budžet je 3000 RSD.', 'Adresa je Takovska 12.', 'Treba nekoliko hiljada dinara.']) {
-    for (const size of [1, 4, 9]) {
-      const { shown, closed } = gated(text + ' Da li Vam odgovara? ', size);
-      assert.equal(closed, false, text);
-      assert.ok(shown.includes(text), `${text} / ${shown}`);
-    }
-  }
-  for (const claim of ['Zadatak je objavljen.', 'Profil je sačuvan.', 'Profil je aktiviran.']) {
-    for (const size of [1, 4, 9]) {
-      const { shown, closed } = gated(claim, size);
-      assert.equal(closed, true, claim);
-      assert.ok(!shown.includes(claim), shown);
-    }
-  }
-});
-
 test('Gemini SSE adapter emits incremental assistant deltas that equal the final message', async () => {
   const message = 'Važi 🧑🏽‍🚀, pitam samo neophodno: \"kada\" Vam odgovara?';
   const body = JSON.stringify({ assistantMessage: message, safety: 'ALLOW', facts: [] });
@@ -121,14 +87,12 @@ test('Gemini SSE adapter emits incremental assistant deltas that equal the final
     ...(index === pieces.length - 1 ? { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } } : {}) }) + '\n\n').join('');
   const fetchMock = async () => new Response(events, { headers: { 'content-type': 'text/event-stream' } });
   const { streamGeminiTask } = sourceLoader({}, { fetch: fetchMock })('supabase/functions/_shared/geminiTaskStream.ts');
-  const deltas = []; let completionCount = 0, atCompletion = '';
+  const deltas = [];
   const raw = await streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'k',
-    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta),
-    onTextComplete: () => { completionCount++; atCompletion = deltas.join(''); } });
+    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta) });
   assert.equal(raw, body);
   assert.ok(deltas.length > 5, 'text arrives incrementally, not once at the end');
   assert.equal(deltas.join(''), message);
-  assert.equal(completionCount, 1); assert.equal(atCompletion, message);
 });
 
 // ---- client decoder -------------------------------------------------------
@@ -306,17 +270,13 @@ for (const scope of ['new_polygon', 'cached_polygon', 'missing_polygon']) {
 }
 
 for (const domain of ['NEED', 'WORKER']) {
-  test(`${domain} actual Edge: opted-in client sees gated provisional text before final; persistence uses the guarded message`, async () => {
+  test(`${domain} actual Edge: opted-in client receives the exact final receipt without unverified prose`, async () => {
     const message = 'Razumem, rado ću pomoći oko toga. Kada Vam odgovara da počnemo sa poslom?';
     const h = handlerHarness(domain, message);
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
-      const provisional = events.filter(e => e.kind === 'text_delta');
-      assert.ok(provisional.length >= 3, JSON.stringify(events.map(e => e.kind)));
-      assert.ok(provisional.every(e => e.provisional === true));
-      assert.ok(message.startsWith(provisional.map(e => e.text).join('')));
+      assert.equal(events.filter(e => e.kind === 'text_delta').length, 0);
       assert.equal(events.at(-1).kind, 'final');
-      assert.ok(events.findIndex(e => e.kind === 'final') > events.findLastIndex(e => e.kind === 'text_delta'));
       const writes = persisted(h.calls); assert.equal(writes.length, 1);
       const stored = domain === 'NEED' ? writes[0].args.p_assistant_message : writes[0].args.p_output.assistantMessage;
       assert.equal(typeof stored, 'string');
@@ -324,23 +284,26 @@ for (const domain of ['NEED', 'WORKER']) {
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: legacy client keeps the exact previous event shape`, async () => {
+  test(`${domain} actual Edge: current client decodes verified text and the final receipt once`, async () => {
     const message = 'Razumem, rado ću pomoći oko toga. Kada Vam odgovara da počnemo?';
     const h = handlerHarness(domain, message);
     try {
       const events = parseEvents(await (await h.start({ provisional: false })).text()); await h.settle();
       assert.ok(events.every(e => !Object.hasOwn(e, 'provisional')));
-      assert.deepEqual(events.map(e => e.kind), domain === 'NEED' ? ['accepted', 'final'] : ['accepted', 'text_delta', 'final']);
+      assert.deepEqual(events.map(e => e.kind), ['accepted', 'text_delta', 'final']);
+      const decoded = decoder();
+      for (const event of events) decoded.d.accept(event);
+      assert.deepEqual(decoded.d.result(), events.at(-1).turn);
+      const stored = persisted(h.calls)[0].args;
+      assert.equal(decoded.texts.join(''), domain === 'NEED' ? stored.p_assistant_message : stored.p_output.assistantMessage);
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: numeric reply streams before final and persists only through canonical receipt`, async () => {
+  test(`${domain} actual Edge: numeric reply persists through canonical receipt`, async () => {
     const h = handlerHarness(domain, 'Zabeležio sam budžet od 3000 RSD za ceo posao. Da li je to u redu za Vas danas?');
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
-      const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
-      assert.match(shown, /3000 RSD/);
-      assert.ok(events.findIndex(e => e.kind === 'final') > events.findLastIndex(e => e.kind === 'text_delta'));
+      assert.equal(events.filter(e => e.kind === 'text_delta').length, 0);
       assert.equal(events.at(-1).kind, 'final');
       assert.equal(persisted(h.calls).length, 1);
     } finally { h.restore(); }
@@ -351,7 +314,7 @@ for (const domain of ['NEED', 'WORKER']) {
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
       const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
-      assert.doesNotMatch(shown, /objavljen|sačuvan/);
+      assert.equal(shown, '');
       assert.equal(events.at(-1).kind, 'final');
     } finally { h.restore(); }
   });
@@ -480,37 +443,6 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
   } finally { h.restore(); }
 });
 
-test('a completed assistant string releases its final word before facts and SQL finish', () => {
-  const plain = helper.createProvisionalTextGate();
-  assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
-  assert.equal(plain.flush(), 'majstor?');
-  assert.equal(plain.flush(), '', 'released once');
-  const digit = helper.createProvisionalTextGate();
-  assert.equal(digit.push('Termin je u 15'), 'Termin je u ');
-  assert.equal(digit.flush(), '15', 'a completed number need not wait for facts or SQL');
-  assert.equal(digit.flush(), '', 'the complete tail is released once');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  const worker = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.ok(src.includes('execute(relay.onText, abort.signal, relay.onTextComplete)') && !src.includes('tailTimer'));
-  assert.ok(worker.includes('onTextComplete:relay.onTextComplete'));
-});
-
-test('numeric replies flow across provider chunk sizes; completion claims cannot leak', () => {
-  for (const message of ['Razumem. Cena je 3000 RSD, a termin 12. decembra u 9 sati. Da li Vam odgovara?',
-    'Cena je 4000 RSD za posao.', 'Zadatak je objavljen.', 'Imate li još nešto da dodate?']) {
-    for (const size of [1, 2, 3, 7, 19, message.length]) {
-      const gate = helper.createProvisionalTextGate();
-      let shown = '';
-      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
-      shown += gate.flush();
-      assert.ok(message.startsWith(shown));
-      assert.equal(gate.closed(), message.includes('objavljen'));
-      if (!gate.closed()) assert.equal(shown, message);
-      else assert.doesNotMatch(shown, /objavljen/);
-    }
-  }
-});
-
 test('client stream text bound uses cumulative UTF-16 length across deltas', () => {
   const { d, texts } = decoder();
   d.accept(ev(1, 'accepted'));
@@ -518,43 +450,6 @@ test('client stream text bound uses cumulative UTF-16 length across deltas', () 
   d.accept(ev(3, 'text_delta', { text: '🙂', provisional: true }));
   assert.equal(texts.join('').length, 1500);
   assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
-});
-
-test('numbers and address fragments stream across arbitrary provider splits', () => {
-  for (const number of ['3000', '3.000', '3 000', '3,000', '12', '25', '9', '9999']) {
-    const message = 'Razumem. ' + number + ' je podatak koji ste naveli. Da li Vam odgovara?';
-    for (let size = 1; size <= message.length; size++) {
-      const gate = helper.createProvisionalTextGate();
-      let shown = '';
-      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
-      shown += gate.flush();
-      assert.equal(gate.closed(), false, number + ' / ' + size);
-      assert.equal(shown, message);
-    }
-  }
-});
-
-test('both interview relays release only on actual message close, never on a pause, and never after disconnect', () => {
-  const out=[], recorded=[]; let current=true;
-  const relay=helper.createProvisionalTextRelay({enabled:true,current:()=>current,recordFirstText:t=>recorded.push(t),emit:t=>out.push(t)});
-  relay.onText('Kada Vam odgovara?');
-  assert.equal(out.join(''),'Kada Vam ');
-  relay.onTextComplete(); relay.onTextComplete();
-  assert.equal(out.join(''),'Kada Vam odgovara?');
-  const knownOut=[];
-  const knownRelay=helper.createProvisionalTextRelay({enabled:true,current:()=>true,
-    recordFirstText:()=>{},emit:text=>knownOut.push(text)});
-  knownRelay.onText('Termin je u 15');
-  assert.equal(knownOut.join(''),'Termin je u ');
-  knownRelay.onTextComplete();
-  assert.equal(knownOut.join(''),'Termin je u 15','number appears before the structured facts and SQL receipt');
-  assert.deepEqual(recorded,['Kada Vam odgovara?']);
-  const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
-  unsafe.onText('Zadatak je objav'); unsafe.onText('ljen.');
-  unsafe.onTextComplete();
-  assert.doesNotMatch(partial.join(''),/objav/);
-  const disconnected=helper.createProvisionalTextRelay({enabled:true,current:()=>current,recordFirstText:()=>{},emit:()=>assert.fail('disconnected delivery')});
-  current=false; disconnected.onText('Bez isporuke.'); disconnected.onTextComplete();
 });
 
 function mobileStreamFixture(fetch, clock = {}) {
@@ -568,6 +463,15 @@ function mobileStreamFixture(fetch, clock = {}) {
     current: () => true, onText: () => {}, deadline: Date.now() + 60000, ...options,
   });
 }
+test('current mobile request does not opt into unverified provider prose', async () => {
+  let headers;
+  const request = mobileStreamFixture(async (_url, init) => {
+    headers = init.headers;
+    return new Response('', { status: 503 });
+  });
+  await request();
+  assert.equal(Object.hasOwn(headers, 'x-uskoci-ai-provisional-stream'), false);
+});
 function streamDeferred() {
   let resolve;
   const promise = new Promise(r => { resolve = r; });
@@ -709,7 +613,7 @@ test('compact DEV wire schema retains required fields, semantic capability marke
   assert.match(compact.properties.facts.items.properties.key.description,/need.price_rsd/);
   const wire = geminiRequestBody(JSON.stringify({generationConfig:{responseMimeType:'application/json',responseSchema:compact}}));
   assert.equal(geminiRequestBody(wire),wire);
-  assert.equal(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering[0],'assistantMessage');
+  assert.equal(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering[0], 'assistantMessage');
 });
 
 for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actual handler completion with exactly one mocked provider dispatch', async () => {
@@ -723,6 +627,8 @@ for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actua
       assert.equal(paid.length,1);
       assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
       const schema=paid[0].args.generationConfig.responseSchema;
+      const order=schema.propertyOrdering;
+      assert.equal(order[0], 'assistantMessage', 'retain the existing order so long structured fields cannot truncate the reply');
       const writes=persisted(h.calls); assert.equal(writes.length,1);
       if (!compactSchema) {fullSchema=schema;fullWrite=writes[0];}
       else {

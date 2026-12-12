@@ -16,7 +16,7 @@ export type TechnicalResult =
   // Dopuna 8 t.4: a MENI TREBA server check refused part of an answered turn (time, amount, which task, place).
   | Readonly<{ operation: 'NEED_TURN'; code: NeedCheckCode; detail?: string | null }>;
 export type NeedCheckCode = 'TASK_RELATION_DIFFERENT' | 'TASK_RELATION_UNCLEAR' | 'PRICE_CURRENCY_UNSUPPORTED' | 'PRICE_NOT_STATED'
-  | 'SCHEDULE_CONFLICT' | 'PLACE_NOT_ACCEPTED' | 'REVIEW_INCOMPLETE';
+  | 'PRICE_BASIS_UNSUPPORTED' | 'REPEATED_SCHEDULE_UNSUPPORTED' | 'SCHEDULE_CONFLICT' | 'PLACE_NOT_ACCEPTED' | 'REVIEW_INCOMPLETE';
 type Message = Readonly<{ role: string; body: string }>;
 
 /** Same request always maps to the same budget operation (a replay is refused by the budget, not paid twice). */
@@ -32,6 +32,8 @@ const NEED_CHECK_TEXT: Readonly<Record<NeedCheckCode, string>> = {
   TASK_RELATION_UNCLEAR: 'Provera zadatka: nije jasno da li korisnik menja ovaj zadatak ili želi novi. Ništa iz ove poruke nije upisano u zadatak.',
   PRICE_CURRENCY_UNSUPPORTED: 'Provera cene: iznos je u valuti koja nije dinar (RSD). Cena NIJE upisana; ostali jasni podaci jesu. Potreban je iznos u dinarima ili izbor da se traže ponude.',
   PRICE_NOT_STATED: 'Provera cene: korisnik nije naveo taj iznos u razgovoru. Cena NIJE upisana; ostali jasni podaci jesu.',
+  PRICE_BASIS_UNSUPPORTED: 'Provera cene: cena po danu ili za ceo tim po satu NIJE upisana kao ukupna cena ili satnica po osobi. Ostali jasni podaci jesu. Ako je iz razgovora moguće izračunati ukupni iznos, predložite ga kao pitanje za potvrdu; inače pitajte samo za potreban iznos ili trajanje.',
+  REPEATED_SCHEDULE_UNSUPPORTED: 'Provera termina: više ponavljanih smena NIJE upisano kao jedan termin. Ostali jasni podaci jesu. Pitajte za prvi konkretan termin.',
   SCHEDULE_CONFLICT: 'Provera termina: navedeni datum ili vrsta termina se ne slažu sa onim što je korisnik rekao. Termin NIJE promenjen; ostali jasni podaci jesu.',
   PLACE_NOT_ACCEPTED: 'Provera mesta: predloženi raspored mesta zadatka nije ispravan. Mesto NIJE promenjeno; ostali jasni podaci jesu.',
   REVIEW_INCOMPLETE: 'Provera pregleda: Gemini je predložio pregled pre nego što su poznati svi obavezni podaci. Pregled NIJE spreman. Ostali jasni podaci ostaju u nacrtu. Pitajte samo za nedostajući korisnički podatak iz detalja, bez ponavljanja već poznatih podataka.',

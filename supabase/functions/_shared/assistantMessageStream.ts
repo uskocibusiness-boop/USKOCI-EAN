@@ -2,8 +2,7 @@
  * streamed provider response. It never parses other values, never returns raw JSON
  * and never splits a UTF-16 surrogate pair across deltas. The decoded concatenation
  * of all deltas equals `JSON.parse(raw).assistantMessage` for a valid response.
- * This is only provisional display input: guards, SQL and the final receipt own the
- * canonical message. */
+ * This is timing input only: guards, SQL and the final receipt own the message. */
 export const ASSISTANT_MESSAGE_MAX_CHARS = 1200;
 
 const SIMPLE_ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
@@ -90,64 +89,4 @@ export function createAssistantMessageExtractor(maxChars = ASSISTANT_MESSAGE_MAX
 export function assistantMessagePrefix(input: string): string {
   const extractor = createAssistantMessageExtractor();
   return extractor.push(input);
-}
-
-// Provisional text is never authoritative. The final receipt replaces it.
-// Keep an unfinished word off screen so a split completion claim cannot appear
-// before the server has confirmed Save or Publish.
-const COMPLETED_CLAIM = /objavlj|објављ|sačuvan|sacuvan|сачуван|aktivir|активир/iu;
-const SPACE = /\s/u;
-
-/** Converts raw assistantMessage deltas into provisional display deltas.
- * Only complete whitespace-terminated words are released. The unfinished
- * suffix protects against a completion claim split across provider chunks;
- * no comparison of prices, times or addresses delays the reply. */
-export function createProvisionalTextGate(maxChars?: number) {
-  let all = '', emitted = 0, closed = false;
-  maxChars ??= ASSISTANT_MESSAGE_MAX_CHARS;
-  return {
-    push(delta: string): string {
-      if (closed || typeof delta !== 'string' || !delta) return '';
-      all += delta;
-      if (all.length > maxChars || FORBIDDEN_DECODED.test(all)) { closed = true; return ''; }
-      if (COMPLETED_CLAIM.test(all)) { closed = true; return ''; }
-      let end = -1;
-      for (let i = all.length - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
-      if (end <= emitted) return '';
-      const out = all.slice(emitted, end); emitted = end;
-      return out;
-    },
-    /** Only a closing assistantMessage quote releases the unfinished tail. */
-    flush(): string {
-      if (closed || emitted >= all.length) return '';
-      const tail = all.slice(emitted);
-      emitted = all.length;
-      return tail;
-    },
-    closed: () => closed,
-  };
-}
-
-/** Identical delivery policy for both interviews. A disconnect stops preview,
- * not the already-dispatched paid turn. A completed assistant string releases
- * its final word while the provider is still emitting structured facts. */
-export function createProvisionalTextRelay(input: {
-  enabled: boolean; current: () => boolean;
-  recordFirstText: (delta: string) => void; emit: (text: string) => void;
-}) {
-  const gate = input.enabled ? createProvisionalTextGate() : null;
-  let completed = false;
-  const emit = (text: string) => { if (text && input.current()) input.emit(text); };
-  return {
-    onText(delta: string) {
-      input.recordFirstText(delta);
-      if (!gate || completed || !input.current()) return;
-      emit(gate.push(delta));
-    },
-    onTextComplete() {
-      if (completed) return;
-      completed = true;
-      if (gate && input.current()) emit(gate.flush());
-    },
-  };
 }

@@ -6,7 +6,6 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 // New taxonomy operations have a single explicit server-side rollout owner.
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION, AI_AVAILABILITY_HEADER } from '../../../src/contracts/aiAvailability.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextRelay } from '../_shared/assistantMessageStream.ts';
 // USKOCI server-side AI intake boundary.
 // Provider secrets live only in Supabase Edge Function environment. Never expose
 // GEMINI_API_KEY / SUPABASE_SERVICE_ROLE_KEY to Expo, source or logs.
@@ -959,7 +958,6 @@ async function callGemini(
   singlePass?: { catalog: any; onDecisions: (decisions: any[]) => void },
   prepared?: { current: PreparedInput | null; admit: (request: Record<string, unknown>) => Promise<PreparedInput> },
   mixedExecution = false,
-  onTextComplete?: () => void,
   placeState: NeedPlaceState | null = null,
   priorClassification: NeedPriorClassification | null = null,
 ) {
@@ -1105,7 +1103,7 @@ payloadBody = JSON.stringify({
   if (onText) {
     const raw = await measureAiPhase('PROVIDER', () => streamGeminiTask({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-      key, body: payloadBody, signal, purpose: 'NEED', onText: onText ?? (() => {}), projectUrl: Deno.env.get('SUPABASE_URL'), onTextComplete, onUsage,
+      key, body: payloadBody, signal, purpose: 'NEED', onText: onText ?? (() => {}), projectUrl: Deno.env.get('SUPABASE_URL'), onUsage,
       onUsageDetails: details => recordGeminiUsage('NEED', model, 'SSE', details), timeoutMs: 30000,
     }));
     return parseOutput(JSON.parse(raw));
@@ -1452,19 +1450,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       || hasAmountIn(p.value, dinarUnit) || hasAmountIn(p.value, foreignUnit) || /\d/u.test(p.value) && (unitPriceAmountIn(p.value) || repeated)))
       .map(p => p.key),
     ...(repeated ? ['need.schedule_kind', 'need.starts_at', 'need.ends_at'] : [])]);
-  // For a daily rate Gemini computes the total for the whole period and asks the
-  // person to confirm it; the price is written only after that confirmation.
-  const priceWriteClaim = (message: string) => /zabele|upisa|sačuva|sacuva|забележ|уписа|сачува/iu.test(message);
-  const dailyRateReply = !repeated && !hourlyMismatch && turn.dialogue?.priceUnit === 'PER_DAY' && perDaySaid
-    && typeof turn.assistantMessage === 'string' && turn.assistantMessage.trim().endsWith('?')
-    && hasAmountIn(turn.assistantMessage, dinarUnit)
-    ? (priceWriteClaim(turn.assistantMessage) ? clarificationQuestion(turn.assistantMessage) : turn.assistantMessage)
-    : null;
-  // A real calculation and confirmation may stay verbatim. If a preceding
-  // statement falsely says the day rate was saved, preserve only the useful
-  // RSD question, not an unrelated dated question or the false claim.
-  const dailyRateQuestion = dailyRateReply && !priceWriteClaim(dailyRateReply)
-    && hasAmountIn(dailyRateReply, dinarUnit) ? dailyRateReply : null;
   const unitMessage = repeated
     ? 'USKOČI pravi jedan konkretan zadatak, pa upisujemo prvi termin, a dalje se možete dogovoriti direktno sa izvršiocem 🙂 Kada bi bio taj prvi termin?'
     : hourlyMismatch
@@ -1515,35 +1500,21 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // Keep independently understood job/people/place/time; do not persist a
     // public copy that carries the unsupported amount. A genuinely chosen
     // OFFERS mode is independent of that amount and needs no RSD question.
-    // A Gemini question may be useful even when its preceding sentence falsely
-    // claimed the EUR price was saved. Keep only the safe question, never the
-    // unconfirmed claim or a generic replacement when it already asks for RSD.
-    const question = clarificationQuestion(turn.assistantMessage);
-    const priceQuestion = question && /(?:iznos|cen|budžet|budzet|цен|износ|буџет|ponud|понуд)/iu.test(question)
-      && /(?:RSD|dinar|динар|ponud|понуд)/iu.test(question) ? question : null;
     turn = explicitOffers
       ? { ...turn, proposals: withoutUnsupportedPrice(turn.proposals),
           assistantMessage: offerMessage }
       : { ...turn, safety: 'CLARIFY', priceRetraction, proposals: withoutUnsupportedPrice(turn.proposals),
           technicalResult: { code: 'PRICE_CURRENCY_UNSUPPORTED', detail: null },
           dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-          assistantMessage: priceQuestion ?? priceMessage };
+          assistantMessage: priceMessage };
     dialogue = turn.dialogue;
   } else if (spuriousNumericPriceProposal) {
-    // An amount with no source in the conversation is not written; a reply that claims it was saved is replaced.
-    const falsePriceClaim = hasAmountIn(turn.assistantMessage, dinarUnit)
-      || hasAmountIn(turn.assistantMessage, foreignUnit)
-      || /cen(?:a|u|e)\s+(?:je\s+)?\d|цен[ауе]\s+(?:је\s+)?\d/iu.test(turn.assistantMessage);
+    // The structured rejection owns the correction; do not classify the
+    // provider's Serbian wording or preserve an unsupported amount in prose.
     turn = { ...turn, safety: 'CLARIFY',
       proposals: withoutUnsupportedPrice(turn.proposals),
       technicalResult: { code: 'PRICE_NOT_STATED', detail: null },
-      // A computed amount that Gemini asks the person to confirm stays its question (the price is written only after
-      // a yes, see amountInPreviousQuestion); only a claim that a price was saved is replaced.
-      assistantMessage: falsePriceClaim && !(turn.assistantMessage.trim().endsWith('?') && !!proposedAmountToken
-        && !priceWriteClaim(turn.assistantMessage)
-        && new RegExp(`(?:^|[^\\p{N}])${proposedAmountToken}(?=$|[^\\p{N}])`, 'u').test(turn.assistantMessage))
-        ? 'Da li je taj iznos cena koju nudite? Recite, molim Vas, i da li je ukupno ili po satu.'
-        : turn.assistantMessage };
+      assistantMessage: 'Da li je taj iznos cena koju nudite? Recite, molim Vas, i da li je ukupno ili po satu.' };
     dialogue = turn.dialogue;
   }
   if (unitPrice || repeated) {
@@ -1555,7 +1526,9 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       priceRetraction: turn.priceRetraction ?? hourlyRetraction,
       proposals: turn.proposals.filter(p => !withheldUnitFacts.has(p.key)),
       dialogue: { ...dialogue!, next: 'CLARIFY', questionKey: '' },
-      assistantMessage: unsupportedPrice && !repeated ? turn.assistantMessage : dailyRateQuestion ?? unitMessage };
+      technicalResult: unsupportedPrice && !repeated ? turn.technicalResult
+        : { code: repeated ? 'REPEATED_SCHEDULE_UNSUPPORTED' : 'PRICE_BASIS_UNSUPPORTED', detail: null },
+      assistantMessage: unsupportedPrice && !repeated ? turn.assistantMessage : unitMessage };
     // Continue all existing validation, including relative dates and bounded
     // flexible ranges. A pricing clarification must never bypass time guards.
     turn = partial;
@@ -1792,8 +1765,9 @@ Deno.serve(async (req: Request) => {
   // ID-only recovery has no caller-owned text against which a client could
   // validate advisory intent metadata. The canonical conversation remains authoritative.
   const wantsIntent = !recoveryMode && req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
-  // Versioned opt-in. Older clients keep the exact accepted→final event shape.
-  const wantsProvisional = wantsStream && req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION;
+  // Keep the versioned header in CORS for existing clients; no provider prose
+  // is previewed before the authoritative turn receipt.
+  const legacyProvisionalClient = req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION;
   let completedIntentHint: ReturnType<typeof conversationIntentHint> = null;
   let detachedRelease = false;
   let requestId = '', attemptId: string | null = null, claimedTurnId: string | null = null;
@@ -1920,7 +1894,8 @@ Deno.serve(async (req: Request) => {
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = Deno.env.get('GEMINI_MODEL') ?? '';
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
     const timeContext = preparedRecovery?.snapshot.input.runtime.timeContext ?? serverTimeContext(new Date());
-    const execute = async (onText?: (delta: string) => void, clientSignal: AbortSignal = req.signal, onTextComplete?: () => void) => {
+    let confirmedReply: string | null = null;
+    const execute = async (onText?: (delta: string) => void, clientSignal: AbortSignal = req.signal) => {
     // Before dispatch, a disconnected phone cancels the turn. Once dispatch is
     // durably persisted, the paid provider answer, guards and exact SQL
     // completion finish in the background (bounded by the research deadline,
@@ -2019,7 +1994,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState,priorClassification);
+        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,placeState,priorClassification);
       // The reply a server check wrote in place of Gemini's (Dopuna 8 t.4); replaced again below only while still unchanged.
       guardReply = aiTurn.technicalResult ? aiTurn.assistantMessage : null;
       if (locationContext) {
@@ -2187,6 +2162,7 @@ Deno.serve(async (req: Request) => {
         return decodeCompletion(result.data);
       });
       const completed = locationContext ? completion.turn : completion;
+      if (completed.state === 'SUCCEEDED') confirmedReply = aiTurn.assistantMessage.trim();
       if (completed.state === 'SUCCEEDED') completedIntentHint = conversationIntentHint(aiTurn.intentDecision, aiTurn.safety, 'NEED');
       if (completed.state === 'SUCCEEDED' && aiTurn.intentAllowsChanges && pendingClarificationHint?.service) {
           // Consumption belongs to the confirmed turn, not the classifier's budget.
@@ -2201,8 +2177,7 @@ Deno.serve(async (req: Request) => {
             console.warn('NEED_TAXONOMY_HINT_STORE', 'UNAVAILABLE');
         } catch { /* Advisory hint failure cannot change the confirmed turn. */ }
       }
-      // Only opted-in clients saw provisional prose; the authoritative turn receipt
-      // follows semantic checks and exact SQL completion and replaces it.
+      // The authoritative turn receipt follows semantic checks and exact SQL completion.
       return locationContext ? response(completed.state === 'SUCCEEDED' ? 200 : completed.state === 'PROCESSING' ? 202 : 409, completion) : turnResponse(completed);
     };
     if (!wantsStream) {
@@ -2225,20 +2200,19 @@ Deno.serve(async (req: Request) => {
           if (event.kind === 'text_delta') recordStreamDelivery(event.text);
         };
         emit({ kind: 'accepted' });
-        // Provisional text is display-only and always replaced by `final`.
         const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);
-        const relay = createProvisionalTextRelay({
-          enabled: wantsProvisional,
-          current: () => !closed && !abort.signal.aborted, recordFirstText,
-          emit: text => emit({ kind: 'text_delta', text, provisional: true }),
-        });
         try {
-          const work = execute(relay.onText, abort.signal, relay.onTextComplete);
+          const work = execute(recordFirstText, abort.signal);
           void runInBackground(work);
           const result = await work;
           const data = await result.json();
-          if (result.ok && validTurn(data, conversationId, requestId) && data.state === 'SUCCEEDED') emit({ kind: 'final', turn: data,
-            ...(wantsIntent && completedIntentHint ? { conversationIntent: completedIntentHint } : {}) });
+          if (result.ok && validTurn(data, conversationId, requestId) && data.state === 'SUCCEEDED') {
+            // The same text was admitted by the SQL completion. Installed clients
+            // that opted into provisional prose keep their final-only event shape.
+            if (!legacyProvisionalClient && confirmedReply) emit({ kind: 'text_delta', text: confirmedReply });
+            emit({ kind: 'final', turn: data,
+              ...(wantsIntent && completedIntentHint ? { conversationIntent: completedIntentHint } : {}) });
+          }
           else emit({ kind: 'safe_error', code: availabilityDiagnostics && result.status === 503 && data?.code === AI_CREDITS_UNAVAILABLE ? AI_CREDITS_UNAVAILABLE : 'AI_TURN_NOT_CONFIRMED' });
         } catch {
           await retireAttempt();

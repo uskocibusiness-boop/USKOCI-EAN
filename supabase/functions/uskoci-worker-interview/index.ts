@@ -6,7 +6,6 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION } from '../../../src/contracts/aiAvailability.ts';
 import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextRelay } from '../_shared/assistantMessageStream.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
@@ -494,16 +493,11 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
 
       try {
         send('accepted');
-        // First-text latency is measured internally. Only opted-in clients receive
-        // provisional deltas; they are never persisted and the final replaces them.
+        // Provider text is measured but cannot be shown before admission: its
+        // structured safety and action fields may arrive after the prose.
         const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);
-        const relay=createProvisionalTextRelay({
-          enabled:wantsProvisional,
-          current:()=>!abort.signal.aborted,recordFirstText,
-          emit:text=>send('text_delta',{text,provisional:true}),
-        });
         const raw=await measureAiPhase('PROVIDER', () => streamGeminiTask({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-          key,body,signal:research!.signal,purpose:'WORKER',onText:relay.onText,projectUrl:Deno.env.get('SUPABASE_URL'),onTextComplete:relay.onTextComplete,
+          key,body,signal:research!.signal,purpose:'WORKER',onText:recordFirstText,projectUrl:Deno.env.get('SUPABASE_URL'),
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,biographyAuthorized} = analyzeOutput(raw);
@@ -690,8 +684,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           } catch { /* Advisory hint failure cannot change the confirmed turn. */ }
         }
         if(!abort.signal.aborted){
-          // Legacy clients get the verified text after output guards and the exact SQL
-          // completion receipt. Opted-in clients replace their preview from the final readback.
+          // Current clients get verified text after output guards and the exact SQL
+          // completion receipt. Older opted-in APKs get the final receipt directly.
           if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage});
           const intentHint=conversationIntentHint(intentDecision,output.safety,'WORKER');
           send('final',{turn,...(wantsIntent && intentHint ? {conversationIntent:intentHint} : {})});

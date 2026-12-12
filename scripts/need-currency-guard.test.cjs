@@ -82,13 +82,14 @@ test('an independent quantity survives when it equals an unsupported EUR amount'
   assert.equal(entries(unsafe).some(x => x.key === 'need.price_rsd'), false);
   assert.equal(entries(unsafe).some(x => x.key === 'need.description'), false);
 });
-test('unsupported EUR keeps Gemini’s RSD question but drops its false saved-price claim', () => {
+test('unsupported EUR preserves independent facts and sends a structured correction result', () => {
   const message = 'Zabeležio sam cenu od 50 evra. Koji iznos u RSD Vam odgovara?';
   const out = run(turn(message, rsdFacts), 'Cena je 50 evra', [], [], time);
   assert.equal(out.safety, 'CLARIFY');
   assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
   assert.equal(entries(out).some(x => x.key === 'need.description'), true);
-  assert.equal(out.assistantMessage, 'Koji iznos u RSD Vam odgovara?');
+  assert.equal(out.technicalResult?.code, 'PRICE_CURRENCY_UNSUPPORTED');
+  assert.match(out.assistantMessage, /RSD/);
 });
 test('50 € cannot leak via REVIEW safety', () => {
   const review = turn('Cena je 50 €', rsdFacts);
@@ -306,7 +307,7 @@ test('typed small prices use the same numeric provenance regardless of wording',
 });
 
 
-test('daily-rate clarification keeps the actual RSD question, not a false saved-price claim',()=>{
+test('daily-rate rejection preserves independent facts and asks Gemini to explain the technical result',()=>{
   for(const [text,claim,question] of [
     ['1000 dinara dnevno','Zabeležio sam dnevnicu od 1000 dinara.','Da li Vam odgovara ukupno 5000 RSD?'],
     ['1000 динара дневно','Уписао сам дневницу од 1000 динара.','Да ли Вам одговара укупно 5000 динара?'],
@@ -318,19 +319,20 @@ test('daily-rate clarification keeps the actual RSD question, not a false saved-
     assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false);
     assert.equal(entries(out).find(p=>p.key==='need.description')?.value,'Berba malina');
     assert.equal(entries(out).find(p=>p.key==='need.people_needed')?.value,2);
-    assert.equal(out.assistantMessage,question);
+    assert.equal(out.technicalResult?.code,'PRICE_BASIS_UNSUPPORTED');
+    assert.doesNotMatch(out.assistantMessage,/Zabeležio|Уписао/);
   }
 });
-test('natural daily-rate calculation survives, unrelated question following a false claim does not',()=>{
+test('daily-rate wording does not decide price admission or bypass its structured result',()=>{
   const genuine='To je 5 dana po 1000 dinara, ukupno 5000 dinara. Važi li tako?';
   const date='Zabeležio sam dnevnicu od 1000 dinara. Da li je 10. decembar dobar termin?';
-  for(const [message,expected] of [[genuine,true],[date,false]]){
+  for(const message of [genuine,date]){
     const input=turn(message,[['need.price_rsd',1000],['need.description','Berba malina']],'ASK');
     input.dialogue.priceUnit='PER_DAY';
     const out=run(input,'1000 dinara dnevno',[],[],time);
     assert.equal(out.safety,'CLARIFY');assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false);
     assert.equal(entries(out).find(p=>p.key==='need.description')?.value,'Berba malina');
-    if(expected)assert.equal(out.assistantMessage,genuine);
-    else {assert.match(out.assistantMessage,/Cenu po danu ne upisujemo posebno/);assert.doesNotMatch(out.assistantMessage,/Zabeležio sam/);}
+    assert.equal(out.technicalResult?.code,'PRICE_BASIS_UNSUPPORTED');
+    assert.match(out.assistantMessage,/Cenu po danu ne upisujemo posebno/);
   }
 });
