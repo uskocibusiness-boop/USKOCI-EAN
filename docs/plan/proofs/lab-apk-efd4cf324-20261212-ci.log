@@ -1,0 +1,13 @@
+# Exact selected output from GitHub job150412138219; source efd4cf324dcf4810b98c3de4ec56c3a767d22899
+2026-12-12T00:48:05.4528023Z ℹ tests 3407
+2026-12-12T00:48:05.4528245Z ℹ suites 4
+2026-12-12T00:48:05.4528451Z ℹ pass 3407
+2026-12-12T00:48:05.4528654Z ℹ fail 0
+2026-12-12T00:48:05.4528859Z ℹ cancelled 0
+2026-12-12T00:48:05.4529065Z ℹ skipped 0
+2026-12-12T00:48:05.4529270Z ℹ todo 0
+2026-12-12T00:48:05.4529524Z ℹ duration_ms 670121.108892
+2026-12-12T00:48:17.0543328Z PASS migration_integrity files=269 live_snapshot=87 pending=60 physical_suffix=43 oct26_suffix=3 nov7_suffix=7 r13_push_wake=1 r09_activation=1 r09_applicant=1 post_qa92_readmission=3 worker_shared_reuse=1 worker_draft_activation=1 worker_application_areas=1 worker_candidate_areas=1 urgency_retirement=1 forward_20261121=15 forward_20261129=13 forward_20261130=3 forward_20261201=1 nov7_forward=3 r08_forward=1 r01_forward=1 r08_reviews_forward=1 r05_forward=1 continuation_forward=2 recovery_export_forward=2 191500=RECORDED_STATEMENT_RECONSTRUCTION exact_byte_mirror=false participant_contract=PASS
+2026-12-12T00:48:17.0543328Z PASS migration_integrity files=269 live_snapshot=87 pending=60 physical_suffix=43 oct26_suffix=3 nov7_suffix=7 r13_push_wake=1 r09_activation=1 r09_applicant=1 post_qa92_readmission=3 worker_shared_reuse=1 worker_draft_activation=1 worker_application_areas=1 worker_candidate_areas=1 urgency_retirement=1 forward_20261121=15 forward_20261129=13 forward_20261130=3 forward_20261201=1 nov7_forward=3 r08_forward=1 r01_forward=1 r08_reviews_forward=1 r05_forward=1 continuation_forward=2 recovery_export_forward=2 191500=RECORDED_STATEMENT_RECONSTRUCTION exact_byte_mirror=false participant_contract=PASS
+2026-12-12T01:06:04.2556327Z BUILD SUCCESSFUL in 17m 38s
+2026-12-12T01:06:06.1773790Z Final APK: arm64-v8a, React Native/Hermes, embedded bundle, OTA disabled PASS

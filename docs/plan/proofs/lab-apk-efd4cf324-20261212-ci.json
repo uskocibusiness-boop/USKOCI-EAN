@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "BUILD_SUCCESS_NOT_PHYSICAL_DEVICE_QUALIFICATION",
+  "sourceCommit": "efd4cf324dcf4810b98c3de4ec56c3a767d22899",
+  "runId": 48906925728,
+  "jobId": 150412138219,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48906925728",
+  "completedAt": "2026-12-12T01:06:16Z",
+  "statistics": {
+    "tests": 3407,
+    "suites": 4,
+    "pass": 3407,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 670121.108892
+  },
+  "typeScript": "PASS",
+  "migrationIntegrity": "PASS",
+  "apkChecks": "PASS: LAB identity, Android package, expected template-debug signature, ARM64, React Native/Hermes, embedded JS, OTA disabled, Firebase app identity and exact bundled native audio resources",
+  "newMapFixIncluded": false,
+  "globalLint": "NOT_EXECUTED_BY_THIS_WORKFLOW",
+  "sqlDeltaApplied": false,
+  "physicalDeviceTests": "NOT_PERFORMED",
+  "artifacts": [
+    {
+      "id": 16588743017,
+      "name": "uskoci-lab-phone-preview-apk-492",
+      "zipBytes": 74052021,
+      "zipSha256": "sha256:ea5fb4d48a6f7242ed6fe744e6a8953c0b6bf032ec441552d18c709a2819702e",
+      "expiresAt": "2026-12-19T01:06:06Z"
+    },
+    {
+      "id": 16587740147,
+      "name": "uskoci-checks-efd4cf324dcf4810b98c3de4ec56c3a767d22899",
+      "zipBytes": 124065,
+      "zipSha256": "sha256:7d9453e0574e9abae1eca29222607b27708487fe8057594796f2645081dae3dd",
+      "expiresAt": "2026-12-15T00:48:17Z"
+    }
+  ],
+  "artifactBoundary": "The uploaded ZIP exists and is unexpired. Its internal APK/build-receipt has not been extracted in this recovery environment; no new individual APK SHA256 or size is inferred from the ZIP digest/size.",
+  "latestSourcePending": {
+    "commit": "cf9b291a49a15a909e44f255662f8019155c9177",
+    "runId": 48908405509,
+    "mapScenarios": 7
+  }
+}
