@@ -63,6 +63,14 @@ jobs:
             --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
+      - name: Qualify M02 native publication races in the owned stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/lab/distribution-integral-20261211/native-race/run.py \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
       - name: Destroy only this job's isolated local runtime
         if: always()
         shell: bash
