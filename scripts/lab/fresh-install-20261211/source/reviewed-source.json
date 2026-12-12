@@ -3,6 +3,7 @@
   "captureSha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
   "files": {
     "current-application.sql": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+    "group-media-processing-lease.sql": "8d05602ea128aea9b2001a07e19bbe90d36ff221ae60ce3057bf3019a33ceac6",
     "current-generation-manifest.json": "093ab43906c66cfb695d8200b26577455362304327543d57ecd27b460320a052",
     "current-generation-coverage.json": "a638dc43e5655b729ae0aed9b708dd5cf8a54d59d3c43b3fd7b57a7974ceaf1c",
     "storage-buckets.json": "031f33837fba1b3e42b114e8f6ce56224c0ebd1533128831e9c98a7ef48e7354",

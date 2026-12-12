@@ -104,7 +104,8 @@ def sanitized(text, secrets=()):
 def reviewed_inputs():
     review = read_json(SOURCE / 'reviewed-source.json')
     require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
-    required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json', 'storage-buckets.json')
+    required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
+                'storage-buckets.json', 'group-media-processing-lease.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -515,6 +516,15 @@ class Runner:
         write_json(self.proofs / 'application-parity.json', comparison)
         require(comparison['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_MISMATCH')
         write_json(self.proofs / 'installed-object-provenance.json', actual_manifest)
+        # The reviewed capture predates the single-RPC PROCESSING lease now active
+        # on LAB. Preserve its exact full-object parity, then apply and read back
+        # the one reviewed local-only function replacement before HTTP probes.
+        lease = self.json_query('group-media-processing-lease',
+                                source_text(SOURCE / 'group-media-processing-lease.sql'), bootstrap=True)
+        require(lease.get('status') == 'FRESH_GROUP_MEDIA_PROCESSING_LEASE_PASS'
+                and lease.get('sourceMd5') == 'a6f9d59888bc29c7bee7543b16268227',
+                'FRESH_GROUP_MEDIA_PROCESSING_LEASE_READBACK_FAILED')
+        write_json(self.proofs / 'group-media-processing-lease.json', lease)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -537,6 +547,8 @@ class Runner:
         self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS', 'sourceSha': self.source_sha,
                    'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
+                   'postCaptureGroupMediaOverlaySha256': review['files']['group-media-processing-lease.sql'],
+                   'postCaptureGroupMediaSourceMd5': lease['sourceMd5'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

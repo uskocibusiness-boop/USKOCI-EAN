@@ -1,5 +1,15 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+12.12.2026: LAB je dobio jednu kasniju izmenu grupnog media upload RPC-a
+(`PROCESSING` lease). Pošto je potpuni snimak šeme nastao pre nje,
+`run.py` najpre dokazuje tačan paritet tog snimka, a zatim na sopstvenom
+praznom lokalnom stack-u primenjuje samo
+`source/group-media-processing-lease.sql`. Njegovo telo je identično
+`group-media-20261211/processing-lease-forward.sql`, uz pin starog i novog
+`pg_proc.prosrc`, vlasnika i ACL-a. Poseban readback prethodi HTTP proverama.
+Ovaj lokalni overlay ne menja stari snimak, DEV niti hosted LAB; pun novi
+LAB katalog i dalje treba ponovo uhvatiti pre konačnog produkcionog installera.
+
 CI [48954787073](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48954787073)
 na `7e3fba64` je prvi potpuni izolovani PASS za tačnu aplikacionu šemu,
 objektni paritet, lokalni Auth/Email/Storage/Media/Export/Closure HTTP i

@@ -1,5 +1,6 @@
 """Offline admission/disposal tests. Never a substitute for the actual CI run."""
 from copy import deepcopy
+import hashlib
 import importlib.util
 import json
 import os
@@ -58,6 +59,23 @@ class FreshAdmission(unittest.TestCase):
         self.assertEqual(runner.source_text(path).encode(), raw)
         manifest = json.loads((HERE / 'source/current-generation-manifest.json').read_text())
         self.assertEqual(runner.sha(runner.source_text(path).encode()), manifest['sql_sha256'])
+
+    def test_processing_lease_overlay_is_the_deployed_lab_function(self):
+        overlay = runner.source_text(HERE / 'source/group-media-processing-lease.sql')
+        forward = runner.source_text(HERE.parent / 'group-media-20261211/processing-lease-forward.sql')
+        signature = 'create or replace function public.rpc_group_media_upload_service_v5('
+        def statement(source):
+            start = source.index(signature)
+            end = source.index('end $f$;', start) + len('end $f$;')
+            return source[start:end]
+        self.assertEqual(statement(overlay), statement(forward))
+        body = statement(overlay).split('as $f$', 1)[1].rsplit('$f$', 1)[0]
+        self.assertEqual(hashlib.md5(body.encode()).hexdigest(),
+                         'a6f9d59888bc29c7bee7543b16268227')
+        self.assertIn("md5(p.prosrc)='498782a64a82e1d7e1db28a289a7c342'", overlay)
+        self.assertIn("current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'", overlay)
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(runner.sha(overlay.encode()), review['files']['group-media-processing-lease.sql'])
 
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):

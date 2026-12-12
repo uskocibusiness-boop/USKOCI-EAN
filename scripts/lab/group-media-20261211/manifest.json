@@ -1,7 +1,7 @@
 {
   "package": "MB07_O27_GROUP_MEDIA",
   "projectRef": "fvyqqudqvizjrxaflhex",
-  "status": "SOURCE_AND_LOCAL_PROBE_ONLY_UNTIL_NATIVE_EXECUTION",
+  "status": "LAB_SQL_APPLIED_EXACT_READBACK_FEATURE_OFF",
   "baseCommit": "0838907d6481eaa84b2d37cdc908dfe4194d2531",
   "modifiedFunctions": 15,
   "newFunctions": 9,
@@ -112,8 +112,8 @@
       "sha256": "3c952253141c100690e1a72a4206c74497a4c0bedb7f25fd7b7f88adaf45717c"
     },
     "build.py": {
-      "bytes": 27632,
-      "sha256": "8183a284a006ba71eb04563927ef2db81b11f4034f6f962075d442b6f8766f0f"
+      "bytes": 27689,
+      "sha256": "0ecec87a3e8b1710a4b8bce871262a20966388f92b41db25d13948c78bd5996c"
     },
     "core.sql": {
       "bytes": 17966,
@@ -164,8 +164,8 @@
       "sha256": "98c6cef5407485fef51d9bfeffb7f17c75e9742fc583a19e15faa1ae7d982b97"
     },
     "processing-lease-native-execution.json": {
-      "bytes": 2168,
-      "sha256": "d235920bb8dcb36ede7842dd2b9f428a4b0b152007bbf23dcbe1189f55711973"
+      "bytes": 2867,
+      "sha256": "8e477e52fd717a312a02f40e38577d3bdbde3953d798c22481a45edf9f979de8"
     },
     "processing-lease-native-probe.sql": {
       "bytes": 84328,
@@ -197,8 +197,8 @@
     }
   },
   "boundaries": [
-    "SQL roles and Storage metadata do not prove actual Storage bytes, JWT or Edge requests",
-    "No R10 policy or certificate is fabricated",
-    "Physical S23/HONOR audio remains unproven"
+    "Base group-media SQL and PROCESSING lease are durably installed only on LAB",
+    "R10 export, erasure, source and retention bindings remain null",
+    "No authenticated Edge-to-Storage binary or physical S23/HONOR media proof; build flag remains off"
   ]
 }

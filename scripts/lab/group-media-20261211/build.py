@@ -232,9 +232,9 @@ for name,sql in [('processing-lease-forward.sql',lease_forward),
  ('processing-lease-native-probe.sql',lease_native)]:
  (root/name).write_text(sql,encoding='utf-8',newline='\n')
 
-manifest={'package':'MB07_O27_GROUP_MEDIA','projectRef':'fvyqqudqvizjrxaflhex','status':'SOURCE_AND_LOCAL_PROBE_ONLY_UNTIL_NATIVE_EXECUTION','baseCommit':'0838907d6481eaa84b2d37cdc908dfe4194d2531',
+manifest={'package':'MB07_O27_GROUP_MEDIA','projectRef':'fvyqqudqvizjrxaflhex','status':'LAB_SQL_APPLIED_EXACT_READBACK_FEATURE_OFF','baseCommit':'0838907d6481eaa84b2d37cdc908dfe4194d2531',
  'modifiedFunctions':len(selected),'newFunctions':len(new_signatures),'newTables':['private.group_media_uploads_v5'],'expectedFunctions':expected,
  'files':{p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.iterdir()) if p.suffix in('.sql','.py','.json') and p.name not in('manifest.json','native-execution.json','local-verification.json')},
- 'boundaries':['SQL roles and Storage metadata do not prove actual Storage bytes, JWT or Edge requests','No R10 policy or certificate is fabricated','Physical S23/HONOR audio remains unproven']}
+ 'boundaries':['Base group-media SQL and PROCESSING lease are durably installed only on LAB','R10 export, erasure, source and retention bindings remain null','No authenticated Edge-to-Storage binary or physical S23/HONOR media proof; build flag remains off']}
 (root/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',encoding='utf-8',newline='\n')
 print('Generated preflight/readback/rollback-replay and exact source manifest:',len(expected),'functions.')
