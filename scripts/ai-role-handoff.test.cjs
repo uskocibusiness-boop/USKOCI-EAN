@@ -34,10 +34,15 @@ test('fresh application receipt suggestion is account-owned, one-use, worker-onl
  const {rememberApplicationServiceSuggestion:remember,takeAiCorrection:take}=module.exports;
  for(const value of ['', ' ', 'x'.repeat(161),'a\n b',null])assert.equal(remember(owner,value),null);
  const hint=remember(owner,'Lektura');assert.equal(hint.target,'worker.skills');assert.equal(hint.suggestedInput,'Želim da dodam uslugu: Lektura.');
+ const contextual=remember(owner,'Selidbe',{taskTitle:'Selidba stana',executionScope:'ON_SITE'});
+ assert.equal(contextual.suggestedInput,'Želim da dodam uslugu: Selidbe. Prijavio sam se na zadatak „Selidba stana“. Za prijavu sam izabrao rad na lokaciji.');
+ assert.equal(remember(owner,'Lektura',{taskTitle:'x\n y',executionScope:'REMOTE'}).suggestedInput,
+  'Želim da dodam uslugu: Lektura. Za prijavu sam izabrao rad na daljinu.');
  assert.equal(take(hint.token,owner,'task',cid),null);
  session={user:{id:accountId},accountRevision:4};assert.equal(take(hint.token,{...owner,accountRevision:4},'worker',cid),null);
  session={user:{id:accountId},accountRevision:3};assert.equal(take(hint.token,owner,'worker',cid),hint);assert.equal(take(hint.token,owner,'worker',cid),null);
- const apply=source('src/app/(app)/prilike/[id]/prijava.tsx');assert.match(apply,/rememberApplicationServiceSuggestion\(\{accountId,accountRevision\},service\)/);
+ const apply=source('src/app/(app)/prilike/[id]/prijava.tsx');assert.match(apply,/rememberApplicationServiceSuggestion\(\{accountId,accountRevision\},service,\{/);
+ assert.match(apply,/taskTitle:currentNeed\.naslov/);assert.match(apply,/executionScope:pending\?\.command\.executionScope/);
  const route=source('src/app/(app)/profil/razgovor.tsx');assert.match(route,/next.suggestedInput && !draftText.current && !pending.current/);
  const start=route.indexOf('const next=takeAiCorrection(correctionToken');const end=route.indexOf('const correctPart=',start);assert.doesNotMatch(route.slice(start,end),/api\.send\(|\bsubmit\(/);
 });

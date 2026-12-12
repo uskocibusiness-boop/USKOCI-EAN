@@ -33,7 +33,7 @@ test('flag off: the card stays after the application, is truthful, and makes 0 s
  assert.deepEqual(opened,['Krečenje'],'component sends only the service label; the owned entry creates the editable suggestion');
  assert.deepEqual(calls,[],'no read, prepare or save');
  const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
- assert.match(route,/rememberApplicationServiceSuggestion\(\{accountId,accountRevision\},service\)/);
+ assert.match(route,/rememberApplicationServiceSuggestion\(\{accountId,accountRevision\},service,\{/);
  await unmount(r);
 });
 test('flag off: "Ne sada" hides the card without touching the application',async()=>{
@@ -66,6 +66,47 @@ test('negative control: with the flag on, the signed v2 offer reads the server (
  const r=await mount(C,{input,openProfile:()=>{},service:'Krečenje',openConversation:()=>{}});
  assert.deepEqual(calls,[['read',false]]);
  await unmount(r);
+});
+
+test('signed v2 offer also lets the person continue in JA MOGU without Prepare or Save',async()=>{
+ const calls=[],opened=[];
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>true},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);return {ok:true,podatak:{state:'NONE',offer:{
+    service:'Selidbe',categoryId:'category',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:1}}};},
+   save:async()=>{calls.push(['save']);throw new Error('SAVE_NOT_AUTHORIZED');},
+  }},
+ });
+ const C=h.load(MODULE).ApplicationReceiptServiceOffer;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Selidbe',openConversation:s=>opened.push(s)});
+ try {
+  await press(target(r,'Dopunite u razgovoru'));
+  assert.deepEqual(opened,['Selidbe']);
+  assert.deepEqual(calls,[['read',false]],'conversation choice never prepares or saves the service');
+  assert.equal(nodes(r,n=>n.props.testID==='application-service-offer').length,0);
+ } finally { await unmount(r); }
+});
+
+test('failed passive offer read keeps the editable JA MOGU path available',async()=>{
+ const calls=[],opened=[];
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>true},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);return {ok:false,kod:'NETWORK',poruka:'Veza nije dostupna.'};},
+   save:async()=>{calls.push(['save']);throw new Error('SAVE_NOT_AUTHORIZED');},
+  }},
+ });
+ const C=h.load(MODULE).ApplicationReceiptServiceOffer;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Selidbe',openConversation:s=>opened.push(s)});
+ try {
+  assert.equal(nodes(r,n=>n.props.testID==='application-service-offer').length,1);
+  await press(target(r,'Dopunite u razgovoru'));
+  assert.deepEqual(opened,['Selidbe']);
+  assert.deepEqual(calls,[['read',false]]);
+ } finally { await unmount(r); }
 });
 
 function loadData(rel,flag,scopeBuilt=false){

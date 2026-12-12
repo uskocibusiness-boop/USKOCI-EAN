@@ -348,7 +348,10 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       openConversation={service => { if (!current() || !accountId || !data.receipt
         || lease.current.offerReceiptId !== data.receipt.prijavaId || lease.current.offerReceiptVersion !== data.receipt.verzija) return;
         lease.current.offerReceiptId = null; publish();
-        const topic = rememberApplicationServiceSuggestion({accountId,accountRevision},service);
+        const topic = rememberApplicationServiceSuggestion({accountId,accountRevision},service,{
+          taskTitle:currentNeed.naslov,
+          executionScope:pending?.command.executionScope,
+        });
         router.push(topic ? { pathname: '/profil/razgovor', params: { aiCorrection:topic.token } } : '/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
     openApplications={() => { if (!current() || !data.receipt || lease.current.navigated) return; lease.current.navigated = true;

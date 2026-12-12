@@ -12,6 +12,7 @@ import { applicationServiceOfferV2Built } from '../../data/applicationServiceOff
  * document is internal; reopening/checking never restores consent or retries Save. */
 type ApplicationServiceOfferProps = {
   input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
+  openConversation?: (service: string) => void; suggestedService?: string;
 };
 type ApplicationServiceLease = {
   input: ApplicationServiceIntent; focused: boolean; generation: number; busy: boolean;
@@ -27,7 +28,7 @@ export function ApplicationServiceOffer(props: ApplicationServiceOfferProps) {
   return <OwnedApplicationServiceOffer key={JSON.stringify([accountId, accountRevision, applicationId, applicationVersion, needId, profileId])} {...props} />;
 }
 
-function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false, onDismiss }: ApplicationServiceOfferProps) {
+function OwnedApplicationServiceOffer({ input, openProfile, openConversation, suggestedService, receiptOnly = false, onDismiss }: ApplicationServiceOfferProps) {
   // The keyed parent remounts for each application/account identity. Only async
   // leases live in this ref; everything the render draws is React state.
   const lease = useRef<ApplicationServiceLease>({ input: { ...input }, focused: false, generation: 0, busy: false,
@@ -55,11 +56,13 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
     committedPresentation.current = presentation;
     return () => { if (committedPresentation.current === presentation) committedPresentation.current = null; };
   }, [presentation]);
-  const fromPresentation = () => committedPresentation.current === presentation && current(generationAtRender) && !lease.current.busy;
+  const fromPresentation = () => committedPresentation.current === presentation && current(generationAtRender)
+    && !lease.current.busy && !lease.current.dismissed;
 
   const offer = value?.state==='NONE' ? value.offer : undefined;
   const preparedModes = value && value.state!=='NONE' ? value.selectedModes : undefined;
   const identity = offer ?? (value && value.state!=='NONE' ? value : undefined);
+  const conversationService = identity?.service ?? (typeof suggestedService==='string' ? suggestedService.trim() : '');
   const options = offer?.modes ?? preparedModes;
   // A recovered signed review is the displayed choice. A local selection from
   // an earlier unsigned offer must never override its modes on the next click.
@@ -162,13 +165,19 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = !!needsProfile || changed;
-  if (receiptOnly && (dismissed || (!explicitAddition && (confirmed || uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
+  const conversationAvailable = !!openConversation && !!conversationService && !confirmed && !saved && !profileHelp && !explicitAddition;
+  if (receiptOnly && (dismissed || (!explicitAddition && (confirmed || (uncertain && !conversationAvailable)
+    || (value?.state !== 'NONE' && !conversationAvailable && !(preparedModes && value?.state==='READY')))))) return null;
   if (!uncertain && alreadyPresent && !explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
-        : saved && !uncertain ? 'Dodavanje je u toku.' : uncertain ? 'Proverite stanje dodavanja usluge.' : identity ? 'Želite li da dobijate obaveštenja za '+identity.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
+        : saved && !uncertain ? 'Dodavanje je u toku.' : busy ? 'Proveravamo mogućnost dodavanja usluge.'
+          : uncertain ? conversationAvailable
+            ? 'Trenutno ne možemo da proverimo direktno dodavanje. Možete nastaviti u JA MOGU.'
+            : 'Proverite stanje dodavanja usluge.'
+            : identity ? 'Želite li da dodate uslugu '+identity.service+' u radni profil?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {offer && !confirmed && !profileHelp ? <>
         <T variant="body">Kako pružate ovu uslugu?</T>
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>
@@ -186,6 +195,13 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
       {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={busy||(!uncertain&&!saved&&(!identity||!selected||!declaration))}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => { if (fromPresentation()) void act(!uncertain && !saved); }} /> : null}
+      {conversationAvailable ?
+        <V2Action compact kind="quiet" label="Dopunite u razgovoru" disabled={busy} onPress={() => {
+          if (!fromPresentation()) return;
+          lease.current.dismissed = true;
+          setDismissed(true);
+          openConversation?.(conversationService);
+        }} /> : null}
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (fromPresentation()) openProfile();
       }} disabled={busy} /> : null}
@@ -231,7 +247,7 @@ export function ApplicationServiceSuggestion({ input, service, openConversation,
 export function ApplicationReceiptServiceOffer({ service, openConversation, ...props }: Parameters<typeof ApplicationServiceOffer>[0] & {
   service: string; openConversation: (service: string) => void;
 }) {
-  return applicationServiceOfferV2Built() ? <ApplicationServiceOffer {...props} />
+  return applicationServiceOfferV2Built() ? <ApplicationServiceOffer {...props} openConversation={openConversation} suggestedService={service} />
     : <ApplicationServiceSuggestion key={JSON.stringify([props.input.accountId, props.input.accountRevision, props.input.applicationId,
       props.input.applicationVersion, props.input.needId, props.input.profileId, service])}
       input={props.input} service={service} openConversation={openConversation} onDismiss={props.onDismiss} />;

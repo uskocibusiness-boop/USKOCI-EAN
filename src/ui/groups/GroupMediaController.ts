@@ -37,10 +37,23 @@ export class GroupMediaController{
   this.update({loaded:false});
   const refs=await this.journal.load(this.options.account.accountId,this.options.groupId);if(!this.current())return;
   this.update({items:refs.map(ref=>({ref,upload:null}))});
-  for(const ref of refs){const r=await this.service.read(ref,this.options.account,signal);if(!this.current())return;if(r.ok)await this.accept(ref,r.podatak);else this.update({error:r.poruka});}
-  const all=await this.service.list(this.options.groupId,this.options.account,signal);if(!this.current())return;
-  if(all.ok){for(const u of all.podatak){const ref=this.ref(u);await this.journal.save(this.options.account.accountId,ref,this.current);await this.accept(ref,u);}}
-  else this.update({error:all.poruka});this.update({loaded:all.ok});
+  // LIST covers active unattached uploads. Only keys absent from that
+  // authoritative list need an individual read (attached/cancelled/unknown).
+  const all=await this.service.list(this.options.groupId,this.options.account,signal);
+  if(!this.current())return;
+  const listed=new Set<string>();
+  if(all.ok){for(const u of all.podatak){const ref=this.ref(u);listed.add(ref.clientRequestId);
+   await this.journal.save(this.options.account.accountId,ref,this.current);await this.accept(ref,u);if(!this.current())return;}}
+  else this.update({error:all.poruka});
+  const missing=refs.filter(ref=>!listed.has(ref.clientRequestId));
+  const recovered=await Promise.all(missing.map(ref=>this.service.read(ref,this.options.account,signal)));
+  if(!this.current())return;
+  for(let index=0;index<missing.length;index++){
+   const r=recovered[index],ref=missing[index];
+   if(r.ok)await this.accept(ref,r.podatak);else this.update({error:r.poruka});
+   if(!this.current())return;
+  }
+  this.update({loaded:all.ok});
  });
  upload=async(kind:GroupMediaKind,bytes:ArrayBuffer,contentType:string,autoSend=false)=>{try{await this.work('uploading',async signal=>{
    if(!this.options.writable()||!this.state.loaded||this.state.items.length>=6)return;

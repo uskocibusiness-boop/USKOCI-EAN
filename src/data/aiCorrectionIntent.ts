@@ -38,15 +38,22 @@ export function rememberAiCorrection(owner: ReceiptAccount, target: AiCorrection
   return intent;
 }
 
-/** An explicit fresh application receipt may offer a bounded service label to JA MOGU.
+/** An explicit fresh application receipt may offer an editable, bounded prompt to JA MOGU.
+ * The task title and selected application mode are context, never worker-profile facts.
  * It carries no other conversation, history, consent, or automatic submission. */
-export function rememberApplicationServiceSuggestion(owner: ReceiptAccount, service: string): AiCorrectionIntent | null {
+export function rememberApplicationServiceSuggestion(owner: ReceiptAccount, service: string,
+  context: Readonly<{ taskTitle?: string; executionScope?: 'ON_SITE' | 'REMOTE' }> = {}): AiCorrectionIntent | null {
   if (!owns(owner) || typeof service !== 'string') return null;
   const label = service.trim();
   if (!label || label.length > 160 || /[\u0000-\u001f\u007f]/u.test(label)) return null;
   const topic = rememberAiCorrection(owner, 'worker.skills');
   if (!topic) return null;
-  const intent = Object.freeze({ ...topic, suggestedInput: `Želim da dodam uslugu: ${label}.`,
+  const title = typeof context.taskTitle === 'string' ? context.taskTitle.trim() : '';
+  const taskContext = title && title.length <= 160 && !/[\u0000-\u001f\u007f]/u.test(title)
+    ? ` Prijavio sam se na zadatak „${title}“.` : '';
+  const modeContext = context.executionScope === 'REMOTE' ? ' Za prijavu sam izabrao rad na daljinu.'
+    : context.executionScope === 'ON_SITE' ? ' Za prijavu sam izabrao rad na lokaciji.' : '';
+  const intent = Object.freeze({ ...topic, suggestedInput: `Želim da dodam uslugu: ${label}.${taskContext}${modeContext}`,
     hint: `Ako nudite uslugu „${label}“, dopunite ili pošaljite predlog. Ništa nije dodato do potvrde.` });
   pending.set(intent.token, { ...owner, intent });
   return intent;

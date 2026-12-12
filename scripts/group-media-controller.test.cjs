@@ -38,6 +38,19 @@ test('group cold recovery reads pending identity and cancellation tombstone clea
  await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');const ref=f.rows[0];f.calls.length=0;await f.model.refresh();assert.deepEqual(f.calls.map(c=>c[0]),['READ']);assert.equal(f.model.snapshot().items[0].upload.state,'ABSENT');
  await f.model.cancel(f.model.snapshot().items[0]);assert.equal(f.rows.length,0);assert.equal(f.sent,0);assert.deepEqual(f.calls.at(-1),['CANCEL',ref]);
  }finally{await f.model.dispose();}});
+test('group cold recovery reads independent pending uploads in one network round trip',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');await f.model.upload('VOICE',new Uint8Array([2]).buffer,'audio/mp4');
+ const gate=deferred(),started=[];f.service.read=async ref=>{started.push(ref.clientRequestId);await gate.promise;return{ok:true,podatak:{...f.receipt(ref),state:'ABSENT',assetId:null,media:null,kind:null}};};
+ const recovery=f.model.refresh();await Promise.resolve();await Promise.resolve();
+ assert.equal(started.length,2,'both independent reads start before either settles');gate.resolve();await recovery;
+ assert.equal(f.model.snapshot().items.length,2);assert.equal(f.model.snapshot().loaded,true);
+ }finally{await f.model.dispose();}});
+test('group cold recovery reuses the authoritative list without redundant per-upload reads',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');await f.model.upload('VOICE',new Uint8Array([2]).buffer,'audio/mp4');
+ const active=f.rows.map(f.receipt);f.calls.length=0;
+ f.service.list=async()=>({ok:true,podatak:active});f.service.read=async()=>{throw Error('REDUNDANT_GROUP_MEDIA_READ');};
+ await f.model.refresh();assert.equal(f.model.snapshot().loaded,true);assert.equal(f.model.snapshot().items.length,2);assert.equal(f.calls.length,0);
+ }finally{await f.model.dispose();}});
 test('group voice released during permission asks records and sends nothing',async()=>{const f=fixture();try{
  await f.model.refresh();const permission=deferred();f.permission(permission);const begin=f.model.begin(false),release=f.model.release();permission.resolve('granted');await begin;await release;assert.equal(f.starts,0);assert.equal(f.calls.length,0);assert.equal(f.model.snapshot().phase,'idle');
  }finally{await f.model.dispose();}});

@@ -23,6 +23,7 @@ type LayerProps = ComponentProps<typeof Layer>;
 export const SERVER_MARKER_SOURCE_ID = 'p6-buckets';
 export const SERVER_PRICE_SOURCE_ID = 'p6-prices';
 export const SERVER_SELECTED_SOURCE_ID = 'p6-selected';
+const EMPTY_SELECTED_SOURCE = '{"type":"FeatureCollection","features":[]}';
 
 /** The capsule sprites (scripts/design/generate_p6_pins.py), 4 px per dp. The map registers them with its other pin images. */
 export const DISCOVERY_V1_PIN_IMAGES = {
@@ -108,12 +109,13 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     return price ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
       properties: { key: spec.marker.key, price, order: spec.order } }] : [];
   }) }), [specs, itemById]);
-  // Selection uses one feature. The bulk symbol layers keep their filters and
-  // geometry unchanged while a card opens/closes; the selected sprite covers
-  // its ordinary sprite at the same point.
+  // Selection uses one feature. Keep its native source and layers mounted when
+  // the card closes: replacing the map style's layer graph on every pin tap
+  // can briefly blank the pins and trigger an unrelated native settle. Only
+  // this small source's data changes; the bulk geometry stays untouched.
   const selectedData = useMemo(() => {
     const marker = byKey.get(chosen);
-    if (!marker) return null;
+    if (!marker) return EMPTY_SELECTED_SOURCE;
     const spec = specs.find(candidate => candidate.marker.key === chosen)
       ?? discoveryV1ServerMarkerSpecs([marker], null)[0];
     const pin = spread.find(candidate => candidate.marker.key === chosen);
@@ -147,7 +149,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadTask']}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
   </GeoJSONSource>
-  {selectedData && <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
+  <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
     onPress={event => { event.stopPropagation(); const marker = byKey.get(chosen); if (marker) props.onSelect(marker); }}>
     <Layer id="p6-chosen" type="symbol"
       layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
@@ -160,6 +162,6 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
         'text-anchor': 'top', 'text-offset': ['get', 'textOffset'], 'text-max-width': 18, 'text-justify': 'center',
         'text-allow-overlap': true, 'text-ignore-placement': true }}
       paint={{ 'text-color': sys.color.orangeInk, 'text-halo-color': sys.color.surface, 'text-halo-width': 2.5 }} />
-  </GeoJSONSource>}
+  </GeoJSONSource>
   </>;
 });
