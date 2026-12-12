@@ -37,7 +37,7 @@ import { DiscoveryChipRow, type QuickChip, type ScopeKey } from './discovery/Dis
 import { CONTROL_SIZE, fullSheetTop } from './discovery/mapClearBand';
 import { capsuleCollapse, chromeJoin } from './discovery/discoveryChrome';
 import { useCoverValue, useRidingStyle } from './discovery/mapControls';
-import { handleHint, listViewport, nextSheetIndex, snapHeights } from './discovery/sheetSnaps';
+import { handleHint, listViewport, nextSheetIndex, reconcileNativeSheetIndex, snapHeights } from './discovery/sheetSnaps';
 import { TaskAgeContext, taskAgeOf, type PublishedAt } from './discovery/taskAge';
 import { useNearbyMap } from './discovery/useNearbyMap';
 import { useZadaciBar, useZadaciBarMotion } from './discovery/zadaciBar';
@@ -624,16 +624,16 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const acceptSheetIndex = useCallback((index: number) => {
     const command = sheetCommand.current;
     // Native observations may reconcile a drag, but cannot cancel an explicit target before its spring starts.
-    if (command.pending && command.index !== index) return false;
+    const next = reconcileNativeSheetIndex(command, index);
+    if (!next) return false;
     cameraListDetent.set(index);
     sheetAnimatedIndex.set(index);
-    if (command.index !== index) {
-      const next = { index, sequence: command.sequence + 1, pending: false };
+    if (next.index !== command.index) {
       sheetCommand.current = next; applySheet(next);
-    } else if (command.pending) {
+    } else if (next !== command) {
       // Matching settlement fulfills the command without recommitting the unchanged native subtree.
       // A later changed index or retired gesture still renders its new command ownership.
-      sheetCommand.current = { ...command, pending: false };
+      sheetCommand.current = next;
     }
     return true;
   }, [cameraListDetent, sheetAnimatedIndex, applySheet]);
@@ -841,7 +841,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     // A spring completion can already be queued when this screen loses focus. It belongs to that visit,
     // not to the requested stop or selected pin restored when the person comes back.
     if (!currentSheet()) return;
-    if (sheetCommand.current.pending) sheetCommand.current = { ...sheetCommand.current, pending: false };
+    // A native onChange queued by the old snap geometry can arrive while a card is closing or a
+    // button has requested another stop. Keep the pending target until its matching native stop
+    // settles; clearing it here would let that stale callback overwrite the requested index.
     if (!acceptSheetIndex(index)) return;
     nativeSettledIndex.current = index; nativeSpringMoving.current = false;
     // Pulling the list up is looking at the list: a pin's card does not stay over it.

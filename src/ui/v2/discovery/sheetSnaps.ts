@@ -15,6 +15,14 @@ export const SHEET_LOWERED: SheetIndex = 0;
 export const SHEET_HALF: SheetIndex = 1;
 export const SHEET_FULL: SheetIndex = 2;
 
+/** A native stop may arrive after a newer explicit command. Only its target may finish that command. */
+export type SheetCommand = { index: number; sequence: number; pending: boolean };
+export function reconcileNativeSheetIndex(command: SheetCommand, index: number): SheetCommand | null {
+  if (command.pending && command.index !== index) return null;
+  if (command.index !== index) return { index, sequence: command.sequence + 1, pending: false };
+  return command.pending ? { ...command, pending: false } : command;
+}
+
 /**
  * Where a tap on the handle goes: lowered to half, half to full, and from full back to lowered, so repeated taps cycle through
  * all three. A stop that is not one of the three (the sheet has not reported yet) starts the cycle at half.
