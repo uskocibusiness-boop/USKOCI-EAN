@@ -1,0 +1,17 @@
+{
+  "run": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48986961885",
+  "sourceSha": "1cfa6952b888d18d7231c9a8f3e0ecf1de093789",
+  "scope": "ISOLATED_LOCAL_POSTGRES_POSTGIS_CI",
+  "result": "SUCCESS",
+  "freshInstall": "FRESH_APPLICATION_AND_LOCAL_HTTP_PASS",
+  "localHttp": "ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS",
+  "m02NativeRaces": "M02_NATIVE_TWO_SESSION_RACES_PASS",
+  "m02SignedPublishQueue": "M02_NATIVE_SIGNED_PUBLISH_QUEUE_PASS",
+  "m02SignedPublishDispatch": "M02_NATIVE_SIGNED_PUBLISH_DISPATCH_PASS",
+  "m02R10": "M02_NATIVE_R10_BEHAVIOR_PASS",
+  "limits": [
+    "Signed publication synthetic fixture had zero eligible delivery recipients.",
+    "M02 and its R10 composition were not installed durably on hosted LAB.",
+    "No hosted worker closure, push provider receipt, Gemini call or physical device proof."
+  ]
+}
