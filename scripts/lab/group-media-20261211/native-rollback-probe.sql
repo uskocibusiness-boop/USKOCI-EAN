@@ -102,6 +102,19 @@ begin
   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',
    state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
  end if;
+ -- Edge has a 50-second absolute budget. A CLAIM with no STAGE/path after
+ -- 60 seconds cannot still produce an admitted Storage object. The row lock
+ -- fences a late STAGE and frees the active-upload slot on READ or retry.
+ if present and a.state='PROCESSING' and a.admitted_at<=clock_timestamp()-interval '60 seconds'
+  and p_operation in('READ','CLAIM','CANCEL','STAGE') then
+  update private.group_media_uploads_v5 set state='FAILED' where id=a.id returning * into a;
+  -- Return a terminal receipt instead of raising: an exception would roll
+  -- back the FAILED transition and leave the original command stuck.
+  if p_operation='STAGE' then
+   return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+    'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',false);
+  end if;
+ end if;
 
  if p_operation='READ' and not present then
   return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,
@@ -1129,6 +1142,40 @@ END $voice_send$;
 RESET ROLE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+-- An interrupted Edge operation cannot keep a claimed but unstaged slot forever.
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+DO $processing_claim$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');
+ a uuid:='00000000-0000-4000-8000-00000000bb01';sess uuid:='00000000-0000-4000-8000-00000000bb11';k uuid;t jsonb;kind text;
+BEGIN
+ FOREACH kind IN ARRAY ARRAY['PHOTO','VOICE'] LOOP
+  k:=gen_random_uuid();
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'CLAIM',jsonb_build_object('kind',kind,'sha256',repeat('a',64),'byteSize',100,'contentType',CASE kind WHEN 'PHOTO' THEN 'image/png' ELSE 'audio/mp4' END));
+  IF t#>>'{receipt,state}'<>'PROCESSING' OR t->'acquired' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'GROUP_PROCESSING_CLAIM_NOT_ADMITTED';END IF;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'READ');
+  IF t#>>'{receipt,state}'<>'PROCESSING' THEN RAISE EXCEPTION 'GROUP_LIVE_PROCESSING_NOT_READABLE';END IF;
+  INSERT INTO group_media_probe VALUES('processing_'||lower(kind),t);
+ END LOOP;
+END $processing_claim$;
+RESET ROLE;
+UPDATE private.group_media_uploads_v5 SET admitted_at=clock_timestamp()-interval '61 seconds'
+ WHERE id IN(SELECT(doc#>>'{receipt,assetId}')::uuid FROM group_media_probe WHERE name IN('processing_photo','processing_voice'));
+SET LOCAL ROLE service_role;
+DO $processing_expired$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');
+ a uuid:='00000000-0000-4000-8000-00000000bb01';sess uuid:='00000000-0000-4000-8000-00000000bb11';p jsonb;t jsonb;kind text;k uuid;fresh jsonb;
+BEGIN
+ FOREACH kind IN ARRAY ARRAY['PHOTO','VOICE'] LOOP
+  p:=(SELECT doc FROM group_media_probe WHERE name='processing_'||lower(kind));k:=(p#>>'{receipt,clientRequestId}')::uuid;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'STAGE',jsonb_build_object('attemptId',p->'attemptId','sha256',repeat('b',64),'byteSize',80)
+   ||CASE kind WHEN 'PHOTO' THEN '{"width":20,"height":20}'::jsonb ELSE '{"durationMs":2500}'::jsonb END);
+  IF t#>>'{receipt,state}'<>'FAILED' OR t->'path'<>'null'::jsonb THEN RAISE EXCEPTION 'GROUP_LATE_STAGE_NOT_FENCED';END IF;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'READ');
+  IF t#>>'{receipt,state}'<>'FAILED' THEN RAISE EXCEPTION 'GROUP_EXPIRED_PROCESSING_NOT_TERMINAL';END IF;
+  fresh:=public.rpc_group_media_upload_service_v5(a,sess,g,gen_random_uuid(),'CLAIM',jsonb_build_object('kind',kind,'sha256',repeat('a',64),'byteSize',100,'contentType',CASE kind WHEN 'PHOTO' THEN 'image/png' ELSE 'audio/mp4' END));
+  IF fresh->'acquired' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'GROUP_PROCESSING_SLOT_NOT_RELEASED';END IF;
+ END LOOP;
+END $processing_expired$;
+RESET ROLE;
 -- Lost-response negative control: a finite SQL admission lease fences a late
 -- Storage transaction before an absent object becomes a terminal failure.
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);

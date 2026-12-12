@@ -103,6 +103,19 @@ begin
   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',
    state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
  end if;
+ -- Edge has a 50-second absolute budget. A CLAIM with no STAGE/path after
+ -- 60 seconds cannot still produce an admitted Storage object. The row lock
+ -- fences a late STAGE and frees the active-upload slot on READ or retry.
+ if present and a.state='PROCESSING' and a.admitted_at<=clock_timestamp()-interval '60 seconds'
+  and p_operation in('READ','CLAIM','CANCEL','STAGE') then
+  update private.group_media_uploads_v5 set state='FAILED' where id=a.id returning * into a;
+  -- Return a terminal receipt instead of raising: an exception would roll
+  -- back the FAILED transition and leave the original command stuck.
+  if p_operation='STAGE' then
+   return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+    'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',false);
+  end if;
+ end if;
 
  if p_operation='READ' and not present then
   return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,
@@ -1907,6 +1920,19 @@ begin
   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',
    state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
  end if;
+ -- Edge has a 50-second absolute budget. A CLAIM with no STAGE/path after
+ -- 60 seconds cannot still produce an admitted Storage object. The row lock
+ -- fences a late STAGE and frees the active-upload slot on READ or retry.
+ if present and a.state='PROCESSING' and a.admitted_at<=clock_timestamp()-interval '60 seconds'
+  and p_operation in('READ','CLAIM','CANCEL','STAGE') then
+  update private.group_media_uploads_v5 set state='FAILED' where id=a.id returning * into a;
+  -- Return a terminal receipt instead of raising: an exception would roll
+  -- back the FAILED transition and leave the original command stuck.
+  if p_operation='STAGE' then
+   return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+    'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',false);
+  end if;
+ end if;
 
  if p_operation='READ' and not present then
   return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,
@@ -2853,7 +2879,7 @@ grant execute on function public.rpc_group_media_upload_service_v5(uuid,uuid,uui
 
 DO $postimage$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM uskoci_lab.environment_marker WHERE project_ref='fvyqqudqvizjrxaflhex' AND purpose='ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION') THEN RAISE EXCEPTION 'GROUP_MEDIA_WRONG_TARGET';END IF;
- IF EXISTS(SELECT 1 FROM jsonb_array_elements('[{"signature":"private.group_media_metadata_v5(private.group_media_uploads_v5)","sourceMd5":"b50ed87be684e30043f3885b26b353de"},{"signature":"private.group_media_document_v5(private.group_media_uploads_v5)","sourceMd5":"d551f8f2c4c3a9817af538658b5c783f"},{"signature":"public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)","sourceMd5":"498782a64a82e1d7e1db28a289a7c342"},{"signature":"public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid)","sourceMd5":"b2796d12f619abf51f9a04696ba0c9e4"},{"signature":"private.group_message_write_v5(uuid,uuid,uuid,text,uuid)","sourceMd5":"fb2dd4eaa00e6deb15b7d2dda1deeff8"},{"signature":"public.rpc_send_group_message_v5(uuid,uuid,uuid,text)","sourceMd5":"8b4661d2eefdd45a657dbd629142b66a"},{"signature":"public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)","sourceMd5":"82056cb19968b87ed722fb2d11daa74e"},{"signature":"private.group_message_receipt_v5(private.group_messages_v5,boolean)","sourceMd5":"486f06e500d001d9bd6c0b4307e03a9b"},{"signature":"public.rpc_read_group_messages_v5(uuid,uuid,text,text)","sourceMd5":"790dcba68b1971210ac569af16e2a885"},{"signature":"private.group_can_send_v5(private.group_conversations_v5,uuid)","sourceMd5":"d834f3772d7eb244d3e83eed0efc0a06"},{"signature":"private.closure_redaction_relations_v5()","sourceMd5":"5af9b960f7d9b9cb98522c98e1f38995"},{"signature":"private.closure_redaction_scope_v5(text)","sourceMd5":"f8bb43faca5a441713ceda781716eab9"},{"signature":"private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)","sourceMd5":"b2971a9cdcb4a0c170d73a217cba95a0"},{"signature":"private.closure_blockers_v5(uuid)","sourceMd5":"57a95d1a1161cc533a2acb295b9f3b28"},{"signature":"private.closure_erasure_media_protected_v5(uuid,text)","sourceMd5":"5516ec22a1f0ac4532af570d5caff061"},{"signature":"private.agreement_voice_storage_guard_v1()","sourceMd5":"09bf5fe5aa0cfa2e5dd58f489de29093"},{"signature":"private.data_export_dataset_catalog()","sourceMd5":"24dc8fc28fae04c3f63b92d96dff758d"},{"signature":"private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)","sourceMd5":"bcceb3ee52af479b869b33c3f97f5ee6"},{"signature":"private.support_reference_v5(uuid,jsonb)","sourceMd5":"ba8976e5780ce7795ddba42ab6156802"},{"signature":"private.support_capture_media_v5(uuid,integer,jsonb)","sourceMd5":"ad74c4fb596f2dadd5e9df18283e0e7f"},{"signature":"public.rpc_support_media_service_v5(uuid,uuid,uuid,uuid)","sourceMd5":"8f945d9ea4ddb4d39b99add38656e4ad"},{"signature":"private.group_media_message_guard_v5()","sourceMd5":"52bc4d5689c51234081ec0562d2911ab"},{"signature":"private.group_media_link_guard_v5()","sourceMd5":"37c43f0a802c2899d512cec4df8f4e2a"},{"signature":"private.group_media_storage_guard_v5()","sourceMd5":"9f56c1752070603b9ed83478cd1e4a4c"}]'::jsonb)e LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e->>'signature')
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements('[{"signature":"private.group_media_metadata_v5(private.group_media_uploads_v5)","sourceMd5":"b50ed87be684e30043f3885b26b353de"},{"signature":"private.group_media_document_v5(private.group_media_uploads_v5)","sourceMd5":"d551f8f2c4c3a9817af538658b5c783f"},{"signature":"public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)","sourceMd5":"a6f9d59888bc29c7bee7543b16268227"},{"signature":"public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid)","sourceMd5":"b2796d12f619abf51f9a04696ba0c9e4"},{"signature":"private.group_message_write_v5(uuid,uuid,uuid,text,uuid)","sourceMd5":"fb2dd4eaa00e6deb15b7d2dda1deeff8"},{"signature":"public.rpc_send_group_message_v5(uuid,uuid,uuid,text)","sourceMd5":"8b4661d2eefdd45a657dbd629142b66a"},{"signature":"public.rpc_send_group_media_message_v5(uuid,uuid,uuid,text,uuid)","sourceMd5":"82056cb19968b87ed722fb2d11daa74e"},{"signature":"private.group_message_receipt_v5(private.group_messages_v5,boolean)","sourceMd5":"486f06e500d001d9bd6c0b4307e03a9b"},{"signature":"public.rpc_read_group_messages_v5(uuid,uuid,text,text)","sourceMd5":"790dcba68b1971210ac569af16e2a885"},{"signature":"private.group_can_send_v5(private.group_conversations_v5,uuid)","sourceMd5":"d834f3772d7eb244d3e83eed0efc0a06"},{"signature":"private.closure_redaction_relations_v5()","sourceMd5":"5af9b960f7d9b9cb98522c98e1f38995"},{"signature":"private.closure_redaction_scope_v5(text)","sourceMd5":"f8bb43faca5a441713ceda781716eab9"},{"signature":"private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)","sourceMd5":"b2971a9cdcb4a0c170d73a217cba95a0"},{"signature":"private.closure_blockers_v5(uuid)","sourceMd5":"57a95d1a1161cc533a2acb295b9f3b28"},{"signature":"private.closure_erasure_media_protected_v5(uuid,text)","sourceMd5":"5516ec22a1f0ac4532af570d5caff061"},{"signature":"private.agreement_voice_storage_guard_v1()","sourceMd5":"09bf5fe5aa0cfa2e5dd58f489de29093"},{"signature":"private.data_export_dataset_catalog()","sourceMd5":"24dc8fc28fae04c3f63b92d96dff758d"},{"signature":"private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)","sourceMd5":"bcceb3ee52af479b869b33c3f97f5ee6"},{"signature":"private.support_reference_v5(uuid,jsonb)","sourceMd5":"ba8976e5780ce7795ddba42ab6156802"},{"signature":"private.support_capture_media_v5(uuid,integer,jsonb)","sourceMd5":"ad74c4fb596f2dadd5e9df18283e0e7f"},{"signature":"public.rpc_support_media_service_v5(uuid,uuid,uuid,uuid)","sourceMd5":"8f945d9ea4ddb4d39b99add38656e4ad"},{"signature":"private.group_media_message_guard_v5()","sourceMd5":"52bc4d5689c51234081ec0562d2911ab"},{"signature":"private.group_media_link_guard_v5()","sourceMd5":"37c43f0a802c2899d512cec4df8f4e2a"},{"signature":"private.group_media_storage_guard_v5()","sourceMd5":"9f56c1752070603b9ed83478cd1e4a4c"}]'::jsonb)e LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e->>'signature')
   WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM e->>'sourceMd5' OR pg_get_userbyid(p.proowner)<>'postgres') THEN RAISE EXCEPTION 'GROUP_MEDIA_POSTIMAGE_DRIFT';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid='private.group_media_uploads_v5'::regclass AND relrowsecurity)
   OR has_table_privilege('anon','private.group_media_uploads_v5','SELECT') OR has_table_privilege('authenticated','private.group_media_uploads_v5','SELECT')
@@ -2947,6 +2973,40 @@ END $voice_send$;
 RESET ROLE;
 SET CONSTRAINTS ALL IMMEDIATE;
 SET CONSTRAINTS ALL DEFERRED;
+-- An interrupted Edge operation cannot keep a claimed but unstaged slot forever.
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+DO $processing_claim$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');
+ a uuid:='00000000-0000-4000-8000-00000000bb01';sess uuid:='00000000-0000-4000-8000-00000000bb11';k uuid;t jsonb;kind text;
+BEGIN
+ FOREACH kind IN ARRAY ARRAY['PHOTO','VOICE'] LOOP
+  k:=gen_random_uuid();
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'CLAIM',jsonb_build_object('kind',kind,'sha256',repeat('a',64),'byteSize',100,'contentType',CASE kind WHEN 'PHOTO' THEN 'image/png' ELSE 'audio/mp4' END));
+  IF t#>>'{receipt,state}'<>'PROCESSING' OR t->'acquired' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'GROUP_PROCESSING_CLAIM_NOT_ADMITTED';END IF;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'READ');
+  IF t#>>'{receipt,state}'<>'PROCESSING' THEN RAISE EXCEPTION 'GROUP_LIVE_PROCESSING_NOT_READABLE';END IF;
+  INSERT INTO group_media_probe VALUES('processing_'||lower(kind),t);
+ END LOOP;
+END $processing_claim$;
+RESET ROLE;
+UPDATE private.group_media_uploads_v5 SET admitted_at=clock_timestamp()-interval '61 seconds'
+ WHERE id IN(SELECT(doc#>>'{receipt,assetId}')::uuid FROM group_media_probe WHERE name IN('processing_photo','processing_voice'));
+SET LOCAL ROLE service_role;
+DO $processing_expired$ DECLARE g uuid:=(SELECT(doc#>>'{}')::uuid FROM group_media_probe WHERE name='group');
+ a uuid:='00000000-0000-4000-8000-00000000bb01';sess uuid:='00000000-0000-4000-8000-00000000bb11';p jsonb;t jsonb;kind text;k uuid;fresh jsonb;
+BEGIN
+ FOREACH kind IN ARRAY ARRAY['PHOTO','VOICE'] LOOP
+  p:=(SELECT doc FROM group_media_probe WHERE name='processing_'||lower(kind));k:=(p#>>'{receipt,clientRequestId}')::uuid;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'STAGE',jsonb_build_object('attemptId',p->'attemptId','sha256',repeat('b',64),'byteSize',80)
+   ||CASE kind WHEN 'PHOTO' THEN '{"width":20,"height":20}'::jsonb ELSE '{"durationMs":2500}'::jsonb END);
+  IF t#>>'{receipt,state}'<>'FAILED' OR t->'path'<>'null'::jsonb THEN RAISE EXCEPTION 'GROUP_LATE_STAGE_NOT_FENCED';END IF;
+  t:=public.rpc_group_media_upload_service_v5(a,sess,g,k,'READ');
+  IF t#>>'{receipt,state}'<>'FAILED' THEN RAISE EXCEPTION 'GROUP_EXPIRED_PROCESSING_NOT_TERMINAL';END IF;
+  fresh:=public.rpc_group_media_upload_service_v5(a,sess,g,gen_random_uuid(),'CLAIM',jsonb_build_object('kind',kind,'sha256',repeat('a',64),'byteSize',100,'contentType',CASE kind WHEN 'PHOTO' THEN 'image/png' ELSE 'audio/mp4' END));
+  IF fresh->'acquired' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'GROUP_PROCESSING_SLOT_NOT_RELEASED';END IF;
+ END LOOP;
+END $processing_expired$;
+RESET ROLE;
 -- Lost-response negative control: a finite SQL admission lease fences a late
 -- Storage transaction before an absent object becomes a terminal failure.
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);

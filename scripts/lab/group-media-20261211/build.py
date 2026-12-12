@@ -156,9 +156,14 @@ def body(sql):
 (root/'native-replay-probe.sql').write_text("BEGIN;\n"+body((root/'forward.sql').read_text())+'\n'+body(rollback)+'\n'+pin_guard+
  "DO $restored$ BEGIN IF to_regclass('private.group_media_uploads_v5') IS NOT NULL OR EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='private.group_messages_v5'::regclass AND attname='media_asset_id' AND NOT attisdropped) THEN RAISE EXCEPTION 'GROUP_MEDIA_ROLLBACK_NOT_RESTORED';END IF;END $restored$;\n"+
  body((root/'forward.sql').read_text())+'\n'+check+'\n'+(root/'behavioral-probe.sql').read_text()+'\nROLLBACK;\n')
+# pg_proc.prosrc hashes the function body's exact line endings. Normalize the
+# generated artifacts before hashing so Windows and CI produce the same pins.
+for name in ('derived.sql','domain.sql','forward.sql','rollback.sql','native-rollback-probe.sql','native-replay-probe.sql','preflight.sql','readback.sql','preflight-pins.json','privacy-source-signatures.json'):
+ path=root/name
+ path.write_text(path.read_text(encoding='utf-8'),encoding='utf-8',newline='\n')
 manifest={'package':'MB07_O27_GROUP_MEDIA','projectRef':'fvyqqudqvizjrxaflhex','status':'SOURCE_AND_LOCAL_PROBE_ONLY_UNTIL_NATIVE_EXECUTION','baseCommit':'0838907d6481eaa84b2d37cdc908dfe4194d2531',
  'modifiedFunctions':len(selected),'newFunctions':len(new_signatures),'newTables':['private.group_media_uploads_v5'],'expectedFunctions':expected,
  'files':{p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.iterdir()) if p.suffix in('.sql','.py','.json') and p.name not in('manifest.json','native-execution.json','local-verification.json')},
  'boundaries':['SQL roles and Storage metadata do not prove actual Storage bytes, JWT or Edge requests','No R10 policy or certificate is fabricated','Physical S23/HONOR audio remains unproven']}
-(root/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
+(root/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',encoding='utf-8',newline='\n')
 print('Generated preflight/readback/rollback-replay and exact source manifest:',len(expected),'functions.')

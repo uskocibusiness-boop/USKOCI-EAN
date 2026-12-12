@@ -86,6 +86,19 @@ begin
   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',
    state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
  end if;
+ -- Edge has a 50-second absolute budget. A CLAIM with no STAGE/path after
+ -- 60 seconds cannot still produce an admitted Storage object. The row lock
+ -- fences a late STAGE and frees the active-upload slot on READ or retry.
+ if present and a.state='PROCESSING' and a.admitted_at<=clock_timestamp()-interval '60 seconds'
+  and p_operation in('READ','CLAIM','CANCEL','STAGE') then
+  update private.group_media_uploads_v5 set state='FAILED' where id=a.id returning * into a;
+  -- Return a terminal receipt instead of raising: an exception would roll
+  -- back the FAILED transition and leave the original command stuck.
+  if p_operation='STAGE' then
+   return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+    'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',false);
+  end if;
+ end if;
 
  if p_operation='READ' and not present then
   return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,

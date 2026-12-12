@@ -10,6 +10,8 @@ Fotografija i glas koriste postojeće grupne poruke, sekvencu, prava `group_mess
 
 DISPATCH admission traje najviše 60 sekundi (Edge budžet je 50). Storage INSERT zaključava isti upload red i odbija isteklu dozvolu. Posle isteka, READ sme proglasiti REJECTED samo kada u zasebnom čitanju posle zaključavanja ne postoji konkretan Storage objekat. Već postojeći objekat zahteva pozitivnu proveru hash-a kroz Edge. Ovo rešava trajno zaglavljen DISPATCHING bez pretpostavke da mrežni prekid znači rollback. Zatvaranje naloga blokira aktivnu dozvolu; istekla dozvola ne dozvoljava zakašneli upis.
 
+PROCESSING admission takođe ističe posle 60 sekundi. READ, CLAIM i CANCEL tada vraćaju trajni FAILED red; zakašnjeli STAGE vraća isti terminalni receipt bez Storage putanje. Zaključavanje reda sprečava da zakasnela obrada naknadno dobije putanju i oslobađa mesto za novi pokušaj.
+
 Storage namespace je privatan; client rolama zabranjen direktan pristup. Svako binarno čitanje potvrđuje isti nalog/sesiju, konkretan asset i message ID pre i posle Storage čekanja. Izabrani dokaz podrške ima zasebno case ovlašćenje. Export ima `ownGroupMedia`, a erasure uklanja vezu iz poruke pre upload reda i fizički Storage pre metadata brisanja. Postojeće R10 kapije ostaju aktivne; ovaj paket ne pravi privacy certifikat niti aktivira pravnu politiku.
 
 ## Reprodukcija i primena
@@ -25,6 +27,8 @@ Edge `uskoci-media` mora biti postavljen sa `_shared/groupMediaTransport.mjs` i 
 ## Izvršene lokalne provere
 
 `local-tests.tap` beleži 19/19 testova nakon popravki: stvarne PGlite funkcije, regprocedure identiteti i activation headcount fixture (5), transport (6), controller (8). Povezani postojeći group/media/photo/binary testovi: 134/134 PASS; postojeći voice lifecycle/recovery i četiri arhivirana M4A fixture-a: 64/64 PASS uključujući tadašnjih 6 group controller testova. Posle dodatne Android metadata popravke `voice-tests.tap` beleži 30/30 prolaza parsera i stvarnog Edge handlera sa lokalnim Auth/RPC/Storage seam-ovima. TypeScript i ciljani lint prolaze bez grešaka i upozorenja. Ovo nisu hosted SQL, JWT, Storage-byte ili phone dokazi; native izvršavanje se beleži zasebno u `native-execution.json` ako ga root zaista izvrši.
+
+12.12.2026: dopunska PROCESSING proba prošla je na potvrđenom LAB projektu `fvyqqudqvizjrxaflhex` unutar jednog `BEGIN`/`ROLLBACK`. Privremeno zamenjeni upload RPC imao je `prosrc` MD5 `a6f9d59888bc29c7bee7543b16268227`; kompletan native behavioral fixture proverio je oba tipa priloga i zakašnjeli STAGE posle isteka. Posle ROLLBACK-a instalirani MD5 ostao je `498782a64a82e1d7e1db28a289a7c342`, a broj Auth korisnika, Storage objekata, upload redova i grupnih poruka ostao je nula. Nije bilo trajne instalacije, stvarnog binarnog prenosa niti device kvalifikacije.
 
 ## Granica poznatog privatnog audio problema
 

@@ -8,7 +8,7 @@
     "scripts/lab/auth-integral-20261211/core.sql": "92de52b6ee28981a6fa5cf4d85230c93661d8754b01907d33cf7876092d25ffb",
     "scripts/lab/matching-integral-20261211/reference.sql": "5b1054655347cdda643b8b4a38080057edd24dee6356263654bafe169b2a7d50",
     "scripts/lab/matching-integral-20261211/definitions.sql": "0d3aca8def22bcaa8620f9d30afd1fac9fdc0b0d4166ba5e372a9f7f160e4d0c",
-    "scripts/lab/group-media-20261211/forward.sql": "e5f66d9dab089af3ceefe27805edeaa8cda1a1b03d0e7eec2b6f7bdd359b0542"
+    "scripts/lab/group-media-20261211/forward.sql": "4cf657982a10e587a3868cef8186e172527f945a58032296cb7442e3eb95203b"
   },
   "changedFunctions": [
     {
@@ -186,7 +186,7 @@
     },
     {
       "signature": "public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
-      "sourceMd5": "498782a64a82e1d7e1db28a289a7c342",
+      "sourceMd5": "a6f9d59888bc29c7bee7543b16268227",
       "source": "scripts/lab/group-media-20261211/forward.sql"
     },
     {
@@ -288,60 +288,60 @@
       "sha256": "ba2ec17020a79f1a9bce1f4e69fc4dd28356177bf851da06ed18cd2fa4996456"
     },
     "definitions.sql": {
-      "bytes": 34250,
-      "sha256": "58d6d2909a3991c96c424b07559583d87a7d1afb02714c45eeae442b89c6f239"
+      "bytes": 34514,
+      "sha256": "78354b2b0dfe6fbafa87c06a9803ae93a6121c89915778c7fdec34794b38fd58"
     },
     "export-validator.sql": {
-      "bytes": 6158,
-      "sha256": "f3bb37f3c2b6862a393b1a2b03fedfeefa37f22a4aaec95463a7aea5b4425591"
+      "bytes": 6216,
+      "sha256": "2d5ddee06f5f850eee34c9283284b13f2de116a673bf4e7ab698f532466fdec9"
     },
     "forward.sql": {
-      "bytes": 45860,
-      "sha256": "3cc7b06efd1e0eb0a118f39501eae13add4303188673b85c86a6604e51b127f3"
+      "bytes": 46182,
+      "sha256": "9182798c2a7f91f9923e19a44faa3e7373a8ec24c0a09056c0585287a9033b8a"
     },
     "lab-preimage.json": {
       "bytes": 42525,
       "sha256": "b1d48bd7972188243a16189d8296bd15b5edc66158389598d4370a2f21a34179"
     },
     "legal-approval-continuity.json": {
-      "bytes": 1789,
-      "sha256": "3f87e8d7c05dcba1aa5b0fd9be6a5d21f695ca49ebe63c87360700a64493486a"
+      "bytes": 4196,
+      "sha256": "9620665810471a154c331a7b297f8a96007aa41d01d4310472b6b9b01f57b553"
     },
     "lifecycle-preimage.json": {
       "bytes": 299550,
       "sha256": "2b8b965ab76d1ddbc9f4655d1dfd3519657e5ab92a4e00f14c7cf8cfdf40ded9"
     },
     "native-rollback-probe.sql": {
-      "bytes": 142787,
-      "sha256": "1ac9f26b4c74b9228c3d435754fa21a60fe04f39f348e53c917d75273d0a9447"
+      "bytes": 146723,
+      "sha256": "570fcd2424f9ca59920d5c738eb900f96b7fa80db234fbdac653c80562241f6a"
     },
     "policy-probe.sql": {
       "bytes": 6935,
       "sha256": "fcdf82251ec80ecd9d917ec93bad1457d46a15d19b8633d50fb8110ee5dfe6a6"
     },
     "preflight.sql": {
-      "bytes": 9395,
-      "sha256": "54ee9861b52d052101e4668cd82ec9439ac1517a38ce2fbdccfda816d35084a5"
+      "bytes": 9430,
+      "sha256": "6806a73d472296e1171f67340b7d081fd5e67358efeab15d5fa2313c415b0604"
     },
     "readback.sql": {
-      "bytes": 10411,
-      "sha256": "5f767f0d7e4002f05a48092b54cfc8c785100bba1a37e9979b29194d2fe72e86"
+      "bytes": 10455,
+      "sha256": "ea871ca278781d5b558b3d368f8cbcddc21b5148df511522b277c4d91d9d3587"
     },
     "readiness-observation.json": {
       "bytes": 692,
       "sha256": "bd5e962fbaf2209ea2e370fdb08ce26f649bafd27106ba93fdc1d9129e0e5d93"
     },
     "readiness-predicates.sql": {
-      "bytes": 10194,
-      "sha256": "4387d3379197cb78d267e4c1223f6969ce243e13f8e3dad9efc56b770a97d5c2"
+      "bytes": 10212,
+      "sha256": "a8396ee5a11c8deb045a2a57487731ae8f41ec95e1bc44ce118a417a6ca7b5b4"
     },
     "rollback.sql": {
-      "bytes": 34333,
-      "sha256": "793407d45263d94a80199b0bc5cccbef6766d0b2914e04c18c4d781968e816b8"
+      "bytes": 34570,
+      "sha256": "6263a5baad12b14804baf5750f309215452aec4770100f32da3ef25eb5700e3f"
     },
     "validator-fixture.sql": {
-      "bytes": 25044,
-      "sha256": "c60d373e543e5ae882cbf016b935362eda3b44fc8dcf209dbfd3e7e37c856c21"
+      "bytes": 25185,
+      "sha256": "c43cc4f9637ddc037b7d515cf3cd4f6c4ff5f773b30b5fdb98f6578ab5e6dc67"
     }
   },
   "boundaries": [

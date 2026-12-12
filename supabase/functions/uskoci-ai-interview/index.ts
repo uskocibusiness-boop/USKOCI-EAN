@@ -1694,8 +1694,11 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     const clarifyingScope = turn.safety === 'CLARIFY' && dialogue.questionKey === 'need.description';
     if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingScope) {
       // Completeness controls the review card, not Gemini's ordinary prose.
-      // Only a structurally redundant or inapplicable question is corrected.
-      if (!personAsks && (askingAlreadyKnown || dialogue.questionKey === 'need.exact_address'))
+      // A stale ASK key does not turn a safe acknowledgement into a question.
+      // The structured reply-safety signal owns unconfirmed Save/Publish claims;
+      // REVIEW remains server-owned either way.
+      if (!personAsks && (askingAlreadyKnown || dialogue.questionKey === 'need.exact_address')
+        && (/[?？]/u.test(turn.assistantMessage) || !replySafe))
         assistantMessage = needNextStepMessage(place, false);
       dialogue = { ...dialogue, next: 'REVIEW', questionKey: '' };
     } else if (askingAlreadyKnown && !placeDetailWanted) {

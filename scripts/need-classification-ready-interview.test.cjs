@@ -175,6 +175,34 @@ test('an unchanged classified task keeps ordinary Gemini dialogue without anothe
   assert.equal(result.provider.length, 1);
 });
 
+test('a stale remote ASK key keeps a safe Gemini acknowledgement in the actual Edge write', async () => {
+  const text = 'Dostava rada mi odgovara.';
+  const reply = 'Hvala Vam. Herbarijum sa dostavom je spreman za pregled.';
+  const result = await needHarness(text, provider(text, { assistantMessage: reply,
+    claimsUnperformedAction: false, dialogue: { ...dialogue('ASK'), questionKey: 'need.people_needed' } }), {
+    activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(30), categoryLabel: 'Herbarijumi' }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.provider.length, 1);
+});
+
+test('a stale remote ASK key still removes an unconfirmed Save claim', async () => {
+  const text = 'Dostava rada mi odgovara.';
+  const result = await needHarness(text, provider(text, { assistantMessage: 'Zadatak je sačuvan i objavljen.',
+    claimsUnperformedAction: true, dialogue: { ...dialogue('ASK'), questionKey: 'need.people_needed' } }), {
+    activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(30), categoryLabel: 'Herbarijumi' }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.doesNotMatch(result.writes[0].args.p_assistant_message, /sačuvan|objavljen/iu);
+  assert.match(result.writes[0].args.p_assistant_message, /bez Vaše potvrde/);
+});
+
 test('known service without a decision preserves model prose and cannot invent catalog authority', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();

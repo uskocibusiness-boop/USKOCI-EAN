@@ -19,7 +19,7 @@
     },
     {
       "signature": "public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)",
-      "sourceMd5": "498782a64a82e1d7e1db28a289a7c342"
+      "sourceMd5": "a6f9d59888bc29c7bee7543b16268227"
     },
     {
       "signature": "public.rpc_group_media_read_service_v5(uuid,uuid,uuid,uuid,uuid)",
@@ -108,28 +108,28 @@
   ],
   "files": {
     "behavioral-probe.sql": {
-      "bytes": 17791,
-      "sha256": "c41efc134b82000a460bfb2cb3e916ff4fb46ab6ecea94f5332ec7e126eba8a7"
+      "bytes": 20589,
+      "sha256": "3c952253141c100690e1a72a4206c74497a4c0bedb7f25fd7b7f88adaf45717c"
     },
     "build.py": {
-      "bytes": 22123,
-      "sha256": "9d00277bd5c89b83f9f41aec30756b9198a5414219f4b4efb71b16d0996353ac"
+      "bytes": 22617,
+      "sha256": "3e0636969e7e5e02239b3eba8a118c2df06173bb589655202c151247146fae13"
     },
     "core.sql": {
-      "bytes": 17031,
-      "sha256": "4d2cc3f37fbbd73f4383fba929c3d45128d33419530de9b8577e615187ba9898"
+      "bytes": 17966,
+      "sha256": "3b0cc9f3fb8d215c7d7685d8c455aa0aa1da55f0c56884f97492eb28f1ba678a"
     },
     "derived.sql": {
       "bytes": 99346,
       "sha256": "7282c2d1d19da6c99f217ad96682f570741fdf1810d355584d6da494958845df"
     },
     "domain.sql": {
-      "bytes": 27342,
-      "sha256": "98d2c56f86fdea718301be63236e3c3c0494e5214f1cbdb8ba37f037c8f0dd2c"
+      "bytes": 28277,
+      "sha256": "412e3927e25eb54b81b6e91ab7b32786cc01efdc29953985a8db28a1995e2781"
     },
     "forward.sql": {
-      "bytes": 127026,
-      "sha256": "e5f66d9dab089af3ceefe27805edeaa8cda1a1b03d0e7eec2b6f7bdd359b0542"
+      "bytes": 127961,
+      "sha256": "4cf657982a10e587a3868cef8186e172527f945a58032296cb7442e3eb95203b"
     },
     "guards.sql": {
       "bytes": 6146,
@@ -140,12 +140,12 @@
       "sha256": "614040917c99d3962616fea1f363b8fdcca3e614d4b83e70591b79044e8488e5"
     },
     "native-replay-probe.sql": {
-      "bytes": 374659,
-      "sha256": "1aa70cb4a018e1582138e0ec26c39633b81bfca7f16a59283f2cd2e47e3a33f5"
+      "bytes": 379327,
+      "sha256": "5961c61f083c0c66b0ff5ade9ef6ae0e2c5a7e81e56b03dc40f02d1d2dc12f29"
     },
     "native-rollback-probe.sql": {
-      "bytes": 144820,
-      "sha256": "4b53423bcfc1b85f74973cf7b492f71a2b747f6523a4f79de319f4bc01e7e828"
+      "bytes": 148553,
+      "sha256": "33c1d908e76f6f321808221ed2e409be51666aa23d45e43f2440cf0e537b783c"
     },
     "preflight-pins.json": {
       "bytes": 3100,
@@ -161,7 +161,7 @@
     },
     "readback.sql": {
       "bytes": 8205,
-      "sha256": "15a03bd2e6b2966af4669b613bac73c8d8d33bea89a40ffb70a98392e75b4c18"
+      "sha256": "c53d58e6caa2aade11de7186c5694fe5160662a81ee16a61dc839368c2d37af9"
     },
     "rollback.sql": {
       "bytes": 95273,

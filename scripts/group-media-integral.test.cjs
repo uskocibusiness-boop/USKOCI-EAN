@@ -115,3 +115,20 @@ test('an expired unknown dispatch resolves only after its SQL fence excludes a l
   t=await f.call(W1,storedKey,'SETTLE',{sha256:'b'.repeat(64),outcome:'STORED'});assert.equal(t.receipt.state,'READY');
  }finally{await db.close();}
 });
+
+test('an interrupted group CLAIM expires before a late STAGE and releases its active slot',async()=>{
+ const f=await fixture(),{db}=f;try{
+  for(const kind of ['PHOTO','VOICE']){
+   const key=id(kind==='PHOTO'?61:62),input={kind,sha256:'a'.repeat(64),byteSize:100,contentType:kind==='PHOTO'?'image/png':'audio/mp4'};
+   let t=await f.call(W1,key,'CLAIM',input);assert.equal(t.receipt.state,'PROCESSING');assert.equal(t.acquired,true);
+   assert.equal((await f.call(W1,key,'READ')).receipt.state,'PROCESSING','a live upload remains recoverable');
+   await db.query("update private.group_media_uploads_v5 set admitted_at=clock_timestamp()-interval '61 seconds' where client_request_id=$1",[key]);
+   t=await f.call(W1,key,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,...(kind==='PHOTO'?{width:20,height:20}:{durationMs:2500})});
+   assert.equal(t.receipt.state,'FAILED','late Edge processing receives a terminal receipt');assert.equal(t.path,null);
+   assert.equal((await f.call(W1,key,'READ')).receipt.state,'FAILED');
+   t=await f.call(W1,key,'CLAIM',input);assert.equal(t.acquired,false);assert.equal(t.receipt.state,'FAILED','same key never restarts an expired upload');
+   await assert.rejects(f.call(W1,key,'STAGE',{attemptId:t.attemptId,sha256:'b'.repeat(64),byteSize:80,...(kind==='PHOTO'?{width:20,height:20}:{durationMs:2500})}),/MEDIA_COMMAND_CONFLICT/);
+   const fresh=await f.call(W1,id(kind==='PHOTO'?63:64),'CLAIM',input);assert.equal(fresh.acquired,true,'new command can use the freed slot');
+  }
+ }finally{await db.close();}
+});
