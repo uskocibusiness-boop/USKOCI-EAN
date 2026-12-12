@@ -17,8 +17,7 @@ import { useSyncRef } from '../../../hooks/useSyncRef';
 
 /**
  * The P6 server-read Zadaci route: the real presentation components over the P6 coordinator. Which reader a build mounts is decided
- * only by `selectDiscoveryReader` (compile-time production flag, or the fail-closed native proof gate); this component never reads
- * a route parameter itself, and an authentic publication handoff never reaches it.
+ * only by `selectDiscoveryReader` from the build profile; this component never reads a route parameter itself.
  */
 export function DiscoveryV1Route() {
   const source = useIzvor(), { user, accountRevision } = useSesija(), accountId = user?.id;

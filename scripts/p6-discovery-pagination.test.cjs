@@ -235,7 +235,7 @@ test('P6 search PLACES rejects a repeated cursor without claiming successful loa
 test('P6 actual route no longer reads a publication handoff; preview and production keep their declared gate', () => {
   const { ROOT } = require('./ux-component-harness.cjs');
   const route = fs.readFileSync(path.join(ROOT, 'src/app/(app)/zadaci.tsx'), 'utf8');
-  assert.match(route, /selectDiscoveryReader\(\{ proofParam \}\)/);
+  assert.match(route, /selectDiscoveryReader\(\)/);
   assert.equal(route.includes('usePublicationLanding'), false);
   const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER, '1');

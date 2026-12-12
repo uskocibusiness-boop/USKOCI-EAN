@@ -9,7 +9,7 @@ const {initialMarketplaceView}=h.load('src/data/marketplaceView.ts');
 const {discoveryV1ViewPlan:plan,discoveryV1Opportunity:opportunity}=h.load('src/data/discoveryV1MarketplaceAdapter.ts');
 const {createDiscoveryV1Owner:owner}=h.load('src/data/discoveryV1Owner.ts');
 const eas=JSON.parse(fs.readFileSync(path.join(ROOT,'eas.json')));
-const entry=(patch={})=>({proofParam:undefined,proofFlag:'0',androidPackage:'rs.uskoci.preview.qa',productionFlag:eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER,...patch});
+const readerFlag=eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER;
 const instant='2026-11-07T12:00:00Z',id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const filter=(extra={})=>({text:'',price:'all',where:'any',places:1,when:'any',dates:null,place:null,...extra});
 const anchor=(key)=>({version:'DISCOVERY_V1',filterKey:key,timeAt:instant,publishedThrough:instant,expiresAt:'2026-11-07T12:30:00Z'});
@@ -20,9 +20,8 @@ function response(req){const key=req.filter.forMe?'1'.repeat(32):'2'.repeat(32),
  throw Error('Unexpected transport operation '+req.mode);
 }
 function wire(){const calls=[];const o=owner(async req=>{calls.push(req);return response(req)});return {o,calls};}
-test('UX02 QA preview selects the real P6 reader; production remains gated off',()=>{assert.equal(select(entry()),'P6');assert.equal(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER,'0');assert.equal(select(entry({productionFlag:eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER,androidPackage:'rs.uskoci'})),'LEGACY');});
-test('UX02 a route parameter cannot activate a disabled QA reader or ordinary production reader',()=>{for(const pkg of ['rs.uskoci.preview.qa','rs.uskoci.preview','rs.uskoci'])assert.equal(select(entry({productionFlag:'0',proofParam:'1',proofFlag:'1',androidPackage:pkg})),'LEGACY');});
-test('UX02 malformed flag values fail closed and missing proof never grants access',()=>{for(const flag of [true,1,'true','01','yes',''])assert.equal(select(entry({productionFlag:flag})),'LEGACY');});
+test('UX02 preview selects the real P6 reader; production profile remains gated off',()=>{assert.equal(select(readerFlag),'P6');assert.equal(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER,'0');assert.equal(select(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER),'LEGACY');});
+test('UX02 only the build flag selects P6',()=>{for(const flag of [true,1,'true','01','yes','',undefined])assert.equal(select(flag),'LEGACY');});
 test('UX02 ForMe changes the single list/map filter, not location or price units',()=>{const v={...initialMarketplaceView(),forMe:true,where:'onsite',price:'MY_PRICE',minBudgetRsd:1200,places:2};const p=plan(v);assert.equal(p.filter.forMe,true);assert.equal(p.filter.minBudgetRsd,1200);assert.equal(p.filter.places,2);assert.equal(p.filter.price,'MY_PRICE');assert.equal(p.filter.where,'onsite');});
 test('UX02 disabling ForMe omits its optional wire key instead of fabricating membership',()=>assert.equal(Object.hasOwn(plan({...initialMarketplaceView(),forMe:false}).filter,'forMe'),false));
 test('UX02 remote search removes physical scope and map area without inventing a pin',()=>{const p=plan({...initialMarketplaceView(),forMe:true,where:'remote',area:[18,44,21,46],pinPlace:'45.25:19.84',place:'Novi Sad'});assert.deepEqual(p.pageScope,{kind:'ALL'});assert.equal(p.filter.place,null);assert.equal(p.mapBounds,null);assert.equal(p.placesFacetArea,null);});
