@@ -4,12 +4,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {ROOT,React,RTR,createHarness,deferred,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
 const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('No live API in offline UX test')}},'src/store/sesija.ts':{sesijaSada:()=>({user:null,accountRevision:0})},'expo-constants':{default:{expoConfig:{android:{package:'rs.uskoci.preview.qa'}}}}});
-const {selectDiscoveryReader:select}=h.load('src/data/discoveryV1ReaderGate.ts');
 const {initialMarketplaceView}=h.load('src/data/marketplaceView.ts');
 const {discoveryV1ViewPlan:plan,discoveryV1Opportunity:opportunity}=h.load('src/data/discoveryV1MarketplaceAdapter.ts');
 const {createDiscoveryV1Owner:owner}=h.load('src/data/discoveryV1Owner.ts');
 const eas=JSON.parse(fs.readFileSync(path.join(ROOT,'eas.json')));
-const readerFlag=eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER;
 const instant='2026-11-07T12:00:00Z',id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const filter=(extra={})=>({text:'',price:'all',where:'any',places:1,when:'any',dates:null,place:null,...extra});
 const anchor=(key)=>({version:'DISCOVERY_V1',filterKey:key,timeAt:instant,publishedThrough:instant,expiresAt:'2026-11-07T12:30:00Z'});
@@ -20,8 +18,12 @@ function response(req){const key=req.filter.forMe?'1'.repeat(32):'2'.repeat(32),
  throw Error('Unexpected transport operation '+req.mode);
 }
 function wire(){const calls=[];const o=owner(async req=>{calls.push(req);return response(req)});return {o,calls};}
-test('UX02 preview selects the real P6 reader; production profile remains gated off',()=>{assert.equal(select(readerFlag),'P6');assert.equal(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER,'0');assert.equal(select(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER),'LEGACY');});
-test('UX02 only the build flag selects P6',()=>{for(const flag of [true,1,'true','01','yes','',undefined])assert.equal(select(flag),'LEGACY');});
+test('UX02 preview and production carry one P6 Zadaci reader without a build gate',()=>{
+ const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/zadaci.tsx'),'utf8');
+ assert.match(route,/<DiscoveryV1Route/);
+ assert.doesNotMatch(route,/selectDiscoveryReader|<Discovery\b/);
+ assert.doesNotMatch(JSON.stringify(eas),/EXPO_PUBLIC_P6_DISCOVERY_READER/);
+});
 test('UX02 ForMe changes the single list/map filter, not location or price units',()=>{const v={...initialMarketplaceView(),forMe:true,where:'onsite',price:'MY_PRICE',minBudgetRsd:1200,places:2};const p=plan(v);assert.equal(p.filter.forMe,true);assert.equal(p.filter.minBudgetRsd,1200);assert.equal(p.filter.places,2);assert.equal(p.filter.price,'MY_PRICE');assert.equal(p.filter.where,'onsite');});
 test('UX02 disabling ForMe omits its optional wire key instead of fabricating membership',()=>assert.equal(Object.hasOwn(plan({...initialMarketplaceView(),forMe:false}).filter,'forMe'),false));
 test('UX02 remote search removes physical scope and map area without inventing a pin',()=>{const p=plan({...initialMarketplaceView(),forMe:true,where:'remote',area:[18,44,21,46],pinPlace:'45.25:19.84',place:'Novi Sad'});assert.deepEqual(p.pageScope,{kind:'ALL'});assert.equal(p.filter.place,null);assert.equal(p.mapBounds,null);assert.equal(p.placesFacetArea,null);});

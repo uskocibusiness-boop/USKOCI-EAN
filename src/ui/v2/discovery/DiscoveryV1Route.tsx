@@ -16,8 +16,7 @@ import { useDiscoveryNativeTrace } from './discoveryNativeTrace';
 import { useSyncRef } from '../../../hooks/useSyncRef';
 
 /**
- * The P6 server-read Zadaci route: the real presentation components over the P6 coordinator. Which reader a build mounts is decided
- * only by `selectDiscoveryReader` from the build profile; this component never reads a route parameter itself.
+ * The Zadaci route: the real presentation components over the one P6 PAGE/MAP/PLACES coordinator.
  */
 export function DiscoveryV1Route() {
   const source = useIzvor(), { user, accountRevision } = useSesija(), accountId = user?.id;

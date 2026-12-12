@@ -81,8 +81,7 @@ function bounds(value: readonly number[]): PublicBounds {
 }
 
 /**
- * P6 screen state. It owns how list/map/filter/pin/places share one server anchor. The Zadaci route mounts it (through
- * DiscoveryV1Route) only in a build compiled with the P6 reader, against a backend that carries the P6 rollout.
+ * P6 screen state. It owns how list/map/filter/pin/places share one server anchor in Zadaci.
  */
 export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransport, isCurrent: () => boolean = () => true) {
   const owner=createDiscoveryV1Owner(transport,isCurrent);

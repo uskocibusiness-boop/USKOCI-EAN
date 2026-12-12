@@ -357,6 +357,17 @@ async function demoOwnedTasks() {
   return [await potrebaProjekcija()];
 }
 
+async function demoOpenTasks(): Promise<PrilikaProjekcija[]> {
+  await kasnjenje();
+  return [{
+    id: 'ormar', naslov: 'Prenos ormara sa Limana na Detelinaru', statusTekst: 'Tražim ponude',
+    podrucjeTekst: 'Liman → Detelinara', vremeTekst: 'Sutra · posle 15h',
+    pokrivenost: pokrivenost(UKUPNO_MESTA, popunjeno()), uslovi: ['Kombi', '4. sprat', 'Nema lifta'],
+    narucilacProfilId: NARUCILAC_PROFIL_ID, narucilacIme: 'Miloš', narucilacOcena: '4,9',
+    narucilacBrojOcena: 18, priblizno: { lat: 45.2396, lng: 19.8227 },
+  } satisfies PrilikaProjekcija];
+}
+
 export const lazniIzvor: Izvor = {
   async paznjaZaPocetnu() {
     // Explicit test source only; production never derives attention from these local lists.
@@ -399,31 +410,10 @@ export const lazniIzvor: Izvor = {
     return id === 'ormar' ? potrebaProjekcija() : null;
   },
 
-  async otvorenePrilike() {
-    await kasnjenje();
-    return [
-      {
-        id: 'ormar',
-        naslov: 'Prenos ormara sa Limana na Detelinaru',
-        statusTekst: 'Tražim ponude',
-        podrucjeTekst: 'Liman → Detelinara',
-        vremeTekst: 'Sutra · posle 15h',
-        pokrivenost: pokrivenost(UKUPNO_MESTA, popunjeno()),
-        uslovi: ['Kombi', '4. sprat', 'Nema lifta'],
-        narucilacProfilId: NARUCILAC_PROFIL_ID,
-        narucilacIme: 'Miloš',
-        narucilacOcena: '4,9',
-        // The same 18 reviews the fake public profile of this requester says it stands on.
-        narucilacBrojOcena: 18,
-        priblizno: { lat: 45.2396, lng: 19.8227 },
-      } satisfies PrilikaProjekcija,
-    ];
-  },
-
   async prilikeZaPocetnu(options) {
     if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
     // The only current fake fixture belongs to this requester; it is not an opportunity for them.
-    const [rows, own] = await Promise.all([this.otvorenePrilike(options), demoOwnedTasks()]);
+    const [rows, own] = await Promise.all([demoOpenTasks(), demoOwnedTasks()]);
     if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
     const ownIds = new Set(own.map(row => row.id));
     return rows.filter(row => !ownIds.has(row.id) && row.primaNovePrijave !== false).slice(0, 3);
@@ -440,14 +430,14 @@ export const lazniIzvor: Izvor = {
     };
     assertCurrent();
     if (typeof id !== 'string' || !id) throw new Error('EXACT_OPPORTUNITY_ID_INVALID');
-    const rows = await this.otvorenePrilike(options);
+    const rows = await demoOpenTasks();
     assertCurrent();
     const item = rows.find(row => row.id === id) ?? null;
     return { item: item ? { ...item, revision: stanje.potrebaRevizija } : null, asOf: new Date(stanje.sadaMs).toISOString() };
   },
 
   async prilika(id) {
-    const sve = await this.otvorenePrilike();
+    const sve = await demoOpenTasks();
     return sve.find((p) => p.id === id) ?? null;
   },
 

@@ -232,14 +232,14 @@ test('P6 search PLACES rejects a repeated cursor without claiming successful loa
   repeat = false; await search.nextPlaces(); assert.equal(search.snapshot().places.length, 20); search.retire();
 });
 
-test('P6 actual route no longer reads a publication handoff; preview and production keep their declared gate', () => {
+test('P6 is the only Zadaci reader in every build profile', () => {
   const { ROOT } = require('./ux-component-harness.cjs');
   const route = fs.readFileSync(path.join(ROOT, 'src/app/(app)/zadaci.tsx'), 'utf8');
-  assert.match(route, /selectDiscoveryReader\(\)/);
+  assert.match(route, /<DiscoveryV1Route/);
+  assert.doesNotMatch(route, /selectDiscoveryReader|<Discovery\b/);
   assert.equal(route.includes('usePublicationLanding'), false);
   const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
-  assert.equal(eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER, '1');
-  assert.equal(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER, '0');
+  assert.doesNotMatch(JSON.stringify(eas), /EXPO_PUBLIC_P6_DISCOVERY_READER/);
 });
 
 
