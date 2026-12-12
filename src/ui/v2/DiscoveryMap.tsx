@@ -189,10 +189,20 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const previewCameraActive = useRef(false);
   const previewReturnViewport = useRef<PublicViewport | null>(null);
   const previewReturnBounds = useRef<PublicBounds | null>(null);
-  // Native settles for the old pin flight may arrive after the card has closed.
-  // Until the return flight reaches the saved viewport, they own no browse state.
+  // Native settles for the old pin flight may arrive after the card has closed or another
+  // destination was chosen. Until that destination is reached, they own no browse state.
   const previewRestore = useRef<PublicViewport | null>(null);
   const previewRestoreBounds = useRef<PublicBounds | null>(null);
+  const retirePreviewReturn = (destination: PublicBounds) => {
+    const hadPreview = previewCameraActive.current;
+    previewCameraActive.current = false;
+    previewReturnViewport.current = null;
+    previewReturnBounds.current = null;
+    previewRestore.current = null;
+    // A pin flight can still settle after the new destination was dispatched.
+    // Ignore it until the native camera reaches the deliberate destination.
+    previewRestoreBounds.current = hadPreview ? destination : null;
+  };
   // The settled native camera is only read when the sheet changes detent. Keep it out of
   // React state so repeated native settle events do not redraw the map and its pin layers.
   const viewport = useRef(props.viewport);
@@ -448,8 +458,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
    */
   const openServerCluster = (memberBounds: PublicBounds) => {
     if (!frame || !camera.current) return;
-    previewRestore.current = null;
-    previewRestoreBounds.current = null;
+    // A cluster tap replaces the pin preview with a deliberate browse destination.
+    // Its selection clears in the next render; that must not launch the old return flight.
+    retirePreviewReturn(memberBounds);
     browseBounds.current = memberBounds;
     initialFitPending.current = false; cancelArea();
     intent.current = Date.now();
@@ -499,6 +510,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     const returnViewport = previewReturnViewport.current ?? props.viewport;
     const returnBounds = returnViewport?.bounds ?? previewReturnBounds.current;
     if (!previewCameraActive.current || serverMap?.selectedKey || props.selectedId || props.selectedPlace
+      || (props.fitTo && fitted.current !== props.fitTo.key)
+      || (props.centerNearby && centeredNearby.current !== props.centerNearby.key)
       || !returnBounds || status !== 'ready' || props.cameraLayoutReady === false || !frame || !owns() || !camera.current) return;
     previewCameraActive.current = false;
     previewReturnViewport.current = null;
@@ -572,8 +585,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   useEffect(() => {
     const request = props.fitTo;
     if (status !== 'ready' || !request || fitted.current === request.key || !owns() || !frame || props.cameraLayoutReady === false) return;
-    previewRestore.current = null;
-    previewRestoreBounds.current = null;
+    retirePreviewReturn(request.bounds);
     initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     fitted.current = request.key;
     resetSheetCamera();
@@ -592,8 +604,6 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   useEffect(() => {
     const target = props.centerNearby;
     if (status !== 'ready' || !target || target.key === centeredNearby.current || !owns() || !camera.current || !frame || props.cameraLayoutReady === false) return;
-    previewRestore.current = null;
-    previewRestoreBounds.current = null;
     if (target.center.length !== 2 || !target.center.every(Number.isFinite) || Math.abs(target.center[0]) > 180 || Math.abs(target.center[1]) > 90) return;
     initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     centeredNearby.current = target.key;
@@ -601,6 +611,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     cancelArea(); intent.current = 0; openedCluster.current = null;
     skipSettledRefresh.current = false;
     const bounds = nearbyCameraBounds(target.center);
+    retirePreviewReturn(bounds);
     browseBounds.current = bounds;
     camera.current.fitBounds(bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.nearbyFitBottom ?? props.fitBottom ?? 56), duration: reduced ? 0 : sys.motion.camera });
     intent.current = Date.now();

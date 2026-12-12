@@ -167,6 +167,34 @@ SELECT jsonb_build_object('needId',${sql(needId)},'groupId',(SELECT id FROM priv
 COMMIT;` };
 }
 
+function wi23SQL(actors) {
+  demand(UUID.test(actors?.requester?.id) && UUID.test(actors?.photo?.id), 'LOCAL_WI23_ACTOR_IDS_INVALID');
+  const source = fs.readFileSync(path.join(ROOT, 'scripts/lab/scenarios/wi23_direct_service_rollback.sql'), 'utf8');
+  const categoryStart = source.indexOf('CREATE TEMP TABLE wi23_category AS');
+  const accountsStart = source.indexOf('INSERT INTO auth.users(', categoryStart);
+  const needStart = source.indexOf('INSERT INTO public.needs(', accountsStart);
+  const seedEnd = source.indexOf('SET LOCAL session_replication_role = origin;', needStart);
+  demand(categoryStart >= 0 && accountsStart > categoryStart && needStart > accountsStart && seedEnd > needStart,
+    'LOCAL_WI23_CANONICAL_FIXTURE_BOUNDARY_MISSING');
+  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
+SET LOCAL session_replication_role=replica;
+CREATE TEMP TABLE wi23_ids(k text PRIMARY KEY, v uuid NOT NULL);
+INSERT INTO wi23_ids VALUES ('requester',${sql(actors.requester.id)}),('worker',${sql(actors.photo.id)}),
+ ('requester_profile',(SELECT id FROM public.app_profiles WHERE account_id=${sql(actors.requester.id)} AND kind='REQUESTER')),
+ ('worker_profile',(SELECT id FROM public.app_profiles WHERE account_id=${sql(actors.photo.id)} AND kind='WORKER'));
+INSERT INTO wi23_ids SELECT k,gen_random_uuid() FROM unnest(ARRAY['need','application','need_review','need_key']) k;
+CREATE FUNCTION pg_temp.wi23_id(k text) RETURNS uuid LANGUAGE sql AS $$
+ SELECT v FROM wi23_ids WHERE wi23_ids.k=$1 $$;
+${source.slice(categoryStart, accountsStart)}
+${source.slice(needStart, seedEnd)}
+SET LOCAL session_replication_role=origin;
+SELECT jsonb_build_object('needId',pg_temp.wi23_id('need'),'applicationId',pg_temp.wi23_id('application'),
+ 'workerProfileId',pg_temp.wi23_id('worker_profile'),'categoryId',c.id,'serviceLabel',c.label,
+ 'workerActive',(SELECT profile_status='ACTIVE' FROM public.app_profiles WHERE id=pg_temp.wi23_id('worker_profile')),
+ 'scopeAdmitted',private.taxonomy_need_scope_admitted_v2(pg_temp.wi23_id('need'),'REMOTE')) FROM wi23_category c;
+COMMIT;`;
+}
+
 function png() {
   const crc = bytes => { let c = 0xffffffff; for (const x of bytes) { c ^= x; for (let n = 0; n < 8; n++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0); } return (c ^ 0xffffffff) >>> 0; };
   const chunk = (name, data) => { const type = Buffer.from(name), head = Buffer.alloc(4), tail = Buffer.alloc(4); head.writeUInt32BE(data.length); tail.writeUInt32BE(crc(Buffer.concat([type, data]))); return Buffer.concat([head, type, data, tail]); };
@@ -187,7 +215,8 @@ async function run() {
     'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
     'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/fresh-install-20261211/local-config-probe/index.ts',
     'scripts/lab/final-runtime-20261211/policy-probe.sql',
-    'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
+    'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql',
+    'scripts/lab/scenarios/wi23_direct_service_rollback.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
   let phase = 'preflight';
   const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localQualificationStep: name, status: 'PASS' }).trim()); };
@@ -278,8 +307,8 @@ async function run() {
     record('realSignOutRevokesPostgrestSessionAndReloginRestoresIt');
     // WI-23 transport preflight: these are real authenticated PostgREST calls
     // with the current exact 10-argument signature. This fixture has no
-    // submitted OFFER/signed application snapshot, so it cannot claim a
-    // positive Prepare -> Save qualification.
+    // submitted OFFER/signed application snapshot yet, so this first check
+    // can claim only the denied transport boundary.
     phase = 'wi23_http_transport';
     const directAddApplicationId = crypto.randomUUID();
     const directAddProfile = execute(`SELECT jsonb_build_object('id',id) FROM public.app_profiles
@@ -305,6 +334,52 @@ async function run() {
     record('wi23AuthenticatedTenArgPrepareAndSaveDenialTransport', {
       prepareSqlstate: prepareDenied.code, saveSqlstate: saveDenied.code,
       reviewStateUnchanged: true, positivePrepareSaveQualified: false });
+    phase = 'wi23_http_prepare_save';
+    const direct = execute(wi23SQL(actors)).at(-1);
+    demand(UUID.test(direct?.needId) && UUID.test(direct?.applicationId) && UUID.test(direct?.workerProfileId)
+      && UUID.test(direct?.categoryId) && typeof direct?.serviceLabel === 'string'
+      && direct.workerActive === true && direct.scopeAdmitted === true, 'LOCAL_WI23_SYNTHETIC_APPLICATION_INVALID');
+    const forMeRequest = { mode: 'PAGE', filter: { text: '', price: 'all', where: 'any', places: 1,
+      when: 'any', dates: null, place: null, forMe: true }, anchor: null, scope: { kind: 'ALL' }, limit: 50, after: null };
+    const forMeBefore = await rpc('photo', 'rpc_discovery_v1', { p_request: forMeRequest });
+    demand(forMeBefore?.mode === 'PAGE' && Array.isArray(forMeBefore.items)
+      && !forMeBefore.items.some(item => item.id === direct.needId), 'LOCAL_WI23_FOR_ME_PRE_SAVE_UNEXPECTED');
+    const directPrepared = await rpc('photo', 'rpc_worker_service_from_application', {
+      p_expected_user_id: actors.photo.id, p_application_id: direct.applicationId,
+      p_worker_profile_id: direct.workerProfileId, p_expected_application_version: 1, p_prepare: true,
+      p_execution_modes: ['REMOTE'], p_provider_capacity: 'PRIVATE', p_expected_capacity_revision: 1,
+      p_expected_category_id: direct.categoryId, p_expected_service_label: direct.serviceLabel });
+    demand(directPrepared?.state === 'READY' && UUID.test(directPrepared.review?.reviewId)
+      && HASH.test(directPrepared.review?.displayedContentDigest)
+      && directPrepared.review?.applicationServiceSource?.applicationId === direct.applicationId
+      && directPrepared.review?.classificationCatalogSchema === 'CATALOG_TREE_V2', 'LOCAL_WI23_PREPARE_HTTP_INVALID');
+    const directSaved = await rpc('photo', 'rpc_save_worker_ai_review', {
+      p_review_id: directPrepared.review.reviewId, p_displayed_digest: directPrepared.review.displayedContentDigest,
+      p_client_request_id: direct.applicationId });
+    demand(directSaved?.saved === true && directSaved?.authoritative === true, 'LOCAL_WI23_SIGNED_SAVE_HTTP_INVALID');
+    const observed = await rpc('photo', 'rpc_worker_service_from_application', {
+      p_expected_user_id: actors.photo.id, p_application_id: direct.applicationId,
+      p_worker_profile_id: direct.workerProfileId, p_expected_application_version: 1, p_prepare: false,
+      p_execution_modes: [], p_provider_capacity: null, p_expected_capacity_revision: null,
+      p_expected_category_id: null, p_expected_service_label: null });
+    demand(observed?.state === 'CONFIRMED' && observed.review?.reviewId === directPrepared.review.reviewId,
+      'LOCAL_WI23_CONFIRMED_READBACK_HTTP_INVALID');
+    const profileRows = await (await request('photo', '/rest/v1/app_profiles?account_id=eq.' + actors.photo.id
+      + '&kind=eq.WORKER&select=id,skills,profile_status', { method: 'GET' })).json();
+    demand(Array.isArray(profileRows) && profileRows.length === 1 && profileRows[0].id === direct.workerProfileId
+      && profileRows[0].profile_status === 'ACTIVE' && Array.isArray(profileRows[0].skills)
+      && profileRows[0].skills.includes(direct.serviceLabel),
+    'LOCAL_WI23_PROFILE_HTTP_READBACK_INVALID');
+    const forMeAfter = await rpc('photo', 'rpc_discovery_v1', { p_request: forMeRequest });
+    demand(forMeAfter?.mode === 'PAGE' && Array.isArray(forMeAfter.items)
+      && forMeAfter.items.some(item => item.id === direct.needId), 'LOCAL_WI23_FOR_ME_HTTP_READBACK_INVALID');
+    const binding = execute(`SELECT jsonb_build_object('boundV2',EXISTS(SELECT 1 FROM private.work_taxonomy_worker_bindings_v1
+      WHERE owner_account_id=${sql(actors.photo.id)} AND profile_id=${sql(direct.workerProfileId)}
+      AND source_review_id=${sql(directPrepared.review.reviewId)} AND result->>'status'='BOUND_WORKER_SERVICES_V2'));`).at(-1);
+    demand(binding?.boundV2 === true, 'LOCAL_WI23_V2_BINDING_MISSING');
+    record('wi23AuthenticatedPrepareSignedSaveProfileAndForMeReadback', {
+      prepareState: directPrepared.state, saveAuthoritative: true, readbackState: observed.state,
+      profileSkillAdded: true, boundV2: true, forMeBefore: false, forMeAfter: true });
     phase = 'business_fixture';
     const business = businessSQL(actors, crypto.randomUUID()), context = execute(business.source).at(-1);
     demand(context && ['needId', 'groupId', 'privateAgreementId', 'secondAgreementId'].every(k => UUID.test(context[k])), 'LOCAL_GROUP_CONTEXT_INVALID');
@@ -474,4 +549,4 @@ async function run() {
 }
 
 if (require.main === module) run().catch(error => { console.error(error.message && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_QUALIFICATION_FAILED'); process.exitCode = 1; });
-module.exports = { localURL, validateRuntime, readRuntime, databaseClient, initialSQL, qualificationInputSQL, businessSQL, png };
+module.exports = { localURL, validateRuntime, readRuntime, databaseClient, initialSQL, qualificationInputSQL, businessSQL, wi23SQL, png };
