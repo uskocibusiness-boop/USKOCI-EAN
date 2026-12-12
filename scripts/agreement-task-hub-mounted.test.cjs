@@ -23,6 +23,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
   const pendingProfileRead = new Promise(resolve => { finishProfileRead = resolve; });
+  let individualProfileRead = async () => pendingProfileRead;
   let candidates = [], batchProfiles = new Map(), declineResponse = async () => ({ ok: false });
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
@@ -54,7 +55,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
         ? { ok: false, poruka: 'Vreme nije učitano.' } : { ok: true, podatak: [] }; } },
     'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
       podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
-    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => batchProfiles, javniProfil: async () => pendingProfileRead } },
+    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => batchProfiles, javniProfil: (...args) => individualProfileRead(...args) } },
     'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },
@@ -237,9 +238,32 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     assert.deepEqual(find(cached, 'PublicProfileSheet')[0].props.state, { loading: false, data: known });
   } finally { await unmount(cached); }
 
+  // A failed profile read leaves no projection in the sheet. Its retry must
+  // still know which person's profile was requested.
+  items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
+  items[0].ucesnici[1].profilId = id(98);
+  snapshot = { user: { id: A }, accountRevision: 5 };
+  const retriedProfile = { profilId: id(98), ime: 'Radnik A' };
+  let profileReads = 0;
+  individualProfileRead = async profileId => {
+    assert.equal(profileId, id(98));
+    profileReads++;
+    if (profileReads === 1) throw new Error('offline');
+    return retriedProfile;
+  };
+  const retry = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  try {
+    await RTR.act(async () => retry.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0].props.onPress());
+    const sheet = find(retry, 'PublicProfileSheet')[0];
+    assert.deepEqual(sheet.props.state, { loading: false, data: null });
+    await RTR.act(async () => sheet.props.onRetry());
+    assert.equal(profileReads, 2, 'retry reads the requested profile again after failure');
+    assert.deepEqual(find(retry, 'PublicProfileSheet')[0].props.state, { loading: false, data: retriedProfile });
+  } finally { await unmount(retry); }
+
   // WI-38/39: the route stays focused while the app backgrounds. Private rows,
   // applications and an open profile must vanish until a fresh foreground read.
-  snapshot = { user: { id: A }, accountRevision: 5 };
+  snapshot = { user: { id: A }, accountRevision: 6 };
   candidates = [candidate(80)];
   items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
   items[0].ucesnici[1].profilId = id(99);

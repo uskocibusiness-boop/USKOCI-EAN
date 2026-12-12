@@ -161,6 +161,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [shownForeground, setShownForeground] = useState(false);
   const groupRead = useRef<AbortController | null>(null), periodRead = useRef<AbortController | null>(null);
   const generation = useRef(0), focused = useRef(false), foreground = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
+  const profileFor = useRef<string | null>(null);
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
 
@@ -178,7 +179,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
 
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
-    profileRequest.current++;
+    profileRequest.current++; profileFor.current = null;
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
     // The previous task read cannot speak for this run while its accepted status is being checked.
     setLoaded(null);
@@ -271,6 +272,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const openProfile = (profileId: string | null) => {
     if (!profileId || !focused.current || !foreground.current || AppState.currentState !== 'active'
       || loadedRun === null || !owns(loadedRun, user?.id)) return;
+    profileFor.current = profileId;
     const request = ++profileRequest.current, known = profiles.get(profileId) ?? null;
     setProfile(known ? { loading: false, data: known } : { loading: true, data: null });
     if (known) return;
@@ -477,8 +479,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         });
       }} /> : null}
     {menuFor ? <ActionSheet label={`Radnje: ${menuFor.person.name}`} onClose={() => setMenuFor(null)} actions={personActions(menuFor)} /> : null}
-    <PublicProfileSheet state={profile} onClose={() => { profileRequest.current++; setProfile(null); }}
-      onRetry={() => { const id = profile?.data?.profilId; if (id) openProfile(id); }}
+    <PublicProfileSheet state={profile} onClose={() => { profileRequest.current++; profileFor.current = null; setProfile(null); }}
+      onRetry={() => openProfile(profileFor.current)}
       photo={(profileId, size) => <ProfilePhoto profileId={profileId} size={72} fallback={<Avatar initials={null} size={72} />} />} />
   </SafeAreaView>;
 }
