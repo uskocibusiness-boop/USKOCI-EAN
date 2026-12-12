@@ -106,7 +106,6 @@ export function DiscoveryV1Route() {
     focus: scope,
     focusRef: focus,
     view,
-    publication: false,
   });
 
   const current = useCallback(() => latestIdentity.current === identity && !!scope && focus.current === scope && !!accountId

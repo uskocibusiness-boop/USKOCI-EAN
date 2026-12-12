@@ -12,9 +12,9 @@ type Visit = { valid: boolean; dispatched: boolean; focus: object; timer?: Retur
 type Lifetime = { started: boolean; retired: boolean; visit: Visit | null };
 
 /** One optional owned read. It never blocks the task collection, asks for GPS, writes a profile or changes filters. */
-export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus, focusRef, view, publication }: {
+export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus, focusRef, view }: {
   accountId: string | null; accountRevision: number; source: unknown; focus: object | null; focusRef: { readonly current: object | null };
-  view: MarketplaceView; publication: boolean;
+  view: MarketplaceView;
 }) {
   // The lifetime is a token; its mutable record lives beside it, written only by effects and callbacks.
   const lifetime = useMemo<object>(() => ({}), [accountId, accountRevision, source]);
@@ -24,7 +24,7 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
     if (!record) { record = { started: false, retired: false, visit: null }; records.current.set(token, record); }
     return record;
   }, []);
-  const live = useRef({ lifetime, focus, publication }); useSyncRef(live, { lifetime, focus, publication });
+  const live = useRef({ lifetime, focus }); useSyncRef(live, { lifetime, focus });
   const [entry, setEntry] = useState<{ lifetime: object; visit: Visit; target: WorkAreaCamera } | null>(null);
   const entryRef = useRef(entry); useSyncRef(entryRef, entry);
   const owns = useCallback(() => !!accountId && live.current.lifetime === lifetime && !recordOf(lifetime).retired
@@ -42,10 +42,10 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
   const seedable = useEffectEvent(() => maySeedWorkArea(view));
   useEffect(() => {
     const record = recordOf(lifetime);
-    if (!focus || !owns() || record.started || publication || !seedable()) return;
+    if (!focus || !owns() || record.started || !seedable()) return;
     record.started = true;
     const visit: Visit = { valid: true, dispatched: false, focus }; record.visit = visit;
-    const current = () => owns() && visit.valid && live.current.focus === focus && !live.current.publication;
+    const current = () => owns() && visit.valid && live.current.focus === focus;
     visit.timer = setTimeout(() => {
       visit.valid = false;
       setEntry(value => value?.visit === visit ? null : value);
@@ -69,7 +69,7 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
       // The drawn target follows the visit it belongs to (WI-40: the render reads state, not this flag alone).
       setEntry(value => value?.visit === visit ? null : value);
     };
-  }, [accountId, accountRevision, source, focus, publication, lifetime, owns, recordOf]);
+  }, [accountId, accountRevision, source, focus, lifetime, owns, recordOf]);
   const handled = useCallback((key: string) => {
     const value = entryRef.current;
     if (owns() && value?.lifetime === lifetime && value.target.key === key && value.visit.valid
@@ -78,6 +78,6 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
   // Drawn from state (WI-40): every retirement of the lifetime or the visit clears `entry`, the focus and the account are the
   // drawn props, and the camera's own handler checks `owns()` again before it acts.
   const target = entry?.lifetime === lifetime && entry.visit.valid && entry.visit.focus === focus
-    && !publication && !!accountId && focus !== null ? entry.target : null;
+    && !!accountId && focus !== null ? entry.target : null;
   return { target, retire, handled };
 }
