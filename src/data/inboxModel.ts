@@ -25,6 +25,13 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     state = {...state,...patch};
     listeners.forEach(fn => fn());
   }
+  function confirmedRead(id: string, readAt: string): InboxPage | null {
+    const previous = state.page;
+    if (!previous) return null;
+    const wasUnread = previous.items.some(row => row.id === id && row.readAt === null);
+    return {...previous,items:previous.items.map(row => row.id === id ? {...row,readAt} : row),
+      unreadCount:Math.max(0,previous.unreadCount-(wasUnread ? 1 : 0))};
+  }
   function drainArrival() {
     if (!pendingArrival || !active || !isCurrent() || state.acting || state.loading || state.paging) return;
     pendingArrival = false;
@@ -94,10 +101,8 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       if (item.eventType !== 'MESSAGE_RECEIVED') {
         const readAt = await port.read(item.id);
         if (!valid(token)) return null;
-        const previous = state.page!;
-        const wasUnread = previous.items.some(row => row.id===item.id && row.readAt===null);
-        set({page:{...previous,items:previous.items.map(row=>row.id===item.id?{...row,readAt}:row),
-          unreadCount:Math.max(0,previous.unreadCount-(wasUnread?1:0))}});
+        const page = confirmedRead(item.id,readAt);
+        if (page) set({page});
       }
       // P4 resolves this recipient's event to its canonical message. Never downgrade a
       // failed/absent resolver to the legacy Agreement-only target or a newest-row guess.
@@ -136,11 +141,9 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     try {
       const readAt = await port.read(item.id);
       if (!valid(token)) return false;
-      const previous = state.page;
-      if (!previous) return false;
-      const wasUnread = previous.items.some(row => row.id === item.id && row.readAt === null);
-      set({acting:null,page:{...previous,items:previous.items.map(row => row.id === item.id ? {...row,readAt} : row),
-        unreadCount:Math.max(0,previous.unreadCount-(wasUnread ? 1 : 0))}});
+      const page = confirmedRead(item.id,readAt);
+      if (!page) { set({acting:null}); return false; }
+      set({acting:null,page});
       return true;
     } catch {
       if (valid(token)) set({acting:null,error:'action'});
