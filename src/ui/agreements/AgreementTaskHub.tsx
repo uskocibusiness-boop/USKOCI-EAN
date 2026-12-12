@@ -140,6 +140,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const owner = role === 'narucilac';
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [pane, setPane] = useState<Pane>(initialPane && initialPane !== 'overview' ? initialPane : role === 'narucilac' ? 'agreed' : 'overview');
+  const paneRef = useRef(pane); useSyncRef(paneRef, pane);
   const [menuFor, setMenuFor] = useState<{ person: AgreementTaskPerson; run: number } | null>(null);
   const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
   const [periodError, setPeriodError] = useState(false);
@@ -148,7 +149,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const periods = periodSnapshot?.items;
   const readCandidates = useCallback((request: CandidatesPageRequest, signal?: AbortSignal) =>
     source.prijaveZaPotrebuStrana(needId, request, { signal }), [source, needId]);
-  const { state: candidatePage, pager: candidatePager } = useCandidatesPager(readCandidates, false, undefined, owner);
+  const { state: candidatePage, pager: candidatePager } = useCandidatesPager(readCandidates, false, undefined, owner && pane === 'applications');
   const candidateItemsRef = useRef(candidatePage.items); useSyncRef(candidateItemsRef, candidatePage.items);
   const [need, setNeed] = useState<PotrebaProjekcija | null>(null);
   // The task's own description, for a worker (owner, 26.11.2026): the Dogovor's accepted scope was the worker's application note.
@@ -201,12 +202,12 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // starting. Ownership is checked when each result returns.
     if (owner) {
       source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
-      void candidatePager.reload();
+      if (paneRef.current === 'applications') void candidatePager.reload();
     } else {
       source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
     }
     const controller = new AbortController(); groupRead.current = controller;
-    const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
+    const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, controller.signal).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
     setLoaded(items ? { items, run } : { error: true });
@@ -222,7 +223,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       for (const [id, profile] of list) if (profile) known.set(id, profile);
       setProfiles(known);
     }, () => {});
-  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods, candidatePager]);
+  }, [source, needId, role, user?.id, owner, owns, accountRevision, loadPeriods, candidatePager]);
   useFocusEffect(useCallback(() => {
     const retire = () => {
       generation.current++; profileRequest.current++;
@@ -315,11 +316,12 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       declineIds.current.delete(command); setDeciding(null);
       setDeclinedIds(current => new Set(current).add(c.prijavaId));
       void candidatePager.refresh();
+      void source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
     } else setDeciding({ id: c.prijavaId, error: result.poruka });
   };
-  // The paged RPC counts every application state. Only show a badge once all pages
-  // are loaded, when the number of actionable cards is known exactly.
-  const appCount = candidatePage.hasMore ? 0 : appRows.length;
+  // The owner task already carries the authoritative selectable count; do not
+  // fetch every candidate page just to draw the Prijave tab badge.
+  const appCount = need?.brojPrijavaZaIzbor ?? 0;
   const openPersonMenu = (person: AgreementTaskPerson, run: number | null) => {
     if (run === null || !owns(run, user?.id) || !focused.current || navigating.current || AppState.currentState !== 'active') return;
     setMenuFor({ person, run });

@@ -7,7 +7,7 @@ import { agreementTaskKey, isActiveAgreementTask, awaitsMyConfirmation, filterHi
 
 export type OwnAgreementView = {
   section: 'active' | 'history'; role: 'all' | 'narucilac' | 'uskocer';
-  outcome: 'all' | 'completed' | 'cancelled'; confirmationOnly: boolean; query: string;
+  outcome: 'all' | 'completed' | 'cancelled'; confirmationOnly: boolean; query: string; needId?: string;
 };
 export type OwnAgreementGroup = {
   key: string; needId: string; role: 'narucilac' | 'uskocer'; rank: number; sortAt: string; items: DogovorProjekcija[];
@@ -30,14 +30,15 @@ export const OWN_AGREEMENT_PAGE_LIMIT = 20;
 /** One scope per visible view; changing a filter cannot reuse a foreign cursor. */
 export function ownAgreementView(input: OwnAgreementView): OwnAgreementView {
   return { section: input.section, role: input.role, outcome: input.section === 'history' ? input.outcome : 'all',
-    confirmationOnly: input.section === 'active' && input.confirmationOnly, query: agreementSearchQuery(input.query) };
+    confirmationOnly: input.section === 'active' && input.confirmationOnly, query: agreementSearchQuery(input.query),
+    ...(input.needId ? { needId: input.needId } : {}) };
 }
 export const ownAgreementScope = (view: OwnAgreementView): string => JSON.stringify([
-  view.section, view.role, view.outcome, view.confirmationOnly, view.query,
+  view.section, view.role, view.outcome, view.confirmationOnly, view.query, ...(view.needId ? [view.needId] : []),
 ]);
 export function ownAgreementViewFromScope(scope: string): OwnAgreementView {
-  const [section, role, outcome, confirmationOnly, query] = JSON.parse(scope);
-  const view = { section, role, outcome, confirmationOnly, query };
+  const [section, role, outcome, confirmationOnly, query, needId] = JSON.parse(scope);
+  const view = { section, role, outcome, confirmationOnly, query, ...(needId ? { needId } : {}) };
   if (!validView(view) || ownAgreementScope(view) !== scope) throw new Error('AGREEMENT_PAGE_INVALID_REQUEST');
   return view;
 }
@@ -47,7 +48,8 @@ function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boo
 const VIEW_KEYS = ['section', 'role', 'outcome', 'confirmationOnly', 'query'] as const;
 function validView(value: unknown): value is OwnAgreementView {
   const view = record(value);
-  return !!view && exactKeys(view, VIEW_KEYS) && ['active', 'history'].includes(view.section as string)
+  return !!view && exactKeys(view, Object.hasOwn(view, 'needId') ? [...VIEW_KEYS, 'needId'] : VIEW_KEYS)
+    && (!Object.hasOwn(view, 'needId') || uuid(view.needId)) && ['active', 'history'].includes(view.section as string)
     && ['all', 'narucilac', 'uskocer'].includes(view.role as string) && ['all', 'completed', 'cancelled'].includes(view.outcome as string)
     && typeof view.confirmationOnly === 'boolean' && typeof view.query === 'string' && view.query.length <= 480
     && normalizedPlaceText(view.query) === view.query
@@ -113,6 +115,7 @@ export function decodeOwnAgreementPage(raw: unknown, request: OwnAgreementPageRe
       || request.view.section === 'history' && group.rank !== 0
       || typeof group.sortAt !== 'string' || calendarInstant(group.sortAt) === null
       || !Array.isArray(group.items) || !group.items.length
+      || request.view.needId && !sameId(group.needId, request.view.needId)
       || request.view.role !== 'all' && group.role !== request.view.role) return null;
     const position = { rank: group.rank as number, at: group.sortAt, id: group.needId as string, role: group.role as OwnAgreementGroup['role'] };
     if (previous && compare(previous, position, request.view.section) >= 0) return null;
@@ -150,31 +153,21 @@ export function decodeOwnAgreementPage(raw: unknown, request: OwnAgreementPageRe
   return { items, hasMore: data.hasMore, counts, cursor, asOf: data.asOf };
 }
 
-/** A task workspace needs one complete owned group, not the first search page.
- * Active/history are mutually exclusive at the group level; each group already
- * contains every sibling. A known Agreement link can have an obsolete title. */
+/** A task workspace reads one owned group by its identity, including every sibling. */
 export async function readOwnAgreementTask(read: (request: OwnAgreementPageRequest) => Promise<OwnAgreementPage>,
-  needId: string, role: OwnAgreementGroup['role'], title: string, signal: AbortSignal, knownAgreement: boolean): Promise<DogovorProjekcija[]> {
-  const query = agreementSearchQuery(title);
-  const queries = query && knownAgreement ? [query, ''] : [query];
+  needId: string, role: OwnAgreementGroup['role'], signal: AbortSignal): Promise<DogovorProjekcija[]> {
+  if (!uuid(needId)) throw new Error('AGREEMENT_TASK_INVALID_ID');
   const check = () => { if (signal.aborted) throw new Error('AGREEMENT_LIST_ABORTED'); };
-  for (const search of queries) for (const section of ['active', 'history'] as const) {
-    const view = ownAgreementView({ section, role, outcome: 'all', confirmationOnly: false, query: search });
-    let cursor: OwnAgreementCursor | null = null;
-    const seen = new Set<string>();
-    for (let pageNo = 0; ; pageNo++) {
-      check();
-      if (pageNo >= 20) throw new Error('AGREEMENT_TASK_TOO_MANY_PAGES');
-      const page = await read({ view, limit: OWN_AGREEMENT_PAGE_LIMIT, cursor, signal });
-      check();
-      const group = page.items.find(g => g.needId.toLowerCase() === needId.toLowerCase() && g.role === role);
-      if (group) return group.items;
-      if (!page.hasMore) break;
-      if (!page.cursor) throw new Error('AGREEMENT_TASK_INVALID_CURSOR');
-      const key = JSON.stringify([page.cursor.rank, page.cursor.at, page.cursor.id, page.cursor.role]);
-      if (seen.has(key)) throw new Error('AGREEMENT_TASK_INVALID_CURSOR');
-      seen.add(key);
-      cursor = page.cursor;
+  for (const section of ['active', 'history'] as const) {
+    check();
+    const view = ownAgreementView({ section, role, outcome: 'all', confirmationOnly: false, query: '', needId });
+    const page = await read({ view, limit: 1, cursor: null, signal });
+    check();
+    if (page.hasMore || page.items.length > 1) throw new Error('AGREEMENT_TASK_INVALID_PAGE');
+    const group = page.items[0];
+    if (group) {
+      if (!sameId(group.needId, needId) || group.role !== role) throw new Error('AGREEMENT_TASK_INVALID_PAGE');
+      return group.items;
     }
   }
   return [];

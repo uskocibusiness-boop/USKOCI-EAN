@@ -108,7 +108,8 @@ def reviewed_inputs():
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
                 'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
-                'agreement-history-v1-retirement.sql')
+                'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
+                'agreement-task-group-uuid-fix.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -578,6 +579,18 @@ class Runner:
                 and 'rpc_read_agreement_message_window_v2' in str(agreement_history_retirement.get('window')),
                 'FRESH_AGREEMENT_HISTORY_V1_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'agreement-history-v1-retirement.json', agreement_history_retirement)
+        task_group_filter = self.json_query('agreement-task-group-filter',
+            source_text(SOURCE / 'agreement-task-group-filter.sql'), bootstrap=True)
+        require(task_group_filter.get('status') == 'AGREEMENT_TASK_GROUP_FILTER_PASS'
+                and task_group_filter.get('bodyMd5') == '879038815ecc8fd7bb011a5e8c1c2d3d',
+                'FRESH_AGREEMENT_TASK_GROUP_FILTER_READBACK_FAILED')
+        write_json(self.proofs / 'agreement-task-group-filter.json', task_group_filter)
+        task_group_fix = self.json_query('agreement-task-group-uuid-fix',
+            source_text(SOURCE / 'agreement-task-group-uuid-fix.sql'), bootstrap=True)
+        require(task_group_fix.get('status') == 'AGREEMENT_TASK_GROUP_UUID_FIX_PASS'
+                and task_group_fix.get('bodyMd5') == '1a42577cbb58bf5ddf43a3da4a12efd5',
+                'FRESH_AGREEMENT_TASK_GROUP_UUID_FIX_READBACK_FAILED')
+        write_json(self.proofs / 'agreement-task-group-uuid-fix.json', task_group_fix)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -611,6 +624,8 @@ class Runner:
                    'postCaptureHomeOwnedTasksOverlaySha256': review['files']['home-owned-tasks.sql'],
                    'postCaptureOwnedTaskListRetirementOverlaySha256': review['files']['owned-task-list-retirement.sql'],
                    'postCaptureAgreementHistoryV1RetirementOverlaySha256': review['files']['agreement-history-v1-retirement.sql'],
+                   'postCaptureAgreementTaskGroupFilterOverlaySha256': review['files']['agreement-task-group-filter.sql'],
+                   'postCaptureAgreementTaskGroupUuidFixOverlaySha256': review['files']['agreement-task-group-uuid-fix.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

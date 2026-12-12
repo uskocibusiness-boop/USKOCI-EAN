@@ -164,6 +164,20 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('owned-task-list-retirement'"),
                         run.index("self.json_query('agreement-history-v1-retirement'"))
 
+    def test_agreement_task_group_filter_follows_history_retirement(self):
+        review, _ = runner.reviewed_inputs()
+        for name, folder in (('agreement-task-group-filter', 'agreement-task-group-filter-20261212'),
+                             ('agreement-task-group-uuid-fix', 'agreement-task-group-uuid-fix-20261212')):
+            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
+            forward = (HERE.parent / folder / 'forward.sql').read_bytes()
+            self.assertEqual(overlay, forward)
+            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('agreement-history-v1-retirement'"),
+                        run.index("self.json_query('agreement-task-group-filter'"))
+        self.assertLess(run.index("self.json_query('agreement-task-group-filter'"),
+                        run.index("self.json_query('agreement-task-group-uuid-fix'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

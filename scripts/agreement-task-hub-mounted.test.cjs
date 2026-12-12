@@ -18,7 +18,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
   const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [];
-  let agreementReads = 0, candidateReads = 0;
+  let agreementReads = 0, candidateReads = 0, holdNextAgreementRead = false;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
@@ -46,9 +46,9 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/store/sesija.ts': { sesijaSada: () => snapshot,
       useSesija: () => React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot) },
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
-    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async (_read, _needId, _role, title) => {
+    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async () => {
       agreementReads++;
-      return title === 'Checking current status' ? pendingRead : items;
+      return holdNextAgreementRead ? pendingRead : items;
     } },
     'src/data/applicationDeclineClientService.ts': { declineApplication: (...args) => declineResponse(...args) },
     'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
@@ -57,12 +57,14 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
       podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
     'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => batchProfiles, javniProfil: (...args) => individualProfileRead(...args) } },
-    'src/hooks/useCandidatesPager.ts': { useCandidatesPager: readPage => {
+    'src/hooks/useCandidatesPager.ts': { useCandidatesPager: (readPage, _complete, _until, enabled) => {
       const [state, setState] = React.useState({ items: [], loading: true, error: false, hasMore: false, loadingMore: false, moreError: false });
+      const priorEnabled = React.useRef(enabled);
       const pager = React.useMemo(() => ({ reload: async () => { setState(current => ({ ...current, loading: true }));
         try { const page = await readPage({ limit: 50, cursor: null }); setState({ ...page, loading: false, error: false, loadingMore: false, moreError: false }); return true; }
         catch { setState(current => ({ ...current, loading: false, error: true })); return false; } },
       refresh: async () => pager.reload(), loadMore: async () => {} }), [readPage]);
+      React.useEffect(() => { if (enabled && !priorEnabled.current) void pager.reload(); priorEnabled.current = enabled; }, [enabled, pager]);
       return { state, pager };
     } },
     'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
@@ -140,10 +142,10 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   await RTR.act(async () => oldMenuPress());
   const oldCancel = find(tree, 'ActionSheet')[0].props.actions.find(action => action.key === 'cancel').onPress;
   const candidateReadsBeforeRefresh = candidateReads;
-  await RTR.act(async () => tree.update(React.createElement(Hub,
-    { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
-  assert.equal(candidateReads, candidateReadsBeforeRefresh + 1,
-    'independent candidate read starts while the agreement status read is still pending');
+  holdNextAgreementRead = true;
+  await appState('background'); await appState('active');
+  assert.equal(candidateReads, candidateReadsBeforeRefresh,
+    'closed Prijave pane does not read candidates during an agreement refresh');
   assert.equal(find(tree, 'ActionSheet').length, 0, 'a new task read retires the previous person menu');
   await RTR.act(async () => oldMenuPress());
   assert.equal(find(tree, 'ActionSheet').length, 0, 'a retained card cannot reopen the old menu');
@@ -153,6 +155,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'a new read hides the former authoritative status until the new answer arrives');
   assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,
     'a previous completion action is not drawn during the next task read');
+  holdNextAgreementRead = false;
   await RTR.act(async () => finishPendingRead(items));
   const complete = tree.root.findAll(n => n.props.label === 'Potvrdite završetak')[0];
   assert.ok(complete);
@@ -162,8 +165,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.equal(navigation.length, 1, 'a second navigation is fenced');
   await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onSelect('messages'));
   items = items.map(item => ({ ...item, stanje: 'CANCELLED' }));
-  await RTR.act(async () => tree.update(React.createElement(Hub,
-    { needId: TASK, role: 'narucilac', title: 'Cancelled status', initialPane: 'agreed' })));
+  await appState('background'); await appState('active');
   assert.equal(find(tree, 'TaskTopBar')[0].props.messages, false);
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Još nema dogovorenih osoba'),
     'after all agreements close, the removed Messages tab cannot leave an empty screen');

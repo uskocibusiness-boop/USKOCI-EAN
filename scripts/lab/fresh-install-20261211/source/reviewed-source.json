@@ -19,7 +19,9 @@
     "sql019-manual-application.sql": "4cdd801ae68f55e8592eaad214512ea01556da5e56ee5a92cff4dec39dbedf8e",
     "home-owned-tasks.sql": "7f9811d60367f61893fba11431d80e7f9607285bdccb12ebfaf26a28912ade29",
     "owned-task-list-retirement.sql": "a2c0e86995bb5c1d32bbfa848c394778644b13cf86c98efacae1a1094fedd9cb",
-    "agreement-history-v1-retirement.sql": "b5580beee070609ef6d7c84ca77295a6adda3be64cf9169c149aedb392405b28"
+    "agreement-history-v1-retirement.sql": "b5580beee070609ef6d7c84ca77295a6adda3be64cf9169c149aedb392405b28",
+    "agreement-task-group-filter.sql": "c5b84d96a09e0f3f6ab0bd132f4f620204f6c87f3090d1da165d21b0d1791dac",
+    "agreement-task-group-uuid-fix.sql": "a13d02d502cd359f4bd3836a07334069a13c3c65365b15837f9b3236445e90d2"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [
