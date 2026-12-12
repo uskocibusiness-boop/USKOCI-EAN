@@ -16,15 +16,15 @@ const cursor = row => ({ createdAt: row.createdAt, messageId: row.messageId });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const compiled = new Map();
 
-function row(n, voice = false) {
+function row(n) {
   return { messageId: id(n), agreementVersion: 1, senderAccountId: OTHER,
     clientMessageId: `fixture-message-${n}`, body: `Poruka ${n}`, createdAt: instant(n),
-    kind: 'TEXT', mine: false, photos: [], ...(voice ? { voice: null } : {}) };
+    kind: 'TEXT', mine: false, photos: [], voice: null };
 }
-function harness(count = 50, { voice = false, position = { following: true }, fakeClock = false } = {}) {
+function harness(count = 50, { position = { following: true }, fakeClock = false } = {}) {
   const session = { user: { id: ACCOUNT }, accountRevision: 1 };
   const account = { accountId: ACCOUNT, accountRevision: 1 };
-  const state = { rows: Array.from({ length: count }, (_, i) => row(i + 1, voice)), position, current: true, override: null };
+  const state = { rows: Array.from({ length: count }, (_, i) => row(i + 1)), position, current: true, override: null };
   const calls = [], cache = new Map(), timers = new Map();
   let statement = 0, clock = 0, timerId = 0;
   const globals = fakeClock ? {
@@ -66,30 +66,30 @@ function harness(count = 50, { voice = false, position = { following: true }, fa
       const eligible = args.p_before_id === null ? rows : rows.filter(item => history.compareAgreementMessageCursors(cursor(item),
         { createdAt: args.p_before_created_at, messageId: args.p_before_id }) < 0);
       const messages = eligible.slice(-args.p_limit);
-      return { data: { ...envelope, schema: `AGREEMENT_MESSAGES_PAGE_V${voice ? 2 : 1}`, messages,
+      return { data: { ...envelope, schema: 'AGREEMENT_MESSAGES_PAGE_V2', messages,
         olderCursor: eligible.length > messages.length ? cursor(messages[0]) : null }, error: null };
     }
-    assert.match(name, /^rpc_read_agreement_message_window_v[12]$/);
+    assert.equal(name, 'rpc_read_agreement_message_window_v2');
     const target = rows.findIndex(item => item.messageId === args.p_target_message_id);
     if (target < 0) return { data: null, error: { message: 'CHAT_MESSAGE_NOT_AVAILABLE' } };
     const start = Math.max(0, target - args.p_before_count), end = Math.min(rows.length, target + args.p_after_count + 1);
     const messages = rows.slice(start, end);
-    return { data: { ...envelope, schema: `AGREEMENT_MESSAGE_WINDOW_V${voice ? 2 : 1}`,
+    return { data: { ...envelope, schema: 'AGREEMENT_MESSAGE_WINDOW_V2',
       targetMessageId: args.p_target_message_id, messages,
       beforeCursor: start ? cursor(messages[0]) : null, afterCursor: end < rows.length ? cursor(messages.at(-1)) : null }, error: null };
   }
   const port = history.createAgreementMessageHistoryService(async (name, args, signal) => {
     assert.equal(args.p_expected_user_id, ACCOUNT); assert.equal(args.p_agreement_id, AGREEMENT);
-    assert.match(name, /^rpc_read_agreement_messages?_.*_v[12]$/);
+    assert.match(name, /^rpc_read_agreement_messages?_.*_v2$/);
     const call = { name, args, signal, result: structuredClone(response(name, args)) }; calls.push(call);
     return state.override ? state.override(call) : call.result;
-  }, { voice });
+  });
   const model = load(MODEL).createAgreementHistoryModel({ account, agreementId: AGREEMENT, port,
     isCurrent: () => state.current && session.user?.id === ACCOUNT && session.accountRevision === account.accountRevision,
     position: () => state.position });
   return { model, calls, state, session, response, timers,
     numbers: () => model.snapshot().data?.map(item => Number(item.id.slice(-12))),
-    append(from, through) { for (let n = from; n <= through; n++) state.rows.push(row(n, voice)); },
+    append(from, through) { for (let n = from; n <= through; n++) state.rows.push(row(n)); },
     resetCalls() { calls.length = 0; },
     advance(ms) {
       clock += ms;
@@ -100,7 +100,7 @@ function harness(count = 50, { voice = false, position = { following: true }, fa
 const range = (from, through) => Array.from({ length: through - from + 1 }, (_, i) => from + i);
 
 test('following refresh uses one real RPC and keeps ordered, server-confirmed TEXT/PHOTO/VOICE rows', async () => {
-  const h = harness(50, { voice: true });
+  const h = harness(50);
   await h.model.start(); h.resetCalls(); h.append(51, 53);
   h.state.rows.at(-2).kind = 'PHOTO';
   h.state.rows.at(-2).photos = [{ assetId: id(80001), width: 100, height: 80, byteSize: 1024, contentType: 'image/jpeg' }];

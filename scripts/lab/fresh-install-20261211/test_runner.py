@@ -154,6 +154,16 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('home-owned-tasks'"),
                         run.index("self.json_query('owned-task-list-retirement'"))
 
+    def test_agreement_history_v1_retirement_follows_reader_cutovers(self):
+        overlay = (HERE / 'source/agreement-history-v1-retirement.sql').read_bytes()
+        forward = (HERE.parent / 'agreement-history-v1-retirement-20261212/forward.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['agreement-history-v1-retirement.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('owned-task-list-retirement'"),
+                        run.index("self.json_query('agreement-history-v1-retirement'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

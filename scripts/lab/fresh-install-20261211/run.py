@@ -107,7 +107,8 @@ def reviewed_inputs():
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
-                'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql')
+                'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
+                'agreement-history-v1-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -570,6 +571,13 @@ class Runner:
                 and 'rpc_list_my_needs_page' in str(owned_retirement.get('pagedReader')),
                 'FRESH_OWNED_TASK_LIST_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'owned-task-list-retirement.json', owned_retirement)
+        agreement_history_retirement = self.json_query('agreement-history-v1-retirement',
+            source_text(SOURCE / 'agreement-history-v1-retirement.sql'), bootstrap=True)
+        require(agreement_history_retirement.get('status') == 'AGREEMENT_HISTORY_V1_RETIREMENT_PASS'
+                and 'rpc_read_agreement_messages_page_v2' in str(agreement_history_retirement.get('page'))
+                and 'rpc_read_agreement_message_window_v2' in str(agreement_history_retirement.get('window')),
+                'FRESH_AGREEMENT_HISTORY_V1_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'agreement-history-v1-retirement.json', agreement_history_retirement)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -602,6 +610,7 @@ class Runner:
                    'postCaptureSql019ManualApplicationOverlaySha256': review['files']['sql019-manual-application.sql'],
                    'postCaptureHomeOwnedTasksOverlaySha256': review['files']['home-owned-tasks.sql'],
                    'postCaptureOwnedTaskListRetirementOverlaySha256': review['files']['owned-task-list-retirement.sql'],
+                   'postCaptureAgreementHistoryV1RetirementOverlaySha256': review['files']['agreement-history-v1-retirement.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

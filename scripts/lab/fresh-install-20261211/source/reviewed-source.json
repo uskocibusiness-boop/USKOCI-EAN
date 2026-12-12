@@ -18,7 +18,8 @@
     "group-inbox-media.sql": "a8dcf390397a7bf51e7a34b774c020c3c1e84ce5be2301f0a07de2a5fb1acd78",
     "sql019-manual-application.sql": "4cdd801ae68f55e8592eaad214512ea01556da5e56ee5a92cff4dec39dbedf8e",
     "home-owned-tasks.sql": "7f9811d60367f61893fba11431d80e7f9607285bdccb12ebfaf26a28912ade29",
-    "owned-task-list-retirement.sql": "a2c0e86995bb5c1d32bbfa848c394778644b13cf86c98efacae1a1094fedd9cb"
+    "owned-task-list-retirement.sql": "a2c0e86995bb5c1d32bbfa848c394778644b13cf86c98efacae1a1094fedd9cb",
+    "agreement-history-v1-retirement.sql": "b5580beee070609ef6d7c84ca77295a6adda3be64cf9169c149aedb392405b28"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [
