@@ -20,9 +20,6 @@ export const MUTUAL_CANCEL_NOTICE_TITLES: ReadonlySet<string> = new Set(['Predlo
 const STATUSES: readonly MutualCancelStatus[] = ['PENDING', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'EXPIRED', 'SUPERSEDED'];
 const PROPOSAL_KEYS = ['schema', 'proposalId', 'agreementId', 'agreementVersion', 'status', 'proposedByMe', 'createdAt', 'expiresAt', 'respondedAt', 'note'];
 const STATE_KEYS = ['schema', 'agreementId', 'latest', 'canPropose', 'reasonRequired', 'asOf', 'authoritative'];
-// Remove this bridge after the O35 SQL readback on DEV confirms reasonRequired in every response.
-// Older DEV readers lack the field; they must keep the existing reason-required behavior.
-const LEGACY_STATE_KEYS = ['schema', 'agreementId', 'latest', 'canPropose', 'asOf', 'authoritative'];
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 
@@ -66,15 +63,15 @@ export function decodeMutualCancelProposal(raw: unknown, agreementId?: string): 
 
 export function decodeMutualCancelState(raw: unknown, agreementId: string): MutualCancelState | null {
   const row = record(raw);
-  if (!row || (!exactKeys(row, STATE_KEYS) && !exactKeys(row, LEGACY_STATE_KEYS))
+  if (!row || !exactKeys(row, STATE_KEYS)
     || row.schema !== 'AGREEMENT_MUTUAL_CANCEL_V1' || row.authoritative !== true
     || !sameId(row.agreementId, agreementId) || typeof row.canPropose !== 'boolean'
-    || (row.reasonRequired !== undefined && typeof row.reasonRequired !== 'boolean') || !timestamp(row.asOf)) return null;
+    || typeof row.reasonRequired !== 'boolean' || !timestamp(row.asOf)) return null;
   const latest = row.latest === null ? null : decodeMutualCancelProposal(row.latest, agreementId);
   if (row.latest !== null && !latest) return null;
   // One open proposal at a time: while one waits, nobody proposes another.
   if (latest?.status === 'PENDING' && row.canPropose) return null;
-  return { agreementId: row.agreementId as string, latest, canPropose: row.canPropose, reasonRequired: row.reasonRequired ?? true };
+  return { agreementId: row.agreementId as string, latest, canPropose: row.canPropose, reasonRequired: row.reasonRequired as boolean };
 }
 
 const common = { errors: MUTUAL_CANCEL_ERRORS, invalid: 'MUTUAL_CANCEL_INVALID' };

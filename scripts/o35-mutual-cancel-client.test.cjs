@@ -22,7 +22,7 @@ test('decoders: exact shape, one open proposal, the Dogovor asked for',()=>{
  assert.ok(m.decodeMutualCancelState(state(),G));
  assert.equal(m.decodeMutualCancelState(state({reasonRequired:false}),G).reasonRequired,false,'authoritative privacy exception');
  const oldDevState=state();delete oldDevState.reasonRequired;
- assert.equal(m.decodeMutualCancelState(oldDevState,G).reasonRequired,true,'old DEV wire safely retains mandatory reason');
+ assert.equal(m.decodeMutualCancelState(oldDevState,G),null,'a missing server reason policy cannot be guessed by the client');
  assert.equal(m.decodeMutualCancelState(state({reasonRequired:null}),G),null,'new wire requires a boolean reason policy');
  assert.equal(m.decodeMutualCancelState(state({latest:proposal()}),G),null,'an open proposal and canPropose cannot both be');
  assert.ok(m.decodeMutualCancelState(state({latest:proposal(),canPropose:false}),G));
