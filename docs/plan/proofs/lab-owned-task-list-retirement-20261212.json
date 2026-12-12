@@ -1,0 +1,21 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "migration_version": "20261212223121",
+  "migration_name": "owned_task_list_retirement_20261212",
+  "forward": "scripts/lab/owned-task-list-retirement-20261212/forward.sql",
+  "rollback": "scripts/lab/owned-task-list-retirement-20261212/rollback.sql",
+  "fresh_overlay": "scripts/lab/fresh-install-20261211/source/owned-task-list-retirement.sql",
+  "forward_sha256": "a2c0e86995bb5c1d32bbfa848c394778644b13cf86c98efacae1a1094fedd9cb",
+  "rollback_sha256": "f66b4991bdd0a1c0bcfb61f82426f9907e8e416e371598b1a766981d5a7978a0",
+  "retired": "public.rpc_list_my_tasks()",
+  "retired_preimage_body_md5": "2a8ff0fa8a1211414e5e1fc69c6fb4f7",
+  "home_reader_active": "public.rpc_home_owned_tasks_summary_v1()",
+  "paged_reader_active": "public.rpc_list_my_needs_page(text,integer,timestamp with time zone,uuid)",
+  "source_digest_before_after": "da475b329f540dc9821291a7de2c99a2d838fa289628b1de94810b44236cf50e",
+  "erasure_digest_before_after": "71e11c6c52900b19bc48278d8c0dc3d56a7dcc39d2c7d97d5d9338e14a3ba47d",
+  "schema_digest_before_after": "0de68e06817295f4537d568210a0eada4350d796d8aa217eae0466143a5693f4",
+  "local": ["OWN_TASK_HOME_TARGETED_12_OF_12_PASS", "FRESH_OVERLAY_AND_RETIREMENT_TESTS_8_OF_8_PASS", "TYPESCRIPT_PASS", "DIFF_CHECK_PASS"],
+  "not_qualified": ["ROLLBACK_EXECUTION", "NATIVE_FRESH_REPLAY", "DEVICE", "APK"],
+  "dev_changed": false
+}

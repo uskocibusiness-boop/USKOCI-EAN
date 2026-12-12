@@ -51,11 +51,9 @@ export type ExactPublicOpportunityRead = {
 export interface PotrebeCitanje {
   /** Account-owned server attention; failure is unavailable, never an empty list. */
   paznjaZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeAttentionPreview>;
-  /** R03 — moje Potrebe. */
-  mojePotrebe(options?: { signal?: AbortSignal }): Promise<PotrebaProjekcija[]>;
-  /** Home-only bounded summary; enabled only after its exact DEV RPC is installed. */
+  /** Home-only bounded owner summary. */
   mojePotrebeZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeOwnedTasksSummary>;
-  /** EX-04 S1 (A09) — one keyset page of my own tasks in one of the server's sets. Needs the ex04a server contract: a build flag keeps the screen on `mojePotrebe` until DEV has it. */
+  /** EX-04 S1 (A09) — one keyset page of my own tasks in one of the server's sets. */
   mojePotrebeStrana(request: OwnTasksPageRequest, options?: { signal?: AbortSignal }): Promise<OwnTasksPage>;
   /** R04 — radni prostor jedne Potrebe. */
   potreba(id: string): Promise<PotrebaProjekcija | null>;

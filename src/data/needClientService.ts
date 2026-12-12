@@ -17,7 +17,7 @@ const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
 });
 
-type NeedReadService = Pick<Izvor, 'mojePotrebe' | 'mojePotrebeStrana' | 'mojePotrebeZaPocetnu' | 'potreba'>;
+type NeedReadService = Pick<Izvor, 'mojePotrebeStrana' | 'mojePotrebeZaPocetnu' | 'potreba'>;
 
 
 function stanje(
@@ -169,24 +169,6 @@ function mapNeed(raw: any): WithEnding<PotrebaProjekcija> {
  * Publication still uses its separate context/decision/command authority.
  */
 export const needClientService: NeedReadService = {
-  async mojePotrebe(options) {
-    // The Home resource owns a single focus/timeout signal. Retiring that read
-    // must also retire the expensive owner-list transport, not merely its UI result.
-    const signal = options?.signal;
-    if (signal?.aborted) throw new Error('NEED_LIST_RETIRED');
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (signal?.aborted) throw new Error('NEED_LIST_RETIRED');
-    if (authError) throw new Error(authError.message || 'AUTH_READ_FAILED');
-    if (!authData.user) throw new Error('AUTH_REQUIRED');
-
-    const request = supabase.rpc('rpc_list_my_tasks');
-    const { data, error } = await (signal ? request.abortSignal(signal) : request);
-    if (signal?.aborted) throw new Error('NEED_LIST_RETIRED');
-    if (error) throw new Error(error.message || 'NEED_LIST_FAILED');
-    if (!Array.isArray(data)) throw new Error('NEED_LIST_INVALID_PROJECTION');
-    return data.map(row => mapNeed(row));
-  },
-
   /** Home-only bounded summary from the owner-scoped LAB RPC. */
   async mojePotrebeZaPocetnu(options) {
     const session = sesijaSada(), account = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };

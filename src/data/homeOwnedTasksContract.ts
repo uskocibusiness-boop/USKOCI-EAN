@@ -39,7 +39,7 @@ function after(a: { at: string; id: string }, b: { at: string; id: string }): bo
   return aa === bb ? a.id.toLowerCase() < b.id.toLowerCase() : aa < bb;
 }
 
-/** Strict owner-boundary decoder for the bounded Home task summary. The task mapper remains the same one used by rpc_list_my_tasks. */
+/** Strict owner-boundary decoder for the bounded Home task summary. Items use the canonical rpc_read_task document. */
 export function decodeHomeOwnedTasksSummary(raw: unknown, accountId: string,
   map: (document: Record<string, unknown>) => PotrebaProjekcija): HomeOwnedTasksSummary | null {
   const data = record(raw), counts = record(data?.counts);

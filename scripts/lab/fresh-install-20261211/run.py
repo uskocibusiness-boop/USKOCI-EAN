@@ -107,7 +107,7 @@ def reviewed_inputs():
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
                 'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
                 'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
-                'sql019-manual-application.sql', 'home-owned-tasks.sql')
+                'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -562,6 +562,14 @@ class Runner:
                 and home_tasks.get('bodyMd5') == '7e697409d8d111de9d59a1eb8a2a5ddb',
                 'FRESH_HOME_OWNED_TASKS_READBACK_FAILED')
         write_json(self.proofs / 'home-owned-tasks.json', home_tasks)
+        owned_retirement = self.json_query('owned-task-list-retirement',
+                                           source_text(SOURCE / 'owned-task-list-retirement.sql'), bootstrap=True)
+        require(owned_retirement.get('status') == 'OWNED_TASK_LIST_RETIREMENT_PASS'
+                and owned_retirement.get('oldReader') is None
+                and 'rpc_home_owned_tasks_summary_v1' in str(owned_retirement.get('homeReader'))
+                and 'rpc_list_my_needs_page' in str(owned_retirement.get('pagedReader')),
+                'FRESH_OWNED_TASK_LIST_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'owned-task-list-retirement.json', owned_retirement)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -593,6 +601,7 @@ class Runner:
                    'postCaptureGroupInboxMediaOverlaySha256': review['files']['group-inbox-media.sql'],
                    'postCaptureSql019ManualApplicationOverlaySha256': review['files']['sql019-manual-application.sql'],
                    'postCaptureHomeOwnedTasksOverlaySha256': review['files']['home-owned-tasks.sql'],
+                   'postCaptureOwnedTaskListRetirementOverlaySha256': review['files']['owned-task-list-retirement.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})
