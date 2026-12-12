@@ -1,0 +1,37 @@
+{
+  "checkedAtUtc": "2026-12-12T21:32:52Z",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "sourceCommit": "6202e2115",
+  "cliVersion": "2.81.3",
+  "preflight": {
+    "needVersion": 20,
+    "workerVersion": 18,
+    "needFiles": 34,
+    "workerFiles": 32,
+    "differenceFromSourceInEachBundle": "supabase/functions/_shared/conversationIntent.mjs"
+  },
+  "deployment": [
+    {
+      "name": "uskoci-ai-interview",
+      "version": 21,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "ezbrSha256": "8dc5c2955db02ec4571fab6dfba648c7de22ecffc909e3f2f6eaba73d8fcc3f3",
+      "downloadedFiles": 34,
+      "byteDifferencesFromSource": 0,
+      "anonymousPostStatus": 401
+    },
+    {
+      "name": "uskoci-worker-interview",
+      "version": 19,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "ezbrSha256": "36f39a1e38c7878f5737725546a3a3dbdec78ba87f472e66ffab458d70133e99",
+      "downloadedFiles": 32,
+      "byteDifferencesFromSource": 0,
+      "anonymousPostStatus": 401
+    }
+  ],
+  "scope": "Complete paired Edge deployment with CLI --use-api --no-verify-jwt; downloaded source compared by SHA-256 per file. No SQL migration, DEV change, paid Gemini request, authenticated conversation or device test."
+}

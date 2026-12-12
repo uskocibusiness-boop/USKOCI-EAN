@@ -83,7 +83,6 @@ async function harness(options = {}) {
     ['src/ui/v2/AgreementThreadPresentation.tsx', ['AgreementThreadPresentation']],
     ['src/ui/system/ActionSheet.tsx', ['ActionSheet']], ['src/ui/system/ScreenChrome.tsx', ['ChromeIconButton']],
     ['src/ui/system/Poruka.tsx', ['PorukaHost']], ['src/ui/product/ProductDetails.tsx', ['ProductHeader']],
-    ['src/ui/groups/GroupConversationEntry.tsx', ['GroupConversationEntry']],
     ['src/ui/groups/ConversationChannels.tsx', ['ConversationChannels']],
   ]) h.stubs[file] = Object.fromEntries(exports.map(name => [name, h.host(name)]));
   h.stubs['src/ui/groups/ConversationChannels.tsx'].privateConversationChoices = () => [];

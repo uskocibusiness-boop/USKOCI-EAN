@@ -1356,8 +1356,12 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     `(?:^|[^\\p{L}\\p{N}])(?:${unit}\\s*${proposedAmountToken}|${proposedAmountToken}\\s*(?:(?:u|na|у|на)\\s+)?${unit})(?=$|[^\\p{L}\\p{N}])`, 'iu').test(text);
   const proposedRsdExplicit = !!priceProposal && amountHasUnit(priceClause, dinarUnit);
   const proposedForeignExplicit = !!priceProposal && amountHasUnit(priceClause, foreignUnit);
-  const quotedForeignCurrency = quotedPriceEvidence && new RegExp(foreignUnit, 'iu').test(input)
-    && !new RegExp(dinarUnit, 'iu').test(priceEvidence) && !proposedRsdExplicit;
+  // Currency words matter only in the model's exact quoted price evidence.
+  // Scanning the whole request mistakes service names such as AutoCAD/ USDZ
+  // for CAD/USD, and cannot tell a material cost from the task price.
+  const quotedForeignCurrency = quotedPriceEvidence
+    && new RegExp(`(?:^|[^\\p{L}\\p{N}])${foreignUnit}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(priceEvidence)
+    && !new RegExp(`(?:^|[^\\p{L}\\p{N}])${dinarUnit}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(priceEvidence);
   const foreignPriceProposed = !!priceProposal && (proposedForeignExplicit || hasAmountIn(priceClause, foreignUnit)
     || hasAmountIn(priceEvidence, foreignUnit) && !proposedRsdExplicit || quotedForeignCurrency || foreignFollowup);
   // The amount stands in this message as a number of its own (not part of a date "7.12" or a time "18:00").
@@ -1852,6 +1856,7 @@ Deno.serve(async (req: Request) => {
       preparedSourceContext = preparedRecovery.snapshot.sourceContext;
       if (!validClaimContext(preparedSourceContext)) throw new Error('AI_CONTEXT_INVALID');
       history = preparedSourceContext.history; activeFacts = preparedSourceContext.activeFacts;
+      placeState = claimPlaceState(preparedSourceContext.placeState);
       priorClassification = claimPriorClassification(preparedSourceContext.classification);
     } else {
       const result = await rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',

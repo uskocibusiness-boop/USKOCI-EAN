@@ -197,6 +197,14 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         declineFlight.current = null;
       if (!declineFlight.current) setDeciding(null);
     }
+    // These independent reads need not wait for the agreement group before
+    // starting. Ownership is checked when each result returns.
+    if (owner) {
+      source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
+      void candidatePager.reload();
+    } else {
+      source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
+    }
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
@@ -214,11 +222,6 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       for (const [id, profile] of list) if (profile) known.set(id, profile);
       setProfiles(known);
     }, () => {});
-    if (!owner) source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
-    if (owner) {
-      source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
-      void candidatePager.reload();
-    }
   }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods, candidatePager]);
   useFocusEffect(useCallback(() => {
     const retire = () => {

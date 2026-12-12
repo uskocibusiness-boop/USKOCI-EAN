@@ -18,7 +18,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
   const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [];
-  let agreementReads = 0;
+  let agreementReads = 0, candidateReads = 0;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
@@ -36,8 +36,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     recenzijeDostupne: true, brojRecenzija: 12 } }]]);
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
-    prijaveZaPotrebuStrana: async (_id, request) => ({ items: candidates.slice(request.cursor ? 50 : 0, request.cursor ? 100 : 50),
-      hasMore: candidates.length > (request.cursor ? 100 : 50), cursor: null, counts: { total: candidates.length }, asOf: new Date().toISOString() }) };
+    prijaveZaPotrebuStrana: async (_id, request) => { candidateReads++; return { items: candidates.slice(request.cursor ? 50 : 0, request.cursor ? 100 : 50),
+      hasMore: candidates.length > (request.cursor ? 100 : 50), cursor: null, counts: { total: candidates.length }, asOf: new Date().toISOString() }; } };
   const router = { navigate: route => navigation.push(route), replace: route => navigation.push(route),
     back: () => navigation.push('back'), canGoBack: () => false };
   const h = createHarness({
@@ -139,8 +139,11 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const oldMenuPress = tree.root.findAll(n => n.props.accessibilityLabel === 'Više radnji: Radnik B')[0].props.onPress;
   await RTR.act(async () => oldMenuPress());
   const oldCancel = find(tree, 'ActionSheet')[0].props.actions.find(action => action.key === 'cancel').onPress;
+  const candidateReadsBeforeRefresh = candidateReads;
   await RTR.act(async () => tree.update(React.createElement(Hub,
     { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
+  assert.equal(candidateReads, candidateReadsBeforeRefresh + 1,
+    'independent candidate read starts while the agreement status read is still pending');
   assert.equal(find(tree, 'ActionSheet').length, 0, 'a new task read retires the previous person menu');
   await RTR.act(async () => oldMenuPress());
   assert.equal(find(tree, 'ActionSheet').length, 0, 'a retained card cannot reopen the old menu');

@@ -104,6 +104,17 @@ test('explicit RSD remains RSD and keeps its value', () => {
   assert.equal(entries(out).find(x => x.key === 'need.price_rsd')?.value, 50);
   assert.equal(out.priceRetraction, undefined);
 });
+for (const input of [
+  'Radim u AutoCAD-u, cena je 5000',
+  'Potrebna mi je neuronska mreža, cena je 5000',
+  'Obrada USDZ modela, cena je 5000',
+]) test('service vocabulary does not veto an independently sourced RSD price: '+input, () => {
+  const proposed = turn('Cena je 5000 RSD.', [['need.price_mode', 'MY_PRICE'], ['need.price_rsd', 5000]]);
+  proposed.proposals.find(p => p.key === 'need.price_rsd').evidence = '5000';
+  const out = run(proposed, input, [], [], time);
+  assert.equal(entries(out).find(p => p.key === 'need.price_rsd')?.value, 5000);
+  assert.equal(out.safety, 'ALLOW');
+});
 test('a user-quoted price expressed in words is admitted without a numeric parser', () => {
   const message = 'U redu, upisao sam cenu od 2000 RSD ukupno.';
   const input = 'Nudim dve hiljade dinara ukupno.';

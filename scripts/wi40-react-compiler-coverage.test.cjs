@@ -66,7 +66,7 @@ const CLEAN = [
   // sign-in entry (effect events, entry token as state) and agreement voice gestures
   'src/app/auth.tsx', 'src/hooks/useAgreementVoice.ts',
   // location: draw fences (useDrawFence) instead of render-phase epochs, state-only render gates
-  'src/hooks/useDrawFence.ts', 'src/ui/location/WorkerAreaSearch.tsx', 'src/ui/location/LocationPointEditor.tsx',
+  'src/hooks/useDrawFence.ts', 'src/ui/location/LocationPointEditor.tsx',
   'src/ui/location/NeedLocationForm.tsx', 'src/ui/location/ConversationPointAsk.tsx', 'src/ui/location/LocationOverviewMap.tsx',
   'src/ui/location/ResolvedPinMap.tsx',
   // photos: state mirrors of pending/previews/focus, outbox reservation from the rendered snapshot

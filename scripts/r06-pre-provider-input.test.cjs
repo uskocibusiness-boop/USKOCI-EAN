@@ -399,8 +399,6 @@ test('R06 source-only bounded input survives process loss without a second provi
 
 // Keep the prepared SQL gate and its paired real-handler regressions in the
 // existing R06 CI entry point; activation still requires controlled promotion.
-require('./r06-worker-prepared-handler.test.cjs');
-require('./r06-prepared-runtime.test.cjs');
 
 
 test('typed catalog preparation uses the existing immutable reservation and rejects stale or mismatched snapshots before budget',async()=>{

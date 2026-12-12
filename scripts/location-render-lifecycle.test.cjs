@@ -7,37 +7,6 @@ const focus = { useFocusEffect: effect => React.useEffect(effect, [effect]) };
 const candidate = { label: 'Novi Sad', countryCode: 'RS', position: { latitude: 45.25113, longitude: 19.83429 }, origin: { kind: 'PROVIDER_CANDIDATE' } };
 const action = (r, label) => r.root.findAllByType('V2Action').find(node => node.props.label === label);
 
-test('Worker area disable retires a pending read and selection emits only a coarse point', async () => {
-  const old = deferred();
-  let calls = 0, cancelled = 0;
-  const chosen = [];
-  const resolver = { cancel: () => { cancelled++; }, search: () => ++calls === 1 ? old.promise
-    : Promise.resolve({ status: 'PROPOSALS', candidates: [candidate] }) };
-  const h = createHarness({
-    'expo-router': focus,
-    'src/data/productionLocationResolver.ts': { createProductionLocationResolver: () => resolver },
-    'src/ui/location/LocationControls.tsx': { locationStyles: { section: {} } },
-  });
-  h.stubs['react-native'].Linking = { openURL: async () => {} };
-  const { WorkerAreaSearch } = h.load('src/ui/location/WorkerAreaSearch.tsx');
-  const props = { city: 'Novi Sad', countryCode: 'RS', scopeKey: 'account:1', disabled: false, resolver,
-    onChoose: point => chosen.push(point) };
-  const r = await mount(WorkerAreaSearch, props);
-  try {
-    await RTR.act(async () => { action(r, 'Pronađite područje za uneti grad').props.onPress(); });
-    assert.equal(calls, 1);
-    await RTR.act(async () => r.update(React.createElement(WorkerAreaSearch, { ...props, disabled: true })));
-    await RTR.act(async () => old.resolve({ status: 'PROPOSALS', candidates: [candidate] }));
-    assert.equal(r.root.findAllByProps({ label: 'Izaberite područje: Novi Sad' }).length, 0);
-    await RTR.act(async () => r.update(React.createElement(WorkerAreaSearch, props)));
-    assert.ok(cancelled >= 1);
-    await RTR.act(async () => action(r, 'Pronađite područje za uneti grad').props.onPress());
-    assert.equal(action(r, 'Izaberite područje: Novi Sad')?.props.label, 'Izaberite područje: Novi Sad');
-    await RTR.act(async () => action(r, 'Izaberite područje: Novi Sad').props.onPress());
-    assert.deepEqual(chosen, [{ latitude: 45.252, longitude: 19.834 }]);
-  } finally { await unmount(r); }
-});
-
 test('disabling the point editor restores a confirmed pin, retains form text, and retires geocoder results', async () => {
   const pending = deferred();
   let cancelled = 0;
