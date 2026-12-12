@@ -258,7 +258,7 @@ export type AgreementProblemReceipt = {
 export type AgreementProblemSnapshot = {
   agreementId: string; agreementVersion: number;
 } & ({ state: 'AVAILABLE'; report: { openedAt: string; openedBy: string; narrative: string } }
-  | { state: 'ABSENT' | 'LEGACY_UNAVAILABLE'; report: null });
+  | { state: 'ABSENT'; report: null });
 const problemErrors = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.', NOT_PARTY: 'Nemate pristup ovom Dogovoru.',
   ACCOUNT_CLOSING: 'Radnja je zaustavljena jer se nalog zatvara. Osvežite prikaz.',
@@ -317,12 +317,10 @@ export const agreementProblemService = {
         if (typeof row.problem_opened_at !== 'string' || calendarInstant(row.problem_opened_at) === null ||
           (row.problem_opened_by !== null && (typeof row.problem_opened_by !== 'string' || !participantIds.includes(row.problem_opened_by))) ||
           (row.problem_narrative !== null && (typeof row.problem_narrative !== 'string' || !row.problem_narrative.trim()))) return null;
-        // Pre-20260830191500 reports stored only the timestamp; that migration
-        // added nullable details without backfill. Pre-P0E text had no length cap.
-        // Preserve the known open flag, but never invent details or return unbounded text.
+        // The open flag is authoritative, but incomplete or oversized details cannot be shown as a report.
         if (row.problem_opened_by === null || row.problem_narrative === null ||
           row.problem_narrative.length > 8000 || Array.from(row.problem_narrative).length > 4000) {
-          return { ...base, state: 'LEGACY_UNAVAILABLE', report: null };
+          return null;
         }
         return { ...base, state: 'AVAILABLE', report: { openedAt: row.problem_opened_at, openedBy: row.problem_opened_by, narrative: row.problem_narrative } };
       },

@@ -58,16 +58,15 @@ export function AgreementProblemNote({ mine, openedAt, narrative, active = false
 const PROBLEM_LINES = ['Automatski završetak je zaustavljen.', 'Završetak se i dalje može potvrditi.', 'Opis je sačuvan u Porukama.'] as const;
 
 /**
- * A problem is open but its details could not be shown: an older report that this view cannot read (`legacy`: nothing to do about it), or
- * a read that did not answer (then `onRefresh` reads it again). The problem itself is certain either way: the Dogovor says it is open.
+ * A problem is open but its details could not be shown. The open flag is certain; a refresh may recover the details.
  */
-export function AgreementProblemUnknown({ legacy, onRefresh, disabled = false }: {
-  legacy: boolean; onRefresh?: () => void; disabled?: boolean;
+export function AgreementProblemUnknown({ onRefresh, disabled = false }: {
+  onRefresh: () => void; disabled?: boolean;
 }) {
   return <Surface kind="note" tone="warn" testID="agreement-problem-note" style={s.problem}>
     <T accessibilityRole="header" variant="bodyStrong" style={s.title}>Problem je prijavljen</T>
-    <T variant="note" tone="muted">{legacy ? 'Detalji ranije prijavljenog problema nisu dostupni. Problem ostaje sačuvan.' : 'Detalji prijave trenutno nisu učitani.'}</T>
-    {onRefresh ? <V2Action label="Osvežite detalje prijave" kind="quiet" disabled={disabled} onPress={onRefresh} /> : null}
+    <T variant="note" tone="muted">Detalji prijave trenutno nisu učitani.</T>
+    <V2Action label="Osvežite detalje prijave" kind="quiet" disabled={disabled} onPress={onRefresh} />
   </Surface>;
 }
 

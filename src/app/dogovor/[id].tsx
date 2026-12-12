@@ -70,25 +70,25 @@ async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccoun
     // not say whether MY review exists. The existing own-review read does; it is asked only for a finished Dogovor
     // I am a party of, inside this same guarded read, and like the problem details below it can never erase the
     // Agreement it describes: a read that fails leaves the rating on offer.
-    let ownRating: OwnRating = 'NOT_APPLICABLE';
-    if (data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)) {
-      // It runs after the workspace read, before the Dogovor first shows; a failed read changes nothing (the rating
-      // stays on offer), so it gets 5 s rather than the 15 s a command gets.
-      const review = await bounded(() => reviewCommentsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null);
-      if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-      ownRating = !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
-    }
+    // These optional reads depend on the workspace, but not on each other. Starting both together keeps the
+    // Dogovor responsive when a completed agreement also has a reported problem.
+    const reviewRead = data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)
+      ? bounded(() => reviewCommentsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null)
+      : null;
+    const problemRead = data.problemOtvoren
+      ? agreementProblemService.read(id, data.verzija, data.ucesnici.map(party => party.id), { accountId, accountRevision }).catch(() => null)
+      : null;
+    const [review, result] = await Promise.all([reviewRead, problemRead]);
+    if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
+    const ownRating: OwnRating = reviewRead === null ? 'NOT_APPLICABLE'
+      : !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
     if (data.problemOtvoren) {
-      const result = await agreementProblemService.read(id, data.verzija, data.ucesnici.map(party => party.id), { accountId, accountRevision })
-        .catch(() => null);
-      if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
       if (result?.ok && result.podatak.state === 'AVAILABLE') {
         return { ok: true, podatak: { ...data, problemReport: result.podatak.report, problemReportState: 'AVAILABLE', ownRating } };
       }
       // Optional report details cannot erase an independently read Agreement.
       // The base open flag remains authoritative; absent/conflicting detail is unknown.
-      return { ok: true, podatak: { ...data, problemReport: null,
-        problemReportState: result?.ok && result.podatak.state === 'LEGACY_UNAVAILABLE' ? 'LEGACY_UNAVAILABLE' : 'UNAVAILABLE', ownRating } };
+      return { ok: true, podatak: { ...data, problemReport: null, problemReportState: 'UNAVAILABLE', ownRating } };
     }
     return { ok: true, podatak: { ...data, problemReport: null, problemReportState: 'ABSENT', ownRating } };
   } catch { return { ok: false, kod: 'AGREEMENT_READ_FAILED', poruka: 'Dogovor nije učitan. Proverite vezu i pokušajte ponovo.' }; }
@@ -534,8 +534,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     ? <AgreementProblemNote mine={report.openedBy === accountId} openedAt={report.openedAt} narrative={report.narrative} active={active}
       keptFirst={!!problemAttempt && problemAttempt !== report.narrative} />
     : dogovor.problemOtvoren
-      ? <AgreementProblemUnknown legacy={dogovor.problemReportState === 'LEGACY_UNAVAILABLE'} disabled={!enabled}
-        onRefresh={dogovor.problemReportState === 'UNAVAILABLE' ? () => void osvezi() : undefined} />
+      ? <AgreementProblemUnknown disabled={!enabled} onRefresh={() => void osvezi()} />
       : null;
   const problemExits = problemNote && active && me
     ? <AgreementProblemExits disabled={!enabled} onMessages={openMessages} onCancel={canChange ? () => toChanges('cancel') : undefined} onNoShow={reportNoShow} />
