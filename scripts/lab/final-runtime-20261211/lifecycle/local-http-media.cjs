@@ -219,7 +219,9 @@ async function run() {
       urlShape: configuration?.urlShape && typeof configuration.urlShape === 'object' ? {
         scheme: ['http', 'https', 'other', 'missing'].includes(configuration.urlShape.scheme) ? configuration.urlShape.scheme : 'other',
         hostClass: ['kong', 'loopback', 'other', 'missing'].includes(configuration.urlShape.hostClass) ? configuration.urlShape.hostClass : 'other',
+        host: typeof configuration.urlShape.host === 'string' && /^[A-Za-z0-9_.-]{1,120}$/.test(configuration.urlShape.host) ? configuration.urlShape.host : 'nonliteral',
         portClass: ['8000', 'default', 'other', 'missing'].includes(configuration.urlShape.portClass) ? configuration.urlShape.portClass : 'other',
+        port: typeof configuration.urlShape.port === 'string' && /^(?:[0-9]{1,5}|default)$/.test(configuration.urlShape.port) ? configuration.urlShape.port : 'other',
         rootPath: configuration.urlShape.rootPath === true, noCredentials: configuration.urlShape.noCredentials === true,
         noQuery: configuration.urlShape.noQuery === true } : null,
       publishableUsable: configuration?.publishableUsable === true, serviceUsable: configuration?.serviceUsable === true,
