@@ -1,5 +1,4 @@
 import type { Ishod } from './ports';
-import type { PorukaProjekcija } from '../contracts/projections';
 import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
@@ -106,31 +105,5 @@ export const agreementPhotoClientService = {
     ref = { ...ref };
     const account = owner(scope); if (!account || !validRef(ref)) return Promise.resolve(failure('MEDIA_NOT_FOUND', agreementPhotoErrors.MEDIA_NOT_FOUND));
     return edge('agreement-upload-cancel', { ...ref }, v => decodeAgreementUpload(v, account.accountId, ref), account, true);
-  },
-  async messages(agreementId: string, messages: readonly PorukaProjekcija[], scope: ReceiptAccount): Promise<PorukaProjekcija[]> {
-    if (!uuid(agreementId) || messages.some(m => !uuid(m.id)) || new Set(messages.map(m => m.id.toLowerCase())).size !== messages.length)
-      throw new Error('AGREEMENT_PHOTO_SCOPE_INVALID');
-    scope = { ...scope };
-    const snapshot = messages.map(m => ({ ...m })), result: PorukaProjekcija[] = [];
-    for (let i = 0; i < snapshot.length; i += 50) {
-      const batch = snapshot.slice(i, i + 50), ids = batch.map(m => m.id);
-      const read = await readOwnedResult({ account: scope, errors: agreementPhotoErrors, fallback: 'AGREEMENT_PHOTO_UNCONFIRMED', invalid: 'AGREEMENT_PHOTO_INVALID_RESPONSE',
-        request: () => supabaseKlijent().rpc('rpc_read_agreement_photo_messages_v5', { p_expected_user_id: scope.accountId,
-          p_agreement_id: agreementId, p_message_ids: ids }), decode: raw => {
-          const r = record(raw); if (!r || !exact(r, ['accountId', 'agreementId', 'messages', 'authoritative']) || !sameId(r.accountId, scope.accountId)
-            || !sameId(r.agreementId, agreementId) || r.authoritative !== true || !Array.isArray(r.messages) || r.messages.length !== ids.length) return null;
-          const decoded = r.messages.map(decodeAgreementPhotoMessage);
-          if (decoded.some(m => !m) || new Set(decoded.map(m => m!.messageId.toLowerCase())).size !== ids.length) return null;
-          return decoded as AgreementPhotoMessage[];
-        } });
-      if (!read.ok) throw new Error('AGREEMENT_PHOTO_READ_FAILED');
-      for (const original of batch) {
-        const p = read.podatak.find(m => sameId(m.messageId, original.id));
-        if (!p || p.agreementVersion !== original.dogovorVerzija || p.clientMessageId !== (original.clientMessageId ?? null) || p.body !== original.telo)
-          throw new Error('AGREEMENT_PHOTO_MESSAGE_CONFLICT');
-        result.push({ ...original, fotografije: [...p.photos] });
-      }
-    }
-    return result;
   },
 };
