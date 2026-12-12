@@ -182,7 +182,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
         // Paged: the first page of the shown set is the read (the rows live in the pager); a page that did not arrive is a read that failed, like the whole list.
         pager ? boundedApplicationSelectionRead(pager.reload(hard ? 'keep' : 'auto')).then(fresh => { if (!fresh) throw new Error('APPLICATIONS_PAGE_NOT_READ'); return NO_ROWS; })
           : boundedApplicationSelectionRead(izvor.mojePrijave()),
-        pending ? readApplicationCommandState(pending.row, pending.intent.kind==='resolve' && pending.intent.command.executionScope!==undefined) : Promise.resolve(null),
+        pending ? readApplicationCommandState(pending.row) : Promise.resolve(null),
       ]);
       if (!owned()) return { ok: false, kod: 'STALE_READ', poruka: 'Učitajte trenutne prijave.' };
       let notice: string | null = null;

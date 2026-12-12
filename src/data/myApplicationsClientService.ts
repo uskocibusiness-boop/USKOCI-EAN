@@ -21,23 +21,18 @@ const persistedStatuses = new Set(['SUBMITTED', 'DELIVERED', 'VIEWED', 'SHORTLIS
 /** Read the named command subject, never infer its outcome from a list/page.
  * These are persisted command facts, NOT a replacement for the server's UI
  * lifecycle projection. No Need join: an own response remains readable even
- * when the task is no longer public. Worker RLS and the restrictive account
- * closure policy still apply. For explicitly scoped commands the owner-only RPC
- * joins the immutable response snapshot; legacy commands retain the existing read. */
-export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prijavaId' | 'potrebaId' | 'prijavaVerzija'>, readScope = false) {
+ * when the task is no longer public. The RPC enforces the owning account and
+ * the restrictive account closure policy. It joins the immutable response
+ * snapshot; an older response without one has a null execution scope. */
+export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prijavaId' | 'potrebaId' | 'prijavaVerzija'>) {
   const owner = sesijaSada(), accountId = owner.user?.id;
   if (!accountId || !uuid(p.prijavaId) || !uuid(p.potrebaId) || !positiveInteger(p.prijavaVerzija)) {
     return Promise.resolve(failure('APPLICATION_STATE_UNAVAILABLE', 'Ne možemo da vidimo trenutno stanje prijave. Osvežite listu.'));
   }
   return readOwnedResult<ApplicationCommandState>({ account: { accountId, accountRevision: owner.accountRevision },
     errors: {}, fallback: 'APPLICATION_STATE_UNAVAILABLE', invalid: 'APPLICATION_STATE_INVALID',
-    request: signal => {
-      if (readScope) return supabaseKlijent().rpc('rpc_read_own_application_command_state_v1', {p_response_id:p.prijavaId,p_need_id:p.potrebaId}).abortSignal(signal);
-      return supabaseKlijent()
-      .from('marketplace_responses')
-      .select('id,need_id,worker_account_id,current_version,submitted_against_need_revision,status,price_rsd,price_basis,covered_slots,scope_note,proposed_start_at,proposed_end_at')
-       .eq('id', p.prijavaId).eq('need_id', p.potrebaId).eq('worker_account_id', accountId).abortSignal(signal).maybeSingle();
-    },
+    request: signal => supabaseKlijent().rpc('rpc_read_own_application_command_state_v1',
+      { p_response_id: p.prijavaId, p_need_id: p.potrebaId }).abortSignal(signal),
     decode(raw) {
       const row = record(raw);
       if (!row || !sameId(row.id, p.prijavaId) || !sameId(row.need_id, p.potrebaId) || row.worker_account_id !== accountId ||
@@ -46,7 +41,7 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
           row.price_basis != null && row.price_basis !== 'TOTAL' && row.price_basis !== 'HOURLY' ||
           !positiveInteger(row.price_rsd) || !positiveInteger(row.covered_slots) || row.covered_slots > 50 ||
           row.scope_note !== null && typeof row.scope_note !== 'string') return null;
-      if (readScope && row.execution_scope !== null && row.execution_scope !== 'ON_SITE' && row.execution_scope !== 'REMOTE') return null;
+      if (row.execution_scope !== null && row.execution_scope !== 'ON_SITE' && row.execution_scope !== 'REMOTE') return null;
       const start = row.proposed_start_at, end = row.proposed_end_at;
       if (start !== null || end !== null) {
         const from = calendarInstant(start), to = calendarInstant(end);
@@ -56,7 +51,7 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
         submittedNeedRevision: row.submitted_against_need_revision, status: row.status,
         priceRsd: row.price_rsd, ...(row.price_basis == null ? {} : { priceBasis: row.price_basis }), coveredSlots: row.covered_slots, scopeNote: row.scope_note ?? '',
         proposedStartAt: start as string | null, proposedEndAt: end as string | null,
-        ...(readScope && (row.execution_scope==='ON_SITE' || row.execution_scope==='REMOTE') ? {executionScope:row.execution_scope} : {}) };
+        ...(row.execution_scope==='ON_SITE' || row.execution_scope==='REMOTE' ? {executionScope:row.execution_scope} : {}) };
     },
   });
 }

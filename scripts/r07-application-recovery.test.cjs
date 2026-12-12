@@ -60,7 +60,7 @@ function harness(wireResult = found(), { scopeV2 = false, offerV2 = false } = {}
     };
   }, rpc(name, args) {
     const call={name,args}; calls.push(call);
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page',...(offerV2?['rpc_worker_service_from_application']:[])].includes(name), 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_read_own_application_command_state_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page',...(offerV2?['rpc_worker_service_from_application']:[])].includes(name), 'recovery may never dispatch the submit writer');
     const promise=(async()=>{
       if (controls.rpcHook) await controls.rpcHook(name, args);
       if (controls.failRpc) throw new Error('network unavailable');
@@ -301,6 +301,30 @@ test('reading another account key cannot expose or erase the original account jo
   assert.deepEqual(await h.applicationCommandJournal.load(ID(9), needId), { state: 'ABSENT' });
   assert.equal(await h.applicationCommandJournal.clear(ID(9), needId, saved.command.clientRequestId), true);
   assert.equal(h.memory.has(storageKey()), true); assert.equal(h.removeCalls().length, 0);
+});
+
+test('application reconciliation uses one owner RPC for old and scoped responses', async () => {
+  const old = { id: responseId, need_id: needId, worker_account_id: accountId,
+    current_version: 2, submitted_against_need_revision: 3, status: 'SUBMITTED',
+    price_rsd: 1200, price_basis: 'HOURLY', covered_slots: 2, scope_note: 'Utovar',
+    proposed_start_at: null, proposed_end_at: null, execution_scope: null };
+  const input = { prijavaId: responseId, potrebaId: needId, prijavaVerzija: 1 };
+  const h = harness(old), service = h.load('src/data/myApplicationsClientService.ts');
+  const legacy = await service.readApplicationCommandState(input);
+  assert.equal(legacy.ok, true);
+  assert.equal(Object.hasOwn(legacy.podatak, 'executionScope'), false);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_own_application_command_state_v1']);
+  assert.deepEqual(h.calls[0].args, { p_response_id: responseId, p_need_id: needId });
+  assert.ok(h.calls[0].signal instanceof AbortSignal);
+
+  const scoped = harness({ ...old, execution_scope: 'REMOTE' });
+  const scopedResult = await scoped.load('src/data/myApplicationsClientService.ts').readApplicationCommandState(input);
+  assert.equal(scopedResult.ok, true);
+  assert.equal(scopedResult.podatak.executionScope, 'REMOTE');
+  const wrongOwner = harness({ ...old, worker_account_id: ID(9) });
+  assert.equal((await wrongOwner.load('src/data/myApplicationsClientService.ts').readApplicationCommandState(input)).ok, false);
+  const malformed = harness({ ...old, execution_scope: 'BOTH' });
+  assert.equal((await malformed.load('src/data/myApplicationsClientService.ts').readApplicationCommandState(input)).ok, false);
 });
 
 test('legacy raw STALE can load its explicit price review only with unknown basis and exact ownership/revisions', async () => {
