@@ -26,9 +26,8 @@ def replace(s,old,new):
  assert s.count(old)==1,(old[:120],s.count(old))
  return s.replace(old,new)
 def save(name,text):changed[name]=text
-candidate=(root.parents[1]/'sql/group_photo_v5_20261211.candidate.sql').read_text()
-writer=candidate[candidate.index('create function private.group_message_write_v5'):candidate.index('create or replace function public.rpc_read_group_messages_v5')]
-writer=writer.replace('group_photo_uploads_v5','group_media_uploads_v5').replace('p_photo_asset_id','p_media_asset_id').replace('photo_asset_id','media_asset_id').replace('rpc_send_group_photo_message_v5','rpc_send_group_media_message_v5').replace("return receipt||jsonb_build_object('photoAssetId',p_media_asset_id);","return receipt;")
+writer=(root/'writer.sql').read_text()+'\n'
+assert 'private.group_media_uploads_v5' in writer and 'group_photo_uploads_v5' not in writer
 receipt=replace(source('private.group_message_receipt_v5'),"'authoritative',true);","'authoritative',true)||case when m.media_asset_id is null then '{}'::jsonb else jsonb_build_object('mediaAssetId',m.media_asset_id) end;")
 save('private.group_message_receipt_v5',receipt)
 reader=replace(source('public.rpc_read_group_messages_v5'),"'mine',x.sender_account_id=u) order by x.sequence)","'mine',x.sender_account_id=u)||case when x.media_asset_id is null then '{}'::jsonb else jsonb_build_object('media',(select private.group_media_metadata_v5(a) from private.group_media_uploads_v5 a where a.id=x.media_asset_id and a.attached_message_id=x.id and a.state='READY')) end order by x.sequence)")

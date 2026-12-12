@@ -112,8 +112,8 @@
       "sha256": "3c952253141c100690e1a72a4206c74497a4c0bedb7f25fd7b7f88adaf45717c"
     },
     "build.py": {
-      "bytes": 27689,
-      "sha256": "0ecec87a3e8b1710a4b8bce871262a20966388f92b41db25d13948c78bd5996c"
+      "bytes": 27240,
+      "sha256": "93d2fe699fe7de6ab952cb72bdccf2f636863a37f8bb231471c2a7af40376462"
     },
     "core.sql": {
       "bytes": 17966,
@@ -194,6 +194,10 @@
     "voice-compatibility.json": {
       "bytes": 1614,
       "sha256": "a1b2e706f2ac45be0ad6e082ab5472fc2fe2336c94b19e8ca33477057b241bf5"
+    },
+    "writer.sql": {
+      "bytes": 6086,
+      "sha256": "e0bd8543ec1d654943c81ff635efbfce5ed748548f12fe0ae43b67d104adefd6"
     }
   },
   "boundaries": [
