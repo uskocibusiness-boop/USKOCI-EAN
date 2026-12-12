@@ -142,8 +142,14 @@ COMMIT;
 
 PROFILE_AUDIENCE = f"""
 BEGIN; SET LOCAL statement_timeout='60s'; {LOCAL_GUARD}
-DO $audience$ DECLARE outcome jsonb; BEGIN
+DO $audience$ DECLARE outcome jsonb; before_fit jsonb; members jsonb; BEGIN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('worker',CASE WHEN uid={WORKER_1} THEN 1 ELSE 2 END,
+  'matches',fit->'matches','original',dispatch_original,'reasons',fit->'reasonCodes')),'[]'::jsonb)
+ INTO before_fit FROM private.worker_need_fit_asof_batch_v1({NEED},ARRAY[
+  md5('m02-bench-worker-1')::uuid,md5('m02-bench-worker-2')::uuid]);
  outcome:=private.prepare_dispatch_audience_chunk_v1({NEED},100);
+ SELECT coalesce(jsonb_agg(CASE WHEN worker_account_id={WORKER_1} THEN 1 ELSE 2 END),'[]'::jsonb)
+ INTO members FROM private.dispatch_publication_members_v1 WHERE need_id={NEED};
  IF outcome IS DISTINCT FROM '{{"scanned":2,"added":1,"more":false}}'::jsonb
   OR (SELECT count(*) FROM private.dispatch_publication_members_v1 WHERE need_id={NEED})<>1
   OR NOT EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1
@@ -151,7 +157,7 @@ DO $audience$ DECLARE outcome jsonb; BEGIN
     AND worker_profile_id=md5('m02-bench-worker-1')::uuid)
   OR EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1
    WHERE need_id={NEED} AND worker_account_id={WORKER_2})
- THEN RAISE EXCEPTION 'M02_RACE_ORIGINAL_AUDIENCE_CHANGED'; END IF;
+ THEN RAISE EXCEPTION 'M02_RACE_ORIGINAL_AUDIENCE_CHANGED outcome=% fit=% members=%',outcome,before_fit,members; END IF;
 END $audience$;
 SELECT jsonb_build_object('status','M02_NATIVE_ORIGINAL_AUDIENCE_PASS',
  'originalMember',1,'lateCurrentMemberExcluded',2,'scanned',2) AS proof;
