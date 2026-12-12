@@ -1702,7 +1702,11 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         assistantMessage = needNextStepMessage(place, false);
       dialogue = { ...dialogue, next: 'REVIEW', questionKey: '' };
     } else if (askingAlreadyKnown && !placeDetailWanted) {
-      if (!personAsks) assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
+      // The stale key does not make a safe acknowledgement about the pending
+      // map step false. Replace an actual repeated question or an unconfirmed
+      // Save/Publish claim, while retaining Gemini's truthful answer.
+      if (!personAsks && (/[?？]/u.test(turn.assistantMessage) || !replySafe))
+        assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
       const key = missing[0];
       dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
     }

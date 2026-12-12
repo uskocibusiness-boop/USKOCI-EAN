@@ -203,6 +203,45 @@ test('a stale remote ASK key still removes an unconfirmed Save claim', async () 
   assert.match(result.writes[0].args.p_assistant_message, /bez Vaše potvrde/);
 });
 
+const onSiteFacts = facts([
+  ['need.title', 'Krečenje sobe'], ['need.category', 'Krečenje'],
+  ['need.description', 'Potrebno je okrečiti jednu sobu.'], ['need.people_needed', 1],
+  ['need.price_mode', 'OFFERS'], ['need.schedule_kind', 'FLEXIBLE'],
+  ['need.task_country_code', 'RS'],
+  ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Liman', label: 'Liman' } }],
+]);
+
+test('a stale on-site ASK key keeps a safe Gemini map acknowledgement in the actual Edge write', async () => {
+  const text = 'Liman je pravo mesto, proveriću pin na mapi.';
+  const reply = 'Hvala Vam. Predloženo mesto na Limanu možete proveriti na mapi.';
+  const result = await needHarness(text, provider(text, { assistantMessage: reply,
+    claimsUnperformedAction: false, dialogue: { ...dialogue('ASK'), questionKey: 'need.people_needed' } }), {
+    activeFacts: onSiteFacts,
+    classification: { current: true, decisions: [{ mode: 'ON_SITE', action: 'REUSE_EXISTING', categoryId: id(20), categoryLabel: 'Krečenje' }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.provider.length, 1);
+});
+
+test('a stale on-site ASK key still removes repeated questions and unconfirmed publication claims', async () => {
+  const text = 'Liman je pravo mesto, proveriću pin na mapi.';
+  for (const [reply, claimed] of [['Koliko ljudi Vam treba?', false], ['Zadatak je objavljen.', true]]) {
+    const result = await needHarness(text, provider(text, { assistantMessage: reply,
+      claimsUnperformedAction: claimed, dialogue: { ...dialogue('ASK'), questionKey: 'need.people_needed' } }), {
+      activeFacts: onSiteFacts,
+      classification: { current: true, decisions: [{ mode: 'ON_SITE', action: 'REUSE_EXISTING', categoryId: id(20), categoryLabel: 'Krečenje' }] },
+    }).run();
+    assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+    assert.equal(result.writes.length, 1);
+    assert.notEqual(result.writes[0].args.p_assistant_message, reply);
+    assert.match(result.writes[0].args.p_assistant_message, /mapi/u);
+    assert.deepEqual(result.writes[0].args.p_proposals, []);
+  }
+});
+
 test('known service without a decision preserves model prose and cannot invent catalog authority', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
