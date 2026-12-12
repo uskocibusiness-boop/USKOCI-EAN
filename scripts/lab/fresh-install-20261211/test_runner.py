@@ -178,6 +178,16 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('agreement-task-group-filter'"),
                         run.index("self.json_query('agreement-task-group-uuid-fix'"))
 
+    def test_duplicate_index_retirement_follows_group_reader(self):
+        overlay = (HERE / 'source/duplicate-index-retirement.sql').read_bytes()
+        forward = (HERE.parent / 'duplicate-index-retirement-20261213/forward.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['duplicate-index-retirement.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('agreement-task-group-uuid-fix'"),
+                        run.index("self.json_query('duplicate-index-retirement'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')
