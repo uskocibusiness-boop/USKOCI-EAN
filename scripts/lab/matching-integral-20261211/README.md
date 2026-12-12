@@ -22,6 +22,12 @@ coordinate is insufficient near a boundary. No private coordinate is returned by
 the matcher or included in the reference cache. The cache contains no account,
 Need, user query, exact address, provider credential or model response.
 
+This is the sole current M01 path. The older source-only
+`sql_m01_city_identity_match_20261211` candidate and its test were retired:
+they compared OSM object IDs directly, kept a city-name compatibility fallback
+and required a new Need column that no confirmed-pin writer populated. Applying
+that candidate after this package would replace the working boundary predicate.
+
 The anchor is the same one owned by existing location materialization: `start`
 for STATIONARY/POINT_TO_POINT/MULTI_STOP, `serviceArea` when that slot exists for
 AREA_BASED, otherwise its `start`. A missing serviceArea point cannot fall back to
