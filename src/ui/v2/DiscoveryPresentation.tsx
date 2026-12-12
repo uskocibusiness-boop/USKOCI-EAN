@@ -1503,7 +1503,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       {/* The map is the whole screen at every height of the list. When the list is all the way up it covers the map and the map locks; a tap on what
           is left of it (a gap by the tools) lowers the list to half. */}
       <View testID="discovery-map-layer" style={StyleSheet.absoluteFill}>
-        {mapShown ? <DiscoveryMap canRetainMap={props.canRetainMap} items={mapped} selectedId={props.p6Seam ? null : chosen?.id ?? null}
+        {mapShown ? <DiscoveryMap canRetainMap={props.canRetainMap}
+          items={serverOwned && error ? items : mapped} selectedId={props.p6Seam ? null : chosen?.id ?? null}
           selectedPlace={props.p6Seam ? null : placeTasks.length > 1 ? place!.key : null}
           p6Server={props.p6Seam ? { ...props.p6Seam.map, onSelect: selectServerMarker, onClear: props.p6Seam.onClearPeek } : undefined}
           relations={relations}

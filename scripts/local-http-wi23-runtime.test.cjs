@@ -11,6 +11,7 @@ test('WI-23 local HTTP fixture uses real Auth actors and the canonical submitted
   assert.match(sql, new RegExp(`\\('requester','${requester}'\\)`));
   assert.match(sql, new RegExp(`\\('worker','${worker}'\\)`));
   assert.match(sql, /FROM public\.app_profiles WHERE account_id='[^']+' AND kind='WORKER'/);
+  assert.match(sql, /UPDATE public\.app_profiles SET profile_status='ACTIVE'\s+WHERE id=pg_temp\.wi23_id\('worker_profile'\) AND account_id=pg_temp\.wi23_id\('worker'\)\s+AND kind='WORKER' AND profile_status='DRAFT'/);
   assert.match(sql, /INSERT INTO public\.marketplace_responses\(/);
   assert.match(sql, /'OFFER','SUBMITTED',1,1,1/);
   assert.match(sql, /INSERT INTO private\.response_application_snapshots\(/);

@@ -185,6 +185,13 @@ INSERT INTO wi23_ids VALUES ('requester',${sql(actors.requester.id)}),('worker',
 INSERT INTO wi23_ids SELECT k,gen_random_uuid() FROM unnest(ARRAY['need','application','need_review','need_key']) k;
 CREATE FUNCTION pg_temp.wi23_id(k text) RETURNS uuid LANGUAGE sql AS $$
  SELECT v FROM wi23_ids WHERE wi23_ids.k=$1 $$;
+-- The canonical WI-23 application fixture has an ACTIVE worker. Real Auth
+-- registration starts its worker profile in DRAFT; this isolated SQL seed
+-- supplies the already-submitted application state without replaying the
+-- entire application admission flow.
+UPDATE public.app_profiles SET profile_status='ACTIVE'
+ WHERE id=pg_temp.wi23_id('worker_profile') AND account_id=pg_temp.wi23_id('worker')
+  AND kind='WORKER' AND profile_status='DRAFT';
 ${source.slice(categoryStart, accountsStart)}
 ${source.slice(needStart, seedEnd)}
 SET LOCAL session_replication_role=origin;
