@@ -27,6 +27,8 @@ async function fixture({seed=true}={}){
  const db=new PGlite();
  try{
   await db.exec('CREATE SCHEMA private;CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;');
+  await db.exec(`CREATE FUNCTION private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb) RETURNS boolean
+   LANGUAGE sql STABLE AS $$ SELECT current_setting('uskoci.fixture_closure_certificate',true)='allowed' $$;`);
   for(const s of inventory){
    const actual=catalog.find(t=>t.table===s.relation);assert.ok(actual,s.relation);
    // The batch receipt has a verified business UNIQUE key rather than its id

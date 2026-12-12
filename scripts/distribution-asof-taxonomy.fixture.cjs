@@ -19,6 +19,8 @@ async function fixture(){
     for(const [name,type] of columns)if(!present.includes(name))await db.exec(`ALTER TABLE ${s.relation} ADD COLUMN ${name} ${type}`);
    }
   }
+  await db.exec(`CREATE FUNCTION private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb) RETURNS boolean
+   LANGUAGE sql STABLE AS $$ SELECT false $$;`);
   await db.exec(read('asof-sources.sql'));await db.exec(read('asof-source-triggers.sql'));
   await db.query('SELECT private.dispatch_match_fact_backfill_v1()');
   await db.exec(read('asof-taxonomy.sql'));

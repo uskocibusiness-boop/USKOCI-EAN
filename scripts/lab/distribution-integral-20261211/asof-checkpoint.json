@@ -6,7 +6,7 @@
   "source": [
     {
       "name": "asof-sources.sql",
-      "sha256": "0b1c715e9820c9170c4f421fb7f78422e25cfc0625f7bee0d65c5f221410bc29"
+      "sha256": "3092a376287a977196e8261b48ee67fd8919bd71042369475923af44a011eb0a"
     },
     {
       "name": "asof-source-triggers.sql",
@@ -22,7 +22,7 @@
     },
     {
       "name": "asof-publication.sql",
-      "sha256": "b4a93d290667f16ae6e3e9387675bc431ef84718f2ac127053883a49da84be52"
+      "sha256": "85ba24177755f359d40acf00b144e16e2023bae395657305e679909db2b74555"
     },
     {
       "name": "asof-fit.sql",
@@ -59,9 +59,15 @@
       "log": "scripts/lab/distribution-integral-20261211/local-asof-queue.tap"
     }
   ],
+  "sourceOnlyPrivacyCompanion": {
+    "name": "asof-retention.sql",
+    "sha256": "a72f15ab6e45d6f0ff9ca6f5bc09d0897d12063fabb3f5fa2aae34f525a81a01",
+    "test": "scripts/distribution-asof-retention.test.cjs",
+    "qualifiedForInstallation": false
+  },
   "remaining": [
-    "Retention local/native proof, active publication vs GC actual two-session proof",
-    "Existing closure producer fences and owner/peer erasure/export with current R10 inventory",
+    "Retention and erasure helpers have focused PGlite proof; active publication vs GC actual two-session proof remains",
+    "Compose existing R10 closure/export inventories, execution and source/schema digests with the private M02 helpers; prove full owner/peer behavior",
     "Fresh native actual signed canonical publish and complete queue/outcome validation",
     "Rollback/forward/readback composition and real scale qualification"
   ]

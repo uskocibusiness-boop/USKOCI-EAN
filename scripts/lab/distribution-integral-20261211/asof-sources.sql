@@ -63,6 +63,12 @@ AS $fn$
 DECLARE spec jsonb;kind smallint;old_doc jsonb;new_doc jsonb;image jsonb;current_doc jsonb;
  old_key text;new_key text;predicate text;owned uuid;peer uuid;profile uuid;need uuid;
 BEGIN
+ -- R10's exact row certificate owns authorized source erasure. Never turn its
+ -- redaction into a fresh, personal journal tombstone after the journal step.
+ IF TG_OP IN('UPDATE','DELETE') AND private.closure_redaction_allowed_v5(
+  TG_RELID,TG_OP,to_jsonb(OLD),CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END) THEN
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+ END IF;
  SELECT s INTO spec FROM jsonb_array_elements(private.dispatch_match_fact_sources_v1()) s
  WHERE s->>'relation'=TG_TABLE_SCHEMA||'.'||TG_TABLE_NAME;
  IF spec IS NULL OR TG_OP NOT IN('INSERT','UPDATE','DELETE') THEN RAISE EXCEPTION 'DISPATCH_FACT_SOURCE_NOT_ADMITTED'; END IF;

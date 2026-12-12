@@ -5,7 +5,7 @@ async function fixture(){
  try{
   await db.exec(`CREATE SCHEMA auth;
    CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT coalesce(current_setting('request.jwt.claim.role',true),'authenticated')$$;
-   CREATE FUNCTION private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+   CREATE OR REPLACE FUNCTION private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
    CREATE TABLE private.dispatch_schedule(need_id uuid PRIMARY KEY,next_run_at timestamptz,updated_at timestamptz DEFAULT statement_timestamp());
    CREATE TABLE private.marketplace_config(key text PRIMARY KEY,value jsonb);
    INSERT INTO private.marketplace_config VALUES('match_v1_dispatch','{"validMinutes":1440,"workerNotifyPerTransaction":50}');

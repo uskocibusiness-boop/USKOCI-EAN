@@ -82,3 +82,14 @@ test('recursive AFTER writers journal the current final row, and aborted changes
   await publish(db,'retry');assert.equal((await rows(db,4,'retry',[A]))[0].id,REVIEW);
  }finally{await db.close();}
 });
+
+test('R10-certified source redaction cannot append personal history after journal erasure',async()=>{
+ const db=await fixture();
+ try{
+  const before=(await db.query('SELECT count(*)::int n FROM private.dispatch_match_facts_v1')).rows[0].n;
+  await db.exec("SELECT set_config('uskoci.fixture_closure_certificate','allowed',false)");
+  await db.exec("UPDATE public.app_profiles SET profile_status='CLOSED'");
+  await db.exec('DELETE FROM private.account_blocks');
+  assert.equal((await db.query('SELECT count(*)::int n FROM private.dispatch_match_facts_v1')).rows[0].n,before);
+ }finally{await db.close();}
+});

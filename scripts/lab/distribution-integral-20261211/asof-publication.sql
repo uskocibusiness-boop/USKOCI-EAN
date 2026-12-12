@@ -119,6 +119,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM private.dispatch_publications_v1 WHERE need_id=n.id) THEN RETURN false; END IF;
  IF n.status NOT IN('PUBLISHED','SELECTION','ACTIVE') OR n.published_at IS NULL
  THEN RAISE EXCEPTION 'DISPATCH_PUBLICATION_NOT_PUBLISHED'; END IF;
+ -- A bounded history GC takes the exclusive side of this lock before it
+ -- checks pending snapshots. Publication takes only the shared side.
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('uskoci:dispatch-fact-gc:v1',0));
  -- Public regional geometry changes are rare administrative operations. This
  -- short SHARE lock establishes their order against a new publication; the
  -- reference writer then refuses changes while an original audience is pending.

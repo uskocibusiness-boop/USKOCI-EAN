@@ -28,9 +28,15 @@ plan. The authoritative current implementation sources are the `asof-*` files;
   deduplicated or currently-refused outcome, with existing internal reason codes.
   A delivery outcome means a committed opportunity/event, not physical push.
   An emitter failure rolls back the original-member progress and outcomes.
-- `asof-retention.sql` is an **active, not yet qualified** retention component.
-  Privacy producer fences, owner/peer export/erasure, current R10 inventory and
-  the complete native asynchronous package are still being composed.
+- `asof-retention.sql` is an **uninstalled, unpinned SOURCE-only companion**.
+  It prunes at most 500 old fact versions per call only when no original
+  audience is pending, retaining each key's latest version and history under
+  active account holds. It also provides private, ungranted own-owner export
+  and closure-validated owner/peer erasure helpers. The source trigger now
+  suppresses journal writes from R10-certified redaction; publication takes
+  the shared GC gate. The seven matching/queue SQL files remain the pinned
+  source set. The hardcoded current R10 relation inventory, export snapshot,
+  erasure steps and digests still need final composition and qualification.
 
 Local evidence currently covers 19 passing tests across the witness, source,
 taxonomy, full-fit, context and actual queue files. This includes 27 independent
@@ -41,6 +47,11 @@ fixture replaces only PostGIS geometry primitives with a declared rectangle
 stub; the queue fixture records a controlled emitter, not a real push provider.
 The TAP files state their respective scopes. These are not native publisher,
 native concurrency, R10, device or release qualifications.
+
+Focused companion tests cover bounded pruning, an active publication, a legal
+hold, own-worker versus requester export, peer erasure and certified source
+redaction. These PGlite checks do not qualify the R10 integration or the native
+publication/GC race.
 
 `native-current-adapter-measurement.json` records a real rollback-only 12,000
 worker LAB diagnostic of the indexed current taxonomy adapter. Ten spread
@@ -180,9 +191,11 @@ R13 publication requirement, separately from total delivery throughput.
 ## Privacy integration boundary
 
 `dispatch_match_facts_v1` requires owner/peer erasure and own-owner-only export.
-Authorized source erasure must not append fresh personal tombstones after the
-journal's erasure step. Derived member producers must obey the existing closure
-fence, including a worker whose closure begins after publication.
+The new helper supplies those operations, but the current R10 fixed inventory
+does not call it yet. Authorized source erasure no longer appends fresh personal
+tombstones. Derived member producers still need an R10 closure fence, including
+a worker whose closure begins after publication. Pending audiences currently
+defer erasure rather than silently losing facts needed for matching.
 
 `dispatch_publications_v1` belongs to its requester through `needs`. Requester
 export may include its own aggregate header, not identities of all recipients.
