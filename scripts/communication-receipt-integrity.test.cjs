@@ -346,10 +346,12 @@ test('mutual cancellation binds each terminal receipt to the dispatched proposal
  const receipt={schema:'MUTUAL_CANCEL_V1',...identity,status:'DECLINED',proposedByMe:false,createdAt:stamp,expiresAt:'2026-12-10T12:00:00Z',respondedAt:stamp,note:null};
  for(const withdraw of [false,true]){
   const command={...identity}, run=()=>withdraw?svc.withdraw(command,h.scope):svc.respond(command,true,h.scope);
-  const base={...receipt,proposedByMe:withdraw};
-  // A settled proposal is the server's historical answer even when the user's attempted action differs.
-  h.set(response(base));assert.equal((await run()).podatak.status,'DECLINED');
+  const base={...receipt,proposedByMe:withdraw,status:withdraw?'WITHDRAWN':'ACCEPTED'};
+  h.set(response(base));assert.equal((await run()).podatak.status,base.status);
   assert.deepEqual(h.calls.at(-1),{name:withdraw?'rpc_withdraw_mutual_cancel_v1':'rpc_respond_mutual_cancel_v1',args:{p_proposal_id:requestId,...(withdraw?{}:{p_accept:true})}});
+  // The historical receipt remains readable, but a different terminal outcome
+  // cannot be reported as success for this attempted action.
+  h.set(response({...base,status:'DECLINED'}));assert.equal((await run()).kod,'MUTUAL_CANCEL_OUTCOME_CHANGED');
   for(const patch of [{agreementId:other},{agreementVersion:4},{proposalId:other},{proposedByMe:!withdraw},{status:'PENDING',respondedAt:null}]){
    h.set(response({...base,...patch}));assert.equal((await run()).ok,false);
   }

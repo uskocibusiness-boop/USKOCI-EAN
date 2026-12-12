@@ -161,6 +161,77 @@ def body(sql):
 for name in ('derived.sql','domain.sql','forward.sql','rollback.sql','native-rollback-probe.sql','native-replay-probe.sql','preflight.sql','readback.sql','preflight-pins.json','privacy-source-signatures.json'):
  path=root/name
  path.write_text(path.read_text(encoding='utf-8'),encoding='utf-8',newline='\n')
+
+# The LAB already has the first group-media cohort. This one-function,
+# data-preserving upgrade installs the newer PROCESSING lease without replaying
+# the empty-base package or touching another group's privacy definitions.
+lease_pre=json.loads((root/'processing-lease-preimage.json').read_text(encoding='utf-8'))
+lease_sig='public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)'
+assert lease_pre['projectRef']=='fvyqqudqvizjrxaflhex' and lease_pre['signature']==lease_sig
+assert lease_pre['owner']=='postgres' and lease_pre['acl']=='{postgres=X/postgres,service_role=X/postgres}'
+assert lease_pre['source_md5']=='498782a64a82e1d7e1db28a289a7c342'
+lease_match=re.search(r'(?ims)^create function public\.rpc_group_media_upload_service_v5\(.*?^end \$f\$;', (root/'core.sql').read_text(encoding='utf-8'))
+assert lease_match, 'Upload RPC missing from core.sql'
+lease_new=lease_match.group().replace('create function ', 'create or replace function ', 1)+'\n'
+lease_post=next(x['sourceMd5'] for x in expected if x['signature']==lease_sig)
+assert lease_post=='a6f9d59888bc29c7bee7543b16268227',lease_post
+lease_old=lease_pre['definition'].rstrip()+(';\n' if not lease_pre['definition'].rstrip().endswith(';') else '\n')
+lease_target="""DO $target$ BEGIN
+ IF current_user<>'postgres' OR
+ NOT EXISTS(SELECT 1 FROM uskoci_lab.environment_marker
+  WHERE project_ref='fvyqqudqvizjrxaflhex'
+  AND purpose='ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION')
+ THEN RAISE EXCEPTION 'GROUP_MEDIA_PROCESSING_WRONG_TARGET';END IF;
+END $target$;
+"""
+def lease_pin(source_md5, label):
+ return ("DO $pin$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_proc p "
+  "WHERE p.oid='"+lease_sig+"'::regprocedure AND md5(p.prosrc)='"+source_md5+
+  "' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres,service_role=X/postgres}') "
+  "THEN RAISE EXCEPTION '"+label+"';END IF;END $pin$;\n")
+lease_cohort=json.dumps([x for x in expected if x['signature']!=lease_sig],separators=(',',':')).replace("'","''")
+lease_other=("DO $cohort$ BEGIN IF EXISTS(SELECT 1 FROM jsonb_array_elements('"+lease_cohort+
+ "'::jsonb) e LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e->>'signature') "
+ "WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM e->>'sourceMd5') "
+ "THEN RAISE EXCEPTION 'GROUP_MEDIA_OTHER_FUNCTION_DRIFT';END IF;END $cohort$;\n")
+lease_forward=("BEGIN;\nSET LOCAL lock_timeout='10s';\nSET LOCAL statement_timeout='120s';\n"+
+ lease_target+lease_other+lease_pin(lease_pre['source_md5'],'GROUP_MEDIA_PROCESSING_PREIMAGE_DRIFT')+
+ lease_new+lease_pin(lease_post,'GROUP_MEDIA_PROCESSING_POSTIMAGE_DRIFT')+"COMMIT;\n")
+lease_rollback=("BEGIN;\nSET LOCAL lock_timeout='10s';\n"+lease_target+
+ "DO $empty$ BEGIN IF EXISTS(SELECT 1 FROM private.group_media_uploads_v5) "
+ "OR EXISTS(SELECT 1 FROM storage.objects WHERE split_part(name,'/',2) IN('group-photo-v5','group-voice-v5')) "
+ "THEN RAISE EXCEPTION 'GROUP_MEDIA_PROCESSING_ROLLBACK_HAS_DATA';END IF;END $empty$;\n"+
+ lease_pin(lease_post,'GROUP_MEDIA_PROCESSING_ROLLBACK_PREIMAGE_DRIFT')+
+ lease_old+lease_pin(lease_pre['source_md5'],'GROUP_MEDIA_PROCESSING_ROLLBACK_DRIFT')+"COMMIT;\n")
+lease_readback=("BEGIN READ ONLY;\n"+lease_target+lease_other+
+ lease_pin(lease_post,'GROUP_MEDIA_PROCESSING_NOT_INSTALLED')+
+ "SELECT jsonb_build_object('projectRef','fvyqqudqvizjrxaflhex','uploadSourceMd5',"
+ "(SELECT md5(prosrc) FROM pg_proc WHERE oid='"+lease_sig+"'::regprocedure),"
+ "'sourceDigest',private.closure_source_digest_v5(),"
+ "'erasureDigest',private.closure_erasure_program_digest_v5(),"
+ "'sourceBinding',private.closure_binding_v5(),"
+ "'erasureBinding',private.closure_erasure_binding_v5(),"
+ "'exportBinding',private.data_export_policy_binding(),"
+ "'retentionBinding',private.retention_execution_binding()) AS processing_lease_readback;\nCOMMIT;\n")
+def lease_body(sql):
+ return re.sub(r'(?m)^(?:BEGIN(?: READ ONLY)?;|COMMIT;)\s*$', '', sql)
+final_readback=lease_body((root.parent/'final-runtime-20261211/readback.sql').read_text(encoding='utf-8'))
+group_readback=lease_body((root/'readback.sql').read_text(encoding='utf-8'))
+lease_native=("BEGIN;\nSET LOCAL lock_timeout='10s';\nSET LOCAL statement_timeout='120s';\n"+
+ lease_target+
+ "DO $empty$ BEGIN IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects) "
+ "OR EXISTS(SELECT 1 FROM private.group_media_uploads_v5) "
+ "THEN RAISE EXCEPTION 'GROUP_MEDIA_PROCESSING_NATIVE_REQUIRES_EMPTY_LAB';END IF;END $empty$;\n"+
+ lease_body(lease_forward)+lease_body(lease_rollback)+
+ lease_pin(lease_pre['source_md5'],'GROUP_MEDIA_PROCESSING_ROLLBACK_DRIFT')+
+ lease_body(lease_forward)+group_readback+final_readback+
+ (root/'behavioral-probe.sql').read_text(encoding='utf-8')+"\nROLLBACK;\n")
+for name,sql in [('processing-lease-forward.sql',lease_forward),
+ ('processing-lease-rollback.sql',lease_rollback),
+ ('processing-lease-readback.sql',lease_readback),
+ ('processing-lease-native-probe.sql',lease_native)]:
+ (root/name).write_text(sql,encoding='utf-8',newline='\n')
+
 manifest={'package':'MB07_O27_GROUP_MEDIA','projectRef':'fvyqqudqvizjrxaflhex','status':'SOURCE_AND_LOCAL_PROBE_ONLY_UNTIL_NATIVE_EXECUTION','baseCommit':'0838907d6481eaa84b2d37cdc908dfe4194d2531',
  'modifiedFunctions':len(selected),'newFunctions':len(new_signatures),'newTables':['private.group_media_uploads_v5'],'expectedFunctions':expected,
  'files':{p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.iterdir()) if p.suffix in('.sql','.py','.json') and p.name not in('manifest.json','native-execution.json','local-verification.json')},

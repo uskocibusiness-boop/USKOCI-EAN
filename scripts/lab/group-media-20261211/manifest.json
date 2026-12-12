@@ -112,8 +112,8 @@
       "sha256": "3c952253141c100690e1a72a4206c74497a4c0bedb7f25fd7b7f88adaf45717c"
     },
     "build.py": {
-      "bytes": 22617,
-      "sha256": "3e0636969e7e5e02239b3eba8a118c2df06173bb589655202c151247146fae13"
+      "bytes": 27632,
+      "sha256": "8183a284a006ba71eb04563927ef2db81b11f4034f6f962075d442b6f8766f0f"
     },
     "core.sql": {
       "bytes": 17966,
@@ -158,6 +158,30 @@
     "privacy-source-signatures.json": {
       "bytes": 550,
       "sha256": "468ab71ba4477c4994bc287977de0044814c5881d15ae5a89ae196fa65eac484"
+    },
+    "processing-lease-forward.sql": {
+      "bytes": 15934,
+      "sha256": "98c6cef5407485fef51d9bfeffb7f17c75e9742fc583a19e15faa1ae7d982b97"
+    },
+    "processing-lease-native-execution.json": {
+      "bytes": 2168,
+      "sha256": "d235920bb8dcb36ede7842dd2b9f428a4b0b152007bbf23dcbe1189f55711973"
+    },
+    "processing-lease-native-probe.sql": {
+      "bytes": 84328,
+      "sha256": "180ed8b88022a82812af5fd37c275d12b765e512fad950faffa138fad6dfef37"
+    },
+    "processing-lease-preimage.json": {
+      "bytes": 11360,
+      "sha256": "02056388800090e5f2f761189436619fa4187ba3f7a56dae9d3e55e156fddfe4"
+    },
+    "processing-lease-readback.sql": {
+      "bytes": 4214,
+      "sha256": "75a13619bc6c7a7130ae342fd2b5584a2970be51c217cc65efed23dfe3d72621"
+    },
+    "processing-lease-rollback.sql": {
+      "bytes": 12327,
+      "sha256": "f8260f6c549d51ef898cd6056efec996d11d5f508faefcf24c0956559d4dc52b"
     },
     "readback.sql": {
       "bytes": 8205,

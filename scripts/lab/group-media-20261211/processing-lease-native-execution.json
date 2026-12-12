@@ -1,0 +1,51 @@
+{
+  "package": "MB07_O27_PROCESSING_LEASE_UPGRADE",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "executedAtLocal": "2026-12-12T15:06:50+01:00",
+  "mode": "SINGLE_TRANSACTION_FORWARD_ROLLBACK_REPLAY_READBACK_BEHAVIORAL_ROLLBACK",
+  "nativeProbeSha256": "180ed8b88022a82812af5fd37c275d12b765e512fad950faffa138fad6dfef37",
+  "forwardSha256": "98c6cef5407485fef51d9bfeffb7f17c75e9742fc583a19e15faa1ae7d982b97",
+  "rollbackSha256": "f8260f6c549d51ef898cd6056efec996d11d5f508faefcf24c0956559d4dc52b",
+  "installedPreimageMd5": "498782a64a82e1d7e1db28a289a7c342",
+  "transientPostimageMd5": "a6f9d59888bc29c7bee7543b16268227",
+  "result": "PASS",
+  "checks": [
+    "LAB project marker and old RPC source pinned",
+    "other 23 group-media function sources pinned",
+    "new RPC source pinned after forward",
+    "old RPC source restored by rollback",
+    "new RPC source pinned after replay",
+    "group-media readback passed",
+    "final-runtime readback passed",
+    "synthetic PHOTO and VOICE fixture passed, including expired PROCESSING and late STAGE",
+    "outer transaction rolled back"
+  ],
+  "fixture": {
+    "uploads": 7,
+    "groupMessages": 3,
+    "activeMembersAfterLifecycle": 0
+  },
+  "afterRollback": {
+    "uploadRpcMd5": "498782a64a82e1d7e1db28a289a7c342",
+    "authUsers": 0,
+    "mediaRows": 0,
+    "storageObjects": 0,
+    "groupMessages": 0,
+    "sourceDigest": "cd36a85e344bbf51e25734c6bec542ec953a3680df4cf23824018871d6dba2a8",
+    "erasureDigest": "e045da417614a5e8568267572e42f6992c46aa601ef88219731eb11aad71fc5f"
+  },
+  "transientFinalRuntimeReadback": {
+    "status": "FINAL_RUNTIME_INVENTORY_AND_EXPORT_VALIDATOR_INSTALLED",
+    "catalogCount": 76,
+    "sourceDigest": "8e73042cdfc35e72cf24871f4c8dd54246d52c1cdb04f4439cf2e3c3e7e2d2d2",
+    "erasureDigest": "03f39698cc7e81a249d586f2d95f70bbc4be20e19354a44c68a5a4b9128fe5e8",
+    "exportBinding": null,
+    "erasureBinding": null,
+    "retentionReady": false
+  },
+  "limitations": [
+    "No permanent LAB installation",
+    "No actual Storage binary transfer, external Edge call, Gemini call, or physical device proof",
+    "R10 privacy bindings remain closed; no certificate was fabricated"
+  ]
+}
