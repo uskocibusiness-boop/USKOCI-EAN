@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "USKOCI_WI23_LAB_SQL_ROLLBACK_PROOF_V1",
+  "recordedAtUtc": "2026-12-12T09:50:45Z",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "projectStatus": "ACTIVE_HEALTHY",
+  "execution": "Supabase execute_sql, one BEGIN-to-ROLLBACK request",
+  "source": "scripts/lab/scenarios/wi23_direct_service_rollback.sql",
+  "sourceSha256": "ab751dec47aabea4032a4f7ab155e842d68e8a11dc2104b2f5714c7e16e25e2c",
+  "result": {
+    "status": "PASS_IN_TRANSACTION",
+    "prepareState": "READY",
+    "reviewSchema": "CATALOG_TREE_V2",
+    "saveSaved": true,
+    "saveAuthoritative": true,
+    "profileSkillAdded": true,
+    "boundV2": true,
+    "readbackState": "CONFIRMED",
+    "syntheticAuthRowsInTransaction": 2
+  },
+  "postRollbackReadback": {
+    "allAuthUsers": 0,
+    "syntheticAuthUsers": 0,
+    "syntheticAccounts": 0,
+    "syntheticProfiles": 0,
+    "syntheticNeeds": 0,
+    "syntheticApplications": 0,
+    "workerAiSessions": 0,
+    "workerAiReviews": 0,
+    "workerAiSaves": 0,
+    "workerBindings": 0,
+    "providerDeclarations": 0
+  },
+  "deployedSourceObservation": {
+    "equipmentPolicyPresentInReview": false,
+    "equipmentPolicyLiteralInDeployedTenArgFunction": false,
+    "equipmentPolicyLiteralInCurrentSourceFile": true
+  },
+  "scope": {
+    "sqlRpcQualification": true,
+    "realAuthHttpQualification": false,
+    "realApplicationSubmitQualification": false,
+    "sourceToLabParity": false,
+    "buildFlagActivated": false,
+    "devTouched": false
+  },
+  "fixtureNote": "Synthetic Auth, Need receipt, OFFER, snapshot and capacity declaration were inserted with replica triggers only inside the rollback transaction; current Prepare, Save and readback RPCs ran with origin triggers as the authenticated synthetic worker."
+}

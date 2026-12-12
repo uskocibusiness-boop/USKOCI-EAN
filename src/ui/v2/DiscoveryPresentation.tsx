@@ -668,7 +668,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
 
   // Empty results still belong on a map: keep geography available without requiring GPS or a first task.
   // Relations never remove a public pin, so the first map fit does not wait for the account overlay.
-  const mapShown = where !== 'remote' && !loading && !error;
+  // A PAGE/list failure has its own recovery state. The already loaded map has a separate MAP read
+  // and native lifetime; unmounting it here discards its camera and pins, then reloads them on retry.
+  const mapShown = where !== 'remote' && !loading;
   // An empty full list keeps its own recovery action and a quiet, gesture-free return to the map.
   const emptyOverMap = !loading && !error && !props.collectionStatus && !listed.length && mapShown;
 

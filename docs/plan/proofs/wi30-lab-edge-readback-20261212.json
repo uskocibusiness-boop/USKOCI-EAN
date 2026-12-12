@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "USKOCI_WI30_LAB_EDGE_READBACK_V1",
+  "date": "2026-12-12",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceCommitAtDeploy": "0f4b06b4ee960de33b609ebe4505524d7f334de3",
+  "preflight": "Active bundles contained no unknown drift: all files except the intended shared conversation intent and each function's own prompt matched local Git source.",
+  "functions": [
+    {
+      "slug": "uskoci-ai-interview",
+      "previousVersion": 12,
+      "activeVersionReadback": 13,
+      "status": "ACTIVE",
+      "fileCount": 33,
+      "changedFilesReadback": [
+        "supabase/functions/_shared/conversationIntent.mjs",
+        "supabase/functions/_shared/needConversationIntentInstruction.mjs"
+      ]
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "previousVersion": 13,
+      "activeVersionReadback": 14,
+      "status": "ACTIVE",
+      "fileCount": 31,
+      "changedFilesReadback": [
+        "supabase/functions/_shared/conversationIntent.mjs",
+        "supabase/functions/_shared/workerConversationIntentInstruction.mjs"
+      ]
+    }
+  ],
+  "verification": "The connector returned each active bundle after deployment; the changed file bodies and active versions were compared to the local source.",
+  "limits": [
+    "No paid LIVE Gemini request was made.",
+    "No mobile or authenticated end-to-end conversation was run.",
+    "The DEV project was not changed."
+  ]
+}
