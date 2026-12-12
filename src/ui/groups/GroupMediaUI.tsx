@@ -86,7 +86,8 @@ export function useGroupMedia(input:Input){
  const composer=visible?<View style={s.composer}>
   {state.items.map(item=><View key={item.ref.clientRequestId} style={s.pending}>
    {item.upload?.media?.kind==='PHOTO'?<AuthorizedPhoto assetId={item.upload.media.assetId} groupId={input.groupId!} label="Pripremljena fotografija" style={s.preview}/>:null}
-   <T variant="note">{item.upload?.state==='READY'?item.ref.kind==='VOICE'?`Sačuvan snimak · ${voiceTime(item.upload.media?.kind==='VOICE'?item.upload.media.durationMs:0)}`:'Pripremljena fotografija':'Slanje priloga još nije potvrđeno.'}</T>
+   <T variant="note">{item.upload?.state==='READY'?item.ref.kind==='VOICE'?`Sačuvan snimak · ${voiceTime(item.upload.media?.kind==='VOICE'?item.upload.media.durationMs:0)}`:'Pripremljena fotografija'
+     :item.upload?.state==='PROCESSING'?'Prilog se obrađuje. Ako potvrda ne stigne, uklonite ga i pokušajte ponovo.':'Slanje priloga još nije potvrđeno.'}</T>
    <View style={s.row}>
     {item.upload?.media?.kind==='VOICE'?<V2Action label={playback.assetId===item.upload.media.assetId&&playback.status==='playing'?'Pauzirajte snimak':'Preslušajte snimak'} compact kind="quiet" onPress={()=>preview(item)}/>:null}
     {item.upload?.state==='READY'&&input.writable?<V2Action label="Pošaljite" compact kind="secondary" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.send(item))}/>:null}

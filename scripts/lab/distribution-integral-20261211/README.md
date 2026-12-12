@@ -1,5 +1,25 @@
 # SQL-M02 — original publication audience, measured continuation
 
+## Current preflight checkpoint — 2026-12-12
+
+The seven pinned as-of source SHA256 values still match `asof-checkpoint.json`.
+The focused local suite passed **27/27** sequentially. On the exact LAB project,
+the read-only R10 preflight returned `M02_R10_PREFLIGHT_PASS`, and one native SQL
+transaction executed the M02/R10 definition replay, restored the original R10
+bodies, returned `M02_NATIVE_R10_DEFINITIONS_RESTORED`, then rolled back.
+Read-only postflight confirmed all three M02 relations absent, the original
+closure/export body hashes, 76 export datasets, and null closure, erasure and
+export bindings. Exact source hashes and results are recorded in
+`m02-preflight-20261212.json`.
+
+This establishes source integrity and a reversible definition composition. M02
+remains **uninstalled**. A durable LAB application still requires a true native
+two-session publication/edit and publication/GC proof; signed canonical and AI
+publish through actual queue chunks and outcomes at target scale; actual R10
+worker export and owner/peer closure with hold/erasure behavior; then fresh
+preimages, a connected migration, rollback plan and exact postflight readback.
+The isolated concurrency fixture described below was not run in this checkpoint.
+
 ## LAB verification and R10 composition on 2026-12-12
 
 Read-only verification of the explicit LAB project `fvyqqudqvizjrxaflhex`

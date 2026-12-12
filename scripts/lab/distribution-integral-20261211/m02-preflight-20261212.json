@@ -1,0 +1,46 @@
+{
+  "checked_at_utc": "2026-12-12T12:41:31Z",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "status": "SOURCE_QUALIFIED_ONLY_NO_DURABLE_INSTALL",
+  "source": {
+    "checkpoint": "asof-checkpoint.json",
+    "pinned_asof_sources_matching_sha256": "7/7",
+    "r10_preflight_sql_sha256": "b93401bf77d3f2af723f983f5a1293b253f04b61235b364c9bac5b41eede36b8",
+    "native_r10_replay_sql_sha256": "5713f040a3f9593b53a0bd30aa0e9166cc2707f65ccacf2ae58ccf8b9591c6b9"
+  },
+  "lab_native": {
+    "read_only_preflight_marker": "M02_R10_PREFLIGHT_PASS",
+    "rollback_replay_marker": "M02_NATIVE_R10_DEFINITIONS_RESTORED",
+    "replay_scope": "Single SQL call: guarded M02 definitions, bounded GC, R10 forward definitions and assertions, exact R10 definition restore, then ROLLBACK",
+    "postflight": {
+      "dispatch_match_facts_absent": true,
+      "dispatch_publications_absent": true,
+      "dispatch_publication_members_absent": true,
+      "closure_redaction_relations_v5_body_md5": "5af9b960f7d9b9cb98522c98e1f38995",
+      "data_export_snapshot_body_md5": "bcceb3ee52af479b869b33c3f97f5ee6",
+      "data_export_catalog_count": 76,
+      "closure_binding_null": true,
+      "erasure_binding_null": true,
+      "export_binding_null": true
+    },
+    "auth_users_at_initial_readback": 0,
+    "storage_objects_at_initial_readback": 0
+  },
+  "focused_local_tests": {
+    "command": "node --test --test-concurrency=1 scripts/distribution-asof-context.test.cjs scripts/distribution-asof-fit.test.cjs scripts/distribution-asof-queue.test.cjs scripts/distribution-asof-retention.test.cjs scripts/distribution-asof-sources.test.cjs scripts/distribution-asof-taxonomy.test.cjs scripts/distribution-asof-witness.test.cjs scripts/distribution-asof-r10-composition.test.cjs",
+    "passed": 27,
+    "failed": 0
+  },
+  "remaining_gates_before_durable_lab_install": [
+    "A true native two-session publication/source edit and publication/GC race, with snapshot and barrier assertions",
+    "A synthetic signed canonical and AI publish through the actual queue, chunk continuation, delivery outcome and original-audience parity at target scale",
+    "Account-scoped R10 export and owner/peer closure through actual workers, including hold, pending-audience and erasure behavior",
+    "Fresh exact LAB preimages, rollback plan and one connected migration followed by exact postflight readback"
+  ],
+  "limits": [
+    "The replay rolled back; M02 was not installed or activated.",
+    "Local tests and definition replay do not prove a complete signed publish, a real concurrent race or R10 worker behavior.",
+    "DEV was not modified."
+  ]
+}
