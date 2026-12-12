@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useCandidatesPager } from '../../hooks/useCandidatesPager';
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -27,6 +28,7 @@ import { V2Action } from '../v2/V2Action';
 import { isNoTermText } from '../v2/AgreementPresentation';
 import type { DogovorProjekcija, JavniProfilProjekcija, KandidatProjekcija, PotrebaProjekcija } from '../../contracts/projections';
 import { readOwnAgreementTask } from '../../data/ownAgreementGroupsPage';
+import type { CandidatesPageRequest } from '../../data/candidatesPage';
 import { declineApplication } from '../../data/applicationDeclineClientService';
 import { publicProfileClientService } from '../../data/publicProfileClientService';
 import { noviZahtevId } from '../../lib/idempotencija';
@@ -45,7 +47,6 @@ import { agreementPlace, agreementTaskSummary, isLiveAgreement, isOpenAgreement,
 type Role = 'narucilac' | 'uskocer';
 type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group';
 type Loaded = { items: DogovorProjekcija[]; run: number } | { error: true } | null;
-type Apps = { run: number; items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
 const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL']);
 
@@ -145,14 +146,17 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [periodFor, setPeriodFor] = useState<{ id: string; run: number } | null>(null);
   const [cancellations, setCancellations] = useState<{ run: number; value: AgreementCancellations } | null>(null);
   const periods = periodSnapshot?.items;
-  const [apps, setApps] = useState<Apps>(null);
-  const appsRef = useRef(apps); useSyncRef(appsRef, apps);
+  const readCandidates = useCallback((request: CandidatesPageRequest, signal?: AbortSignal) =>
+    source.prijaveZaPotrebuStrana(needId, request, { signal }), [source, needId]);
+  const { state: candidatePage, pager: candidatePager } = useCandidatesPager(readCandidates, false, undefined, owner);
+  const candidateItemsRef = useRef(candidatePage.items); useSyncRef(candidateItemsRef, candidatePage.items);
   const [need, setNeed] = useState<PotrebaProjekcija | null>(null);
   // The task's own description, for a worker (owner, 26.11.2026): the Dogovor's accepted scope was the worker's application note.
   const [taskText, setTaskText] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<ReadonlyMap<string, JavniProfilProjekcija>>(new Map());
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [deciding, setDeciding] = useState<{ id: string; error: string | null } | null>(null);
+  const [declinedIds, setDeclinedIds] = useState<ReadonlySet<string>>(new Set());
   const declineIds = useRef(new Map<string, string>());
   const declineFlight = useRef<{ account: string; revision: number } | null>(null);
   const retiredCandidates = useRef(new WeakSet<KandidatProjekcija>());
@@ -187,8 +191,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // the new account/task could briefly draw the previous one's description or profile.
     setNeed(null); setTaskText(null); setProfiles(new Map()); setProfile(null); setMenuFor(null);
     setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null); setCancellations(null);
+    setDeclinedIds(new Set());
     if (owner) {
-      setApps(null);
       if (declineFlight.current && (declineFlight.current.account !== account || declineFlight.current.revision !== accountRevision))
         declineFlight.current = null;
       if (!declineFlight.current) setDeciding(null);
@@ -213,10 +217,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     if (!owner) source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
     if (owner) {
       source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
-      source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ run, items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
-        () => { if (owns(run, account)) setApps({ error: true }); });
+      void candidatePager.reload();
     }
-  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods]);
+  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods, candidatePager]);
   useFocusEffect(useCallback(() => {
     const retire = () => {
       generation.current++; profileRequest.current++;
@@ -247,6 +250,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   }, []);
   const items = loaded && 'items' in loaded ? loaded.items : null;
   const loadedRun = loaded && 'items' in loaded ? loaded.run : null;
+  const appRows = candidatePage.items.filter(c => OPEN_APPLICATION.has(c.stanje) && !declinedIds.has(c.prijavaId));
   const openPeriod = (id: string) => {
     if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
     if (periodError && !groupRead.current && !periodRead.current && user?.id) { loadPeriods(generation.current, user.id); return; }
@@ -280,10 +284,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       () => { if (request === profileRequest.current) setProfile({ loading: false, data: null }); });
   };
   const candidateRun = (c: KandidatProjekcija) => {
-    const snapshot = appsRef.current;
     return owner && user?.id && focused.current && AppState.currentState === 'active' && !navigating.current
-      && snapshot && 'items' in snapshot && owns(snapshot.run, user.id) && snapshot.items.includes(c)
-      && !retiredCandidates.current.has(c) ? snapshot.run : null;
+      && loadedRun !== null && owns(loadedRun, user.id) && candidateItemsRef.current.includes(c)
+      && !retiredCandidates.current.has(c) ? loadedRun : null;
   };
   const accept = (c: KandidatProjekcija) => {
     if (declineFlight.current || candidateRun(c) === null) return;
@@ -307,11 +310,13 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     if (!owns(run, account)) { setDeciding(null); void load(); return; }
     if (result.ok) {
       declineIds.current.delete(command); setDeciding(null);
-      setApps(current => current && 'items' in current && current.run === run
-        ? { ...current, items: current.items.filter(x => x !== c) } : current);
+      setDeclinedIds(current => new Set(current).add(c.prijavaId));
+      void candidatePager.refresh();
     } else setDeciding({ id: c.prijavaId, error: result.poruka });
   };
-  const appCount = apps && 'items' in apps ? apps.items.length : 0;
+  // The paged RPC counts every application state. Only show a badge once all pages
+  // are loaded, when the number of actionable cards is known exactly.
+  const appCount = candidatePage.hasMore ? 0 : appRows.length;
   const openPersonMenu = (person: AgreementTaskPerson, run: number | null) => {
     if (run === null || !owns(run, user?.id) || !focused.current || navigating.current || AppState.currentState !== 'active') return;
     setMenuFor({ person, run });
@@ -432,15 +437,17 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>{earlier.map(person => cards.get(person))}</> : null}
       </View> : null}
       {visiblePane === 'applications' ? <View style={s.list}>
-        {!apps ? <StateView skeleton={{ rows: 2, face: true }} title="Učitavamo prijave…" body="Proveravamo ko se prijavio." />
-          : 'error' in apps ? <StateView kind="error" art="applications" title="Prijave nisu učitane" body="Proverite vezu i pokušajte ponovo."
-            primary={{ label: 'Pokušajte ponovo', onPress: () => { setApps(null); void load(); } }} />
-            : !apps.items.length ? <StateView compact art="applications" title="Nema novih prijava" body="Kada se neko prijavi, videćete ga ovde." />
-              : <>
-                <T variant="note" tone="muted">Prevucite udesno da prihvatite, ulevo da odbijete.</T>
-                {apps.items.map(c => <ApplicationSwipeCard key={`${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`} candidate={c} onAvatar={() => openProfile(c.radnikProfilId)}
+        {candidatePage.loading && !candidatePage.items.length ? <StateView skeleton={{ rows: 2, face: true }} title="Učitavamo prijave…" body="Proveravamo ko se prijavio." />
+          : candidatePage.error ? <StateView kind="error" art="applications" title="Prijave nisu učitane" body="Proverite vezu i pokušajte ponovo."
+            primary={{ label: 'Pokušajte ponovo', onPress: () => { void candidatePager.reload(); } }} />
+            : !appRows.length && !candidatePage.hasMore ? <StateView compact art="applications" title="Nema novih prijava" body="Kada se neko prijavi, videćete ga ovde." />
+            : <>
+                {appRows.length ? <T variant="note" tone="muted">Prevucite udesno da prihvatite, ulevo da odbijete.</T> : null}
+                {appRows.map(c => <ApplicationSwipeCard key={`${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`} candidate={c} onAvatar={() => openProfile(c.radnikProfilId)}
                   busy={deciding !== null && deciding.error === null} error={deciding?.id === c.prijavaId ? deciding.error : null}
                   onAccept={() => accept(c)} onDecline={() => { void decline(c); }} />)}
+                {candidatePage.hasMore ? <V2Action tone="neutral" kind="secondary" label={candidatePage.moreError ? 'Ponovite učitavanje prijava' : candidatePage.loadingMore ? 'Učitavamo prijave…' : 'Učitajte još prijava'}
+                  disabled={candidatePage.loadingMore} onPress={() => { void candidatePager.loadMore(); }} /> : null}
               </>}
       </View> : null}
       {visiblePane === 'messages' ? <View style={s.list}>

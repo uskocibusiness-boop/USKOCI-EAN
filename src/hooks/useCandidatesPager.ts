@@ -10,8 +10,8 @@ import { usePagedList } from './usePagedList';
  * only right over every application — and while it is on the rest is read, one page at a time, up to the pager's bound. The reader is bound to one task: another task is another pager.
  */
 const SCOPE: CandidatesScope = 'ALL';
-export function useCandidatesPager(readPage: CandidatesPageReader, complete: boolean, until?: (items: readonly KandidatProjekcija[]) => boolean) {
+export function useCandidatesPager(readPage: CandidatesPageReader, complete: boolean, until?: (items: readonly KandidatProjekcija[]) => boolean, enabled = true) {
   const create = useCallback((isCurrent: () => boolean) => createCandidatesPager({ readPage, isCurrent }), [readPage]);
-  const { state, pager } = usePagedList(create, SCOPE, complete, 'activate', until);
+  const { state, pager } = usePagedList(create, enabled ? SCOPE : null, complete, 'activate', until);
   return { state, pager };
 }

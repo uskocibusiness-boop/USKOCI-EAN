@@ -208,9 +208,14 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     // independent choice; old requests without biographyAction remain closed.
     const { bio: _unconfirmedBio, ...otherFields } = independent;
     const patch = ['SET', 'CLEAR'].includes(decision.biographyAction) ? independent : otherFields;
-    const assistantMessage = clarificationQuestion(output.assistantMessage) ?? (['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
-      ? 'Koju uslugu konkretno želite da ponudite?'
-      : 'Koju uslugu želite da promenite ili uklonite?');
+    // A rejected structured edit does not make a separately truthful Gemini
+    // answer invalid. Keep that answer instead of replacing it with a generic
+    // service question. Only isolate a final question when the model itself
+    // marked its prose as claiming an action that did not happen.
+    const assistantMessage = decision.replySafe ? output.assistantMessage
+      : clarificationQuestion(output.assistantMessage, true) ?? (['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
+        ? 'Koju uslugu konkretno želite da ponudite?'
+        : 'Koju uslugu želite da promenite ili uklonite?');
     return { valid: false, output: { ...output, safety: 'CLARIFY', patch, assistantMessage } };
   };
   if (!Array.isArray(base) || base.length > 2 * WORKER_SERVICE_LIMIT || base.some(service => typeof service !== 'string')

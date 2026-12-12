@@ -312,6 +312,24 @@ function fakePublicProfile(profileId: string): JavniProfilProjekcija | null {
 
 /* --------------------------------------------------------------- izvor */
 
+async function demoCandidates(): Promise<KandidatProjekcija[]> {
+  await kasnjenje();
+  const preostalo = Math.max(0, UKUPNO_MESTA - popunjeno());
+  const izabraniIds = stanje.alokacije.map((a) => a.prijavaId);
+  const slobodni = stanje.kandidati.filter((k) => !izabraniIds.includes(k.prijavaId));
+  return stanje.kandidati.map((k) => {
+    const izabran = izabraniIds.includes(k.prijavaId);
+    const prviSlobodan = slobodni[0]?.prijavaId === k.prijavaId;
+    const kandidatStanje = izabran ? 'SELECTED' : preostalo === 0 ? 'FULL'
+      : k.pokrivaMesta > preostalo ? 'OVERFILL' : 'SELECTABLE';
+    return {
+      ...k, preostaloMesta: preostalo, napomena: '', stanje: kandidatStanje,
+      mozeIzabrati: kandidatStanje === 'SELECTABLE',
+      razlogPreporuke: kandidatStanje === 'SELECTABLE' && prviSlobodan ? razlog(k, preostalo) : null,
+    } satisfies KandidatProjekcija;
+  });
+}
+
 export const lazniIzvor: Izvor = {
   async paznjaZaPocetnu() {
     // Explicit test source only; production never derives attention from these local lists.
@@ -413,38 +431,11 @@ export const lazniIzvor: Izvor = {
 
   // EX-04 S4: the same applications a page at a time, in the local order (the cursor is a position here, never a timestamp).
   async prijaveZaPotrebuStrana(potrebaId, request) {
-    const all = await lazniIzvor.prijaveZaPotrebu(potrebaId);
+    const all = await demoCandidates();
     const start = request.cursor ? Number(request.cursor.at) : 0, items = all.slice(start, start + request.limit), end = start + items.length;
     const last = items[items.length - 1];
     return { items, hasMore: end < all.length, counts: request.cursor ? null : { total: all.length },
       cursor: last ? { at: String(end), id: last.prijavaId } : null, asOf: new Date().toISOString() };
-  },
-
-  async prijaveZaPotrebu() {
-    await kasnjenje();
-    const preostalo = Math.max(0, UKUPNO_MESTA - popunjeno());
-    const izabraniIds = stanje.alokacije.map((a) => a.prijavaId);
-    const slobodni = stanje.kandidati.filter((k) => !izabraniIds.includes(k.prijavaId));
-
-    return stanje.kandidati.map((k) => {
-      const izabran = izabraniIds.includes(k.prijavaId);
-      const prviSlobodan = slobodni[0]?.prijavaId === k.prijavaId;
-      const kandidatStanje = izabran
-        ? 'SELECTED'
-        : preostalo === 0
-          ? 'FULL'
-          : k.pokrivaMesta > preostalo
-            ? 'OVERFILL'
-            : 'SELECTABLE';
-      return {
-        ...k,
-        preostaloMesta: preostalo,
-        napomena: '',
-        stanje: kandidatStanje,
-        mozeIzabrati: kandidatStanje === 'SELECTABLE',
-        razlogPreporuke: kandidatStanje === 'SELECTABLE' && prviSlobodan ? razlog(k, preostalo) : null,
-      } satisfies KandidatProjekcija;
-    });
   },
 
   /** PKG-023b, from the same rows the demo already holds: one answer per task asked about. */

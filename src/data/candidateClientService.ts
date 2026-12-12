@@ -9,7 +9,7 @@ import { inicijali } from '../lib/inicijali';
 import { plural } from '../ui/system/plural';
 import { publicRatingText } from '../lib/publicRatingText';
 
-type CandidateService = Pick<Izvor, 'prijaveZaPotrebu' | 'prijaveZaPotrebuStrana'>;
+type CandidateService = Pick<Izvor, 'prijaveZaPotrebuStrana'>;
 
 const STATES = new Set<StanjePrijave>([
   'SELECTABLE',
@@ -105,27 +105,8 @@ function mapCandidate(raw: any): KandidatProjekcija {
  * Read failures throw; R05 must not turn a network/authority failure into a false empty list.
  */
 export const candidateClientService: CandidateService = {
-  async prijaveZaPotrebu(potrebaId) {
-    const id = potrebaId.trim();
-    if (!id) return [];
-
-    const result = await readReceipt({
-      rpc: 'rpc_list_need_candidates', args: { p_need_id: id },
-      errors: {}, fallback: 'CANDIDATE_READ_FAILED', invalid: 'CANDIDATE_LIST_INVALID_PROJECTION',
-      decode(data) {
-        if (!Array.isArray(data)) return null;
-        try {
-          const rows = data.map(mapCandidate);
-          return new Set(rows.map(row => row.prijavaId.toLowerCase())).size === rows.length ? rows : null;
-        } catch { return null; }
-      },
-    });
-    if (!result.ok) throw new Error('Prijave trenutno nije moguće učitati. Pokušajte ponovo.');
-    return result.podatak;
-  },
-
   /**
-   * EX-04 S4 (A11): the same applications a keyset page at a time, in the same order, every document through the same `mapCandidate`; the first page also answers how many there are. A page that does
+   * EX-04 S4 (A11): applications a keyset page at a time, every document through the same `mapCandidate`; the first page also answers how many there are. A page that does
    * not add up is an invalid read, never a short one. The ex04d server contract is active in LAB and DEV.
    */
   async prijaveZaPotrebuStrana(potrebaId, request, options) {

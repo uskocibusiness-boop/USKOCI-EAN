@@ -262,6 +262,28 @@ test('a rejected service edit keeps the model question without its unconfirmed c
   assert.deepEqual(out.output.patch,{});
 });
 
+test('a rejected service plan preserves a truthful Gemini reply without a template',async()=>{
+  const h=await helper;
+  const current='Više ne radim selidbe.';
+  const reply='Još nisam promenio Vaše usluge. U profilu trenutno stoji Prevoz; koju od ponuđenih usluga želite da uklonimo?';
+  const decision=h.takeConversationIntent({conversationIntent:{kind:'WORKER_REMOVE_SERVICE'},
+    claimsUnperformedAction:false},current);
+  const out=h.applyWorkerServiceChanges({safety:'ALLOW',assistantMessage:reply,patch:{displayName:'Ana'}},
+    [change('REMOVE','Selidbe',current)],{skills:['Prevoz']},current,decision);
+  assert.equal(out.valid,false);
+  assert.equal(out.output.safety,'CLARIFY');
+  assert.deepEqual(out.output.patch,{displayName:'Ana'});
+  assert.equal(out.output.assistantMessage,reply);
+
+  const claimed=h.takeConversationIntent({conversationIntent:{kind:'WORKER_REMOVE_SERVICE'},
+    claimsUnperformedAction:true},current);
+  const unsafe=h.applyWorkerServiceChanges({safety:'ALLOW',
+    assistantMessage:'Uklonio sam Selidbe, koju uslugu još želite da uklonimo?',patch:{}},
+    [change('REMOVE','Selidbe',current)],{skills:['Prevoz']},current,claimed);
+  assert.equal(unsafe.valid,false);
+  assert.doesNotMatch(unsafe.output.assistantMessage,/Uklonio sam/);
+});
+
 test('legacy provider complete-list patch cannot erase services beside a valid new plan',async()=>{
   const current='Dodaj košenje trave.';
   const out=await mutation({current,changes:[change('ADD','Košenje trave',current)],patch:{skills:['Košenje trave'],bio:'Samo košenje'}});

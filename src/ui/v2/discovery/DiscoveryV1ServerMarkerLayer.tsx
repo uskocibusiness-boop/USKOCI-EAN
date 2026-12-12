@@ -71,8 +71,12 @@ const PIN_PAINT = { 'text-color': sys.color.onGreen, 'text-halo-color': sys.colo
 export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarkerLayer(props: DiscoveryV1ServerMarkerLayerProps) {
   // Validates the bound and the keys (a duplicate or an oversized set is refused, never truncated). Selection plays no part in the data.
   const specs = useMemo(() => discoveryV1ServerMarkerSpecs(props.markers, null), [props.markers]);
+  // MAP may return the same buckets in a different row order. Keep native source bytes stable so a refresh does not
+  // replace every pin when their geography and business data have not changed.
+  const orderedSpecs = useMemo(() => [...specs].sort((a, b) => a.order - b.order), [specs]);
   // Owner, 06.12.2026: tasks that share one public point stand side by side once the map is close enough (see discoveryV1PlaceSpread).
-  const spread = useMemo(() => discoveryV1PlaceSpread(props.markers, props.items ?? []), [props.markers, props.items]);
+  const spread = useMemo(() => discoveryV1PlaceSpread(props.markers, props.items ?? []).sort((a, b) =>
+    a.marker.key < b.marker.key ? -1 : a.marker.key > b.marker.key ? 1 : 0), [props.markers, props.items]);
   const spreadPlaces = useMemo(() => new Set(spread.map(pin => pin.placeKey)), [spread]);
   const mapByKey = useMemo(() => new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const)),
     [props.markers, spread]);
@@ -88,7 +92,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     const marker = byKey.get(chosen);
     return marker ? discoveryV1SelectedTaskPrice(marker, props.selectedKey, props.selectedTask) : null;
   }, [byKey, chosen, props.selectedKey, props.selectedTask]);
-  const data = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: [...specs.map(spec => ({
+  const data = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: [...orderedSpecs.map(spec => ({
     type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
     properties: { key: spec.marker.key, kind: spec.marker.kind, count: spec.marker.taskCount, label: spec.pin.count,
       image: spec.pin.image, chosenImage: spec.pin.chosenImage, order: spec.order, iconOffset: [0, 0], textOffset: [0, 0.4],
@@ -97,18 +101,18 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     // The shared public point itself; only the drawn icon moves. icon-offset is multiplied by icon-size, so dp are given in sprite pixels.
     type: 'Feature', geometry: { type: 'Point', coordinates: [pin.marker.point.lng, pin.marker.point.lat] },
     properties: { key: pin.marker.key, kind: 'TASK', count: 1, label: '', image: 'p6-pin-task', chosenImage: 'p6-pin-task-chosen',
-      order: specs.length + index, spreadTask: true, iconOffset: [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE],
+      order: orderedSpecs.length + index, spreadTask: true, iconOffset: [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE],
       // The chosen task's price line follows its pin (text-offset is in ems of the 14 dp price text).
       textOffset: [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] },
-  }))] }), [specs, spread, spreadPlaces]);
+  }))] }), [orderedSpecs, spread, spreadPlaces]);
   // PAGE price changes must not replace the native source containing every pin. Only this small text source changes;
   // its points and IDs are still the public MAP buckets and a press still selects that same bucket.
-  const priceData = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: specs.flatMap(spec => {
+  const priceData = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: orderedSpecs.flatMap(spec => {
     if (spec.marker.kind !== 'TASK') return [];
     const price = discoveryV1PinPrice(spec.marker, itemById.get(spec.marker.taskId));
     return price ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
       properties: { key: spec.marker.key, price, order: spec.order } }] : [];
-  }) }), [specs, itemById]);
+  }) }), [orderedSpecs, itemById]);
   // Selection uses one feature. Keep its native source and layers mounted when
   // the card closes: replacing the map style's layer graph on every pin tap
   // can briefly blank the pins and trigger an unrelated native settle. Only

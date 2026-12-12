@@ -163,7 +163,6 @@ type SupabaseIzvor = Omit<
   | 'mojePotrebeStrana'
   | 'mojePotrebeZaPocetnu'
   | 'potreba'
-  | 'prijaveZaPotrebu'
   | 'prijaveZaPotrebuStrana'
   | 'oznaciPrijavuVidjenom'
   | 'prijaviProblem'

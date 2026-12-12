@@ -25,6 +25,8 @@ import { attempt, attemptSync } from '../../lib/settle';
 
 type Owner = { key: string; active: boolean; epoch: number; surfaceId: number; ready: boolean; retained: boolean };
 type LoadTraceEvent = 'map-mounted' | 'deadline' | 'native-error' | 'map-loaded' | 'frame-fully' | 'retired';
+const EMPTY_PLACES: ReadonlyMap<string, PinPlace> = new globalThis.Map();
+const EMPTY_ITEMS: ReadonlyMap<string, DiscoveryMapProps['items'][number]> = new globalThis.Map();
 /** Rich labels are bounded; every other unclustered public point still has a native USKOČI logo marker. */
 export const PILL_LIMIT = 40;
 const PIN_IMAGES = {
@@ -260,10 +262,14 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   }, [traceLoad, cancelArea, setSourcesOpen]));
   const mounted = useRef(true), load = useRef(status);
   const serverMap = props.p6Server ?? null;
-  const data = useMemo(() => publicFeatures(props.items), [props.items]);
-  const places = useMemo(() => pinPlaces(props.items), [props.items]);
-  const byId = useMemo(() => new globalThis.Map(props.items.map(item => [item.id, item] as const)), [props.items]);
-  const stacked = useMemo(() => !serverMap && [...places.values()].some(place => place.ids.length > 1), [serverMap, places]);
+  const serverOwned = !!serverMap;
+  // P6 already supplies bounded server buckets. Rebuilding legacy GeoJSON, place groups and ID indexes for every
+  // PAGE refresh duplicated list work on the JS thread although none of those objects reached the native map.
+  const data = useMemo(() => serverOwned ? null : publicFeatures(props.items), [props.items, serverOwned]);
+  const places = useMemo(() => serverOwned ? EMPTY_PLACES : pinPlaces(props.items), [props.items, serverOwned]);
+  const byId = useMemo(() => serverOwned ? EMPTY_ITEMS : new globalThis.Map(props.items.map(item => [item.id, item] as const)),
+    [props.items, serverOwned]);
+  const stacked = useMemo(() => !serverOwned && [...places.values()].some(place => place.ids.length > 1), [serverOwned, places]);
   // P6 MAP buckets already own clustering. Geometry ownership intentionally excludes selectedKey/callbacks:
   // selecting a bucket must not remount the native map or lose its viewport.
   const serverMarkers = serverMap?.markers;
@@ -271,7 +277,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     ? JSON.stringify(serverMarkers.map(marker => marker.kind === 'TASK'
       ? [marker.kind, marker.key, marker.point, marker.taskId]
       : marker.kind === 'PLACE' ? [marker.kind, marker.key, marker.point, marker.taskCount]
-        : [marker.kind, marker.key, marker.point, marker.taskCount, marker.distinctPointCount, marker.memberBounds]))
+        : [marker.kind, marker.key, marker.point, marker.taskCount, marker.distinctPointCount, marker.memberBounds])
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1]))))
     : JSON.stringify(data), [serverMarkers, data]);
   const latest = useRef({ props, dataKey, places, byId }); useSyncRef(latest, { props, dataKey, places, byId });
   const owns = () => mounted.current && props.owns() && latest.current.dataKey === dataKey;

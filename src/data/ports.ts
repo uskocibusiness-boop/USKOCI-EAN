@@ -14,7 +14,6 @@ import type {
   DogovorProjekcija,
   JavniProfilProjekcija,
   MojaPrijavaProjekcija,
-  KandidatProjekcija,
   PotrebaProjekcija,
   PrilikaProjekcija,
   RadnikProfilProjekcija,
@@ -79,8 +78,7 @@ export interface PotrebeCitanje {
 
 export interface PrijaveCitanje {
   /** R05 — vlasnik kompletne liste prijava i kandidata. */
-  prijaveZaPotrebu(potrebaId: string): Promise<KandidatProjekcija[]>;
-  /** EX-04 S4 (A11) — one keyset page of the applications to one of my tasks, in the whole-list order. Needs the ex04d server contract: a build flag keeps the screen on `prijaveZaPotrebu` until DEV has it. */
+  /** One keyset page of the applications to one of my tasks. */
   prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest, options?: { signal?: AbortSignal }): Promise<CandidatesPage>;
   /** W06 / P0C-03 — kanonska projekcija sopstvenih Prijava. */
   mojePrijave(): Promise<MojaPrijavaProjekcija[]>;

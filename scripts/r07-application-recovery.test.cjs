@@ -407,11 +407,7 @@ test('all application and selection readback RPCs and the agreement link forward
   assert.ok(mixed.calls[0].signal instanceof AbortSignal);
 });
 
-test('candidate list and page share owned cancellation, including pre-cancelled navigation',async()=>{
-  const h=harness([]),service=h.load('src/data/candidateClientService.ts').candidateClientService;
-  assert.deepEqual(await service.prijaveZaPotrebu(needId),[]);
-  assert.equal(h.calls[0].name,'rpc_list_need_candidates');
-  assert.ok(h.calls[0].signal instanceof AbortSignal);
+test('candidate page keeps owned cancellation, including pre-cancelled navigation',async()=>{
   const page=harness({items:[],hasMore:false,counts:{total:0},asOf:'2026-12-07T12:00:00Z'});
   const reader=page.load('src/data/candidateClientService.ts').candidateClientService;
   const controller=new AbortController();

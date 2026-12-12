@@ -36,7 +36,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     recenzijeDostupne: true, brojRecenzija: 12 } }]]);
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
-    prijaveZaPotrebu: async () => candidates };
+    prijaveZaPotrebuStrana: async (_id, request) => ({ items: candidates.slice(request.cursor ? 50 : 0, request.cursor ? 100 : 50),
+      hasMore: candidates.length > (request.cursor ? 100 : 50), cursor: null, counts: { total: candidates.length }, asOf: new Date().toISOString() }) };
   const router = { navigate: route => navigation.push(route), replace: route => navigation.push(route),
     back: () => navigation.push('back'), canGoBack: () => false };
   const h = createHarness({
@@ -56,6 +57,14 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
       podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
     'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => batchProfiles, javniProfil: (...args) => individualProfileRead(...args) } },
+    'src/hooks/useCandidatesPager.ts': { useCandidatesPager: readPage => {
+      const [state, setState] = React.useState({ items: [], loading: true, error: false, hasMore: false, loadingMore: false, moreError: false });
+      const pager = React.useMemo(() => ({ reload: async () => { setState(current => ({ ...current, loading: true }));
+        try { const page = await readPage({ limit: 50, cursor: null }); setState({ ...page, loading: false, error: false, loadingMore: false, moreError: false }); return true; }
+        catch { setState(current => ({ ...current, loading: false, error: true })); return false; } },
+      refresh: async () => pager.reload(), loadMore: async () => {} }), [readPage]);
+      return { state, pager };
+    } },
     'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },

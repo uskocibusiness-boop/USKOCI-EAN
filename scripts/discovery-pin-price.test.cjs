@@ -55,3 +55,23 @@ test('a PAGE price change updates only price text, not the native bucket source;
   assert.equal(JSON.parse(source(SERVER_SELECTED_SOURCE_ID).props.data).properties.selectedPrice,'5.000 RSD ukupno');
   await unmount(renderer);
 });
+
+test('the same MAP buckets in a different response order keep identical native pin and price sources',async()=>{
+  const layerHarness=createHarness({
+    '@maplibre/maplibre-react-native':{GeoJSONSource:'GeoJSONSource',Layer:'Layer'},
+    'src/data/discoveryV1Trace.ts':{traceDiscoveryV1:()=>{}},
+  });
+  const {DiscoveryV1ServerMarkerLayer,SERVER_MARKER_SOURCE_ID,SERVER_PRICE_SOURCE_ID}=
+    layerHarness.load('src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx');
+  const first=marker(), secondId='00000000-0000-4000-8000-000000000002';
+  const second={...marker(),key:`task:${secondId}`,taskId:secondId,point:{lat:45.26,lng:19.85}};
+  const props={markers:[first,second],selectedKey:null,items:[item(),item({id:secondId,priblizno:second.point})],
+    selectedTask:null,onSelect:()=>{}};
+  const renderer=await mount(DiscoveryV1ServerMarkerLayer,props);
+  const source=id=>renderer.root.findAllByType('GeoJSONSource').find(node=>node.props.id===id);
+  const geometry=source(SERVER_MARKER_SOURCE_ID).props.data, prices=source(SERVER_PRICE_SOURCE_ID).props.data;
+  await RTR.act(async()=>{renderer.update(React.createElement(DiscoveryV1ServerMarkerLayer,{...props,markers:[second,first]}));});
+  assert.equal(source(SERVER_MARKER_SOURCE_ID).props.data,geometry,'a reordered MAP read must not replace every native pin');
+  assert.equal(source(SERVER_PRICE_SOURCE_ID).props.data,prices,'unchanged price labels must stay stable too');
+  await unmount(renderer);
+});
