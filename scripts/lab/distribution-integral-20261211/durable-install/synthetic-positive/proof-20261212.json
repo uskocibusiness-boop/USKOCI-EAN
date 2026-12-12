@@ -1,0 +1,37 @@
+{
+  "checked_at_utc": "2026-12-12T15:07:44Z",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "environment": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "source": "probe.sql",
+  "probe_sha256": "15740ecf4f9f4b2759ecee9f65a7f09275bebae3ec43d46487f2dd6f18ce1e08",
+  "measurement_fixture_sha256": "eb491f8532f0ab1b5b7b7808339a7a50a2e60002be1b277a433f57da563ece03",
+  "result": {
+    "status": "M02_LAB_AUDIENCE_IN_APP_ROLLBACK_PASS",
+    "backfilledFacts": 11,
+    "originalMembers": 1,
+    "opportunityDeliveries": 1,
+    "activityEvents": 1,
+    "inAppCreated": 1,
+    "pushCreated": 0,
+    "netRequests": 0,
+    "replayInserted": 0,
+    "transaction": "ROLLBACK"
+  },
+  "separate_read_only_postflight": {
+    "m02_installed": true,
+    "auth_users": 0,
+    "app_accounts": 0,
+    "needs": 0,
+    "dispatch_match_facts": 0,
+    "dispatch_publications": 0,
+    "dispatch_publication_members": 0,
+    "opportunity_deliveries": 0,
+    "user_activity_events": 0,
+    "notification_deliveries": 0,
+    "net_http_requests_pending": 0
+  },
+  "limits": [
+    "The synthetic measurement seed bypasses normal admission triggers, then normal M02 and event functions execute.",
+    "No signed canonical or AI publish writer, physical push provider, or device reception was tested."
+  ]
+}
