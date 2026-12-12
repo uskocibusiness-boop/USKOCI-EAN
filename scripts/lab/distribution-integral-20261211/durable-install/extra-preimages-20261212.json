@@ -1,0 +1,36 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "read_only_capture_date": "2026-12-12",
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.account_visibility_world(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.account_visibility_world(p_account_id uuid)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case when coalesce(private.account_lineage(p_account_id), 'UNCLASSIFIED')\n                in ('DEV_ACCEPTANCE_QA','SYNTHETIC_ACCEPTANCE_FIXTURE','OPERATOR',\n                    -- PKG-029e, owner decision 2026-09-21 (\"dok testiramo\"): the owner's own accounts share the\n                    -- test world while testing. Take these two out again before real users arrive.\n                    'OWNER_PERSONAL','OWNER_BUSINESS') then 'TEST' else 'REAL' end;\n$function$\n",
+      "source_md5": "876cfc16f0ed1c4d32b128e8e18bdcda"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.worker_calendar_conflict(uuid,timestamp with time zone,timestamp with time zone,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_calendar_conflict(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid DEFAULT NULL::uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select case\n    when p_worker_profile_id is null or p_starts_at is null or p_ends_at is null then false\n    when p_starts_at >= p_ends_at then false\n    else exists (\n      select 1\n      from private.worker_calendar_events e\n      where e.worker_profile_id = p_worker_profile_id\n        and e.state = 'BLOCKING'\n        and (p_exclude_agreement_id is null or e.agreement_id <> p_exclude_agreement_id)\n        and e.starts_at < p_ends_at\n        and e.ends_at > p_starts_at\n    )\n  end;\n$function$\n",
+      "source_md5": "417c9db16bbe70ed9ad652380790900c"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.worker_need_geo_area_v1(public.needs,public.app_profiles)",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_need_geo_area_v1(n needs, p app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric)\n RETURNS record\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE saved_areas jsonb; city_areas jsonb; other_areas jsonb; private_point jsonb;\n exact_lat numeric; exact_lng numeric; city_fits boolean:=false; other_fits boolean:=false;\n pref public.worker_match_preferences;\nBEGIN\n IF n.execution_location_mode='REMOTE' THEN area:=NULL; dist:=NULL; radius:=NULL; RETURN; END IF;\n saved_areas:=private.worker_saved_areas_v1(p.account_id);\n IF jsonb_array_length(saved_areas)>0 THEN\n  radius:=NULL; dist:=NULL;\n  SELECT coalesce(jsonb_agg(a.value) FILTER (WHERE a.value->>'kind'='CITY'),'[]'::jsonb),\n   coalesce(jsonb_agg(a.value) FILTER (WHERE a.value->>'kind'<>'CITY'),'[]'::jsonb)\n  INTO city_areas,other_areas FROM jsonb_array_elements(saved_areas) a(value);\n  IF jsonb_array_length(city_areas)>0 THEN\n   -- Current private, user-confirmed geometry is already atomically bound by\n   -- materialize_resolved_location/check_need_resolved_location_binding.\n   -- Rounding the point before a boundary check can put it across that boundary.\n   SELECT point.value INTO private_point FROM public.need_sensitive s\n   CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.resolved_location#>'{value,points}','[]'::jsonb)) point(value)\n   WHERE s.need_id=n.id AND point.value->>'slot'=CASE\n    WHEN n.execution_location_mode='AREA_BASED' AND (s.resolved_location#>'{value,binding,geography}') ? 'serviceArea'\n     THEN 'serviceArea' ELSE 'start' END;\n   exact_lat:=(private_point->>'latitudeE6')::numeric/1000000;\n   exact_lng:=(private_point->>'longitudeE6')::numeric/1000000;\n   city_fits:=coalesce(private.worker_area_fit_v1(city_areas,n.execution_location_mode,n.task_country_code,\n     NULL,exact_lat,exact_lng),false);\n  END IF;\n  -- Existing RADIUS/REGION/COUNTRY semantics and geographic precision stay as\n  -- before; only CITY uses the actual private point. No coordinate is returned.\n  IF jsonb_array_length(other_areas)>0 THEN\n   other_fits:=coalesce(private.worker_area_fit_v1(other_areas,n.execution_location_mode,n.task_country_code,\n     n.approximate_city,n.approximate_lat,n.approximate_lng),false);\n  END IF;\n  area:=city_fits OR other_fits;\n ELSE\n  -- A genuine saved point/radius still works. A profile's administrative city\n  -- spelling alone has never proved a work territory or a Need locality.\n  radius:=private.effective_radius_km(p.radius_km);\n  SELECT * INTO pref FROM public.worker_match_preferences WHERE worker_profile_id=p.id;\n  dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);\n  area:=coalesce(dist<=radius,false);\n END IF;\nEND $function$\n",
+      "source_md5": "20145d224f3a40c0f382bd5be73b1104"
+    }
+  ]
+}

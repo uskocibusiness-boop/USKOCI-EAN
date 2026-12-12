@@ -1,0 +1,28 @@
+{
+  "checked_on_utc": "2026-12-12",
+  "scope": "READ_ONLY_HOSTED_LAB",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "project_status": "ACTIVE_HEALTHY",
+  "database_version": "17.11.0.018",
+  "current_user": "postgres",
+  "environment": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "auth_users": 0,
+  "app_accounts": 0,
+  "needs": 0,
+  "source_relations_empty": 14,
+  "net_http_requests_pending": 0,
+  "active_cron_outside_admitted_set": 0,
+  "m02_relations_present": 0,
+  "m02_source_function_preimages_matching": 11,
+  "r10_function_preimages_matching": 8,
+  "r10_bindings_active": 0,
+  "locality_m02_columns_present": 0,
+  "m02_triggers_present": 0,
+  "needs_trigger": "CREATE TRIGGER needs_enqueue_dispatch AFTER INSERT OR UPDATE OF status, revision ON public.needs FOR EACH ROW EXECUTE FUNCTION private.enqueue_on_need_change()",
+  "package_preflight_marker": "M02_DURABLE_PREFLIGHT_PASS",
+  "hosted_writes": false,
+  "limits": [
+    "The package forward and rollback were not run on hosted LAB.",
+    "The read-only preflight must be repeated immediately before a later install."
+  ]
+}

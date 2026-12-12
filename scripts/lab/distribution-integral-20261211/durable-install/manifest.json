@@ -1,0 +1,51 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "source_sha": "1cfa6952b888d18d7231c9a8f3e0ecf1de093789",
+  "source": [
+    {
+      "name": "asof-sources.sql",
+      "sha256": "3092a376287a977196e8261b48ee67fd8919bd71042369475923af44a011eb0a"
+    },
+    {
+      "name": "asof-source-triggers.sql",
+      "sha256": "fb6fd33aabb34a2b045c9a16a73015aac9ce7f5662865fcce8aa42debfa1e51a"
+    },
+    {
+      "name": "asof-taxonomy.sql",
+      "sha256": "f2b81c4c1514228882447d774da1e0fbd0bf4da6f47b62f16f54d5e47f273834"
+    },
+    {
+      "name": "asof-context.sql",
+      "sha256": "4e45db9310d32fe596d8ee91877ec8f11b43d41015ce035950262599b2b50be5"
+    },
+    {
+      "name": "asof-publication.sql",
+      "sha256": "85ba24177755f359d40acf00b144e16e2023bae395657305e679909db2b74555"
+    },
+    {
+      "name": "asof-fit.sql",
+      "sha256": "1d3a683c94ffd6db4f0b163c1293e79134038d7c9d8e567e4f5016ab114d9ff1"
+    },
+    {
+      "name": "asof-orchestration.sql",
+      "sha256": "a7669b9d403183763fa6705f43624ce1cd136e9eb9db10d732894f97d7f71b53"
+    }
+  ],
+  "gc_sha256": "3f3759979556c8c853e74d8aa07950a7d8f3bf702311f1cc66db8d58b3327e81",
+  "r10_forward_sha256": "65373a4eebdb0c90a1e57daea203da85434d9d37c4fc05d35ee3e08b25a870b3",
+  "r10_rollback_sha256": "859977435e9b3076da4a430f1022222b72e2f30246599205046e377da585f929",
+  "extra_preimages_sha256": "6a10c7511d9463d553568a61f668087b04c74927c0c11d64ff5c4413e8065fec",
+  "outputs": {
+    "preflight.sql": "c69ce2546d1791b258ae8f3d821baf0fa0cf47533d3dadfd4d3d9809ba0e9def",
+    "forward.sql": "8305f3457df737a0ffdf402867cc6da5792127723e581fee15a2e0188919a828",
+    "postflight.sql": "c3f7836616839e8448daa3205568c056fbf45f6bb70021c9770e5b92ef77b2a8",
+    "rollback.sql": "bc4d8c566c71c73c94058993605002a2c8fbb932fce642b26bf6866f1a7e8391",
+    "rollback-postflight.sql": "78449bc1c828ba74c9e2b52925f7008ecc08cba90c10863c6000eed1cafaa309"
+  },
+  "expected_function_bodies": 43,
+  "replaced_functions": 11,
+  "new_functions": 25,
+  "r10_functions": 7,
+  "rollback_condition": "LAB accounts, needs, and all three M02 relations empty"
+}
