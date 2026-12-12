@@ -92,6 +92,10 @@ function cohortPins() {
   const overflow = JSON.parse(fs.readFileSync(path.join(__dirname, '../../export-outcome-20261211/manifest.json'), 'utf8'));
   const pins = new Map([...main.changedFunctions, ...main.preservedFunctions, ...main.cohortFunctions, ...closure.after]
     .map(item => [item.signature, item]));
+  // The fresh installer captures the currently installed LAB schema. The
+  // newer group-upload lease is a separate uninstalled candidate in main's
+  // cohort; application-parity already checks the installed function body.
+  pins.delete('public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)');
   pins.set(overflow.changed.signature, { signature: overflow.changed.signature, sourceMd5: overflow.changed.postSourceMd5 });
   return [...pins.values()];
 }
