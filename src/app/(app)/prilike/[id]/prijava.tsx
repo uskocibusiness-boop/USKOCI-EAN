@@ -1,7 +1,7 @@
 import { APPLICATION_NOTE_CONTACT_MESSAGE, textHasContact } from '../../../../contracts/contactDetails';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import type { MojaPrijavaProjekcija, PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../../../../contracts/projections';
+import type { PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../../../../contracts/projections';
 import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
 import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext } from '../../../../data/applicationSelectionClientService';
 import { applicationCommandJournal, type ApplicationCommandRecord } from '../../../../data/applicationCommandJournal';
@@ -22,7 +22,7 @@ const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite pros
 const NOT_RETIRED_ON_DEVICE = 'Stara prijava nije uklonjena sa telefona. Pokušajte ponovo; nova prijava još nije otvorena.';
 const JOURNAL_RECOVERY_REQUIRED = 'Prvo proverite da li je prethodna prijava poslata. Izaberite „Proverite da li je poslato“.';
 type Receipt = { prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' };
-type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; applications: MojaPrijavaProjekcija[]; receipt: Receipt | null; capacity: ApplicationCapacityContext | null };
+type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; receipt: Receipt | null; capacity: ApplicationCapacityContext | null };
 type Pending = { applicationPriceBasis: 'TOTAL' | 'HOURLY' | null; command: PodnesiPrijavuKomanda; need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; result: Ishod<Receipt> | null; inFlight: boolean; reconciled: boolean; offerEligible?: boolean };
 const newSession = () => ({ pending: null as Pending | null, draft: null as ApplicationDraft | null, navigated: false,
   offerReceiptId: null as string | null, offerReceiptVersion: null as number | null, focused: false, focusToken: 0,
@@ -130,8 +130,8 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
           return { ok: false, kod: 'APPLICATION_RECEIPT_FOUND', poruka: 'Prijava je pronađena. Otvaramo Vaše prijave.' };
         }
       }
-      const [liveOpportunity, liveNeed, liveProfile, applications] = await boundedApplicationSelectionRead(Promise.all([
-        izvor.prilika(id), izvor.potreba(id), izvor.mojRadnikProfil(), izvor.mojePrijave(),
+      const [liveOpportunity, liveNeed, liveProfile] = await boundedApplicationSelectionRead(Promise.all([
+        izvor.prilika(id), izvor.potreba(id), izvor.mojRadnikProfil(),
       ]));
       if (!ownsRead()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
       const opportunity = liveOpportunity ?? lease.current.pending?.opportunity;
@@ -165,7 +165,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       }
       if (lease.current.pending) lease.current.pending.reconciled = !lease.current.pending.inFlight;
       const result = lease.current.pending?.result;
-      return { ok: true, podatak: { opportunity: displayedOpportunity, need, profile, applications, capacity, receipt: result?.ok ? result.podatak : null } };
+      return { ok: true, podatak: { opportunity: displayedOpportunity, need, profile, capacity, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Podatke za prijavu trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
     finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
   }, [id, izvor, draftScope, accountId, accountRevision, router, publish]);

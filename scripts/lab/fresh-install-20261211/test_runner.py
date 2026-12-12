@@ -90,6 +90,16 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
                         run.index("self.json_query('d12-review-retirement'"))
 
+    def test_application_reader_retirement_is_the_lab_package(self):
+        overlay = (HERE / 'source/application-reader-retirement.sql').read_bytes()
+        forward = (HERE.parent / 'application-reader-retirement-20261212/forward.sql').read_bytes()
+        review, _ = runner.reviewed_inputs()
+        self.assertEqual(overlay, forward)
+        self.assertEqual(runner.sha(overlay), review['files']['application-reader-retirement.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('d12-review-retirement'"),
+                        run.index("self.json_query('application-reader-retirement'"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

@@ -7,7 +7,6 @@ import type { NeedLifecycleCommand } from '../../contracts/needLifecycle';
 import { createNeedLifecycleController, type NeedLifecycleState } from '../../data/needLifecycleController';
 import { positiveInteger, uuid } from '../../data/serverReceipt';
 import { sesijaSada, useSesija } from '../../store/sesija';
-import { useIzvor } from '../../store/uloga';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
 import { useConfirmSheet } from '../system/ConfirmSheet';
@@ -72,7 +71,7 @@ function restoredCommand(command: NeedLifecycleCommand, needId: string): NeedLif
 }
 export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId?: string; disabled: boolean;
   onActiveChange: (active: boolean) => void; onRefresh: () => void; menu: { current: NeedLifecycleMenu | null } }) {
-  const { user, accountRevision } = useSesija(), source = useIzvor();
+  const { user, accountRevision } = useSesija();
   const accountId = user?.id ?? '', needId = p.need?.id ?? p.needId ?? '';
   const storageKey = `uskoci:need-lifecycle:v5:${accountId}:${needId}`;
   const [view, setView] = useState<ViewState>(initial), [reload, setReload] = useState(0);
@@ -97,7 +96,6 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
     const engine = createNeedLifecycleController({ account: { accountId, accountRevision }, command,
       restoreUnknownOutcome: restoring,
       currentAccount: () => current(owner) ? { accountId, accountRevision } : null,
-      refreshOwnedNeeds: async () => { if (!current(owner)) throw new Error('ACCOUNT_CHANGED'); await source.mojePotrebe(); },
     });
     controller.current = engine;
     const render = () => { if (current(owner)) setView({ loading: false, review: null, command, state: engine.snapshot(), error: null,
@@ -134,7 +132,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
     });
     return () => { retired = true; app.remove(); controller.current?.dispose(); controller.current = null;
       if (scope.current === owner) { scope.current = null; setDrawnScope(null); } latch.current = false; closeConfirmation(); };
-  }, [accountId, accountRevision, needId, source, storageKey, reload]));
+  }, [accountId, accountRevision, needId, storageKey, reload]));
   const active = view.loading || view.review !== null || view.command !== null || view.error !== null;
   useEffect(() => { p.onActiveChange(active); return () => p.onActiveChange(false); }, [active, p.onActiveChange]);
   const eligible = (action: Action) => {
@@ -196,7 +194,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
     const timer = setTimeout(() => setSlowCheckFor(view), LIFECYCLE_CHECK_NOTICE_MS);
     return () => clearTimeout(timer);
   }, [view]);
-  const run = (operation: 'reconcile' | 'retrySame' | 'refreshCollection') => {
+  const run = (operation: 'reconcile' | 'retrySame') => {
     if (current(owner) && !latch.current) void controller.current?.[operation]();
   };
   const finish = async (navigate: boolean) => {
@@ -226,7 +224,6 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         <V2Action label="Pošaljite ponovo" kind="quiet" style={s.quiet} disabled={!view.canRetrySame} onPress={() => run('retrySame')} />
         <T style={s.copy}>Ponovno slanje je dostupno tek posle uspešne provere.</T>
       </> : phase === 'CONFIRMED' ? <>
-        {view.state.collectionRefreshRequired ? <V2Action label="Osvežite moje zadatke" kind="quiet" style={s.quiet} onPress={() => run('refreshCollection')} /> : null}
         <V2Action label="Moji zadaci" onPress={() => { void finish(true); }} />
       </> : phase === 'REJECTED' ? <V2Action label="Učitajte aktuelni zadatak" kind="quiet" style={s.quiet} onPress={() => { void finish(false); }} /> : null}
     </> : view.error ? <V2Action label="Ponovo proverite prethodni zahtev" kind="quiet" style={s.quiet} onPress={() => { if (current(owner)) setReload(value => value + 1); }} />

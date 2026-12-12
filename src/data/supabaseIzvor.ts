@@ -174,7 +174,6 @@ type SupabaseIzvor = Omit<
   | 'opoziviTacnuLokaciju'
   | 'azurirajRadnikProfil'
   | 'javniProfil'
-  | 'mojePrijave'
   | 'mojePrijaveStrana'
   | 'paznjaZaPocetnu'
   | 'povuciPrijavu'

@@ -330,11 +330,33 @@ async function demoCandidates(): Promise<KandidatProjekcija[]> {
   });
 }
 
+async function demoMyApplications(): Promise<MojaPrijavaProjekcija[]> {
+  await kasnjenje();
+  return stanje.kandidati
+    .filter(k => k.radnikProfilId === stanje.profil.id)
+    .map(k => {
+      const allocation = stanje.alokacije.find(a => a.prijavaId === k.prijavaId);
+      const submittedRevision = stanje.prijavaRevizije[k.prijavaId] ?? stanje.potrebaRevizija;
+      const withdrawn = stanje.povucenePrijave.has(k.prijavaId);
+      const stale = !allocation && !withdrawn && submittedRevision !== stanje.potrebaRevizija;
+      const applicationState = allocation ? 'SELECTED' : withdrawn ? 'WITHDRAWN' : stale ? 'STALE_REVIEW_REQUIRED' : 'SUBMITTED';
+      return {
+        prijavaId: k.prijavaId, potrebaId: 'ormar', potrebaRevizija: stanje.potrebaRevizija,
+        prijavaRevizija: submittedRevision, prijavaVerzija: k.verzija, stanje: applicationState,
+        naslov: 'Prenos ormara sa Limana na Detelinaru', opis: 'Prenos ormara', cena: k.cena,
+        pokrivaMesta: k.pokrivaMesta, napomena: '', podrucjeTekst: 'Liman, Novi Sad',
+        vremeTekst: k.dolazakTekst, dogovorId: allocation?.dogovorId ?? null,
+        promenjenaPotreba: stale, mozePovuci: !allocation && !withdrawn && !stale,
+        traziPaznju: !!allocation || stale,
+      } satisfies MojaPrijavaProjekcija;
+    });
+}
+
 export const lazniIzvor: Izvor = {
   async paznjaZaPocetnu() {
     // Explicit test source only; production never derives attention from these local lists.
     const [needs, applications, agreements] = await Promise.all([
-      lazniIzvor.mojePotrebe(), lazniIzvor.mojePrijave(), lazniIzvor.mojiDogovori()]);
+      lazniIzvor.mojePotrebe(), demoMyApplications(), lazniIzvor.mojiDogovori()]);
     const home = composeHome({ needs: { kind: 'known', value: needs }, applications: { kind: 'known', value: applications },
       agreements: { kind: 'known', value: agreements } });
     return { rows: home.attention, more: home.attentionMore, asOf: new Date().toISOString() };
@@ -444,7 +466,7 @@ export const lazniIzvor: Izvor = {
     const asked = [...new Set(idovi.filter((id): id is string => typeof id === 'string' && id.length > 0))];
     if (asked.length === 0) return noTaskRelations;
     const mine = new Set((await lazniIzvor.mojePotrebe()).map(row => row.id));
-    const applications = await lazniIzvor.mojePrijave();
+    const applications = await demoMyApplications();
     const items = asked.flatMap<unknown>(needId => {
       if (mine.has(needId)) return [{ needId, relation: 'OWNER', applicationId: null, applicationState: null, agreementId: null }];
       const application = applications.find(row => row.potrebaId === needId);
@@ -454,43 +476,11 @@ export const lazniIzvor: Izvor = {
     return taskRelationIndex(items, asked);
   },
 
-  async mojePrijave(): Promise<MojaPrijavaProjekcija[]> {
-    await kasnjenje();
-    return stanje.kandidati
-      .filter((k) => k.radnikProfilId === stanje.profil.id)
-      .map((k) => {
-        const allocation = stanje.alokacije.find((a) => a.prijavaId === k.prijavaId);
-        const submittedRevision = stanje.prijavaRevizije[k.prijavaId] ?? stanje.potrebaRevizija;
-        const withdrawn = stanje.povucenePrijave.has(k.prijavaId);
-        const stale = !allocation && !withdrawn && submittedRevision !== stanje.potrebaRevizija;
-        const stanjePrijave = allocation ? 'SELECTED' : withdrawn ? 'WITHDRAWN' : stale ? 'STALE_REVIEW_REQUIRED' : 'SUBMITTED';
-        return {
-          prijavaId: k.prijavaId,
-          potrebaId: 'ormar',
-          potrebaRevizija: stanje.potrebaRevizija,
-          prijavaRevizija: submittedRevision,
-          prijavaVerzija: k.verzija,
-          stanje: stanjePrijave,
-          naslov: 'Prenos ormara sa Limana na Detelinaru',
-          opis: 'Prenos ormara',
-          cena: k.cena,
-          pokrivaMesta: k.pokrivaMesta,
-          napomena: '',
-          podrucjeTekst: 'Liman, Novi Sad',
-          vremeTekst: k.dolazakTekst,
-          dogovorId: allocation?.dogovorId ?? null,
-          promenjenaPotreba: stale,
-          mozePovuci: !allocation && !withdrawn && !stale,
-          traziPaznju: !!allocation || stale,
-        } satisfies MojaPrijavaProjekcija;
-      });
-  },
-
   // EX-04 S2: the same sets, counted and paged by the client's own rules over the local list, in the server's order (what waits for me, the open ones, the rest;
   // inside a rank the local order). The cursor is a position here, never a timestamp.
   async mojePrijaveStrana(request) {
     await kasnjenje();
-    const all = await lazniIzvor.mojePrijave();
+    const all = await demoMyApplications();
     const ranked = all.map((row, index) => ({ row, index })).sort((a, b) => applicationRank(a.row) - applicationRank(b.row) || a.index - b.index).map(entry => entry.row);
     const wanted = ownApplicationsScopeRank(request.scope), inScope = wanted === null ? ranked : ranked.filter(row => applicationRank(row) === wanted);
     const start = request.cursor ? Number(request.cursor.at) : 0, items = inScope.slice(start, start + request.limit), end = start + items.length;

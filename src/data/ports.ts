@@ -13,7 +13,6 @@ import type { ExactLocationReveal, LocationGrantState } from '../contracts/conta
 import type {
   DogovorProjekcija,
   JavniProfilProjekcija,
-  MojaPrijavaProjekcija,
   PotrebaProjekcija,
   PrilikaProjekcija,
   RadnikProfilProjekcija,
@@ -80,9 +79,7 @@ export interface PrijaveCitanje {
   /** R05 — vlasnik kompletne liste prijava i kandidata. */
   /** One keyset page of the applications to one of my tasks. */
   prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest, options?: { signal?: AbortSignal }): Promise<CandidatesPage>;
-  /** W06 / P0C-03 — kanonska projekcija sopstvenih Prijava. */
-  mojePrijave(): Promise<MojaPrijavaProjekcija[]>;
-  /** EX-04 S2 (B10) — one keyset page of my own applications in one of the screen's sets, in the whole-list order. Needs the ex04b server contract: a build flag keeps the screen on `mojePrijave` until DEV has it. */
+  /** One keyset page of my own applications in the selected screen set. */
   mojePrijaveStrana(request: OwnApplicationsPageRequest, options?: { signal?: AbortSignal }): Promise<OwnApplicationsPage>;
 }
 

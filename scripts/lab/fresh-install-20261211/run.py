@@ -105,7 +105,8 @@ def reviewed_inputs():
     review = read_json(SOURCE / 'reviewed-source.json')
     require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
-                'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql')
+                'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
+                'application-reader-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -533,6 +534,13 @@ class Runner:
                         for key in ('sourceDigest', 'erasureDigest', 'schemaDigest')),
                 'FRESH_D12_REVIEW_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'd12-review-retirement.json', d12)
+        application_reader = self.json_query('application-reader-retirement',
+                                             source_text(SOURCE / 'application-reader-retirement.sql'), bootstrap=True)
+        require(application_reader.get('status') == 'APPLICATION_READER_RETIREMENT_PASS'
+                and application_reader.get('oldReader') is None
+                and 'rpc_list_my_applications_page' in str(application_reader.get('pagedReader')),
+                'FRESH_APPLICATION_READER_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'application-reader-retirement.json', application_reader)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -559,6 +567,7 @@ class Runner:
                    'postCaptureGroupMediaSourceMd5': lease['sourceMd5'],
                    'postCaptureD12ReviewOverlaySha256': review['files']['d12-review-retirement.sql'],
                    'postCaptureD12LegacyCount': d12['legacyCount'],
+                   'postCaptureApplicationReaderOverlaySha256': review['files']['application-reader-retirement.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

@@ -430,19 +430,7 @@ test('candidate page keeps owned cancellation, including pre-cancelled navigatio
   }finally{gate.resolve();}
 });
 
-test('personal application readers share owned transport and refuse duplicate or stale cards',async()=>{
- const h=harness([]),reader=h.load('src/data/applicationClientService.ts').applicationClientService;
- assert.deepEqual(await reader.mojePrijave(),[]);
- assert.equal(h.calls[0].name,'rpc_list_my_applications');
- assert.ok(h.calls[0].signal instanceof AbortSignal);
- const row={applicationId:responseId,needId,needRevision:3,submittedNeedRevision:3,version:1,coveredSlots:1,priceRsd:1200,state:'SUBMITTED'};
- const duplicate=harness([row,{...row,applicationId:responseId.toUpperCase()}]);
- await assert.rejects(duplicate.load('src/data/applicationClientService.ts').applicationClientService.mojePrijave(),/MY_APPLICATIONS_INVALID_PROJECTION/);
- const gate=deferred(),started=deferred(),stale=harness([row]);
- stale.controls.rpcHook=async()=>{started.resolve();await gate.promise;};
- const pending=stale.load('src/data/applicationClientService.ts').applicationClientService.mojePrijave();
- await started.promise;stale.session.accountRevision++;gate.resolve();
- await assert.rejects(pending,/AUTH_ACCOUNT_CHANGED/);
+test('personal application page uses owned transport and rejects a cancelled read',async()=>{
  const paged=harness({items:[],hasMore:false,counts:{total:0,attention:0,active:0,finished:0},asOf:'2026-12-07T12:00:00Z'});
  const pageReader=paged.load('src/data/applicationClientService.ts').applicationClientService;
  const controller=new AbortController(),params={scope:'ALL',limit:30,cursor:null};

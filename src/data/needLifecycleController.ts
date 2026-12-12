@@ -7,10 +7,9 @@ export type NeedLifecycleState = Readonly<{
   phase: 'READY' | 'SUBMITTING' | 'RECONCILING' | 'UNKNOWN_OUTCOME' | 'REJECTED' | 'CONFIRMED' | 'ACCOUNT_CHANGED';
   confirmation: NeedLifecycleConfirmation | null;
   error: { kod: string; poruka: string } | null;
-  collectionRefreshRequired: boolean;
 }>;
 const CHANGED: NeedLifecycleState = Object.freeze({ phase: 'ACCOUNT_CHANGED', confirmation: null,
-  error: { kod: 'AUTH_ACCOUNT_CHANGED', poruka: 'Prijavljen je drugi nalog. Ponovo otvorite zadatak.' }, collectionRefreshRequired: false });
+  error: { kod: 'AUTH_ACCOUNT_CHANGED', poruka: 'Prijavljen je drugi nalog. Ponovo otvorite zadatak.' } });
 const UNCERTAIN = { kod: 'UNKNOWN_OUTCOME', poruka: 'Ne znamo da li je radnja uspela. Osvežite zadatak pre nego što pokušate ponovo.' };
 
 /** Presentation-independent terminal command owner. No list inference, state-machine
@@ -18,7 +17,6 @@ const UNCERTAIN = { kod: 'UNKNOWN_OUTCOME', poruka: 'Ne znamo da li je radnja us
 export function createNeedLifecycleController(options: {
   account: ReceiptAccount;
   command: NeedLifecycleCommand;
-  refreshOwnedNeeds: (account: ReceiptAccount) => Promise<unknown>;
   service?: typeof needLifecycleClientService;
   currentAccount?: () => ReceiptAccount | null;
   /** Persisted command identity permits a receipt read only; never auto-resubmit. */
@@ -34,7 +32,7 @@ export function createNeedLifecycleController(options: {
   let disposed = false, busy = false, readbackObserved = false;
   let inFlight: Promise<void> | null = null;
   let state: NeedLifecycleState = { phase: options.restoreUnknownOutcome ? 'UNKNOWN_OUTCOME' : 'READY',
-    confirmation: null, error: options.restoreUnknownOutcome ? UNCERTAIN : null, collectionRefreshRequired: false };
+    confirmation: null, error: options.restoreUnknownOutcome ? UNCERTAIN : null };
   if (!uuid(command.needId) || !positiveInteger(command.expectedRevision) ||
     !['CANCEL', 'DELETE_DRAFT'].includes(command.action) || typeof command.reason !== 'string' || Array.from(command.reason).length > 500) {
     state = { ...state, phase: 'REJECTED', error: { kod: 'NEED_COMMAND_INVALID_INPUT', poruka: 'Ponovo otvorite zadatak da vidite najnovije podatke.' } };
@@ -50,23 +48,11 @@ export function createNeedLifecycleController(options: {
     state = next;
     listeners.forEach(listener => { try { listener(); } catch { /* Presentation cannot change an authoritative receipt. */ } });
   };
-  async function refreshCollection() {
-    if (!current() || state.phase !== 'CONFIRMED') return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([options.refreshOwnedNeeds(account), new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('COLLECTION_REFRESH_TIMEOUT')), 15_000);
-      })]);
-      if (current()) publish({ ...state, collectionRefreshRequired: false });
-    } catch {
-      // A failed list refresh cannot undo the authoritative terminal receipt.
-      if (current()) publish({ ...state, collectionRefreshRequired: true });
-    } finally { if (timer !== undefined) clearTimeout(timer); }
-  }
-  async function confirm(confirmation: NeedLifecycleConfirmation) {
+  function confirm(confirmation: NeedLifecycleConfirmation) {
     if (!current()) return;
-    publish({ phase: 'CONFIRMED', confirmation, error: null, collectionRefreshRequired: true });
-    await refreshCollection();
+    // The destination's paginated task reader owns its next read. A discarded
+    // full-list fetch here cannot update that screen or strengthen the receipt.
+    publish({ phase: 'CONFIRMED', confirmation, error: null });
   }
   function run(work: () => Promise<void>) {
     if (!current()) return Promise.resolve();
@@ -89,7 +75,7 @@ export function createNeedLifecycleController(options: {
     if (result.ok) {
       // The service validates the matching server receipt; this cast only pairs
       // the already-selected method's return type with the immutable command.
-      await confirm({ action: command.action, receipt: result.podatak } as NeedLifecycleConfirmation);
+      confirm({ action: command.action, receipt: result.podatak } as NeedLifecycleConfirmation);
     } else if (result.kod === 'AUTH_ACCOUNT_CHANGED') {
       disposed = true; state = CHANGED; listeners.clear();
     } else {
@@ -108,7 +94,7 @@ export function createNeedLifecycleController(options: {
         publish({ ...state, phase: 'RECONCILING', error: null });
         const result = await service.readCommandReceipt(command);
         if (!current()) return;
-        if (result.ok && result.podatak.state === 'CONFIRMED') await confirm(result.podatak.confirmation);
+        if (result.ok && result.podatak.state === 'CONFIRMED') confirm(result.podatak.confirmation);
         else {
           readbackObserved = result.ok;
           publish({ ...state, phase: 'UNKNOWN_OUTCOME', error: result.ok ? UNCERTAIN : { kod: result.kod, poruka: result.poruka } });
@@ -118,7 +104,6 @@ export function createNeedLifecycleController(options: {
     retrySame() {
       return !busy && state.phase === 'UNKNOWN_OUTCOME' && readbackObserved ? run(send) : inFlight ?? Promise.resolve();
     },
-    refreshCollection() { return state.phase === 'CONFIRMED' && !busy ? run(refreshCollection) : inFlight ?? Promise.resolve(); },
     dispose() { disposed = true; state = CHANGED; listeners.clear(); },
   };
 }

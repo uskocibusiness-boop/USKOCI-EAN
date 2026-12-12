@@ -15,7 +15,7 @@ const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
 });
 
-type ApplicationLifecycleService = Pick<Izvor, 'mojePrijave' | 'mojePrijaveStrana' | 'povuciPrijavu'>;
+type ApplicationLifecycleService = Pick<Izvor, 'mojePrijaveStrana' | 'povuciPrijavu'>;
 
 function fail<T>(error: unknown, code: string, message: string): Ishod<T> {
   return legacyRpcFailure(error, code, message);
@@ -123,20 +123,9 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
 }
 
 export const applicationClientService: ApplicationLifecycleService = {
-  async mojePrijave() {
-    const result = await readReceipt({ rpc: 'rpc_list_my_applications', args: {}, errors: {},
-      fallback: 'MY_APPLICATIONS_READ_FAILED', invalid: 'MY_APPLICATIONS_INVALID_PROJECTION',
-      decode: raw => Array.isArray(raw) ? raw : null });
-    if (!result.ok) throw new Error(result.kod);
-    const rows = result.podatak.map(row => mapApplication(row));
-    if (new Set(rows.map(row => row.prijavaId.toLowerCase())).size !== rows.length) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
-    return rows;
-  },
-
   /**
-   * EX-04 S2 (B10): one keyset page of my applications in one of the screen's sets, in the whole-list read's own order, with the task facts the card needs and,
-   * on the first page, the four counts of the tabs. A page that does not add up is an invalid read, never a short one. Needs the ex04b server contract: a build
-   * flag keeps the screen on `mojePrijave` until DEV has it.
+   * One keyset page of my applications with the task facts the card needs and,
+   * on the first page, the four counts of the tabs.
    */
   async mojePrijaveStrana(request, options) {
     if (!isOwnApplicationsPageRequest(request)) throw new Error('OWN_APPLICATIONS_PAGE_INVALID');
