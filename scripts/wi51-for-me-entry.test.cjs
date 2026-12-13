@@ -32,7 +32,7 @@ test('the intent is taken once, only by the account and revision that asked, and
 
 test('Početna asks and navigates; Zadaci takes it on focus and turns the switch on in an open screen', () => {
   const home = read('src/app/(app)/index.tsx'), pres = read('src/ui/home/HomePresentation.tsx');
-  assert.match(home, /onForMe=\{FOR_ME_SWITCH_EXISTS \? \(\) => navigate\(\(\) => \{ askForMe\(sesijaSada\(\)\.user\?\.id, sesijaSada\(\)\.accountRevision\); router\.navigate\('\/zadaci'\); \}\) : undefined\}/);
+  assert.match(home, /onForMe=\{\(\) => navigate\(\(\) => \{ askForMe\(sesijaSada\(\)\.user\?\.id, sesijaSada\(\)\.accountRevision\); router\.navigate\('\/zadaci'\); \}\)\}/);
   assert.match(pres, /<Section title="Za mene"\s+action=\{p\.onForMe \? \{ label: 'Sve za mene', onPress: p\.onForMe \} : \{ label: 'Svi zadaci', onPress: p\.onEarn \}\}>/);
   const route = read('src/ui/v2/discovery/DiscoveryV1Route.tsx');
   const enter = route.slice(route.indexOf('const enter = () =>'), route.indexOf('const leave = () =>'));
@@ -40,7 +40,7 @@ test('Početna asks and navigates; Zadaci takes it on focus and turns the switch
   assert.match(enter, /setView\(current => \(\{ \.\.\.current, forMe: true \}\)\); setForMeRequest\(asked\);/);
   assert.doesNotMatch(route, /useLocalSearchParams|useGlobalSearchParams/, 'never a route parameter');
   const screen = read('src/ui/v2/discovery/DiscoveryV1Screen.tsx');
-  const effect = screen.slice(screen.indexOf('const forMeRequest = props.forMeAvailable'), screen.indexOf('}, [forMeRequest, shownView, coordinator, execute, live, visit]'));
+  const effect = screen.slice(screen.indexOf('const forMeRequest = props.forMeRequest'), screen.indexOf('}, [forMeRequest, shownView, coordinator, execute, live, visit]'));
   assert.match(effect, /if \(!forMeRequest \|\| !shownView \|\| !live\(\)\) return;/);
   assert.match(effect, /if \(shownView\.forMe\) \{ forMeHandledRef\.current\?\.\(forMeRequest\); return; \}/);
   assert.match(effect, /void execute\(\(\) => coordinator\.updateView\(\{ \.\.\.shownView, forMe: true \}\)\)\.then\(\(\) => \{/);

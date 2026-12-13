@@ -20,7 +20,6 @@ test('a new account opens Zadaci with its own default view, not the prior accoun
     'src/data/discoveryV1WarmReturn.ts': { DISCOVERY_V1_WARM_RETURN_MS: 1000, createDiscoveryV1WarmReturn: () => ({ reopen() {}, dispose() {}, candidate: () => null, discard() {}, park() {}, claim() {} }) },
     'src/ui/v2/discovery/DiscoveryV1Screen.tsx': { DiscoveryV1Screen: props => React.createElement('DiscoveryScreen', props) },
     'src/ui/v2/QuietReadState.tsx': { QuietReadState: 'QuietReadState' },
-    'src/ui/workerProfile/workerProfileFacts.ts': { FOR_ME_SWITCH_EXISTS: true },
   });
   h.native.AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
   const Route = h.load('src/ui/v2/discovery/DiscoveryV1Route.tsx').DiscoveryV1Route;

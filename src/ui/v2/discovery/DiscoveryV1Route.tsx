@@ -10,7 +10,6 @@ import { sesijaSada, useSesija } from '../../../store/sesija';
 import { takeForMe } from '../../../store/forMeIntent';
 import { izvorSada, useIzvor } from '../../../store/uloga';
 import { QuietReadState } from '../QuietReadState';
-import { FOR_ME_SWITCH_EXISTS } from '../../workerProfile/workerProfileFacts';
 import { DiscoveryV1Screen } from './DiscoveryV1Screen';
 import { useDiscoveryNativeTrace } from './discoveryNativeTrace';
 import { useSyncRef } from '../../../hooks/useSyncRef';
@@ -82,7 +81,7 @@ export function DiscoveryV1Route() {
       focus.current = owner;
       navigating.current = false;
       traceRef.current?.('route-focus');
-      const asked = FOR_ME_SWITCH_EXISTS ? takeForMe(sesijaSada().user?.id, sesijaSada().accountRevision) : null;
+      const asked = takeForMe(sesijaSada().user?.id, sesijaSada().accountRevision);
       if (asked) { setView(current => ({ ...current, forMe: true })); setForMeRequest(asked); }
       setScope(owner);
     };
@@ -145,5 +144,5 @@ export function DiscoveryV1Route() {
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.navigate('/'))}
     onProfile={() => navigate(() => router.navigate('/profil'))}
     onNotifications={() => navigate(() => router.navigate('/obavestenja'))}
-    onNew={() => navigate(() => router.navigate('/nova'))} forMeAvailable={FOR_ME_SWITCH_EXISTS} forMeRequest={forMeRequest} onForMeRequestHandled={forMeHandled} onWorkProfile={() => navigate(() => router.navigate('/profil/radnik'))} />;
+    onNew={() => navigate(() => router.navigate('/nova'))} forMeRequest={forMeRequest} onForMeRequestHandled={forMeHandled} onWorkProfile={() => navigate(() => router.navigate('/profil/radnik'))} />;
 }

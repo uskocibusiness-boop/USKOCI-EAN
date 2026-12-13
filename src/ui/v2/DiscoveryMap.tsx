@@ -175,6 +175,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     return answer?.kind === 'OWNER' ? 'OWNED' : answer?.kind === 'APPLIED' ? 'APPLIED' : undefined;
   };
   const reduced = useReducedMotion(), camera = useRef<CameraRef>(null), source = useRef<GeoJSONSourceRef>(null), map = useRef<MapRef>(null);
+  // The native camera may attach after the map reports ready. A pending one-shot fit must be retried when it does.
+  const [cameraReady, setCameraReady] = useState(false);
+  const attachCamera = useCallback((value: CameraRef | null) => {
+    camera.current = value;
+    if (value) setCameraReady(true);
+    else setCameraReady(false);
+  }, []);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [listDetent, setListDetent] = useState<number | undefined>(undefined);
   const failure = useRef<'deadline' | 'native-error' | null>(null);
@@ -614,7 +621,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     if (!request || fitted.current === request.key || !owns()) return;
     // The new destination owns the camera even while its sheet layout is still being measured.
     clusterRead.current++;
-    if (status !== 'ready' || !frame || props.cameraLayoutReady === false) return;
+    if (status !== 'ready' || !frame || props.cameraLayoutReady === false || !cameraReady || !camera.current) return;
+    const dispatched = attemptSync(() => camera.current!.fitBounds(request.bounds, {
+      padding: boundedFitPadding(frame, props.toolsBottom ?? 0, request.bottom), duration: reduced ? 0 : sys.motion.camera,
+    }));
+    if (!dispatched) return;
     retirePreviewReturn(request.bounds);
     initialFitPending.current = false; pendingFocus.current = null; pendingServerFocus.current = null;
     fitted.current = request.key;
@@ -622,11 +633,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     cancelArea();
     intent.current = 0; openedCluster.current = null;
     skipSettledRefresh.current = false;
-    camera.current?.fitBounds?.(request.bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, request.bottom),
-      duration: reduced ? 0 : sys.motion.camera });
     browseBounds.current = request.bounds;
     props.onFitted?.(request.key);
-  }, [props.fitTo?.key, status, props.cameraLayoutReady, frame]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.fitTo?.key, status, props.cameraLayoutReady, frame, cameraReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Moja lokacija": one explicit location capture fits five kilometres each way around the person,
   // with the person in the middle of the map that is left clear between the tools above and the list below. It is never a pin or a stored place.
   // The move is the person's own (they asked for it), so the list follows where it settles and shows the tasks around them (`onArea`), as it does
@@ -736,7 +745,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           }
         }
         void readVisiblePins(); }}>
-      <Camera ref={camera} initialViewState={initial} minZoom={0} maxZoom={18} />
+      <Camera ref={attachCamera} initialViewState={initial} minZoom={0} maxZoom={18} />
       <Images images={PIN_IMAGES} />
       {/* The person's own dot (after "moja lokacija"): under the pins, so a pin is always the thing that can be touched. */}
       {meSource ? <GeoJSONSource id="me" data={meSource}>

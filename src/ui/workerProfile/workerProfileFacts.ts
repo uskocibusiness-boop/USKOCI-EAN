@@ -3,19 +3,12 @@
 /**
  * What the worker profile may SAY about itself (owner, 2026-10-07: the profile text says truthfully what its data is used for).
  *
- * Every sentence about an effect depends on something the server really does today. Where the owner has decided on a
- * different behaviour that the server does not have yet, the decision is a named switch here, off, so the screens keep
- * saying what is true and the day the server package is applied is a one-line change in this file.
+ * Every sentence about an effect depends on something the server really does today.
  */
 
 /**
- * The "Za mene" switch on the map and the list (owner 2026-10-07; final check finding G4). ON since DISCOVERY-ZAMENE is applied
- * to canonical DEV (ledger 232, 2026-10-07): the server reads the optional filter key `forMe` (`DiscoveryChipRow` draws its
- * switch from it, and the Zadaci request carries the key only while it is on). A server without the package refuses the key
- * (`P6_INVALID_FILTER`), so a build for such a server (a future production project) needs this off again: a profile screen
- * must not promise a list that does not exist.
+ * The "Za mene" filter is part of the active Discovery contract on LAB and the reference DEV.
  */
-export const FOR_ME_SWITCH_EXISTS = true;
 
 /** The parts of the profile a person can correct in one step. */
 export type WorkerAiPart = 'identity' | 'skills' | 'area';
@@ -33,15 +26,14 @@ export type ProfileEffect = { key: 'notifications' | 'public' | 'forMe'; title: 
  * - notifications about NEW tasks relevant to confirmed services (owner, Dopuna 10 t.10: a profile change never sends
  *   notifications about tasks published before it; those are in "Zadaci · Za mene");
  * - the public profile, which shows the name, "O meni" and the city of the work profile to whoever opens it.
- * "Zadaci · Za mene" joins when the switch exists.
+ * "Zadaci · Za mene" uses that same confirmed profile.
  */
-export function profileEffects(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS): ProfileEffect[] {
-  const rows: ProfileEffect[] = [
+export function profileEffects(): ProfileEffect[] {
+  return [
     { key: 'notifications', title: 'Obaveštenja', detail: 'Novi zadaci koji Vam odgovaraju', art: 'bell', opens: 'notifications' },
     { key: 'public', title: 'Javni profil', detail: 'Ime, „O meni“ i grad vide osobe koje otvore Vaš profil', art: 'eye' },
+    { key: 'forMe', title: 'Zadaci · Za mene', detail: 'Lista prema Vašim uslugama i području rada', art: 'tasks' },
   ];
-  if (forMeSwitchExists) rows.push({ key: 'forMe', title: 'Zadaci · Za mene', detail: 'Lista prema Vašim uslugama i području rada', art: 'tasks' });
-  return rows;
 }
 
 /**
@@ -49,7 +41,7 @@ export function profileEffects(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS
  * "Na šta utiče" used to be a group of rows of its own; it is now these sentences, each of which stands on its own ("Obaveštenja: novi zadaci
  * koji Vam odgovaraju."). The effects describe the active product only.
  */
-export function workerProfileInfoLines(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS): string[] {
-  const lines = profileEffects(forMeSwitchExists).map(effect => `${effect.title}: ${effect.detail.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${effect.detail.slice(1)}.`);
+export function workerProfileInfoLines(): string[] {
+  const lines = profileEffects().map(effect => `${effect.title}: ${effect.detail.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${effect.detail.slice(1)}.`);
   return lines;
 }

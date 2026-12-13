@@ -108,15 +108,15 @@ export type DiscoveryPresentationProps = { items: readonly MarketplaceItem[]; lo
   relations?: TaskRelationIndex;
   /** These labels do not delay public rows, counts, map fit or the sheet's initial position. */
   relationsPending?: boolean; relationsError?: boolean;
-  /** P6-only presentation seam. No production route supplies this until rollout/native gates explicitly close. */
+  /** Server-backed P6 PAGE/MAP/PLACES data supplied by the active Zadaci route. */
   p6Seam?: DiscoveryV1PresentationSeam;
   /**
    * "Za mene" (the tasks that match the person's own work profile; R28): the server has the filter key (DISCOVERY-ZAMENE), and the switch "Svi zadaci | Za mene"
-   * is drawn only when the route says it exists in this build (`forMeAvailable`), because a control that does nothing is not shown. The scope is the view's own
+   * is part of the active Discovery contract. The scope is the view's own
    * `forMe` unless the route owns one (`scope` and `onScope`). `forMeRefused` is set when the server refused it (no active work profile): the switch is already
    * back off, and a line under the search says why, with `onWorkProfile` as the way out and `onDismissForMeRefused` as its close.
    */
-  forMeAvailable?: boolean; scope?: ScopeKey; onScope?: (scope: ScopeKey) => void;
+  scope?: ScopeKey; onScope?: (scope: ScopeKey) => void;
   forMeRefused?: boolean; onWorkProfile?: () => void; onDismissForMeRefused?: () => void;
   /**
    * M-02 (UI/UX pass 2026-10-08): the list is drawn for the first time after a skeleton, so its first rows are news: the first few (at most six) arrive once, and a warm return
@@ -524,9 +524,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const undated = useMemo(() => loading || error ? 0 : props.p6Seam?.counts?.undated
     ?? undatedCount(items, filters, undefined, now), [loading, error, items, filters, now, props.p6Seam?.counts?.undated]);
   const conditionCount = discoveryConditions(view) + Number(!!view.query.trim()) + Number(!!view.place || !!appliedMapPlace);
-  // "Za mene" is on: the list is narrowed to the tasks that fit the person's work profile (the switch is drawn only when the route says it exists).
+  // "Za mene" is on: the list is narrowed to the tasks that fit the person's work profile.
   const scope: ScopeKey = props.scope ?? (view.forMe ? 'forMe' : 'all');
-  const forMeOn = !!props.forMeAvailable && scope === 'forMe';
+  const forMeOn = scope === 'forMe';
   // Ownership only labels rows: counts describe the same public subset before and after the overlay arrives.
   const readiness: SearchReadiness = loading ? 'loading' : error ? 'error' : 'ready';
 
@@ -1037,7 +1037,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
 
   // The one row of capsules under Filteri stays over ordinary map/list browsing. A chosen pin gives the map to its task card;
   // its date/quick-filter row steps away until the card closes. The full Filteri entry and the selected criteria remain available.
-  const chipRow = <DiscoveryChipRow forMeAvailable={props.forMeAvailable} scope={scope} onScope={chooseScope} chips={chips} />;
+  const chipRow = <DiscoveryChipRow scope={scope} onScope={chooseScope} chips={chips} />;
 
   // The list's scroll offset: remembered in the route's view a moment after the list stops, found again when the list
   // is read anew (a return after a while, or after the app was away), and back at the top when the search changes. A

@@ -8,7 +8,6 @@ import { composeHome, readHomeOptional, type HomeReads, type HomeTarget } from '
 import { useFocusedResource } from '../../hooks/useFocusedResource';
 import { useSettledReveal } from '../../hooks/useSettledReveal';
 import { askForMe } from '../../store/forMeIntent';
-import { FOR_ME_SWITCH_EXISTS } from '../../ui/workerProfile/workerProfileFacts';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { HomePresentation } from '../../ui/home/HomePresentation';
@@ -150,7 +149,7 @@ function Home() {
     stale={stale && !!shownHome}
     intakeResume={<IntakeResume onOpen={conversationId => navigate(() => router.navigate({ pathname: '/nova', params: { conversationId } }))} />}
     onPublish={() => navigate(() => router.push({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } }))} onEarn={() => navigate(() => router.navigate('/zadaci'))}
-    onForMe={FOR_ME_SWITCH_EXISTS ? () => navigate(() => { askForMe(sesijaSada().user?.id, sesijaSada().accountRevision); router.navigate('/zadaci'); }) : undefined}
+    onForMe={() => navigate(() => { askForMe(sesijaSada().user?.id, sesijaSada().accountRevision); router.navigate('/zadaci'); })}
     onProfile={onProfile} onOpen={open}
     // One completed Dogovor waiting for my rating, named by the Dogovori read: its rating opens in one tap (critique A1,
     // 2026-09-24), exactly as the Dogovor screen opens it. Several, or none known: Dogovori, where each one waits.

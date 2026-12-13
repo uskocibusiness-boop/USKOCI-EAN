@@ -22,16 +22,14 @@ export const FOR_ME = 'Za mene';
  * over the map, each raised off the tiles. It stands there at every height of the list and never moves into it: the list's own top line says only how
  * many tasks there are and in what order. It scrolls sideways, so a capsule cut by the edge says there is more.
  *
- * - "Na lokaciji" and "Na daljinu" lead when available. "Za mene" follows: a capsule that is on or off, drawn only when the build says the server has the filter key (`forMeAvailable`,
- *   DISCOVERY-ZAMENE): a control that does nothing is not shown. It used to be a two-part switch beside "Svi zadaci", which said "Svi zadaci"
+ * - "Na lokaciji" and "Na daljinu" lead when available. "Za mene" follows when the owner supplies its scope action. It used to be a two-part switch beside "Svi zadaci", which said "Svi zadaci"
  *   a second time under the pill and pushed the capsules off the screen.
  * - The rest are the quick choices the search really has and the tasks can back (the screen decides which), each writing into the same
  *   state as the filters, so there are never two sources of truth. What is on and has no capsule of its own stands here too, with its own ✕, so no
  *   condition filters the list unseen. "Moja lokacija" is not here: it is not a filter, it only moves the camera, so it stands above the list.
  * - The full filters are opened by the primary control above this row (`DiscoverySearchBar`).
  */
-export function DiscoveryChipRow({ forMeAvailable = false, scope = 'all', onScope, chips, testID = 'discovery-chips' }: {
-  forMeAvailable?: boolean;
+export function DiscoveryChipRow({ scope = 'all', onScope, chips, testID = 'discovery-chips' }: {
   scope?: ScopeKey; onScope?: (scope: ScopeKey) => void;
   chips: readonly QuickChip[];
   testID?: string;
@@ -42,8 +40,8 @@ export function DiscoveryChipRow({ forMeAvailable = false, scope = 'all', onScop
     accessibilityLabel="Brzi filteri" style={s.rail} contentContainerStyle={s.chips}>
     {onsite ? <Capsule key={onsite.key} label={onsite.label} selected={onsite.selected} hint={onsite.hint} onPress={onsite.onPress} /> : null}
     {remote ? <Capsule key={remote.key} label={remote.label} selected={remote.selected} removable={remote.removable} hint={remote.hint} onPress={remote.onPress} /> : null}
-    {forMeAvailable ? <Capsule testID="chip-for-me" label={FOR_ME} selected={scope === 'forMe'} hint="Zadaci koji odgovaraju Vašem radnom profilu."
-      onPress={() => onScope?.(scope === 'forMe' ? 'all' : 'forMe')} /> : null}
+    {onScope ? <Capsule testID="chip-for-me" label={FOR_ME} selected={scope === 'forMe'} hint="Zadaci koji odgovaraju Vašem radnom profilu."
+      onPress={() => onScope(scope === 'forMe' ? 'all' : 'forMe')} /> : null}
     {chips.filter(chip => chip.key !== remote?.key && chip.key !== onsite?.key).map(chip => <Capsule key={chip.key} label={chip.label} selected={chip.selected} removable={chip.removable} hint={chip.hint} onPress={chip.onPress} />)}
   </ScrollView>;
 }

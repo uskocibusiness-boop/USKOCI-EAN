@@ -40,11 +40,6 @@ export type DiscoveryV1ScreenProps = {
   onProfile: () => void;
   onNew: () => void;
   onNotifications: () => void;
-  /**
-   * R28 ("Za mene"): the route says whether the switch exists in this build (the server package is applied and the client switch is on). Without it the
-   * request never carries the key and nothing is drawn.
-   */
-  forMeAvailable?: boolean;
   /** The way into the work profile, offered beside the refusal when "Za mene" is asked of a person without an active one. */
   onWorkProfile?: () => void;
   /**
@@ -296,7 +291,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }, [coordinator, handleView]);
   useInsertionEffect(() => { refusal.set(refuseForMe); });
   const shownView = state?.view ?? null;
-  const forMeRequest = props.forMeAvailable ? props.forMeRequest ?? null : null;
+  const forMeRequest = props.forMeRequest ?? null;
   const forMeHandledRef = useRef(props.onForMeRequestHandled); useSyncRef(forMeHandledRef, props.onForMeRequestHandled);
   const forMeInFlight = useRef<{ token: string; visit: object } | null>(null);
   useEffect(() => {
@@ -446,5 +441,5 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     trace={props.trace} onView={handleView} onRefresh={handleRefresh}
     onOpen={item => { if (live()) props.onOpen(item, discoveryV1OverlayRelation(state.overlay, item.id)); }}
     onBack={props.onBack} onProfile={props.onProfile} onNew={props.onNew} onNotifications={props.onNotifications}
-    arriveAfterLoading={!warmStart} forMeAvailable={props.forMeAvailable} forMeRefused={forMeRefused && !forMeRequest} onWorkProfile={props.onWorkProfile} onDismissForMeRefused={() => setForMeRefused(false)} />;
+    arriveAfterLoading={!warmStart} forMeRefused={forMeRefused && !forMeRequest} onWorkProfile={props.onWorkProfile} onDismissForMeRefused={() => setForMeRefused(false)} />;
 }
