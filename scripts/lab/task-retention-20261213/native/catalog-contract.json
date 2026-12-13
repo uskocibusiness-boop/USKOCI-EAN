@@ -1,0 +1,374 @@
+{
+  "schemaVersion": "O10_PREGLEDANI_KATALOSKI_UGOVOR_V1",
+  "scope": "PGLITE_CANONICALIZATION_NOT_NATIVE_EVIDENCE",
+  "schemaSha256": "d33f3684f3eecca75577d5774ed3aa3a41b08394a2f5e9a9b1d0b926a2b7bfc2",
+  "definitionsSha256": "26f60ccf70a0c743c89fbf4187df26293de3a78ac6b9b7564f98618bfe1ae3ca",
+  "functions": [
+    {
+      "schema": "private",
+      "name": "claim_retention_task",
+      "identity_arguments": "p_account_id uuid, p_binding jsonb",
+      "returns": "jsonb",
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "security_definer": true,
+      "volatility": "v",
+      "strict": false,
+      "parallel": "u",
+      "leakproof": false,
+      "returns_set": false,
+      "cost": 100,
+      "rows": 0,
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "acl": "{postgres=X/postgres}",
+      "default_argument_count": 0,
+      "pinned_arguments_md5": "ecf591c4f51a2b4515c5c3fe06c31c47",
+      "body_md5": "835bf9b0102951bdaa8823e2ca571842",
+      "body_chars": 3480,
+      "pinned_definition_md5": "eb23e85af0b95a5d643fee00019e8250",
+      "support_function": null,
+      "definition": "CREATE OR REPLACE FUNCTION private.claim_retention_task(p_account_id uuid, p_binding jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE scan private.retention_scan_cursors;c record;n public.needs;v jsonb;j private.retention_jobs;at_now timestamptz:=clock_timestamp();\n scope uuid:=coalesce(p_account_id,'00000000-0000-0000-0000-000000000000'::uuid);token uuid;\nBEGIN\n IF p_binding->'taskRetentionSeconds' IS DISTINCT FROM '2592000'::jsonb THEN RETURN jsonb_build_object('kind','NONE');END IF;\n SELECT * INTO scan FROM private.retention_scan_cursors WHERE scope_id=scope FOR UPDATE;\n IF scan.terminal_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.needs n0 WHERE n0.status IN('CANCELLED','EXPIRED')\n  AND n0.retention_terminal_at<=at_now-make_interval(secs=>2592000) AND (p_account_id IS NULL OR n0.requester_account_id=p_account_id)\n  AND (n0.retention_terminal_at,n0.id)>(scan.terminal_at,scan.need_id)) THEN scan.terminal_at:=NULL;scan.need_id:=NULL;END IF;\n FOR c IN SELECT id,requester_account_id,retention_terminal_at FROM public.needs n0\n  WHERE status IN('CANCELLED','EXPIRED') AND retention_terminal_at<=at_now-make_interval(secs=>2592000)\n  AND(p_account_id IS NULL OR requester_account_id=p_account_id)\n  AND(scan.terminal_at IS NULL OR (retention_terminal_at,id)>(scan.terminal_at,scan.need_id))\n  ORDER BY retention_terminal_at,id LIMIT 100 LOOP\n  UPDATE private.retention_scan_cursors SET terminal_at=c.retention_terminal_at,need_id=c.id WHERE scope_id=scope;\n  IF NOT pg_try_advisory_xact_lock_shared(private.closure_account_key(c.requester_account_id))\n  OR private.closure_account_restricted(c.requester_account_id) THEN CONTINUE;END IF;\n  IF NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:retention:'||c.requester_account_id::text,0)) THEN CONTINUE;END IF;\n  SELECT * INTO n FROM public.needs WHERE id=c.id FOR UPDATE SKIP LOCKED;IF NOT FOUND THEN CONTINUE;END IF;\n  v:=private.retention_task_candidate(n.id);IF v->>'kind'<>'ELIGIBLE' THEN CONTINUE;END IF;\n  SELECT * INTO j FROM private.retention_jobs WHERE need_id=n.id FOR UPDATE;\n  IF FOUND AND(j.status='SUCCEEDED' OR j.attempt_number>=5 OR(j.status='CLAIMED' AND j.lease_until>at_now) OR j.next_attempt_at>at_now) THEN CONTINUE;END IF;\n  token:=gen_random_uuid();\n  INSERT INTO private.retention_jobs(account_id,conversation_id,need_id,dataset,status,attempt_id,attempt_number,lease_until,policy_id,policy_sha256,source_sha256,due_at)\n  VALUES(n.requester_account_id,NULL,n.id,'NEED_TERMINAL_NO_AGREEMENT','CLAIMED',token,1,at_now+interval '120 seconds',\n   (p_binding->>'policyId')::uuid,p_binding->>'sha256',v->>'sha256',n.retention_terminal_at+make_interval(secs=>2592000))\n  ON CONFLICT(need_id) DO UPDATE SET status='CLAIMED',attempt_id=excluded.attempt_id,attempt_number=retention_jobs.attempt_number+1,\n   lease_until=excluded.lease_until,policy_id=excluded.policy_id,policy_sha256=excluded.policy_sha256,source_sha256=excluded.source_sha256,due_at=excluded.due_at,\n   next_attempt_at=NULL,last_code=NULL,result=NULL,execution_backend_pid=NULL,execution_transaction_id=NULL,updated_at=at_now RETURNING * INTO j;\n  UPDATE private.retention_scan_cursors SET last_dataset=j.dataset WHERE scope_id=scope;\n  PERFORM private.audit_marketplace(NULL,'RETENTION_JOB_CLAIMED','SYSTEM',j.id,NULL,jsonb_build_object('attempt',j.attempt_number,'policyId',j.policy_id,'dataset',j.dataset));\n  RETURN jsonb_build_object('kind','CLAIMED','jobId',j.id,'attemptId',j.attempt_id,'leaseExpiresAt',j.lease_until,'dataset',j.dataset,'policyVersion',p_binding->>'policyVersion');\n END LOOP;\n RETURN jsonb_build_object('kind','NONE');\nEND $function$\n"
+    },
+    {
+      "schema": "private",
+      "name": "execute_retention_task",
+      "identity_arguments": "j private.retention_jobs",
+      "returns": "jsonb",
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "security_definer": true,
+      "volatility": "v",
+      "strict": false,
+      "parallel": "u",
+      "leakproof": false,
+      "returns_set": false,
+      "cost": 100,
+      "rows": 0,
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "acl": "{postgres=X/postgres}",
+      "default_argument_count": 0,
+      "pinned_arguments_md5": "dc448bbf1271db8f9a47e71549aa568c",
+      "body_md5": "a64194b48d12bbf5ada2f2052feffc4a",
+      "body_chars": 4500,
+      "pinned_definition_md5": "2436a6e15cec4835f452f22bd1c06e9d",
+      "support_function": null,
+      "definition": "CREATE OR REPLACE FUNCTION private.execute_retention_task(j private.retention_jobs)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE b jsonb;v jsonb;scope jsonb;cs uuid[];rs uuid[];responses uuid[];qs uuid[];ev uuid[];batch_keys text[];account uuid;item jsonb;\n code text;v_result jsonb;count_before bigint;locked_count bigint;deleted_count bigint;total bigint:=0;\nBEGIN\n -- The public owner already verified attempt identity and owns the job/account locks.\n -- Try-lock additional participant scopes so a concurrent closure/hold never forms\n -- an inverted wait graph. The same job can safely retry after the busy writer.\n PERFORM 1 FROM public.needs WHERE id=j.need_id FOR UPDATE;\n v:=private.retention_task_candidate(j.need_id);scope:=v->'scope';\n FOR account IN SELECT jsonb_array_elements_text(coalesce(scope->'accounts','[]'))::uuid LOOP\n  IF NOT pg_try_advisory_xact_lock_shared(private.closure_account_key(account))\n  OR NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:retention:'||account::text,0)) THEN code:='SOURCE_CHANGED';EXIT;END IF;\n END LOOP;\n IF code IS NULL AND v->>'kind'='ELIGIBLE' THEN\n  SELECT ARRAY(SELECT jsonb_array_elements_text(scope->'conversations')::uuid),ARRAY(SELECT jsonb_array_elements_text(scope->'reviews')::uuid),\n   ARRAY(SELECT jsonb_array_elements_text(scope->'responses')::uuid),ARRAY(SELECT jsonb_array_elements_text(scope->'questions')::uuid),\n   ARRAY(SELECT jsonb_array_elements_text(scope->'events')::uuid),ARRAY(SELECT jsonb_array_elements_text(scope->'batchKeys')) INTO cs,rs,responses,qs,ev,batch_keys;\n  FOR item IN SELECT value FROM jsonb_array_elements(private.retention_task_relations()) LOOP\n   SELECT (x->>'count')::bigint INTO count_before FROM jsonb_array_elements(v->'inventory') x WHERE x->>'relation'=item->>'relation';\n   EXECUTE format('select count(*) from (select 1 from %s t where %s for update skip locked) locked',item->>'relation',item->>'predicate')\n    INTO locked_count USING j.need_id,cs,rs,responses,qs,ev,batch_keys;\n   IF locked_count<>count_before THEN code:='SOURCE_CHANGED';EXIT;END IF;\n  END LOOP;\n END IF;\n b:=private.retention_execution_binding();v:=private.retention_task_candidate(j.need_id);\n code:=coalesce(code,CASE WHEN j.lease_until<=clock_timestamp() THEN 'LEASE_EXPIRED'\n  WHEN v->>'code' IN('HELD','SCOPED_EVIDENCE') THEN 'HELD'\n  WHEN b IS NULL OR b->>'sha256'<>j.policy_sha256 OR b->'taskRetentionSeconds' IS DISTINCT FROM '2592000'::jsonb THEN 'POLICY_CHANGED'\n  WHEN NOT coalesce(private.retention_ai_source_ready(),false) OR v->>'kind'<>'ELIGIBLE' OR v->>'sha256'<>j.source_sha256\n   OR j.due_at>clock_timestamp() OR (v->>'terminalAt')::timestamptz+make_interval(secs=>2592000)>clock_timestamp() THEN 'SOURCE_CHANGED' END);\n IF code IS NULL THEN\n  BEGIN\n   UPDATE private.retention_jobs SET execution_backend_pid=pg_backend_pid(),execution_transaction_id=txid_current() WHERE id=j.id;\n   FOR item IN SELECT value FROM jsonb_array_elements(private.retention_task_relations()) LOOP\n    EXECUTE format('delete from %s t where %s',item->>'relation',item->>'predicate') USING j.need_id,cs,rs,responses,qs,ev,batch_keys;\n    GET DIAGNOSTICS deleted_count=ROW_COUNT;total:=total+deleted_count;\n   END LOOP;\n   IF EXISTS(SELECT 1 FROM public.needs WHERE id=j.need_id) THEN RAISE EXCEPTION 'RETENTION_TASK_NOT_DELETED';END IF;\n   v_result:=jsonb_build_object('jobId',j.id,'status','SUCCEEDED','deletedTask',true,'deletedRows',total,'storageCleanup','NOT_APPLICABLE','idempotentReplay',false);\n   UPDATE private.retention_jobs SET status='SUCCEEDED',result=v_result,last_code=NULL,next_attempt_at=NULL,\n    execution_backend_pid=NULL,execution_transaction_id=NULL,updated_at=clock_timestamp() WHERE id=j.id;\n   PERFORM private.audit_marketplace(NULL,'RETENTION_DELETE_COMPLETED','SYSTEM',j.id,NULL,jsonb_build_object('dataset',j.dataset,'policyId',j.policy_id,'deletedRows',total));\n   RETURN v_result;\n  EXCEPTION WHEN OTHERS THEN code:='EXECUTION_FAILED';END;\n END IF;\n v_result:=jsonb_build_object('jobId',j.id,'status',CASE WHEN code='EXECUTION_FAILED' THEN 'FAILED' ELSE 'BLOCKED' END,\n  'code',code,'deletedTask',false,'deletedRows',0,'idempotentReplay',false);\n UPDATE private.retention_jobs SET status=v_result->>'status',result=v_result,last_code=code,\n  next_attempt_at=CASE WHEN attempt_number<5 THEN clock_timestamp()+interval '60 seconds' END,\n  execution_backend_pid=NULL,execution_transaction_id=NULL,updated_at=clock_timestamp() WHERE id=j.id;\n PERFORM private.audit_marketplace(NULL,'RETENTION_DELETE_DEFERRED','SYSTEM',j.id,NULL,jsonb_build_object('code',code,'attempt',j.attempt_number));\n RETURN v_result;\nEND $function$\n"
+    },
+    {
+      "schema": "private",
+      "name": "retention_task_candidate",
+      "identity_arguments": "p_need_id uuid",
+      "returns": "jsonb",
+      "kind": "f",
+      "language": "plpgsql",
+      "owner": "postgres",
+      "security_definer": true,
+      "volatility": "s",
+      "strict": false,
+      "parallel": "u",
+      "leakproof": false,
+      "returns_set": false,
+      "cost": 100,
+      "rows": 0,
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "acl": "{postgres=X/postgres}",
+      "default_argument_count": 0,
+      "pinned_arguments_md5": "1f8e42b207c2f299d6eb8f4e9c0fb794",
+      "body_md5": "75fb505cc051c659fdcbc24ac8910e1c",
+      "body_chars": 7716,
+      "pinned_definition_md5": "132321ebfa67b3d9032515a7af78e1c7",
+      "support_function": null,
+      "definition": "CREATE OR REPLACE FUNCTION private.retention_task_candidate(p_need_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n public.needs;s jsonb;cs uuid[];rs uuid[];responses uuid[];qs uuid[];ev uuid[];accounts uuid[];batch_keys text[];\n item jsonb;row_hash text;row_count bigint;parts jsonb:='[]';code text;\nBEGIN\n SELECT * INTO n FROM public.needs WHERE id=p_need_id;\n IF NOT FOUND THEN RETURN jsonb_build_object('kind','BLOCKED','code','SOURCE_MISSING');END IF;\n IF n.status NOT IN('CANCELLED','EXPIRED') OR n.retention_terminal_at IS NULL THEN\n  RETURN jsonb_build_object('kind','BLOCKED','code','NOT_TERMINAL');END IF;\n -- Any historical Agreement has its own approved retention period. Status is irrelevant.\n IF EXISTS(SELECT 1 FROM public.agreements WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM public.need_selections WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM private.connection_activations WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM private.selection_commands WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM private.agreement_media_snapshots_v5 WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM private.group_conversations_v5 WHERE need_id=n.id) THEN\n  RETURN jsonb_build_object('kind','BLOCKED','code','AGREEMENT_HISTORY');END IF;\n s:=private.retention_task_scope(n.id);\n SELECT ARRAY(SELECT jsonb_array_elements_text(s->'conversations')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'reviews')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'responses')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'questions')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'events')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'accounts')::uuid),\n ARRAY(SELECT jsonb_array_elements_text(s->'batchKeys')) INTO cs,rs,responses,qs,ev,accounts,batch_keys;\n IF EXISTS(SELECT 1 FROM private.retention_holds h WHERE h.active AND\n   ((h.account_id=ANY(accounts) AND h.conversation_id IS NULL) OR h.conversation_id=ANY(cs)))\n THEN code:='HELD';\n ELSIF EXISTS(SELECT 1 FROM private.safety_reports WHERE need_id=n.id)\n OR EXISTS(SELECT 1 FROM private.support_cases_v5 WHERE (context->>'kind'='TASK' AND context->>'id'=n.id::text)\n  OR(context->>'kind'='TASK_REVIEW' AND context->>'id'=ANY(rs::text[])))\n OR EXISTS(SELECT 1 FROM private.support_evidence_v5 WHERE (source_kind='TASK' AND source_id=n.id)\n  OR(source_kind='TASK_REVIEW' AND source_id=ANY(rs))) THEN code:='SCOPED_EVIDENCE';\n ELSIF EXISTS(SELECT 1 FROM public.ai_conversations WHERE id=ANY(cs) AND\n   (account_id<>n.requester_account_id OR purpose<>'NEED_INTAKE' OR bound_need_id IS NOT NULL AND bound_need_id<>n.id))\n OR EXISTS(SELECT 1 FROM public.ai_structured_facts WHERE conversation_id=ANY(cs) AND\n   (account_id<>n.requester_account_id OR subject_need_id IS NOT NULL AND subject_need_id<>n.id OR scope<>'NEED_DRAFT'))\n OR EXISTS(SELECT 1 FROM public.ai_structured_facts f WHERE NOT(f.conversation_id=ANY(cs)) AND f.superseded_by IN\n   (SELECT id FROM public.ai_structured_facts WHERE conversation_id=ANY(cs)))\n OR EXISTS(SELECT 1 FROM public.ai_messages m WHERE NOT(m.conversation_id=ANY(cs)) AND m.proposed_fact_ids &&\n   ARRAY(SELECT id FROM public.ai_structured_facts WHERE conversation_id=ANY(cs)))\n OR EXISTS(SELECT 1 FROM private.need_draft_save_commands WHERE conversation_id=ANY(cs) AND (need_id<>n.id OR account_id<>n.requester_account_id))\n OR EXISTS(SELECT 1 FROM private.ai_task_reviews WHERE id=ANY(rs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM private.ai_need_turn_commands WHERE conversation_id=ANY(cs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM private.ai_need_open_commands WHERE conversation_id=ANY(cs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM private.work_taxonomy_gemini_turn_hints_v1 WHERE conversation_id=ANY(cs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM private.ai_task_review_commands WHERE review_id=ANY(rs) AND (need_id<>n.id OR account_id<>n.requester_account_id))\n OR EXISTS(SELECT 1 FROM private.work_taxonomy_need_bindings_v1 WHERE source_review_id=ANY(rs) AND (need_id<>n.id OR owner_account_id<>n.requester_account_id))\n OR EXISTS(SELECT 1 FROM private.work_taxonomy_admissions_v1 WHERE source_review_id=ANY(rs) AND (purpose<>'NEED_SERVICE' OR owner_account_id<>n.requester_account_id))\n OR EXISTS(SELECT 1 FROM private.work_taxonomy_review_batches_v1 WHERE source_review_id=ANY(rs) AND (purpose<>'NEED_SERVICE' OR owner_account_id<>n.requester_account_id))\n OR EXISTS(SELECT 1 FROM public.ai_messages WHERE conversation_id=ANY(cs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM public.ai_action_proposals WHERE conversation_id=ANY(cs) AND account_id<>n.requester_account_id)\n OR EXISTS(SELECT 1 FROM private.work_taxonomy_worker_bindings_v1 WHERE source_review_id=ANY(rs))\n OR EXISTS(SELECT 1 FROM private.taxonomy_confirmed_worker_modes_v1 WHERE source_review_id=ANY(rs))\n OR EXISTS(SELECT 1 FROM private.worker_ai_sessions WHERE conversation_id=ANY(cs))\n OR EXISTS(SELECT 1 FROM private.worker_ai_reviews WHERE conversation_id=ANY(cs))\n OR EXISTS(SELECT 1 FROM private.worker_ai_turns WHERE conversation_id=ANY(cs))\n OR EXISTS(SELECT 1 FROM private.qa_ai_commands c WHERE c.need_id<>n.id AND\n   (c.policy_decision_id IN(SELECT id FROM private.preselection_qa_policy_decisions WHERE need_id=n.id)\n   OR c.materiality_decision_id IN(SELECT id FROM private.preselection_qa_materiality_decisions WHERE need_id=n.id)))\n THEN code:='SHARED_REFERENCE';\n ELSIF cardinality(n.public_photo_paths)>0\n OR EXISTS(SELECT 1 FROM private.owned_media_assets WHERE conversation_id=ANY(cs))\n OR EXISTS(SELECT 1 FROM private.need_publication_decisions WHERE need_id=n.id AND cardinality(public_media_refs)>0)\n OR EXISTS(SELECT 1 FROM public.ai_structured_facts WHERE conversation_id=ANY(cs) AND fact_key='need.public_photo_paths'\n   AND fact_value IS DISTINCT FROM '[]'::jsonb AND fact_value IS NOT NULL)\n THEN code:='MEDIA_REQUIRES_STORAGE_CLEANUP';\n ELSIF EXISTS(SELECT 1 FROM private.ai_need_turn_commands WHERE conversation_id=ANY(cs) AND state='PROCESSING')\n OR EXISTS(SELECT 1 FROM private.ai_task_review_commands WHERE review_id=ANY(rs) AND state IN('PROCESSING','EVALUATING'))\n OR EXISTS(SELECT 1 FROM private.ai_task_review_pre_evaluations WHERE review_id=ANY(rs) AND state='EVALUATING')\n OR EXISTS(SELECT 1 FROM private.qa_ai_commands WHERE need_id=n.id AND state='PROCESSING')\n OR EXISTS(SELECT 1 FROM public.notification_push_attempts a JOIN public.notification_deliveries d ON d.id=a.delivery_id\n  WHERE d.event_id=ANY(ev) AND a.lease_until>clock_timestamp()) THEN code:='ACTIVE_WORK';\n ELSIF EXISTS(SELECT 1 FROM unnest(accounts) a WHERE private.closure_account_restricted(a)) THEN code:='ACCOUNT_CLOSING';\n END IF;\n IF code IS NOT NULL THEN RETURN jsonb_build_object('kind','BLOCKED','code',code);END IF;\n -- Each hash covers a complete row, not a selected convenient subset. The allowlist is\n -- also the deletion program; a missing sidecar cannot be hidden by the proof helper.\n FOR item IN SELECT value FROM jsonb_array_elements(private.retention_task_relations()) LOOP\n  EXECUTE format('select count(*),encode(sha256(convert_to(coalesce(string_agg(h,%L order by h),%L),%L)),%L) from (select encode(sha256(convert_to(to_jsonb(t)::text,%L)),%L) h from %s t where %s) rows',\n   '', '', 'UTF8','hex','UTF8','hex',item->>'relation',item->>'predicate')\n  INTO row_count,row_hash USING n.id,cs,rs,responses,qs,ev,batch_keys;\n  parts:=parts||jsonb_build_array(jsonb_build_object('relation',item->>'relation','count',row_count,'sha256',row_hash));\n END LOOP;\n RETURN jsonb_build_object('kind','ELIGIBLE','accountId',n.requester_account_id,'terminalAt',n.retention_terminal_at,\n  'scope',s,'inventory',parts,'sha256',encode(sha256(convert_to(jsonb_build_object('scope',s,'inventory',parts)::text,'UTF8')),'hex'));\nEND $function$\n"
+    },
+    {
+      "schema": "private",
+      "name": "retention_task_relations",
+      "identity_arguments": "",
+      "returns": "jsonb",
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "security_definer": true,
+      "volatility": "i",
+      "strict": false,
+      "parallel": "u",
+      "leakproof": false,
+      "returns_set": false,
+      "cost": 100,
+      "rows": 0,
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "acl": "{postgres=X/postgres}",
+      "default_argument_count": 0,
+      "pinned_arguments_md5": "d41d8cd98f00b204e9800998ecf8427e",
+      "body_md5": "ce79c35aac6baadbb337bcd9e99a46bf",
+      "body_chars": 4268,
+      "pinned_definition_md5": "8e0fd194a26394e6a32058dcadd389da",
+      "support_function": null,
+      "definition": "CREATE OR REPLACE FUNCTION private.retention_task_relations()\n RETURNS jsonb\n LANGUAGE sql\n IMMUTABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$ SELECT '[{\"relation\":\"public.notification_push_attempts\",\"predicate\":\"t.delivery_id in(select id from public.notification_deliveries where event_id=any($6))\"},{\"relation\":\"public.notification_deliveries\",\"predicate\":\"t.event_id=any($6)\"},{\"relation\":\"public.user_activity_events\",\"predicate\":\"t.id=any($6)\"},{\"relation\":\"private.preselection_qa_commands\",\"predicate\":\"t.result->>''questionId''=any($5::text[])\"},{\"relation\":\"private.qa_ai_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.preselection_qa_materiality_decisions\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.preselection_qa_policy_decisions\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.preselection_qa_answer_versions\",\"predicate\":\"t.question_id=any($5)\"},{\"relation\":\"private.preselection_qa_questions\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.response_revision_resolution_commands\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"private.response_decline_commands\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"private.response_withdraw_commands\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"private.response_submit_commands\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"private.response_application_snapshots\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"public.marketplace_response_versions\",\"predicate\":\"t.response_id=any($4)\"},{\"relation\":\"public.marketplace_responses\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.opportunity_deliveries\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.dispatch_publication_members_v1\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.dispatch_publications_v1\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.dispatch_schedule\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.dispatch_rounds\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.remaining_search_close_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.need_publish_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.need_publication_decisions\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.need_edit_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.need_revision_events\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.need_draft_save_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.ai_task_review_commands\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.ai_task_review_pre_evaluations\",\"predicate\":\"t.review_id=any($3)\"},{\"relation\":\"private.work_taxonomy_need_bindings_v1\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.work_taxonomy_need_skills\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.work_taxonomy_need_snapshots\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"private.work_taxonomy_review_batches_v1\",\"predicate\":\"t.source_review_id=any($3) and t.purpose=''NEED_SERVICE''\"},{\"relation\":\"private.work_taxonomy_admissions_v1\",\"predicate\":\"t.source_review_id=any($3) and t.purpose=''NEED_SERVICE''\"},{\"relation\":\"private.ai_need_open_commands\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.ai_need_turn_commands\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.classification_turn_hints\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.work_taxonomy_gemini_turn_hints_v1\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.ai_confirmed_pin_pending\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.ai_confirmed_pin_results\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"private.ai_task_reviews\",\"predicate\":\"t.id=any($3)\"},{\"relation\":\"public.ai_messages\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"public.ai_action_proposals\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"public.ai_structured_facts\",\"predicate\":\"t.conversation_id=any($2)\"},{\"relation\":\"public.ai_conversations\",\"predicate\":\"t.id=any($2)\"},{\"relation\":\"private.dispatch_match_facts_v1\",\"predicate\":\"(t.need_id=$1 and t.source_kind in(13,14)) or (t.source_kind=7 and t.entity_key=any($7))\"},{\"relation\":\"private.geo_privacy_20261121_preimage\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.need_sensitive\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.need_geography\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.need_requirement_details\",\"predicate\":\"t.need_id=$1\"},{\"relation\":\"public.needs\",\"predicate\":\"t.id=$1\"}]'::jsonb; $function$\n"
+    },
+    {
+      "schema": "private",
+      "name": "retention_task_scope",
+      "identity_arguments": "p_need_id uuid",
+      "returns": "jsonb",
+      "kind": "f",
+      "language": "sql",
+      "owner": "postgres",
+      "security_definer": true,
+      "volatility": "s",
+      "strict": false,
+      "parallel": "u",
+      "leakproof": false,
+      "returns_set": false,
+      "cost": 100,
+      "rows": 0,
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "acl": "{postgres=X/postgres}",
+      "default_argument_count": 0,
+      "pinned_arguments_md5": "1f8e42b207c2f299d6eb8f4e9c0fb794",
+      "body_md5": "ba74be5dbc17e03cfb90504ae396caec",
+      "body_chars": 3148,
+      "pinned_definition_md5": "8476b121d17dc3c7426937e131e55b5d",
+      "support_function": null,
+      "definition": "CREATE OR REPLACE FUNCTION private.retention_task_scope(p_need_id uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n WITH conversations AS (\n  SELECT id FROM public.ai_conversations WHERE bound_need_id=p_need_id\n  UNION SELECT conversation_id FROM private.need_draft_save_commands WHERE need_id=p_need_id\n  UNION SELECT conversation_id FROM public.ai_structured_facts WHERE subject_need_id=p_need_id\n  UNION SELECT r.conversation_id FROM private.ai_task_reviews r JOIN private.ai_task_review_commands c ON c.review_id=r.id WHERE c.need_id=p_need_id\n  UNION SELECT r.conversation_id FROM private.ai_task_reviews r JOIN private.work_taxonomy_need_bindings_v1 b ON b.source_review_id=r.id WHERE b.need_id=p_need_id\n ), reviews AS (SELECT id FROM private.ai_task_reviews WHERE conversation_id IN(SELECT id FROM conversations)),\n responses AS (SELECT id FROM public.marketplace_responses WHERE need_id=p_need_id),\n questions AS (SELECT id FROM private.preselection_qa_questions WHERE need_id=p_need_id),\n events AS (SELECT id FROM public.user_activity_events WHERE (entity_type='NEED' AND entity_id=p_need_id)\n  OR(entity_type='RESPONSE' AND entity_id IN(SELECT id FROM responses))\n  OR(entity_type='CLARIFICATION' AND entity_id IN(SELECT id FROM questions))),\n batches AS(SELECT b.owner_account_id,private.dispatch_match_fact_key_v1(7::smallint,to_jsonb(b)) entity_key\n  FROM private.work_taxonomy_review_batches_v1 b WHERE b.source_review_id IN(SELECT id FROM reviews) AND b.purpose='NEED_SERVICE'),\n accounts AS (\n  SELECT requester_account_id id FROM public.needs WHERE id=p_need_id\n  UNION SELECT worker_account_id FROM public.marketplace_responses WHERE need_id=p_need_id\n  UNION SELECT worker_account_id FROM public.opportunity_deliveries WHERE need_id=p_need_id\n  UNION SELECT worker_account_id FROM private.dispatch_publication_members_v1 WHERE need_id=p_need_id\n  UNION SELECT owner_account_id FROM private.dispatch_match_facts_v1 WHERE (need_id=p_need_id AND source_kind IN(13,14))\n   OR(source_kind=7 AND entity_key IN(SELECT entity_key FROM batches))\n  UNION SELECT peer_account_id FROM private.dispatch_match_facts_v1 WHERE (need_id=p_need_id AND source_kind IN(13,14))\n   OR(source_kind=7 AND entity_key IN(SELECT entity_key FROM batches))\n  UNION SELECT owner_account_id FROM batches\n  UNION SELECT asker_account_id FROM private.preselection_qa_questions WHERE need_id=p_need_id\n  UNION SELECT answered_by_account_id FROM private.preselection_qa_answer_versions WHERE question_id IN(SELECT id FROM questions)\n  UNION SELECT recipient_user_id FROM public.user_activity_events WHERE id IN(SELECT id FROM events)\n )\n SELECT jsonb_build_object('needId',p_need_id,\n  'conversations',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM conversations),'[]'),\n  'reviews',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM reviews),'[]'),\n  'responses',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM responses),'[]'),\n  'questions',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM questions),'[]'),\n  'events',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM events),'[]'),\n  'accounts',coalesce((SELECT jsonb_agg(id ORDER BY id) FROM accounts WHERE id IS NOT NULL),'[]'),\n  'batchKeys',coalesce((SELECT jsonb_agg(entity_key ORDER BY entity_key) FROM batches),'[]'));\n$function$\n"
+    }
+  ],
+  "columns": [
+    {
+      "schema": "private",
+      "relation": "retention_jobs",
+      "originalColumnCount": 17,
+      "additions": [
+        {
+          "acl": null,
+          "name": "need_id",
+          "type": "uuid",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 18,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        },
+        {
+          "acl": null,
+          "name": "execution_backend_pid",
+          "type": "integer",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 19,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        },
+        {
+          "acl": null,
+          "name": "execution_transaction_id",
+          "type": "bigint",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 20,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        }
+      ]
+    },
+    {
+      "schema": "private",
+      "relation": "retention_scan_cursors",
+      "originalColumnCount": 3,
+      "additions": [
+        {
+          "acl": null,
+          "name": "terminal_at",
+          "type": "timestamp with time zone",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 4,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        },
+        {
+          "acl": null,
+          "name": "need_id",
+          "type": "uuid",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 5,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        },
+        {
+          "acl": null,
+          "name": "last_dataset",
+          "type": "text",
+          "storage": "x",
+          "identity": "",
+          "not_null": true,
+          "position": 6,
+          "collation": "\"default\"",
+          "generated": "",
+          "compression": "",
+          "default_or_generated": "'AI_ABANDONED_UNBOUND'::text"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "relation": "needs",
+      "originalColumnCount": 43,
+      "additions": [
+        {
+          "acl": null,
+          "name": "retention_terminal_at",
+          "type": "timestamp with time zone",
+          "storage": "p",
+          "identity": "",
+          "not_null": false,
+          "position": 44,
+          "collation": null,
+          "generated": "",
+          "compression": "",
+          "default_or_generated": null
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "schema": "private",
+      "relation": "retention_jobs",
+      "name": "retention_jobs_dataset_check",
+      "kind": "c",
+      "deferrable": false,
+      "initially_deferred": false,
+      "validated": true,
+      "no_inherit": false,
+      "definition": "CHECK (dataset = 'AI_ABANDONED_UNBOUND'::text AND conversation_id IS NOT NULL AND need_id IS NULL OR dataset = 'NEED_TERMINAL_NO_AGREEMENT'::text AND conversation_id IS NULL AND need_id IS NOT NULL)"
+    },
+    {
+      "schema": "private",
+      "relation": "retention_jobs",
+      "name": "retention_jobs_execution_check",
+      "kind": "c",
+      "deferrable": false,
+      "initially_deferred": false,
+      "validated": true,
+      "no_inherit": false,
+      "definition": "CHECK ((execution_backend_pid IS NULL) = (execution_transaction_id IS NULL) AND (execution_backend_pid IS NULL OR dataset = 'NEED_TERMINAL_NO_AGREEMENT'::text AND status = 'CLAIMED'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "retention_jobs",
+      "name": "retention_jobs_need_id_key",
+      "kind": "u",
+      "deferrable": false,
+      "initially_deferred": false,
+      "validated": true,
+      "no_inherit": true,
+      "definition": "UNIQUE (need_id)"
+    },
+    {
+      "schema": "private",
+      "relation": "retention_scan_cursors",
+      "name": "retention_scan_dataset_check",
+      "kind": "c",
+      "deferrable": false,
+      "initially_deferred": false,
+      "validated": true,
+      "no_inherit": false,
+      "definition": "CHECK (last_dataset = ANY (ARRAY['AI_ABANDONED_UNBOUND'::text, 'NEED_TERMINAL_NO_AGREEMENT'::text]))"
+    },
+    {
+      "schema": "private",
+      "relation": "retention_scan_cursors",
+      "name": "retention_scan_task_check",
+      "kind": "c",
+      "deferrable": false,
+      "initially_deferred": false,
+      "validated": true,
+      "no_inherit": false,
+      "definition": "CHECK ((terminal_at IS NULL) = (need_id IS NULL))"
+    }
+  ],
+  "indexes": [
+    {
+      "schema": "private",
+      "relation": "retention_jobs",
+      "name": "retention_jobs_need_id_key",
+      "definition": "CREATE UNIQUE INDEX retention_jobs_need_id_key ON private.retention_jobs USING btree (need_id)",
+      "options": null,
+      "is_unique": true,
+      "is_primary": false,
+      "is_exclusion": false,
+      "nulls_not_distinct": false,
+      "valid": true,
+      "ready": true,
+      "live": true,
+      "immediate": true,
+      "replica_identity": false,
+      "constraints": [
+        "retention_jobs_need_id_key"
+      ]
+    },
+    {
+      "schema": "public",
+      "relation": "needs",
+      "name": "needs_retention_owner_terminal_idx",
+      "definition": "CREATE INDEX needs_retention_owner_terminal_idx ON public.needs USING btree (requester_account_id, retention_terminal_at, id) WHERE ((status = ANY (ARRAY['CANCELLED'::text, 'EXPIRED'::text])) AND (retention_terminal_at IS NOT NULL))",
+      "options": null,
+      "is_unique": false,
+      "is_primary": false,
+      "is_exclusion": false,
+      "nulls_not_distinct": false,
+      "valid": true,
+      "ready": true,
+      "live": true,
+      "immediate": true,
+      "replica_identity": false,
+      "constraints": []
+    },
+    {
+      "schema": "public",
+      "relation": "needs",
+      "name": "needs_retention_terminal_idx",
+      "definition": "CREATE INDEX needs_retention_terminal_idx ON public.needs USING btree (retention_terminal_at, id) WHERE ((status = ANY (ARRAY['CANCELLED'::text, 'EXPIRED'::text])) AND (retention_terminal_at IS NOT NULL))",
+      "options": null,
+      "is_unique": false,
+      "is_primary": false,
+      "is_exclusion": false,
+      "nulls_not_distinct": false,
+      "valid": true,
+      "ready": true,
+      "live": true,
+      "immediate": true,
+      "replica_identity": false,
+      "constraints": []
+    }
+  ]
+}

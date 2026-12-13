@@ -1,0 +1,19 @@
+{
+  "schema": "USKOCI_LAB_ADMIN_ACCESS_BOUNDARY_V1",
+  "observedAt": "2026-12-13 19:45:59 UTC",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "operation": "Read effective Auth provider, redirect and SMTP configuration",
+  "connector": "No callable Auth-config or secrets settings capability",
+  "localBrowser": "Originating browser context unavailable",
+  "cloudBrowser": {
+    "requestedUrl": "https://supabase.com/dashboard/project/fvyqqudqvizjrxaflhex/auth/providers",
+    "observedTitle": "Sign in | Supabase Dashboard",
+    "observedOrigin": "https://supabase.com",
+    "outcome": "LOGIN_REQUIRED",
+    "attemptedLogin": false,
+    "credentialsRead": false,
+    "configurationChanged": false,
+    "pagePreserved": true
+  },
+  "boundary": "Authorized LAB work continues. Secure sign-in is needed to inspect these settings; absence of provider credentials is not established."
+}

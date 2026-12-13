@@ -1,0 +1,42 @@
+{
+  "schema": "O10_TASK_RETENTION_CANDIDATE_V1",
+  "preimageRun": 49140327354,
+  "preimageSqlSha256": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+  "modifiedFunctions": [
+    "private.claim_retention_job",
+    "private.closure_erasure_program_digest_v5",
+    "private.closure_redaction_patch_v5",
+    "private.closure_redaction_scope_v5",
+    "private.closure_source_digest_v5",
+    "private.data_export_dataset_catalog",
+    "private.data_export_snapshot",
+    "private.execute_retention_job",
+    "private.guard_need_write",
+    "private.reject_need_publication_decision_mutation",
+    "private.retention_execution_binding",
+    "private.retention_maintenance",
+    "public.rpc_get_retention_execution_status"
+  ],
+  "newFunctions": [
+    "private.claim_retention_task",
+    "private.execute_retention_task",
+    "private.retention_task_candidate",
+    "private.retention_task_relations",
+    "private.retention_task_scope"
+  ],
+  "relations": 51,
+  "readinessAdvanced": false,
+  "hostedApplied": false,
+  "hostedPreimageCaptured": false,
+  "files": {
+    "preimage.json": "5dcf16af4f603757bf6a804a89eedbe4e5fa5323058afae716b38e5787aa82a3",
+    "new-functions.sql": "3505c5ce2422002d49e29d5c35d32fc925d7cb55320dc59e10dc72ec99f06e6c",
+    "relation-inventory.json": "0332aeececd273fd63e153df2cc61b35392c4fcc6248178fd45fa612e7711ff0",
+    "schema.sql": "d33f3684f3eecca75577d5774ed3aa3a41b08394a2f5e9a9b1d0b926a2b7bfc2",
+    "definitions.sql": "26f60ccf70a0c743c89fbf4187df26293de3a78ac6b9b7564f98618bfe1ae3ca",
+    "backfill.sql": "521b6fd298a372c1f63bcc004d5bce3cbb2f3f705bb2a34073cf217f21755c3e",
+    "preflight.sql": "ca0f71685ab840bba9c1f4e2d3eccbc7885a242c722e32da4ba6e56d0118e226",
+    "forward.sql": "b5061dd2e4d612370dbbc2d6a45f958c5815cc9a76e0e8e9e54eff7b6619e07d",
+    "rollback.sql": "a8a7766163d4a46d28fc57ee247af0ab902a3d236e336b2167a229f112aa2e89"
+  }
+}

@@ -1,0 +1,206 @@
+[
+  {
+    "relation": "public.notification_push_attempts",
+    "predicate": "t.delivery_id in(select id from public.notification_deliveries where event_id=any($6))"
+  },
+  {
+    "relation": "public.notification_deliveries",
+    "predicate": "t.event_id=any($6)"
+  },
+  {
+    "relation": "public.user_activity_events",
+    "predicate": "t.id=any($6)"
+  },
+  {
+    "relation": "private.preselection_qa_commands",
+    "predicate": "t.result->>'questionId'=any($5::text[])"
+  },
+  {
+    "relation": "private.qa_ai_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.preselection_qa_materiality_decisions",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.preselection_qa_policy_decisions",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.preselection_qa_answer_versions",
+    "predicate": "t.question_id=any($5)"
+  },
+  {
+    "relation": "private.preselection_qa_questions",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.response_revision_resolution_commands",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "private.response_decline_commands",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "private.response_withdraw_commands",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "private.response_submit_commands",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "private.response_application_snapshots",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "public.marketplace_response_versions",
+    "predicate": "t.response_id=any($4)"
+  },
+  {
+    "relation": "public.marketplace_responses",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.opportunity_deliveries",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.dispatch_publication_members_v1",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.dispatch_publications_v1",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.dispatch_schedule",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.dispatch_rounds",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.remaining_search_close_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.need_publish_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.need_publication_decisions",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.need_edit_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.need_revision_events",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.need_draft_save_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.ai_task_review_commands",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.ai_task_review_pre_evaluations",
+    "predicate": "t.review_id=any($3)"
+  },
+  {
+    "relation": "private.work_taxonomy_need_bindings_v1",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.work_taxonomy_need_skills",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.work_taxonomy_need_snapshots",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "private.work_taxonomy_review_batches_v1",
+    "predicate": "t.source_review_id=any($3) and t.purpose='NEED_SERVICE'"
+  },
+  {
+    "relation": "private.work_taxonomy_admissions_v1",
+    "predicate": "t.source_review_id=any($3) and t.purpose='NEED_SERVICE'"
+  },
+  {
+    "relation": "private.ai_need_open_commands",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.ai_need_turn_commands",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.classification_turn_hints",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.work_taxonomy_gemini_turn_hints_v1",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.ai_confirmed_pin_pending",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.ai_confirmed_pin_results",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "private.ai_task_reviews",
+    "predicate": "t.id=any($3)"
+  },
+  {
+    "relation": "public.ai_messages",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "public.ai_action_proposals",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "public.ai_structured_facts",
+    "predicate": "t.conversation_id=any($2)"
+  },
+  {
+    "relation": "public.ai_conversations",
+    "predicate": "t.id=any($2)"
+  },
+  {
+    "relation": "private.dispatch_match_facts_v1",
+    "predicate": "(t.need_id=$1 and t.source_kind in(13,14)) or (t.source_kind=7 and t.entity_key=any($7))"
+  },
+  {
+    "relation": "private.geo_privacy_20261121_preimage",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.need_sensitive",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.need_geography",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.need_requirement_details",
+    "predicate": "t.need_id=$1"
+  },
+  {
+    "relation": "public.needs",
+    "predicate": "t.id=$1"
+  }
+]

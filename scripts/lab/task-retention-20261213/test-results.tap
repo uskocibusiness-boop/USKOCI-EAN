@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: O-10 applies only 30 days after the server final timestamp; active/young tasks survive
+ok 1 - O-10 applies only 30 days after the server final timestamp; active/young tasks survive
+  ---
+  duration_ms: 4710.652466
+  type: 'test'
+  ...
+# Subtest: terminal clock rejects caller backdating and preserves original terminal instant
+ok 2 - terminal clock rejects caller backdating and preserves original terminal instant
+  ---
+  duration_ms: 2588.400476
+  type: 'test'
+  ...
+# Subtest: complete task-only descendants, receipts and location copies are removed; unrelated profile survives
+ok 3 - complete task-only descendants, receipts and location copies are removed; unrelated profile survives
+  ---
+  duration_ms: 2529.933763
+  type: 'test'
+  ...
+# Subtest: every Agreement history, scoped evidence, shared fact and media prevents ordinary SQL deletion
+ok 4 - every Agreement history, scoped evidence, shared fact and media prevents ordinary SQL deletion
+  ---
+  duration_ms: 2250.550143
+  type: 'test'
+  ...
+# Subtest: hold added after claim is rechecked and completed result remains immutable
+ok 5 - hold added after claim is rechecked and completed result remains immutable
+  ---
+  duration_ms: 2658.079801
+  type: 'test'
+  ...
+# Subtest: source/policy changes and expired lease fail closed without partial deletion
+ok 6 - source/policy changes and expired lease fail closed without partial deletion
+  ---
+  duration_ms: 2386.90803
+  type: 'test'
+  ...
+# Subtest: late DELETE failure rolls back every child row and permits bounded new attempt
+ok 7 - late DELETE failure rolls back every child row and permits bounded new attempt
+  ---
+  duration_ms: 2535.587985
+  type: 'test'
+  ...
+# Subtest: readiness, explicit policy opt-in and private grants are not bypassed
+ok 8 - readiness, explicit policy opt-in and private grants are not bypassed
+  ---
+  duration_ms: 1949.503585
+  type: 'test'
+  ...
+# Subtest: one existing maintenance owner alternates actual AI and task datasets
+ok 9 - one existing maintenance owner alternates actual AI and task datasets
+  ---
+  duration_ms: 2007.335413
+  type: 'test'
+  ...
+# Subtest: recipient holds cover opportunity-only, membership-only and journal-only task data
+ok 10 - recipient holds cover opportunity-only, membership-only and journal-only task data
+  ---
+  duration_ms: 2283.924184
+  type: 'test'
+  ...
+# Subtest: the actual guarded rollback restores 771 definitions and preserves pre-execution task data
+ok 11 - the actual guarded rollback restores 771 definitions and preserves pre-execution task data
+  ---
+  duration_ms: 1992.498581
+  type: 'test'
+  ...
+# Subtest: existing export and closure owners cover task clocks and global cursor ownership after deletion
+ok 12 - existing export and closure owners cover task clocks and global cursor ownership after deletion
+  ---
+  duration_ms: 1970.483772
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30091.403625

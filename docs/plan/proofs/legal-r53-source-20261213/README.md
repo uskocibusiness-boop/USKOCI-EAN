@@ -160,13 +160,21 @@ referencama. Novi executor mora sačuvati sve novije export/closure
 inventare. To je konkretan nedovršen kod, a ne razlog za novo odobrenje
 istog perioda.
 
-Pre stvarne aktivacije odvojeno se povezuju konkretni provider/DPA/region/
+Pre javne produkcione aktivacije odvojeno se povezuju konkretni provider/DPA/region/
 transfer podaci i stvarno backup podešavanje za izabrano okruženje, ako
 nisu već dostupni u postojećoj konfiguraciji. Kalendarski početak javne
 usluge sledi završnu vlasničku odluku o javnom lansiranju; ne postavlja se
 na današnji datum zato što je ZIP danas pročitan. Original R53, ponovno
 odobrenje četiri roka i izmišljeno novo pravno mišljenje nisu nedostajući
 spoljašnji podaci za nastavak tehničkog razvoja.
+
+**Izvršna dopuna 13.12:** konkretan nastavak je
+`scripts/lab/legal-r53-20261213/`. Već odobren funkcionalan izolovani LAB
+ima zaseban stvarni publication događaj u postojećem legal API-ju, sa
+oznakom `1.0-R53-LAB` i timestamp-om same transakcije. Taj događaj ne
+proglašava javni početak usluge i ne čeka budući PROD datum. Izvorni dokaz
+u ovom folderu sam ne izvršava aktivaciju; pripremljeni guarded paket,
+rollback i readback čuvaju tu granicu i sve R10 source/policy provere.
 
 ## Proizvodne i vizuelne reference; utvrđena odstupanja
 

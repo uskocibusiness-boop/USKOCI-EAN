@@ -1,0 +1,96 @@
+{
+  "schema": "O10_TASK_RETENTION_LOCAL_PROOF_V1",
+  "status": "SOURCE_AND_ISOLATED_PASS_NATIVE_AND_HOSTED_PENDING",
+  "recordedAtUtc": "2026-12-13T19:27:53.475220+00:00",
+  "base": {
+    "run": 49140327354,
+    "routines": 771,
+    "relations": 169,
+    "sqlSha256": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+    "priorNormalizedTextSha256Label": "c951d3292235030e093ac98f9748dfc42f9234c0ac719967f61bb926362a55ca",
+    "rawPinCorrection": "263 CR bajta u celom izvoru; svih 13 izmenjenih definicija ima 0 CR i isti prethodno testirani body MD5. Izvršni SQL nije promenjen."
+  },
+  "candidate": {
+    "routineCount": 776,
+    "modifiedFunctions": 13,
+    "newPrivateFunctions": 5,
+    "deleteRelations": 51,
+    "newTables": 0,
+    "newCronJobs": 0,
+    "newEdgeFunctions": 0,
+    "newBusinessPeriods": 0,
+    "newSeals": 0
+  },
+  "test": {
+    "command": "node --test --test-reporter=tap scripts/lab/task-retention-20261213/task-retention.test.cjs",
+    "tests": 12,
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 30091.403625,
+    "runtime": "PGlite",
+    "incomingForeignKeys": 57,
+    "realDeleteTriggers": 13,
+    "actualGuardedRollbackExecuted": true,
+    "rollbackVerifiedPreimageRoutineBodies": 13,
+    "rollbackTaskStateRefusalTested": true,
+    "candidateReplayExecuted": true,
+    "actualExportSnapshotAndDependencyFunctions": 19,
+    "independentRecipientHoldReproduction": "CLOSED_SOURCE_AND_ISOLATED"
+  },
+  "scenarios": [
+    "O-10 applies only 30 days after the server final timestamp; active/young tasks survive",
+    "terminal clock rejects caller backdating and preserves original terminal instant",
+    "complete task-only descendants, receipts and location copies are removed; unrelated profile survives",
+    "every Agreement history, scoped evidence, shared fact and media prevents ordinary SQL deletion",
+    "hold added after claim is rechecked and completed result remains immutable",
+    "source/policy changes and expired lease fail closed without partial deletion",
+    "late DELETE failure rolls back every child row and permits bounded new attempt",
+    "readiness, explicit policy opt-in and private grants are not bypassed",
+    "one existing maintenance owner alternates actual AI and task datasets",
+    "recipient holds cover opportunity-only, membership-only and journal-only task data",
+    "the actual guarded rollback restores 771 definitions and preserves pre-execution task data",
+    "existing export and closure owners cover task clocks and global cursor ownership after deletion"
+  ],
+  "admission": {
+    "hostedApplied": false,
+    "nativeConcurrencyQualified": false,
+    "r10ReadinessAdvanced": false,
+    "legalPolicyActivated": false,
+    "sourceReadyDefinitionModified": false,
+    "hostedPreimageCaptured": false,
+    "missingPreimageFailsClosed": "O10_HOSTED_771_PREIMAGE_NOT_CAPTURED"
+  },
+  "fixtureSeams": [
+    "Geometry is text; retention does not compute geometry",
+    "Auth identity and closure account restriction/readiness controlled as synthetic fixture inputs",
+    "Terminal timestamps backdated only inside fixture rather than waiting 30 days",
+    "Empty minimal storage.objects metadata table for full export SQL parsing; no physical Storage operations",
+    "No parallel native PostgreSQL sessions or PostgREST/Auth HTTP in this proof"
+  ],
+  "remaining": [
+    "TASK media Storage cleanup remains blocked with MEDIA_REQUIRES_STORAGE_CLEANUP",
+    "Native full-catalog/ACL/trigger/transaction/concurrency rehearsal and hosted preimage/apply/readback remain parent-owned",
+    "Task-scope query plans and missing indexes require measured native volume proof before activation",
+    "Policy and R10 activation, Agreement/message retention and broader O10 data classes remain open"
+  ],
+  "files": {
+    "build.py": "c95eec986f22c0a26ea7ae542086b6091faabd75d354781ab08641dfa3c1c37d",
+    "preimage.json": "5dcf16af4f603757bf6a804a89eedbe4e5fa5323058afae716b38e5787aa82a3",
+    "new-functions.sql": "3505c5ce2422002d49e29d5c35d32fc925d7cb55320dc59e10dc72ec99f06e6c",
+    "definitions.sql": "26f60ccf70a0c743c89fbf4187df26293de3a78ac6b9b7564f98618bfe1ae3ca",
+    "schema.sql": "d33f3684f3eecca75577d5774ed3aa3a41b08394a2f5e9a9b1d0b926a2b7bfc2",
+    "backfill.sql": "521b6fd298a372c1f63bcc004d5bce3cbb2f3f705bb2a34073cf217f21755c3e",
+    "forward.sql": "b5061dd2e4d612370dbbc2d6a45f958c5815cc9a76e0e8e9e54eff7b6619e07d",
+    "preflight.sql": "ca0f71685ab840bba9c1f4e2d3eccbc7885a242c722e32da4ba6e56d0118e226",
+    "rollback.sql": "a8a7766163d4a46d28fc57ee247af0ab902a3d236e336b2167a229f112aa2e89",
+    "capture-preimage.sql": "06425220259b70b8ee17df6b29b2f61495a72276fc8ec935e41b25a47e858311",
+    "relation-inventory.json": "0332aeececd273fd63e153df2cc61b35392c4fcc6248178fd45fa612e7711ff0",
+    "fixture.cjs": "2b05068ef8e9791e487613e511681801df1a374d24340b1d2c647a6aaaa91f79",
+    "task-retention.test.cjs": "f2af410cd0000c88fff9326270644148312741b2c214138e2fa57d179c592118",
+    "test-results.tap": "1ce50fca71dada8d652538f47c43beaba68c81682aa4b00581c5d50d3b6890be",
+    "independent-review.json": "7985a889645279d41fab88600868aedb4cfa03d22d143019558c48b25d9227ab",
+    "README.md": "89430a2b085f0e3e838a144246b8923d2e83b88936f0eb7b6def9c610e420046",
+    "manifest.json": "1f930c3c0abb1fbbe66e9fa9ca299c52c9e65aba62ab2ad54ea6547dcc5b5d0f"
+  }
+}

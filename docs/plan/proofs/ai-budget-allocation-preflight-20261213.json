@@ -1,0 +1,24 @@
+{
+  "schema": "USKOCI_EXISTING_AI_BUDGET_PREFLIGHT_V1",
+  "dev": {
+    "projectRef": "leqcwgzvjsxugfgzdmth",
+    "captured_at": "2026-12-13 19:46:34.377634+00",
+    "enabled": true,
+    "ceiling_microusd": 100000000,
+    "reserved_microusd": 87797216,
+    "price_valid_until": "2027-01-01 00:00:00+00",
+    "reservation_cap_enforced": true
+  },
+  "lab": {
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "captured_at": "2026-12-13 19:46:33.854036+00",
+    "budget_rows": 0,
+    "reservation_rows": 0,
+    "usage_rows": 0
+  },
+  "proposedLabCeilingMicroUsd": 12202784,
+  "proposal": "scripts/lab/ai-budget-allocation-20261213/proposal.json",
+  "approval": "REQUESTED_ASYNC_NOT_GRANTED",
+  "mutations": false,
+  "paidModelCalls": false
+}

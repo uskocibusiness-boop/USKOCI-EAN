@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "O10_NATIVE_LOCAL_SOURCE_PROOF_V1",
+  "status": "SOURCE_ADMISSION_AND_PGLITE_PASS_NATIVE_CI_PENDING",
+  "recordedAtUtc": "2026-12-13T19:57:00.204200+00:00",
+  "checks": [
+    {
+      "command": [
+        "node",
+        "--test",
+        "scripts/fresh-qualification-admission.test.cjs",
+        "scripts/lab/task-retention-20261213/native/admission.test.cjs",
+        "scripts/lab/task-retention-20261213/native/catalog.test.cjs"
+      ],
+      "exitCode": 0,
+      "elapsedMilliseconds": 6284.161
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/lab/task-retention-20261213/native",
+        "-p",
+        "test_*.py"
+      ],
+      "exitCode": 0,
+      "elapsedMilliseconds": 550.128
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "scripts/lab/fresh-install-20261211/test_runner.py"
+      ],
+      "exitCode": 0,
+      "elapsedMilliseconds": 261.153
+    }
+  ],
+  "nodeTests": {
+    "passed": 9,
+    "failed": 0
+  },
+  "nativeCompositionPythonTests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "existingRunnerPythonTests": {
+    "passed": 29,
+    "failed": 0
+  },
+  "nativeExecuted": false,
+  "hostedApplied": false,
+  "newServices": false,
+  "nativeScenario": "retention-candidate",
+  "branch": "work/codex-integral-resume-20261212",
+  "marker": "Qualify isolated task retention candidate 20261213",
+  "originalReadinessSourceModifiedByCandidate": false,
+  "behaviorFixture": "TRANSACTION_ONLY_EXACT_LOCAL_LITERAL_THEN_FULL_ROLLBACK",
+  "expectedComposition": [
+    773,
+    769,
+    771,
+    776
+  ],
+  "functionCountAfterCandidate": 776,
+  "relationCount": 169,
+  "raw771SourceSha256": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+  "files": {
+    "scripts/lab/task-retention-20261213/native/README.md": "75ca4e2a5dcf4516d25d51ccc6a393fcc7f82c5bf6aa013bad08bf2871943252",
+    "scripts/lab/task-retention-20261213/native/admission.test.cjs": "0e9660e6acd6487124af6aa49782e88b213b25776f32f55ec339d4efa30912ce",
+    "scripts/lab/task-retention-20261213/native/behavior.sql": "3d568a93e5dc8a59137f26c837ed17a4b1b34f1aa9e42185441ef4f4260a1531",
+    "scripts/lab/task-retention-20261213/native/capture-contract.cjs": "c9e8c4c15847511fe626b69ba21de50758b39dd0c67dbf8682a1ee4573763353",
+    "scripts/lab/task-retention-20261213/native/catalog-contract.json": "c9f736f1ddf4e11f8aea9704fed99a6f1386f38b9bb856c708d53e3d506e8a49",
+    "scripts/lab/task-retention-20261213/native/catalog.test.cjs": "d4043360dbb1d2b9778dd089be39f72f2a237d475ad0d1b6b2579986aa4eaa56",
+    "scripts/lab/task-retention-20261213/native/fixture.sql": "c40b87279e12b72791d26e60fa6915c2d340ebf474e3ef2ad1ab7d81b10dcf5c",
+    "scripts/lab/task-retention-20261213/native/harness.py": "c6df89913ded5e73566c27714905a07357454a5f4e1c2022d718c9caa659a8ac",
+    "scripts/lab/task-retention-20261213/native/inputs.json": "f98181a877246dcd54a7f732df17ef741efc80299c4b09da7fda8440a00fc9b7",
+    "scripts/lab/task-retention-20261213/native/local-checks.log": "c4c84248874772f8e09b8f97dadf2b93e7873209f95dd21ffe6af7b2f315582c",
+    "scripts/lab/task-retention-20261213/native/race-executor-a.sql": "353f92768f41269ef6a83253f675189fe943aaa7a4fb6e808d1e0e39e2692cbb",
+    "scripts/lab/task-retention-20261213/native/race-executor-b.sql": "17c6d4ac4df03a21585da2baec1662e7e2f0f639f79867d2fa7b1a89961c4f56",
+    "scripts/lab/task-retention-20261213/native/race-readback.sql": "266066079c8e68677038f17e0b313669bed78b7aefd237a269892293fa4b8d00",
+    "scripts/lab/task-retention-20261213/native/race-setup.sql": "019f08fb87c56338bfbff7abf7594ea09ff080673fd6159862d86a76258d2748",
+    "scripts/lab/task-retention-20261213/native/session-helpers.sql": "fbdc9c05db11cc05f4bd67af2fd8b30e00f953dd571d10b6c6c909f6994965e5",
+    "scripts/lab/task-retention-20261213/native/test_harness.py": "57b44c2d928ee72c0b71391607b82dc2e57f5fcac1e4c420d0a6b5af006330f0",
+    "scripts/lab/fresh-install-20261211/run.py": "a3ca2112f929aff2740183b5ca7e434630091bcecb1ec309a0865bf6d224b23a",
+    "scripts/lab/fresh-install-20261211/admit.cjs": "391b73f81a0654c15dd3bbc3a8be216d38479687d72676146442aa0862952eda",
+    ".github/workflows/uskoci-fresh-qualification.yml": "cb198aaad5e9c630f6389fce5b09182ef2f5eae69cb0c6b58d40aeb205c7ee05"
+  }
+}

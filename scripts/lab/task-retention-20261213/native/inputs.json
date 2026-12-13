@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "O10_NATIVE_PINOVANI_ULAZI_V1",
+  "files": {
+    "scripts/lab/task-retention-20261213/manifest.json": "1f930c3c0abb1fbbe66e9fa9ca299c52c9e65aba62ab2ad54ea6547dcc5b5d0f",
+    "scripts/lab/task-retention-20261213/native/catalog-contract.json": "c9f736f1ddf4e11f8aea9704fed99a6f1386f38b9bb856c708d53e3d506e8a49",
+    "scripts/lab/export-parts-20261213/native-rehearsal/harness.py": "00f59720030dc53c1b43d5e990d0bfcbb75fe69e26982fffb4075743c9a1388f",
+    "scripts/lab/export-parts-20261213/native-rehearsal/session-helpers.sql": "5e9a5164f94d307e6035cd38343907748606c7b3e048c12859f8a119a9531169",
+    "scripts/bootstrap/capture-metadata.sql": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b"
+  }
+}

@@ -1,0 +1,53 @@
+-- Roll back only this exact LAB pair, before any account has accepted it.
+-- No acceptance history, R10 policy, source proof or unrelated row is deleted.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
+SET LOCAL search_path = pg_catalog;
+DO $r53_lab_rollback$
+DECLARE
+  input jsonb := __R53_LAB_PAYLOAD__;
+  document jsonb;
+  routine jsonb;
+  actual_routine jsonb;
+  publication_time timestamptz;
+  prior_count integer;
+BEGIN
+  -- ACCESS EXCLUSIVE waits for legacy FOR SHARE acceptance readers as well
+  -- as reviewed acceptance's SHARE table lock before examining the ledger.
+__R53_LAB_GUARD__
+  IF EXISTS (SELECT 1 FROM private.retention_policy_sets)
+     OR EXISTS (SELECT 1 FROM private.processor_map_sets) THEN
+    RAISE EXCEPTION 'LEGAL_R53_ROLLBACK_POLICY_DEPENDENCY';
+  END IF;
+  SELECT count(*) INTO prior_count FROM private.legal_document_versions;
+  IF prior_count = 0 THEN
+    IF EXISTS (SELECT 1 FROM public.account_legal_acceptance_events) THEN
+      RAISE EXCEPTION 'LEGAL_R53_ROLLBACK_AFTER_ACCEPTANCE_FORBIDDEN';
+    END IF;
+    RETURN;
+  END IF;
+  SELECT min(published_at) INTO publication_time FROM private.legal_document_versions;
+  IF prior_count <> 2 OR publication_time IS NULL OR NOT isfinite(publication_time)
+     OR (SELECT count(*) FROM private.legal_document_versions d
+         JOIN jsonb_array_elements(input->'documents') x ON d.id=(x->>'id')::uuid
+         WHERE d.document_kind=x->>'documentKind' AND d.version_label=x->>'versionLabel'
+           AND d.content_sha256=x->>'contentSha256' AND d.public_url=x->>'publicUrl'
+           AND d.is_active AND d.retired_at IS NULL
+           AND d.published_at=publication_time AND d.effective_at=publication_time
+           AND d.created_at=publication_time) <> 2 THEN
+    RAISE EXCEPTION 'LEGAL_R53_ROLLBACK_PREIMAGE_CHANGED';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.account_legal_acceptance_events) THEN
+    RAISE EXCEPTION 'LEGAL_R53_ROLLBACK_AFTER_ACCEPTANCE_FORBIDDEN';
+  END IF;
+  DELETE FROM private.legal_document_versions d
+    USING jsonb_array_elements(input->'documents') x
+    WHERE d.id=(x->>'id')::uuid;
+  IF EXISTS (SELECT 1 FROM private.legal_document_versions) THEN
+    RAISE EXCEPTION 'LEGAL_R53_ROLLBACK_POSTIMAGE_MISMATCH';
+  END IF;
+  RAISE NOTICE 'LEGAL_R53_LAB_ROLLED_BACK_BEFORE_ACCEPTANCE';
+END;
+$r53_lab_rollback$;
+COMMIT;

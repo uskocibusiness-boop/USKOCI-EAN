@@ -1,0 +1,32 @@
+$ node --test scripts/fresh-qualification-admission.test.cjs scripts/lab/task-retention-20261213/native/admission.test.cjs scripts/lab/task-retention-20261213/native/catalog.test.cjs
+✔ isolated qualification admits only the exact reviewed branch, commit and marker (1.245313ms)
+✔ each qualification marker is bound to its own branch (0.204363ms)
+✔ the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification (0.456525ms)
+✔ ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification (0.451428ms)
+✔ O10 marker ulazi samo na postojeću codex granu i tačan pregledani HEAD (0.947882ms)
+✔ ručni O10 poziv zahteva reviewed_sha i eksplicitni dozvoljeni scenario (0.247477ms)
+✔ workflow koristi admission izlaz; O10 ne preuzima strogi WI70 HTTP transport (0.477366ms)
+✔ pregledani novi kataloški ugovor odgovara stvarnoj PG17 kanonizaciji u PGlite-u (3958.742761ms)
+✔ O10 manualni rollback ostavlja samo očekivane dropped slotove; savepoint vraća fizički katalog (2055.936811ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6194.559957
+
+$ python -B -m unittest discover -s scripts/lab/task-retention-20261213/native -p test_*.py
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.461s
+
+OK
+
+$ python -B scripts/lab/fresh-install-20261211/test_runner.py
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.159s
+
+OK

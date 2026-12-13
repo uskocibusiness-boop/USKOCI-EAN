@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "USKOCI_INTEGRAL_APK_CI_CHECKS_V1",
+  "observedAtUtc": "2026-12-13T19:58:50.265382+00:00",
+  "sourceSha": "8eaeea274903468fc22c0d6d1068971e4c0293aa",
+  "sourceTree": "d80f84a954ee81ec68d459c05e16285f2f914a93",
+  "workflowRunId": 49154734185,
+  "workflowUrl": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49154734185",
+  "jobId": 151209503042,
+  "status": "SOURCE_CHECKS_PASS_ANDROID_BUILD_IN_PROGRESS",
+  "tests": {
+    "pass": 3421,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "typescript": "PASS",
+  "migrationIntegrity": {
+    "status": "PASS",
+    "tests": 109
+  },
+  "bootstrapGenerator": {
+    "status": "PASS",
+    "tests": 15
+  },
+  "bootstrapSeed": {
+    "status": "PASS",
+    "tests": 1
+  },
+  "apkBuilt": false,
+  "physicalDevice": false,
+  "artifact": {
+    "id": 16694111117,
+    "file": "checks.zip",
+    "bytes": 125288,
+    "sha256": "1e953ff51733e3e44dcfb15fce22749346ced4d0600e75d1824e6d6f3da3661d",
+    "files": {
+      "bootstrap-seed.tap": {
+        "bytes": 208,
+        "sha256": "c56b784c3a67cb3f5020f96e86a8b003ca01dfbcfa78655feeef28ad74375449"
+      },
+      "migration-integrity.txt": {
+        "bytes": 811,
+        "sha256": "f8e6da6065be2d08dda0355b676c4dad41b1e32f840edd64efe2e760d2433210"
+      },
+      "bootstrap-generator.txt": {
+        "bytes": 114,
+        "sha256": "432e764160c5b06b41e1864e05386aaf72bcdcdfe2465d19c35fe57144567754"
+      },
+      "tests.tap": {
+        "bytes": 413749,
+        "sha256": "e0498b83ba844ed03d11eda4287181d1884e2b4a44bed5d68b9ec0a6e0a441fb"
+      },
+      "typescript.txt": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  }
+}

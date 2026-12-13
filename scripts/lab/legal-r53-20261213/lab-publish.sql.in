@@ -1,0 +1,61 @@
+-- Authorized isolated-LAB R53 publication, not public PROD commencement.
+-- The actual local event time is captured once in this transaction.
+-- This candidate does not publish or attest any R10 processing policy.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
+SET LOCAL search_path = pg_catalog;
+DO $r53_lab_publish$
+DECLARE
+  input jsonb := __R53_LAB_PAYLOAD__;
+  document jsonb;
+  routine jsonb;
+  actual_routine jsonb;
+  publication_time timestamptz;
+  prior_count integer;
+BEGIN
+__R53_LAB_GUARD__
+  IF EXISTS (SELECT 1 FROM private.retention_policy_sets)
+     OR EXISTS (SELECT 1 FROM private.processor_map_sets) THEN
+    RAISE EXCEPTION 'LEGAL_R53_POLICY_PREIMAGE_CHANGED';
+  END IF;
+  SELECT count(*) INTO prior_count FROM private.legal_document_versions;
+  IF prior_count = 0 THEN
+    IF EXISTS (SELECT 1 FROM public.account_legal_acceptance_events) THEN
+      RAISE EXCEPTION 'LEGAL_R53_ACCEPTANCE_PREIMAGE_CHANGED';
+    END IF;
+    -- The timestamp denotes this LAB event. It is not the first website
+    -- publication date, a legal opinion date, or the public PROD launch.
+    publication_time := clock_timestamp();
+    FOR document IN SELECT value FROM jsonb_array_elements(input->'documents') LOOP
+      INSERT INTO private.legal_document_versions(id, document_kind, version_label,
+        content_sha256, public_url, published_at, effective_at, retired_at, is_active, created_at)
+      VALUES ((document->>'id')::uuid, document->>'documentKind', document->>'versionLabel',
+        document->>'contentSha256', document->>'publicUrl', publication_time,
+        publication_time, NULL, true, publication_time);
+    END LOOP;
+  ELSIF prior_count = 2 THEN
+    -- A transport retry must preserve the original real publication time.
+    SELECT min(published_at) INTO publication_time FROM private.legal_document_versions;
+  ELSE
+    RAISE EXCEPTION 'LEGAL_R53_DOCUMENT_PREIMAGE_CHANGED';
+  END IF;
+  IF publication_time IS NULL OR NOT isfinite(publication_time)
+     OR publication_time > clock_timestamp()
+     OR (SELECT count(*) FROM private.legal_document_versions d
+         JOIN jsonb_array_elements(input->'documents') x ON d.id=(x->>'id')::uuid
+         WHERE d.document_kind=x->>'documentKind' AND d.version_label=x->>'versionLabel'
+           AND d.content_sha256=x->>'contentSha256' AND d.public_url=x->>'publicUrl'
+           AND d.is_active AND d.retired_at IS NULL
+           AND d.published_at=publication_time AND d.effective_at=publication_time
+           AND d.created_at=publication_time) <> 2
+     OR (SELECT count(*) FROM private.legal_document_versions) <> 2 THEN
+    RAISE EXCEPTION 'LEGAL_R53_ACTIVE_PAIR_POSTIMAGE_MISMATCH';
+  END IF;
+  RAISE NOTICE 'LEGAL_R53_LAB_PUBLISHED: version=1.0-R53-LAB, timestamp=%, replay=%, public_prod=false',
+    publication_time, prior_count=2;
+END;
+$r53_lab_publish$;
+COMMIT;
+-- Run lab-readback.sql as a separate request after COMMIT. The getter uses
+-- statement_timestamp(), while this event correctly uses clock_timestamp().

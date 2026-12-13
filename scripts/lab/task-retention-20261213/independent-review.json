@@ -1,0 +1,35 @@
+{
+  "schema": "O10_TASK_RETENTION_INDEPENDENT_REVIEW_V1",
+  "reviewer": "/root/lab_state",
+  "scope": "SOURCE_AND_ISOLATED_PGLITE",
+  "finding": {
+    "id": "O10_RECIPIENT_HOLD_SCOPE",
+    "severity": "MUST_FIX",
+    "reproduction": "Task A with an EXPIRED opportunity for worker B, no response or activity event, and an active account hold for B was originally ELIGIBLE and deleted the opportunity.",
+    "rootCause": "The affected account set omitted distribution-only recipients and task-only journal owners/peers.",
+    "fix": "Canonical retention_task_scope now includes opportunity recipients, publication membership recipients, and owner/peer accounts of task-only journal kinds 13/14 and exact NEED_SERVICE batch keys of kind 7.",
+    "independentRerun": {
+      "heldRecipient": {
+        "candidate": "BLOCKED/HELD",
+        "claim": "NONE",
+        "remainingDeliveries": 1
+      },
+      "afterHoldRelease": {
+        "claim": "CLAIMED",
+        "execute": "SUCCEEDED",
+        "remainingDeliveries": 0
+      },
+      "incomingForeignKeys": 57,
+      "deleteTriggers": 13
+    },
+    "status": "CLOSED_IN_SOURCE_AND_ISOLATED_SCOPE"
+  },
+  "additionalReview": "Incoming FK references, public attempt/service gate, lock order and try-locks, source/hold/policy/lease recheck, private PID+xid marker, and subtransaction rollback reviewed. No second confirmed substantive finding was reported.",
+  "limits": [
+    "No hosted apply or runtime activation",
+    "No native parallel transaction/concurrency proof",
+    "Media/Storage remains explicitly blocked and open",
+    "Later additive closure/export column coverage is locally tested separately; it is not claimed as independently reviewed"
+  ],
+  "evidenceOrigin": "Direct reviewer messages in this coordinated session; targeted reproducer used the candidate definitions and real incoming FK/DELETE trigger fixture."
+}
