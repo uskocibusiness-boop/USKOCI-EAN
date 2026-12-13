@@ -115,7 +115,25 @@ class FreshAdmission(unittest.TestCase):
         review, manifest = runner.reviewed_inputs()
         cohort = json.loads((HERE / 'source/runtime-http-cohort.json').read_text())
         objects = {row['identity']: row['sha256'] for row in manifest['sections']['function_inventory']['objects']}
-        self.assertEqual(len(cohort['functions']), 47)
+        package = lambda name: json.loads((HERE.parent / name / 'manifest.json').read_text())
+        main = package('final-runtime-20261211')
+        closure = package('final-runtime-20261211/lifecycle')
+        overflow = package('export-outcome-20261211')
+        selected = {row['signature'].split('(')[0]
+                    for kind in ('changedFunctions', 'preservedFunctions', 'cohortFunctions') for row in main[kind]}
+        selected |= {row['signature'].split('(')[0] for row in closure['after']}
+        selected |= {'private.retention_ai_source_ready', 'private.data_export_policy_binding',
+                     overflow['changed']['signature'].split('(')[0]}
+        actual = {row['schema'] + '.' + row['name'] for row in cohort['functions']}
+        # Current capture stays historical evidence. The multipart driver
+        # independently refuses it; the next real capture must include all
+        # selected export routines and every current overload of those names.
+        if actual & {'private.data_export_part_document', 'public.rpc_record_data_export_part'}:
+            preimage = json.loads((HERE.parent / 'export-parts-20261213/preimage.json').read_text())
+            parts = package('export-parts-20261213')
+            selected |= {row['schema'] + '.' + row['name'] for row in preimage['functions']}
+            selected |= {row['signature'].split('(')[0] for row in parts['added']}
+        self.assertEqual(actual, selected)
         self.assertEqual(cohort['captureSha256'], review['captureSha256'])
         for row in cohort['functions']:
             identity = f"{row['schema']}.{row['name']}({row['identity_arguments']})"

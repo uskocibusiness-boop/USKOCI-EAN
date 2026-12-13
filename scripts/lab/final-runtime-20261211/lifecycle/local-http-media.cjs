@@ -11,6 +11,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { spawnSync } = require('node:child_process');
+const { PART_BYTES, LARGE_MESSAGE_COUNT, admitExportPartsCohort, exportPartsPreflightSQL, largeExportFixtureSQL,
+  prepareExportReady, exportDescriptor, collectExportDocument, readExportPart, assertExportDenied, assertExpiredExportGrant, storageObjectAbsent,
+  shortenGrantFixtureSQL } = require('./local-http-export.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const ACTORS = ['requester', 'photo', 'voice', 'outsider', 'retention'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -316,6 +319,9 @@ async function run() {
   for (const file of ['supabase/functions/uskoci-media/index.ts', 'supabase/functions/uskoci-account-closure-worker/closure.ts',
     'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
     'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/fresh-install-20261211/local-config-probe/index.ts',
+    'scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs',
+    'scripts/lab/export-parts-20261213/manifest.json', 'scripts/lab/export-parts-20261213/definitions.sql',
+    'scripts/lab/export-parts-20261213/preimage.json',
     'scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json',
     'scripts/lab/final-runtime-20261211/policy-probe.sql',
     'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql',
@@ -350,6 +356,9 @@ async function run() {
   }
   save();
   try {
+    // Refuse before any Edge/fixture request when the reviewed capture still
+    // describes the old single-object contract. Never project metadata into it.
+    admitExportPartsCohort(reviewedCohort());
     const configuration = await (await request(null, '/functions/v1/uskoci-local-config-probe', { service: true, body: {} })).json();
     const readback = { urlKind: ['kong8000', 'stackGateway', 'loopback', 'https'].includes(configuration?.urlKind) ? configuration.urlKind : 'invalid',
       urlShape: configuration?.urlShape && typeof configuration.urlShape === 'object' ? {
@@ -376,6 +385,10 @@ async function run() {
     // can change it. The definition stays in memory, outside proof artifacts.
     restorationSQL(restorationInput);
     record('nativeCurrentCohortAndEmptyLocalStack', preflight);
+    const partsPreflight = execute(exportPartsPreflightSQL(localTargetSQL())).at(-1);
+    demand(partsPreflight?.partBytes === PART_BYTES && partsPreflight.candidateRoutines === 29,
+      'LOCAL_EXPORT_PARTS_PREFLIGHT_MISSING');
+    record('nativeCapturedMultipartExportContract', partsPreflight);
     phase = 'explicit_isolated_qualification_input';
     const input = execute(qualificationInputSQL()).at(-1);
     demand(input?.exportBinding === true && input?.erasureBinding === true, 'LOCAL_QUALIFICATION_INPUT_REJECTED');
@@ -565,30 +578,71 @@ async function run() {
     await serviceRPC('rpc_ai_store_confirmed_pin_result_service', { p_account_id: actors.photo.id, p_conversation_id: conversationId, p_location_revision: saved.review.revision,
       p_context_hash: pin.contextHash, p_assistant_message: 'Izričito sintetički odgovor za lokalnu proveru privatnosti.', p_title_depends: false, p_title: null, p_description_depends: false, p_description: null });
     record('actualPinReviewAndExplicitSyntheticPreparedResult', { geminiCalled: false, geocoderCalled: false });
+    const foreignConversationId = crypto.randomUUID();
+    const largeFixture = execute(largeExportFixtureSQL({ accountId: actors.photo.id, conversationId,
+      foreignAccountId: actors.voice.id, foreignConversationId }, localTargetSQL())).at(-1);
+    demand(largeFixture?.messageCount === LARGE_MESSAGE_COUNT && largeFixture.bodyBytes > PART_BYTES
+      && largeFixture.maximumCharacters <= 4000, 'LOCAL_EXPORT_NATURAL_LARGE_FIXTURE_INVALID');
+    record('nativeLargeExportFromUnmodifiedAuthoritativeProjection', { ...largeFixture,
+      aiProviderCalled: false, messageTriggersAndChecksEnabled: true });
     const exportKey = 'local_' + crypto.randomUUID();
     const requested = await rpc('photo', 'rpc_request_data_export', { p_client_request_id: exportKey });
     const requestReplay = await rpc('photo', 'rpc_request_data_export', { p_client_request_id: exportKey });
     demand(UUID.test(requested.receiptId) && requestReplay.receiptId === requested.receiptId && requestReplay.idempotentReplay === true, 'LOCAL_EXPORT_REQUEST_REPLAY_FAILED');
-    const prepared = await (await request('photo', '/functions/v1/uskoci-data-export-worker', { body: { action: 'prepare', receiptId: requested.receiptId } })).json();
-    demand(prepared.kind === 'READY', 'LOCAL_EXPORT_WORKER_NOT_READY');
-    const status = await rpc('photo', 'rpc_get_data_export_status', {});
-    const generation = status.fulfillment?.artifactGeneration;
-    demand(UUID.test(generation), 'LOCAL_EXPORT_GENERATION_MISSING');
-    await denied('voice', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
-    const download = await request('photo', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
-    const exported = Buffer.from(await download.arrayBuffer()), document = JSON.parse(exported.toString('utf8'));
-    demand(sha(exported) === download.headers.get('x-uskoci-export-sha256') && document.datasetCounts?.ownGroupMedia === 1
+    const prepared = await prepareExportReady({ request, rpc, actor: 'photo', receiptId: requested.receiptId });
+    const descriptor = prepared.descriptor, generation = descriptor.artifactGeneration;
+    demand(descriptor.byteLength > PART_BYTES, 'LOCAL_EXPORT_NATURAL_PROJECTION_NOT_MULTIPART');
+    const exportState = execute(`SELECT jsonb_build_object('partCount',cardinality(part_sha256),'uploadedParts',uploaded_part_count,
+      'snapshotPurged',snapshot_text IS NULL,'objectPath',object_path) FROM private.data_export_artifacts
+      WHERE id=${sql(generation)} AND receipt_id=${sql(requested.receiptId)} AND account_id=${sql(actors.photo.id)};`).at(-1);
+    const exportPartCount = Math.ceil(descriptor.byteLength / PART_BYTES);
+    const exportBasePath = actors.photo.id + '/' + requested.receiptId + '/' + generation + '.json';
+    demand(exportState?.partCount === exportPartCount && exportState.uploadedParts === exportPartCount
+      && exportState.snapshotPurged === true && exportState.objectPath === exportBasePath, 'LOCAL_EXPORT_FROZEN_MANIFEST_NOT_READY');
+    const exportPaths = Array.from({ length: exportPartCount }, (_, index) => exportBasePath + (index ? '.' + index + '.part' : ''));
+    // A later legitimate row edit must not change the already frozen generation.
+    execute(`UPDATE public.ai_messages SET body='WI70 live revision after the frozen export'
+      WHERE id=(SELECT id FROM public.ai_messages WHERE account_id=${sql(actors.photo.id)} AND conversation_id=${sql(conversationId)}
+      AND body LIKE 'WI70 sintetička poruka %' ORDER BY sequence_no LIMIT 1);`);
+    await assertExportDenied(await request('voice', '/functions/v1/uskoci-data-export-download', {
+      body: { receiptId: requested.receiptId, artifactGeneration: generation, partIndex: 0 }, statuses: [403, 409] }));
+    const { document, proof: exportProof } = await collectExportDocument(request, 'photo', descriptor);
+    demand(document.accountId === actors.photo.id && document.datasetCounts?.ownGroupMedia === 1
       && document.datasets.ownGroupMedia[0].kind === 'PHOTO' && document.datasetCounts.aiPinPending === 1 && document.datasetCounts.aiPinResults === 1,
     'LOCAL_EXPORT_BINARY_OR_OWNERSHIP_FAILED');
+    demand(document.datasets.aiMessages.filter(row => row.conversationId === conversationId
+      && typeof row.content === 'string' && row.content.startsWith('WI70 sintetička poruka ')).length === LARGE_MESSAGE_COUNT
+      && !document.datasets.aiMessages.some(row => row.conversationId === foreignConversationId
+        || row.content === 'WI70 live revision after the frozen export'), 'LOCAL_EXPORT_FROZEN_OR_FOREIGN_ROWS_INVALID');
     demand(!JSON.stringify(document.datasets.ownGroupMedia).match(/storage_path|group-photo-v5|group-voice-v5|sanitized_sha256/)
       && !JSON.stringify(document.datasets.aiPinResults).includes('contextHash'), 'LOCAL_EXPORT_PRIVATE_INTERNAL_FIELDS_LEAKED');
-    record('realExportStorageWorkerDownload', { sha256: sha(exported), byteLength: exported.length, foreignDenied: true, ownGroupMedia: 1, ownPinSidecars: 2 }); exported.fill(0);
+    record('realExportStorageWorkerDownload', { ...exportProof, prepareRequests: prepared.attempts, foreignDenied: true,
+      ownGroupMedia: 1, ownPinSidecars: 2, authoritativeAiMessageRows: LARGE_MESSAGE_COUNT,
+      snapshotPurgedAtReady: true, laterLiveRowNotMixedIntoCopy: true });
+    const grant = await rpc('photo', 'rpc_authorize_data_export_download', { p_receipt_id: requested.receiptId, p_artifact_generation: generation });
+    demand(grant?.receiptId === requested.receiptId && grant.artifactGeneration === generation && UUID.test(grant.downloadGrantId)
+      && await rpc('photo', 'rpc_confirm_data_export_download', { p_receipt_id: requested.receiptId, p_download_grant_id: grant.downloadGrantId }) === true,
+    'LOCAL_EXPORT_LIVE_GRANT_NOT_CONFIRMED');
+    const future = execute(shortenGrantFixtureSQL({ receiptId: requested.receiptId, artifactGeneration: generation,
+      downloadGrantId: grant.downloadGrantId }, localTargetSQL())).at(-1);
+    demand(future?.shortFutureGrant === true, 'LOCAL_EXPORT_SHORT_FUTURE_GRANT_NOT_INSTALLED');
+    await pause(250);
+    demand(await rpc('photo', 'rpc_confirm_data_export_download', { p_receipt_id: requested.receiptId,
+      p_download_grant_id: grant.downloadGrantId }) === false, 'LOCAL_EXPORT_EXPIRED_GRANT_CONFIRMED');
+    const expiredResolve = await (await request(null, '/rest/v1/rpc/rpc_resolve_data_export_download', { service: true,
+      body: { p_receipt_id: requested.receiptId, p_download_grant_id: grant.downloadGrantId, p_account_id: actors.photo.id }, statuses: [400, 409] })).json();
+    assertExpiredExportGrant(expiredResolve);
+    const afterGrantExpiry = exportDescriptor(await rpc('photo', 'rpc_get_data_export_status', {}), requested.receiptId);
+    demand(JSON.stringify(afterGrantExpiry) === JSON.stringify(descriptor), 'LOCAL_EXPORT_GRANT_EXPIRY_CHANGED_ARTIFACT');
+    record('realExpiredExportGrantRejectsResolveAndConfirm', { confirmedBeforeExpiry: true, futureGrantFixtureMs: 200,
+      expiredAfterRealClock: true, artifactStayedReady: true, sqlstate: expiredResolve.code,
+      code: expiredResolve.message, responseTransportDelaySimulated: false });
+    const startedAgain = await readExportPart(request, 'photo', descriptor, 0); startedAgain.fill(0);
     const revoked = await rpc('photo', 'rpc_revoke_data_export_download', { p_receipt_id: requested.receiptId });
     demand(revoked && typeof revoked === 'object', 'LOCAL_EXPORT_REVOCATION_FAILED');
-    // Download reserves are intentionally spaced by the production 1s guard.
-    await pause(1100);
-    await denied('photo', '/functions/v1/uskoci-data-export-download', { body: { receiptId: requested.receiptId, artifactGeneration: generation } });
-    record('realExportRevocationPreventsRedelivery');
+    await assertExportDenied(await request('photo', '/functions/v1/uskoci-data-export-download', {
+      body: { receiptId: requested.receiptId, artifactGeneration: generation, partIndex: 1 }, statuses: [403, 409] }));
+    record('realExportRevocationPreventsRedelivery', { laterPartDenied: true, firstPartPreviouslyDelivered: true });
 
     phase = 'retention';
     const retentionSource = fs.readFileSync(path.join(__dirname, 'retention-probe.sql'), 'utf8');
@@ -626,8 +680,8 @@ async function run() {
       && wi23AfterClosure.responseStatus === 'EXPIRED', 'LOCAL_WI23_OWNER_CANCELLATION_FAILED');
     record('wi23OwnerCancellationExpiresApplicationBeforeAccountClosure', { ownerCommand: true, affectedResponses: 1 });
     const beforeCleanup = execute("SELECT jsonb_build_object('objects',(SELECT count(*) FROM storage.objects),'activeUsers',(SELECT count(*) FROM auth.users WHERE deleted_at IS NULL));").at(-1);
-    demand(beforeCleanup.objects === 4 && beforeCleanup.activeUsers === ACTORS.length, 'LOCAL_HTTP_FIXTURE_OBJECT_COUNT_MISMATCH');
-    record('realStorageObjectsBeforeCleanup', beforeCleanup);
+    demand(beforeCleanup.objects === 3 + exportPartCount && beforeCleanup.activeUsers === ACTORS.length, 'LOCAL_HTTP_FIXTURE_OBJECT_COUNT_MISMATCH');
+    record('realStorageObjectsBeforeCleanup', { ...beforeCleanup, exportParts: exportPartCount });
     for (const name of ['photo', 'voice', 'outsider', 'retention', 'requester']) {
       await rpc(name, 'rpc_prepare_account_closure', { p_expected_user_id: actors[name].id, p_expected_revision: 0, p_client_request_id: crypto.randomUUID() });
       const reviewed = await rpc(name, 'rpc_review_account_closure_execution', { p_expected_user_id: actors[name].id });
@@ -651,6 +705,15 @@ async function run() {
       await denied(name, '/auth/v1/user', { method: 'GET' });
       await denied(null, '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: sessions.get(name).refreshToken } });
       record('realStorageAndAuthClosure', { actor: name, iterations: iterations + 1, subjectRetained: true, liveSessionRevoked: true, refreshTokenRejected: true });
+      if (name === 'photo') {
+        for (const objectPath of exportPaths) {
+          const response = await request(null, '/storage/v1/object/data-export-artifacts/' + objectPath,
+            { service: true, method: 'GET', statuses: [200, 400, 404] });
+          demand(await storageObjectAbsent(response), 'LOCAL_EXPORT_CLOSURE_PART_NOT_PROVEN_ABSENT');
+        }
+        record('realMultipartExportClosureCleanup', { exactPaths: exportPaths.length,
+          eachStorageAbsenceConfirmed: true, syntheticAbsenceInserted: false });
+      }
     }
     phase = 'final_readback';
     const final = execute(`SELECT jsonb_build_object('storageObjects',(SELECT count(*) FROM storage.objects),

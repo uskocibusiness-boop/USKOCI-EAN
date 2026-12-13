@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { localURL, validateRuntime, admitCohort, reviewedCohort, initialSQL, qualificationInputSQL,
   restorationSQL, businessSQL, png } = require('./lab/final-runtime-20261211/lifecycle/local-http-media.cjs');
+const { exportCohortNames } = require('./lab/final-runtime-20261211/lifecycle/local-http-export.cjs');
 const revision = 'a'.repeat(40);
 // Deliberately unsigned, non-network parser inputs. No credential is read.
 const token = role => ['e30', Buffer.from(JSON.stringify({ role, ref: 'supabase-ref', iss: 'supabase-demo' })).toString('base64url'), 'unit-test-not-a-signature'].join('.');
@@ -67,7 +68,16 @@ test('HTTP cohort uses the reviewed current generation objects and rejects metad
   const review = JSON.parse(fs.readFileSync(path.join(directory, 'reviewed-source.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'current-generation-manifest.json'), 'utf8'));
   const cohort = admitCohort(bytes, review, manifest);
-  assert.equal(cohort.functions.length, 47);
+  const packageJson = name => JSON.parse(fs.readFileSync(path.join(__dirname, 'lab', name, 'manifest.json'), 'utf8'));
+  const main = packageJson('final-runtime-20261211'), closure = packageJson('final-runtime-20261211/lifecycle'), overflow = packageJson('export-outcome-20261211');
+  const selected = new Set(['private.retention_ai_source_ready', 'private.data_export_policy_binding',
+    ...['changedFunctions', 'preservedFunctions', 'cohortFunctions'].flatMap(kind => main[kind].map(row => row.signature.split('(')[0])),
+    ...closure.after.map(row => row.signature.split('(')[0]), overflow.changed.signature.split('(')[0]]);
+  // The historical captured cohort remains honest until real SQL application
+  // and capture. Once multipart is present, require the complete new selection.
+  if (cohort.functions.some(row => ['data_export_part_document', 'rpc_record_data_export_part'].includes(row.name)))
+    for (const name of exportCohortNames()) selected.add(name);
+  assert.deepEqual([...new Set(cohort.functions.map(row => row.schema + '.' + row.name))].sort(), [...selected].sort());
   assert.ok(cohort.functions.some(row => row.name === 'rpc_group_media_upload_service_v5'));
   assert.throws(() => admitCohort(Buffer.from('{}'), review, manifest), /COHORT_SOURCE_HASH_MISMATCH/);
   for (const change of [row => { row.owner = 'authenticated'; }, row => { row.body_md5 = '0'.repeat(32); },
