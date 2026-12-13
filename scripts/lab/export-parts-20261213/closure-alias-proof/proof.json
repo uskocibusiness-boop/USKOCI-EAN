@@ -1,0 +1,111 @@
+{
+  "scope": "WI70_MULTIPART_CLOSURE_CLAIM_ALIAS_REGRESSION",
+  "status": "LOCAL_SOURCE_AND_RUNTIME_REGRESSION_PASS_NATIVE_RETRY_REQUIRED",
+  "baseHead": "68f54357d9d972183ebc014c8176f73c252b10e4",
+  "nativeFailure": {
+    "runId": 49138590337,
+    "sourceSha": "68f54357d9d972183ebc014c8176f73c252b10e4",
+    "archivePath": "scripts/lab/fresh-install-20261211/ci/run-49138590337/isolated-candidate-application.sql",
+    "archiveSha256": "ada7aa6ea73562b6085d6782ebee8485e2d3ef3b7e0f19e0e4c17dcbfaf412b8",
+    "artifactZipSha256": "3ceb6ac58a8474b5bbc1ea2725f0cdf924e8f3302ac56f7e5bb6bf5c8d19597a",
+    "observedHttpStatus": 409,
+    "observedCode": "CLOSURE_NOT_AVAILABLE",
+    "rawSqlStateCapturedByNativeArtifact": false,
+    "sourceReproduction": {
+      "completeArchivedStartAndClaimDefinitions": true,
+      "claimBodyMd5": "07bb86e336f7da12bb3c41522833b57f",
+      "sqlState": "42703",
+      "message": "record \"a\" has no field \"part_sha256\""
+    }
+  },
+  "fix": {
+    "description": "Rename only the artifact and series SQL aliases in the generated start/claim multipart UNION so the PLpgSQL closure_actions row variable cannot shadow the artifact alias.",
+    "changedFunctionBodies": [
+      {
+        "signature": "public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)",
+        "oldCandidateBodyMd5": "da342d273bbbd462c42de0e1dbeff703",
+        "repairedCandidateBodyMd5": "bf96a8529a12393d656b19a4e9637f60"
+      },
+      {
+        "signature": "public.rpc_claim_account_closure_action_service(uuid,uuid)",
+        "oldCandidateBodyMd5": "07bb86e336f7da12bb3c41522833b57f",
+        "repairedCandidateBodyMd5": "6eaede9bed7eea0ddfbbdb1962230c39"
+      }
+    ],
+    "preimageChanged": false,
+    "schemaChanged": false,
+    "ownershipOrHoldSemanticsChanged": false,
+    "businessGuardsChanged": false,
+    "harnessGatesChanged": false,
+    "candidateManifestSha256": "89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b",
+    "generatorReproducible": true
+  },
+  "checks": [
+    {
+      "command": "node --test scripts/closure-group-storage-lifecycle.test.cjs",
+      "phase": "BEFORE_ALIAS_FIX",
+      "exitCode": 1,
+      "tests": 5,
+      "passed": 4,
+      "failed": 1,
+      "expectedFailure": "Current candidate claim reaches the multipart UNION and fails with 42703; the separately pinned archived-body reproduction passes.",
+      "log": "baseline-red.log"
+    },
+    {
+      "command": "node --test scripts/closure-group-storage-lifecycle.test.cjs scripts/export-parts-sql.test.cjs scripts/export-parts-flow.test.cjs scripts/group-media-closure.test.cjs scripts/closure-privacy-support.test.cjs",
+      "phase": "AFTER_ALIAS_FIX",
+      "exitCode": 0,
+      "tests": 38,
+      "passed": 38,
+      "failed": 0,
+      "log": "targeted-green.log"
+    },
+    {
+      "command": "python scripts/lab/export-parts-20261213/native-rehearsal/test_harness.py",
+      "phase": "AFTER_ALIAS_FIX",
+      "exitCode": 0,
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "log": "source-admission-green.log"
+    },
+    {
+      "command": "python scripts/lab/export-parts-20261213/build.py",
+      "phase": "REGENERATION",
+      "exitCode": 0,
+      "allTopLevelPackageFilesByteIdentical": true
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "proven": [
+    "Exact old archived start queues both multipart paths before the old claim fails with 42703.",
+    "Current start, start replay, claim and repeated claim execute their complete generated definitions.",
+    "Both own export paths are unique, including a later part without Storage metadata; foreign artifact/media paths are not queued.",
+    "Service-role and generation ownership checks reject the wrong context.",
+    "Each of three eligible Storage actions retains actionId and attemptId on replay; verified actions are not requeued.",
+    "Protected group voice remains excluded and present until the actual media-protection predicate sees its scoped evidence reference removed, then it is queued once before relational work.",
+    "Export projection, policy, R10 guard logic, preimage, schema and rollback definitions are unchanged."
+  ],
+  "limits": [
+    "The SQL regression uses the existing explicit technical seal/session/relational fixture seams and explicit verified-absence acknowledgements; it is not full legal or native R10 qualification.",
+    "The native artifact did not retain its underlying SQLSTATE; 42703 is independently reproduced by executing that exact archived function body.",
+    "A new native candidate run is required for real PostgreSQL/Auth/Storage closure completion; the preceding native run remains FAILED.",
+    "No LAB, DEV, provider, public PROD, deployment, paid call, policy activation or readiness mutation was performed."
+  ],
+  "files": {
+    "scripts/closure-group-storage-lifecycle.test.cjs": "6ffe79a4ce3753a995cc0e6636c77b6ef92a98928aff730b5ee9cf7a0f1b7926",
+    "scripts/lab/export-parts-20261213/build.py": "d2c80131a25fc1df5bc37ff9de5ee495d32830384ef65d46b83e487230861c0b",
+    "scripts/lab/export-parts-20261213/definitions.sql": "8f52939d11a549ea96cf486182fbc4a51575fe72f01e575502d39ddf9321fe2f",
+    "scripts/lab/export-parts-20261213/forward.sql": "f54a7d06842f4e57c3ba552a6390d787e568760d816085c6593008c251460c0d",
+    "scripts/lab/export-parts-20261213/rollback.sql": "a2b6871e46cd4a6a01fb80037bc48ed2125ed96fa91124c5ec4f22536c643b63",
+    "scripts/lab/export-parts-20261213/native-rehearsal/harness.py": "00f59720030dc53c1b43d5e990d0bfcbb75fe69e26982fffb4075743c9a1388f"
+  },
+  "logs": {
+    "baseline-red.log": "4b33c029d4d0be4fdf1edba69a493f01e014db067d1b09dfe7a8c1b29a0256b1",
+    "source-admission-green.log": "b1efca5ec2966d1c8d6cd249b74830c0064c44c6fd3500832f138fafb08c6d9d",
+    "targeted-green.log": "9dd9f7924df3cb7b57a6e30728aa276043e45d92ebbe3c9203597125da672d74"
+  }
+}

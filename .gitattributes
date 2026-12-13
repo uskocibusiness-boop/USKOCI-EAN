@@ -114,6 +114,8 @@ scripts/lab/fresh-install-20261211/source/** -text -whitespace
 # inside function bodies. Their manifest hashes must survive every checkout.
 scripts/lab/fresh-install-20261211/ci/run-*/workflow-job.log -text -whitespace
 scripts/lab/fresh-install-20261211/ci/run-*/isolated-candidate-application.sql -text -whitespace
+# Keep the exact captured RED/GREEN closure regression logs and their hashes.
+scripts/lab/export-parts-20261213/closure-alias-proof/*.log -text -whitespace
 # The inbox migration embeds the exact CRLF pg_proc preimage/body recorded on LAB.
 scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace

@@ -88,9 +88,9 @@ after[name] = replace_once(before[name]['definition'],
 for name, account in [('rpc_start_account_closure_execution', 'u'), ('rpc_claim_account_closure_action_service', 'e.account_id')]:
     after[name] = replace_once(before[name]['definition'],
         f"union select 'data-export-artifacts',object_path from private.data_export_artifacts where account_id={account}",
-        "union select 'data-export-artifacts',case when p.i=0 then a.object_path else a.object_path||'.'||p.i::text||'.part' end\n"
-        "   from private.data_export_artifacts a cross join lateral generate_series(0,cardinality(a.part_sha256)-1) p(i)\n"
-        f"   where a.account_id={account}")
+        "union select 'data-export-artifacts',case when export_part.i=0 then export_artifact.object_path else export_artifact.object_path||'.'||export_part.i::text||'.part' end\n"
+        "   from private.data_export_artifacts export_artifact cross join lateral generate_series(0,cardinality(export_artifact.part_sha256)-1) export_part(i)\n"
+        f"   where export_artifact.account_id={account}")
 
 # Pin the whole export lifecycle, including the new part ACK, in the existing fail-closed R10 inventory.
 # No readiness literal, policy publication, binding or attestation is advanced here.

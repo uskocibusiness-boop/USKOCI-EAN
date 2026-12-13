@@ -237,6 +237,23 @@ Readiness i svih 65 cohort objekata vraćeni su u `finally`, a stack je
 uklonjen. Email/Auth i završni post-HTTP katalog u tom pokušaju nisu izvršeni;
 popravka još zahteva novi povezani native run.
 
+Retry `49138590337` na `68f54357d9d972183ebc014c8176f73c252b10e4`
+potvrdio je tačan expiry HTTP500/55000/`EXPORT_GRANT_EXPIRED`, nepromenjen
+READY artefakt, opoziv narednog dela izvoza, retention hold/race/replay i
+pripremu pet stvarnih Storage objekata za closure. I ovaj run ostaje
+**FAILED**: prvi closure worker vratio je HTTP409/`CLOSURE_NOT_AVAILABLE`.
+Nezavisna reprodukcija tačnog uhvaćenog
+`rpc_claim_account_closure_action_service` tela, MD5
+`07bb86e336f7da12bb3c41522833b57f`, dokazala je SQLSTATE `42703`:
+PL/pgSQL promenljiva `a private.closure_actions_v5` zasenjuje novi multipart
+SQL alias `a`, pa `a.part_sha256` ne postoji u toj promenljivoj. Ovo je
+`SOURCE_REPRODUCED` nalaz; originalni native log **nije** sačuvao underlying
+SQLSTATE, pa mu se takav zapis ne dopisuje. Paketni autor priprema usku
+izmenu aliasa i odgovarajuće pinove, uz očuvane hold i idempotence provere.
+Originalni dokazi su u `ci/run-49138590337/`; readiness/cohort restore i
+cleanup su prošli. Završni closure, Email/Auth i post-HTTP/Auth full catalog
+paritet još nemaju PASS.
+
 ## Stvarna platforma i autorizovan workflow
 
 `.github/workflows/uskoci-fresh-qualification.yml` i `admit.cjs` određuju

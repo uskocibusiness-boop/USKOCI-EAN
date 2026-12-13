@@ -909,9 +909,9 @@ declare u uuid:=auth.uid();b jsonb;r private.account_closure_requests;e private.
   union select 'profile-media',storage_path from private.agreement_photo_uploads_v5 where account_id=u and storage_path is not null
   union select 'agreement-voice',storage_path from private.agreement_voice_uploads_v1 where account_id=u and storage_path is not null
   union select case kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end,storage_path from private.group_media_uploads_v5 where account_id=u and storage_path is not null
-  union select 'data-export-artifacts',case when p.i=0 then a.object_path else a.object_path||'.'||p.i::text||'.part' end
-   from private.data_export_artifacts a cross join lateral generate_series(0,cardinality(a.part_sha256)-1) p(i)
-   where a.account_id=u) x
+  union select 'data-export-artifacts',case when export_part.i=0 then export_artifact.object_path else export_artifact.object_path||'.'||export_part.i::text||'.part' end
+   from private.data_export_artifacts export_artifact cross join lateral generate_series(0,cardinality(export_artifact.part_sha256)-1) export_part(i)
+   where export_artifact.account_id=u) x
  where x.bucket not in('profile-media','agreement-voice') or not private.closure_erasure_media_protected_v5(u,x.path)
  on conflict(generation,bucket,object_path) do nothing;
  insert into private.closure_actions_v5(generation,account_id,kind) values(e.generation,u,'RELATIONAL_REDACT') returning id into redaction_id;
@@ -949,9 +949,9 @@ declare e private.closure_executions_v5;a private.closure_actions_v5;begin
   union select 'profile-media',storage_path from private.agreement_photo_uploads_v5 where account_id=e.account_id and storage_path is not null
   union select 'agreement-voice',storage_path from private.agreement_voice_uploads_v1 where account_id=e.account_id and storage_path is not null
   union select case kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end,storage_path from private.group_media_uploads_v5 where account_id=e.account_id and storage_path is not null
-  union select 'data-export-artifacts',case when p.i=0 then a.object_path else a.object_path||'.'||p.i::text||'.part' end
-   from private.data_export_artifacts a cross join lateral generate_series(0,cardinality(a.part_sha256)-1) p(i)
-   where a.account_id=e.account_id) x
+  union select 'data-export-artifacts',case when export_part.i=0 then export_artifact.object_path else export_artifact.object_path||'.'||export_part.i::text||'.part' end
+   from private.data_export_artifacts export_artifact cross join lateral generate_series(0,cardinality(export_artifact.part_sha256)-1) export_part(i)
+   where export_artifact.account_id=e.account_id) x
  where x.bucket not in('profile-media','agreement-voice') or not private.closure_erasure_media_protected_v5(e.account_id,x.path)
  on conflict(generation,bucket,object_path) do nothing;
  end if;
@@ -1337,7 +1337,7 @@ DO $postflight$ BEGIN
  AND EXISTS(SELECT 1 FROM pg_language l WHERE l.oid=p.prolang AND l.lanname='plpgsql')) THEN
  RAISE EXCEPTION 'LAB_EXPORT_PARTS_SOURCE_DRIFT' USING DETAIL='public.rpc_authorize_data_export_download(uuid,uuid)'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_claim_account_closure_action_service(uuid,uuid)')
- AND md5(p.prosrc)='07bb86e336f7da12bb3c41522833b57f' AND pg_get_userbyid(p.proowner)='postgres'
+ AND md5(p.prosrc)='6eaede9bed7eea0ddfbbdb1962230c39' AND pg_get_userbyid(p.proowner)='postgres'
  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
  AND p.prosecdef=true AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']
  AND p.prokind='f' AND p.provolatile='v' AND p.proparallel='u'
@@ -1458,7 +1458,7 @@ DO $postflight$ BEGIN
  AND EXISTS(SELECT 1 FROM pg_language l WHERE l.oid=p.prolang AND l.lanname='plpgsql')) THEN
  RAISE EXCEPTION 'LAB_EXPORT_PARTS_SOURCE_DRIFT' USING DETAIL='public.rpc_resolve_data_export_download(uuid,uuid,uuid)'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)')
- AND md5(p.prosrc)='da342d273bbbd462c42de0e1dbeff703' AND pg_get_userbyid(p.proowner)='postgres'
+ AND md5(p.prosrc)='bf96a8529a12393d656b19a4e9637f60' AND pg_get_userbyid(p.proowner)='postgres'
  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'
  AND p.prosecdef=true AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']
  AND p.prokind='f' AND p.provolatile='v' AND p.proparallel='u'

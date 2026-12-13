@@ -36,7 +36,7 @@ PINS = {
     'scripts/lab/fresh-install-20261211/docker_psql.py': '8a7d77fd1c02e788c49b420fb6663be83bba65f20dd48c9f269d403f877e2052',
     'scripts/lab/fresh-install-20261211/supabase.lock': 'bc942f4db27701f1589ea399686e6d08cdd4e2372c955fe25d1e6408b82511e5',
     SQL006 + '/manifest.json': 'a86d10c0f3b1ed10407d7426436322ffc0995803480ebab0650375b88eeda36f',
-    WI70 + '/manifest.json': '72b296811a911ddcf644aa01a2c689a25add9104d92dee56322eb06ce10acdbc',
+    WI70 + '/manifest.json': '89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b',
 }
 PARITY_FIELDS = ('sections', 'sequence_options_sha256', 'captured_view_definition_sha256',
                  'application_event_triggers_sha256', 'pre_request')

@@ -65,12 +65,12 @@
     {
       "signature": "public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)",
       "beforeBodyMd5": "e2755ce19088aa0ceb20a07d78b65f31",
-      "afterBodyMd5": "da342d273bbbd462c42de0e1dbeff703"
+      "afterBodyMd5": "bf96a8529a12393d656b19a4e9637f60"
     },
     {
       "signature": "public.rpc_claim_account_closure_action_service(uuid,uuid)",
       "beforeBodyMd5": "77cfe95fb38a5008131ec667f6519810",
-      "afterBodyMd5": "07bb86e336f7da12bb3c41522833b57f"
+      "afterBodyMd5": "6eaede9bed7eea0ddfbbdb1962230c39"
     },
     {
       "signature": "private.closure_erasure_program_digest_v5()",
@@ -141,15 +141,15 @@
   "files": {
     "README.md": "5d9e4f161a4bca7280a481ef405db1636b3d8db6ee1ef69cfb1f9deb89941d50",
     "bucket-preimage.json": "d194812d416f008d74543c781d3e0570043f693e982342b972cf2c83451f7406",
-    "build.py": "89f42f6e20534a1d22a4ca81bacb4b34ee317d14588618fbc165a2ee2a34c22b",
-    "definitions.sql": "a5e35de10608c22bf8b619a77d51d5f29bd6f9faa94863d98da5d70b9438da0c",
-    "forward.sql": "6457db4fcf01c7e1bed8faa9906a086bcee91a87a55fafb628df2d42cb245bdc",
+    "build.py": "d2c80131a25fc1df5bc37ff9de5ee495d32830384ef65d46b83e487230861c0b",
+    "definitions.sql": "8f52939d11a549ea96cf486182fbc4a51575fe72f01e575502d39ddf9321fe2f",
+    "forward.sql": "f54a7d06842f4e57c3ba552a6390d787e568760d816085c6593008c251460c0d",
     "native-rehearsal.md": "1f6e797e15b4ae8296faf8591cc19685581ba7fedb441fc4ef57b9f6d6ce7955",
     "new-functions.sql": "8fc1ce26afac5575feae67c244d1dc1e5a347efc1acf7d95e596feecf372cf42",
     "preflight.sql": "a0030884fa2dade3a2660f434317cff03af2f34cfdab8b501d11746682be4a64",
     "preimage.json": "0097491f99021ed3789c3f6eb8cfd5bfd9a54db751f5d7ae49c63e4c64d86d45",
     "rollback-definitions.sql": "324f595fafe8d2a6541e8656f87677212a97602f8dcc8a03e4a63009423cb325",
-    "rollback.sql": "454d73fee25e1683000850d7398b5c7b438be9149cb53e8d82973498024a2f46",
+    "rollback.sql": "a2b6871e46cd4a6a01fb80037bc48ed2125ed96fa91124c5ec4f22536c643b63",
     "schema.sql": "048e1658e5a2b696339be55d2604ab715113e80b345290d2d7a3304d20e32e32"
   }
 }

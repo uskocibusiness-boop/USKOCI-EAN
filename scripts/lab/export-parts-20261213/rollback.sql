@@ -144,7 +144,7 @@ DO $rollback_preflight$ BEGIN
  AND EXISTS(SELECT 1 FROM pg_language l WHERE l.oid=p.prolang AND l.lanname='plpgsql')) THEN
  RAISE EXCEPTION 'LAB_EXPORT_PARTS_SOURCE_DRIFT' USING DETAIL='public.rpc_authorize_data_export_download(uuid,uuid)'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_claim_account_closure_action_service(uuid,uuid)')
- AND md5(p.prosrc)='07bb86e336f7da12bb3c41522833b57f' AND pg_get_userbyid(p.proowner)='postgres'
+ AND md5(p.prosrc)='6eaede9bed7eea0ddfbbdb1962230c39' AND pg_get_userbyid(p.proowner)='postgres'
  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
  AND p.prosecdef=true AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']
  AND p.prokind='f' AND p.provolatile='v' AND p.proparallel='u'
@@ -265,7 +265,7 @@ DO $rollback_preflight$ BEGIN
  AND EXISTS(SELECT 1 FROM pg_language l WHERE l.oid=p.prolang AND l.lanname='plpgsql')) THEN
  RAISE EXCEPTION 'LAB_EXPORT_PARTS_SOURCE_DRIFT' USING DETAIL='public.rpc_resolve_data_export_download(uuid,uuid,uuid)'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)')
- AND md5(p.prosrc)='da342d273bbbd462c42de0e1dbeff703' AND pg_get_userbyid(p.proowner)='postgres'
+ AND md5(p.prosrc)='bf96a8529a12393d656b19a4e9637f60' AND pg_get_userbyid(p.proowner)='postgres'
  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'
  AND p.prosecdef=true AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']
  AND p.prokind='f' AND p.provolatile='v' AND p.proparallel='u'
