@@ -198,6 +198,24 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('duplicate-index-retirement'"),
                         run.index("self.json_query('profile-one-name'"))
 
+    def test_later_independent_overlays_follow_retirements_in_exact_order(self):
+        review, _ = runner.reviewed_inputs()
+        for name, package in (
+            ('home-attention-retirement', 'home-attention-retirement-20261213'),
+            ('agreement-lifecycle-invalidation', 'agreement-lifecycle-invalidation-20261213'),
+        ):
+            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
+            forward = (HERE.parent / package / 'forward.sql').read_bytes()
+            self.assertTrue(overlay.startswith(forward + b'\nSELECT jsonb_build_object('))
+            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('retired-worker-capacity'"),
+                        run.index("self.json_query('home-attention-retirement'"))
+        self.assertLess(run.index("self.json_query('home-attention-retirement'"),
+                        run.index("self.json_query('agreement-lifecycle-invalidation'"))
+        self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
+                        run.index("for index, seed in enumerate(review['referenceSeeds'])"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

@@ -110,7 +110,8 @@ def reviewed_inputs():
                 'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
                 'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
-                'retired-platform-price.sql', 'retired-worker-capacity.sql')
+                'retired-platform-price.sql', 'retired-worker-capacity.sql',
+                'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -639,6 +640,20 @@ class Runner:
                 and retired_worker_capacity.get('remainingFunctions') == 0,
                 'FRESH_RETIRED_WORKER_CAPACITY_READBACK_FAILED')
         write_json(self.proofs / 'retired-worker-capacity.json', retired_worker_capacity)
+        home_attention = self.json_query('home-attention-retirement',
+            source_text(SOURCE / 'home-attention-retirement.sql'), bootstrap=True)
+        require(home_attention.get('status') == 'HOME_ATTENTION_RETIREMENT_PASS'
+                and home_attention.get('remainingFunctions') == 0,
+                'FRESH_HOME_ATTENTION_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'home-attention-retirement.json', home_attention)
+        agreement_invalidation = self.json_query('agreement-lifecycle-invalidation',
+            source_text(SOURCE / 'agreement-lifecycle-invalidation.sql'), bootstrap=True)
+        require(agreement_invalidation.get('status') == 'UI011_AGREEMENT_INVALIDATION_PASS'
+                and agreement_invalidation.get('visibleMd5') == '04f594a93689f108bb0af49a8ea13d5e'
+                and agreement_invalidation.get('cleanupMd5') == 'f66fbcb9ec59c7dfb9d757055e0f73cc'
+                and agreement_invalidation.get('triggerCount') == 3,
+                'FRESH_AGREEMENT_INVALIDATION_READBACK_FAILED')
+        write_json(self.proofs / 'agreement-lifecycle-invalidation.json', agreement_invalidation)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -684,6 +699,8 @@ class Runner:
                    'postCaptureProfileOneNameOverlaySha256': review['files']['profile-one-name.sql'],
                    'postCaptureRetiredPlatformPriceOverlaySha256': review['files']['retired-platform-price.sql'],
                    'postCaptureRetiredWorkerCapacityOverlaySha256': review['files']['retired-worker-capacity.sql'],
+                   'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
+                   'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

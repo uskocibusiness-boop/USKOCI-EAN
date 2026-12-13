@@ -290,8 +290,6 @@ function decodeFullCatalogSnapshot(snap) {
     const tree = validateBoundCatalogTreeV2(snap);
     const typedEnvelope = Object.freeze({ ...snap, snapshot: Object.freeze({ ...snap.snapshot,
       nodes: Object.freeze([...tree.byId.values()]) }) });
-    // Same isolate cache and existing callers. No V1 alias or leaf identity is
-    // constructed for a typed catalog; categoryId is just the stored ID.
     const categories = Object.freeze([...tree.byId.values()].map(n => Object.freeze({
       categoryId:n.id, parentId:n.parentId, kind:n.kind, label:n.label, modes:n.modes,
     })));
@@ -314,6 +312,8 @@ function decodeFullCatalogSnapshot(snap) {
 
 export function restorePreparedCatalog(catalog) {
   if (!catalog) return null;
+  // R06 may replay an already frozen V1 provider body after the V2 cutover.
+  // This is read-only recovery of the exact admitted input, not a live V1 read.
   return catalog.schema==='CATALOG_TREE_V2' ? decodeFullCatalogSnapshot(catalog)
     : indexFullCatalog(catalog.catalogVersion,catalog.catalogFingerprint,catalog.categories,true);
 }
@@ -349,136 +349,21 @@ async function fetchConditionalCatalogTree(rpc, signal, previous) {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
     if (previous?.catalog?.typedEnvelope) throw new Error('FULL_CATALOG_TYPED_UNAVAILABLE');
     // A mismatched deployment or transient failure may use a freshly verified
-    // legacy snapshot. It may not reuse the previous, unverified cache.
+    // full snapshot. It may not reuse the previous, unverified cache.
     return { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
   }
 }
 
 async function fetchFullCatalogTreeFromDb(rpc, signal) {
-  const assertActive = () => {
-    if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
-  };
-  assertActive();
-  // A snapshot is complete only when its own count matches its actual items;
-  // metadata equality alone cannot certify a complete current tree.
-  try {
-    const snapRes = await rpc('rpc_taxonomy_fetch_snapshot_v1', { p_generation: 1 }, signal, 2500);
-    assertActive();
-    return decodeFullCatalogSnapshot(snapRes?.ok ? snapRes.data : snapRes);
-  } catch {
-    // Caller cancellation is not permission to start another catalog read.
-    assertActive();
-    // Snapshot RPC unavailable, malformed or not yet deployed: use a complete
-    // paged walk. Neither path may return an unverified partial result.
-  }
-
-  // Admission metadata omits display/alias labels. An equal pair cannot certify
-  // unchanged model input or authorize stale fallback after a failed snapshot.
-  // Until the server supplies a complete content stamp, drain the current pages.
-
-  // Fallback: drain EVERY ROOTS and CHILDREN cursor. Limits refuse work instead
-  // of silently cutting off a catalog and declaring an absent service new.
-  const PAGE_LIMIT = 100, MAX_PAGES = 2048, MAX_NODES = 20000, BATCH = 16;
-  let pageReads = 0, catalogVersion = null, catalogFingerprint = null;
-  const allNodes = new Map(), queue = [];
-  const readPages = async (operation, categoryId = null) => {
-    const result = [], cursors = new Set();
-    let cursor = null;
-    do {
-      assertActive();
-      if (++pageReads > MAX_PAGES) throw new Error('FULL_CATALOG_PAGE_LIMIT');
-      const p_query = { operation, scope: 'ALL', limit: PAGE_LIMIT };
-      if (categoryId !== null) {
-        p_query.categoryId = categoryId;
-        p_query.catalogVersion = catalogVersion;
-        p_query.catalogFingerprint = catalogFingerprint;
-      }
-      if (cursor !== null) p_query.cursor = cursor;
-      const response = await rpc('rpc_taxonomy_query_catalog_service', { p_query }, signal, 4000);
-      assertActive();
-      const page = response?.ok ? response.data : response;
-      if (!page || !Array.isArray(page.items)
-          || !Number.isSafeInteger(page.catalogVersion) || page.catalogVersion < 1
-          || typeof page.catalogFingerprint !== 'string' || !page.catalogFingerprint
-          || page.operation !== operation || page.scope !== 'ALL'
-          || !Number.isSafeInteger(page.count) || page.count !== page.items.length
-          || !Object.hasOwn(page, 'nextCursor')
-          || (page.nextCursor !== null
-              && (typeof page.nextCursor !== 'string' || !page.nextCursor))) {
-        throw new Error('FULL_CATALOG_PAGE_INVALID');
-      }
-      if (catalogVersion === null) {
-        catalogVersion = page.catalogVersion;
-        catalogFingerprint = page.catalogFingerprint;
-      } else if (page.catalogVersion !== catalogVersion
-          || page.catalogFingerprint !== catalogFingerprint) {
-        throw new Error('FULL_CATALOG_VERSION_CHANGED');
-      }
-      for (const item of page.items) {
-        if (!item || typeof item.categoryId !== 'string' || !item.categoryId
-            || typeof item.isLeaf !== 'boolean'
-            || (operation === 'ROOTS' && item.parentId !== null)
-            || (operation === 'CHILDREN' && item.parentId !== categoryId)) {
-          throw new Error('FULL_CATALOG_ITEM_INVALID');
-        }
-        result.push(item);
-      }
-      const next = page.nextCursor;
-      if (next !== null) {
-        if (cursors.has(next) || page.items.length === 0) {
-          throw new Error('FULL_CATALOG_CURSOR_STALLED');
-        }
-        cursors.add(next);
-      }
-      cursor = next;
-    } while (cursor !== null);
-    return result;
-  };
-
-  // META and the first ROOTS page have no input dependency. Start both reads
-  // together, then compare their identities before traversing any children.
-  const [metaRes, roots] = await Promise.all([
-    rpc('rpc_taxonomy_query_catalog_service', {
-      p_query: { operation: 'META', scope: 'ALL', limit: 1 },
-    }, signal, 3000),
-    readPages('ROOTS'),
-  ]);
-  assertActive();
-  const meta = metaRes?.ok ? metaRes.data : metaRes;
-  if (meta && Number.isSafeInteger(meta.catalogVersion)
-      && (meta.catalogVersion !== catalogVersion
-          || meta.catalogFingerprint !== catalogFingerprint)) {
-    throw new Error('FULL_CATALOG_META_STALE');
-  }
-  const accept = item => {
-    if (allNodes.has(item.categoryId)) throw new Error('FULL_CATALOG_DUPLICATE_ID');
-    if (allNodes.size >= MAX_NODES) throw new Error('FULL_CATALOG_NODE_LIMIT');
-    allNodes.set(item.categoryId, item);
-    if (!item.isLeaf) queue.push(item.categoryId);
-  };
-  for (const root of roots) accept(root);
-  while (queue.length > 0) {
-    assertActive();
-    const batch = queue.splice(0, BATCH);
-    // Concurrent reads, deterministic insertion in parent/batch order.
-    const childLists = await Promise.all(batch.map(id => readPages('CHILDREN', id)));
-    assertActive();
-    for (let i = 0; i < childLists.length; i++) {
-      if (childLists[i].length === 0) throw new Error('FULL_CATALOG_NONLEAF_EMPTY');
-      for (const child of childLists[i]) accept(child);
-    }
-  }
-
-  // A paged walk also needs coherent ancestry before it can claim completeness.
-  const completeNodes = [...allNodes.values()];
-  assertActive();
-  return verifiedCatalogFromNodes(catalogVersion, catalogFingerprint, completeNodes);
+  if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+  const res = await rpc('rpc_taxonomy_fetch_snapshot_v1', { p_generation: 1 }, signal, 2500);
+  if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+  return decodeFullCatalogSnapshot(res?.ok ? res.data : res);
 }
 
 /**
  * The classifier must see the same parent/child structure regardless of the
- * order in a snapshot or in paged ROOTS/CHILDREN responses. Never infer a
- * hierarchy from indentation on an arbitrary (e.g. alphabetical) list.
+ * order in a snapshot. Never infer a hierarchy from an arbitrary list.
  *
  * This is only model input: it grants NO authority to create/reuse a category,
  * change modes, or skip the signed review/save admission.

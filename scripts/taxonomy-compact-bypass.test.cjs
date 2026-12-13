@@ -165,16 +165,18 @@ test('legacy Need builder retains Gemini identity and path labels despite differ
   assert.deepEqual(create.proposals[0].proposedPath, ['Dekorativno farbanje zidova']);
 });
 
-function fullCatalogFixture(version, label = 'Krečenje', alias = 'Moleraj') {
-  return { ok: true, data: { catalogVersion: version, catalogFingerprint: 'a'.repeat(32), count: 2,
-    categories: [
-      { categoryId: 'root', parentId: null, label: 'Zanat', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
-      { categoryId: 'leaf', parentId: 'root', label, isLeaf: true, modes: ['ON_SITE'], aliases: [alias] },
-    ] } };
+function fullCatalogFixture(version, label = 'Krečenje', stamp = 'a'.repeat(64)) {
+  const rootId = '00000000-0000-4000-8000-000000000001';
+  const serviceId = '00000000-0000-4000-8000-000000000002';
+  return { ok: true, data: { schema: 'CATALOG_TREE_V2', catalogFingerprint: stamp,
+    snapshot: { version, rootId, nodes: [
+      { id: rootId, parentId: null, kind: 'ROOT', label: 'USKOČI', modes: [] },
+      { id: serviceId, parentId: rootId, kind: 'SERVICE', label, modes: ['ON_SITE'] },
+    ] } } };
 }
 
 test('full catalog RAM snapshot is immutable, reused and shares a single cold read', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+  const { loadFullCatalogTree, invalidateCatalogCache, preparedCatalogEnvelope } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   let reads = 0;
@@ -187,48 +189,60 @@ test('full catalog RAM snapshot is immutable, reused and shares a single cold re
     assert.equal(reads, 1);
     assert.ok(Object.isFrozen(a.categories));
     assert.ok(Object.isFrozen(a.categories[1]));
-    assert.ok(Object.isFrozen(a.categories[1].aliases));
-    assert.equal(formatFullCatalogHierarchy(a), formatFullCatalogHierarchy({ verifiedComplete: true, categories: a.categories }));
-    assert.throws(() => a.categories[1].aliases.push('invalid'), TypeError);
+    assert.ok(Object.isFrozen(a.categories[1].modes));
+    assert.equal(preparedCatalogEnvelope(a).schema, 'CATALOG_TREE_V2');
+    assert.throws(() => a.categories[1].modes.push('REMOTE'), TypeError);
   } finally { invalidateCatalogCache(); }
 });
 
-test('paged catalog fallback starts independent META and ROOTS reads together and rejects drift', async () => {
+test('failed full catalog snapshot cannot fall back to retired paged query', async () => {
   const { loadFullCatalogTree, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const run = async metaVersion => {
-    invalidateCatalogCache();
-    const calls = [];
-    let releaseMeta, rejectMeta, releaseRoots;
-    const rpc = (name, args) => {
-      if (name === 'rpc_taxonomy_fetch_snapshot_v1') return Promise.reject(new Error('snapshot unavailable'));
-      assert.equal(name, 'rpc_taxonomy_query_catalog_service');
-      calls.push(args.p_query.operation);
-      if (args.p_query.operation === 'META') return new Promise((resolve, reject) => { releaseMeta = resolve; rejectMeta = reject; });
-      assert.equal(args.p_query.operation, 'ROOTS');
-      return new Promise(resolve => { releaseRoots = resolve; });
-    };
-    const pending = loadFullCatalogTree(rpc);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(calls, ['META', 'ROOTS']);
-    releaseRoots({ catalogVersion: 4, catalogFingerprint: 'a'.repeat(32), operation: 'ROOTS', scope: 'ALL',
-      count: 1, nextCursor: null, items: [{ categoryId: 'leaf', parentId: null, label: 'Krečenje',
-        isLeaf: true, modes: ['ON_SITE'], aliases: [] }] });
-    if (metaVersion instanceof Error) rejectMeta(metaVersion);
-    else releaseMeta({ catalogVersion: metaVersion, catalogFingerprint: 'a'.repeat(32) });
-    return pending;
-  };
   try {
-    const catalog = await run(4);
-    assert.equal(catalog.catalogVersion, 4);
-    assert.equal(catalog.categories[0].label, 'Krečenje');
-    await assert.rejects(run(5), /FULL_CATALOG_META_STALE/);
-    await assert.rejects(run(new Error('metadata unavailable')), /metadata unavailable/);
+    for (const reply of [new Error('snapshot unavailable'), { catalogVersion: 4, catalogFingerprint: 'a'.repeat(32),
+      count: 2, categories: [] }]) {
+      invalidateCatalogCache();
+      const calls = [];
+      await assert.rejects(loadFullCatalogTree(async name => {
+        calls.push(name);
+        if (reply instanceof Error) throw reply;
+        return reply;
+      }), reply instanceof Error ? /snapshot unavailable/ : /FULL_CATALOG_SNAPSHOT_INVALID/);
+      assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_v1']);
+    }
   } finally { invalidateCatalogCache(); }
+});
+
+test('verified V1 full snapshot remains available without paged query for older deployments', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  const calls = [];
+  try {
+    const catalog = await loadFullCatalogTree(async name => {
+      calls.push(name);
+      return { catalogVersion: 4, catalogFingerprint: 'a'.repeat(32), count: 1,
+        categories: [{ categoryId: 'legacy', parentId: null, label: 'Krečenje', isLeaf: true,
+          modes: ['ON_SITE'], aliases: [] }] };
+    });
+    assert.equal(catalog.categories[0].label, 'Krečenje');
+    assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_v1']);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('R06 frozen V1 catalog remains recoverable without a live legacy query', async () => {
+  const { restorePreparedCatalog, preparedCatalogEnvelope } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const frozen = { catalogVersion: 1, catalogFingerprint: 'a'.repeat(32),
+    categories: [{ categoryId: 'old-service', label: 'Lektura tekstova', parentId: null,
+      isLeaf: true, aliases: [], modes: ['REMOTE'] }] };
+  const restored = restorePreparedCatalog(frozen);
+  assert.equal(restored.verifiedComplete, true);
+  assert.deepEqual(preparedCatalogEnvelope(restored), frozen);
 });
 
 test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear its pending load', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+  const { loadFullCatalogTree, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   let releaseOld, releaseNew, newReads = 0;
@@ -242,11 +256,11 @@ test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear
     await new Promise(resolve => setImmediate(resolve));
     const third = loadFullCatalogTree(newRpc);
     assert.equal(newReads, 1);
-    releaseNew(fullCatalogFixture(2, 'Krečenje zidova', 'Molerisanje'));
+    releaseNew(fullCatalogFixture(2, 'Krečenje zidova'));
     const [a, b, c] = await Promise.all([old, newer, third]);
     assert.equal(a, b); assert.equal(b, c);
     assert.equal(c.catalogVersion, 2);
-    assert.match(formatFullCatalogHierarchy(c), /Molerisanje/);
+    assert.equal(c.categories[1].label, 'Krečenje zidova');
     assert.equal(await loadFullCatalogTree(newRpc), c);
     assert.equal(newReads, 1);
   } finally { invalidateCatalogCache(); }
@@ -277,11 +291,11 @@ function conditionalCatalogFixture(contentStamp, snapshot = null) {
 }
 
 test('conditional catalog fetch sends full tree only when content changes, including label-only edits', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+  const { loadFullCatalogTree, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   const requests = [];
-  let fullTransfers = 0, stamp = 'a'.repeat(64), snapshot = fullCatalogFixture(1).data;
+  let fullTransfers = 0, stamp = 'a'.repeat(64), snapshot = fullCatalogFixture(1, 'Krečenje', stamp).data;
   const rpc = async (name, args) => {
     assert.equal(name, 'rpc_taxonomy_fetch_snapshot_if_changed_v1');
     requests.push(args.p_known_content_stamp);
@@ -297,17 +311,17 @@ test('conditional catalog fetch sends full tree only when content changes, inclu
     assert.equal(await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions), a);
     assert.equal(fullTransfers, 1); assert.deepEqual(requests, [null, stamp]);
     stamp = 'b'.repeat(64);
-    snapshot = fullCatalogFixture(1, 'Krečenje zidova', 'Molerisanje').data;
+    snapshot = fullCatalogFixture(1, 'Krečenje zidova', stamp).data;
     const changed = await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions);
     assert.notEqual(changed, a);
     assert.equal(changed.catalogVersion, a.catalogVersion);
-    assert.equal(changed.catalogFingerprint, a.catalogFingerprint);
+    assert.notEqual(changed.catalogFingerprint, a.catalogFingerprint);
     assert.equal(fullTransfers, 2);
-    assert.match(formatFullCatalogHierarchy(changed), /Molerisanje/);
+    assert.equal(changed.categories[1].label, 'Krečenje zidova');
   } finally { invalidateCatalogCache(); }
 });
 
-test('invalid conditional reply never authorizes old RAM contents; uses fresh verified fallback', async () => {
+test('invalid conditional reply cannot reuse a typed V2 cache or start legacy paging', async () => {
   const { loadFullCatalogTree, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
@@ -320,13 +334,16 @@ test('invalid conditional reply never authorizes old RAM contents; uses fresh ve
       return name === 'rpc_taxonomy_fetch_snapshot_if_changed_v1'
         ? conditionalCatalogFixture('b'.repeat(64)) : fullCatalogFixture(2);
     };
-    const fresh = await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions);
-    assert.notEqual(fresh, old); assert.equal(fresh.catalogVersion, 2);
-    assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_if_changed_v1', 'rpc_taxonomy_fetch_snapshot_v1']);
+    await assert.rejects(loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions), /FULL_CATALOG_TYPED_UNAVAILABLE/);
+    assert.equal(old.catalogVersion, 1);
+    assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_if_changed_v1']);
+    await assert.rejects(loadFullCatalogTree(async name => name === 'rpc_taxonomy_fetch_snapshot_if_changed_v1'
+      ? conditionalCatalogFixture('c'.repeat(64)) : { catalogVersion: 3, categories: [] },
+      undefined, conditionalCatalogOptions), /FULL_CATALOG_TYPED_UNAVAILABLE/);
   } finally { invalidateCatalogCache(); }
 });
 
-test('conditional refresh is opt-in in both handlers; legacy requests retain existing warm-cache path', () => {
+test('conditional refresh is opt-in in both handlers; full V2 snapshot remains the default path', () => {
   const fs = require('node:fs'), path = require('node:path');
   for (const handler of ['uskoci-ai-interview','uskoci-worker-interview']) {
     const source = fs.readFileSync(path.join(__dirname,'../supabase/functions',handler,'index.ts'),'utf8');

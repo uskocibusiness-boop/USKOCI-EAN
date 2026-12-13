@@ -1,5 +1,15 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: posle postojećih izvršnih overlay-a runner sada redom povlači
+`home-attention-retirement-20261213/forward.sql` i
+`agreement-lifecycle-invalidation-20261213/forward.sql`. Prvi zahteva tačno
+uhvaćeno telo stare Home rutine i odsustvo izvršnih zavisnosti; drugi zahteva
+postojeću Realtime projekciju i prazno R10 izvršno/binding stanje. Kopije imaju
+samo završni readback, a runner proverava SHA256, dva nova tela funkcija i sva
+tri lifecycle trigger-a pre referentnog seeda i HTTP proba. Ovo je source-only
+proširenje redosleda; novi native fresh replay i LAB paritet nisu potvrđeni.
+M02/Worker/R10/SQL-004 i njihovi kasniji zavisni paketi ostaju van izvršnog niza.
+
 13.12.2026: ovaj installer i dalje izvršava snimak pre M02. Pregledani
 `source/reviewed-source.json` sada proverava SHA256 poznatog M02, Worker/R10 i
 SQL-004 izvornog lanca, uključujući naknadni jedan-fit/no-ranking, GC tick i
