@@ -285,3 +285,33 @@ test('a terminal readback releases the old key before retrying an unknown upload
     assert.deepEqual([...saved.keys()], [seen[1]],'only the READY upload remains for attachment readback');
   }finally{await composer.dispose();}
 });
+
+test('private voice clears recorded bytes after confirmed and rejected uploads',async()=>{
+  for(const accepted of [true,false]){
+    const bytes=new Uint8Array(64).fill(37);
+    const lease=()=>{};lease.isCurrent=()=>true;
+    let entries=[];
+    const composer=mod.exports.createVoiceMessageComposer({
+      accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+      agreement:()=>({version:1,writable:true}),
+      recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+        cancel:async()=>{},onInterrupted:()=>()=>{}},
+      player:{stop:async()=>{},release:async()=>{}},
+      files:{read:async()=>bytes.buffer,remove:async()=>{}},arbiter:{claim:async()=>lease},
+      journal:{load:async()=>[],save:async()=>{},clear:async()=>{}},
+      uploads:{upload:async(_ref,payload)=>{
+        assert.equal(payload,bytes.buffer);
+        assert.equal(bytes.every(value=>value===37),true,'network receives the original recording');
+        return accepted?{ok:true,podatak:{state:'READY',assetId,attachedMessageId:null}}
+          :{ok:false,kod:'MEDIA_FORMAT_UNSUPPORTED',poruka:'Snimite ponovo.'};
+      },read:async()=>{throw Error('unexpected read')},list:async()=>[],cancel:async()=>{throw Error('unexpected cancel')}},
+      outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async()=>{entries=[{command:{voice:{assetId}},state:'confirmed',persisted:true}];}},
+      newRequestId:()=>uuid(70),timers:{setInterval:()=>1,clearInterval:()=>{}}
+    });
+    try{
+      await composer.start();await composer.stop();await composer.send();
+      assert.equal(composer.getSnapshot().phase,accepted?'idle':'failed');
+      assert.equal(bytes.every(value=>value===0),true,'recording is erased after the upload settles');
+    }finally{await composer.dispose();}
+  }
+});

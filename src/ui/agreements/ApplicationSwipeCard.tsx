@@ -33,26 +33,30 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
   const swipeable = useRef<SwipeableMethods>(null);
   const reduced = useReducedMotion();
   const [confirming, setConfirming] = useState(false);
+  const selectable = candidate.stanje === 'SELECTABLE' && candidate.mozeIzabrati;
   // The row moved right (accept panel on the left is open) or left (decline panel on the right is open).
   const opened = useCallback((direction: SwipeDirection) => {
     swipeable.current?.close();
     if (busy) return;
-    if (direction === SwipeDirection.RIGHT) onAccept(); else setConfirming(true);
-  }, [busy, onAccept]);
+    if (direction === SwipeDirection.RIGHT) { if (selectable) onAccept(); }
+    else setConfirming(true);
+  }, [busy, onAccept, selectable]);
   const price = candidate.cena.prikaz ? cenaSaOsnovom(candidate.cena.prikaz, candidate.osnovaCene) : 'Cena nije navedena';
   const letters = <Avatar initials={candidate.inicijali} size={48} edge />;
   const people = candidate.pokrivaMesta > 1 ? `${candidate.pokrivaMesta} osobe` : '1 osoba';
   return <Swipeable ref={swipeable} dragOffsetFromLeft={SCROLL_FIRST} dragOffsetFromRight={-SCROLL_FIRST} overshootLeft={false} overshootRight={false}
     childrenContainerStyle={s.surface} animationOptions={reduced ? INSTANT : SETTLE} onSwipeableOpen={opened}
-    renderLeftActions={() => <View style={[s.panel, s.accept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Glyph name="check" size={24} tone="onGreen" /><T variant="action" style={s.onDark}>Prihvatite</T></View>}
+    renderLeftActions={selectable ? () => <View style={[s.panel, s.accept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Glyph name="check" size={24} tone="onGreen" /><T variant="action" style={s.onDark}>Prihvatite</T></View> : undefined}
     renderRightActions={() => <View style={[s.panel, s.decline]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Glyph name="close" size={24} tone="onGreen" /><T variant="action" style={s.onDark}>Odbijte</T></View>}>
     <Surface kind="record">
       <View accessible accessibilityLabel={`Prijava: ${candidate.ime}, ${price}, ${people}`}
-        accessibilityHint="Prevucite udesno da prihvatite ili ulevo da odbijete prijavu."
-        accessibilityActions={[{ name: 'accept', label: 'Prihvatite prijavu' }, { name: 'decline', label: 'Odbijte prijavu' }]}
-        onAccessibilityAction={event => { if (busy) return; if (event.nativeEvent.actionName === 'accept') onAccept(); else if (event.nativeEvent.actionName === 'decline') setConfirming(true); }}
+        accessibilityHint={selectable ? 'Prevucite udesno da prihvatite ili ulevo da odbijete prijavu.' : 'Prevucite ulevo da odbijete prijavu. Ponudu možete pogledati.'}
+        accessibilityActions={selectable ? [{ name: 'accept', label: 'Prihvatite prijavu' }, { name: 'decline', label: 'Odbijte prijavu' }]
+          : [{ name: 'decline', label: 'Odbijte prijavu' }]}
+        onAccessibilityAction={event => { if (busy) return; if (event.nativeEvent.actionName === 'accept' && selectable) onAccept();
+          else if (event.nativeEvent.actionName === 'decline') setConfirming(true); }}
         style={s.row}>
         <Press accessibilityRole="button" accessibilityLabel={`Profil: ${candidate.ime}`} accessibilityHint="Otvara profil, ocene i recenzije."
           onPress={onAvatar} disabled={!onAvatar}>
@@ -76,8 +80,8 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
       </View> : <View style={s.hintRow}>
         <Press accessibilityRole="button" accessibilityLabel={`Odbijte prijavu: ${candidate.ime}`} onPress={() => setConfirming(true)}
           disabled={busy} style={s.hint}><Glyph name="caret-left" size={20} tone="danger" /><T variant="meta" tone="danger">Odbijte</T></Press>
-        <Press accessibilityRole="button" accessibilityLabel={`Prihvatite prijavu: ${candidate.ime}`} onPress={onAccept}
-          disabled={busy} style={s.hint}><T variant="meta" tone="green">Prihvatite</T><Glyph name="caret-right" size={20} tone="green" /></Press>
+        <Press accessibilityRole="button" accessibilityLabel={`${selectable ? 'Prihvatite' : 'Pogledajte'} prijavu: ${candidate.ime}`} onPress={onAccept}
+          disabled={busy} style={s.hint}><T variant="meta" tone="green">{selectable ? 'Prihvatite' : 'Pogledajte'}</T><Glyph name="caret-right" size={20} tone="green" /></Press>
       </View>}
       {error ? <T variant="note" tone="danger">{error}</T> : null}
     </Surface>

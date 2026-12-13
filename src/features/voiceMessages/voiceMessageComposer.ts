@@ -343,25 +343,27 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
         if (!recorded) { phase = 'failed'; fail(error('RECORDING_INVALID')); publish(); return; }
         await options.journal.save(options.accountId, ref, () => alive(g));
         if (!alive(g)) return;
-        let bytes: ArrayBuffer;
-        try { bytes = await options.files.read(recorded.uri); } catch { if (alive(g)) { phase = 'failed'; fail(error('RECORDING_INVALID')); publish(); } return; }
-        if (!alive(g)) return;
-        if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < VOICE_MIN_BYTES || bytes.byteLength > VOICE_MAX_BYTES) {
-          phase = 'failed'; fail(error('RECORDING_INVALID')); publish(); return;
-        }
-        item.attempted = true;
-        const result = await options.uploads.upload(ref, bytes, scope, requestAbort.signal);
-        if (!alive(g)) return;
-        if (!result.ok) { phase = 'failed'; fail(error(result.kod === 'AUTH_ACCOUNT_CHANGED' ? result.kod : result.kod.startsWith('MEDIA_') || result.kod === 'INTERACTION_BLOCKED' || result.kod === 'ACCOUNT_CLOSING' ? result.kod : 'UPLOAD_UNCONFIRMED', result.poruka)); publish(); return; }
-        const up = result.podatak;
-        if (up.state === 'READY' && up.assetId) { if (up.attachedMessageId) { await finishDelivered(g, ref); return; } item.assetId = up.assetId; }
-        else if (up.state === 'FAILED' || up.state === 'CANCELLED') {
-          await options.journal.clear(options.accountId, ref, () => alive(g));
+        let bytes: ArrayBuffer | null = null;
+        try {
+          try { bytes = await options.files.read(recorded.uri); } catch { if (alive(g)) { phase = 'failed'; fail(error('RECORDING_INVALID')); publish(); } return; }
           if (!alive(g)) return;
-          item.attempted = false; item.ref = { ...ref, clientRequestId: options.newRequestId() };
-          phase = 'failed'; fail(error('RECORDING_FAILED')); publish(); return;
-        }
-        else { phase = 'failed'; fail(error('OUTCOME_UNKNOWN')); publish(); return; }
+          if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < VOICE_MIN_BYTES || bytes.byteLength > VOICE_MAX_BYTES) {
+            phase = 'failed'; fail(error('RECORDING_INVALID')); publish(); return;
+          }
+          item.attempted = true;
+          const result = await options.uploads.upload(ref, bytes, scope, requestAbort.signal);
+          if (!alive(g)) return;
+          if (!result.ok) { phase = 'failed'; fail(error(result.kod === 'AUTH_ACCOUNT_CHANGED' ? result.kod : result.kod.startsWith('MEDIA_') || result.kod === 'INTERACTION_BLOCKED' || result.kod === 'ACCOUNT_CLOSING' ? result.kod : 'UPLOAD_UNCONFIRMED', result.poruka)); publish(); return; }
+          const up = result.podatak;
+          if (up.state === 'READY' && up.assetId) { if (up.attachedMessageId) { await finishDelivered(g, ref); return; } item.assetId = up.assetId; }
+          else if (up.state === 'FAILED' || up.state === 'CANCELLED') {
+            await options.journal.clear(options.accountId, ref, () => alive(g));
+            if (!alive(g)) return;
+            item.attempted = false; item.ref = { ...ref, clientRequestId: options.newRequestId() };
+            phase = 'failed'; fail(error('RECORDING_FAILED')); publish(); return;
+          }
+          else { phase = 'failed'; fail(error('OUTCOME_UNKNOWN')); publish(); return; }
+        } finally { if (bytes instanceof ArrayBuffer) new Uint8Array(bytes).fill(0); }
       }
     }
     const assetId = item.assetId!;
