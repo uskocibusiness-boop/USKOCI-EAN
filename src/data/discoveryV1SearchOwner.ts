@@ -4,12 +4,7 @@ import { discoveryV1ViewPlan } from './discoveryV1MarketplaceAdapter';
 import { placeKey, publicBounds, type MarketplaceView, type PublicBounds } from './marketplaceView';
 import type { DiscoveryV1OwnerTransport, DiscoveryV1PageRequest, DiscoveryV1PlacesRequest } from './discoveryV1Owner';
 
-/**
- * DISCOVERY-GRAD (owner decision d14, applied to DEV 2026-10-08): the rows of "Gde" are CITIES ("Novi Sad", 23), because choosing a city now lists every task of the city and the
- * count of the row is exactly that list. The parts of a city ("Liman, Novi Sad") are the AREA rows, asked for apart when letters are typed. A server without the package refuses the key
- * (P6_INVALID_REQUEST), which reads here as "the places could not be read" and leaves the count working, so a build for such a server (a future production project) sets this to false.
- */
-export const DISCOVERY_V1_PLACES_BY_CITY = true;
+/** City rows carry the task count; matching area rows appear beneath them when a place name is typed. */
 /** How many parts of a city (AREA rows) are offered under the cities when letters are typed: the first page only, never paged. */
 export const DISCOVERY_V1_PARTS_LIMIT = 10;
 export const DISCOVERY_SEARCH_TASK_LIMIT = 5;
@@ -103,11 +98,11 @@ export function createDiscoveryV1SearchOwner(transport:DiscoveryV1OwnerTransport
     const facetPlan=discoveryV1ViewPlan(facetView);
     const base:PlacesBase={filter:facetPlan.filter,prefix:placePrefix(view),facetArea:area,limit};
     const placeRequest:DiscoveryV1PlacesRequest={mode:'PLACES',filter:base.filter,anchor:null,prefix:base.prefix,
-      facetArea:base.facetArea?cloneBounds(base.facetArea):null,limit,after:null,...(DISCOVERY_V1_PLACES_BY_CITY?{groupBy:'CITY' as const}:{})};
+      facetArea:base.facetArea?cloneBounds(base.facetArea):null,limit,after:null,groupBy:'CITY'};
     const placeTask=remote ? Promise.resolve<unknown>(null) : transport(placeRequest,own.signal).catch(()=>null);
     // The parts of a city are the AREA rows (the request without the key), asked for only when letters are typed in "Gde" (a caller that says no letters, whose prefix is the words
     // searched, wants the places of before): "lim" finds "Liman, Novi Sad", which no city row contains. A failed read of them is no failure of the places: the cities stand without them.
-    const partsTask=remote||!DISCOVERY_V1_PLACES_BY_CITY||typeof view.placeSearch!=='string'||base.prefix==='' ? Promise.resolve<unknown>(null)
+    const partsTask=remote||typeof view.placeSearch!=='string'||base.prefix==='' ? Promise.resolve<unknown>(null)
       : transport({mode:'PLACES',filter:base.filter,anchor:null,prefix:base.prefix,facetArea:base.facetArea?cloneBounds(base.facetArea):null,
         limit:Math.min(limit,DISCOVERY_V1_PARTS_LIMIT),after:null},own.signal).catch(()=>null);
 
@@ -150,7 +145,7 @@ export function createDiscoveryV1SearchOwner(transport:DiscoveryV1OwnerTransport
     placesController?.abort();const own=new AbortController();placesController=own;
     state={...state,placePaging:true};
     const request:DiscoveryV1PlacesRequest={mode:'PLACES',filter:base.filter,anchor:{...anchor},prefix:base.prefix,
-      facetArea:base.facetArea?cloneBounds(base.facetArea):null,limit:base.limit,after:{...cursor},...(DISCOVERY_V1_PLACES_BY_CITY?{groupBy:'CITY' as const}:{})};
+      facetArea:base.facetArea?cloneBounds(base.facetArea):null,limit:base.limit,after:{...cursor},groupBy:'CITY'};
     // Continuations share a preview generation; only the latest attempt may publish.
     const ownsRead=()=>current(g)&&placesController===own;
     try{

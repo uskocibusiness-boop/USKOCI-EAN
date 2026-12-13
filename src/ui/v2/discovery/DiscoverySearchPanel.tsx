@@ -8,7 +8,7 @@ import { discoveryV1Opportunity } from '../../../data/discoveryV1MarketplaceAdap
 import { Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from 'react-native';
 import { atLeast, dateRange, discoveryItems, placeKey, placeSuggestions, remoteDiscoveryScope, saysWorkMode, serbianToday, undatedCount, workMode,
   type DateRange, type MarketplaceItem, type MarketplaceView, type PublicBounds, type WhenFilter, type WhereFilter } from '../../../data/marketplaceView';
-import { DISCOVERY_V1_PLACES_BY_CITY, discoveryV1SearchPreviewKey, type DiscoveryV1SearchSnapshot, type SearchPreviewView } from '../../../data/discoveryV1SearchOwner';
+import { discoveryV1SearchPreviewKey, type DiscoveryV1SearchSnapshot, type SearchPreviewView } from '../../../data/discoveryV1SearchOwner';
 import { Press } from '../../Press';
 import { T } from '../../Text';
 import { TurningCaret } from '../../system/Disclosure';
@@ -137,9 +137,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const backdrop = searchBackdropKind({ os: Platform.OS, version: Platform.Version, hasTarget: !!blurTarget, reducedTransparency });
   const viewOf = (value: SearchDraft): MarketplaceView => ({ ...view, ...value });
   const serverOwned = !!p6Search;
-  // The deployed RPC must advertise this through the matching build profile; the old server rejects the new key.
-  const minPriceAvailable = serverOwned && process.env.EXPO_PUBLIC_P6_MIN_BUDGET_FILTER === '1';
-  const minPriceVisible = minPriceAvailable && draft.price !== 'OFFERS';
+  const minPriceVisible = serverOwned && draft.price !== 'OFFERS';
   const minPriceInvalid = minPriceVisible && minText.trim() !== ''
     && (!/^[0-9]+$/.test(minText.trim()) || Number(minText.trim()) < 1 || Number(minText.trim()) > 2_147_483_647);
   const clearingMapPlace = mode === 'filters' && !!appliedMapPlace && !locationQuery.trim() && draft.where !== 'remote';
@@ -360,7 +358,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
             count: everywhere, onPress: () => choose({ ...ANYWHERE, where: p6Search ? 'onsite' : draft.where === 'remote' ? 'any' : draft.where }) }}
           remote={{ available: workModes, checked: draft.where === 'remote', count: remoteCount, onPress: () => choose({ where: 'remote' }) }}
           remoteNote={draft.where === 'remote' ? SEARCH_WORDS.remoteNote : null}
-          places={rows} parts={partRows} cities={!!p6Search && DISCOVERY_V1_PLACES_BY_CITY} serverFiltered={!!p6Search} chosenPlace={draft.place} ready={counted && placesRead}
+          places={rows} parts={partRows} cities={!!p6Search} serverFiltered={!!p6Search} chosenPlace={draft.place} ready={counted && placesRead}
           complete={placesComplete}
           more={p6Search && serverCurrent && p6Search.snapshot.placeHasMore
             ? { label: p6Search.snapshot.placePaging ? 'Učitavamo još mesta…' : 'Prikažite još mesta', busy: p6Search.snapshot.placePaging, onPress: p6Search.onNextPlaces } : null}
