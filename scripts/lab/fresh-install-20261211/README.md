@@ -8,7 +8,13 @@ postojeću Realtime projekciju i prazno R10 izvršno/binding stanje. Kopije imaj
 samo završni readback, a runner proverava SHA256, dva nova tela funkcija i sva
 tri lifecycle trigger-a pre referentnog seeda i HTTP proba. Ovo je source-only
 proširenje redosleda; novi native fresh replay i LAB paritet nisu potvrđeni.
-M02/Worker/R10/SQL-004 i njihovi kasniji zavisni paketi ostaju van izvršnog niza.
+ M02/Worker/R10/SQL-004 i njihovi kasniji zavisni paketi ostaju van izvršnog niza.
+
+13.12.2026: posle LAB Edge v27 uklonjen je i veliki odbijajući V1 paged SQL
+RPC kroz `retired-catalog-query-20261213/forward.sql`. Installer sada istu
+promenu izvodi posle UI-011 i proverava odsustvo funkcije. Tačan preimage i
+rollback su u paketu; stvarno LAB izvršenje je zabeleženo u centralnom planu.
+Ni ovaj dodatak ne predstavlja native fresh replay celog najnovijeg LAB-a.
 
 13.12.2026: ovaj installer i dalje izvršava snimak pre M02. Pregledani
 `source/reviewed-source.json` sada proverava SHA256 poznatog M02, Worker/R10 i

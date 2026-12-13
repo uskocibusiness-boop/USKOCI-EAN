@@ -216,6 +216,18 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
                         run.index("for index, seed in enumerate(review['referenceSeeds'])"))
 
+    def test_retired_catalog_query_overlay_follows_active_edge_cutover(self):
+        review, _ = runner.reviewed_inputs()
+        overlay = (HERE / 'source' / 'retired-catalog-query.sql').read_bytes()
+        forward = (HERE.parent / 'retired-catalog-query-20261213' / 'forward.sql').read_bytes()
+        self.assertTrue(overlay.startswith(forward.rstrip(b'\r\n') + b'\n\nSELECT jsonb_build_object('))
+        self.assertEqual(runner.sha(overlay), review['files']['retired-catalog-query.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
+                        run.index("self.json_query('retired-catalog-query'"))
+        self.assertLess(run.index("self.json_query('retired-catalog-query'"),
+                        run.index("for index, seed in enumerate(review['referenceSeeds'])"))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')

@@ -111,7 +111,8 @@ def reviewed_inputs():
                 'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
                 'retired-platform-price.sql', 'retired-worker-capacity.sql',
-                'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql')
+                'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql',
+                'retired-catalog-query.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -654,6 +655,12 @@ class Runner:
                 and agreement_invalidation.get('triggerCount') == 3,
                 'FRESH_AGREEMENT_INVALIDATION_READBACK_FAILED')
         write_json(self.proofs / 'agreement-lifecycle-invalidation.json', agreement_invalidation)
+        retired_catalog_query = self.json_query('retired-catalog-query',
+            source_text(SOURCE / 'retired-catalog-query.sql'), bootstrap=True)
+        require(retired_catalog_query.get('status') == 'RETIRED_CATALOG_QUERY_PASS'
+                and retired_catalog_query.get('remainingFunctions') == 0,
+                'FRESH_RETIRED_CATALOG_QUERY_READBACK_FAILED')
+        write_json(self.proofs / 'retired-catalog-query.json', retired_catalog_query)
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
@@ -701,6 +708,7 @@ class Runner:
                    'postCaptureRetiredWorkerCapacityOverlaySha256': review['files']['retired-worker-capacity.sql'],
                    'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
                    'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
+                   'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})
