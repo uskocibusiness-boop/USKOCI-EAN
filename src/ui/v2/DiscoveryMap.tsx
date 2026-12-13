@@ -232,6 +232,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const clusterRead = useRef(0);
   const manualMapIntent = () => {
     if (!owns()) return;
+    // A new touch supersedes a pan's pending area read even when the same pin is
+    // already selected and the screen therefore does not render a new choice.
+    cancelArea();
     clusterRead.current++;
     skipSettledRefresh.current = false;
     workAreaMayApply.current = false;
@@ -475,12 +478,23 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     // Its selection clears in the next render; that must not launch the old return flight.
     retirePreviewReturn(memberBounds);
     browseBounds.current = memberBounds;
-    initialFitPending.current = false; cancelArea();
+    initialFitPending.current = false;
     intent.current = Date.now();
     openedCluster.current = { bounds: memberBounds, at: Date.now() };
     camera.current.fitBounds(memberBounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56),
       duration: reduced ? 0 : sys.motion.camera });
   };
+  // The list sheet and map furniture redraw often; unchanged native buckets must not redraw with them.
+  // Keep the layer's callback stable, while its action always uses the latest committed map owner and screen handler.
+  const serverMarkerPress = useRef<NonNullable<DiscoveryMapProps['p6Server']>['onSelect']>(() => {});
+  useSyncRef(serverMarkerPress, marker => {
+    if (!owns() || load.current !== 'ready') return;
+    pillTap.current = Date.now(); manualMapIntent();
+    if (marker.kind === 'CLUSTER') openServerCluster(marker.memberBounds);
+    latest.current.props.p6Server?.onSelect(marker);
+  });
+  const pressServerMarker = useCallback<NonNullable<DiscoveryMapProps['p6Server']>['onSelect']>(
+    marker => serverMarkerPress.current(marker), []);
   // A new TASK or PLACE choice centers its public point once, at neighbourhood scale or the person's closer zoom.
   // A saved choice on return stays put; later card measurements or bucket reads cannot replay the flight.
   const serverKey = serverMap?.selectedKey ?? null;
@@ -664,7 +678,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
         manualMapIntent(); if (serverMap) latest.current.props.p6Server?.onClear?.(); else latest.current.props.onClear?.();
       } }}
       // The person takes hold of the map again before the last move's wait is over: that move was not where they stopped.
-      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; previewRestore.current = null; previewRestoreBounds.current = null; openedCluster.current = null; manualMapIntent(); cancelArea(); } }}
+      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; previewRestore.current = null; previewRestoreBounds.current = null; openedCluster.current = null; manualMapIntent(); } }}
       // The region the camera settles into on first load arrives BEFORE the map reports itself
       // ready, so this guard used to throw it away — and nothing else produces a viewport. The viewport
       // is known as soon as the map says where it is; persisting that position upward still waits for ready,
@@ -751,12 +765,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       {serverMap ? <DiscoveryV1ServerMarkerLayer markers={serverMap.markers} selectedKey={serverMap.selectedKey}
         selectedMarker={serverMap.selectedMarker} selectedTask={serverMap.selectedTask}
         items={props.items}
-        onSelect={marker => {
-          if (!owns() || load.current !== 'ready') return;
-          pillTap.current = Date.now(); manualMapIntent();
-          if (marker.kind === 'CLUSTER') openServerCluster(marker.memberBounds);
-          latest.current.props.p6Server?.onSelect(marker);
-        }} /> : null}
+        onSelect={pressServerMarker} /> : null}
       {!serverMap ? <LegacyPills pills={pills} chosenKey={chosenKey} byId={byId} contentOf={contentOf} relationFor={relationFor}
         nativeReady={status === 'ready' && nativeFrameReady} owns={owns} onPress={pressLegacyPill} /> : null}
       {!serverMap && selectedPlace ? <PillAnnotation key={`selected-place:${selectedPlace.key}`} id="selected-place" point={selectedPlace.point}
