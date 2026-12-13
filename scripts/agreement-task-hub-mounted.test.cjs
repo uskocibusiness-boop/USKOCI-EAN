@@ -138,6 +138,9 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   await RTR.act(async () => finishProfileRead({ profilId: id(99) }));
   assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.data.profilId, id(99));
   await RTR.act(async () => find(tree, 'PublicProfileSheet')[0].props.onClose());
+  await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onSelect('messages'));
+  const oldPrivateMessage = tree.root.findAll(n => n.props.accessibilityLabel === 'Privatna poruka: Radnik B')[0].props.onPress;
+  await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onSelect('agreed'));
   const oldComplete = tree.root.findAll(n => n.props.label === 'Potvrdite završetak')[0].props.onPress;
   const oldMenuPress = tree.root.findAll(n => n.props.accessibilityLabel === 'Više radnji: Radnik B')[0].props.onPress;
   await RTR.act(async () => oldMenuPress());
@@ -154,6 +157,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.deepEqual(navigation, [], 'a retained menu action cannot open the previous agreement during the new read');
   await RTR.act(async () => oldComplete());
   assert.deepEqual(navigation, [], 'a retained completion action cannot open the previous agreement during the new read');
+  await RTR.act(async () => oldPrivateMessage());
+  assert.deepEqual(navigation, [], 'a retained private-message row cannot open the previous agreement during the new read');
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Učitavamo Dogovor…'),
     'a new read hides the former authoritative status until the new answer arrives');
   assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,

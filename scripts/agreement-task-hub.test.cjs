@@ -69,7 +69,7 @@ test('the task screen: back and four premium 3D icons on top (handshake, blue pa
   has(route,"params: { needId: id, role: 'narucilac', title: potreba.naslov, pane: tab }",'its parts open the task screen of the Dogovor');
   has(hub,"router.replace({ pathname: '/potrebe/[id]/pregled', params: { id: needId } })",'Pregled of the owner is the task page');
   has(page,"{overview?.chip && !tabs ? <View style={s.badgeRow}>\n              <StatusChip",'no "Objavljen" chip on the owner page (owner, 25.11.2026)');
-  has(hub,"if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, 'poruke');",'one person: that conversation opens at once');
+  has(hub,"if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, loadedRun);",'one person: that conversation opens from the current read');
   has(hub,"Grupni razgovor</T>",'several people: the group on top of the list');
   has(hub,"<GroupConversationScreen agreementId={anchor.id} embedded />",'the group conversation is on the same screen');
   has(hub,"<T variant=\"label\" tone=\"muted\">Opis</T>"); has(hub,"Približno mesto, oko 200 m.");

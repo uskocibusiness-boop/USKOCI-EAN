@@ -264,10 +264,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const now = new Date();
   const anchor = items?.find(isOpenAgreement) ?? items?.find(isLiveAgreement) ?? items?.[0] ?? null;
   const oneShownAgreement = (items?.filter(isLiveAgreement).length || items?.length) === 1;
-  const openAgreement = (id: string, tab?: 'poruke') => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: tab ?? 'poruke' } }));
   const goLoadedAgreement = (run: number | null, action: () => void) => {
     if (run !== null && owns(run, user?.id)) go(action);
   };
+  const openAgreement = (id: string, run: number | null) => goLoadedAgreement(run, () => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: 'poruke' } }));
   const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
   const people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : []) : [];
   const live = people.filter(p => isLiveAgreement(p.agreement)), earlier = people.filter(p => !isLiveAgreement(p.agreement));
@@ -357,7 +357,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     else setPane('overview');
   };
   const openMessages = () => {
-    if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, 'poruke');
+    if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, loadedRun);
     else setPane('messages');
   };
 
@@ -376,7 +376,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   else if ('error' in loaded) body = <StateView kind="error" art="agreements" title="Dogovor nije učitan" body="Proverite vezu i pokušajte ponovo."
     primary={{ label: 'Pokušajte ponovo', onPress: () => { setLoaded(null); void load(); } }} />;
   else if (!summary && !owner) body = <StateView art="agreements" title="Dogovor nije pronađen" body="Možda je zadatak promenjen ili je Dogovor otkazan."
-    primary={fallbackAgreementId ? { label: 'Otvorite Dogovor', onPress: () => openAgreement(fallbackAgreementId) } : { label: 'Nazad na Dogovore', onPress: back }} />;
+    primary={fallbackAgreementId ? { label: 'Otvorite Dogovor', onPress: () => openAgreement(fallbackAgreementId, loadedRun) } : { label: 'Nazad na Dogovore', onPress: back }} />;
   else if (visiblePane === 'group' && anchor) body = <View style={s.flex}><GroupConversationScreen agreementId={anchor.id} embedded /></View>;
   else {
     const first = summary?.people[0]?.agreement ?? items?.[0];
@@ -420,7 +420,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Opis</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
         {!summary.placeCommon ? <T variant="meta" tone="muted">Mesto svakog Dogovora navedeno je uz odgovarajuću osobu.</T>
           : !summary.remote && anchor && isLiveAgreement(anchor)
-          ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, 'poruke')} />
+          ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, loadedRun)} />
           : !summary.remote && approx ? <View style={s.block}>
             <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: approx.lat, longitude: approx.lng }]} coarse height={184} scopeKey={`dogovor:${needId}`} />
             <T variant="meta" tone="muted">Približno mesto, oko 200 m. Tačna adresa se vidi posle Dogovora.</T>
@@ -466,7 +466,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           <Glyph name="caret-right" size={20} tone="muted" />
         </Press> : null}
         {live.map(person => <Press key={person.agreementId} accessibilityRole="button" accessibilityLabel={`Privatna poruka: ${person.name}`}
-          onPress={() => openAgreement(person.agreementId, 'poruke')} style={s.peopleRow}>
+          onPress={() => openAgreement(person.agreementId, loadedRun)} style={s.peopleRow}>
           <Face person={person} size={40} />
           <View style={s.peopleCopy}><T variant="bodyStrong" numberOfLines={1}>{person.name}</T>
             <T variant="note" tone="muted" numberOfLines={1}>Privatna poruka</T></View>
