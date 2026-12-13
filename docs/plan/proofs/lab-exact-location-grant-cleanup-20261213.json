@@ -1,0 +1,35 @@
+{
+  "scope": "SQL-007 / WI-02, WI-17, WI-60, WI-62",
+  "projectId": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "migration": "exact_location_grant_cleanup_20261213",
+  "ledgerVersion": "20261213000243",
+  "source": "scripts/lab/exact-location-grant-cleanup-20261213/forward.sql",
+  "rollback": "scripts/lab/exact-location-grant-cleanup-20261213/rollback.sql",
+  "preimage": {
+    "selectionBodyMd5": "e66d8406dffe1c890c1b3b15bdcf066e",
+    "orphanBodyMd5": "d402b814d450cba0e01918708ec50cd8",
+    "executionTriggerBodyMd5": "69eaac75d3d9db39f289d62fb3189215",
+    "orphanCallers": 0
+  },
+  "readback": {
+    "selectionBodyMd5": "fe71d1047dbd5d7809f9b6db1f575dce",
+    "orphanExists": false,
+    "executionTrigger": "trg_auto_grant_exact_location_on_execution AFTER INSERT ON public.agreement_execution -> private.auto_grant_exact_location_on_execution_v1()",
+    "sourceDigest": "963f372a22bdfb18453f2f2511b2fa41c538b27ff57db9b447c3181c39b7ae67",
+    "erasureDigest": "5a164b0d1c40b1a87fe5e9404a99c5708357412a4430bf0db9bf3980d9016fa6",
+    "schemaDigest": "0de68e06817295f4537d568210a0eada4350d796d8aa217eae0466143a5693f4",
+    "retentionAiSourceReady": true
+  },
+  "localTests": {
+    "command": "node --test scripts/wi17-exact-location-agreement-mode.test.cjs",
+    "result": "11/11 PASS",
+    "limit": "Historical PGlite selection/trigger behavior, not a hosted selection or device proof."
+  },
+  "remaining": [
+    "Rollback was prepared but not executed.",
+    "The frozen fresh installer snapshot predates the current LAB selection writer; this change needs composition after the missing newer LAB overlays or a recapture.",
+    "Real authenticated selection and precise-address reveal still need end-to-end qualification."
+  ],
+  "devModified": false
+}
