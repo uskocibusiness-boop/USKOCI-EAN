@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
 import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { ChromeIconButton } from '../../ui/system/ScreenChrome';
 import { AppState, BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { DogovorProjekcija } from '../../contracts/projections';
-import type { NeedSearchState } from '../../contracts/needSearchRecovery';
-import { agreementCancellationService, type AgreementCancellations } from '../../data/agreementCancellationClientService';
-import { needSearchRecoveryClientService } from '../../data/needSearchRecoveryClientService';
 import { useOwnAgreementGroupsPager } from '../../hooks/useOwnAgreementGroupsPager';
 import { ownAgreementView, ownAgreementScope, type OwnAgreementPageRequest } from '../../data/ownAgreementGroupsPage';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import type { AgreementTaskGroup, HistoryFilter, AgreementRoleFilter } from '../../ui/agreements/agreementListModel';
-import { visibleAgreementTaskGroups, cancelledIdsForVisibleAgreementGroups } from '../../ui/agreements/optionalReadScope';
-import { ownerCapacityNeedIds, sameOwnerTaskId } from '../../ui/agreements/ownerTaskCapacity';
 import { AGREEMENT_SEARCH_MAX_LENGTH } from '../../ui/agreements/agreementSearch';
 import { AgreementCollectionPresentation, type AgreementCollectionSection } from '../../ui/v2/AgreementCollectionPresentation';
 import { useSyncRef } from '../../hooks/useSyncRef';
@@ -60,7 +55,6 @@ function AgreementListSession() {
   const setRoleFilter = (value: AgreementRoleFilter) => setChoices(current => ({ ...current, roleFilter: value, confirmationOnly: false }));
   const changeSearch = (value: SearchChoice) => setChoices(current => ({ ...current,
     searches: { ...current.searches, [current.section]: value } }));
-  const [expandedTaskKey, setExpandedTaskKey] = useState<string | null>(null);
   // Previous collaborations are a child view, not a second root tab. Android
   // Back returns to the same list and filters before leaving Dogovori.
   useFocusEffect(useCallback(() => {
@@ -95,14 +89,12 @@ function AgreementListSession() {
   // background→foreground transition; returning creates a fresh owned read.
   return visit.active ? <OwnedAgreements key={visit.generation}
     search={search} onSearch={changeSearch} foregroundRef={foregroundRef} foregroundGeneration={visit.generation} section={section} confirmationOnly={confirmationOnly} historyFilter={historyFilter} roleFilter={roleFilter}
-    expandedTaskKey={expandedTaskKey} onExpandedTask={setExpandedTaskKey}
     onSection={setSection} onConfirmationOnly={setConfirmationOnly} onHistoryFilter={setHistoryFilter} onRoleFilter={setRoleFilter} /> : null;
 }
-function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirmationOnly, historyFilter, roleFilter, expandedTaskKey, onExpandedTask, onSection, onConfirmationOnly, onHistoryFilter, onRoleFilter, search, onSearch }: {
+function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirmationOnly, historyFilter, roleFilter, onSection, onConfirmationOnly, onHistoryFilter, onRoleFilter, search, onSearch }: {
   search: { query: string; open: boolean }; onSearch: (value: { query: string; open: boolean }) => void;
   foregroundRef: { readonly current: { active: boolean; generation: number } }; foregroundGeneration: number; section: AgreementCollectionSection; confirmationOnly: boolean; historyFilter: HistoryFilter; roleFilter: AgreementRoleFilter;
   onSection: (value: AgreementCollectionSection) => void; onConfirmationOnly: (value: boolean) => void; onHistoryFilter: (value: HistoryFilter) => void; onRoleFilter: (value: AgreementRoleFilter) => void;
-  expandedTaskKey: string | null; onExpandedTask: (key: string | null) => void;
 }) {
   const source = useIzvor(), { user, accountRevision } = useSesija();
   const focus = useRef<object | null>(null), navigating = useRef(false);
@@ -120,8 +112,7 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     return () => { if (focus.current === owner) { focus.current = null; setScope(null); } };
   }, [source]));
   const load = useCallback(async (request: OwnAgreementPageRequest) => {
-    // A continuation keeps the same visible cards until its answer lands. Their optional task reads
-    // already belong to this generation; the appended data will start any new ones when it arrives.
+    // A root read advances the drawn generation so callbacks from older rows cannot act on the new list.
     if (request.cursor === null) {
       readGeneration.current++; setReadGenerationShown(readGeneration.current);
     }
@@ -141,10 +132,6 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     && !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
-  // What the list draws (WI-40): this view mounts only in the foreground of its generation and for its account incarnation,
-  // and a blur clears `scope`, so the drawn fence is the focus scope; handlers and effects keep the live `current()`.
-  const userId = user?.id;
-  const drawnCurrent = !!scope && !!userId;
   const navigate = (action: () => void) => {
     if (current() && !navigating.current) { navigating.current = true; action(); }
   };
@@ -173,87 +160,21 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     navigate(() => router.navigate({ pathname: '/dogovor/zadatak', params: { needId, role, title: first.naslov, id: first.id } }));
   };
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  // Optional task-wide read. Each result is owner-only and belongs to this exact
-  // settled Agreement list, account incarnation, focus and foreground visit.
-  // Four reads at a time, at most twelve tasks; a slow task never blocks the list.
-  // Query task-wide capacity only for groups this tab/filter can actually display.
-  // The same grouping rules drive the rendered rows; switching tabs retires old results.
-  const visibleGroups = useMemo(() => visibleAgreementTaskGroups(resource.data ?? [],
-    { section, confirmationOnly, historyFilter, roleFilter, searchQuery: search.query }),
-  [resource.data, section, confirmationOnly, historyFilter, roleFilter, search.query]);
-  const capacityKey = useMemo(() => ownerCapacityNeedIds(visibleGroups.flatMap(group => group.items)).join('|'), [visibleGroups]);
-  const capacityIds = useMemo(() => capacityKey ? capacityKey.split('|') : [], [capacityKey]);
-  const [capacities, setCapacities] = useState<{ value: ReadonlyMap<string, NeedSearchState>; asked: ReadonlySet<string>;
-    scope: object | null; generation: number } | null>(null);
-  const stillCurrent = useEffectEvent(() => current());
-  const lastCapacities = useEffectEvent(() => capacities);
-  const loading = resource.loading, refreshing = resource.refreshing, failed = resource.error, refreshFailed = resource.refreshError;
-  useEffect(() => {
-    if (!stillCurrent() || loading || refreshing || failed || refreshFailed || !capacityIds.length || !userId) return;
-    const prior = lastCapacities();
-    const reusable = prior?.scope === scope && prior.generation === renderedReadGeneration ? prior : null;
-    const missing = capacityIds.filter(id => !reusable?.asked.has(id));
-    if (!missing.length) return;
-    let live = true;
-    const value = new Map(reusable?.value), asked = new Set(reusable?.asked);
-    void (async () => {
-      for (let from = 0; from < missing.length; from += 4) {
-        const ids = missing.slice(from, from + 4);
-        const results = await Promise.all(ids.map(needId => needSearchRecoveryClientService.read(needId,
-          { accountId: userId, accountRevision }).catch(() => null)));
-        if (!live || !stillCurrent()) return;
-        results.forEach((result, index) => { asked.add(ids[index]); if (result?.ok) value.set(ids[index], result.podatak); });
-        setCapacities({ value: new Map(value), asked: new Set(asked), scope, generation: renderedReadGeneration });
-      }
-    })();
-    return () => { live = false; };
-  }, [capacityIds, userId, accountRevision, scope, renderedReadGeneration, loading, refreshing, failed, refreshFailed]);
-  const openOwnerTask = (taskId: string, witness: DogovorProjekcija) => {
-    if (!shown(witness) || !sameOwnerTaskId(witness.izvor?.zadatakId, taskId)
-      || !witness.ucesnici?.some(person => person.viSte && person.uloga === 'narucilac')) return;
-    navigate(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: taskId } }));
-  };
-  // One bounded read for cancelled collaborations in this section, including siblings of an active task.
-  // A failed or stale read leaves the authoritative status visible without inventing a reason.
-  // No cancelled-row details are visible under the history "Završeni" filter.
-  const cancelledKey = useMemo(() => cancelledIdsForVisibleAgreementGroups(visibleGroups, section, historyFilter).join('|'),
-    [visibleGroups, section, historyFilter]);
-  const cancelledIds = useMemo(() => cancelledKey ? cancelledKey.split('|') : [], [cancelledKey]);
-  const [cancellations, setCancellations] = useState<{ value: AgreementCancellations; asked: ReadonlySet<string>; scope: object | null;
-    generation: number } | null>(null);
-  const lastCancellations = useEffectEvent(() => cancellations);
-  useEffect(() => {
-    if (!stillCurrent() || loading || refreshing || failed || refreshFailed || !cancelledIds.length || !userId) return;
-    const prior = lastCancellations();
-    const reusable = prior?.scope === scope && prior.generation === renderedReadGeneration ? prior : null;
-    const missing = cancelledIds.filter(id => !reusable?.asked.has(id));
-    if (!missing.length) return;
-    let live = true;
-    void agreementCancellationService.read(missing, { accountId: userId, accountRevision })
-      .then(result => { if (live && stillCurrent() && result.ok) setCancellations({ value: new Map([...(reusable?.value ?? []), ...result.podatak]),
-        asked: new Set([...(reusable?.asked ?? []), ...missing]), scope, generation: renderedReadGeneration }); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [cancelledIds, userId, accountRevision, scope, renderedReadGeneration, loading, refreshing, failed, refreshFailed]);
   return <AgreementCollectionPresentation header={<ScreenHeader title="Dogovori" showTitle onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />}
     right={<>{search.open || search.query || !resource.loading && !resource.error && !!resource.data?.length ? <ChromeIconButton glyph="search"
       label={search.open ? 'Zatvorite pretragu Dogovora' : 'Pretražite Dogovore'} active={search.open}
       onPress={() => { if (current()) { if (search.open) Keyboard.dismiss(); onSearch(search.open ? { query: '', open: false } : { ...search, open: true }); } }} /> : null}<ChromeIconButton glyph="calendar" label="Raspored" onPress={() => navigate(() => router.navigate('/raspored'))} /></>} />} items={resource.data ?? []} loading={resource.loading} refreshing={resource.refreshing} refreshError={resource.refreshError} error={!!resource.error}
-    ownerCapacities={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent
-      && capacities?.scope === scope && capacities.generation === renderedReadGeneration ? capacities.value : null}
-    cancellations={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent && cancellations?.scope === scope
-      && cancellations.generation === renderedReadGeneration ? cancellations.value : null}
     search={{ ...search, onChange: query => { if (current()) onSearch({ query: query.slice(0, AGREEMENT_SEARCH_MAX_LENGTH), open: true }); },
       onToggle: () => { if (current()) onSearch(search.open ? { query: '', open: false } : { ...search, open: true }); } }}
     section={section} confirmationOnly={confirmationOnly} historyFilter={historyFilter} roleFilter={roleFilter}
     pagination={{ hasMore: inView && pages.hasMore, loadingMore: inView && pages.loadingMore, moreError: inView && pages.moreError,
       loadedGroups: inView ? pages.items.length : 0, counts: pageCounts,
       onMore: () => { if (current() && inView && !resource.loading && !resource.refreshing && !resource.error && !resource.refreshError) void pager.loadMore(); } }}
-    expandedTaskKey={expandedTaskKey} onExpandedTask={(key, witness) => { if (current() && shown(witness)) onExpandedTask(key); }}
     onSection={value => { if (current()) onSection(value); }}
     onConfirmationOnly={value => { if (current()) onConfirmationOnly(value); }}
     onHistoryFilter={value => { if (current()) onHistoryFilter(value); }}
     onRoleFilter={value => { if (current()) onRoleFilter(value); }}
-    onRefresh={() => { if (current()) void resource.refresh(); }} onOpen={open} onOpenTask={openTask} onRate={rate} onOpenOwnerTask={openOwnerTask}
+    onRefresh={() => { if (current()) void resource.refresh(); }} onOpen={open} onOpenTask={openTask} onRate={rate}
     onCalendar={() => navigate(() => router.navigate('/raspored'))}
     onProfile={onProfile}
     onHome={() => navigate(() => router.navigate('/'))}

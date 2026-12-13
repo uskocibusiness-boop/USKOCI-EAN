@@ -209,17 +209,16 @@ test('R09 mounted root fetches one active page; history opens only on explicit n
  await RTR.act(async()=>h.props().pagination.onMore());assert.equal(h.calls.length,2);assert.equal(h.props().items.length,2);
  await RTR.act(async()=>h.props().onSection('history'));assert.equal(h.calls.length,3);assert.equal(h.calls[2].view.section,'history');assert.deepEqual(h.props().items,[]);await h.stop();
 });
-test('R09 pagination start does not reread optional task capacity for unchanged visible cards',async()=>{
+test('R09 pagination leaves task capacity to its detail reader',async()=>{
  const moreGate=deferred(), capacityReads=[];
  const h=await routeHarness({}, {moreGate,onCapacityRead:id=>capacityReads.push(id)});
  try{
-  assert.ok(capacityReads.length>0,'the first active page reads visible task capacity');
-  const first=capacityReads.length;
+  assert.deepEqual(capacityReads,[],'the active task card uses its Agreement projection');
   await RTR.act(async()=>{h.props().pagination.onMore();await tick();});
   assert.equal(h.calls.length,2,'the next Agreement page is in flight');
-  assert.equal(capacityReads.length,first,'unchanged visible cards do not start the same optional read again');
+  assert.deepEqual(capacityReads,[],'pagination starts no unused task-capacity read');
   await RTR.act(async()=>{moreGate.resolve();await tick();});
-  assert.ok(capacityReads.length>first,'the newly appended page can read capacity for new visible work');
+  assert.deepEqual(capacityReads,[],'newly appended cards use their owned Agreement group');
  }finally{moreGate.resolve();await h.stop();}
 });
 test('R09 a cold profile history entry reads history first and consumes its route parameter',async()=>{
@@ -287,6 +286,17 @@ test('R09 mounted list keeps cards after next-page failure and retries explicitl
  await h.update({pagination:{...h.props.pagination,moreError:true}});await RTR.act(async()=>list().props.onEndReached());assert.equal(h.calls.length,1);
  assert.equal(nodes(h.r,n=>n.type==='AgreementTaskRow').length,1);
  await press(target(h.r,'Pokušajte ponovo da učitate saradnje'));assert.equal(h.calls.length,2);await h.stop();
+});
+test('R09 task-card mode does not render the legacy row that consumes optional capacity and cancellation facts',async()=>{
+ const opened=[];
+ const h=await presentationHarness({onOpenTask:group=>opened.push(group.key),ownerCapacities:new Map(),cancellations:new Map()});
+ try{
+  const cards=nodes(h.r,n=>n.type==='AgreementTaskCard');
+  assert.equal(cards.length,1);
+  assert.equal(nodes(h.r,n=>n.type==='AgreementTaskRow').length,0);
+  await RTR.act(async()=>cards[0].props.onOpen(cards[0].props.group));
+  assert.deepEqual(opened,[cards[0].props.group.key]);
+ }finally{await h.stop();}
 });
 test('R09 stale refresh disables later pages but preserves the last cards and refresh recovery',async()=>{
  const h=await presentationHarness({refreshError:true});const list=nodes(h.r,n=>n.type==='FlatList')[0];

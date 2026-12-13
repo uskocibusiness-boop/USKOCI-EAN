@@ -98,3 +98,22 @@ test('a task card with total and hourly agreements does not call their different
   assert.match(text, /Različite cene po Dogovorima/);
   assert.doesNotMatch(text, /Različite cene po osobi/);
 });
+
+test('only the task owner sees task-wide occupancy; a worker cannot infer other accepted people', async () => {
+  const { model, Card } = load();
+  const accepted = { ...item('a', 'CONFIRMED'), pokrivenost: { ukupno: 3, popunjeno: 1 } };
+  const ownerGroup = { key: 'n1', items: [accepted, { ...item('b', 'CONFIRMED'), pokrivenost: { ukupno: 3, popunjeno: 1 } }] };
+  const workerGroup = { key: 'n1', items: [{ ...accepted, ucesnici: [
+    party(false, 'narucilac', 'Ana'), party(true, 'uskocer', 'Marko'),
+  ] }] };
+  assert.equal(model.agreementTaskSummary(ownerGroup).total, 3);
+  assert.equal(model.agreementTaskSummary(ownerGroup).filled, 2);
+  assert.equal(model.agreementTaskSummary(workerGroup).total, null,
+    'the accepted total is not a count of the other workers who were selected');
+  const owner = await mount(Card, { group: ownerGroup, index: 0, animate: false, onOpen() {} });
+  const worker = await mount(Card, { group: workerGroup, index: 0, animate: false, onOpen() {} });
+  try {
+    assert.match(JSON.stringify(owner.toJSON()), /2\/3/);
+    assert.doesNotMatch(JSON.stringify(worker.toJSON()), /1\/3|popunjeno/);
+  } finally { await unmount(owner); await unmount(worker); }
+});

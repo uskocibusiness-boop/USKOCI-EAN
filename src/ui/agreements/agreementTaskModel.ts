@@ -16,6 +16,7 @@ export type AgreementTaskSummary = {
   people: AgreementTaskPerson[];
   /** The owner of the task, for a worker's card ("task owner left, my avatar right"). */
   owner: AgreementTaskPerson | null; me: UcesnikProjekcija | null;
+  /** Task-wide occupancy is known only to its owner, whose list contains every Dogovor for the task. */
   filled: number; total: number | null;
   attention: AgreementAttention | null; anyActive: boolean;
 };
@@ -54,7 +55,10 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   const times = [...new Set(shown.map(item => item.vremeTekst || 'Termin po dogovoru'))];
   const ownerParty = myRole === 'uskocer' ? anchor.ucesnici.find(party => party.uloga === 'narucilac') ?? null : null;
   const prices = [...new Set(shown.map(item => item.cena.prikaz ? cenaSaOsnovom(item.cena.prikaz, item.osnovaCene) : BEZ_IZNOSA))];
-  const total = Number.isInteger(first.pokrivenost?.ukupno) && first.pokrivenost.ukupno > 0 ? first.pokrivenost.ukupno : null;
+  // A worker's private list contains only their own Dogovor(s). Summing those seats and calling it task occupancy
+  // would falsely say "1/3 popunjeno" even when the owner has selected all three workers.
+  const total = myRole === 'narucilac' && Number.isInteger(first.pokrivenost?.ukupno) && first.pokrivenost.ukupno > 0
+    ? first.pokrivenost.ukupno : null;
   const filled = live.reduce((sum, item) => sum + Math.max(1, item.pokrivenost?.popunjeno ?? 1), 0);
   const attention = items.map(agreementAttention).find(Boolean) ?? null;
   return {

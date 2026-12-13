@@ -38,7 +38,8 @@ function Faces({ people }: { people: readonly AgreementTaskPerson[] }) {
  * One Dogovor card per task (owner's sketch, 22.11.2026), drawn like the task cards in Zadaci: title; coins with the price and
  * currency; globe ("Na daljinu") or pin with the place; calendar with the date and time or "fleksibilno". At the bottom, left: a
  * circle and a name — me when I posted the task, the task owner when I am the one helping. Right: when the task is mine, the
- * chosen people's faces, "···" and "1/3"; when I help, my own face and how full the task is.
+ * chosen people's faces, "···" and "1/3"; when I help, my own face. A worker's private Dogovori cannot establish
+ * how many other people the owner has selected for the task.
  */
 export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index, animate, stale = false, onOpen, onRate }: {
   group: AgreementTaskGroup; index: number; animate: boolean; stale?: boolean;
@@ -50,7 +51,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
   const outcome = agreementOutcomeText(group);
   const attention = stale ? null : task.attention;
   const owner = task.myRole === 'narucilac';
-  const fraction = task.total ? `${task.filled}/${task.total}` : null;
+  const fraction = owner && task.total ? `${task.filled}/${task.total}` : null;
   // F-264: the drawn price comes from the same collaboration the spoken price does (a live one first), never a cancelled newer row.
   const priced = task.people[0]?.agreement ?? first;
   const amount = priced.cena.prikaz, basis = amount ? applicationPriceBasisText(priced.osnovaCene) : null;
