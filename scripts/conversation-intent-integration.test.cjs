@@ -793,10 +793,11 @@ test('Worker actual Edge: invalid area shape keeps an independent name edit', as
   assert.equal(result.writes.length, 1);
   assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
   assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
-  assert.equal(result.writes[0].args.p_output.assistantMessage, 'Područje nije prihvaćeno. Koja mesta ste mislili?');
+  assert.equal(result.writes[0].args.p_output.assistantMessage, 'Područje rada nije promenjeno. Predlog područja nije mogao da se proveri; pokušajte ponovo.');
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
   assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
-  assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1);
+  assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 0,
+    'a malformed area proposal must not trigger a second Gemini call');
 });
 
 test('Worker actual Edge: rejected area retains an explicitly accepted independent biography',async()=>{
@@ -810,9 +811,11 @@ test('Worker actual Edge: rejected area retains an explicitly accepted independe
   assert.equal(result.writes.length,1);
   assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
   assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
+  assert.equal(result.writes[0].args.p_output.assistantMessage,
+    'Područje rada nije promenjeno. Predlog područja nije mogao da se proveri; pokušajte ponovo.');
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
-  assert.equal(result.calls.filter(call=>call.name.endsWith(':generateContent')).length,1,
-    'the existing area clarification still uses its bounded correction');
+  assert.equal(result.calls.filter(call=>call.name.endsWith(':generateContent')).length,0,
+    'a malformed area proposal must not trigger a second Gemini call');
 });
 
 test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{

@@ -131,16 +131,15 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // Native settles for the old pin flight may arrive after the card has closed or another
   // destination was chosen. Until that destination is reached, they own no browse state.
   const previewRestore = useRef<PublicViewport | null>(null);
-  const previewRestoreBounds = useRef<PublicBounds | null>(null);
+  const pendingCameraBounds = useRef<PublicBounds | null>(null);
   const retirePreviewReturn = (destination: PublicBounds) => {
-    const hadPreview = previewCameraActive.current;
     previewCameraActive.current = false;
     previewReturnViewport.current = null;
     previewReturnBounds.current = null;
     previewRestore.current = null;
-    // A pin flight can still settle after the new destination was dispatched.
-    // Ignore it until the native camera reaches the deliberate destination.
-    previewRestoreBounds.current = hadPreview ? destination : null;
+    // A previous camera flight can still settle after this fit was dispatched,
+    // even if no pin preview was open. Ignore it until native reaches this destination.
+    pendingCameraBounds.current = destination;
   };
   // The settled native camera is only read when the sheet changes detent. Keep it out of
   // React state so repeated native settle events do not redraw the map and its pin layers.
@@ -249,7 +248,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     const nativeCamera = camera.current;
     if (!nativeCamera) return false;
     previewRestore.current = null;
-    previewRestoreBounds.current = null;
+    pendingCameraBounds.current = null;
     // Only the first fit's own settle can skip MAP. Its native event may arrive after a newer camera destination.
     skipSettledRefresh.current = false;
     if (reduced) nativeCamera.jumpTo(options); else nativeCamera.easeTo({ ...options, duration });
@@ -332,7 +331,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     previewReturnViewport.current = null;
     previewReturnBounds.current = null;
     previewRestore.current = returnViewport;
-    previewRestoreBounds.current = returnViewport ? null : returnBounds;
+    pendingCameraBounds.current = returnViewport ? null : returnBounds;
     if (returnViewport) {
       viewport.current = returnViewport;
       settledZoom.current = returnViewport.zoom;
@@ -466,20 +465,20 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
         manualMapIntent(); latest.current.props.p6Server.onClear?.();
       } }}
       // The person takes hold of the map again before the last move's wait is over: that move was not where they stopped.
-      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; previewRestore.current = null; previewRestoreBounds.current = null; openedCluster.current = null; manualMapIntent(); } }}
+      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; previewReturnBounds.current = null; previewRestore.current = null; pendingCameraBounds.current = null; openedCluster.current = null; manualMapIntent(); } }}
       // The region the camera settles into on first load arrives BEFORE the map reports itself
       // ready, so this guard used to throw it away — and nothing else produces a viewport. The viewport
       // is known as soon as the map says where it is; persisting that position upward still waits for ready,
       // so a neutral world overview never becomes the remembered viewport, nor the list's area.
       onRegionDidChange={event => { if (!owns()) return; const value = publicViewport(event.nativeEvent);
         const userMove = event.nativeEvent?.userInteraction === true;
-        const restoring = previewRestore.current, restoringBounds = previewRestoreBounds.current;
+        const restoring = previewRestore.current, restoringBounds = pendingCameraBounds.current;
         if ((restoring || restoringBounds) && !userMove) {
           // FitBounds reports the restored region after the previous pin flight's
           // late settle. Ignore only that obsolete settle, not a real hand move.
           if (!value || (restoring ? !restoredCameraReached(value, restoring) : !showsBounds(value.bounds, restoringBounds!))) return;
-          previewRestore.current = null; previewRestoreBounds.current = null;
-        } else if (userMove) { previewRestore.current = null; previewRestoreBounds.current = null; }
+          previewRestore.current = null; pendingCameraBounds.current = null;
+        } else if (userMove) { previewRestore.current = null; pendingCameraBounds.current = null; }
         const opened = openedCluster.current;
         // A native settle from the camera we just left may arrive after a cluster/Nearby fit was dispatched.
         // Its old bounds are not the person's requested destination and must not start a PAGE/MAP traversal.

@@ -208,7 +208,7 @@ test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => 
   for (const id of ['p6-pins', 'p6-place-far', 'p6-place-spread']) {
     const declaration = bulk.match(new RegExp(`<Layer id="${id}"[^>]*>`))?.[0];
     assert.ok(declaration, id);
-    assert.doesNotMatch(declaration, /chosen/, id);
+    assert.match(declaration, /filter=\{\['all', \['!=', \['get', 'key'\], chosen\]/, id);
   }
   assert.doesNotMatch(bulk, /id="p6-chosen"/);
   assert.match(layer, /<GeoJSONSource id=\{SERVER_SELECTED_SOURCE_ID\} data=\{selectedData\}/);

@@ -19,6 +19,7 @@ test('AI-13.2 entirely new branch may have meaningful intermediate levels under 
  const path=[{kind:'GROUP',label:'Obrada plemenitih materijala',modes:[]},{kind:'GROUP',label:'Obrada dragog kamenja',modes:[]},{kind:'SERVICE',label:'Brušenje dijamanata',modes:['ON_SITE']}];
  const p={action:'CREATE_NEW_BRANCH',mode:'ON_SITE',parentId:id(1),path};
  assert.deepEqual(check(p).path,path);
+ assert.throws(()=>check({...p,path:[path[0],{...path[1],label:'KREČENJE ZIDOVA'},path[2]]}),/EXISTING_CATALOG_LABEL_REQUIRES_ID/);
  assert.throws(()=>check({...p,parentId:id(2)}),/PARENT_INVALID/);
  assert.throws(()=>check({...p,path:path.slice(0,2)}),/FINAL_SERVICE_REQUIRED/);
  assert.throws(()=>check({...p,path:[{kind:'ROOT',label:'Drugi koren',modes:[]}]}),/PATH_NODE_INVALID/);
