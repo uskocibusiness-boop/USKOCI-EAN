@@ -625,22 +625,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const legacyChosen = selectedItem && publicPoint(selectedItem) ? selectedItem : null;
   const placeTasks = props.p6Seam?.peek?.place ?? legacyPlaceTasks;
   const chosen = props.p6Seam ? props.p6Seam.peek?.item ?? null : legacyChosen;
-  const select = (id: string) => {
-    const item = byId.get(id), point = item && publicPoint(item);
-    if (!point) return;
-    userIntent?.();
-    const shared = groups.get(pointKey(point));
-    change(shared && shared.ids.length > 1 ? { selectedId: null, selectedPlace: shared.key } : { selectedId: id, selectedPlace: null });
-    setSheetIndex(SNAP.peek);
-  };
-  const selectPlace = (key: string) => {
-    const shared = groups.get(key);
-    if (!shared) return;
-    userIntent?.();
-    change(shared.ids.length > 1 ? { selectedId: null, selectedPlace: key } : { selectedId: shared.ids[0], selectedPlace: null });
-    setSheetIndex(SNAP.peek);
-  };
-  // P6: a touch on a server task or place is the same choice as a legacy pin, so the list sinks to its top line the same way (the coordinator
+  // A touch on a server task or place sinks the list to its top line (the coordinator
   // remembers `sheet: 'peek'` for it; a card over a half-height sheet and a return to another sheet were found by the independent review).
   // A cluster is navigation only: the map's camera goes into it and the sheet stays where it is.
   const selectServerMarker: DiscoveryV1ServerMapSeam['onSelect'] = marker => {
@@ -1510,14 +1495,12 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       {/* The map is the whole screen at every height of the list. When the list is all the way up it covers the map and the map locks; a tap on what
           is left of it (a gap by the tools) lowers the list to half. */}
       <View testID="discovery-map-layer" style={StyleSheet.absoluteFill}>
-        {mapShown ? <DiscoveryMap canRetainMap={props.canRetainMap}
-          items={serverOwned && error ? items : mapped} selectedId={props.p6Seam ? null : chosen?.id ?? null}
-          selectedPlace={props.p6Seam ? null : placeTasks.length > 1 ? place!.key : null}
-          p6Server={props.p6Seam ? { ...props.p6Seam.map, onSelect: selectServerMarker, onClear: props.p6Seam.onClearPeek } : undefined}
-          relations={relations}
+        {mapShown && props.p6Seam ? <DiscoveryMap canRetainMap={props.canRetainMap}
+          items={serverOwned && error ? items : mapped}
+          p6Server={{ ...props.p6Seam.map, onSelect: selectServerMarker, onClear: props.p6Seam.onClearPeek }}
           onUserIntent={userIntent}
           initialWorkArea={props.initialWorkArea} onInitialWorkAreaHandled={props.onInitialWorkAreaHandled}
-          viewport={view.viewport} scopeKey={props.scopeKey} onSelect={select} onSelectPlace={selectPlace} onClear={clearSelection}
+          viewport={view.viewport} scopeKey={props.scopeKey}
           onViewport={rememberViewport} onArea={followArea} areaIntentVersion={areaIntentVersion} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
           onNearbyConsumed={key => { if (key < 0) setGeocodedTarget(current => current?.key === key ? null : current); else nearby.consume(key); }}
           onFitted={key => setFit(current => current?.key === key ? null : current)}

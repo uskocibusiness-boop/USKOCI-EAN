@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { pinLabel, pinPlaces, type MarketplaceItem } from '../../data/marketplaceView';
+import { pinLabel, type MarketplaceItem } from '../../data/marketplaceView';
 import type { DiscoveryMapProps } from './DiscoveryMap.types';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -23,23 +23,16 @@ type Spot = { key: string; at: { lat: number; lng: number }; content: ReturnType
   onPress: () => void; label: string };
 
 function useSpots(props: DiscoveryMapProps): Spot[] {
-  const { items, selectedId, selectedPlace, p6Server, onSelect, onSelectPlace } = props;
+  const { items, p6Server } = props;
   return useMemo(() => {
     const byId = new Map<string, MarketplaceItem>(items.map(item => [item.id, item]));
-    if (p6Server) return p6Server.markers.slice(0, PIN_LIMIT).map(marker => {
+    return p6Server.markers.slice(0, PIN_LIMIT).map(marker => {
       const task = marker.kind === 'TASK' ? byId.get(marker.taskId) : undefined;
       return { key: marker.key, at: marker.point, selected: p6Server.selectedKey === marker.key, onPress: () => p6Server.onSelect(marker),
         content: task ? pinLabel(task) : { text: String(marker.taskCount), tone: 'count' as const, spoken: zadataka(marker.taskCount) },
         label: task ? task.naslov : zadataka(marker.taskCount) };
     });
-    return [...pinPlaces(items).values()].slice(0, PIN_LIMIT).map(place => {
-      const one = place.ids.length === 1 ? byId.get(place.ids[0]) : undefined;
-      return { key: place.key, at: place.point, selected: place.ids.length > 1 ? selectedPlace === place.key : selectedId === place.ids[0],
-        onPress: () => { if (one) onSelect(one.id); else onSelectPlace?.(place.key); },
-        content: one ? pinLabel(one) : { text: zadataka(place.ids.length), tone: 'count' as const, spoken: zadataka(place.ids.length) },
-        label: one ? one.naslov : zadataka(place.ids.length) };
-    });
-  }, [items, selectedId, selectedPlace, p6Server, onSelect, onSelectPlace]);
+  }, [items, p6Server]);
 }
 
 function MapSketch(props: DiscoveryMapProps) {
@@ -60,7 +53,7 @@ function MapSketch(props: DiscoveryMapProps) {
   return <View testID="discovery-map-sketch" style={s.container}
     onLayout={event => { const { width, height } = event.nativeEvent.layout; if (width > 0 && height > 0) setFrame(current => current?.width === width && current.height === height ? current : { width, height }); }}>
     <Press accessibilityRole="button" accessibilityLabel="Mapa približnih lokacija zadatka" scaleTo={1} hitSlop={0}
-      onPress={() => props.onClear?.()} style={StyleSheet.absoluteFill}>
+      onPress={() => props.p6Server.onClear?.()} style={StyleSheet.absoluteFill}>
       <View pointerEvents="none" style={[s.shape, s.park]} />
       <View pointerEvents="none" style={[s.shape, s.water]} />
       <View pointerEvents="none" style={[s.road, s.roadA]} />

@@ -1,7 +1,6 @@
 import type { WorkAreaCamera } from '../../data/discoveryWorkArea';
 import type { SharedValue } from 'react-native-reanimated';
 import type { MarketplaceItem, PublicViewport, PublicBounds } from '../../data/marketplaceView';
-import type { TaskRelationIndex } from '../../data/taskRelation';
 import type { DiscoveryV1MapMarker } from '../../data/discoveryV1MarketplaceAdapter';
 import type { DiscoveryV1ExactSelectedTask } from '../../data/discoveryV1ServerMarkerPresentation';
 /** Ephemeral camera instruction, never a public pin, task location, search filter, or stored location. */
@@ -18,16 +17,14 @@ export type DiscoveryV1ServerMapSeam = {
   onViewportSettled?: (bounds: PublicBounds) => void;
   onClear?: () => void;
 };
-export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; selectedId: string | null; viewport: PublicViewport | null;
-  /** Quarantined P6 MAP path. When present, server buckets own map geometry; legacy GeoJSON clustering is not mounted. */
-  p6Server?: DiscoveryV1ServerMapSeam;
+export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; viewport: PublicViewport | null;
+  /** P6 MAP owns public marker geometry and clustering. */
+  p6Server: DiscoveryV1ServerMapSeam;
   /** Handled means attempted/retired, not device-render acceptance. */
   initialWorkArea?: WorkAreaCamera | null; onInitialWorkAreaHandled?: (key: string) => void;
-  /** Account-owned overlay for rich pins only. Never added to the SDK's public GeoJSON. */
-  relations?: TaskRelationIndex;
   /** Opt-in same-account task-detail retention; never revives an old interaction owner. */
   canRetainMap?: () => boolean;
-  scopeKey: string; onSelect: (id: string) => void; onViewport: (value: PublicViewport) => void;
+  scopeKey: string; onViewport: (value: PublicViewport) => void;
   /** A newer list/search intent retires a still-pending hand-driven area settle without moving the camera. */
   areaIntentVersion?: { readonly current: number };
   /** Immediate manual interaction, distinct from camera/layout observations. */
@@ -40,8 +37,6 @@ export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; selectedId:
    */
   onArea: (bounds: PublicBounds, frame: PublicBounds) => void;
   onList: () => void;
-  /** A tap on the map where there is no pin: whatever pin's card is open closes. */
-  onClear?: () => void;
   /**
    * Bring these bounds into view once (a place chosen in the search), keeping `bottom` clear for the list sheet: the
    * camera's own move, so it never becomes an area. `key` says which request it is; `onFitted` hears it was carried out.
@@ -56,10 +51,6 @@ export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; selectedId:
   /** Retire this exact one-shot request after camera dispatch; later remounts restore the remembered viewport. */
   onNearbyConsumed?: (key: number) => void;
   onFitted?: (key: number) => void;
-  /** Several tasks on one public point: pressing that point selects the place (its `pointKey`) instead of one task. */
-  onSelectPlace?: (key: string) => void;
-  /** The chosen place, drawn as the green pill that says how many tasks it holds. */
-  selectedPlace?: string | null;
   /**
    * The list sheet's top edge, in pixels from the map's top. Map visibility and camera clear-band calculations follow it.
    * Credits are fixed to the lower map and do not follow this position.

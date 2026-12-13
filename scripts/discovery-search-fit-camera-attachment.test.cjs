@@ -35,8 +35,9 @@ test('a search fit remains pending until the native camera accepts it', async ()
   const viewport = { center: [20, 45], zoom: 10, bounds: [19, 44, 21, 46] };
   const destination = [21, 43, 22, 44];
   const fitTo = { key: 7, bounds: destination, bottom: 160 };
-  const props = () => ({ items: [], selectedId: null, viewport, scopeKey: 'account', cameraLayoutReady: true,
-    fitTo, onFitted: key => handled.push(key), onSelect: () => {}, onViewport: () => {}, onArea: () => {}, onList: () => {} });
+  const props = () => ({ items: [], viewport, scopeKey: 'account', cameraLayoutReady: true,
+    p6Server: { markers: [], selectedKey: null, wholeBounds: viewport.bounds, onSelect() {} },
+    fitTo, onFitted: key => handled.push(key), onViewport: () => {}, onArea: () => {}, onList: () => {} });
   let tree;
   try {
     await RTR.act(async () => { tree = RTR.create(React.createElement(DiscoveryMap, props())); });

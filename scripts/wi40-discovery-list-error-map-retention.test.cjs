@@ -46,31 +46,28 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
   });
   const { DiscoveryPresentation } = h.load('src/ui/v2/DiscoveryPresentation.tsx');
   const { initialMarketplaceView } = h.load('src/data/marketplaceView.ts');
-  const base = { items: [], loading: false, refreshing: false, error: false,
+  const item = { id: '70000000-0000-4000-8000-000000000001', naslov: 'Čas francuskog',
+      detalji: { rezimLokacije: 'STATIONARY' }, priblizno: { lat: 45.25, lng: 19.84 },
+      uslovi: [], rezimCene: 'OFFERS', pokrivenost: { preostalo: 1 } };
+  const marker = { kind: 'TASK', key: `task:${item.id}`, taskId: item.id, taskCount: 1,
+      point: { lat: 45.25, lng: 19.84 } };
+  const seam = { map: { markers: [marker], selectedKey: null, wholeBounds: [19, 45, 20, 46], onSelect() {} },
+      peek: null, counts: { listed: 1, mapped: 1, withoutPoint: 0, undated: 0 },
+      pageHasMore: false, onArea() {}, onClearPeek() {}, onShowPlace() {}, onShowAll() {}, onNextPage() {} };
+  const loaded = { items: [item], loading: false, refreshing: false, error: false, p6Seam: seam,
     scopeKey: 'test-account', view: initialMarketplaceView(), onView() {}, onRefresh() {}, onOpen() {}, onProfile() {} };
   let tree;
   try {
-    await RTR.act(async () => { tree = RTR.create(React.createElement(DiscoveryPresentation, base)); });
-    assert.equal(mapMounts, 1, 'loaded list mounts map once');
-    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, { ...base, error: true })); });
-    assert.equal(mapUnmounts, 0, 'list failure does not retire independent native map');
-    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, base)); });
-    assert.equal(mapMounts, 1, 'retry reuses map and camera instead of reloading tiles and pins');
-    const item = { id: '70000000-0000-4000-8000-000000000001', naslov: 'Čas francuskog',
-      detalji: { rezimLokacije: 'STATIONARY' }, priblizno: { lat: 45.25, lng: 19.84 },
-      uslovi: [], rezimCene: 'OFFERS', pokrivenost: { preostalo: 1 } };
-    const marker = { kind: 'TASK', key: `task:${item.id}`, taskId: item.id, taskCount: 1,
-      point: { lat: 45.25, lng: 19.84 } };
-    const seam = { map: { markers: [marker], selectedKey: null, wholeBounds: [19, 45, 20, 46], onSelect() {} },
-      peek: null, counts: { listed: 1, mapped: 1, withoutPoint: 0, undated: 0 },
-      pageHasMore: false, onArea() {}, onClearPeek() {}, onShowPlace() {}, onShowAll() {}, onNextPage() {} };
-    const loaded = { ...base, items: [item], p6Seam: seam };
-    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, loaded)); });
+    await RTR.act(async () => { tree = RTR.create(React.createElement(DiscoveryPresentation, loaded)); });
+    assert.equal(mapMounts, 1, 'the P6 page mounts its map once');
     assert.deepEqual(tree.root.findByType(NativeMap).props.items, [item], 'the loaded page supplies map prices');
     await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, { ...loaded, error: true })); });
     assert.deepEqual(tree.root.findByType(NativeMap).props.items, [item],
       'a list read failure leaves the last public task facts with the retained map');
     assert.equal(mapMounts, 1, 'a list read failure does not remount the native map');
+    assert.equal(mapUnmounts, 0, 'a list read failure does not retire the independent native map');
+    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, loaded)); });
+    assert.equal(mapMounts, 1, 'retry reuses the map and camera instead of reloading tiles and pins');
   } finally {
     if (tree) await RTR.act(async () => { tree.unmount(); });
   }
