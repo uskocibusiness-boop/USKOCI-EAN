@@ -132,7 +132,8 @@ export function marketplaceItems(items: readonly MarketplaceItem[], view: Market
   const query = view.query.trim().toLocaleLowerCase('sr-Latn-RS');
   const when = view.when ?? 'any', where = view.where ?? 'any', places = atLeast(view.places), dates = dateRange(view.dates);
   const place = typeof view.place === 'string' && view.place.trim() ? placeKey(view.place) : null;
-  return items.filter(isOwnedNeed).filter(item => {
+  return items.filter((item): item is PotrebaProjekcija => {
+    if (!isOwnedNeed(item)) return false;
     // Dates and the flexible words are one choice; a range wins over a stale word.
     if (dates ? !happensBetween(item, dates, now) : when !== 'any' && !happensIn(item, when, now)) return false;
     if (!matchesWorkMode(item, where)) return false;
@@ -163,9 +164,16 @@ export function inBounds(point: { lat: number; lng: number }, [west, south, east
  */
 export type OwnedTaskCounts = { total: number; active: number; waiting: number; drafts: number; history: number };
 export function ownedTaskCounts(items: readonly MarketplaceItem[]): OwnedTaskCounts {
-  const count = (section: MarketplaceView['section']) => marketplaceItems(items, { ...initialMarketplaceView(), section }).length;
-  return { total: count('all'), active: count('active'), drafts: count('drafts'), history: count('history'),
-    waiting: items.filter(item => isOwnedNeed(item) && hasNeedAttention(item)).length };
+  const counts: OwnedTaskCounts = { total: 0, active: 0, waiting: 0, drafts: 0, history: 0 };
+  for (const item of items) {
+    if (!isOwnedNeed(item)) continue;
+    counts.total += 1;
+    if (item.stanje === 'NACRT') counts.drafts += 1;
+    else if (item.stanje === 'ZATVORENA') counts.history += 1;
+    else counts.active += 1;
+    if (hasNeedAttention(item)) counts.waiting += 1;
+  }
+  return counts;
 }
 /* ------------------------------------------------------------------------------------------- Zadaci (2026-09-24) */
 
