@@ -2121,10 +2121,12 @@ Deno.serve(async (req: Request) => {
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
-        else if (aiTurn.intentAllowsChanges) aiTurn = { ...aiTurn,
-          // Only the confirmed completion below exposes this text. A failed
-          // optional prose repair must not discard independently valid facts.
-          assistantMessage: 'Zadatak nije objavljen. Nacrt možete pregledati i potvrditi za objavu.' };
+        else if (aiTurn.intentAllowsChanges) {
+          // The provider's only correction still claimed an unperformed action
+          // or could not be verified. Do not persist its false reply or replace
+          // it with a different server-authored conversation turn.
+          throw new Error('AI_INTENT_REPLY_UNSAFE');
+        }
       }
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
