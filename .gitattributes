@@ -117,3 +117,11 @@ scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace
 # Preserve the raw public HTTP response bytes recorded by the publication readback.
 docs/plan/proofs/legal-publication-20261211/**/*.html -text -whitespace
+
+# Exact original WI70 native qualification and regression bytes.
+scripts/lab/fresh-install-20261211/ci/run-*/workflow-job.log -text -whitespace
+scripts/lab/fresh-install-20261211/ci/run-*/isolated-candidate-application.sql -text -whitespace
+scripts/lab/export-parts-20261213/closure-alias-proof/*.log -text -whitespace
+# Preserve the exact before/after test evidence of the integrated source.
+docs/plan/proofs/integral-source-20261213/*.tap -text -whitespace
+docs/plan/proofs/integral-source-20261213/*.log -text -whitespace

@@ -1,5 +1,6 @@
 /** P2 — data-export request ledger as the server projects it. */
-export const DATA_EXPORT_MAX_BYTES = 8 * 1024 * 1024;
+/** Maximum bytes of one transfer/write, not of the complete account copy. */
+export const DATA_EXPORT_PART_BYTES = 8 * 1024 * 1024;
 
 export type DataExportRequestStatus = 'REQUESTED' | 'PROCESSING' | 'READY' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
 
@@ -49,16 +50,15 @@ export type DataExportCancellation = {
   idempotentReplay: boolean;
 };
 
-export type DataExportDownloadRequest = { receiptId: string; artifactGeneration: string };
+export type DataExportDownloadRequest = { receiptId: string } & Pick<DataExportArtifact,
+  'artifactGeneration' | 'artifactExpiresAt' | 'byteLength' | 'sha256' | 'md5'>;
 export type DataExportFile = DataExportDownloadRequest & {
-  bytes: Uint8Array;
-  byteLength: number;
-  sha256: string;
-  md5: string;
+  /** Sequential verified raw bytes. The caller wipes each part after its write settles. */
+  readPart(index: number, signal: AbortSignal): Promise<Uint8Array>;
 };
 export type DataExportPreparation = {
   receiptId: string;
   kind: 'READY' | 'PROCESSING' | 'NOT_READY';
-  code?: 'POLICY_NOT_READY' | 'BUSY' | 'RETRY_REQUIRED' | 'NOT_AVAILABLE' | 'SNAPSHOT_TOO_LARGE';
+  code?: 'POLICY_NOT_READY' | 'BUSY' | 'RETRY_REQUIRED' | 'NOT_AVAILABLE';
 };
 export type DataExportRevocation = { receiptId: string; status: 'EXPIRED' | 'CANCELLED'; revoked: true; idempotentReplay: boolean };

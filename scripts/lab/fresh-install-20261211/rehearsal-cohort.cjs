@@ -1,0 +1,130 @@
+'use strict';
+// Private transport for the one SQL006 + WI70 native candidate. The canonical
+// LAB capture/review/cohort is immutable. This is not a general source override.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const ROOT = path.resolve(__dirname, '../../..');
+const SCOPE = 'ISOLATED_NATIVE_REHEARSAL';
+const FILES = ['capture.json', 'cohort.json', 'manifest.json', 'receipt.json'];
+const HASH = /^[a-f0-9]{64}$/;
+const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const demand = (condition, code) => { if (!condition) throw new Error(code); };
+const canonical = value => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
+
+function validateRehearsalDocuments(input, runtime) {
+  const { descriptor, reviewBytes, documents, baselineReviewBytes } = input;
+  demand(descriptor?.schemaVersion === 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1' && descriptor.scope === SCOPE
+    && descriptor.directory === 'wi70-candidate' && descriptor.sourceSha === runtime.sourceSha
+    && descriptor.stackId === runtime.stackId && HASH.test(descriptor.reviewSha256)
+    && sha(reviewBytes) === descriptor.reviewSha256, 'LOCAL_CANDIDATE_DESCRIPTOR_MISMATCH');
+  const review = JSON.parse(reviewBytes);
+  demand(review.schemaVersion === 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1' && review.scope === SCOPE
+    && review.sourceSha === runtime.sourceSha && review.stackId === runtime.stackId
+    && review.hostedMutation === false && review.legalOrSourceCertificate === false
+    && review.httpInvocationBarrier === 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION'
+    && review.fullCatalogAuthority === 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE'
+    && review.postCommitParity?.status === 'PASS' && review.postCommitParity.scope === SCOPE
+    && review.postCommitParity.sourceSha === runtime.sourceSha && HASH.test(review.postCommitParity.actualSha256)
+    && review.postCommitParity.actualSha256 === review.postCommitParity.expectedSha256
+    && review.baselineSourceReviewSha256 === sha(baselineReviewBytes)
+    && JSON.stringify(Object.keys(review.files ?? {}).sort()) === JSON.stringify(FILES)
+    && FILES.every(name => HASH.test(review.files[name]) && sha(documents[name]) === review.files[name]),
+  'LOCAL_CANDIDATE_REVIEW_OR_FILE_MISMATCH');
+  const baseline = JSON.parse(baselineReviewBytes), capture = JSON.parse(documents['capture.json']).data;
+  const manifest = JSON.parse(documents['manifest.json']), cohort = JSON.parse(documents['cohort.json']);
+  const receipt = JSON.parse(documents['receipt.json']);
+  demand(baseline.schemaVersion === 'USKOCI_FRESH_SOURCE_REVIEW_V2'
+    && review.baselineQualification?.runId === 49133361544
+    && review.baselineQualification.sourceSha === '040b41c134343aca09efed868e5496822efc9362'
+    && review.baselineQualification.captureSha256 === baseline.captureSha256
+    && review.baselineQualification.sourceSqlSha256 === baseline.files['current-application.sql'],
+  'LOCAL_CANDIDATE_QUALIFIED_BASELINE_MISMATCH');
+  demand(review.captureSha256 === review.files['capture.json']
+    && capture?.format_version === 3 && capture.unit === 'R01_BOOTSTRAP_METADATA_ONLY'
+    && capture.transaction_read_only === 'on' && capture.normalization?.search_path === 'pg_catalog'
+    && Math.floor(capture.server_version_num / 10000) === 17
+    && manifest.unit === 'R01_BOOTSTRAP_OBJECT_PROVENANCE' && manifest.qualification_scope === SCOPE
+    && manifest.input_capture_sha256 === review.captureSha256
+    && manifest.sections?.function_inventory?.row_count === 771
+    && manifest.sections?.application_relations?.row_count === 169
+    && cohort.schemaVersion === 'USKOCI_FRESH_HTTP_COHORT_V1' && cohort.scope === SCOPE
+    && cohort.captureSha256 === review.captureSha256 && Array.isArray(cohort.functions) && cohort.functions.length === 65,
+  'LOCAL_CANDIDATE_CAPTURE_PROVENANCE_MISMATCH');
+  const actual = capture.catalog_sections?.function_inventory?.filter(row => ['public', 'private', 'rls_private'].includes(row.schema));
+  const objects = new Map(manifest.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
+  const captured = new Map(actual?.map(row => [identity(row), row]));
+  demand(actual?.length === 771 && objects.size === 771 && captured.size === 771
+    && actual.every(row => objects.get(identity(row)) === sha(JSON.stringify(canonical(row))))
+    && new Set(cohort.functions.map(identity)).size === cohort.functions.length
+    && cohort.functions.every(row => objects.get(identity(row)) === sha(JSON.stringify(canonical(row)))
+      && JSON.stringify(canonical(row)) === JSON.stringify(canonical(captured.get(identity(row))))),
+  'LOCAL_CANDIDATE_FULL_FUNCTION_METADATA_MISMATCH');
+  demand(/^OWN_ACCOUNT_V5_[0-9]+$/.test(cohort.syntheticFixture?.projectionVersion)
+    && HASH.test(cohort.syntheticFixture.expectedSourceSha256)
+    && HASH.test(cohort.syntheticFixture.policyTemplateSha256) && HASH.test(cohort.syntheticFixture.technicalTemplateSha256),
+  'LOCAL_CANDIDATE_FIXTURE_CONTRACT_INVALID');
+  demand(receipt.status === 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS' && receipt.scope === SCOPE
+    && receipt.sourceSha === runtime.sourceSha && receipt.expectedFunctionCount === 771 && receipt.actualFunctionCount === 771
+    && receipt.expectedRelationCount === 169 && receipt.finalReadback?.retentionAiSourceReady === false
+    && receipt.finalReadback.bindingsUnbound === true
+    && ['sourceDigest', 'erasureDigest', 'schemaDigest'].every(key => HASH.test(receipt.finalReadback[key]))
+    && JSON.stringify(canonical(receipt.packageHashes)) === JSON.stringify(canonical(review.packageHashes)),
+  'LOCAL_CANDIDATE_SQL_REPLAY_RECEIPT_MISMATCH');
+  return { cohort, review, receipt };
+}
+
+function privateFile(file, directory, mode = 0o600) {
+  const resolved = fs.realpathSync(file), stat = fs.statSync(resolved);
+  demand(path.dirname(resolved) === directory && !fs.lstatSync(file).isSymbolicLink()
+    && stat.isFile() && (stat.mode & 0o777) === mode, 'LOCAL_CANDIDATE_PRIVATE_FILE_REQUIRED');
+  return fs.readFileSync(resolved);
+}
+
+function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
+  demand(env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === 'refs/heads/work/wi70-native-rehearsal-20261213'
+    && env.GITHUB_SHA === runtime.sourceSha, 'LOCAL_CANDIDATE_REVIEWED_CI_ONLY');
+  const actual = fs.realpathSync(runtimeFile), directory = path.dirname(actual);
+  demand(!directory.startsWith(ROOT + path.sep) && directory !== ROOT
+    && (fs.statSync(directory).mode & 0o777) === 0o700, 'LOCAL_CANDIDATE_PRIVATE_DIRECTORY_REQUIRED');
+  const owner = JSON.parse(privateFile(path.join(directory, 'owner.json'), directory));
+  const transport = JSON.parse(privateFile(path.join(directory, 'docker-psql.json'), directory));
+  demand(owner.schemaVersion === runtime.schemaVersion && owner.sourceSha === runtime.sourceSha
+    && owner.stackId === runtime.stackId && owner.runtime === 'docker' && owner.scenario === 'wi70-candidate'
+    && transport.schemaVersion === 'USKOCI_OWN_DOCKER_PSQL_V1' && transport.sourceSha === runtime.sourceSha
+    && transport.stackId === runtime.stackId && transport.containerId === owner.databaseContainerId
+    && transport.daemonId === owner.dockerDaemonId && transport.supabaseHome === owner.supabaseHome
+    && transport.dockerHost === 'unix:///var/run/docker.sock'
+    && env.USKOCI_LOCAL_PSQL === path.join(directory, 'psql'), 'LOCAL_CANDIDATE_OWN_STACK_TRANSPORT_REQUIRED');
+  privateFile(env.USKOCI_LOCAL_PSQL, directory, 0o700);
+  const candidate = path.join(directory, 'wi70-candidate');
+  demand(fs.realpathSync(candidate) === candidate && !fs.lstatSync(candidate).isSymbolicLink()
+    && (fs.statSync(candidate).mode & 0o777) === 0o700, 'LOCAL_CANDIDATE_PRIVATE_DIRECTORY_REQUIRED');
+  const documents = Object.fromEntries(FILES.map(name => [name, privateFile(path.join(candidate, name), candidate)]));
+  const value = validateRehearsalDocuments({ descriptor: runtime.rehearsal,
+    reviewBytes: privateFile(path.join(candidate, 'review.json'), candidate), documents,
+    baselineReviewBytes: fs.readFileSync(path.join(__dirname, 'source/reviewed-source.json')) }, runtime);
+  const hashes = value.review.packageHashes;
+  demand(hashes && typeof hashes === 'object' && Object.keys(hashes).length > 4
+    && Object.entries(hashes).every(([relative, expected]) => typeof relative === 'string'
+      && !path.isAbsolute(relative) && !relative.split('/').includes('..') && HASH.test(expected)
+      && fs.realpathSync(path.join(ROOT, relative)).startsWith(ROOT + path.sep)
+      && sha(fs.readFileSync(path.join(ROOT, relative))) === expected), 'LOCAL_CANDIDATE_PACKAGE_SOURCE_MISMATCH');
+  const baseline = fs.readFileSync(path.join(__dirname, 'ci/run-49133361544/manifest.json'));
+  demand(sha(baseline) === value.review.baselineQualification.manifestSha256, 'LOCAL_CANDIDATE_BASELINE_PROOF_MISMATCH');
+  // The full changed/preserved export footprint must also match the reviewed
+  // package body/owner/ACL contracts, not merely a self-consistent capture.
+  const { exportCohortNames, admitExportPartsCohort } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
+  admitExportPartsCohort(value.cohort);
+  const canonicalCohort = JSON.parse(fs.readFileSync(path.join(__dirname, 'source/runtime-http-cohort.json')));
+  const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...exportCohortNames()]);
+  const selected = JSON.parse(documents['capture.json']).data.catalog_sections.function_inventory
+    .filter(row => names.has(row.schema + '.' + row.name)).map(identity).sort();
+  demand(JSON.stringify(selected) === JSON.stringify(value.cohort.functions.map(identity).sort()),
+    'LOCAL_CANDIDATE_EXACT_COHORT_SELECTION_REQUIRED');
+  return value;
+}
+
+module.exports = { validateRehearsalDocuments, readRehearsalCohort };

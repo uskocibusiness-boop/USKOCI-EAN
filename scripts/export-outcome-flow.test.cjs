@@ -19,7 +19,7 @@ const A = '00000000-0000-4000-8000-000000000701', RECEIPT = '00000000-0000-4000-
 const NEXT = '00000000-0000-4000-8000-000000000711';
 const KEY = 'export_outcome_fixture';
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
-const outcome = { receiptId: RECEIPT, kind: 'NOT_READY', code: 'SNAPSHOT_TOO_LARGE' };
+const outcome = { receiptId: RECEIPT, kind: 'NOT_READY', code: 'RETRY_REQUIRED' };
 
 function edge(response, latest = RECEIPT) {
   let handler;
@@ -46,9 +46,9 @@ function edge(response, latest = RECEIPT) {
   })) };
 }
 
-test('real export worker returns the bounded oversized outcome without attempting Storage or an automatic retry', async () => {
-  const h = edge({ kind: 'NOT_READY', code: 'EXPORT_SNAPSHOT_TOO_LARGE' }), response = await h.run();
-  assert.equal(response.status, 200); assert.deepEqual(await response.json(), outcome);
+test('real export worker keeps an unavailable policy closed without Storage or an automatic retry', async () => {
+  const h = edge({ kind: 'NOT_READY', code: 'EXPORT_POLICY_NOT_READY' }), response = await h.run();
+  assert.equal(response.status, 200); assert.deepEqual(await response.json(), { receiptId: RECEIPT, kind: 'NOT_READY', code: 'POLICY_NOT_READY' });
   assert.equal(h.calls.length, 3); assert.deepEqual(h.logs, []);
 });
 
@@ -69,6 +69,7 @@ function client(reply, change) {
   const session = { user: { id: A }, accountRevision: 1 }, calls = [];
   const load = sourceLoader({
     'expo/fetch': { fetch: () => assert.fail('No download for a terminal preparation outcome') },
+    'expo-crypto': { digest: () => assert.fail('No digest without a requested part'), CryptoDigestAlgorithm: { SHA256: 'SHA-256' } },
     'src/store/sesija.ts': { sesijaSada: () => session },
     'src/data/supabaseClient.ts': { supabaseKlijent: () => ({
       auth: { getSession: async () => ({ data: { session: { user: { id: A }, access_token: 'fixture-session' } }, error: null }) },
@@ -95,8 +96,8 @@ const receipt = (status = 'REQUESTED', patch = {}) => ({ receiptId: RECEIPT, cli
 const status = (state = 'REQUESTED', patch = {}) => ({ hasRequest: true, request: receipt(state, patch), fulfillment: null,
   downloadAvailable: false, serverFulfillmentRequired: true, externalDsrChannelReady: false });
 const okay = value => ({ ok: true, podatak: value });
-async function screen(reads, prepare = async () => okay(outcome)) {
-  const session = { user: { id: A }, accountRevision: 1 }, calls = { reads: 0, prepares: 0, requests: [], routes: [] };
+async function screen(reads, prepare = async () => okay(outcome), delivery = null) {
+  const session = { user: { id: A }, accountRevision: 1 }, calls = { reads: 0, prepares: 0, requests: [], routes: [], downloads: [], saves: [] };
   const close = () => {};
   const host = name => props => React.createElement(name, props, props.children, props.footer);
   const h = createHarness({
@@ -109,12 +110,18 @@ async function screen(reads, prepare = async () => okay(outcome)) {
     'src/ui/system/StateView.tsx': { StateView: host('StateView') },
     'src/ui/system/StatusChip.tsx': { STATUS_TONES: { neutral: {}, green: {}, grey: {} }, StatusMark: host('StatusMark') },
     'src/ui/v2/QuietReadState.tsx': { QuietReadState: host('QuietReadState') },
-    'src/lib/dataExportFile.ts': { saveDataExportFile: () => assert.fail('No file from a failed receipt') },
+    'src/lib/dataExportFile.ts': { saveDataExportFile: async options => {
+      assert.ok(delivery, 'No file from a failed receipt'); calls.saves.push(options); return delivery.save(options);
+    } },
     'src/lib/idempotencija.ts': { noviZahtevId: () => 'new_explicit_export_fixture' },
     'src/data/dataExportClientService.ts': { dataExportClientService: {
       readStatus: async () => { const index = calls.reads++; assert.ok(index < reads.length, 'No unsolicited polling'); return typeof reads[index] === 'function' ? reads[index]() : reads[index]; },
       prepareExport: async id => { assert.equal(id, RECEIPT); calls.prepares++; return prepare(); },
       requestExport: async key => { calls.requests.push(key); return okay(receipt('REQUESTED', { receiptId: NEXT, clientRequestId: key })); },
+      downloadExport: async (descriptor, signal) => {
+        assert.ok(delivery, 'No download from a failed receipt'); calls.downloads.push({ descriptor, signal });
+        return okay({ ...descriptor, readPart: async () => { throw new Error('Test adapter does not fetch parts'); } });
+      },
     } },
   });
   const r = await mount(h.load('src/app/(app)/profil/izvoz.tsx').default, {});
@@ -127,14 +134,14 @@ const text = r => {
   return read(r.toJSON());
 };
 
-test('mounted export reconciles NOT_READY to FAILED, stops prepare and requires an explicit new request', async () => {
+test('mounted export reconciles retry uncertainty to a terminal receipt and requires an explicit new request', async () => {
   const h = await screen([okay(status()), okay(status('FAILED')), okay(status('REQUESTED', { receiptId: NEXT, clientRequestId: 'new_explicit_export_fixture' }))]);
   try {
     await press(target(h.r, 'Pripremite kopiju'));
     assert.equal(h.calls.reads, 2); assert.equal(h.calls.prepares, 1); assert.deepEqual(h.calls.requests, []);
     assert.equal(buttons(h.r, 'Pripremite kopiju').length, 0);
     assert.equal(buttons(h.r, 'Otvorite privatnu podršku').length, 1);
-    assert.match(text(h.r), /Za ovu kopiju potrebna je dodatna priprema/);
+    assert.match(text(h.r), /Priprema nije završena/g);
     assert.doesNotMatch(text(h.r), /Priprema još nije pokrenuta|Dostupno kada kopija bude spremna/);
     await press(target(h.r, 'Zatražite novu kopiju'));
     assert.deepEqual(h.calls.requests, ['new_explicit_export_fixture']); assert.equal(h.calls.prepares, 1);
@@ -146,7 +153,7 @@ test('a terminal receipt survives remount and opens existing private support wit
   const h = await screen([okay(status('FAILED'))]);
   try {
     assert.equal(buttons(h.r, 'Pripremite kopiju').length, 0);
-    assert.match(text(h.r), /Za ovu kopiju potrebna je dodatna priprema/);
+    assert.match(text(h.r), /Priprema nije završena/g);
     await press(target(h.r, 'Otvorite privatnu podršku'));
     assert.deepEqual(h.calls.routes, [{ pathname: '/podrska/novi', params: { topic: 'PRIVACY_RIGHTS' } }]);
     assert.equal(h.calls.prepares, 0); assert.deepEqual(h.calls.requests, []);
@@ -159,7 +166,7 @@ test('a lost readback requires refresh and never fabricates FAILED or repeats th
     await press(target(h.r, 'Pripremite kopiju'));
     assert.equal(h.calls.reads, 2); assert.equal(h.calls.prepares, 1);
     assert.equal(buttons(h.r, 'Pripremite kopiju').length, 0); assert.equal(buttons(h.r, 'Zatražite novu kopiju').length, 0);
-    assert.doesNotMatch(text(h.r), /Za ovu kopiju potrebna je dodatna priprema/);
+    assert.doesNotMatch(text(h.r), /Priprema nije završena/g);
     const retry = nodes(h.r, n => n.type === 'StateView')[0].props.primary;
     assert.equal(retry.label, 'Osvežite stanje'); assert.equal(retry.disabled, false);
     await RTR.act(async () => { retry.onPress(); });
@@ -187,7 +194,7 @@ test('readback of a newer receipt cannot inherit the previous refusal; retired o
   try {
     await press(target(h.r, 'Pripremite kopiju'));
     assert.equal(buttons(h.r, 'Otvorite privatnu podršku').length, 0);
-    assert.doesNotMatch(text(h.r), /Za ovu kopiju potrebna je dodatna priprema/);
+    assert.doesNotMatch(text(h.r), /Priprema nije završena/g);
     assert.equal(buttons(h.r, 'Pripremite kopiju').length, 1);
   } finally { await unmount(h.r); }
   const pending = deferred(), retired = await screen([okay(status())], () => pending.promise);
@@ -195,4 +202,35 @@ test('readback of a newer receipt cannot inherit the previous refusal; retired o
   await unmount(retired.r);
   await RTR.act(async () => { pending.resolve(okay(outcome)); });
   assert.equal(retired.calls.reads, 1); assert.equal(retired.calls.prepares, 1); assert.deepEqual(retired.calls.requests, []);
+});
+
+test('mounted browser download retains its issued URL window instead of aborting the successful adapter signal',async()=>{
+ const ready={...status('READY',{completedAt:'2026-12-11T20:01:00Z'}),downloadAvailable:true,
+  fulfillment:{artifactGeneration:NEXT,artifactAvailable:true,byteLength:128,artifactExpiresAt:new Date(Date.now()+60000).toISOString(),sha256:'a'.repeat(64),md5:'b'.repeat(32)}};
+ const h=await screen([okay(ready)],undefined,{save:async()=>({status:'DOWNLOAD_STARTED',fileName:'fixture.json'})});
+ try{
+  await press(target(h.r,'Preuzmite i sačuvajte'));
+  assert.equal(h.calls.downloads.length,1);assert.equal(h.calls.saves.length,1);
+  assert.deepEqual(h.calls.downloads[0].descriptor,{receiptId:RECEIPT,...ready.fulfillment});
+  assert.equal(h.calls.downloads[0].signal,h.calls.saves[0].signal);assert.equal(h.calls.saves[0].signal.aborted,false);
+  assert.match(text(h.r),/Preuzimanje je počelo u pregledaču/);assert.doesNotMatch(text(h.r),/Kopija je sačuvana u izabranoj fascikli/);
+  assert.equal(h.calls.reads,1);assert.equal(h.calls.prepares,0);assert.deepEqual(h.calls.requests,[]);
+ }finally{await unmount(h.r);}
+});
+
+test('a failed or uncertain part save requires an explicit server readback before another download',async()=>{
+ for(const code of ['DOWNLOAD_FAILED','CLEANUP_FAILED']){
+  const ready={...status('READY',{completedAt:'2026-12-11T20:01:00Z'}),downloadAvailable:true,
+   fulfillment:{artifactGeneration:NEXT,artifactAvailable:true,byteLength:128,artifactExpiresAt:new Date(Date.now()+60000).toISOString(),sha256:'a'.repeat(64),md5:'b'.repeat(32)}};
+  const h=await screen([okay(ready),okay(status('REVOKED'))],undefined,{save:async()=>({status:'FAILED',code})});
+  try{
+   await press(target(h.r,'Preuzmite i sačuvajte'));
+   assert.equal(h.calls.saves[0].signal.aborted,true);assert.equal(buttons(h.r,'Preuzmite i sačuvajte').length,0);
+   assert.equal(h.calls.reads,1);assert.equal(h.calls.downloads.length,1);
+   const failure=nodes(h.r,n=>n.type==='StateView')[0];assert.equal(failure.props.title,'Proverite stanje izvoza');
+   const retry=failure.props.primary;
+   assert.equal(retry.label,'Osvežite stanje');await RTR.act(async()=>{retry.onPress();});
+   assert.equal(h.calls.reads,2);assert.equal(h.calls.downloads.length,1);assert.equal(buttons(h.r,'Preuzmite i sačuvajte').length,0);
+  }finally{await unmount(h.r);}
+ }
 });

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,8 @@ ROOT = HERE.parents[2]
 SOURCE = HERE / 'source'
 FUNCTIONS = ('uskoci-media', 'uskoci-account-closure-worker', 'uskoci-data-export-worker', 'uskoci-data-export-download')
 SCHEMA = 'USKOCI_ISOLATED_LOCAL_RUNTIME_V1'
+REHEARSAL_SCOPE = 'ISOLATED_NATIVE_REHEARSAL'
+REHEARSAL_STATUS = 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
 sys.path.insert(0, str(HERE))
 import docker_psql
@@ -189,6 +192,70 @@ def admit_restored_runtime(actual, initial, http):
     return dict(actual, qualification='ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY')
 
 
+def compose_rehearsal_cohort(data, manifest, capture_sha, names):
+    """Select actual post-COMMIT rows, including every overload of each name.
+
+    No projected routine metadata is manufactured here. The SQL rehearsal must
+    already have compared its full expected catalog to the real installed one.
+    """
+    require(manifest.get('qualification_scope') == REHEARSAL_SCOPE
+            and manifest['input_capture_sha256'] == capture_sha
+            and manifest['sections']['function_inventory']['row_count'] == 771
+            and manifest['sections']['application_relations']['row_count'] == 169,
+            'FRESH_CANDIDATE_MANIFEST_REQUIRED')
+    require(isinstance(names, list) and len(names) == len(set(names))
+            and all(re.fullmatch(r'(?:public|private|rls_private)\.[a-z][a-z0-9_]*', name) for name in names),
+            'FRESH_CANDIDATE_COHORT_NAMES_INVALID')
+    baseline = read_json(SOURCE / 'runtime-http-cohort.json')
+    selected = {row['schema'] + '.' + row['name'] for row in baseline['functions']} | set(names)
+    functions = [row for row in data['catalog_sections']['function_inventory']
+                 if row['schema'] + '.' + row['name'] in selected]
+    identity = lambda row: f"{row['schema']}.{row['name']}({row['identity_arguments']})"
+    functions.sort(key=identity)
+    objects = {row['identity']: row['sha256'] for row in manifest['sections']['function_inventory']['objects']}
+    require(len(functions) == 65 and {row['schema'] + '.' + row['name'] for row in functions} == selected
+            and len({identity(row) for row in functions}) == len(functions)
+            and all(objects.get(identity(row)) == sha(canonical(row)) for row in functions),
+            'FRESH_CANDIDATE_CAPTURE_COHORT_MISMATCH')
+    definitions = {row['schema'] + '.' + row['name']: row['definition'] for row in data['function_definitions']}
+    ready = re.findall(r"closure_source_digest_v5\(\)\s*=\s*'([a-f0-9]{64})'",
+                       definitions['private.retention_ai_source_ready'])
+    projection = re.findall(r"m->>'projectionVersion' is distinct from '(OWN_ACCOUNT_V5_[0-9]+)'",
+                            definitions['private.data_export_policy_binding'])
+    require(len(ready) == len(projection) == 1, 'FRESH_CANDIDATE_CAPTURE_FIXTURE_CONTRACT_MISSING')
+    return {'schemaVersion': 'USKOCI_FRESH_HTTP_COHORT_V1', 'captureSha256': capture_sha,
+            'scope': REHEARSAL_SCOPE, 'functions': functions,
+            'syntheticFixture': {'projectionVersion': projection[0], 'expectedSourceSha256': ready[0],
+                'policyTemplateSha256': sha((ROOT / 'scripts/lab/final-runtime-20261211/policy-probe.sql').read_bytes()),
+                'technicalTemplateSha256': sha((ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql').read_bytes()),
+                'scope': 'OWNED_DISPOSABLE_LOCAL_RUNTIME_ONLY; ORIGINAL_SOURCE_RESTORED; NOT_A_HOSTED_CERTIFICATE'}}
+
+
+def prior_native_qualification(review, manifest):
+    """Reference the already qualified 773 source instead of rerunning M02."""
+    directory = HERE / 'ci/run-49133361544'
+    proof = read_json(directory / 'manifest.json')
+    require(proof.get('runId') == 49133361544
+            and proof.get('sourceSha') == '040b41c134343aca09efed868e5496822efc9362'
+            and proof.get('status') == 'ISOLATED_CURRENT_FRESH_HTTP_AUTH_M02_R10_PASS'
+            and proof.get('workflowConclusion') == 'success'
+            and proof.get('captureSha256') == review['captureSha256']
+            and proof.get('sourceSqlSha256') == manifest['sql_sha256']
+            and proof.get('applicationRoutineCount') == 773
+            and proof.get('nativeM02') == 'M02_NATIVE_TWO_SESSION_RACES_PASS'
+            and proof.get('nativeOwnAccountR10') == 'M02_NATIVE_R10_BEHAVIOR_PASS'
+            and proof.get('m02RuntimeReplacedByFixture') is False
+            and proof.get('nativeR10RuntimeReplacedByFixture') is False,
+            'FRESH_CANDIDATE_QUALIFIED_BASELINE_REQUIRED')
+    for name in ('qualification.json', 'm02-native-races.json', 'm02-native-r10-behavior.json'):
+        require(sha((directory / name).read_bytes()) == proof['files'][name]['sha256'],
+                'FRESH_CANDIDATE_BASELINE_PROOF_HASH_MISMATCH')
+    return {'runId': proof['runId'], 'sourceSha': proof['sourceSha'], 'url': proof['url'],
+            'manifestSha256': sha((directory / 'manifest.json').read_bytes()),
+            'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
+            'm02AndNativeR10': 'PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE'}
+
+
 PLATFORM_SQL = """BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;
 SELECT jsonb_build_object(
  'database',current_database(),'user',current_user,'address',inet_server_addr()::text,'port',inet_server_port(),
@@ -267,13 +334,16 @@ class NoRedirects(HTTPRedirectHandler):
 
 
 class Runner:
-    def __init__(self, workdir, cli, source_sha):
+    def __init__(self, workdir, cli, source_sha, scenario='current-lab'):
         self.work = Path(workdir).resolve()
         require(self.work.is_absolute() and ROOT not in self.work.parents and self.work != ROOT,
                 'FRESH_PRIVATE_WORKSPACE_MUST_BE_OUTSIDE_REPOSITORY')
         require(re.fullmatch(r'[a-f0-9]{40}', source_sha) is not None, 'FRESH_EXACT_SOURCE_SHA_REQUIRED')
         self.cli = str(Path(cli).resolve())
         self.source_sha = source_sha
+        require(scenario in ('current-lab', 'wi70-candidate'), 'FRESH_SCENARIO_NOT_ADMITTED')
+        self.scenario = scenario
+        self.capture_scope = None
         self.project = self.work / 'project'
         self.private = self.work / 'private'
         self.proofs = self.work / 'proofs'
@@ -442,6 +512,112 @@ class Runner:
         require(sorted(readback, key=lambda row: row['id']) == sorted(buckets, key=lambda row: row['id']), 'FRESH_STORAGE_BUCKET_READBACK_MISMATCH')
         write_json(self.proofs / 'buckets.json', {'status': 'PASS', 'buckets': readback, 'createdThrough': 'ACTUAL_LOCAL_STORAGE_API'})
 
+    def rehearse_candidate(self, review, manifest, installed, installed_manifest):
+        """Execute the one reviewed candidate, then admit its real native capture.
+
+        Edge handlers are already served but have made no business invocation.
+        This method is the barrier before every HTTP qualification request.
+        """
+        require(self.scenario == 'wi70-candidate' and self.owner['runtime'] == 'docker'
+                and self.owner['sourceSha'] == self.runtime['sourceSha'] == self.source_sha
+                and self.owner['stackId'] == self.runtime['stackId'], 'FRESH_CANDIDATE_OWNED_RUNTIME_REQUIRED')
+        baseline = prior_native_qualification(review, manifest)
+        module_path = ROOT / 'scripts/lab/export-parts-20261213/native-rehearsal/harness.py'
+        spec = importlib.util.spec_from_file_location('wi70_native_rehearsal', module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        try:
+            receipt = module.qualify_candidate(self, installed, installed_manifest)
+        except module.Refused as error:
+            code = str(error)
+            require(re.fullmatch(r'WI70_NATIVE_[A-Z0-9_]+', code) is not None,
+                    'FRESH_CANDIDATE_REHEARSAL_REFUSED')
+            raise Refused(code) from None
+        require(receipt.get('status') == REHEARSAL_STATUS and receipt.get('scope') == REHEARSAL_SCOPE
+                and receipt.get('sourceSha') == self.source_sha
+                and receipt.get('expectedFunctionCount') == receipt.get('actualFunctionCount') == 771
+                and receipt.get('expectedRelationCount') == 169,
+                'FRESH_CANDIDATE_SQL_REHEARSAL_NOT_CONFIRMED')
+        hashes = receipt.get('packageHashes', {})
+        require(isinstance(hashes, dict) and len(hashes) > 4
+                and all(re.fullmatch('[a-f0-9]{64}', value or '')
+                        and sha(source_file(relative).read_bytes()) == value for relative, value in hashes.items()),
+                'FRESH_CANDIDATE_PACKAGE_HASH_MISMATCH')
+        # Capture only after the harness has committed its final replay. The
+        # original LAB capture/cohort/source files are never rewritten.
+        directory = self.private / 'wi70-candidate'
+        directory.mkdir(mode=0o700)
+        data = self.json_query('candidate-application-capture', source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
+        expected_postimage = module.expected_states(installed)['WI70_AFTER']
+        observed_postimage = module.normalize_capture(data)
+        post_commit = {'status': 'PASS' if observed_postimage == expected_postimage else 'FAIL',
+            'scope': REHEARSAL_SCOPE, 'sourceSha': self.source_sha,
+            'expectedSha256': sha(canonical(expected_postimage)), 'actualSha256': sha(canonical(observed_postimage)),
+            'authority': 'FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE',
+            'changedTopLevelKeys': sorted(key for key in set(expected_postimage) | set(observed_postimage)
+                                          if expected_postimage.get(key) != observed_postimage.get(key))}
+        write_json(self.proofs / 'candidate-post-commit-parity.json', post_commit)
+        require(post_commit['status'] == 'PASS', 'FRESH_CANDIDATE_POST_COMMIT_FULL_METADATA_MISMATCH')
+        capture_path = directory / 'capture.json'
+        write_json(capture_path, {'data': data}, True)
+        capture_sha = sha(capture_path.read_bytes())
+        from generate import build
+        sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
+        require(not coverage['publication_risks']['blocking'], 'FRESH_CANDIDATE_CAPTURE_PUBLICATION_BLOCKED')
+        selection = self.command('candidate-export-cohort-selection', ['node', '-e',
+            "process.stdout.write(JSON.stringify(require('./scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs').exportCohortNames()))"], timeout=30)
+        cohort = compose_rehearsal_cohort(data, candidate_manifest, capture_sha, json.loads(selection))
+        observed = self.json_query('candidate-current-runtime-readback', source_text(SOURCE / 'current-runtime-readback.sql'))
+        current = admit_current_runtime(observed, review)
+        for key in ('sourceDigest', 'erasureDigest', 'schemaDigest', 'retentionAiSourceReady', 'bindingsUnbound'):
+            require(observed.get(key) == receipt.get('finalReadback', {}).get(key),
+                    'FRESH_CANDIDATE_POST_COMMIT_RUNTIME_CHANGED')
+        storage = self.json_query('candidate-buckets-readback', "BEGIN READ ONLY; SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'public',public,'fileSizeLimit',file_size_limit,'allowedMimeTypes',allowed_mime_types) ORDER BY id) FROM storage.buckets; ROLLBACK;")
+        require(storage == receipt.get('finalStorageBuckets'), 'FRESH_CANDIDATE_POST_COMMIT_STORAGE_CHANGED')
+        for name, value in [('manifest.json', candidate_manifest), ('cohort.json', cohort), ('receipt.json', receipt)]:
+            write_json(directory / name, value, True)
+        files = {name: sha((directory / name).read_bytes()) for name in ('capture.json', 'manifest.json', 'cohort.json', 'receipt.json')}
+        candidate_review = {'schemaVersion': 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1',
+            'scope': REHEARSAL_SCOPE, 'sourceSha': self.source_sha, 'stackId': self.owner['stackId'],
+            'captureSha256': capture_sha, 'files': files, 'packageHashes': hashes,
+            'postCommitParity': post_commit,
+            'baselineSourceReviewSha256': sha((SOURCE / 'reviewed-source.json').read_bytes()),
+            'baselineQualification': baseline,
+            'fullCatalogAuthority': 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE',
+            'httpInvocationBarrier': 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION',
+            'hostedMutation': False, 'legalOrSourceCertificate': False}
+        write_json(directory / 'review.json', candidate_review, True)
+        descriptor = {'schemaVersion': 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1', 'scope': REHEARSAL_SCOPE,
+            'sourceSha': self.source_sha, 'stackId': self.owner['stackId'],
+            'directory': 'wi70-candidate', 'reviewSha256': sha((directory / 'review.json').read_bytes())}
+        # Validate exactly the same private descriptor/metadata transport that
+        # both Node drivers will consume, before publishing it to runtime.json.
+        self.command('candidate-cohort-admission', ['node', '-e',
+            "const fs=require('node:fs');const m=require('./scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs');"
+            "const runtime=JSON.parse(fs.readFileSync(process.argv[1]));runtime.rehearsal=JSON.parse(process.argv[2]);"
+            "const r=m.readRehearsalCohort(runtime,process.argv[1]);process.stdout.write(JSON.stringify({status:'ADMITTED',count:r.cohort.functions.length}));",
+            str(self.private / 'runtime.json'), json.dumps(descriptor)],
+            env=dict(self.env, USKOCI_LOCAL_PSQL=self.psql), timeout=30)
+        self.runtime['rehearsal'] = descriptor
+        write_json(self.private / 'runtime.json', self.runtime, True)
+        self.capture_scope = REHEARSAL_SCOPE
+        (self.work / 'generated' / 'isolated-candidate-application.sql').write_bytes(sql.encode())
+        # The publication-scanned, pre-HTTP consolidated candidate is a useful
+        # deliverable. Keep these exact generated bytes after stack cleanup;
+        # raw captures and synthetic policy rows remain private and are removed.
+        (self.proofs / 'isolated-candidate-application.sql').write_bytes(sql.encode())
+        write_json(self.proofs / 'candidate-sql-rehearsal.json', receipt)
+        write_json(self.proofs / 'candidate-object-provenance.json', candidate_manifest)
+        write_json(self.proofs / 'candidate-generation-coverage.json', coverage)
+        write_json(self.proofs / 'candidate-cohort-lineage.json', dict(candidate_review,
+            descriptor=descriptor, selectedRoutines=len(cohort['functions']),
+            generatedSqlArtifact='isolated-candidate-application.sql',
+            generatedSqlSha256=candidate_manifest['sql_sha256'],
+            generatedSqlPurpose='LOCAL_CANDIDATE_RECONSTRUCTION_NOT_CURRENT_LAB_OR_RELEASE_APPROVAL'))
+        write_json(self.proofs / 'candidate-current-runtime-readback.json', current)
+        write_json(self.proofs / 'candidate-buckets.json', {'status': 'PASS', 'buckets': storage})
+        return candidate_manifest, current, baseline
+
     def concurrency(self):
         """Two already-fed psql processes; never serialize their SQL submissions."""
         directory = ROOT / 'scripts/lab/distribution-integral-20261211/concurrency-proof/local'
@@ -505,7 +681,8 @@ class Runner:
         self.private.mkdir(parents=True, mode=0o700)
         self.proofs.mkdir()
         self.home.mkdir(mode=0o700)
-        self.command('event-admission', ['node', str(HERE / 'admit.cjs')], timeout=30)
+        admission = json.loads(self.command('event-admission', ['node', str(HERE / 'admit.cjs')], timeout=30))
+        require(admission.get('scenario') == self.scenario, 'FRESH_SCENARIO_EVENT_MISMATCH')
         review, manifest = reviewed_inputs()
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
@@ -514,7 +691,8 @@ class Runner:
         run_id = os.environ.get('GITHUB_RUN_ID', '')
         require(re.fullmatch('[0-9]+', run_id) is not None, 'FRESH_CI_RUN_ID_REQUIRED')
         self.owner = {'schemaVersion': SCHEMA, 'sourceSha': self.source_sha, 'stackName': f'uskoci-ci-{self.source_sha[:12]}-{run_id}',
-                      'projectRoot': str(self.project), 'supabaseHome': str(self.home), 'runtime': 'docker', 'startAttempted': False}
+                      'projectRoot': str(self.project), 'supabaseHome': str(self.home), 'runtime': 'docker',
+                      'scenario': self.scenario, 'startAttempted': False}
         write_json(self.private / 'owner.json', self.owner, True)
         (self.project / 'supabase' / 'functions').mkdir(parents=True)
         shutil.copyfile(HERE / 'config.jsonc', self.project / 'supabase' / 'config.jsonc')
@@ -592,6 +770,9 @@ class Runner:
         current = admit_current_runtime(self.json_query('current-runtime-readback',
             source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), review)
         write_json(self.proofs / 'current-runtime-readback.json', current)
+        baseline_manifest, prior_qualification = manifest, None
+        if self.scenario == 'wi70-candidate':
+            manifest, current, prior_qualification = self.rehearse_candidate(review, manifest, actual, actual_manifest)
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
                               USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
@@ -605,7 +786,7 @@ class Runner:
             source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
         after_http_capture = self.private / 'installed-capture-after-http.json'
         write_json(after_http_capture, {'data': after_http}, True)
-        _, after_http_manifest, _ = build(after_http_capture, sha(after_http_capture.read_bytes()))
+        _, after_http_manifest, _ = build(after_http_capture, sha(after_http_capture.read_bytes()), qualification_scope=self.capture_scope)
         after_http_parity = parity(manifest, after_http_manifest)
         write_json(self.proofs / 'application-parity-after-http.json', after_http_parity)
         require(after_http_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH')
@@ -629,7 +810,7 @@ class Runner:
             source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
         after_auth_capture = self.private / 'installed-capture-after-auth.json'
         write_json(after_auth_capture, {'data': after_auth}, True)
-        _, after_auth_manifest, _ = build(after_auth_capture, sha(after_auth_capture.read_bytes()))
+        _, after_auth_manifest, _ = build(after_auth_capture, sha(after_auth_capture.read_bytes()), qualification_scope=self.capture_scope)
         after_auth_parity = parity(manifest, after_auth_manifest)
         write_json(self.proofs / 'application-parity-after-auth.json', after_auth_parity)
         require(after_auth_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_AUTH_MISMATCH')
@@ -638,18 +819,28 @@ class Runner:
         write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_observed)
         after_auth_runtime = admit_restored_runtime(after_auth_observed, current, auth)
         write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_runtime)
-        self.concurrency()
-        write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS',
-                   'sourceSha': self.source_sha, 'labSchemaParity': 'NORMALIZED_OBJECT_PARITY_PASS',
+        if self.scenario == 'current-lab':
+            self.concurrency()
+        write_json(self.proofs / 'qualification.json', {'status': ('ISOLATED_WI70_CANDIDATE_SQL_HTTP_AUTH_PASS'
+                    if self.scenario == 'wi70-candidate' else 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS'),
+                   'sourceSha': self.source_sha, 'scenario': self.scenario,
+                   'scope': self.capture_scope or 'CURRENT_LAB_SOURCE_ON_OWNED_LOCAL_RUNTIME',
+                   'labSchemaParity': 'BASELINE_773_NORMALIZED_OBJECT_PARITY_PASS' if prior_qualification else 'NORMALIZED_OBJECT_PARITY_PASS',
                    'labCaptureAt': review['labSnapshot']['capturedAt'],
-                   'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
-                   'freshInstall': 'ONE_CONSOLIDATED_SCHEMA_NO_HISTORICAL_OVERLAY_REPLAY',
+                   'captureSha256': manifest['input_capture_sha256'] if prior_qualification else review['captureSha256'],
+                   'sourceSqlSha256': manifest['sql_sha256'], 'baselineCaptureSha256': review['captureSha256'],
+                   'baselineSqlSha256': baseline_manifest['sql_sha256'],
+                   'candidateCaptureSha256': manifest['input_capture_sha256'] if prior_qualification else None,
+                   'priorNativeQualification': prior_qualification,
+                   'freshInstall': ('ONE_773_BASELINE_THEN_ISOLATED_SQL006_WI70_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
+                                    if prior_qualification else 'ONE_CONSOLIDATED_SCHEMA_NO_HISTORICAL_OVERLAY_REPLAY'),
                    'applicationCatalogAfterHttp': 'NORMALIZED_OBJECT_PARITY_PASS',
                    'applicationCatalogAfterAuth': 'NORMALIZED_OBJECT_PARITY_PASS',
                    'runtimeReadback': current,
                    'runtimeReadbackAfterHttp': restored_runtime,
                    'runtimeReadbackAfterAuth': after_auth_runtime,
-                   'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
+                   'twoSessionMvcc': ('PRIOR_BASELINE_EVIDENCE_NOT_REEXECUTED' if prior_qualification
+                                     else 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION'),
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False, 'legalPolicyCertified': False}})
 
@@ -696,8 +887,9 @@ def main():
     parser.add_argument('--workdir', required=True)
     parser.add_argument('--cli', required=True)
     parser.add_argument('--source-sha', required=True)
+    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate'), default='current-lab')
     args = parser.parse_args()
-    runner = Runner(args.workdir, args.cli, args.source_sha)
+    runner = Runner(args.workdir, args.cli, args.source_sha, args.scenario)
     try:
         getattr(runner, args.command)()
         print(json.dumps({'status': 'COMPLETED', 'operation': args.command, 'sourceSha': args.source_sha}))

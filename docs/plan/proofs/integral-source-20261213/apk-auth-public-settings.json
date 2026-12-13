@@ -1,0 +1,14 @@
+{
+  "observedAt": "2026-12-13T19:30:57.938Z",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "httpStatus": 200,
+  "external": {
+    "email": true,
+    "phone": false,
+    "google": false,
+    "apple": false
+  },
+  "disableSignup": false,
+  "mailerAutoconfirm": false,
+  "phoneAutoconfirm": false
+}

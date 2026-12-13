@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "94ed81c4868635859351848aff3795fa0bfbac73",
+  "stackId": "2b28c2338bff1cf7ce9382db81f129dbef8e6cd2705f830bef1bf2a12e6e114f",
+  "captureSha256": "e5711f30270e017497daba39ff73cb0fa1b3b47fcff41d8745e77840f5820983",
+  "files": {
+    "capture.json": "e5711f30270e017497daba39ff73cb0fa1b3b47fcff41d8745e77840f5820983",
+    "manifest.json": "21c7070b8e6461749e69b763ee18819d8551ffc52aa7f7ea420191a7c33eba73",
+    "cohort.json": "5f3ded190952fe9569cef98c06c8aa511847935cbefd155013f6ea5461c6fed9",
+    "receipt.json": "1f1fd06aad7855e3f5a7d9679d23b968d04d988f03069cc0785ecd4427cc5d44"
+  },
+  "packageHashes": {
+    "scripts/lab/application-submit-wrapper-retirement-20261213/manifest.json": "a86d10c0f3b1ed10407d7426436322ffc0995803480ebab0650375b88eeda36f",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/preimage.json": "e3312c488699f397a1021b7acd9caee8c0e038e0253223df9ede1c634b4f74c9",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/forward.sql": "a3b708417816cfb0d1ebc7aef54776595a9974d6513ece4d8268bb2f6bed0c08",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/rollback.sql": "e0172fd915cb92058bdbb897e766593c7a308e245c444906325a35b8a538b4d0",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/preview-digests.sql": "4076d99b218c59af1e4da6ca07523085941a8e82405dd5c168d0a7ba6bfd272a",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/native-rollback-probe.sql": "5c59b2a461750187e2c470ac497ca67cfdb2a87b4478a6433187f20b37089def",
+    "scripts/lab/application-submit-wrapper-retirement-20261213/native-qualified-forward.sql": "708088a69b3e719a128cb4bfacd2ec29d8b402d84b5a6364b37fdbce70877287",
+    "scripts/lab/export-parts-20261213/manifest.json": "89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b",
+    "scripts/lab/export-parts-20261213/README.md": "5d9e4f161a4bca7280a481ef405db1636b3d8db6ee1ef69cfb1f9deb89941d50",
+    "scripts/lab/export-parts-20261213/bucket-preimage.json": "d194812d416f008d74543c781d3e0570043f693e982342b972cf2c83451f7406",
+    "scripts/lab/export-parts-20261213/build.py": "d2c80131a25fc1df5bc37ff9de5ee495d32830384ef65d46b83e487230861c0b",
+    "scripts/lab/export-parts-20261213/definitions.sql": "8f52939d11a549ea96cf486182fbc4a51575fe72f01e575502d39ddf9321fe2f",
+    "scripts/lab/export-parts-20261213/forward.sql": "f54a7d06842f4e57c3ba552a6390d787e568760d816085c6593008c251460c0d",
+    "scripts/lab/export-parts-20261213/native-rehearsal.md": "1f6e797e15b4ae8296faf8591cc19685581ba7fedb441fc4ef57b9f6d6ce7955",
+    "scripts/lab/export-parts-20261213/new-functions.sql": "8fc1ce26afac5575feae67c244d1dc1e5a347efc1acf7d95e596feecf372cf42",
+    "scripts/lab/export-parts-20261213/preflight.sql": "a0030884fa2dade3a2660f434317cff03af2f34cfdab8b501d11746682be4a64",
+    "scripts/lab/export-parts-20261213/preimage.json": "0097491f99021ed3789c3f6eb8cfd5bfd9a54db751f5d7ae49c63e4c64d86d45",
+    "scripts/lab/export-parts-20261213/rollback-definitions.sql": "324f595fafe8d2a6541e8656f87677212a97602f8dcc8a03e4a63009423cb325",
+    "scripts/lab/export-parts-20261213/rollback.sql": "a2b6871e46cd4a6a01fb80037bc48ed2125ed96fa91124c5ec4f22536c643b63",
+    "scripts/lab/export-parts-20261213/schema.sql": "048e1658e5a2b696339be55d2604ab715113e80b345290d2d7a3304d20e32e32"
+  },
+  "postCommitParity": {
+    "status": "PASS",
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "sourceSha": "94ed81c4868635859351848aff3795fa0bfbac73",
+    "expectedSha256": "5430b446c8892f0b0a053bd2a1782546786b77cf47f9f1ea72ca1e4e9d5dbfb2",
+    "actualSha256": "5430b446c8892f0b0a053bd2a1782546786b77cf47f9f1ea72ca1e4e9d5dbfb2",
+    "authority": "FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE",
+    "changedTopLevelKeys": []
+  },
+  "baselineSourceReviewSha256": "b011ef9506d650e9ce7abcb76f69b908686d73b4439cee747a96769125b1f8fc",
+  "baselineQualification": {
+    "runId": 49133361544,
+    "sourceSha": "040b41c134343aca09efed868e5496822efc9362",
+    "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49133361544",
+    "manifestSha256": "7050303b1444b6db45cf1e0b00112cb813340ea9e4ceded328e3f83aac070d4a",
+    "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+    "sourceSqlSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+    "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE"
+  },
+  "fullCatalogAuthority": "NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE",
+  "httpInvocationBarrier": "AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION",
+  "hostedMutation": false,
+  "legalOrSourceCertificate": false,
+  "descriptor": {
+    "schemaVersion": "USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1",
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "sourceSha": "94ed81c4868635859351848aff3795fa0bfbac73",
+    "stackId": "2b28c2338bff1cf7ce9382db81f129dbef8e6cd2705f830bef1bf2a12e6e114f",
+    "directory": "wi70-candidate",
+    "reviewSha256": "b06dda60eace66f069feecef770188de19ccce9727e569ee74aab0b1372d17f6"
+  },
+  "selectedRoutines": 65,
+  "generatedSqlArtifact": "isolated-candidate-application.sql",
+  "generatedSqlSha256": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+  "generatedSqlPurpose": "LOCAL_CANDIDATE_RECONSTRUCTION_NOT_CURRENT_LAB_OR_RELEASE_APPROVAL"
+}

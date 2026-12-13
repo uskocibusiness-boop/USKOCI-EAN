@@ -1,0 +1,439 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_WI70_NATIVE_CANDIDATE_ATTEMPT_V1",
+  "runId": 49138590337,
+  "jobId": 151158008509,
+  "artifactId": 16686407634,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49138590337",
+  "sourceSha": "68f54357d9d972183ebc014c8176f73c252b10e4",
+  "sourceTree": "774e9047ad77086645b31db309d24ebbafaa931c",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "status": "FAILED_CLOSURE_HTTP_INTEGRATION",
+  "workflowConclusion": "failure",
+  "failure": {
+    "status": "FAILED",
+    "operation": "run",
+    "code": "FRESH_STAGE_FAILED_HTTP_MEDIA_QUALIFICATION",
+    "type": "Refused",
+    "sourceSha": "68f54357d9d972183ebc014c8176f73c252b10e4"
+  },
+  "httpFailure": {
+    "phase": "closure_http",
+    "code": "LOCAL_HTTP_STATUS_409_CLOSURE_NOT_AVAILABLE"
+  },
+  "observedTransport": "First account closure worker scope returned HTTP 409 / CLOSURE_NOT_AVAILABLE; the original native artifact did not expose its underlying SQLSTATE.",
+  "sqlRehearsal": "ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS",
+  "sqlPhases": [
+    {
+      "phase": "BASELINE",
+      "applicationFunctions": 773,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "SQL006_FORWARD",
+      "applicationFunctions": 769,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "SQL006_RESTORED",
+      "applicationFunctions": 773,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "SQL006_FINAL",
+      "applicationFunctions": 769,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "WI70_FORWARD",
+      "applicationFunctions": 771,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "WI70_MANUAL_ROLLBACK",
+      "applicationFunctions": 769,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": [
+        26,
+        27,
+        28
+      ]
+    },
+    {
+      "phase": "WI70_SAVEPOINT_RESTORED",
+      "applicationFunctions": 769,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    },
+    {
+      "phase": "WI70_FINAL",
+      "applicationFunctions": 771,
+      "applicationRelations": 169,
+      "checkFunctionBodies": "on",
+      "readiness": false,
+      "bindingsUnbound": true,
+      "droppedAttributePositions": []
+    }
+  ],
+  "postCommitFullCatalogParity": {
+    "status": "PASS",
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "sourceSha": "68f54357d9d972183ebc014c8176f73c252b10e4",
+    "expectedSha256": "187ea6eafaeaf264075d67b9620f1c14ce6acf519f02c4b81ff0536d50e892c7",
+    "actualSha256": "187ea6eafaeaf264075d67b9620f1c14ce6acf519f02c4b81ff0536d50e892c7",
+    "authority": "FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE",
+    "changedTopLevelKeys": []
+  },
+  "physicalRestore": "EXACT_PG_ATTRIBUTE_AND_RELNATTS_AFTER_SAVEPOINT",
+  "actualCandidateCaptureSha256": "a45765ec752feb33debfab419a800cdab14ce10118839df772f909ee00159da2",
+  "actualCandidateSqlSha256": "ada7aa6ea73562b6085d6782ebee8485e2d3ef3b7e0f19e0e4c17dcbfaf412b8",
+  "actualCandidateSqlPurpose": "ISOLATED_NATIVE_REHEARSAL; NOT_CURRENT_LAB; NOT_RELEASE_READY",
+  "candidateRoutineCount": 771,
+  "candidateRelationCount": 169,
+  "candidateHttpCohortCount": 65,
+  "completedExport": {
+    "name": "realExportStorageWorkerDownload",
+    "status": "PASS",
+    "sha256": "422b6dbe0846165496651a61e0d6df030305b1541ec559981f02abf77e85f95a",
+    "md5": "4013d2169cba7d72e5e9f7467669204e",
+    "byteLength": 9314170,
+    "partCount": 2,
+    "finalJsonFiles": 1,
+    "prepareRequests": 1,
+    "foreignDenied": true,
+    "ownGroupMedia": 1,
+    "ownPinSidecars": 2,
+    "authoritativeAiMessageRows": 2300,
+    "snapshotPurgedAtReady": true,
+    "laterLiveRowNotMixedIntoCopy": true,
+    "at": "2026-12-13T17:10:55.274Z"
+  },
+  "strictExpiredGrantProbe": {
+    "name": "realExpiredExportGrantRejectsResolveAndConfirm",
+    "status": "PASS",
+    "confirmedBeforeExpiry": true,
+    "futureGrantFixtureMs": 200,
+    "expiredAfterRealClock": true,
+    "artifactStayedReady": true,
+    "httpStatus": 500,
+    "sqlstate": "55000",
+    "code": "EXPORT_GRANT_EXPIRED",
+    "responseTransportDelaySimulated": false,
+    "at": "2026-12-13T17:10:55.704Z"
+  },
+  "downloadRevocation": {
+    "name": "realExportRevocationPreventsRedelivery",
+    "status": "PASS",
+    "laterPartDenied": true,
+    "firstPartPreviouslyDelivered": true,
+    "at": "2026-12-13T17:10:56.035Z"
+  },
+  "retention": {
+    "name": "nativeObservedRetentionHoldRaceAndReplay",
+    "status": "PASS",
+    "syntheticRetentionSeconds": 1,
+    "abandonedTimestampBackdated": false,
+    "serviceHTTPClaimed": false,
+    "at": "2026-12-13T17:10:57.449Z"
+  },
+  "beforeClosure": {
+    "name": "realStorageObjectsBeforeCleanup",
+    "status": "PASS",
+    "objects": 5,
+    "activeUsers": 5,
+    "exportParts": 2,
+    "at": "2026-12-13T17:10:57.883Z"
+  },
+  "httpStepCountBeforeFailureIncludingRestore": 29,
+  "finallyReadinessRestored": {
+    "name": "exactOriginalReadinessAndCohortRestored",
+    "status": "LOCAL_APPLICATION_SOURCE_RESTORED",
+    "sourceSha256": "61e41d410395c7eab78c20880bbb63a77d6569645b55c44d4a7f28981f16ee38",
+    "erasureSha256": "ae0070a716a8d1febab7e398dffa0b5e507818d1cb27017f10ea67da34d78857",
+    "cohortFunctions": 65,
+    "retentionAiSourceReady": false,
+    "at": "2026-12-13T17:10:58.510Z"
+  },
+  "emailAuth": "NOT_EXECUTED",
+  "fullPostHttpCatalog": "NOT_REACHED_AFTER_HTTP_FAILURE",
+  "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED",
+  "cleanup": "OWN_ISOLATED_STACK_DESTROYED",
+  "limits": {
+    "hostedApply": false,
+    "currentLabSnapshotChanged": false,
+    "legalPolicyApproved": false,
+    "fullCandidateLifecyclePass": false,
+    "physicalDevice": false
+  },
+  "originalArtifactSha256": "3ceb6ac58a8474b5bbc1ea2725f0cdf924e8f3302ac56f7e5bb6bf5c8d19597a",
+  "originalArtifactBytes": 817598,
+  "originalReturnedLogUtf8Sha256": "810306bb33022a79d312db4ebd6e651aa1af5d9bffb4a2253744c98f0225ddea",
+  "secretPatternScan": {
+    "status": "NO_SECRET_PATTERN_MATCHES",
+    "method": "Original returned logs and every extracted artifact file scanned before Git archival; no content rewritten.",
+    "rules": [
+      "jwt",
+      "supabase_secret",
+      "supabase_access",
+      "github_token",
+      "private_key",
+      "database_credentials",
+      "live_bearer"
+    ],
+    "filesChecked": 26,
+    "findings": []
+  },
+  "files": {
+    "application-parity.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "artifact.zip": {
+      "bytes": 817598,
+      "sha256": "3ceb6ac58a8474b5bbc1ea2725f0cdf924e8f3302ac56f7e5bb6bf5c8d19597a"
+    },
+    "buckets.json": {
+      "bytes": 713,
+      "sha256": "e189fb2d6d7e3a74655ea70a5e41ef3c76b8c95839f8a8088e149715180fa81d"
+    },
+    "candidate-buckets.json": {
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    },
+    "candidate-cohort-lineage.json": {
+      "bytes": 5419,
+      "sha256": "f846840ab740246dc5124a9099b2ed73b47a321edf09da43500955e344349015"
+    },
+    "candidate-current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "5fedc22055e7cd9505e15cfa98dfc30701263bcdd596560c6aec5c588a15bf57"
+    },
+    "candidate-generation-coverage.json": {
+      "bytes": 4265,
+      "sha256": "5ac5617e641349943415c1b003b383b2aada75816e13338827eb50ed24915c0e"
+    },
+    "candidate-object-provenance.json": {
+      "bytes": 554393,
+      "sha256": "1fc899e7ab57dc4a5ec019f0766b16f68099305940ee3b94416dff29a5506828"
+    },
+    "candidate-post-commit-parity.json": {
+      "bytes": 402,
+      "sha256": "47c222ca9bac9b1f7a558acbb8b71a50ee14a29922f194747285300bcfd25ad4"
+    },
+    "candidate-sql-rehearsal.json": {
+      "bytes": 31565,
+      "sha256": "4c32546d0bcfdb97dd4745ae4c8bde40fcf6f6ffa1140a7c3dae8e4ce0fd4284"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "9ce8ccd712a9deff04247840b67d67f35d36075667422c228825f7905c38c739"
+    },
+    "current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "a51c6d4843ee02966a78c991c4d3f5f6bebe270a14fc648df1b21f4a556ee9a9"
+    },
+    "database-container-readback.json": {
+      "bytes": 3462,
+      "sha256": "92cd7c1f94e53113d5b04d8a87d23a1b8a0c55473cdad8dd8fc73173b40ce7b1"
+    },
+    "database-transport.json": {
+      "bytes": 1056,
+      "sha256": "1ca7ccbeb1c63a998824f78310a9c0780be2c600e08391b3d89eb324015d4fe1"
+    },
+    "edge-source-copy.json": {
+      "bytes": 7574,
+      "sha256": "ccfd0c78278566b47bf72528d60b250db9ab05071c8419210f72c1de5d44f760"
+    },
+    "empty-vault-version-preparation.json": {
+      "bytes": 452,
+      "sha256": "31e2f791c3c88ec8ec4df5fda27feba34d3b551897597d03d50ceb4989121d77"
+    },
+    "http/local-http-lifecycle.json": {
+      "bytes": 12176,
+      "sha256": "292b2bae9a21c83e185369222696bb2ec5384edf1ecbb035c68d76e55f793a61"
+    },
+    "http-media-qualification-failure.json": {
+      "bytes": 122,
+      "sha256": "f6fd53b9743a669dafd646ca5a97d2274eb0d28ce1e3c351b5c7f4260ecbcf49"
+    },
+    "installed-object-provenance.json": {
+      "bytes": 555480,
+      "sha256": "e6bcd3033c488467a73f7fcb7d3a18256655f529e07b94a419c7402d8751d17d"
+    },
+    "isolated-candidate-application.sql": {
+      "bytes": 2995103,
+      "sha256": "ada7aa6ea73562b6085d6782ebee8485e2d3ef3b7e0f19e0e4c17dcbfaf412b8"
+    },
+    "outcome.json": {
+      "bytes": 184,
+      "sha256": "5fb63c336bde3cfcde2fe4132b43c78ea08cc9951e0d0f55c1c469cdd8ee1171"
+    },
+    "platform-admitted.json": {
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    "platform-before.json": {
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    "reference-seed-0.json": {
+      "bytes": 919,
+      "sha256": "f2853cdbb61fccdf1d84392a4d56fba035da5b43f4bb24686224032fa71efb73"
+    },
+    "runtime.json": {
+      "bytes": 504,
+      "sha256": "0ce049a0920c0d0eee8790f7379f0f020ba52054af83f7d4e100bc2c688898e3"
+    },
+    "secret-pattern-scan.json": {
+      "bytes": 367,
+      "sha256": "f13ddccd2f0450579b02630ea2ce22d05a38621e726e5e5e578998e879e93da8"
+    },
+    "workflow-job.log": {
+      "bytes": 28196,
+      "sha256": "810306bb33022a79d312db4ebd6e651aa1af5d9bffb4a2253744c98f0225ddea"
+    },
+    "workflow-jobs.json": {
+      "bytes": 3859,
+      "sha256": "9862cd5d2c7a502cf67e5c94b9e906428fbf24eaacbf03f539bfad21d10212cc"
+    }
+  },
+  "artifactContents": {
+    "application-parity.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "buckets.json": {
+      "bytes": 713,
+      "sha256": "e189fb2d6d7e3a74655ea70a5e41ef3c76b8c95839f8a8088e149715180fa81d"
+    },
+    "candidate-buckets.json": {
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    },
+    "candidate-cohort-lineage.json": {
+      "bytes": 5419,
+      "sha256": "f846840ab740246dc5124a9099b2ed73b47a321edf09da43500955e344349015"
+    },
+    "candidate-current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "5fedc22055e7cd9505e15cfa98dfc30701263bcdd596560c6aec5c588a15bf57"
+    },
+    "candidate-generation-coverage.json": {
+      "bytes": 4265,
+      "sha256": "5ac5617e641349943415c1b003b383b2aada75816e13338827eb50ed24915c0e"
+    },
+    "candidate-post-commit-parity.json": {
+      "bytes": 402,
+      "sha256": "47c222ca9bac9b1f7a558acbb8b71a50ee14a29922f194747285300bcfd25ad4"
+    },
+    "candidate-object-provenance.json": {
+      "bytes": 554393,
+      "sha256": "1fc899e7ab57dc4a5ec019f0766b16f68099305940ee3b94416dff29a5506828"
+    },
+    "candidate-sql-rehearsal.json": {
+      "bytes": 31565,
+      "sha256": "4c32546d0bcfdb97dd4745ae4c8bde40fcf6f6ffa1140a7c3dae8e4ce0fd4284"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "9ce8ccd712a9deff04247840b67d67f35d36075667422c228825f7905c38c739"
+    },
+    "current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "a51c6d4843ee02966a78c991c4d3f5f6bebe270a14fc648df1b21f4a556ee9a9"
+    },
+    "database-container-readback.json": {
+      "bytes": 3462,
+      "sha256": "92cd7c1f94e53113d5b04d8a87d23a1b8a0c55473cdad8dd8fc73173b40ce7b1"
+    },
+    "database-transport.json": {
+      "bytes": 1056,
+      "sha256": "1ca7ccbeb1c63a998824f78310a9c0780be2c600e08391b3d89eb324015d4fe1"
+    },
+    "edge-source-copy.json": {
+      "bytes": 7574,
+      "sha256": "ccfd0c78278566b47bf72528d60b250db9ab05071c8419210f72c1de5d44f760"
+    },
+    "http/local-http-lifecycle.json": {
+      "bytes": 12176,
+      "sha256": "292b2bae9a21c83e185369222696bb2ec5384edf1ecbb035c68d76e55f793a61"
+    },
+    "empty-vault-version-preparation.json": {
+      "bytes": 452,
+      "sha256": "31e2f791c3c88ec8ec4df5fda27feba34d3b551897597d03d50ceb4989121d77"
+    },
+    "http-media-qualification-failure.json": {
+      "bytes": 122,
+      "sha256": "f6fd53b9743a669dafd646ca5a97d2274eb0d28ce1e3c351b5c7f4260ecbcf49"
+    },
+    "installed-object-provenance.json": {
+      "bytes": 555480,
+      "sha256": "e6bcd3033c488467a73f7fcb7d3a18256655f529e07b94a419c7402d8751d17d"
+    },
+    "isolated-candidate-application.sql": {
+      "bytes": 2995103,
+      "sha256": "ada7aa6ea73562b6085d6782ebee8485e2d3ef3b7e0f19e0e4c17dcbfaf412b8"
+    },
+    "outcome.json": {
+      "bytes": 184,
+      "sha256": "5fb63c336bde3cfcde2fe4132b43c78ea08cc9951e0d0f55c1c469cdd8ee1171"
+    },
+    "platform-admitted.json": {
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    "platform-before.json": {
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    "reference-seed-0.json": {
+      "bytes": 919,
+      "sha256": "f2853cdbb61fccdf1d84392a4d56fba035da5b43f4bb24686224032fa71efb73"
+    },
+    "runtime.json": {
+      "bytes": 504,
+      "sha256": "0ce049a0920c0d0eee8790f7379f0f020ba52054af83f7d4e100bc2c688898e3"
+    }
+  },
+  "diagnosis": {
+    "status": "SOURCE_REPRODUCED",
+    "function": "public.rpc_claim_account_closure_action_service(uuid,uuid)",
+    "capturedBodyMd5": "07bb86e336f7da12bb3c41522833b57f",
+    "sourceArtifact": "isolated-candidate-application.sql",
+    "nativeArtifactContainsRawUnderlyingSqlstate": false,
+    "independentlyReproducedSqlstate": "42703",
+    "independentlyReproducedMessage": "record \"a\" has no field \"part_sha256\"",
+    "cause": "The PL/pgSQL variable a of type private.closure_actions_v5 shadows the new private.data_export_artifacts table alias a used by the multipart UNION.",
+    "proposedCorrection": "Use a noncolliding SQL table alias in that multipart branch; preserve both paths, authorization, scoped holds and generation/path idempotence.",
+    "productionSourceChangedInThisArchive": false,
+    "originalNativeOutcome": "FAILED",
+    "reproductionEvidence": "Exact captured source reproduced independently; the subsequent candidate source records the dedicated regression and proof at the referenced paths. This does not alter the original failed native outcome or add SQLSTATE to its log.",
+    "reproductionTest": "scripts/closure-group-storage-lifecycle.test.cjs",
+    "reproductionProof": "scripts/lab/export-parts-20261213/closure-alias-proof/proof.json"
+  }
+}

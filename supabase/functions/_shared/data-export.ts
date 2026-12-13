@@ -1,7 +1,9 @@
 /** Private export transport. No response bodies, credentials or object paths are logged. */
 import { isSupabaseServiceRequest, readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from './supabaseKeys.mjs';
 declare const Deno: { env: { get(name: string): string | undefined } };
-export const MAX_BYTES = 8 * 1024 * 1024;
+/** A transport part bound, never a limit on a person's complete export. */
+export const PART_BYTES = 8 * 1024 * 1024;
+export const CLAIM_BYTES = Math.ceil(PART_BYTES / 3) * 4 + 65536;
 export const BUCKET = 'data-export-artifacts';
 export type Row = Record<string, unknown>;
 export const row = (value: unknown): Row | null => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Row : null;
@@ -9,16 +11,27 @@ export const only = (value: Row, keys: string[]) => Object.keys(value).every(key
 export const uuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
 export const hash = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 export const md5 = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
-export const bytesCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= MAX_BYTES;
+export const totalBytesCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+export const bytesCount = (v: unknown): v is number => totalBytesCount(v) && v <= PART_BYTES;
 export const instant = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
 export const liveInstant = (v: unknown): v is string => instant(v) && Date.parse(v) > Date.now();
 export function expectedPath(accountId: string, receiptId: string, generation: string) {
   return `${accountId}/${receiptId}/${generation}.json`;
 }
+export const partPath = (base: string, index: number) => index === 0 ? base : `${base}.${index}.part`;
+export const partLength = (total: number, index: number) => Math.min(PART_BYTES, total - index * PART_BYTES);
+export function decodePart(value: string) {
+  if (!value.length || value.length > Math.ceil(PART_BYTES / 3) * 4 || value.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(value)) {
+    throw new Rejected(502, 'EXPORT_INVALID_RESPONSE');
+  }
+  const decoded = atob(value), bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+  return bytes;
+}
 export const cors = {
   'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'content-length, x-uskoci-export-receipt, x-uskoci-export-generation, x-uskoci-export-sha256, x-uskoci-export-md5, x-uskoci-export-expires-at',
+  'Access-Control-Expose-Headers': 'content-length, x-uskoci-export-receipt, x-uskoci-export-generation, x-uskoci-export-sha256, x-uskoci-export-md5, x-uskoci-export-expires-at, x-uskoci-export-artifact-expires-at, x-uskoci-export-byte-length, x-uskoci-export-part-index, x-uskoci-export-part-count, x-uskoci-export-part-sha256',
 };
 export class Rejected extends Error { constructor(public status: number, public code: string) { super(code); } }
 export function json(value: unknown, status = 200) {
@@ -80,13 +93,14 @@ export async function objectAbsent(response: Response, signal: AbortSignal) {
 }
 type Window = { busy: boolean; count: number; start: number; last: number };
 const windows = new Map<string, Window>();
-export function reserve(accountId: string) {
+export function reserve(accountId: string, sequentialParts = false) {
   const now = Date.now();
   for (const [key, value] of windows) if (!value.busy && now - value.last >= 60_000) windows.delete(key);
   let value = windows.get(accountId);
   if (!value) { if (windows.size >= 1024) throw new Rejected(429, 'RATE_LIMITED'); value = { busy: false, count: 0, start: now, last: 0 }; windows.set(accountId, value); }
   if (now - value.start >= 60_000) { value.start = now; value.count = 0; }
-  if (value.busy || now - value.last < 1000 || value.count >= 10) throw new Rejected(429, 'RATE_LIMITED');
+  // Sequential parts retain one request in flight per owner without making file size a rate-limit trap.
+  if (value.busy || (!sequentialParts && (now - value.last < 1000 || value.count >= 10))) throw new Rejected(429, 'RATE_LIMITED');
   value.busy = true; value.count++; value.last = now;
   return () => { value.busy = false; };
 }
@@ -135,7 +149,7 @@ export class Transport {
     return parseJSON(response.body, limit, this.signal);
   }
   storagePath(objectPath: string) {
-    if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.json$/.test(objectPath)) throw new Rejected(502, 'EXPORT_INVALID_RESPONSE');
+    if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.json(?:\.[1-9][0-9]*\.part)?$/.test(objectPath)) throw new Rejected(502, 'EXPORT_INVALID_RESPONSE');
     return `/storage/v1/object/${BUCKET}/${objectPath}`;
   }
 }

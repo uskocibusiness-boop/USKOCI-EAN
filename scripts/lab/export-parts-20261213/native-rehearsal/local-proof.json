@@ -1,0 +1,32 @@
+{
+  "status": "SOURCE_AND_TARGETED_CATALOG_TESTS_PASS_NATIVE_EXECUTION_PENDING",
+  "scope": "ISOLATED_NATIVE_REHEARSAL_SOURCE",
+  "sourceBase": "eef03ce7bfefb3644ffd67eb43ee1251a18542fa",
+  "tests": {
+    "pythonAdmissionSourceTransform": {
+      "passed": 8,
+      "failed": 0
+    },
+    "pgliteCatalogCanonicalizationPhysicalRollback": {
+      "passed": 4,
+      "failed": 0,
+      "nativeQualification": false
+    }
+  },
+  "nativeEnvironmentAvailableHere": {
+    "dockerExecutable": false,
+    "dockerSocket": false,
+    "psqlExecutable": false
+  },
+  "hostedApply": false,
+  "readinessAdvanced": false,
+  "canonicalLabSnapshotModified": false,
+  "files": {
+    "harness.py": "9a5184c38c6c69d9da012b73adf209c2eb33c0e028f07dc51e189c56502364da",
+    "session-helpers.sql": "5e9a5164f94d307e6035cd38343907748606c7b3e048c12859f8a119a9531169",
+    "test_harness.py": "19ca8f902816826a0c779d7e76a773f80c6a2fb4a1ff1c41d31fd0135e4136ec",
+    "catalog-roundtrip.test.cjs": "b25f2c1ae202d5983a5e2e7b5fbec88f8dfbc04586166f893f81e947dad4ac22",
+    "README.md": "8cf6e95987653002c7798eabc45210de19da7460e7082ef96e160fd64685cd23"
+  },
+  "reviewCorrection": "SQL006 rollback-local check_function_bodies=off is reset to on at its removed COMMIT boundary; initial and every phase require and record on."
+}

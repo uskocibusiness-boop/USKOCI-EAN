@@ -166,7 +166,9 @@ function OwnedApplicationServiceOffer({ input, openProfile, openConversation, su
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = !!needsProfile || changed;
   const conversationAvailable = !!openConversation && !!conversationService && !confirmed && !saved && !profileHelp && !explicitAddition;
-  if (receiptOnly && (dismissed || (!explicitAddition && (confirmed || (uncertain && !conversationAvailable)
+  // A known profile/task change has an existing way forward even when this
+  // optional card was opened by the receipt's passive read, before any Add click.
+  if (receiptOnly && (dismissed || (!explicitAddition && !profileHelp && (confirmed || (uncertain && !conversationAvailable)
     || (value?.state !== 'NONE' && !conversationAvailable && !(preparedModes && value?.state==='READY')))))) return null;
   if (!uncertain && alreadyPresent && !explicitAddition) return null;
   return <Section>
@@ -174,6 +176,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, openConversation, su
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
         : saved && !uncertain ? 'Dodavanje je u toku.' : busy ? 'Proveravamo mogućnost dodavanja usluge.'
+          : profileHelp ? 'Dopunu možete nastaviti u radnom profilu.'
           : uncertain ? conversationAvailable
             ? 'Trenutno ne možemo da proverimo direktno dodavanje. Možete nastaviti u JA MOGU.'
             : 'Proverite stanje dodavanja usluge.'

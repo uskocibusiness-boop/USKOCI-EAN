@@ -1,0 +1,286 @@
+{
+  "schemaVersion": "USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1",
+  "status": "ISOLATED_LOCAL_QUALIFICATION_FAILED",
+  "sourceSha": "d082c1ef5062c8e6eea4d1ed5236062be390cb35",
+  "stackId": "974a2aba8dca7924ba6b56d3783c202aaf395a452590a011fc71da6fc1e63d7c",
+  "startedAt": "2026-12-13T17:01:10.350Z",
+  "steps": [
+    {
+      "name": "isolatedEdgeConfigReadback",
+      "status": "PASS",
+      "urlKind": "stackGateway",
+      "urlShape": {
+        "scheme": "http",
+        "hostClass": "other",
+        "host": "host.supabase.internal",
+        "portClass": "other",
+        "port": "31467",
+        "rootPath": true,
+        "noCredentials": true,
+        "noQuery": true
+      },
+      "publishableUsable": true,
+      "serviceUsable": true,
+      "modernPublishablePresent": true,
+      "modernServicePresent": true,
+      "legacyEnabled": "unset",
+      "at": "2026-12-13T17:01:10.430Z"
+    },
+    {
+      "name": "isolatedEdgeConfigReadback",
+      "status": "PASS",
+      "urlKind": "stackGateway",
+      "urlShape": {
+        "scheme": "http",
+        "hostClass": "other",
+        "host": "host.supabase.internal",
+        "portClass": "other",
+        "port": "31467",
+        "rootPath": true,
+        "noCredentials": true,
+        "noQuery": true
+      },
+      "publishableUsable": true,
+      "serviceUsable": true,
+      "modernPublishablePresent": true,
+      "modernServicePresent": true,
+      "legacyEnabled": "unset",
+      "at": "2026-12-13T17:01:10.431Z"
+    },
+    {
+      "name": "nativeCurrentCohortAndEmptyLocalStack",
+      "status": "PASS",
+      "sourceSha256": "61e41d410395c7eab78c20880bbb63a77d6569645b55c44d4a7f28981f16ee38",
+      "erasureSha256": "ae0070a716a8d1febab7e398dffa0b5e507818d1cb27017f10ea67da34d78857",
+      "catalogDatasets": 76,
+      "postgresVersion": "17.12",
+      "at": "2026-12-13T17:01:10.675Z"
+    },
+    {
+      "name": "nativeCapturedMultipartExportContract",
+      "status": "PASS",
+      "partBytes": 8388608,
+      "sourceSha256": "61e41d410395c7eab78c20880bbb63a77d6569645b55c44d4a7f28981f16ee38",
+      "erasureSha256": "ae0070a716a8d1febab7e398dffa0b5e507818d1cb27017f10ea67da34d78857",
+      "candidateRoutines": 29,
+      "snapshotProjectionUnmodified": true,
+      "at": "2026-12-13T17:01:10.892Z"
+    },
+    {
+      "name": "explicitDisposablePolicyAndExactSourceInput",
+      "status": "PASS",
+      "sourceSha256": "61e41d410395c7eab78c20880bbb63a77d6569645b55c44d4a7f28981f16ee38",
+      "erasureSha256": "ae0070a716a8d1febab7e398dffa0b5e507818d1cb27017f10ea67da34d78857",
+      "exportBinding": true,
+      "legalApproval": false,
+      "erasureBinding": true,
+      "hostedActivation": false,
+      "qualificationInput": true,
+      "at": "2026-12-13T17:01:11.526Z"
+    },
+    {
+      "name": "realAuthRejectsMissingAdultDeclaration",
+      "status": "PASS",
+      "at": "2026-12-13T17:01:11.724Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "requester",
+      "at": "2026-12-13T17:01:11.900Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "photo",
+      "at": "2026-12-13T17:01:12.062Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "voice",
+      "at": "2026-12-13T17:01:12.219Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "outsider",
+      "at": "2026-12-13T17:01:12.373Z"
+    },
+    {
+      "name": "realConfirmedPasswordSignIn",
+      "status": "PASS",
+      "actor": "retention",
+      "at": "2026-12-13T17:01:12.529Z"
+    },
+    {
+      "name": "realSignOutRevokesPostgrestSessionAndReloginRestoresIt",
+      "status": "PASS",
+      "at": "2026-12-13T17:01:12.650Z"
+    },
+    {
+      "name": "wi23AuthenticatedTenArgPrepareAndSaveDenialTransport",
+      "status": "PASS",
+      "prepareSqlstate": "42501",
+      "saveSqlstate": "42501",
+      "reviewStateUnchanged": true,
+      "positivePrepareSaveQualified": false,
+      "at": "2026-12-13T17:01:13.013Z"
+    },
+    {
+      "name": "wi23AuthenticatedPrepareSignedSaveProfileAndForMeReadback",
+      "status": "PASS",
+      "prepareState": "READY",
+      "saveAuthoritative": true,
+      "readbackState": "CONFIRMED",
+      "profileSkillAdded": true,
+      "boundV2": true,
+      "forMeBefore": false,
+      "forMeAfter": true,
+      "at": "2026-12-13T17:01:13.617Z"
+    },
+    {
+      "name": "nativeBoundAgreementFixture",
+      "status": "PASS",
+      "workerAccounts": 2,
+      "declaredSlots": 3,
+      "activationUnitsMatchSlots": true,
+      "at": "2026-12-13T17:01:13.782Z"
+    },
+    {
+      "name": "realGroupMediaUploadAndMessageScopedRead",
+      "status": "PASS",
+      "kind": "PHOTO",
+      "bytes": 293,
+      "responseDiscardReplay": true,
+      "foreignDenied": true,
+      "directStorageDenied": true,
+      "at": "2026-12-13T17:01:15.026Z"
+    },
+    {
+      "name": "realGroupMediaUploadAndMessageScopedRead",
+      "status": "PASS",
+      "kind": "VOICE",
+      "bytes": 4433,
+      "responseDiscardReplay": true,
+      "foreignDenied": true,
+      "directStorageDenied": true,
+      "at": "2026-12-13T17:01:15.737Z"
+    },
+    {
+      "name": "concreteGroupMessageAssetMismatchDenied",
+      "status": "PASS",
+      "at": "2026-12-13T17:01:15.836Z"
+    },
+    {
+      "name": "realPrivateAndroidLayoutVoiceRoundtrip",
+      "status": "PASS",
+      "byteLength": 4433,
+      "sha256": "3d73a7d8dd19ed1b90fd68055680503c869929e84eeb02849b6f9f938645a4b6",
+      "physicalPhoneRecording": false,
+      "foreignGroupPeerDenied": true,
+      "at": "2026-12-13T17:01:16.180Z"
+    },
+    {
+      "name": "realLaterMembershipAndFormerMemberHistory",
+      "status": "PASS",
+      "at": "2026-12-13T17:01:16.644Z"
+    },
+    {
+      "name": "actualPinReviewAndExplicitSyntheticPreparedResult",
+      "status": "PASS",
+      "geminiCalled": false,
+      "geocoderCalled": false,
+      "at": "2026-12-13T17:01:16.802Z"
+    },
+    {
+      "name": "nativeLargeExportFromUnmodifiedAuthoritativeProjection",
+      "status": "PASS",
+      "bodyBytes": 8807893,
+      "messageCount": 2300,
+      "maximumCharacters": 1929,
+      "snapshotFunctionUnmodified": true,
+      "aiProviderCalled": false,
+      "messageTriggersAndChecksEnabled": true,
+      "at": "2026-12-13T17:01:17.147Z"
+    },
+    {
+      "name": "realExportStorageWorkerDownload",
+      "status": "PASS",
+      "sha256": "4e3dde93e34c2df0c098669bfd7ccbf6c8aada9d4ca5d233adc407c696f16981",
+      "md5": "52c57167b94623b4ee4cfe6ce5d43afe",
+      "byteLength": 9314179,
+      "partCount": 2,
+      "finalJsonFiles": 1,
+      "prepareRequests": 1,
+      "foreignDenied": true,
+      "ownGroupMedia": 1,
+      "ownPinSidecars": 2,
+      "authoritativeAiMessageRows": 2300,
+      "snapshotPurgedAtReady": true,
+      "laterLiveRowNotMixedIntoCopy": true,
+      "at": "2026-12-13T17:01:19.916Z"
+    },
+    {
+      "name": "exactOriginalReadinessAndCohortRestored",
+      "status": "LOCAL_APPLICATION_SOURCE_RESTORED",
+      "sourceSha256": "61e41d410395c7eab78c20880bbb63a77d6569645b55c44d4a7f28981f16ee38",
+      "erasureSha256": "ae0070a716a8d1febab7e398dffa0b5e507818d1cb27017f10ea67da34d78857",
+      "cohortFunctions": 65,
+      "retentionAiSourceReady": false,
+      "at": "2026-12-13T17:01:20.608Z"
+    }
+  ],
+  "sourceFiles": {
+    "supabase/functions/uskoci-media/index.ts": "e3929df25c487e3cf6c170f67341a2b0718abc062bfdab5b2dd5d339f8543039",
+    "supabase/functions/uskoci-account-closure-worker/closure.ts": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
+    "supabase/functions/uskoci-data-export-worker/index.ts": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1",
+    "supabase/functions/uskoci-data-export-download/index.ts": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs": "00ffcc626450ed893ec542f7eb525a487896313c9a144888163d3643fff68d2f",
+    "scripts/lab/fresh-install-20261211/local-config-probe/index.ts": "ecf491fa55fe802b5238b7abf9b30cb58274d64823dc37aaa01e9b53a007ab93",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs": "dc608ad433c80c045c22d3bf574b2920eacdf31c7bcdefcb473d7a73114eba67",
+    "scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs": "935fe2160726347df80aed7fa63fac0ce082637a9b8b1b55dd7982d7743e8ed1",
+    "scripts/lab/export-parts-20261213/manifest.json": "72b296811a911ddcf644aa01a2c689a25add9104d92dee56322eb06ce10acdbc",
+    "scripts/lab/export-parts-20261213/definitions.sql": "a5e35de10608c22bf8b619a77d51d5f29bd6f9faa94863d98da5d70b9438da0c",
+    "scripts/lab/export-parts-20261213/preimage.json": "0097491f99021ed3789c3f6eb8cfd5bfd9a54db751f5d7ae49c63e4c64d86d45",
+    "scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json": "0662be3db07e4b7c953dcbec22692ea337c0779ff47b22588896e3152b9cd1fc",
+    "scripts/lab/final-runtime-20261211/policy-probe.sql": "fcdf82251ec80ecd9d917ec93bad1457d46a15d19b8633d50fb8110ee5dfe6a6",
+    "scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql": "ad30f433e3a393ca74e92eb8962313306f1178f6f9f70f08e671bc6a2955adb1",
+    "scripts/lab/scenarios/wi23_direct_service_rollback.sql": "ab751dec47aabea4032a4f7ab155e842d68e8a11dc2104b2f5714c7e16e25e2c"
+  },
+  "cohortLineage": {
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "captureSha256": "ae38691942ac5f2b07b445dbbcfe9d4469507bab7cf8787ced9c869ba465d71a",
+    "cohortSha256": "f2e4cd858192822096b0363a4dfb96e60e3c6a4b8034048dbd5c6d7fb68ebf65",
+    "manifestSha256": "f50d9681b9efa974e843ec3d8257da20743b4770c627d50e975b08ea3597317e",
+    "baselineQualification": {
+      "runId": 49133361544,
+      "sourceSha": "040b41c134343aca09efed868e5496822efc9362",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49133361544",
+      "manifestSha256": "7050303b1444b6db45cf1e0b00112cb813340ea9e4ceded328e3f83aac070d4a",
+      "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+      "sourceSqlSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+      "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE"
+    },
+    "hostedApplication": false
+  },
+  "boundaries": {
+    "isolatedLocalRuntime": true,
+    "hostedMutation": false,
+    "physicalPhone": false,
+    "externalProviderCalls": false,
+    "syntheticPolicyInput": true,
+    "syntheticSourceInput": true,
+    "legalApproval": false,
+    "hostedR10Certificate": false,
+    "authRowsCreatedByAdminHTTP": true,
+    "storageObjectsCreatedAndDeletedByHTTP": true,
+    "applicationSourceUnmodifiedByFixture": false,
+    "applicationSourceRestoredAfterFixture": true
+  },
+  "failure": {
+    "phase": "pin_and_export",
+    "code": "LOCAL_HTTP_STATUS_500_55000"
+  },
+  "finishedAt": "2026-12-13T17:01:20.312Z"
+}

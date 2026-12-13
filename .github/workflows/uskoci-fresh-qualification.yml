@@ -3,13 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       reviewed_sha:
-        description: Exact reviewed commit SHA on the approved LAB branch
+        description: Exact reviewed commit SHA on one approved qualification branch
         required: true
         type: string
   push:
     branches:
       - work/lab-integral-resume-20261211
       - work/codex-integral-resume-20261212
+      - work/wi70-native-rehearsal-20261213
 permissions:
   contents: read
 concurrency:
@@ -22,7 +23,9 @@ jobs:
       ((github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')) ||
        (github.ref == 'refs/heads/work/codex-integral-resume-20261212' &&
-        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212')))
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212')) ||
+       (github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated WI70 export candidate 20261213')))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -47,6 +50,13 @@ jobs:
           node --test scripts/fresh-qualification-admission.test.cjs
           python3 -B scripts/lab/fresh-install-20261211/test_runner.py
           python3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py
+      - name: Validate isolated WI70 candidate input boundaries
+        if: github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs scripts/lab/export-parts-20261213/native-rehearsal/catalog-roundtrip.test.cjs
+          python3 -B -m unittest discover -s scripts/lab/export-parts-20261213/native-rehearsal -p 'test_*.py'
       - name: Install the pinned local Supabase CLI
         shell: bash
         run: |
@@ -55,15 +65,18 @@ jobs:
           docker --host unix:///var/run/docker.sock info --format '{{.OSType}}'
           command -v tar
           npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
-      - name: Install and qualify the isolated current schema
+      - name: Install and qualify the admitted isolated scenario
         shell: bash
         run: |
           set -euo pipefail
+          scenario=current-lab
+          if [ "$GITHUB_REF" = 'refs/heads/work/wi70-native-rehearsal-20261213' ]; then scenario=wi70-candidate; fi
           python3 scripts/lab/fresh-install-20261211/run.py run \
             --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
-            --source-sha "$GITHUB_SHA"
+            --source-sha "$GITHUB_SHA" --scenario "$scenario"
       - name: Qualify M02 native publication races in the owned stack
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213'
         shell: bash
         run: |
           set -euo pipefail
@@ -72,6 +85,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
       - name: Qualify M02 own-account R10 behavior in the owned stack
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213'
         shell: bash
         run: |
           set -euo pipefail

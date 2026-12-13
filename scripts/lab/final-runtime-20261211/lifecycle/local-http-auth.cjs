@@ -6,7 +6,7 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), vm = require('node:vm');
 const ts = require('typescript');
 const { createClient } = require('@supabase/supabase-js');
-const { localURL, readRuntime, databaseClient, initialSQL, qualificationInputSQL, restorationSQL } = require('./local-http-media.cjs');
+const { localURL, readRuntime, databaseClient, cohortProvenance, initialSQL, qualificationInputSQL, restorationSQL } = require('./local-http-media.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SIGNUP = 'uskociapp://auth?form=login', RECOVERY = 'uskociapp://oporavak';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -97,11 +97,12 @@ async function run() {
   const prerequisite = JSON.parse(fs.readFileSync(path.join(proofDir, 'local-http-lifecycle.json'), 'utf8'));
   demand(prerequisite.status === 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
     && prerequisite.sourceSha === runtime.sourceSha && prerequisite.stackId === runtime.stackId
+    && JSON.stringify(prerequisite.cohortLineage) === JSON.stringify(cohortProvenance())
     && prerequisite.boundaries?.applicationSourceRestoredAfterFixture === true
     && prerequisite.boundaries?.fixtureTechnicalSealMustNotBePromoted === true,
     'LOCAL_EMAIL_AUTH_MEDIA_PREREQUISITE_NOT_QUALIFIED');
   const evidence = { schemaVersion: 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1', status: 'RUNNING', sourceSha: runtime.sourceSha,
-    stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {},
+    stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {}, cohortLineage: cohortProvenance(),
     boundaries: { localMailpitOnly: true, externalSMTP: false, googleOAuth: false, physicalPhone: false,
       adminCreatedUsers: false, sqlAuthMutation: false, syntheticLegalDocuments: true, actualOwnerLegalApproval: false,
       applicationAuthClientExecuted: true, nativeCacheAndNavigationQualified: false,

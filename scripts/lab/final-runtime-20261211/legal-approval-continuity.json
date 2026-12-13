@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-11",
+  "observedAt": "2026-12-13",
   "approvalAuthority": "docs/plan/CODEX_PLAN_RADA.md — 2026-12-05 — Odluke vlasnika: O-03 C, O-04 da, sopstvena fotografija u memoriji, pravni tekstovi; O-07 pročitan",
   "approvalRegister": "docs/plan/proofs/r45b-work-items/22_ODLUKE_VLASNIKA.csv — O-09 and O-10",
   "ownerReportedLegalApproval": true,
@@ -41,16 +41,18 @@
     "hashBoundary": "Comparative normalized hashes prove equivalence only for these saved responses. They are not substituted for an approved canonical artifact content_sha256 and were not published to SQL."
   },
   "nativeErasureBoundary": "OWNER_AF_D22_EVENT_ERASURE_V1 remains owner-directed technical erasure with legalPolicyAttested=false. The three closure follow-on functions were installed and received bounded native proof (lifecycle/native-execution.json, migration 20261211214642). That proof explicitly does not attest full R10 or actual Auth/Storage HTTP; isolated native HTTP qualification is a separate gate, and no real retention/legal readiness seal was activated.",
-  "currentByteHashComparisonScope": "Only the four repository docs/legal HTML files listed in documents, re-hashed on 2026-12-11; not the newer public website responses.",
+  "currentByteHashComparisonScope": "Only the four historical repository docs/legal HTML files listed in documents, re-hashed on 2026-12-11 and again by the 2026-12-13 source verifier. Their hashes are preserved; raw R53 source hashes are recorded separately under canonicalSourceRecovery20261213.documents.",
   "publicVersionApprovalContinuity": {
     "previousOwnerApprovalPreserved": true,
     "newPublicVersionApprovalAbsent": null,
-    "newPublicVersionProvenanceMappedToExactOwnerApproval": false,
-    "finding": "The observed published version is materially newer than the preserved repository documents. Publication is established. The exact provenance linking these newer bytes to an owner-approved source artifact is not yet present in this proof; that is not evidence that approval is absent.",
-    "requiredReconciliation": "Recover the original R53/R52 source ZIP identified in the confirmed site conversation, compare exact legal text and preserve existing O-09/O-10 periods and owner website acceptance. Do not request those unchanged decisions again. Any genuinely new obligation, executable mapping or calendar activation remains separately identified.",
+    "newPublicVersionProvenanceMappedToExactOwnerApproval": true,
+    "finding": "The owner-provided original R53 archive is now recovered. Its four Serbian legal HTML entries reconcile exactly with both saved 11 December public captures after reversing only the documented Cloudflare transformations. This connects the supplied R53 source to the previously recorded 7 December owner website acceptance while preserving the distinct 5 December O-09 source hashes and O-10 periods. It is not a new professional legal attestation of every R53 byte.",
+    "requiredReconciliation": "Original R53 source recovery and the saved-publication comparison are complete. Carry the raw canonical source hashes and preserved approval history into the existing publication/runtime package, then qualify executable retention, current dataset and processor mappings. Do not request the unchanged approval or principal periods again, and do not invent calendar activation or runtime readiness.",
     "runtimeActivationPerformed": false,
     "ownerPublicationAcceptanceRecovered": true,
-    "canonicalSourceBytesStillMissing": true
+    "canonicalSourceBytesStillMissing": false,
+    "canonicalSourceRecoveryProof": "docs/plan/proofs/legal-r53-source-20261213/source-recovery.json",
+    "provenanceEvidenceBoundary": "The owner acceptance was recovered as earlier conversation summaries, not a complete transcript. Exact byte provenance is supplied by the current original R53 attachment and eight saved-capture comparisons. No new counsel review, public-launch decision or runtime activation is inferred."
   },
   "technicalComparisonProof": "docs/plan/proofs/legal-publication-20261211/README.md",
   "ownerPublicationContinuityRecovered20261213": {
@@ -88,6 +90,79 @@
     "specificMissingInput": "Original R53 production ZIP (or R52, with the separately established four-link R53 change), so exact canonical legal document bytes can be recovered and hashed.",
     "newApprovalRequested": false,
     "missingOriginalFileRequested": true,
-    "boundary": "The recovered owner website acceptance and prior O-09/O-10 decisions are preserved. Missing ZIP bytes are not evidence of absent approval. This retrieval does not independently establish professional legal verification, a calendar effective date, a complete executable retention/processor policy, or runtime activation."
+    "boundary": "The recovered owner website acceptance and prior O-09/O-10 decisions are preserved. Missing ZIP bytes are not evidence of absent approval. This retrieval does not independently establish professional legal verification, a calendar effective date, a complete executable retention/processor policy, or runtime activation.",
+    "historicalSnapshot": true,
+    "supersededForSourceAvailabilityBy": "canonicalSourceRecovery20261213"
+  },
+  "initialObservedAt": "2026-12-11",
+  "canonicalSourceRecovery20261213": {
+    "observedDate": "2026-12-13",
+    "status": "ORIGINAL_R53_RECOVERED_EIGHT_SAVED_CAPTURES_EXACTLY_RECONCILED",
+    "source": "Original R53 ZIP attached by the owner to the current integral finalization instruction; copied unchanged into the repository proof folder.",
+    "archive": {
+      "path": "docs/plan/proofs/legal-r53-source-20261213/USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip",
+      "bytes": 2784010,
+      "sha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+      "files": 56,
+      "expandedBytes": 3157922
+    },
+    "manifest": "docs/plan/proofs/legal-r53-source-20261213/manifest.json",
+    "verificationScript": "docs/plan/proofs/legal-r53-source-20261213/verify_source.py",
+    "verificationReport": "docs/plan/proofs/legal-r53-source-20261213/source-recovery.json",
+    "readme": "docs/plan/proofs/legal-r53-source-20261213/README.md",
+    "previousContinuityFileSha256": "b7eadcd976a8edbb72594d01e02871b60e7447f9bfabca6f17249b8d7b614942",
+    "sourceBytesRecovered": true,
+    "exactSavedCaptureMatches": 8,
+    "inlineLegalBodyMatches": 16,
+    "documents": [
+      {
+        "archivePath": "legal/uslovi-koriscenja.html",
+        "bytes": 25856,
+        "contentSha256": "5df6cec657af16c806356807e74a82e8822d8829c06d9b4040068b08c0a2eb3a",
+        "publicUrl": "https://uskoci.rs/legal/uslovi-koriscenja",
+        "priorRepositoryPath": "docs/legal/uslovi-koriscenja.html",
+        "priorRepositorySha256": "fd65c929bdb9ed8f795e519a50b8bb7b4662cc68bf47f1f96cdefcf7362d1539",
+        "sameAsPriorRepositoryBytes": false
+      },
+      {
+        "archivePath": "legal/politika-privatnosti.html",
+        "bytes": 24975,
+        "contentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+        "publicUrl": "https://uskoci.rs/legal/politika-privatnosti",
+        "priorRepositoryPath": "docs/legal/politika-privatnosti.html",
+        "priorRepositorySha256": "c015ab2f743db770c37729a7589572554b93df033c05a8428a99c22735fdc996",
+        "sameAsPriorRepositoryBytes": false
+      },
+      {
+        "archivePath": "legal/brisanje-naloga.html",
+        "bytes": 11954,
+        "contentSha256": "ceecd1282136af098891765b5bcb32182dc979c8caad0cb1407dcd4dae99cafe",
+        "publicUrl": "https://uskoci.rs/legal/brisanje-naloga",
+        "priorRepositoryPath": "docs/legal/brisanje-naloga.html",
+        "priorRepositorySha256": "1ecd7c453ca3fd162f126dcb48424c7cc08867d3632725f0ed41ec8b900f9e2a",
+        "sameAsPriorRepositoryBytes": false
+      },
+      {
+        "archivePath": "legal/podrska.html",
+        "bytes": 13402,
+        "contentSha256": "2f49537fa3c5d12ccf950e2809de121c486e0f53cd6b9286fcf74366a00ba850",
+        "publicUrl": "https://uskoci.rs/legal/podrska",
+        "priorRepositoryPath": "docs/legal/podrska.html",
+        "priorRepositorySha256": "cdf22b65767edfe19b8bcb02a41b6e9f266bb1348cf133340fe278f129852e4f",
+        "sameAsPriorRepositoryBytes": false
+      }
+    ],
+    "rawCanonicalHashBoundary": "contentSha256 is computed from the unmodified ZIP entry bytes. Normalized HTTP hashes are comparative evidence only and are not substituted for canonical content hashes.",
+    "ownerApprovalContinuityPreserved": true,
+    "principalPeriodsUnchanged": true,
+    "newApprovalRequested": false,
+    "missingOriginalFileRequested": false,
+    "professionalLegalApprovalForR53IndependentlyReverified": false,
+    "calendarEffectiveDateEstablished": false,
+    "runtimeActivationPerformed": false,
+    "publicDeploymentPerformed": false,
+    "executableCoverageAttested": false,
+    "nextImplementation": "Prepare exact R53 document metadata in the existing publication package and implement the approved terminal-task-without-agreement 30-day scope over SQL006 -> qualified WI70/771 -> retention, preserving current export/closure inventories, terminal timestamps, FK order, holds and shared references.",
+    "externalDataBoundary": "Actual environment processor/DPA/region/transfer and backup facts must be reconciled where not already recorded. Public-launch effective timing follows the later explicit release decision. No original-R53 or repeated O-09/O-10 approval blocker remains for technical work."
   }
 }

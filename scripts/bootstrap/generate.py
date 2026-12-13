@@ -168,9 +168,16 @@ def default_acl_statements(rows: list[dict[str, Any]]) -> list[str]:
     return result
 
 
-def admit_inventory_shape(shape: tuple[int, int, int, int]) -> None:
+def admit_inventory_shape(shape: tuple[int, int, int, int], qualification_scope: str | None = None) -> None:
     # The current 2026-12-13 object delta (including M02 and the final post-Save
     # retirement) is recorded in fresh-install-20261211/source/inventory-review.json.
+    require(qualification_scope in (None, 'ISOLATED_NATIVE_REHEARSAL'), 'Unreviewed generation scope')
+    if qualification_scope == 'ISOLATED_NATIVE_REHEARSAL':
+        # SQL006 removes four wrappers; WI70 adds exactly two routines. This
+        # shape is admitted only by the separately owned local rehearsal, never
+        # as an assertion that the current hosted LAB source has changed.
+        require(shape == (771, 169, 159, 0), 'Unreviewed isolated WI70 inventory shape')
+        return
     require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1),
                       (777, 178, 169, 0), (773, 169, 159, 0)),
             "Unreviewed bootstrap inventory shape")
@@ -183,7 +190,7 @@ def admit_sequence_inventory(sequences: list[dict[str, Any]], shape: tuple[int, 
     sequence or turning it into a per-table identity. Captured values are never
     copied; only the reviewed definition and ACL are installed.
     """
-    modern = shape == (773, 169, 159, 0)
+    modern = shape in ((773, 169, 159, 0), (771, 169, 159, 0))
     require(len(sequences) == (10 if modern else 9), "Unexpected sequence coverage")
     require(len({(s['schema'], s['name']) for s in sequences}) == len(sequences),
             "Duplicate sequence identity")
@@ -194,7 +201,7 @@ def admit_sequence_inventory(sequences: list[dict[str, Any]], shape: tuple[int, 
     require(unowned == ([expected] if modern else []), "Unreviewed unowned sequence")
 
 
-def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
+def build(capture_path: Path, expected_sha256: str, *, qualification_scope: str | None = None) -> tuple[str, dict[str, Any], dict[str, Any]]:
     raw = capture_path.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == expected_sha256, "Capture SHA256 mismatch")
     wrapper = json.loads(raw)
@@ -218,7 +225,7 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
     tables = [r for r in relations if r["kind"] == "r"]
     views = [r for r in relations if r["kind"] == "v"]
     inventory_shape = (len(functions), len(relations), len(tables), len(views))
-    admit_inventory_shape(inventory_shape)
+    admit_inventory_shape(inventory_shape, qualification_scope)
     view_definitions = data.get("view_definitions", [])
     require(len(view_definitions) == len(views), "Missing captured view definition")
     if views:
@@ -513,6 +520,8 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
             indexes=len(indexes), standalone_indexes=sum(not r['constraints'] for r in indexes), policies=len(policies),
             triggers=len(hooks), dropped_column_slots=len(dropped_columns), application_event_triggers=len(events)),
         publication_risks=risks, input_capture_sha256=expected_sha256, output_sql_sha256=manifest['sql_sha256'])
+    if qualification_scope is not None:
+        manifest['qualification_scope'] = coverage['qualification_scope'] = qualification_scope
     return text, manifest, coverage
 
 

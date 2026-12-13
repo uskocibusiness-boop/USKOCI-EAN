@@ -115,7 +115,25 @@ class FreshAdmission(unittest.TestCase):
         review, manifest = runner.reviewed_inputs()
         cohort = json.loads((HERE / 'source/runtime-http-cohort.json').read_text())
         objects = {row['identity']: row['sha256'] for row in manifest['sections']['function_inventory']['objects']}
-        self.assertEqual(len(cohort['functions']), 47)
+        package = lambda name: json.loads((HERE.parent / name / 'manifest.json').read_text())
+        main = package('final-runtime-20261211')
+        closure = package('final-runtime-20261211/lifecycle')
+        overflow = package('export-outcome-20261211')
+        selected = {row['signature'].split('(')[0]
+                    for kind in ('changedFunctions', 'preservedFunctions', 'cohortFunctions') for row in main[kind]}
+        selected |= {row['signature'].split('(')[0] for row in closure['after']}
+        selected |= {'private.retention_ai_source_ready', 'private.data_export_policy_binding',
+                     overflow['changed']['signature'].split('(')[0]}
+        actual = {row['schema'] + '.' + row['name'] for row in cohort['functions']}
+        # Current capture stays historical evidence. The multipart driver
+        # independently refuses it; the next real capture must include all
+        # selected export routines and every current overload of those names.
+        if actual & {'private.data_export_part_document', 'public.rpc_record_data_export_part'}:
+            preimage = json.loads((HERE.parent / 'export-parts-20261213/preimage.json').read_text())
+            parts = package('export-parts-20261213')
+            selected |= {row['schema'] + '.' + row['name'] for row in preimage['functions']}
+            selected |= {row['signature'].split('(')[0] for row in parts['added']}
+        self.assertEqual(actual, selected)
         self.assertEqual(cohort['captureSha256'], review['captureSha256'])
         for row in cohort['functions']:
             identity = f"{row['schema']}.{row['name']}({row['identity_arguments']})"
@@ -402,13 +420,60 @@ class FreshAdmission(unittest.TestCase):
             work = Path(temp) / 'isolated'
             current = runner.Runner(work, '/does-not-run', SHA)
             with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_SHA': SHA}), \
-                 patch.object(current, 'command', return_value='') as command, \
+                 patch.object(current, 'command', return_value=json.dumps({'scenario': 'current-lab'})) as command, \
                  patch.object(runner, 'reviewed_inputs', side_effect=runner.Refused('TEST_STOP_BEFORE_RUNTIME')):
                 with self.assertRaisesRegex(runner.Refused, 'TEST_STOP_BEFORE_RUNTIME'):
                     current.run()
                 command.assert_called_once()
                 self.assertEqual(command.call_args.args[0], 'event-admission')
                 self.assertEqual(current.private.stat().st_mode & 0o777, 0o700)
+
+    def test_candidate_scenario_requires_matching_event_before_any_runtime_or_sql(self):
+        for scenario, admitted in (('wi70-candidate', 'current-lab'), ('current-lab', 'wi70-candidate')):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
+                current = runner.Runner(Path(temp) / 'isolated', '/does-not-run', SHA, scenario)
+                with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_SHA': SHA}), \
+                     patch.object(current, 'command', return_value=json.dumps({'scenario': admitted})) as command, \
+                     patch.object(runner, 'reviewed_inputs') as inputs:
+                    with self.assertRaisesRegex(runner.Refused, 'FRESH_SCENARIO_EVENT_MISMATCH'):
+                        current.run()
+                    command.assert_called_once()
+                    inputs.assert_not_called()
+
+    def test_candidate_uses_completed_prior_native_baseline_without_relabeling_it(self):
+        review, manifest = runner.reviewed_inputs()
+        result = runner.prior_native_qualification(review, manifest)
+        self.assertEqual(result['runId'], 49133361544)
+        self.assertEqual(result['sourceSha'], '040b41c134343aca09efed868e5496822efc9362')
+        for changed in (manifest | {'sql_sha256': '0' * 64},
+                        manifest | {'sql_sha256': None}):
+            with self.assertRaisesRegex(runner.Refused, 'FRESH_CANDIDATE_QUALIFIED_BASELINE_REQUIRED'):
+                runner.prior_native_qualification(review, changed)
+
+    def test_candidate_cohort_selects_observed_rows_not_projected_package_bodies(self):
+        original = runner.read_json(HERE / 'source/runtime-http-cohort.json')
+        rows = deepcopy(original['functions'])
+        extra = [dict(deepcopy(rows[0]), schema='private', name='unit_observed_' + str(n)) for n in range(18)]
+        rows.extend(extra)
+        identity = lambda row: f"{row['schema']}.{row['name']}({row['identity_arguments']})"
+        manifest = {'qualification_scope': runner.REHEARSAL_SCOPE, 'input_capture_sha256': 'a' * 64,
+                    'sections': {'function_inventory': {'row_count': 771, 'objects': [
+                        {'identity': identity(row), 'sha256': runner.sha(runner.canonical(row))} for row in rows]},
+                                 'application_relations': {'row_count': 169}}}
+        data = {'catalog_sections': {'function_inventory': rows}, 'function_definitions': [
+            {'schema': 'private', 'name': 'retention_ai_source_ready', 'definition':
+             "SELECT closure_source_digest_v5() = '" + original['syntheticFixture']['expectedSourceSha256'] + "'"},
+            {'schema': 'private', 'name': 'data_export_policy_binding', 'definition':
+             "m->>'projectionVersion' is distinct from '" + original['syntheticFixture']['projectionVersion'] + "'"}]}
+        names = ['private.' + row['name'] for row in extra]
+        composed = runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names)
+        self.assertEqual(len(composed['functions']), 65)
+        self.assertEqual({identity(row) for row in composed['functions']}, {identity(row) for row in rows})
+        changed = deepcopy(data); changed['catalog_sections']['function_inventory'][0]['owner'] = 'authenticated'
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_CANDIDATE_CAPTURE_COHORT_MISMATCH'):
+            runner.compose_rehearsal_cohort(changed, manifest, 'a' * 64, names)
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_CANDIDATE_CAPTURE_COHORT_MISMATCH'):
+            runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names[:-1])
 
     def test_existing_workspace_is_neither_reused_nor_deleted(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:

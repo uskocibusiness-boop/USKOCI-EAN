@@ -6,11 +6,11 @@ const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
 const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
 const result=state=>({ok:true,podatak:state==='NONE'?{state,offer:{service:'Krečenje',categoryId:'category',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:2}}:{state,service:'Krečenje',categoryId:'category',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:2}}});
 const alreadyPresent={ok:false,kod:'APPLICATION_SERVICE_ALREADY_PRESENT',poruka:'Ova usluga i način rada već su u Vašem profilu.'};
-async function setup(reads=[result('SAVED')],props={}){
+async function setup(reads=[result('SAVED')],props={},accountCurrent){
  const calls=[],timers=new Map(),focus={};let i=0,tid=0;const control={valid:true,read:()=>reads[Math.min(i++,reads.length-1)],save:()=>result('SAVED')};
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>{focus.callback=fn;focus.cleanup=fn();return()=>{focus.cleanup?.();focus.cleanup=null;};},[fn])},
-  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>control.valid,applicationServiceClientService:{
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:accountCurrent??(()=>control.valid),applicationServiceClientService:{
    read:async (value,prepare=false,modes,declaration,identity)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{}),...(declaration?{declaration}:{}),...(identity?{identity}:{})});return await control.read(value,prepare,modes,declaration,identity);},
    save:async (value,review)=>{calls.push({kind:'save',input:{...value}});return await control.save(value,review);},
   }},
@@ -163,6 +163,61 @@ test('UX01 passive optional service still hides transport failure and already-pr
   assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false]]);
   await h.stop();
  }
+});
+test('UX01 receipt-only offer preserves the profile continuation required by a passive read',async()=>{
+ for(const code of ['APPLICATION_SERVICE_TASK_CHANGED','APPLICATION_SERVICE_DRAFT_CHANGED','WORKER_PROFILE_RESTRICTED']){
+  const response={ok:false,kod:code,poruka:'Radni profil je u međuvremenu izmenjen. Nastavite u radnom profilu.'};
+  const h=await setup([response],{receiptOnly:true,suggestedService:'Krečenje',openConversation:()=>assert.fail('No new conversation draft')});
+  try{
+   assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,1,code);
+   const action=target(h.r,'Otvorite radni profil');
+   assert.equal(action.props.error,response.poruka);
+   assert.equal(nodes(h.r,n=>n.props.label==='Dodajte uslugu u radni profil'||n.props.label==='Dopunite u razgovoru').length,0);
+   await press(action);
+   assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false],['profile',undefined]]);
+  }finally{await h.stop()}
+ }
+});
+test('UX01 receipt-only changed saved service offers the current profile without claiming addition',async()=>{
+ const h=await setup([result('CHANGED')],{receiptOnly:true,suggestedService:'Krečenje'});
+ try{
+  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,1);
+  assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Dodato u radni profil.')).length,0);
+  assert.equal(target(h.r,'Otvorite radni profil').props.error,'Profil je u međuvremenu izmenjen.');
+  await press(target(h.r,'Otvorite radni profil'));
+  assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false],['profile',undefined]]);
+ }finally{await h.stop()}
+});
+test('UX01 profile continuation cannot survive an account revision change or dismissal',async()=>{
+ const pending=deferred();
+ let account={user:{id:input.accountId},accountRevision:1};
+ const {applicationServiceAccountCurrent}=createHarness({
+  'src/store/sesija.ts':{sesijaSada:()=>account},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_TRANSPORT_IN_GUARD_TEST');}},
+  'src/data/workerAiClientService.ts':{decodeWorkerAiReview:()=>null,workerAiClientService:{save:()=>{throw Error('NO_SAVE_IN_GUARD_TEST');}}},
+ }).load('src/data/applicationServiceClientService.ts');
+ const h=await setup([{ok:false,kod:'APPLICATION_SERVICE_TASK_CHANGED',poruka:'Uslovi su promenjeni.'},pending.promise],{receiptOnly:true},applicationServiceAccountCurrent);
+ try{
+  const staleProfile=target(h.r,'Otvorite radni profil').props.onPress;
+  account={user:{id:'another-owner'},accountRevision:2};
+  await RTR.act(async()=>staleProfile());
+  account={user:{id:input.accountId},accountRevision:3};
+  await RTR.act(async()=>staleProfile());
+  assert.equal(count(h,'profile'),0,'the real session guard rejects both another account and A→B→A before remount');
+  await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountRevision:3},receiptOnly:true,openProfile:()=>h.calls.push({kind:'profile'})})));
+  await RTR.act(async()=>staleProfile());
+  assert.equal(count(h,'profile'),0);
+  assert.equal(nodes(h.r,n=>n.props.label==='Otvorite radni profil').length,0);
+  await RTR.act(async()=>pending.resolve(result('CHANGED')));
+  const beforeDismiss=target(h.r,'Otvorite radni profil').props.onPress;
+  await press(target(h.r,'Otvorite radni profil'));
+  assert.equal(count(h,'profile'),1,'the current owned profile action remains available');
+  await press(target(h.r,'Ne sada'));
+  await RTR.act(async()=>beforeDismiss());
+  assert.equal(count(h,'profile'),1);
+  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
+  assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false],['read',false],['profile',undefined]]);
+ }finally{await h.stop()}
 });
 test('UX01 optional profile-review fallback does not carry to another account',async()=>{
  const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['REMOTE'],providerCapacity:null,capacityRevision:0}};

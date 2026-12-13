@@ -42,19 +42,24 @@ test('native export waits for async write and deletes only its own stale file', 
  const {createHarness,deferred}=require('./ux-component-harness.cjs');
  for(const stale of [false,true]){
   const started=deferred(),pending=deferred();
-  let current=true,stored=null,deleted=0;
+  let current=true,stored=null,deleted=0,closed=0;
   const md5='a'.repeat(32),receiptId='00000000-0000-4000-8000-000000000001',artifactGeneration='00000000-0000-4000-8000-000000000002';
   class File {
    constructor(directory,name){this.uri=directory.uri+'/'+name;}
    create(){stored=new Uint8Array();}
-   write(bytes){started.resolve();return pending.promise.then(()=>{stored=new Uint8Array(bytes);});}
-   get exists(){return stored!==null;} get size(){return stored?.length??0;} get md5(){return md5;}
-   delete(){deleted++;stored=null;}
+   open(mode){assert.equal(mode,'w');return {
+    writeBytes(bytes){started.resolve();return pending.promise.then(()=>{stored=new Uint8Array(bytes);});},
+    close(){closed++;},
+   };}
+   get exists(){return stored!==null;} get size(){return stored?.length??0;}
+   async digest(algorithm){assert.equal(algorithm,'MD5');return md5;}
+   delete(){assert.equal(closed,1,'Close the descriptor before deleting the owned partial file');deleted++;stored=null;}
   }
   class Directory {static async pickDirectoryAsync(){return {uri:'file:///selected',list:()=>[]};}}
-  const h=createHarness({'expo-file-system':{Directory,File}});
+  const h=createHarness({'expo-file-system':{Directory,File,FileMode:{WriteOnly:'w'}}});
   const {saveDataExportFile}=h.load('src/lib/dataExportFile.native.ts');
-  const artifact={receiptId,artifactGeneration,bytes:new Uint8Array([1,2,3]),byteLength:3,sha256:'b'.repeat(64),md5};
+  const part=new Uint8Array([1,2,3]);
+  const artifact={receiptId,artifactGeneration,readPart:async index=>{assert.equal(index,0);return part;},byteLength:3,sha256:'b'.repeat(64),md5};
   let settled=false;const task=saveDataExportFile({artifact,isCurrent:()=>current,signal:new AbortController().signal}).then(result=>{settled=true;return result;});
   try{
    await started.promise;await Promise.resolve();assert.equal(settled,false);assert.equal(deleted,0);
@@ -63,6 +68,7 @@ test('native export waits for async write and deletes only its own stale file', 
    if(stale)current=false;
    pending.resolve();const result=await task;
    assert.equal(result.status,stale?'STALE':'SAVED');assert.equal(deleted,stale?1:0);
+   assert.equal(closed,1);assert.ok(part.every(byte=>byte===0));
    assert.equal(stored?.length??0,stale?0:3);
   }finally{pending.resolve();await task;}
  }

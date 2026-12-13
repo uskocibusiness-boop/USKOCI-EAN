@@ -1,0 +1,111 @@
+{
+  "scope": "WI70 immutable multipart export source qualification; no hosted mutation",
+  "recordedAtUtc": "2026-12-13T15:56:36.485277+00:00",
+  "baseHead": "8cb73620a5ab1a650090f0552912e32cf08b3fb5",
+  "branch": "work/wi70-large-export-20261213",
+  "nodeVersion": "v24.24.0",
+  "expoVersion": "58.1.2",
+  "candidateManifestSha256": "72b296811a911ddcf644aa01a2c689a25add9104d92dee56322eb06ce10acdbc",
+  "sourceHashes": {
+    "scripts/closure-privacy-support.test.cjs": "e3c72cc0d44901dd545c30313b16529877ea4ae3f81366fc859af7cbe3be7bfd",
+    "scripts/export-outcome-flow.test.cjs": "39dec87acf64a3df85ac4f632f22767641f3a10eec53d224661dc5aed4d14539",
+    "scripts/export-parts-fixture.cjs": "0504f3d5bb338b3847d1c78f9c9732246fcea5f70aad5ccd58e71ffe3a0858b3",
+    "scripts/export-parts-flow.test.cjs": "102c555d8151ec55f7e134da6b09feba785a6091e9c7c2f9fb07ea8cd50133b3",
+    "scripts/export-parts-sql.test.cjs": "04ccb5cfd88d7b424d19b9885fd1cc62a0356fb8b8ddda909623333e719c7e8d",
+    "scripts/supabase-key-compatibility.test.cjs": "4fcdf6b150cb34792b6b4c024ecd8736e9c0764c2de06e482f01ffcce499af52",
+    "src/app/(app)/profil/izvoz.tsx": "6c84d429dafa014bbfe622dae6614d0e729b3dc00a1d42ccceb28805b7445e37",
+    "src/contracts/dataExport.ts": "bea8ac301cc42092cfaf1a5fedb96f4831cd6883166378421ab4437184150a1e",
+    "src/data/dataExportClientService.ts": "df9d70fe680c0fda044fbe5a91c657506757e17c5a526bedbd59b18d9cecb301",
+    "src/data/dataExportDeliveryService.ts": "f61fa513964f459aaf88ef8680807f564bef5c1fa4473ec9f4fad8d3e7422410",
+    "src/lib/dataExportFile.native.ts": "45398629000945e783728d39420f5e5688d02c2f20e8fa4ed98267d8c845d6ca",
+    "src/lib/dataExportFile.types.ts": "50d89ea0d3d6e714696449f8160cfb856bc6025af2b5d3b8396360e56d0659b8",
+    "src/lib/dataExportFile.web.ts": "ae6dfacc2b5ddaee593dc8545d7df8b93fb9e3e2337dc92b560058d89d2c578d",
+    "src/ui/privacy/ExportPresentation.tsx": "5bf3e7aa3d9cbbae8fcbd673b68b410c222baf9e7137a7acbfda041c53c89753",
+    "supabase/functions/_shared/data-export.ts": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+    "supabase/functions/uskoci-account-closure-worker/closure.ts": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
+    "supabase/functions/uskoci-data-export-download/index.ts": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
+    "supabase/functions/uskoci-data-export-worker/index.ts": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1"
+  },
+  "tests": [
+    {
+      "runner": "node --test --test-concurrency=1",
+      "filesExecuted": [
+        "scripts/closure-privacy-support.test.cjs",
+        "scripts/export-outcome-flow.test.cjs",
+        "scripts/export-parts-flow.test.cjs",
+        "scripts/export-parts-sql.test.cjs",
+        "scripts/group-media-closure.test.cjs"
+      ],
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 48481.876955
+    },
+    {
+      "command": "node --test --test-name-pattern='export|Export|F-332' scripts/supabase-key-compatibility.test.cjs",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 861.272788
+    },
+    {
+      "command": "node --test scripts/data-export-maintenance.test.mjs",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 114.105215
+    }
+  ],
+  "totalRelevantTestsPassed": 55,
+  "typecheck": {
+    "command": "./node_modules/.bin/tsc --noEmit --pretty false",
+    "exitCode": 0
+  },
+  "lint": {
+    "command": "npm run lint:ci -- <eight changed client paths>",
+    "files": [
+      "src/contracts/dataExport.ts",
+      "src/data/dataExportClientService.ts",
+      "src/data/dataExportDeliveryService.ts",
+      "src/lib/dataExportFile.types.ts",
+      "src/lib/dataExportFile.native.ts",
+      "src/lib/dataExportFile.web.ts",
+      "src/app/(app)/profil/izvoz.tsx",
+      "src/ui/privacy/ExportPresentation.tsx"
+    ],
+    "exitCode": 0,
+    "errors": 0,
+    "existingWarnings": 2,
+    "warningScope": "Explicit accountId/accountRevision/identity epoch dependencies in izvoz.tsx; preserved ownership fences"
+  },
+  "deterministicGeneration": true,
+  "diffWhitespaceCheck": "PASS",
+  "sourceSql": {
+    "preimageFunctions": 27,
+    "changedFunctions": 14,
+    "addedFunctions": 2,
+    "newColumns": 3,
+    "newTables": 0,
+    "partBytes": 8388608,
+    "totalApplicationSizeCap": null,
+    "sql006Preimage": "Reviewed postimage, not asserted live; exact hosted preflight mandatory",
+    "rollback": "Actual compatible one-part row + body/ACL/MIME restore/replay passed; multipart rollback refused without row deletion"
+  },
+  "boundaries": {
+    "projectionChanged": false,
+    "policyActivated": false,
+    "readinessAdvanced": false,
+    "wi70LabApplied": false,
+    "edgeDeployed": false,
+    "devMutated": false,
+    "fullProductionSnapshotExecuted": false,
+    "realAuthPostgrestStorageVerified": false,
+    "nativePostgresRehearsalExecuted": false,
+    "physicalAndroidSafCloudProviderVerified": false,
+    "realBrowserPickerPermissionsVerified": false,
+    "nativeAndDirectoryBuffering": "Bounded part buffers, metadata/hash list only; physical temporary Node files in adapter fixtures",
+    "blobFallback": "Browser materializes complete Blob; no claim of bounded total memory or disk streaming",
+    "webLocks": "Coordinates app tabs in the same origin/storage scope; no OS-wide atomic create/delete guarantee",
+    "payloadOrTokensLogged": false
+  }
+}
