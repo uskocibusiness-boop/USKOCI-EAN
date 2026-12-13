@@ -63,7 +63,7 @@ export function createAgreementInvalidationService(dependencies: Dependencies) {
 }
 
 /** One RLS-filtered channel for private inbox arrivals, never one channel per row.
- * Group arrivals and lifecycle changes are not covered by this server projection. */
+ * Group arrivals use their own projection; agreement lifecycle changes reuse this one. */
 export function createInboxAgreementInvalidationService(dependencies: Dependencies) {
   const subscribe = createInvalidationService(dependencies, true);
   return (input: InboxAgreementInvalidationScope) => subscribe(input);
@@ -151,8 +151,7 @@ const nativeDependencies: Dependencies = {
       change: (event, agreementId, callback) => {
         const selection = { schema: 'public', table: 'agreement_invalidations_v1',
           ...(agreementId === null ? {} : { filter: 'agreement_id=eq.' + agreementId }) };
-        if (event === 'INSERT') channel.on('postgres_changes', { event, ...selection }, callback);
-        else channel.on('postgres_changes', { event, ...selection }, callback);
+        channel.on('postgres_changes', { event, ...selection }, callback);
       },
       system: callback => { channel.on('system', {}, callback); },
       subscribe: callback => { channel.subscribe(callback, 15_000); },

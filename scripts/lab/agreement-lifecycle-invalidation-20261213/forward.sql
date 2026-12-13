@@ -1,5 +1,5 @@
 -- UI-011 LAB migration. Preserve the existing two-column Realtime projection.
--- The native recovery poll stays until authorized lifecycle delivery is proven.
+-- The client refreshes on SUBSCRIBED, reconnect and foreground recovery.
 begin;
 
 do $guard$
