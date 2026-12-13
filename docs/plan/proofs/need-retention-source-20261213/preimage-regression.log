@@ -1,0 +1,10 @@
+✔ all 37 changed and preserved preimage bodies plus full metadata equal the exact qualified771 bytes and satisfy real SQL pins (3999.492437ms)
+✔ normalizing the real preserved helper CRLF bytes is rejected by the unchanged source-drift guard (7.336537ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4224.230029

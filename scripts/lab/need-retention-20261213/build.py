@@ -3,10 +3,11 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
 
 HERE = Path(__file__).resolve().parent
-PREIMAGE_SHA = 'a47a2f9f58fc7e16af3730531eaeaf2209f9da5042e54ea1f404fc0bd7f1325d'
+PREIMAGE_SHA = 'f9514f78e3f215e4deb84b374e78681c45b756cfb565ed3a50edd7d5d316c4c8'
 assert hashlib.sha256((HERE/'preimage.json').read_bytes()).hexdigest() == PREIMAGE_SHA
 pre = json.loads((HERE/'preimage.json').read_text())
 assert pre['scope'] == 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
@@ -25,6 +26,25 @@ def body(text):
 
 def digest(text):
     return hashlib.md5(text.encode()).hexdigest()
+
+# Preserved pins are as authoritative as changed routines. Python read_text()
+# performs universal-newline translation, so it cannot harvest SQL function
+# bodies: the qualified source intentionally contains seven CRLFs in one
+# unchanged helper. Decode exact bytes and verify every preimage before emitting
+# SQL. No runtime definition is normalized or rewritten to fit a bad pin.
+baseline_root = Path(os.environ.get('USKOCI_RETENTION_BASELINE_ROOT', HERE.parents[2]))
+baseline_bytes = (baseline_root / 'scripts/lab/fresh-install-20261211/ci/run-49140327354/isolated-candidate-application.sql').read_bytes()
+assert hashlib.sha256(baseline_bytes).hexdigest() == pre['applicationSqlSha256']
+baseline_source = baseline_bytes.decode('utf-8')
+for key, row in before.items():
+    matches = list(re.finditer(r'^CREATE OR REPLACE FUNCTION ' + re.escape(key)
+        + r'\([\s\S]*?AS \$function\$[\s\S]*?\$function\$;', baseline_source, re.M))
+    assert len(matches) == 1, ('QUALIFIED_PREIMAGE_IDENTITY', key)
+    exact_definition = matches[0][0][:-1] + '\n'
+    assert row['definition'] == exact_definition, ('QUALIFIED_PREIMAGE_DEFINITION', key)
+    assert row['body_md5'] == digest(body(exact_definition)), ('QUALIFIED_PREIMAGE_BODY', key)
+    assert row['body_chars'] == len(body(exact_definition)), ('QUALIFIED_PREIMAGE_BODY_LENGTH', key)
+    assert row['pinned_definition_md5'] == digest(exact_definition), ('QUALIFIED_PREIMAGE_DEFINITION_HASH', key)
 
 def quote(value):
     return "'"+value.replace("'", "''")+"'"

@@ -18,7 +18,7 @@
       "schema": "private",
       "strict": false,
       "returns": "jsonb",
-      "body_md5": "b44879ba8b37cc6308a8d8be45ee5e51",
+      "body_md5": "b6c73a1b905df8925ff476c26a163847",
       "language": "plpgsql",
       "parallel": "u",
       "settings": [
@@ -54,9 +54,9 @@
       "support_function": null,
       "identity_arguments": "aid uuid, cid uuid, rid uuid",
       "pinned_arguments_md5": "3ba7dc5844be00aae37bc3c78d75a6c3",
-      "pinned_definition_md5": "f1a98773202cda0b4ddc0960c5247d7d",
+      "pinned_definition_md5": "ca4ae4095b5aa3d144a0fced003d6c3f",
       "default_argument_count": 0,
-      "definition": "CREATE OR REPLACE FUNCTION private.ai_location_turn_document(aid uuid, cid uuid, rid uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare normal jsonb;binding jsonb;\nbegin\n normal:=private.ai_need_turn_status(aid,cid,rid);\n select receipt->'location' into binding from private.ai_need_turn_commands\n where account_id=aid and conversation_id=cid and client_request_id=rid and state='SUCCEEDED';\n return jsonb_build_object('turn',normal,'location',binding);\nend $function$\n"
+      "definition": "CREATE OR REPLACE FUNCTION private.ai_location_turn_document(aid uuid, cid uuid, rid uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\r\ndeclare normal jsonb;binding jsonb;\r\nbegin\r\n normal:=private.ai_need_turn_status(aid,cid,rid);\r\n select receipt->'location' into binding from private.ai_need_turn_commands\r\n where account_id=aid and conversation_id=cid and client_request_id=rid and state='SUCCEEDED';\r\n return jsonb_build_object('turn',normal,'location',binding);\r\nend $function$\n"
     },
     {
       "acl": "{postgres=X/postgres}",
@@ -225,7 +225,7 @@
         "search_path=pg_catalog"
       ],
       "leakproof": false,
-      "body_chars": 17625,
+      "body_chars": 18482,
       "volatility": "s",
       "returns_set": false,
       "effective_access": [
@@ -276,7 +276,7 @@
         "search_path=pg_catalog"
       ],
       "leakproof": false,
-      "body_chars": 19587,
+      "body_chars": 19660,
       "volatility": "s",
       "returns_set": false,
       "effective_access": [
@@ -476,7 +476,7 @@
         "search_path=pg_catalog"
       ],
       "leakproof": false,
-      "body_chars": 9600,
+      "body_chars": 10485,
       "volatility": "s",
       "returns_set": false,
       "effective_access": [

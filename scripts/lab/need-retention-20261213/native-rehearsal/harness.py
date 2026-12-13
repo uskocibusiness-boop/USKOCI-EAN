@@ -232,6 +232,8 @@ def qualify_candidate(runner, installed, installed_manifest):
         prerequisite = previous.qualify_candidate(runner, installed, installed_manifest)
     except previous.Refused as error:
         raise Refused(str(error)) from None
+    (Path(runner.proofs) / 'prerequisite-sql006-wi70-rehearsal.json').write_text(
+        json.dumps(prerequisite, ensure_ascii=False, indent=2) + '\n')
     before = runner.json_query('retention-771-preimage', text(ROOT / CAPTURE))
     require(normalize_capture(before) == previous.expected_states(installed)['WI70_AFTER'],
             'NEED_RETENTION_NATIVE_771_PREIMAGE_MISMATCH')
@@ -239,7 +241,28 @@ def qualify_candidate(runner, installed, installed_manifest):
     private_sql = Path(runner.private) / 'need-retention-native-rehearsal.sql'
     private_sql.write_bytes(source.encode('utf-8'))
     private_sql.chmod(0o600)
-    stdout = runner.database('need-retention-native-rehearsal', source, bootstrap=True)
+    try:
+        stdout = runner.database('need-retention-native-rehearsal', source, bootstrap=True)
+    except Exception:
+        receipts = []
+        output = Path(runner.private) / 'need-retention-native-rehearsal.stdout'
+        if output.is_file():
+            for line in text(output).splitlines():
+                try:
+                    row = json.loads(line)
+                    if row.get('phase') in PHASES and row.get('scope') == SCOPE:
+                        receipts.append({key: row.get(key) for key in ('phase', 'scope',
+                            'applicationFunctions', 'applicationRelations', 'metadataSha256',
+                            'seals', 'readiness', 'bindingsUnbound', 'checkFunctionBodies')})
+                except (ValueError, TypeError, AttributeError):
+                    continue
+        failure = {'status': 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_FAILED', 'scope': SCOPE,
+            'sourceSha': runner.source_sha, 'completedPhases': receipts,
+            'rehearsalSqlSha256': sha(source.encode('utf-8')),
+            'commitOutcome': 'UNCONFIRMED_NO_NATIVE_PASS', 'hostedDeployment': False}
+        (Path(runner.proofs) / 'need-retention-native-phases-failed.json').write_text(
+            json.dumps(failure, ensure_ascii=False, indent=2) + '\n')
+        raise
     phases = [json.loads(line) for line in stdout.splitlines() if line.startswith('{')]
     # The unchanged forward SQL emits a source-readback row as well.
     phases = [row for row in phases if row.get('phase') in PHASES]
