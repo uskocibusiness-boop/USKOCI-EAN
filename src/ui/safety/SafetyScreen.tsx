@@ -3,7 +3,6 @@ import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'rea
 import AsyncStorage from '../../data/appStorage';
 import { router, useFocusEffect } from 'expo-router';
 import { safetyClientService, SAFETY_CATEGORIES, type AccountBlockReceipt, type SafetyCategory, type SafetyReportCommand, type SafetyReportReceipt } from '../../data/safetyClientService';
-import { safetyTargetNameBuilt } from '../../data/safetyTargetNameGate';
 import { uuid } from '../../data/serverReceipt';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
@@ -68,9 +67,8 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
     return command && command.accountId === accountId && command.accountRevision === accountRevision &&
       command.targetAccountId === p.targetAccountId && command.revision === editor.data?.revision ? command : null;
   };
-  // The displayed name of the person, only for a build that carries the flag and only for the profile the person came from; it
-  // names the question ("Blokirati {ime}?") and heads the screen. With no name everything keeps its generic words.
-  const name = useSafetyTargetName(profileId && safetyTargetNameBuilt() ? profileId : null, p.targetAccountId);
+  // An authorized name decorates the question; without one the generic wording remains.
+  const name = useSafetyTargetName(profileId ?? null, p.targetAccountId);
   const changeBlock = async () => {
     if (!currentChoice() || !focusLifetime.current.active) return;
     const lifetime = focusLifetime.current.epoch;

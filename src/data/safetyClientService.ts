@@ -2,7 +2,6 @@ import type { Ishod } from './ports';
 import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 import { failure, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
-import { safetyTargetNameBuilt } from './safetyTargetNameGate';
 export const SAFETY_CATEGORIES = ['HARASSMENT', 'FRAUD', 'UNSAFE_WORK', 'DISCRIMINATION', 'OTHER'] as const;
 export type SafetyCategory = typeof SAFETY_CATEGORIES[number];
 export type AccountBlockState = { accountId: string; targetAccountId: string; blocked: boolean; revision: number; authoritative: true };
@@ -15,8 +14,8 @@ export type MyBlockedAccounts = { accountId: string; items: Array<AccountBlockSt
 /** PKG-047: the person behind a public profile, so report and block can reach them from a screen that
  *  only ever knew the profile. `available` false is the server's own "this is not a target" — an unknown,
  *  inactive or hidden profile, the caller's own account, or a block in either direction — never an error.
- *  `displayName` (EX-07 S06) is the displayed name of THE profile that was asked for, as the server's result gives it: present only in a build compiled with the
- *  safety-target-name flag and only for an available target, `null` when the server gave no name the screen could draw. It is never read from a route and never logged. */
+ *  `displayName` (EX-07 S06) is the server-supplied name of the requested profile, or `null` when no safe name is available.
+ *  It is never read from a route and never logged. */
 export type SafetyTargetState = { profileId: string; available: boolean; target: AccountBlockState | null; displayName?: string | null };
 export type MySafetyReportCommand = { accountId: string; clientRequestId: string; found: boolean; receipt: SafetyReportReceipt | null; authoritative: true };
 const errors: Readonly<Record<string, string>> = {
@@ -96,8 +95,7 @@ export const safetyClientService = {
         const target = block(r, account.accountId, r.targetAccountId);
         if (!target) return null;
         const state: SafetyTargetState = { profileId, available: true, target };
-        // EX-07 S06: only a build compiled with the flag looks at the name; without it the receipt is exactly what it always was.
-        if (safetyTargetNameBuilt()) state.displayName = shownName(r.displayName);
+        state.displayName = shownName(r.displayName);
         return state;
       } });
   },

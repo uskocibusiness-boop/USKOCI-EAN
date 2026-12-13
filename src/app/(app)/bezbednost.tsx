@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { safetyTargetNameBuilt } from '../../data/safetyTargetNameGate';
 import { uuid } from '../../data/serverReceipt';
 import { useSesija } from '../../store/sesija';
 
@@ -22,9 +21,8 @@ export default function SafetyRoute() {
             : 'Prijavu ili blokiranje pokrećete sa profila osobe, iz zadatka ili iz Dogovora.'}
           quiet={{ label: 'Blokirane osobe', onPress: () => router.replace('/profil/blokirani') }} />
       </SettingsScreen>;
-  // EX-07 S06: a build compiled with the safety-target-name flag hands the screen the PROFILE the person came from, when it is an identifier, so that the screen can ask the server for
-  // the name of that profile. It is an identifier and never a name; one that is not an identifier is ignored and never stops the screen from opening.
-  const profileId = safetyTargetNameBuilt() && uuid(p.profileId) ? p.profileId : undefined;
+  // Pass only the profile identity. The server supplies its authorized display name.
+  const profileId = uuid(p.profileId) ? p.profileId : undefined;
   return <SafetyScreen key={`${user?.id}:${accountRevision}:${p.targetAccountId}:${p.needId ?? ''}:${p.agreementId ?? ''}`}
     targetAccountId={p.targetAccountId} needId={p.needId ?? null} agreementId={p.agreementId ?? null} {...(profileId ? { profileId } : {})} />;
 }
