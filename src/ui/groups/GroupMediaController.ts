@@ -37,15 +37,17 @@ export class GroupMediaController{
   this.update({loaded:false});
   const refs=await this.journal.load(this.options.account.accountId,this.options.groupId);if(!this.current())return;
   this.update({items:refs.map(ref=>({ref,upload:null}))});
-  const known=new Map(refs.map(ref=>[ref.clientRequestId,ref.kind]));
-  // LIST identifies active uploads, but only READ performs the Edge Storage
-  // readback for an uncertain dispatch and expires a stale PROCESSING lease.
+  // LIST remains the authority for uploads discovered on another device. The
+  // local journal holds only commands started here, whose bytes may never have
+  // reached SQL; copying LIST rows into it can fill its six-command limit and
+  // prevent recovery of those older uncertain commands.
+  // READ performs the Edge Storage readback for an uncertain dispatch and
+  // expires a stale PROCESSING lease.
   const all=await this.service.list(this.options.groupId,this.options.account,signal);
   if(!this.current())return;
   const needsRead=new Map<string,GroupMediaRef>(refs.map(ref=>[ref.clientRequestId,ref]));
   if(all.ok){for(const u of all.podatak){const ref=this.ref(u);
    if(u.state==='READY')needsRead.delete(ref.clientRequestId);else needsRead.set(ref.clientRequestId,ref);
-   if(known.get(ref.clientRequestId)!==ref.kind)await this.journal.save(this.options.account.accountId,ref,this.current);
    await this.accept(ref,u);if(!this.current())return;}}
   else this.update({error:all.poruka});
   const unsettled=[...needsRead.values()];

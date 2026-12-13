@@ -85,7 +85,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       if (!current()) return;
       pending.current = null; setPendingShown(null); setUnconfirmed(false); setCanRetry(false); setProcessingPending(false);
       if (asset.selected && asset.state === 'READY') { readyInSequence.current += 1; say('Fotografija je dodata privatnom nacrtu.', 'success'); }
-      else if (asset.selected && asset.state === 'FAILED') say(failure.current ? `${failure.current} Izaberi drugu fotografiju.` : PHOTO_WORDS.failed, 'error');
+      else if (asset.selected && asset.state === 'FAILED') say(failure.current ? `${failure.current} Izaberite drugu fotografiju.` : PHOTO_WORDS.failed, 'error');
       else say('Fotografija nije dodata. Možete izabrati drugu.');
       failure.current = null;
     } else {

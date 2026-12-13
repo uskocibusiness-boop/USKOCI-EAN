@@ -12,7 +12,7 @@ function fixture(){
   upload:async(ref)=>{calls.push(['UPLOAD',ref]);if(uploadWait)await uploadWait.promise;return{ok:true,podatak:receipt(ref)};},
   send:async(ref)=>{calls.push(['SEND',ref]);return unknownSend?{ok:false,kod:'UNKNOWN',poruka:'Proverite isto slanje.'}:{ok:true,podatak:{messageId:id(90),mediaAssetId:AS}};},
   cancel:async ref=>{calls.push(['CANCEL',ref]);return{ok:true,podatak:{...receipt(ref),state:'CANCELLED',media:null}};}};
- const journal={load:async()=>rows,save:async(_a,ref)=>{saves++;if(saveWait)await saveWait.promise;rows=[...rows,ref];},clear:async(_a,ref)=>{rows=rows.filter(x=>x.clientRequestId!==ref.clientRequestId);}};
+ const journal={load:async()=>rows,save:async(_a,ref)=>{saves++;if(saveWait)await saveWait.promise;if(rows.length>=6)throw Error('GROUP_MEDIA_JOURNAL_CAPACITY');rows=[...rows,ref];},clear:async(_a,ref)=>{rows=rows.filter(x=>x.clientRequestId!==ref.clientRequestId);}};
  const model=new GroupMediaController({account:{accountId:A,accountRevision:1},groupId:G,current:()=>current,writable:()=>writable,newId:()=>id(key++),sent:()=>{sent++;},service,journal,arbiter:(service.arbiter=createAudioArbiter()),
   recorder:{requestPermission:async()=>permission?permission.promise:'granted',start:async()=>{starts++;},stop:async()=>{if(stopWait)await stopWait.promise;if(stopFailure)throw Error('NATIVE_STOP_FAILED');return{uri:'cache/safe.m4a',durationMs:2000};},cancel:async()=>{cancels++;if(cancelFailures-->0)throw Error('NATIVE_CANCEL_FAILED');},onInterrupted:()=>()=>{},onLevel:()=>()=>{}},
   files:{read:async()=>file.buffer,remove:async()=>{removed++;}}});
@@ -63,11 +63,22 @@ test('group cold recovery reuses the authoritative list without redundant per-up
  await f.model.refresh();assert.equal(f.model.snapshot().loaded,true);assert.equal(f.model.snapshot().items.length,2);assert.equal(f.calls.length,0);
  assert.equal(f.saves,saves,'an already journalled command needs no second durable write');
  }finally{await f.model.dispose();}});
-test('group refresh journals a newly listed upload once',async()=>{const f=fixture();try{
+test('group refresh rediscovers a server-listed upload without copying it to the local command journal',async()=>{const f=fixture();try{
  await f.model.refresh();const ref={groupId:G,clientRequestId:id(43),kind:'PHOTO'};
  f.service.list=async()=>({ok:true,podatak:[f.receipt(ref)]});
- await f.model.refresh();assert.equal(f.saves,1);assert.equal(f.rows.length,1);
- await f.model.refresh();assert.equal(f.saves,1);assert.equal(f.model.snapshot().items[0].upload.state,'READY');
+ await f.model.refresh();assert.equal(f.saves,0);assert.equal(f.rows.length,0);
+ await f.model.refresh();assert.equal(f.saves,0);assert.equal(f.model.snapshot().items[0].upload.state,'READY');
+ }finally{await f.model.dispose();}});
+test('a full local journal cannot block recovery of independent server-listed uploads',async()=>{const f=fixture();try{
+ await f.model.refresh();for(let i=0;i<6;i++)await f.model.upload('PHOTO',new Uint8Array([i+1]).buffer,'image/jpeg');
+ assert.equal(f.rows.length,6);const saves=f.saves,remote={groupId:G,clientRequestId:id(90),kind:'VOICE'};
+ f.service.list=async()=>({ok:true,podatak:[f.receipt(remote)]});
+ await f.model.refresh();
+ assert.equal(f.model.snapshot().loaded,true);
+ assert.equal(f.model.snapshot().items.some(item=>item.ref.clientRequestId===remote.clientRequestId),true);
+ assert.equal(f.saves,saves,'server LIST does not consume journal capacity reserved for uncertain local commands');
+ assert.equal(f.rows.length,6,'none of the six uncertain local identities is silently removed');
+ await f.model.refresh();assert.equal(f.model.snapshot().items.some(item=>item.ref.clientRequestId===remote.clientRequestId),true);
  }finally{await f.model.dispose();}});
 test('group refresh settles a listed STAGED dispatch through the exact Edge readback',async()=>{const f=fixture();try{
  await f.model.refresh();const ref={groupId:G,clientRequestId:id(41),kind:'PHOTO'};
@@ -77,7 +88,7 @@ test('group refresh settles a listed STAGED dispatch through the exact Edge read
  await f.model.refresh();
  assert.deepEqual(f.calls,[['READ',ref]]);
  assert.equal(f.model.snapshot().items[0].upload.state,'READY');
- assert.equal(f.rows.length,1,'discovered command identity remains durable');
+ assert.equal(f.rows.length,0,'the server LIST rediscovers this command without a local copy');
  assert.equal(f.model.snapshot().loaded,true);
  }finally{await f.model.dispose();}});
 test('group refresh expires a listed PROCESSING lease through the exact Edge read',async()=>{const f=fixture();try{

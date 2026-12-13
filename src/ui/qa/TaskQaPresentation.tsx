@@ -113,7 +113,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
           <T variant="copy" tone="muted">Ovi odgovori ne opisuju trenutne uslove zadatka.</T>{parted(p.historical.map(q=>item(q,true)))}</View>:null}
       </ScrollView>
       {c?<PillComposer value={p.text} onChange={p.onText} label={c.answering!==null?'Tekst odgovora':'Tekst pitanja'}
-        placeholder={c.answering!==null?'Napišite odgovor…':'Napišite pitanje…'} sendLabel={c.answering!==null?'Objavi odgovor':'Pošaljite pitanje'}
+        placeholder={c.answering!==null?'Napišite odgovor…':'Napišite pitanje…'} sendLabel={c.answering!==null?'Objavite odgovor':'Pošaljite pitanje'}
         canSend={canSend} editable={!p.busy} onSend={p.onSend}
         reason={length===0?(c.answering!==null?'Upišite odgovor pre objave.':'Upišite pitanje pre slanja.'):over?'Tekst je duži od dozvoljenog.':c.revisionChanged?'Zadatak je izmenjen.':null}
         above={<>

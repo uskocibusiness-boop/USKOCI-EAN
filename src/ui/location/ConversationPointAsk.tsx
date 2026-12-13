@@ -271,7 +271,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     };
     if (pendingSlot) confirmation.ask({ title: 'Izmena tačke nije potvrđena',
       message: 'Ako pređete na drugu tačku, ova izmena se odbacuje. Prethodno potvrđene tačke ostaju.',
-      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Pređi na drugu tačku', onConfirm: open });
+      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Pređite na drugu tačku', onConfirm: open });
     else open();
   };
 
