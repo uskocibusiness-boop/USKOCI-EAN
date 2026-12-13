@@ -5,18 +5,16 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { React, RTR, createHarness, deferred, mount, nodes, target, press, unmount } = require('./ux-component-harness.cjs');
 const ID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const A = ID(1), B = ID(2), AT = '2026-11-08T10:00:00.000001Z', CREATED = '2026-11-08T09:00:00.123456Z';
+const A = ID(1), B = ID(2), AT = '2026-11-08T10:00:00.000001Z';
 const known = value => ({ kind: 'known', value });
 const dataSeams = { 'src/store/sesija.ts': { sesijaSada: () => ({}) }, 'src/ui/system/Skeleton.tsx': { SkeletonList: 'SkeletonList' }, 'src/ui/agreements/AgreementTaskCard.tsx': { AgreementTaskCard: 'AgreementTaskCard' },
   'src/data/supabaseClient.ts': { supabaseKlijent: () => { throw Error('Unexpected transport'); } } };
-const row = n => ({ id: ID(n), needId: ID(n + 10000), version: 2, title: `Saradnja ${n}`, reason: 'TERM', changeId: null, createdAt: CREATED });
 function summary(extra = {}) {
-  return { schemaVersion: 1, accountId: A, asOf: AT,
+  return { schemaVersion: 2, accountId: A, asOf: AT,
     counts: { hasAny: true, active: 46, upcoming: 1, withoutExactTerm: 45, awaitingFinish: 0, remainingThisWeek: 0 },
     next: { id: ID(500), needId: ID(10500), version: 3, title: 'Sledeća potvrđena saradnja', role: 'narucilac',
       counterpartProfileId: ID(50), counterpartName: 'Miloš Šljivić', startAt: '2030-11-09T10:00:00Z', endAt: null },
-    ratings: { due: 1, agreementId: ID(700) },
-    prompts: { total: 45, changes: 0, terms: 45, items: Array.from({ length: 4 }, (_, i) => row(9000 - i)) }, ...extra };
+    ratings: { due: 1, agreementId: ID(700) }, ...extra };
 }
 const pure = createHarness(dataSeams), { composeHome } = pure.load('src/data/homeSnapshot.ts');
 const compose = (s = summary()) =>
@@ -24,7 +22,7 @@ const compose = (s = summary()) =>
 
 test('Home summary retains history-only hasAny and independent ratings', () => {
   const s = summary({ counts: { hasAny: true, active: 0, upcoming: 0, withoutExactTerm: 0, awaitingFinish: 0, remainingThisWeek: 0 },
-    next: null, prompts: { total: 0, changes: 0, terms: 0, items: [] } });
+    next: null });
   const home = compose(s);
   assert.equal(home.firstRun, false); assert.equal(home.agreements.kind, 'known'); assert.deepEqual(home.agreements.value.rows, []);
   assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, ID(700)); assert.equal(home.partial, false);

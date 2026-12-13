@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "USKOCI_LAB_HOME_SUMMARY_SLIM_PROOF_V1",
+  "date": "2026-12-13",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB (owner-designated; dashboard legacy name USKOCI-PROD)",
+  "devProjectRef": "leqcwgzvjsxugfgzdmth",
+  "devWrites": 0,
+  "migration": "home_agreements_summary_slim_20261213",
+  "source": "scripts/lab/home-agreements-summary-slim-20261213/forward.sql",
+  "rollback": "scripts/lab/home-agreements-summary-slim-20261213/rollback.sql",
+  "freshOverlay": "scripts/lab/fresh-install-20261211/source/home-agreements-summary-slim.sql",
+  "preflight": {
+    "bodyMd5": "1debcf182b1a333a974fb2fd352672fb",
+    "closureBindingNull": true,
+    "erasureBindingNull": true,
+    "pendingClosureRequests": 0,
+    "dryRun": "Guarded forward compiled and returned expected body MD5 inside intentionally aborted transaction"
+  },
+  "labReadback": {
+    "migrationPresent": true,
+    "bodyMd5": "c83f3cb57626ecc937e3ff01e658c1f7",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "runtimeSmoke": "Existing LAB test Auth identity returned schemaVersion 2 with counts, next, ratings and no prompts; no personal data exported",
+    "schemaDigest": "95ade2206d7b778f6261f05b6e6ced4a9b464a0d99c10c27c440ea2ba0596027",
+    "sourceDigest": "a7ba755e6670a3b6c442a5bf9377c809e0e7d6491b9c0869bd0ffec01276f501",
+    "erasureDigest": "20ba283476434dec2af40c4ce64bc00adc31f961dd91c6df582dc19af86ee2ad"
+  },
+  "rollbackDiagnostic": "Compiled and reached deliberate exception EXPECTED_ROLLBACK_DIAGNOSTIC; diagnostic transaction rolled back, active LAB body remains v2",
+  "qualification": {
+    "targetedHomeTests": "33/33 PASS",
+    "typescript": "PASS",
+    "freshOverlayUnit": "1/1 PASS",
+    "fullNativeFreshReplay": "NOT_RUN",
+    "physicalDevice": "NOT_RUN"
+  },
+  "limits": [
+    "This is one LAB SQL and client contract change, not complete Home or product qualification.",
+    "The prior QA APK612 expects schemaVersion 1 and should not be used to qualify Home against current LAB.",
+    "Fresh installer still lacks a complete M02/Worker/R10/SQL-004 native replay and LAB parity."
+  ]
+}

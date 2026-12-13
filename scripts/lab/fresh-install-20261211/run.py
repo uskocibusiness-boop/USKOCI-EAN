@@ -112,6 +112,7 @@ def reviewed_inputs():
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
                 'retired-platform-price.sql', 'retired-worker-capacity.sql',
                 'home-attention-retirement.sql', 'home-agreement-prompts-retirement.sql',
+                'home-agreements-summary-slim.sql',
                 'agreement-lifecycle-invalidation.sql',
                 'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql',
                 'taxonomy-producer-retirement.sql', 'capacity4-probe-retirement.sql')
@@ -695,6 +696,12 @@ class Runner:
                 and home_prompts.get('summaryPresent') is True,
                 'FRESH_HOME_AGREEMENT_PROMPTS_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'home-agreement-prompts-retirement.json', home_prompts)
+        home_summary_slim = self.json_query('home-agreements-summary-slim',
+            source_text(SOURCE / 'home-agreements-summary-slim.sql'), bootstrap=True)
+        require(home_summary_slim.get('status') == 'HOME_AGREEMENTS_SUMMARY_SLIM_PASS'
+                and home_summary_slim.get('bodyMd5') == 'c83f3cb57626ecc937e3ff01e658c1f7',
+                'FRESH_HOME_AGREEMENTS_SUMMARY_SLIM_READBACK_FAILED')
+        write_json(self.proofs / 'home-agreements-summary-slim.json', home_summary_slim)
         agreement_invalidation = self.json_query('agreement-lifecycle-invalidation',
             source_text(SOURCE / 'agreement-lifecycle-invalidation.sql'), bootstrap=True)
         require(agreement_invalidation.get('status') == 'UI011_AGREEMENT_INVALIDATION_PASS'
@@ -776,6 +783,7 @@ class Runner:
                    'postCaptureRetiredWorkerCapacityOverlaySha256': review['files']['retired-worker-capacity.sql'],
                    'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
                    'postCaptureHomeAgreementPromptsRetirementOverlaySha256': review['files']['home-agreement-prompts-retirement.sql'],
+                   'postCaptureHomeAgreementsSummarySlimOverlaySha256': review['files']['home-agreements-summary-slim.sql'],
                    'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
                    'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
                    'postCaptureLegacyTaxonomyRetirementOverlaySha256': review['files']['legacy-taxonomy-retirement.sql'],

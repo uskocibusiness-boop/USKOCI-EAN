@@ -1,5 +1,14 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: Home summary je na LAB-u sveden na `schemaVersion: 2` i
+`counts/next/ratings`; ne računaju se niti šalju neiskorišćeni prompt redovi.
+SHA256-pinovan `source/home-agreements-summary-slim.sql` prati prethodno
+povlačenje paged prompt RPC-a, a prethodi lifecycle invalidaciji. Guarded
+forward i rollback su u `home-agreements-summary-slim-20261213/`. LAB readback
+i ciljane lokalne provere potvrđuju ovaj zahvat; puni native fresh replay
+novijeg M02/Worker/R10/SQL-004 lanca i dalje nije dokazan. Stariji APK sa
+Home ugovorom v1 treba zameniti novim buildom pre praktičnog LAB testiranja.
+
 13.12.2026: aktivni Home više ne čita paginirani „Čeka Vas“ RPC. Funkcija
 `rpc_home_agreement_prompts_page_v1` povučena je na LAB-u, a SHA256-pinovan
 overlay `source/home-agreement-prompts-retirement.sql` ponavlja to povlačenje

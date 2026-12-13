@@ -3,7 +3,7 @@
 // fixture, with the active summary client decoder and transport fence. Default: PostgreSQL
 // WASM. The opt-in native runner supplies PostgreSQL 17; neither is DEV/Android.
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path'), { randomUUID, createHash } = require('node:crypto');
+const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { createReviewFixture } = require('./r08-blind-reviews-fixture.cjs');
 const { createHarness, deferred } = require('./ux-component-harness.cjs');
@@ -21,6 +21,13 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
     const beforeCatalog = await catalog();
     await f.db.exec(candidate);
     const sqlSummary = () => f.value('select public.rpc_home_agreements_summary_v1() as value');
+    // This historical SQL candidate still returns the retired prompt projection.
+    // Isolate its current Home fields for the active client contract until the
+    // separate LAB SQL retirement is installed and read back.
+    const activeSummary = async () => {
+      const { accountId, asOf, counts, next, ratings } = await sqlSummary();
+      return { schemaVersion: 2, accountId, asOf, counts, next, ratings };
+    };
     const session = { user: { id: f.REQUESTER }, accountRevision: 1 }, calls = [];
     let largeHistoryProof;
     const h = createHarness({
@@ -30,7 +37,7 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
           const operation = async signal => {
             const call = { name, args, signal }; calls.push(call); assert.equal(signal?.aborted ?? false, false);
             try {
-              const data = name === 'rpc_home_agreements_summary_v1' ? await sqlSummary()
+              const data = name === 'rpc_home_agreements_summary_v1' ? await activeSummary()
                 : name === 'rpc_list_my_agreements_page' ? await f.value('select public.rpc_list_my_agreements_page($1,$2,$3,$4) as value', [args.p_scope, args.p_limit, args.p_before_at, args.p_before_id])
                     : assert.fail('Unexpected RPC ' + name);
               call.responseBytes = Buffer.byteLength(JSON.stringify(data)); return { data, error: null };
@@ -44,17 +51,11 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
     const legacy = h.load('src/data/agreementClientService.ts').agreementClientService;
     const { composeHome } = h.load('src/data/homeSnapshot.ts');
     const { acceptedTerm, notOver, withoutTermCount, awaitingFinishCount, serbianWeek, inWeek } = h.load('src/ui/home/raspored.ts');
-    const proposal = async (a, mine = false) => {
-      const id = randomUUID();
-      await f.db.query("insert into public.agreement_change_proposals(id,agreement_id,base_version,proposed_terms,content_hash,client_request_id,proposed_by_account_id) values($1,$2,1,$3,$4,$5,$6)",
-        [id, a.id, a.terms, 'a'.repeat(64), randomUUID(), mine ? f.REQUESTER : f.WORKER]);
-      return id;
-    };
     await f.actor(f.REQUESTER);
     await t.test('empty account returns one strict bounded summary, not history', async () => {
       calls.length = 0; const s = await client.summary();
       assert.deepEqual(s.counts, { hasAny: false, active: 0, upcoming: 0, withoutExactTerm: 0, awaitingFinish: 0, remainingThisWeek: 0 });
-      assert.equal(s.next, null); assert.deepEqual(s.prompts.items, []); assert.equal(s.ratings.due, 0);
+      assert.equal(s.next, null); assert.equal(s.ratings.due, 0);
       assert.deepEqual(calls.map(c => c.name), ['rpc_home_agreements_summary_v1']);
     });
     await f.completed(337);
@@ -75,23 +76,17 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
       const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) });
       assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, due.id);
     });
-    for (let i = 0; i < 21; i++) { const a = await f.agreement(); await proposal(a); }
+    for (let i = 0; i < 21; i++) await f.agreement();
     const now = Date.parse(await f.value('select statement_timestamp()::text as value'));
     const near = await f.agreement({ start: new Date(now + 600000).toISOString(), end: new Date(now + 660000).toISOString() });
-    await t.test('nearest accepted appointment survives 21 higher-attention groups', async () => {
-      const view = { section: 'active', role: 'all', outcome: 'all', confirmationOnly: false, query: '' };
-      const page = await f.value('select public.rpc_list_my_agreement_groups_page($1,20,null) as value', [view]);
-      assert.equal(page.groups.some(g => g.items.some(a => a.id === near.id)), false);
+    await t.test('nearest accepted appointment survives 21 other active Agreements', async () => {
       const s = await client.summary(); assert.equal(s.next.id, near.id); assert.equal(s.counts.active, 22);
-      assert.equal(s.prompts.total, 21); assert.equal(s.prompts.items.length, 4);
       const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) });
       assert.equal(home.agreements.value.rows[0].target.agreementId, near.id); assert.equal(home.agreements.value.more, 21);
       await f.db.query("update public.needs set starts_at='2035-01-01T00:00:00Z' where id=$1", [near.need]);
       assert.equal((await client.summary()).next.startAt, s.next.startAt, 'Parent task time cannot replace accepted terms');
     });
-    const loose = [];
-    for (let i = 0; i < 5; i++) loose.push(await f.agreement({ noInterval: true }));
-    await proposal(loose[0], true);
+    for (let i = 0; i < 5; i++) await f.agreement({ noInterval: true });
     const underway = await f.agreement({ start: new Date(now - 600000).toISOString(), end: new Date(now + 300000).toISOString() });
     await f.agreement({ start: new Date(now - 3600000).toISOString(), end: new Date(now - 1800000).toISOString() });
     const startOnly = await f.agreement({ noInterval: true, terms: { declared_start_at: new Date(now + 360000).toISOString() } });
@@ -104,9 +99,8 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
       assert.equal(s.counts.active, active.length); assert.equal(s.counts.upcoming, upcoming.length);
       assert.equal(s.counts.withoutExactTerm, withoutTermCount(all)); assert.equal(s.counts.awaitingFinish, awaitingFinishCount(all, at));
       assert.equal(s.counts.remainingThisWeek, upcoming.filter(a => a.id !== s.next.id && acceptedTerm(a).endAt !== null && inWeek(acceptedTerm(a), week)).length);
-      assert.equal(s.next.id, underway.id); assert.equal(s.prompts.total, 25); assert.equal(s.prompts.terms, 4);
-      assert.equal(s.prompts.changes, 21); assert.equal(s.counts.awaitingFinish, 1);
-      assert.ok(upcoming.some(a => a.id === startOnly.id)); assert.ok(!s.prompts.items.some(a => a.id === loose[0].id));
+      assert.equal(s.next.id, underway.id); assert.equal(s.counts.awaitingFinish, 1);
+      assert.ok(upcoming.some(a => a.id === startOnly.id));
       const base = { needs: known([]), applications: known([]) };
       const before = composeHome({ ...base, agreements: known(all) }, Date.parse(s.asOf), 'Europe/Belgrade');
       const after = composeHome({ ...base, agreements: known(s) }, Date.parse(s.asOf), 'Europe/Belgrade');
@@ -115,10 +109,9 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
       assert.equal(after.agreements.value.more, before.agreements.value.more);
       assert.equal(after.firstRun, before.firstRun);
     });
-    await t.test('other participant has their role and only prompts that require them', async () => {
+    await t.test('other participant receives their own Home role and counterpart', async () => {
       session.user = { id: f.WORKER }; session.accountRevision++; await f.actor(f.WORKER);
       const s = await client.summary(); assert.equal(s.next.role, 'uskocer'); assert.equal(s.next.counterpartProfileId, f.REQUESTER_PROFILE);
-      assert.equal(s.prompts.changes, 1, 'Only requester self-proposal asks the worker');
       session.user = { id: f.REQUESTER }; session.accountRevision++; await f.actor(f.REQUESTER);
     });
     await t.test('foreign, anonymous and closing accounts cannot read the Home summary', async () => {
@@ -128,16 +121,17 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
       try { await f.fails(sqlSummary, 'ACCOUNT_CLOSING'); } finally { await f.reopen(); }
     });
     await t.test('active summary decoder rejects corrupted counts and private extra fields', async () => {
-      const raw = await sqlSummary(); assert.ok(contract.decodeHomeAgreementsSummary(raw, f.REQUESTER));
+      const raw = await activeSummary(); assert.ok(contract.decodeHomeAgreementsSummary(raw, f.REQUESTER));
       const rejectSummary = change => { const copy = structuredClone(raw); change(copy); assert.equal(contract.decodeHomeAgreementsSummary(copy, f.REQUESTER), null); };
-      for (const change of [r => r.accountId = f.FOREIGN, r => r.counts.active = -1, r => r.counts.hasAny = false,
+      for (const change of [r => r.schemaVersion = 1, r => r.accountId = f.FOREIGN,
+        r => r.counts.active = -1, r => r.counts.hasAny = false,
         r => r.counts.upcoming = r.counts.active + 1, r => r.next = null, r => r.next.endAt = r.next.startAt,
-        r => r.next.phone = 'never public', r => r.prompts.items.push(r.prompts.items[0]), r => r.prompts.total++,
+        r => r.next.phone = 'never public', r => r.prompts = { total: 1, items: [] },
         r => r.ratings.agreementId = null, r => r.privateAddress = 'not requested']) rejectSummary(change);
     });
     await t.test('Home summary exposes no private address, telephone, terms or unrelated identity', async () => {
-      const s = await sqlSummary();
-      for (const value of [s.next, ...s.prompts.items]) for (const key of ['phone', 'theirPhone', 'address', 'exactLocation', 'terms', 'requesterAccountId', 'workerAccountId'])
+      const s = await activeSummary();
+      for (const value of [s, s.next]) for (const key of ['phone', 'theirPhone', 'address', 'exactLocation', 'terms', 'requesterAccountId', 'workerAccountId', 'prompts'])
         assert.equal(Object.hasOwn(value, key), false);
       assert.equal(Buffer.byteLength(JSON.stringify(s)) < 6000, true);
     });
@@ -181,7 +175,7 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
       const current = { result: 'VALIDATED_COMPLETE_SUMMARY', rpcCalls: calls.length,
         responseBytes: calls.reduce((sum, c) => sum + c.responseBytes, 0), elapsedMs: Number(process.hrtime.bigint() - start) / 1e6 };
       assert.equal(calls.length, 1); assert.deepEqual(after.counts, before.counts); assert.deepEqual(after.next, before.next);
-      assert.deepEqual(after.ratings, before.ratings); assert.deepEqual(after.prompts, before.prompts);
+      assert.deepEqual(after.ratings, before.ratings);
       assert.ok(Buffer.byteLength(JSON.stringify(after)) < 6000);
       const samples = [];
       for (let sample = 0; sample < 25; sample++) {
@@ -192,9 +186,9 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
         return { samples: values.length, p50Ms: percentile(.5), p95Ms: percentile(.95), p99Ms: percentile(.99), minMs: sorted[0], maxMs: sorted.at(-1) };
       };
       largeHistoryProof = { historicalClones: 2101, totalAgreements: await f.value('select count(*)::int as value from public.agreements'),
-        old, current, counts: after.counts, promptCount: after.prompts.total,
+        old, current, counts: after.counts,
         warmSqlRoundTrip: { summary: measured(samples) },
-        boundary: `${f.homeProofRuntime ?? 'Local PostgreSQL WASM'} fixture, actual old/new SQL and summary client. Old/new client comparison is a single observation; 25 warm SQL round trips for the Home summary are isolated, not hosted/Android latency or concurrent capacity.` };
+        boundary: `${f.homeProofRuntime ?? 'Local PostgreSQL WASM'} historical SQL fixture and current summary client projection. Old/new client comparison is a single observation; 25 warm SQL round trips for the historical summary are isolated, not hosted/Android latency or concurrent capacity.` };
     });
     await t.test('only proposed authenticated public entries execute; helper and existing ACL remain private', async () => {
       for (const signature of ['public.rpc_home_agreements_summary_v1()', 'public.rpc_home_agreement_prompts_page_v1(integer,jsonb)']) {
@@ -236,7 +230,7 @@ test('Home purpose-specific Agreement summary and historical migration rollback'
         runtime: f.homeProofRuntime ?? 'Local PostgreSQL WASM', postgresVersion: await f.value('select version() as value'),
         newObjects: additions, largeHistoryProof, existingFunctionCatalogUnchanged: true,
         liveMutations: 0, summaryClientRouted: true, routeProofSuite: 'scripts/home-summary-integration.test.cjs',
-        limitation: 'Historical SQL candidate and rollback with fixture seams; only the summary is an active Home client route. This suite is not hosted Auth, LAB, DEV or Android proof.' }, null, 2) + '\n');
+        limitation: 'Historical SQL candidate and rollback with fixture seams; its retired prompts field is projected out before the current Home client decoder. This suite is not proof of the final LAB SQL shape, hosted Auth, DEV or Android.' }, null, 2) + '\n');
     }
   } finally { await f.db.close(); }
 });
