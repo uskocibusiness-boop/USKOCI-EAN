@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { FlatList, Keyboard, StyleSheet, TextInput, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PotrebaProjekcija } from '../../contracts/projections';
-import type { MarketplaceItem, MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceView';
+import type { MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceView';
 import { marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
 import { Press } from '../Press';
 import { Appear, useAppear } from '../system/Appear';
@@ -36,7 +36,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
  */
 export type MarketplacePaging = { counts: OwnedTaskCounts | null; hasMore: boolean; loadingMore: boolean; moreError: boolean; onLoadMore: () => void };
 
-export type MarketplacePresentationProps = { items: readonly MarketplaceItem[]; loading: boolean; refreshing?: boolean; error: boolean;
+export type MarketplacePresentationProps = { items: readonly PotrebaProjekcija[]; loading: boolean; refreshing?: boolean; error: boolean;
   /** The paged first-page refresh failed; the last successful cards remain visible and marked as older. */
   refreshError?: boolean;
   /** A route-owned root header. Pushed screens still keep their existing Back header. */
@@ -44,16 +44,16 @@ export type MarketplacePresentationProps = { items: readonly MarketplaceItem[]; 
   /** Paged builds only (the ex04a package). */
   paging?: MarketplacePaging;
   view: MarketplaceView; onView: (value: MarketplaceView) => void; onRefresh: () => void;
-  onOpen: (item: MarketplaceItem) => void; onProfile: () => void; onNew?: () => void;
+  onOpen: (item: PotrebaProjekcija) => void; onProfile: () => void; onNew?: () => void;
   /** The first encounter's quiet way: "Pogledajte zadatke" opens other people's tasks (Zadaci). Without it that way is not drawn. */
   onExplore?: () => void;
   /** The card's foot opens the applications that wait for my choice. */
-  onApplications?: (item: MarketplaceItem) => void;
+  onApplications?: (item: PotrebaProjekcija) => void;
   /** Set when the screen was pushed rather than being a tab: my own tasks are reached from Početna. */
   onBack?: () => void };
 
 const PRICES = [['all', 'Svi načini'], ['MY_PRICE', 'Navedena cena'], ['OFFERS', 'Tražim ponude']] as const;
-const keyOf = (item: MarketplaceItem) => item.id;
+const keyOf = (item: PotrebaProjekcija) => item.id;
 /** Keep offscreen views rendered to avoid blank flash during fast scroll on Android. */
 const CLIP_OFFSCREEN = false;
 
@@ -63,8 +63,8 @@ const CLIP_OFFSCREEN = false;
  * `onOpen` it receives is the list's one stable function, and the closure over `item` is made here.
  */
 const MarketplaceRow = memo(function MarketplaceRow({ item, index, animate, sectionSays, onOpen, onApplications }: {
-  item: PotrebaProjekcija; index: number; animate: boolean; sectionSays: boolean; onOpen: (item: MarketplaceItem) => void;
-  onApplications?: (item: MarketplaceItem) => void;
+  item: PotrebaProjekcija; index: number; animate: boolean; sectionSays: boolean; onOpen: (item: PotrebaProjekcija) => void;
+  onApplications?: (item: PotrebaProjekcija) => void;
 }) {
   const open = useCallback(() => onOpen(item), [onOpen, item]);
   const applications = useMemo(() => onApplications ? () => onApplications(item) : undefined, [onApplications, item]);
@@ -116,11 +116,11 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   // The route hands down a fresh `onOpen` closure on every render (its guards read the latest
   // read). The rows get one function that never changes and calls whatever is current at press time.
   const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
-  const openItem = useCallback((item: MarketplaceItem) => openRef.current(item), []);
+  const openItem = useCallback((item: PotrebaProjekcija) => openRef.current(item), []);
   // The same for the card's foot, which opens the applications that wait for my choice.
   const applicationsRef = useRef(props.onApplications); useSyncRef(applicationsRef, props.onApplications);
   const hasApplications = !!props.onApplications;
-  const openApplications = useCallback((item: MarketplaceItem) => applicationsRef.current?.(item), []);
+  const openApplications = useCallback((item: PotrebaProjekcija) => applicationsRef.current?.(item), []);
   const [filterOpen, setFilterOpen] = useState(false), [priceDraft, setPriceDraft] = useState(view.price);
   const [attentionDraft, setAttentionDraft] = useState(view.attention), [queryDraft, setQueryDraft] = useState(view.query);
   const listRef = useRef<FlatList<Row>>(null);

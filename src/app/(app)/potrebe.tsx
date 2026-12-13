@@ -6,7 +6,7 @@ import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import { useOwnTasksPager } from '../../hooks/useOwnTasksPager';
-import { initialMarketplaceView, type MarketplaceItem, type MarketplaceView } from '../../data/marketplaceView';
+import { initialMarketplaceView, type MarketplaceView } from '../../data/marketplaceView';
 import { ownTasksRefined, ownTasksScope, type OwnTasksPageRequest } from '../../data/ownTasksPage';
 import type { Izvor } from '../../data/ports';
 import { sesijaSada, useSesija } from '../../store/sesija';
@@ -62,16 +62,16 @@ function OwnedCollection() {
   const navigate = (action: () => void) => { if (current() && !navigating.current) { navigating.current = true; action(); } };
   // Only a task of the latest successful read opens, and only once per visit: a stale card from before a refresh is
   // refused like a blurred or backgrounded screen.
-  const known = (item: MarketplaceItem) => {
+  const known = (item: PotrebaProjekcija) => {
     const latest = latestOwned.current;
     return !latest.loading && !latest.error && latest.items.some(row => row.id === item.id);
   };
-  const open = (item: MarketplaceItem) => {
+  const open = (item: PotrebaProjekcija) => {
     if (known(item)) navigate(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: item.id } }));
   };
   // The card's foot goes straight to the applications that wait for my choice, the same entry Početna and the
   // notifications use; that screen owns its own read and guards.
-  const applications = (item: MarketplaceItem) => {
+  const applications = (item: PotrebaProjekcija) => {
     if (known(item)) navigate(() => router.navigate({ pathname: '/potrebe/[id]/kandidati', params: { id: item.id } }));
   };
   // Moji zadaci is the whole of this presentation since Zadaci became its own map-and-sheet screen (owner step 4,
