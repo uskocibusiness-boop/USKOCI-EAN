@@ -112,7 +112,8 @@ def reviewed_inputs():
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
                 'retired-platform-price.sql', 'retired-worker-capacity.sql',
                 'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql',
-                'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql')
+                'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql',
+                'taxonomy-producer-retirement.sql', 'capacity4-probe-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -156,6 +157,44 @@ def reviewed_inputs():
         require(sha(source_file(entry['path']).read_bytes()) == entry.get('sha256'),
                 'FRESH_PENDING_LAB_SOURCE_CHANGED')
     return review, manifest
+
+
+def m02_baseline_preimage_audit(review):
+    """Check the captured baseline against M02's pinned function preimages.
+
+    This does not adapt or execute the hosted LAB migration. The fresh stack has
+    no LAB marker, and later overlays still need their own ordered composition.
+    """
+    package = review['pendingLabOverlays']['sourceDependencies'][0]
+    sql = source_text(source_file(package['path']))
+    require(sql.count("THEN RAISE EXCEPTION 'M02_WRONG_LAB'") == 3
+            and "uskoci_lab.environment_marker" in sql,
+            'FRESH_M02_HOSTED_GUARD_CHANGED')
+    match = re.search(r"jsonb_array_elements\('(\[\{.*?\}\])'::jsonb\) x", sql, re.S)
+    require(match is not None, 'FRESH_M02_PREIMAGE_SET_MISSING')
+    expected = json.loads(match.group(1))
+    require(len(expected) == 19 and len({row['signature'] for row in expected}) == 19,
+            'FRESH_M02_PREIMAGE_SET_CHANGED')
+    baseline = source_text(SOURCE / 'current-application.sql')
+    for row in expected:
+        name = row['signature'].split('(', 1)[0]
+        anchor = 'CREATE OR REPLACE FUNCTION ' + name + '('
+        start = baseline.find(anchor)
+        require(start >= 0 and baseline.find(anchor, start + 1) < 0,
+                'FRESH_M02_BASELINE_FUNCTION_MISSING_OR_AMBIGUOUS')
+        next_function = baseline.find('CREATE OR REPLACE FUNCTION ', start + 1)
+        definition = baseline[start:next_function if next_function >= 0 else None]
+        body_marker = re.search(r'\bAS (\$[A-Za-z0-9_]*\$)', definition)
+        require(body_marker is not None, 'FRESH_M02_BASELINE_BODY_MISSING')
+        body_start = body_marker.end()
+        body_end = definition.find(body_marker.group(1), body_start)
+        require(body_end >= 0
+                and hashlib.md5(definition[body_start:body_end].encode('utf-8')).hexdigest() == row['md5'],
+                'FRESH_M02_BASELINE_PREIMAGE_DRIFT')
+    return {'status': 'M02_BASELINE_PREIMAGES_MATCH_HOSTED_INSTALL_BLOCKED',
+            'matchedFunctions': len(expected), 'hostedGuards': 3,
+            'durableSourceSha256': package['sha256'],
+            'scope': 'CAPTURED_BASELINE_ONLY; NO_LOCAL_M02_REPLAY_OR_R10_COMPOSITION'}
 
 
 PLATFORM_SQL = """BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;
@@ -476,6 +515,7 @@ class Runner:
         self.home.mkdir(mode=0o700)
         self.command('event-admission', ['node', str(HERE / 'admit.cjs')], timeout=30)
         review, manifest = reviewed_inputs()
+        write_json(self.proofs / 'm02-baseline-preimage-audit.json', m02_baseline_preimage_audit(review))
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
         self.command('checkout-source-clean', ['git', 'diff', '--quiet', 'HEAD', '--'], timeout=30)
@@ -672,6 +712,19 @@ class Runner:
                 and legacy_taxonomy.get('remainingFunctions') == 0,
                 'FRESH_LEGACY_TAXONOMY_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'legacy-taxonomy-retirement.json', legacy_taxonomy)
+        taxonomy_producers = self.json_query('taxonomy-producer-retirement',
+            source_text(SOURCE / 'taxonomy-producer-retirement.sql'), bootstrap=True)
+        require(taxonomy_producers.get('status') == 'TAXONOMY_PRODUCERS_RETIRED_PASS'
+                and taxonomy_producers.get('remainingTriggers') == 0,
+                'FRESH_TAXONOMY_PRODUCERS_REMAIN')
+        write_json(self.proofs / 'taxonomy-producer-retirement.json', taxonomy_producers)
+        capacity_probe = self.json_query('capacity4-probe-retirement',
+            source_text(SOURCE / 'capacity4-probe-retirement.sql'), bootstrap=True)
+        require(capacity_probe.get('status') == 'SQL003_FRESH_RETIREMENT_PASS'
+                and capacity_probe.get('tableAbsent') is True
+                and capacity_probe.get('routineAbsent') is True,
+                'FRESH_CAPACITY_PROBE_REMAINS')
+        write_json(self.proofs / 'capacity4-probe-retirement.json', capacity_probe)
         self.storage()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
@@ -717,6 +770,8 @@ class Runner:
                    'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
                    'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
                    'postCaptureLegacyTaxonomyRetirementOverlaySha256': review['files']['legacy-taxonomy-retirement.sql'],
+                   'postCaptureTaxonomyProducerRetirementOverlaySha256': review['files']['taxonomy-producer-retirement.sql'],
+                   'postCaptureCapacityProbeRetirementOverlaySha256': review['files']['capacity4-probe-retirement.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

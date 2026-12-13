@@ -29,7 +29,9 @@
     "home-attention-retirement.sql": "99ef4df51c586545c23ccc73b3d623147e1c5125995eedad0260cca70c739ba9",
     "agreement-lifecycle-invalidation.sql": "e47e860bc54ceb6dde167feb3ac71b51763383f793ce3793c7819067f38dd88c",
     "retired-catalog-query.sql": "e4d78addc45516de2585a13400160da4a4c7f1b5ed29f44196868a6f5d717527",
-    "legacy-taxonomy-retirement.sql": "ebdff7d54b219d646b4974fa3ca455749ecf15fbd86af3ba03b2e8e30a1964f7"
+    "legacy-taxonomy-retirement.sql": "ebdff7d54b219d646b4974fa3ca455749ecf15fbd86af3ba03b2e8e30a1964f7",
+    "taxonomy-producer-retirement.sql": "063094a644ea364d60822f1f9014e315c0608696c45d4bff833136b4ddf9aeed",
+    "capacity4-probe-retirement.sql": "22e06ddd405f288bc98cefdc71472942770defda7b7e465417d173c458ae4a73"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [

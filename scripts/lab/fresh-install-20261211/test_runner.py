@@ -216,6 +216,23 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
                         run.index("for index, seed in enumerate(review['referenceSeeds'])"))
 
+    def test_ui011_overlay_precedes_unbound_dynamic_r10_fixture(self):
+        manifests = (HERE.parent / 'final-runtime-20261211/manifest.json',
+                     HERE.parent / 'final-runtime-20261211/lifecycle/manifest.json',
+                     HERE.parent / 'export-outcome-20261211/manifest.json')
+        signatures = {item['signature'] for path in manifests
+                      for value in json.loads(path.read_text(encoding='utf-8')).values()
+                      if isinstance(value, list) for item in value
+                      if isinstance(item, dict) and 'signature' in item}
+        self.assertFalse(any('agreement_invalidation_visible_v1' in name
+                             or 'agreement_invalidation_cleanup_v1' in name
+                             for name in signatures))
+        http = (HERE.parent / 'final-runtime-20261211/lifecycle/local-http-media.cjs').read_text(encoding='utf-8')
+        fixture = (HERE.parent / 'final-runtime-20261211/lifecycle/technical-fixture.sql').read_text(encoding='utf-8')
+        self.assertIn('private.retention_ai_source_ready() IS DISTINCT FROM false', http)
+        self.assertIn('SELECT private.closure_source_digest_v5() source_sha', fixture)
+        self.assertIn('candidate:=replace(old_source', fixture)
+
     def test_retired_catalog_query_overlay_follows_active_edge_cutover(self):
         review, _ = runner.reviewed_inputs()
         overlay = (HERE / 'source' / 'retired-catalog-query.sql').read_bytes()
@@ -239,6 +256,23 @@ class FreshAdmission(unittest.TestCase):
                         run.index("self.json_query('legacy-taxonomy-retirement'"))
         self.assertLess(run.index("self.json_query('legacy-taxonomy-retirement'"),
                         run.index('self.storage()'))
+
+    def test_taxonomy_producers_and_capacity_probe_follow_legacy_retirement(self):
+        review, _ = runner.reviewed_inputs()
+        run = runner.source_text(HERE / 'run.py')
+        previous = "self.json_query('legacy-taxonomy-retirement'"
+        for name in ('taxonomy-producer-retirement', 'capacity4-probe-retirement'):
+            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
+            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
+            current = "self.json_query('" + name + "'"
+            self.assertLess(run.index(previous), run.index(current))
+            previous = current
+        self.assertLess(run.index(previous), run.index('self.storage()'))
+        producer = (HERE / 'source/taxonomy-producer-retirement.sql').read_text()
+        self.assertEqual(producer.lower().count('drop trigger '), 2)
+        self.assertNotIn('cascade', producer.lower())
+        probe = (HERE / 'source/capacity4-probe-retirement.sql').read_text()
+        self.assertIn('SQL003_FRESH_RETIREMENT_PASS', probe)
 
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
@@ -450,6 +484,24 @@ class FreshAdmission(unittest.TestCase):
         with patch.object(runner, 'read_json', side_effect=without_sql004_candidate):
             with self.assertRaisesRegex(runner.Refused, 'FRESH_PENDING_LAB_DEPENDENCIES_INVALID'):
                 runner.reviewed_inputs()
+
+    def test_m02_baseline_preimages_match_but_hosted_forward_stays_blocked(self):
+        review, _ = runner.reviewed_inputs()
+        result = runner.m02_baseline_preimage_audit(review)
+        self.assertEqual(result['status'], 'M02_BASELINE_PREIMAGES_MATCH_HOSTED_INSTALL_BLOCKED')
+        self.assertEqual((result['matchedFunctions'], result['hostedGuards']), (19, 3))
+        self.assertEqual(result['durableSourceSha256'],
+                         review['pendingLabOverlays']['sourceDependencies'][0]['sha256'])
+
+        original = runner.source_text
+        def changed_package(path):
+            sql = original(path)
+            if Path(path).name == 'forward.sql' and 'M02_WRONG_LAB' in sql:
+                return sql.replace('876cfc16f0ed1c4d32b128e8e18bdcda', '0' * 32, 1)
+            return sql
+        with patch.object(runner, 'source_text', side_effect=changed_package):
+            with self.assertRaisesRegex(runner.Refused, 'FRESH_M02_BASELINE_PREIMAGE_DRIFT'):
+                runner.m02_baseline_preimage_audit(review)
 
     def test_event_admission_can_create_a_new_private_workspace(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:

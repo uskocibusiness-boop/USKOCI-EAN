@@ -102,8 +102,8 @@ test('Home composition and RPC transport use the bounded owner summary',async()=
  const stubs={'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}},h=createHarness(stubs);
  const {composeHome}=h.load('src/data/homeSnapshot.ts'),items=[{id:id(1),stanje:'OBJAVLJENA',naslov:'First'},{id:id(2),stanje:'OBJAVLJENA',naslov:'Second'}],draft={id:id(3),stanje:'NACRT',naslov:'Fresh',azurirano:'2026-11-19T09:00:00Z'};
  const summary={schemaVersion:1,accountId:A,asOf:'2026-11-19T10:00:00Z',counts:{total:9,active:5,drafts:2,history:2,waiting:1},items,freshDraft:draft};
- const home=composeHome({needs:known(summary),applications:known([]),agreements:known([])},known({rows:[],more:0,asOf:summary.asOf,ratings:{due:0,agreementId:null}}),Date.parse(summary.asOf),'Europe/Belgrade');
- assert.deepEqual(home.mine.tasks,known(summary.counts));assert.deepEqual(home.ownTaskItems,items);assert.equal(home.prompts[0].target.needId,draft.id);assert.equal(home.firstRun,false);
+ const home=composeHome({needs:known(summary),applications:known([]),agreements:known([])},Date.parse(summary.asOf),'Europe/Belgrade');
+ assert.deepEqual(home.mine.tasks,known(summary.counts));assert.deepEqual(home.ownTaskItems,items);assert.equal(home.firstRun,false);
  const calls=[],session={user:{id:A},accountRevision:7},payload={schemaVersion:1,accountId:A,asOf:summary.asOf,counts:{total:0,active:0,drafts:0,history:0,waiting:0},items:[],freshDraft:null};
  const client=createHarness({'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>({abortSignal:async signal=>{calls.push({name,args,signal});return {data:payload,error:null};}})})}});
  const service=client.load('src/data/needClientService.ts').needClientService,controller=new AbortController(),read=await service.mojePotrebeZaPocetnu({signal:controller.signal});

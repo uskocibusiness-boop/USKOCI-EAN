@@ -1,5 +1,13 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: `run.py` sada pre stvaranja stack-a proverava svih 19 M02
+funkcijskih preimage MD5 iz pinovanog `durable-install/forward.sql` prema
+uhvaćenom čistom aplikacionom SQL-u i beleži
+`m02-baseline-preimage-audit.json`. Sva 19 se poklapaju; isti paket i dalje ima
+tri stroga hosted LAB marker guarda, pa nije lokalni fresh replay. Provera
+potvrđuje samo pre-M02 baseline, ne redosled kasnijih overlay-a ni R10/SQL-004
+kompoziciju.
+
 13.12.2026: SQL-018 overlay posle referentnog seeda povlači sedam praznih
 V1 leksičkih taxonomy tabela i četiri pomoćne funkcije. Runner proverava SHA256
 izvora i odsustvo svih jedanaest objekata; izvori i povratak su u

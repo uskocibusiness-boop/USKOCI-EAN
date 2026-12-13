@@ -25,15 +25,15 @@ function summary(extra = {}) {
     prompts: { total: 45, changes: 0, terms: 45, items: page().items.slice(0, 4) }, ...extra };
 }
 const pure = createHarness(dataSeams), { composeHome } = pure.load('src/data/homeSnapshot.ts');
-const compose = (s = summary(), attention = known({ rows: [], more: 0, asOf: AT })) =>
-  composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, attention, Date.parse(AT), 'Europe/Belgrade');
+const compose = (s = summary()) =>
+  composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, Date.parse(AT), 'Europe/Belgrade');
 
-test('Home summary retains history-only hasAny and independent ratings when attention fails', () => {
+test('Home summary retains history-only hasAny and independent ratings', () => {
   const s = summary({ counts: { hasAny: true, active: 0, upcoming: 0, withoutExactTerm: 0, awaitingFinish: 0, remainingThisWeek: 0 },
     next: null, prompts: { total: 0, changes: 0, terms: 0, items: [] } });
-  const home = compose(s, { kind: 'unavailable' });
+  const home = compose(s);
   assert.equal(home.firstRun, false); assert.equal(home.agreements.kind, 'known'); assert.deepEqual(home.agreements.value.rows, []);
-  assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, ID(700)); assert.equal(home.partial, true);
+  assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, ID(700)); assert.equal(home.partial, false);
   assert.equal(compose({ ...s, ratings: { due: 0, agreementId: null } }).firstRun, false);
 });
 test('Home uses exact bounded next/counts and never invents a full commercial Agreement projection', () => {
@@ -42,23 +42,20 @@ test('Home uses exact bounded next/counts and never invents a full commercial Ag
   assert.equal(home.agreements.value.more, 45); assert.match(home.agreements.value.rows[0].raspored.more, /9 Dogovora/);
   assert.equal(home.agreements.value.rows[0].appointment.counterpartInitials, 'MŠ');
   assert.equal(home.agreements.value.rows[0].appointment.roleLabel, 'Vaš zadatak');
-  assert.equal(home.agreementItems, undefined); assert.equal(home.prompts.length, 4); assert.equal(home.promptsMore, 41);
-  assert.deepEqual(home.allPrompts, []); assert.equal(home.agreementPrompts.total, 45);
+  assert.equal(home.agreementItems, undefined);
 });
 test('Home summary does not mistake a start-only term for an unagreed term or a full window', () => {
   const home = compose();
   assert.match(home.agreements.value.rows[0].raspored.when, /od 11:00/);
-  assert.equal(home.prompts.some(p => p.target.agreementId === ID(500)), false);
   const quiet = compose(summary({ next: null, counts: { hasAny: true, active: 46, upcoming: 0, withoutExactTerm: 45, awaitingFinish: 1, remainingThisWeek: 0 } }));
   assert.deepEqual(quiet.agreements.value.rows, []); assert.equal(quiet.agreements.value.more, 46);
   assert.match(quiet.agreements.value.quietLine, /45 Dogovora bez tačnog termina/); assert.match(quiet.agreements.value.quietLine, /1 Dogovor čeka završetak/);
 });
 test('Home cannot keep calling an expired retained appointment next or invent its successor', () => {
   const s = summary({ next: { ...summary().next, startAt: '2026-11-08T09:00:00Z', endAt: '2026-11-08T10:01:00Z' } });
-  const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) },
-    known({ rows: [], more: 0, asOf: AT }), Date.parse('2026-11-08T10:01:00Z'));
+  const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, Date.parse('2026-11-08T10:01:00Z'));
   assert.equal(home.agreements.kind, 'unavailable'); assert.equal(home.partial, true); assert.equal(home.firstRun, false);
-  assert.equal(home.ratingsDue, 1); assert.equal(home.agreementPrompts.total, 45);
+  assert.equal(home.ratingsDue, 1);
 });
 
 function ownerHarness(reply = async request => page(request.cursor ? 20 : 0), timerModules = {}) {
@@ -239,7 +236,7 @@ test('Mounted Home retains its verified summary on partial refresh failure witho
   assert.equal(applicationRead[2].signal.aborted, true, 'completed application read retires its transport signal');
   assert.equal(h.calls.some(c => c[0] === 'attention' || c[0] === 'prompts'), false, 'Home no longer reads "Čeka Vas"');
   assert.equal(h.calls[0][1].limit, 6); assert.equal(h.props().home.agreements.value.rows.length, 1);
-  assert.equal(h.props().home.ratingsDue, 1); assert.equal(h.props().home.agreementPrompts.total, 45);
+  assert.equal(h.props().home.ratingsDue, 1);
   h.fail(); await RTR.act(async () => h.props().onRefresh());
   assert.equal(h.props().home.agreements.kind, 'known'); assert.equal(h.props().stale, true);
   assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500));
@@ -273,9 +270,9 @@ test('Mounted Home focus, account revision and source ownership retire stale nav
   const active = h.props();
   await RTR.act(async () => { h.session.user = { id: B }; h.session.accountRevision++; h.r.update(React.createElement(h.C)); });
   await RTR.act(async () => active.onOpen({ kind: 'AGREEMENT', agreementId: ID(500) })); assert.equal(h.navigation.length, 0);
-  assert.equal(h.props().home.agreementPrompts.accountId, B);
+  assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500));
   await RTR.act(async () => { h.session.user = { id: A }; h.session.accountRevision++; h.r.update(React.createElement(h.C)); });
-  assert.equal(h.props().home.agreementPrompts.accountId, A); await h.stop();
+  assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500)); await h.stop();
 });
 
 test('Own task page service contract forwards Home cancellation through the receipt and RPC transport', () => {

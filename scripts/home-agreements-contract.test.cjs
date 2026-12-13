@@ -66,7 +66,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       const base = { needs: known([]), applications: known([]) };
       assert.equal(composeHome({ ...base, agreements: known(all) }).firstRun, false);
       assert.equal(composeHome({ ...base, agreements: known([]) }).firstRun, true, 'Existing first-ACTIVE substitution is demonstrably wrong');
-      assert.equal(composeHome({ ...base, agreements: known(s) }, known({ rows: [], more: 0, asOf: s.asOf })).firstRun, false);
+      assert.equal(composeHome({ ...base, agreements: known(s) }).firstRun, false);
     });
     const due = await f.completed();
     await t.test('review eligibility is exact and independent of the attention RPC', async () => {
@@ -74,7 +74,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.deepEqual(s.ratings, { due: 1, agreementId: due.id });
       assert.equal(calls.some(c => /attention|review/.test(c.name)), false);
       assert.equal((await f.own(due)).eligible, true);
-      const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, { kind: 'unavailable' });
+      const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) });
       assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, due.id);
     });
     const changes = [];
@@ -87,9 +87,8 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.equal(page.groups.some(g => g.items.some(a => a.id === near.id)), false);
       const s = await client.summary(); assert.equal(s.next.id, near.id); assert.equal(s.counts.active, 22);
       assert.equal(s.prompts.total, 21); assert.equal(s.prompts.items.length, 4);
-      const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, known({ rows: [], more: 0, asOf: s.asOf }));
+      const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) });
       assert.equal(home.agreements.value.rows[0].target.agreementId, near.id); assert.equal(home.agreements.value.more, 21);
-      assert.equal(home.agreementPrompts.total, 21); assert.equal(home.promptsMore, 17);
       await f.db.query("update public.needs set starts_at='2035-01-01T00:00:00Z' where id=$1", [near.need]);
       assert.equal((await client.summary()).next.startAt, s.next.startAt, 'Parent task time cannot replace accepted terms');
     });
@@ -111,13 +110,13 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.equal(s.next.id, underway.id); assert.equal(s.prompts.total, 25); assert.equal(s.prompts.terms, 4);
       assert.equal(s.prompts.changes, 21); assert.equal(s.counts.awaitingFinish, 1);
       assert.ok(upcoming.some(a => a.id === startOnly.id)); assert.ok(!s.prompts.items.some(a => a.id === loose[0].id));
-      const base = { needs: known([]), applications: known([]) }, attention = known({ rows: [], more: 0, asOf: s.asOf });
-      const before = composeHome({ ...base, agreements: known(all) }, attention, Date.parse(s.asOf), 'Europe/Belgrade');
-      const after = composeHome({ ...base, agreements: known(s) }, attention, Date.parse(s.asOf), 'Europe/Belgrade');
+      const base = { needs: known([]), applications: known([]) };
+      const before = composeHome({ ...base, agreements: known(all) }, Date.parse(s.asOf), 'Europe/Belgrade');
+      const after = composeHome({ ...base, agreements: known(s) }, Date.parse(s.asOf), 'Europe/Belgrade');
       assert.deepEqual(after.agreements.value.rows[0].target, before.agreements.value.rows[0].target);
       assert.deepEqual(after.agreements.value.rows[0].raspored, before.agreements.value.rows[0].raspored);
       assert.equal(after.agreements.value.more, before.agreements.value.more);
-      assert.equal(after.promptsMore, before.promptsMore); assert.equal(after.firstRun, before.firstRun);
+      assert.equal(after.firstRun, before.firstRun);
     });
     let firstPage;
     await t.test('explicit 20-row pages cover every prompt exactly once and never auto-walk', async () => {

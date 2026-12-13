@@ -37,8 +37,7 @@ test('Home displays server-owned tasks in choosing, partly filled and agreed pha
   let section;
   try { section = known(await service.mojePotrebeZaPocetnu()); }
   catch { section = { kind: 'unavailable' }; }
-  const home = composeHome({ needs: section, applications: known([]), agreements: known([]) },
-    known({ rows: [], more: 0, asOf: at, ratings: { due: 0, agreementId: null } }), Date.parse(at));
+  const home = composeHome({ needs: section, applications: known([]), agreements: known([]) }, Date.parse(at));
   const noop = () => {};
   const HomePresentation = h.load('src/ui/home/HomePresentation.tsx').HomePresentation;
   const render = overview => mount(HomePresentation,
@@ -51,8 +50,7 @@ test('Home displays server-owned tasks in choosing, partly filled and agreed pha
       ['CEKA_PRIJAVE', 'DELIMICNO_POPUNJENA', 'POPUNJENA']);
     assert.equal(home.partial, false, 'valid active statuses do not turn the Home overview into a failed read');
   } finally { await unmount(tree); }
-  const fallback = composeHome({ needs: known(section.value.items), applications: known([]), agreements: known([]) },
-    known({ rows: [], more: 0, asOf: at, ratings: { due: 0, agreementId: null } }), Date.parse(at));
+  const fallback = composeHome({ needs: known(section.value.items), applications: known([]), agreements: known([]) }, Date.parse(at));
   const fallbackTree = await render(fallback);
   try {
     assert.deepEqual(nodes(fallbackTree, node => node.type === 'OwnTaskCard').map(node => node.props.item.stanje),

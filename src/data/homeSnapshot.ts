@@ -1,12 +1,11 @@
 import type { DogovorProjekcija, MojaPrijavaProjekcija, PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../contracts/projections';
-import { prijava } from '../ui/system/plural';
 import { readableTitle } from './needDetailPresentation';
-import { hasNeedAttention, ownedTaskCounts, type OwnedTaskCounts } from './marketplaceView';
+import { ownedTaskCounts, type OwnedTaskCounts } from './marketplaceView';
 import { applicationCounts, type ApplicationCounts } from './myApplicationsView';
 import { acceptedTerm, awaitingFinishCount, looseLine, notOver, rasporedOf, rasporedFromSummary, withoutTermCount, type HomeRaspored } from '../ui/home/raspored';
 import { zonaTelefona } from '../lib/vreme';
 import { inicijali } from '../lib/inicijali';
-import type { HomeAgreementsSummary, HomeAgreementPrompt } from './homeAgreementsContract';
+import type { HomeAgreementsSummary } from './homeAgreementsContract';
 import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
 import { isHomePreviewState } from './homeTaskPreviewState';
 
@@ -18,8 +17,8 @@ import { isHomePreviewState } from './homeTaskPreviewState';
  * same rule as the list it opens; the preview of their rows ("Moje aktivnosti") is retired, and since 2026-09-24 its
  * address redirects to Početna, so its composition is gone too.
  *
- * The owner removed "Čeka Vas" from the live Home screen. The legacy attention composition below
- * remains a historical SQL proof oracle; the live route never reads or renders it.
+ * The owner removed "Čeka Vas" from the live Home screen; the retired SQL
+ * contract remains in Git history, not in this runtime composition.
  * Production application totals use the first-page aggregate. Agreement facts use their
  * dedicated bounded summary; full Agreement arrays are the explicit fake/proof adapter only.
  * Production reads the bounded task summary; full owner arrays remain useful only to proof and fake adapters.
@@ -51,15 +50,6 @@ export type HomeTarget = { kind: 'NEED'; needId: string } | { kind: 'CANDIDATES'
   | { kind: 'WORKER_PROFILE' }
   /** Prilika za Vas on Početna: opens the public task detail view. */
   | { kind: 'OPPORTUNITY'; needId: string };
-export type HomeAttention = { id: string; title: string; detail: string; target: HomeTarget;
-  /** Structured by the live attention decoder. Legacy proof/gallery rows retain their combined detail. */
-  taskTitle?: string };
-export type HomeAttentionPreview = { rows: HomeAttention[]; more: number; asOf: string;
-  /**
-   * EX-04 S3 (RC-03): the server's own count of finished Dogovori that wait for MY rating, and the id when exactly one does. Absent from an older server, and then Početna
-   * counts from the Dogovori read as before. Present, it is exact and bounded: it does not depend on how many Dogovori there are, or on any list being read.
-   */
-  ratings?: { due: number; agreementId: string | null } };
 export type { HomeRaspored };
 export type HomeRow = { id: string; title: string; detail: string; target: HomeTarget;
   /** An accepted term on a CONFIRMED Agreement that is not over (ahead of now, or its exact window under way), never the source task's time. */
@@ -87,20 +77,7 @@ type Preview<Row> = { rows: Row[]; more: number };
 export type HomeAgreements = Preview<HomeRow> & { quietLine?: string };
 /** Početna needs only the saved profile lifecycle, never permanent availability. */
 export type HomeWorkProfile = { state: 'NONE' | RadnikProfilProjekcija['stanje'] };
-export type HomeSnapshot = { attention: HomeAttention[]; attentionMore: number; agreements: HomeSection<HomeAgreements>;
-  /**
-   * Things that wait for me and that the phone knows from the reads it already makes, not from the server's attention list: a
-   * Dogovor with no term (R02), a change the other side proposed, a draft to continue (R18). They follow the server's rows in
-   * "Čeka te", up to `HOME_WAITING_LIMIT` rows together; `promptsMore` counts those that did not fit. Both are absent when there
-   * is none, so a snapshot without them is exactly the one it was before.
-   */
-  prompts?: HomeAttention[]; promptsMore?: number;
-  /** Same confirmed own-task/Agreement reads, retained for the on-demand Home panel.
-   * This is not a replacement for missing server attention or a new activity feed. */
-  allPrompts?: HomeAttention[];
-  /** Production Agreement prompts are only a preview here. The panel explicitly
-   * pages the remaining rows; allPrompts then holds local task drafts only. */
-  agreementPrompts?: { accountId: string; asOf: string; total: number; preview: HomeAttention[] };
+export type HomeSnapshot = { agreements: HomeSection<HomeAgreements>;
   /** R20, R06: absent when the profile was not read; `unavailable` when its read failed (nothing is then said about it). */
   workerProfile?: HomeSection<HomeWorkProfile>;
   /** The two front doors. A side that could not be read is unavailable, never zero. */
@@ -110,7 +87,7 @@ export type HomeSnapshot = { attention: HomeAttention[]; attentionMore: number; 
   ownTaskItems?: PotrebaProjekcija[];
   applicationItems?: MojaPrijavaProjekcija[];
   agreementItems?: DogovorProjekcija[];
-  partial: boolean; attentionState?: 'known' | 'unavailable';
+  partial: boolean;
   /** Every read answered and this account has no task, no application, no Dogovor and nothing waiting. */
   firstRun: boolean;
   /** Exact number only after every completed row has a valid receipt; null means unavailable, never zero. */
@@ -156,9 +133,7 @@ export async function readHomeOptional<T>(read: (signal: AbortSignal) => Promise
 }
 
 // One next Dogovor (2026-09-23): the rest are one tab away, in Dogovori.
-const HOME_ATTENTION_LIMIT = 3, HOME_AGREEMENT_LIMIT = 1;
-/** "Čeka te" holds the server's rows (three at most) and the phone's own prompts together: four rows, never a list that crowds out Raspored. */
-export const HOME_WAITING_LIMIT = 4;
+const HOME_AGREEMENT_LIMIT = 1;
 /** A draft older than this is no longer offered on Početna (R18). */
 export const DRAFT_FRESH_DAYS = 7;
 
@@ -176,13 +151,6 @@ export function draftIsFresh(updatedAt: string | null | undefined, now: number):
  * R02: a confirmed Dogovor whose accepted terms say neither a window nor even a start, with no change waiting to give it one.
  * Both fields have to be there and be empty: a list that did not read the terms leaves them out, and that is not "no term".
  */
-export const needsTerm = (row: DogovorProjekcija): boolean => row.stanje === 'CONFIRMED' && row.tacanTermin === null
-  && row.prihvacenPocetak === null && !row.izmenaCeka;
-
-const activeApplication = (row: MojaPrijavaProjekcija) => ['SUBMITTED', 'VIEWED', 'SHORTLISTED', 'STALE_REVIEW_REQUIRED'].includes(row.stanje);
-const staleApplication = (row: MojaPrijavaProjekcija) => row.stanje === 'STALE_REVIEW_REQUIRED' || row.promenjenaPotreba;
-/** `traziPaznju` is the server's own flag; the phone does not second-guess it, only words it. */
-const needsMe = (row: MojaPrijavaProjekcija) => staleApplication(row) || row.traziPaznju;
 const activeAgreement = (row: DogovorProjekcija) => row.stanje === 'CONFIRMED' || row.stanje === 'AWAITING_REQUESTER';
 /** The same rule the Dogovori list uses for "Čeka tvoju ocenu"; Home must not contradict it. */
 const ratingDue = (row: DogovorProjekcija) => row.stanje === 'COMPLETED' && row.ocenaMoguca;
@@ -199,17 +167,6 @@ function agreementRow(row: DogovorProjekcija): HomeRow {
     detail: [roleLabel, counterpartName, row.vremeTekst].filter(Boolean).join(' · '),
     appointment: { timeText: row.vremeTekst, counterpartName, roleLabel,
       counterpartProfileId: other?.profilId ?? null, counterpartInitials: other?.inicijali?.trim() || null } };
-}
-
-/** The bounded public contract carries no price, address or commercial terms to
- * invent into a full Dogovor projection. Only its confirmed Home facts are used. */
-export function homeAgreementPromptRow(row: HomeAgreementPrompt): HomeAttention {
-  const title = readableTitle(row.title);
-  return { id: `agreement:${row.id}:${row.reason === 'CHANGE' ? 'change' : 'term'}`,
-    title: row.reason === 'CHANGE' ? 'Odgovorite na predlog izmene' : 'Predložite termin',
-    ...(title ? { taskTitle: title } : {}),
-    detail: row.reason === 'CHANGE' ? 'Druga strana predlaže izmenu uslova.' : 'Termin još nije dogovoren.',
-    target: { kind: row.reason === 'CHANGE' ? 'AGREEMENT_CHANGE' : 'AGREEMENT_TERM', agreementId: row.id } };
 }
 
 function summaryAgreementRow(summary: HomeAgreementsSummary, now: number, phoneZone: string | undefined): HomeRow | null {
@@ -230,7 +187,7 @@ function summaryAgreementRow(summary: HomeAgreementsSummary, now: number, phoneZ
       counterpartProfileId: next.counterpartProfileId, counterpartInitials: inicijali(next.counterpartName) } };
 }
 
-export function composeHome(reads: HomeReads, serverAttention?: HomeSection<HomeAttentionPreview>, now = Date.now(),
+export function composeHome(reads: HomeReads, now = Date.now(),
   /** The phone's own zone: it never changes a time (agreed times read in Serbian time), only whether Raspored says so in words. */
   phoneZone: string | undefined = zonaTelefona()): HomeSnapshot {
   const needsRead = reads.needs.kind === 'known' ? reads.needs.value : null;
@@ -252,26 +209,6 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
   const agreements = Array.isArray(agreementRead) ? agreementRead : null;
   const summary = agreementRead && !Array.isArray(agreementRead) ? agreementRead : null;
   const opportunities = reads.opportunities?.kind === 'known' ? reads.opportunities.value : null;
-
-  // A blocked completion first, then an open problem, then a changed task under my application,
-  // then my own tasks with applications to choose from. One identity per subject and reason.
-  const attention: HomeAttention[] = serverAttention
-    ? serverAttention.kind === 'known' ? serverAttention.value.rows : [] : [
-    ...(agreements ?? []).filter(row => row.stanje === 'AWAITING_REQUESTER' && mySide(row) === 'narucilac').map(row => ({
-      id: `agreement:${row.id}:confirm`, title: 'Potvrdite završetak', detail: `${row.naslov} · završetak je označen i čeka Vašu potvrdu`,
-      target: { kind: 'AGREEMENT' as const, agreementId: row.id } })),
-    ...(agreements ?? []).filter(row => activeAgreement(row) && row.problemOtvoren).map(row => ({
-      id: `agreement:${row.id}:problem`, title: 'Prijavljen je problem', detail: `${row.naslov} · automatski završetak je zaustavljen`,
-      target: { kind: 'AGREEMENT' as const, agreementId: row.id } })),
-    ...(applications ?? []).filter(row => activeApplication(row) && needsMe(row)).map(row => ({
-      id: `application:${row.prijavaId}:${staleApplication(row) ? 'stale' : 'attention'}`,
-      title: staleApplication(row) ? 'Zadatak je izmenjen' : 'Prijava traži Vašu pažnju',
-      detail: staleApplication(row) ? `${row.naslov} · pregledajte izmene pre nego što odlučite o prijavi` : `${row.naslov} · otvorite svoju prijavu`,
-      target: { kind: 'APPLICATION' as const, applicationId: row.prijavaId } })),
-    ...(Array.isArray(needsRead) ? needsRead.filter(hasNeedAttention) : []).map(row => ({
-      id: `need:${row.id}:applications`, title: prijava(row.brojPrijavaZaIzbor!), detail: `${row.naslov} · čeka Vaš izbor`,
-      target: { kind: 'CANDIDATES' as const, needId: row.id } })),
-  ];
 
   // Only an accepted term that is not over can be called "next": it starts ahead of now, or its exact window is under
   // way. A past or source-task time must not hide tomorrow's actual appointment. Other active Agreements retain their
@@ -306,36 +243,18 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
   // appointment ahead those Dogovori are counted in one quiet line (with a card, the same counts ride in the card's own
   // grey line).
   const quietLine = raspored ? null : looseLine(loose(null));
-  // What waits for me that the phone knows from the reads it already makes (R02, R18). They follow the server's own rows and
-  // never replace them: the server's aggregate stays the answer about applications, completions and problems.
-  const subject = (title: string) => { const text = readableTitle(title); return text ? { taskTitle: text } : {}; };
-  const freshDraft = ownedSummary ? ownedSummary.freshDraft : (needs ?? []).find(row => row.stanje === 'NACRT'
-    && readableTitle(row.naslov) && draftIsFresh(row.azurirano, now)) ?? null;
-  const draftPrompts: HomeAttention[] = freshDraft ? [{ id: `need:${freshDraft.id}:draft`, title: 'Nastavite nacrt',
-    ...subject(freshDraft.naslov), detail: 'Nacrt još nije objavljen.', target: { kind: 'NEED', needId: freshDraft.id } }] : [];
-  const agreementPrompts: HomeAttention[] = summary ? summary.prompts.items.map(homeAgreementPromptRow) : [
-    ...(agreements ?? []).filter(row => activeAgreement(row) && row.izmenaCeka && !row.izmenaCeka.mojPredlog).map(row => ({
-      id: `agreement:${row.id}:change`, title: 'Odgovorite na predlog izmene', ...subject(row.naslov), detail: 'Druga strana predlaže izmenu uslova.',
-      target: { kind: 'AGREEMENT_CHANGE' as const, agreementId: row.id } })),
-    ...(agreements ?? []).filter(needsTerm).map(row => ({
-      id: `agreement:${row.id}:term`, title: 'Predložite termin', ...subject(row.naslov), detail: 'Termin još nije dogovoren.',
-      target: { kind: 'AGREEMENT_TERM' as const, agreementId: row.id } })),
-  ];
-  const prompts = [...agreementPrompts, ...draftPrompts];
-  const promptTotal = (summary ? summary.prompts.total : agreementPrompts.length) + draftPrompts.length;
-  const room = Math.max(0, HOME_WAITING_LIMIT - Math.min(attention.length, HOME_ATTENTION_LIMIT));
   const profileRead = reads.workerProfile;
   const workerProfile: HomeSnapshot['workerProfile'] = profileRead === undefined ? undefined
     : profileRead.kind === 'unavailable' ? { kind: 'unavailable' }
       : { kind: 'known', value: profileRead.value ? { state: profileRead.value.stanje }
         : { state: 'NONE' } };
   const due = (agreements ?? []).filter(ratingDue);
-  const serverRatings = summary?.ratings ?? (serverAttention?.kind === 'known' ? serverAttention.value.ratings : undefined);
+  const serverRatings = summary?.ratings;
   // The server's aggregate is the whole answer when it is there: a failed or slow Dogovori read then withholds the Dogovori, never the number of ratings.
   const ratingsKnown = !!serverRatings || agreements !== null && !agreements.some(row => row.stanje === 'COMPLETED' && row.stanjeProvereOcene === 'UNAVAILABLE');
   const nextFromSummary = summary ? summaryAgreementRow(summary, now, phoneZone) : null;
   const summaryNextExpired = !!summary?.next && !nextFromSummary;
-  const partial = summaryNextExpired || !ratingsKnown || serverAttention?.kind === 'unavailable'
+  const partial = summaryNextExpired || !ratingsKnown
     || [reads.needs, reads.applications, reads.agreements].some(section => section.kind === 'unavailable');
 
   const opportunityItems = opportunities ? opportunities.slice(0, 6) : undefined;
@@ -354,13 +273,6 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
     awaitingFinish: summary.counts.awaitingFinish }) : null;
 
   return {
-    attention: attention.slice(0, HOME_ATTENTION_LIMIT), attentionMore: serverAttention
-      ? serverAttention.kind === 'known' ? serverAttention.value.more : 0 : Math.max(0, attention.length - HOME_ATTENTION_LIMIT),
-    ...(serverAttention ? { attentionState: serverAttention.kind } : {}),
-    ...(prompts.length ? { allPrompts: summary ? draftPrompts : prompts, prompts: prompts.slice(0, room),
-      ...(promptTotal > Math.min(room, prompts.length) ? { promptsMore: promptTotal - Math.min(room, prompts.length) } : {}) } : {}),
-    ...(summary ? { agreementPrompts: { accountId: summary.accountId, asOf: summary.asOf,
-      total: summary.prompts.total, preview: agreementPrompts } } : {}),
     ...(workerProfile ? { workerProfile } : {}),
     agreements: summaryNextExpired ? { kind: 'unavailable' } : summary ? { kind: 'known', value: { rows: nextFromSummary ? [nextFromSummary] : [],
       more: Math.max(0, summary.counts.active - (nextFromSummary ? 1 : 0)), ...(summaryQuietLine ? { quietLine: summaryQuietLine } : {}) } }
@@ -373,7 +285,7 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
     ...(applicationItems ? { applicationItems } : {}),
     ...(agreementItems ? { agreementItems } : {}),
     partial,
-    firstRun: !partial && !attention.length && !taskCounts?.total && !applicationTotals?.total
+    firstRun: !partial && !taskCounts?.total && !applicationTotals?.total
       && !(summary ? summary.counts.hasAny : agreements?.length),
     ratingsDue: serverRatings ? serverRatings.due : ratingsKnown ? due.length : null,
     ratingDueAgreementId: serverRatings ? serverRatings.agreementId : ratingsKnown && due.length === 1 ? due[0].id : null,

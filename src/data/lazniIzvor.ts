@@ -24,7 +24,8 @@ import { noTaskRelations, taskRelationIndex } from './taskRelation';
 import type { Ishod, IzborKomanda, IzmenaKomanda, PodnesiPrijavuKomanda, PovuciPrijavuKomanda, Izvor } from './ports';
 import { osoba } from '../ui/system/plural';
 import { novac } from '../lib/novac';
-import { composeHome } from './homeSnapshot';
+import { composeHome, draftIsFresh } from './homeSnapshot';
+import { readableTitle } from './needDetailPresentation';
 import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
 import { hasNeedAttention, initialMarketplaceView, marketplaceItems, ownedTaskCounts } from './marketplaceView';
 import { applicationCounts } from './myApplicationsView';
@@ -378,9 +379,9 @@ export const lazniIzvor: Izvor = {
     const all = await demoOwnedTasks();
     const asOf = new Date().toISOString();
     const home = composeHome({ needs: { kind: 'known', value: all }, applications: { kind: 'known', value: [] },
-      agreements: { kind: 'known', value: [] } }, undefined, Date.parse(asOf));
-    const draftTarget = home.prompts?.find(row => row.target.kind === 'NEED')?.target;
-    const freshDraft = draftTarget?.kind === 'NEED' ? all.find(row => row.id === draftTarget.needId) ?? null : null;
+      agreements: { kind: 'known', value: [] } }, Date.parse(asOf));
+    const freshDraft = all.find(row => row.stanje === 'NACRT' && readableTitle(row.naslov)
+      && draftIsFresh(row.azurirano, Date.parse(asOf))) ?? null;
     const counts = home.mine.tasks.kind === 'known' ? home.mine.tasks.value : ownedTaskCounts(all);
     return { schemaVersion: 1, accountId, asOf, counts, items: home.ownTaskItems ?? [], freshDraft };
   },
