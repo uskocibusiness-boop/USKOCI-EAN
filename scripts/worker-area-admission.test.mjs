@@ -24,7 +24,10 @@ describe('Worker area admission and resolution', () => {
     assert.match(workerAreaFailureReply('WORKER_AREA_UNRESOLVED', 'Petrovac na Mlavi'),
       /^Mesto „Petrovac na Mlavi“ nije pronađeno u Srbiji, pa područje rada nije promenjeno\./);
     assert.match(workerAreaFailureReply('WORKER_AREA_UNAVAILABLE', 'Beograd'), /trenutno nije dostupna/);
+    assert.doesNotMatch(workerAreaFailureReply('WORKER_AREA_UNAVAILABLE', 'Beograd'), /opis ostaje|ostale jasne izmene/u);
     assert.match(workerAreaFailureReply('WORKER_AREA_INVALID'), /^Područje rada nije promenjeno\./);
+    assert.doesNotMatch(workerAreaFailureReply('WORKER_AREA_INVALID'), /Navedite|Koje|Potvrdite/u,
+      'malformed model output must not ask the person to supply a known fact again');
     const ambiguous = workerAreaFailureReply('WORKER_AREA_AMBIGUOUS', 'Kamenica');
     assert.match(ambiguous, /opštinu ili obližnji grad/);
     assert.doesNotMatch(ambiguous, /nije pronađeno/);

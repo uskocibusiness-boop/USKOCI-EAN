@@ -581,7 +581,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         if (areaFailure) {
           // Wait for the local catalog check before paying for area wording that its final reply would replace.
           // An outage stays a technical status; failure of this call keeps the structured server reply.
-          const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'].includes(areaFailure.code)
+          const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS'].includes(areaFailure.code)
             && capacity?.valid!==false
             && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
               && ['ALLOW','CLARIFY'].includes(output.safety))

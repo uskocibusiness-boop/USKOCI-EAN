@@ -42,6 +42,9 @@ test('Gemini writes the final reply from the structured result; usage is recorde
   assert.equal(await h.technicalReplyOperationId('c1', 'WORKER_AREA'), op, 'same request, same operation: a replay is refused, not paid twice');
   const system = h.provider[0].body.systemInstruction.parts[0].text;
   assert.match(system, /mesto „Petrovac na Mlavi“ nije pronađeno u Srbiji\. Područje rada NIJE promenjeno/);
+  assert.match(system, /drugi nezavisni predlozi se proveravaju zasebno/);
+  assert.match(system, /bez predlaganja drugog konkretnog mesta ili regije/);
+  assert.doesNotMatch(system, /ostale jasne izmene profila jesu/);
   assert.equal(h.provider[0].body.contents.filter(c => c.role === 'user').length, 1, 'the current message is not repeated');
   assert.equal(h.provider[0].body.generationConfig.maxOutputTokens, 256);
   assert.deepEqual(h.provider[0].body.generationConfig.responseSchema.required, ['assistantMessage', 'claimsSuccessfulSave']);
@@ -57,9 +60,9 @@ test('a reply that claims saving, a budget refusal, a replay or a provider error
   assert.equal(await replay.run(), null); assert.equal(replay.provider.length, 0);
   assert.equal(await setup({ reply: 'Koje mesto?', status: 500 }).run(), null);
 });
-test('the worker asks Gemini only for unresolved/invalid areas, never for an outage, and falls back to the structured reply', () => {
+test('the worker asks Gemini only for concrete unresolved or ambiguous areas, never for malformed output or an outage', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.match(src, /\['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'\]\.includes\(areaFailure\.code\)/);
+  assert.match(src, /\['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS'\]\.includes\(areaFailure\.code\)/);
   assert.match(src, /assistantMessage:workerAreaFailureReply\(code,place\)/);
   assert.match(src, /if\(informed\) output=\{\.\.\.output,assistantMessage:informed\}/);
 });

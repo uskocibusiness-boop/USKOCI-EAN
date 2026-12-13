@@ -9,7 +9,9 @@ export function workerAreaFailureReply(code, place) {
     : 'Postoji više mesta sa istim nazivom. Područje rada nije promenjeno. Navedite opštinu ili obližnji grad.';
   if (code === 'WORKER_AREA_UNRESOLVED' && typeof place === 'string' && place.trim())
     return `Mesto „${place.trim()}“ nije pronađeno u Srbiji, pa područje rada nije promenjeno. Napišite tačan naziv mesta ili navedite regiju, na primer „cela Vojvodina“.`;
-  if (code === 'WORKER_AREA_INVALID' || code === 'WORKER_AREA_UNRESOLVED')
-    return 'Područje rada nije promenjeno. Navedite grad, regiju ili udaljenost do 200 km, na primer „Beograd“, „cela Vojvodina“ ili „Novi Sad do 30 km“.';
-  return 'Provera područja rada trenutno nije dostupna. Vaša poruka ostaje u razgovoru; prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
+  if (code === 'WORKER_AREA_INVALID')
+    return 'Područje rada nije promenjeno. Predlog područja nije mogao da se proveri; pokušajte ponovo.';
+  if (code === 'WORKER_AREA_UNRESOLVED')
+    return 'Područje rada nije promenjeno. Navedite tačan naziv mesta ili željenu regiju.';
+  return 'Provera područja rada trenutno nije dostupna. Područje rada nije promenjeno; pokušajte ponovo kasnije.';
 }
