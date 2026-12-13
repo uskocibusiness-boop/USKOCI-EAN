@@ -160,7 +160,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const change = (patch: Partial<MarketplaceView>) => props.onView({ ...view, ...patch });
   const openFilters = () => { Keyboard.dismiss(); setQueryDraft(view.query); setPriceDraft(view.price); setAttentionDraft(view.attention); setFilterOpen(true); };
   // A refinement of a set that is still being read has no answer yet, so it says it is reading instead of saying there is nothing.
-  const reading = loading || (!!paging && !props.refreshError && visible.length === 0 && !paging.moreError && (paging.hasMore || paging.loadingMore));
+  const reading = loading || (!!paging && !props.refreshError && visible.length === 0 && paging.loadingMore);
   const filterLabel = filterActive ? 'Filteri, aktivni' : 'Filteri';
   // A task that arrives while you are looking says so; the ones that were already there do not
   // replay every time the list is pulled. `Appear` holds that distinction.
@@ -248,6 +248,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
           primary={{ label: 'Proverite spisak zadataka', onPress: props.onRefresh }} />
         : paging?.moreError ? <StateView kind="error" art="tasks" title="Nismo učitali sve rezultate" body="Preostali zadaci trenutno nisu dostupni."
           primary={{ label: 'Pokušajte ponovo', onPress: paging.onLoadMore }} />
+        : paging?.hasMore ? <StateView art="tasks" title="Još zadataka nije učitano"
+          body="Nastavite učitavanje da bismo proverili i preostale zadatke."
+          primary={{ label: 'Učitajte još zadataka', onPress: paging.onLoadMore }} />
         : filterActive ? <StateView art="map" illustration={ROBOT_ASSETS.needNoResults} title="Nema zadataka u ovom prikazu" body="Promenite pretragu ili filtere."
           primary={{ label: 'Poništite filtere', onPress: () => change({ query: '', price: 'all', attention: false, selectedId: null }) }} />
           : view.section === 'drafts' ? <StateView art="tasks" illustration={ROBOT_ASSETS.needWriting} title="Nemate nacrt" body="Nacrt pregledate pre objave." />

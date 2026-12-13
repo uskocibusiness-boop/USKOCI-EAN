@@ -103,6 +103,39 @@ test('a stale filtered set never claims it has no matching tasks', async () => {
   } finally { await unmount(mounted); }
 });
 
+test('an empty filtered page with more server rows offers a real next-page action instead of an endless spinner', async () => {
+  const h = createHarness();
+  const calls = [];
+  h.native.Keyboard = { dismiss() {} };
+  h.native.FlatList = props => React.createElement('FlatList', props, props.data.length ? null : props.ListEmptyComponent);
+  Object.assign(h.stubs, {
+    'react-native-safe-area-context': { SafeAreaView: h.host('SafeAreaView') },
+    'src/ui/system/ScreenHeader.tsx': { ScreenHeader: h.host('ScreenHeader'), HeaderIconButton: h.host('HeaderIconButton') },
+    'src/ui/system/StateView.tsx': { StateView: h.host('StateView') },
+    'src/ui/system/motion.ts': { useReducedMotion: () => false },
+    'src/ui/v2/QuietReadState.tsx': { QuietReadState: h.host('QuietReadState') },
+    'src/ui/v2/OwnTaskCard.tsx': { OwnTaskCard: h.host('OwnTaskCard') },
+    'src/ui/v2/offer/ChoiceRow.tsx': { ChoiceRow: h.host('ChoiceRow') },
+    'src/ui/product/ProductDetails.tsx': { ProductHeader: h.host('ProductHeader') },
+    'src/ui/product/ProductSheet.tsx': { ProductSheet: h.host('ProductSheet') },
+    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/v3/UskociVisuals.tsx': { ROBOT_ASSETS: {} },
+  });
+  const C = h.load('src/ui/v2/MarketplacePresentation.tsx').MarketplacePresentation;
+  const view = { ...h.load('src/data/marketplaceView.ts').initialMarketplaceView(), query: 'nepostojeci' };
+  const mounted = await mount(C, { items: [task], loading: false, error: false, view,
+    paging: { counts: null, hasMore: true, loadingMore: false, moreError: false, onLoadMore: () => calls.push('more') },
+    onView() {}, onRefresh() {}, onOpen() {}, onProfile() {} });
+  try {
+    assert.equal(nodes(mounted, node => node.type === 'QuietReadState').length, 0);
+    assert.equal(nodes(mounted, node => node.type === 'StateView' && node.props.title === 'Nema zadataka u ovom prikazu').length, 0);
+    const state = nodes(mounted, node => node.type === 'StateView' && node.props.title === 'Još zadataka nije učitano');
+    assert.equal(state.length, 1);
+    await RTR.act(async () => state[0].props.primary.onPress());
+    assert.deepEqual(calls, ['more']);
+  } finally { await unmount(mounted); }
+});
+
 test('stale active set keeps draft/history links without claiming there are no active tasks', async () => {
   const h = createHarness();
   const calls = [];
