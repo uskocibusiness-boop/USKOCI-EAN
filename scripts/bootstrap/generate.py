@@ -174,9 +174,12 @@ def admit_inventory_shape(shape: tuple[int, int, int, int], qualification_scope:
     require(qualification_scope in (None, 'ISOLATED_NATIVE_REHEARSAL'), 'Unreviewed generation scope')
     if qualification_scope == 'ISOLATED_NATIVE_REHEARSAL':
         # SQL006 removes four wrappers; WI70 adds exactly two routines. This
-        # shape is admitted only by the separately owned local rehearsal, never
-        # as an assertion that the current hosted LAB source has changed.
-        require(shape == (771, 169, 159, 0), 'Unreviewed isolated WI70 inventory shape')
+        # reviewed successor adds 26 routines and one retention table. Both
+        # exact shapes remain local rehearsal inputs; the runner independently
+        # binds the package and full post-COMMIT catalog before generation.
+        # Neither shape asserts that the current hosted LAB source has changed.
+        require(shape in ((771, 169, 159, 0), (797, 170, 160, 0)),
+                'Unreviewed isolated candidate inventory shape')
         return
     require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1),
                       (777, 178, 169, 0), (773, 169, 159, 0)),
@@ -190,7 +193,7 @@ def admit_sequence_inventory(sequences: list[dict[str, Any]], shape: tuple[int, 
     sequence or turning it into a per-table identity. Captured values are never
     copied; only the reviewed definition and ACL are installed.
     """
-    modern = shape in ((773, 169, 159, 0), (771, 169, 159, 0))
+    modern = shape in ((773, 169, 159, 0), (771, 169, 159, 0), (797, 170, 160, 0))
     require(len(sequences) == (10 if modern else 9), "Unexpected sequence coverage")
     require(len({(s['schema'], s['name']) for s in sequences}) == len(sequences),
             "Duplicate sequence identity")

@@ -136,3 +136,4 @@ scripts/lab/terminal-retention-integral-20261213/*.sql -text -whitespace
 scripts/lab/fresh-install-20261211/ci/run-*/job-*.log -text -whitespace
 docs/plan/proofs/integral-full-preflight-20261213/query.sql -text -whitespace
 docs/plan/proofs/need-retention-source-20261213/*.tap -text -whitespace
+docs/plan/proofs/need-retention-source-20261213/generator-fix/*.log -text -whitespace

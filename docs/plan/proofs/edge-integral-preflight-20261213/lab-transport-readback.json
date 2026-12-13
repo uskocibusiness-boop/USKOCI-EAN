@@ -1,0 +1,22 @@
+{
+  "jobs": [
+    {
+      "name": "uskoci_edge_workers",
+      "active": false,
+      "schedule": "* * * * *",
+      "commandMd5": "6abaf04335ccd2f8240bafcd4dbfb314"
+    },
+    {
+      "name": "uskoci_marketplace_tick",
+      "active": true,
+      "schedule": "* * * * *",
+      "commandMd5": "93518fd0382301fc76f79037123bccfc"
+    }
+  ],
+  "observedAt": "2026-12-13T19:08:01.338781+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "vaultNameCounts": {
+    "uskoci_edge_base_url": 1,
+    "uskoci_edge_worker_key": 0
+  }
+}

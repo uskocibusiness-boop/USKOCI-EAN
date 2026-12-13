@@ -1,0 +1,176 @@
+{
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "f0080fb4134f3b01f2c438fa80f3331cfd8aeeec",
+  "sourceSqlSha256": "ea598523f999dacf8e71dffe6f158a9b95e2868687fd34eb39c409ef56c4eaa8",
+  "behavior": {
+    "scope": "OWNED_LOCAL_TRANSACTION_REQUIRES_SOURCE_RESTORE_AND_ROLLBACK",
+    "checks": 10,
+    "status": "O10_RETENTION_BEHAVIOR_PASS",
+    "results": [
+      {
+        "name": "hold-after-claim",
+        "result": {
+          "code": "HELD",
+          "jobId": "76b1916d-35a0-4b35-a449-ed2160fe36c7",
+          "phase": "RETENTION_END",
+          "status": "BLOCKED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "rowsChanged": 0,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "immediate-purpose-private-copies",
+        "result": {
+          "code": null,
+          "jobId": "bd9e1a39-fd63-4011-9354-93c94f046b36",
+          "phase": "PURPOSE_END",
+          "status": "WAITING",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": false,
+          "rowsChanged": 6,
+          "locationErased": true,
+          "storagePending": false,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "immutable-multi-task-export-generation",
+        "result": {
+          "code": null,
+          "jobId": "638c0bd7-e113-4fd7-97dc-f6e6bc5d6d82",
+          "parts": 1,
+          "phase": "RETENTION_END",
+          "scope": "SQL_IMMUTABLE_GENERATION_NOT_STORAGE_HTTP",
+          "sha256": "32ebbfb281d898a0af36d725d173ba4eb2470d1b70b1d7c778990644009c4ffa",
+          "status": "SUCCEEDED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "generation": "607d8f06-4827-4cd5-bce4-2dc09cbd9f73",
+          "deletedNeed": true,
+          "rowsChanged": 2,
+          "locationErased": true,
+          "storagePending": false,
+          "idempotentReplay": false,
+          "artifactLifetimeSeconds": 604800
+        }
+      },
+      {
+        "name": "policy-after-claim",
+        "result": {
+          "code": "POLICY_CHANGED",
+          "jobId": "10c8e577-a0c2-43af-b2ff-7542e9ac2df0",
+          "phase": "RETENTION_END",
+          "status": "BLOCKED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "rowsChanged": 0,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "security-message-ninety-day-expiry",
+        "result": {
+          "code": null,
+          "jobId": "b4999e21-4cba-4cbb-a50f-0a55120258d6",
+          "phase": "RETENTION_END",
+          "status": "SUCCEEDED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": true,
+          "rowsChanged": 3,
+          "locationErased": true,
+          "storagePending": false,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "security-message-scope-and-bounded-fairness",
+        "result": {
+          "code": "HELD",
+          "jobId": "9329034e-8f23-4441-af7c-d36eeb80929c",
+          "phase": "PURPOSE_END",
+          "status": "WAITING",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": false,
+          "rowsChanged": 4,
+          "locationErased": false,
+          "storagePending": false,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "shared-reference-preserves-other-task",
+        "result": {
+          "code": "SHARED_REFERENCE",
+          "jobId": "a044ef62-0420-4f25-b7da-71191edc4f01",
+          "phase": "RETENTION_END",
+          "status": "WAITING",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": false,
+          "rowsChanged": 1,
+          "locationErased": false,
+          "storagePending": false,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "source-after-claim",
+        "result": {
+          "code": "SOURCE_CHANGED",
+          "jobId": "57df819a-e519-4597-9bd9-ec8d17dc480f",
+          "phase": "RETENTION_END",
+          "status": "BLOCKED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "rowsChanged": 0,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "storage-pending-retains-parents",
+        "result": {
+          "code": "STORAGE_PENDING",
+          "jobId": "6ffe11cb-c95c-482d-86b8-363e4f7e1796",
+          "phase": "RETENTION_END",
+          "status": "WAITING",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": false,
+          "rowsChanged": 1,
+          "locationErased": false,
+          "storagePending": true,
+          "idempotentReplay": false
+        }
+      },
+      {
+        "name": "thirty-day-canonical-terminal-delete",
+        "result": {
+          "code": null,
+          "jobId": "092f66a5-830f-4fad-a1fa-009662facc26",
+          "phase": "RETENTION_END",
+          "status": "SUCCEEDED",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "deletedNeed": true,
+          "rowsChanged": 1,
+          "locationErased": true,
+          "storagePending": false,
+          "idempotentReplay": false
+        }
+      }
+    ]
+  },
+  "sourceRestore": {
+    "ready": false,
+    "status": "O10_ORIGINAL_SOURCE_RESTORED",
+    "schemaDigest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+    "sourceDigest": "b648b72d67a0293d1c99477a6b6595146af68dc40f52709073c156d8cecda7c1",
+    "erasureDigest": "fe013b8cadab5ff7e2aad43c1502d79a205222c46d327662a9a6b0aa23eb556e"
+  },
+  "fixtureRollback": {
+    "jobs": 0,
+    "users": 0,
+    "actions": 0,
+    "objects": 0,
+    "policies": 0
+  },
+  "platform": "ACTUAL_OWNED_POSTGRES17_POSTGIS_MANAGED_AUTH_STORAGE_NO_PLATFORM_MOCKS",
+  "storageAbsence": "NOT_CLAIMED_BY_SQL_SCENARIOS_HTTP_PROOF_REQUIRED",
+  "hostedDeployment": false,
+  "policyActivated": false
+}

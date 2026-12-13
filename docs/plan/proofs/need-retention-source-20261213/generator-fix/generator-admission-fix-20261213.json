@@ -1,0 +1,56 @@
+{
+  "status": "TARGETED_GENERATOR_ADMISSION_AND_FULL_OFFLINE_BUILD_PASS_NOT_NATIVE",
+  "baseSourceSha": "f0080fb4134f3b01f2c438fa80f3331cfd8aeeec",
+  "sourceFiles": {
+    "scripts/bootstrap/generate.py": "97455a78315c056b1ae445f549090e5afde0e1d1639e76fcc83f0597e76dd83c",
+    "scripts/bootstrap/test_generate.py": "ccec1157c2c6b742728092e5742eb6b3b074ca78926c35f80ec19a5e2265101b"
+  },
+  "targetedTests": {
+    "passed": 6,
+    "failed": 0,
+    "log": "generator-admission-targeted-20261213.log",
+    "logSha256": "161d471bfd4d996efe0b8e47964afb2bbd1236c7b4080647d14f8bef2e1cf1b6"
+  },
+  "fullBuild": {
+    "status": "FULL_PROJECTED_797_GENERATOR_BUILD_PASS_NOT_NATIVE_PROOF",
+    "sourceBaselineSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+    "generatorSourceSha256": "97455a78315c056b1ae445f549090e5afde0e1d1639e76fcc83f0597e76dd83c",
+    "retentionManifestSha256": "ca69c80c15382b7603bc9cff1f0ddd1f635e0dae2c849d52bb52cdb597a9bcb3",
+    "expectedDeltaSha256": "4168b20c81a7405c1ea16c43718f242033c9c7cededeaec45ceaa50eb41c3a6e",
+    "counts": {
+      "tables": 160,
+      "views": 0,
+      "sequences": 10,
+      "functions": 797,
+      "constraints": 1167,
+      "explicit_constraints": 1160,
+      "indexes": 382,
+      "standalone_indexes": 141,
+      "policies": 88,
+      "triggers": 178,
+      "dropped_column_slots": 6,
+      "application_event_triggers": 1
+    },
+    "publicationBlockers": 0,
+    "generatedSqlSha256": "4169f8bdf225c1f50b8764b9fd12ec9e070ea4ae798ab43f5a74a10dfaa1dc44",
+    "generatedSqlBytes": 3077846,
+    "derivedCaptureSha256": "c533fe876131b1ce5cb4d8a7dc62c55ae19af1d4f6a9fd930d483e01e15168b3",
+    "source": "existing actual 773 LAB metadata, exact reviewed SQL006/WI70 projection, strict retention catalog projector",
+    "boundaries": {
+      "native797Capture": false,
+      "sqlExecuted": false,
+      "hostedMutation": false,
+      "nativeRetryStillRequired": true
+    }
+  },
+  "originalFailedRunArchive": "run-49152217025/archive-manifest.json",
+  "originalFailedRunArchiveSha256": "f39c9aac6a191a52e774462dd1aab5f27f8e2410cfb2c6cd83e568c0da689ec0",
+  "preservedBoundaries": {
+    "defaultHostedInventoryUnchanged": true,
+    "exactScoped797ShapeOnly": true,
+    "tenSequencesAndOneExactUnownedM02": true,
+    "productionSqlChanged": false,
+    "hostedMutation": false,
+    "nativeRetryRequired": true
+  }
+}

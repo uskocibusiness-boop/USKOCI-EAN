@@ -1,0 +1,22 @@
+{
+  "status": "SOURCE_REPRODUCED_NOT_NATIVE_GENERATOR_DIAGNOSTIC",
+  "sourceSha": "f0080fb4134f3b01f2c438fa80f3331cfd8aeeec",
+  "sourceFile": "scripts/bootstrap/generate.py",
+  "sourceFileSha256": "a98bbd2bb2b5905a9b7451a5db2b095ecbd64851603f45ac0646da85ac6219c1",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "acceptedPriorShape": [
+    771,
+    169,
+    159,
+    0
+  ],
+  "rejectedRetentionShape": [
+    797,
+    170,
+    160,
+    0
+  ],
+  "exceptionType": "BootstrapError",
+  "message": "Unreviewed isolated WI70 inventory shape",
+  "limitation": "The native artifact retains the generic BootstrapError outcome and successful independent post-COMMIT full metadata parity. This exact detailed exception was reproduced from committed source; it was not present in the original native log."
+}

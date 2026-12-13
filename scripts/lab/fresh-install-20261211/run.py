@@ -557,6 +557,10 @@ class Runner:
                 and all(re.fullmatch('[a-f0-9]{64}', value or '')
                         and sha(source_file(relative).read_bytes()) == value for relative, value in hashes.items()),
                 'FRESH_CANDIDATE_PACKAGE_HASH_MISMATCH')
+        # Preserve the confirmed SQL/behavior receipt even when a later
+        # generator or HTTP admission fails. This does not admit HTTP or turn
+        # the overall outcome into PASS; those independent gates still follow.
+        write_json(self.proofs / 'candidate-sql-rehearsal.json', receipt)
         # Capture only after the harness has committed its final replay. The
         # original LAB capture/cohort/source files are never rewritten.
         directory = self.private / self.scenario
@@ -631,7 +635,6 @@ class Runner:
                     'FRESH_RETENTION_REFERENCE_SUCCESSOR_REQUIRED')
             (self.proofs / 'isolated-candidate-reference.sql').write_bytes(reference_sql.encode())
             write_json(self.proofs / 'candidate-reference-manifest.json', reference_manifest)
-        write_json(self.proofs / 'candidate-sql-rehearsal.json', receipt)
         write_json(self.proofs / 'candidate-object-provenance.json', candidate_manifest)
         write_json(self.proofs / 'candidate-generation-coverage.json', coverage)
         write_json(self.proofs / 'candidate-cohort-lineage.json', dict(candidate_review,

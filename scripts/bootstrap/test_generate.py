@@ -27,6 +27,17 @@ class GenerationBoundaries(unittest.TestCase):
             with self.subTest(shape=shape), self.assertRaises(BootstrapError):
                 admit_inventory_shape(shape, 'ISOLATED_NATIVE_REHEARSAL')
 
+    def test_retention_candidate_shape_requires_exact_isolated_scope_and_rejects_neighbor_drift(self):
+        admit_inventory_shape((797, 170, 160, 0), 'ISOLATED_NATIVE_REHEARSAL')
+        for scope in (None, 'HOSTED_LAB', 'ISOLATED_LOCAL', 'ISOLATED_NATIVE_REHEARSAL '):
+            with self.subTest(scope=scope), self.assertRaises(BootstrapError):
+                admit_inventory_shape((797, 170, 160, 0), scope)
+        for shape in ((796, 170, 160, 0), (798, 170, 160, 0),
+                      (797, 169, 160, 0), (797, 171, 160, 0),
+                      (797, 170, 159, 0), (797, 170, 161, 0), (797, 170, 160, 1)):
+            with self.subTest(shape=shape), self.assertRaises(BootstrapError):
+                admit_inventory_shape(shape, 'ISOLATED_NATIVE_REHEARSAL')
+
     def sequence(self, **changes):
         return dict(type="bigint", start="1", increment="1", min="1", max="9223372036854775807", cache="1", cycle=False, **changes)
 
@@ -45,6 +56,22 @@ class GenerationBoundaries(unittest.TestCase):
             admit_sequence_inventory([global_order, *owned], (777, 178, 169, 0))
         with self.assertRaises(BootstrapError):
             admit_sequence_inventory([global_order, global_order, *owned[:-1]], (773, 169, 159, 0))
+
+    def test_retention_candidate_preserves_exact_ten_sequences_and_only_reviewed_unowned_m02(self):
+        shape = (797, 170, 160, 0)
+        owned = [self.sequence(schema='private', name='existing_' + str(i),
+                              owned_by=[{'dependency_kind': 'i'}]) for i in range(9)]
+        global_order = self.sequence(schema='private', name='dispatch_match_fact_order_v1', owned_by=[])
+        admit_sequence_inventory([global_order, *owned], shape)
+        invalid_sets = [owned, [global_order, *owned, self.sequence(schema='private', name='extra', owned_by=[])],
+                        [global_order, global_order, *owned[:-1]],
+                        [global_order | {'owned_by': [{'dependency_kind': 'i'}]}, *owned]]
+        invalid_sets.extend([global_order | change, *owned] for change in
+            ({'name': 'arbitrary_order'}, {'schema': 'public'}, {'type': 'integer'},
+             {'cache': '2'}, {'increment': '2'}, {'cycle': True}, {'max': '9223372036854776000'}))
+        for index, sequences in enumerate(invalid_sets):
+            with self.subTest(case=index), self.assertRaises(BootstrapError):
+                admit_sequence_inventory(sequences, shape)
 
     def test_int64_is_lossless(self):
         self.assertIn("MAXVALUE 9223372036854775807", sequence_options(self.sequence()))
