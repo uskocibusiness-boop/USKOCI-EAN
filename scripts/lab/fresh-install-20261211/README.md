@@ -1,5 +1,18 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: aktivni Home više ne čita paginirani „Čeka Vas“ RPC. Funkcija
+`rpc_home_agreement_prompts_page_v1` povučena je na LAB-u, a SHA256-pinovan
+overlay `source/home-agreement-prompts-retirement.sql` ponavlja to povlačenje
+posle starog Home attention overlay-a. Home summary ostaje. Ovaj overlay ne
+dokazuje puni fresh replay novijeg M02/R10/LAB lanca.
+
+13.12.2026: runner posle SQL-018 sada uključuje i dva SHA256-pinovana
+overlay-a: `source/taxonomy-producer-retirement.sql` (SQL-014) i
+`source/capacity4-probe-retirement.sql` (SQL-003). Oba su stvarno primenjena
+na LAB-u i proverena readback-om; redosled i izvori su u
+`source/reviewed-source.json`. To ne potvrđuje potpuni native fresh replay:
+M02/Worker/R10/SQL-004 lanac još nije izvršno komponovan.
+
 13.12.2026: `run.py` sada pre stvaranja stack-a proverava svih 19 M02
 funkcijskih preimage MD5 iz pinovanog `durable-install/forward.sql` prema
 uhvaćenom čistom aplikacionom SQL-u i beleži

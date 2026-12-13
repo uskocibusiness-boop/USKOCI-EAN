@@ -1,6 +1,6 @@
 'use strict';
 // Execute the new Home data contract on the real captured Agreement/review SQL
-// fixture, with real client decoders and transport fences. Default: PostgreSQL
+// fixture, with the active summary client decoder and transport fence. Default: PostgreSQL
 // WASM. The opt-in native runner supplies PostgreSQL 17; neither is DEV/Android.
 const { test } = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), { randomUUID, createHash } = require('node:crypto');
@@ -13,7 +13,7 @@ const rollback = read('home_agreements_summary_20261108.rollback.sql');
 const known = value => ({ kind: 'known', value });
 
 function registerHomeAgreementTests(createFixture = createReviewFixture) {
-test('Home purpose-specific Agreement summary and bounded prompt pages', async t => {
+test('Home purpose-specific Agreement summary and historical migration rollback', async t => {
   const f = await createFixture();
   try {
     await f.db.exec(f.ratingCandidate); await f.db.exec(read('r09_agreement_groups_20261108.sql'));
@@ -21,7 +21,6 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
     const beforeCatalog = await catalog();
     await f.db.exec(candidate);
     const sqlSummary = () => f.value('select public.rpc_home_agreements_summary_v1() as value');
-    const sqlPage = (limit = 20, cursor = null) => f.value('select public.rpc_home_agreement_prompts_page_v1($1,$2) as value', [limit, cursor]);
     const session = { user: { id: f.REQUESTER }, accountRevision: 1 }, calls = [];
     let largeHistoryProof;
     const h = createHarness({
@@ -32,8 +31,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
             const call = { name, args, signal }; calls.push(call); assert.equal(signal?.aborted ?? false, false);
             try {
               const data = name === 'rpc_home_agreements_summary_v1' ? await sqlSummary()
-                : name === 'rpc_home_agreement_prompts_page_v1' ? await sqlPage(args.p_limit, args.p_cursor)
-                  : name === 'rpc_list_my_agreements_page' ? await f.value('select public.rpc_list_my_agreements_page($1,$2,$3,$4) as value', [args.p_scope, args.p_limit, args.p_before_at, args.p_before_id])
+                : name === 'rpc_list_my_agreements_page' ? await f.value('select public.rpc_list_my_agreements_page($1,$2,$3,$4) as value', [args.p_scope, args.p_limit, args.p_before_at, args.p_before_id])
                     : assert.fail('Unexpected RPC ' + name);
               call.responseBytes = Buffer.byteLength(JSON.stringify(data)); return { data, error: null };
             } catch (error) { return { data: null, error: { message: error.message, code: error.code } }; }
@@ -59,7 +57,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.equal(s.next, null); assert.deepEqual(s.prompts.items, []); assert.equal(s.ratings.due, 0);
       assert.deepEqual(calls.map(c => c.name), ['rpc_home_agreements_summary_v1']);
     });
-    const history = await f.completed(337);
+    await f.completed(337);
     await t.test('history-only hasAny survives an empty active scope', async () => {
       const s = await client.summary(), all = await legacy.mojiDogovori();
       assert.equal(s.counts.hasAny, true); assert.equal(s.counts.active, 0); assert.equal(s.ratings.due, 0);
@@ -77,8 +75,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) });
       assert.equal(home.ratingsDue, 1); assert.equal(home.ratingDueAgreementId, due.id);
     });
-    const changes = [];
-    for (let i = 0; i < 21; i++) { const a = await f.agreement(); await proposal(a); changes.push(a); }
+    for (let i = 0; i < 21; i++) { const a = await f.agreement(); await proposal(a); }
     const now = Date.parse(await f.value('select statement_timestamp()::text as value'));
     const near = await f.agreement({ start: new Date(now + 600000).toISOString(), end: new Date(now + 660000).toISOString() });
     await t.test('nearest accepted appointment survives 21 higher-attention groups', async () => {
@@ -96,7 +93,7 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
     for (let i = 0; i < 5; i++) loose.push(await f.agreement({ noInterval: true }));
     await proposal(loose[0], true);
     const underway = await f.agreement({ start: new Date(now - 600000).toISOString(), end: new Date(now + 300000).toISOString() });
-    const overdue = await f.agreement({ start: new Date(now - 3600000).toISOString(), end: new Date(now - 1800000).toISOString() });
+    await f.agreement({ start: new Date(now - 3600000).toISOString(), end: new Date(now - 1800000).toISOString() });
     const startOnly = await f.agreement({ noInterval: true, terms: { declared_start_at: new Date(now + 360000).toISOString() } });
     await t.test('global counts match the existing full-history composer semantics', async () => {
       const s = await client.summary(), all = await legacy.mojiDogovori();
@@ -118,84 +115,29 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.equal(after.agreements.value.more, before.agreements.value.more);
       assert.equal(after.firstRun, before.firstRun);
     });
-    let firstPage;
-    await t.test('explicit 20-row pages cover every prompt exactly once and never auto-walk', async () => {
-      calls.length = 0; firstPage = await client.promptsPage({ limit: 20, cursor: null });
-      assert.equal(calls.length, 1); assert.equal(firstPage.items.length, 20); assert.equal(firstPage.hasMore, true);
-      const second = await client.promptsPage({ limit: 20, cursor: firstPage.nextCursor });
-      assert.equal(calls.length, 2); assert.equal(second.items.length, 5); assert.equal(second.hasMore, false);
-      assert.equal(second.viewAt, firstPage.viewAt);
-      assert.equal(new Set([...firstPage.items, ...second.items].map(row => row.id)).size, 25);
-      assert.equal(firstPage.counts.remaining, 25); assert.equal(second.counts.remaining, 5);
-    });
-    await t.test('microsecond ties preserve exact immutable creation/id order', async () => {
-      await f.db.query("update public.agreements set created_at='2026-11-01T10:00:00.123456Z' where id=any($1::uuid[])", [loose.map(a => a.id)]);
-      const seen = []; let cursor = null;
-      do { const page = await client.promptsPage({ limit: 3, cursor }); seen.push(...page.items); cursor = page.nextCursor; } while (cursor);
-      assert.equal(seen.length, 25); assert.equal(new Set(seen.map(a => a.id)).size, 25);
-      assert.ok(seen.filter(a => loose.some(x => x.id === a.id)).every(a => h.load('src/lib/calendarTime.ts').calendarInstant(a.createdAt) % 1000000n === 123456n));
-    });
-    await t.test('changed reason cannot move an already-read prompt behind the cursor', async () => {
-      const first = await client.promptsPage({ limit: 20, cursor: null });
-      const changed = first.items.find(a => a.reason === 'CHANGE'); assert.ok(changed);
-      await f.db.query("update public.agreement_versions set terms=terms-'proposed_start_at'-'proposed_end_at' where agreement_id=$1", [changed.id]);
-      await f.db.query("update public.agreement_change_proposals set status='WITHDRAWN' where agreement_id=$1", [changed.id]);
-      const next = await client.promptsPage({ limit: 20, cursor: first.nextCursor });
-      assert.equal(next.items.some(a => a.id === changed.id), false);
-      assert.equal((await client.promptsPage({ limit: 20, cursor: null })).items.find(a => a.id === changed.id).reason, 'TERM');
-    });
-    await t.test('closure and new creation during traversal use live eligibility and explicit refresh', async () => {
-      const first = await client.promptsPage({ limit: 20, cursor: null });
-      const remaining = await client.promptsPage({ limit: 20, cursor: first.nextCursor });
-      const removed = remaining.items[0]; await f.cancel(removed.id);
-      const added = await f.agreement({ noInterval: true });
-      const next = await client.promptsPage({ limit: 20, cursor: first.nextCursor });
-      assert.equal(next.items.some(a => a.id === removed.id || a.id === added.id), false);
-      const refreshed = await client.promptsPage({ limit: 20, cursor: null });
-      assert.equal(refreshed.items[0].id, added.id);
-    });
     await t.test('other participant has their role and only prompts that require them', async () => {
       session.user = { id: f.WORKER }; session.accountRevision++; await f.actor(f.WORKER);
       const s = await client.summary(); assert.equal(s.next.role, 'uskocer'); assert.equal(s.next.counterpartProfileId, f.REQUESTER_PROFILE);
       assert.equal(s.prompts.changes, 1, 'Only requester self-proposal asks the worker');
       session.user = { id: f.REQUESTER }; session.accountRevision++; await f.actor(f.REQUESTER);
     });
-    await t.test('foreign/anonymous/closing identities and foreign cursors are denied or empty', async () => {
+    await t.test('foreign, anonymous and closing accounts cannot read the Home summary', async () => {
       await f.actor(f.FOREIGN); assert.equal((await sqlSummary()).counts.hasAny, false);
-      assert.deepEqual((await sqlPage()).items, []);
-      await f.fails(() => sqlPage(20, firstPage.nextCursor), 'HOME_PROMPTS_INVALID_PAGE');
-      await f.actor(null); await f.fails(sqlSummary, 'AUTH_REQUIRED'); await f.fails(sqlPage, 'AUTH_REQUIRED');
+      await f.actor(null); await f.fails(sqlSummary, 'AUTH_REQUIRED');
       await f.actor(f.REQUESTER); await f.close(f.REQUESTER);
-      try { await f.fails(sqlSummary, 'ACCOUNT_CLOSING'); await f.fails(sqlPage, 'ACCOUNT_CLOSING'); } finally { await f.reopen(); }
+      try { await f.fails(sqlSummary, 'ACCOUNT_CLOSING'); } finally { await f.reopen(); }
     });
-    await t.test('invalid/null cursor fields, limits, future/expired traversal cannot be silently accepted', async () => {
-      const valid = (await client.promptsPage({ limit: 1, cursor: null })).nextCursor;
-      for (const limit of [0, 31, -1, null]) await f.fails(() => sqlPage(limit), 'HOME_PROMPTS_INVALID_PAGE');
-      for (const key of ['schemaVersion', 'accountId', 'viewAt', 'at', 'id']) await f.fails(() => sqlPage(1, { ...valid, [key]: null }), 'HOME_PROMPTS_INVALID_PAGE');
-      for (const bad of [{ ...valid, extra: true }, { ...valid, viewAt: '9999-01-01T00:00:00Z' }, { ...valid, at: '9999-01-01T00:00:00Z' }])
-        await f.fails(() => sqlPage(1, bad), 'HOME_PROMPTS_INVALID_PAGE');
-      const old = new Date(Date.now() - 31 * 60000).toISOString();
-      await f.fails(() => sqlPage(1, { ...valid, viewAt: old, at: old }), 'HOME_PROMPTS_EXPIRED');
-    });
-    await t.test('strict decoders reject corrupted counts, private extra fields and reused continuations', async () => {
+    await t.test('active summary decoder rejects corrupted counts and private extra fields', async () => {
       const raw = await sqlSummary(); assert.ok(contract.decodeHomeAgreementsSummary(raw, f.REQUESTER));
       const rejectSummary = change => { const copy = structuredClone(raw); change(copy); assert.equal(contract.decodeHomeAgreementsSummary(copy, f.REQUESTER), null); };
       for (const change of [r => r.accountId = f.FOREIGN, r => r.counts.active = -1, r => r.counts.hasAny = false,
         r => r.counts.upcoming = r.counts.active + 1, r => r.next = null, r => r.next.endAt = r.next.startAt,
         r => r.next.phone = 'never public', r => r.prompts.items.push(r.prompts.items[0]), r => r.prompts.total++,
         r => r.ratings.agreementId = null, r => r.privateAddress = 'not requested']) rejectSummary(change);
-      const page = await sqlPage(2), request = { limit: 2, cursor: null };
-      assert.ok(contract.decodeHomeAgreementPromptPage(page, request, f.REQUESTER));
-      for (const change of [r => r.items.reverse(), r => r.nextCursor.id = randomUUID(), r => r.counts.remaining++,
-        r => r.hasMore = false, r => r.items[0].changeId = r.items[0].reason === 'CHANGE' ? null : randomUUID(),
-        r => r.items[0].phone = 'never public', r => r.accountId = f.FOREIGN]) {
-        const copy = structuredClone(page); change(copy); assert.equal(contract.decodeHomeAgreementPromptPage(copy, request, f.REQUESTER), null);
-      }
-      assert.equal(contract.decodeHomeAgreementPromptPage(page, { limit: 2, cursor: page.nextCursor }, f.REQUESTER), null);
     });
-    await t.test('new reader exposes no private address, telephone, terms or unrelated identity', async () => {
-      const s = await sqlSummary(), p = await sqlPage();
-      for (const value of [s.next, ...s.prompts.items, ...p.items]) for (const key of ['phone', 'theirPhone', 'address', 'exactLocation', 'terms', 'requesterAccountId', 'workerAccountId'])
+    await t.test('Home summary exposes no private address, telephone, terms or unrelated identity', async () => {
+      const s = await sqlSummary();
+      for (const value of [s.next, ...s.prompts.items]) for (const key of ['phone', 'theirPhone', 'address', 'exactLocation', 'terms', 'requesterAccountId', 'workerAccountId'])
         assert.equal(Object.hasOwn(value, key), false);
       assert.equal(Buffer.byteLength(JSON.stringify(s)) < 6000, true);
     });
@@ -241,21 +183,18 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
       assert.equal(calls.length, 1); assert.deepEqual(after.counts, before.counts); assert.deepEqual(after.next, before.next);
       assert.deepEqual(after.ratings, before.ratings); assert.deepEqual(after.prompts, before.prompts);
       assert.ok(Buffer.byteLength(JSON.stringify(after)) < 6000);
-      const samples = [], promptSamples = [];
+      const samples = [];
       for (let sample = 0; sample < 25; sample++) {
         start = process.hrtime.bigint(); await sqlSummary(); samples.push(Number(process.hrtime.bigint() - start) / 1e6);
-        start = process.hrtime.bigint(); await sqlPage(); promptSamples.push(Number(process.hrtime.bigint() - start) / 1e6);
       }
       const measured = values => {
         const sorted = [...values].sort((a,b) => a-b), percentile = p => sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];
         return { samples: values.length, p50Ms: percentile(.5), p95Ms: percentile(.95), p99Ms: percentile(.99), minMs: sorted[0], maxMs: sorted.at(-1) };
       };
-      const prompt = await sqlPage();
       largeHistoryProof = { historicalClones: 2101, totalAgreements: await f.value('select count(*)::int as value from public.agreements'),
         old, current, counts: after.counts, promptCount: after.prompts.total,
-        boundedPromptPage: { total: prompt.counts.total, rows: prompt.items.length, responseBytes: Buffer.byteLength(JSON.stringify(prompt)), maxRows: 20 },
-        warmSqlRoundTrip: { summary: measured(samples), promptPage: measured(promptSamples) },
-        boundary: `${f.homeProofRuntime ?? 'Local PostgreSQL WASM'} fixture, actual old/new SQL and clients. Old/new client comparison is a single observation; 25 warm SQL round trips per bounded reader are isolated, not hosted/Android latency or concurrent capacity.` };
+        warmSqlRoundTrip: { summary: measured(samples) },
+        boundary: `${f.homeProofRuntime ?? 'Local PostgreSQL WASM'} fixture, actual old/new SQL and summary client. Old/new client comparison is a single observation; 25 warm SQL round trips for the Home summary are isolated, not hosted/Android latency or concurrent capacity.` };
     });
     await t.test('only proposed authenticated public entries execute; helper and existing ACL remain private', async () => {
       for (const signature of ['public.rpc_home_agreements_summary_v1()', 'public.rpc_home_agreement_prompts_page_v1(integer,jsonb)']) {
@@ -264,8 +203,8 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
         assert.equal(await f.value(`select has_function_privilege('service_role','${signature}','execute') as value`), false);
       }
       for (const role of ['anon', 'authenticated', 'service_role']) assert.equal(await f.value(`select has_function_privilege('${role}','private.home_agreement_facts_v1()','execute') as value`), false);
-      await f.db.exec('set role authenticated'); try { assert.ok((await sqlSummary()).counts.active > 0); assert.ok((await sqlPage()).items.length > 0); } finally { await f.db.exec('reset role'); }
-      await f.db.exec('set role anon'); try { await f.fails(sqlSummary, 'permission denied'); await f.fails(sqlPage, 'permission denied'); } finally { await f.db.exec('reset role'); }
+      await f.db.exec('set role authenticated'); try { assert.ok((await sqlSummary()).counts.active > 0); } finally { await f.db.exec('reset role'); }
+      await f.db.exec('set role anon'); try { await f.fails(sqlSummary, 'permission denied'); } finally { await f.db.exec('reset role'); }
       assert.deepEqual(await catalog(), beforeCatalog);
     });
     await t.test('guarded apply and rollback refuse drift and restore exactly the previous function catalog', async () => {
@@ -296,8 +235,8 @@ test('Home purpose-specific Agreement summary and bounded prompt pages', async t
         sourceHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), sourceFiles,
         runtime: f.homeProofRuntime ?? 'Local PostgreSQL WASM', postgresVersion: await f.value('select version() as value'),
         newObjects: additions, largeHistoryProof, existingFunctionCatalogUnchanged: true,
-        liveMutations: 0, clientRouted: true, routeProofSuite: 'scripts/home-summary-integration.test.cjs',
-        limitation: 'Isolated actual SQL with existing review/cancellation fixture seams. Proposed ACL has not been granted on DEV by this suite; ordinary hosted Auth and Android are not exercised for this new contract.' }, null, 2) + '\n');
+        liveMutations: 0, summaryClientRouted: true, routeProofSuite: 'scripts/home-summary-integration.test.cjs',
+        limitation: 'Historical SQL candidate and rollback with fixture seams; only the summary is an active Home client route. This suite is not hosted Auth, LAB, DEV or Android proof.' }, null, 2) + '\n');
     }
   } finally { await f.db.close(); }
 });
@@ -321,12 +260,6 @@ test('Home service rejects late account/visit reads and does not replay a failed
     next = deferred(); const controller = new AbortController(), work = client.summary({ signal: controller.signal });
     controller.abort(); await assert.rejects(work, /HOME_AGREEMENTS_UNAVAILABLE/);
     assert.equal(calls.at(-1).signal.aborted, true); assert.equal(calls.length, 2); next.resolve({ data: {}, error: null });
-  });
-  await t.test('malformed or foreign cursor fails locally with no RPC', async () => {
-    const count = calls.length;
-    await assert.rejects(client.promptsPage({ limit: 31, cursor: null }), /HOME_PROMPTS_INVALID_PAGE/);
-    await assert.rejects(client.promptsPage({ limit: 20, cursor: { schemaVersion: 1, accountId: B, viewAt: '2026-11-08T12:00:00Z', at: '2026-11-08T11:00:00Z', id: A } }), /HOME_PROMPTS_INVALID_PAGE/);
-    assert.equal(calls.length, count);
   });
 });
 }

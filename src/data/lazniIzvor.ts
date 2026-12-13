@@ -475,7 +475,6 @@ export const lazniIzvor: Izvor = {
   // The explicit demo source has no hosted summary contract. Its local complete
   // projections keep gallery behavior; production never falls back to them.
   async dogovoriZaPocetnu() { return lazniIzvor.mojiDogovori(); },
-  async podsetniciDogovoraZaPocetnu() { throw new Error('HOME_PROMPTS_NOT_USED_BY_FAKE_SOURCE'); },
   async mojiDogovori(options) {
     await kasnjenje();
     const all = stanje.alokacije.map(dogovorIz);

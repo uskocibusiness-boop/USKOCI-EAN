@@ -10,19 +10,13 @@ const known = value => ({ kind: 'known', value });
 const dataSeams = { 'src/store/sesija.ts': { sesijaSada: () => ({}) }, 'src/ui/system/Skeleton.tsx': { SkeletonList: 'SkeletonList' }, 'src/ui/agreements/AgreementTaskCard.tsx': { AgreementTaskCard: 'AgreementTaskCard' },
   'src/data/supabaseClient.ts': { supabaseKlijent: () => { throw Error('Unexpected transport'); } } };
 const row = n => ({ id: ID(n), needId: ID(n + 10000), version: 2, title: `Saradnja ${n}`, reason: 'TERM', changeId: null, createdAt: CREATED });
-function page(offset = 0, total = 45, accountId = A, viewAt = AT) {
-  const remaining = Math.max(0, total - offset), items = Array.from({ length: Math.min(20, remaining) }, (_, i) => row(9000 - offset - i));
-  const hasMore = remaining > 20, last = items.at(-1);
-  return { schemaVersion: 1, accountId, asOf: viewAt, viewAt, counts: { total, remaining }, items, hasMore,
-    nextCursor: hasMore ? { schemaVersion: 1, accountId, viewAt, at: last.createdAt, id: last.id } : null };
-}
 function summary(extra = {}) {
   return { schemaVersion: 1, accountId: A, asOf: AT,
     counts: { hasAny: true, active: 46, upcoming: 1, withoutExactTerm: 45, awaitingFinish: 0, remainingThisWeek: 0 },
     next: { id: ID(500), needId: ID(10500), version: 3, title: 'Sledeća potvrđena saradnja', role: 'narucilac',
       counterpartProfileId: ID(50), counterpartName: 'Miloš Šljivić', startAt: '2030-11-09T10:00:00Z', endAt: null },
     ratings: { due: 1, agreementId: ID(700) },
-    prompts: { total: 45, changes: 0, terms: 45, items: page().items.slice(0, 4) }, ...extra };
+    prompts: { total: 45, changes: 0, terms: 45, items: Array.from({ length: 4 }, (_, i) => row(9000 - i)) }, ...extra };
 }
 const pure = createHarness(dataSeams), { composeHome } = pure.load('src/data/homeSnapshot.ts');
 const compose = (s = summary()) =>
@@ -56,62 +50,6 @@ test('Home cannot keep calling an expired retained appointment next or invent it
   const home = composeHome({ needs: known([]), applications: known([]), agreements: known(s) }, Date.parse('2026-11-08T10:01:00Z'));
   assert.equal(home.agreements.kind, 'unavailable'); assert.equal(home.partial, true); assert.equal(home.firstRun, false);
   assert.equal(home.ratingsDue, 1);
-});
-
-function ownerHarness(reply = async request => page(request.cursor ? 20 : 0), timerModules = {}) {
-  let current = true; const calls = [];
-  const h = createHarness(dataSeams, timerModules), Owner = h.load('src/data/homeAgreementPromptOwner.ts').HomeAgreementPromptOwner;
-  const owner = new Owner(A, { current: () => current, read: request => { calls.push(request); return reply(request); } });
-  return { owner, calls, retire: () => { current = false; } };
-}
-test('Home prompt owner reads only on demand and keeps one bounded page across all pages', async () => {
-  let offset = 0;
-  const h = ownerHarness(async request => { if (!request.cursor) offset = 0; const result = page(offset, 1001); offset += 20; return result; });
-  assert.equal(h.calls.length, 0); await h.owner.start(); assert.equal(h.calls.length, 1);
-  const seen = new Set(h.owner.getSnapshot().page.items.map(r => r.id));
-  while (h.owner.getSnapshot().page.hasMore) {
-    const before = h.calls.length; await h.owner.next(); assert.equal(h.calls.length, before + 1);
-    const current = h.owner.getSnapshot().page; assert.ok(current.items.length <= 20);
-    current.items.forEach(r => { assert.equal(seen.has(r.id), false); seen.add(r.id); });
-  }
-  assert.equal(seen.size, 1001); assert.equal(h.calls.length, 51); assert.equal(h.owner.getSnapshot().page.items.length, 1);
-  await h.owner.next(); assert.equal(h.calls.length, 51); await h.owner.refresh(); assert.equal(h.calls.length, 52);
-  assert.equal(h.calls.at(-1).cursor, null); assert.equal(h.owner.getSnapshot().index, 0); h.owner.dispose();
-});
-test('Home failed next page retains known rows, retries the same cursor once, and never replays automatically', async () => {
-  let failure = true;
-  const h = ownerHarness(async request => {
-    if (request.cursor && failure) throw Error('NETWORK_ERROR'); return page(request.cursor ? 20 : 0, 25);
-  });
-  await h.owner.start(); const first = h.owner.getSnapshot().page;
-  await h.owner.next(); assert.equal(h.owner.getSnapshot().page, first); assert.equal(h.owner.getSnapshot().error, 'unavailable');
-  assert.equal(h.calls.length, 2); await h.owner.next(); assert.equal(h.calls.length, 2);
-  failure = false; await h.owner.retry(); assert.deepEqual(h.calls[2].cursor, h.calls[1].cursor);
-  assert.equal(h.owner.getSnapshot().page.items.length, 5); assert.equal(h.owner.getSnapshot().index, 1); h.owner.dispose();
-});
-test('Home expired traversal requires explicit restart and never loses the last confirmed page', async () => {
-  const h = ownerHarness(async request => { if (request.cursor) throw Error('HOME_PROMPTS_EXPIRED'); return page(); });
-  await h.owner.start(); const first = h.owner.getSnapshot().page;
-  await h.owner.next(); assert.equal(h.owner.getSnapshot().error, 'expired'); assert.equal(h.owner.getSnapshot().page, first);
-  await h.owner.retry(); await h.owner.next(); assert.equal(h.calls.length, 2);
-  await h.owner.refresh(); assert.equal(h.calls.length, 3); assert.equal(h.calls.at(-1).cursor, null); assert.equal(h.owner.getSnapshot().error, null); h.owner.dispose();
-});
-test('Home double press, timeout and late completion cannot add a duplicate request or replace known rows', async () => {
-  const pending = deferred(), timers = [];
-  const h = ownerHarness(() => pending.promise, { 'src/data/homeAgreementPromptOwner.ts': { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: () => {} } });
-  const read = h.owner.start(); await h.owner.start(); await h.owner.refresh(); assert.equal(h.calls.length, 1);
-  assert.equal(timers[0].ms, 15000); timers[0].fn(); await read;
-  assert.equal(h.calls[0].signal.aborted, true); assert.equal(h.owner.getSnapshot().error, 'unavailable');
-  pending.resolve(page()); await Promise.resolve(); assert.equal(h.owner.getSnapshot().page, null); assert.equal(h.calls.length, 1); h.owner.dispose();
-});
-test('Home rejects foreign, repeated and retired page responses', async () => {
-  const foreign = ownerHarness(async () => page(0, 45, B)); await foreign.owner.start();
-  assert.equal(foreign.owner.getSnapshot().page, null); assert.equal(foreign.owner.getSnapshot().error, 'unavailable'); foreign.owner.dispose();
-  const repeated = ownerHarness(async () => page()); await repeated.owner.start(); const first = repeated.owner.getSnapshot().page;
-  await repeated.owner.next(); assert.equal(repeated.owner.getSnapshot().page, first); assert.equal(repeated.owner.getSnapshot().error, 'unavailable'); repeated.owner.dispose();
-  const pending = deferred(), retired = ownerHarness(() => pending.promise); const read = retired.owner.start();
-  retired.retire(); pending.resolve(page()); await read; assert.equal(retired.owner.getSnapshot().page, null);
-  await retired.owner.refresh(); assert.equal(retired.calls.length, 1); retired.owner.dispose();
 });
 
 test('ProductSheet resets only a changed bounded page viewport and keeps the dialog mounted', async () => {
@@ -174,8 +112,9 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
       if (allFailure) throw Error('NETWORK_ERROR');
       return { counts: { total: 0, active: 0, attention: 0, finished: 0 }, items: [] }; },
     dogovoriZaPocetnu: async options => { calls.push(['summary', options]); if (pendingSummary) await pendingSummary.promise;
-      if (failSummary || allFailure) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
-    podsetniciDogovoraZaPocetnu: async () => assert.fail('Home must not page "Čeka Vas" prompts'),
+      if (failSummary || allFailure) throw Error('MISSING_RPC');
+      const accountId = session.user.id;
+      return summary({ accountId, next: { ...summary().next, id: accountId === B ? ID(501) : ID(500) } }); },
     mojiDogovori: async () => assert.fail('Home must not read ALL Agreement history'),
     prilikeZaPocetnu: async () => { if (opportunityReads++ > 0 && pendingOptionalRefresh) await pendingOptionalRefresh.promise;
       if (failOptional) throw Error('NETWORK_ERROR'); return optionalCards ? [{ id: ID(801) }] : []; },
@@ -270,7 +209,9 @@ test('Mounted Home focus, account revision and source ownership retire stale nav
   const active = h.props();
   await RTR.act(async () => { h.session.user = { id: B }; h.session.accountRevision++; h.r.update(React.createElement(h.C)); });
   await RTR.act(async () => active.onOpen({ kind: 'AGREEMENT', agreementId: ID(500) })); assert.equal(h.navigation.length, 0);
-  assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500));
+  assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(501), 'the new account owns a distinct agreement read');
+  await RTR.act(async () => h.props().onOpen({ kind: 'AGREEMENT', agreementId: ID(501) }));
+  assert.deepEqual(h.navigation, [{ pathname: '/dogovor/[id]', params: { id: ID(501) } }], 'the current account may open its own agreement');
   await RTR.act(async () => { h.session.user = { id: A }; h.session.accountRevision++; h.r.update(React.createElement(h.C)); });
   assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500)); await h.stop();
 });

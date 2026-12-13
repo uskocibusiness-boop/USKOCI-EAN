@@ -111,7 +111,8 @@ def reviewed_inputs():
                 'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
                 'retired-platform-price.sql', 'retired-worker-capacity.sql',
-                'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql',
+                'home-attention-retirement.sql', 'home-agreement-prompts-retirement.sql',
+                'agreement-lifecycle-invalidation.sql',
                 'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql',
                 'taxonomy-producer-retirement.sql', 'capacity4-probe-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
@@ -687,6 +688,13 @@ class Runner:
                 and home_attention.get('remainingFunctions') == 0,
                 'FRESH_HOME_ATTENTION_RETIREMENT_READBACK_FAILED')
         write_json(self.proofs / 'home-attention-retirement.json', home_attention)
+        home_prompts = self.json_query('home-agreement-prompts-retirement',
+            source_text(SOURCE / 'home-agreement-prompts-retirement.sql'), bootstrap=True)
+        require(home_prompts.get('status') == 'HOME_AGREEMENT_PROMPTS_RETIREMENT_PASS'
+                and home_prompts.get('rpcAbsent') is True
+                and home_prompts.get('summaryPresent') is True,
+                'FRESH_HOME_AGREEMENT_PROMPTS_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'home-agreement-prompts-retirement.json', home_prompts)
         agreement_invalidation = self.json_query('agreement-lifecycle-invalidation',
             source_text(SOURCE / 'agreement-lifecycle-invalidation.sql'), bootstrap=True)
         require(agreement_invalidation.get('status') == 'UI011_AGREEMENT_INVALIDATION_PASS'
@@ -767,6 +775,7 @@ class Runner:
                    'postCaptureRetiredPlatformPriceOverlaySha256': review['files']['retired-platform-price.sql'],
                    'postCaptureRetiredWorkerCapacityOverlaySha256': review['files']['retired-worker-capacity.sql'],
                    'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
+                   'postCaptureHomeAgreementPromptsRetirementOverlaySha256': review['files']['home-agreement-prompts-retirement.sql'],
                    'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
                    'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
                    'postCaptureLegacyTaxonomyRetirementOverlaySha256': review['files']['legacy-taxonomy-retirement.sql'],

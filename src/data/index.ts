@@ -46,7 +46,6 @@ const produkcijskiIzvor: Izvor = {
   ...needClientService,
   ...agreementClientService,
   dogovoriZaPocetnu: homeAgreementsClientService.summary,
-  podsetniciDogovoraZaPocetnu: homeAgreementsClientService.promptsPage,
   poreklo: 'supabase',
 };
 

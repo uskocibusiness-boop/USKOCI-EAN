@@ -18,21 +18,9 @@ export type HomeAgreementsSummary = {
 };
 /** Position uses immutable creation time/id. Current prompt eligibility is live,
  * never an implied snapshot across requests. A new visit starts at cursor=null. */
-export type HomeAgreementPromptCursor = {
-  schemaVersion: 1; accountId: string; viewAt: string; at: string; id: string;
-};
-export type HomeAgreementPromptPageRequest = { limit: number; cursor: HomeAgreementPromptCursor | null; signal?: AbortSignal };
-export type HomeAgreementPromptPage = {
-  schemaVersion: 1; accountId: string; asOf: string; viewAt: string;
-  counts: { total: number; remaining: number };
-  items: HomeAgreementPrompt[]; hasMore: boolean; nextCursor: HomeAgreementPromptCursor | null;
-};
-export const HOME_AGREEMENT_PROMPT_PAGE_LIMIT = 20;
-
 const keys = (value: Record<string, unknown>, names: readonly string[]) =>
   Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name));
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
-const sameInstant = (a: unknown, b: unknown) => timestamp(a) && timestamp(b) && calendarInstant(a) === calendarInstant(b);
 const before = (a: { at: string; id: string }, b: { at: string; id: string }) => {
   const aa = calendarInstant(a.at)!, bb = calendarInstant(b.at)!;
   return aa > bb || aa === bb && a.id.toLowerCase() > b.id.toLowerCase();
@@ -46,18 +34,6 @@ function prompt(value: unknown, asOf: string): HomeAgreementPrompt | null {
     || (row.reason === 'CHANGE' ? !uuid(row.changeId) : row.changeId !== null)
     || !timestamp(row.createdAt) || calendarInstant(row.createdAt)! > calendarInstant(asOf)!) return null;
   return { ...row } as HomeAgreementPrompt;
-}
-
-function cursor(value: unknown, accountId: string): value is HomeAgreementPromptCursor {
-  const row = record(value);
-  return !!row && keys(row, ['schemaVersion', 'accountId', 'viewAt', 'at', 'id']) && row.schemaVersion === 1
-    && sameId(row.accountId, accountId) && uuid(row.id) && timestamp(row.viewAt) && timestamp(row.at)
-    && calendarInstant(row.at)! <= calendarInstant(row.viewAt)!;
-}
-
-export function validHomeAgreementPromptRequest(value: HomeAgreementPromptPageRequest, accountId: string): boolean {
-  return uuid(accountId) && Number.isInteger(value.limit) && value.limit >= 1 && value.limit <= 30
-    && (value.cursor === null || cursor(value.cursor, accountId));
 }
 
 /** Counts and featured row come from one statement over all my Agreements.
@@ -108,34 +84,4 @@ export function decodeHomeAgreementsSummary(raw: unknown, accountId: string): Ho
   return { schemaVersion: 1, accountId: data.accountId, asOf: data.asOf, counts: { ...counts }, next,
     ratings: { due: ratings.due, agreementId: ratings.agreementId as string | null },
     prompts: { total: totals.total, changes: totals.changes, terms: totals.terms, items } };
-}
-
-export function decodeHomeAgreementPromptPage(raw: unknown, request: HomeAgreementPromptPageRequest,
-  accountId: string): HomeAgreementPromptPage | null {
-  if (!validHomeAgreementPromptRequest(request, accountId)) return null;
-  const data = record(raw), c = record(data?.counts);
-  if (!data || !keys(data, ['schemaVersion', 'accountId', 'asOf', 'viewAt', 'counts', 'items', 'hasMore', 'nextCursor'])
-    || data.schemaVersion !== 1 || !sameId(data.accountId, accountId) || !timestamp(data.asOf) || !timestamp(data.viewAt)
-    || calendarInstant(data.viewAt)! > calendarInstant(data.asOf)!
-    || calendarInstant(data.asOf)! - calendarInstant(data.viewAt)! > 1_800_000_000n
-    || request.cursor && !sameInstant(data.viewAt, request.cursor.viewAt)
-    || !c || !keys(c, ['total', 'remaining']) || !count(c.total) || !count(c.remaining) || c.remaining > c.total
-    || request.cursor === null && c.remaining !== c.total
-    || !Array.isArray(data.items) || data.items.length !== Math.min(request.limit, c.remaining)
-    || typeof data.hasMore !== 'boolean' || data.hasMore !== (c.remaining > request.limit)) return null;
-  const items: HomeAgreementPrompt[] = [];
-  let position = request.cursor ? { at: request.cursor.at, id: request.cursor.id } : null;
-  for (const value of data.items) {
-    const row = prompt(value, data.viewAt);
-    if (!row || position && !before(position, { at: row.createdAt, id: row.id })) return null;
-    position = { at: row.createdAt, id: row.id }; items.push(row);
-  }
-  let nextCursor: HomeAgreementPromptCursor | null = null;
-  if (data.hasMore) {
-    if (!position || !cursor(data.nextCursor, accountId) || !sameInstant(data.nextCursor.viewAt, data.viewAt)
-      || !sameId(data.nextCursor.id, position.id) || !sameInstant(data.nextCursor.at, position.at)) return null;
-    nextCursor = { ...data.nextCursor };
-  } else if (data.nextCursor !== null) return null;
-  return { schemaVersion: 1, accountId: data.accountId, asOf: data.asOf, viewAt: data.viewAt,
-    counts: { total: c.total, remaining: c.remaining }, items, hasMore: data.hasMore, nextCursor };
 }

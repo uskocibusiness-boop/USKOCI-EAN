@@ -216,6 +216,19 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
                         run.index("for index, seed in enumerate(review['referenceSeeds'])"))
 
+    def test_home_prompt_rpc_retirement_overlay_preserves_summary(self):
+        review, _ = runner.reviewed_inputs()
+        overlay = (HERE / 'source/home-agreement-prompts-retirement.sql').read_bytes()
+        self.assertEqual(runner.sha(overlay), review['files']['home-agreement-prompts-retirement.sql'])
+        text = overlay.decode()
+        self.assertIn('drop function public.rpc_home_agreement_prompts_page_v1(integer,jsonb)', text)
+        self.assertIn("'summaryPresent'", text)
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("self.json_query('home-attention-retirement'"),
+                        run.index("self.json_query('home-agreement-prompts-retirement'"))
+        self.assertLess(run.index("self.json_query('home-agreement-prompts-retirement'"),
+                        run.index("self.json_query('agreement-lifecycle-invalidation'"))
+
     def test_ui011_overlay_precedes_unbound_dynamic_r10_fixture(self):
         manifests = (HERE.parent / 'final-runtime-20261211/manifest.json',
                      HERE.parent / 'final-runtime-20261211/lifecycle/manifest.json',
