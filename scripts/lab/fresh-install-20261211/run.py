@@ -585,10 +585,13 @@ class Runner:
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
             write_json(self.proofs / f'reference-seed-{index}.json', reference)
+        # The source seal includes agreement_voice_surface_v1(), including its
+        # Storage bucket metadata. Finish both SQL and Storage reference inputs
+        # before recording the immutable pre-behavior runtime baseline.
+        self.storage()
         current = admit_current_runtime(self.json_query('current-runtime-readback',
             source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), review)
         write_json(self.proofs / 'current-runtime-readback.json', current)
-        self.storage()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
                               USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
@@ -606,8 +609,12 @@ class Runner:
         after_http_parity = parity(manifest, after_http_manifest)
         write_json(self.proofs / 'application-parity-after-http.json', after_http_parity)
         require(after_http_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH')
-        restored_runtime = admit_restored_runtime(self.json_query('current-runtime-readback-after-http',
-            source_text(SOURCE / 'current-runtime-readback.sql')), current, http)
+        restored_observed = self.json_query('current-runtime-readback-after-http',
+            source_text(SOURCE / 'current-runtime-readback.sql'))
+        # Preserve actual observed seals even if the strict comparison refuses
+        # them; cleanup must not erase the evidence needed to diagnose a drift.
+        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_observed)
+        restored_runtime = admit_restored_runtime(restored_observed, current, http)
         write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_runtime)
         self.command('http-email-auth-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),

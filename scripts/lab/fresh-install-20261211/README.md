@@ -77,9 +77,11 @@ lokalni Storage API, a SQL readback poredi njihove limite i MIME liste sa
    ACL, kolone, constraint-e, indekse, policies, Auth/Storage hookove, sekvence,
    event trigger i PostgREST pre-request ugovor.
 3. Jedan referentni seed popunjava pregledane reference i proverava svaku tabelu.
+   Storage API zatim stvara privatne bucket-e i proverava njihovu konfiguraciju.
 4. `current-runtime-readback.sql` zatim proverava M02 privatnost/globalnu
    sekvencu, završna povlačenja, aktuelna runtime tela i prazna R10 binding stanja.
-   Digesti uključuju završne referentne redove. Storage API stvara privatne bucket-e.
+   Digesti uključuju završne referentne redove i bucket konfiguraciju koju
+   `agreement_voice_surface_v1()` ugrađuje u source digest.
 5. Lokalni HTTP lifecycle proverava stvarni Auth/PostgREST/Edge/Storage tok.
    Njegova izričito sintetička politika i privremeni readiness ulaz važe samo
    u disposable stack-u. Na kraju, i posle greške, vraća se **tačna izvorna
@@ -90,6 +92,15 @@ lokalni Storage API, a SQL readback poredi njihove limite i MIME liste sa
    Sledi stvarni lokalni Email/Auth lifecycle i MVCC primitiv. Workflow zatim
    nezavisno proverava već instalirani aktuelni M02 i R10 runtime.
 7. Objavljuju se samo sanitizovani dokazi i uklanja samo sopstveni potvrđeni stack.
+
+Stvarni run `49129843643` na izvoru `4ffc33e899bb1e4145661ba2129c952a92b8535c`
+ostaje **FAILED**, sa originalnim artefaktom u `ci/run-49129843643/`.
+Jedinstvena instalacija i puni application paritet pre/posle HTTP-a jesu prošli,
+kao i svih 32 HTTP etapa. Početni source seal je greškom uzet pre kreiranja
+`agreement-voice` bucket-a, pa je kasnije strogo poređenje ispravno odbilo taj
+nepotpuni baseline. Redosled je ispravljen; source/schema/erasure jednakost nije
+oslabljena. Email/Auth i native M02/R10 u tom run-u nisu izvršeni. Novi native
+rezultat mora zasebno potvrditi ovaj popravljeni izvršni redosled.
 
 R10 source/schema/erasure digest algoritmi sadrže native OID vrednosti. Zato se
 hosted digest ne kopira u novu bazu i ne proglašava njena pravna spremnost.

@@ -90,6 +90,7 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"), run.index('self.storage()'))
         self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"),
                         run.index("self.json_query('current-runtime-readback'"))
+        self.assertLess(run.index('self.storage()'), run.index("self.json_query('current-runtime-readback'"))
         self.assertIn('FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH', run)
 
     def test_reference_seed_is_current_v2_and_excludes_retired_runtime_state(self):
@@ -370,6 +371,31 @@ class FreshAdmission(unittest.TestCase):
                 runner.admit_restored_runtime(after | mutation, before, http)
         with self.assertRaisesRegex(runner.Refused, 'FRESH_RETAINED_LOCAL_POLICY_BOUNDARY_REQUIRED'):
             runner.admit_restored_runtime(after, before, {'boundaries': {'applicationSourceRestoredAfterFixture': True}})
+
+    def test_native_storage_baseline_failure_remains_failed_and_is_not_hash_rebased(self):
+        directory = HERE / 'ci/run-49129843643'
+        metadata = json.loads((directory / 'manifest.json').read_text())
+        for name, evidence in metadata['files'].items():
+            self.assertEqual(runner.sha((directory / name).read_bytes()), evidence['sha256'])
+        initial = json.loads((directory / 'current-runtime-readback.json').read_text())
+        http = json.loads((directory / 'http/local-http-lifecycle.json').read_text())
+        preflight = next(step for step in http['steps'] if step['name'] == 'nativeCurrentCohortAndEmptyLocalStack')
+        restored = next(step for step in http['steps'] if step['name'] == 'exactOriginalReadinessAndCohortRestored')
+        self.assertNotEqual(initial['sourceDigest'], preflight['sourceSha256'])
+        self.assertEqual(preflight['sourceSha256'], restored['sourceSha256'])
+        self.assertEqual(initial['erasureDigest'], preflight['erasureSha256'])
+        self.assertEqual(preflight['erasureSha256'], restored['erasureSha256'])
+        # The actual old baseline is still rejected. The repair provisions the
+        # bucket before observation; it never rewrites a seal to the later value.
+        changed = {key: value for key, value in initial.items()
+                   if key not in ('digestComparison', 'qualification')}
+        changed['sourceDigest'] = restored['sourceSha256']
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_CURRENT_RUNTIME_AFTER_HTTP_CHANGED'):
+            runner.admit_restored_runtime(changed, initial, http)
+        for name in ('application-parity.json', 'application-parity-after-http.json'):
+            self.assertEqual(json.loads((directory / name).read_text())['status'], 'PASS')
+        self.assertEqual(json.loads((directory / 'outcome.json').read_text())['status'], 'FAILED')
+        self.assertEqual(metadata['sourceSha'], '4ffc33e899bb1e4145661ba2129c952a92b8535c')
 
     def test_event_admission_can_create_a_new_private_workspace(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
