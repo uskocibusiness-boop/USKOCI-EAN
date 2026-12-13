@@ -1,0 +1,11 @@
+{
+  "status": "READ_ONLY_PROJECTED_NOT_APPLIED",
+  "captured_at": "2026-12-13T14:36:40.577064+00:00",
+  "source_ready": false,
+  "schema_digest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+  "source_digest": "63ce6a46dfe1bdeccff2797050811b5a1ce379e02e2fefa89dcb703c310d6798",
+  "erasure_digest": "449fb49d3063be004adc6b8852f0b958c5c46ebddb0080014e3207e47512003d",
+  "before_source_digest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+  "before_erasure_digest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+  "transaction_read_only": "on"
+}

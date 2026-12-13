@@ -1,0 +1,32 @@
+{
+  "status": "SOURCE_AND_LOCAL_PASS_NOT_LAB_APPLIED",
+  "checked_at": "2026-12-13T14:42:41.097540+00:00",
+  "source_baseline": "eb7ee080972e9b1bc13d125d27c2a19f5df2be43",
+  "local_sql_tests": {
+    "command": "node --test scripts/lab/application-submit-wrapper-retirement-20261213/roundtrip.test.cjs",
+    "passed": 4,
+    "failed": 0,
+    "duration_ms": 6473.752203,
+    "scope": "PGlite captured DDL/ordered ACL roundtrip, canonical reader nullable hash/recovery/owner behavior, wrong-LAB rejection; not full native R10/PostGIS or hosted Auth"
+  },
+  "qualified_artifact_source_check": {
+    "command": "node --test --test-name-pattern=source package scripts/lab/application-submit-wrapper-retirement-20261213/roundtrip.test.cjs",
+    "passed": 1,
+    "failed": 0,
+    "scope": "new atomic qualified-forward transaction topology and existing mutation/manifest restrictions"
+  },
+  "generation_reproducible": true,
+  "git_diff_check": true,
+  "native_probe_executed": false,
+  "lab_apply_executed": false,
+  "canonical_business_definitions_changed": false,
+  "readiness_pin_changed": false,
+  "sha256": {
+    "forward.sql": "a3b708417816cfb0d1ebc7aef54776595a9974d6513ece4d8268bb2f6bed0c08",
+    "rollback.sql": "e0172fd915cb92058bdbb897e766593c7a308e245c444906325a35b8a538b4d0",
+    "preview-digests.sql": "4076d99b218c59af1e4da6ca07523085941a8e82405dd5c168d0a7ba6bfd272a",
+    "native-rollback-probe.sql": "5c59b2a461750187e2c470ac497ca67cfdb2a87b4478a6433187f20b37089def",
+    "native-qualified-forward.sql": "708088a69b3e719a128cb4bfacd2ec29d8b402d84b5a6364b37fdbce70877287",
+    "manifest.json": "a86d10c0f3b1ed10407d7426436322ffc0995803480ebab0650375b88eeda36f"
+  }
+}

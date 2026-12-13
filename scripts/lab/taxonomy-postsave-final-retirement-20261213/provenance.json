@@ -1,0 +1,69 @@
+{
+  "package": "AI-006 / SQL-014 final taxonomy post-Save retirement",
+  "recovered_from": "supabase_migrations.schema_migrations.statements[1]",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "migration_version": "20261213141036",
+  "migration_name": "taxonomy_postsave_final_retirement_20261213",
+  "migration_statement_entries": 1,
+  "forward_bytes": 89915,
+  "forward_md5": "83d1b227101e64f8febead7022b4edd9",
+  "forward_sha256": "166067ccd1de319358d4d6b0732c51af0522ce5322fd63c4328ad15a9bc7069b",
+  "application_predates_this_continuation": true,
+  "applied_by_this_session": false,
+  "original_executor": "UNKNOWN; migration ledger does not identify the original executor",
+  "original_validation": "UNKNOWN; current readback is independently verified, historical tests are not inferred",
+  "checkout_head": "eb7ee080972e9b1bc13d125d27c2a19f5df2be43",
+  "current_branch": "work/codex-integral-resume-20261212",
+  "remote_branch_sha_at_readback": "eb7ee080972e9b1bc13d125d27c2a19f5df2be43",
+  "other_continuation_tips_checked": [
+    {
+      "branch": "work/ai12-retired-profile-cleanup-20261207",
+      "sha": "83d3a8b736ceace86460f27ad4a9aae7c6e32fab",
+      "created_at": "2026-12-10T17:24:13Z",
+      "message": "Plan: reconcile 38 WI status, SQL retirement and continuous execution ledger"
+    },
+    {
+      "branch": "work/codex-integral-cleanup-checkpoint-20261211",
+      "sha": "bec7689641e3d82c8643c7c992d0075053905550",
+      "created_at": "2026-12-11T13:15:10Z",
+      "message": "docs: record GitHub checkpoint readback"
+    },
+    {
+      "branch": "work/codex-integral-lab-handoff-20261211",
+      "sha": "8ed09960973fa4c51c02c1de19278c13a38cc241",
+      "created_at": "2026-12-11T16:47:43Z",
+      "message": "Preserve exact LAB SQL snapshot bytes in Git"
+    },
+    {
+      "branch": "work/lab-integral-finalization-20261211",
+      "sha": "daf7e9343dd708d98796f2cc8f5e31c075137cce",
+      "created_at": "2026-12-12T01:39:30Z",
+      "message": "Record verified 3413-test LAB APK and map return qualification"
+    },
+    {
+      "branch": "work/lab-integral-resume-20261211",
+      "sha": "f6a4c08201a3932bad661e1ce9030966906b1da1",
+      "created_at": "2026-12-11T22:49:43Z",
+      "message": "Qualify isolated current LAB schema 20261211"
+    }
+  ],
+  "remote_search_boundary": "git ls-remote advertised heads; current branch history and five other relevant continuation tip metadata inspected. Other historical branch contents not exhaustively reviewed.",
+  "recovery_scope": "Exact forward ledger text, read-only live proof, source fingerprint matches, parser and negative source checks; reconstructed rollback from twelve matching historical function definitions plus ledger metadata.",
+  "writes_by_this_recovery": {
+    "lab": false,
+    "dev": false,
+    "public_prod": false,
+    "legal_policies": false,
+    "readiness_pins": false
+  },
+  "rollback_source": "build_rollback.py + preimage-manifest.json + forward.sql captured preflight; native/hosted execution not performed",
+  "retained_open_items": [
+    "Whole native fresh/upgrade qualification",
+    "Native/hosted rollback execution",
+    "Signed Save/Publish and R10 export/closure functional qualification",
+    "Legal/policy attestation and source readiness",
+    "Physical deletion of the two deployed 410 Edge stubs, if still desired",
+    "Live Gemini and native device qualification"
+  ],
+  "forward_characters": 89909
+}

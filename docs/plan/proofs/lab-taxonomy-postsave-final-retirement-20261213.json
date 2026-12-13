@@ -1,0 +1,247 @@
+{
+  "status": [
+    "SOURCE_RECOVERED",
+    "LAB_READONLY_VERIFIED",
+    "LOCAL_SOURCE_VALIDATION"
+  ],
+  "observed_at": "2026-12-13T14:33:35.735582+00:00",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "base_checkout_head": "eb7ee080972e9b1bc13d125d27c2a19f5df2be43",
+  "migration": {
+    "version": "20261213141036",
+    "name": "taxonomy_postsave_final_retirement_20261213",
+    "md5": "83d1b227101e64f8febead7022b4edd9",
+    "sha256": "166067ccd1de319358d4d6b0732c51af0522ce5322fd63c4328ad15a9bc7069b",
+    "applied_by_this_session": false
+  },
+  "readback": {
+    "observedAt": "2026-12-13T14:33:35.735582+00:00",
+    "policySets": 0,
+    "policyRules": 0,
+    "v2RootCount": 1,
+    "schemaDigest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+    "sourceDigest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+    "erasureDigest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+    "exportBinding": null,
+    "projectMarker": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "closureBinding": null,
+    "erasureBinding": null,
+    "legalDocuments": 0,
+    "retentionBinding": null,
+    "retiredFunctions": {
+      "private.taxonomy_queue_review_after_save_v1()": true,
+      "public.rpc_taxonomy_bind_ready_reviews_service(integer)": true,
+      "public.rpc_taxonomy_claim_reviewed_batches_service(integer)": true,
+      "public.rpc_taxonomy_reconcile_reviewed_outbox_service(integer)": true,
+      "public.rpc_taxonomy_finalize_reviewed_batch_service(uuid,uuid,text)": true
+    },
+    "retiredRelations": {
+      "private.work_taxonomy_review_outbox_v1": true,
+      "private.work_taxonomy_binding_control_v1": true,
+      "private.work_taxonomy_review_outbox_control_v1": true
+    },
+    "closureSourceRows": 0,
+    "taxonomyCronCount": 0,
+    "exportProjectionSha": "5146eb4d20c26d083f37deb4ae313ac45d39b9f2311514dafdc95c84b6aa74fc",
+    "retentionAiSourceReady": false,
+    "taxonomyInventoryCount": 11,
+    "closureErasureSourceRows": 0,
+    "taxonomyExportOutboxRows": 0,
+    "retiredFunctionReferences": 0
+  },
+  "functions": [
+    {
+      "identity": "private.closure_binding_v5()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "4c0b3152eeb1a42441eb534554ab6355",
+      "definition_md5": "36c7ad59ca022c85a9abee2f7e0d3aec"
+    },
+    {
+      "identity": "private.closure_erasure_binding_v5()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "d6d7e7f6f108fff45a4df5126949fa04",
+      "definition_md5": "6c1b9fa576fcba9754f19be2ecdf0fb5"
+    },
+    {
+      "identity": "private.closure_erasure_program_digest_v5()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "6d884c4048ce596a1d7ccb2e779fed32",
+      "definition_md5": "4b0d4060c6392019afd5e0fb45ec5bff"
+    },
+    {
+      "identity": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "114d3b099d5141f465985b6066a0bd9c",
+      "definition_md5": "0cc38408b9d0c7e38ad637b04eac8fc2"
+    },
+    {
+      "identity": "private.closure_redaction_relations_v5()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "e818295e22b8bd67157f985230bfcd95",
+      "definition_md5": "4eb076e12dfe4e8c61e61d7c734e61ad"
+    },
+    {
+      "identity": "private.closure_redaction_scope_v5(text)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "5d08d3f89406f81eab1d92745a98c119",
+      "definition_md5": "0d763efc2315318b08fc1d67b0dd287e"
+    },
+    {
+      "identity": "private.closure_source_digest_v5()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "f96789aa80b4cdf6121c1b0ec8da33cb",
+      "definition_md5": "8a0135e041cc570e688e753475842447"
+    },
+    {
+      "identity": "private.closure_taxonomy_inventory_v1()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "f01ec81148ace2fcc16cbeaa12018a9c",
+      "definition_md5": "b081577f382972ca7bde8b7b86e2d13a"
+    },
+    {
+      "identity": "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "a59e63ce33eee55244a2a3807a4fa626",
+      "definition_md5": "f66f1239ac0b967f1b1ac36bab3a9631"
+    },
+    {
+      "identity": "private.data_export_policy_binding()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "c7db43a70eb279ce95b09d75088f6d19",
+      "definition_md5": "31cbd5894731a788c035acd73fd8b6c4"
+    },
+    {
+      "identity": "private.retention_ai_source_ready()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "24a8a72354859d4663ef30b98d0c1761",
+      "definition_md5": "c8de604af7087b8a83a711df88eff371"
+    },
+    {
+      "identity": "private.retention_execution_binding()",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "24adda1c25a113b458c0209cdf91065a",
+      "definition_md5": "c04a26e2707913990c4a1d74bb17e49f"
+    },
+    {
+      "identity": "private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "source_md5": "05f488d7dca49de13bb72f77c2651363",
+      "definition_md5": "170bd84f59e6c568607b730be506a8e2"
+    },
+    {
+      "identity": "public.rpc_accept_ai_task_review(uuid,text,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "5f240f917be411e8a6ff60b30ae9a2c8",
+      "definition_md5": "9eb7008ac2803df9528170c8f038886e"
+    },
+    {
+      "identity": "public.rpc_publish_need_canonical(uuid,integer,bigint,timestamp with time zone,text)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "e30b05f4356927bb48b72d129428f37c",
+      "definition_md5": "cc7ee2fe2ba623045fb2e5c93c6f50d5"
+    },
+    {
+      "identity": "public.rpc_save_worker_ai_review(uuid,text,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "source_md5": "0335d71d7354a830ac9d465eeed4b702",
+      "definition_md5": "2c761f5aeaba688f61d15c14a51f884d"
+    },
+    {
+      "identity": "public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "243071ea57b7f9bba8a59a21814736fa",
+      "definition_md5": "cfca785a948537a8e1af02a52298efff"
+    },
+    {
+      "identity": "public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "source_md5": "a35a04d770e99915c715ae20b73e3a7a",
+      "definition_md5": "a721437f201c7dc73042616f4c5f314c"
+    }
+  ],
+  "retention_source_gate": {
+    "current": false,
+    "expected_source_sha256": "b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c",
+    "unchanged_definition_md5": "c8de604af7087b8a83a711df88eff371"
+  },
+  "export_source_link": [
+    {
+      "identity": "private.closure_taxonomy_export_catalog_v1()",
+      "definition": "CREATE OR REPLACE FUNCTION private.closure_taxonomy_export_catalog_v1()\n RETURNS jsonb\n LANGUAGE sql\n IMMUTABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n SELECT jsonb_agg(jsonb_build_object('key',x->>'key','fields',x->'fields','dataClass',x->>'dataClass',\n 'ownershipFilter',private.closure_taxonomy_scope_v1(x->>'relation')) ORDER BY x->>'key')\n FROM jsonb_array_elements(private.closure_taxonomy_inventory_v1()) x;\n$function$\n"
+    },
+    {
+      "identity": "private.closure_taxonomy_export_rows_v1(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.closure_taxonomy_export_rows_v1(a uuid)\n RETURNS TABLE(key text, value jsonb)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE c jsonb;r record;\nBEGIN\n IF a IS NULL THEN RAISE EXCEPTION 'F01_EXPORT_OWNER_REQUIRED';END IF;\n FOR c IN SELECT x FROM jsonb_array_elements(private.closure_taxonomy_inventory_v1()) x LOOP\n  FOR r IN EXECUTE format('select to_jsonb(t) value from %s t where (%s)',(c->>'relation')::regclass,private.closure_taxonomy_scope_v1(c->>'relation')) USING a LOOP\n   key:=c->>'key';value:=private.closure_taxonomy_project_v1(c->>'relation',r.value,a);RETURN NEXT;\n  END LOOP;\n END LOOP;\nEND $function$\n"
+    }
+  ],
+  "active_client_edge_removed_object_references": {
+    "paths": [
+      "src",
+      "supabase/functions"
+    ],
+    "matches": 0,
+    "check": "rg search for all five retired routine names and the three retired relation names"
+  },
+  "implementation_dimensions": {
+    "lab_ddl_applied_by_this_session": false,
+    "dev_changed": false,
+    "readiness_resealed": false,
+    "legal_attestation": false,
+    "original_executor_identified": false,
+    "native_full_rollback_execution": "NOT_RUN",
+    "device": "NOT_RUN"
+  },
+  "local_source_validation": {
+    "parser": "pglast 7.25 / PostgreSQL 17 grammar",
+    "top_level_statement_count": {
+      "rollback.sql": 80,
+      "forward.sql": 25,
+      "readback.sql": 1
+    },
+    "ledger_forward_md5": "83d1b227101e64f8febead7022b4edd9",
+    "ledger_forward_sha256": "166067ccd1de319358d4d6b0732c51af0522ce5322fd63c4328ad15a9bc7069b",
+    "rollback_sha256": "9ab659d2e4feb4adf93530e3a4f6c663abaeada4471fda6b721a574831a3b0a5",
+    "rollback_reproducible_from_pinned_sources": true,
+    "exact_restored_preimage_function_count": 12,
+    "live_unchanged_or_updated_function_pins_matched": 18,
+    "negative_source_controls": {
+      "extra_v2_drop": "REJECTED",
+      "cascade": "REJECTED",
+      "readiness_override": "REJECTED",
+      "legal_policy_write": "REJECTED"
+    },
+    "database_mutations": false,
+    "native_full_rollback_execution": "NOT_RUN",
+    "plpgsql_body_compilation": "NOT_ESTABLISHED_BY_OUTER_SQL_PARSER"
+  },
+  "readback_source": "scripts/lab/taxonomy-postsave-final-retirement-20261213/readback.sql",
+  "export_source_link_check": {
+    "removed_dataset_key": "taxonomyQueue",
+    "count": 0,
+    "inventory_remaining": 11,
+    "semantic_diff": "Seven changed helper definitions remove only the retired outbox entry, four retired RPC references, and the outbox-only redaction branch. Closure-source routine count changes from168 to164; retained entries remain unchanged."
+  }
+}

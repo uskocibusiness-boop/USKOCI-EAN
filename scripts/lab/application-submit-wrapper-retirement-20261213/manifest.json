@@ -1,0 +1,24 @@
+{
+  "status": "SOURCE_CANDIDATE_NOT_APPLIED",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "before": {
+    "schema_digest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+    "erasure_digest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+    "source_digest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84"
+  },
+  "projected_after": {
+    "schema_digest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+    "erasure_digest": "449fb49d3063be004adc6b8852f0b958c5c46ebddb0080014e3207e47512003d",
+    "source_digest": "63ce6a46dfe1bdeccff2797050811b5a1ce379e02e2fefa89dcb703c310d6798"
+  },
+  "changed_erasure_definition_md5": "3bee3afe46330eec5c0dd795f8cf8795",
+  "changed_erasure_body_md5": "1d54148bf58d66685ae2bd2a85cf289d",
+  "files": {
+    "preimage.json": "e3312c488699f397a1021b7acd9caee8c0e038e0253223df9ede1c634b4f74c9",
+    "forward.sql": "a3b708417816cfb0d1ebc7aef54776595a9974d6513ece4d8268bb2f6bed0c08",
+    "rollback.sql": "e0172fd915cb92058bdbb897e766593c7a308e245c444906325a35b8a538b4d0",
+    "preview-digests.sql": "4076d99b218c59af1e4da6ca07523085941a8e82405dd5c168d0a7ba6bfd272a",
+    "native-rollback-probe.sql": "5c59b2a461750187e2c470ac497ca67cfdb2a87b4478a6433187f20b37089def",
+    "native-qualified-forward.sql": "708088a69b3e719a128cb4bfacd2ec29d8b402d84b5a6364b37fdbce70877287"
+  }
+}

@@ -1,5 +1,11 @@
 # AI-006 / SQL-014: post-Save taxonomy retirement preflight
 
+**Historical partial package:** the later LAB ledger `20261213141036` already
+retired the remaining outbox chain. Its recovered source and readback are in
+`../taxonomy-postsave-final-retirement-20261213/`. The preflight below addresses
+the earlier state and must not be rerun as a current-state read on the upgraded
+LAB, because it intentionally references the now-removed relations.
+
 Status: **two producer triggers retired on LAB, ledger `20261213122038`**. Run
 `preflight.sql` against the intended LAB project before a coordinated full
 retirement with R10. The two producer triggers can be retired independently;
