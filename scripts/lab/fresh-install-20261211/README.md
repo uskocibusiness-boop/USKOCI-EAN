@@ -1,5 +1,12 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: SQL-018 overlay posle referentnog seeda povlači sedam praznih
+V1 leksičkih taxonomy tabela i četiri pomoćne funkcije. Runner proverava SHA256
+izvora i odsustvo svih jedanaest objekata; izvori i povratak su u
+`legacy-taxonomy-retirement-20261213/`. Ovo ne menja postojeći status
+`freshReplaySupported: false`: puni kasniji M02/R10/LAB lanac još nije
+izvršno reprodukovan na praznoj bazi.
+
 13.12.2026: posle postojećih izvršnih overlay-a runner sada redom povlači
 `home-attention-retirement-20261213/forward.sql` i
 `agreement-lifecycle-invalidation-20261213/forward.sql`. Prvi zahteva tačno

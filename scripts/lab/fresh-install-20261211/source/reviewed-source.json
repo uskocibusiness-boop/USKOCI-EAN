@@ -28,7 +28,8 @@
     "retired-worker-capacity.sql": "03ac0d8c83da67a98a548ebc4b2d3fea1c054f3eb504664838715eb65a64755b",
     "home-attention-retirement.sql": "99ef4df51c586545c23ccc73b3d623147e1c5125995eedad0260cca70c739ba9",
     "agreement-lifecycle-invalidation.sql": "e47e860bc54ceb6dde167feb3ac71b51763383f793ce3793c7819067f38dd88c",
-    "retired-catalog-query.sql": "e4d78addc45516de2585a13400160da4a4c7f1b5ed29f44196868a6f5d717527"
+    "retired-catalog-query.sql": "e4d78addc45516de2585a13400160da4a4c7f1b5ed29f44196868a6f5d717527",
+    "legacy-taxonomy-retirement.sql": "ebdff7d54b219d646b4974fa3ca455749ecf15fbd86af3ba03b2e8e30a1964f7"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [

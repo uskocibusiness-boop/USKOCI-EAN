@@ -112,7 +112,7 @@ def reviewed_inputs():
                 'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
                 'retired-platform-price.sql', 'retired-worker-capacity.sql',
                 'home-attention-retirement.sql', 'agreement-lifecycle-invalidation.sql',
-                'retired-catalog-query.sql')
+                'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql')
     require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
@@ -665,6 +665,13 @@ class Runner:
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
             write_json(self.proofs / f'reference-seed-{index}.json', reference)
+        legacy_taxonomy = self.json_query('legacy-taxonomy-retirement',
+            source_text(SOURCE / 'legacy-taxonomy-retirement.sql'), bootstrap=True)
+        require(legacy_taxonomy.get('status') == 'LEGACY_TAXONOMY_RETIREMENT_PASS'
+                and legacy_taxonomy.get('remainingTables') == 0
+                and legacy_taxonomy.get('remainingFunctions') == 0,
+                'FRESH_LEGACY_TAXONOMY_RETIREMENT_READBACK_FAILED')
+        write_json(self.proofs / 'legacy-taxonomy-retirement.json', legacy_taxonomy)
         self.storage()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
@@ -709,6 +716,7 @@ class Runner:
                    'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
                    'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
                    'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
+                   'postCaptureLegacyTaxonomyRetirementOverlaySha256': review['files']['legacy-taxonomy-retirement.sql'],
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False}})

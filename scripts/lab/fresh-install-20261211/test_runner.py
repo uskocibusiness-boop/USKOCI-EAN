@@ -228,6 +228,18 @@ class FreshAdmission(unittest.TestCase):
         self.assertLess(run.index("self.json_query('retired-catalog-query'"),
                         run.index("for index, seed in enumerate(review['referenceSeeds'])"))
 
+    def test_empty_legacy_taxonomy_retirement_follows_reference_seed(self):
+        review, _ = runner.reviewed_inputs()
+        overlay = (HERE / 'source' / 'legacy-taxonomy-retirement.sql').read_bytes()
+        forward = (HERE.parent / 'legacy-taxonomy-retirement-20261213' / 'fresh-overlay.sql').read_bytes()
+        self.assertTrue(overlay.startswith(forward.rstrip(b'\r\n') + b'\n\nSELECT jsonb_build_object('))
+        self.assertEqual(runner.sha(overlay), review['files']['legacy-taxonomy-retirement.sql'])
+        run = runner.source_text(HERE / 'run.py')
+        self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"),
+                        run.index("self.json_query('legacy-taxonomy-retirement'"))
+        self.assertLess(run.index("self.json_query('legacy-taxonomy-retirement'"),
+                        run.index('self.storage()'))
+
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
             runner.local_url('http://' + host + ':54321')
