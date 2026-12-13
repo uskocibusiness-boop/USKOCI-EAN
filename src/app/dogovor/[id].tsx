@@ -360,16 +360,9 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     handedOver.current = true;
     router.replace({ pathname: '/dogovor/zadatak', params: { needId, role: me.uloga === 'uskocer' ? 'uskocer' : 'narucilac', title: dogovor.naslov, id } });
   }, [dogovor, requestedCompletion, requestedProblem, tab, accountId, id, setTab]);
-  // The server signals only new messages live, not the other side moving the Dogovor on (accepting a change, reporting or
-  // confirming the end). While this screen is in front on a Dogovor that is still running, it reads again quietly every 20 s,
-  // never while the completion review is open or a command is running (owner walk-through, 25.11.2026).
-  const runningDogovor = !!dogovor && (dogovor.stanje === 'CONFIRMED' || dogovor.stanje === 'AWAITING_REQUESTER');
-  const workspaceBusy = workspace.busy, refreshWorkspace = workspace.refresh;
-  useEffect(() => {
-    if (!runningDogovor || !foreground || resumeRequired || renderedFormFocus === null || completionReview !== null || completing) return;
-    const timer = setInterval(() => { if (!workspaceBusy) void refreshWorkspace(); }, 20_000);
-    return () => clearInterval(timer);
-  }, [runningDogovor, foreground, resumeRequired, renderedFormFocus, completionReview, completing, workspaceBusy, refreshWorkspace]);
+  // The existing agreement invalidation channel now covers committed lifecycle,
+  // execution and proposal changes as well as messages. Its join/reconnect and
+  // foreground reads recover missed events without a periodic workspace request.
   // Party identity comes from the Agreement, not the user's currently selected intent.
   const me = dogovor?.ucesnici.find(party => party.viSte && party.id === accountId);
   const worker = me?.uloga === 'uskocer', requester = me?.uloga === 'narucilac';
