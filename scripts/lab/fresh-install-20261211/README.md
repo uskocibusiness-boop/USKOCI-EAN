@@ -115,6 +115,16 @@ Popravka daje Auth scenariju njegov zaseban pregledani LOCAL-only okvir i
 obavezno vraćanje izvora. Closure/export precondition i produkcijski readiness
 nisu oslabljeni. Kompletan native tok tek treba ponovo potvrditi ovu kompoziciju.
 
+Run `49132011623` na `3ad39f88bd9a911de1a9fd79c59ea574e21c6459` stvarno je
+potvrdio `FRESH_APPLICATION_AND_LOCAL_HTTP_PASS`: jedinstvenu praznu instalaciju,
+32 media HTTP koraka, 12 Email/Auth koraka, puni catalog paritet pre i posle oba
+scenarija i identične source/schema/erasure pečate sa vraćenim readiness=false.
+Dokazi i originalni ZIP su u `ci/run-49132011623/`. Ceo workflow je ipak
+**FAILED** u naknadnom M02 scenariju: dva SQL `SELECT set_config` ispisa ometala
+su ugovor da se vrati tačno jedan JSON proof. M02 i own-account R10 time nisu
+kvalifikovani; uspešna fresh instalacija nije preimenovana u kompletan
+native PASS. Strogi parser rezultata ostaje nepromenjen.
+
 R10 source/schema/erasure digest algoritmi sadrže native OID vrednosti. Zato se
 hosted digest ne kopira u novu bazu i ne proglašava njena pravna spremnost.
 Dokaz ekvivalentnog izvora je puni normalizovani object manifest; stvarni

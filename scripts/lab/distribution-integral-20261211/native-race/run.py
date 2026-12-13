@@ -288,7 +288,9 @@ BEGIN; SET LOCAL statement_timeout='60s';
 -- Reuse the owned conversation/model-hint pattern from account-integral's
 -- behavioral probe. Only the proposed conversation content is synthetic:
 -- native Auth bootstrap, signed Prepare/Save and M02 history triggers all run.
-SELECT set_config('request.jwt.claims','{}',true);
+DO $worker_claims$ BEGIN
+ PERFORM set_config('request.jwt.claims','{}',true);
+END $worker_claims$;
 INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
  VALUES('00000000-0000-4000-8000-00000000c701','m02-signed-remote-worker@lab.uskoci.invalid',now(),
   '{"full_name":"M02 sintetički REMOTE pružalac","adult_self_attested_v1":true}');
@@ -321,7 +323,9 @@ INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
  'catalogFingerprint',snap.doc->>'catalogFingerprint','action','REUSE_EXISTING','service','Tehničko crtanje',
  'mode','REMOTE','categoryId','a1300000-0000-4000-8000-000000000078','handoff',jsonb_build_object('required',false))) AS plans) proposal
  WHERE s.conversation_id='00000000-0000-4000-8000-00000000c711';
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000c701","role":"authenticated"}',true);
+DO $worker_claims$ BEGIN
+ PERFORM set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000c701","role":"authenticated"}',true);
+END $worker_claims$;
 SET LOCAL ROLE authenticated;
 DO $worker_save$ DECLARE r jsonb; saved jsonb; replay jsonb; BEGIN
  r:=public.rpc_prepare_worker_ai_review_taxonomy('00000000-0000-4000-8000-00000000c711',1,true);

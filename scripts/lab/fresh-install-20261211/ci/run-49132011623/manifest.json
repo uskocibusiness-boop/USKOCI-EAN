@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "USKOCI_CURRENT_FRESH_PASS_M02_RESULT_FRAMING_FAILURE_V1",
+  "runId": 49132011623,
+  "jobId": 151137052888,
+  "artifactId": 16684106488,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49132011623",
+  "sourceSha": "3ad39f88bd9a911de1a9fd79c59ea574e21c6459",
+  "sourceTree": "8d4e6ccd1b2252badbb7e9b015b4d8e5972df441",
+  "status": "WORKFLOW_FAILED_M02_READBACK_AFTER_FRESH_HTTP_AUTH_PASS",
+  "freshQualification": "FRESH_APPLICATION_AND_LOCAL_HTTP_PASS",
+  "code": "FRESH_EXPECTED_ONE_JSON_RESULT",
+  "failedStage": "m02-signed-remote-worker",
+  "diagnosedCause": "SIGNED_REMOTE_WORKER_SELECT_SET_CONFIG_EMITTED_TWO_EXTRA_JSON_ROWS",
+  "applicationParityBeforeAfterMediaAfterAuth": "PASS",
+  "nativeSourceSchemaErasureSealsBeforeAfterMediaAfterAuth": "EXACT_EQUALITY_PASS",
+  "retentionAiSourceReady": false,
+  "localHttpSteps": 32,
+  "emailAuthSteps": 12,
+  "closedExecutionsAfterHttp": 7,
+  "activeAuthUsersAfterHttp": 0,
+  "storageObjectsAfterHttp": 0,
+  "authSessionsAfterHttp": 0,
+  "nativeM02": "FAILED_READBACK_NOT_QUALIFIED",
+  "nativeOwnAccountR10": "SKIPPED",
+  "cleanup": "OWN_ISOLATED_STACK_DESTROYED",
+  "productionGateChanged": false,
+  "files": {
+    "application-parity-after-auth.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "application-parity-after-http.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "application-parity.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "artifact.zip": {
+      "bytes": 159930,
+      "sha256": "58321b722db982fe84885a9c8fa9fcf28a7babf7586e13788117242d924985a2"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "8b059e4200b3ea4dad34ac149f9173f2840ebc4fce1debab6b57f847b38706f3"
+    },
+    "current-runtime-readback-after-auth.json": {
+      "bytes": 800,
+      "sha256": "0d635aff2e685d725359f3bff474c1eb7bf7a69d113c8c54c08ad91b800356e8"
+    },
+    "current-runtime-readback-after-http.json": {
+      "bytes": 800,
+      "sha256": "0d635aff2e685d725359f3bff474c1eb7bf7a69d113c8c54c08ad91b800356e8"
+    },
+    "current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "a51c6d4843ee02966a78c991c4d3f5f6bebe270a14fc648df1b21f4a556ee9a9"
+    },
+    "http/local-http-auth.json": {
+      "bytes": 6109,
+      "sha256": "931d41a9e2be0303b148ff8b1d7d73946df9c8c1076a14fabe8eac2f57fa56a5"
+    },
+    "http/local-http-lifecycle.json": {
+      "bytes": 11052,
+      "sha256": "5e30f5ee2f54a1e7132717c181245f607add793464697435393ee6ea6b247e66"
+    },
+    "mvcc-cleanup.json": {
+      "bytes": 106,
+      "sha256": "100348271c276cf5b355a2b42b854c0e46c14e2cc5760164356833c9d7f472f6"
+    },
+    "mvcc-readback.json": {
+      "bytes": 393,
+      "sha256": "db4ec326cb76e03bb3796f292f8d066b3d0d2008962c9a59a51c01357cd754dc"
+    },
+    "mvcc-sessions.json": {
+      "bytes": 415,
+      "sha256": "6072b99f6210990e1cb1a0275a5ff5bc6ee97bfcc3580214748ccb448e2d9495"
+    },
+    "qualification.json": {
+      "bytes": 3499,
+      "sha256": "d910ee60ee09ff19e73b0520e30c8ef139a3878e7aceefca162b2dbcec6e2746"
+    },
+    "workflow-jobs.json": {
+      "bytes": 3666,
+      "sha256": "a55464a2ad4a5bcc995051715896d7a4ff74818279f430644750ad7eb37bd508"
+    }
+  }
+}
