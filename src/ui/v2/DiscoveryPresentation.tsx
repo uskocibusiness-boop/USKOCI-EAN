@@ -451,13 +451,18 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const filters = useMemo(() => ({ ...sharedFilters, area, pinPlace: pinPlace ?? null }), [sharedFilters, area, pinPlace]);
   const serverOwned = !!props.p6Seam;
   const mapped = useMemo(() => loading || error ? NOTHING.mapped
-    : serverOwned ? [...items] : discoveryShown(items, sharedFilters, undefined, now).mapped,
+    : serverOwned ? items : discoveryShown(items, sharedFilters, undefined, now).mapped,
     [loading, error, items, sharedFilters, now, serverOwned]);
-  const { inArea, withoutPoint, listed: ordinaryList } = useMemo(() => serverOwned
-    ? { inArea: mapped.filter(item => !!publicPoint(item)), withoutPoint: mapped.filter(item => !publicPoint(item)), listed: mapped }
-    : discoveryMapScope(mapped, { area, pinPlace, where }),
+  const { inArea, withoutPoint, listed: ordinaryList, mappedWithoutPin } = useMemo(() => {
+    if (!serverOwned) {
+      return { ...discoveryMapScope(mapped.slice(), { area, pinPlace, where }),
+        mappedWithoutPin: mapped.filter(item => !publicPoint(item)).length };
+    }
+    const withPoint: MarketplaceItem[] = [], withoutPoint: MarketplaceItem[] = [];
+    for (const item of mapped) (publicPoint(item) ? withPoint : withoutPoint).push(item);
+    return { inArea: withPoint, withoutPoint, listed: mapped, mappedWithoutPin: withoutPoint.length };
+  },
     [mapped, area, pinPlace, where, serverOwned]);
-  const mappedWithoutPin = useMemo(() => mapped.filter(item => !publicPoint(item)).length, [mapped]);
   const p6WholeList = !!props.p6Seam && !area && !pinPlace;
   const pinlessCountKnown = !p6WholeList || !props.p6Seam?.pageHasMore
     && mapped.length >= (props.p6Seam?.counts?.listed ?? mapped.length);
@@ -507,8 +512,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     return result;
   }, [listed, withoutPoint.length, pinPlace, area, serverOwned, props.p6Seam?.pageHasMore]);
   const sectionsSignature = JSON.stringify([...sections]);
-  const groups = useMemo(() => pinPlaces(mapped), [mapped]);
-  const byId = useMemo(() => new Map(mapped.map(item => [item.id, item] as const)), [mapped]);
+  // P6 owns pin selection in its server seam; the client place index only serves the retired route.
+  const groups = useMemo(() => serverOwned ? new Map() as ReturnType<typeof pinPlaces> : pinPlaces(mapped), [mapped, serverOwned]);
+  const byId = useMemo(() => serverOwned ? new Map<string, MarketplaceItem>()
+    : new Map(mapped.map(item => [item.id, item] as const)), [mapped, serverOwned]);
   const relation = useCallback((item: MarketplaceItem): TaskCardRelation | undefined => {
     const answer = relations?.relation(item.id);
     return answer?.kind === 'OWNER' ? 'OWNED' : answer?.kind === 'APPLIED' ? 'APPLIED'

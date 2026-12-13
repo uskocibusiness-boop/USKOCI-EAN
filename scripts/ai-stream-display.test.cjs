@@ -360,7 +360,7 @@ test('both Edge interviews withhold provider prose until the SQL owned final rec
   assert.ok(workerEdge.includes('onText:recordFirstText'));
   assert.ok(needEdge.includes('p_assistant_message: aiTurn.assistantMessage'));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
-  const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage})");
+  const verifiedText = workerEdge.indexOf("send('text_delta',{text:completionOutput.assistantMessage})");
   assert.ok(completed >= 0 && verifiedText > completed);
 });
 

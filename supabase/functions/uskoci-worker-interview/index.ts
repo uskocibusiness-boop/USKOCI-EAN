@@ -5,7 +5,6 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 // New taxonomy operations have a single explicit server-side rollout owner.
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION } from '../../../src/contracts/aiAvailability.ts';
 import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
-import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
@@ -31,7 +30,7 @@ declare const Deno: { env: { get(name:string):string|undefined }; serve(handler:
 
 const isLiveTaxonomyIntake = (): boolean => taxonomyIntakeEnabled((key:string)=>Deno.env.get(key));
 
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info,x-uskoci-worker-preview-stream,x-uskoci-interview-intent,x-uskoci-ai-provisional-stream',
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info,x-uskoci-interview-intent',
   'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status,
   headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -391,9 +390,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   } catch { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   }
   if(!dispatchCommitted){research.dispose();req.signal.removeEventListener('abort',forwardClientAbort);return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
-  // Versioned opt-in: older APKs retain completed-only text instead of an unverified preview.
   const wantsIntent=!recoveryMode&&req.headers.get(INTERVIEW_INTENT_HEADER)===INTERVIEW_INTENT_CAPABILITY;
-  const wantsProvisional=req.headers.get(AI_PROVISIONAL_STREAM_HEADER)===AI_PROVISIONAL_STREAM_VERSION;
   // Client disconnect only stops event delivery. The dispatched provider call
   // keeps its own deadline so its paid answer can still be completed in SQL.
   const abort=new AbortController(),stop=()=>{abort.abort();}; req.signal.addEventListener('abort',stop,{once:true}); if(req.signal.aborted)stop();
@@ -683,9 +680,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           } catch { /* Advisory hint failure cannot change the confirmed turn. */ }
         }
         if(!abort.signal.aborted){
-          // Current clients get verified text after output guards and the exact SQL
-          // completion receipt. Older opted-in APKs get the final receipt directly.
-          if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage});
+          // Only the reply admitted by SQL completion reaches the phone.
+          send('text_delta',{text:completionOutput.assistantMessage});
           const intentHint=conversationIntentHint(intentDecision,output.safety,'WORKER');
           send('final',{turn,...(wantsIntent && intentHint ? {conversationIntent:intentHint} : {})});
         }

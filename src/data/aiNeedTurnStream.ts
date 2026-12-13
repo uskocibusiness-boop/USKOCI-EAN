@@ -16,8 +16,6 @@ export function createAiTurnStreamDecoder(input: {
 }) {
   let sequence = 0, attempt: string | null = null, turn: string | null = null;
   let textLength = 0, terminal = false, safeError = false, receipt: unknown = undefined;
-  // Provisional (pre-guard) and verified text never mix within one attempt.
-  let textKind: 'provisional' | 'verified' | null = null;
   let failureCode: typeof AI_CREDITS_UNAVAILABLE | null = null;
   let intent: AiConversationIntent | null = null;
   const accept = (raw: unknown) => {
@@ -26,9 +24,8 @@ export function createAiTurnStreamDecoder(input: {
       || !sameId(e.clientRequestId, input.clientRequestId) || !uuid(e.turnId) || !uuid(e.attemptId)
       || e.sequence !== sequence + 1) throw new Error('AI_STREAM_INVALID');
     const fields = ['conversationId', 'clientRequestId', 'turnId', 'attemptId', 'sequence', 'kind'];
-    // `provisional: true` is the only optional text field; older servers omit it.
     const extras = e.kind === 'accepted' ? [] : e.kind === 'text_delta'
-      ? Object.hasOwn(e, 'provisional') ? ['text', 'provisional'] : ['text'] : e.kind === 'final'
+      ? ['text'] : e.kind === 'final'
       ? input.allowConversationIntent && Object.hasOwn(e, 'conversationIntent') ? ['turn', 'conversationIntent'] : ['turn']
       : e.kind === 'safe_error' ? ['code'] : null;
     if (!extras || Object.keys(e).length !== fields.length + extras.length
@@ -41,10 +38,6 @@ export function createAiTurnStreamDecoder(input: {
     if (e.kind === 'text_delta') {
       if (typeof e.text !== 'string' || !e.text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(e.text)
         || textLength + e.text.length > 1500) throw new Error('AI_STREAM_INVALID');
-      if (Object.hasOwn(e, 'provisional') && e.provisional !== true) throw new Error('AI_STREAM_INVALID');
-      const kind = e.provisional === true ? 'provisional' : 'verified';
-      if (textKind && textKind !== kind) throw new Error('AI_STREAM_INVALID');
-      textKind = kind;
       textLength += e.text.length; input.onText(e.text);
     } else if (e.kind === 'final') {
       const result = record(e.turn);

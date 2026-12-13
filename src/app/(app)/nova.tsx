@@ -441,7 +441,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       if (!isCurrent()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
       setUnconfirmedSend(!result.ok && result.kod === SEND_UNCONFIRMED_CODE ? result.poruka : null);
       if (!result.ok) {
-        // A refused/lost turn drops its provisional preview immediately; the
+        // A refused/lost turn drops its streamed text immediately; the
         // command and the user's text stay for the existing recovery path.
         setStreamingText('');
         // Android SSE can lose its terminal event even after the provider has committed

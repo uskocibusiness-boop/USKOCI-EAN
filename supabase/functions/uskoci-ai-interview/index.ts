@@ -5,7 +5,6 @@ import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHead
 import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxonomyRuntimeConfig.mjs';
 // New taxonomy operations have a single explicit server-side rollout owner.
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION, AI_AVAILABILITY_HEADER } from '../../../src/contracts/aiAvailability.ts';
-import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
 // USKOCI server-side AI intake boundary.
 // Provider secrets live only in Supabase Edge Function environment. Never expose
 // GEMINI_API_KEY / SUPABASE_SERVICE_ROLE_KEY to Expo, source or logs.
@@ -59,7 +58,7 @@ const isLiveTaxonomyIntake = (): boolean => taxonomyIntakeEnabled((key:string)=>
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': `authorization, apikey, content-type, x-client-info, ${NEED_FACT_TURN_CAPABILITY_HEADER}, ${INTERVIEW_INTENT_HEADER}, ${AI_PROVISIONAL_STREAM_HEADER}`,
+  'Access-Control-Allow-Headers': `authorization, apikey, content-type, x-client-info, ${NEED_FACT_TURN_CAPABILITY_HEADER}, ${INTERVIEW_INTENT_HEADER}`,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -1769,9 +1768,6 @@ Deno.serve(async (req: Request) => {
   // ID-only recovery has no caller-owned text against which a client could
   // validate advisory intent metadata. The canonical conversation remains authoritative.
   const wantsIntent = !recoveryMode && req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
-  // Keep the versioned header in CORS for existing clients; no provider prose
-  // is previewed before the authoritative turn receipt.
-  const legacyProvisionalClient = req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION;
   let completedIntentHint: ReturnType<typeof conversationIntentHint> = null;
   let detachedRelease = false;
   let requestId = '', attemptId: string | null = null, claimedTurnId: string | null = null;
@@ -2215,9 +2211,8 @@ Deno.serve(async (req: Request) => {
           const result = await work;
           const data = await result.json();
           if (result.ok && validTurn(data, conversationId, requestId) && data.state === 'SUCCEEDED') {
-            // The same text was admitted by the SQL completion. Installed clients
-            // that opted into provisional prose keep their final-only event shape.
-            if (!legacyProvisionalClient && confirmedReply) emit({ kind: 'text_delta', text: confirmedReply });
+            // Only the reply admitted by SQL completion reaches the phone.
+            if (confirmedReply) emit({ kind: 'text_delta', text: confirmedReply });
             emit({ kind: 'final', turn: data,
               ...(wantsIntent && completedIntentHint ? { conversationIntent: completedIntentHint } : {}) });
           }

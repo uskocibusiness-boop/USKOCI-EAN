@@ -294,7 +294,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         const sent=await api.send(data.conversationId,command.text!,command.id,{signal:controller.signal,
           onText:delta=>{if(current()&&!controller.signal.aborted&&pending.current===command)setStream(value=>value+delta);}});
         if(!current())return unavailable();
-        // A refused/lost turn drops its provisional preview at once; the typed
+        // A refused/lost turn drops its streamed text at once; the typed
         // command stays pending for the existing recovery path.
         if(!sent.ok)setStream('');
         // Always read the canonical candidate. An exact success skips only

@@ -111,30 +111,25 @@ function decoder() {
   return { d, texts };
 }
 
-test('client accepts provisional deltas and old server shapes, then the final receipt', () => {
+test('client accepts verified deltas followed by the final receipt', () => {
   const a = decoder();
-  a.d.accept(ev(1, 'accepted')); a.d.accept(ev(2, 'text_delta', { text: 'Dobar ', provisional: true }));
-  a.d.accept(ev(3, 'text_delta', { text: 'dan ', provisional: true })); a.d.accept(ev(4, 'final', { turn: needTurn() }));
+  a.d.accept(ev(1, 'accepted')); a.d.accept(ev(2, 'text_delta', { text: 'Dobar ' }));
+  a.d.accept(ev(3, 'text_delta', { text: 'dan ' })); a.d.accept(ev(4, 'final', { turn: needTurn() }));
   assert.deepEqual(a.texts, ['Dobar ', 'dan ']); assert.deepEqual(a.d.result(), needTurn());
-  const old = decoder();
-  old.d.accept(ev(1, 'accepted')); old.d.accept(ev(2, 'text_delta', { text: 'Potvrđen odgovor.' })); old.d.accept(ev(3, 'final', { turn: needTurn() }));
-  assert.deepEqual(old.texts, ['Potvrđen odgovor.']);
 });
 
-test('client rejects ambiguous provisional markers, mixed text kinds and an older attempt', () => {
+test('client rejects provisional markers and an older attempt', () => {
   for (const extra of [{ text: 'a', provisional: false }, { text: 'a', provisional: 'yes' }, { text: 'a', provisional: true, extra: 1 }]) {
     const c = decoder(); c.d.accept(ev(1, 'accepted'));
     assert.throws(() => c.d.accept(ev(2, 'text_delta', extra)), /AI_STREAM_INVALID/);
   }
-  const mixed = decoder(); mixed.d.accept(ev(1, 'accepted')); mixed.d.accept(ev(2, 'text_delta', { text: 'a ', provisional: true }));
-  assert.throws(() => mixed.d.accept(ev(3, 'text_delta', { text: 'Potvrđeno.' })), /AI_STREAM_INVALID/);
   const stale = decoder(); stale.d.accept(ev(1, 'accepted'));
-  assert.throws(() => stale.d.accept(ev(2, 'text_delta', { text: 'stari ', provisional: true }, { attemptId: id(9) })), /AI_STREAM_INVALID/);
-  assert.throws(() => stale.d.accept(ev(2, 'text_delta', { text: 'stari ', provisional: true }, { turnId: id(8) })), /AI_STREAM_INVALID/);
+  assert.throws(() => stale.d.accept(ev(2, 'text_delta', { text: 'stari ' }, { attemptId: id(9) })), /AI_STREAM_INVALID/);
+  assert.throws(() => stale.d.accept(ev(2, 'text_delta', { text: 'stari ' }, { turnId: id(8) })), /AI_STREAM_INVALID/);
   assert.deepEqual(stale.texts, [], 'an older turn/attempt never reaches the bubble');
-  const failed = decoder(); failed.d.accept(ev(1, 'accepted')); failed.d.accept(ev(2, 'text_delta', { text: 'Možda ', provisional: true }));
+  const failed = decoder(); failed.d.accept(ev(1, 'accepted')); failed.d.accept(ev(2, 'text_delta', { text: 'Možda ' }));
   failed.d.accept(ev(3, 'safe_error', { code: 'AI_TURN_NOT_CONFIRMED' }));
-  assert.equal(failed.d.failed(), true); assert.equal(failed.d.result(), undefined, 'provisional text is never a result');
+  assert.equal(failed.d.failed(), true); assert.equal(failed.d.result(), undefined, 'stream text is never a result');
 });
 
 test('routes drop the preview on failure; canonical readback replaces it on success', () => {
@@ -220,10 +215,9 @@ function handlerHarness(domain, message, options = {}) {
   const handler = handlers[0] ?? exported.handleWorkerInterview;
   return {
     calls, background,
-    async start({ provisional = true, signal } = {}) {
+    async start({ signal } = {}) {
       return handler(new Request(env.SUPABASE_URL + '/functions/v1/fixture', { method: 'POST', signal,
-        headers: { Authorization: 'Bearer fixture-token', 'Content-Type': 'application/json', Accept: 'text/event-stream',
-          ...(provisional ? { 'x-uskoci-ai-provisional-stream': 'v1' } : {}) },
+        headers: { Authorization: 'Bearer fixture-token', 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({ conversationId: CONVERSATION, clientRequestId: REQUEST, text: options.text ?? 'Zdravo' }) }));
     },
     async settle() { await Promise.allSettled(background); await new Promise(resolve => setTimeout(resolve, 20)); await Promise.allSettled(background); },
@@ -248,7 +242,7 @@ for (const scope of ['new_polygon', 'cached_polygon', 'missing_polygon']) {
         safety:'ALLOW',claimsUnperformedAction:false,biographyAction:'UNCHANGED',serviceChanges:[],
         conversationIntent:{kind:'WORKER_AREA'},patch:{areaRequests:[{kind:'CITY',countryCode:'RS',query:'Kamenica',radiusKm:null}]}}});
     try {
-      const response=await h.start({provisional:false}), events=parseEvents(await response.text()); await h.settle();
+      const response=await h.start(), events=parseEvents(await response.text()); await h.settle();
       assert.equal(events.at(-1).kind,'final'); assert.equal(persisted(h.calls).length,1);
       const completion=persisted(h.calls)[0].args.p_output;
       assert.equal(Object.hasOwn(completion.patch,'areaRequests'),false);
@@ -270,12 +264,12 @@ for (const scope of ['new_polygon', 'cached_polygon', 'missing_polygon']) {
 }
 
 for (const domain of ['NEED', 'WORKER']) {
-  test(`${domain} actual Edge: opted-in client receives the exact final receipt without unverified prose`, async () => {
+  test(`${domain} actual Edge: current client receives verified prose and the final receipt`, async () => {
     const message = 'Razumem, rado ću pomoći oko toga. Kada Vam odgovara da počnemo sa poslom?';
     const h = handlerHarness(domain, message);
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
-      assert.equal(events.filter(e => e.kind === 'text_delta').length, 0);
+      assert.deepEqual(events.map(e => e.kind), ['accepted', 'text_delta', 'final']);
       assert.equal(events.at(-1).kind, 'final');
       const writes = persisted(h.calls); assert.equal(writes.length, 1);
       const stored = domain === 'NEED' ? writes[0].args.p_assistant_message : writes[0].args.p_output.assistantMessage;
@@ -288,7 +282,7 @@ for (const domain of ['NEED', 'WORKER']) {
     const message = 'Razumem, rado ću pomoći oko toga. Kada Vam odgovara da počnemo?';
     const h = handlerHarness(domain, message);
     try {
-      const events = parseEvents(await (await h.start({ provisional: false })).text()); await h.settle();
+      const events = parseEvents(await (await h.start()).text()); await h.settle();
       assert.ok(events.every(e => !Object.hasOwn(e, 'provisional')));
       assert.deepEqual(events.map(e => e.kind), ['accepted', 'text_delta', 'final']);
       const decoded = decoder();
@@ -303,18 +297,23 @@ for (const domain of ['NEED', 'WORKER']) {
     const h = handlerHarness(domain, 'Zabeležio sam budžet od 3000 RSD za ceo posao. Da li je to u redu za Vas danas?');
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
-      assert.equal(events.filter(e => e.kind === 'text_delta').length, 0);
+      assert.deepEqual(events.map(e => e.kind), ['accepted', 'text_delta', 'final']);
       assert.equal(events.at(-1).kind, 'final');
       assert.equal(persisted(h.calls).length, 1);
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: unconfirmed Save or Publish claim stays out of preview`, async () => {
-    const h = handlerHarness(domain, domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan.');
+  test(`${domain} actual Edge: model-flagged unconfirmed Save or Publish claim is corrected before delivery`, async () => {
+    const claim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan.';
+    const h = handlerHarness(domain, claim, { output: domain === 'NEED'
+      ? { assistantMessage: claim, safety: 'ALLOW', facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
+        conversationIntent: { kind: 'CONTINUE' }, claimsUnperformedAction: true }
+      : { assistantMessage: claim, safety: 'ALLOW', patch: {}, serviceChanges: [],
+        conversationIntent: { kind: 'CONTINUE' }, claimsUnperformedAction: true, biographyAction: 'UNCHANGED' } });
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
       const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
-      assert.equal(shown, '');
+      assert.ok(!shown.includes(claim), shown);
       assert.equal(events.at(-1).kind, 'final');
     } finally { h.restore(); }
   });
@@ -388,7 +387,7 @@ test('NEED actual Edge: the observed conversation persists Gemini’s unaltered 
   const h = handlerHarness('NEED', '', { singlePass: true, catalog: fixtureCatalog, activeFacts, output,
     text: 'Okupljali bi se kod sajma u novom sadu' });
   try {
-    const events = parseEvents(await (await h.start({ provisional: false })).text()); await h.settle();
+    const events = parseEvents(await (await h.start()).text()); await h.settle();
     assert.equal(events.at(-1).kind, 'final', JSON.stringify(events));
     const writes = persisted(h.calls);
     assert.equal(writes.length, 1); assert.equal(writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
@@ -412,7 +411,7 @@ test('NEED actual Edge: a per-person payment after a budget question is a price,
   for (const message of [output.assistantMessage, 'Zabeležio sam 5000 RSD po osobi. U kom delu grada je zadatak?']) {
     const h = handlerHarness('NEED', '', { output: { ...output, assistantMessage: message }, history, text });
     try {
-      const events = parseEvents(await (await h.start({ provisional: false })).text()); await h.settle();
+      const events = parseEvents(await (await h.start()).text()); await h.settle();
       assert.equal(events.at(-1).kind, 'final');
       const write = persisted(h.calls)[0].args;
       assert.notEqual(write.p_assistant_message, 'Da li je taj iznos cena koju nudite? Recite, molim Vas, i da li je ukupno ili po satu.');
@@ -434,7 +433,7 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
     conversationIntent: { kind: 'CONTINUE', evidence: '' } };
   const h = handlerHarness('NEED', '', { singlePass: true, catalog: fixtureCatalog, activeFacts, output, text: 'To je to' });
   try {
-    const events = parseEvents(await (await h.start({ provisional: false })).text()); await h.settle();
+    const events = parseEvents(await (await h.start()).text()); await h.settle();
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
@@ -446,10 +445,10 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
 test('client stream text bound uses cumulative UTF-16 length across deltas', () => {
   const { d, texts } = decoder();
   d.accept(ev(1, 'accepted'));
-  d.accept(ev(2, 'text_delta', { text: 'a'.repeat(1498), provisional: true }));
-  d.accept(ev(3, 'text_delta', { text: '🙂', provisional: true }));
+  d.accept(ev(2, 'text_delta', { text: 'a'.repeat(1498) }));
+  d.accept(ev(3, 'text_delta', { text: '🙂' }));
   assert.equal(texts.join('').length, 1500);
-  assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
+  assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a' })), /AI_STREAM_INVALID/);
 });
 
 function mobileStreamFixture(fetch, clock = {}) {
@@ -524,7 +523,7 @@ test('mobile transport refuses already cancelled requests and releases bodies on
 
 test('both mobile interviews require terminal receipt, not a successful HTTP stream EOF', async () => {
   for (const endpoint of ['uskoci-ai-interview','uskoci-worker-interview']) {
-    for (const events of [[], [ev(1,'accepted')], [ev(1,'accepted'),ev(2,'text_delta',{text:'Dobro ',provisional:true})]]) {
+    for (const events of [[], [ev(1,'accepted')], [ev(1,'accepted'),ev(2,'text_delta',{text:'Dobro '})]]) {
       let sent=0, cancelled=0;
       const bytes = new TextEncoder().encode(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''));
       const request=mobileStreamFixture(async()=>({
