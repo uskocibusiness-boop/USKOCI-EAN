@@ -1,0 +1,108 @@
+✔ closure accepts exact group and private M4A namespaces while rejecting foreign or malformed paths (2.154116ms)
+✔ group voice closure performs one admitted exact-path delete and separate positive absence readback (3.650414ms)
+✔ unknown group voice deletion reconciles without reissuing DELETE or fabricating completion (0.435168ms)
+✔ a group voice scoped-evidence refusal prevents every Storage request (0.466212ms)
+✔ retention accepts only exact task-owned PHOTO paths and complete immutable action identities (1.930383ms)
+✔ one admitted exact-path DELETE is settled only after a separate positive absence read (5.356403ms)
+✔ a successful DELETE, generic 404, permission failure, missing status or contradictory error never proves absence (2.600279ms)
+✔ DISPATCHED and already-admitted attempts reconcile without repeating DELETE (0.765674ms)
+✔ policy/source refusal and scoped dispatch refusal never touch Storage (0.58935ms)
+✔ changed owner/path/attempt/job/policy at dispatch blocks every external request (0.592925ms)
+✔ completion rechecks immutable identities and remains unsettled after a new SQL hold/reference (1.277081ms)
+✔ abort after dispatch prevents DELETE; abort after absence prevents recording completion (0.608988ms)
+✔ bounded retention maintenance stops on unknown outcomes and never spins on an unavailable policy (0.584363ms)
+✔ actual maintenance starts both bounded lifecycles; failure of either leaves the other executable (75.727465ms)
+✔ actual maintenance keeps the internal authority, enable switch and input bounds (4.353768ms)
+✔ key configuration selects only the modern default; absent maps explicitly preserve legacy (1.17212ms)
+✔ modern-only retirement switch closes both legacy directions while the explicit transition still works (1.980595ms)
+✔ modern-only mode never falls back around an invalid modern map or promotes a public key (0.219597ms)
+✔ malformed, empty, wrong-role or unnamed modern maps fail closed despite a valid old key (0.257602ms)
+✔ service header construction removes hidden Authorization without dropping Storage headers (1.028573ms)
+✔ the actual cron handlers require configured-key possession and reject compatibility-header spoofing (178.436346ms)
+✔ uskoci-push-transport: modern-only admission rejects historical bearer even beside a valid publishable key (7.017949ms)
+✔ uskoci-data-export-worker: modern-only admission rejects historical bearer even beside a valid publishable key (11.75529ms)
+✔ uskoci-account-closure-worker: modern-only admission rejects historical bearer even beside a valid publishable key (11.688764ms)
+✔ actual push probe uses modern service apikey only and retains its readiness receipt (2.259167ms)
+✔ actual cron handlers retain the explicit legacy path while modern maps are absent (2.450623ms)
+✔ closure maintenance uses modern service keys with existing authority gates (1.669778ms)
+✔ real export Transport retains user JWT and strips stale Headers Authorization on modern Storage requests (1.142368ms)
+✔ actual ordinary export prepare remains POLICY_NOT_READY and never touches Storage (1.704758ms)
+✖ actual private export download verifies owner, bytes and the final grant under modern keys (11.293854ms)
+✖ WI-12 F-332: a session ended or a grant replaced during the GET releases no byte (5.31949ms)
+✖ modern export keys never bypass ordinary Auth, foreign ownership or a revoked grant (2.271144ms)
+✔ NEED actual user JWT remains verified and separate from modern-only service authority (417.569333ms)
+✔ NEED actual interview preserves user JWT, service headers and one provider dispatch in both key regimes (23.301057ms)
+✔ NEED actual interview rejects malformed maps or refused Auth before any privileged or provider call (15.466811ms)
+✔ WORKER actual user JWT remains verified and separate from modern-only service authority (82.878061ms)
+✔ WORKER actual interview preserves user JWT, service headers and one provider dispatch in both key regimes (20.947278ms)
+✔ WORKER actual interview rejects malformed maps or refused Auth before any privileged or provider call (15.387507ms)
+✔ actual speech Worker context, budget reserve and settlement use modern keys while retaining user ownership (50.974249ms)
+✔ actual speech invalid key maps stop before Auth, budget reservation or WebSocket upgrade (1.641416ms)
+✔ actual task and Agreement image uploads preserve Storage MIME and use modern service apikey only (354.173864ms)
+✔ actual media Auth denial or invalid modern config cannot claim an upload or reach Storage (253.734697ms)
+✔ actual QA replay reads with service authority but canonical submission retains the ordinary JWT (31.131428ms)
+✔ actual publication evaluator keeps the owned-policy gate and budget refusal with either key regime (64.468696ms)
+✔ actual location search uses the modern public default and ordinary JWT, with no secret authority (13.918498ms)
+✔ publication, QA and location still reject non-user Auth and invalid public config before privileged work (9.345124ms)
+✔ taxonomy intake accepts a modern public default only after the existing DEV and paid-admission flags (0.557293ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 44
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2111.338789
+
+✖ failing tests:
+
+test at scripts/supabase-key-compatibility.test.cjs:294:1
+✖ actual private export download verifies owner, bytes and the final grant under modern keys (11.293854ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  400 !== 200
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/retention-native-integration/scripts/supabase-key-compatibility.test.cjs:296:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/supabase-key-compatibility.test.cjs:302:1
+✖ WI-12 F-332: a session ended or a grant replaced during the GET releases no byte (5.31949ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok([401, 409].includes(r.status))
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/retention-native-integration/scripts/supabase-key-compatibility.test.cjs:305:12)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts/supabase-key-compatibility.test.cjs:310:1
+✖ modern export keys never bypass ordinary Auth, foreign ownership or a revoked grant (2.271144ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok([401, 409, 502].includes(r.status))
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/retention-native-integration/scripts/supabase-key-compatibility.test.cjs:313:12)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

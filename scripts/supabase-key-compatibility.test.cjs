@@ -229,10 +229,13 @@ test('actual cron handlers retain the explicit legacy path while modern maps are
 
 test('closure maintenance uses modern service keys with existing authority gates', async () => {
   const closure = edge('uskoci-account-closure-worker', { ...modernEnv, USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED: 'true' }, call => {
-    serviceHeaders(call.headers); assert.ok(call.path.endsWith('/rpc_list_account_closure_work_service')); return json([]);
+    serviceHeaders(call.headers);
+    if (call.path.endsWith('/rpc_list_account_closure_work_service')) return json([]);
+    assert.ok(call.path.endsWith('/rpc_claim_retention_storage_action_service')); return json({ kind: 'NONE' });
   });
   const c = await closure.handler(request({ action: 'maintenance', maxSteps: 1 }, { apikey: SECRET }));
-  assert.equal(c.status, 200); assert.equal((await c.json()).checked, 0); assert.equal(closure.calls.length, 1);
+  assert.equal(c.status, 200); const result = await c.json();
+  assert.equal(result.checked, 0); assert.equal(result.retention.checked, 0); assert.equal(closure.calls.length, 2);
 });
 
 test('real export Transport retains user JWT and strips stale Headers Authorization on modern Storage requests', async () => {

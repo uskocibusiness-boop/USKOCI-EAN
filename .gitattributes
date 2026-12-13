@@ -118,6 +118,8 @@ scripts/lab/fresh-install-20261211/ci/run-*/isolated-candidate-application.sql -
 scripts/lab/export-parts-20261213/closure-alias-proof/*.log -text -whitespace
 # Preserve the original RED/GREEN inbox regression output and its recorded hashes.
 docs/plan/proofs/inbox-action-arrival-20261213/*.log -text -whitespace
+# Preserve exact linked retention worker qualification output, including failed integration evidence.
+docs/plan/proofs/need-retention-edge-20261213/*.log -text -whitespace
 # The inbox migration embeds the exact CRLF pg_proc preimage/body recorded on LAB.
 scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace
