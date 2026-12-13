@@ -1,0 +1,50 @@
+{
+  "projectId": "fvyqqudqvizjrxaflhex",
+  "environment": "USKOCI_LAB",
+  "sourceCommit": "87dd9750255663afaa2524e029435cebdca1ea30",
+  "observedAtUtc": "2026-12-13T11:42:47Z",
+  "change": "Remove retired paged catalog fallback; preserve full snapshot and R06 prepared recovery",
+  "sourceFilesChangedForNeed": [
+    "supabase/functions/_shared/catalogTreeV2.mjs",
+    "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+    "supabase/functions/_shared/technicalResultReply.ts"
+  ],
+  "sourceFilesChangedForWorker": [
+    "supabase/functions/_shared/catalogTreeV2.mjs",
+    "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs"
+  ],
+  "functions": [
+    {
+      "slug": "uskoci-ai-interview",
+      "preimageVersion": 26,
+      "activeVersion": 27,
+      "ezbrSha256": "b8f724f8ec7dcc85da924b755c0d4026864ab58bcea994914dd13d292027e65f",
+      "filesEqualToGitSource": 32,
+      "filesInBundle": 32,
+      "verifyJwt": false,
+      "anonymousPostHttpStatus": 401
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "preimageVersion": 26,
+      "activeVersion": 27,
+      "ezbrSha256": "fb159e551ddc469b42bc6b35697ac4028dc1e9b5856842e02d33e1eeaf838dd9",
+      "filesEqualToGitSource": 30,
+      "filesInBundle": 30,
+      "verifyJwt": false,
+      "anonymousPostHttpStatus": 401
+    }
+  ],
+  "localQualification": {
+    "catalogAi13R06Tests": "76/76 PASS",
+    "broaderNeedWorkerR06Tests": "209/209 PASS",
+    "diffCheck": "PASS"
+  },
+  "limits": [
+    "No paid Gemini call was made",
+    "No authenticated conversation was exercised",
+    "No physical-device test was made",
+    "Retired SQL paged query function still exists as a rejecting V1 stub"
+  ],
+  "devProjectChanged": false
+}
