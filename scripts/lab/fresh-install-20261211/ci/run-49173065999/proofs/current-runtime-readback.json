@@ -1,0 +1,18 @@
+{
+  "status": "FRESH_CURRENT_SCHEMA_READBACK",
+  "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+  "schemaDigest": "17f5c381eb1801b110ea8568516f8d48f83e5ece6bd4965215438df942981ef3",
+  "sourceDigest": "639f45fb139463cc9c27a7e3e6297918a59cd18216df5d6cf27ea247af5b7749",
+  "erasureDigest": "977a8cef2c07c59916109cda1984ec6e5738c0dd02c03b431054766164d6616b",
+  "outboxRetired": true,
+  "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+  "bindingsUnbound": true,
+  "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+  "availabilityRetired": true,
+  "m02PrivateRelations": 3,
+  "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+  "globalFactOrderUnowned": true,
+  "retentionAiSourceReady": false,
+  "digestComparison": "NATIVE_OID_SEALS_RECORDED_NOT_COPIED",
+  "qualification": "SOURCE_CONTRACT_ONLY_NOT_LEGAL_OR_PROVIDER_ACCEPTANCE"
+}

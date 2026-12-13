@@ -164,3 +164,6 @@ scripts/lab/r10-approved-config-20261213/*.sql -text -whitespace
 scripts/lab/r10-approved-config-20261213/*.log -text -whitespace
 scripts/lab/r10-approved-config-20261213/*.tap -text -whitespace
 docs/plan/proofs/runtime-recovery-continuity-20261213/** -text -whitespace
+
+# Immutable native795 Actions archive.
+scripts/lab/fresh-install-20261211/ci/run-49173065999/** -text -whitespace

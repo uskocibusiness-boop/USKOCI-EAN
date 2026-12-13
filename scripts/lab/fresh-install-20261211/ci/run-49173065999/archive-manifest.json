@@ -1,0 +1,449 @@
+{
+  "schemaVersion": "USKOCI_NATIVE_CI_ARCHIVE_V1",
+  "status": "VERIFIED_ORIGINAL_SUCCESSFUL_NATIVE_ARTIFACT",
+  "archivedAtUtc": "2026-12-13T22:44:17.462392+00:00",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "run": {
+    "id": 49173065999,
+    "attempt": 1,
+    "event": "push",
+    "branch": "work/profile-retired-native-20261213",
+    "sourceSha": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "sourceTree": "1e1c3ed5ac431b6f8dbe0ed160f54ab1d289c715",
+    "parent": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+    "commitMessage": "Qualify isolated retired profile cleanup 20261213",
+    "conclusion": "success",
+    "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49173065999",
+    "jobId": 151268137637,
+    "jobConclusion": "success",
+    "completedAt": "2026-12-13T22:36:55Z"
+  },
+  "artifact": {
+    "id": 16701525530,
+    "name": "uskoci-fresh-qualification-637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "zip": {
+      "path": "run-49173065999-original.zip",
+      "bytes": 985420,
+      "sha256": "a8ecec4eb780fcbd26ebd89165149b841f7301f717cc0cd4a2d2357477614b6d"
+    },
+    "githubDigest": "sha256:a8ecec4eb780fcbd26ebd89165149b841f7301f717cc0cd4a2d2357477614b6d",
+    "members": 31,
+    "zipCrcPassed": true,
+    "allExtractedBytesIdentical": true
+  },
+  "sourcePinVerification": {
+    "method": "SHA256_OF_IMMUTABLE_GIT_COMMIT_BLOBS",
+    "sourceSha": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "sourceTree": "1e1c3ed5ac431b6f8dbe0ed160f54ab1d289c715",
+    "sets": {
+      "sqlPackage": 28,
+      "http": 18,
+      "auth": 16,
+      "edgeCopy": 52
+    },
+    "uniquePaths": 107,
+    "mismatches": []
+  },
+  "qualification": {
+    "status": "ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "scenario": "profile-retired-candidate",
+    "applicationFunctions": 795,
+    "applicationRelations": 170,
+    "freshInstall": "ONE_QUALIFIED_797_THEN_SQL004_SAVEPOINT_REPLAY_NOT_HOSTED_CURRENT_SCHEMA",
+    "qualifiedBaseline": {
+      "runId": 49159911907,
+      "sourceSha": "c8e85d42f4def03667911eb7592825275b86f94b",
+      "qualificationSha256": "1ebf47c53e478f8567860935077bf5f914bf13533b481fe5cc548251f0d197a2",
+      "qualificationPath": "scripts/lab/fresh-install-20261211/ci/run-49159911907/proofs/qualification.json",
+      "captureSha256": "e36874150f83c1e07dc287f0fc0cde0fb955f8bbfbf1208d223eb4d03a6f85c1",
+      "sourceSqlSha256": "45e5835c5224242799b825c53fa4fff701a805a97e411cbd91a4b15da6d8a718",
+      "manifestSha256": "24fa6bbf0bd606f794e1993d45e34cb602999e2f10fa757f8fc265bf06e38b48",
+      "status": "ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS",
+      "applicationFunctions": 797,
+      "applicationRelations": 170,
+      "sourcePurpose": "QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB"
+    },
+    "postCommitCaptureSha256": "90cec568ebcb06d961ac849204a239f75f09c371952b6ffd0f9761542f07bfbf",
+    "postCommitFullMetadataSha256": "e052b966764b6df3b6d50ffdda54c594fefd1ca80e1bf33cf7aefa81b38cc56d",
+    "phases": [
+      {
+        "phase": "PROFILE_BASELINE",
+        "functions": 797,
+        "metadataSha256": "845dfcc3592a6c80fb3ba7721b349e34d0ec44228d35017c480736d8092d544b",
+        "definitionSha256": "9007a3005f80979019f205c627458ca2bc8a94d84fcb3a55463bc4ab4fa08e07",
+        "physicalSha256": "81464e6a33a30521e88153b6992899b89a111aa69e0e67f34eb5969789ea4de5",
+        "seals": {
+          "schema_digest": "17f5c381eb1801b110ea8568516f8d48f83e5ece6bd4965215438df942981ef3",
+          "source_digest": "639f45fb139463cc9c27a7e3e6297918a59cd18216df5d6cf27ea247af5b7749",
+          "erasure_digest": "977a8cef2c07c59916109cda1984ec6e5738c0dd02c03b431054766164d6616b",
+          "export_projection_digest": "9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993"
+        },
+        "readiness": false,
+        "bindingsUnbound": true,
+        "checkFunctionBodies": "on"
+      },
+      {
+        "phase": "PROFILE_FORWARD",
+        "functions": 795,
+        "metadataSha256": "c766fe8182415159956df5e3733ee0d063e786bee1bdae80acfe23c723c7ed8b",
+        "definitionSha256": "ec4c388f179648e2022f5da876f4409ca50f4aa29d3c4c3d442f7488eacd44a9",
+        "physicalSha256": "15261b0848ec0781724db7e832ec3d92228d9f56a0a6a4e3448bef59c898ca0c",
+        "seals": {
+          "schema_digest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+          "source_digest": "41a264dbaad2ed8a6a22e93142c3d3c441d585daf370fac8abcc6860b0f3a1b5",
+          "erasure_digest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+          "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+        },
+        "readiness": false,
+        "bindingsUnbound": true,
+        "checkFunctionBodies": "on"
+      },
+      {
+        "phase": "PROFILE_SAVEPOINT_RESTORED",
+        "functions": 797,
+        "metadataSha256": "845dfcc3592a6c80fb3ba7721b349e34d0ec44228d35017c480736d8092d544b",
+        "definitionSha256": "9007a3005f80979019f205c627458ca2bc8a94d84fcb3a55463bc4ab4fa08e07",
+        "physicalSha256": "81464e6a33a30521e88153b6992899b89a111aa69e0e67f34eb5969789ea4de5",
+        "seals": {
+          "schema_digest": "17f5c381eb1801b110ea8568516f8d48f83e5ece6bd4965215438df942981ef3",
+          "source_digest": "639f45fb139463cc9c27a7e3e6297918a59cd18216df5d6cf27ea247af5b7749",
+          "erasure_digest": "977a8cef2c07c59916109cda1984ec6e5738c0dd02c03b431054766164d6616b",
+          "export_projection_digest": "9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993"
+        },
+        "readiness": false,
+        "bindingsUnbound": true,
+        "checkFunctionBodies": "on"
+      },
+      {
+        "phase": "PROFILE_FINAL",
+        "functions": 795,
+        "metadataSha256": "c766fe8182415159956df5e3733ee0d063e786bee1bdae80acfe23c723c7ed8b",
+        "definitionSha256": "ec4c388f179648e2022f5da876f4409ca50f4aa29d3c4c3d442f7488eacd44a9",
+        "physicalSha256": "15261b0848ec0781724db7e832ec3d92228d9f56a0a6a4e3448bef59c898ca0c",
+        "seals": {
+          "schema_digest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+          "source_digest": "41a264dbaad2ed8a6a22e93142c3d3c441d585daf370fac8abcc6860b0f3a1b5",
+          "erasure_digest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+          "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+        },
+        "readiness": false,
+        "bindingsUnbound": true,
+        "checkFunctionBodies": "on"
+      }
+    ],
+    "exactSavepointRestore": true,
+    "firstAndFinalForwardEqual": true,
+    "postCommitHttpAuthFullCatalogParity": true,
+    "httpRecordCounts": {
+      "PASS": 45,
+      "OBSERVED": 1,
+      "LOCAL_APPLICATION_SOURCE_RESTORED": 1
+    },
+    "authRecordCounts": {
+      "PASS": 11,
+      "LOCAL_APPLICATION_SOURCE_RESTORED": 1
+    },
+    "finalReceiptObservationPrecedesIdenticalPass": true,
+    "terminalTaskRetentionJobs": 1,
+    "expectedReceiptMetadataColumns": 17,
+    "receiptShape": {
+      "knownColumns": true,
+      "expectedNeedAbsent": true,
+      "expectedOwnerClosed": true,
+      "exactRedactedReceipts": 1,
+      "canonicalPatchOffenders": 0,
+      "expectedMetadataMatches": 1
+    },
+    "finalStorageObjects": 0,
+    "finalClosedPseudonymousSubjects": 7,
+    "finalActiveUsers": 0,
+    "finalSessions": 0,
+    "finalReadbacks": {
+      "postSql": {
+        "status": "FRESH_CURRENT_SCHEMA_READBACK",
+        "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+        "schemaDigest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "sourceDigest": "41a264dbaad2ed8a6a22e93142c3d3c441d585daf370fac8abcc6860b0f3a1b5",
+        "erasureDigest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "outboxRetired": true,
+        "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+        "bindingsUnbound": true,
+        "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+        "availabilityRetired": true,
+        "m02PrivateRelations": 3,
+        "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+        "globalFactOrderUnowned": true,
+        "retentionAiSourceReady": false,
+        "digestComparison": "NATIVE_OID_SEALS_RECORDED_NOT_COPIED",
+        "qualification": "SOURCE_CONTRACT_ONLY_NOT_LEGAL_OR_PROVIDER_ACCEPTANCE"
+      },
+      "postHttp": {
+        "status": "FRESH_CURRENT_SCHEMA_READBACK",
+        "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+        "schemaDigest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "sourceDigest": "41a264dbaad2ed8a6a22e93142c3d3c441d585daf370fac8abcc6860b0f3a1b5",
+        "erasureDigest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "outboxRetired": true,
+        "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+        "bindingsUnbound": false,
+        "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+        "availabilityRetired": true,
+        "m02PrivateRelations": 3,
+        "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+        "globalFactOrderUnowned": true,
+        "retentionAiSourceReady": false,
+        "qualification": "ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY"
+      },
+      "postAuth": {
+        "status": "FRESH_CURRENT_SCHEMA_READBACK",
+        "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+        "schemaDigest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "sourceDigest": "41a264dbaad2ed8a6a22e93142c3d3c441d585daf370fac8abcc6860b0f3a1b5",
+        "erasureDigest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "outboxRetired": true,
+        "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+        "bindingsUnbound": false,
+        "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+        "availabilityRetired": true,
+        "m02PrivateRelations": 3,
+        "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+        "globalFactOrderUnowned": true,
+        "retentionAiSourceReady": false,
+        "qualification": "ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY"
+      }
+    },
+    "finalExportProjectionDigest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871",
+    "ownedStackCleanup": "OWN_ISOLATED_STACK_DESTROYED"
+  },
+  "independentReview": {
+    "reviewer": "/root/lab_state",
+    "method": "READ_ONLY_ORIGINAL_ARTIFACT_REVIEW",
+    "result": "PASS",
+    "scope": "Direct797 full parity, 4 native phases and exact savepoint restore, post-COMMIT795, exact retained receipt, HTTP/Auth final state, source/readiness/seal restoration",
+    "sourceTestsRepeated": false,
+    "hostedCalls": false
+  },
+  "secretPatternScan": {
+    "path": "secret-pattern-scan.json",
+    "sha256": "c61c27f80a02303852af1e8c306d2079181af108fa3bc66d5e3db92ece214e3e",
+    "filesScanned": 36,
+    "findings": [],
+    "boundary": "Pattern scan only, not a general security certification. Original artifact and log bytes are unchanged."
+  },
+  "boundaries": {
+    "hostedMutation": false,
+    "externalProvidersQualified": false,
+    "physicalDeviceQualified": false,
+    "productionApproved": false,
+    "r10ConfigurationCandidateActivated": false,
+    "postHttpAuthPolicyBindingsUnbound": false,
+    "postHttpAuthPolicyExplanation": "Retained isolated synthetic policy/audit references; original readiness definition restored and false.",
+    "fresh795GeneratedSqlIndependentlyReinstalled": false,
+    "standaloneM02OrNativeR10Rerun": false,
+    "priorEvidence": {
+      "runId": 49133361544,
+      "sourceSha": "040b41c134343aca09efed868e5496822efc9362",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49133361544",
+      "manifestSha256": "7050303b1444b6db45cf1e0b00112cb813340ea9e4ceded328e3f83aac070d4a",
+      "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+      "sourceSqlSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+      "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE"
+    }
+  },
+  "originalZipMembers": [
+    {
+      "path": "proofs/application-parity-after-auth.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/application-parity-after-http.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "proofs/candidate-buckets.json",
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    },
+    {
+      "path": "proofs/candidate-cohort-lineage.json",
+      "bytes": 7779,
+      "sha256": "f8de98ef417bd67e3f14ced1f5663862fb40fb07c639d49568dad1e4cf66cb58"
+    },
+    {
+      "path": "proofs/candidate-current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "87439c714c82fbfa8cabe67d77efc324939938b9f1379294322f0d846275470a"
+    },
+    {
+      "path": "proofs/candidate-generation-coverage.json",
+      "bytes": 5084,
+      "sha256": "ff24d47f20f573efc01080ed91d7a5943a266b4fe332a89774d83cd4847a09f6"
+    },
+    {
+      "path": "proofs/candidate-object-provenance.json",
+      "bytes": 563718,
+      "sha256": "081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d"
+    },
+    {
+      "path": "proofs/candidate-post-commit-parity.json",
+      "bytes": 402,
+      "sha256": "48f9526ecfceca22b05360a1c616724ff3a18799c0c84ee589cf6eca7207c975"
+    },
+    {
+      "path": "proofs/candidate-reference-manifest.json",
+      "bytes": 1744,
+      "sha256": "2785a9f309aec1fff8749dd061fadc35f97626a6a8bda0e00e8874a100c686e5"
+    },
+    {
+      "path": "proofs/candidate-sql-rehearsal.json",
+      "bytes": 15121,
+      "sha256": "80cb9c1e1e02d48fd39a0bdb88efa9fc286798c52d302cb65ac290cd431bb8fc"
+    },
+    {
+      "path": "proofs/cleanup.json",
+      "bytes": 187,
+      "sha256": "b853a61fc7fcb01d7846570535e63709d7d46bca727fef8abcfbdf08ca539e15"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-auth.json",
+      "bytes": 800,
+      "sha256": "d20e013d185e969547fcd0a946773c1f6b5a77b4230b8952ec1a61f6229d14ba"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-http.json",
+      "bytes": 800,
+      "sha256": "d20e013d185e969547fcd0a946773c1f6b5a77b4230b8952ec1a61f6229d14ba"
+    },
+    {
+      "path": "proofs/current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "f77264d9dbae1fe082f88200835b047962642d273feb8acde626342da3b3b24f"
+    },
+    {
+      "path": "proofs/database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "3f2ec644be6a471e94b8878c9560e486a8607bdb07511476513690088e6dc4c8"
+    },
+    {
+      "path": "proofs/database-transport.json",
+      "bytes": 1056,
+      "sha256": "4d2a57de1b71d4572e3435556db49cd660abbd5ff61924cb542104ba2ebe7a42"
+    },
+    {
+      "path": "proofs/edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "3d52b0d99d2414ceb7e46a935f874d1347c8c2647bc05363fa3c3ead5ea35795"
+    },
+    {
+      "path": "proofs/empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "eda9e94d97c8258c369cf5763df8c4a9031ac4871330f172b5352fff384920b2"
+    },
+    {
+      "path": "proofs/http/local-http-auth.json",
+      "bytes": 7060,
+      "sha256": "ff3a0002d44d70bd31dc35eb28460df49c0a18adbc37dc1dd8a5d5d755f6aca9"
+    },
+    {
+      "path": "proofs/http/local-http-lifecycle.json",
+      "bytes": 20711,
+      "sha256": "d518e0829bebb5774ba07a53c78e0f25029fdff4502a6f0773095631040fdf26"
+    },
+    {
+      "path": "proofs/installed-object-provenance.json",
+      "bytes": 564618,
+      "sha256": "5f50c2fa93b8b10cd7e7f0642e62c3455c2f3c2264411ba44a0f33d015e965e0"
+    },
+    {
+      "path": "proofs/isolated-candidate-application.sql",
+      "bytes": 3080425,
+      "sha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68"
+    },
+    {
+      "path": "proofs/isolated-candidate-reference.sql",
+      "bytes": 1650387,
+      "sha256": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670"
+    },
+    {
+      "path": "proofs/platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "proofs/platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "proofs/qualification.json",
+      "bytes": 5294,
+      "sha256": "50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7"
+    },
+    {
+      "path": "proofs/qualified-797-preimage.json",
+      "bytes": 754,
+      "sha256": "7a4ec38eb7ccb01a0c85b758c639e360039b9ab00538e8580e5cdc2492db87bd"
+    },
+    {
+      "path": "proofs/reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "proofs/runtime.json",
+      "bytes": 504,
+      "sha256": "ecbc5bdfcb8bde878f8e6996ba6c23ddbe74a2479497ddfcbb7330202a0ebdaf"
+    }
+  ],
+  "supportFiles": [
+    {
+      "path": "workflow-run.json",
+      "bytes": 13558,
+      "sha256": "25aca8cc7abd82f91b2d4ce6a80f9476fa8ec5c6bc068f87fe900821d016b84b"
+    },
+    {
+      "path": "workflow-jobs.json",
+      "bytes": 4266,
+      "sha256": "fafcedef76bce7842e39871a58964bbc3af05a91a946f3049b7bf207718a316b"
+    },
+    {
+      "path": "workflow-artifacts.json",
+      "bytes": 922,
+      "sha256": "7f1951be5a38bc52482757179b4e8fe7cc01bca4323ae4b69f1e6ae1e6aeb449"
+    },
+    {
+      "path": "source-commit.json",
+      "bytes": 1216,
+      "sha256": "a51a3bbad70651c0f1b99bca15550840bf129bc2e2e648b4d9d8e4d6ee206cd5"
+    },
+    {
+      "path": "job-151268137637.log",
+      "bytes": 30599,
+      "sha256": "8e71b650a5dbeb8235098efd00efb0a4e3ce7c7c9bd754c0df048e3f998417b4"
+    },
+    {
+      "path": "secret-pattern-scan.json",
+      "bytes": 322,
+      "sha256": "c61c27f80a02303852af1e8c306d2079181af108fa3bc66d5e3db92ece214e3e"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3619,
+      "sha256": "c61457be2bde0d47d4f60a28a01b71f24d0fbf9705aeb29f454b0b0a2fb4e196"
+    }
+  ],
+  "preservation": "Original ZIP, extracted proof members and raw API/log text have not been edited. README, secret-pattern scan and this manifest are local archival records."
+}
