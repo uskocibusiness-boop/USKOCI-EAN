@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { verificationLink, loadApplicationClients, legalFixtureSQL } = require('./lab/final-runtime-20261211/lifecycle/local-http-auth.cjs');
 const origin = 'http://127.0.0.1:54321';
 const email = 'local-mailbox-unit@uskoci.invalid';
@@ -39,4 +41,18 @@ test('legal fixture is visibly synthetic and cannot create consent, identities, 
   assert.match(source, /SYNTHETIC LOCAL CLIENT CONSENT TEST; NOT OWNER LEGAL APPROVAL/);
   assert.match(source, /LOCAL_EMAIL_AUTH_REQUIRES_COMPLETED_MEDIA_FIXTURE/);
   assert.doesNotMatch(source, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:auth\.|storage\.|public\.account_legal_acceptance_events|private\.closure_erasure_source_v5)/i);
+});
+
+test('actual restored-media CI artifact keeps its successful seal restoration and failed Auth prerequisite', () => {
+  const directory = path.join(__dirname, 'lab/fresh-install-20261211/ci/run-49130748786');
+  const read = name => JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8'));
+  const before = read('current-runtime-readback.json'), after = read('current-runtime-readback-after-http.json');
+  for (const key of ['sourceDigest', 'erasureDigest', 'schemaDigest']) assert.equal(after[key], before[key]);
+  assert.equal(after.retentionAiSourceReady, false);
+  assert.equal(after.qualification, 'ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY');
+  assert.equal(read('application-parity-after-http.json').status, 'PASS');
+  assert.equal(read('http/local-http-auth.json').failure.code, 'LOCAL_SQL_FAILED_P0001_LOCAL_EMAIL_AUTH_REQUIRES_COMPLETED_MEDIA_FIXTURE');
+  assert.equal(read('outcome.json').status, 'FAILED');
+  const sql = legalFixtureSQL();
+  assert.match(sql, /private\.closure_erasure_binding_v5\(\) IS NULL OR private\.data_export_policy_binding\(\) IS NULL/);
 });

@@ -622,7 +622,22 @@ class Runner:
         auth = read_json(self.proofs / 'http/local-http-auth.json')
         require(auth.get('schemaVersion') == 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1'
                 and auth.get('status') == 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'
-                and auth.get('sourceSha') == self.source_sha, 'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
+                and auth.get('sourceSha') == self.source_sha
+                and auth.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
+                'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
+        after_auth = self.json_query('application-capture-after-auth',
+            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
+        after_auth_capture = self.private / 'installed-capture-after-auth.json'
+        write_json(after_auth_capture, {'data': after_auth}, True)
+        _, after_auth_manifest, _ = build(after_auth_capture, sha(after_auth_capture.read_bytes()))
+        after_auth_parity = parity(manifest, after_auth_manifest)
+        write_json(self.proofs / 'application-parity-after-auth.json', after_auth_parity)
+        require(after_auth_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_AUTH_MISMATCH')
+        after_auth_observed = self.json_query('current-runtime-readback-after-auth',
+            source_text(SOURCE / 'current-runtime-readback.sql'))
+        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_observed)
+        after_auth_runtime = admit_restored_runtime(after_auth_observed, current, auth)
+        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_runtime)
         self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS',
                    'sourceSha': self.source_sha, 'labSchemaParity': 'NORMALIZED_OBJECT_PARITY_PASS',
@@ -630,8 +645,10 @@ class Runner:
                    'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
                    'freshInstall': 'ONE_CONSOLIDATED_SCHEMA_NO_HISTORICAL_OVERLAY_REPLAY',
                    'applicationCatalogAfterHttp': 'NORMALIZED_OBJECT_PARITY_PASS',
+                   'applicationCatalogAfterAuth': 'NORMALIZED_OBJECT_PARITY_PASS',
                    'runtimeReadback': current,
                    'runtimeReadbackAfterHttp': restored_runtime,
+                   'runtimeReadbackAfterAuth': after_auth_runtime,
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False, 'legalPolicyCertified': False}})

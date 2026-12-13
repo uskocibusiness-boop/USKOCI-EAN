@@ -80,6 +80,24 @@ test('HTTP cohort uses the reviewed current generation objects and rejects metad
   }
 });
 
+test('retained local qualification reopens the same predicate without changing retained policy or source bindings', () => {
+  const preflight = initialSQL(true), fixture = qualificationInputSQL(true);
+  assert.match(preflight, /LOCAL_QUALIFICATION_RETAINED_COMPLETED_FIXTURE_REQUIRED/);
+  assert.match(preflight, /LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN/);
+  assert.match(preflight, /LOCAL_QUALIFICATION_COHORT_DRIFT/);
+  assert.match(preflight, /state='CLOSED'\)<>5/);
+  assert.match(preflight, /sha256=private\.closure_source_digest_v5\(\)/);
+  assert.match(preflight, /retention_ai_source_ready\(\) IS DISTINCT FROM false/);
+  assert.match(fixture, /sha256=s/);
+  assert.match(fixture, /LIFECYCLE_STRUCTURAL_OR_SEAL_FIXTURE_FAILED/);
+  assert.match(fixture, /LIFECYCLE_SOURCE_BINDING_MISMATCH_ACCEPTED/);
+  assert.match(fixture, /ROLLBACK TO SAVEPOINT seal_negative/);
+  assert.doesNotMatch(fixture, /INSERT INTO private\.(?:closure_erasure_source_v5|retention_policy|legal_document)/);
+  assert.doesNotMatch(fixture, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:auth\.|storage\.)/i);
+  assert.throws(() => initialSQL('retained'), /FIXTURE_MODE_INVALID/);
+  assert.throws(() => qualificationInputSQL('retained'), /FIXTURE_MODE_INVALID/);
+});
+
 test('local fixture restoration accepts only the exact captured readiness definition and checks cohort and real seals', () => {
   const source = fs.readFileSync(path.join(__dirname, 'lab/fresh-install-20261211/source/current-application.sql'), 'utf8');
   const stored = source.match(/CREATE OR REPLACE FUNCTION private\.retention_ai_source_ready\(\)[\s\S]*?AS \$function\$[\s\S]*?\$function\$;\n/)[0];

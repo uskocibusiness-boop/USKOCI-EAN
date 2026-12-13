@@ -6,7 +6,7 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), vm = require('node:vm');
 const ts = require('typescript');
 const { createClient } = require('@supabase/supabase-js');
-const { localURL, readRuntime, databaseClient } = require('./local-http-media.cjs');
+const { localURL, readRuntime, databaseClient, initialSQL, qualificationInputSQL, restorationSQL } = require('./local-http-media.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const SIGNUP = 'uskociapp://auth?form=login', RECOVERY = 'uskociapp://oporavak';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -95,15 +95,20 @@ async function run() {
   const { runtime, proofDir } = readRuntime(), execute = databaseClient(runtime);
   const mailbox = localURL(runtime.mailboxUrl);
   const prerequisite = JSON.parse(fs.readFileSync(path.join(proofDir, 'local-http-lifecycle.json'), 'utf8'));
-  demand(prerequisite.status === 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS' && prerequisite.sourceSha === runtime.sourceSha,
+  demand(prerequisite.status === 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
+    && prerequisite.sourceSha === runtime.sourceSha && prerequisite.stackId === runtime.stackId
+    && prerequisite.boundaries?.applicationSourceRestoredAfterFixture === true
+    && prerequisite.boundaries?.fixtureTechnicalSealMustNotBePromoted === true,
     'LOCAL_EMAIL_AUTH_MEDIA_PREREQUISITE_NOT_QUALIFIED');
   const evidence = { schemaVersion: 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1', status: 'RUNNING', sourceSha: runtime.sourceSha,
     stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {},
     boundaries: { localMailpitOnly: true, externalSMTP: false, googleOAuth: false, physicalPhone: false,
       adminCreatedUsers: false, sqlAuthMutation: false, syntheticLegalDocuments: true, actualOwnerLegalApproval: false,
-      applicationAuthClientExecuted: true, nativeCacheAndNavigationQualified: false } };
+      applicationAuthClientExecuted: true, nativeCacheAndNavigationQualified: false,
+      syntheticPolicyInput: true, syntheticSourceInput: true, applicationSourceRestoredAfterFixture: false,
+      fixtureTechnicalSealMustNotBePromoted: true } };
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-auth.json'), json(evidence));
-  let phase = 'preflight';
+  let phase = 'preflight', restorationInput = null, completed = false;
   const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localEmailAuthStep: name, status: 'PASS' }).trim()); };
   const calls = [];
   async function guardedFetch(input, init = {}) {
@@ -122,7 +127,10 @@ async function run() {
   });
   const clients = loadApplicationClients(main, scope, () => { const controller = new AbortController(), client = makeClient(controller.signal);
     transient.push(client); return { auth: client.auth, dispose: () => { controller.abort(); client.auth.stopAutoRefresh(); } }; });
-  for (const file of [...clients.sourceFiles, 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
+  for (const file of [...clients.sourceFiles, 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs',
+    'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs',
+    'scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json',
+    'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const people = ['a', 'b'].map(name => ({ name, email: `local-email-${name}-${crypto.randomUUID()}@uskoci.invalid`,
     password: crypto.randomBytes(30).toString('base64url'), firstName: 'Lokalna', lastName: name === 'a' ? 'ProveraA' : 'ProveraB', city: 'Novi Sad' }));
   const readMessages = new Set();
@@ -177,6 +185,14 @@ async function run() {
   save();
   try {
     await main.auth.getSession();
+    const { originalReadinessDefinition, ...preflight } = execute(initialSQL(true)).at(-1) || {};
+    restorationInput = { definition: originalReadinessDefinition,
+      sourceSha256: preflight.sourceSha256, erasureSha256: preflight.erasureSha256 };
+    restorationSQL(restorationInput);
+    const input = execute(qualificationInputSQL(true)).at(-1);
+    demand(input?.exportBinding === true && input?.erasureBinding === true,
+      'LOCAL_EMAIL_AUTH_RETAINED_QUALIFICATION_INPUT_REJECTED');
+    record('exactRetainedLocalSourceInputForEmailAuth', input);
     const baseline = execute(legalFixtureSQL()).at(-1);
     const settings = await (await guardedFetch(runtime.api.origin + '/auth/v1/settings', { headers: { apikey: runtime.anonKey } })).json();
     demand(settings.mailer_autoconfirm === false && settings.external?.email === true, 'LOCAL_AUTH_CONFIRMATION_CONFIGURATION_INVALID');
@@ -314,16 +330,36 @@ async function run() {
     await (await mailboxRequest('/api/v1/messages', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ IDs: [...messageIDs] }) })).body?.cancel();
     for (const person of people) { const after = await (await mailboxRequest('/api/v1/search?query=' + encodeURIComponent('to:' + person.email))).json(); demand(after.messages?.length === 0, 'LOCAL_AUTH_MAIL_CLEANUP_FAILED'); }
     record('finalAuthAndOwnedMailAbsenceReadback', { ...final, removedLocalMessages: messageIDs.size });
-    evidence.status = 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'; evidence.finishedAt = new Date().toISOString(); save();
-    console.log(json({ status: evidence.status, sourceSha: evidence.sourceSha, steps: evidence.steps.length }).trim());
+    completed = true;
   } catch (error) {
     const candidate = error.code || error.failureClass || error.message;
     evidence.status = 'ISOLATED_LOCAL_EMAIL_AUTH_FAILED'; evidence.failure = { phase, code: typeof candidate === 'string' && /^[A-Z0-9_]{1,160}$/.test(candidate) ? candidate : 'LOCAL_EMAIL_AUTH_TRANSPORT_OR_RESPONSE_FAILURE' };
     evidence.finishedAt = new Date().toISOString(); save(); throw new Error(evidence.failure.code);
   } finally {
-    subscription.data.subscription.unsubscribe(); main.auth.stopAutoRefresh(); for (const client of transient) client.auth.stopAutoRefresh();
-    for (const person of people) { person.password = ''; person.callback = ''; }
-    runtime.serviceRoleKey = ''; runtime.anonKey = ''; runtime.databaseUrl = '';
+    try {
+      if (restorationInput) {
+        const restored = execute(restorationSQL(restorationInput)).at(-1);
+        demand(restored?.status === 'LOCAL_APPLICATION_SOURCE_RESTORED' && restored.retentionAiSourceReady === false,
+          'LOCAL_ORIGINAL_SOURCE_NOT_RESTORED');
+        evidence.boundaries.applicationSourceRestoredAfterFixture = true;
+        evidence.boundaries.readinessPredicateStructuralAndEqualityChecksPreserved = true;
+        record('exactOriginalReadinessAndCohortRestoredAfterEmailAuth', restored);
+      }
+      if (completed) {
+        demand(evidence.boundaries.applicationSourceRestoredAfterFixture, 'LOCAL_ORIGINAL_SOURCE_NOT_RESTORED');
+        evidence.status = 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'; evidence.finishedAt = new Date().toISOString(); save();
+        console.log(json({ status: evidence.status, sourceSha: evidence.sourceSha, steps: evidence.steps.length }).trim());
+      }
+    } catch (error) {
+      evidence.status = 'ISOLATED_LOCAL_EMAIL_AUTH_FAILED';
+      evidence.failure = { phase: 'restore_application_source',
+        code: typeof error.message === 'string' && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_SOURCE_RESTORE_FAILURE' };
+      evidence.finishedAt = new Date().toISOString(); save(); throw new Error(evidence.failure.code);
+    } finally {
+      subscription.data.subscription.unsubscribe(); main.auth.stopAutoRefresh(); for (const client of transient) client.auth.stopAutoRefresh();
+      for (const person of people) { person.password = ''; person.callback = ''; }
+      runtime.serviceRoleKey = ''; runtime.anonKey = ''; runtime.databaseUrl = '';
+    }
   }
 }
 

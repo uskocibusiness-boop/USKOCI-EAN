@@ -89,7 +89,11 @@ lokalni Storage API, a SQL readback poredi njihove limite i MIME liste sa
 6. Runner ponovo hvata ceo application catalog i zahteva isti puni paritet,
    iste lokalne source/erasure/schema digeste i vraćen neaktivan readiness.
    Zadržani test policy binding beleži se odvojeno od početnog praznog stanja.
-   Sledi stvarni lokalni Email/Auth lifecycle i MVCC primitiv. Workflow zatim
+   Stvarni lokalni Email/Auth lifecycle zasebno otvara isti pregledani sintetički
+   readiness okvir nad zadržanim policy/source redovima, bez njihovog ponovnog
+   upisa. Njegov `finally` vraća tačnu originalnu definiciju; runner zatim ponovo
+   proverava ceo application catalog i sva tri neizmenjena native seal-a.
+   Sledi MVCC primitiv. Workflow zatim
    nezavisno proverava već instalirani aktuelni M02 i R10 runtime.
 7. Objavljuju se samo sanitizovani dokazi i uklanja samo sopstveni potvrđeni stack.
 
@@ -101,6 +105,15 @@ kao i svih 32 HTTP etapa. Početni source seal je greškom uzet pre kreiranja
 nepotpuni baseline. Redosled je ispravljen; source/schema/erasure jednakost nije
 oslabljena. Email/Auth i native M02/R10 u tom run-u nisu izvršeni. Novi native
 rezultat mora zasebno potvrditi ovaj popravljeni izvršni redosled.
+
+Naredni run `49130748786` na `b53d624a9dd2530570ed880e41b2cb97021edd4e`
+potvrdio je puni catalog paritet i **tačnu jednakost sva tri native seal-a**
+pre/posle media HTTP toka, sa vraćenim `retentionAiSourceReady=false`.
+I taj run ostaje **FAILED**, arhiviran u `ci/run-49130748786/`: stari Email/Auth
+preflight očekivao je da prethodni media fixture i dalje drži readiness aktivan.
+Popravka daje Auth scenariju njegov zaseban pregledani LOCAL-only okvir i
+obavezno vraćanje izvora. Closure/export precondition i produkcijski readiness
+nisu oslabljeni. Kompletan native tok tek treba ponovo potvrditi ovu kompoziciju.
 
 R10 source/schema/erasure digest algoritmi sadrže native OID vrednosti. Zato se
 hosted digest ne kopira u novu bazu i ne proglašava njena pravna spremnost.

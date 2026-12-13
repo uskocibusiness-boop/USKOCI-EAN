@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "USKOCI_CURRENT_FRESH_AUTH_FIXTURE_CI_FAILURE_V1",
+  "runId": 49130748786,
+  "jobId": 151132998374,
+  "artifactId": 16683216552,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49130748786",
+  "sourceSha": "b53d624a9dd2530570ed880e41b2cb97021edd4e",
+  "sourceTree": "69fda48f8237573c6e8991f4555b4fb0504a07cf",
+  "status": "FAILED_EMAIL_AUTH_PREFLIGHT_AFTER_EXACT_SOURCE_RESTORATION",
+  "code": "LOCAL_SQL_FAILED_P0001_LOCAL_EMAIL_AUTH_REQUIRES_COMPLETED_MEDIA_FIXTURE",
+  "diagnosedCause": "AUTH_CLOSURE_SCENARIO_REQUIRED_MEDIA_FIXTURE_AFTER_MEDIA_CORRECTLY_RESTORED_ORIGINAL_READINESS",
+  "applicationParityBeforeHttp": "PASS",
+  "applicationParityAfterHttp": "PASS",
+  "nativeSourceSchemaErasureSealsBeforeAfterMedia": "EXACT_EQUALITY_PASS",
+  "retentionAiSourceReady": false,
+  "localHttpLifecycle": "ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS",
+  "localHttpSteps": 32,
+  "emailAuthSteps": 0,
+  "nativeM02": "SKIPPED",
+  "nativeOwnAccountR10": "SKIPPED",
+  "cleanup": "OWN_ISOLATED_STACK_DESTROYED",
+  "productionGateChanged": false,
+  "files": {
+    "application-parity-after-http.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "application-parity.json": {
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    "artifact.zip": {
+      "bytes": 156159,
+      "sha256": "c3c93fded958db399983d01f29f9878ec775779a498054c9efe88bf7911e674f"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "7f6582976f0742f54d356800f2e45c2bf9ccf85bfe6bd3c63b50ee9a2d4cfb56"
+    },
+    "current-runtime-readback-after-http.json": {
+      "bytes": 800,
+      "sha256": "0d635aff2e685d725359f3bff474c1eb7bf7a69d113c8c54c08ad91b800356e8"
+    },
+    "current-runtime-readback.json": {
+      "bytes": 853,
+      "sha256": "a51c6d4843ee02966a78c991c4d3f5f6bebe270a14fc648df1b21f4a556ee9a9"
+    },
+    "http-email-auth-qualification-failure.json": {
+      "bytes": 156,
+      "sha256": "cab48364d2f6273915be6d25014800f71baa21394f21fd89813f81fca12414c2"
+    },
+    "http/local-http-auth.json": {
+      "bytes": 2304,
+      "sha256": "340bc8d1efcca485162b9630e362e99dc6552e37289ab621df0378f802a6d846"
+    },
+    "http/local-http-lifecycle.json": {
+      "bytes": 11052,
+      "sha256": "ee4dee41fdf982aec393ac47b051ec6d11ad221ec3ac06b89e7ee21a3068ed6d"
+    },
+    "outcome.json": {
+      "bytes": 189,
+      "sha256": "cbfcf8911a70c8516c90eb538e5db75597269dd2b2ee76a2baa9513ec624c0a6"
+    }
+  }
+}

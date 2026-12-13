@@ -142,14 +142,27 @@ function localTargetSQL() {
  END IF;`;
 }
 
-function initialSQL() {
+function initialSQL(retained = false) {
+  demand(typeof retained === 'boolean', 'LOCAL_QUALIFICATION_FIXTURE_MODE_INVALID');
+  const stateGuard = retained ? `IF EXISTS(SELECT 1 FROM auth.users WHERE deleted_at IS NULL) OR EXISTS(SELECT 1 FROM storage.objects)
+ OR (SELECT count(*) FROM auth.users WHERE deleted_at IS NOT NULL)<>${ACTORS.length}
+ OR (SELECT count(*) FROM private.closure_executions_v5 WHERE state='CLOSED')<>${ACTORS.length}
+ OR EXISTS(SELECT 1 FROM private.closure_executions_v5 WHERE state<>'CLOSED')
+ OR NOT EXISTS(SELECT 1 FROM private.legal_document_versions WHERE id='00000000-0000-4000-8000-00000000fc01'
+ AND document_kind='PRIVACY' AND version_label='SYNTHETIC-ROLLBACK-20261211' AND is_active)
+ OR EXISTS(SELECT 1 FROM private.legal_document_versions WHERE document_kind='TERMS' AND is_active)
+ OR private.retention_ai_source_ready() IS DISTINCT FROM false
+ OR (SELECT count(*) FROM private.closure_erasure_source_v5)<>1
+ OR NOT EXISTS(SELECT 1 FROM private.closure_erasure_source_v5 WHERE singleton AND sha256=private.closure_source_digest_v5())
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_RETAINED_COMPLETED_FIXTURE_REQUIRED';END IF;`
+    : `IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects)
+ OR EXISTS(SELECT 1 FROM private.retention_policy_sets) OR EXISTS(SELECT 1 FROM private.legal_document_versions WHERE is_active)
+ OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5) OR private.retention_ai_source_ready() IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_EMPTY_UNBOUND_STACK_REQUIRED';END IF;`;
   return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
 DO $local_target$ BEGIN
  ${localTargetSQL()}
- IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects)
- OR EXISTS(SELECT 1 FROM private.retention_policy_sets) OR EXISTS(SELECT 1 FROM private.legal_document_versions WHERE is_active)
- OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5) OR private.retention_ai_source_ready() IS DISTINCT FROM false
- THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_EMPTY_UNBOUND_STACK_REQUIRED';END IF;
+ ${stateGuard}
  IF (SELECT count(*) FROM private.closure_dataset_catalog_v5)<>15
  OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='MEDIA_OBJECTS' AND 'private.group_media_uploads_v5'=ANY(relations))
  OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='AI_VOLATILE'
@@ -168,7 +181,8 @@ function replaceExactly(source, previous, current, count, code) {
   return source.replaceAll(previous, current);
 }
 
-function qualificationInputSQL() {
+function qualificationInputSQL(retained = false) {
+  demand(typeof retained === 'boolean', 'LOCAL_QUALIFICATION_FIXTURE_MODE_INVALID');
   const contract = reviewedCohort().syntheticFixture;
   let policy = fs.readFileSync(path.join(__dirname, '../policy-probe.sql'), 'utf8');
   let original = fs.readFileSync(path.join(__dirname, 'technical-fixture.sql'), 'utf8');
@@ -181,6 +195,18 @@ function qualificationInputSQL() {
   policy = replaceExactly(policy, 'OWN_ACCOUNT_V5_19', contract.projectionVersion, 1, 'LOCAL_POLICY_PROJECTION_TEMPLATE_CHANGED');
   original = replaceExactly(original, '0201a7ccf74a3a5d0ed397d714392881af6ea1056b42f549097f9d3ecd9a4acb',
     contract.expectedSourceSha256, 2, 'LOCAL_TECHNICAL_SOURCE_TEMPLATE_CHANGED');
+  if (retained) {
+    // The preceding media lifecycle already committed these explicitly
+    // synthetic policies/source rows. Reopen the same exact-source predicate
+    // for a new local behavior scope without rewriting any retained binding.
+    policy = '';
+    original = replaceExactly(original, 'OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5)',
+      'OR (SELECT count(*) FROM private.closure_erasure_source_v5)<>1\n OR NOT EXISTS(SELECT 1 FROM private.closure_erasure_source_v5 WHERE singleton AND sha256=s)',
+      1, 'LOCAL_RETAINED_SOURCE_PRECONDITION_TEMPLATE_CHANGED');
+    original = replaceExactly(original, 'INSERT INTO private.closure_erasure_source_v5(singleton,sha256) VALUES(true,s);',
+      '-- Retain the already checked synthetic source row without modification.',
+      1, 'LOCAL_RETAINED_SOURCE_INSERT_TEMPLATE_CHANGED');
+  }
   const split = original.indexOf('-- Prepared by real AI pin RPCs.');
   demand(split > 0, 'LOCAL_QUALIFICATION_TECHNICAL_FIXTURE_BOUNDARY_MISSING');
   return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
