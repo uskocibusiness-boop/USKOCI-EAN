@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '../Press';
 import { T } from '../Text';
@@ -11,7 +11,6 @@ import type { AccountClosingStanding } from '../../data/accountClosingStanding';
 import type { Ishod } from '../../data/ports';
 import { vreme } from '../../lib/vreme';
 import { PrimaryButton } from './AuthControls';
-import { voiceMessagesBuilt } from '../../data/voiceMessagesGate';
 
 /** The signed-in account the check belongs to; null while signed out or on the public recovery link. */
 export type AccountClosingScope = { accountId: string; accountRevision: number } | null;
@@ -74,7 +73,7 @@ async function readClosingStanding(manual: boolean, visit: ClosingVisit, setFoun
             forgetGroupConversationDrafts(owner.scope.accountId, storage),
             forgetAgreementOutboxes(owner.scope.accountId, storage),
           ];
-          if (voiceMessagesBuilt()) {
+          if (Platform.OS === 'android') {
             try {
               const { prepareVoiceFileErasure } = require('../../features/voiceMessages/nativeVoiceFiles') as typeof import('../../features/voiceMessages/nativeVoiceFiles');
               erasures.push(prepareVoiceFileErasure().confirm());

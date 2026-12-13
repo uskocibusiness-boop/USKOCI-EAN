@@ -14,7 +14,6 @@ test('closing-state check shares one in-flight read, while a new account gets it
       return pending.promise;
     } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
     'src/ui/auth/AuthControls.tsx': { PrimaryButton: 'PrimaryButton' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   });
@@ -55,7 +54,6 @@ test('closing-state sign-out admits one action per account before the busy rende
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () =>
       ({ ok: true, podatak: { closing: true, execution: null } }) },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
     'src/data/authClientService.ts': { authClientService: { signOutLocal: scope => {
       const pending = deferred();
       signOuts.push({ scope, pending });
@@ -100,7 +98,6 @@ test('closing-state check and sign-out cannot start together before the busy ren
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () =>
       nextRead ? nextRead.promise : { ok: true, podatak: { closing: true, execution: null } } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
     'src/data/authClientService.ts': { authClientService: { signOutLocal: async scope => { signOuts.push(scope); } } },
     'src/ui/auth/AuthControls.tsx': { PrimaryButton: 'PrimaryButton' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },

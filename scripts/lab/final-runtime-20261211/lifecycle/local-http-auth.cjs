@@ -42,7 +42,7 @@ function loadApplicationClients(client, scope, recoveryFactory) {
     'src/data/passwordRecoveryLink.ts', 'src/data/passwordRecoveryErrors.ts', 'src/contracts/passwordRecovery.ts',
     'src/data/legalClientService.ts', 'src/data/serverReceipt.ts', 'src/lib/calendarTime.ts']);
   const nativeOnly = new Set(['src/data/pushDeviceClientService.ts', 'src/data/agreementOutbox.ts', 'src/data/groupConversationDraft.ts',
-    'src/data/recentSearchesKey.ts', 'src/data/confirmedDiscoveryMapPlace.ts', 'src/data/voiceMessagesGate.ts']);
+    'src/data/recentSearchesKey.ts', 'src/data/confirmedDiscoveryMapPlace.ts']);
   const cache = new Map();
   function load(relative) {
     if (relative === 'src/data/supabaseClient.ts') return { supabaseKlijent: () => client, createRecoveryTransport: recoveryFactory };

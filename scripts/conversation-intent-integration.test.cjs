@@ -1476,9 +1476,13 @@ test('Worker actual Edge: model-owned biography consent admits natural approval 
       });
     },{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:priorReply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
-    assert.deepEqual(result.writes[0].args.p_output.patch,expected?{bio}:{});
+    // An unconsented service plan is rejected without losing the independently
+    // accepted description; mode and area claims still have no admission.
+    assert.deepEqual(result.writes[0].args.p_output.patch,expected || extra.serviceChanges ? {bio} : {});
     assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
-    assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
+    if (extra.serviceChanges) assert.equal(planBindings(result),undefined,'rejected service has no taxonomy write');
+    else assert.deepEqual(planBindings(result),[owned]);
+    assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
   }
   const declined='Ne, samo mi dajte drugi predlog.';

@@ -135,7 +135,19 @@ def reviewed_inputs():
             and pending.get('targetProjectRef') == 'fvyqqudqvizjrxaflhex',
             'FRESH_PENDING_LAB_CONTRACT_INVALID')
     dependencies = pending.get('sourceDependencies')
-    require(isinstance(dependencies, list) and len(dependencies) == 4
+    expected_paths = (
+        'scripts/lab/distribution-integral-20261211/durable-install/forward.sql',
+        'scripts/lab/dispatch-single-fit-20261213/forward.sql',
+        'scripts/lab/dispatch-no-ranking-20261213/forward.sql',
+        'scripts/lab/worker-name-review-20261213/forward.sql',
+        'scripts/lab/worker-name-review-20261213/r10-forward.sql',
+        'scripts/lab/m02-gc-tick-20261213/forward.sql',
+        'scripts/lab/sql-004-availability-inventory-20261213/candidate-state-forward.sql',
+        'scripts/lab/sql-004-availability-inventory-20261213/combined-forward.sql',
+    )
+    require(isinstance(dependencies, list)
+            and tuple(entry.get('path') for entry in dependencies if isinstance(entry, dict)) == expected_paths
+            and len(dependencies) == len(expected_paths)
             and dependencies[0].get('hostedOnly') is True,
             'FRESH_PENDING_LAB_DEPENDENCIES_INVALID')
     for entry in dependencies:
@@ -648,6 +660,12 @@ class Runner:
                 and auth.get('sourceSha') == self.source_sha, 'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
         self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS', 'sourceSha': self.source_sha,
+                   'labParity': 'NOT_VERIFIED',
+                   'pendingLabOverlays': {'status': review['pendingLabOverlays']['status'],
+                                          'freshReplaySupported': False,
+                                          'targetSourceDigest': review['pendingLabOverlays']['targetSourceDigest'],
+                                          'targetErasureDigest': review['pendingLabOverlays']['targetErasureDigest'],
+                                          'targetSchemaDigest': review['pendingLabOverlays']['targetSchemaDigest']},
                    'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
                    'postCaptureGroupMediaOverlaySha256': review['files']['group-media-processing-lease.sql'],
                    'postCaptureGroupMediaSourceMd5': lease['sourceMd5'],

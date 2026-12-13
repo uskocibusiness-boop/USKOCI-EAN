@@ -303,7 +303,7 @@ for (const domain of ['NEED', 'WORKER']) {
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: model-flagged unconfirmed Save or Publish claim is corrected before delivery`, async () => {
+  test(`${domain} actual Edge: an uncorrected Save or Publish claim ends safely without a draft write`, async () => {
     const claim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan.';
     const h = handlerHarness(domain, claim, { output: domain === 'NEED'
       ? { assistantMessage: claim, safety: 'ALLOW', facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
@@ -314,7 +314,8 @@ for (const domain of ['NEED', 'WORKER']) {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
       const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
       assert.ok(!shown.includes(claim), shown);
-      assert.equal(events.at(-1).kind, 'final');
+      assert.equal(events.at(-1).kind, 'safe_error');
+      assert.equal(persisted(h.calls).length, 0);
     } finally { h.restore(); }
   });
 

@@ -691,6 +691,24 @@ test('Worker biography intent admits semantic consent while preserving descripti
   assert.equal(hold.authorized,false);assert.equal(hold.output.safety,'BLOCK');
 });
 
+test('a spurious service plan under WORKER_BIO cannot erase independently confirmed biography',async()=>{
+  const h=await helper, current='Odgovara mi.',bio='Radim lekturu i korekturu.';
+  const source={safety:'ALLOW',assistantMessage:'Opis odgovara Vašem izboru.',patch:{bio}};
+  const d=h.takeConversationIntent({conversationIntent:{kind:'WORKER_BIO'},biographyAction:'SET',
+    claimsUnperformedAction:false},current);
+  const admitted=h.guardWorkerBiographyOutput(source,d,'Stari opis.',false,true);
+  assert.equal(admitted.authorized,true);
+  const result=h.applyWorkerServiceChanges(admitted.output,[change('ADD','Lektura',current)],
+    {skills:['Prevoz']},current,d);
+  assert.equal(result.valid,false);
+  assert.deepEqual(result.output.patch,{bio});
+  assert.equal(result.output.safety,'CLARIFY');
+  assert.match(result.output.assistantMessage,/Predlog usluge nije primenjen/);
+  const legacy=await decision('WORKER_BIO',current);
+  const old=h.applyWorkerServiceChanges(source,[change('ADD','Lektura',current)],{skills:['Prevoz']},current,legacy);
+  assert.deepEqual(old.output.patch,{},'an old prepared schema cannot claim independent biography consent');
+});
+
 test('invalid biography-only writes keep safe Gemini prose but never claim a blocked edit',async()=>{
   const h=await helper, current='Predložite mi opis.';
   const proposal='Predlažem: „Radim lekturu i korekturu.“ Da li Vam ovaj opis odgovara?';

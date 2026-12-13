@@ -1,4 +1,5 @@
 import { configuredRecoveryRedirect } from './passwordRecoveryLink';
+import { Platform } from 'react-native';
 import { PasswordRecoveryError } from '../contracts/passwordRecovery';
 import { recoveryDeadline, recoveryError } from './passwordRecoveryErrors';
 import type { AuthAccountScope, AuthClientPort } from '../contracts/auth';
@@ -9,7 +10,6 @@ import { prepareAgreementOutboxErasure } from './agreementOutbox';
 import { prepareGroupDraftErasure } from './groupConversationDraft';
 import { recentSearchesKey } from './recentSearchesKey';
 import { writeSettledMapPlace } from './confirmedDiscoveryMapPlace';
-import { voiceMessagesBuilt } from './voiceMessagesGate';
 import type { VoiceFileErasure } from '../features/voiceMessages/nativeVoiceFiles';
 import { signupConfirmationRedirect } from './authSignupRedirect';
 import {
@@ -144,9 +144,9 @@ export const authClientService: AuthClientPort = {
     const groupErasure = prepareGroupDraftErasure(expected.accountId, storage);
     const privateErasure = prepareAgreementOutboxErasure(expected.accountId, storage);
     // Native cleanup and new file admission share this pre-Auth boundary too.
-    // Flag-off builds never load Expo's filesystem/audio modules.
+    // Only Android records voice messages; web and iOS have no native files to clear.
     let voiceErasure: VoiceFileErasure | null = null;
-    if (voiceMessagesBuilt()) {
+    if (Platform.OS === 'android') {
       try { voiceErasure = require('../features/voiceMessages/nativeVoiceFiles').prepareVoiceFileErasure(); }
       catch { /* unavailable native cleanup must not prevent local Auth logout */ }
     }

@@ -32,7 +32,6 @@ function harness() {
     } }) },
     'src/data/pushDeviceClientService.ts': { revokePushBeforeLogout: async () => undefined },
     'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => { if (state.mapWait) await state.mapWait.promise; } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () => {
       if (state.closingWait) await state.closingWait.promise; return state.closingResult; } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
@@ -271,4 +270,3 @@ for (const kind of ['photos', 'voice']) {
     } finally { await h.close(); }
   });
 }
-

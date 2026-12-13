@@ -190,11 +190,13 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
   if (decision.intent.kind === 'WORKER_BIO') {
-    // The dedicated biography guard owns description-only admission. Service
-    // mutations are never admitted by the descriptive intent.
+    // WORKER_BIO cannot authorize a service. A malformed service plan is
+    // rejected without revoking an independently confirmed biography choice.
     if (!Array.isArray(changes) || changes.length || Object.keys(output.patch).some(key => key !== 'bio'))
-      return { valid: false, output: { ...output, safety: 'CLARIFY', patch: {},
-        assistantMessage: 'Opis nije promenjen. Usluge i opis menjamo odvojeno.' } };
+      return { valid: false, output: { ...output, safety: 'CLARIFY',
+        patch: ['SET', 'CLEAR'].includes(decision.biographyAction) && safeText(output.patch.bio, 4000)
+          ? { bio: output.patch.bio } : {},
+        assistantMessage: 'Predlog usluge nije primenjen. Koju uslugu želite da ponudite?' } };
     return { output, valid: true };
   }
   const base = candidate?.skills;

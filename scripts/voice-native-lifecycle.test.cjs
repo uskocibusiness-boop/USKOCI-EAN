@@ -77,7 +77,6 @@ function harness() {
     } }) },
     'src/data/pushDeviceClientService.ts': { revokePushBeforeLogout: async () => undefined },
     'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => { if (state.mapWait) await state.mapWait.promise; } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => true },
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () => {
       if (state.closingWait) await state.closingWait.promise; return state.closingResult; } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
@@ -350,4 +349,3 @@ test('F-356: voice read and remove touch only plain files inside the voice direc
     await h.files.nativeVoiceFiles.remove(own); assert.equal(h.data.has(own), false);
   } finally { await h.close(); }
 });
-

@@ -1,5 +1,16 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
+13.12.2026: ovaj installer i dalje izvršava snimak pre M02. Pregledani
+`source/reviewed-source.json` sada proverava SHA256 poznatog M02, Worker/R10 i
+SQL-004 izvornog lanca, uključujući naknadni jedan-fit/no-ranking, GC tick i
+SQL-004 candidate-state paket. Ti izvori nisu deo izvršnog instalacionog niza:
+M02 durable install proverava konkretan hosted LAB preimage, a celovit niz
+posle njega još nije komponovan niti kvalifikovan od prazne baze. Spisak je
+poznata linija izvora, ne tvrdnja da sadrži svaku međumigraciju. CI dokaz
+`qualification.json` izričito beleži `labParity: NOT_VERIFIED` i
+`freshReplaySupported: false`. Potrebni su pregledan čist M02/Worker/R10/SQL-004
+lanac ili novi konsolidovani snapshot, zatim native fresh/upgrade i R10 readback.
+
 12.12.2026: LAB je dobio jednu kasniju izmenu grupnog media upload RPC-a
 (`PROCESSING` lease). Pošto je potpuni snimak šeme nastao pre nje,
 `run.py` najpre dokazuje tačan paritet tog snimka, a zatim na sopstvenom

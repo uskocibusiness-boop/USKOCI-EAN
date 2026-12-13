@@ -5,7 +5,6 @@ import { Image } from 'expo-image';
 import type { PorukaProjekcija } from '../contracts/projections';
 import { observeOutbox, type ObservedOutbox } from './agreementObservedOutbox';
 import { sameMessagePhotos, sameMessageVoice, type createAgreementOutbox, type OutboxError } from '../data/agreementOutbox';
-import { voiceMessagesBuilt } from '../data/voiceMessagesGate';
 import { useAgreementVoice, type AgreementVoiceScope, type AgreementVoiceController } from '../hooks/useAgreementVoice';
 import { AgreementVoiceMic, AgreementVoicePanel, voiceTime } from './media/AgreementVoiceControls';
 import type { AgreementPhotosController } from '../hooks/useAgreementPhotos';
@@ -173,7 +172,7 @@ function galleryStillShows(value: MessageGallery, now: { loading: boolean; error
 }
 
 export function AgreementChat(props: Props) {
-  return voiceMessagesBuilt() && Platform.OS === 'android' && props.voiceScope
+  return Platform.OS === 'android' && props.voiceScope
     ? <VoiceEnabledAgreementChat {...props} voiceScope={props.voiceScope} /> : <AgreementChatContent {...props} />;
 }
 function VoiceEnabledAgreementChat(props: Props & { voiceScope: AgreementVoiceScope }) {

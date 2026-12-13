@@ -389,6 +389,26 @@ class FreshAdmission(unittest.TestCase):
         self.assertEqual(len(manifest['prerequisite_extensions']), 8)
         self.assertEqual(len(review['referenceSeeds']), 1)
 
+    def test_pending_lab_lineage_is_pinned_but_not_claimed_as_fresh_replay(self):
+        review, _ = runner.reviewed_inputs()
+        pending = review['pendingLabOverlays']
+        self.assertEqual(pending['status'], 'SOURCE_ONLY_NOT_INSTALLED')
+        self.assertIs(pending['freshReplaySupported'], False)
+        self.assertEqual(len(pending['sourceDependencies']), 8)
+        self.assertIn('M02', pending['reason'])
+        original_read_json = runner.read_json
+
+        def without_sql004_candidate(path):
+            data = original_read_json(path)
+            if Path(path).name == 'reviewed-source.json':
+                data = deepcopy(data)
+                data['pendingLabOverlays']['sourceDependencies'].pop(-2)
+            return data
+
+        with patch.object(runner, 'read_json', side_effect=without_sql004_candidate):
+            with self.assertRaisesRegex(runner.Refused, 'FRESH_PENDING_LAB_DEPENDENCIES_INVALID'):
+                runner.reviewed_inputs()
+
     def test_event_admission_can_create_a_new_private_workspace(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
             work = Path(temp) / 'isolated'

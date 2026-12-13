@@ -106,7 +106,6 @@ function harness(options = {}) {
     'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => {
       if (state.mapCleanupWait) await state.mapCleanupWait.promise;
     } },
-    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
     'src/data/agreementInvalidationService.ts': { subscribeAgreementInvalidations: options => {
       const hint = { options, stopped: false }; state.hints.push(hint); return () => { hint.stopped = true; };
     } },
