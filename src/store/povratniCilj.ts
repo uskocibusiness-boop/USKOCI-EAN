@@ -90,14 +90,13 @@ export class AuthReturnTargetStore {
     return this.runExclusive(async () => {
       if (!isCurrent()) return null;
       const record = await this.loadUnlocked();
-      if (!isCurrent() || !record || record.status !== 'COMPLETED') return null;
+      if (!isCurrent() || !record || record.status !== 'COMPLETED' || record.completedByUserId !== normalizedUserId) return null;
       await AsyncStorage.removeItem(AUTH_RETURN_TARGET_KEY);
       if (!isCurrent()) {
         // No other store operation can run until this serial section ends.
         await this.restoreUnlocked(record);
         return null;
       }
-      if (record.completedByUserId !== normalizedUserId) return null;
       return record;
     });
   }

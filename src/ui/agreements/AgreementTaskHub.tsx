@@ -265,6 +265,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const anchor = items?.find(isOpenAgreement) ?? items?.find(isLiveAgreement) ?? items?.[0] ?? null;
   const oneShownAgreement = (items?.filter(isLiveAgreement).length || items?.length) === 1;
   const openAgreement = (id: string, tab?: 'poruke') => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: tab ?? 'poruke' } }));
+  const goLoadedAgreement = (run: number | null, action: () => void) => {
+    if (run !== null && owns(run, user?.id)) go(action);
+  };
   const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
   const people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : []) : [];
   const live = people.filter(p => isLiveAgreement(p.agreement)), earlier = people.filter(p => !isLiveAgreement(p.agreement));
@@ -381,10 +384,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const approx = need?.priblizno ?? null;
     // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
     const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={visiblePane !== 'overview'}
-      onComplete={() => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
-      onRate={() => go(() => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
+      onComplete={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
+      onRate={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
       now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
-      onChanges={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
+      onChanges={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
       onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) && loadedRun !== null ? () => openPersonMenu(person, loadedRun) : undefined}

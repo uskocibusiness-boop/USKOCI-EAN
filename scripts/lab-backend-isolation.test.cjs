@@ -73,6 +73,18 @@ test('a cold LAB sign-in cannot adopt or complete a pending DEV auth return inte
   assert.deepEqual(await devStore.snapshot(), before, 'the DEV pending route is neither adopted nor deleted');
 });
 
+test('another account cannot consume or erase the completed sign-in destination', async () => {
+  const d = device(), store = project(LAB_URL, d).h.load('src/store/povratniCilj.ts').povratniCilj;
+  const intent = { intent: 'WORKER', returnTarget: { kind: 'NONE' } };
+  await store.prepare(intent);
+  await store.markCompleted(ACCOUNT, intent);
+  const otherAccount = id(4);
+  assert.equal(await store.consumeCompleted(otherAccount), null);
+  assert.equal((await store.snapshot()).completedByUserId, ACCOUNT);
+  assert.deepEqual((await store.consumeCompleted(ACCOUNT)).intent, intent);
+  assert.equal(await store.snapshot(), null);
+});
+
 test('application recovery cannot read or retire a DEV command with the same account and task IDs', async () => {
   const d = device(), dev = project(DEV_URL, d), lab = project(LAB_URL, d);
   const command = (key, note) => ({ version: 1, accountId: ACCOUNT, needId: NEED, applicationPriceBasis: 'HOURLY',
