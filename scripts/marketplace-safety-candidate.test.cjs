@@ -386,7 +386,7 @@ test('client settles the withdrawn and the DEV-verified price/window codes as co
     const result = await h.service.applicationSelectionClientService.podnesiPrijavu(submitCommand);
     assert.equal(result.ok, false); assert.equal(result.kod, kod, kod);
     assert.equal(h.service.conclusiveApplicationRefusal(result), true, kod);
-    assert.deepEqual(h.calls, ['rpc_submit_response'], `${kod} needs no readback`);
+    assert.deepEqual(h.calls, ['rpc_submit_response_with_scope_v2'], `${kod} needs no readback`);
     assert.doesNotMatch(result.poruka, /\b(ti|tvoj|tvoja|možeš|pokušaj|osveži)\b/i, `${kod} keeps Vi/Vam/Vas`);
   }
   const h = loadClient({ message: 'APPLICATION_WITHDRAWN_FINAL', code: 'P0001' });

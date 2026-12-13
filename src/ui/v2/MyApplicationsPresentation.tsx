@@ -3,7 +3,6 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { MojaPrijavaProjekcija } from '../../contracts/projections';
 import type { ApplicationEditPricing } from '../../data/myApplicationsClientService';
-// The same rule Početna's "Moje prijave" row counts by (2026-09-23).
 import { applicationSection, type ApplicationCounts, type ApplicationSection } from '../../data/myApplicationsView';
 import { fixedApplicationPrice, needScheduleText } from '../../data/needDetailPresentation';
 import { Appear, useAppear } from '../system/Appear';
@@ -24,10 +23,7 @@ import { V2Action } from './V2Action';
 import { QuietReadState } from './QuietReadState';
 
 export type ApplicationsTab = 'all' | ApplicationSection;
-/**
- * EX-04 S2: what a paged read of my own applications says besides the applications. Absent, the list is the whole list and counts itself; present, the rows are the ones
- * loaded so far of the tab's own set, the counts are the server's, and the foot offers the next page.
- */
+/** Server counts and the next-page state for the currently selected set. */
 export type ApplicationsPaging = { counts: ApplicationCounts | null; hasMore: boolean; loadingMore: boolean; moreError: boolean; onLoadMore: () => void };
 export type OfferEdit = { price: string; people: string; note: string; start: string | null; end: string | null; pricing: ApplicationEditPricing };
 type Props = {
@@ -45,8 +41,6 @@ type Props = {
   onAgreement: (p: MojaPrijavaProjekcija) => void; onRetry: () => void; onReset: () => void;
   /** The task the application belongs to. Without it a worker who applied cannot get back to it. */
   onTask: (p: MojaPrijavaProjekcija) => void;
-  /** Retired compatibility prop: list cards never offer profile additions. */
-  onService?: (p: MojaPrijavaProjekcija) => void;
   /** An application arrived at from a notification, brought into view once. */
   focusId?: string | null;
   /** Requested destination, including a row that the current owned read cannot return. */
@@ -55,26 +49,13 @@ type Props = {
   freshId?: string | null;
   /** The internal gallery draws the large-text card layout without changing the phone's setting. */
   largeText?: boolean;
-  /** Paged builds only (the ex04b package). */
-  paging?: ApplicationsPaging;
+  paging: ApplicationsPaging;
 };
 // The existing server sets stay separate: ACTIVE is a sent application waiting for a decision;
 // ATTENTION includes a changed application or a selected one leading to its Dogovor.
 // Owner, 26.11.2026: the list opens on everything, so it never greets with an empty filter while something waits.
 const TABS: readonly { key: ApplicationsTab; label: string }[] = [{ key: 'all', label: 'Sve' }, { key: 'attention', label: 'Čeka Vas' },
   { key: 'active', label: 'Čekaju odgovor' }, { key: 'finished', label: 'Istorija' }];
-/**
- * The three groups of the list (the approved draft U8): what waits for the other side, what was chosen, what is over. An application whose task
- * changed is still waiting: its card asks for the decision, and it stands first in its group.
- */
-export type ApplicationGroup = 'waiting' | 'selected' | 'finished';
-export const APPLICATION_GROUPS: readonly { key: ApplicationGroup; title: string }[] = [
-  { key: 'waiting', title: 'Čeka odgovor' }, { key: 'selected', title: 'Izabrana' }, { key: 'finished', title: 'Istorija' }];
-export function applicationGroup(p: Pick<MojaPrijavaProjekcija, 'stanje'>): ApplicationGroup {
-  return p.stanje === 'SELECTED' ? 'selected' : p.stanje === 'WITHDRAWN' || p.stanje === 'CLOSED' ? 'finished' : 'waiting';
-}
-type Entry = { kind: 'head'; group: ApplicationGroup; title: string; count: number; first: boolean } | { kind: 'row'; p: MojaPrijavaProjekcija };
-const entryKey = (entry: Entry) => entry.kind === 'head' ? `head:${entry.group}` : entry.p.prijavaId;
 /** What an empty set says. "Čeka te" keeps its meaning: what waits for my decision (a changed task, a Dogovor to open). */
 const TAB_EMPTY: Record<ApplicationSection, string> = { attention: 'Ništa Vas ne čeka', active: 'Nema prijava koje čekaju odgovor', finished: 'Istorija prijava je prazna' };
 const Separator = () => <View style={s.separator} />;
@@ -88,12 +69,8 @@ const deviceZone = (): string | undefined => {
 };
 
 /**
- * Moje prijave — what I applied to and where each application stands (owner's step 5c, 2026-09-24; one record since 2026-10-08, composition spec
- * 4.5 and 4.7; groups since the approved draft U8). A detail screen: the arrow back and the name, then the applications in three groups, each with
- * its name and its count ("Čeka odgovor · 2", "Izabrana · 1", "Završene · 3"), then one `Surface record` per application (`ApplicationFace`, the
- * worker's side of the shared `PrijavaCard`), 12 apart. The legacy whole-list read draws groups. A paged read keeps the SERVER'S own sets even after the final page, which are chips (Sve · Čeka te ·
- * Aktivne · Završene, the one control that scrolls sideways) with the count of the set as the first line of the list: what happens to be loaded is
- * never counted or grouped as if it were everything. No card edge carries a state: the card's chip says it, in the owner's five words (Poslata,
+ * Moje prijave — the server's own sets remain distinct even after the final page. The chips select the set and the first line of the list shows its
+ * server count; what happens to be loaded is never counted as if it were everything. No card edge carries a state: the card's chip says it (Poslata,
  * Viđena, Izabrana, Nije izabrana, Povučena). Empty and error use StateView; loading shows a calm non-result. Presentation only: every callback
  * is the route's existing guarded command.
  *
@@ -103,10 +80,6 @@ const deviceZone = (): string | undefined => {
 export function MyApplicationsPresentation(props: Props) {
   const filtered = props.tab === 'all' ? props.rows : props.rows.filter(p => applicationSection(p) === props.tab);
   // Loading the last page must not remove filters or reorder the cards under the finger.
-  // Only the legacy whole-list read uses groups; paged reads keep their server set and order.
-  const whole = !props.paging;
-  // The whole-list fallback also needs a route from Sve back to current applications and history.
-  const chips = true;
   // Put the explicitly requested row first. Unlike scrollToIndex this also works before variable-height
   // cards outside the initial virtualized window have been measured. Never change the user's filter.
   const focused = props.focusId ? filtered.find(p => p.prijavaId === props.focusId) : undefined;
@@ -114,17 +87,6 @@ export function MyApplicationsPresentation(props: Props) {
   const missingNamed = !!props.requestedId && !props.rows.some(p => p.prijavaId === props.requestedId);
   const appear = useAppear();
   appear.settle(visible.map(keyOf));
-  // The entries of the list: the groups with their heads, and in each group the row that was asked for first, then what asks for the person (the
-  // server's own flag), then the order the read gave. Not whole: the rows as they are.
-  const entries: Entry[] = !whole ? visible.map(p => ({ kind: 'row' as const, p })) : APPLICATION_GROUPS.reduce<Entry[]>((out, group) => {
-    const rows = filtered.map((p, at) => ({ p, at })).filter(entry => applicationGroup(entry.p) === group.key);
-    if (!rows.length) return out;
-    const rank = (p: MojaPrijavaProjekcija) => p.prijavaId === props.focusId ? 0 : p.traziPaznju ? 1 : 2;
-    rows.sort((a, b) => rank(a.p) - rank(b.p) || a.at - b.at);
-    out.push({ kind: 'head', group: group.key, title: group.title, count: rows.length, first: out.length === 0 });
-    rows.forEach(entry => out.push({ kind: 'row', p: entry.p }));
-    return out;
-  }, []);
   // The spinner of the pull is for a pull: a read the screen makes by itself (a tab switched, a focus) must not raise it (the owner's phone, 8 Oct 2026).
   const pull = usePullRefresh(props.onRefresh, props.loading || !!props.refreshing);
   const disabled = props.busy || props.pending || props.editingLoading || !!props.refreshing;
@@ -195,9 +157,7 @@ export function MyApplicationsPresentation(props: Props) {
     </View>;
   }
   const review = expandedRow ? reviewOf(expandedRow) : null;
-  const renderItem = ({ item, index }: ListRenderItemInfo<Entry>) => {
-    if (item.kind === 'head') return <T accessibilityRole="header" variant="heading" style={item.first ? undefined : s.groupGap}>{`${item.title} · ${item.count}`}</T>;
-    const p = item.p;
+  const renderItem = ({ item: p, index }: ListRenderItemInfo<MojaPrijavaProjekcija>) => {
     return <Appear index={index} animate={appear.isNew(p.prijavaId)}>
       <ApplicationCard row={p} expanded={props.expanded === p.prijavaId && review !== null} disabled={disabled} large={props.largeText}
         fresh={!!props.freshId && props.freshId === p.prijavaId}
@@ -207,16 +167,15 @@ export function MyApplicationsPresentation(props: Props) {
     </Appear>;
   };
   // Paged: the server's own counts, never the number that happens to be loaded.
-  const paging = props.paging, serverCounts = paging?.counts ?? null;
-  const count = (tab: ApplicationsTab) => paging ? (serverCounts ? (tab === 'all' ? serverCounts.total : serverCounts[tab]) : 0)
-    : tab === 'all' ? props.rows.length : props.rows.filter(p => applicationSection(p) === tab).length;
+  const paging = props.paging, serverCounts = paging.counts;
+  const count = (tab: ApplicationsTab) => serverCounts ? (tab === 'all' ? serverCounts.total : serverCounts[tab]) : 0;
   // Whether there is any application at all: a tab of a paged set can be empty while the others are not.
-  const hasAny = paging ? (serverCounts ? serverCounts.total > 0 : props.rows.length > 0) : props.rows.length > 0;
+  const hasAny = serverCounts ? serverCounts.total > 0 : props.rows.length > 0;
   // A last page may be cut short by concurrent changes or a server read-contract fault.
   // The first-page count is authoritative; a terminal cursor alone is not evidence
   // that every application in this specific scope was returned.
   const expectedSetCount = serverCounts ? props.tab === 'all' ? serverCounts.total : serverCounts[props.tab] : null;
-  const finalCountMismatch = !!paging && !props.loading && !props.unavailable && !props.refreshing &&
+  const finalCountMismatch = !props.loading && !props.unavailable && !props.refreshing &&
     !paging.hasMore && !paging.loadingMore && !paging.moreError &&
     (expectedSetCount === null || expectedSetCount !== filtered.length);
   // A number is drawn only for what waits for the person ("Čeka te"); the others are spoken (`Segmented`).
@@ -243,24 +202,24 @@ export function MyApplicationsPresentation(props: Props) {
   const shown = count(props.tab);
   const showsFeedback = !props.loading && !props.unavailable &&
     (props.message || props.notice || props.pending || missingNamed || (finalCountMismatch && visible.length > 0));
-  const showsCount = chips && !props.loading && !props.unavailable && shown > 0;
+  const showsCount = !props.loading && !props.unavailable && shown > 0;
   return <SafeAreaView edges={['top', 'bottom']} style={s.screen}>
     <DetailTopBar title="Moje prijave" onBack={props.onBack} />
     {/* ONE control row: four existing server sets, and chips are the one control that scrolls sideways (they run out to the edges). With no
         application there is nothing to switch, so the first-run state stands alone under the bar. */}
-    {chips && !props.unavailable && (hasAny || props.loading) ? <View testID="applications-tabs" style={s.controls}>
+    {!props.unavailable && (hasAny || props.loading) ? <View testID="applications-tabs" style={s.controls}>
       <Segmented value={props.tab} onChange={props.onTab} options={tabs} />
     </View> : null}
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.grow}>
-      <FlatList<Entry> data={props.loading || props.unavailable ? [] : entries} keyExtractor={entryKey}
+      <FlatList<MojaPrijavaProjekcija> data={props.loading || props.unavailable ? [] : visible} keyExtractor={keyOf}
         // Six of these cards are more than one phone screen. Off-screen cells are NOT detached here:
         // the expanded review holds text inputs, and a detached input loses the keyboard on Android. FlatList
         // detaches them by default on Android, so it is said explicitly.
         removeClippedSubviews={false} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={s.list}
         refreshing={pull.refreshing} onRefresh={pull.onRefresh} ListEmptyComponent={empty} ItemSeparatorComponent={Separator}
-        onEndReached={!props.refreshing && paging && paging.hasMore && !paging.loadingMore && !paging.moreError ? paging.onLoadMore : undefined} onEndReachedThreshold={0.6}
-        ListFooterComponent={paging && !props.refreshing && !props.loading && !props.unavailable && visible.length > 0 && (paging.hasMore || paging.loadingMore || paging.moreError) ? <View style={s.foot}>
+        onEndReached={!props.refreshing && paging.hasMore && !paging.loadingMore && !paging.moreError ? paging.onLoadMore : undefined} onEndReachedThreshold={0.6}
+        ListFooterComponent={!props.refreshing && !props.loading && !props.unavailable && visible.length > 0 && (paging.hasMore || paging.loadingMore || paging.moreError) ? <View style={s.foot}>
           {paging.moreError ? <>
             <T variant="note" tone="muted">Ne možemo da učitamo ostale prijave.</T>
             <V2Action label="Pokušajte ponovo" kind="quiet" onPress={paging.onLoadMore} />
@@ -301,8 +260,6 @@ const s = StyleSheet.create({
   // The list: the edge, 12 under the control row, 32 under the last card; a card from the next 12 below it.
   list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingTop: sys.space.md, paddingBottom: layout.zone },
   separator: { height: layout.group },
-  // A group other than the first starts 12 lower than the 12 the separator gives: 24 between the groups, 12 between a head and its cards.
-  groupGap: { paddingTop: layout.group },
   empty: { flex: 1, paddingVertical: sys.space.sm },
   head: { gap: sys.space.md, paddingBottom: sys.space.sm },
   feedback: { gap: sys.space.md },

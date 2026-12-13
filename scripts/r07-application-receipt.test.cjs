@@ -64,8 +64,27 @@ test('fresh hourly receipt confirms exactly 1200 RSD for the reviewed two-person
   const result = await h.applicationSelectionClientService.podnesiPrijavu(command());
   assert.equal(result.ok, true);
   assert.deepEqual(result.podatak, { prijavaId: responseId, verzija: 1, hash: 'a'.repeat(64), osnovaCene: 'HOURLY' });
+  assert.equal(h.calls[0].name, 'rpc_submit_response_with_scope_v2');
   assert.equal(h.calls[0].args.p_price_rsd, 1200);
   assert.equal(h.calls[0].args.p_covered_slots, 2);
+  assert.equal(h.calls[0].args.p_provider_capacity, null);
+  assert.equal(h.calls[0].args.p_expected_capacity_revision, null);
+  assert.equal(h.calls[0].args.p_execution_scope, null);
+});
+
+test('single-mode capacity and mixed scope use the same writer with the exact optional intent', async () => {
+  for (const scope of [undefined, 'ON_SITE', 'REMOTE']) {
+    const k = command({ providerCapacity: 'PRIVATE', providerCapacityRevision: 2,
+      ...(scope === undefined ? {} : { executionScope: scope }) });
+    const wire = receipt({ providerCapacity: { capacity: 'PRIVATE', revision: 2, categoryId: ID(9) },
+      ...(scope === undefined ? {} : { executionScope: scope }) });
+    const h = harness(wire);
+    assert.equal((await h.applicationSelectionClientService.podnesiPrijavu(k)).ok, true);
+    assert.equal(h.calls[0].name, 'rpc_submit_response_with_scope_v2');
+    assert.equal(h.calls[0].args.p_provider_capacity, 'PRIVATE');
+    assert.equal(h.calls[0].args.p_expected_capacity_revision, 2);
+    assert.equal(h.calls[0].args.p_execution_scope, scope ?? null);
+  }
 });
 
 test('fresh receipt cannot confirm another amount, a missing amount or another currency', async () => {
@@ -122,10 +141,11 @@ test('read-only recovery returns a known exact receipt without submitting again'
   assert.equal(result.ok, true);
   assert.equal(result.podatak.state, 'CONFIRMED');
   assert.equal(result.podatak.receipt.osnovaCene, 'HOURLY');
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result']);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result_with_scope_v2']);
   assert.deepEqual(h.calls[0].args, { p_need_id: needId, p_need_revision: 3, p_worker_profile_id: profileId,
     p_covered_slots: 2, p_price_rsd: 1200, p_proposed_start_at: null, p_proposed_end_at: null,
-    p_scope_note: '  Samo utovar.  ', p_client_request_id: 'r07-receipt-review-1' });
+    p_scope_note: '  Samo utovar.  ', p_client_request_id: 'r07-receipt-review-1',
+    p_provider_capacity: null, p_expected_capacity_revision: null, p_execution_scope: null });
 });
 
 test('read-only legacy recovery proves existence without inventing price metadata', async () => {
@@ -141,7 +161,7 @@ test('a not-found read is only NOT_FOUND and provides no receipt or write', asyn
   const h = harness({ found: false, authoritative: true });
   const result = await h.readApplicationSubmitResult(command(), h.account);
   assert.deepEqual(result, { ok: true, podatak: { state: 'NOT_FOUND' } });
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result']);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result_with_scope_v2']);
 });
 
 test('recovery rejects malformed, nonauthoritative or contradictory envelopes', async () => {
@@ -202,7 +222,7 @@ test('different key or payload is not replaced by the adapter during recovery', 
   assert.equal(result.ok, false);
   assert.equal(h.calls[0].args.p_client_request_id, 'different-request-key');
   assert.equal(h.calls[0].args.p_price_rsd, 1300);
-  assert.equal(h.calls.some(call => call.name === 'rpc_submit_response'), false);
+  assert.equal(h.calls.some(call => call.name.startsWith('rpc_submit_response')), false);
 });
 
 // RU4 uses the same real receipt and session fence as initial submission.

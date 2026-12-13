@@ -6,8 +6,10 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('application declaration is exact and is preserved by durable journal and readback',()=>{
  const c=read('src/data/applicationSelectionClientService.ts'),j=read('src/data/applicationCommandJournal.ts');
- assert.match(c,/p_provider_capacity: k.providerCapacity/);
- assert.match(c,/rpc_read_response_submit_result_with_capacity_v1/);
+ assert.match(c,/p_provider_capacity: k.providerCapacity \?\? null/);
+ assert.match(c,/p_expected_capacity_revision: k.providerCapacityRevision \?\? null/);
+ assert.match(c,/p_execution_scope: k.executionScope \?\? null/);
+ assert.match(c,/rpc_read_response_submit_result_with_scope_v2/);
  assert.match(c,/cap.capacity !== k.providerCapacity/);
  assert.match(j,/old.record.command.providerCapacity !== next.command.providerCapacity/);
 });

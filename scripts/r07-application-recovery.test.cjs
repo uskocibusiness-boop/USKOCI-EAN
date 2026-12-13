@@ -60,7 +60,7 @@ function harness(wireResult = found(), { offerV2 = false } = {}) {
     };
   }, rpc(name, args) {
     const call={name,args}; calls.push(call);
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_read_own_application_command_state_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page',...(offerV2?['rpc_worker_service_from_application']:[])].includes(name), 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result_with_scope_v2','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_read_own_application_command_state_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page',...(offerV2?['rpc_worker_service_from_application']:[])].includes(name), 'recovery may never dispatch the submit writer');
     const promise=(async()=>{
       if (controls.rpcHook) await controls.rpcHook(name, args);
       if (controls.failRpc) throw new Error('network unavailable');
@@ -137,7 +137,7 @@ test('known matching receipt retires exactly its journal using only the read RPC
   const result = await h.recover(saved, h.account, h.current);
   assert.deepEqual(result, { ok: true, podatak: { applicationId: responseId } });
   assert.equal(h.memory.has(storageKey()), false);
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result']);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result_with_scope_v2']);
   assert.equal(h.calls[0].args.p_client_request_id, saved.command.clientRequestId);
   assert.equal(h.calls[0].args.p_scope_note, saved.command.napomena);
   assert.equal(h.removeCalls().length, 1);
@@ -158,7 +158,7 @@ test('unknown local metadata may retire after exact authoritative receipt, witho
   const result = await h.recover(saved, h.account, h.current);
   assert.equal(result.ok, true);
   assert.equal(result.podatak.applicationId, responseId);
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result']);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result_with_scope_v2']);
 });
 
 test('NOT_FOUND leaves the exact original journal and price untouched', async () => {
@@ -351,7 +351,7 @@ test('legacy raw STALE can load its explicit price review only with unknown basi
     assert.equal(rejected.ok, false);
     assert.equal(rejected.kod, 'APPLICATION_INTERVAL_CHANGED');
   }
-  assert.equal(h.calls.some(call => call.name === 'rpc_submit_response'), false);
+  assert.equal(h.calls.some(call => call.name.startsWith('rpc_submit_response')), false);
 });
 
 test('unknown pending unit never reaches submit, including after a task revision change', async () => {
@@ -388,7 +388,9 @@ test('all application and selection readback RPCs and the agreement link forward
   await reader.readSelectionResult({potrebaId:needId,prijavaId:responseId,potrebaRevizija:3,prijavaVerzija:1,mesta:1,prijavaHash:'a'.repeat(64),clientRequestId:'r07-selection-request'},h.account);
   await reader.readApplicationCapacity(needId,3,profileId,h.account);
   await reader.readSelectedAgreement(needId,responseId);
-  assert.deepEqual(h.calls.map(c=>c.name),['rpc_read_response_submit_result','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','table-read']);
+  assert.deepEqual(h.calls.map(c=>c.name),['rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_scope_v2','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','table-read']);
+  assert.equal(h.calls[0].args.p_provider_capacity,null); assert.equal(h.calls[0].args.p_expected_capacity_revision,null); assert.equal(h.calls[0].args.p_execution_scope,null);
+  assert.equal(h.calls[1].args.p_provider_capacity,'PRIVATE'); assert.equal(h.calls[1].args.p_expected_capacity_revision,1); assert.equal(h.calls[1].args.p_execution_scope,null);
   for(const c of h.calls)assert.ok((c.query?.signal??c.signal) instanceof AbortSignal,c.name);
   const mixed=harness(found());
   await mixed.load('src/data/applicationSelectionClientService.ts').readApplicationSubmitResult({...k,providerCapacity:'PRIVATE',providerCapacityRevision:1,executionScope:'REMOTE'},mixed.account);

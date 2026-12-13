@@ -215,9 +215,11 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
     p_covered_slots: k.pokrivenaMesta, p_price_rsd: k.cenaRsd,
     p_proposed_start_at: k.predlozeniPocetak, p_proposed_end_at: k.predlozeniKraj,
     p_scope_note: k.napomena, p_client_request_id: k.clientRequestId,
-    ...(k.providerCapacity === undefined ? {} : { p_provider_capacity: k.providerCapacity }),
-     ...(k.providerCapacityRevision === undefined ? {} : { p_expected_capacity_revision: k.providerCapacityRevision }),
-     ...(k.executionScope === undefined ? {} : { p_execution_scope: k.executionScope }),
+    // The V2 digest omits null optional values. Keep old journaled request
+    // digests unchanged while satisfying its full PostgREST signature.
+    p_provider_capacity: k.providerCapacity ?? null,
+    p_expected_capacity_revision: k.providerCapacityRevision ?? null,
+    p_execution_scope: k.executionScope ?? null,
   };
 }
 export type ApplicationSubmitReceipt = { prijavaId: string; verzija: number; hash: string; osnovaCene: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' };
@@ -260,7 +262,7 @@ export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: R
   if (!args) return Promise.resolve(invalid());
   return readReceipt({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
-    rpc: k.executionScope !== undefined ? 'rpc_read_response_submit_result_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_read_response_submit_result' : 'rpc_read_response_submit_result_with_capacity_v1', args,
+    rpc: 'rpc_read_response_submit_result_with_scope_v2', args,
     decode(raw): ApplicationSubmitReadback | null {
       const envelope = record(raw);
       if (!envelope || envelope.authoritative !== true || typeof envelope.found !== 'boolean') return null;
@@ -357,7 +359,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     const outcome = await readOwnedResult<Envelope>({ write: true, errors: applicationSelectionErrors,
       fallback: 'APPLICATION_SELECTION_UNCONFIRMED', invalid: 'APPLICATION_SELECTION_INVALID_RECEIPT',
       request: async () => {
-        const response = await supabaseKlijent().rpc(k.executionScope !== undefined ? 'rpc_submit_response_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_submit_response' : 'rpc_submit_response_with_capacity_v1', args);
+        const response = await supabaseKlijent().rpc('rpc_submit_response_with_scope_v2', args);
         const refusal = decodeSubmitRefusal(response.error);
         if (refusal) return { data: { kind: 'REFUSAL', refusal }, error: null };
         const calendar = calendarFailure(response.error);
