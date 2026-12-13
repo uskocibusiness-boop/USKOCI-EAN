@@ -18,8 +18,7 @@ export const DISCOVERY_V1_READ_DEADLINE_MS = 15_000;
 export const DISCOVERY_V1_FOR_ME_REFUSED = 'DISCOVERY_V1_FOR_ME_PROFILE_REQUIRED';
 
 /**
- * P6 transport only. It is intentionally not exported through Izvor and is not referenced by a route.
- * The production switch stays off until the server rollout/performance/native gates are accepted.
+ * The Zadaci route uses this transport for its PAGE/MAP/PLACES reads in every build profile.
  */
 export function createDiscoveryV1SupabaseTransport(client: RpcClient = supabaseKlijent() as unknown as RpcClient): DiscoveryV1OwnerTransport {
   return async (request, signal) => {

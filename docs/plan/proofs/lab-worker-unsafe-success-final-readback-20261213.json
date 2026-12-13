@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-13",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "environment": "LAB",
+  "sourceCommit": "d8526a33a0a2c45cd1c5302aee07fbfc64ddc956",
+  "function": "uskoci-worker-interview",
+  "previousVersion": 23,
+  "activeVersion": 24,
+  "status": "ACTIVE",
+  "verifyJwt": false,
+  "executableFilesCompared": 30,
+  "executableFilesMatched": 30,
+  "ezbrSha256": "b1a9b3651ceae638ebc0b98a15a071479b882d2df10975096ce7abc1c2f0a9db",
+  "localQualification": {
+    "conversationIntentAndTechnicalResultTests": "162/162 PASS",
+    "typescript": "PASS"
+  },
+  "liveGemini": "NOT_RUN",
+  "authenticatedUserTurn": "NOT_RUN",
+  "device": "NOT_RUN",
+  "note": "Full previous LAB package was patched only with the two reviewed source diffs, then all 30 executable files were compared with the exact committed bundle before deploy and after readback. The six .d.mts declaration files are omitted by Supabase. No DEV mutation or paid Gemini call."
+}
