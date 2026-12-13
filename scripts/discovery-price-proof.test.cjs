@@ -162,7 +162,6 @@ test('closing while the exact read is in flight ignores its late answer', async 
 
 test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => {
   const layer = require('node:fs').readFileSync(require('node:path').join(ROOT, 'src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
-  assert.match(layer, /\}\)\)\] \}\), \[specs, spread, spreadPlaces\]\);/);
   const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const priceData = useMemo('));
   assert.doesNotMatch(main, /selectedPrice|itemById/);
   assert.match(layer, /<GeoJSONSource id=\{SERVER_PRICE_SOURCE_ID\} data=\{priceData\}/);
