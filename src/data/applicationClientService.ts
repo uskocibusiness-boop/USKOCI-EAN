@@ -1,7 +1,5 @@
-import { legacyRpcFailure } from './legacyRpcFailure';
 import type { ApplicationTaskFacts, MojaPrijavaProjekcija, StanjeMojePrijave } from '../contracts/projections';
 import type { Ishod, Izvor, PovuciPrijavuKomanda } from './ports';
-import { supabaseKlijent } from './supabaseClient';
 import { novac } from '../lib/novac';
 import { calendarInstant } from '../lib/calendarTime';
 import { dogovorenoVreme } from '../lib/dogovorenoVreme';
@@ -9,19 +7,9 @@ import { podrucjeTekst } from '../lib/location';
 import { timeZone } from '../lib/market';
 import { needScheduleText } from './needDetailPresentation';
 import { decodeOwnApplicationsPage, isOwnApplicationsPageRequest } from './ownApplicationsPage';
-import { positiveInteger, readReceipt } from './serverReceipt';
-
-const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
-  get: (_target, prop) => (supabaseKlijent() as never)[prop],
-});
+import { positiveInteger, readReceipt, record, sameId } from './serverReceipt';
 
 type ApplicationLifecycleService = Pick<Izvor, 'mojePrijaveStrana' | 'povuciPrijavu'>;
-
-function fail<T>(error: unknown, code: string, message: string): Ishod<T> {
-  return legacyRpcFailure(error, code, message);
-}
-
-
 
 const SCHEDULE_KINDS = ['FIXED_WINDOW', 'FLEXIBLE', 'REMOTE_ANYTIME', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'] as const;
 const LOCATION_MODES = ['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE'] as const;
@@ -140,22 +128,30 @@ export const applicationClientService: ApplicationLifecycleService = {
   },
 
   async povuciPrijavu(k: PovuciPrijavuKomanda): Promise<Ishod<{ stanje: 'WITHDRAWN'; verzija: number }>> {
-    const { data, error } = await supabase.rpc('rpc_withdraw_response', {
-      p_response_id: k.prijavaId,
-      p_need_revision: k.potrebaRevizija,
-      p_response_version: k.prijavaVerzija,
-      p_client_request_id: k.clientRequestId,
-      p_reason: k.razlog ?? null,
+    return readReceipt({ write: true, rpc: 'rpc_withdraw_response',
+      args: {
+        p_response_id: k.prijavaId,
+        p_need_revision: k.potrebaRevizija,
+        p_response_version: k.prijavaVerzija,
+        p_client_request_id: k.clientRequestId,
+        p_reason: k.razlog ?? null,
+      },
+      errors: {
+        STALE_REVIEW_REQUIRED: 'Zadatak ili prijava su se promenili. Osvežite prijave.',
+        RESPONSE_ALREADY_SELECTED: 'Prijava je već izabrana. Otvorite Dogovor.',
+        RESPONSE_NOT_WITHDRAWABLE: 'Prijavu trenutno ne možete da povučete. Osvežite prijave.',
+        RESPONSE_NOT_FOUND: 'Prijava više nije dostupna.',
+        NEED_NOT_FOUND: 'Zadatak više nije dostupan.',
+        FORBIDDEN: 'Ova prijava nije dostupna na ovom nalogu.',
+        PROFILE_NOT_OWNED_BY_ACCOUNT: 'Ponovo otvorite svoj radni profil.',
+      },
+      fallback: 'WITHDRAW_RESPONSE_UNCONFIRMED', invalid: 'WITHDRAW_RESPONSE_INVALID_RESULT',
+      decode: raw => {
+        const receipt = record(raw);
+        return receipt?.authoritative === true && sameId(receipt.responseId, k.prijavaId)
+          && receipt.status === 'WITHDRAWN' && positiveInteger(receipt.version)
+          ? { stanje: 'WITHDRAWN' as const, verzija: receipt.version } : null;
+      },
     });
-    if (error) return fail(error, 'WITHDRAW_RESPONSE_FAILED', 'Prijava nije mogla da se povuče. Pokušajte ponovo.');
-    // The version is the server's to state. It used to fall back to the one this command was sent
-    // with, so a receipt that named no version still read as a confirmed withdrawal at a version
-    // nobody had confirmed, and the next command against this Prijava would have carried it.
-    const version: unknown = data?.version;
-    if (String(data?.status ?? '') !== 'WITHDRAWN'
-      || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
-      return { ok: false, kod: 'WITHDRAW_RESPONSE_INVALID_RESULT', poruka: 'Ne znamo da li je prijava povučena. Osvežite listu.' };
-    }
-    return { ok: true, podatak: { stanje: 'WITHDRAWN', verzija: version } };
   },
 };
