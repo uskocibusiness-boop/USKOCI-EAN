@@ -129,6 +129,18 @@ def reviewed_inputs():
     for entry in review.get('referenceSeeds', []):
         require(sha(source_file(entry['path']).read_bytes()) == entry.get('sha256'), 'FRESH_REFERENCE_SEED_HASH_MISMATCH')
     require(review.get('referenceSeeds'), 'FRESH_REFERENCE_SEED_REVIEW_REQUIRED')
+    pending = review.get('pendingLabOverlays')
+    require(isinstance(pending, dict) and pending.get('status') == 'SOURCE_ONLY_NOT_INSTALLED'
+            and pending.get('freshReplaySupported') is False
+            and pending.get('targetProjectRef') == 'fvyqqudqvizjrxaflhex',
+            'FRESH_PENDING_LAB_CONTRACT_INVALID')
+    dependencies = pending.get('sourceDependencies')
+    require(isinstance(dependencies, list) and len(dependencies) == 4
+            and dependencies[0].get('hostedOnly') is True,
+            'FRESH_PENDING_LAB_DEPENDENCIES_INVALID')
+    for entry in dependencies:
+        require(sha(source_file(entry['path']).read_bytes()) == entry.get('sha256'),
+                'FRESH_PENDING_LAB_SOURCE_CHANGED')
     return review, manifest
 
 

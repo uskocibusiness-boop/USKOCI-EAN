@@ -34,5 +34,20 @@
       "sha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e"
     }
   ],
-  "scope": "Reviewed current LAB schema and explicit nonpersonal references, executable only on an independently admitted disposable local managed platform; no production or hosted qualification claimed."
+  "scope": "Reviewed current LAB schema and explicit nonpersonal references, executable only on an independently admitted disposable local managed platform; no production or hosted qualification claimed.",
+  "pendingLabOverlays": {
+    "status": "SOURCE_ONLY_NOT_INSTALLED",
+    "reason": "The captured fresh baseline predates M02 and the worker-name R10 reseal; M02 durable-install is hosted-LAB-only. These hashed sources identify the LAB lineage, not an executable fresh-install sequence.",
+    "freshReplaySupported": false,
+    "targetProjectRef": "fvyqqudqvizjrxaflhex",
+    "targetSourceDigest": "b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c",
+    "targetErasureDigest": "ae41b4e432091fabec1adecc1fafaf9443c99814d30aeb22668f268d46c6bbbb",
+    "targetSchemaDigest": "06357d83d24abde2e80ed4c6105c57a61bfe96397491d737c7b9fa4745eb0b9b",
+    "sourceDependencies": [
+      {"path": "scripts/lab/distribution-integral-20261211/durable-install/forward.sql", "sha256": "8305f3457df737a0ffdf402867cc6da5792127723e581fee15a2e0188919a828", "hostedOnly": true},
+      {"path": "scripts/lab/worker-name-review-20261213/forward.sql", "sha256": "69a34ec63841f5b2c91ed06d66b89ba99fc184e78de3458dc99bdaa142259082"},
+      {"path": "scripts/lab/worker-name-review-20261213/r10-forward.sql", "sha256": "82f4dc88b65c54a7c267db3b6ebaf93e97f525e6d4b034b029ea2181457cafa8"},
+      {"path": "scripts/lab/sql-004-availability-inventory-20261213/combined-forward.sql", "sha256": "27b618483d4ba30454d06c0e54f233b56d66af1a45e72075db34b28d86ef8994"}
+    ]
+  }
 }
