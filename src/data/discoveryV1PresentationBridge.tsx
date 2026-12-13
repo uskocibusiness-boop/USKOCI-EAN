@@ -20,8 +20,8 @@ export type DiscoveryV1PresentationActions = {
   onNextPage: () => void;
   /** Retries the MAP read without replacing the current PAGE or its filters. */
   onRetryMap?: () => void;
-  onSearchDraft?: (draft: SearchDraft, mapArea: PublicBounds | null) => void;
-  onNextSearchPlaces?: () => void;
+  onSearchDraft: (draft: SearchDraft, mapArea: PublicBounds | null) => void;
+  onNextSearchPlaces: () => void;
   /** The list shows rows `first` to `last`: their optional details are read when they are outside the window read so far. */
   onVisibleRange?: (first: number, last: number) => void;
 };
@@ -52,7 +52,7 @@ export type DiscoveryV1PresentationBridgeModel = {
 
 export function discoveryV1PresentationBridgeModel(snapshot: DiscoveryV1ScreenSnapshot, overlay: DiscoveryV1OverlaySnapshot,
   selectedMarkerKey: string | null, loadingMore: boolean, actions: DiscoveryV1PresentationActions,
-  search?: DiscoveryV1SearchSnapshot): DiscoveryV1PresentationBridgeModel {
+  search: DiscoveryV1SearchSnapshot): DiscoveryV1PresentationBridgeModel {
   if (!snapshot.active || !snapshot.view) throw new Error('DISCOVERY_V1_PRESENTATION_INACTIVE');
   const items = discoveryV1ApplyOverlays(snapshot.wireItems, overlay);
   const peekItem = snapshot.peek?.kind === 'TASK' ? discoveryV1ApplyOverlayItem(snapshot.peek.item, overlay) : null;
@@ -83,9 +83,7 @@ export function discoveryV1PresentationBridgeModel(snapshot: DiscoveryV1ScreenSn
       // Whole-filter facts of every published task the server knows (not of the loaded page): which quick chips have anything to say.
       availability: snapshot.availability,
       published: discoveryV1Published(snapshot.wireItems),
-      ...(search && actions.onSearchDraft && actions.onNextSearchPlaces ? { search: {
-        snapshot: search, onDraft: actions.onSearchDraft, onNextPlaces: actions.onNextSearchPlaces,
-      } } : {}),
+      search: { snapshot: search, onDraft: actions.onSearchDraft, onNextPlaces: actions.onNextSearchPlaces },
       pageHasMore: snapshot.pageHasMore,
       loadingMore,
       onArea: actions.onArea,
@@ -112,7 +110,7 @@ export type DiscoveryV1PresentationBridgeProps =
     overlay: DiscoveryV1OverlaySnapshot;
     selectedMarkerKey: string | null;
     loadingMore?: boolean;
-    search?: DiscoveryV1SearchSnapshot;
+    search: DiscoveryV1SearchSnapshot;
     actions: DiscoveryV1PresentationActions;
   };
 

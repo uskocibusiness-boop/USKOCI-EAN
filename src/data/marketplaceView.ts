@@ -170,20 +170,6 @@ export function ownedTaskCounts(items: readonly MarketplaceItem[]): OwnedTaskCou
   return { total: count('all'), active: count('active'), drafts: count('drafts'), history: count('history'),
     waiting: items.filter(item => isOwnedNeed(item) && hasNeedAttention(item)).length };
 }
-/** IDs and rounded public points only; no titles, accounts, exact locations or other properties enter the map SDK. */
-export function publicFeatures(items: readonly MarketplaceItem[]): GeoJSON.FeatureCollection<GeoJSON.Point, { needId: string }> {
-  return { type: 'FeatureCollection', features: items.flatMap(item => {
-    const point = publicPoint(item);
-    return point ? [{ type: 'Feature' as const, id: item.id, properties: { needId: item.id }, geometry: { type: 'Point' as const, coordinates: [point.lng, point.lat] } }] : [];
-  }) };
-}
-export function publicInitialBounds(items: readonly MarketplaceItem[]): PublicBounds | null {
-  const points = items.flatMap(item => { const value = publicPoint(item); return value ? [value] : []; });
-  if (!points.length) return null;
-  return [Math.max(-180, Math.min(...points.map(point => point.lng)) - 0.02), Math.max(-85, Math.min(84.98, Math.min(...points.map(point => point.lat)) - 0.02)),
-    Math.min(180, Math.max(...points.map(point => point.lng)) + 0.02), Math.min(85, Math.max(-84.98, Math.max(...points.map(point => point.lat)) + 0.02))];
-}
-
 /* ------------------------------------------------------------------------------------------- Zadaci (2026-09-24) */
 
 /** How the task is done, from its own location mode; null when the task does not say. */
@@ -202,8 +188,6 @@ export function acceptsRemoteAlternative(item: Pick<MarketplaceItem,'detalji'>):
 export function matchesWorkMode(item: MarketplaceItem, where: WhereFilter): boolean {
   return where==='any' || workMode(item)===where || (where==='remote' && acceptsRemoteAlternative(item));
 }
-/** Whether any of these tasks says how it is done, so "Gde se radi" has something to choose from. */
-export const saysWorkMode = (items: readonly MarketplaceItem[]) => items.some(item => workMode(item) !== null);
 
 /** The civil day an instant falls on in `zone`; an end at exactly midnight belongs to the day before it. */
 function civilDay(value: string | null | undefined, zone: string, end: boolean): string | null {
@@ -280,8 +264,6 @@ export function happensBetween(item: MarketplaceItem, range: DateRange, now: Dat
   const days = workDays(item, now);
   return !!days && days[0] <= range.to && days[1] >= range.from;
 }
-/** Whether any of these tasks says on which days it can be done, so a Kada choice has something to read. */
-export const saysWhen = (items: readonly MarketplaceItem[], now: Date = new Date()) => items.some(item => workDays(item, now) !== null);
 /** Today's civil date in Serbian time: the day the Kada grid starts from and the days before it that are past. */
 export function serbianToday(now: Date = new Date()): string {
   try { return zonedParts(now, 'Europe/Belgrade').date; } catch { return now.toISOString().slice(0, 10); }
@@ -301,52 +283,9 @@ export function publicArea(item: MarketplaceItem): string | null {
   return text && !NOT_A_PLACE.has(placeKey(text)) ? text : null;
 }
 
-/**
- * Zadaci as the screen shows it (Discovery V47: the list follows the map). `mapped` is what every filter but the map's
- * area leaves, including my own tasks: ownership labels never alter public visibility or counts. The map draws these,
- * so moving the map never takes a pin away. The list follows
- * the area: with one, it holds the pinned tasks inside it (`inArea`), then every task that has no public point at all
- * (`withoutPoint`: online work, or a task placed nowhere), which an area can neither hold nor leave out, so they are
- * never lost. Without an area the list is `mapped`, in the read's order. No coordinate is ever invented.
- *
- * One public point (`pinPlace`, a place's "Prikažite sve u listi") shows that point first. Tasks
- * with no public point still follow in their own section: they must remain discoverable while
- * someone explores any part of the map.
- */
-export type DiscoveryShown = { mapped: MarketplaceItem[]; inArea: MarketplaceItem[]; withoutPoint: MarketplaceItem[]; listed: MarketplaceItem[] };
 /** Remote work has no geographic scope. Keep shared conditions and the remembered camera, never a stale place. */
 export function remoteDiscoveryScope<T extends { where?: WhereFilter; place?: string | null; area?: PublicBounds | null; pinPlace?: string | null }>(view: T): T {
   return view.where === 'remote' ? { ...view, area: null, place: null, pinPlace: null } : view;
-}
-export function discoveryShown(items: readonly MarketplaceItem[], view: MarketplaceView, _mine: ReadonlySet<string> | undefined,
-  now: Date = new Date()): DiscoveryShown {
-  view = remoteDiscoveryScope(view);
-  const mapped = marketplaceItems(items, { ...view, area: null }, false, now);
-  return discoveryMapScope(mapped, view);
-}
-/**
- * Partition an already filtered public read for the current map area. Keep `mapped` unchanged: panning must not
- * rebuild the map's source or repeat time/text filtering. Both ordinary discovery and the retained map use this
- * same geographic rule; point-free work remains in the list and remote work never inherits a geographic scope.
- */
-export function discoveryMapScope(mapped: MarketplaceItem[], scope: Pick<MarketplaceView, 'area' | 'pinPlace' | 'where'>): DiscoveryShown {
-  const view = remoteDiscoveryScope(scope);
-  const pin = typeof view.pinPlace === 'string' && view.pinPlace ? view.pinPlace : null;
-  const inArea: MarketplaceItem[] = [], remote: MarketplaceItem[] = [], unlocated: MarketplaceItem[] = [];
-  for (const item of mapped) {
-    const point = publicPoint(item);
-    if (!point) (workMode(item) === 'remote' ? remote : unlocated).push(item);
-    else if (pin !== null ? pointKey(point) === pin : !view.area || inBounds(point, view.area)) inArea.push(item);
-  }
-  // The same stable groups exist with and without map bounds. Absence of a public point never
-  // invents remote work, and the map keeps its original filtered source/order independently.
-  const withoutPoint = [...remote, ...unlocated];
-  return { mapped, inArea, withoutPoint, listed: [...inArea, ...withoutPoint] };
-}
-/** The Zadaci list: one filtered public subset; ownership affects labels and destination, never membership. */
-export function discoveryItems(items: readonly MarketplaceItem[], view: MarketplaceView, mine: ReadonlySet<string> | undefined,
-  now: Date = new Date()): MarketplaceItem[] {
-  return discoveryShown(items, view, mine, now).listed;
 }
 /** Two areas that are the same bounds: a settle that did not move the map does not change the list. */
 export const sameBounds = (a: PublicBounds | null | undefined, b: PublicBounds | null | undefined) =>
@@ -355,38 +294,6 @@ export const sameBounds = (a: PublicBounds | null | undefined, b: PublicBounds |
 export function discoveryConditions(view: MarketplaceView): number {
   return Number((view.when ?? 'any') !== 'any' || !!dateRange(view.dates)) + Number((view.where ?? 'any') !== 'any')
     + Number(atLeast(view.places) > 1) + Number(view.price !== 'all' || view.minBudgetRsd != null);
-}
-/** Whether the Zadaci conditions (price and the time, work-mode and places choices) differ from "everything". */
-export function discoveryFiltered(view: MarketplaceView): boolean {
-  return discoveryConditions(view) > 0;
-}
-/**
- * How many tasks a time choice leaves out only because their schedule names no day. They are not hidden silently: the
- * Kada step and the list say how many. 0 when no time choice is on.
- */
-export function undatedCount(items: readonly MarketplaceItem[], view: MarketplaceView, mine: ReadonlySet<string> | undefined,
-  now: Date = new Date()): number {
-  if ((view.when ?? 'any') === 'any' && !dateRange(view.dates)) return 0;
-  return discoveryItems(items, { ...view, when: 'any', dates: null }, mine, now).filter(item => workDays(item, now) === null).length;
-}
-
-/** A "Gde" suggestion: a public area some loaded task names, and how many tasks there the other conditions leave. */
-export type PlaceSuggestion = { text: string; count: number };
-/**
- * The places "Gde?" offers, built from the loaded open tasks: each distinct public area text,
- * counted under the other conditions (Kada, Kako se radi, Koliko vas dolazi, Cena), most tasks first. A place the other
- * conditions leave empty is not offered. No geocoder and no device location: a place nobody's task names cannot be chosen.
- */
-export function placeSuggestions(items: readonly MarketplaceItem[], view: MarketplaceView, mine: ReadonlySet<string> | undefined,
-  now: Date = new Date()): PlaceSuggestion[] {
-  const places = new Map<string, PlaceSuggestion>();
-  for (const item of discoveryItems(items, { ...view, query: '', place: null, area: null, pinPlace: null }, mine, now)) {
-    const text = publicArea(item);
-    if (text === null) continue;
-    const key = placeKey(text), known = places.get(key);
-    if (known) known.count++; else places.set(key, { text, count: 1 });
-  }
-  return [...places.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'sr-Latn-RS'));
 }
 
 /**
@@ -401,21 +308,6 @@ export function discoveryStartSnap(shown: number, withoutPin: number): Discovery
 
 /** One public point, as the map draws it: the public grid point (~200 m) is the key. */
 export const pointKey = (point: { lat: number; lng: number }) => `${toPublicGrid(point.lat)},${toPublicGrid(point.lng)}`;
-export type PinPlace = { key: string; point: { lat: number; lng: number }; ids: string[] };
-/**
- * Tasks grouped by their public point. Several tasks rounded to one point sit exactly on top of each other on the map,
- * so only the top one could be pressed; as a place they are reachable together. Order follows the list.
- */
-export function pinPlaces(items: readonly MarketplaceItem[]): Map<string, PinPlace> {
-  const places = new Map<string, PinPlace>();
-  for (const item of items) {
-    const point = publicPoint(item);
-    if (!point) continue;
-    const key = pointKey(point), place = places.get(key);
-    if (place) place.ids.push(item.id); else places.set(key, { key, point, ids: [item.id] });
-  }
-  return places;
-}
 
 /**
  * What a pin says. An amount is money exactly as the read formatted it ("6.000 RSD", "120.000 RSD"): an amount never

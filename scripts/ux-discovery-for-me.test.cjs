@@ -76,7 +76,7 @@ test('P6 PAGE traverses 5,001 public items through 101 bounded 50-item requests 
 });
 
 test('mixed tasks are one identity in either work filter, with their physical point retained',()=>{
- const {matchesWorkMode,workMode,discoveryItems,publicFeatures,publicArea}=h.load('src/data/marketplaceView.ts');
+ const {matchesWorkMode,workMode,publicPoint,publicArea,remoteDiscoveryScope}=h.load('src/data/marketplaceView.ts');
  // The harness supplies only inert native styles. TaskFace's actual module
  // creates its title style at import time, so provide its expected token shape.
  h.stubs['src/ui/system/tokens.ts'].sys.type.cardTitle={fontWeight:'600'};
@@ -90,7 +90,7 @@ test('mixed tasks are one identity in either work filter, with their physical po
  assert.deepEqual(all.filter(x=>matchesWorkMode(x,'onsite')).map(x=>x.id),[physical.id,mixed.id]);
  assert.equal(workMode(mixed),'onsite');assert.equal(publicArea(mixed),'Novi Sad');
  assert.equal(taskPlace(mixed).text,'Novi Sad · ili na daljinu');
- assert.deepEqual(publicFeatures(all).features.map(x=>x.id),[physical.id,mixed.id]);
- const shown=discoveryItems(all,{...initialMarketplaceView(),where:'remote',place:'Niš',area:[21,43,22,44]},undefined);
- assert.deepEqual(shown.map(x=>x.id),[mixed.id,remote.id]);
+ assert.deepEqual(all.filter(x=>publicPoint(x)).map(x=>x.id),[physical.id,mixed.id]);
+ const remoteView=remoteDiscoveryScope({...initialMarketplaceView(),where:'remote',place:'Niš',area:[21,43,22,44]});
+ assert.equal(remoteView.place,null);assert.equal(remoteView.area,null);
 });

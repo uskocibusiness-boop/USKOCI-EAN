@@ -6,7 +6,7 @@ import { createProductionLocationResolver } from '../../../data/productionLocati
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { discoveryV1Opportunity } from '../../../data/discoveryV1MarketplaceAdapter';
 import { Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from 'react-native';
-import { atLeast, dateRange, discoveryItems, placeKey, placeSuggestions, remoteDiscoveryScope, saysWorkMode, serbianToday, undatedCount, workMode,
+import { atLeast, dateRange, placeKey, remoteDiscoveryScope, serbianToday,
   type DateRange, type MarketplaceItem, type MarketplaceView, type PublicBounds, type WhenFilter, type WhereFilter } from '../../../data/marketplaceView';
 import { discoveryV1SearchPreviewKey, type DiscoveryV1SearchSnapshot, type SearchPreviewView } from '../../../data/discoveryV1SearchOwner';
 import { Press } from '../../Press';
@@ -51,12 +51,6 @@ export const NO_SEARCH: SearchDraft = { query: '', place: null, area: null, pinP
 export const draftOf = (view: MarketplaceView): SearchDraft => remoteDiscoveryScope({ query: view.query, place: view.place ?? null, area: view.area,
   pinPlace: view.pinPlace ?? null, when: view.when ?? 'any', dates: dateRange(view.dates), where: view.where ?? 'any', places: atLeast(view.places),
   price: view.price, ...(view.minBudgetRsd != null ? { minBudgetRsd: view.minBudgetRsd } : {}) });
-/**
- * What the panel can count by: the list and what is mine are known (`ready`); the list is still read (`loading`) or
- * could not be read (`error`), so there is nothing to count; or the list is known but not yet which of its tasks are mine
- * (`pending`), so a count could still drop a moment later and none is said.
- */
-export type SearchReadiness = 'ready' | 'loading' | 'error' | 'pending';
 /** What the server is asked about: the draft and, apart from it, the city whose parts are asked for (the letters of its name). */
 export type SearchPreviewDraft = SearchDraft & { placeSearch?: string };
 export type DiscoveryV1SearchPanelSeam = {
@@ -81,19 +75,17 @@ const PRICE_OPTIONS: readonly (readonly [MarketplaceView['price'], string])[] = 
  * list is not known yet nothing is counted: the action says the list is being read, or that it could not be, and cannot be pressed; while only what is mine is still
  * read it applies the draft without a number. × or Back leaves the list exactly as it was.
  */
-export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarget, mode, reduced, readiness = 'ready', p6Search, recent = [],
+export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, reduced, p6Search, recent = [],
   placeScopeKey = 'discovery', placeResolver, appliedMapPlace, onCenterPlace, onOpenSearch, onApply, onClose, onOpenTask }: {
-  items: readonly MarketplaceItem[]; view: MarketplaceView; mine: ReadonlySet<string> | undefined; now: Date;
+  view: MarketplaceView; now: Date;
   /** The map's visible area when the camera has settled somewhere, for the counts of the search; null when unknown. */
   mapArea: PublicBounds | null;
   /** The underlying Discovery scene, never the search cards themselves. Android needs the explicit native target. */
   blurTarget?: RefObject<ViewInstance | null>;
   mode: PanelMode;
   reduced: boolean;
-  /** Whether the list it counts is known; see `SearchReadiness`. */
-  readiness?: SearchReadiness;
-  /** Optional P6 server-owned count/facet seam. A stale preview never falls back to the bounded loaded PAGE. */
-  p6Search?: DiscoveryV1SearchPanelSeam;
+  /** Server-owned count/facet preview. A stale preview never falls back to the bounded loaded PAGE. */
+  p6Search: DiscoveryV1SearchPanelSeam;
   /** What this person searched before, newest first (the search only). */
   recent?: readonly RecentSearch[];
   onApply: (draft: SearchDraft, options?: { clearMapPlace?: boolean }) => void; onClose: () => void;
@@ -105,8 +97,8 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   placeScopeKey?: string;
   placeResolver?: Pick<ReturnType<typeof createProductionLocationResolver>, 'search' | 'cancel'>;
 }) {
-  const normalize = (value: SearchDraft): SearchDraft => remoteDiscoveryScope(p6Search ? discoveryWorkMode(value) : value);
-  const [draft, setDraft] = useState<SearchDraft>(() => normalize(draftOf(p6Search ? discoveryWorkMode(view) : view)));
+  const normalize = (value: SearchDraft): SearchDraft => remoteDiscoveryScope(discoveryWorkMode(value));
+  const [draft, setDraft] = useState<SearchDraft>(() => normalize(draftOf(discoveryWorkMode(view))));
   // Kept as entered so an invalid number can be explained before it is sent to P6.
   const [minText, setMinText] = useState(() => view.minBudgetRsd == null ? '' : String(view.minBudgetRsd));
   const [datesOpen, setDatesOpen] = useState(false);
@@ -136,31 +128,25 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const reducedTransparency = useReducedTransparency();
   const backdrop = searchBackdropKind({ os: Platform.OS, version: Platform.Version, hasTarget: !!blurTarget, reducedTransparency });
   const viewOf = (value: SearchDraft): MarketplaceView => ({ ...view, ...value });
-  const serverOwned = !!p6Search;
-  const minPriceVisible = serverOwned && draft.price !== 'OFFERS';
+  const minPriceVisible = draft.price !== 'OFFERS';
   const minPriceInvalid = minPriceVisible && minText.trim() !== ''
     && (!/^[0-9]+$/.test(minText.trim()) || Number(minText.trim()) < 1 || Number(minText.trim()) > 2_147_483_647);
   const clearingMapPlace = mode === 'filters' && !!appliedMapPlace && !locationQuery.trim() && draft.where !== 'remote';
   const previewDraft = useMemo(() => clearingMapPlace ? { ...draft, area: null, pinPlace: null } : draft,
     [clearingMapPlace, draft]);
-  const localCount = useMemo(() => serverOwned ? 0 : discoveryItems(items, { ...view, ...previewDraft }, mine, now).length, [serverOwned, items, view, previewDraft, mine, now]);
-  const localUndated = useMemo(() => serverOwned ? 0 : undatedCount(items, { ...view, ...previewDraft }, mine, now), [serverOwned, items, view, previewDraft, mine, now]);
   const serverKey = discoveryV1SearchPreviewKey({ ...viewOf(previewDraft), placeSearch } as SearchPreviewView, mapArea);
-  const serverCurrent = !!p6Search && p6Search.snapshot.active && p6Search.snapshot.key === serverKey;
-  const effectiveReadiness: SearchReadiness = p6Search
-    ? !serverCurrent || p6Search.snapshot.status === 'loading' || p6Search.snapshot.status === 'idle' ? 'loading'
-      : p6Search.snapshot.status === 'error' ? 'error' : 'ready'
-    : readiness;
+  const serverCurrent = p6Search.snapshot.active && p6Search.snapshot.key === serverKey;
+  const effectiveReadiness = !serverCurrent || p6Search.snapshot.status === 'loading' || p6Search.snapshot.status === 'idle' ? 'loading'
+    : p6Search.snapshot.status === 'error' ? 'error' : 'ready';
   const counted = effectiveReadiness === 'ready';
-  const count = p6Search ? serverCurrent ? p6Search.snapshot.count ?? 0 : 0 : localCount;
-  const undated = p6Search ? serverCurrent ? p6Search.snapshot.undated ?? 0 : 0 : localUndated;
+  const count = serverCurrent ? p6Search.snapshot.count ?? 0 : 0;
+  const undated = serverCurrent ? p6Search.snapshot.undated ?? 0 : 0;
   // P6 availability is whole-collection authority. While its preview is changing, keep the control visible rather
   // than infer absence from a bounded page; a selected old value also remains removable.
-  const workModes = !!p6Search || draft.where !== 'any' || (view.where ?? 'any') !== 'any' || saysWorkMode(items);
   // The route hands a fresh clone of its view with every snapshot, so `mapArea` is a new array each time: keyed by identity this effect asked for
   // a preview after every preview (a request loop while the panel was open). It follows the area's value.
   const mapAreaKey = mapArea ? mapArea.join(',') : '';
-  useEffect(() => { p6Search?.onDraft({ ...previewDraft, placeSearch }, mapArea); }, [p6Search?.onDraft, previewDraft, placeSearch, mapAreaKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { p6Search.onDraft({ ...previewDraft, placeSearch }, mapArea); }, [p6Search.onDraft, previewDraft, placeSearch, mapAreaKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const today = serbianToday(now);
   const edit = (patch: Partial<SearchDraft>) => setDraft(current => normalize({ ...current, ...patch }));
 
@@ -203,7 +189,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
     const selected = chosenTask.current; chosenTask.current = null;
     const latest = taskState.current;
     const stillListed = selected && latest.serverKey === selected.key && latest.serverCurrent
-      && latest.p6Search?.snapshot.status === 'ready'
+      && latest.p6Search.snapshot.status === 'ready'
       && latest.p6Search.snapshot.tasks?.some(item => item.id === selected.item.id
         && item.revision === (selected.item as MarketplaceItem & { revision?: number }).revision);
     onClose();
@@ -241,7 +227,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const clearAll = () => {
     if (mode === 'search') {
       setDraft(current => ({ ...current, query: NO_SEARCH.query, place: NO_SEARCH.place, area: NO_SEARCH.area, pinPlace: NO_SEARCH.pinPlace,
-        where: p6Search ? current.where : current.where === 'remote' ? NO_SEARCH.where : current.where }));
+        where: current.where }));
       setWithin('');
       setTyping(false); setCommittedQuery('');
     } else {
@@ -283,12 +269,11 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
     : centering ? { label: 'Prikažite oblast na mapi', disabled: false }
     : effectiveReadiness === 'loading' ? { label: 'Učitavamo zadatke…', disabled: true }
     : effectiveReadiness === 'error' ? { label: 'Zadaci nisu učitani', disabled: true }
-      : effectiveReadiness === 'pending' ? { label: 'Prikažite zadatke', disabled: false }
-        : count > 0 ? { label: `Prikažite ${zadataka(count)}`, disabled: false } : { label: 'Nema zadataka za ove uslove', disabled: true };
+      : count > 0 ? { label: `Prikažite ${zadataka(count)}`, disabled: false } : { label: 'Nema zadataka za ove uslove', disabled: true };
   const emptyReason = minPriceInvalid ? 'Unesite ceo iznos od 1 do 2.147.483.647 RSD.'
     : unconfirmedPlace ? 'Pronađite mesto i izaberite predlog, ili obrišite unos.'
     : !centering && counted && count === 0 ? 'Promenite filtere ili ih očistite.' : null;
-  const retryPreview = !minPriceInvalid && !unconfirmedPlace && !centering && effectiveReadiness === 'error' && p6Search
+  const retryPreview = !minPriceInvalid && !unconfirmedPlace && !centering && effectiveReadiness === 'error'
     ? () => p6Search.onDraft({ ...previewDraft, placeSearch }, mapArea) : undefined;
   // The foot every flow has (UI/UX pass 2026-10-08): the quiet "Obrišite" beside the one green action, which says how many tasks the list will show;
   // when it cannot be pressed the reason stands in a line above it. At a large text size or a narrow window the two stand one under the other.
@@ -302,31 +287,27 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   </FlowFooter>;
 
   if (mode === 'search') {
-    // Gde: legacy mode derives from the full loaded collection. P6 uses exact PLACES rows/counts and never derives a zero or a locality list from the bounded PAGE
-    // slice. The place counts never include the words typed in the field. While the work done remotely is chosen there are no places to offer (it has none, and the
-    // server's preview asks for none): the picker says so and leads to "Svi zadaci", which is the way to a city.
-    const localPlaces = p6Search ? [] : placeSuggestions(items, viewOf(draft), mine, now);
+    // PLACES rows/counts come from the server and never from the bounded PAGE slice.
+    // A remote-only search has no physical places; the picker leads back to on-site work.
     const known = (value: number | null) => counted ? value : null;
-    const placesRead = p6Search ? serverCurrent : true;
-    const rows: PlaceRow[] = (p6Search ? serverCurrent ? p6Search.snapshot.places.map(place => ({ text: place.text, count: place.count })) : [] : localPlaces)
+    const placesRead = serverCurrent;
+    const rows: PlaceRow[] = (serverCurrent ? p6Search.snapshot.places.map(place => ({ text: place.text, count: place.count })) : [])
       .map(place => ({ text: place.text, count: known(place.count) }));
     // The parts of the city drilled into ("Liman, Novi Sad"): the server's AREA rows, apart from the city rows above, with the same honesty about counts.
-    const partRows: PlaceRow[] = p6Search && serverCurrent ? p6Search.snapshot.parts.map(place => ({ text: place.text, count: known(place.count) })) : [];
+    const partRows: PlaceRow[] = serverCurrent ? p6Search.snapshot.parts.map(place => ({ text: place.text, count: known(place.count) })) : [];
     // A place that is chosen stays in the list and can be taken away, even if a fresh read leaves it no tasks.
     if (draft.place && placesRead && !rows.some(place => placeKey(place.text) === placeKey(draft.place!)) && !partRows.some(place => placeKey(place.text) === placeKey(draft.place!))) {
-      rows.push({ text: draft.place, count: p6Search ? null : known(0) });
+      rows.push({ text: draft.place, count: null });
     }
     // The P6 "on location" row must not claim the both-modes facet total as its own.
-    const everywhere = p6Search ? serverCurrent && draft.where === 'onsite' ? known(p6Search.snapshot.everywhere) : null
-      : known(discoveryItems(items, viewOf({ ...draft, ...ANYWHERE, query: '', where: draft.where === 'remote' ? 'any' : draft.where }), mine, now).length);
-    // How many tasks are done remotely: known where the loaded tasks are all of them; the server's preview has no such count, so none is said there.
-    const remoteCount = p6Search ? null : known(discoveryItems(items, viewOf({ ...draft, ...ANYWHERE, query: '', where: 'remote' }), mine, now).filter(item => workMode(item) === 'remote').length);
-    const facetDown = !!p6Search && serverCurrent && p6Search.snapshot.facetError;
-    const placesComplete = counted && placesRead && !facetDown && !(p6Search && p6Search.snapshot.placeHasMore);
+    const everywhere = serverCurrent && draft.where === 'onsite' ? known(p6Search.snapshot.everywhere) : null;
+    const remoteCount = null;
+    const facetDown = serverCurrent && p6Search.snapshot.facetError;
+    const placesComplete = counted && placesRead && !facetDown && !p6Search.snapshot.placeHasMore;
     // Choosing a place leaves the work done remotely (which has no place): a place and "Na daljinu" are not one search.
     const place = (text: string) => choose({ ...ANYWHERE, place: text, query: typing ? committedQuery : draft.query,
-      where: p6Search && draft.where === 'remote' ? 'onsite' : draft.where === 'remote' ? 'any' : draft.where });
-    const tasks = draft.query.trim() && counted && serverCurrent ? p6Search?.snapshot.tasks ?? [] : [];
+      where: draft.where === 'remote' ? 'onsite' : draft.where });
+    const tasks = draft.query.trim() && counted && serverCurrent ? p6Search.snapshot.tasks ?? [] : [];
     const header = <View style={s.searchHeader}>
       <ChromeIconButton glyph="back" label="Zatvorite pretragu" hint="Lista ostaje kakva je bila." quiet onPress={onCloseButton} />
       <View style={s.grow}>
@@ -346,21 +327,21 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
             label={`Otvorite zadatak: ${item.title}${item.approximateCity ? `, ${item.approximateCity}` : ''}`} role="button" onPress={() => {
               const latest = taskState.current;
               if (!alive.current || leaving.current || !latest.serverCurrent || latest.serverKey !== serverKey
-                || latest.p6Search?.snapshot.status !== 'ready'
+                || latest.p6Search.snapshot.status !== 'ready'
                 || !latest.p6Search.snapshot.tasks?.some(current => current.id === item.id && current.revision === item.revision)) return;
               chosenTask.current = { item: discoveryV1Opportunity(item), key: serverKey }; beginClose();
             }} />)}
         </View> : null}
         <T variant="bodyStrong" accessibilityRole="header" style={s.groupName}>Mesta</T>
         <PlacePicker within={placeSearch} onWithin={city => { setWithin(city); if (!city && typing) { edit({ query: committedQuery }); setTyping(false); } }}
-          anywhere={{ label: p6Search ? 'Svi zadaci na lokaciji' : undefined,
-            checked: !draft.place && !draft.area && !draft.pinPlace && (p6Search ? draft.where === 'onsite' : draft.where !== 'remote'),
-            count: everywhere, onPress: () => choose({ ...ANYWHERE, where: p6Search ? 'onsite' : draft.where === 'remote' ? 'any' : draft.where }) }}
-          remote={{ available: workModes, checked: draft.where === 'remote', count: remoteCount, onPress: () => choose({ where: 'remote' }) }}
+          anywhere={{ label: 'Svi zadaci na lokaciji',
+            checked: !draft.place && !draft.area && !draft.pinPlace && draft.where === 'onsite',
+            count: everywhere, onPress: () => choose({ ...ANYWHERE, where: 'onsite' }) }}
+          remote={{ available: true, checked: draft.where === 'remote', count: remoteCount, onPress: () => choose({ where: 'remote' }) }}
           remoteNote={draft.where === 'remote' ? SEARCH_WORDS.remoteNote : null}
-          places={rows} parts={partRows} cities={!!p6Search} serverFiltered={!!p6Search} chosenPlace={draft.place} ready={counted && placesRead}
+          places={rows} parts={partRows} cities serverFiltered chosenPlace={draft.place} ready={counted && placesRead}
           complete={placesComplete}
-          more={p6Search && serverCurrent && p6Search.snapshot.placeHasMore
+          more={serverCurrent && p6Search.snapshot.placeHasMore
             ? { label: p6Search.snapshot.placePaging ? 'Učitavamo još mesta…' : 'Prikažite još mesta', busy: p6Search.snapshot.placePaging, onPress: p6Search.onNextPlaces } : null}
           note={facetDown ? PLACE_WORDS.facetDown : null} onPlace={place} />
         {recent.length ? <View testID="search-recent" style={s.recent}>
@@ -369,7 +350,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
             const words = [entry.query ? quoted(entry.query) : null, entry.place].filter((part): part is string => !!part).join(' · ');
             return <Row key={`${entry.query}|${entry.place ?? ''}`} art="clock" text={words} label={`${SEARCH_WORDS.recent}: ${words}`} role="button"
               onPress={() => choose({ query: entry.query, place: entry.place, area: null, pinPlace: null,
-                where: draft.where === 'remote' && entry.place ? p6Search ? 'onsite' : 'any' : draft.where })} />;
+                where: draft.where === 'remote' && entry.place ? 'onsite' : draft.where })} />;
           })}
         </View> : null}
       </ScrollView>
@@ -414,7 +395,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
         {placeLookup.status === 'ready' ? <T variant="meta" accessibilityRole="link"
           onPress={() => { void Linking.openURL('https://locationiq.com/attribution').catch(() => {}); }}>Pretraga: LocationIQ · izvori podataka</T> : null}
       </>) : null}
-      {workModes ? section('where', 'Način rada', <>
+      {section('where', 'Način rada', <>
         <Choice compact label="Način rada" options={WORK_MODE_OPTIONS} value={draft.where} onChange={where => {
           edit({ where }); if (where === 'remote') {
             // Remote work is independent of the map. If the person returns to
@@ -424,7 +405,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
           }
         }} />
         {draft.where === 'remote' ? <T variant="note" tone="muted">Zadaci na daljinu nemaju mesto na mapi.</T> : null}
-      </>) : null}
+      </>)}
       {section('amount', 'Cena', <>
         <Choice compact label="Cena" options={PRICE_OPTIONS} value={draft.price} onChange={price => {
           if (price === 'OFFERS') { setMinText(''); edit({ price, ...(draft.minBudgetRsd !== undefined ? { minBudgetRsd: null } : {}) }); }

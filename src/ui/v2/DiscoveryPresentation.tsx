@@ -12,7 +12,7 @@ import { ANIMATION_STATUS, BottomSheetFlatList, SCROLLABLE_STATUS, SHEET_STATE, 
   type BottomSheetFlatListMethods, type ScrollEventsHandlersHookType } from '@gorhom/bottom-sheet';
 import { Crosshair } from 'phosphor-react-native';
 import { atLeast, dateRange, discoveryConditions, discoveryStartSnap, initialMarketplaceView, inBounds,
-  placeKey, publicBounds, publicPoint, remoteDiscoveryScope, sameBounds, undatedCount,
+  placeKey, publicBounds, publicPoint, remoteDiscoveryScope, sameBounds,
   type DiscoverySnap, type MarketplaceItem, type MarketplaceView, type PublicBounds, type PublicViewport, type WhenFilter } from '../../data/marketplaceView';
 import { readSettledMapPlace, settledMapPlaceMatches, writeSettledMapPlace, type SettledMapPlace } from '../../data/confirmedDiscoveryMapPlace';
 import { discoveryV1RouteIntentKey } from '../../data/discoveryV1RouteCoordinator';
@@ -41,7 +41,7 @@ import { handleHint, listViewport, nextSheetIndex, reconcileNativeSheetIndex, sn
 import { TaskAgeContext, taskAgeOf, type PublishedAt } from './discovery/taskAge';
 import { useNearbyMap } from './discovery/useNearbyMap';
 import { useZadaciBar, useZadaciBarMotion } from './discovery/zadaciBar';
-import { DiscoverySearchPanel, type ConfirmedMapPlace, type DiscoveryV1SearchPanelSeam, type PanelMode, type SearchDraft, type SearchReadiness } from './discovery/DiscoverySearchPanel';
+import { DiscoverySearchPanel, type ConfirmedMapPlace, type DiscoveryV1SearchPanelSeam, type PanelMode, type SearchDraft } from './discovery/DiscoverySearchPanel';
 import { useRecentSearches } from './discovery/recentSearches';
 import { DistanceFromContext } from './discovery/taskDistance';
 import { CLEAR_ALL, FOR_ME_REFUSED, NEWEST_FIRST, OFF_MAP_CHIP, PRICE, QUICK_WHEN, WHEN, WHERE, WORK_PROFILE_ENTRY, countLineWords, countWords, datesWords, offMapWords,
@@ -81,7 +81,7 @@ export type DiscoveryV1PresentationSeam = {
    */
   published?: PublishedAt;
   /** Server-owned draft count/locality facets. Loaded PAGE rows are never used as its fallback. */
-  search?: DiscoveryV1SearchPanelSeam;
+  search: DiscoveryV1SearchPanelSeam;
   pageHasMore: boolean;
   loadingMore?: boolean;
   /** A settled move of the person's own: `bounds` is what they can see (the list's area), `frame` the map's whole view (its buckets). */
@@ -441,9 +441,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // read, every time choice and every opening of the panel, so "Danas" and the past days of its grid are today's.
   const { query, price, area, when, where, places: freePlaces, place: chosenPlace, dates, pinPlace } = view;
   const now = useMemo(() => new Date(), [items, when, dates, panel]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sharedFilters = useMemo(() => ({ ...initialMarketplaceView(), query, price, when, where, places: freePlaces, place: chosenPlace, dates }),
-    [query, price, when, where, freePlaces, chosenPlace, dates]);
-  const filters = useMemo(() => ({ ...sharedFilters, area, pinPlace: pinPlace ?? null }), [sharedFilters, area, pinPlace]);
   const mapped = loading || error ? NO_ITEMS : items;
   const { inArea, withoutPoint, mappedWithoutPin } = useMemo(() => {
     const withPoint: MarketplaceItem[] = [], withoutPoint: MarketplaceItem[] = [];
@@ -490,14 +487,13 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     return answer?.kind === 'OWNER' ? 'OWNED' : answer?.kind === 'APPLIED' ? 'APPLIED'
       : answer?.kind === 'NONE' || answer?.kind === 'WITHDRAWN' ? undefined : pending ? 'PENDING' : 'UNKNOWN';
   }, [relations, pending]);
-  const undated = useMemo(() => loading || error ? 0 : props.p6Seam?.counts?.undated
-    ?? undatedCount(items, filters, undefined, now), [loading, error, items, filters, now, props.p6Seam?.counts?.undated]);
+  // PAGE counts are the whole-filter authority. A bounded page cannot invent an omitted-time total.
+  const undated = loading || error ? 0 : props.p6Seam.counts?.undated ?? 0;
   const conditionCount = discoveryConditions(view) + Number(!!view.query.trim()) + Number(!!view.place || !!appliedMapPlace);
   // "Za mene" is on: the list is narrowed to the tasks that fit the person's work profile.
   const scope: ScopeKey = props.scope ?? (view.forMe ? 'forMe' : 'all');
   const forMeOn = scope === 'forMe';
   // Ownership only labels rows: counts describe the same public subset before and after the overlay arrives.
-  const readiness: SearchReadiness = loading ? 'loading' : error ? 'error' : 'ready';
 
   // Where the sheet rests is remembered in the route's view; a view that has one is where the sheet starts again.
   // A ready cold screen must give native its actual first detent at mount. Previously it mounted at half, then the
@@ -558,7 +554,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!started.current || loading) return;
     if (mapped.length > 0 && mappedWithoutPin === mapped.length) setSheetIndex(SNAP.full);
     else if (!mapped.length && !area && !pinPlace && sheetIndex === SNAP.peek) setSheetIndex(SNAP.half);
-  }, [loading, refreshing, mapped.length, mappedWithoutPin, where, sharedFilters]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading, refreshing, mapped.length, mappedWithoutPin, where, query, price, when, freePlaces, chosenPlace, dates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Empty results still belong on a map: keep geography available without requiring GPS or a first task.
   // Relations never remove a public pin, so the first map fit does not wait for the account overlay.
@@ -1525,8 +1521,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         onOpen={openItem} onShowPlace={showPlace} onClose={clearSelection}
         onHeight={next => setCardHeight(current => current === next ? current : next)} /> : null}
     </View>
-    {panel ? <DiscoverySearchPanel key={props.scopeKey} blurTarget={searchBlurTarget} items={items} view={view} mine={relations?.owned} now={now} mapArea={view.viewport?.bounds ?? null}
-      mode={panel} reduced={reduced} readiness={readiness} p6Search={props.p6Seam?.search} recent={recents.items}
+    {panel ? <DiscoverySearchPanel key={props.scopeKey} blurTarget={searchBlurTarget} view={view} now={now} mapArea={view.viewport?.bounds ?? null}
+      mode={panel} reduced={reduced} p6Search={props.p6Seam.search} recent={recents.items}
       placeScopeKey={props.scopeKey} appliedMapPlace={appliedMapPlace} onCenterPlace={centerOnConfirmedPlace} onOpenSearch={() => setPanel('search')}
       onApply={apply} onClose={() => setPanel(null)} onOpenTask={openItem} /> : null}
   </SafeAreaView></DistanceFromContext.Provider></TaskAgeContext.Provider>;
