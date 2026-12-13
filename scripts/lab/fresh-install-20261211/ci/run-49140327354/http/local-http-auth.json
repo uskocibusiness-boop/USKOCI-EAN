@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1",
+  "status": "ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS",
+  "sourceSha": "94ed81c4868635859351848aff3795fa0bfbac73",
+  "stackId": "2b28c2338bff1cf7ce9382db81f129dbef8e6cd2705f830bef1bf2a12e6e114f",
+  "startedAt": "2026-12-13T17:28:34.440Z",
+  "steps": [
+    {
+      "name": "exactRetainedLocalSourceInputForEmailAuth",
+      "status": "PASS",
+      "sourceSha256": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+      "erasureSha256": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d",
+      "exportBinding": true,
+      "legalApproval": false,
+      "erasureBinding": true,
+      "hostedActivation": false,
+      "qualificationInput": true,
+      "at": "2026-12-13T17:28:35.432Z"
+    },
+    {
+      "name": "actualEmailConfirmationConfigurationAndDisposableLegalFixture",
+      "status": "PASS",
+      "previousSoftDeletedSubjects": 5,
+      "at": "2026-12-13T17:28:35.738Z"
+    },
+    {
+      "name": "existingClientAndActualPublicSignupAdultGates",
+      "status": "PASS",
+      "at": "2026-12-13T17:28:35.943Z"
+    },
+    {
+      "name": "realSignupEmailResendConfirmationAndExistingClientAutoLogin",
+      "status": "PASS",
+      "actor": "a",
+      "selfAttestationOnly": true,
+      "legalAcceptanceNotAutomatic": true,
+      "at": "2026-12-13T17:28:37.466Z"
+    },
+    {
+      "name": "existingReviewedLegalClientAgainstRealLedger",
+      "status": "PASS",
+      "syntheticDocuments": true,
+      "idempotentEvents": 1,
+      "wrongHashDenied": true,
+      "at": "2026-12-13T17:28:37.614Z"
+    },
+    {
+      "name": "actualSessionRefreshAndLocalLogout",
+      "status": "PASS",
+      "actor": "a",
+      "at": "2026-12-13T17:28:37.648Z"
+    },
+    {
+      "name": "actualAccountSwitchAndExistingCallbackFence",
+      "status": "PASS",
+      "foreignCallbackAdoptionDenied": true,
+      "foreignReceiptDenied": true,
+      "at": "2026-12-13T17:28:38.082Z"
+    },
+    {
+      "name": "realMailRecoveryThroughExistingIsolatedRecoveryClient",
+      "status": "PASS",
+      "oldPasswordDenied": true,
+      "newPasswordAdmitted": true,
+      "consumedLinkDenied": true,
+      "marketplaceSessionStayedEmptyUntilSignIn": true,
+      "at": "2026-12-13T17:28:38.369Z"
+    },
+    {
+      "name": "realRegisteredAccountClosure",
+      "status": "PASS",
+      "actor": "a",
+      "iterations": 100,
+      "retainedSubject": true,
+      "at": "2026-12-13T17:28:57.476Z"
+    },
+    {
+      "name": "realRegisteredAccountClosure",
+      "status": "PASS",
+      "actor": "b",
+      "iterations": 100,
+      "retainedSubject": true,
+      "at": "2026-12-13T17:29:16.697Z"
+    },
+    {
+      "name": "finalAuthAndOwnedMailAbsenceReadback",
+      "status": "PASS",
+      "sessions": 0,
+      "activeUsers": 0,
+      "sourceSha256": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+      "erasureSha256": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d",
+      "storageObjects": 0,
+      "closedExecutions": 7,
+      "softDeletedSubjects": 7,
+      "removedLocalMessages": 4,
+      "at": "2026-12-13T17:29:16.896Z"
+    },
+    {
+      "name": "exactOriginalReadinessAndCohortRestoredAfterEmailAuth",
+      "status": "LOCAL_APPLICATION_SOURCE_RESTORED",
+      "sourceSha256": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+      "erasureSha256": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d",
+      "cohortFunctions": 65,
+      "retentionAiSourceReady": false,
+      "at": "2026-12-13T17:29:17.181Z"
+    }
+  ],
+  "sourceFiles": {
+    "src/data/authClientService.ts": "b7b981e857b798e53f175c9935689439779d8ebe0a9a0c4d62f7e8d93bafcf8d",
+    "src/data/authSignupRedirect.ts": "cf7a04392d6ed00c386e237eca594d98cd662453207afade648f6f945e6363d5",
+    "src/data/authFailureClasses.ts": "b523a721b738334c56d09a412965be07d03354505b2bde0080ef2a4efafa5bc6",
+    "src/data/signupConfirmationReturn.ts": "df37d71817948e5d56cb7e207cce2657d2d2dc1670791d3237270d69d3e3275e",
+    "src/data/signupConfirmationClientService.ts": "023fe99bdbe2201bf4722630f35fa1d7caea07a419fe94cc3e1406f70f3be6eb",
+    "src/data/passwordRecoveryClientService.ts": "722929d38436fb64cb66366e3892df935673fcdf859f1fc06b14f59f8a24a66e",
+    "src/data/passwordRecoveryLink.ts": "667aff14fa35611f8c2e207e08d31b6c9695db14ab9a8b790b9361d72b6b98eb",
+    "src/data/passwordRecoveryErrors.ts": "0b2b23fb60fe1819888f305ca11f808192ef881d82f047ba823717a8bd9c5b83",
+    "src/contracts/passwordRecovery.ts": "e22fbfa22f035fa61a7b58e70b0d1d982be8be5200d22ef97751936c432ce11a",
+    "src/data/legalClientService.ts": "4437b6415bc4151b792f521e4c7b4ca39f0fc592590c72ca6d110b6b84026ab8",
+    "src/data/serverReceipt.ts": "4a30984f4380cae901a7241ea83c20b43ec7a32bac0daab80cfb09b767042738",
+    "src/lib/calendarTime.ts": "c260f30104b2efab3c62f3da2d61facb0168612f06cca63143fa72f9ce418c12",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs": "0ce6743d08cf492ecad7905c2b622ac3b066250905df3843f0f72652e0465b75",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs": "6117a308c64dcd3d6063f56cbb7707b0f4c0e6bc926c1e142c2fdbaae43e811f",
+    "scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json": "0662be3db07e4b7c953dcbec22692ea337c0779ff47b22588896e3152b9cd1fc",
+    "scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql": "ad30f433e3a393ca74e92eb8962313306f1178f6f9f70f08e671bc6a2955adb1"
+  },
+  "cohortLineage": {
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "captureSha256": "e5711f30270e017497daba39ff73cb0fa1b3b47fcff41d8745e77840f5820983",
+    "cohortSha256": "5f3ded190952fe9569cef98c06c8aa511847935cbefd155013f6ea5461c6fed9",
+    "manifestSha256": "21c7070b8e6461749e69b763ee18819d8551ffc52aa7f7ea420191a7c33eba73",
+    "baselineQualification": {
+      "runId": 49133361544,
+      "sourceSha": "040b41c134343aca09efed868e5496822efc9362",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49133361544",
+      "manifestSha256": "7050303b1444b6db45cf1e0b00112cb813340ea9e4ceded328e3f83aac070d4a",
+      "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+      "sourceSqlSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+      "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE"
+    },
+    "hostedApplication": false
+  },
+  "boundaries": {
+    "localMailpitOnly": true,
+    "externalSMTP": false,
+    "googleOAuth": false,
+    "physicalPhone": false,
+    "adminCreatedUsers": false,
+    "sqlAuthMutation": false,
+    "syntheticLegalDocuments": true,
+    "actualOwnerLegalApproval": false,
+    "applicationAuthClientExecuted": true,
+    "nativeCacheAndNavigationQualified": false,
+    "syntheticPolicyInput": true,
+    "syntheticSourceInput": true,
+    "applicationSourceRestoredAfterFixture": true,
+    "fixtureTechnicalSealMustNotBePromoted": true,
+    "readinessPredicateStructuralAndEqualityChecksPreserved": true
+  },
+  "finishedAt": "2026-12-13T17:29:17.181Z"
+}

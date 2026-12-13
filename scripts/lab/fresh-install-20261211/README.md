@@ -1,9 +1,12 @@
 # Jedan konsolidovan izvor čiste instalacije
 
-**WI70 kandidat ima zaseban scenario i još nema native PASS.** Nepromenjeni
-`source/` i dalje predstavljaju stvarni LAB snimak sa 773 aplikacione rutine.
-Scenario `wi70-candidate` proverava SQL006 i WI70 samo u svom novom lokalnom
-stack-u; njegov rezultat nije hosted LAB primena niti novo pravno odobrenje.
+**WI70 kandidat ima zaseban native SQL/HTTP/Auth PASS.** Run `49140327354`
+na tačnom SHA `94ed81c4868635859351848aff3795fa0bfbac73` uspešno je završio
+scenario `wi70-candidate`, sa originalnim dokazima u `ci/run-49140327354/`.
+Nepromenjeni `source/` i dalje predstavljaju stvarni LAB snimak sa 773
+aplikacione rutine. Kandidat sa 771 rutinom kvalifikovan je samo u svom novom
+lokalnom stack-u; njegov rezultat nije hosted LAB primena niti novo pravno
+odobrenje.
 
 Paket sada instalira **jednu kompletnu aktuelnu aplikacionu šemu** iz
 `source/current-application.sql`, zatim jedan izričit referentni seed.
@@ -216,9 +219,9 @@ post-HTTP/Auth paritet i cleanup. Konsolidovani
 bajtove stvarno izmerenog 771 kandidata pre HTTP fixture-a; lineage sadrži
 njegov SHA256 i izričit `ISOLATED_NATIVE_REHEARSAL` obim. Nema raw capture-a,
 tajni ili sintetičkih policy redova, niti oznake CURRENT_LAB/release-ready.
-Taj završni status nije sada tvrđen: lokalni unit
-testovi dokazuju admission/transport i redosled, a stvarni PG17/Storage/Edge
-ishod mora dati zaseban uspešan CI run. Kandidat ne tvrdi upgrade postojećih
+Taj završni status potvrđen je stvarnim PG17/Storage/Edge run-om
+`49140327354`, opisanim ispod; lokalni unit testovi zasebno dokazuju
+admission/transport i redosled. Kandidat ne tvrdi upgrade postojećih
 korisničkih podataka niti novu hosted LAB konfiguraciju.
 
 Prvi stvarni candidate run `49137560472` na
@@ -234,8 +237,8 @@ READY artefakta ostaje obavezna. Poslovni SQL i Edge nisu menjani.
 Originalni ZIP, originalni log bajtovi, fazni rezultati i generisani 771 SQL
 su u `ci/run-49137560472/`, sa hashovima i scan-om bez secret-pattern nalaza.
 Readiness i svih 65 cohort objekata vraćeni su u `finally`, a stack je
-uklonjen. Email/Auth i završni post-HTTP katalog u tom pokušaju nisu izvršeni;
-popravka još zahteva novi povezani native run.
+uklonjen. Email/Auth i završni post-HTTP katalog u tom pokušaju nisu izvršeni.
+Kasniji pokušaji zasebno proveravaju povezani nastavak.
 
 Retry `49138590337` na `68f54357d9d972183ebc014c8176f73c252b10e4`
 potvrdio je tačan expiry HTTP500/55000/`EXPORT_GRANT_EXPIRED`, nepromenjen
@@ -248,11 +251,53 @@ Nezavisna reprodukcija tačnog uhvaćenog
 PL/pgSQL promenljiva `a private.closure_actions_v5` zasenjuje novi multipart
 SQL alias `a`, pa `a.part_sha256` ne postoji u toj promenljivoj. Ovo je
 `SOURCE_REPRODUCED` nalaz; originalni native log **nije** sačuvao underlying
-SQLSTATE, pa mu se takav zapis ne dopisuje. Paketni autor priprema usku
-izmenu aliasa i odgovarajuće pinove, uz očuvane hold i idempotence provere.
+SQLSTATE, pa mu se takav zapis ne dopisuje. Uska izmena aliasa i odgovarajućih
+pinova čuva hold i idempotence provere; trajna reprodukcija je u
+`scripts/closure-group-storage-lifecycle.test.cjs`, a RED/GREEN dokazi u
+`scripts/lab/export-parts-20261213/closure-alias-proof/`.
 Originalni dokazi su u `ci/run-49138590337/`; readiness/cohort restore i
-cleanup su prošli. Završni closure, Email/Auth i post-HTTP/Auth full catalog
-paritet još nemaju PASS.
+cleanup su prošli. U ovom drugom pokušaju završni closure, Email/Auth i
+post-HTTP/Auth full catalog paritet nisu izvršeni.
+
+Treći run **`49140327354`** na
+**`94ed81c4868635859351848aff3795fa0bfbac73`** završio je ceo workflow sa
+`ISOLATED_WI70_CANDIDATE_SQL_HTTP_AUTH_PASS`. Svih osam SQL faza prošlo je sa
+punim metadata paritetom, `check_function_bodies=on`, readiness=false i
+praznim binding-ima. Savepoint je tačno vratio `pg_attribute` i `relnatts`;
+prvi i završni WI70 forward imaju isti normalizovani katalog i seal-ove,
+bez tvrdnje da imaju iste sirove fizičke identifikatore. Nezavisan stvarni
+post-COMMIT capture potvrđuje **771 rutinu / 169 relacija**, a HTTP cohort
+sadrži svih **65** pregledanih rutinskih metadata redova.
+
+Svih **36 media HTTP koraka** i **12 Email/Auth koraka** prošlo je. Stvarni
+izvoz sadrži **9.311.879 raw UTF-8 bajtova**, svih 2300 pripadajućih AI poruka,
+dva Storage dela i jedan završni JSON. Potvrđeni su tačan istek
+HTTP500/55000/`EXPORT_GRANT_EXPIRED`, nepromenjen READY artefakt i opoziv
+narednog dela. Closure worker zatvorio je svih pet media naloga i fizički
+uklonio obe export putanje, bez sintetički upisanog dokaza njihovog odsustva.
+Email/Auth je potom zatvorio i oba stvarno registrovana naloga. Završni
+readback beleži **sedam CLOSED izvršenja i sedam zadržanih pseudonimnih Auth
+subjekata**, nula aktivnih korisnika/sesija/Storage objekata; nije obrisan svaki
+Auth red. Media readback zasebno potvrđuje odsustvo ličnih AI poruka, pinova,
+upload redova i ostataka redaction sertifikata.
+
+Posle media i posle Email/Auth toka vraćena je tačna izvorna readiness
+definicija, puni application catalog paritet je PASS i sva tri lokalna
+source/schema/erasure seal-a ostaju ista. `retentionAiSourceReady=false`.
+`bindingsUnbound` je **true u svih osam SQL faza i pre HTTP-a**, a **false
+posle HTTP/Auth-a** zbog zadržanih sintetičkih policy/source i audit referenci.
+Ne tvrdi se da su četiri binding-a na završnom HTTP stanju NULL. Sopstveni
+stack je zatim potvrđeno uništen (`OWN_ISOLATED_STACK_DESTROYED`).
+
+Originalni ZIP sa svih 28 članova, jobs/run metadata i originalni log bajtovi
+sačuvani su u `ci/run-49140327354/`; manifest beleži njihove hashove i scan
+bez secret-pattern nalaza. Konsolidovani kandidat
+`isolated-candidate-application.sql` ima SHA256
+`e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a` i
+ostaje `ISOLATED_NATIVE_REHEARSAL`, ne CURRENT_LAB/release-ready. M02/native
+R10 nisu ponovljeni za kandidata; eksplicitno se referiše kvalifikovani 773
+baseline iz run-a `49133361544`. Hosted primena, spoljni servisi, pravno
+odobrenje, fizički uređaj i native cache/navigacija nisu obuhvaćeni ovim PASS-om.
 
 ## Stvarna platforma i autorizovan workflow
 
