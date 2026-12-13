@@ -43,7 +43,7 @@ function mountedIntake() {
       loadConversation: async () => { loadCalls++; return opened; } } },
     'src/data/aiTurnIntentJournal.ts': { aiTurnIntentJournal: { load: async () => null } },
     'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: {} },
-    'src/data/locationDialogueClientService.ts': { locationDialogueEnabled: () => false },
+    'src/data/locationDialogueClientService.ts': { resolveLocationDialogue: async () => assert.fail('unexpected location dialogue') },
     'src/data/confirmedPinEventClient.ts': { confirmSavedPin() {},
       readConfirmedPinState: async () => ({ ok: true, podatak: { state: 'SETTLED' } }) },
     'src/data/intakeReviewReturn.ts': { retireIntakeReviewReturn() {} },

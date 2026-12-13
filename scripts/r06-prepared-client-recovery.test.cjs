@@ -160,7 +160,7 @@ function routeHarness(domain, options = {}) {
     'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: { prepare: unexpected('taskPrepare'), readLatest: unexpected('readLatest') } },
     'src/data/aiRoleOfferConfirmation.ts': { isExplicitWorkerOffer: () => false },
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
-    'src/data/locationDialogueClientService.ts': { locationDialogueEnabled: () => false },
+    'src/data/locationDialogueClientService.ts': { resolveLocationDialogue: unexpected('locationDialogue') },
     'src/data/intakeReviewReturn.ts': { retireIntakeReviewReturn() {}, rememberIntakeReviewReturn: unexpected('reviewReturn') },
     'src/data/workerExecutionModeClientService.ts': { workerExecutionModeClientService: {} },
     'src/data/reviewFactProblem.ts': { reviewFactProblem: () => null },

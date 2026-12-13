@@ -20,7 +20,6 @@
         "EXPO_PUBLIC_USE_FAKE_SOURCE": "0",
         "EXPO_PUBLIC_AUTH_RECOVERY_REDIRECT_URL": "uskociapp://oporavak",
         "EXPO_PUBLIC_VOICE_MESSAGES": "1",
-        "EXPO_PUBLIC_AI_LOCATION_DIALOGUE": "1",
         "EXPO_PUBLIC_SUPPORT_EMAIL": "podrska@uskoci.rs",
         "EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME": "1",
         "USKOCI_PUSH_PROOF_BUILD": "1",
@@ -43,7 +42,6 @@
         "EXPO_PUBLIC_USE_FAKE_SOURCE": "0",
         "EXPO_PUBLIC_AUTH_RECOVERY_REDIRECT_URL": "uskociapp://oporavak",
         "EXPO_PUBLIC_VOICE_MESSAGES": "1",
-        "EXPO_PUBLIC_AI_LOCATION_DIALOGUE": "1",
         "EXPO_PUBLIC_SUPPORT_EMAIL": "podrska@uskoci.rs",
         "EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME": "1",
         "USKOCI_PUSH_PROOF_BUILD": "1",
@@ -66,7 +64,6 @@
         "EXPO_PUBLIC_SUPPORT_EMAIL": "podrska@uskoci.rs",
         "EXPO_PUBLIC_AUTH_RECOVERY_REDIRECT_URL": "uskociapp://oporavak",
         "EXPO_PUBLIC_VOICE_MESSAGES": "1",
-        "EXPO_PUBLIC_AI_LOCATION_DIALOGUE": "1",
         "USKOCI_OTA_TARGET": "production"
       },
       "channel": "production"

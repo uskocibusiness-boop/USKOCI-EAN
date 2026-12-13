@@ -8,14 +8,10 @@ import { failure, readOwnedResult, record, uuid } from './serverReceipt';
 import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 
-/** Enable only with the matching, explicitly applied server package. */
-export const locationDialogueEnabled = (): boolean => process.env.EXPO_PUBLIC_AI_LOCATION_DIALOGUE === '1';
-
 export async function resolveLocationDialogue(
   request: LocationDialogueRequest,
   options: { signal?: AbortSignal; isCurrent?: () => boolean } = {},
 ): Promise<Ishod<LocationDialogueResult>> {
-  if (!locationDialogueEnabled()) return failure('LOCATION_DIALOGUE_DISABLED', 'Lokaciju potvrdi na mapi.');
   const context = parseLocationDialogueContext(request.locationContext);
   const text = typeof request.text === 'string' ? request.text.trim() : '';
   if (request.mode !== 'locationReply' || !uuid(request.conversationId) || !uuid(request.clientRequestId) || !context

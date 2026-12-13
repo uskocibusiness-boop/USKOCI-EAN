@@ -7,7 +7,7 @@ import { aiNeedV2Izvor } from '../../data';
 import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data/aiTaskReviewClientService';
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
 import type { AiPreparedRecovery } from '../../data/aiPreparedRecovery';
-import { locationDialogueEnabled, resolveLocationDialogue } from '../../data/locationDialogueClientService';
+import { resolveLocationDialogue } from '../../data/locationDialogueClientService';
 import { confirmSavedPin, readConfirmedPinState, type ConfirmedPinState } from '../../data/confirmedPinEventClient';
 import type { LocationDialogueRequest } from '../../contracts/locationDialogue';
 import type { LocationReplyLease, LocationReplyPrompt } from '../../ui/location/ConversationPointAsk';
@@ -78,7 +78,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const unconfirmedSend = useRef<string | null>(null);
   const [unconfirmedShown, setUnconfirmedShown] = useState<string | null>(null);
   const setUnconfirmedSend = useCallback((next: string | null) => { unconfirmedSend.current = next; setUnconfirmedShown(next); }, []);
-  const dialogueEnabled = locationDialogueEnabled();
   const locationPrompt = useRef<LocationReplyPrompt | null>(null);
   const locationFlight = useRef<LocationReplyLease | null>(null);
   const [locationFlying, setLocationFlying] = useState(false);
@@ -350,7 +349,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const navigate = (action: () => void) => { if (!isCurrent() || navigating.current) return;
     navigating.current = true; setNavigatingShown(true); voice.controller.cancel('navigation'); action(); };
   const back = () => navigate(() => router.canGoBack() ? router.back() : router.replace('/potrebe'));
-  const knownRetry = !!pending?.body && (!pending.locationContext || dialogueEnabled) && turn?.clientRequestId === pending.id && turn.retryAllowed;
+  const knownRetry = !!pending?.body && turn?.clientRequestId === pending.id && turn.retryAllowed;
   // Owner, 06.12.2026: one refused request does not lock the conversation; the next message is screened again by the server.
   const writable = stanje?.status === 'OPEN' && !abandoningShown;
   const canSubmit = shownCurrent && writable && editor.loaded && !editor.loading && !radi && !editor.uncertain && (!pending || knownRetry);
@@ -547,13 +546,13 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       return keepTranscript(input.text);
     } });
 
-  const speechScope = useRef({ dialogueEnabled, canStart: () => canAct() && !!canSubmit && !request.current });
-  useSyncRef(speechScope, { dialogueEnabled, canStart: () => canAct() && !!canSubmit && !request.current });
+  const speechScope = useRef({ canStart: () => canAct() && !!canSubmit && !request.current });
+  useSyncRef(speechScope, { canStart: () => canAct() && !!canSubmit && !request.current });
   useEffect(() => {
     const changed = () => {
       const snapshot = voice.controller.getSnapshot();
       if (snapshot.phase === 'PERMISSION_PENDING' && snapshot.session && !speechPrompt.current) {
-        const prompt = speechScope.current.dialogueEnabled ? locationPrompt.current : null;
+        const prompt = locationPrompt.current;
         const lease = prompt && speechScope.current.canStart() ? prompt.acquire() : null;
         speechPrompt.current = { generation: snapshot.session.generation, lease, blocked: !!prompt && !lease };
       } else if (snapshot.phase === 'IDLE') {
@@ -599,7 +598,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   }, [photoSourceAfterOpen]);
   const posalji = async () => {
     if (voice.controller.getSnapshot().phase !== 'IDLE') return;
-    const prompt = dialogueEnabled && !request.current ? locationPrompt.current : null;
+    const prompt = !request.current ? locationPrompt.current : null;
     const lease = prompt?.acquire() ?? null;
     if (prompt && !lease) return;
     await submitTurn(request.current?.body ?? unos.trim(), { value: unos, revision: draftRevision.current }, lease);
@@ -757,14 +756,14 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     error={conversationErrorLine(greska, { hasDraft: stanje.facts.length > 0, unconfirmedSend: unconfirmedShown, statusCopy })}
     canSubmit={!!canSubmit && !voiceBusy && !!(pending?.body ?? unos).trim()}
     canEdit={!!canSubmit && !voiceBusy && !pending} pending={!!pending} statusCopy={statusCopy}
-    locationDialogueEnabled={dialogueEnabled} onLocationPromptReady={registerLocationPrompt}
+    onLocationPromptReady={registerLocationPrompt}
     retainedLocationSpeech={retainedLocationSpeech ? { text: retainedLocationSpeech,
       canRestore: !!canSubmit && !voiceBusy && !pending
         && [unos.trimEnd(), retainedLocationSpeech.trim()].filter(Boolean).join('\n').length <= 4000,
       onRestore: () => { if (voice.controller.getSnapshot().phase === 'IDLE' && keepTranscript(retainedLocationSpeech)) setRetainedLocationSpeech(null); },
     } : undefined}
-    locationDisabled={dialogueEnabled ? !writable || editor.loading || editor.uncertain
-      || (!!pending && !locationFlying) || (radi && !locationFlying) || !!greska : undefined}
+    locationDisabled={!writable || editor.loading || editor.uncertain
+      || (!!pending && !locationFlying) || (radi && !locationFlying) || !!greska}
     sentMessage={pending?.body ?? null}
     streamingText={streamingText}
     // The "+" opens the photo sheet inside the conversation (no separate screen for adding), before the first word too.

@@ -143,7 +143,6 @@ type Props = {
   correction?: AiConversationShellProps['correction'];
   /** Separate route authority from the temporary speech/semantic interaction lock. */
   locationDisabled?: boolean;
-  locationDialogueEnabled?: boolean;
   retainedLocationSpeech?: { text: string; canRestore: boolean; onRestore: () => void };
   onLocationPromptReady?: (prompt: LocationReplyPrompt | null) => void;
   pending: boolean; statusCopy: string | null; showReadback: boolean; readbackDisabled: boolean;
@@ -570,7 +569,7 @@ export function IntakePresentation(props: Props) {
       <ConversationPointAsk key={placeKey} conversationId={conversation.conversationId} disabled={placeDisabled}
         startEditing={editingSavedPlace}
         onEditingChange={reportEditingPlace} onCloseRequestReady={registerPlaceClose}
-        onPromptReady={props.locationDialogueEnabled ? registerPlacePrompt : undefined}
+        onPromptReady={registerPlacePrompt}
         // A reopened saved place is done once its save is confirmed: the editor closes into the line, also when the same
         // place was confirmed again (its identity, and so this visit's key, would not change). A missing point keeps its ask
         // until the readback shows it complete.

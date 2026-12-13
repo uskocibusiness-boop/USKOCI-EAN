@@ -44,7 +44,7 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
     'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: {
       readLatest: async () => { calls.push('review-read'); return { ok: true, podatak: { command: {} } }; },
     } },
-    'src/data/locationDialogueClientService.ts': { locationDialogueEnabled: () => false },
+    'src/data/locationDialogueClientService.ts': { resolveLocationDialogue: async () => assert.fail('unexpected location dialogue') },
     'src/data/confirmedPinEventClient.ts': { readConfirmedPinState: async cid => {
       assert.equal(cid, CID); return { ok: true, podatak: pinState === 'PENDING'
         ? { state: 'PENDING', revision: REVISION } : { state: 'SETTLED' } };
