@@ -1,0 +1,2 @@
+# Preserve original runner failure output, including its whitespace-only lines.
+proofs/reconstructed-attempt-1.tap -text -whitespace

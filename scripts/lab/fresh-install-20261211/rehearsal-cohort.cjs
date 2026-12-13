@@ -15,7 +15,53 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
 const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
 
 const RETENTION_MANIFEST = 'scripts/lab/need-retention-20261213/manifest.json';
+const PROFILE_MANIFEST = 'scripts/lab/profile-retired-final-20261213/manifest.json';
+function qualifiedProfileContract() {
+  const raw = fs.readFileSync(path.join(ROOT, PROFILE_MANIFEST)), manifest = JSON.parse(raw);
+  demand(manifest.scope === 'SQL004_RETIRED_PROFILE_FOUR_COLUMNS'
+    && manifest.beforeFunctionCount === 797 && manifest.afterFunctionCount === 795 && manifest.relationCount === 170
+    && manifest.added.length === 0 && manifest.newRuntimeObjects.length === 0
+    && manifest.readinessActivated === false && manifest.bindingsWritten === false
+    && manifest.finalIntegrationAdmission === 'QUALIFIED_797_SQL_HTTP_AUTH_SOURCE'
+    && manifest.nativeSourceCommit === 'c8e85d42f4def03667911eb7592825275b86f94b'
+    && manifest.nativeRun === 49159911907, 'LOCAL_CANDIDATE_PROFILE_PACKAGE_INVALID');
+  const archive = name => {
+    const relative = `scripts/lab/fresh-install-20261211/ci/run-${manifest.nativeRun}/proofs/${name}`;
+    const bytes = fs.readFileSync(path.join(ROOT, relative));
+    demand(HASH.test(manifest.sources[relative]) && sha(bytes) === manifest.sources[relative],
+      'LOCAL_CANDIDATE_PROFILE_ARCHIVE_CHANGED');
+    return { relative, bytes, value: name.endsWith('.json') ? JSON.parse(bytes) : null };
+  };
+  const qualification = archive('qualification.json'), provenance = archive('candidate-object-provenance.json');
+  const application = archive('isolated-candidate-application.sql'), receipt = archive('candidate-sql-rehearsal.json');
+  const retentionManifestSha256 = sha(fs.readFileSync(path.join(ROOT, RETENTION_MANIFEST)));
+  demand(qualification.value.status === 'ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS'
+    && qualification.value.scenario === 'need-retention-candidate' && qualification.value.scope === SCOPE
+    && qualification.value.sourceSha === manifest.nativeSourceCommit
+    && qualification.value.sourceSqlSha256 === sha(application.bytes)
+    && qualification.value.captureSha256 === provenance.value.input_capture_sha256
+    && qualification.value.applicationCatalogAfterHttp === 'NORMALIZED_OBJECT_PARITY_PASS'
+    && qualification.value.applicationCatalogAfterAuth === 'NORMALIZED_OBJECT_PARITY_PASS'
+    && provenance.value.sql_sha256 === sha(application.bytes)
+    && provenance.value.sections.function_inventory.row_count === 797
+    && provenance.value.sections.application_relations.row_count === 170
+    && receipt.value.status === 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS'
+    && receipt.value.sourceSha === manifest.nativeSourceCommit
+    && receipt.value.packageHashes[RETENTION_MANIFEST] === retentionManifestSha256,
+  'LOCAL_CANDIDATE_PROFILE_QUALIFIED_797_REQUIRED');
+  return { scenario: 'profile-retired-candidate', directory: 'profile-retired-candidate',
+    input: 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL_INPUT_V1', review: 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL_REVIEW_V1',
+    ref: 'refs/heads/work/profile-retired-native-20261213', status: 'ISOLATED_NATIVE_PROFILE_RETIRED_REHEARSAL_PASS',
+    functions: 795, relations: 170, manifestSha256: sha(raw), retentionManifestSha256,
+    qualifiedBaseline: { runId: manifest.nativeRun, sourceSha: manifest.nativeSourceCommit,
+      qualificationSha256: sha(qualification.bytes), qualificationPath: qualification.relative,
+      captureSha256: provenance.value.input_capture_sha256, sourceSqlSha256: sha(application.bytes),
+      manifestSha256: sha(provenance.bytes), status: qualification.value.status,
+      applicationFunctions: 797, applicationRelations: 170,
+      sourcePurpose: 'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB' } };
+}
 function candidateContract(descriptor) {
+  if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL_INPUT_V1') return qualifiedProfileContract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1') {
     const raw = fs.readFileSync(path.join(ROOT, RETENTION_MANIFEST)), manifest = JSON.parse(raw);
     demand(manifest.scope === 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
@@ -96,6 +142,12 @@ function validateRehearsalDocuments(input, runtime) {
   if (contract.scenario === 'need-retention-candidate') demand(
     receipt.packageHashes[RETENTION_MANIFEST] === contract.manifestSha256,
     'LOCAL_CANDIDATE_RETENTION_PACKAGE_MISMATCH');
+  if (contract.scenario === 'profile-retired-candidate') demand(
+    receipt.packageHashes[PROFILE_MANIFEST] === contract.manifestSha256
+    && receipt.packageHashes[RETENTION_MANIFEST] === contract.retentionManifestSha256
+    && JSON.stringify(canonical(receipt.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline))
+    && JSON.stringify(canonical(review.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline)),
+    'LOCAL_CANDIDATE_PROFILE_PACKAGE_OR_BASELINE_MISMATCH');
   return { cohort, review, receipt, contract };
 }
 
@@ -143,6 +195,9 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   const { exportCohortNames, admitExportPartsCohort } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
   if (contract.scenario === 'need-retention-candidate') value.exportSuccessor = {
     scenario: contract.scenario, manifestSha256: contract.manifestSha256 };
+  if (contract.scenario === 'profile-retired-candidate') value.exportSuccessor = {
+    scenario: contract.scenario, manifestSha256: contract.manifestSha256,
+    retentionManifestSha256: contract.retentionManifestSha256 };
   admitExportPartsCohort(value.cohort, value.exportSuccessor);
   const canonicalCohort = JSON.parse(fs.readFileSync(path.join(__dirname, 'source/runtime-http-cohort.json')));
   const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...exportCohortNames()]);

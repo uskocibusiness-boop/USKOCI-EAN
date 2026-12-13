@@ -12,6 +12,7 @@ on:
       - work/codex-integral-resume-20261212
       - work/wi70-native-rehearsal-20261213
       - work/retention-native-20261213
+      - work/profile-retired-native-20261213
 permissions:
   contents: read
 concurrency:
@@ -28,7 +29,9 @@ jobs:
        (github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated WI70 export candidate 20261213')) ||
        (github.ref == 'refs/heads/work/retention-native-20261213' &&
-        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated terminal task retention 20261213')))
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated terminal task retention 20261213')) ||
+       (github.ref == 'refs/heads/work/profile-retired-native-20261213' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated retired profile cleanup 20261213')))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -67,6 +70,14 @@ jobs:
           set -euo pipefail
           python3 -B scripts/lab/need-retention-20261213/build.py --check
           node --test scripts/lab/need-retention-20261213/preimage-pins.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs scripts/lab/need-retention-20261213/task-scope-hold-regression.test.cjs scripts/lab/need-retention-20261213/runtime.test.cjs scripts/need-retention-storage-edge.test.cjs
+      - name: Validate final profile retirement and its exact native input
+        if: github.ref == 'refs/heads/work/profile-retired-native-20261213'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/profile-retired-final-20261213/source.test.py
+          python3 -B -m unittest discover -s scripts/lab/profile-retired-final-20261213/native-rehearsal -p 'test_*.py'
+          node --test scripts/lab/profile-retired-final-20261213/runtime.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
       - name: Install the pinned local Supabase CLI
         shell: bash
         run: |
@@ -82,12 +93,13 @@ jobs:
           scenario=current-lab
           if [ "$GITHUB_REF" = 'refs/heads/work/wi70-native-rehearsal-20261213' ]; then scenario=wi70-candidate; fi
           if [ "$GITHUB_REF" = 'refs/heads/work/retention-native-20261213' ]; then scenario=need-retention-candidate; fi
+          if [ "$GITHUB_REF" = 'refs/heads/work/profile-retired-native-20261213' ]; then scenario=profile-retired-candidate; fi
           python3 scripts/lab/fresh-install-20261211/run.py run \
             --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA" --scenario "$scenario"
       - name: Qualify M02 native publication races in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213'
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213'
         shell: bash
         run: |
           set -euo pipefail
@@ -96,7 +108,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
       - name: Qualify M02 own-account R10 behavior in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213'
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213'
         shell: bash
         run: |
           set -euo pipefail

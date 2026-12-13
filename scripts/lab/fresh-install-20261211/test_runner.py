@@ -87,10 +87,10 @@ class FreshAdmission(unittest.TestCase):
         self.assertNotIn("self.json_query('legacy-taxonomy-retirement'", run)
         self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
                         run.index("self.json_query('current-runtime-readback'"))
-        self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"), run.index('self.storage()'))
-        self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"),
+        self.assertLess(run.index("for index, seed_path in enumerate(seed_paths)"), run.index('self.storage(self.profile_baseline'))
+        self.assertLess(run.index("for index, seed_path in enumerate(seed_paths)"),
                         run.index("self.json_query('current-runtime-readback'"))
-        self.assertLess(run.index('self.storage()'), run.index("self.json_query('current-runtime-readback'"))
+        self.assertLess(run.index('self.storage(self.profile_baseline'), run.index("self.json_query('current-runtime-readback'"))
         self.assertIn('FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH', run)
 
     def test_reference_seed_is_current_v2_and_excludes_retired_runtime_state(self):
@@ -429,7 +429,9 @@ class FreshAdmission(unittest.TestCase):
                 self.assertEqual(current.private.stat().st_mode & 0o777, 0o700)
 
     def test_candidate_scenario_requires_matching_event_before_any_runtime_or_sql(self):
-        for scenario, admitted in (('wi70-candidate', 'current-lab'), ('current-lab', 'wi70-candidate')):
+        for scenario, admitted in (('wi70-candidate', 'current-lab'), ('current-lab', 'wi70-candidate'),
+                                   ('profile-retired-candidate', 'need-retention-candidate'),
+                                   ('need-retention-candidate', 'profile-retired-candidate')):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
                 current = runner.Runner(Path(temp) / 'isolated', '/does-not-run', SHA, scenario)
                 with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_SHA': SHA}), \
@@ -449,6 +451,18 @@ class FreshAdmission(unittest.TestCase):
                         manifest | {'sql_sha256': None}):
             with self.assertRaisesRegex(runner.Refused, 'FRESH_CANDIDATE_QUALIFIED_BASELINE_REQUIRED'):
                 runner.prior_native_qualification(review, changed)
+
+    def test_profile_baseline_is_the_pinned_complete_c8_native797_and_keeps_reference_successor(self):
+        value = runner.qualified_profile_baseline()
+        self.assertEqual(value['qualification']['runId'], 49159911907)
+        self.assertEqual(value['qualification']['sourceSha'], 'c8e85d42f4def03667911eb7592825275b86f94b')
+        self.assertEqual(value['manifest']['sections']['function_inventory']['row_count'], 797)
+        self.assertEqual(value['manifest']['sections']['application_relations']['row_count'], 170)
+        self.assertEqual(value['referenceManifest']['closureRelations'], 127)
+        self.assertEqual(value['referenceManifest']['retentionSuccessor']['scenario'], 'need-retention-candidate')
+        self.assertEqual(value['qualification']['sourcePurpose'], 'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB')
+        self.assertFalse(value['runtime']['retentionAiSourceReady'])
+        self.assertTrue(value['runtime']['bindingsUnbound'])
 
     def test_candidate_cohort_selects_observed_rows_not_projected_package_bodies(self):
         original = runner.read_json(HERE / 'source/runtime-http-cohort.json')

@@ -1,0 +1,125 @@
+{
+  "status": "RUNNING",
+  "scope": "SCOPED_FULL_797_PGLITE_CONFIGURATION_ONLY",
+  "runtimeSourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "configurationBaseCommit": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+  "manifestSha256": "358985f6e5783561e6bb860ec0fc7c423d4bcf0faba6cd1fa2d31680aed44095",
+  "negativeControls": [
+    {
+      "label": "unmodified PG17 target rejected on local platform",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "missing real R53 documents",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong project marker",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong privacy content bytes",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "STRICT leaves body census intact but fails full definition",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "unexpected execute ACL",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "closure reference catalog drift",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_CATALOG_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "partial or different reference inventory",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_REFERENCE_INVENTORY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "duplicate publication",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_EMPTY_POLICY_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "overlong artifact lifetime despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "real accepted export request requires successor",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_ALREADY_USED_REQUIRES_SUCCESSOR",
+      "status": "REJECTED"
+    }
+  ],
+  "cases": [
+    {
+      "name": "exact source and authority admission",
+      "status": "PASS"
+    },
+    {
+      "name": "duplicate and policy drift",
+      "status": "PASS"
+    },
+    {
+      "name": "real request denial and unused retirement",
+      "status": "PASS",
+      "requestWasAccepted": true,
+      "requestFixtureRolledBack": true,
+      "readback": {
+        "scope": "R10_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": false,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-13T23:24:40.497+01:00",
+        "needBinding": false,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": false,
+        "activePolicies": 0,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "transactionReadOnly": "off",
+        "legacyClosureBinding": false,
+        "transactionIsolation": "read committed"
+      },
+      "audit": [
+        {
+          "event_type": "RETENTION_POLICY_PUBLISHED",
+          "count": 1
+        },
+        {
+          "event_type": "RETENTION_POLICY_RETIRED_UNUSED",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "hostedCalls": 0,
+  "nativeConcurrentProof": false,
+  "lostOriginalLogBytesReconstructed": false,
+  "localPostgresVersion": "180003"
+}

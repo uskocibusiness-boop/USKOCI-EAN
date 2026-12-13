@@ -10,10 +10,12 @@ const CANDIDATE_REF = 'refs/heads/work/wi70-native-rehearsal-20261213';
 const CANDIDATE_MARKER = 'Qualify isolated WI70 export candidate 20261213';
 const RETENTION_REF = 'refs/heads/work/retention-native-20261213';
 const RETENTION_MARKER = 'Qualify isolated terminal task retention 20261213';
-const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER]]);
+const PROFILE_REF = 'refs/heads/work/profile-retired-native-20261213';
+const PROFILE_MARKER = 'Qualify isolated retired profile cleanup 20261213';
+const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER], [PROFILE_REF, PROFILE_MARKER]]);
 function scenarioFor(ref) {
   if (!MARKERS.has(ref)) return null;
-  return ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
+  return ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
 }
 function admit({ event, eventName, repository, ref, sha, head }) {
   if (repository !== REPOSITORY || event?.repository?.full_name !== REPOSITORY || !MARKERS.has(ref)
@@ -32,4 +34,4 @@ if (require.main === module) {
   } else console.log(JSON.stringify({ status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head,
     scenario: scenarioFor(process.env.GITHUB_REF) }));
 }
-module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER };
+module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER };

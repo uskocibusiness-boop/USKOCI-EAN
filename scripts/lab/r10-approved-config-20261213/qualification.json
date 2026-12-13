@@ -1,0 +1,216 @@
+{
+  "status": "PASS_SCOPED_FULL_797_PGLITE_CONFIGURATION",
+  "scope": "SCOPED_FULL_797_PGLITE_CONFIGURATION_ONLY",
+  "runtimeSourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "configurationBaseCommit": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+  "manifestSha256": "358985f6e5783561e6bb860ec0fc7c423d4bcf0faba6cd1fa2d31680aed44095",
+  "negativeControls": [
+    {
+      "label": "unmodified PG17 target rejected on local platform",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "missing real R53 documents",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong project marker",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong privacy content bytes",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "STRICT leaves body census intact but fails full definition",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "unexpected execute ACL",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "closure reference catalog drift",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_CATALOG_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "partial or different reference inventory",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_REFERENCE_INVENTORY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "duplicate publication",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_EMPTY_POLICY_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "overlong artifact lifetime despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "real accepted export request requires successor",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_ALREADY_USED_REQUIRES_SUCCESSOR",
+      "status": "REJECTED"
+    }
+  ],
+  "cases": [
+    {
+      "name": "exact source and authority admission",
+      "status": "PASS"
+    },
+    {
+      "name": "actual publication and binding",
+      "status": "PASS",
+      "readback": {
+        "scope": "R10_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": true,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-13T23:25:12.261+01:00",
+        "needBinding": true,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": true,
+        "activePolicies": 1,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "transactionReadOnly": "off",
+        "legacyClosureBinding": false,
+        "transactionIsolation": "read committed"
+      },
+      "values": {
+        "ai": 2592000,
+        "need": 2592000,
+        "artifact": 604800,
+        "snapshot": 604800,
+        "download": 300,
+        "datasets": 78,
+        "claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        }
+      }
+    },
+    {
+      "name": "duplicate and policy drift",
+      "status": "PASS"
+    },
+    {
+      "name": "real request denial and unused retirement",
+      "status": "PASS",
+      "requestWasAccepted": true,
+      "requestFixtureRolledBack": true,
+      "readback": {
+        "scope": "R10_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": false,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-13T23:25:14.105+01:00",
+        "needBinding": false,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": false,
+        "activePolicies": 0,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "transactionReadOnly": "off",
+        "legacyClosureBinding": false,
+        "transactionIsolation": "read committed"
+      },
+      "audit": [
+        {
+          "event_type": "RETENTION_POLICY_PUBLISHED",
+          "count": 1
+        },
+        {
+          "event_type": "RETENTION_POLICY_RETIRED_UNUSED",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "hostedCalls": 0,
+  "nativeConcurrentProof": false,
+  "lostOriginalLogBytesReconstructed": false,
+  "localPostgresVersion": "180003",
+  "parser": {
+    "status": "PASS_POSTGRES_PARSER_ONLY",
+    "files": [
+      {
+        "path": "preflight.sql",
+        "sha256": "b9454d37da02c6364e3c350c9ec5d891a9baa7b73524d894a77fda42dba66cbc",
+        "statements": 7
+      },
+      {
+        "path": "forward.review.sql",
+        "sha256": "724c1259db140714bed62674f0623332d8a64908645cb30d716bfbb1a2cdfb11",
+        "statements": 7
+      },
+      {
+        "path": "readback.sql",
+        "sha256": "ecb8b24f70b94efd7988995de4606a5d9504b503c081cfdd594deb33f430a8d4",
+        "statements": 7
+      },
+      {
+        "path": "retire-unused.review.sql",
+        "sha256": "3c8dcedd7e7fd62e2ec496565ae1f1119f68063c973946311f2c7c16ea915c0c",
+        "statements": 7
+      }
+    ],
+    "limitations": [
+      "Parser checks syntax, not native MVCC or hosted behavior."
+    ]
+  },
+  "testCounts": {
+    "passed": 5,
+    "failed": 0
+  },
+  "recoveryProvenance": "proofs/recovery-provenance.json",
+  "originalNewFailure": "proofs/reconstructed-attempt-1.tap",
+  "sourceHarvestProof": "proofs/source-harvest-proof.json",
+  "fileSha256": {
+    ".gitattributes": "419cc10046ab07e7fca5a56007de80b1bd6ca9aff9edebfa7ff1c1f3c58323ce",
+    "README.md": "13d24c4c244a7f94d18f9f28dc3b930e8623ac1d2174e2c6e0f3f0c6d058ba6e",
+    "approved-policy-input.json": "989ff4ee093c38fead369f62fa00f5a9d480abd00cf7fe5a22e36194f1d72cb3",
+    "build.py": "ca5a688f58a82c4c07e6d95f1c3f486b43fa9fc37057d9e5709abc2615a9527d",
+    "configuration.test.cjs": "b1640688388e8bd5c934d4c9871d0b0145e59736d71b8d53fcc64e823ceac7c5",
+    "forward.review.sql": "724c1259db140714bed62674f0623332d8a64908645cb30d716bfbb1a2cdfb11",
+    "local-qualification.tap": "02387c8e22ddbac887c8dd95ab143fc0de07ba31cef7bbc4c02019458ac37f74",
+    "manifest.json": "358985f6e5783561e6bb860ec0fc7c423d4bcf0faba6cd1fa2d31680aed44095",
+    "preflight.sql": "b9454d37da02c6364e3c350c9ec5d891a9baa7b73524d894a77fda42dba66cbc",
+    "proofs/harvest.cjs": "2e3259b2b6a1e3637dd24dda52c391e1183b11daacd35456631d9788c8dd2bf7",
+    "proofs/parser-proof.json": "960b6e93c388d3152b02874a1cc9f44c36747993978b1095d38e315a8842bfdf",
+    "proofs/reconstructed-attempt-1.json": "3f159849f88dc77de24609f64784845d4fb55927294c7e0d297036a035520043",
+    "proofs/reconstructed-attempt-1.tap": "68d1f333bd924ba656f8ad9e104756027deaae1a4cc39fb2b70fae1cda2d674d",
+    "proofs/recovery-provenance.json": "664ad7c92fac03929f0eb465e74637ee76d6186351906078c6ecf2b8e431ba0c",
+    "proofs/source-harvest-proof.json": "15778e468cb932f2af519927b4fc5bfaaca86beb20f87e4004fc7b46ec044865",
+    "readback.sql": "ecb8b24f70b94efd7988995de4606a5d9504b503c081cfdd594deb33f430a8d4",
+    "retire-unused.review.sql": "3c8dcedd7e7fd62e2ec496565ae1f1119f68063c973946311f2c7c16ea915c0c",
+    "source-contract.json": "80e8284839d7ca90805d64bb54b9f8c7e9d6aa1c44082b0f442708bb255d7d29"
+  }
+}

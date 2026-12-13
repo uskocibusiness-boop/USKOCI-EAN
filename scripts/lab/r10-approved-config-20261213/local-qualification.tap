@@ -1,0 +1,14 @@
+▶ approved R53/O10 configuration keeps exact source, real legal inputs and guarded recovery
+  ✔ target, R53, canonical inventory, catalog, full definition and ACL admission reject drift (608.841753ms)
+  ✔ publish exact approved policy over canonical15 without changing reference timestamps or runtime (830.165951ms)
+  ✔ duplicate publication and validly hashed overlong export lifetime are rejected (644.27038ms)
+  ✔ actual export request prevents retirement; unused retirement is explicit RC and preserves history (840.301093ms)
+✔ approved R53/O10 configuration keeps exact source, real legal inputs and guarded recovery (8271.382283ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8460.935218

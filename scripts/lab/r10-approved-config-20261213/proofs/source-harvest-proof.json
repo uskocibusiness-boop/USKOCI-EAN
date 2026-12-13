@@ -1,0 +1,10 @@
+{
+  "status": "PASS_LOCAL_SOURCE_EXTRACTION",
+  "sourceContractSha256": "80e8284839d7ca90805d64bb54b9f8c7e9d6aa1c44082b0f442708bb255d7d29",
+  "routines": 797,
+  "pins": 10,
+  "relations": 170,
+  "datasets": 78,
+  "projection": "9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993",
+  "localPostgresVersion": "180003"
+}

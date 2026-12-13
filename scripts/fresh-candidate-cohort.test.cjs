@@ -12,12 +12,28 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
 const bytes = value => Buffer.from(JSON.stringify(value));
 const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
+function qualifiedProfileBaseline(manifest) {
+  const directory = path.join(ROOT, `scripts/lab/fresh-install-20261211/ci/run-${manifest.nativeRun}/proofs`);
+  const read = name => fs.readFileSync(path.join(directory, name));
+  const qualification = JSON.parse(read('qualification.json')), provenance = JSON.parse(read('candidate-object-provenance.json'));
+  return { runId: manifest.nativeRun, sourceSha: manifest.nativeSourceCommit,
+    qualificationSha256: sha(read('qualification.json')),
+    qualificationPath: `scripts/lab/fresh-install-20261211/ci/run-${manifest.nativeRun}/proofs/qualification.json`,
+    captureSha256: provenance.input_capture_sha256, sourceSqlSha256: sha(read('isolated-candidate-application.sql')),
+    manifestSha256: sha(read('candidate-object-provenance.json')), status: qualification.status,
+    applicationFunctions: 797, applicationRelations: 170, sourcePurpose: 'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB' };
+}
 function fixture(retention = false) {
+  const profile = retention === 'profile';
+  const profileManifestPath = 'scripts/lab/profile-retired-final-20261213/manifest.json';
+  const rawProfile = profile ? fs.readFileSync(path.join(ROOT, profileManifestPath)) : null;
+  const qualifiedBaseline = profile ? qualifiedProfileBaseline(JSON.parse(rawProfile)) : null;
   const retentionManifestPath = 'scripts/lab/need-retention-20261213/manifest.json';
   const rawRetention = retention ? fs.readFileSync(path.join(ROOT, retentionManifestPath)) : null;
-  const functionCount = retention ? JSON.parse(rawRetention).afterFunctionCount : 771;
+  const functionCount = profile ? 795 : retention ? JSON.parse(rawRetention).afterFunctionCount : 771;
   const relationCount = retention ? 170 : 169;
-  const prefix = retention ? 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL' : 'USKOCI_ISOLATED_WI70_REHEARSAL';
+  const prefix = profile ? 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL'
+    : retention ? 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL' : 'USKOCI_ISOLATED_WI70_REHEARSAL';
   const source = path.join(__dirname, 'lab/fresh-install-20261211/source');
   const baselineReviewBytes = fs.readFileSync(path.join(source, 'reviewed-source.json'));
   const baseline = JSON.parse(baselineReviewBytes), original = JSON.parse(fs.readFileSync(path.join(source, 'runtime-http-cohort.json')));
@@ -31,10 +47,12 @@ function fixture(retention = false) {
   const cohort = { schemaVersion: 'USKOCI_FRESH_HTTP_COHORT_V1', scope: SCOPE, captureSha256,
     functions: rows.slice(0, 65), syntheticFixture: original.syntheticFixture };
   const runtime = { sourceSha: 'a'.repeat(40), stackId: 'unit-owned-stack' };
-  const receipt = { status: retention ? 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS' : 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
+  const receipt = { status: profile ? 'ISOLATED_NATIVE_PROFILE_RETIRED_REHEARSAL_PASS'
+    : retention ? 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS' : 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
     expectedFunctionCount: functionCount, actualFunctionCount: functionCount, expectedRelationCount: relationCount,
     packageHashes: retention ? { [retentionManifestPath]: sha(rawRetention) } : { 'unit.sql': 'f'.repeat(64) },
     finalReadback: { sourceDigest: 'a'.repeat(64), erasureDigest: 'b'.repeat(64), schemaDigest: 'c'.repeat(64), retentionAiSourceReady: false, bindingsUnbound: true } };
+  if (profile) { receipt.packageHashes[profileManifestPath] = sha(rawProfile); receipt.qualifiedBaseline = qualifiedBaseline; }
   const documents = { 'capture.json': captureBytes, 'manifest.json': bytes(manifest), 'cohort.json': bytes(cohort), 'receipt.json': bytes(receipt) };
   const review = { schemaVersion: prefix + '_REVIEW_V1', scope: SCOPE,
     sourceSha: runtime.sourceSha, stackId: runtime.stackId, captureSha256,
@@ -47,8 +65,9 @@ function fixture(retention = false) {
     baselineQualification: { runId: 49133361544, sourceSha: '040b41c134343aca09efed868e5496822efc9362',
       captureSha256: baseline.captureSha256, sourceSqlSha256: baseline.files['current-application.sql'] },
     files: Object.fromEntries(Object.entries(documents).map(([name, raw]) => [name, sha(raw)])) };
+  if (profile) review.qualifiedBaseline = qualifiedBaseline;
   const reviewBytes = bytes(review), descriptor = { schemaVersion: prefix + '_INPUT_V1', scope: SCOPE,
-    sourceSha: runtime.sourceSha, stackId: runtime.stackId, directory: retention ? 'need-retention-candidate' : 'wi70-candidate', reviewSha256: sha(reviewBytes) };
+    sourceSha: runtime.sourceSha, stackId: runtime.stackId, directory: profile ? 'profile-retired-candidate' : retention ? 'need-retention-candidate' : 'wi70-candidate', reviewSha256: sha(reviewBytes) };
   return { input: { descriptor, reviewBytes, documents, baselineReviewBytes }, runtime };
 }
 function repin(value, name, change) {
@@ -164,4 +183,45 @@ test('retention successor advances only reviewed body pins and cannot open expor
     assert.throws(() => admitExportPartsCohort(invalid, successor), /POST_WI70_CAPTURE_REQUIRED/);
   }
   assert.throws(() => exportCohortRequirements({ ...successor, manifestSha256: '0'.repeat(64) }), /SOURCE_MISMATCH/);
+});
+
+
+test('profile795 transport requires its successful full c8 797 predecessor and exact profile receipt', () => {
+  const value = fixture('profile'), result = validateRehearsalDocuments(value.input, value.runtime);
+  assert.equal(result.contract.scenario, 'profile-retired-candidate');
+  assert.equal(result.contract.functions, 795); assert.equal(result.contract.relations, 170);
+  assert.equal(result.contract.qualifiedBaseline.runId, 49159911907);
+  for (const change of [
+    x => { x.input.descriptor.schemaVersion = 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1'; },
+    x => { x.input.descriptor.directory = 'need-retention-candidate'; },
+    x => repin(x, 'receipt.json', receipt => { receipt.actualFunctionCount = 797; }),
+    x => repin(x, 'receipt.json', receipt => { receipt.qualifiedBaseline.sourceSha = 'e41f87b7a998a1536f6246ceb825155d518673d8'; }),
+    x => repin(x, 'receipt.json', receipt => { receipt.packageHashes['scripts/lab/profile-retired-final-20261213/manifest.json'] = '0'.repeat(64); }),
+    x => repin(x, 'receipt.json', receipt => { receipt.finalReadback.retentionAiSourceReady = true; }),
+    x => repin(x, 'cohort.json', cohort => { cohort.functions[0].acl = '{=X/postgres}'; }),
+  ]) {
+    const invalid = fixture('profile'); change(invalid);
+    assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /LOCAL_CANDIDATE_/);
+  }
+});
+
+test('profile export successor retains all29 ownership pins through WI70 then O10 and refuses stale797 bodies', () => {
+  const { exportCohortRequirements, admitExportPartsCohort } = require('./lab/final-runtime-20261211/lifecycle/local-http-export.cjs');
+  const successor = { scenario: 'profile-retired-candidate',
+    manifestSha256: sha(fs.readFileSync(path.join(ROOT, 'scripts/lab/profile-retired-final-20261213/manifest.json'))),
+    retentionManifestSha256: sha(fs.readFileSync(path.join(ROOT, 'scripts/lab/need-retention-20261213/manifest.json'))) };
+  const rows = exportCohortRequirements(successor);
+  const cohort = rows => ({ functions: rows.map(({ signature, ...row }) => ({ ...row,
+    identity_arguments: signature.slice(signature.indexOf('(') + 1, -1).split(',').filter(Boolean).map((type, i) => 'p' + i + ' ' + type).join(', ') })) });
+  const current = cohort(rows); assert.equal(rows.length, 29); assert.equal(admitExportPartsCohort(current, successor), current);
+  const old = cohort(exportCohortRequirements({ scenario: 'need-retention-candidate', manifestSha256: successor.retentionManifestSha256 }));
+  assert.throws(() => admitExportPartsCohort(old, successor), /POST_WI70_CAPTURE_REQUIRED/);
+  assert.throws(() => admitExportPartsCohort(current, { scenario: 'need-retention-candidate', manifestSha256: successor.retentionManifestSha256 }), /POST_WI70_CAPTURE_REQUIRED/);
+  for (const change of [row => { row.owner = 'authenticated'; }, row => { row.acl = '{=X/postgres}'; },
+    row => { row.settings = ['search_path=public']; }, row => { row.security_definer = false; }]) {
+    const bad = structuredClone(current); change(bad.functions.find(row => row.security_definer));
+    assert.throws(() => admitExportPartsCohort(bad, successor), /POST_WI70_CAPTURE_REQUIRED/);
+  }
+  assert.throws(() => exportCohortRequirements({ ...successor, manifestSha256: '0'.repeat(64) }), /SOURCE_MISMATCH/);
+  assert.throws(() => exportCohortRequirements({ ...successor, retentionManifestSha256: '0'.repeat(64) }), /SOURCE_MISMATCH/);
 });

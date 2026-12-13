@@ -734,7 +734,7 @@ async function run() {
       ${retentionFixture} COMMIT;`);
     record('nativeObservedRetentionHoldRaceAndReplay', { syntheticRetentionSeconds: 1, abandonedTimestampBackdated: false, serviceHTTPClaimed: false });
 
-    if (activeRehearsal?.exportSuccessor?.scenario === 'need-retention-candidate') {
+    if (['need-retention-candidate', 'profile-retired-candidate'].includes(activeRehearsal?.exportSuccessor?.scenario)) {
       phase = 'terminal_task_retention_http';
       const fixtureId = '00000000-0000-4000-8000-00000000fc02';
       const originalPolicy = execute(`BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;

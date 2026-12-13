@@ -1,0 +1,55 @@
+{
+  "recordedAtUtc": "2026-12-13T22:17:00Z",
+  "task": "R10 approved configuration source reconstruction after executor replacement",
+  "sourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "runtimeReplacementEvidence": "The exec runtime was replaced. Stored values and running cells were lost.",
+  "oldScratchObservedAbsent": true,
+  "originalLocalPackageCommitted": false,
+  "originalPackageBytesRecovered": false,
+  "historicalQualification": {
+    "scope": "Five local full-source configuration tests, including full-definition/ACL admission and actual STRICT negative control",
+    "lastObservedOutcome": "5/5 PASS",
+    "originalLog": "local-config-strict-final.tap",
+    "originalLogBytesAvailableAfterReset": false,
+    "laterRetirementLockTestOutcome": "UNKNOWN",
+    "laterRetirementLockTestLog": "local-config-freeze.tap",
+    "limitations": [
+      "Historical outcomes are carried forward from the conversation, not reconstructed output bytes.",
+      "No current native PG17 or hosted configuration qualification is asserted.",
+      "Any reconstructed package will receive new explicit provenance and fresh targeted validation."
+    ]
+  },
+  "recordedOriginalHashes": {
+    "source-contract.json": "ccdee5b66a09d1c6b4ba2cb6d47aedcf1d94c0f0ef58e8624f24625354416b9e",
+    "configuration.test.cjs": "bca189200b08794ed9bbbb6327f003b33bd37b17ac3cab87c2b7dd78cbae7c99",
+    "preLastLockManifest": "f3f3890a2d8c8a3e4766bf8e9748d167cd53d37119dd060e0130a39bdf84eda8"
+  },
+  "preservedAuthority": {
+    "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+    "policyVersion": "R53-O10-LAB-20261213-c8",
+    "r53ZipSha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+    "privacySha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+    "termsSha256": "5df6cec657af16c806356807e74a82e8822d8829c06d9b4040068b08c0a2eb3a",
+    "projectionSha256": "9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993"
+  },
+  "requiredFinalGuard": {
+    "retirementIsolation": "READ COMMITTED, explicit",
+    "exportRequestLock": "Direct ACCESS EXCLUSIVE before unused SELECT, not an upgrade after a weaker request-table lock",
+    "functionAdmission": "Exact signature, full definition SHA256, ACL and body census",
+    "noNewAttestations": true
+  },
+  "hostedCalls": 0,
+  "devCalls": 0,
+  "initialStatus": "RECONSTRUCTION_PENDING_CURRENT_SOURCE",
+  "status": "RECONSTRUCTED_WITH_FRESH_TARGETED_QUALIFICATION",
+  "reconstructedSourceBase": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+  "newManifestSha256": "358985f6e5783561e6bb860ec0fc7c423d4bcf0faba6cd1fa2d31680aed44095",
+  "newQualification": "../qualification.json",
+  "newTestResult": {
+    "passed": 5,
+    "failed": 0,
+    "negativeControls": 11,
+    "localPostgresVersion": "180003",
+    "nativeConcurrentProof": false
+  }
+}

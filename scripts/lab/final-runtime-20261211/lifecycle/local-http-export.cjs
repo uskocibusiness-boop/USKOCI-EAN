@@ -19,6 +19,38 @@ const acl = value => value === null ? null : value.slice(1, -1).split(',').sort(
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
 function exportCohortRequirements(successor) {
+  if (successor?.scenario === 'profile-retired-candidate') {
+    demand(HASH.test(successor.manifestSha256) && HASH.test(successor.retentionManifestSha256)
+      && JSON.stringify(Object.keys(successor).sort()) === JSON.stringify(['manifestSha256', 'retentionManifestSha256', 'scenario']),
+    'LOCAL_EXPORT_PROFILE_SUCCESSOR_INVALID');
+    // Preserve the reviewed WI70 -> O10 -> SQL004 chain. SQL004 may advance
+    // only its three complete existing definitions, never an arbitrary body.
+    const rows = exportCohortRequirements({ scenario: 'need-retention-candidate', manifestSha256: successor.retentionManifestSha256 });
+    const directory = path.join(ROOT, 'scripts/lab/profile-retired-final-20261213');
+    const raw = fs.readFileSync(path.join(directory, 'manifest.json')), next = JSON.parse(raw);
+    demand(sha(raw) === successor.manifestSha256 && next.scope === 'SQL004_RETIRED_PROFILE_FOUR_COLUMNS'
+      && next.beforeFunctionCount === 797 && next.afterFunctionCount === 795 && next.relationCount === 170
+      && next.finalIntegrationAdmission === 'QUALIFIED_797_SQL_HTTP_AUTH_SOURCE'
+      && next.nativeSourceCommit === 'c8e85d42f4def03667911eb7592825275b86f94b' && next.nativeRun === 49159911907
+      && next.readinessActivated === false && next.bindingsWritten === false
+      && next.added.length === 0 && next.changed.length === 3
+      && JSON.stringify(next.changed.map(row => row.signature).sort()) === JSON.stringify([
+        'private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)', 'private.closure_taxonomy_reset_sections_v1()',
+        'private.guard_worker_fact_authority()'])
+      && !next.removedFunctions.some(signature => rows.some(row => row.signature === signature))
+      && sha(fs.readFileSync(path.join(directory, 'preimage.json'))) === next.preimageSha256
+      && Object.entries(next.files).every(([name, expected]) => path.basename(name) === name && HASH.test(expected)
+        && sha(fs.readFileSync(path.join(directory, name))) === expected), 'LOCAL_EXPORT_PROFILE_SUCCESSOR_SOURCE_MISMATCH');
+    for (const row of rows) {
+      const change = next.changed.find(value => value.signature === row.signature);
+      if (!change) continue;
+      demand(change.beforeBodyMd5 === row.body_md5 && /^[a-f0-9]{32}$/.test(change.afterBodyMd5)
+        && change.owner === row.owner && JSON.stringify(acl(change.acl)) === JSON.stringify(acl(row.acl)),
+      'LOCAL_EXPORT_PROFILE_SUCCESSOR_PREIMAGE_MISMATCH');
+      row.body_md5 = change.afterBodyMd5;
+    }
+    return rows;
+  }
   const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE, 'manifest.json'), 'utf8'));
   const preimageBytes = fs.readFileSync(path.join(PACKAGE, 'preimage.json'));
   const definitions = fs.readFileSync(path.join(PACKAGE, 'definitions.sql'));

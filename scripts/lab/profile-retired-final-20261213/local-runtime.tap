@@ -1,0 +1,11 @@
+✔ exact797 preflight and forward preserve real profile rows, guards and R10 redaction (7330.386664ms)
+✔ preflight rejects target, function drift, a new function caller and an index drift (369.100277ms)
+✔ schema-only rollback returns797 without claiming retired values or physical positions restored (1590.598789ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9547.727683

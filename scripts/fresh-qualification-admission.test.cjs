@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -78,6 +78,20 @@ test('terminal task retention uses its exact reviewed source event without claim
     const other = structuredClone(input); other.ref = other.event.ref = ref; assert.equal(admit(other), false);
   }
   for (const marker of [MARKER, RESUME_MARKER, CANDIDATE_MARKER, RETENTION_MARKER + '\n', 'Checkpoint retention']) {
+    const other = structuredClone(input); other.event.head_commit.message = marker; assert.equal(admit(other), false);
+  }
+  input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };
+  assert.equal(admit(input), true); input.head = 'f'.repeat(40); assert.equal(admit(input), false);
+});
+
+
+test('profile retirement admits only its exact marker and795 scenario, preserving other qualification branches', () => {
+  const input = push(); input.ref = input.event.ref = PROFILE_REF; input.event.head_commit.message = PROFILE_MARKER;
+  assert.equal(admit(input), true); assert.equal(scenarioFor(PROFILE_REF), 'profile-retired-candidate');
+  for (const ref of [REF, RESUME_REF, CANDIDATE_REF, RETENTION_REF, 'refs/heads/work/profile-retired-final-20261213']) {
+    const other = structuredClone(input); other.ref = other.event.ref = ref; assert.equal(admit(other), false);
+  }
+  for (const marker of [MARKER, RESUME_MARKER, CANDIDATE_MARKER, RETENTION_MARKER, PROFILE_MARKER + '\n']) {
     const other = structuredClone(input); other.event.head_commit.message = marker; assert.equal(admit(other), false);
   }
   input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };

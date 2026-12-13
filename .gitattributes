@@ -154,3 +154,13 @@ docs/plan/proofs/integral-source-20261213/*.log -text -whitespace
 docs/plan/proofs/integral-apk-20261213/** -text -whitespace
 docs/plan/proofs/offline-recovery-20261213/** -text -whitespace
 docs/plan/proofs/storage-api-boundary-20261213/*.log -text -whitespace
+
+# Preserve reviewed profile cleanup, R10 configuration and recovery evidence bytes.
+scripts/lab/profile-retired-final-20261213/*.sql -text -whitespace
+scripts/lab/profile-retired-final-20261213/**/*.sql -text -whitespace
+scripts/lab/profile-retired-final-20261213/**/*.log -text -whitespace
+scripts/lab/profile-retired-final-20261213/*.tap -text -whitespace
+scripts/lab/r10-approved-config-20261213/*.sql -text -whitespace
+scripts/lab/r10-approved-config-20261213/*.log -text -whitespace
+scripts/lab/r10-approved-config-20261213/*.tap -text -whitespace
+docs/plan/proofs/runtime-recovery-continuity-20261213/** -text -whitespace
