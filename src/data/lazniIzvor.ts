@@ -26,7 +26,7 @@ import { osoba } from '../ui/system/plural';
 import { novac } from '../lib/novac';
 import { composeHome } from './homeSnapshot';
 import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
-import { hasNeedAttention, initialMarketplaceView, isOwnedNeed, marketplaceItems, ownedTaskCounts } from './marketplaceView';
+import { hasNeedAttention, initialMarketplaceView, marketplaceItems, ownedTaskCounts } from './marketplaceView';
 import { applicationCounts } from './myApplicationsView';
 import { applicationRank, ownApplicationsScopeRank } from './ownApplicationsPage';
 import { ownAgreementScope, type OwnAgreementGroup } from './ownAgreementGroupsPage';
@@ -399,7 +399,7 @@ export const lazniIzvor: Izvor = {
     const all = await demoOwnedTasks();
     const section = { ALL: 'all', ACTIVE: 'active', DRAFTS: 'drafts', HISTORY: 'history' } as const;
     const inScope = request.scope === 'WAITING' ? all.filter(hasNeedAttention)
-      : marketplaceItems(all, { ...initialMarketplaceView(), section: section[request.scope] }, true).filter(isOwnedNeed);
+      : marketplaceItems(all, { ...initialMarketplaceView(), section: section[request.scope] });
     const start = request.cursor ? Number(request.cursor.at) : 0, items = inScope.slice(start, start + request.limit), end = start + items.length;
     return { items, hasMore: end < inScope.length, counts: request.cursor ? null : ownedTaskCounts(all),
       cursor: items.length ? { at: String(end), id: items[items.length - 1].id } : null, asOf: new Date().toISOString() };

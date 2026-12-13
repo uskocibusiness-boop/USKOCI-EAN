@@ -32,7 +32,7 @@ const audioReady = Object.freeze({ messageSounds: true, notificationSounds: true
 const AndroidImportance = { UNKNOWN: 0, UNSPECIFIED: 1, NONE: 2, MIN: 3, LOW: 4, DEFAULT: 5, HIGH: 6, MAX: 7 };
 function notification(n, { transport = 'transport-' + n, event = 'MESSAGE_RECEIVED', sound = 'default', generic = false } = {}) {
  const title = event === 'MESSAGE_RECEIVED' ? 'Nova poruka u Dogovoru' : 'Novi zadatak za Vas';
- const body = event === 'MESSAGE_RECEIVED' ? 'Imate novu poruku.' : 'Pojavio se novi zadatak koji može da Vam odgovara.';
+ const body = event === 'MESSAGE_RECEIVED' ? 'Imate novu poruku.' : 'Pojavila se nova prilika koja može da Vam odgovara.';
  return { request: { identifier: transport, trigger: { type: 'push' }, content: { title, body, sound,
   data: generic ? { kind: 'INBOX' } : { kind: 'INBOX', eventType: event, eventId: id(n) } } } };
 }

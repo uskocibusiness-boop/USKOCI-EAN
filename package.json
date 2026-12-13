@@ -48,6 +48,7 @@
     "@electric-sql/pglite": "0.5.8",
     "@imagemagick/magick-wasm": "0.0.43",
     "@types/react": "~19.3.0",
+    "js-yaml": "^4.3.3",
     "react-test-renderer": "^19.3.0",
     "typescript": "~6.0.3"
   },

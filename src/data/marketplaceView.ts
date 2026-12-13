@@ -127,12 +127,12 @@ export function hasNeedAttention(item: PotrebaProjekcija): boolean {
  * One presentation subset of one existing read. No matching/eligibility/ranking authority. `now` is read only by the
  * Kada filter; a view without the Zadaci filters never looks at it.
  */
-export function marketplaceItems(items: readonly MarketplaceItem[], view: MarketplaceView, owned: boolean, now: Date = new Date()): MarketplaceItem[] {
+export function marketplaceItems(items: readonly MarketplaceItem[], view: MarketplaceView, now: Date = new Date()): PotrebaProjekcija[] {
   view = remoteDiscoveryScope(view);
   const query = view.query.trim().toLocaleLowerCase('sr-Latn-RS');
   const when = view.when ?? 'any', where = view.where ?? 'any', places = atLeast(view.places), dates = dateRange(view.dates);
   const place = typeof view.place === 'string' && view.place.trim() ? placeKey(view.place) : null;
-  return items.filter(item => {
+  return items.filter(isOwnedNeed).filter(item => {
     // Dates and the flexible words are one choice; a range wins over a stale word.
     if (dates ? !happensBetween(item, dates, now) : when !== 'any' && !happensIn(item, when, now)) return false;
     if (!matchesWorkMode(item, where)) return false;
@@ -141,12 +141,9 @@ export function marketplaceItems(items: readonly MarketplaceItem[], view: Market
     // simply never counted as having room for n: the "N+ mesta" chip is offered only on a known count (`openPlaces`).
     if (places > 1) { const left = openPlaces(item); if (left !== null && left < places) return false; }
     if (place !== null) { const area = publicArea(item); if (area === null || placeKey(area) !== place) return false; }
-    if (owned) {
-      if (!isOwnedNeed(item)) return false;
-      if (view.section === 'drafts' && item.stanje !== 'NACRT' || view.section === 'history' && item.stanje !== 'ZATVORENA'
-        || view.section === 'active' && (item.stanje === 'NACRT' || item.stanje === 'ZATVORENA')) return false;
-      if (view.attention && !hasNeedAttention(item)) return false;
-    }
+    if (view.section === 'drafts' && item.stanje !== 'NACRT' || view.section === 'history' && item.stanje !== 'ZATVORENA'
+      || view.section === 'active' && (item.stanje === 'NACRT' || item.stanje === 'ZATVORENA')) return false;
+    if (view.attention && !hasNeedAttention(item)) return false;
     if (view.price !== 'all' && item.rezimCene !== view.price) return false;
     if (query && ![item.naslov, item.podrucjeTekst, ...item.uslovi].join(' ').toLocaleLowerCase('sr-Latn-RS').includes(query)) return false;
     if (view.area) {
@@ -166,7 +163,7 @@ export function inBounds(point: { lat: number; lng: number }, [west, south, east
  */
 export type OwnedTaskCounts = { total: number; active: number; waiting: number; drafts: number; history: number };
 export function ownedTaskCounts(items: readonly MarketplaceItem[]): OwnedTaskCounts {
-  const count = (section: MarketplaceView['section']) => marketplaceItems(items, { ...initialMarketplaceView(), section }, true).length;
+  const count = (section: MarketplaceView['section']) => marketplaceItems(items, { ...initialMarketplaceView(), section }).length;
   return { total: count('all'), active: count('active'), drafts: count('drafts'), history: count('history'),
     waiting: items.filter(item => isOwnedNeed(item) && hasNeedAttention(item)).length };
 }

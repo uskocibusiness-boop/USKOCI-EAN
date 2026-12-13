@@ -3,7 +3,7 @@ import { FlatList, Keyboard, StyleSheet, TextInput, View, type ListRenderItemInf
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import type { MarketplaceItem, MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceView';
-import { isOwnedNeed, marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
+import { marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
 import { Press } from '../Press';
 import { Appear, useAppear } from '../system/Appear';
 import { FactArt } from '../system/FactArt';
@@ -63,13 +63,12 @@ const CLIP_OFFSCREEN = false;
  * `onOpen` it receives is the list's one stable function, and the closure over `item` is made here.
  */
 const MarketplaceRow = memo(function MarketplaceRow({ item, index, animate, sectionSays, onOpen, onApplications }: {
-  item: MarketplaceItem; index: number; animate: boolean; sectionSays: boolean; onOpen: (item: MarketplaceItem) => void;
+  item: PotrebaProjekcija; index: number; animate: boolean; sectionSays: boolean; onOpen: (item: MarketplaceItem) => void;
   onApplications?: (item: MarketplaceItem) => void;
 }) {
   const open = useCallback(() => onOpen(item), [onOpen, item]);
   const applications = useMemo(() => onApplications ? () => onApplications(item) : undefined, [onApplications, item]);
-  // This list is made of my own tasks only (`marketplaceItems(…, owned = true)`); a task of someone else has no row here.
-  return isOwnedNeed(item) ? <Appear index={index} animate={animate}><OwnTaskCard item={item} sectionSays={sectionSays} onOpen={open} onApplications={applications} /></Appear> : null;
+  return <Appear index={index} animate={animate}><OwnTaskCard item={item} sectionSays={sectionSays} onOpen={open} onApplications={applications} /></Appear>;
 });
 
 /** What the list is made of: the name of a group, a task, the one line that says there is no active task, the foot of a paged read, the two quiet rows. */
@@ -133,10 +132,10 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     if (previousCriteria.current !== criteria) listRef.current?.scrollToOffset({ offset: 0, animated: false });
     previousCriteria.current = criteria;
   }, [criteria]);
-  const visible = useMemo(() => marketplaceItems(items, view, true), [items, view]);
+  const visible = useMemo(() => marketplaceItems(items, view), [items, view]);
   // The sheet promises what the list will show: the same search, section, price and attention as Apply.
   const draftCount = useMemo(() => loading || error || props.refreshError ? null
-    : marketplaceItems(items, { ...view, query: queryDraft, price: priceDraft, attention: attentionDraft }, true).length,
+    : marketplaceItems(items, { ...view, query: queryDraft, price: priceDraft, attention: attentionDraft }).length,
   [items, view, queryDraft, priceDraft, attentionDraft, loading, error, props.refreshError]);
   // The counts of Nacrti and Istorija (and what the whole list holds): the server's own for a paged build (unknown until it answered), otherwise the counts
   // of the whole list this build holds, and none while that is read or failed to read, so no stale number stands over an error.
@@ -176,7 +175,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     const out: Row[] = [];
     if (grouped) {
       let n = 0;
-      for (const group of ownTaskPhases(visible.filter(isOwnedNeed))) {
+      for (const group of ownTaskPhases(visible)) {
         if (!group.items.length) continue;
         const count = group.items.length;
         out.push({ id: `head:${group.key}`, kind: 'head', first: out.length === 0,
@@ -188,7 +187,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
       // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
       if (!out.length && hasOthers && !filterActive && !props.refreshError) out.push({ id: 'none', kind: 'none' });
     } else {
-      visible.filter(isOwnedNeed).forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: at, first: at === 0, sectionSays: view.section === 'drafts' }));
+      visible.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: at, first: at === 0, sectionSays: view.section === 'drafts' }));
     }
     // The next page is offered right after the last task, before the two rows of the other sets.
     if (paging && !props.refreshError && out.length > 0 && (paging.hasMore || paging.loadingMore || paging.moreError)) {
