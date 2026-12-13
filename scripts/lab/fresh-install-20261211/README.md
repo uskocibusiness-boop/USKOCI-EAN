@@ -8,11 +8,16 @@ istorijske migracije niti pokušava da hosted LAB guard predstavi kao lokalni
 identitet. Duplirane overlay kopije uklonjene su iz aktivnog `source/` paketa;
 originalni forward/rollback paketi ostaju istorija nadogradnje.
 
-**Native izvršavanje ovog novog izvora nije potvrđeno samim generisanjem.**
-Potrebni su uspešan izolovani workflow na tačnom novom Git SHA, kompletan
-objektni paritet, stvarni HTTP lifecycle, M02/native R10 rezultat i cleanup.
-Stariji uspešni CI rezultat ne dokazuje ovaj izvor. Prazna instalacija takođe
-ne predstavlja probu nadogradnje postojeće baze sa korisničkim podacima.
+**Aktuelni izvor je nativno kvalifikovan u izolovanom PG17/Supabase stack-u.**
+Run `49133361544` na tačnom Git SHA
+`040b41c134343aca09efed868e5496822efc9362` završio je ceo workflow uspešno:
+pun objektni paritet, stvarni HTTP media i Email/Auth lifecycle, native M02
+publication race, own-account R10 scenario i provereno uklanjanje svog stack-a.
+Originalni artefakt i precizni dokazi su u `ci/run-49133361544/`.
+Ovo potvrđuje tekući izvor sa 773 rutine; ne uključuje zasebni WI70 multipart
+kandidat, hosted promene, pravno odobrenje, telefon ili spoljne provajdere.
+Prazna instalacija ne predstavlja probu nadogradnje postojeće baze sa
+korisničkim podacima.
 
 ## Poreklo i pregled aktuelnog izvora
 
@@ -124,6 +129,17 @@ Dokazi i originalni ZIP su u `ci/run-49132011623/`. Ceo workflow je ipak
 su ugovor da se vrati tačno jedan JSON proof. M02 i own-account R10 time nisu
 kvalifikovani; uspešna fresh instalacija nije preimenovana u kompletan
 native PASS. Strogi parser rezultata ostaje nepromenjen.
+
+Završni run `49133361544` na `040b41c134343aca09efed868e5496822efc9362` je
+**SUCCESS** za ceo tekući workflow. Pored ponovljenih fresh/media/Auth dokaza,
+native M02 proverio je nezavisne konkurentne sesije, očuvanje svih 22 ranije
+istorijske činjenice tokom GC trke i stvaran signed REMOTE Save → signed
+objavu → tačno jednu delivery i activity event stavku, sa nepromenjenim
+identitetima i brojevima pri ponovljenom zahtevu. Native R10 potvrdio je
+izvoz sopstvenih podataka i isključenje tuđih, legal-hold ograničenje,
+zabranu brisanja originalne vidljive činjenice, dopušteni ograničeni DELETE
+i vraćanje transakcije. Oba scenarija koristila su već instalirane runtime
+funkcije; nisu zamenila njihova tela starim overlay definicijama.
 
 R10 source/schema/erasure digest algoritmi sadrže native OID vrednosti. Zato se
 hosted digest ne kopira u novu bazu i ne proglašava njena pravna spremnost.

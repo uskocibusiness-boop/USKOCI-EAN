@@ -1,0 +1,17 @@
+{
+  "status": "FRESH_CURRENT_SCHEMA_READBACK",
+  "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+  "schemaDigest": "90b7f5c7cf8e6ecd77312addf2ffaecdc6b12aef39da00ccefddd28aed8c9ed0",
+  "sourceDigest": "266016abf85ef942f1f095b067ed70d6efbb5357aded7590d193f1e94ea17487",
+  "erasureDigest": "2aef0cb86433676f021dd4d19b3706d633c183e6a859d83b7dd37a2db034e893",
+  "outboxRetired": true,
+  "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+  "bindingsUnbound": false,
+  "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+  "availabilityRetired": true,
+  "m02PrivateRelations": 3,
+  "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+  "globalFactOrderUnowned": true,
+  "retentionAiSourceReady": false,
+  "qualification": "ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY"
+}

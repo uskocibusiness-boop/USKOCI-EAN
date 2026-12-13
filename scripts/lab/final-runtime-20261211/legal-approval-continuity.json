@@ -47,8 +47,47 @@
     "newPublicVersionApprovalAbsent": null,
     "newPublicVersionProvenanceMappedToExactOwnerApproval": false,
     "finding": "The observed published version is materially newer than the preserved repository documents. Publication is established. The exact provenance linking these newer bytes to an owner-approved source artifact is not yet present in this proof; that is not evidence that approval is absent.",
-    "requiredReconciliation": "Locate or establish the canonical source artifact for the already published version and map its content to the existing owner decisions. Preserve approval of unchanged documents/periods; review any actual changed obligation specifically.",
-    "runtimeActivationPerformed": false
+    "requiredReconciliation": "Recover the original R53/R52 source ZIP identified in the confirmed site conversation, compare exact legal text and preserve existing O-09/O-10 periods and owner website acceptance. Do not request those unchanged decisions again. Any genuinely new obligation, executable mapping or calendar activation remains separately identified.",
+    "runtimeActivationPerformed": false,
+    "ownerPublicationAcceptanceRecovered": true,
+    "canonicalSourceBytesStillMissing": true
   },
-  "technicalComparisonProof": "docs/plan/proofs/legal-publication-20261211/README.md"
+  "technicalComparisonProof": "docs/plan/proofs/legal-publication-20261211/README.md",
+  "ownerPublicationContinuityRecovered20261213": {
+    "retrievalMethod": "Personal Context retrieval of the earlier site-finalization conversation; summary-level evidence, not a newly recovered canonical ZIP or complete transcript.",
+    "sourceConversationDates": [
+      "2026-12-07T18:46:17Z",
+      "2026-12-07T18:54:47Z",
+      "2026-12-07T20:43:07Z",
+      "2026-12-07T20:48:42Z"
+    ],
+    "assistantReportedArtifacts": [
+      {
+        "name": "USKOCI_R52_CLOUDFLARE_PRODUKCIJA.zip",
+        "priorPath": "/mnt/data/USKOCI_R52_CLOUDFLARE_PRODUKCIJA.zip",
+        "reportedFiles": 56,
+        "reportedMegabytes": 2.78,
+        "cloudflarePagesProject": "uskoci-test"
+      },
+      {
+        "name": "USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip",
+        "priorPath": "/mnt/data/USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip",
+        "reportedChange": "Four broken legal links replaced; legal texts and other files reported unchanged."
+      }
+    ],
+    "ownerConfirmedWebsiteWorksAt": "2026-12-07T20:48:42Z",
+    "ownerReportedWords": [
+      "Sad radi",
+      "skroz OK"
+    ],
+    "ownerPrincipalPeriodsRecoveredAt": "2026-12-07T00:31:29Z",
+    "previousFourPrincipalPeriodsUnchanged": true,
+    "ownerAlsoAcceptedImprovMXRecordDays": 7,
+    "sourceBytesRecovered": false,
+    "sourceSearch": "Exact R52/R53 names and Cloudflare/title alternatives found no downloadable artifact; both prior /mnt/data paths are absent in this workspace.",
+    "specificMissingInput": "Original R53 production ZIP (or R52, with the separately established four-link R53 change), so exact canonical legal document bytes can be recovered and hashed.",
+    "newApprovalRequested": false,
+    "missingOriginalFileRequested": true,
+    "boundary": "The recovered owner website acceptance and prior O-09/O-10 decisions are preserved. Missing ZIP bytes are not evidence of absent approval. This retrieval does not independently establish professional legal verification, a calendar effective date, a complete executable retention/processor policy, or runtime activation."
+  }
 }
