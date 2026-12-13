@@ -157,36 +157,44 @@ function OwnedExport() {
   const saveFile = async () => {
     if (!canAct() || !available || !request || !artifact || Date.now() >= expires) return;
     const controller = new AbortController(); download.current = controller; setSavingFile(true); setNotice(null);
-    let bytes: DataExportFile | null = null;
+    let file: DataExportFile | null = null, browserDownloadStarted = false;
     const ownsDownload = () => current() && download.current === controller && !controller.signal.aborted;
     const ownedDownload = () => ownsDownload() && Date.now() < expires;
     await settle(async () => {
       const run = await attempt(async () => {
-      const result = await exports.downloadExport({ receiptId: request.receiptId, artifactGeneration: artifact.artifactGeneration }, controller.signal);
-      if (!ownedDownload()) { if (result.ok) result.podatak.bytes.fill(0); return; }
+      const result = await exports.downloadExport({ receiptId: request.receiptId, ...artifact }, controller.signal);
+      if (!ownedDownload()) return;
       if (!result.ok) { requireFileReadback(true); setNotice(result.poruka, 'danger'); return; }
-      bytes = result.podatak;
-      if (!sameId(bytes.receiptId, request.receiptId) || !sameId(bytes.artifactGeneration, artifact.artifactGeneration)
-        || bytes.byteLength !== artifact.byteLength || bytes.sha256 !== artifact.sha256 || bytes.md5 !== artifact.md5) {
+      file = result.podatak;
+      if (!sameId(file.receiptId, request.receiptId) || !sameId(file.artifactGeneration, artifact.artifactGeneration)
+        || file.byteLength !== artifact.byteLength || file.sha256 !== artifact.sha256 || file.md5 !== artifact.md5) {
         requireFileReadback(true); setNotice('Preuzeta kopija nije potvrđena. Osvežite stanje.', 'danger'); return;
       }
-      const saved = await saveDataExportFile({ artifact: bytes, isCurrent: ownedDownload, signal: controller.signal });
+      const saved = await saveDataExportFile({ artifact: file, isCurrent: ownedDownload, signal: controller.signal });
+      browserDownloadStarted = saved.status === 'DOWNLOAD_STARTED';
       // Expiry can require deletion after a local write. A failed deletion still matters to this owner;
       // only that warning survives expiry, never a saved claim or a result from a retired operation.
       if (!ownsDownload() || (Date.now() >= expires && !(saved.status === 'FAILED' && saved.code === 'CLEANUP_FAILED'))) return;
+      if (saved.status === 'FAILED' && (saved.code === 'DOWNLOAD_FAILED' || saved.code === 'CLEANUP_FAILED')) requireFileReadback(true);
       const copy = saved.status === 'SAVED' ? 'Kopija je sačuvana u izabranoj fascikli.'
         : saved.status === 'DOWNLOAD_STARTED' ? 'Preuzimanje je počelo u pregledaču. Fajl potražite u preuzetim datotekama.'
           : saved.status === 'CANCELLED' ? 'Čuvanje je otkazano. Kopija nije sačuvana.'
             : saved.status === 'UNSUPPORTED' ? 'Čuvanje fajla nije podržano na ovom uređaju.'
               : saved.status === 'BUSY' ? 'Završite prethodni izbor fascikle pre novog pokušaja.'
                 : saved.status === 'FAILED' && saved.code === 'EXISTS' ? 'Ova kopija već postoji u izabranoj fascikli. Izaberite drugu fasciklu.'
+                  : saved.status === 'FAILED' && saved.code === 'DOWNLOAD_FAILED' ? 'Preuzimanje nije potvrđeno. Osvežite stanje pre novog pokušaja.'
                   : saved.status === 'FAILED' && saved.code === 'CLEANUP_FAILED' ? 'Ne znamo da li je kopija sačuvana. U izabranoj fascikli može biti nepotpun fajl.'
                     : 'Čuvanje nije potvrđeno. Proverite stanje pa pokušajte ponovo.';
       setNotice(copy, saved.status === 'SAVED' ? 'success'
         : saved.status === 'DOWNLOAD_STARTED' || saved.status === 'CANCELLED' || saved.status === 'BUSY' ? 'ink' : 'danger');
       });
       if (run.threw && ownedDownload()) { requireFileReadback(true); setNotice('Preuzimanje nije potvrđeno. Proverite vezu pa pokušajte ponovo.', 'danger'); }
-    }, () => { bytes?.bytes.fill(0); if (download.current === controller) { download.current = null; if (current()) setSavingFile(false); } });
+    }, () => {
+      // The browser may still be consuming its issued Blob URL; its adapter
+      // owns that short release window after DOWNLOAD_STARTED.
+      if (!browserDownloadStarted) controller.abort();
+      if (download.current === controller) { download.current = null; if (current()) setSavingFile(false); }
+    });
   };
   // A re-read the person asked for keeps the card and the footer on screen: the action waits grey and says why, so the layout
   // does not jump and nothing is pressed over a state that is being read. The footer is absent only when there is nothing

@@ -1,0 +1,16 @@
+{
+  "bucket": {
+    "id": "data-export-artifacts",
+    "name": "data-export-artifacts",
+    "public": false,
+    "file_size_limit": 8388608,
+    "allowed_mime_types": [
+      "application/json"
+    ]
+  },
+  "readOnly": "on",
+  "capturedAt": "2026-12-13T15:17:56.212196+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "artifactRows": 0,
+  "liveProducerLeases": 0
+}

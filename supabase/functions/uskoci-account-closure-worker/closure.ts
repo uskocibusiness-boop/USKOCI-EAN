@@ -21,7 +21,7 @@ export function decodeAction(value:unknown,accountId:string,generation:string):C
  if(a.kind==='STORAGE_DELETE'){
   if(!['profile-media','data-export-artifacts','agreement-voice'].includes(String(a.bucket))||typeof a.objectPath!=='string'||a.objectPath.length>1024
    ||!a.objectPath.startsWith(accountId+'/')||!a.objectPath.split('/').every(part=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part)&&part!=='.'&&part!=='..'))throw failure();
-  if(a.bucket==='data-export-artifacts'&&!new RegExp('^'+accountId+'/[a-f0-9-]{36}/[a-f0-9-]{36}\\.json$').test(a.objectPath))throw failure();
+  if(a.bucket==='data-export-artifacts'&&!new RegExp('^'+accountId+'/[a-f0-9-]{36}/[a-f0-9-]{36}\\.json(?:\\.[1-9][0-9]*\\.part)?$').test(a.objectPath))throw failure();
   // Both private and group voice use the same bucket and immutable owner,
   // asset and validated-content identities. SQL admits the exact owned path.
   if(a.bucket==='agreement-voice'&&!new RegExp('^'+accountId+'/(?:agreement-voice-v1|group-voice-v5)/[a-f0-9-]{36}/[a-f0-9]{64}\\.m4a$').test(a.objectPath))throw failure();

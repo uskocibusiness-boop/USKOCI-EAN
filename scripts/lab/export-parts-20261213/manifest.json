@@ -1,0 +1,155 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "candidateOnly": true,
+  "sourceHead": "8cb73620a",
+  "partBytes": 8388608,
+  "projectionChanged": false,
+  "policyActivated": false,
+  "readinessAdvanced": false,
+  "newColumns": [
+    "part_sha256",
+    "uploaded_part_count",
+    "worker_claim_id"
+  ],
+  "changed": [
+    {
+      "signature": "public.rpc_claim_data_export(uuid,uuid)",
+      "beforeBodyMd5": "10f6b04f90bd008cd95ede956c1eedb7",
+      "afterBodyMd5": "e756c199dc01ffd649d4dd9704acb926"
+    },
+    {
+      "signature": "private.data_export_maintenance(integer)",
+      "beforeBodyMd5": "95448ab2792ff3ff1929c39c33166993",
+      "afterBodyMd5": "9404a5684e4470a3532f33a28f8dd89d"
+    },
+    {
+      "signature": "public.rpc_complete_data_export(uuid,uuid,bigint,text)",
+      "beforeBodyMd5": "daabd6980eadec386d900078b5263b2c",
+      "afterBodyMd5": "6a4f9a17cc3cd31f14e412eed1263984"
+    },
+    {
+      "signature": "public.rpc_fail_data_export(uuid,uuid,text,boolean)",
+      "beforeBodyMd5": "dda6e789d66e2dbdbe99cf437fd46537",
+      "afterBodyMd5": "63e33be6cd2953bfe04a6fe06cde5440"
+    },
+    {
+      "signature": "public.rpc_renew_data_export_lease(uuid,uuid)",
+      "beforeBodyMd5": "1e57fb6da9412b1d40a09a324164a03c",
+      "afterBodyMd5": "60a2d5c82d38c4372a88f34467c41007"
+    },
+    {
+      "signature": "public.rpc_resolve_data_export_download(uuid,uuid,uuid)",
+      "beforeBodyMd5": "784675d211635f66518e86e0e0629fe8",
+      "afterBodyMd5": "3a23c90cc15883cfd08ee5330f148174"
+    },
+    {
+      "signature": "public.rpc_claim_data_export_cleanup(uuid,uuid)",
+      "beforeBodyMd5": "9d4ff0a063106235761626263f005cfd",
+      "afterBodyMd5": "89b9b8d1565a30e5fb8ea287f8ddce3c"
+    },
+    {
+      "signature": "public.rpc_complete_data_export_cleanup(uuid,uuid,uuid,boolean)",
+      "beforeBodyMd5": "1a922ab9e75a15db8faf2b380f330777",
+      "afterBodyMd5": "90c59e434ce06d03399f2543053046e1"
+    },
+    {
+      "signature": "private.revoke_data_export_receipt(uuid,uuid)",
+      "beforeBodyMd5": "b82aa0230c4cd57e9c3aca39eb8412e7",
+      "afterBodyMd5": "ce08864dcb43907ce9d5b11373f849e3"
+    },
+    {
+      "signature": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
+      "beforeBodyMd5": "114d3b099d5141f465985b6066a0bd9c",
+      "afterBodyMd5": "23ecffcb454ce09ad1c5ff0c8de3cfeb"
+    },
+    {
+      "signature": "public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)",
+      "beforeBodyMd5": "e2755ce19088aa0ceb20a07d78b65f31",
+      "afterBodyMd5": "da342d273bbbd462c42de0e1dbeff703"
+    },
+    {
+      "signature": "public.rpc_claim_account_closure_action_service(uuid,uuid)",
+      "beforeBodyMd5": "77cfe95fb38a5008131ec667f6519810",
+      "afterBodyMd5": "07bb86e336f7da12bb3c41522833b57f"
+    },
+    {
+      "signature": "private.closure_erasure_program_digest_v5()",
+      "beforeBodyMd5": "1d54148bf58d66685ae2bd2a85cf289d",
+      "afterBodyMd5": "9204f67972a136cf0939ce645292475b"
+    },
+    {
+      "signature": "private.closure_source_digest_v5()",
+      "beforeBodyMd5": "f96789aa80b4cdf6121c1b0ec8da33cb",
+      "afterBodyMd5": "00089183e9037d21e263156a4e76bbd1"
+    }
+  ],
+  "added": [
+    {
+      "signature": "private.data_export_part_document(private.data_export_artifacts)",
+      "bodyMd5": "012d26bd1d03f885577d419c5ace6ee7"
+    },
+    {
+      "signature": "public.rpc_record_data_export_part(uuid,uuid,integer,integer,text,boolean)",
+      "bodyMd5": "1b21eff70e2e5d424a72a86e5deaadcf"
+    }
+  ],
+  "r10SourceInventoryAdded": [
+    "private.data_export_descriptor(uuid,uuid)",
+    "private.data_export_lock(uuid,uuid,boolean)",
+    "private.data_export_maintenance(integer)",
+    "private.data_export_part_document(private.data_export_artifacts)",
+    "private.revoke_data_export_receipt(uuid,uuid)",
+    "public.rpc_authorize_data_export_download(uuid,uuid)",
+    "public.rpc_claim_data_export(uuid,uuid)",
+    "public.rpc_claim_data_export_cleanup(uuid,uuid)",
+    "public.rpc_complete_data_export(uuid,uuid,bigint,text)",
+    "public.rpc_complete_data_export_cleanup(uuid,uuid,uuid,boolean)",
+    "public.rpc_confirm_data_export_download(uuid,uuid)",
+    "public.rpc_fail_data_export(uuid,uuid,text,boolean)",
+    "public.rpc_get_data_export_status()",
+    "public.rpc_record_data_export_part(uuid,uuid,integer,integer,text,boolean)",
+    "public.rpc_renew_data_export_lease(uuid,uuid)",
+    "public.rpc_request_data_export(text)",
+    "public.rpc_resolve_data_export_download(uuid,uuid,uuid)"
+  ],
+  "r10ErasureInventoryAdded": [
+    "private.data_export_descriptor(uuid,uuid)",
+    "private.data_export_lock(uuid,uuid,boolean)",
+    "private.data_export_maintenance(integer)",
+    "private.data_export_part_document(private.data_export_artifacts)",
+    "private.revoke_data_export_receipt(uuid,uuid)",
+    "public.rpc_authorize_data_export_download(uuid,uuid)",
+    "public.rpc_claim_data_export(uuid,uuid)",
+    "public.rpc_claim_data_export_cleanup(uuid,uuid)",
+    "public.rpc_complete_data_export(uuid,uuid,bigint,text)",
+    "public.rpc_complete_data_export_cleanup(uuid,uuid,uuid,boolean)",
+    "public.rpc_confirm_data_export_download(uuid,uuid)",
+    "public.rpc_fail_data_export(uuid,uuid,text,boolean)",
+    "public.rpc_get_data_export_status()",
+    "public.rpc_record_data_export_part(uuid,uuid,integer,integer,text,boolean)",
+    "public.rpc_renew_data_export_lease(uuid,uuid)",
+    "public.rpc_request_data_export(text)",
+    "public.rpc_resolve_data_export_download(uuid,uuid,uuid)"
+  ],
+  "preservedProjection": {
+    "data_export_snapshot": "3579a6e99208b3b3031560f38da87918",
+    "data_export_dataset_catalog": "d19c8c80c717300496ea0c64c34a6cc1",
+    "data_export_policy_binding": "c7db43a70eb279ce95b09d75088f6d19",
+    "data_export_projection_sha_v5": "b4c0e954204449333f77a2dbe7e1652c"
+  },
+  "preimageBasis": "AI006 current metadata plus reviewed, not-yet-asserted-live SQL006 postimage; exact runtime preflight is mandatory",
+  "files": {
+    "README.md": "5d9e4f161a4bca7280a481ef405db1636b3d8db6ee1ef69cfb1f9deb89941d50",
+    "bucket-preimage.json": "d194812d416f008d74543c781d3e0570043f693e982342b972cf2c83451f7406",
+    "build.py": "89f42f6e20534a1d22a4ca81bacb4b34ee317d14588618fbc165a2ee2a34c22b",
+    "definitions.sql": "a5e35de10608c22bf8b619a77d51d5f29bd6f9faa94863d98da5d70b9438da0c",
+    "forward.sql": "6457db4fcf01c7e1bed8faa9906a086bcee91a87a55fafb628df2d42cb245bdc",
+    "native-rehearsal.md": "1f6e797e15b4ae8296faf8591cc19685581ba7fedb441fc4ef57b9f6d6ce7955",
+    "new-functions.sql": "8fc1ce26afac5575feae67c244d1dc1e5a347efc1acf7d95e596feecf372cf42",
+    "preflight.sql": "a0030884fa2dade3a2660f434317cff03af2f34cfdab8b501d11746682be4a64",
+    "preimage.json": "0097491f99021ed3789c3f6eb8cfd5bfd9a54db751f5d7ae49c63e4c64d86d45",
+    "rollback-definitions.sql": "324f595fafe8d2a6541e8656f87677212a97602f8dcc8a03e4a63009423cb325",
+    "rollback.sql": "454d73fee25e1683000850d7398b5c7b438be9149cb53e8d82973498024a2f46",
+    "schema.sql": "048e1658e5a2b696339be55d2604ab715113e80b345290d2d7a3304d20e32e32"
+  }
+}

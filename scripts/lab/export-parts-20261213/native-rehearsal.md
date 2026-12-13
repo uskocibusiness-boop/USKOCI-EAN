@@ -1,0 +1,20 @@
+# Native PostgreSQL rehearsal — specifikacija za parent izvršioca
+
+**Nije izvršeno.** Kandidat se ne primenjuje implicitno pokretanjem build-a ili lokalnih testova. Ova specifikacija se koristi tek posle potvrđenog SQL006 live readback-a i uspešnog neizmenjenog `preflight.sql`.
+
+## Izvor i bezbedan redosled
+
+1. Proveriti SHA256 fajlova prema `manifest.json`. Koristiti `forward.sql` i `rollback.sql` iz istog candidate checkpoint-a. Proveriti da su LAB marker, postgres autoritet, svi 27 routine pinovi, tabela/ACL/RLS/bucket i readiness tačni. Nema odobrenja za DEV, javni PROD ili politiku u ovom paketu.
+2. U jednoj native transakciji postaviti `search_path=pg_catalog`, `lock_timeout=5s`, `statement_timeout=120s`. Izvršiti isti puni preflight, pa zaključati export ledger i request relacije da nijedan producer ne može ući tokom rehearsal-a.
+3. Pre savepoint-a u privremenu tabelu zapisati samo dokaze: tri R10 digest-a (`closure_schema_digest_v5_139`, `closure_erasure_program_digest_v5`, `closure_source_digest_v5`), readiness, rutinske source/owner/ACL/argument pinove, table/constraint metadata, sve `pg_attribute` redove (uključujući attnum/attisdropped), bucket konfiguraciju i broj/digest originalnih ledger redova. Ne zapisivati export payload, sesije ili tokene. Nula artefakata je samo opažanje starog read-only snimka, mora se ponovo proveriti.
+4. `SAVEPOINT wi70_exact_preimage`. Iz `forward.sql` izvršiti tačan sadržaj između spoljnog BEGIN/COMMIT, bez drugih izmena ili izbacivanja guard-ova. Proveriti pun postflight; dve nove rutine imaju tačne owner/ACL; stari byte limit je povučen; novi shape check je validiran; R10 je i dalje false. Sačuvati očekivane digest-e kandidata za kasniji readback; nema reattestation-a.
+5. Iz `rollback.sql` izvršiti tačan sadržaj između spoljnog BEGIN/COMMIT, uključujući guard koji odbija multipart/aktivne generacije. Proveriti povrat svih prethodnih definicija i ACL-a, stari byte constraint i MIME, odsustvo novih rutina/vidljivih kolona, te isti broj i sadržaj kompatibilnih ledger redova. R10 digest-i moraju se vratiti na baseline. Ako rollback guard odbije stvarne lifecycle podatke, cela transakcija mora pasti; ne brisati redove radi uspešnog probe-a.
+6. `ROLLBACK TO SAVEPOINT wi70_exact_preimage`. Ovo je neophodno pre finalnog replay-a: PostgreSQL ADD→DROP kolona ostavlja fizičke dropped slots iako logička projekcija izgleda ista. Savepoint vraća i fizički katalog. Porediti sačuvan kompletan pg_attribute preimage, rutinske metadata, bucket i row digest. Ako nije identičan, abortovati.
+7. Za rollback-only rehearsal završiti sa `ROLLBACK`. Za već pregledani atomski rehearsal+apply izvršiti isti tačan `forward.sql` ponovo unutar spoljne transakcije, sve postflight provere, pa samo jedan konačni `COMMIT`. Dokaz prethodnog ručnog restore-a je obavezan pre koraka 6; savepoint povrat sam po sebi nije dokaz da je rollback SQL ispravan.
+8. Posebnim read-only upitom posle commit-a potvrditi potpune source/owner/ACL/potpis/hash pinove, schema/bucket/constraint stanje, nove schema/erasure/source digest-e, broj rutina, bez novih relacija i readiness=false. Tek ta potvrda dozvoljava tvrdnju o LAB primeni. Parent čuva ovu potvrdu i regeneriše jedan konačni fresh izvor.
+
+## Obavezne negativne i funkcionalne provere
+
+Lokalni test već izvršava stvarni stari claim nad >8 MiB fixture-om i dokazuje njegovo odbijanje; kandidat čuva identične bajtove, kao i završenu kompatibilnu kopiju kroz rollback/replay. Native kvalifikacija mora ponoviti relevantne ugovore na svom izolovanom/sintetičkom fixture-u uz stvarne role/RLS, ne na tuđim korisničkim podacima: nepoznat upload i ACK, stari claim posle preuzimanja novog, opoziv između delova, istek snapshot-a, post-confirm istek granta, svi exact Storage delovi, late-upload cleanup, FOREIGN vlasnik i non-service ACK.
+
+Nije dozvoljeno iz ovog probe-a proizvesti market/legal readiness=true, aktivirati pravne ili retention politike, uključiti provider budžet ili proglasiti Google Play/uređaj kvalifikaciju završenom. SQL006 ishod i hosted runtime granica moraju biti eksplicitno zabeleženi u primopredaji.

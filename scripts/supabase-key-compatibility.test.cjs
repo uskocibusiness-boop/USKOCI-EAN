@@ -268,7 +268,8 @@ function exportDownload(options = {}) {
   const payload = '{"fixture":true}', bytes = new TextEncoder().encode(payload), expires = new Date(Date.now() + 60000).toISOString();
   const target = { receiptId: RECEIPT, accountId: ACCOUNT, downloadGrantId: GRANT, artifactGeneration: GENERATION,
     expiresAt: expires, artifactExpiresAt: expires, bucket: 'data-export-artifacts', objectPath: `${ACCOUNT}/${RECEIPT}/${GENERATION}.json`,
-    byteLength: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), md5: createHash('md5').update(bytes).digest('hex') };
+    byteLength: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), md5: createHash('md5').update(bytes).digest('hex'),
+    partSha256: [createHash('sha256').update(bytes).digest('hex')] };
   let resolves = 0;
   const h = edge('uskoci-data-export-download', modernEnv, call => {
     if (call.path === '/auth/v1/user') { userHeaders(call.headers); return json({ id: ACCOUNT, role: options.invalidRole ? 'service_role' : 'authenticated' }); }
@@ -285,7 +286,7 @@ function exportDownload(options = {}) {
     assert.equal(call.path, '/storage/v1/object/' + target.bucket + '/' + target.objectPath);
     return new Response(new Uint8Array(bytes));
   });
-  return { ...h, payload, run: () => h.handler(request({ receiptId: RECEIPT, artifactGeneration: GENERATION }, { Authorization: USER_JWT })) };
+  return { ...h, payload, run: () => h.handler(request({ receiptId: RECEIPT, artifactGeneration: GENERATION, partIndex: 0 }, { Authorization: USER_JWT })) };
 }
 
 test('actual private export download verifies owner, bytes and the final grant under modern keys', async () => {

@@ -16,7 +16,6 @@ export const exportPreparationCopy: Record<NonNullable<DataExportPreparation['co
   BUSY: 'Kopija se priprema. Proverite stanje kasnije.',
   RETRY_REQUIRED: 'Priprema nije završena. Proverite stanje pa pokušajte ponovo.',
   NOT_AVAILABLE: 'Ova kopija se ne može sačuvati.',
-  SNAPSHOT_TOO_LARGE: 'Za ovu kopiju potrebna je dodatna priprema. Otvorite privatnu podršku da nastavite zahtev.',
 };
 
 /** A file size as a person reads it, never in bytes (forensic analysis: no technical text): "12 KB", "1,4 MB". */
@@ -97,7 +96,7 @@ export function exportSteps(phase: ExportPhase, status: DataExportStatus | null 
     case 'READY_UNAVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: exportPreparationCopy.NOT_AVAILABLE }];
     case 'EXPIRED': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: 'Dostupnost kopije je istekla.' }];
     case 'FAILED': return [requested, { label: 'Priprema kopije', state: 'stopped',
-      copy: request?.failureCode === 'EXPORT_SNAPSHOT_TOO_LARGE' ? exportPreparationCopy.SNAPSHOT_TOO_LARGE : 'Priprema nije završena.' },
+      copy: 'Priprema nije završena.' },
     { label: 'Preuzimanje', state: 'stopped', copy: 'Kopija nije dostupna za preuzimanje.' }];
     case 'CANCELLED': return [{ ...requested, state: 'stopped', copy: 'Zahtev je otkazan.' },
       { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon Vašeg zahteva.' }, waiting];
@@ -169,7 +168,7 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
   const request = status?.request;
   const noticeLine = notice ? <ExportNoticeLine text={notice.text} tone={notice.tone} /> : null;
   const phase = exportPhase(status, now);
-  const oversized = request?.status === 'FAILED' && request.failureCode === 'EXPORT_SNAPSHOT_TOO_LARGE';
+  const failed = request?.status === 'FAILED';
   // A re-read keeps what was read on screen: it is the pull of the screen, and does nothing while another read is at work.
   return <SettingsScreen title="Izvoz podataka" onBack={onBack} footer={primary ? <>{noticeLine}{primary}</> : null}
     refresh={{ onRefresh: () => { if (!busy && !loading && !refreshDisabled) onRefresh(); }, busy: loading }}>
@@ -187,7 +186,7 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
             <ExportStepper steps={exportSteps(phase, status)} />
           </View>
         </SettingsGroup>
-        {preparation?.kind === 'NOT_READY' && !(oversized && preparation.code === 'SNAPSHOT_TOO_LARGE')
+        {preparation?.kind === 'NOT_READY'
           ? <InlineNote tone="warn" alert>{exportPreparationCopy[preparation.code ?? 'NOT_AVAILABLE']}</InlineNote> : null}
         {/* About keeping a copy: said only when there is a copy to keep. */}
         {phase === 'READY_AVAILABLE' ? <QuietLine art="shield">Izvoz je vezan za Vaš nalog. Čuvajte kopiju na mestu kome samo Vi imate pristup.</QuietLine> : null}
@@ -197,8 +196,7 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
           {request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED' ? <ListRow title="Opozovite kopiju" tone="danger" disabled={busy} onPress={onRevoke} last /> : null}
         </View> : null}
       </>}
-    {!loading && (oversized || policyUnavailable || (preparation?.kind === 'NOT_READY'
-      && (preparation.code === 'POLICY_NOT_READY' || preparation.code === 'SNAPSHOT_TOO_LARGE')))
+    {!loading && (failed || policyUnavailable || (preparation?.kind === 'NOT_READY' && preparation.code === 'POLICY_NOT_READY'))
       ? <SettingsAction label="Otvorite privatnu podršku" kind="secondary" disabled={supportDisabled} onPress={onSupport} /> : null}
   </SettingsScreen>;
 }

@@ -1,6 +1,5 @@
 import type { DataExportArtifact, DataExportCancellation, DataExportReceipt, DataExportRequest, DataExportRequestStatus, DataExportRevocation, DataExportStatus } from '../contracts/dataExport';
 import type { Ishod } from './ports';
-import { DATA_EXPORT_MAX_BYTES } from '../contracts/dataExport';
 import { downloadExport, prepareExport } from './dataExportDeliveryService';
 import { failure, readReceipt, record, sameId, timestamp, uuid } from './serverReceipt';
 
@@ -21,12 +20,11 @@ const EXPORT_COPY: Readonly<Record<string, string>> = {
   DATA_EXPORT_ARTIFACT_STALE: 'Izvoz je promenjen. Učitajte trenutno stanje.',
 };
 
-export { DATA_EXPORT_MAX_BYTES } from '../contracts/dataExport';
 function decodeDataExportArtifact(raw: unknown): DataExportArtifact | null {
   const value = record(raw);
   if (!value || Object.keys(value).some(key => !['artifactAvailable', 'artifactGeneration', 'artifactExpiresAt', 'byteLength', 'sha256', 'md5'].includes(key))
     || value.artifactAvailable !== true || !uuid(value.artifactGeneration) || !timestamp(value.artifactExpiresAt)
-    || typeof value.byteLength !== 'number' || !Number.isSafeInteger(value.byteLength) || value.byteLength < 1 || value.byteLength > DATA_EXPORT_MAX_BYTES
+    || typeof value.byteLength !== 'number' || !Number.isSafeInteger(value.byteLength) || value.byteLength < 1
     || typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256)
     || typeof value.md5 !== 'string' || !/^[a-f0-9]{32}$/.test(value.md5)) return null;
   return value as unknown as DataExportArtifact;
