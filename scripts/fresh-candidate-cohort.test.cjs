@@ -1,0 +1,126 @@
+'use strict';
+// Synthetic transport inputs below are unit fixtures, never a native capture or
+// an assertion that SQL006/WI70 was applied to any real database.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto'), vm = require('node:vm');
+const ts = require('typescript');
+const { validateRehearsalDocuments, readRehearsalCohort } = require('./lab/fresh-install-20261211/rehearsal-cohort.cjs');
+const ROOT = path.resolve(__dirname, '..'), SCOPE = 'ISOLATED_NATIVE_REHEARSAL';
+const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const canonical = value => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
+const bytes = value => Buffer.from(JSON.stringify(value));
+const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
+function fixture() {
+  const source = path.join(__dirname, 'lab/fresh-install-20261211/source');
+  const baselineReviewBytes = fs.readFileSync(path.join(source, 'reviewed-source.json'));
+  const baseline = JSON.parse(baselineReviewBytes), original = JSON.parse(fs.readFileSync(path.join(source, 'runtime-http-cohort.json')));
+  const rows = Array.from({ length: 771 }, (_, n) => ({ ...original.functions[0], name: 'unit_capture_' + n }));
+  const capture = { data: { format_version: 3, unit: 'R01_BOOTSTRAP_METADATA_ONLY', transaction_read_only: 'on',
+    normalization: { search_path: 'pg_catalog' }, server_version_num: 170011, catalog_sections: { function_inventory: rows } } };
+  const captureBytes = bytes(capture), captureSha256 = sha(captureBytes);
+  const manifest = { unit: 'R01_BOOTSTRAP_OBJECT_PROVENANCE', qualification_scope: SCOPE, input_capture_sha256: captureSha256,
+    sections: { function_inventory: { row_count: 771, objects: rows.map(row => ({ identity: identity(row), sha256: sha(bytes(canonical(row))) })) },
+      application_relations: { row_count: 169 } } };
+  const cohort = { schemaVersion: 'USKOCI_FRESH_HTTP_COHORT_V1', scope: SCOPE, captureSha256,
+    functions: rows.slice(0, 65), syntheticFixture: original.syntheticFixture };
+  const runtime = { sourceSha: 'a'.repeat(40), stackId: 'unit-owned-stack' };
+  const receipt = { status: 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
+    expectedFunctionCount: 771, actualFunctionCount: 771, expectedRelationCount: 169, packageHashes: { 'unit.sql': 'f'.repeat(64) },
+    finalReadback: { sourceDigest: 'a'.repeat(64), erasureDigest: 'b'.repeat(64), schemaDigest: 'c'.repeat(64), retentionAiSourceReady: false, bindingsUnbound: true } };
+  const documents = { 'capture.json': captureBytes, 'manifest.json': bytes(manifest), 'cohort.json': bytes(cohort), 'receipt.json': bytes(receipt) };
+  const review = { schemaVersion: 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1', scope: SCOPE,
+    sourceSha: runtime.sourceSha, stackId: runtime.stackId, captureSha256,
+    hostedMutation: false, legalOrSourceCertificate: false, packageHashes: receipt.packageHashes,
+    httpInvocationBarrier: 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION',
+    fullCatalogAuthority: 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE',
+    postCommitParity: { status: 'PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
+      actualSha256: 'd'.repeat(64), expectedSha256: 'd'.repeat(64) },
+    baselineSourceReviewSha256: sha(baselineReviewBytes),
+    baselineQualification: { runId: 49133361544, sourceSha: '040b41c134343aca09efed868e5496822efc9362',
+      captureSha256: baseline.captureSha256, sourceSqlSha256: baseline.files['current-application.sql'] },
+    files: Object.fromEntries(Object.entries(documents).map(([name, raw]) => [name, sha(raw)])) };
+  const reviewBytes = bytes(review), descriptor = { schemaVersion: 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1', scope: SCOPE,
+    sourceSha: runtime.sourceSha, stackId: runtime.stackId, directory: 'wi70-candidate', reviewSha256: sha(reviewBytes) };
+  return { input: { descriptor, reviewBytes, documents, baselineReviewBytes }, runtime };
+}
+function repin(value, name, change) {
+  const parsed = JSON.parse(value.input.documents[name]); change(parsed); value.input.documents[name] = bytes(parsed);
+  const review = JSON.parse(value.input.reviewBytes); review.files[name] = sha(value.input.documents[name]);
+  value.input.reviewBytes = bytes(review); value.input.descriptor.reviewSha256 = sha(value.input.reviewBytes);
+}
+
+test('candidate transport requires a real captured postimage lineage distinct from the unchanged LAB source', () => {
+  const value = fixture(); const result = validateRehearsalDocuments(value.input, value.runtime);
+  assert.equal(result.cohort.functions.length, 65); assert.equal(result.review.scope, SCOPE);
+  for (const change of [x => { x.runtime.stackId = 'another-stack'; }, x => { x.runtime.sourceSha = 'b'.repeat(40); },
+    x => { x.input.descriptor.directory = '../source'; }, x => { x.input.descriptor.scope = 'HOSTED_LAB'; },
+    x => { x.input.documents['capture.json'] = Buffer.from('{}'); }, x => { x.input.baselineReviewBytes = Buffer.from('{}'); }]) {
+    const invalid = fixture(); change(invalid); assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /LOCAL_CANDIDATE_/);
+  }
+});
+
+test('repinning a cohort file cannot substitute owners, ACLs, definitions, settings or extra overloads', () => {
+  for (const change of [row => { row.owner = 'authenticated'; }, row => { row.acl = '{=X/postgres}'; },
+    row => { row.pinned_definition_md5 = '0'.repeat(32); }, row => { row.settings = ['search_path=public']; },
+    row => { row.security_definer = !row.security_definer; }, row => { row.identity_arguments += ', p_other text'; }]) {
+    const invalid = fixture(); repin(invalid, 'cohort.json', doc => change(doc.functions[0]));
+    assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /FULL_FUNCTION_METADATA_MISMATCH/);
+  }
+  const invalid = fixture(); repin(invalid, 'manifest.json', doc => { doc.sections.function_inventory.objects[770].sha256 = '0'.repeat(64); });
+  assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /FULL_FUNCTION_METADATA_MISMATCH/);
+});
+
+test('partial replay, count drift, absent seals and an enabled readiness gate never admit candidate HTTP', () => {
+  for (const change of [doc => { doc.status = 'PENDING'; }, doc => { doc.actualFunctionCount = 773; },
+    doc => { doc.finalReadback.retentionAiSourceReady = true; }, doc => { doc.finalReadback.bindingsUnbound = false; },
+    doc => { doc.finalReadback.sourceDigest = ''; }, doc => { doc.scope = 'HOSTED_LAB'; }]) {
+    const invalid = fixture(); repin(invalid, 'receipt.json', change);
+    assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /SQL_REPLAY_RECEIPT_MISMATCH/);
+  }
+});
+
+test('private candidate transport refuses any other CI scope and unowned or symlinked files', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'uskoci-candidate-unit-')); fs.chmodSync(directory, 0o700);
+  try {
+    const file = path.join(directory, 'runtime.json'); fs.writeFileSync(file, '{}', { mode: 0o600 });
+    const runtime = { schemaVersion: 'USKOCI_ISOLATED_LOCAL_RUNTIME_V1', sourceSha: 'a'.repeat(40), stackId: 'unit-stack' };
+    const env = { GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/work/wi70-native-rehearsal-20261213',
+      GITHUB_SHA: runtime.sourceSha, USKOCI_LOCAL_PSQL: path.join(directory, 'psql') };
+    for (const changed of [{}, { ...env, GITHUB_REF: 'refs/heads/work/codex-integral-resume-20261212' }, { ...env, GITHUB_SHA: 'b'.repeat(40) }])
+      assert.throws(() => readRehearsalCohort(runtime, file, changed), /REVIEWED_CI_ONLY/);
+    const owner = { ...runtime, runtime: 'docker', scenario: 'wi70-candidate', databaseContainerId: 'c'.repeat(64), dockerDaemonId: 'unit-daemon', supabaseHome: directory + '/home' };
+    const transport = { schemaVersion: 'USKOCI_OWN_DOCKER_PSQL_V1', sourceSha: runtime.sourceSha, stackId: 'foreign-stack',
+      containerId: owner.databaseContainerId, daemonId: owner.dockerDaemonId, supabaseHome: owner.supabaseHome, dockerHost: 'unix:///var/run/docker.sock' };
+    fs.writeFileSync(path.join(directory, 'owner.json'), JSON.stringify(owner), { mode: 0o600 });
+    fs.writeFileSync(path.join(directory, 'docker-psql.json'), JSON.stringify(transport), { mode: 0o600 });
+    assert.throws(() => readRehearsalCohort(runtime, file, env), /OWN_STACK_TRANSPORT_REQUIRED/);
+    fs.chmodSync(path.join(directory, 'owner.json'), 0o644);
+    assert.throws(() => readRehearsalCohort(runtime, file, env), /PRIVATE_FILE_REQUIRED/);
+    fs.renameSync(path.join(directory, 'owner.json'), path.join(directory, 'elsewhere.json'));
+    fs.symlinkSync(path.join(directory, 'elsewhere.json'), path.join(directory, 'owner.json'));
+    assert.throws(() => readRehearsalCohort(runtime, file, env), /PRIVATE_FILE_REQUIRED/);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('candidate export and closure Edge entrypoints register handlers without startup RPC, Storage or timers', () => {
+  const cache = new Map(); let requests = 0, timers = 0, handlers = 0;
+  const rejectNetwork = () => { requests++; throw new Error('UNIT_STARTUP_NETWORK_FORBIDDEN'); };
+  const context = vm.createContext({ Deno: { serve(fn) { assert.equal(typeof fn, 'function'); handlers++; }, env: { get: () => undefined } },
+    fetch: rejectNetwork, setTimeout() { timers++; throw new Error('UNIT_STARTUP_TIMER_FORBIDDEN'); },
+    setInterval() { timers++; throw new Error('UNIT_STARTUP_TIMER_FORBIDDEN'); }, Uint8Array, Map, Set, Date, URL, Request, Response,
+    TextEncoder, TextDecoder, AbortController, AbortSignal, crypto: crypto.webcrypto, atob, btoa });
+  function load(file) {
+    if (cache.has(file)) return cache.get(file).exports;
+    assert.ok(file.startsWith(path.join(ROOT, 'supabase/functions') + path.sep));
+    const module = { exports: {} }; cache.set(file, module);
+    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const run = vm.runInContext('(function(require,module,exports){' + code + '\n})', context, { filename: file });
+    run(specifier => { assert.ok(specifier.startsWith('.')); return load(path.resolve(path.dirname(file), specifier)); }, module, module.exports);
+    return module.exports;
+  }
+  for (const name of ['uskoci-data-export-worker', 'uskoci-data-export-download', 'uskoci-account-closure-worker'])
+    load(path.join(ROOT, 'supabase/functions', name, 'index.ts'));
+  assert.equal(handlers, 3); assert.equal(requests, 0); assert.equal(timers, 0);
+});

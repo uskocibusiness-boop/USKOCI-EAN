@@ -18,6 +18,15 @@ class GenerationBoundaries(unittest.TestCase):
             with self.subTest(shape=shape), self.assertRaises(BootstrapError):
                 admit_inventory_shape(shape)
 
+    def test_wi70_candidate_shape_requires_exact_isolated_scope_without_changing_current_lab(self):
+        admit_inventory_shape((771, 169, 159, 0), 'ISOLATED_NATIVE_REHEARSAL')
+        for scope in (None, 'HOSTED_LAB', 'ISOLATED_LOCAL', 'ISOLATED_NATIVE_REHEARSAL '):
+            with self.subTest(scope=scope), self.assertRaises(BootstrapError):
+                admit_inventory_shape((771, 169, 159, 0), scope)
+        for shape in ((773, 169, 159, 0), (769, 169, 159, 0), (771, 170, 160, 0)):
+            with self.subTest(shape=shape), self.assertRaises(BootstrapError):
+                admit_inventory_shape(shape, 'ISOLATED_NATIVE_REHEARSAL')
+
     def sequence(self, **changes):
         return dict(type="bigint", start="1", increment="1", min="1", max="9223372036854775807", cache="1", cycle=False, **changes)
 
@@ -26,6 +35,7 @@ class GenerationBoundaries(unittest.TestCase):
                               owned_by=[{'dependency_kind': 'i'}]) for i in range(9)]
         global_order = self.sequence(schema='private', name='dispatch_match_fact_order_v1', owned_by=[])
         admit_sequence_inventory([global_order, *owned], (773, 169, 159, 0))
+        admit_sequence_inventory([global_order, *owned], (771, 169, 159, 0))
         admit_sequence_inventory(owned, (777, 178, 169, 0))
         for changes in ({'name': 'arbitrary_order'}, {'schema': 'public'}, {'cache': '2'},
                         {'increment': '2'}, {'cycle': True}, {'max': '9223372036854776000'}):

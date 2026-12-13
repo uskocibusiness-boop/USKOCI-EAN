@@ -24,6 +24,7 @@ const json = value => JSON.stringify(value, null, 2) + '\n';
 const demand = (condition, code) => { if (!condition) throw new Error(code); };
 const within = (child, parent) => child === parent || child.startsWith(parent + path.sep);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let activeRehearsal = null;
 
 function localURL(value, database = false) {
   demand(typeof value === 'string', 'LOCAL_RUNTIME_URL_MISSING');
@@ -58,6 +59,7 @@ function validateRuntime(value, sourceSha) {
 }
 
 function readRuntime(env = process.env) {
+  activeRehearsal = null;
   const file = env.USKOCI_LOCAL_RUNTIME_FILE, proof = env.USKOCI_LOCAL_PROOF_DIR;
   demand(file && proof && path.isAbsolute(file) && path.isAbsolute(proof), 'LOCAL_RUNTIME_ABSOLUTE_PATHS_REQUIRED');
   const actual = fs.realpathSync(file), info = fs.statSync(actual);
@@ -67,7 +69,12 @@ function readRuntime(env = process.env) {
   demand(!within(actual, proofDir) && !within(proofDir, ROOT), 'LOCAL_RUNTIME_SECRET_ARTIFACT_SEPARATION_REQUIRED');
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
   demand(revision.status === 0, 'LOCAL_RUNTIME_GIT_SOURCE_UNAVAILABLE');
-  return { runtime: validateRuntime(JSON.parse(fs.readFileSync(actual, 'utf8')), revision.stdout.trim()), proofDir };
+  const runtime = validateRuntime(JSON.parse(fs.readFileSync(actual, 'utf8')), revision.stdout.trim());
+  if (Object.hasOwn(runtime, 'rehearsal')) {
+    const { readRehearsalCohort } = require('../../fresh-install-20261211/rehearsal-cohort.cjs');
+    activeRehearsal = readRehearsalCohort(runtime, actual, env);
+  }
+  return { runtime, proofDir };
 }
 
 function databaseClient(runtime) {
@@ -112,10 +119,18 @@ function admitCohort(bytes, review, manifest) {
 }
 
 function reviewedCohort() {
+  if (activeRehearsal) return activeRehearsal.cohort;
   const directory = path.join(ROOT, 'scripts/lab/fresh-install-20261211/source');
   return admitCohort(fs.readFileSync(path.join(directory, 'runtime-http-cohort.json')),
     JSON.parse(fs.readFileSync(path.join(directory, 'reviewed-source.json'), 'utf8')),
     JSON.parse(fs.readFileSync(path.join(directory, 'current-generation-manifest.json'), 'utf8')));
+}
+
+function cohortProvenance() {
+  return activeRehearsal ? { scope: activeRehearsal.review.scope, captureSha256: activeRehearsal.review.captureSha256,
+    cohortSha256: activeRehearsal.review.files['cohort.json'], manifestSha256: activeRehearsal.review.files['manifest.json'],
+    baselineQualification: activeRehearsal.review.baselineQualification, hostedApplication: false }
+    : { scope: 'CURRENT_LAB_CAPTURE', captureSha256: reviewedCohort().captureSha256 };
 }
 
 function cohortAssertionSQL() {
@@ -311,7 +326,7 @@ async function run() {
   const { runtime, proofDir } = readRuntime();
   const execute = databaseClient(runtime), actors = {}, sessions = new Map();
   const evidence = { schemaVersion: 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1', status: 'RUNNING', sourceSha: runtime.sourceSha,
-    stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {},
+    stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {}, cohortLineage: cohortProvenance(),
     boundaries: { isolatedLocalRuntime: true, hostedMutation: false, physicalPhone: false, externalProviderCalls: false,
       syntheticPolicyInput: true, syntheticSourceInput: true, legalApproval: false, hostedR10Certificate: false,
       authRowsCreatedByAdminHTTP: true, storageObjectsCreatedAndDeletedByHTTP: true,
@@ -320,6 +335,7 @@ async function run() {
     'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
     'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/fresh-install-20261211/local-config-probe/index.ts',
     'scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs',
+    'scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs',
     'scripts/lab/export-parts-20261213/manifest.json', 'scripts/lab/export-parts-20261213/definitions.sql',
     'scripts/lab/export-parts-20261213/preimage.json',
     'scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json',
@@ -764,5 +780,5 @@ async function run() {
 }
 
 if (require.main === module) run().catch(error => { console.error(error.message && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_QUALIFICATION_FAILED'); process.exitCode = 1; });
-module.exports = { localURL, validateRuntime, readRuntime, databaseClient, admitCohort, reviewedCohort,
+module.exports = { localURL, validateRuntime, readRuntime, databaseClient, admitCohort, reviewedCohort, cohortProvenance,
   initialSQL, qualificationInputSQL, restorationSQL, businessSQL, wi23SQL, png };

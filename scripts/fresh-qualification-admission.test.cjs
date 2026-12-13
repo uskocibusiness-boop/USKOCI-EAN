@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -29,6 +29,21 @@ test('each qualification marker is bound to its own branch', () => {
   const resume = push();
   resume.ref = resume.event.ref = RESUME_REF;
   assert.equal(admit(resume), false);
+});
+
+test('the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification', () => {
+  const input = push(); input.ref = input.event.ref = CANDIDATE_REF; input.event.head_commit.message = CANDIDATE_MARKER;
+  assert.equal(admit(input), true); assert.equal(scenarioFor(CANDIDATE_REF), 'wi70-candidate');
+  assert.equal(scenarioFor(REF), 'current-lab'); assert.equal(scenarioFor(RESUME_REF), 'current-lab');
+  assert.equal(scenarioFor('refs/heads/main'), null);
+  for (const ref of [REF, RESUME_REF, 'refs/heads/work/wi70-large-export-20261213']) {
+    const other = structuredClone(input); other.ref = other.event.ref = ref; assert.equal(admit(other), false);
+  }
+  for (const marker of [MARKER, RESUME_MARKER, CANDIDATE_MARKER + '\n', 'Checkpoint WI70']) {
+    const other = structuredClone(input); other.event.head_commit.message = marker; assert.equal(admit(other), false);
+  }
+  input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };
+  assert.equal(admit(input), true); input.head = 'f'.repeat(40); assert.equal(admit(input), false);
 });
 
 test('ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification', () => {

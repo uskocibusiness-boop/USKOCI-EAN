@@ -1,0 +1,17 @@
+{
+  "results": {
+    "writer": {
+      "exitCode": 0,
+      "status": "M02_CONCURRENT_WRITER_COMMITTED",
+      "diagnostic": null
+    },
+    "publication": {
+      "exitCode": 0,
+      "status": "M02_CONCURRENT_PUBLICATION_COMMITTED_BEFORE_WRITER",
+      "diagnostic": null
+    }
+  },
+  "elapsedMilliseconds": 15198.833,
+  "independentConnections": true,
+  "sourceSha": "040b41c134343aca09efed868e5496822efc9362"
+}

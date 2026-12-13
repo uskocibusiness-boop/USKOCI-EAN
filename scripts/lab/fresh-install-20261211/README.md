@@ -1,5 +1,10 @@
 # Jedan konsolidovan izvor čiste instalacije
 
+**WI70 kandidat ima zaseban scenario i još nema native PASS.** Nepromenjeni
+`source/` i dalje predstavljaju stvarni LAB snimak sa 773 aplikacione rutine.
+Scenario `wi70-candidate` proverava SQL006 i WI70 samo u svom novom lokalnom
+stack-u; njegov rezultat nije hosted LAB primena niti novo pravno odobrenje.
+
 Paket sada instalira **jednu kompletnu aktuelnu aplikacionu šemu** iz
 `source/current-application.sql`, zatim jedan izričit referentni seed.
 M02, Worker/R10, SQL-004, aktuelni Home ugovori i završno AI-006 povlačenje
@@ -8,11 +13,16 @@ istorijske migracije niti pokušava da hosted LAB guard predstavi kao lokalni
 identitet. Duplirane overlay kopije uklonjene su iz aktivnog `source/` paketa;
 originalni forward/rollback paketi ostaju istorija nadogradnje.
 
-**Native izvršavanje ovog novog izvora nije potvrđeno samim generisanjem.**
-Potrebni su uspešan izolovani workflow na tačnom novom Git SHA, kompletan
-objektni paritet, stvarni HTTP lifecycle, M02/native R10 rezultat i cleanup.
-Stariji uspešni CI rezultat ne dokazuje ovaj izvor. Prazna instalacija takođe
-ne predstavlja probu nadogradnje postojeće baze sa korisničkim podacima.
+**Aktuelni izvor je nativno kvalifikovan u izolovanom PG17/Supabase stack-u.**
+Run `49133361544` na tačnom Git SHA
+`040b41c134343aca09efed868e5496822efc9362` završio je ceo workflow uspešno:
+pun objektni paritet, stvarni HTTP media i Email/Auth lifecycle, native M02
+publication race, own-account R10 scenario i provereno uklanjanje svog stack-a.
+Originalni artefakt i precizni dokazi su u `ci/run-49133361544/`.
+Ovo potvrđuje tekući izvor sa 773 rutine; ne uključuje zasebni WI70 multipart
+kandidat, hosted promene, pravno odobrenje, telefon ili spoljne provajdere.
+Prazna instalacija ne predstavlja probu nadogradnje postojeće baze sa
+korisničkim podacima.
 
 ## Poreklo i pregled aktuelnog izvora
 
@@ -125,6 +135,17 @@ su ugovor da se vrati tačno jedan JSON proof. M02 i own-account R10 time nisu
 kvalifikovani; uspešna fresh instalacija nije preimenovana u kompletan
 native PASS. Strogi parser rezultata ostaje nepromenjen.
 
+Završni run `49133361544` na `040b41c134343aca09efed868e5496822efc9362` je
+**SUCCESS** za ceo tekući workflow. Pored ponovljenih fresh/media/Auth dokaza,
+native M02 proverio je nezavisne konkurentne sesije, očuvanje svih 22 ranije
+istorijske činjenice tokom GC trke i stvaran signed REMOTE Save → signed
+objavu → tačno jednu delivery i activity event stavku, sa nepromenjenim
+identitetima i brojevima pri ponovljenom zahtevu. Native R10 potvrdio je
+izvoz sopstvenih podataka i isključenje tuđih, legal-hold ograničenje,
+zabranu brisanja originalne vidljive činjenice, dopušteni ograničeni DELETE
+i vraćanje transakcije. Oba scenarija koristila su već instalirane runtime
+funkcije; nisu zamenila njihova tela starim overlay definicijama.
+
 R10 source/schema/erasure digest algoritmi sadrže native OID vrednosti. Zato se
 hosted digest ne kopira u novu bazu i ne proglašava njena pravna spremnost.
 Dokaz ekvivalentnog izvora je puni normalizovani object manifest; stvarni
@@ -140,6 +161,65 @@ source mismatch, nedostajući dataset/rule, strana Storage polja i druga
 negativna dokazivanja ostaju. `runtime-http-cohort.json` vezuje svaki cohort
 red za odgovarajući hash objekta u generation manifestu; upload RPC više nije
 izuzet iz te provere.
+
+## Zaseban SQL006 + WI70 native kandidat
+
+Isti workflow prihvata tačno dodatnu granu
+`work/wi70-native-rehearsal-20261213` i celu commit poruku
+`Qualify isolated WI70 export candidate 20261213`. `admit.cjs` vezuje marker,
+event SHA i checkout HEAD za scenario `wi70-candidate`; druga grana ne može
+otvoriti ovaj scenario. Permission ostaje `contents: read`, a cleanup ostaje
+ograničen na isti provereni Docker stack. Nema hosted deploy-a niti novih
+plaćenih resursa.
+
+1. Runner instalira nepromenjeni 773 izvor i proverava pun aplikacioni katalog,
+   referentni seed, stvarne Storage bucket-e i izmerene lokalne R10 seal-ove.
+   Dokaz run-a `49133361544` služi kao tačna referenca za već izvršene M02 i
+   own-account R10 probe; te probe se ne ponavljaju u ovom candidate scenariju.
+2. `export-parts-20261213/native-rehearsal/harness.py` koristi isti ownership
+   provereni `postgres` transport i jednu SQL sesiju za SQL006 forward,
+   rollback, replay, zatim WI70 forward, stvarni manual rollback, savepoint
+   povratak fizičke strukture i završni replay. Svaka faza poredi kompletne
+   normalizovane metadata podatke sa preimage-om i pregledanim konkretnim DDL-om.
+   Izračunati lokalni OID seal nije hosted sertifikat; originalna readiness
+   definicija ostaje neaktivna, sva četiri binding-a prazna.
+3. Tek posle COMMIT-a isti capture SQL ponovo čita bazu. Runner poredi ceo
+   normalizovani snimak sa nezavisno izvedenim očekivanim postimage-om, zatim
+   isti generator daje manifest za **771 rutinu / 169 relacija**. Taj oblik
+   generator prihvata samo uz eksplicitni `ISOLATED_NATIVE_REHEARSAL`; običan
+   current-LAB režim ga i dalje odbija.
+4. Iz stvarnog novog snimka bira se svih **65 rutinskih metadata redova** za
+   HTTP tok, uključujući svaki overload postojećeg cohort-a i ceo pregledani
+   export footprint. Privatni `wi70-candidate/` sadrži capture, manifest,
+   cohort, SQL receipt i review sa hashovima; ništa ne prepisuje `source/`.
+   `rehearsal-cohort.cjs` proverava Git/stack identitet, vlasnički Docker
+   transport, mode0700/0600 putanje, svaki hash, svih 771 function metadata
+   redova i tačne package body/owner/ACL ugovore pre korišćenja cohort-a.
+5. Tek tada kreće prvi HTTP poziv kandidatu. Edge proces može biti pokrenut
+   ranije: provereni entrypointi pri učitavanju samo registruju handlere,
+   bez RPC/Storage poziva, tajmera ili samostalnog workera. Stvarni izvoz,
+   cleanup i closure pokreće tek primljeni zahtev posle admission barijere.
+   Proba izvoza većeg od jednog dela koristi 2300 važećih sintetičkih poruka,
+   stvarne raw UTF-8 delove, proveru hashova, isteka i opoziva, te fizičko
+   uklanjanje svih putanja kroz postojeći closure worker.
+6. Media i Email/Auth koriste postojeći kratki LOCAL-only readiness fixture
+   i vraćaju originalnu definiciju u `finally`. Posle svakog toka runner
+   zahteva puni katalog istog stvarnog 771 kandidata i iste lokalne
+   source/schema/erasure seal-ove, sa readiness=false. Sintetičke politike
+   i pseudonimni audit ne brišu se mimo FK pravila; ceo stack se zatim uništava.
+
+Očekivani završni status je `ISOLATED_WI70_CANDIDATE_SQL_HTTP_AUTH_PASS`, uz
+`scope: ISOLATED_NATIVE_REHEARSAL`, zaseban `candidate-post-commit-parity.json`,
+SQL fazne receipts, `candidate-cohort-lineage.json`, oba HTTP dokaza, puni
+post-HTTP/Auth paritet i cleanup. Konsolidovani
+`proofs/isolated-candidate-application.sql` čuva tačne, publication-proverene
+bajtove stvarno izmerenog 771 kandidata pre HTTP fixture-a; lineage sadrži
+njegov SHA256 i izričit `ISOLATED_NATIVE_REHEARSAL` obim. Nema raw capture-a,
+tajni ili sintetičkih policy redova, niti oznake CURRENT_LAB/release-ready.
+Taj završni status nije sada tvrđen: lokalni unit
+testovi dokazuju admission/transport i redosled, a stvarni PG17/Storage/Edge
+ishod mora dati zaseban uspešan CI run. Kandidat ne tvrdi upgrade postojećih
+korisničkih podataka niti novu hosted LAB konfiguraciju.
 
 ## Stvarna platforma i autorizovan workflow
 
@@ -190,7 +270,7 @@ objekata i običnog ličnog sadržaja. Email/Auth koristi lokalni Mailpit za
 registraciju, 18+ uslov, potvrdu, reset, refresh, odjavu i promenu naloga.
 Spoljni SMTP, Google, Gemini i plaćeni servisi se ne pozivaju.
 
-Prolaz zahteva `qualification.json` sa statusom
+Prolaz scenarija `current-lab` zahteva `qualification.json` sa statusom
 `FRESH_APPLICATION_AND_LOCAL_HTTP_PASS`, `labSchemaParity` i
 `applicationCatalogAfterHttp` oba `NORMALIZED_OBJECT_PARITY_PASS`, tačnim
 `sourceSha`, `captureSha256` i `sourceSqlSha256`. MVCC primitiv i native
