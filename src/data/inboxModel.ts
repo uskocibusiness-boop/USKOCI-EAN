@@ -38,6 +38,12 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     pendingArrival = false;
     void arrived();
   }
+  function beginAction() {
+    // The command invalidates a head read that started before its receipt.
+    // Keep that hint queued, and keep its single-flight slot until it settles.
+    if (arrivalRead !== null) pendingArrival = true;
+    return ++epoch;
+  }
   async function refresh() {
     if (!active || !isCurrent() || state.acting) return;
     const token = ++epoch;
@@ -70,7 +76,8 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       const older = (item: InboxItem) => !!last && (Date.parse(item.occurredAt) < Date.parse(last.occurredAt)
         || (item.occurredAt === last.occurredAt && item.id < last.id));
       const tail = head.hasMore ? previous.items.filter(item => !ids.has(item.id) && older(item)) : [];
-      set({page: tail.length ? {...head, items: [...head.items, ...tail], hasMore: previous.hasMore} : head, error: null});
+      set({page: tail.length ? {...head, items: [...head.items, ...tail], hasMore: previous.hasMore} : head,
+        error: state.error === 'action' ? 'action' : null});
     } catch { /* The list on screen stays; the next focus, pull or hint reads again. */ }
     finally {
       if (arrivalRead === token) {
@@ -99,7 +106,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     // read may start an acknowledgement; the server remains the destination authority.
     if (!state.page?.items.some(row => row.id === item.id && row.eventType === item.eventType
       && row.role === item.role && row.occurredAt === item.occurredAt)) return null;
-    const token = ++epoch;
+    const token = beginAction();
     set({acting:item.id,error:null,unavailable:false});
     const controller = item.eventType === 'MESSAGE_RECEIVED' || item.eventType === 'RESPONSE_RECEIVED' || item.eventType === 'RESPONSE_UPDATED'
       ? new AbortController() : null;
@@ -146,7 +153,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     if (!active || !isCurrent() || state.acting || state.loading || state.paging || item.readAt) return false;
     if (!state.page?.items.some(row => row.id === item.id && row.eventType === item.eventType
       && row.role === item.role && row.occurredAt === item.occurredAt && row.readAt === null)) return false;
-    const token = ++epoch;
+    const token = beginAction();
     set({acting:item.id,error:null,unavailable:false});
     try {
       const readAt = await port.read(item.id);
@@ -162,7 +169,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
   }
   async function readAll() {
     if (!active || !isCurrent() || state.acting || state.loading || state.paging || !state.page) return;
-    const token = ++epoch;
+    const token = beginAction();
     const through = state.page.asOf;
     set({acting:'all',error:null,unavailable:false});
     try {
