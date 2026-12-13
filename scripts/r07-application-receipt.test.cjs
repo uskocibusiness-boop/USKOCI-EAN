@@ -120,11 +120,11 @@ test('a known idempotent replay must still match the original command amount', a
   assert.equal((await bad.applicationSelectionClientService.podnesiPrijavu(command())).ok, false);
 });
 
-test('legacy submit replay is review-required, never a confirmed TOTAL or a conclusive refusal', async () => {
+test('a submit replay without a price basis is not a canonical receipt', async () => {
   const h = harness(legacyReceipt());
   const result = await h.applicationSelectionClientService.podnesiPrijavu(command());
   assert.equal(result.ok, false);
-  assert.equal(result.kod, 'APPLICATION_PRICE_BASIS_REVIEW_REQUIRED');
+  assert.equal(result.kod, 'APPLICATION_SELECTION_INVALID_RECEIPT');
   assert.equal(h.conclusiveApplicationRefusal(result), false);
 });
 
@@ -148,13 +148,11 @@ test('read-only recovery returns a known exact receipt without submitting again'
     p_provider_capacity: null, p_expected_capacity_revision: null, p_execution_scope: null });
 });
 
-test('read-only legacy recovery proves existence without inventing price metadata', async () => {
+test('read-only recovery refuses a receipt without price metadata', async () => {
   const h = harness({ found: true, authoritative: true, result: legacyReceipt() });
   const result = await h.readApplicationSubmitResult(command(), h.account);
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.podatak, { state: 'LEGACY_REVIEW_REQUIRED',
-    receipt: { prijavaId: responseId, verzija: 1, hash: 'a'.repeat(64) } });
-  assert.equal(Object.hasOwn(result.podatak.receipt, 'osnovaCene'), false);
+  assert.equal(result.ok, false);
+  assert.equal(result.kod, 'APPLICATION_SUBMIT_RESULT_INVALID');
 });
 
 test('a not-found read is only NOT_FOUND and provides no receipt or write', async () => {

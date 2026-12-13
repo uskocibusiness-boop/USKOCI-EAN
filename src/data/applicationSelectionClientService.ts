@@ -223,13 +223,10 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
   };
 }
 export type ApplicationSubmitReceipt = { prijavaId: string; verzija: number; hash: string; osnovaCene: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' };
-type ApplicationSubmitIdentity = Pick<ApplicationSubmitReceipt, 'prijavaId' | 'verzija' | 'hash'>;
 export type ApplicationSubmitReadback =
   | { state: 'NOT_FOUND' }
-  | { state: 'CONFIRMED'; receipt: ApplicationSubmitReceipt }
-  | { state: 'LEGACY_REVIEW_REQUIRED'; receipt: ApplicationSubmitIdentity };
-type DecodedSubmitResult = Exclude<ApplicationSubmitReadback, { state: 'NOT_FOUND' }>;
-function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): DecodedSubmitResult | null {
+  | { state: 'CONFIRMED'; receipt: ApplicationSubmitReceipt };
+function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): ApplicationSubmitReceipt | null {
   const value = record(raw);
   if (!value || !uuid(value.responseId) || !sameId(value.applicationId, value.responseId) ||
       !positiveInteger(value.version) || value.needRevision !== k.potrebaRevizija || !hash(value.contentHash) ||
@@ -242,16 +239,12 @@ function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): DecodedSubm
     if (!cap || cap.capacity !== k.providerCapacity || !positiveInteger(cap.revision) || !uuid(cap.categoryId) || (k.providerCapacityRevision !== undefined && k.providerCapacityRevision > 0 && cap.revision !== k.providerCapacityRevision)) return null;
   }
   if (value.executionScope !== k.executionScope) return null;
-  const identity = { prijavaId: value.responseId, verzija: value.version, hash: value.contentHash };
-  // The captured old writer returned none of these three keys. Its exact replay
-  // proves that this command was saved, not whether its amount meant a total or
-  // a rate. Partial or contradictory metadata is never accepted as legacy.
-  if (value.idempotentReplay === true && ['applicationPriceBasis', 'currency', 'priceRsd'].every(field => !Object.hasOwn(value, field)))
-    return k.executionScope === undefined ? { state: 'LEGACY_REVIEW_REQUIRED', receipt: identity } : null;
   if ((value.applicationPriceBasis !== 'TOTAL' && value.applicationPriceBasis !== 'HOURLY') ||
       value.currency !== 'RSD' || value.priceRsd !== k.cenaRsd ||
       value.pricingMode === 'OFFERS' && value.applicationPriceBasis === 'HOURLY') return null;
-  return { state: 'CONFIRMED', receipt: { ...identity, osnovaCene: value.applicationPriceBasis, ...(k.executionScope === undefined ? {} : { executionScope:k.executionScope }) } };
+  return { prijavaId: value.responseId, verzija: value.version, hash: value.contentHash,
+    osnovaCene: value.applicationPriceBasis,
+    ...(k.executionScope === undefined ? {} : { executionScope:k.executionScope }) };
 }
 
 /** Only the account's exact request key AND original request digest may prove
@@ -268,7 +261,8 @@ export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: R
       if (!envelope || envelope.authoritative !== true || typeof envelope.found !== 'boolean') return null;
       if (!envelope.found) return envelope.result == null ? { state: 'NOT_FOUND' } : null;
       if (record(envelope.result)?.idempotentReplay !== true) return null;
-      return decodeSubmitResult(envelope.result, k);
+      const receipt = decodeSubmitResult(envelope.result, k);
+      return receipt ? { state: 'CONFIRMED', receipt } : null;
     },
   });
 }
@@ -354,7 +348,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     const args = submitArguments(k);
     if (!args) return invalid();
     type Envelope =
-      | { kind: 'SUCCESS'; result: DecodedSubmitResult }
+      | { kind: 'SUCCESS'; result: ApplicationSubmitReceipt }
       | { kind: 'REFUSAL'; refusal: ApplicationSubmitRefusal };
     const outcome = await readOwnedResult<Envelope>({ write: true, errors: applicationSelectionErrors,
       fallback: 'APPLICATION_SELECTION_UNCONFIRMED', invalid: 'APPLICATION_SELECTION_INVALID_RECEIPT',
@@ -379,9 +373,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     });
     if (!outcome.ok) return outcome;
     if (outcome.podatak.kind === 'REFUSAL') return outcome.podatak.refusal;
-    return outcome.podatak.result.state === 'LEGACY_REVIEW_REQUIRED'
-      ? failure('APPLICATION_PRICE_BASIS_REVIEW_REQUIRED', applicationSelectionErrors.APPLICATION_PRICE_BASIS_REVIEW_REQUIRED)
-      : { ok: true as const, podatak: outcome.podatak.result.receipt };
+    return { ok: true as const, podatak: outcome.podatak.result };
   },
   izaberiPrijavu(k: IzborKomanda) {
     const args = selectionArguments(k);

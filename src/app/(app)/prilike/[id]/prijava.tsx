@@ -27,9 +27,8 @@ const newSession = () => ({ pending: null as Pending | null, draft: null as Appl
   offerReceiptId: null as string | null, offerReceiptVersion: null as number | null, focused: false, focusToken: 0,
   readRevision: 0, reading: false, journaling: false, journalRecovery: false, resetting: false, notice: null as string | null });
 type Session = ReturnType<typeof newSession>;
-/** A refresh only reads the original command's result. An absent receipt cannot
- * retire the journal or authorize a different request. Legacy receipts prove
- * that the application exists; the applicant still reviews its price in the list. */
+/** A refresh only reads the original command's result. An absent or incomplete
+ * receipt cannot retire the journal or authorize a different request. */
 async function recoverSavedApplication(record: ApplicationCommandRecord, account: ReceiptAccount, current: () => boolean): Promise<Ishod<{ applicationId: string } | null>> {
   const result = await readApplicationSubmitResult(record.command, account);
   if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };

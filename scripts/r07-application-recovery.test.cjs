@@ -143,14 +143,15 @@ test('known matching receipt retires exactly its journal using only the read RPC
   assert.equal(h.removeCalls().length, 1);
 });
 
-test('legacy receipt recovers the existing application without confirming a price unit', async () => {
+test('incomplete old receipt cannot retire the original application journal', async () => {
   const h = harness(found(null)), saved = record(); delete saved.applicationPriceBasis; await h.seed(saved);
   const restored = await h.applicationCommandJournal.load(accountId, needId);
   assert.equal(Object.hasOwn(restored.record, 'applicationPriceBasis'), false);
   const result = await h.recover(restored.record, h.account, h.current);
-  assert.deepEqual(result, { ok: true, podatak: { applicationId: responseId } });
-  assert.equal(Object.hasOwn(result.podatak, 'osnovaCene'), false);
-  assert.equal(h.memory.has(storageKey()), false);
+  assert.equal(result.ok, false);
+  assert.equal(result.kod, 'APPLICATION_SUBMIT_RESULT_INVALID');
+  assert.equal(h.memory.has(storageKey()), true);
+  assert.equal(h.removeCalls().length, 0);
 });
 
 test('unknown local metadata may retire after exact authoritative receipt, without consulting the current task', async () => {
