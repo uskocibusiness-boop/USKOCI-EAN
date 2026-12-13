@@ -45,6 +45,17 @@ test('group cold recovery reads independent pending uploads in one network round
  assert.equal(started.length,2,'both independent reads start before either settles');gate.resolve();await recovery;
  assert.equal(f.model.snapshot().items.length,2);assert.equal(f.model.snapshot().loaded,true);
  }finally{await f.model.dispose();}});
+test('one failed group media read does not strand an independently confirmed send',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');await f.model.upload('VOICE',new Uint8Array([2]).buffer,'audio/mp4');
+ const [unconfirmed,confirmed]=f.rows;
+ f.service.read=async ref=>ref.clientRequestId===unconfirmed.clientRequestId?Promise.reject(Error('NETWORK_LOST'))
+  :{ok:true,podatak:{...f.receipt(ref),attachedMessageId:id(90)}};
+ await f.model.refresh();
+ assert.deepEqual(f.rows,[unconfirmed],'the confirmed command leaves the durable journal');
+ assert.deepEqual(f.model.snapshot().items.map(item=>item.ref),[unconfirmed]);
+ assert.equal(f.sent,1,'the conversation reads the confirmed message');
+ assert.match(f.model.snapshot().error,/Potvrda priloga/);
+ }finally{await f.model.dispose();}});
 test('group cold recovery reuses the authoritative list without redundant per-upload reads',async()=>{const f=fixture();try{
  await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');await f.model.upload('VOICE',new Uint8Array([2]).buffer,'audio/mp4');
  const active=f.rows.map(f.receipt),saves=f.saves;f.calls.length=0;

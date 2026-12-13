@@ -49,11 +49,13 @@ export class GroupMediaController{
    await this.accept(ref,u);if(!this.current())return;}}
   else this.update({error:all.poruka});
   const unsettled=[...needsRead.values()];
-  const recovered=await Promise.all(unsettled.map(ref=>this.service.read(ref,this.options.account,signal)));
+  const recovered=await Promise.allSettled(unsettled.map(ref=>this.service.read(ref,this.options.account,signal)));
   if(!this.current())return;
   for(let index=0;index<unsettled.length;index++){
    const r=recovered[index],ref=unsettled[index];
-   if(r.ok)await this.accept(ref,r.podatak);else this.update({error:r.poruka});
+   if(r.status==='fulfilled'){
+    if(r.value.ok)await this.accept(ref,r.value.podatak);else this.update({error:r.value.poruka});
+   }else this.update({error:'Potvrda priloga još nije dostupna. Proverite isto slanje.'});
    if(!this.current())return;
   }
   this.update({loaded:all.ok});
