@@ -1,0 +1,68 @@
+{
+  "inspection": {
+    "Id": "7a3f3688abd073a51dff1afe12ed80f23711cc1d4b14b769bd05a2953831f7cc",
+    "Status": "running",
+    "Image": "ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:91a2ea93b6b5788a7b98877f991b5d144eb562d2c45229b8a58bf0c8220d5eb9",
+    "Labels": {
+      "com.docker.compose.project": "supabase-project-uskoci-ci-4316cf2d10f6-491533251-99aae873b251",
+      "com.docker.compose.service": "database",
+      "com.supabase.instance": "0cf0325b-9bba-489f-8786-b3582ffadc95",
+      "com.supabase.service": "database",
+      "com.supabase.stack": "99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944",
+      "com.supabase.stack-root": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944/data",
+      "org.opencontainers.image.revision": "f4ca74249e3e245da9f4f415df1b41722b87043d",
+      "org.opencontainers.image.source": "https://github.com/supabase/slim-services",
+      "org.opencontainers.image.version": "17.12.0.006-r0"
+    },
+    "Mounts": [
+      {
+        "Destination": "/var/lib/postgresql/data",
+        "Driver": "local",
+        "Mode": "z",
+        "Name": "supabase-db-b2256886213061110f163a6da54d678f",
+        "Propagation": "",
+        "RW": true,
+        "Source": "/var/lib/docker/volumes/supabase-db-b2256886213061110f163a6da54d678f/_data",
+        "Type": "volume"
+      },
+      {
+        "Destination": "/etc/postgresql-custom/pgsodium_root.key",
+        "Mode": "",
+        "Propagation": "rprivate",
+        "RW": false,
+        "Source": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944/data/0cf0325b-9bba-489f-8786-b3582ffadc95/pgsodium_root.key",
+        "Type": "bind"
+      }
+    ],
+    "HostMounts": [
+      {
+        "Source": "supabase-db-b2256886213061110f163a6da54d678f",
+        "Target": "/var/lib/postgresql/data",
+        "Type": "volume",
+        "VolumeOptions": {
+          "DriverConfig": {},
+          "Subpath": "instance-99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944-0cf0325b-9bba-489f-8786-b3582ffadc95/data"
+        }
+      },
+      {
+        "ReadOnly": true,
+        "Source": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944/data/0cf0325b-9bba-489f-8786-b3582ffadc95/pgsodium_root.key",
+        "Target": "/etc/postgresql-custom/pgsodium_root.key",
+        "Type": "bind"
+      }
+    ]
+  },
+  "storageMarker": {
+    "backend": "docker",
+    "volume": "supabase-db-b2256886213061110f163a6da54d678f",
+    "namespace": "instance-99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944-0cf0325b-9bba-489f-8786-b3582ffadc95",
+    "cacheNamespace": "cache-72eca3b3fecd0453892858e5bf3a0352",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "initialized": true
+  },
+  "sourceSha": "4316cf2d10f67f2cace74f082bcdb7bb645f7985",
+  "expectedStackId": "99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944",
+  "expectedStackRoot": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944/data",
+  "expectedImage": "ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:91a2ea93b6b5788a7b98877f991b5d144eb562d2c45229b8a58bf0c8220d5eb9",
+  "expectedDaemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520"
+}

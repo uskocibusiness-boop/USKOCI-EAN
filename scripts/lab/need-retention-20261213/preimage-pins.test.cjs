@@ -20,9 +20,9 @@ after(async () => { if (db) await db.close(); });
 beforeEach(async () => { await db.exec('BEGIN'); });
 afterEach(async () => { await db.exec('ROLLBACK'); });
 
-test('all 37 changed and preserved preimage bodies plus full metadata equal the exact qualified771 bytes and satisfy real SQL pins', async () => {
+test('all 38 changed and preserved preimage bodies plus full metadata equal the exact qualified771 bytes and satisfy real SQL pins', async () => {
   const input = source();
-  assert.equal(preimage.functions.length, 37);
+  assert.equal(preimage.functions.length, 38);
   for (const row of preimage.functions) {
     const key = `${row.schema}.${row.name}`;
     const definitions = input.functions.filter(s => s.startsWith(`CREATE OR REPLACE FUNCTION ${key}(`));

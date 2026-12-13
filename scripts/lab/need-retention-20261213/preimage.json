@@ -513,6 +513,56 @@
       "acl": "{postgres=X/postgres}",
       "cost": 100,
       "kind": "f",
+      "name": "closure_taxonomy_patch_v1",
+      "rows": 0,
+      "owner": "postgres",
+      "schema": "private",
+      "strict": false,
+      "returns": "jsonb",
+      "body_md5": "a59e63ce33eee55244a2a3807a4fa626",
+      "language": "plpgsql",
+      "parallel": "u",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "leakproof": false,
+      "body_chars": 1072,
+      "volatility": "s",
+      "returns_set": false,
+      "effective_access": [
+        {
+          "role": "anon",
+          "execute": false,
+          "schema_usage": false
+        },
+        {
+          "role": "authenticated",
+          "execute": false,
+          "schema_usage": false
+        },
+        {
+          "role": "authenticator",
+          "execute": false,
+          "schema_usage": false
+        },
+        {
+          "role": "service_role",
+          "execute": false,
+          "schema_usage": true
+        }
+      ],
+      "security_definer": true,
+      "support_function": null,
+      "identity_arguments": "r text, t jsonb, a uuid, g uuid",
+      "pinned_arguments_md5": "781245d2334f1fefcc78d991c37d38a8",
+      "pinned_definition_md5": "f66f1239ac0b967f1b1ac36bab3a9631",
+      "default_argument_count": 0,
+      "definition": "CREATE OR REPLACE FUNCTION private.closure_taxonomy_patch_v1(r text, t jsonb, a uuid, g uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE p jsonb;h text;\nBEGIN\n IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(private.closure_taxonomy_inventory_v1()) x WHERE x->>'relation'=r)\n OR t IS NULL OR a IS NULL OR g IS NULL THEN RAISE EXCEPTION 'F01_PATCH_CONTEXT_INVALID';END IF;\n IF private.closure_taxonomy_held_v1(r,t,a) THEN RETURN NULL;END IF;\n h:=encode(extensions.digest(convert_to('AF-D22:F01:'||r||':'||coalesce(t->>'id',t->>'request_key',a::text),'UTF8'),'sha256'),'hex');\n IF r='private.work_taxonomy_review_batches_v1' THEN\n  p:=jsonb_build_object('plans','[]'::jsonb,'review_digest',h,'plans_digest',h,'result',jsonb_build_object('erasedBy','AF-D22'));\n ELSIF r='private.work_taxonomy_admissions_v1' THEN\n  p:=jsonb_build_object('plan','{}'::jsonb,'source_review_digest',h,'plan_digest',h);\n  IF t->'result'<>'null'::jsonb THEN p:=p||jsonb_build_object('result',jsonb_build_object('erasedBy','AF-D22'));END IF;\n\n ELSE RETURN jsonb_build_object('operation','DELETE','patch','{}'::jsonb);\n END IF;\n IF t@>p THEN RETURN NULL;END IF;\n RETURN jsonb_build_object('operation','UPDATE','patch',p);\nEND $function$\n"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "cost": 100,
+      "kind": "f",
       "name": "data_export_dataset_catalog",
       "rows": 0,
       "owner": "postgres",

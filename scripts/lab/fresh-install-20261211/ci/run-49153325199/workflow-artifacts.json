@@ -1,0 +1,23 @@
+{
+  "artifacts": [
+    {
+      "id": 16692303113,
+      "name": "uskoci-fresh-qualification-4316cf2d10f67f2cace74f082bcdb7bb645f7985",
+      "size_in_bytes": 987481,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16692303113",
+      "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16692303113/zip",
+      "expired": false,
+      "created_at": "2026-12-13T19:31:19Z",
+      "expires_at": "2026-12-20T19:31:18Z",
+      "updated_at": "2026-12-13T19:31:19Z",
+      "digest": "sha256:0e302cb30e354f8dab7e2456cb769b94eafa45d999d650279fc2b5612cceb1d0",
+      "workflow_run": {
+        "id": 49153325199,
+        "repository_id": 1408220883,
+        "head_repository_id": 1408220883,
+        "head_branch": "work/retention-native-20261213",
+        "head_sha": "4316cf2d10f67f2cace74f082bcdb7bb645f7985"
+      }
+    }
+  ]
+}

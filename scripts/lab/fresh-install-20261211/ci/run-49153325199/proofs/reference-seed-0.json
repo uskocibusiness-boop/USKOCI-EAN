@@ -1,0 +1,25 @@
+{
+  "scope": "CURRENT_REVIEWED_REFERENCES_LOCAL_ONLY_NO_PERSONAL_OR_BUDGET_STATE",
+  "status": "FRESH_REFERENCE_PARITY_PASS",
+  "tables": {
+    "marketplace_config": 1,
+    "need_fact_registry": 24,
+    "rs_district_boundary": 25,
+    "work_taxonomy_aliases": 0,
+    "work_taxonomy_control": 1,
+    "locality_boundaries_v1": 0,
+    "location_market_configs": 1,
+    "work_taxonomy_relations": 0,
+    "work_taxonomy_categories": 369,
+    "work_taxonomy_risk_rules": 2,
+    "closure_dataset_catalog_v5": 15,
+    "connection_policy_versions": 1,
+    "publication_policy_bundles": 2,
+    "publication_policy_rule_refs": 21,
+    "work_taxonomy_category_modes": 392,
+    "taxonomy_match_scope_control_v1": 1
+  },
+  "closureRelations": 126,
+  "closureInputSha256": "f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4",
+  "runtimeInputSha256": "ea6ceb879bcf0d2498f52e586060a60e5d5f27596339ff9d15856674b0c648a5"
+}

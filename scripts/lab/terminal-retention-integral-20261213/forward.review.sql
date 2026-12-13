@@ -253,6 +253,26 @@ DO $integral_pins$ BEGIN
   AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e'
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_PREIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)')
+  AND md5(p.prosrc)='a59e63ce33eee55244a2a3807a4fa626'
+  AND pg_get_userbyid(p.proowner)='postgres'
+  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
+  AND md5(pg_get_functiondef(p.oid))='f66f1239ac0b967f1b1ac36bab3a9631'
+  AND p.prokind='f'
+  AND p.provolatile='s'
+  AND p.proparallel='u'
+  AND p.proisstrict=false
+  AND p.proretset=false
+  AND p.proleakproof=false
+  AND p.prosecdef=true
+  AND p.procost=100
+  AND p.prorows=0
+  AND p.pronargdefaults=0
+  AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql'
+  AND pg_get_function_result(p.oid)='jsonb'
+  AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8'
+  AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+  AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_PREIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()')
   AND md5(p.prosrc)='d19c8c80c717300496ea0c64c34a6cc1'
   AND pg_get_userbyid(p.proowner)='postgres'
@@ -3243,6 +3263,7 @@ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closu
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_scope_v5(text)') AND md5(p.prosrc)='5d08d3f89406f81eab1d92745a98c119' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='i' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d0584cba9f7db3ca0129712839ff7ab2') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_redaction_scope_v5(text)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_schema_digest_v5_139()') AND md5(p.prosrc)='988b9d3ab9c0dc7341cd30a391184e40' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_schema_digest_v5_139()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_source_digest_v5()') AND md5(p.prosrc)='00089183e9037d21e263156a4e76bbd1' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)') AND md5(p.prosrc)='a59e63ce33eee55244a2a3807a4fa626' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()') AND md5(p.prosrc)='d19c8c80c717300496ea0c64c34a6cc1' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='i' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.data_export_dataset_catalog()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)') AND md5(p.prosrc)='3579a6e99208b3b3031560f38da87918' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='dde1336b0cee84a51b7bad410324a2b4') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.dispatch_match_fact_capture_v1()') AND md5(p.prosrc)='c626a23138a7172a9c2accdbdd3d325a' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='v' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='trigger' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.dispatch_match_fact_capture_v1()';END IF;
@@ -6113,9 +6134,32 @@ begin
   p:=p||jsonb_build_object('reason','CLOSURE_ERASED_OPERATOR_NOTE','source_ref','CLOSURE_ERASED_SOURCE_REF');
  end if;
  if r='public.needs' then p:=p||jsonb_build_object('category_id',null);end if;
- if p='{}'::jsonb or t@>p then return null;end if;
+ if p='{}'::jsonb or NOT EXISTS(SELECT 1 FROM jsonb_each(p) x WHERE t->x.key IS DISTINCT FROM x.value) then return null;end if;
  return jsonb_build_object('operation','UPDATE','patch',p);
 end $function$;
+CREATE OR REPLACE FUNCTION private.closure_taxonomy_patch_v1(r text, t jsonb, a uuid, g uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE p jsonb;h text;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(private.closure_taxonomy_inventory_v1()) x WHERE x->>'relation'=r)
+ OR t IS NULL OR a IS NULL OR g IS NULL THEN RAISE EXCEPTION 'F01_PATCH_CONTEXT_INVALID';END IF;
+ IF private.closure_taxonomy_held_v1(r,t,a) THEN RETURN NULL;END IF;
+ h:=encode(extensions.digest(convert_to('AF-D22:F01:'||r||':'||coalesce(t->>'id',t->>'request_key',a::text),'UTF8'),'sha256'),'hex');
+ IF r='private.work_taxonomy_review_batches_v1' THEN
+  p:=jsonb_build_object('plans','[]'::jsonb,'review_digest',h,'plans_digest',h,'result',jsonb_build_object('erasedBy','AF-D22'));
+ ELSIF r='private.work_taxonomy_admissions_v1' THEN
+  p:=jsonb_build_object('plan','{}'::jsonb,'source_review_digest',h,'plan_digest',h);
+  IF t->'result'<>'null'::jsonb THEN p:=p||jsonb_build_object('result',jsonb_build_object('erasedBy','AF-D22'));END IF;
+
+ ELSE RETURN jsonb_build_object('operation','DELETE','patch','{}'::jsonb);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_each(p) x WHERE t->x.key IS DISTINCT FROM x.value) THEN RETURN NULL;END IF;
+ RETURN jsonb_build_object('operation','UPDATE','patch',p);
+END $function$;
 CREATE OR REPLACE FUNCTION private.closure_source_digest_v5()
  RETURNS text
  LANGUAGE sql
@@ -6407,11 +6451,12 @@ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.ai_ne
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.ai_task_review_immutable()') AND md5(p.prosrc)='74be5b3155a3e0b3ae3f9ee6d4afca24' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=false AND p.provolatile='v' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='trigger' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.ai_task_review_immutable()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.claim_retention_job(uuid)') AND md5(p.prosrc)='aa3252aaf050455a3c8cd58ccd3f604e' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='v' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=1 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='33ac4cedaf477bad24053517d9a154e5') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.claim_retention_job(uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_erasure_program_digest_v5()') AND md5(p.prosrc)='9a03299b43bf2631b75ed4b913c13040' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_erasure_program_digest_v5()';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)') AND md5(p.prosrc)='5ec6da1b40f74c000632c017cfe1607a' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)') AND md5(p.prosrc)='532ad7a7f9e30ee39a6851742a459647' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_relations_v5()') AND md5(p.prosrc)='67cd5c875b8d444c11ea4190e672ed8e' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='i' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text[]' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_redaction_relations_v5()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_scope_v5(text)') AND md5(p.prosrc)='16ccc2ec3d705766eeb4e391a07e5632' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='i' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d0584cba9f7db3ca0129712839ff7ab2') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_redaction_scope_v5(text)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_schema_digest_v5_139()') AND md5(p.prosrc)='988b9d3ab9c0dc7341cd30a391184e40' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_schema_digest_v5_139()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_source_digest_v5()') AND md5(p.prosrc)='d1e37e318067cfda25d02299cd15ee11' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)') AND md5(p.prosrc)='9d3d5e9735be4c60ccd0a1fc6331e935' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()') AND md5(p.prosrc)='3d40433254bbfd348bd06037e0dd0e63' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='i' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='jsonb' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.data_export_dataset_catalog()';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)') AND md5(p.prosrc)='708613dfd674fdab760bf7c114846963' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='s' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='sql' AND pg_get_function_result(p.oid)='text' AND md5(pg_get_function_arguments(p.oid))='dde1336b0cee84a51b7bad410324a2b4') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.dispatch_match_fact_capture_v1()') AND md5(p.prosrc)='a4d1d6161889884cce166bf97562d129' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}' AND p.prosecdef=true AND p.provolatile='v' AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog'] AND p.prokind='f' AND p.proretset=false AND p.proisstrict=false AND p.proleakproof=false AND p.proparallel='u' AND p.procost=100 AND p.prorows=0 AND p.pronargdefaults=0 AND p.prosupport=0 AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql' AND pg_get_function_result(p.oid)='trigger' AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e') THEN RAISE EXCEPTION 'NEED_RETENTION_SOURCE_DRIFT' USING DETAIL='private.dispatch_match_fact_capture_v1()';END IF;
@@ -6645,10 +6690,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_erasure_program_digest_v5()';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)')
-  AND md5(p.prosrc)='5ec6da1b40f74c000632c017cfe1607a'
+  AND md5(p.prosrc)='532ad7a7f9e30ee39a6851742a459647'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='4a7f4d7dabe7381c6c9edb3e040f0829'
+  AND md5(pg_get_functiondef(p.oid))='213f32e49dc4da04cd9188f25a8dfd5f'
   AND p.prokind='f'
   AND p.provolatile='s'
   AND p.proparallel='u'
@@ -6744,6 +6789,26 @@ DO $integral_pins$ BEGIN
   AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e'
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)')
+  AND md5(p.prosrc)='9d3d5e9735be4c60ccd0a1fc6331e935'
+  AND pg_get_userbyid(p.proowner)='postgres'
+  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
+  AND md5(pg_get_functiondef(p.oid))='d36a1b821c0f0e10f2ce6df43d73d5a0'
+  AND p.prokind='f'
+  AND p.provolatile='s'
+  AND p.proparallel='u'
+  AND p.proisstrict=false
+  AND p.proretset=false
+  AND p.proleakproof=false
+  AND p.prosecdef=true
+  AND p.procost=100
+  AND p.prorows=0
+  AND p.pronargdefaults=0
+  AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql'
+  AND pg_get_function_result(p.oid)='jsonb'
+  AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8'
+  AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+  AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()')
   AND md5(p.prosrc)='3d40433254bbfd348bd06037e0dd0e63'
   AND pg_get_userbyid(p.proowner)='postgres'
@@ -8183,7 +8248,7 @@ DO $integral_pins$ BEGIN
 END $integral_pins$;
 SET LOCAL check_function_bodies=on;
 DO $integral_compile_final$ DECLARE f record;BEGIN
- FOR f IN SELECT pg_get_functiondef(to_regprocedure(s)) definition FROM unnest(ARRAY['private.ai_need_turn_status(uuid,uuid,uuid)','private.ai_task_review_immutable()','private.claim_need_retention_job(uuid)','private.claim_retention_job(uuid)','private.closure_erasure_program_digest_v5()','private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)','private.closure_redaction_relations_v5()','private.closure_redaction_scope_v5(text)','private.closure_source_digest_v5()','private.data_export_dataset_catalog()','private.data_export_maintenance(integer)','private.data_export_part_document(private.data_export_artifacts)','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','private.dispatch_match_fact_capture_v1()','private.edge_worker_tick_v5(timestamp with time zone)','private.execute_need_retention_job(uuid,uuid)','private.execute_retention_job(uuid,uuid)','private.guard_ai_fact_schema()','private.guard_ai_fact_write()','private.guard_media_evidence_asset_v5()','private.guard_need_edit_base_marker()','private.guard_need_write()','private.guard_profile_write()','private.guard_remaining_search_close_fields()','private.guard_retention_ai_origin()','private.reject_need_publication_decision_mutation()','private.retention_ai_source_ready()','private.retention_assert_media_path_available(text)','private.retention_execution_binding()','private.retention_maintenance(integer)','private.retention_need_account_held(uuid)','private.retention_need_apply_row(uuid,text,tid,jsonb,jsonb)','private.retention_need_binding()','private.retention_need_candidate(uuid,timestamp with time zone)','private.retention_need_conversation_held(uuid,uuid)','private.retention_need_conversations(uuid)','private.retention_need_ids(jsonb,text)','private.retention_need_media_exclusive(uuid,uuid)','private.retention_need_mutation_allowed(oid,text,jsonb,jsonb)','private.retention_need_patch(text,jsonb,text)','private.retention_need_relations()','private.retention_need_row_blocker(private.retention_jobs,text,jsonb)','private.retention_need_scope(text)','private.retention_need_scope_snapshot(uuid,jsonb)','private.retention_need_terminal_clock()','private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)','private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)','private.retention_storage_path_retired(text)','private.retention_storage_write_fence()','private.revoke_data_export_receipt(uuid,uuid)','private.set_updated_at()','private.support_capture_media_v5(uuid,integer,jsonb)','public.rpc_ai_need_review_v2(uuid)','public.rpc_claim_account_closure_action_service(uuid,uuid)','public.rpc_claim_data_export(uuid,uuid)','public.rpc_claim_data_export_cleanup(uuid,uuid)','public.rpc_claim_retention_storage_action_service()','public.rpc_complete_data_export(uuid,uuid,bigint,text)','public.rpc_complete_data_export_cleanup(uuid,uuid,uuid,boolean)','public.rpc_complete_retention_storage_action_service(uuid,uuid,uuid,text)','public.rpc_dispatch_retention_storage_action_service(uuid,uuid,uuid)','public.rpc_fail_data_export(uuid,uuid,text,boolean)','public.rpc_get_ai_confirmed_pin_state(uuid)','public.rpc_get_need_location_review(uuid)','public.rpc_get_retention_execution_status()','public.rpc_read_task(uuid)','public.rpc_record_data_export_part(uuid,uuid,integer,integer,text,boolean)','public.rpc_record_need_publication_decision_service(uuid,integer,text,text,text,text[],text,text[],text,text,jsonb,jsonb)','public.rpc_renew_data_export_lease(uuid,uuid)','public.rpc_resolve_data_export_download(uuid,uuid,uuid)','public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)','rls_private.retention_need_source_visible(uuid)']::text[]) x(s) LOOP
+ FOR f IN SELECT pg_get_functiondef(to_regprocedure(s)) definition FROM unnest(ARRAY['private.ai_need_turn_status(uuid,uuid,uuid)','private.ai_task_review_immutable()','private.claim_need_retention_job(uuid)','private.claim_retention_job(uuid)','private.closure_erasure_program_digest_v5()','private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)','private.closure_redaction_relations_v5()','private.closure_redaction_scope_v5(text)','private.closure_source_digest_v5()','private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)','private.data_export_dataset_catalog()','private.data_export_maintenance(integer)','private.data_export_part_document(private.data_export_artifacts)','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','private.dispatch_match_fact_capture_v1()','private.edge_worker_tick_v5(timestamp with time zone)','private.execute_need_retention_job(uuid,uuid)','private.execute_retention_job(uuid,uuid)','private.guard_ai_fact_schema()','private.guard_ai_fact_write()','private.guard_media_evidence_asset_v5()','private.guard_need_edit_base_marker()','private.guard_need_write()','private.guard_profile_write()','private.guard_remaining_search_close_fields()','private.guard_retention_ai_origin()','private.reject_need_publication_decision_mutation()','private.retention_ai_source_ready()','private.retention_assert_media_path_available(text)','private.retention_execution_binding()','private.retention_maintenance(integer)','private.retention_need_account_held(uuid)','private.retention_need_apply_row(uuid,text,tid,jsonb,jsonb)','private.retention_need_binding()','private.retention_need_candidate(uuid,timestamp with time zone)','private.retention_need_conversation_held(uuid,uuid)','private.retention_need_conversations(uuid)','private.retention_need_ids(jsonb,text)','private.retention_need_media_exclusive(uuid,uuid)','private.retention_need_mutation_allowed(oid,text,jsonb,jsonb)','private.retention_need_patch(text,jsonb,text)','private.retention_need_relations()','private.retention_need_row_blocker(private.retention_jobs,text,jsonb)','private.retention_need_scope(text)','private.retention_need_scope_snapshot(uuid,jsonb)','private.retention_need_terminal_clock()','private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)','private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)','private.retention_storage_path_retired(text)','private.retention_storage_write_fence()','private.revoke_data_export_receipt(uuid,uuid)','private.set_updated_at()','private.support_capture_media_v5(uuid,integer,jsonb)','public.rpc_ai_need_review_v2(uuid)','public.rpc_claim_account_closure_action_service(uuid,uuid)','public.rpc_claim_data_export(uuid,uuid)','public.rpc_claim_data_export_cleanup(uuid,uuid)','public.rpc_claim_retention_storage_action_service()','public.rpc_complete_data_export(uuid,uuid,bigint,text)','public.rpc_complete_data_export_cleanup(uuid,uuid,uuid,boolean)','public.rpc_complete_retention_storage_action_service(uuid,uuid,uuid,text)','public.rpc_dispatch_retention_storage_action_service(uuid,uuid,uuid)','public.rpc_fail_data_export(uuid,uuid,text,boolean)','public.rpc_get_ai_confirmed_pin_state(uuid)','public.rpc_get_need_location_review(uuid)','public.rpc_get_retention_execution_status()','public.rpc_read_task(uuid)','public.rpc_record_data_export_part(uuid,uuid,integer,integer,text,boolean)','public.rpc_record_need_publication_decision_service(uuid,integer,text,text,text,text[],text,text[],text,text,jsonb,jsonb)','public.rpc_renew_data_export_lease(uuid,uuid)','public.rpc_resolve_data_export_download(uuid,uuid,uuid)','public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)','rls_private.retention_need_source_visible(uuid)']::text[]) x(s) LOOP
   IF f.definition IS NULL THEN RAISE EXCEPTION 'INTEGRAL_COMPILE_SOURCE_MISSING';END IF;
   EXECUTE f.definition;
  END LOOP;
@@ -8350,10 +8415,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_erasure_program_digest_v5()';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)')
-  AND md5(p.prosrc)='5ec6da1b40f74c000632c017cfe1607a'
+  AND md5(p.prosrc)='532ad7a7f9e30ee39a6851742a459647'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='4a7f4d7dabe7381c6c9edb3e040f0829'
+  AND md5(pg_get_functiondef(p.oid))='213f32e49dc4da04cd9188f25a8dfd5f'
   AND p.prokind='f'
   AND p.provolatile='s'
   AND p.proparallel='u'
@@ -8449,6 +8514,26 @@ DO $integral_pins$ BEGIN
   AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e'
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)')
+  AND md5(p.prosrc)='9d3d5e9735be4c60ccd0a1fc6331e935'
+  AND pg_get_userbyid(p.proowner)='postgres'
+  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
+  AND md5(pg_get_functiondef(p.oid))='d36a1b821c0f0e10f2ce6df43d73d5a0'
+  AND p.prokind='f'
+  AND p.provolatile='s'
+  AND p.proparallel='u'
+  AND p.proisstrict=false
+  AND p.proretset=false
+  AND p.proleakproof=false
+  AND p.prosecdef=true
+  AND p.procost=100
+  AND p.prorows=0
+  AND p.pronargdefaults=0
+  AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql'
+  AND pg_get_function_result(p.oid)='jsonb'
+  AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8'
+  AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+  AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()')
   AND md5(p.prosrc)='3d40433254bbfd348bd06037e0dd0e63'
   AND pg_get_userbyid(p.proowner)='postgres'

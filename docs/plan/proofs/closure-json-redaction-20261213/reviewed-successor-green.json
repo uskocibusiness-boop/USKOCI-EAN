@@ -1,0 +1,132 @@
+{
+  "scope": "EXACT_797_RELATIONAL_SOURCE_NOT_NATIVE_HTTP_PROOF",
+  "mode": "REVIEWED_TWO_HELPER_SUCCESSOR",
+  "originalRun": 49153325199,
+  "originalApplicationSha256": "d544cbc36d37d6b07058cc6b7851618fef05f1ddf75e1b02d2aadfdfef085547",
+  "cases": [
+    {
+      "mode": "ordinaryResult",
+      "actualPrepareReviewStartClaimDispatchRedact": true,
+      "iterations": 99,
+      "sourceScopeNull": true,
+      "mutationCertificateNull": true,
+      "exactResultMarker": true,
+      "resultFields": [
+        "erasedBy"
+      ],
+      "storageActions": 0,
+      "final": {
+        "storageObjects": 0,
+        "retentionStorageActions": 0,
+        "terminalTaskRetentionJobs": 1,
+        "terminalTaskRetentionReceiptShape": {
+          "knownColumns": true,
+          "expectedNeedAbsent": true,
+          "expectedOwnerClosed": true,
+          "exactRedactedReceipts": 1,
+          "canonicalPatchOffenders": 0,
+          "expectedMetadataMatches": 1
+        }
+      },
+      "strictReadbackNegativeControls": [
+        {
+          "name": "dirtyResult",
+          "rejected": true
+        },
+        {
+          "name": "dirtyScope",
+          "rejected": true
+        },
+        {
+          "name": "changedAttemptIdentity",
+          "rejected": true
+        },
+        {
+          "name": "missingReceipt",
+          "rejected": true
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "mode": "markerSuperset",
+      "actualPrepareReviewStartClaimDispatchRedact": true,
+      "iterations": 99,
+      "sourceScopeNull": true,
+      "mutationCertificateNull": true,
+      "exactResultMarker": true,
+      "resultFields": [
+        "erasedBy"
+      ],
+      "storageActions": 0,
+      "final": {
+        "storageObjects": 0,
+        "retentionStorageActions": 0,
+        "terminalTaskRetentionJobs": 1,
+        "terminalTaskRetentionReceiptShape": {
+          "knownColumns": true,
+          "expectedNeedAbsent": true,
+          "expectedOwnerClosed": true,
+          "exactRedactedReceipts": 1,
+          "canonicalPatchOffenders": 0,
+          "expectedMetadataMatches": 1
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "mode": "taxonomySuperset",
+      "actualPrepareReviewStartClaimDispatchRedact": true,
+      "iterations": 99,
+      "sourceScopeNull": true,
+      "mutationCertificateNull": true,
+      "exactResultMarker": true,
+      "resultFields": [
+        "erasedBy"
+      ],
+      "storageActions": 0,
+      "taxonomy": {
+        "admissionPlanEmpty": true,
+        "admissionResultExact": true,
+        "batchPlansEmpty": true,
+        "batchResultExact": true
+      },
+      "final": {
+        "storageObjects": 0,
+        "retentionStorageActions": 0,
+        "terminalTaskRetentionJobs": 1,
+        "terminalTaskRetentionReceiptShape": {
+          "knownColumns": true,
+          "expectedNeedAbsent": true,
+          "expectedOwnerClosed": true,
+          "exactRedactedReceipts": 1,
+          "canonicalPatchOffenders": 0,
+          "expectedMetadataMatches": 1
+        }
+      },
+      "status": "PASS"
+    }
+  ],
+  "boundaries": {
+    "hostedMutation": false,
+    "externalCalls": false,
+    "businessFunctionStubs": false,
+    "platform": "Existing PGlite Auth/Storage tables and fail-closed PostGIS seams",
+    "authDeletion": "Explicit synthetic metadata seam, then actual completion and finalization RPCs",
+    "storageAction": "Explicit already-VERIFIED metadata fixture; no physical absence claim"
+  },
+  "exactApplicationBodies": 797,
+  "reviewedDeltas": [
+    {
+      "name": "private.closure_redaction_patch_v5",
+      "beforeBodyMd5": "5ec6da1b40f74c000632c017cfe1607a",
+      "afterBodyMd5": "532ad7a7f9e30ee39a6851742a459647"
+    },
+    {
+      "name": "private.closure_taxonomy_patch_v1",
+      "beforeBodyMd5": "a59e63ce33eee55244a2a3807a4fa626",
+      "afterBodyMd5": "9d3d5e9735be4c60ccd0a1fc6331e935"
+    }
+  ],
+  "manifestSha256": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359"
+}

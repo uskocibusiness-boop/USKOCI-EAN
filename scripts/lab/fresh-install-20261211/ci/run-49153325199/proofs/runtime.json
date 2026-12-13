@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_LOCAL_RUNTIME_V1",
+  "runtime": "docker",
+  "sourceSha": "4316cf2d10f67f2cace74f082bcdb7bb645f7985",
+  "stackId": "99aae873b251acfa5bba84fc41af4cbf1574402ba81bb6633f11075fde8e1944",
+  "apiOrigin": "http://127.0.0.1:20241",
+  "databaseHost": "127.0.0.1",
+  "mailboxOrigin": "http://127.0.0.1:25261",
+  "databasePort": 27778,
+  "cliVersion": "3.6.0",
+  "lockSha256": "bc942f4db27701f1589ea399686e6d08cdd4e2372c955fe25d1e6408b82511e5",
+  "hostedProjectLinked": false
+}

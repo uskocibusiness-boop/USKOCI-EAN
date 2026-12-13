@@ -1,0 +1,73 @@
+{
+  "status": "SOURCE_REPRODUCED",
+  "scope": "QUALIFIED_797_SOURCE_REPRODUCTION_NOT_NATIVE_PROOF",
+  "sourceRun": 49153325199,
+  "sourceSha": "4316cf2d10f67f2cace74f082bcdb7bb645f7985",
+  "applicationSha256": "d544cbc36d37d6b07058cc6b7851618fef05f1ddf75e1b02d2aadfdfef085547",
+  "cases": [
+    {
+      "name": "ordinaryResult",
+      "actualPrepareReviewStartClaimDispatchRedact": true,
+      "relationalState": "VERIFIED",
+      "iterations": 99,
+      "counts": {
+        "jobs": 1,
+        "actions": 0,
+        "storage": 0,
+        "certificates": 0,
+        "remainingJobPatch": false
+      },
+      "shape": {
+        "sourceScopeNull": true,
+        "mutationCertificateNull": true,
+        "resultExactMarker": true,
+        "resultFieldNames": [
+          "erasedBy"
+        ],
+        "identityStatePolicyAndSourceHashUnchanged": true,
+        "status": "SUCCEEDED",
+        "phase": "RETENTION_END",
+        "conversationIdNull": true,
+        "needRemoved": true
+      },
+      "unsafeMarkerSupersetSurvives": false
+    },
+    {
+      "name": "markerWithExtraPrivatePayload",
+      "actualPrepareReviewStartClaimDispatchRedact": true,
+      "relationalState": "VERIFIED",
+      "iterations": 99,
+      "counts": {
+        "jobs": 1,
+        "actions": 0,
+        "storage": 0,
+        "certificates": 0,
+        "remainingJobPatch": false
+      },
+      "shape": {
+        "sourceScopeNull": true,
+        "mutationCertificateNull": true,
+        "resultExactMarker": false,
+        "resultFieldNames": [
+          "erasedBy",
+          "objectPath",
+          "privatePayload"
+        ],
+        "identityStatePolicyAndSourceHashUnchanged": true,
+        "status": "SUCCEEDED",
+        "phase": "RETENTION_END",
+        "conversationIdNull": true,
+        "needRemoved": true
+      },
+      "unsafeMarkerSupersetSurvives": true
+    }
+  ],
+  "boundaries": {
+    "hostedMutation": false,
+    "externalCalls": false,
+    "businessFunctionStubs": false,
+    "managedPlatform": "Existing PGlite Auth/Storage table seams; not physical evidence",
+    "storageActionSeed": "Explicit post-HTTP VERIFIED metadata fixture; no object absence attestation claimed"
+  },
+  "exactBusinessBodies": 797
+}

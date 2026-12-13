@@ -7,7 +7,7 @@ import os
 import re
 
 HERE = Path(__file__).resolve().parent
-PREIMAGE_SHA = 'f9514f78e3f215e4deb84b374e78681c45b756cfb565ed3a50edd7d5d316c4c8'
+PREIMAGE_SHA = '39ffd0ff1af07bb5f1e163044f04df2a6996046e8ab55a58e80e088d18a01d9a'
 assert hashlib.sha256((HERE/'preimage.json').read_bytes()).hexdigest() == PREIMAGE_SHA
 pre = json.loads((HERE/'preimage.json').read_text())
 assert pre['scope'] == 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
@@ -250,6 +250,14 @@ changed[key]=inject(before[key]['definition'],""" IF r='private.retention_storag
  END IF;
 """)
 changed[key]=replace(changed[key]," elsif r='private.retention_holds' then", " elsif r='private.retention_jobs' then p:=jsonb_build_object('source_scope',null,'mutation_certificate',null);\n elsif r='private.retention_holds' then")
+
+# A JSON replacement column is complete only when its entire value matches.
+# Containment would accept AF-D22 results with private payload still attached,
+# or taxonomy plans that retain entries despite an empty-object/array patch.
+exact_patch="NOT EXISTS(SELECT 1 FROM jsonb_each(p) x WHERE t->x.key IS DISTINCT FROM x.value)"
+changed[key]=replace(changed[key],'t@>p',exact_patch)
+key='private.closure_taxonomy_patch_v1'
+changed[key]=replace(before[key]['definition'],'t@>p',exact_patch)
 
 # Parse explicit new routines, admitting only the reviewed simple signatures.
 # SQL is installed with deferred body resolution and immediately restored to on.

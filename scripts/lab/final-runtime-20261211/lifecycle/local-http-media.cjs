@@ -26,6 +26,70 @@ const within = (child, parent) => child === parent || child.startsWith(parent + 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 let activeRehearsal = null;
 
+// R10 retains an opaque command receipt after erasing its private copies.
+// Freeze the one fixture job before closure; do not turn an unexpected leftover
+// into an allowed receipt merely because its count is nonzero afterward.
+const RETENTION_RECEIPT_PRIVATE_FIELDS = ['source_scope', 'mutation_certificate', 'result', 'updated_at'];
+const RETENTION_RECEIPT_METADATA_FIELDS = ['id', 'account_id', 'conversation_id', 'dataset', 'status', 'attempt_id',
+  'attempt_number', 'lease_until', 'policy_id', 'policy_sha256', 'source_sha256', 'due_at', 'next_attempt_at',
+  'last_code', 'created_at', 'need_id', 'phase'].sort();
+const RETENTION_RECEIPT_COLUMNS = [...RETENTION_RECEIPT_METADATA_FIELDS, ...RETENTION_RECEIPT_PRIVATE_FIELDS].sort();
+
+function retentionReceiptBaselineSQL(accountId) {
+  demand(typeof accountId === 'string' && UUID.test(accountId), 'LOCAL_RETENTION_RECEIPT_ACCOUNT_INVALID');
+  return `SELECT jsonb_build_object(
+    'jobCount',(SELECT count(*) FROM private.retention_jobs WHERE dataset='NEED_TERMINAL_UNAGREED'),
+    'ownedJobCount',(SELECT count(*) FROM private.retention_jobs WHERE dataset='NEED_TERMINAL_UNAGREED' AND account_id=${sql(accountId)}),
+    'metadata',(SELECT to_jsonb(j)-ARRAY[${RETENTION_RECEIPT_PRIVATE_FIELDS.map(sql).join(',')}]
+      FROM private.retention_jobs j WHERE dataset='NEED_TERMINAL_UNAGREED' AND account_id=${sql(accountId)}));`;
+}
+
+function admitRetentionReceiptBaseline(observed, accountId) {
+  const row = observed?.metadata;
+  demand(observed?.jobCount === 1 && observed.ownedJobCount === 1 && row && typeof row === 'object' && !Array.isArray(row)
+    && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(RETENTION_RECEIPT_METADATA_FIELDS)
+    && ['id', 'account_id', 'need_id', 'attempt_id', 'policy_id'].every(k => typeof row[k] === 'string' && UUID.test(row[k]))
+    && row.account_id === accountId && row.conversation_id === null && row.dataset === 'NEED_TERMINAL_UNAGREED'
+    && row.status === 'SUCCEEDED' && row.phase === 'RETENTION_END'
+    && Number.isInteger(row.attempt_number) && row.attempt_number > 0
+    && ['policy_sha256', 'source_sha256'].every(k => typeof row[k] === 'string' && HASH.test(row[k]))
+    && ['lease_until', 'due_at', 'created_at'].every(k => typeof row[k] === 'string' && Number.isFinite(Date.parse(row[k])))
+    && row.next_attempt_at === null && row.last_code === null,
+  'LOCAL_RETENTION_EXPECTED_RECEIPT_NOT_CONFIRMED');
+  return Object.freeze({ ...row });
+}
+
+function terminalRetentionClosureReadbackSQL(expected) {
+  admitRetentionReceiptBaseline({ jobCount: 1, ownedJobCount: 1, metadata: expected }, expected?.account_id);
+  return `WITH expected AS (SELECT ${sql(JSON.stringify(expected))}::jsonb AS metadata),
+    jobs AS (SELECT * FROM private.retention_jobs WHERE dataset='NEED_TERMINAL_UNAGREED')
+    SELECT jsonb_build_object(
+      'retentionStorageActions',(SELECT count(*) FROM private.retention_storage_actions),
+      'terminalTaskRetentionJobs',(SELECT count(*) FROM jobs),
+      'terminalTaskRetentionReceiptShape',jsonb_build_object(
+        'knownColumns',(SELECT array_agg(attname::text ORDER BY attname)=ARRAY[${RETENTION_RECEIPT_COLUMNS.map(sql).join(',')}]
+          FROM pg_attribute WHERE attrelid='private.retention_jobs'::regclass AND attnum>0 AND NOT attisdropped),
+        'expectedMetadataMatches',(SELECT count(*) FROM jobs j,expected e
+          WHERE to_jsonb(j)-ARRAY[${RETENTION_RECEIPT_PRIVATE_FIELDS.map(sql).join(',')}]=e.metadata),
+        'exactRedactedReceipts',(SELECT count(*) FROM jobs WHERE source_scope IS NULL AND mutation_certificate IS NULL
+          AND result='{"erasedBy":"AF-D22"}'::jsonb),
+        'canonicalPatchOffenders',(SELECT count(*) FROM jobs j LEFT JOIN private.closure_executions_v5 e
+          ON e.account_id=j.account_id AND e.state='CLOSED' WHERE e.account_id IS NULL
+          OR private.closure_redaction_patch_v5('private.retention_jobs',to_jsonb(j),j.account_id,e.generation) IS NOT NULL),
+        'expectedOwnerClosed',EXISTS(SELECT 1 FROM private.closure_executions_v5 e,expected x
+          WHERE e.account_id=(x.metadata->>'account_id')::uuid AND e.state='CLOSED'),
+        'expectedNeedAbsent',NOT EXISTS(SELECT 1 FROM public.needs n,expected x WHERE n.id=(x.metadata->>'need_id')::uuid)))`;
+}
+
+function assertTerminalRetentionClosureReadback(observed) {
+  const shape = observed?.terminalTaskRetentionReceiptShape;
+  demand(observed?.retentionStorageActions === 0 && observed.terminalTaskRetentionJobs === 1
+    && observed.storageObjects === 0 && shape && typeof shape === 'object' && !Array.isArray(shape)
+    && shape.knownColumns === true && shape.expectedMetadataMatches === 1 && shape.exactRedactedReceipts === 1
+    && shape.canonicalPatchOffenders === 0 && shape.expectedOwnerClosed === true && shape.expectedNeedAbsent === true,
+  'LOCAL_TERMINAL_RETENTION_CLOSURE_RESIDUE');
+}
+
 function localURL(value, database = false) {
   demand(typeof value === 'string', 'LOCAL_RUNTIME_URL_MISSING');
   // Inspect the original authority too: URL normalizes decimal/hex IP aliases.
@@ -343,7 +407,7 @@ async function run() {
     'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql',
     'scripts/lab/scenarios/wi23_direct_service_rollback.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
-  let phase = 'preflight', restorationInput = null, completed = false;
+  let phase = 'preflight', restorationInput = null, terminalRetentionExpected = null, completed = false;
   const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localQualificationStep: name, status: 'PASS' }).trim()); };
   async function request(actor, endpoint, { body, binary = false, method = 'POST', headers = {}, statuses = [200], service = false } = {}) {
     demand(endpoint.startsWith('/') && !endpoint.startsWith('//') && !endpoint.includes('..'), 'LOCAL_HTTP_ENDPOINT_INVALID');
@@ -699,6 +763,10 @@ async function run() {
           targetSQL: localTargetSQL(), accountId: actors.retention.id });
         demand(retained.status === 'PASS' && retained.realStorageObjectsDeleted === 1 && retained.policySeconds === 2592000,
           'LOCAL_RETENTION_HTTP_BEHAVIOR_NOT_CONFIRMED');
+        terminalRetentionExpected = admitRetentionReceiptBaseline(
+          execute(retentionReceiptBaselineSQL(actors.retention.id)).at(-1), actors.retention.id);
+        record('terminalTaskRetentionExpectedCommandReceipt', { expectedJobs: 1, expectedActor: 'retention',
+          statusBeforeClosure: 'SUCCEEDED', phaseBeforeClosure: 'RETENTION_END', metadataColumns: RETENTION_RECEIPT_METADATA_FIELDS.length });
         for (const [file, digest] of Object.entries(retained.sourceFiles)) {
           demand(HASH.test(digest), 'LOCAL_RETENTION_SOURCE_HASH_INVALID');
           evidence.sourceFiles['scripts/lab/need-retention-20261213/' +
@@ -785,10 +853,13 @@ async function run() {
       'pinResults',(SELECT count(*) FROM private.ai_confirmed_pin_results),'aiMessages',(SELECT count(*) FROM public.ai_messages),
       'redactionCertificateResidue',(SELECT count(*) FROM private.closure_redaction_certificate_v5),
       'closedExecutions',(SELECT count(*) FROM private.closure_executions_v5 WHERE state='CLOSED'),
-      ${activeRehearsal?.exportSuccessor ? "'retentionStorageActions',(SELECT count(*) FROM private.retention_storage_actions),'terminalTaskRetentionJobs',(SELECT count(*) FROM private.retention_jobs WHERE dataset='NEED_TERMINAL_UNAGREED')," : ''}
-      'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5());`).at(-1);
-    if (activeRehearsal?.exportSuccessor) demand(final.retentionStorageActions === 0 && final.terminalTaskRetentionJobs === 0,
-      'LOCAL_TERMINAL_RETENTION_CLOSURE_RESIDUE');
+      'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5())
+      ${activeRehearsal?.exportSuccessor ? '||(' + terminalRetentionClosureReadbackSQL(terminalRetentionExpected) + ')' : ''};`).at(-1);
+    // Save counts and strict shape booleans before any assertion. No job IDs,
+    // result JSON, scope, certificate or Storage paths enter the artifact.
+    evidence.steps.push({ name: 'finalNativeClosureReadbackObserved', status: 'OBSERVED', ...final, at: new Date().toISOString() });
+    save(); console.log(json({ localQualificationStep: 'finalNativeClosureReadbackObserved', status: 'OBSERVED' }).trim());
+    if (activeRehearsal?.exportSuccessor) assertTerminalRetentionClosureReadback(final);
     demand(['storageObjects', 'activeAuthUsers', 'sessions', 'groupMediaUploads', 'privateVoiceUploads', 'pinPending', 'pinResults', 'aiMessages', 'redactionCertificateResidue'].every(k => final[k] === 0)
       && final.softDeletedSubjects === ACTORS.length && final.closedExecutions === ACTORS.length, 'LOCAL_FINAL_PERSONAL_CONTENT_OR_AUTH_RESIDUE');
     demand(final.sourceSha256 === preflight.sourceSha256 && final.erasureSha256 === preflight.erasureSha256, 'LOCAL_SOURCE_CHANGED_DURING_QUALIFICATION');
@@ -830,4 +901,6 @@ async function run() {
 
 if (require.main === module) run().catch(error => { console.error(error.message && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_QUALIFICATION_FAILED'); process.exitCode = 1; });
 module.exports = { localURL, validateRuntime, readRuntime, databaseClient, admitCohort, reviewedCohort, cohortProvenance,
-  initialSQL, qualificationInputSQL, restorationSQL, businessSQL, wi23SQL, png };
+  initialSQL, qualificationInputSQL, restorationSQL, businessSQL, wi23SQL, png,
+  retentionReceiptBaselineSQL, admitRetentionReceiptBaseline, terminalRetentionClosureReadbackSQL,
+  assertTerminalRetentionClosureReadback };

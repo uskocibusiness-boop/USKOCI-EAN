@@ -303,6 +303,30 @@
     {
       "owner": "postgres",
       "acl": "{postgres=X/postgres}",
+      "language": "plpgsql",
+      "kind": "f",
+      "volatility": "s",
+      "parallel": "u",
+      "strict": false,
+      "returns_set": false,
+      "leakproof": false,
+      "security_definer": true,
+      "returns": "jsonb",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "cost": 100,
+      "rows": 0,
+      "default_argument_count": 0,
+      "support_function": null,
+      "pinned_arguments_md5": "781245d2334f1fefcc78d991c37d38a8",
+      "signature": "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
+      "body_md5": "a59e63ce33eee55244a2a3807a4fa626",
+      "definition_md5": "f66f1239ac0b967f1b1ac36bab3a9631"
+    },
+    {
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
       "language": "sql",
       "kind": "f",
       "volatility": "i",
@@ -1658,8 +1682,8 @@
       "support_function": null,
       "pinned_arguments_md5": "781245d2334f1fefcc78d991c37d38a8",
       "signature": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
-      "body_md5": "5ec6da1b40f74c000632c017cfe1607a",
-      "definition_md5": "4a7f4d7dabe7381c6c9edb3e040f0829"
+      "body_md5": "532ad7a7f9e30ee39a6851742a459647",
+      "definition_md5": "213f32e49dc4da04cd9188f25a8dfd5f"
     },
     {
       "owner": "postgres",
@@ -1756,6 +1780,30 @@
       "signature": "private.closure_source_digest_v5()",
       "body_md5": "d1e37e318067cfda25d02299cd15ee11",
       "definition_md5": "b9c089059970c920d145e3e461055998"
+    },
+    {
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "language": "plpgsql",
+      "kind": "f",
+      "volatility": "s",
+      "parallel": "u",
+      "strict": false,
+      "returns_set": false,
+      "leakproof": false,
+      "security_definer": true,
+      "returns": "jsonb",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "cost": 100,
+      "rows": 0,
+      "default_argument_count": 0,
+      "support_function": null,
+      "pinned_arguments_md5": "781245d2334f1fefcc78d991c37d38a8",
+      "signature": "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
+      "body_md5": "9d3d5e9735be4c60ccd0a1fc6331e935",
+      "definition_md5": "d36a1b821c0f0e10f2ce6df43d73d5a0"
     },
     {
       "owner": "postgres",
@@ -3538,6 +3586,7 @@
     "private.closure_redaction_relations_v5()",
     "private.closure_redaction_scope_v5(text)",
     "private.closure_source_digest_v5()",
+    "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
     "private.data_export_dataset_catalog()",
     "private.data_export_maintenance(integer)",
     "private.data_export_part_document(private.data_export_artifacts)",

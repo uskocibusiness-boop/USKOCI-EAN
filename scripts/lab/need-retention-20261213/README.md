@@ -2,7 +2,7 @@
 
 **Source candidate only.** This package succeeds the exact 771-routine source qualified in native run `49140327354` at `94ed81c4868635859351848aff3795fa0bfbac73`. The reviewed order is SQL-006 → WI70 multipart export → this package. Actual hosted LAB remains the separate 773-routine baseline until reviewed application and readback. This package does not claim a hosted application or a production release.
 
-The current generated footprint is 33 changed routines, 26 added routines, 797 application routines, and 170 application relations. The only new relation is the private Storage action ledger. Existing retention jobs, the maintenance tick, the account closure Edge worker, policy binding, holds, and source attestation remain the execution framework.
+The current generated footprint is 34 changed routines, 26 added routines, 797 application routines, and 170 application relations. The only new relation is the private Storage action ledger. Existing retention jobs, the maintenance tick, the account closure Edge worker, policy binding, holds, and source attestation remain the execution framework.
 
 ## Authority and business boundary
 
@@ -58,3 +58,7 @@ The consolidated clean installer uses `scripts/lab/fresh-install-20261211/build_
 The PGlite harness is a relational regression environment. It retains actual application DDL, constraints, functions, and triggers, with explicit unavailable PostGIS/managed-service seams. It cannot prove native PostGIS, Storage transport, authenticated HTTP, or hosted deployment. Those remain the native scenario's job, using real Storage uploads/deletes/absence and the connected WI70 export/closure flow.
 
 The ordinary rollback intentionally refuses to discard real retention data. For an empty native installation rehearsal, a savepoint roundtrip restores the physical catalog, including dropped `pg_attribute` slots. Installation temporarily defers mutually dependent function body resolution and restores it before execution; the native rehearsal recreates all installed reviewed bodies with `check_function_bodies=on` and verifies full catalog equality.
+
+## Exact redaction of JSON columns
+
+The general closure patch and its taxonomy patch now compare each complete replacement column with `IS DISTINCT FROM`. JSON containment was insufficient: a result containing the AF-D22 marker plus private keys, or a nonempty plan contained by an empty-object patch, could be wrongly treated as already redacted. Existing immutable identity/state receipts remain; `source_scope` and mutation certificates are cleared and the result must equal the exact redaction marker. Storage action rows still require actual object absence before their separate DELETE. The regression exercises the real closure redaction RPC and preserves the original failing source evidence.

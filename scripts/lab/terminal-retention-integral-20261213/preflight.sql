@@ -280,6 +280,26 @@ DO $integral_pins$ BEGIN
   AND md5(pg_get_function_arguments(p.oid))='d41d8cd98f00b204e9800998ecf8427e'
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_PREIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_source_digest_v5()';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)')
+  AND md5(p.prosrc)='a59e63ce33eee55244a2a3807a4fa626'
+  AND pg_get_userbyid(p.proowner)='postgres'
+  AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
+  AND md5(pg_get_functiondef(p.oid))='f66f1239ac0b967f1b1ac36bab3a9631'
+  AND p.prokind='f'
+  AND p.provolatile='s'
+  AND p.proparallel='u'
+  AND p.proisstrict=false
+  AND p.proretset=false
+  AND p.proleakproof=false
+  AND p.prosecdef=true
+  AND p.procost=100
+  AND p.prorows=0
+  AND p.pronargdefaults=0
+  AND (SELECT lanname FROM pg_language WHERE oid=p.prolang)='plpgsql'
+  AND pg_get_function_result(p.oid)='jsonb'
+  AND md5(pg_get_function_arguments(p.oid))='781245d2334f1fefcc78d991c37d38a8'
+  AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
+  AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_PREIMAGE_SOURCE_DRIFT' USING DETAIL='private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.data_export_dataset_catalog()')
   AND md5(p.prosrc)='d19c8c80c717300496ea0c64c34a6cc1'
   AND pg_get_userbyid(p.proowner)='postgres'

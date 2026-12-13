@@ -26,7 +26,7 @@
   "packageManifests": {
     "application-submit-wrapper-retirement-20261213": "a86d10c0f3b1ed10407d7426436322ffc0995803480ebab0650375b88eeda36f",
     "export-parts-20261213": "89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b",
-    "need-retention-20261213": "ca69c80c15382b7603bc9cff1f0ddd1f635e0dae2c849d52bb52cdb597a9bcb3"
+    "need-retention-20261213": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359"
   },
   "packageFiles": {
     "application-submit-wrapper-retirement-20261213/preimage.json": "e3312c488699f397a1021b7acd9caee8c0e038e0253223df9ede1c634b4f74c9",
@@ -47,7 +47,7 @@
     "export-parts-20261213/rollback-definitions.sql": "324f595fafe8d2a6541e8656f87677212a97602f8dcc8a03e4a63009423cb325",
     "export-parts-20261213/rollback.sql": "a2b6871e46cd4a6a01fb80037bc48ed2125ed96fa91124c5ec4f22536c643b63",
     "export-parts-20261213/schema.sql": "048e1658e5a2b696339be55d2604ab715113e80b345290d2d7a3304d20e32e32",
-    "need-retention-20261213/preimage.json": "f9514f78e3f215e4deb84b374e78681c45b756cfb565ed3a50edd7d5d316c4c8",
+    "need-retention-20261213/preimage.json": "39ffd0ff1af07bb5f1e163044f04df2a6996046e8ab55a58e80e088d18a01d9a",
     "need-retention-20261213/closure-dataset-catalog.preimage.json": "f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4",
     "need-retention-20261213/closure-dataset-catalog.json": "b8848028d9be5ac72efd2ed65869f5ffa8fcee496b3f7de554e71cee72489529",
     "need-retention-20261213/reference-forward.sql": "8f728c43aa0ca3c1c3d18d253f8b75fb931b8493554b2df688672db529fb79b0",
@@ -55,15 +55,15 @@
     "need-retention-20261213/runtime.sql": "783cc4f5c0ff9d726f6326d2235bf2516f03f29e03dd646845407cc68ef0a6f5",
     "need-retention-20261213/scope.sql": "d14a4b996e76262120009bcafa401da03c0877bc43cf8bd9f9a5135510c38562",
     "need-retention-20261213/storage.sql": "58072c406f86f3bfe9447f46a754b9af9e792f19c7ec81f52b4cfb140d4db74c",
-    "need-retention-20261213/build.py": "1f3a9ebe09cfb3fe2f26d8e022344fc0ec33f85c5c6bb71e6546feb977e25221",
-    "need-retention-20261213/definitions.sql": "678594560cd495616ac2c655bad071feeee28e0810ada5012ea92f9053ee5605",
-    "need-retention-20261213/preflight.sql": "e05955fa087b721092ad67faa93688d4ef03498263b138f21428f0b38a44f29c",
-    "need-retention-20261213/forward.sql": "60fd13af4541ba418fa8058e5720b1a8d358a94db2e6effb2f647b2520586a98",
-    "need-retention-20261213/rollback.sql": "81f2186321cb0e65ef9a04f3bd9f7a26f68ce1c1431da0eaf789fd845c37da7c",
-    "need-retention-20261213/readback.sql": "1ff829bb875c9b14129879dc8a845fad6325a9dbd95ea5041665df3ee4e65248",
-    "need-retention-20261213/source-catalog-delta.json": "ca2a76b7e59c910d57cbfefd1944806cdd42cfbac9832982b01d8f92fbdd2cca"
+    "need-retention-20261213/build.py": "dea530f62ef45de4788646683e02769523a1a9fc575e04d0388fa6ade6b368f6",
+    "need-retention-20261213/definitions.sql": "a35443a25383f26970e62b890fa87063003c5093a16cc2523e81b10f024345ea",
+    "need-retention-20261213/preflight.sql": "89097ac862014973d16611afaf84b2ed2712a85be6b5fd09adfbae55e47132d0",
+    "need-retention-20261213/forward.sql": "f241880fa197a3592ad12244ce0f6326e4142d9a95a137b67e3e068fc0c598f1",
+    "need-retention-20261213/rollback.sql": "2130db46a00952eb33d68e6efd41990d35abbd85320200c0f290d412e8ff078a",
+    "need-retention-20261213/readback.sql": "29ee37fd7cd32c533d89a5cc449824eba0eb4fe625426091da65a0bac2c70b4b",
+    "need-retention-20261213/source-catalog-delta.json": "15e4bf8f9a6e6c64976f5c78b0d01ff3bd8753d775858aa5b68b762bd0b6d82b"
   },
-  "expectedCatalogDeltaSha256": "4168b20c81a7405c1ea16c43718f242033c9c7cededeaec45ceaa50eb41c3a6e",
+  "expectedCatalogDeltaSha256": "29470facfba3d40e04b5338f32a7df195ac607c6156c0afd95fce605211230a2",
   "transformations": [
     "Remove only the three reviewed outer BEGIN/COMMIT pairs and add one outer transaction.",
     "After O10 recompile the exact final reviewed changed/added definitions with check_function_bodies=on.",
@@ -71,11 +71,11 @@
     "Use the exact SQL006 ordinary forward; its separately qualified native rollback/replay is not repeated on hosted LAB."
   ],
   "files": {
-    "preflight.sql": "cf7f868123f21052dff3cc287455ec6de07b795e34f5fa5084e69f2087c6f04b",
-    "forward.review.sql": "ce7b9dca2777efe48565192b8fbdcb4a1ba3acfe5483351a9ff1e14c477beef9",
-    "readback.sql": "d0b9c7197d6498f4b96d197c5ca9a98f8be3c7be534b44191e2208ffb3a119e8",
-    "composition.json": "5b9146a6b32b6e4ae9b92c88d54d4b5384e8dc2b73311ccbb7fc6b754e452152",
-    "build.py": "6317687202cc6087cae1c500ede8514916f15355d68924d592f5abafb08bfb6f",
+    "preflight.sql": "528833a015e82b27c9462343b4ec4008d393bd6f15e47aa9002a9506faeb056a",
+    "forward.review.sql": "a7a4e71c8fbee498c135e38bec81f34dc640c86cd884e4aea80d300e436458ae",
+    "readback.sql": "225f96a36f6d8625fc119d775b3db310b950bb76ef5d1da280206af148e20c2f",
+    "composition.json": "8f3ac222b2f84cff1ae6f1310125039080ddd1eb79cb101d248e765373cd995a",
+    "build.py": "d9c9cc1d6d8ba864b2fb11fd1167cbaf86d1a23971dbd973f74bf18e4a61ce25",
     "README.md": "8b48f77199d960319a3cd8d4ee0064fbdc963069d9efa077baf2bca84729f3a2",
     "test_package.py": "296e0698673922fffbf088deede832d19f9699b212bf62dab8446ea78f7478b4"
   }

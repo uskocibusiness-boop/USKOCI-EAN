@@ -2719,9 +2719,32 @@ begin
   p:=p||jsonb_build_object('reason','CLOSURE_ERASED_OPERATOR_NOTE','source_ref','CLOSURE_ERASED_SOURCE_REF');
  end if;
  if r='public.needs' then p:=p||jsonb_build_object('category_id',null);end if;
- if p='{}'::jsonb or t@>p then return null;end if;
+ if p='{}'::jsonb or NOT EXISTS(SELECT 1 FROM jsonb_each(p) x WHERE t->x.key IS DISTINCT FROM x.value) then return null;end if;
  return jsonb_build_object('operation','UPDATE','patch',p);
 end $function$;
+CREATE OR REPLACE FUNCTION private.closure_taxonomy_patch_v1(r text, t jsonb, a uuid, g uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE p jsonb;h text;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(private.closure_taxonomy_inventory_v1()) x WHERE x->>'relation'=r)
+ OR t IS NULL OR a IS NULL OR g IS NULL THEN RAISE EXCEPTION 'F01_PATCH_CONTEXT_INVALID';END IF;
+ IF private.closure_taxonomy_held_v1(r,t,a) THEN RETURN NULL;END IF;
+ h:=encode(extensions.digest(convert_to('AF-D22:F01:'||r||':'||coalesce(t->>'id',t->>'request_key',a::text),'UTF8'),'sha256'),'hex');
+ IF r='private.work_taxonomy_review_batches_v1' THEN
+  p:=jsonb_build_object('plans','[]'::jsonb,'review_digest',h,'plans_digest',h,'result',jsonb_build_object('erasedBy','AF-D22'));
+ ELSIF r='private.work_taxonomy_admissions_v1' THEN
+  p:=jsonb_build_object('plan','{}'::jsonb,'source_review_digest',h,'plan_digest',h);
+  IF t->'result'<>'null'::jsonb THEN p:=p||jsonb_build_object('result',jsonb_build_object('erasedBy','AF-D22'));END IF;
+
+ ELSE RETURN jsonb_build_object('operation','DELETE','patch','{}'::jsonb);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_each(p) x WHERE t->x.key IS DISTINCT FROM x.value) THEN RETURN NULL;END IF;
+ RETURN jsonb_build_object('operation','UPDATE','patch',p);
+END $function$;
 CREATE OR REPLACE FUNCTION private.closure_source_digest_v5()
  RETURNS text
  LANGUAGE sql

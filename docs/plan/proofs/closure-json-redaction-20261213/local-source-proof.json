@@ -1,0 +1,73 @@
+{
+  "status": "LOCAL_PRODUCTION_FIX_QUALIFIED_NATIVE_RETRY_REQUIRED",
+  "scope": "OFFLINE_PGLITE_REGRESSION_AND_CATALOG_EXPECTATION_NOT_NATIVE_PASS",
+  "baseSourceSha": "4316cf2d10f67f2cace74f082bcdb7bb645f7985",
+  "failedNativeSource": {
+    "run": 49153325199,
+    "applicationSqlSha256": "d544cbc36d37d6b07058cc6b7851618fef05f1ddf75e1b02d2aadfdfef085547",
+    "overallConclusion": "failure"
+  },
+  "qualified771ApplicationSha256": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+  "preimage": {
+    "previous37RowsUnchanged": true,
+    "functionCount": 38,
+    "sha256": "39ffd0ff1af07bb5f1e163044f04df2a6996046e8ab55a58e80e088d18a01d9a",
+    "addedIdentity": "private.closure_taxonomy_patch_v1(r text, t jsonb, a uuid, g uuid)",
+    "nativeMetadataSha256": "1fbb8e3b0889ce2292518bbd88c74eed8b52989db8701f1b8821ac67623bee23"
+  },
+  "fix": {
+    "completion": "Each patched top-level column must be exactly equal to its full replacement value; additional nested object keys or array entries require redaction.",
+    "functions": [
+      {
+        "signature": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
+        "qualified771BodyMd5": "23ecffcb454ce09ad1c5ff0c8de3cfeb",
+        "fixedBodyMd5": "532ad7a7f9e30ee39a6851742a459647"
+      },
+      {
+        "signature": "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
+        "qualified771BodyMd5": "a59e63ce33eee55244a2a3807a4fa626",
+        "fixedBodyMd5": "9d3d5e9735be4c60ccd0a1fc6331e935"
+      }
+    ],
+    "existing797RuntimeDefinitionsChanged": 2,
+    "newFunctionsChanged": false,
+    "readinessActivated": false,
+    "scopeAndHoldGuardsChanged": false
+  },
+  "manifestSha256": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359",
+  "expectedCatalogDeltaSha256": "29470facfba3d40e04b5338f32a7df195ac607c6156c0afd95fce605211230a2",
+  "inventory": {
+    "changed": 34,
+    "added": 26,
+    "applicationFunctions": 797,
+    "applicationRelations": 170
+  },
+  "tests": {
+    "command": "node --test --test-concurrency=1 scripts/lab/need-retention-20261213/runtime.test.cjs scripts/lab/need-retention-20261213/catalog-projector.test.cjs scripts/lab/need-retention-20261213/preimage-pins.test.cjs",
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "runtimeCases": 7,
+    "catalogProjectorCases": 5,
+    "rawPreimageCases": 2,
+    "log": "targeted-runtime-projector-preimage.log",
+    "logSha256": "72abde4fc7417b52b279e66702ccd6c510472f53e03cf33d633dd17a88e37b2d",
+    "diffCheck": "PASS"
+  },
+  "sourceFiles": {
+    "scripts/lab/need-retention-20261213/README.md": "06298d0b428a90accdc3d7df7efc1f5e2adff3c9e7482bcaf1621700539c2b07",
+    "scripts/lab/need-retention-20261213/build.py": "dea530f62ef45de4788646683e02769523a1a9fc575e04d0388fa6ade6b368f6",
+    "scripts/lab/need-retention-20261213/definitions.sql": "a35443a25383f26970e62b890fa87063003c5093a16cc2523e81b10f024345ea",
+    "scripts/lab/need-retention-20261213/expected-catalog-delta.json": "29470facfba3d40e04b5338f32a7df195ac607c6156c0afd95fce605211230a2",
+    "scripts/lab/need-retention-20261213/forward.sql": "f241880fa197a3592ad12244ce0f6326e4142d9a95a137b67e3e068fc0c598f1",
+    "scripts/lab/need-retention-20261213/manifest.json": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359",
+    "scripts/lab/need-retention-20261213/preflight.sql": "89097ac862014973d16611afaf84b2ed2712a85be6b5fd09adfbae55e47132d0",
+    "scripts/lab/need-retention-20261213/preimage-pins.test.cjs": "1599368719a4b4e13812ee8c8a9104e104d4344bd12237f7de5b445050cdddc3",
+    "scripts/lab/need-retention-20261213/preimage.json": "39ffd0ff1af07bb5f1e163044f04df2a6996046e8ab55a58e80e088d18a01d9a",
+    "scripts/lab/need-retention-20261213/readback.sql": "29ee37fd7cd32c533d89a5cc449824eba0eb4fe625426091da65a0bac2c70b4b",
+    "scripts/lab/need-retention-20261213/rollback.sql": "2130db46a00952eb33d68e6efd41990d35abbd85320200c0f290d412e8ff078a",
+    "scripts/lab/need-retention-20261213/source-catalog-delta.json": "15e4bf8f9a6e6c64976f5c78b0d01ff3bd8753d775858aa5b68b762bd0b6d82b"
+  },
+  "separateEvidence": "Actual RPC redaction RED/GREEN and final HTTP readback regression are owned by lab_state; not inferred from this test batch.",
+  "nativeGate": "A new exact-source native run including full post-HTTP and post-Auth catalog/restoration proofs remains required."
+}
