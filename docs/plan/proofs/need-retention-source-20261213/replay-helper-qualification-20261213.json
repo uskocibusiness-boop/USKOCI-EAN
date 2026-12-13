@@ -1,0 +1,36 @@
+{
+  "status": "TARGETED_REPLAY_HELPER_PASS_NOT_NATIVE_QUALIFICATION",
+  "baseSourceSha": "f99bba0f0546f14cbe2cd136a1949005e49b2220",
+  "sourceFiles": {
+    "scripts/lab/need-retention-20261213/native-rehearsal/harness.py": "05928db6cf58fd6fbb8293bad422aa3058d1d3b8945279678d0a7ac5ed4043c8",
+    "scripts/lab/need-retention-20261213/native-rehearsal/session-helpers.sql": "e0b074d0b7c2bd011f14dcdc6125453ee81e2520aa3283534538b665cad0b0b7",
+    "scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs": "ee177c60a846d7106635bbfd4ffd83d260bdd2bd366a066d9396297eac8d45fb"
+  },
+  "retentionManifestSha256": "ca69c80c15382b7603bc9cff1f0ddd1f635e0dae2c849d52bb52cdb597a9bcb3",
+  "productionRuntimeByteIdentical": true,
+  "tests": {
+    "pass": 7,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "durationMs": 5727.963329,
+    "log": "replay-helper-targeted-20261213.tap",
+    "logSha256": "3c1ae67ecdf3a23b59cdc17c580c2634334eb9141ca06eecb47419c1559a2d1e"
+  },
+  "verified": [
+    "helpers compile with check_function_bodies on over real 771 preimage before storage_actions exists",
+    "same retained helpers and cached plans observe reallocated rowtype after savepoint rollback",
+    "full normalized catalog remains identical",
+    "all three exact raw inputs rehash to actual first/final runtime seals",
+    "only two named argument fields normalize; fixed argument and all other fields remain exact",
+    "third signature OID drift, body/ACL drift, fixed argument drift, source suffix drift and raw hash mismatch are rejected",
+    "Python receipt validator consumes the actual SQL proof and rejects changed/widened receipts"
+  ],
+  "boundaries": {
+    "nativeRetryRequired": true,
+    "hostedMutation": false,
+    "productionDigestChanged": false,
+    "readinessActivated": false,
+    "commitOrPushPerformed": false
+  }
+}

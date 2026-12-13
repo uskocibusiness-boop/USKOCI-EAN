@@ -1,0 +1,70 @@
+{
+  "status": "ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_FAILED",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "f99bba0f0546f14cbe2cd136a1949005e49b2220",
+  "completedPhases": [
+    {
+      "phase": "RETENTION_BASELINE",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 771,
+      "applicationRelations": 169,
+      "metadataSha256": "905b026b9d2100e74636a0ddff29f72b36410a915ba2bd6c161d39c72a5512cc",
+      "seals": {
+        "schema_digest": "4f690a262406d43b112c6630a29eceb6d6b59a66a629bd3522cb32b604a5f7cf",
+        "source_digest": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+        "erasure_digest": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on"
+    },
+    {
+      "phase": "RETENTION_FORWARD",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 797,
+      "applicationRelations": 170,
+      "metadataSha256": "b02a867ac81ee99e4d17dedb9eb7693c7c6e37699b66a6dfc5322e6757494f3e",
+      "seals": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "f7fb95783d098337c3fb3a0449523d150b84b1391778daafd6e2ea2d30018e1d",
+        "erasure_digest": "63ffdcea15ded17d3ca22678fc16862f9a67247c23409fe7e451a4af5fea8397"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on"
+    },
+    {
+      "phase": "RETENTION_MANUAL_ROLLBACK",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 771,
+      "applicationRelations": 169,
+      "metadataSha256": "acc6ded617edd89e262e7f25693cf26180c7917155816fd81e46dfee446d5ee8",
+      "seals": {
+        "schema_digest": "4f690a262406d43b112c6630a29eceb6d6b59a66a629bd3522cb32b604a5f7cf",
+        "source_digest": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+        "erasure_digest": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on"
+    },
+    {
+      "phase": "RETENTION_SAVEPOINT_RESTORED",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 771,
+      "applicationRelations": 169,
+      "metadataSha256": "905b026b9d2100e74636a0ddff29f72b36410a915ba2bd6c161d39c72a5512cc",
+      "seals": {
+        "schema_digest": "4f690a262406d43b112c6630a29eceb6d6b59a66a629bd3522cb32b604a5f7cf",
+        "source_digest": "4d3c54e0d6d36081cd5171311dc62c3d88e322a300c55b72772bd8aed3b22bef",
+        "erasure_digest": "33a694b3045184740591ba05e856023ca31a261a2b8f478e949f0b6779ae4d3d"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on"
+    }
+  ],
+  "rehearsalSqlSha256": "d0dd9f8e21c4ee42c54c3b0d5b3e6b784ffc8fb7cd6901dc10c6194a8df2d932",
+  "commitOutcome": "UNCONFIRMED_NO_NATIVE_PASS",
+  "hostedDeployment": false
+}

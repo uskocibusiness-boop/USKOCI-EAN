@@ -1,0 +1,40 @@
+{
+  "status": "OFFLINE_SOURCE_COMPOSITION_PASS_NOT_RUNTIME_PROOF",
+  "manifestSha256": "8c7b83d58296ba0762eb97638e7e2e5d6e9fca4284f6c7cb540a9207fa0d878f",
+  "forwardSha256": "ce7b9dca2777efe48565192b8fbdcb4a1ba3acfe5483351a9ff1e14c477beef9",
+  "testCommand": "python scripts/lab/terminal-retention-integral-20261213/test_package.py",
+  "testsPassed": 10,
+  "testsFailed": 0,
+  "preimageFunctionPins": 66,
+  "finalFunctionPins": 90,
+  "removedRoutines": 4,
+  "addedRoutines": 28,
+  "checkpoints": [
+    {
+      "stage": "SQL006",
+      "routineCount": 769,
+      "relationCount": 169
+    },
+    {
+      "stage": "WI70",
+      "routineCount": 771,
+      "relationCount": 169
+    },
+    {
+      "stage": "O10",
+      "routineCount": 797,
+      "relationCount": 170
+    }
+  ],
+  "hostedCalls": 0,
+  "databaseExecutions": 0,
+  "nativeRetentionQualification": "PENDING",
+  "freshFullIntegralPreflight": "PENDING",
+  "archivedBaselineMetadataParity": {
+    "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+    "capturedAt": "2026-12-13T14:25:35.083291+00:00",
+    "matchedFunctionPins": 66,
+    "mismatches": 0,
+    "freshReadback": false
+  }
+}

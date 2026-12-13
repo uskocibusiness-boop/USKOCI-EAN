@@ -27,6 +27,10 @@ STATUS = 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS'
 QUALIFIED_SQL = 'e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a'
 PHASES = ('RETENTION_BASELINE', 'RETENTION_FORWARD', 'RETENTION_MANUAL_ROLLBACK',
           'RETENTION_SAVEPOINT_RESTORED', 'RETENTION_FINAL')
+REPLAY_SIGNATURES = (
+    'private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)',
+    'private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)')
+REPLAY_INPUT_STATUS = 'EXACT_TWO_SIGNATURE_ROWTYPE_OID_REPLAY_INPUTS_PASS'
 
 
 class Refused(RuntimeError):
@@ -135,6 +139,56 @@ def adapt(source, direction, expected_sha):
     return result
 
 
+def seal_input_helpers(expected):
+    """Expose the exact reviewed hash inputs in temporary read-only functions.
+
+    Only one known outer UTF8/SHA256/hex envelope is removed. The SQL expression
+    inside it, every FROM/WHERE clause, and all original production functions
+    remain untouched. Each observed input must rehash to its actual seal.
+    """
+    previous = load_wi70()
+    routines = {'schema_digest': 'closure_schema_digest_v5_139',
+                'erasure_digest': 'closure_erasure_program_digest_v5',
+                'source_digest': 'closure_source_digest_v5'}
+    prefix = 'encode(extensions.digest(convert_to('
+    suffix = ",'UTF8'),'sha256'),'hex')"
+    helpers, pins = [], {}
+    for key, name in routines.items():
+        rows = [row for row in expected['function_definitions']
+                if row['schema'] == 'private' and row['name'] == name]
+        require(len(rows) == 1, 'NEED_RETENTION_SEAL_INPUT_DEFINITION_AMBIGUOUS')
+        definition = rows[0]['definition']
+        require('\n RETURNS text\n LANGUAGE sql\n' in definition,
+                'NEED_RETENTION_SEAL_INPUT_LANGUAGE_CHANGED')
+        body = previous.function_body(definition)
+        require(body.count(prefix) == body.count(suffix) == 1,
+                'NEED_RETENTION_SEAL_INPUT_ENVELOPE_CHANGED')
+        query = previous.exact_replace(previous.exact_replace(body, prefix, ''), suffix, '')
+        pins['private.' + name + '()'] = hashlib.md5(body.encode('utf-8')).hexdigest()
+        helpers.append('CREATE FUNCTION pg_temp.retention_' + key + '_input() RETURNS text\n'
+                       'LANGUAGE sql STABLE SET search_path=pg_catalog AS $raw_seal_input$'
+                       + query + '$raw_seal_input$;\n')
+    source = text(HERE / 'session-helpers.sql')
+    source = previous.exact_replace(source, '__RETENTION_SEAL_INPUT_HELPERS__', '\n'.join(helpers))
+    return previous.exact_replace(source, '__RETENTION_SEAL_BODY_PINS__', previous.quote(canonical(pins)))
+
+
+def replay_receipt_valid(first, final):
+    proof = final.get('sealReplay') or {}
+    delta = proof.get('rawOidDelta') or {}
+    changes = delta.get('functions') or []
+    return (proof.get('status') == REPLAY_INPUT_STATUS
+        and proof.get('firstForwardSeals') == first.get('seals')
+        and proof.get('finalReplaySeals') == final.get('seals')
+        and proof.get('normalizedInputSha256') == first.get('seals')
+        and delta.get('type') == 'private.retention_storage_actions'
+        and re.fullmatch('[1-9][0-9]{0,9}', delta.get('before', '')) is not None
+        and re.fullmatch('[1-9][0-9]{0,9}', delta.get('after', '')) is not None
+        and delta.get('before') != delta.get('after')
+        and tuple(row.get('signature') for row in changes) == REPLAY_SIGNATURES
+        and tuple(row.get('argumentIndex') for row in changes) == (1, 0))
+
+
 def build_sql(before, inputs):
     previous = load_wi70()
     states = project_states(before)
@@ -143,7 +197,7 @@ def build_sql(before, inputs):
     helper = helper[:helper.index('CREATE FUNCTION pg_temp.wi70_physical()')]
     helper = previous.exact_replace(helper, '__CAPTURE_QUERY__', previous.capture_query(text(ROOT / CAPTURE)))
     helper = previous.exact_replace(helper, '__NORMALIZE_FIELDS__', ','.join(previous.quote(k) for k in previous.OBSERVATION_FIELDS))
-    helper += text(HERE / 'session-helpers.sql')
+    helper += seal_input_helpers(states['RETENTION_AFTER'])
     bucket_path = ROOT / 'scripts/lab/fresh-install-20261211/source/storage-buckets.json'
     buckets = json.loads(text(bucket_path))
     next(row for row in buckets if row['id'] == 'data-export-artifacts')['allowedMimeTypes'] = ['application/octet-stream']
@@ -164,14 +218,18 @@ def build_sql(before, inputs):
         "CREATE TEMP TABLE retention_physical_before ON COMMIT DROP AS SELECT pg_temp.retention_physical() value;\n",
         phase('RETENTION_BASELINE'), "SAVEPOINT retention_exact_preimage;\n", pieces['forward'], compile_all,
         "INSERT INTO pg_temp.wi70_seals VALUES('RETENTION_AFTER',pg_temp.wi70_seal());\n", phase('RETENTION_FORWARD'),
-        "SELECT seal::text AS retention_forward_seal FROM pg_temp.wi70_seals WHERE stage='RETENTION_AFTER'\n\\gset\n",
+        # Private psql state preserves exact metadata inputs through the
+        # savepoint rollback. These contain no user rows or credentials and
+        # are not emitted into the public phase receipts.
+        "SELECT pg_temp.retention_seal_observation()::text AS retention_forward_inputs\n\\gset\n",
         pieces['rollback'], "SET LOCAL check_function_bodies=on;\n", phase('RETENTION_MANUAL_ROLLBACK'),
         "ROLLBACK TO SAVEPOINT retention_exact_preimage;\n",
         "DO $restore$ BEGIN IF pg_temp.retention_physical() IS DISTINCT FROM (SELECT value FROM pg_temp.retention_physical_before)"
         " THEN RAISE EXCEPTION 'NEED_RETENTION_NATIVE_PHYSICAL_RESTORE_MISMATCH'; END IF; END $restore$;\n",
         phase('RETENTION_SAVEPOINT_RESTORED'),
-        "INSERT INTO pg_temp.wi70_seals VALUES('RETENTION_AFTER', :'retention_forward_seal'::jsonb);\n",
-        pieces['forward'], compile_all, phase('RETENTION_FINAL'), 'COMMIT;\n']
+        pieces['forward'], compile_all,
+        "SELECT pg_temp.retention_admit_final_replay(:'retention_forward_inputs'::jsonb);\n",
+        phase('RETENTION_FINAL'), 'COMMIT;\n']
     return '\n'.join(output), states
 
 
@@ -253,7 +311,7 @@ def qualify_candidate(runner, installed, installed_manifest):
                     if row.get('phase') in PHASES and row.get('scope') == SCOPE:
                         receipts.append({key: row.get(key) for key in ('phase', 'scope',
                             'applicationFunctions', 'applicationRelations', 'metadataSha256',
-                            'seals', 'readiness', 'bindingsUnbound', 'checkFunctionBodies')})
+                            'seals', 'sealReplay', 'readiness', 'bindingsUnbound', 'checkFunctionBodies')})
                 except (ValueError, TypeError, AttributeError):
                     continue
         failure = {'status': 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_FAILED', 'scope': SCOPE,
@@ -275,7 +333,9 @@ def qualify_candidate(runner, installed, installed_manifest):
                 and row.get('checkFunctionBodies') == 'on' for row, count in zip(phases, counts)),
             'NEED_RETENTION_NATIVE_PHASE_CONTRACT_MISMATCH')
     require(phases[0]['seals'] == phases[2]['seals'] == phases[3]['seals']
-            and phases[1]['seals'] == phases[4]['seals']
+            and phases[1]['metadataSha256'] == phases[4]['metadataSha256']
+            and phases[1]['seals']['schema_digest'] == phases[4]['seals']['schema_digest']
+            and replay_receipt_valid(phases[1], phases[4])
             and phases[0]['physicalSha256'] == phases[3]['physicalSha256'],
             'NEED_RETENTION_NATIVE_REPLAY_RESTORE_MISMATCH')
     final = runner.json_query('need-retention-native-final-runtime',
@@ -293,6 +353,7 @@ def qualify_candidate(runner, installed, installed_manifest):
         'finalReadback': final, 'finalStorageBuckets': phases[-1]['buckets'],
         'nativeBehavior': behavior,
         'metadataParity': 'FULL_EXPECTED_POSTIMAGE_AT_EVERY_PHASE',
+        'sealReplay': phases[-1]['sealReplay'],
         'physicalRestore': 'EXACT_ORIGINAL_PG_ATTRIBUTE_AFTER_SAVEPOINT',
         'functionValidation': 'ALL_CHANGED_AND_NEW_DEFINITIONS_RECOMPILED_WITH_BODY_CHECKS_ON',
         'boundaries': {'hostedDeployment': False, 'labSnapshotUpdated': False, 'readinessAdvanced': False,

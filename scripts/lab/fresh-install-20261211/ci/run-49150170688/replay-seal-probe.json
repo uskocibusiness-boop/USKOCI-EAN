@@ -1,0 +1,60 @@
+{
+  "status": "SOURCE_REPRODUCED_NOT_NATIVE_PROOF",
+  "sourceSha": "f99bba0f0546f14cbe2cd136a1949005e49b2220",
+  "retentionManifestSha256": "ca69c80c15382b7603bc9cff1f0ddd1f635e0dae2c849d52bb52cdb597a9bcb3",
+  "mechanism": "savepoint replay reallocates new table composite OID, which is included as numeric proargtypes in the unchanged erasure digest",
+  "fullNormalizedCatalogEqual": true,
+  "metadataSha256": "485eb142dd83767975bae1c625f059beefb7c2c2b8643d26f707d661586b8740",
+  "first": {
+    "seals": {
+      "schema_digest": "801354460219c9acdb62249f3c2f668548bb452dece559e105589542dc8d5fed",
+      "erasure_digest": "59d54c79a7f0e88ee7f9be315f5c70cf16afbe4851423d5aa21a458229f45bee",
+      "source_digest": "58a9379645698e281a711e22eac026502a304da81c0d35dc475272a2b50b07a6",
+      "readiness": false
+    },
+    "types": {
+      "table_oid": "23110",
+      "composite_oid": "23112"
+    },
+    "routines": [
+      {
+        "signature": "private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)",
+        "raw_args": "17603 23112",
+        "raw_result": "16",
+        "body_md5": "97cc377a485b4d4914651361615e7fe4"
+      },
+      {
+        "signature": "private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)",
+        "raw_args": "23112 17603",
+        "raw_result": "3802",
+        "body_md5": "1d7555aca99e1c270dc43f2fe27319a4"
+      }
+    ]
+  },
+  "replay": {
+    "seals": {
+      "schema_digest": "801354460219c9acdb62249f3c2f668548bb452dece559e105589542dc8d5fed",
+      "erasure_digest": "150b8574ec459f680ab561213f0727e2f97efcafb35dc5423c44b476a49978fd",
+      "source_digest": "d5b7c7a6c2588c98d11c3a879b9598750da63c17afb78faa3a5641e2af02bc7c",
+      "readiness": false
+    },
+    "types": {
+      "table_oid": "23216",
+      "composite_oid": "23218"
+    },
+    "routines": [
+      {
+        "signature": "private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)",
+        "raw_args": "17603 23218",
+        "raw_result": "16",
+        "body_md5": "97cc377a485b4d4914651361615e7fe4"
+      },
+      {
+        "signature": "private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)",
+        "raw_args": "23218 17603",
+        "raw_result": "3802",
+        "body_md5": "1d7555aca99e1c270dc43f2fe27319a4"
+      }
+    ]
+  }
+}
