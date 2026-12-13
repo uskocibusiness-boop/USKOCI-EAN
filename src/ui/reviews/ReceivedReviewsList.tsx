@@ -76,19 +76,21 @@ function ReceivedItem({ item, photo, last }: { item: ReceivedReview; photo?: Rec
   // No name, no letters: the Avatar draws a person, and the line says the name is not there instead of inventing one.
   const stand = <Avatar initials={inicijali(name)} size={layout.slot} />;
   const face = !reviewer.masked && reviewer.avatarPath !== null && reviewer.profileId && photo ? photo(reviewer.profileId, layout.slot, stand) : stand;
-  const spoken = [`Ocena ${item.rating} od 5`, name ?? 'Ime nije dostupno', item.taskTitle, day, role].filter(Boolean).join('. ');
-  return <View accessible accessibilityLabel={item.comment ? undefined : spoken} style={s.item}>
+  const spoken = [`Ocena ${item.rating} od 5`, name ?? 'Ime nije dostupno', item.taskTitle, day, role, tags].filter(Boolean).join('. ');
+  return <View style={s.item}>
     <View style={s.face}>{face}</View>
     <View style={s.copy}>
-      <View style={s.head}>
-        {name ? <T variant="bodyStrong" numberOfLines={2} style={s.name}>{name}</T>
-          : <T variant="bodyStrong" tone="muted" numberOfLines={2} style={s.name}>Ime nije dostupno</T>}
-        {day ? <T variant="meta" tone="muted">{day}</T> : null}
+      <View accessible accessibilityLabel={spoken} style={s.summaryInfo}>
+        <View style={s.head}>
+          {name ? <T variant="bodyStrong" numberOfLines={2} style={s.name}>{name}</T>
+            : <T variant="bodyStrong" tone="muted" numberOfLines={2} style={s.name}>Ime nije dostupno</T>}
+          {day ? <T variant="meta" tone="muted">{day}</T> : null}
+        </View>
+        <StarsRow rating={item.rating} />
+        {/* What it was about and in which role, on one quiet line; the labels the reviewer chose under it; then the words. */}
+        <T variant="note" tone="muted">{[item.taskTitle, role].filter(Boolean).join(' · ')}</T>
+        {tags ? <T variant="note" tone="muted">{tags}</T> : null}
       </View>
-      <StarsRow rating={item.rating} />
-      {/* What it was about and in which role, on one quiet line; the labels the reviewer chose under it; then the words. */}
-      <T variant="note" tone="muted">{[item.taskTitle, role].filter(Boolean).join(' · ')}</T>
-      {tags ? <T variant="note" tone="muted">{tags}</T> : null}
       {item.comment ? <ReviewCommentText text={item.comment} /> : null}
     </View>
     {last ? null : <View pointerEvents="none" style={s.rule} />}
@@ -101,6 +103,7 @@ const s = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md, paddingVertical: sys.space.md },
   face: { width: layout.slot, alignItems: 'center' },
   copy: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  summaryInfo: { gap: sys.space.xs },
   head: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: sys.space.md },
   name: { flex: 1, minWidth: 0, color: sys.color.ink },
   rule: { position: 'absolute', left: layout.slot + sys.space.md, right: 0, bottom: 0, height: ruleWidth, backgroundColor: sys.color.line },

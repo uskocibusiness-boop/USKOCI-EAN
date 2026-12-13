@@ -28,6 +28,29 @@ test('received and given rows say the role in the same words',()=>{
  assert.match(read('src/ui/reviews/ReceivedReviewsList.tsx'),/item\.receivedAs === 'WORKER' \? 'kad uskačete' : 'kad tražite pomoć'/);
 });
 
+test('a received long comment leaves its expand button outside the accessible rating summary',async()=>{
+ const {React,mount,unmount}=require('./ux-component-harness.cjs');
+ const h=createHarness({'src/ui/system/StateView.tsx':{StateView:()=>React.createElement('StateView')},
+  'src/ui/reviews/RatingsPresentation.tsx':{StarsRow:()=>React.createElement('StarsRow'),},
+  'src/ui/reviews/AgreementReviewPresentation.tsx':{tagLabels:{AS_AGREED:'Po dogovoru'}}});
+ const {ReceivedReviewsList}=h.load('src/ui/reviews/ReceivedReviewsList.tsx');
+ const review={reviewId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',rating:5,tags:['AS_AGREED'],createdAt:'2026-12-01T10:00:00Z',
+  agreementId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',taskTitle:'Krečenje sobe',receivedAs:'WORKER',
+  reviewer:{profileId:B,role:'REQUESTER',displayName:'Druga strana',avatarPath:null,masked:false},comment:'D'.repeat(220)};
+ const r=await mount(ReceivedReviewsList,{view:{kind:'ready',mode:'ALL',items:[review],totalCount:1,notListedCount:0,
+  hasMore:false,more:'idle',onMore:()=>{}}});
+ try{
+  const summaries=r.root.findAllByType('View').filter(node=>/^Ocena 5 od 5/.test(node.props.accessibilityLabel??''));
+  assert.equal(summaries.length,1);
+  const summary=summaries[0];
+  const expand=r.root.findByProps({accessibilityLabel:'Prikažite ceo komentar'});
+  assert.equal(summary.props.accessible,true);
+  assert.match(summary.props.accessibilityLabel,/Po dogovoru/);
+  for(let parent=expand.parent;parent;parent=parent.parent)assert.notEqual(parent,summary,'Expand is not nested in the accessible summary');
+  assert.ok(expand.props.onPress);
+ }finally{await unmount(r);}
+});
+
 // Actual mounted hook; pending reads must not unlock their replacement.
 test('given ratings retire an old page on blur and preserve the replacement read lock and owner',async()=>{
  const {React,RTR,deferred,mount,unmount}=require('./ux-component-harness.cjs');
