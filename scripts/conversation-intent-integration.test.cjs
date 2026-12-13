@@ -1295,10 +1295,9 @@ test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', asy
     assistantMessage:'Profil je sačuvan.',claimsUnperformedAction:true,serviceModeChangesJson:'[]',taxonomyDecisions:[]
   }),{singlePass:true,skills:[],serviceModeContext:modeContext([]),catalog:mutationCatalog,
     correctionReply:'Profil je sačuvan.',correctionClaimsSuccessfulSave:true}).run();
-  assert.equal(invalidCorrection.events.at(-1)?.kind,'final');
-  assert.deepEqual(invalidCorrection.writes[0].args.p_output.patch,{});
-  assert.equal(invalidCorrection.writes[0].args.p_output.assistantMessage,
-    'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.');
+  assert.equal(invalidCorrection.events.at(-1)?.kind,'safe_error');
+  assert.equal(invalidCorrection.writes.length,0,
+    'An uncorrected false Save claim cannot be replaced with a server conversation turn');
 });
 
 for (const scope of ['saved','draft']) test(`Worker actual Edge: an unrelated edit preserves the latest ${scope} mode`,async()=>{

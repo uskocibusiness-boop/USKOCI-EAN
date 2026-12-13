@@ -2,8 +2,8 @@
  * ROOT MASTER, Dopuna 3 t. 10 / Dopuna 5 t. 1: when a technical step of an already answered turn fails (an area or place
  * that cannot be found), Gemini receives the structured result and writes the final reply itself, before the person sees
  * it. This runs only on such a failure — never after every message — and only for the reply text: no facts, patches or
- * decisions are read from it. It has its own idempotent budget operation; any failure returns null and the caller keeps
- * its existing reply built from the same structured result.
+ * decisions are read from it. It has its own idempotent budget operation; a null result is handled by the caller's
+ * authoritative flow and must never confirm an unperformed action.
  */
 import { reserveAiTestBudget } from './aiTestBudget.ts';
 import { geminiRequestBody } from './geminiTaskStream.ts';
