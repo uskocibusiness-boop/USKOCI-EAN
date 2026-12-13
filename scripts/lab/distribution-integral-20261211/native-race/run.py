@@ -13,13 +13,12 @@ ROOT = Path(__file__).resolve().parents[4]
 M02 = ROOT / 'scripts/lab/distribution-integral-20261211'
 SIGNED_PUBLICATION_FIXTURE = ROOT / 'scripts/lab/runtime-publication-20261211/behavioral-probe.sql'
 sys.path.insert(0, str(ROOT / 'scripts/lab/fresh-install-20261211'))
-from run import Runner, read_json, write_json, require, source_text  # noqa: E402
+from run import Runner, read_json, write_json, require, source_text, reviewed_inputs  # noqa: E402
 
-SOURCES = ('asof-sources.sql', 'asof-source-triggers.sql', 'asof-taxonomy.sql',
-           'asof-context.sql', 'asof-publication.sql', 'asof-fit.sql', 'asof-orchestration.sql')
 NEED = "md5('m02-bench-need')::uuid"
 WORKER_1 = "md5('m02-bench-account-1')::uuid"
 WORKER_2 = "md5('m02-bench-account-2')::uuid"
+SIGNED_REMOTE_WORKER_ID = '00000000-0000-4000-8000-00000000c701'
 LOCAL_GUARD = """
 DO $guard$ BEGIN
  IF current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'
@@ -33,25 +32,33 @@ END $guard$;
 """
 
 
-def pinned_sources():
+def pinned_inputs():
     manifest = read_json(M02 / 'native-race/manifest.json')
     require(manifest.get('scope') == 'TRANSIENT_LOCAL_POSTGRES_POSTGIS_ONLY'
             and manifest.get('hostedInstall') is False, 'M02_RACE_MANIFEST_SCOPE_CHANGED')
-    checkpoint = read_json(M02 / 'asof-checkpoint.json')
-    rows = checkpoint['source']
-    require(tuple(row['name'] for row in rows) == SOURCES, 'M02_RACE_SOURCE_SET_CHANGED')
-    for row in rows:
-        actual = hashlib.sha256((M02 / row['name']).read_bytes()).hexdigest()
-        require(actual == row['sha256'], 'M02_RACE_SOURCE_HASH_CHANGED_' + row['name'])
     for name, expected in manifest['companionSha256'].items():
-        require(name in ('asof-gc.sql', 'measurement-fixture.sql')
+        require(name == 'measurement-fixture.sql'
                 and hashlib.sha256((M02 / name).read_bytes()).hexdigest() == expected,
                 'M02_RACE_COMPANION_HASH_CHANGED_' + name)
-    require(len(manifest['companionSha256']) == 2, 'M02_RACE_COMPANION_SET_CHANGED')
+    require(len(manifest['companionSha256']) == 1, 'M02_RACE_COMPANION_SET_CHANGED')
     require(hashlib.sha256(SIGNED_PUBLICATION_FIXTURE.read_bytes()).hexdigest()
             == manifest['signedPublicationFixtureSha256'],
             'M02_SIGNED_PUBLICATION_FIXTURE_CHANGED')
-    return checkpoint
+    return manifest
+
+
+def installed_source(runner):
+    # The installer already compared all application objects with the reviewed
+    # LAB capture. Never replace those objects with the older as-of prototype
+    # merely to exercise the race fixture.
+    _, manifest = reviewed_inputs()
+    qualification = read_json(runner.proofs / 'qualification.json')
+    comparison = read_json(runner.proofs / 'application-parity.json')
+    require(qualification.get('status') == 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS'
+            and qualification.get('sourceSha') == runner.source_sha
+            and qualification.get('sourceSqlSha256') == manifest['sql_sha256']
+            and comparison.get('status') == 'PASS', 'M02_RACE_QUALIFIED_INSTALL_REQUIRED')
+    return manifest['sql_sha256']
 
 
 def fixture_sql():
@@ -60,31 +67,65 @@ def fixture_sql():
     # below use the installed source trigger and real publication/GC functions.
     source = source_text(M02 / 'measurement-fixture.sql')
     start = source.index('CREATE TEMP TABLE m02_bench_accounts')
-    end = source.index('ANALYZE public.app_profiles')
+    end = source.index('SET LOCAL session_replication_role=origin;', start)
     seed = source[start:end]
     require(seed.count('generate_series(0,1001)') == 1, 'M02_RACE_FIXTURE_SHAPE_CHANGED')
-    require(seed.count("m02-bench-account-1001") == 1, 'M02_RACE_FIXTURE_TAIL_CHANGED')
-    return seed.replace('generate_series(0,1001)', 'generate_series(0,2)').replace(
-        'm02-bench-account-1001', 'm02-bench-account-2')
+    return seed.replace('generate_series(0,1001)', 'generate_series(0,2)')
 
 
 def setup_sql():
     pieces = ["BEGIN; SET LOCAL statement_timeout='120s';", LOCAL_GUARD,
-              "DO $pre$ BEGIN IF to_regclass('private.dispatch_match_facts_v1') IS NOT NULL "
-              "OR to_regclass('private.dispatch_publications_v1') IS NOT NULL "
-              "OR to_regclass('private.dispatch_publication_members_v1') IS NOT NULL "
-              "THEN RAISE EXCEPTION 'M02_RACE_ALREADY_INSTALLED'; END IF; END $pre$;",
+              "DO $pre$ BEGIN IF to_regclass('private.dispatch_match_facts_v1') IS NULL "
+              "OR to_regclass('private.dispatch_publications_v1') IS NULL "
+              "OR to_regclass('private.dispatch_publication_members_v1') IS NULL "
+              "THEN RAISE EXCEPTION 'M02_RACE_CURRENT_INSTALL_REQUIRED'; END IF; "
+              "IF EXISTS(SELECT 1 FROM auth.users WHERE id IN("
+              "md5('m02-bench-account-0')::uuid,md5('m02-bench-account-1')::uuid,"
+              "md5('m02-bench-account-2')::uuid)) "
+              "THEN RAISE EXCEPTION 'M02_RACE_FIXTURE_ALREADY_EXISTS'; END IF; END $pre$;",
               "SET LOCAL session_replication_role=replica;", fixture_sql(),
               f"UPDATE private.taxonomy_confirmed_worker_modes_v1 SET active=false WHERE worker_account_id={WORKER_2};"]
-    # The fixture's final SET LOCAL returns to origin before source installation.
-    pieces.extend(source_text(M02 / name) for name in SOURCES)
-    pieces.extend((source_text(M02 / 'asof-gc.sql'),
-                   "SELECT private.dispatch_match_fact_backfill_v1();",
+    # Only the three synthetic accounts need initial history: earlier HTTP
+    # qualification has already exercised the installed source triggers. Keep
+    # that history intact and use the installed key/projection definitions for
+    # this explicitly synthetic seed. Both concurrent edits below use the real
+    # triggers with replication_role=origin.
+    pieces.extend(("""
+DO $fixture_history$ DECLARE s jsonb; BEGIN
+ FOR s IN SELECT value FROM jsonb_array_elements(private.dispatch_match_fact_sources_v1()) LOOP
+  EXECUTE format('INSERT INTO private.dispatch_match_facts_v1
+   (source_kind,entity_key,owner_account_id,peer_account_id,worker_profile_id,need_id,payload)
+   SELECT %s,private.dispatch_match_fact_key_v1(%s::smallint,d),
+    (d->>%L)::uuid,(d->>%L)::uuid,(d->>%L)::uuid,(d->>%L)::uuid,
+    private.dispatch_match_fact_project_v1(%s::smallint,d)
+   FROM (SELECT to_jsonb(t) d FROM %I.%I t) rows
+   WHERE (d->>%L)::uuid IN(SELECT id FROM m02_bench_accounts)',
+   s->>'source_kind',s->>'source_kind',s->>'export_owner',s->>'peer_column',
+   s->>'profile_column',s->>'need_column',s->>'source_kind',
+   split_part(s->>'relation','.',1),split_part(s->>'relation','.',2),s->>'export_owner');
+ END LOOP;
+END $fixture_history$;
+SET LOCAL session_replication_role=origin;
+""",
                    "DO $facts$ BEGIN IF (SELECT count(*) FROM private.dispatch_match_facts_v1 "
                    f"WHERE source_kind=5 AND owner_account_id IN({WORKER_1},{WORKER_2}))<>2 "
                    "THEN RAISE EXCEPTION 'M02_RACE_BACKFILL_MISSING'; END IF; END $facts$;",
-                   "COMMIT; SELECT 'M02_RACE_INSTALLED_ONLY_IN_DISPOSABLE_STACK';"))
+                   "COMMIT; SELECT 'M02_RACE_FIXTURE_SEEDED_IN_CURRENT_INSTALL';"))
     return '\n'.join(pieces)
+
+
+RUNTIME_READBACK = """
+BEGIN READ ONLY;
+SELECT jsonb_build_object('status','M02_INSTALLED_RUNTIME_READBACK',
+ 'sha256',encode(sha256(convert_to(jsonb_agg(jsonb_build_array(n.nspname,p.proname,
+  pg_get_function_identity_arguments(p.oid),pg_get_function_result(p.oid),p.prosrc,
+  pg_get_userbyid(p.proowner),p.proacl::text,p.proconfig,p.prosecdef,p.provolatile,
+  p.proisstrict,p.proretset,p.proparallel,p.prokind)
+  ORDER BY n.nspname,p.proname,pg_get_function_identity_arguments(p.oid))::text,'UTF8')),'hex'))
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname IN('public','private','rls_private');
+COMMIT;
+"""
 
 
 def sql_session(body):
@@ -219,10 +260,110 @@ COMMIT;
 """
 
 
+def gc_history_sql(revisions=None):
+    # Record only revision identities and an aggregate digest, never historical
+    # payloads. The after-query selects this exact identity set rather than
+    # revision <= barrier: even a later commit of an earlier sequence value is
+    # a new row and must not be mistaken for drift of the captured history.
+    where = ''
+    revision_output = ", 'revisionIds',coalesce(jsonb_agg(f.revision ORDER BY f.revision),'[]'::jsonb)"
+    if revisions is not None:
+        require(bool(revisions) and all(type(revision) is int and revision > 0 for revision in revisions)
+                and revisions == sorted(set(revisions)), 'M02_GC_HISTORY_REVISION_SET_INVALID')
+        where = 'WHERE f.revision=ANY(ARRAY[' + ','.join(map(str, revisions)) + ']::bigint[])'
+        revision_output = ''
+    return "BEGIN READ ONLY; SET LOCAL statement_timeout='60s';\n" + LOCAL_GUARD + f"""
+SELECT jsonb_build_object('status','M02_GC_HISTORY_READBACK',
+ 'revisionBarrier',coalesce(max(f.revision),0),'revisionCount',count(*),
+ 'sha256',encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(f) ORDER BY f.revision),'[]'::jsonb)::text,'UTF8')),'hex')
+ {revision_output})
+FROM private.dispatch_match_facts_v1 f {where};
+COMMIT;
+"""
+
+
+SIGNED_REMOTE_WORKER = """
+BEGIN; SET LOCAL statement_timeout='60s';
+""" + LOCAL_GUARD + """
+-- Reuse the owned conversation/model-hint pattern from account-integral's
+-- behavioral probe. Only the proposed conversation content is synthetic:
+-- native Auth bootstrap, signed Prepare/Save and M02 history triggers all run.
+SELECT set_config('request.jwt.claims','{}',true);
+INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
+ VALUES('00000000-0000-4000-8000-00000000c701','m02-signed-remote-worker@lab.uskoci.invalid',now(),
+  '{"full_name":"M02 sintetički REMOTE pružalac","adult_self_attested_v1":true}');
+DO $worker_draft$ BEGIN
+ IF current_setting('session_replication_role')<>'origin'
+  OR (SELECT count(*) FROM public.app_profiles WHERE account_id='00000000-0000-4000-8000-00000000c701'
+   AND kind='WORKER' AND profile_status='DRAFT')<>1
+ THEN RAISE EXCEPTION 'M02_SIGNED_WORKER_NATIVE_BOOTSTRAP_REQUIRED'; END IF;
+END $worker_draft$;
+INSERT INTO public.ai_conversations(id,account_id,purpose,status)
+ VALUES('00000000-0000-4000-8000-00000000c711','00000000-0000-4000-8000-00000000c701','PROFILE','OPEN');
+INSERT INTO private.worker_ai_sessions
+ (conversation_id,account_id,open_request_id,profile_id,base_hash,candidate,revision,safety,provider_capacity_draft)
+ SELECT '00000000-0000-4000-8000-00000000c711',p.account_id,'00000000-0000-4000-8000-00000000c712',p.id,
+ private.worker_ai_source_hash(p.account_id),
+ jsonb_set(private.worker_ai_initial(p.account_id),'{skills}','["Tehničko crtanje"]'),1,'ALLOW',
+ '[{"service":"Tehničko crtanje","categoryId":"a1300000-0000-4000-8000-000000000078","capacity":"PRIVATE","previousRevision":0}]'
+ FROM public.app_profiles p WHERE p.account_id='00000000-0000-4000-8000-00000000c701' AND p.kind='WORKER';
+INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
+ (id,purpose,account_id,conversation_id,client_request_id,turn_id,attempt_id,source_fingerprint,catalog_version,catalog_resolution,proposals,payload_digest)
+ SELECT '00000000-0000-4000-8000-00000000c717','WORKER_CAPABILITY',s.account_id,s.conversation_id,
+ '00000000-0000-4000-8000-00000000c714','00000000-0000-4000-8000-00000000c715','00000000-0000-4000-8000-00000000c716',
+ encode(extensions.digest(convert_to(s.candidate::text||'|'||s.revision::text||'|'||s.base_hash,'UTF8'),'sha256'),'hex'),
+ (snap.doc#>>'{snapshot,version}')::bigint,
+ jsonb_build_object('schema','CATALOG_CAPTURE_V2','state','RESOLVED','catalogFingerprint',snap.doc->>'catalogFingerprint',
+  'inputDigest',encode(extensions.digest(proposal.plans::text,'sha256'),'hex')),
+ proposal.plans,encode(extensions.digest(proposal.plans::text,'sha256'),'hex')
+ FROM private.worker_ai_sessions s CROSS JOIN LATERAL (SELECT private.taxonomy_catalog_snapshot_v2() AS doc) snap
+ CROSS JOIN LATERAL (SELECT jsonb_build_array(jsonb_build_object('schema','CATALOG_PROPOSAL_V2','version',snap.doc#>'{snapshot,version}',
+ 'catalogFingerprint',snap.doc->>'catalogFingerprint','action','REUSE_EXISTING','service','Tehničko crtanje',
+ 'mode','REMOTE','categoryId','a1300000-0000-4000-8000-000000000078','handoff',jsonb_build_object('required',false))) AS plans) proposal
+ WHERE s.conversation_id='00000000-0000-4000-8000-00000000c711';
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000c701","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+DO $worker_save$ DECLARE r jsonb; saved jsonb; replay jsonb; BEGIN
+ r:=public.rpc_prepare_worker_ai_review_taxonomy('00000000-0000-4000-8000-00000000c711',1,true);
+ IF r->>'classificationState' IS DISTINCT FROM 'READY' OR r->'canAccept' IS DISTINCT FROM 'true'::jsonb
+  OR r->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
+  OR jsonb_array_length(r->'reviewedServiceModes') IS DISTINCT FROM 1
+  OR r#>>'{reviewedServiceModes,0,mode}' IS DISTINCT FROM 'REMOTE'
+ THEN RAISE EXCEPTION 'M02_SIGNED_WORKER_REVIEW_NOT_READY'; END IF;
+ saved:=public.rpc_save_worker_ai_review((r->>'reviewId')::uuid,r->>'displayedContentDigest','00000000-0000-4000-8000-00000000c713');
+ replay:=public.rpc_save_worker_ai_review((r->>'reviewId')::uuid,r->>'displayedContentDigest','00000000-0000-4000-8000-00000000c713');
+ IF saved->'saved' IS DISTINCT FROM 'true'::jsonb OR saved->'authoritative' IS DISTINCT FROM 'true'::jsonb
+  OR saved->>'profileStatus' IS DISTINCT FROM 'ACTIVE' OR replay IS DISTINCT FROM saved
+ THEN RAISE EXCEPTION 'M02_SIGNED_WORKER_SAVE_OR_REPLAY_FAILED'; END IF;
+ PERFORM set_config('uskoci.m02_signed_worker_review_id',r->>'reviewId',true);
+END $worker_save$;
+RESET ROLE;
+DO $worker_binding$ DECLARE rid uuid:=current_setting('uskoci.m02_signed_worker_review_id')::uuid; BEGIN
+ IF (SELECT count(*) FROM private.worker_ai_saves WHERE account_id='00000000-0000-4000-8000-00000000c701'
+   AND review_id=rid AND client_request_id='00000000-0000-4000-8000-00000000c713')<>1
+  OR NOT EXISTS(SELECT 1 FROM private.work_taxonomy_worker_bindings_v1
+   WHERE owner_account_id='00000000-0000-4000-8000-00000000c701' AND source_review_id=rid
+    AND result->>'status'='BOUND_WORKER_SERVICES_V2')
+  OR (SELECT count(*) FROM private.taxonomy_confirmed_worker_modes_v1
+   WHERE worker_account_id='00000000-0000-4000-8000-00000000c701' AND source_review_id=rid
+    AND category_id='a1300000-0000-4000-8000-000000000078' AND execution_scope='REMOTE' AND active)<>1
+  OR NOT EXISTS(SELECT 1 FROM private.dispatch_match_facts_v1
+   WHERE source_kind=3 AND owner_account_id='00000000-0000-4000-8000-00000000c701'
+    AND payload#>>'{receipt,authoritative}'='true' AND payload#>>'{receipt,profileStatus}'='ACTIVE')
+ THEN RAISE EXCEPTION 'M02_SIGNED_WORKER_BINDING_OR_HISTORY_MISSING'; END IF;
+END $worker_binding$;
+SELECT jsonb_build_object('status','M02_NATIVE_SIGNED_REMOTE_WORKER_READY',
+ 'workerAccountId','00000000-0000-4000-8000-00000000c701',
+ 'workerProfileId',(SELECT id FROM public.app_profiles WHERE account_id='00000000-0000-4000-8000-00000000c701' AND kind='WORKER'),
+ 'executionScope','REMOTE','signedSave',true,'saveReplayDeduplicated',true) AS proof;
+COMMIT;
+"""
+
+
 SIGNED_PUBLICATION_WITNESS = """
 DO $m02_signed$ DECLARE signed jsonb:=current_setting('uskoci.lab_publication_signed')::jsonb;
  unsigned jsonb:=current_setting('uskoci.lab_publication_unsigned')::jsonb;
- witness private.dispatch_publications_v1; BEGIN
+ witness private.dispatch_publications_v1; expected_profile uuid; expected_fit jsonb; expected_original boolean; BEGIN
  SELECT * INTO witness FROM private.dispatch_publications_v1 WHERE need_id=(signed->>'needId')::uuid;
  IF NOT FOUND OR witness.requester_account_id<>'00000000-0000-4000-8000-00000000c601'::uuid
   OR witness.captured_revision<>(signed->>'needRevision')::integer
@@ -233,21 +374,51 @@ DO $m02_signed$ DECLARE signed jsonb:=current_setting('uskoci.lab_publication_si
   OR EXISTS(SELECT 1 FROM private.dispatch_schedule WHERE need_id=(unsigned->>'needId')::uuid)
   OR EXISTS(SELECT 1 FROM public.opportunity_deliveries WHERE need_id=(signed->>'needId')::uuid)
  THEN RAISE EXCEPTION 'M02_SIGNED_PUBLISH_WITNESS_OR_QUEUE_INVALID'; END IF;
+ SELECT id INTO STRICT expected_profile FROM public.app_profiles
+  WHERE account_id='00000000-0000-4000-8000-00000000c701' AND kind='WORKER' AND profile_status='ACTIVE';
+ SELECT fit,dispatch_original INTO STRICT expected_fit,expected_original
+  FROM private.worker_need_fit_asof_batch_v1((signed->>'needId')::uuid,ARRAY[expected_profile]);
+ IF expected_fit->'matches' IS DISTINCT FROM 'true'::jsonb OR expected_original IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'M02_SIGNED_PUBLISH_EXPECTED_REMOTE_RECIPIENT_NOT_RELEVANT'; END IF;
 END $m02_signed$;
 SELECT jsonb_build_object('status','M02_NATIVE_SIGNED_PUBLISH_QUEUE_PASS',
  'signedNeed',(current_setting('uskoci.lab_publication_signed')::jsonb->>'needId')::uuid,
- 'unsignedNeedExcluded',true,'publishReplayDeduplicated',true) AS proof;
+ 'unsignedNeedExcluded',true,'publishReplayDeduplicated',true,'expectedRemoteRecipientRelevant',true) AS proof;
 """
 
 
 SIGNED_PUBLICATION_DISPATCH = """
 BEGIN; SET LOCAL statement_timeout='60s';
+""" + LOCAL_GUARD + """
 DO $dispatch$ DECLARE nid uuid; first jsonb; replay jsonb; deliveries integer; events integer;
- members integer; BEGIN
+ members integer; before_replay_counts jsonb; expected_profile uuid; expected_delivery uuid; expected_event uuid;
+ expected_member private.dispatch_publication_members_v1; BEGIN
  SELECT n.id INTO STRICT nid FROM public.needs n
   WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid
    AND n.status='PUBLISHED';
+ SELECT id INTO STRICT expected_profile FROM public.app_profiles
+  WHERE account_id='00000000-0000-4000-8000-00000000c701' AND kind='WORKER' AND profile_status='ACTIVE';
  first:=private.dispatch_next_wave(nid);
+ -- STRICT and the explicit delivery link make an empty or wrong-recipient
+ -- audience fail before replay, even when all aggregate counts would be zero.
+ SELECT * INTO STRICT expected_member FROM private.dispatch_publication_members_v1
+  WHERE need_id=nid AND worker_account_id='00000000-0000-4000-8000-00000000c701';
+ SELECT id INTO STRICT expected_delivery FROM public.opportunity_deliveries
+  WHERE need_id=nid AND worker_account_id='00000000-0000-4000-8000-00000000c701'
+   AND worker_profile_id=expected_profile AND status='READY';
+ SELECT id INTO STRICT expected_event FROM public.user_activity_events
+  WHERE entity_type='NEED' AND entity_id=nid AND event_type='OPPORTUNITY_AVAILABLE'
+   AND recipient_user_id='00000000-0000-4000-8000-00000000c701' AND recipient_role='WORKER';
+ IF expected_member.worker_profile_id IS DISTINCT FROM expected_profile
+  OR expected_member.delivery_id IS DISTINCT FROM expected_delivery
+  OR expected_member.delivery_checked_at IS NULL
+  OR expected_member.delivery_outcome IS DISTINCT FROM 'DELIVERED'
+ THEN RAISE EXCEPTION 'M02_SIGNED_PUBLISH_REMOTE_RECIPIENT_NOT_DELIVERED'; END IF;
+ SELECT jsonb_build_array(
+  (SELECT count(*) FROM private.dispatch_publication_members_v1 WHERE need_id=nid),
+  (SELECT count(*) FROM public.opportunity_deliveries WHERE need_id=nid),
+  (SELECT count(*) FROM public.user_activity_events WHERE entity_type='NEED' AND entity_id=nid
+    AND event_type='OPPORTUNITY_AVAILABLE')) INTO before_replay_counts;
  replay:=private.dispatch_next_wave(nid);
  SELECT count(*) INTO deliveries FROM public.opportunity_deliveries d WHERE d.need_id=nid;
  SELECT count(*) INTO events FROM public.user_activity_events e
@@ -255,8 +426,18 @@ DO $dispatch$ DECLARE nid uuid; first jsonb; replay jsonb; deliveries integer; e
  SELECT count(*) INTO members FROM private.dispatch_publication_members_v1 m WHERE m.need_id=nid;
  IF first->>'status' IS DISTINCT FROM 'COMPLETE'
   OR replay->>'status' IS DISTINCT FROM 'COMPLETE'
-  OR (replay->>'inserted')::integer<>0
-  OR (first->>'inserted')::integer<>deliveries OR events<>deliveries
+  OR (replay->>'inserted')::integer IS DISTINCT FROM 0
+  OR (first->>'inserted')::integer IS DISTINCT FROM deliveries OR events<>deliveries
+  OR deliveries<1 OR members<1
+  OR before_replay_counts IS DISTINCT FROM jsonb_build_array(members,deliveries,events)
+  OR (SELECT count(*) FROM private.dispatch_publication_members_v1 WHERE need_id=nid
+   AND worker_account_id='00000000-0000-4000-8000-00000000c701' AND worker_profile_id=expected_profile
+   AND delivery_id=expected_delivery AND delivery_outcome='DELIVERED')<>1
+  OR (SELECT count(*) FROM public.opportunity_deliveries WHERE id=expected_delivery AND need_id=nid
+   AND worker_account_id='00000000-0000-4000-8000-00000000c701' AND worker_profile_id=expected_profile)<>1
+  OR (SELECT count(*) FROM public.user_activity_events WHERE id=expected_event AND entity_type='NEED'
+   AND entity_id=nid AND event_type='OPPORTUNITY_AVAILABLE'
+   AND recipient_user_id='00000000-0000-4000-8000-00000000c701')<>1
   OR (SELECT count(*) FROM private.dispatch_publications_v1 p WHERE p.need_id=nid
    AND p.audience_completed_at IS NOT NULL AND p.distribution_completed_at IS NOT NULL)<>1
   OR EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1 m WHERE m.need_id=nid
@@ -275,7 +456,10 @@ SELECT jsonb_build_object('status','M02_NATIVE_SIGNED_PUBLISH_DISPATCH_PASS',
  'deliveryCount',(SELECT count(*) FROM public.opportunity_deliveries d JOIN public.needs n ON n.id=d.need_id
   WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid),
  'eventCount',(SELECT count(*) FROM public.user_activity_events e JOIN public.needs n ON n.id=e.entity_id
-  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid AND e.event_type='OPPORTUNITY_AVAILABLE')) AS proof;
+  WHERE n.requester_account_id='00000000-0000-4000-8000-00000000c601'::uuid AND e.event_type='OPPORTUNITY_AVAILABLE'),
+ 'expectedWorkerAccountId','00000000-0000-4000-8000-00000000c701',
+ 'expectedWorkerMemberCount',1,'expectedWorkerDeliveryCount',1,'expectedWorkerEventCount',1,
+ 'replayPreservedExpectedIdsAndCounts',true) AS proof;
 COMMIT;
 """
 
@@ -329,7 +513,7 @@ def main():
             'M02_RACE_REVIEWED_CI_SHA_REQUIRED')
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
             == args.source_sha, 'M02_RACE_CHECKOUT_SHA_CHANGED')
-    pinned_sources()
+    pinned_inputs()
     runner = Runner(args.workdir, args.cli, args.source_sha)
     runner.owner = read_json(runner.private / 'owner.json')
     runner.runtime = read_json(runner.private / 'runtime.json')
@@ -340,8 +524,13 @@ def main():
             and Path(runner.psql).is_file(), 'M02_RACE_OWN_STACK_REQUIRED')
     status = runner.status()
     require(status.get('runtime') == 'docker', 'M02_RACE_DOCKER_STACK_REQUIRED')
-    setup = runner.database('m02-race-install', setup_sql(), bootstrap=True)
-    require('M02_RACE_INSTALLED_ONLY_IN_DISPOSABLE_STACK' in setup, 'M02_RACE_SETUP_FAILED')
+    source_sql_sha256 = installed_source(runner)
+    runtime_before = runner.json_query('m02-race-runtime-before', RUNTIME_READBACK, bootstrap=True)
+    require(runtime_before.get('status') == 'M02_INSTALLED_RUNTIME_READBACK'
+            and re.fullmatch(r'[a-f0-9]{64}', runtime_before.get('sha256', '')) is not None,
+            'M02_RACE_RUNTIME_READBACK_MISSING')
+    setup = runner.database('m02-race-fixture', setup_sql(), bootstrap=True)
+    require('M02_RACE_FIXTURE_SEEDED_IN_CURRENT_INSTALL' in setup, 'M02_RACE_SETUP_FAILED')
     profile_sessions = concurrent(runner, 'profile',
         {'writer': PROFILE_WRITER, 'publication': PROFILE_PUBLICATION},
         {'writer': 'M02_PROFILE_WRITER_COMMITTED',
@@ -357,12 +546,35 @@ def main():
     runner.database('m02-race-reset-publication',
         f'BEGIN; {LOCAL_GUARD} DELETE FROM private.dispatch_publications_v1 WHERE need_id={NEED}; COMMIT;',
         bootstrap=True)
+    gc_history_before = runner.json_query('m02-gc-history-before', gc_history_sql(), bootstrap=True)
+    require(gc_history_before.get('status') == 'M02_GC_HISTORY_READBACK'
+            and gc_history_before.get('revisionCount', 0) > 0
+            and gc_history_before.get('revisionCount') == len(gc_history_before.get('revisionIds', []))
+            and re.fullmatch(r'[a-f0-9]{64}', gc_history_before.get('sha256', '')) is not None,
+            'M02_GC_HISTORY_BEFORE_MISSING')
     gc_sessions = concurrent(runner, 'gc', {'publication': GC_PUBLICATION, 'gc': GC_WORKER},
         {'publication': 'M02_GC_RACE_PUBLICATION_COMMITTED',
          'gc': 'M02_GC_BUSY_WHILE_PUBLICATION_UNCOMMITTED'})
     gc = runner.json_query('m02-race-gc-readback', GC_READBACK, bootstrap=True)
     require(gc.get('status') == 'M02_NATIVE_PUBLICATION_GC_RACE_PASS',
             'M02_RACE_GC_READBACK_FAILED')
+    gc_history_after = runner.json_query('m02-gc-history-after',
+        gc_history_sql(gc_history_before['revisionIds']), bootstrap=True)
+    require(all(gc_history_after.get(key) == gc_history_before.get(key)
+                for key in ('status', 'revisionBarrier', 'revisionCount', 'sha256')),
+            'M02_GC_PREEXISTING_HISTORY_CHANGED')
+    gc['historyPreservation'] = {
+        'revisionBarrier': gc_history_before['revisionBarrier'],
+        'beforeCount': gc_history_before['revisionCount'], 'afterCount': gc_history_after['revisionCount'],
+        'beforeSha256': gc_history_before['sha256'], 'afterSha256': gc_history_after['sha256'],
+        'newRevisionsExcluded': True,
+    }
+    # Create a relevant REMOTE recipient through the installed signed Save path
+    # after both races. Its matching facts cannot affect the ON_SITE race pair.
+    signed_worker = runner.json_query('m02-signed-remote-worker', SIGNED_REMOTE_WORKER, bootstrap=True)
+    require(signed_worker.get('status') == 'M02_NATIVE_SIGNED_REMOTE_WORKER_READY'
+            and signed_worker.get('workerAccountId') == SIGNED_REMOTE_WORKER_ID,
+            'M02_SIGNED_REMOTE_WORKER_NOT_PROVEN')
     # The existing native signed-review fixture runs after the race cases so
     # its pending audience cannot make the GC assertion pass for the wrong Need.
     signed = runner.database('m02-signed-publish',
@@ -376,10 +588,15 @@ def main():
     signed_dispatch = runner.json_query('m02-signed-dispatch', SIGNED_PUBLICATION_DISPATCH, bootstrap=True)
     require(signed_dispatch.get('status') == 'M02_NATIVE_SIGNED_PUBLISH_DISPATCH_PASS',
             'M02_SIGNED_PUBLISH_DISPATCH_NOT_PROVEN')
+    runtime_after = runner.json_query('m02-race-runtime-after', RUNTIME_READBACK, bootstrap=True)
+    require(runtime_after == runtime_before, 'M02_RACE_INSTALLED_RUNTIME_CHANGED')
     proof = {'status': 'M02_NATIVE_TWO_SESSION_RACES_PASS', 'sourceSha': args.source_sha,
-             'scope': 'TRANSIENT_LOCAL_POSTGRES_POSTGIS_ONLY', 'pinnedSources': 7,
+             'scope': 'TRANSIENT_LOCAL_POSTGRES_POSTGIS_ONLY',
+             'installedSourceSqlSha256': source_sql_sha256,
+             'installedRuntimeSha256': runtime_after['sha256'], 'runtimeReplacedByFixture': False,
              'profile': profile, 'audience': audience, 'gc': gc,
              'signedPublication': {'queue': signed_rows[0], 'dispatch': signed_dispatch,
+                 'worker': signed_worker,
                  'fixtureSha256': hashlib.sha256(SIGNED_PUBLICATION_FIXTURE.read_bytes()).hexdigest()},
              'sessions': {'profile': profile_sessions, 'gc': gc_sessions},
              'durableHostedLabInstall': False, 'devWrites': False}

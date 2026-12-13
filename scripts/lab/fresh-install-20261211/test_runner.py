@@ -60,244 +60,78 @@ class FreshAdmission(unittest.TestCase):
         manifest = json.loads((HERE / 'source/current-generation-manifest.json').read_text())
         self.assertEqual(runner.sha(runner.source_text(path).encode()), manifest['sql_sha256'])
 
-    def test_processing_lease_overlay_is_the_deployed_lab_function(self):
-        overlay = runner.source_text(HERE / 'source/group-media-processing-lease.sql')
-        forward = runner.source_text(HERE.parent / 'group-media-20261211/processing-lease-forward.sql')
-        signature = 'create or replace function public.rpc_group_media_upload_service_v5('
-        def statement(source):
-            start = source.index(signature)
-            end = source.index('end $f$;', start) + len('end $f$;')
-            return source[start:end]
-        self.assertEqual(statement(overlay), statement(forward))
-        body = statement(overlay).split('as $f$', 1)[1].rsplit('$f$', 1)[0]
-        self.assertEqual(hashlib.md5(body.encode()).hexdigest(),
-                         'a6f9d59888bc29c7bee7543b16268227')
-        self.assertIn("md5(p.prosrc)='498782a64a82e1d7e1db28a289a7c342'", overlay)
-        self.assertIn("current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'", overlay)
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(runner.sha(overlay.encode()), review['files']['group-media-processing-lease.sql'])
-
-    def test_d12_overlay_is_pinned_after_baseline_parity(self):
-        overlay = runner.source_text(HERE / 'source/d12-review-retirement.sql')
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(runner.sha(overlay.encode()), review['files']['d12-review-retirement.sql'])
-        self.assertIn("current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'", overlay)
-        self.assertIn('D12_LEGACY_PREIMAGE_DRIFT', overlay)
-        self.assertIn('D12_V2_REPLACEMENT_DRIFT', overlay)
-        self.assertIn('D12_RETIREMENT_POSTFLIGHT_FAILED', overlay)
-        self.assertEqual(overlay.count('DROP FUNCTION public.rpc_'), 2)
+    def test_fresh_source_contains_final_m02_worker_r10_and_retirements_once(self):
+        review, manifest = runner.reviewed_inputs()
+        self.assertEqual(review['schemaVersion'], 'USKOCI_FRESH_SOURCE_REVIEW_V2')
+        self.assertNotIn('pendingLabOverlays', review)
+        relations = {row['identity'] for row in manifest['sections']['application_relations']['objects']}
+        functions = {row['identity'].split('(')[0] for row in manifest['sections']['function_inventory']['objects']}
+        for name in ('dispatch_match_fact_order_v1', 'dispatch_match_facts_v1',
+                     'dispatch_publication_members_v1', 'dispatch_publications_v1'):
+            self.assertIn('private.' + name, relations)
+        for name in ('private.work_taxonomy_review_outbox_v1', 'private.work_taxonomy_review_outbox_control_v1',
+                     'private.work_taxonomy_binding_control_v1', 'private.capacity4_transaction_probe',
+                     'public.profile_availability_rules', 'public.profile_availability_windows'):
+            self.assertNotIn(name, relations)
+        for name in ('public.rpc_home_agreements_summary_v1', 'public.rpc_home_owned_tasks_summary_v1',
+                     'public.rpc_save_worker_ai_review', 'private.closure_source_digest_v5',
+                     'private.dispatch_next_wave', 'private.marketplace_tick'):
+            self.assertIn(name, functions)
+        for name in ('public.rpc_taxonomy_claim_reviewed_batches_service', 'public.rpc_taxonomy_bind_ready_reviews_service',
+                     'public.rpc_taxonomy_finalize_reviewed_batch_service', 'public.rpc_taxonomy_reconcile_reviewed_outbox_service',
+                     'public.rpc_home_agreement_prompts_page_v1', 'private.taxonomy_queue_review_after_save_v1'):
+            self.assertNotIn(name, functions)
         run = runner.source_text(HERE / 'run.py')
+        self.assertEqual(run.count("self.database('application-install'"), 1)
+        self.assertNotIn("self.json_query('d12-review-retirement'", run)
+        self.assertNotIn("self.json_query('legacy-taxonomy-retirement'", run)
         self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
-                        run.index("self.json_query('d12-review-retirement'"))
-
-    def test_application_reader_retirement_is_the_lab_package(self):
-        overlay = (HERE / 'source/application-reader-retirement.sql').read_bytes()
-        forward = (HERE.parent / 'application-reader-retirement-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['application-reader-retirement.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('d12-review-retirement'"),
-                        run.index("self.json_query('application-reader-retirement'"))
-
-    def test_inbox_lifecycle_overlay_is_the_lab_package(self):
-        overlay = (HERE / 'source/inbox-lifecycle.sql').read_bytes()
-        forward = (HERE.parent / 'inbox-lifecycle-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['inbox-lifecycle.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('application-reader-retirement'"),
-                        run.index("self.json_query('inbox-lifecycle'"))
-
-    def test_sql019_manual_application_overlay_is_pinned_after_baseline(self):
-        overlay = (HERE / 'source/sql019-manual-application.sql').read_bytes()
-        forward = (HERE.parent.parent / 'sql/sql019_manual_application.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['sql019-manual-application.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
-                        run.index("self.json_query('sql019-manual-application'"))
-        self.assertLess(run.index("self.json_query('inbox-lifecycle'"),
-                        run.index("self.json_query('sql019-manual-application'"))
-
-    def test_group_inbox_media_overlay_is_the_lab_package(self):
-        overlay = (HERE / 'source/group-inbox-media.sql').read_bytes()
-        forward = (HERE.parent / 'group-inbox-media-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['group-inbox-media.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('inbox-lifecycle'"),
-                        run.index("self.json_query('group-inbox-media'"))
-        self.assertLess(run.index("self.json_query('group-inbox-media'"),
-                        run.index("self.json_query('sql019-manual-application'"))
-
-    def test_home_owned_tasks_overlay_is_the_lab_package(self):
-        overlay = (HERE / 'source/home-owned-tasks.sql').read_bytes()
-        forward = (HERE.parent / 'home-owned-tasks-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['home-owned-tasks.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('sql019-manual-application'"),
-                        run.index("self.json_query('home-owned-tasks'"))
-
-    def test_owned_task_list_retirement_follows_home_summary(self):
-        overlay = (HERE / 'source/owned-task-list-retirement.sql').read_bytes()
-        forward = (HERE.parent / 'owned-task-list-retirement-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['owned-task-list-retirement.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('home-owned-tasks'"),
-                        run.index("self.json_query('owned-task-list-retirement'"))
-
-    def test_agreement_history_v1_retirement_follows_reader_cutovers(self):
-        overlay = (HERE / 'source/agreement-history-v1-retirement.sql').read_bytes()
-        forward = (HERE.parent / 'agreement-history-v1-retirement-20261212/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['agreement-history-v1-retirement.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('owned-task-list-retirement'"),
-                        run.index("self.json_query('agreement-history-v1-retirement'"))
-
-    def test_agreement_task_group_filter_follows_history_retirement(self):
-        review, _ = runner.reviewed_inputs()
-        for name, folder in (('agreement-task-group-filter', 'agreement-task-group-filter-20261212'),
-                             ('agreement-task-group-uuid-fix', 'agreement-task-group-uuid-fix-20261212')):
-            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
-            forward = (HERE.parent / folder / 'forward.sql').read_bytes()
-            self.assertEqual(overlay, forward)
-            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('agreement-history-v1-retirement'"),
-                        run.index("self.json_query('agreement-task-group-filter'"))
-        self.assertLess(run.index("self.json_query('agreement-task-group-filter'"),
-                        run.index("self.json_query('agreement-task-group-uuid-fix'"))
-
-    def test_duplicate_index_retirement_follows_group_reader(self):
-        overlay = (HERE / 'source/duplicate-index-retirement.sql').read_bytes()
-        forward = (HERE.parent / 'duplicate-index-retirement-20261213/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['duplicate-index-retirement.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('agreement-task-group-uuid-fix'"),
-                        run.index("self.json_query('duplicate-index-retirement'"))
-
-    def test_one_name_atomic_overlay_follows_index_retirement(self):
-        overlay = (HERE / 'source/profile-one-name.sql').read_bytes()
-        forward = (HERE.parent / 'profile-one-name-20261213/forward.sql').read_bytes()
-        review, _ = runner.reviewed_inputs()
-        self.assertEqual(overlay, forward)
-        self.assertEqual(runner.sha(overlay), review['files']['profile-one-name.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('duplicate-index-retirement'"),
-                        run.index("self.json_query('profile-one-name'"))
-
-    def test_later_independent_overlays_follow_retirements_in_exact_order(self):
-        review, _ = runner.reviewed_inputs()
-        for name, package in (
-            ('home-attention-retirement', 'home-attention-retirement-20261213'),
-            ('agreement-lifecycle-invalidation', 'agreement-lifecycle-invalidation-20261213'),
-        ):
-            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
-            forward = (HERE.parent / package / 'forward.sql').read_bytes()
-            self.assertTrue(overlay.startswith(forward + b'\nSELECT jsonb_build_object('))
-            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('retired-worker-capacity'"),
-                        run.index("self.json_query('home-attention-retirement'"))
-        self.assertLess(run.index("self.json_query('home-attention-retirement'"),
-                        run.index("self.json_query('agreement-lifecycle-invalidation'"))
-        self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
-                        run.index("for index, seed in enumerate(review['referenceSeeds'])"))
-
-    def test_home_prompt_rpc_retirement_overlay_preserves_summary(self):
-        review, _ = runner.reviewed_inputs()
-        overlay = (HERE / 'source/home-agreement-prompts-retirement.sql').read_bytes()
-        self.assertEqual(runner.sha(overlay), review['files']['home-agreement-prompts-retirement.sql'])
-        text = overlay.decode()
-        self.assertIn('drop function public.rpc_home_agreement_prompts_page_v1(integer,jsonb)', text)
-        self.assertIn("'summaryPresent'", text)
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('home-attention-retirement'"),
-                        run.index("self.json_query('home-agreement-prompts-retirement'"))
-        self.assertLess(run.index("self.json_query('home-agreement-prompts-retirement'"),
-                        run.index("self.json_query('agreement-lifecycle-invalidation'"))
-
-    def test_home_summary_slim_overlay_follows_prompt_retirement(self):
-        review, _ = runner.reviewed_inputs()
-        overlay = (HERE / 'source/home-agreements-summary-slim.sql').read_bytes()
-        self.assertEqual(runner.sha(overlay), review['files']['home-agreements-summary-slim.sql'])
-        self.assertIn(b"'schemaVersion',2", overlay)
-        self.assertNotIn(b"'prompts',jsonb_build_object", overlay)
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('home-agreement-prompts-retirement'"),
-                        run.index("self.json_query('home-agreements-summary-slim'"))
-        self.assertLess(run.index("self.json_query('home-agreements-summary-slim'"),
-                        run.index("self.json_query('agreement-lifecycle-invalidation'"))
-
-    def test_ui011_overlay_precedes_unbound_dynamic_r10_fixture(self):
-        manifests = (HERE.parent / 'final-runtime-20261211/manifest.json',
-                     HERE.parent / 'final-runtime-20261211/lifecycle/manifest.json',
-                     HERE.parent / 'export-outcome-20261211/manifest.json')
-        signatures = {item['signature'] for path in manifests
-                      for value in json.loads(path.read_text(encoding='utf-8')).values()
-                      if isinstance(value, list) for item in value
-                      if isinstance(item, dict) and 'signature' in item}
-        self.assertFalse(any('agreement_invalidation_visible_v1' in name
-                             or 'agreement_invalidation_cleanup_v1' in name
-                             for name in signatures))
-        http = (HERE.parent / 'final-runtime-20261211/lifecycle/local-http-media.cjs').read_text(encoding='utf-8')
-        fixture = (HERE.parent / 'final-runtime-20261211/lifecycle/technical-fixture.sql').read_text(encoding='utf-8')
-        self.assertIn('private.retention_ai_source_ready() IS DISTINCT FROM false', http)
-        self.assertIn('SELECT private.closure_source_digest_v5() source_sha', fixture)
-        self.assertIn('candidate:=replace(old_source', fixture)
-
-    def test_retired_catalog_query_overlay_follows_active_edge_cutover(self):
-        review, _ = runner.reviewed_inputs()
-        overlay = (HERE / 'source' / 'retired-catalog-query.sql').read_bytes()
-        forward = (HERE.parent / 'retired-catalog-query-20261213' / 'forward.sql').read_bytes()
-        self.assertTrue(overlay.startswith(forward.rstrip(b'\r\n') + b'\n\nSELECT jsonb_build_object('))
-        self.assertEqual(runner.sha(overlay), review['files']['retired-catalog-query.sql'])
-        run = runner.source_text(HERE / 'run.py')
-        self.assertLess(run.index("self.json_query('agreement-lifecycle-invalidation'"),
-                        run.index("self.json_query('retired-catalog-query'"))
-        self.assertLess(run.index("self.json_query('retired-catalog-query'"),
-                        run.index("for index, seed in enumerate(review['referenceSeeds'])"))
-
-    def test_empty_legacy_taxonomy_retirement_follows_reference_seed(self):
-        review, _ = runner.reviewed_inputs()
-        overlay = (HERE / 'source' / 'legacy-taxonomy-retirement.sql').read_bytes()
-        forward = (HERE.parent / 'legacy-taxonomy-retirement-20261213' / 'fresh-overlay.sql').read_bytes()
-        self.assertTrue(overlay.startswith(forward.rstrip(b'\r\n') + b'\n\nSELECT jsonb_build_object('))
-        self.assertEqual(runner.sha(overlay), review['files']['legacy-taxonomy-retirement.sql'])
-        run = runner.source_text(HERE / 'run.py')
+                        run.index("self.json_query('current-runtime-readback'"))
+        self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"), run.index('self.storage()'))
         self.assertLess(run.index("for index, seed in enumerate(review['referenceSeeds'])"),
-                        run.index("self.json_query('legacy-taxonomy-retirement'"))
-        self.assertLess(run.index("self.json_query('legacy-taxonomy-retirement'"),
-                        run.index('self.storage()'))
+                        run.index("self.json_query('current-runtime-readback'"))
+        self.assertIn('FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH', run)
 
-    def test_taxonomy_producers_and_capacity_probe_follow_legacy_retirement(self):
+    def test_reference_seed_is_current_v2_and_excludes_retired_runtime_state(self):
         review, _ = runner.reviewed_inputs()
-        run = runner.source_text(HERE / 'run.py')
-        previous = "self.json_query('legacy-taxonomy-retirement'"
-        for name in ('taxonomy-producer-retirement', 'capacity4-probe-retirement'):
-            overlay = (HERE / 'source' / (name + '.sql')).read_bytes()
-            self.assertEqual(runner.sha(overlay), review['files'][name + '.sql'])
-            current = "self.json_query('" + name + "'"
-            self.assertLess(run.index(previous), run.index(current))
-            previous = current
-        self.assertLess(run.index(previous), run.index('self.storage()'))
-        producer = (HERE / 'source/taxonomy-producer-retirement.sql').read_text()
-        self.assertEqual(producer.lower().count('drop trigger '), 2)
-        self.assertNotIn('cascade', producer.lower())
-        probe = (HERE / 'source/capacity4-probe-retirement.sql').read_text()
-        self.assertIn('SQL003_FRESH_RETIREMENT_PASS', probe)
+        refs = json.loads((HERE / 'source/runtime-reference.json').read_text())
+        seed = json.loads((HERE / 'source/reference-manifest.json').read_text())
+        self.assertEqual(len(refs['references']), 15)
+        self.assertEqual(seed['closureRelations'], 126)
+        self.assertEqual(refs['references']['work_taxonomy_control'][0]['catalog_version'], 2)
+        self.assertEqual(seed['sqlSha256'], review['files']['reference-seed.sql'])
+        self.assertEqual(refs['references']['connection_policy_versions'][0]['platform_cost_rsd'], 0)
+        for table in ('work_taxonomy_standard_coverage', 'work_taxonomy_service_meanings',
+                      'work_taxonomy_binding_control_v1', 'work_taxonomy_review_outbox_control_v1'):
+            self.assertNotIn(table, refs['references'])
+        sql = runner.source_text(HERE / 'source/reference-seed.sql')
+        self.assertIn('FRESH_REFERENCE_TARGET_NOT_EMPTY', sql)
+        self.assertIn('FRESH_REFERENCE_LOCAL_MANAGED_TARGET_REQUIRED', sql)
+        self.assertNotIn('INSERT INTO auth.', sql)
+        self.assertNotIn('INSERT INTO vault.', sql)
+
+    def test_current_http_cohort_rows_are_exact_generation_objects(self):
+        review, manifest = runner.reviewed_inputs()
+        cohort = json.loads((HERE / 'source/runtime-http-cohort.json').read_text())
+        objects = {row['identity']: row['sha256'] for row in manifest['sections']['function_inventory']['objects']}
+        self.assertEqual(len(cohort['functions']), 47)
+        self.assertEqual(cohort['captureSha256'], review['captureSha256'])
+        for row in cohort['functions']:
+            identity = f"{row['schema']}.{row['name']}({row['identity_arguments']})"
+            self.assertEqual(runner.sha(runner.canonical(row)), objects[identity])
+        self.assertIn('rpc_group_media_upload_service_v5', {row['name'] for row in cohort['functions']})
+        self.assertEqual(cohort['syntheticFixture']['projectionVersion'], 'OWN_ACCOUNT_V5_20')
+
+    def test_current_http_cohort_cannot_swap_function_metadata_behind_valid_file_hash(self):
+        original = runner.read_json
+        def drift(path):
+            data = original(path)
+            if Path(path).name == 'runtime-http-cohort.json':
+                data['functions'][0]['owner'] = 'authenticated'
+            return data
+        with patch.object(runner, 'read_json', side_effect=drift):
+            with self.assertRaisesRegex(runner.Refused, 'FRESH_HTTP_COHORT_PROVENANCE_MISMATCH'):
+                runner.reviewed_inputs()
 
     def test_literal_loopback_endpoints_only(self):
         for host in ('127.0.0.1', 'localhost', '[::1]'):
@@ -485,48 +319,57 @@ class FreshAdmission(unittest.TestCase):
 
     def test_source_hash_and_actual_reference_review_are_consistent(self):
         review, manifest = runner.reviewed_inputs()
-        self.assertEqual(manifest['sections']['function_inventory']['row_count'], 777)
-        self.assertEqual(manifest['sections']['application_relations']['row_count'], 178)
+        self.assertEqual(manifest['sections']['function_inventory']['row_count'], 773)
+        self.assertEqual(manifest['sections']['application_relations']['row_count'], 169)
         self.assertEqual(len(manifest['prerequisite_extensions']), 8)
         self.assertEqual(len(review['referenceSeeds']), 1)
 
-    def test_pending_lab_lineage_is_pinned_but_not_claimed_as_fresh_replay(self):
+    def test_native_runtime_seals_are_recorded_without_copying_oid_dependent_lab_hashes(self):
         review, _ = runner.reviewed_inputs()
-        pending = review['pendingLabOverlays']
-        self.assertEqual(pending['status'], 'SOURCE_ONLY_NOT_INSTALLED')
-        self.assertIs(pending['freshReplaySupported'], False)
-        self.assertEqual(len(pending['sourceDependencies']), 8)
-        self.assertIn('M02', pending['reason'])
-        original_read_json = runner.read_json
+        actual = deepcopy(review['labSnapshot']['runtimeReadback'])
+        for key, fill in (('sourceDigest', 'a'), ('erasureDigest', 'b'), ('schemaDigest', 'c')):
+            actual[key] = fill * 64
+        result = runner.admit_current_runtime(actual, review)
+        self.assertEqual(result['sourceDigest'], 'a' * 64)
+        self.assertEqual(result['digestComparison'], 'NATIVE_OID_SEALS_RECORDED_NOT_COPIED')
+        self.assertEqual(result['qualification'], 'SOURCE_CONTRACT_ONLY_NOT_LEGAL_OR_PROVIDER_ACCEPTANCE')
+        changes = [{'retentionAiSourceReady': True}, {'bindingsUnbound': False}, {'m02PrivateRelations': 2},
+                   {'availabilityRetired': False}, {'outboxRetired': False}, {'globalFactOrderUnowned': False},
+                   {'dispatchBody': '0' * 32}, {'sourceDigest': None}, {'schemaDigest': 'native-unavailable'},
+                   {'erasureDigest': 'x' * 64}, {'unexpected': True}]
+        for mutation in changes:
+            with self.subTest(mutation=mutation), self.assertRaises(runner.Refused):
+                runner.admit_current_runtime(actual | mutation, review)
 
-        def without_sql004_candidate(path):
-            data = original_read_json(path)
-            if Path(path).name == 'reviewed-source.json':
-                data = deepcopy(data)
-                data['pendingLabOverlays']['sourceDependencies'].pop(-2)
-            return data
+    def test_review_rejects_another_project_and_missing_reviewed_source(self):
+        original = runner.read_json
+        mutations = (lambda review: review['labSnapshot'].update(projectRef='leqcwgzvjsxugfgzdmth'),
+                     lambda review: review['files'].pop('current-runtime-readback.sql'),
+                     lambda review: review['labSnapshot'].update(nativeReplay='PASS'),
+                     lambda review: review['labSnapshot']['runtimeReadback'].update(bindingsUnbound=False))
+        for mutate in mutations:
+            def changed(path):
+                data = original(path)
+                if Path(path).name == 'reviewed-source.json': mutate(data)
+                return data
+            with self.subTest(mutate=mutate), patch.object(runner, 'read_json', side_effect=changed):
+                with self.assertRaises(runner.Refused): runner.reviewed_inputs()
 
-        with patch.object(runner, 'read_json', side_effect=without_sql004_candidate):
-            with self.assertRaisesRegex(runner.Refused, 'FRESH_PENDING_LAB_DEPENDENCIES_INVALID'):
-                runner.reviewed_inputs()
-
-    def test_m02_baseline_preimages_match_but_hosted_forward_stays_blocked(self):
+    def test_post_http_seals_and_source_must_match_with_explicit_retained_policy_scope(self):
         review, _ = runner.reviewed_inputs()
-        result = runner.m02_baseline_preimage_audit(review)
-        self.assertEqual(result['status'], 'M02_BASELINE_PREIMAGES_MATCH_HOSTED_INSTALL_BLOCKED')
-        self.assertEqual((result['matchedFunctions'], result['hostedGuards']), (19, 3))
-        self.assertEqual(result['durableSourceSha256'],
-                         review['pendingLabOverlays']['sourceDependencies'][0]['sha256'])
-
-        original = runner.source_text
-        def changed_package(path):
-            sql = original(path)
-            if Path(path).name == 'forward.sql' and 'M02_WRONG_LAB' in sql:
-                return sql.replace('876cfc16f0ed1c4d32b128e8e18bdcda', '0' * 32, 1)
-            return sql
-        with patch.object(runner, 'source_text', side_effect=changed_package):
-            with self.assertRaisesRegex(runner.Refused, 'FRESH_M02_BASELINE_PREIMAGE_DRIFT'):
-                runner.m02_baseline_preimage_audit(review)
+        actual = deepcopy(review['labSnapshot']['runtimeReadback'])
+        before = runner.admit_current_runtime(actual, review)
+        http = {'boundaries': {'syntheticPolicyInput': True, 'applicationSourceRestoredAfterFixture': True,
+                               'fixtureTechnicalSealMustNotBePromoted': True}}
+        after = actual | {'bindingsUnbound': False}
+        self.assertEqual(runner.admit_restored_runtime(after, before, http)['qualification'],
+                         'ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY')
+        for mutation in ({'sourceDigest': '0' * 64}, {'schemaDigest': '0' * 64},
+                         {'erasureDigest': '0' * 64}, {'retentionAiSourceReady': True}, {'dispatchBody': '0' * 32}):
+            with self.subTest(mutation=mutation), self.assertRaises(runner.Refused):
+                runner.admit_restored_runtime(after | mutation, before, http)
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_RETAINED_LOCAL_POLICY_BOUNDARY_REQUIRED'):
+            runner.admit_restored_runtime(after, before, {'boundaries': {'applicationSourceRestoredAfterFixture': True}})
 
     def test_event_admission_can_create_a_new_private_workspace(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:

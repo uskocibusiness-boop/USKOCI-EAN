@@ -106,7 +106,6 @@
       "private.closure_redaction_certificate_v5",
       "private.closure_redaction_steps_v5",
       "private.closure_scope_sources_v5",
-      "private.work_taxonomy_review_outbox_v1",
       "private.work_taxonomy_admissions_v1",
       "private.work_taxonomy_review_batches_v1",
       "private.work_taxonomy_need_bindings_v1",
@@ -180,8 +179,6 @@
   {
     "relations": [
       "public.app_profiles",
-      "public.profile_availability_rules",
-      "public.profile_availability_windows",
       "public.worker_match_preferences",
       "private.worker_calendar_events",
       "private.worker_calendar_serialization",

@@ -169,9 +169,29 @@ def default_acl_statements(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def admit_inventory_shape(shape: tuple[int, int, int, int]) -> None:
-    # Current 2026-12-11 delta is recorded in fresh-install-20261211/source/inventory-review.json.
-    require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1), (777, 178, 169, 0)),
+    # The current 2026-12-13 object delta (including M02 and the final post-Save
+    # retirement) is recorded in fresh-install-20261211/source/inventory-review.json.
+    require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1),
+                      (777, 178, 169, 0), (773, 169, 159, 0)),
             "Unreviewed bootstrap inventory shape")
+
+
+def admit_sequence_inventory(sequences: list[dict[str, Any]], shape: tuple[int, int, int, int]) -> None:
+    """M02's global fact order is intentionally independent of a single row.
+
+    Preserve that exact unowned sequence, without accepting an arbitrary new
+    sequence or turning it into a per-table identity. Captured values are never
+    copied; only the reviewed definition and ACL are installed.
+    """
+    modern = shape == (773, 169, 159, 0)
+    require(len(sequences) == (10 if modern else 9), "Unexpected sequence coverage")
+    require(len({(s['schema'], s['name']) for s in sequences}) == len(sequences),
+            "Duplicate sequence identity")
+    unowned = [s for s in sequences if not s['owned_by']]
+    expected = dict(schema='private', name='dispatch_match_fact_order_v1', type='bigint',
+                    start='1', increment='1', min='1', max='9223372036854775807',
+                    cache='1', cycle=False, owned_by=[])
+    require(unowned == ([expected] if modern else []), "Unreviewed unowned sequence")
 
 
 def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
@@ -197,11 +217,8 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
     require(len({(r['schema'], r['name']) for r in relations}) == len(relations), "Duplicate application relation identity")
     tables = [r for r in relations if r["kind"] == "r"]
     views = [r for r in relations if r["kind"] == "v"]
-    # The 2026-12-11 current LAB capture adds AI pin/group media/CITY objects and
-    # removes the retired taxonomy pending/availability contracts. Its exact
-    # object delta is recorded in fresh-install-20261211/source/inventory-review.json.
-    # This admission does not relax any owner, ACL, extension or platform check.
-    admit_inventory_shape((len(functions), len(relations), len(tables), len(views)))
+    inventory_shape = (len(functions), len(relations), len(tables), len(views))
+    admit_inventory_shape(inventory_shape)
     view_definitions = data.get("view_definitions", [])
     require(len(view_definitions) == len(views), "Missing captured view definition")
     if views:
@@ -228,7 +245,7 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
         risks[level].extend(expression_risks[level])
     require(not risks["blocking"], "Catalog expression publication scan found a high-confidence secret")
     sequences = data["sequences"]
-    require(len(sequences) == 9, "Unexpected sequence coverage")
+    admit_sequence_inventory(sequences, inventory_shape)
     require(all(r["schema"] in APP and r["owner"] == "postgres" for r in relations), "Unsupported relation owner/schema")
     require(all(f["owner"] == "postgres" for f in inventory.values()), "Unsupported function owner")
     require(all(r["persistence"] == "p" and not r["is_partition"] and (r["kind"] == "v" or not r["options"]) and r["tablespace"] is None
@@ -240,12 +257,15 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
             "Global postgres defaults require explicit bootstrap handling")
     seq_by_column = {}
     for sequence in sequences:
+        sequence_options(sequence)
+        if not sequence['owned_by']:
+            # The only admitted identity is the exact M02 global sequence above.
+            continue
         require(sequence["schema"] in APP and len(sequence["owned_by"]) == 1, "Sequence needs one application owner")
         owner = sequence["owned_by"][0]
         key = owner["schema"], owner["relation"], owner["column"]
         require(key not in seq_by_column and owner["dependency_kind"] in ("a", "i"), "Ambiguous sequence ownership")
         seq_by_column[key] = sequence
-        sequence_options(sequence)
     early = [f for f in functions if f.key == ("private", "taxonomy_normalize_v1", "p_value text")]
     require(len(early) == 1, "Missing exact generated-column normalizer")
     sql = ["-- Generated disposable R01 application schema. No business/reference/certificate rows.",
@@ -297,7 +317,7 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
     sql.extend(default_acl_statements(app_defaults))
     sql.append(early[0].sql)
     for sequence in sequences:
-        if sequence["owned_by"][0]["dependency_kind"] == "a":
+        if not sequence['owned_by'] or sequence["owned_by"][0]["dependency_kind"] == "a":
             sql.append(f"CREATE SEQUENCE {qualified(sequence['schema'], sequence['name'])} AS {sequence['type']} {sequence_options(sequence)};")
     dropped_columns = []
     deferred_defaults = []
@@ -340,6 +360,8 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
         sql.append(f"CREATE TABLE {target} (\n  " + ",\n  ".join(definitions) + "\n);")
     sql.extend(dropped_columns)
     for sequence in sequences:
+        if not sequence['owned_by']:
+            continue
         owner = sequence["owned_by"][0]
         if owner["dependency_kind"] == "a":
             sql.append(f"ALTER SEQUENCE {qualified(sequence['schema'],sequence['name'])} OWNED BY {qualified(owner['schema'],owner['relation'])}.{qi(owner['column'])};")

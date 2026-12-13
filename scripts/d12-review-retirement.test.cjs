@@ -8,14 +8,15 @@ const { createReviewFixture } = require('./r08-blind-reviews-fixture.cjs');
 const packageDir = path.join(__dirname, 'lab/d12-review-retirement-20261212');
 const forward = fs.readFileSync(path.join(packageDir, 'forward.sql'), 'utf8');
 const rollback = fs.readFileSync(path.join(packageDir, 'rollback.sql'), 'utf8');
-const fresh = fs.readFileSync(path.join(__dirname, 'lab/fresh-install-20261211/source/d12-review-retirement.sql'), 'utf8');
+const fresh = JSON.parse(fs.readFileSync(path.join(__dirname, 'lab/fresh-install-20261211/source/current-generation-manifest.json'), 'utf8'));
+const currentFunctions = new Set(fresh.sections.function_inventory.objects.map(row => row.identity.split('(')[0]));
 const signatures = [
   'public.rpc_get_my_agreement_review(uuid)',
   'public.rpc_submit_agreement_review(uuid,uuid,jsonb,jsonb,uuid)',
 ];
 
 test('D12 retires only the legacy pair, restores exact bodies and leaves v2 usable', async () => {
-  for (const sql of [forward, fresh]) {
+  for (const sql of [forward]) {
     assert.match(sql, /DROP FUNCTION public\.rpc_get_my_agreement_review\(uuid\);/);
     assert.match(sql, /DROP FUNCTION public\.rpc_submit_agreement_review\(uuid,uuid,jsonb,jsonb,uuid\);/);
     assert.doesNotMatch(sql, /CASCADE/i);
@@ -23,7 +24,10 @@ test('D12 retires only the legacy pair, restores exact bodies and leaves v2 usab
     assert.match(sql, /closure_erasure_program_digest_v5\(\)/);
     assert.match(sql, /closure_schema_digest_v5_139\(\)/);
   }
-  assert.match(fresh, /D12_FRESH_LOCAL_EMPTY_TARGET_REQUIRED/);
+  for (const name of ['public.rpc_get_my_agreement_review', 'public.rpc_submit_agreement_review']) {
+    assert.equal(currentFunctions.has(name), false);
+    assert.equal(currentFunctions.has(name + '_v2'), true);
+  }
   const restore = [...rollback.matchAll(/CREATE FUNCTION public\.(?:rpc_get_my_agreement_review|rpc_submit_agreement_review)\([^\n]+\)[\s\S]*?AS \$function\$[\s\S]*?\$function\$;/g)].map(x => x[0]);
   assert.equal(restore.length, 2);
 

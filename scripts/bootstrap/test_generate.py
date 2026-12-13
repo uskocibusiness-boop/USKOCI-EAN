@@ -2,22 +2,39 @@
 import unittest
 
 from function_sources import FunctionSourceError, parse_function_definition, scan_sql_fragments
-from generate import BootstrapError, acl_entries, admit_inventory_shape, default_acl_statements, grant_statements, sequence_options
+from generate import BootstrapError, acl_entries, admit_inventory_shape, admit_sequence_inventory, default_acl_statements, grant_statements, sequence_options
 
 
 class GenerationBoundaries(unittest.TestCase):
     def test_reviewed_previous_and_current_inventory_shapes(self):
-        for shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1), (777, 178, 169, 0)):
+        for shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1),
+                      (777, 178, 169, 0), (773, 169, 159, 0)):
             with self.subTest(shape=shape):
                 admit_inventory_shape(shape)
 
     def test_inventory_shape_drift_requires_new_review(self):
-        for shape in ((778, 178, 169, 0), (777, 179, 170, 0), (777, 178, 168, 1), (777, 178, 169, 1)):
+        for shape in ((778, 178, 169, 0), (777, 179, 170, 0), (777, 178, 168, 1),
+                      (777, 178, 169, 1), (774, 169, 159, 0), (773, 169, 158, 1)):
             with self.subTest(shape=shape), self.assertRaises(BootstrapError):
                 admit_inventory_shape(shape)
 
     def sequence(self, **changes):
         return dict(type="bigint", start="1", increment="1", min="1", max="9223372036854775807", cache="1", cycle=False, **changes)
+
+    def test_only_exact_m02_global_sequence_is_admitted_without_table_ownership(self):
+        owned = [self.sequence(schema='private', name='existing_' + str(i),
+                              owned_by=[{'dependency_kind': 'i'}]) for i in range(9)]
+        global_order = self.sequence(schema='private', name='dispatch_match_fact_order_v1', owned_by=[])
+        admit_sequence_inventory([global_order, *owned], (773, 169, 159, 0))
+        admit_sequence_inventory(owned, (777, 178, 169, 0))
+        for changes in ({'name': 'arbitrary_order'}, {'schema': 'public'}, {'cache': '2'},
+                        {'increment': '2'}, {'cycle': True}, {'max': '9223372036854776000'}):
+            with self.subTest(changes=changes), self.assertRaises(BootstrapError):
+                admit_sequence_inventory([global_order | changes, *owned], (773, 169, 159, 0))
+        with self.assertRaises(BootstrapError):
+            admit_sequence_inventory([global_order, *owned], (777, 178, 169, 0))
+        with self.assertRaises(BootstrapError):
+            admit_sequence_inventory([global_order, global_order, *owned[:-1]], (773, 169, 159, 0))
 
     def test_int64_is_lossless(self):
         self.assertIn("MAXVALUE 9223372036854775807", sequence_options(self.sequence()))

@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-11T21:56:03.350808+00:00",
+  "capturedAt": "2026-12-13T14:26:15.183399+00:00",
   "projectRef": "fvyqqudqvizjrxaflhex",
   "references": {
     "marketplace_config": [
@@ -62902,7 +62902,6 @@
         }
       }
     ],
-    "work_taxonomy_service_verbs": [],
     "publication_policy_rule_refs": [
       {
         "rule_id": "QA-MATERIAL-CHANGE",
@@ -65692,24 +65691,7 @@
         "execution_scope": "REMOTE"
       }
     ],
-    "work_taxonomy_service_scopes": [],
-    "work_taxonomy_legacy_kind_map": [],
-    "work_taxonomy_service_meanings": [],
     "taxonomy_match_scope_control_v1": [
-      {
-        "enabled": true,
-        "singleton": true
-      }
-    ],
-    "work_taxonomy_sentence_prefixes": [],
-    "work_taxonomy_standard_coverage": [],
-    "work_taxonomy_binding_control_v1": [
-      {
-        "enabled": true,
-        "singleton": true
-      }
-    ],
-    "work_taxonomy_review_outbox_control_v1": [
       {
         "enabled": true,
         "singleton": true

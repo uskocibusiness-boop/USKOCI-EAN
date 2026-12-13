@@ -37,12 +37,6 @@ DO $empty_reference$ BEGIN
  OR EXISTS(SELECT 1 FROM private."work_taxonomy_control")
  OR EXISTS(SELECT 1 FROM private."work_taxonomy_aliases")
  OR EXISTS(SELECT 1 FROM private."work_taxonomy_relations")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_standard_coverage")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_legacy_kind_map")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_service_meanings")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_service_scopes")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_service_verbs")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_sentence_prefixes")
  OR EXISTS(SELECT 1 FROM private."work_taxonomy_risk_rules")
  OR EXISTS(SELECT 1 FROM private."need_fact_registry")
  OR EXISTS(SELECT 1 FROM private."marketplace_config")
@@ -51,8 +45,6 @@ DO $empty_reference$ BEGIN
  OR EXISTS(SELECT 1 FROM private."publication_policy_bundles")
  OR EXISTS(SELECT 1 FROM private."publication_policy_rule_refs")
  OR EXISTS(SELECT 1 FROM private."taxonomy_match_scope_control_v1")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_binding_control_v1")
- OR EXISTS(SELECT 1 FROM private."work_taxonomy_review_outbox_control_v1")
  OR EXISTS(SELECT 1 FROM private."rs_district_boundary")
  OR EXISTS(SELECT 1 FROM private."locality_boundaries_v1")
  OR EXISTS(SELECT 1 FROM private."closure_dataset_catalog_v5")
@@ -61,7 +53,7 @@ DO $empty_reference$ BEGIN
 CREATE TEMP TABLE r01_reference_payload(runtime jsonb NOT NULL, closure jsonb NOT NULL) ON COMMIT DROP;
 
 INSERT INTO pg_temp.r01_reference_payload VALUES ('{
-  "capturedAt": "2026-12-11T21:56:03.350808+00:00",
+  "capturedAt": "2026-12-13T14:26:15.183399+00:00",
   "projectRef": "fvyqqudqvizjrxaflhex",
   "references": {
     "marketplace_config": [
@@ -62964,7 +62956,6 @@ INSERT INTO pg_temp.r01_reference_payload VALUES ('{
         }
       }
     ],
-    "work_taxonomy_service_verbs": [],
     "publication_policy_rule_refs": [
       {
         "rule_id": "QA-MATERIAL-CHANGE",
@@ -65754,24 +65745,7 @@ INSERT INTO pg_temp.r01_reference_payload VALUES ('{
         "execution_scope": "REMOTE"
       }
     ],
-    "work_taxonomy_service_scopes": [],
-    "work_taxonomy_legacy_kind_map": [],
-    "work_taxonomy_service_meanings": [],
     "taxonomy_match_scope_control_v1": [
-      {
-        "enabled": true,
-        "singleton": true
-      }
-    ],
-    "work_taxonomy_sentence_prefixes": [],
-    "work_taxonomy_standard_coverage": [],
-    "work_taxonomy_binding_control_v1": [
-      {
-        "enabled": true,
-        "singleton": true
-      }
-    ],
-    "work_taxonomy_review_outbox_control_v1": [
       {
         "enabled": true,
         "singleton": true
@@ -65887,7 +65861,6 @@ INSERT INTO pg_temp.r01_reference_payload VALUES ('{
       "private.closure_redaction_certificate_v5",
       "private.closure_redaction_steps_v5",
       "private.closure_scope_sources_v5",
-      "private.work_taxonomy_review_outbox_v1",
       "private.work_taxonomy_admissions_v1",
       "private.work_taxonomy_review_batches_v1",
       "private.work_taxonomy_need_bindings_v1",
@@ -65961,8 +65934,6 @@ INSERT INTO pg_temp.r01_reference_payload VALUES ('{
   {
     "relations": [
       "public.app_profiles",
-      "public.profile_availability_rules",
-      "public.profile_availability_windows",
       "public.worker_match_preferences",
       "private.worker_calendar_events",
       "private.worker_calendar_serialization",
@@ -66007,30 +65978,6 @@ INSERT INTO private."work_taxonomy_relations"("source_id","target_id","relation"
 
 DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_relations" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_relations' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_RELATIONS'; END IF; END $reference_equal$;
 
-INSERT INTO private."work_taxonomy_standard_coverage"("parent_category_id","child_category_id","verification","evidence_ref","reviewed_at") SELECT "parent_category_id","child_category_id","verification","evidence_ref","reviewed_at" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_standard_coverage",(SELECT runtime->'references'->'work_taxonomy_standard_coverage' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_standard_coverage" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_standard_coverage' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_STANDARD_COVERAGE'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_legacy_kind_map"("legacy_kind","category_id","authority","family_only","source_ref","mapped_at") SELECT "legacy_kind","category_id","authority","family_only","source_ref","mapped_at" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_legacy_kind_map",(SELECT runtime->'references'->'work_taxonomy_legacy_kind_map' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_legacy_kind_map" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_legacy_kind_map' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_LEGACY_KIND_MAP'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_service_meanings"("category_id","canonical_action","canonical_object","source_ref","verified_at") SELECT "category_id","canonical_action","canonical_object","source_ref","verified_at" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_service_meanings",(SELECT runtime->'references'->'work_taxonomy_service_meanings' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_service_meanings" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_service_meanings' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_SERVICE_MEANINGS'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_service_scopes"("category_id","normalized_scope","scope_role","source_ref") SELECT "category_id","normalized_scope","scope_role","source_ref" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_service_scopes",(SELECT runtime->'references'->'work_taxonomy_service_scopes' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_service_scopes" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_service_scopes' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_SERVICE_SCOPES'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_service_verbs"("category_id","normalized_action","source_ref") SELECT "category_id","normalized_action","source_ref" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_service_verbs",(SELECT runtime->'references'->'work_taxonomy_service_verbs' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_service_verbs" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_service_verbs' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_SERVICE_VERBS'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_sentence_prefixes"("normalized_prefix","provenance_ref") SELECT "normalized_prefix","provenance_ref" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_sentence_prefixes",(SELECT runtime->'references'->'work_taxonomy_sentence_prefixes' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_sentence_prefixes" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_sentence_prefixes' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_SENTENCE_PREFIXES'; END IF; END $reference_equal$;
-
 INSERT INTO private."work_taxonomy_risk_rules"("id","pattern","decision","policy_version","enabled") OVERRIDING SYSTEM VALUE SELECT "id","pattern","decision","policy_version","enabled" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_risk_rules",(SELECT runtime->'references'->'work_taxonomy_risk_rules' FROM pg_temp.r01_reference_payload));
 
 DO $fresh_sequence$ BEGIN PERFORM setval(pg_get_serial_sequence('private."work_taxonomy_risk_rules"','id')::regclass,(SELECT max("id") FROM private."work_taxonomy_risk_rules"),true); END $fresh_sequence$;
@@ -66065,19 +66012,11 @@ INSERT INTO private."taxonomy_match_scope_control_v1"("singleton","enabled") SEL
 
 DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."taxonomy_match_scope_control_v1" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'taxonomy_match_scope_control_v1' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_TAXONOMY_MATCH_SCOPE_CONTROL_V1'; END IF; END $reference_equal$;
 
-INSERT INTO private."work_taxonomy_binding_control_v1"("singleton","enabled") SELECT "singleton","enabled" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_binding_control_v1",(SELECT runtime->'references'->'work_taxonomy_binding_control_v1' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_binding_control_v1" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_binding_control_v1' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_BINDING_CONTROL_V1'; END IF; END $reference_equal$;
-
-INSERT INTO private."work_taxonomy_review_outbox_control_v1"("singleton","enabled") SELECT "singleton","enabled" FROM jsonb_populate_recordset(NULL::private."work_taxonomy_review_outbox_control_v1",(SELECT runtime->'references'->'work_taxonomy_review_outbox_control_v1' FROM pg_temp.r01_reference_payload));
-
-DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."work_taxonomy_review_outbox_control_v1" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'work_taxonomy_review_outbox_control_v1' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_WORK_TAXONOMY_REVIEW_OUTBOX_CONTROL_V1'; END IF; END $reference_equal$;
-
 INSERT INTO private."rs_district_boundary"(code,name,geom) SELECT j->>'code',j->>'name',extensions.ST_GeomFromGeoJSON(j->'geom')::extensions.geometry(MultiPolygon,4326) FROM jsonb_array_elements((SELECT runtime->'references'->'rs_district_boundary' FROM pg_temp.r01_reference_payload)) j;
 
 DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."rs_district_boundary" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'rs_district_boundary' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_RS_DISTRICT_BOUNDARY'; END IF; END $reference_equal$;
 
-INSERT INTO private."locality_boundaries_v1"("source_ref","country_code","locality_type","boundary","geometry_sha256","provider","imported_at") SELECT "source_ref","country_code","locality_type","boundary","geometry_sha256","provider","imported_at" FROM jsonb_populate_recordset(NULL::private."locality_boundaries_v1",(SELECT runtime->'references'->'locality_boundaries_v1' FROM pg_temp.r01_reference_payload));
+INSERT INTO private."locality_boundaries_v1"("source_ref","country_code","locality_type","boundary","geometry_sha256","provider","imported_at","dispatch_reference_revision","dispatch_reference_writer") SELECT "source_ref","country_code","locality_type","boundary","geometry_sha256","provider","imported_at","dispatch_reference_revision","dispatch_reference_writer" FROM jsonb_populate_recordset(NULL::private."locality_boundaries_v1",(SELECT runtime->'references'->'locality_boundaries_v1' FROM pg_temp.r01_reference_payload));
 
 DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."locality_boundaries_v1" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT runtime->'references'->'locality_boundaries_v1' FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_LOCALITY_BOUNDARIES_V1'; END IF; END $reference_equal$;
 
@@ -66085,6 +66024,6 @@ INSERT INTO private."closure_dataset_catalog_v5"("data_class","relations") SELEC
 
 DO $reference_equal$ BEGIN IF (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text COLLATE "C"),'[]'::jsonb) FROM private."closure_dataset_catalog_v5" r) IS DISTINCT FROM (SELECT coalesce(jsonb_agg(j ORDER BY j::text COLLATE "C"),'[]'::jsonb) FROM jsonb_array_elements((SELECT closure FROM pg_temp.r01_reference_payload)) j) THEN RAISE EXCEPTION 'FRESH_REFERENCE_PARITY_CLOSURE_DATASET_CATALOG_V5'; END IF; END $reference_equal$;
 
-SELECT '{"status":"FRESH_REFERENCE_PARITY_PASS","tables":{"marketplace_config":1,"need_fact_registry":24,"rs_district_boundary":25,"work_taxonomy_aliases":0,"work_taxonomy_control":1,"locality_boundaries_v1":0,"location_market_configs":1,"work_taxonomy_relations":0,"work_taxonomy_categories":369,"work_taxonomy_risk_rules":2,"connection_policy_versions":1,"publication_policy_bundles":2,"work_taxonomy_service_verbs":0,"publication_policy_rule_refs":21,"work_taxonomy_category_modes":392,"work_taxonomy_service_scopes":0,"work_taxonomy_legacy_kind_map":0,"work_taxonomy_service_meanings":0,"taxonomy_match_scope_control_v1":1,"work_taxonomy_sentence_prefixes":0,"work_taxonomy_standard_coverage":0,"work_taxonomy_binding_control_v1":1,"work_taxonomy_review_outbox_control_v1":1,"closure_dataset_catalog_v5":15},"closureRelations":129,"runtimeInputSha256":"f09648f545d9fa837f89174169092a94fb6dabf0e224fbb35039f26cc51b50f9","closureInputSha256":"58b503cefc69a985240ad52b41e11934510f670c7442f5ae3e4d62ae1ab6727c","scope":"CURRENT_REVIEWED_REFERENCES_LOCAL_ONLY_NO_PERSONAL_OR_BUDGET_STATE"}'::jsonb;
+SELECT '{"status":"FRESH_REFERENCE_PARITY_PASS","tables":{"marketplace_config":1,"need_fact_registry":24,"rs_district_boundary":25,"work_taxonomy_aliases":0,"work_taxonomy_control":1,"locality_boundaries_v1":0,"location_market_configs":1,"work_taxonomy_relations":0,"work_taxonomy_categories":369,"work_taxonomy_risk_rules":2,"connection_policy_versions":1,"publication_policy_bundles":2,"publication_policy_rule_refs":21,"work_taxonomy_category_modes":392,"taxonomy_match_scope_control_v1":1,"closure_dataset_catalog_v5":15},"closureRelations":126,"runtimeInputSha256":"ea6ceb879bcf0d2498f52e586060a60e5d5f27596339ff9d15856674b0c648a5","closureInputSha256":"f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4","scope":"CURRENT_REVIEWED_REFERENCES_LOCAL_ONLY_NO_PERSONAL_OR_BUDGET_STATE"}'::jsonb;
 
 COMMIT;

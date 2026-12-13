@@ -3,16 +3,16 @@
   "unit": "R01_BOOTSTRAP_GENERATION_COVERAGE",
   "result": "SOURCE_GENERATED_RUNTIME_UNVERIFIED",
   "counts": {
-    "tables": 169,
+    "tables": 159,
     "views": 0,
-    "sequences": 9,
-    "functions": 777,
-    "constraints": 1183,
-    "explicit_constraints": 1176,
-    "indexes": 391,
-    "standalone_indexes": 142,
-    "policies": 94,
-    "triggers": 167,
+    "sequences": 10,
+    "functions": 773,
+    "constraints": 1151,
+    "explicit_constraints": 1144,
+    "indexes": 378,
+    "standalone_indexes": 140,
+    "policies": 84,
+    "triggers": 176,
     "dropped_column_slots": 6,
     "application_event_triggers": 1
   },
@@ -50,6 +50,26 @@
         "count": 1,
         "lines": [
           11
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "dispatch_match_fact_backfill_v1",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          12
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "dispatch_match_fact_capture_v1",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          29
         ]
       },
       {
@@ -131,10 +151,10 @@
         "identity_arguments": "p_account_id uuid, p_generation uuid, p_action_id uuid, p_attempt_id uuid",
         "count": 4,
         "lines": [
-          21,
-          27,
+          24,
           30,
-          35
+          33,
+          38
         ]
       },
       {
@@ -149,6 +169,6 @@
       }
     ]
   },
-  "input_capture_sha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
-  "output_sql_sha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237"
+  "input_capture_sha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+  "output_sql_sha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2"
 }

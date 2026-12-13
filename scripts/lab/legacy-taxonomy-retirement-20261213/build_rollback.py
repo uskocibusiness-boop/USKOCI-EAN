@@ -1,18 +1,20 @@
-"""Rebuild the SQL-018 rollback from the pinned fresh-install schema capture.
+"""Rebuild SQL-018 rollback from its immutable historical capture subset.
 
 This extracts only the seven empty lexical tables and four helpers. It does not
-modify the fresh-install capture or claim that its full replay is current.
+read the mutable current fresh installer or claim that historical replay is current.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE = ROOT / "scripts/lab/fresh-install-20261211/source/current-application.sql"
-EXPECTED_SHA256 = "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237"
+SOURCE = Path(__file__).with_name("rollback-preimage.json")
+EXPECTED_SHA256 = "f7ac54440b397cd38bebf12f22c6b08195589522a8b18555fc5f49f7abdd9542"
+ORIGINAL_CAPTURE_SHA256 = "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237"
 TABLES = (
     "work_taxonomy_legacy_kind_map",
     "work_taxonomy_risk_actions",
@@ -36,10 +38,18 @@ def one(pattern: str, text: str) -> str:
     return matches[0].strip()
 
 
-def build() -> str:
+def load_source() -> str:
     raw = SOURCE.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == EXPECTED_SHA256
-    source = raw.decode("utf-8")
+    captured = json.loads(raw)
+    assert captured["schemaVersion"] == "USKOCI_SQL018_ROLLBACK_PREIMAGE_V1"
+    assert captured["source"]["sha256"] == ORIGINAL_CAPTURE_SHA256
+    assert len(captured["statements"]) == 121
+    return "\n\n".join(captured["statements"])
+
+
+def build() -> str:
+    source = load_source()
     table_group = "|".join(TABLES)
     simple = [
         line.strip()

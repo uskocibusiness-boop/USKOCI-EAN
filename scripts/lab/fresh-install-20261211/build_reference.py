@@ -17,23 +17,17 @@ ROOT = HERE.parents[2]
 SOURCE = HERE / 'source'
 TABLES = (
     'work_taxonomy_categories', 'work_taxonomy_category_modes', 'work_taxonomy_control',
-    'work_taxonomy_aliases', 'work_taxonomy_relations', 'work_taxonomy_standard_coverage',
-    'work_taxonomy_legacy_kind_map', 'work_taxonomy_service_meanings', 'work_taxonomy_service_scopes',
-    'work_taxonomy_service_verbs', 'work_taxonomy_sentence_prefixes', 'work_taxonomy_risk_rules',
+    'work_taxonomy_aliases', 'work_taxonomy_relations', 'work_taxonomy_risk_rules',
     'need_fact_registry', 'marketplace_config', 'location_market_configs', 'connection_policy_versions',
     'publication_policy_bundles', 'publication_policy_rule_refs', 'taxonomy_match_scope_control_v1',
-    'work_taxonomy_binding_control_v1', 'work_taxonomy_review_outbox_control_v1',
     'rs_district_boundary', 'locality_boundaries_v1',
 )
 EXPECTED_COUNTS = {
     'work_taxonomy_categories': 369, 'work_taxonomy_category_modes': 392, 'work_taxonomy_control': 1,
-    'work_taxonomy_aliases': 0, 'work_taxonomy_relations': 0, 'work_taxonomy_standard_coverage': 0,
-    'work_taxonomy_legacy_kind_map': 0, 'work_taxonomy_service_meanings': 0, 'work_taxonomy_service_scopes': 0,
-    'work_taxonomy_service_verbs': 0, 'work_taxonomy_sentence_prefixes': 0, 'work_taxonomy_risk_rules': 2,
+    'work_taxonomy_aliases': 0, 'work_taxonomy_relations': 0, 'work_taxonomy_risk_rules': 2,
     'need_fact_registry': 24, 'marketplace_config': 1, 'location_market_configs': 1,
     'connection_policy_versions': 1, 'publication_policy_bundles': 2, 'publication_policy_rule_refs': 21,
-    'taxonomy_match_scope_control_v1': 1, 'work_taxonomy_binding_control_v1': 1,
-    'work_taxonomy_review_outbox_control_v1': 1, 'rs_district_boundary': 25, 'locality_boundaries_v1': 0,
+    'taxonomy_match_scope_control_v1': 1, 'rs_district_boundary': 25, 'locality_boundaries_v1': 0,
 }
 GUARD = """DO $local_guard$ BEGIN
  IF current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'
@@ -82,7 +76,7 @@ def build(capture, capture_sha, source=SOURCE):
     require(counts == EXPECTED_COUNTS, 'REFERENCE_COUNTS_REQUIRE_REVIEW')
     closure_raw = (source / 'closure-dataset-catalog.json').read_bytes()
     closure = json.loads(closure_raw)
-    require(len(closure) == 15 and sum(len(row['relations']) for row in closure) == 129,
+    require(len(closure) == 15 and sum(len(row['relations']) for row in closure) == 126,
             'REFERENCE_CLOSURE_CATALOG_REVIEW_REQUIRED')
     require(all(set(row) == {'data_class', 'relations'} for row in closure), 'REFERENCE_CLOSURE_ROW_SHAPE')
     require(refs['references']['work_taxonomy_control'][0]['catalog_version'] == 2,
@@ -139,14 +133,14 @@ def build(capture, capture_sha, source=SOURCE):
                       'FROM jsonb_array_elements(' + payload + ') j) THEN RAISE EXCEPTION '
                       + quote('FRESH_REFERENCE_PARITY_' + name.upper()) + '; END IF; END $reference_equal$;')
     counts['closure_dataset_catalog_v5'] = len(closure)
-    proof = {'status': 'FRESH_REFERENCE_PARITY_PASS', 'tables': counts, 'closureRelations': 129,
+    proof = {'status': 'FRESH_REFERENCE_PARITY_PASS', 'tables': counts, 'closureRelations': 126,
              'runtimeInputSha256': sha(raw), 'closureInputSha256': sha(closure_raw),
              'scope': 'CURRENT_REVIEWED_REFERENCES_LOCAL_ONLY_NO_PERSONAL_OR_BUDGET_STATE'}
     output += ['SELECT ' + quote(json.dumps(proof, ensure_ascii=False, separators=(',', ':'))) + '::jsonb;', 'COMMIT;']
     text = '\n\n'.join(output) + '\n'
     manifest = {'schemaVersion': 'USKOCI_CURRENT_REFERENCE_SEED_V1', 'status': 'GENERATED_NOT_EXECUTED',
                 'captureSha256': capture_sha, 'runtimeInputSha256': sha(raw), 'closureInputSha256': sha(closure_raw),
-                'sqlSha256': sha(text.encode()), 'counts': counts, 'closureRelations': 129,
+                'sqlSha256': sha(text.encode()), 'counts': counts, 'closureRelations': 126,
                 'verification': 'Every row/column value compared with original captured JSONB inside the seed transaction.',
                 'sequenceValues': 'Only fresh identity progression from explicitly seeded reference IDs; no hosted values copied.'}
     return text, manifest

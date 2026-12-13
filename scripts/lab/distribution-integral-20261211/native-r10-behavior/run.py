@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[4]
 M02 = ROOT / 'scripts/lab/distribution-integral-20261211'
 sys.path.insert(0, str(ROOT / 'scripts/lab/fresh-install-20261211'))
-from run import Runner, read_json, write_json, require, source_text  # noqa: E402
+from run import Runner, read_json, write_json, require, source_text, reviewed_inputs  # noqa: E402
 
 
 def main():
@@ -37,6 +37,13 @@ def main():
             and Path(runner.psql).is_file()
             and runner.status().get('runtime') == 'docker',
             'M02_R10_OWN_STACK_REQUIRED')
+    _, manifest = reviewed_inputs()
+    race = read_json(runner.proofs / 'm02-native-races.json')
+    require(race.get('status') == 'M02_NATIVE_TWO_SESSION_RACES_PASS'
+            and race.get('sourceSha') == args.source_sha
+            and race.get('installedSourceSqlSha256') == manifest['sql_sha256']
+            and race.get('runtimeReplacedByFixture') is False,
+            'M02_R10_CURRENT_INSTALL_RACE_REQUIRED')
     before = runner.json_query('m02-r10-behavior-preflight', """
 BEGIN READ ONLY;
 SELECT jsonb_build_object('status','M02_R10_BEHAVIOR_PREFLIGHT_PASS',
@@ -47,17 +54,20 @@ SELECT jsonb_build_object('status','M02_R10_BEHAVIOR_PREFLIGHT_PASS',
   WHERE hold_key='M02_SYNTHETIC_HOLD'),
  'closureBindingMd5',md5(coalesce(private.closure_binding_v5()::text,'NULL')),
  'erasureBindingMd5',md5(coalesce(private.closure_erasure_binding_v5()::text,'NULL')),
- 'exportBindingMd5',md5(coalesce(private.data_export_policy_binding()::text,'NULL'))) AS proof;
+ 'exportBindingMd5',md5(coalesce(private.data_export_policy_binding()::text,'NULL')),
+ 'snapshotBodyMd5',(SELECT md5(prosrc) FROM pg_proc
+  WHERE oid=to_regprocedure('private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)')),
+ 'closureBodyMd5',(SELECT md5(prosrc) FROM pg_proc
+  WHERE oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)'))) AS proof;
 COMMIT;
 """, bootstrap=True)
     require(before.get('status') == 'M02_R10_BEHAVIOR_PREFLIGHT_PASS',
             'M02_R10_BEHAVIOR_PREFLIGHT_FAILED')
-    # R10 forward is generated from exact LAB preimages. This test runs after
-    # M02 native-race installed the as-of sources in the disposable stack.
-    forward = source_text(M02 / 'r10-forward.sql')
+    # Exercise the actual installed export/erasure definitions. Applying the
+    # historical R10 forward here would replace the product being qualified.
     fixture = source_text(M02 / 'native-r10-behavior/fixture.sql')
     sql = ("SET uskoci.r01.bootstrap='LOCAL_ONLY';\nBEGIN; SET LOCAL statement_timeout='90s';\n"
-           + forward + '\n' + fixture + '\nROLLBACK;')
+           + fixture + '\nROLLBACK;')
     output = runner.database('m02-r10-behavior', sql, bootstrap=True)
     require(output.count('M02_NATIVE_R10_BEHAVIOR_PASS') == 1,
             'M02_R10_BEHAVIOR_ASSERTIONS_NOT_PROVEN')
@@ -78,19 +88,17 @@ SELECT jsonb_build_object('status','M02_R10_ROLLBACK_POSTFLIGHT_PASS',
   WHERE oid=to_regprocedure('private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)'))) AS proof;
 COMMIT;
 """, bootstrap=True)
-    pre = read_json(M02 / 'r10-preimages-20261212.json')
-    bodies = {x['signature']: x['body_md5'] for x in pre['functions']}
     require(post.get('status') == 'M02_R10_ROLLBACK_POSTFLIGHT_PASS'
             and all(post.get(key) == before.get(key) for key in
                     ('publicationCount', 'membershipCount', 'factCount', 'holdPresent',
-                     'closureBindingMd5', 'erasureBindingMd5', 'exportBindingMd5'))
-            and post.get('snapshotBodyMd5') == bodies['private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)']
-            and post.get('closureBodyMd5') == bodies['private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)'],
+                     'closureBindingMd5', 'erasureBindingMd5', 'exportBindingMd5',
+                     'snapshotBodyMd5', 'closureBodyMd5')),
             'M02_R10_ROLLBACK_POSTFLIGHT_INVALID')
     proof = {'status': 'M02_NATIVE_R10_BEHAVIOR_PASS', 'sourceSha': args.source_sha,
              'scope': 'TRANSIENT_LOCAL_POSTGRES_POSTGIS_ONLY',
              'fixtureSha256': hashlib.sha256((M02 / 'native-r10-behavior/fixture.sql').read_bytes()).hexdigest(),
-             'sourceOnly': True, 'durableHostedLabInstall': False, 'devWrites': False,
+             'installedSourceSqlSha256': manifest['sql_sha256'], 'runtimeReplacedByFixture': False,
+             'durableHostedLabInstall': False, 'devWrites': False,
              'covers': ['worker/requester own-account export', 'peer export exclusion',
                         'original visible fact erasure refusal',
                         'unrelated settled publication closure during pending work',

@@ -14,12 +14,13 @@ digests, checks for catalog dependents, drops only the two old signatures withou
 restores the exact R08 live bodies and grants, then checks the same R10 values.
 The old 12 September and 7 November migrations remain historical evidence.
 
-The captured fresh-install baseline is immutable. After its exact object parity
-and the group-media processing lease, the local runner applies the pinned
-`fresh-install-20261211/source/d12-review-retirement.sql` overlay, checks zero
-old functions and two v2 functions, and records the three R10 digests. This
-runner integration has a targeted source test; a new complete disposable-stack
-run has not yet been performed on this combined source.
+The current fresh installer now generates one consolidated schema from the
+reviewed LAB capture. Its manifest excludes both legacy functions and retains
+the two v2 functions. This historical forward/rollback package remains upgrade
+and recovery evidence; it is not replayed after a stale fresh baseline. The
+regression test checks both the guarded retirement/rollback and those final
+fresh inventory identities. A successful native run of the current exact SHA
+is still required to qualify the consolidated installer.
 
 Qualification: `node --test scripts/d12-review-retirement.test.cjs` passed 1/1
 in PGlite, including v2 comment write/read while the old pair was absent and

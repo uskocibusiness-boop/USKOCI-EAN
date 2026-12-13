@@ -103,100 +103,90 @@ def sanitized(text, secrets=()):
 
 def reviewed_inputs():
     review = read_json(SOURCE / 'reviewed-source.json')
-    require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V1', 'FRESH_SOURCE_REVIEW_REQUIRED')
+    require(review.get('schemaVersion') == 'USKOCI_FRESH_SOURCE_REVIEW_V2', 'FRESH_SOURCE_REVIEW_REQUIRED')
     required = ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json',
-                'storage-buckets.json', 'group-media-processing-lease.sql', 'd12-review-retirement.sql',
-                'application-reader-retirement.sql', 'inbox-lifecycle.sql', 'group-inbox-media.sql',
-                'sql019-manual-application.sql', 'home-owned-tasks.sql', 'owned-task-list-retirement.sql',
-                'agreement-history-v1-retirement.sql', 'agreement-task-group-filter.sql',
-                'agreement-task-group-uuid-fix.sql', 'duplicate-index-retirement.sql', 'profile-one-name.sql',
-                'retired-platform-price.sql', 'retired-worker-capacity.sql',
-                'home-attention-retirement.sql', 'home-agreement-prompts-retirement.sql',
-                'home-agreements-summary-slim.sql',
-                'agreement-lifecycle-invalidation.sql',
-                'retired-catalog-query.sql', 'legacy-taxonomy-retirement.sql',
-                'taxonomy-producer-retirement.sql', 'capacity4-probe-retirement.sql')
-    require(all(name in review.get('files', {}) for name in required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
+                'storage-buckets.json', 'reference-seed.sql', 'reference-manifest.json',
+                'runtime-reference.json', 'closure-dataset-catalog.json', 'inventory-review.json',
+                'current-runtime-readback.sql', 'runtime-http-cohort.json')
+    require(set(review.get('files', {})) == set(required), 'FRESH_REVIEWED_SOURCE_FILES_MISSING')
     for name, expected in review['files'].items():
         require(isinstance(name, str) and Path(name).name == name, 'FRESH_REVIEWED_SOURCE_PATH_INVALID')
         require(sha((SOURCE / name).read_bytes()) == expected, 'FRESH_REVIEWED_SOURCE_HASH_MISMATCH')
-    manifest = read_json(SOURCE / required[1])
-    coverage = read_json(SOURCE / required[2])
+    manifest = read_json(SOURCE / 'current-generation-manifest.json')
+    coverage = read_json(SOURCE / 'current-generation-coverage.json')
+    inventory = read_json(SOURCE / 'inventory-review.json')
     require(manifest.get('unit') == 'R01_BOOTSTRAP_OBJECT_PROVENANCE'
             and coverage.get('unit') == 'R01_BOOTSTRAP_GENERATION_COVERAGE'
             and manifest['input_capture_sha256'] == coverage['input_capture_sha256'] == review.get('captureSha256')
-            and manifest['sql_sha256'] == coverage['output_sql_sha256'] == review['files'][required[0]],
+            and manifest['sql_sha256'] == coverage['output_sql_sha256'] == review['files']['current-application.sql']
+            and inventory.get('captureSha256') == review['captureSha256'],
             'FRESH_GENERATION_PROVENANCE_MISMATCH')
     risks = coverage['publication_risks']
     require(not risks.get('blocking') and sha(canonical(risks)) == review.get('reviewedPublicationRisksSha256'),
             'FRESH_PUBLICATION_REVIEW_MISSING_OR_CHANGED')
     require(len(manifest['prerequisite_extensions']) == 8, 'FRESH_REVIEWED_EIGHT_EXTENSION_CONTRACT_REQUIRED')
+    cohort = read_json(SOURCE / 'runtime-http-cohort.json')
+    function_objects = {row['identity']: row['sha256']
+                        for row in manifest['sections']['function_inventory']['objects']}
+    cohort_identities = [f"{row['schema']}.{row['name']}({row['identity_arguments']})"
+                         for row in cohort.get('functions', [])]
+    require(cohort.get('schemaVersion') == 'USKOCI_FRESH_HTTP_COHORT_V1'
+            and cohort.get('captureSha256') == review['captureSha256']
+            and len(cohort_identities) == len(set(cohort_identities)) > 0
+            and all(function_objects.get(identity) == sha(canonical(row))
+                        for identity, row in zip(cohort_identities, cohort['functions'])),
+            'FRESH_HTTP_COHORT_PROVENANCE_MISMATCH')
+    references = read_json(SOURCE / 'reference-manifest.json')
+    require(references.get('captureSha256') == review['captureSha256']
+            and references.get('sqlSha256') == review['files']['reference-seed.sql']
+            and references.get('runtimeInputSha256') == review['files']['runtime-reference.json']
+            and references.get('closureInputSha256') == review['files']['closure-dataset-catalog.json'],
+            'FRESH_REFERENCE_GENERATION_PROVENANCE_MISMATCH')
     for entry in review.get('referenceSeeds', []):
         require(sha(source_file(entry['path']).read_bytes()) == entry.get('sha256'), 'FRESH_REFERENCE_SEED_HASH_MISMATCH')
-    require(review.get('referenceSeeds'), 'FRESH_REFERENCE_SEED_REVIEW_REQUIRED')
-    pending = review.get('pendingLabOverlays')
-    require(isinstance(pending, dict) and pending.get('status') == 'SOURCE_ONLY_NOT_INSTALLED'
-            and pending.get('freshReplaySupported') is False
-            and pending.get('targetProjectRef') == 'fvyqqudqvizjrxaflhex',
-            'FRESH_PENDING_LAB_CONTRACT_INVALID')
-    dependencies = pending.get('sourceDependencies')
-    expected_paths = (
-        'scripts/lab/distribution-integral-20261211/durable-install/forward.sql',
-        'scripts/lab/dispatch-single-fit-20261213/forward.sql',
-        'scripts/lab/dispatch-no-ranking-20261213/forward.sql',
-        'scripts/lab/worker-name-review-20261213/forward.sql',
-        'scripts/lab/worker-name-review-20261213/r10-forward.sql',
-        'scripts/lab/m02-gc-tick-20261213/forward.sql',
-        'scripts/lab/sql-004-availability-inventory-20261213/candidate-state-forward.sql',
-        'scripts/lab/sql-004-availability-inventory-20261213/combined-forward.sql',
-    )
-    require(isinstance(dependencies, list)
-            and tuple(entry.get('path') for entry in dependencies if isinstance(entry, dict)) == expected_paths
-            and len(dependencies) == len(expected_paths)
-            and dependencies[0].get('hostedOnly') is True,
-            'FRESH_PENDING_LAB_DEPENDENCIES_INVALID')
-    for entry in dependencies:
-        require(sha(source_file(entry['path']).read_bytes()) == entry.get('sha256'),
-                'FRESH_PENDING_LAB_SOURCE_CHANGED')
+    require(review.get('referenceSeeds') == [{'path': 'scripts/lab/fresh-install-20261211/source/reference-seed.sql',
+                                             'sha256': review['files']['reference-seed.sql']}],
+            'FRESH_REFERENCE_SEED_REVIEW_REQUIRED')
+    snapshot = review.get('labSnapshot', {})
+    require(snapshot.get('projectRef') == 'fvyqqudqvizjrxaflhex'
+            and snapshot.get('captureSha256') == review['captureSha256']
+            and snapshot.get('runtimeReadback', {}).get('status') == 'FRESH_CURRENT_SCHEMA_READBACK'
+            and snapshot['runtimeReadback'].get('retentionAiSourceReady') is False
+            and snapshot['runtimeReadback'].get('bindingsUnbound') is True
+            and snapshot.get('nativeReplay') == 'NOT_ATTESTED_BY_SOURCE_GENERATION',
+            'FRESH_CURRENT_LAB_SNAPSHOT_REQUIRED')
     return review, manifest
 
 
-def m02_baseline_preimage_audit(review):
-    """Check the captured baseline against M02's pinned function preimages.
+def admit_current_runtime(actual, review):
+    expected = review['labSnapshot']['runtimeReadback']
+    # R10 seals contain native OIDs. Compare the complete normalized object
+    # manifest separately; record each runtime's real seals without pretending
+    # that a copied hosted seal is a local legal/source certification.
+    digest_keys = ('sourceDigest', 'erasureDigest', 'schemaDigest')
+    require(set(actual) == set(expected), 'FRESH_CURRENT_RUNTIME_SHAPE_CHANGED')
+    require(all(isinstance(actual.get(key), str) and re.fullmatch('[a-f0-9]{64}', actual[key])
+                for key in digest_keys), 'FRESH_CURRENT_RUNTIME_DIGEST_MISSING')
+    require(all(actual.get(key) == value for key, value in expected.items() if key not in digest_keys),
+            'FRESH_CURRENT_RUNTIME_CONTRACT_CHANGED')
+    return dict(actual, digestComparison='NATIVE_OID_SEALS_RECORDED_NOT_COPIED',
+                qualification='SOURCE_CONTRACT_ONLY_NOT_LEGAL_OR_PROVIDER_ACCEPTANCE')
 
-    This does not adapt or execute the hosted LAB migration. The fresh stack has
-    no LAB marker, and later overlays still need their own ordered composition.
-    """
-    package = review['pendingLabOverlays']['sourceDependencies'][0]
-    sql = source_text(source_file(package['path']))
-    require(sql.count("THEN RAISE EXCEPTION 'M02_WRONG_LAB'") == 3
-            and "uskoci_lab.environment_marker" in sql,
-            'FRESH_M02_HOSTED_GUARD_CHANGED')
-    match = re.search(r"jsonb_array_elements\('(\[\{.*?\}\])'::jsonb\) x", sql, re.S)
-    require(match is not None, 'FRESH_M02_PREIMAGE_SET_MISSING')
-    expected = json.loads(match.group(1))
-    require(len(expected) == 19 and len({row['signature'] for row in expected}) == 19,
-            'FRESH_M02_PREIMAGE_SET_CHANGED')
-    baseline = source_text(SOURCE / 'current-application.sql')
-    for row in expected:
-        name = row['signature'].split('(', 1)[0]
-        anchor = 'CREATE OR REPLACE FUNCTION ' + name + '('
-        start = baseline.find(anchor)
-        require(start >= 0 and baseline.find(anchor, start + 1) < 0,
-                'FRESH_M02_BASELINE_FUNCTION_MISSING_OR_AMBIGUOUS')
-        next_function = baseline.find('CREATE OR REPLACE FUNCTION ', start + 1)
-        definition = baseline[start:next_function if next_function >= 0 else None]
-        body_marker = re.search(r'\bAS (\$[A-Za-z0-9_]*\$)', definition)
-        require(body_marker is not None, 'FRESH_M02_BASELINE_BODY_MISSING')
-        body_start = body_marker.end()
-        body_end = definition.find(body_marker.group(1), body_start)
-        require(body_end >= 0
-                and hashlib.md5(definition[body_start:body_end].encode('utf-8')).hexdigest() == row['md5'],
-                'FRESH_M02_BASELINE_PREIMAGE_DRIFT')
-    return {'status': 'M02_BASELINE_PREIMAGES_MATCH_HOSTED_INSTALL_BLOCKED',
-            'matchedFunctions': len(expected), 'hostedGuards': 3,
-            'durableSourceSha256': package['sha256'],
-            'scope': 'CAPTURED_BASELINE_ONLY; NO_LOCAL_M02_REPLAY_OR_R10_COMPOSITION'}
+
+def admit_restored_runtime(actual, initial, http):
+    before = {key: value for key, value in initial.items() if key not in ('digestComparison', 'qualification')}
+    require(set(actual) == set(before) and all(actual[key] == value for key, value in before.items()
+                                             if key != 'bindingsUnbound'),
+            'FRESH_CURRENT_RUNTIME_AFTER_HTTP_CHANGED')
+    # The five completed closure executions retain their pseudonymous audit and
+    # synthetic policy references until this owned stack is destroyed. Never
+    # delete their referenced policies just to claim the initial empty state.
+    require(type(actual.get('bindingsUnbound')) is bool
+            and http.get('boundaries', {}).get('syntheticPolicyInput') is True
+            and http['boundaries'].get('applicationSourceRestoredAfterFixture') is True
+            and http['boundaries'].get('fixtureTechnicalSealMustNotBePromoted') is True,
+            'FRESH_RETAINED_LOCAL_POLICY_BOUNDARY_REQUIRED')
+    return dict(actual, qualification='ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY')
 
 
 PLATFORM_SQL = """BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;
@@ -517,7 +507,6 @@ class Runner:
         self.home.mkdir(mode=0o700)
         self.command('event-admission', ['node', str(HERE / 'admit.cjs')], timeout=30)
         review, manifest = reviewed_inputs()
-        write_json(self.proofs / 'm02-baseline-preimage-audit.json', m02_baseline_preimage_audit(review))
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
         self.command('checkout-source-clean', ['git', 'diff', '--quiet', 'HEAD', '--'], timeout=30)
@@ -589,157 +578,16 @@ class Runner:
         write_json(self.proofs / 'application-parity.json', comparison)
         require(comparison['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_MISMATCH')
         write_json(self.proofs / 'installed-object-provenance.json', actual_manifest)
-        # The reviewed capture predates the single-RPC PROCESSING lease now active
-        # on LAB. Preserve its exact full-object parity, then apply and read back
-        # the one reviewed local-only function replacement before HTTP probes.
-        lease = self.json_query('group-media-processing-lease',
-                                source_text(SOURCE / 'group-media-processing-lease.sql'), bootstrap=True)
-        require(lease.get('status') == 'FRESH_GROUP_MEDIA_PROCESSING_LEASE_PASS'
-                and lease.get('sourceMd5') == 'a6f9d59888bc29c7bee7543b16268227',
-                'FRESH_GROUP_MEDIA_PROCESSING_LEASE_READBACK_FAILED')
-        write_json(self.proofs / 'group-media-processing-lease.json', lease)
-        d12 = self.json_query('d12-review-retirement',
-                              source_text(SOURCE / 'd12-review-retirement.sql'), bootstrap=True)
-        require(d12.get('status') == 'FRESH_D12_REVIEW_RETIREMENT_PASS'
-                and d12.get('legacyCount') == 0 and d12.get('v2Count') == 2
-                and all(isinstance(d12.get(key), str) and len(d12[key]) == 64
-                        for key in ('sourceDigest', 'erasureDigest', 'schemaDigest')),
-                'FRESH_D12_REVIEW_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'd12-review-retirement.json', d12)
-        application_reader = self.json_query('application-reader-retirement',
-                                             source_text(SOURCE / 'application-reader-retirement.sql'), bootstrap=True)
-        require(application_reader.get('status') == 'APPLICATION_READER_RETIREMENT_PASS'
-                and application_reader.get('oldReader') is None
-                and 'rpc_list_my_applications_page' in str(application_reader.get('pagedReader')),
-                'FRESH_APPLICATION_READER_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'application-reader-retirement.json', application_reader)
-        inbox = self.json_query('inbox-lifecycle', source_text(SOURCE / 'inbox-lifecycle.sql'), bootstrap=True)
-        require(inbox.get('status') == 'INBOX_LIFECYCLE_FORWARD_PASS'
-                and inbox.get('bodyMd5') == '15c915b725ef1eeed561f1cc1535eb66',
-                'FRESH_INBOX_LIFECYCLE_READBACK_FAILED')
-        write_json(self.proofs / 'inbox-lifecycle.json', inbox)
-        group_inbox = self.json_query('group-inbox-media', source_text(SOURCE / 'group-inbox-media.sql'), bootstrap=True)
-        require(group_inbox.get('status') == 'GROUP_INBOX_MEDIA_FORWARD_PASS'
-                and group_inbox.get('bodyMd5') == '5a741ac5c0ce2535125d8c968f0d4377',
-                'FRESH_GROUP_INBOX_MEDIA_READBACK_FAILED')
-        write_json(self.proofs / 'group-inbox-media.json', group_inbox)
-        manual = self.json_query('sql019-manual-application',
-                                 source_text(SOURCE / 'sql019-manual-application.sql'), bootstrap=True)
-        require(manual.get('status') == 'SQL019_FORWARD_PASS' and manual.get('routines') == 5,
-                'FRESH_SQL019_MANUAL_APPLICATION_READBACK_FAILED')
-        write_json(self.proofs / 'sql019-manual-application.json', manual)
-        home_tasks = self.json_query('home-owned-tasks', source_text(SOURCE / 'home-owned-tasks.sql'), bootstrap=True)
-        require(home_tasks.get('status') == 'HOME_OWNED_TASKS_FORWARD_PASS'
-                and home_tasks.get('bodyMd5') == '7e697409d8d111de9d59a1eb8a2a5ddb',
-                'FRESH_HOME_OWNED_TASKS_READBACK_FAILED')
-        write_json(self.proofs / 'home-owned-tasks.json', home_tasks)
-        owned_retirement = self.json_query('owned-task-list-retirement',
-                                           source_text(SOURCE / 'owned-task-list-retirement.sql'), bootstrap=True)
-        require(owned_retirement.get('status') == 'OWNED_TASK_LIST_RETIREMENT_PASS'
-                and owned_retirement.get('oldReader') is None
-                and 'rpc_home_owned_tasks_summary_v1' in str(owned_retirement.get('homeReader'))
-                and 'rpc_list_my_needs_page' in str(owned_retirement.get('pagedReader')),
-                'FRESH_OWNED_TASK_LIST_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'owned-task-list-retirement.json', owned_retirement)
-        agreement_history_retirement = self.json_query('agreement-history-v1-retirement',
-            source_text(SOURCE / 'agreement-history-v1-retirement.sql'), bootstrap=True)
-        require(agreement_history_retirement.get('status') == 'AGREEMENT_HISTORY_V1_RETIREMENT_PASS'
-                and 'rpc_read_agreement_messages_page_v2' in str(agreement_history_retirement.get('page'))
-                and 'rpc_read_agreement_message_window_v2' in str(agreement_history_retirement.get('window')),
-                'FRESH_AGREEMENT_HISTORY_V1_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'agreement-history-v1-retirement.json', agreement_history_retirement)
-        task_group_filter = self.json_query('agreement-task-group-filter',
-            source_text(SOURCE / 'agreement-task-group-filter.sql'), bootstrap=True)
-        require(task_group_filter.get('status') == 'AGREEMENT_TASK_GROUP_FILTER_PASS'
-                and task_group_filter.get('bodyMd5') == '879038815ecc8fd7bb011a5e8c1c2d3d',
-                'FRESH_AGREEMENT_TASK_GROUP_FILTER_READBACK_FAILED')
-        write_json(self.proofs / 'agreement-task-group-filter.json', task_group_filter)
-        task_group_fix = self.json_query('agreement-task-group-uuid-fix',
-            source_text(SOURCE / 'agreement-task-group-uuid-fix.sql'), bootstrap=True)
-        require(task_group_fix.get('status') == 'AGREEMENT_TASK_GROUP_UUID_FIX_PASS'
-                and task_group_fix.get('bodyMd5') == '1a42577cbb58bf5ddf43a3da4a12efd5',
-                'FRESH_AGREEMENT_TASK_GROUP_UUID_FIX_READBACK_FAILED')
-        write_json(self.proofs / 'agreement-task-group-uuid-fix.json', task_group_fix)
-        duplicate_indexes = self.json_query('duplicate-index-retirement',
-            source_text(SOURCE / 'duplicate-index-retirement.sql'), bootstrap=True)
-        require(duplicate_indexes.get('status') == 'DUPLICATE_INDEX_RETIREMENT_PASS',
-                'FRESH_DUPLICATE_INDEX_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'duplicate-index-retirement.json', duplicate_indexes)
-        one_name = self.json_query('profile-one-name', source_text(SOURCE / 'profile-one-name.sql'), bootstrap=True)
-        require(one_name.get('status') == 'PROFILE_ONE_NAME_PASS'
-                and one_name.get('bodyMd5') == '3a50ca1bff4a8f7fbf491c75720ab258'
-                and one_name.get('workerSync') is True,
-                'FRESH_PROFILE_ONE_NAME_READBACK_FAILED')
-        write_json(self.proofs / 'profile-one-name.json', one_name)
-        retired_platform_price = self.json_query('retired-platform-price',
-            source_text(SOURCE / 'retired-platform-price.sql'), bootstrap=True)
-        require(retired_platform_price.get('status') == 'RETIRED_PLATFORM_PRICE_PASS'
-                and retired_platform_price.get('remainingFunctions') == 0,
-                'FRESH_RETIRED_PLATFORM_PRICE_READBACK_FAILED')
-        write_json(self.proofs / 'retired-platform-price.json', retired_platform_price)
-        retired_worker_capacity = self.json_query('retired-worker-capacity',
-            source_text(SOURCE / 'retired-worker-capacity.sql'), bootstrap=True)
-        require(retired_worker_capacity.get('status') == 'RETIRED_WORKER_CAPACITY_PASS'
-                and retired_worker_capacity.get('remainingFunctions') == 0,
-                'FRESH_RETIRED_WORKER_CAPACITY_READBACK_FAILED')
-        write_json(self.proofs / 'retired-worker-capacity.json', retired_worker_capacity)
-        home_attention = self.json_query('home-attention-retirement',
-            source_text(SOURCE / 'home-attention-retirement.sql'), bootstrap=True)
-        require(home_attention.get('status') == 'HOME_ATTENTION_RETIREMENT_PASS'
-                and home_attention.get('remainingFunctions') == 0,
-                'FRESH_HOME_ATTENTION_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'home-attention-retirement.json', home_attention)
-        home_prompts = self.json_query('home-agreement-prompts-retirement',
-            source_text(SOURCE / 'home-agreement-prompts-retirement.sql'), bootstrap=True)
-        require(home_prompts.get('status') == 'HOME_AGREEMENT_PROMPTS_RETIREMENT_PASS'
-                and home_prompts.get('rpcAbsent') is True
-                and home_prompts.get('summaryPresent') is True,
-                'FRESH_HOME_AGREEMENT_PROMPTS_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'home-agreement-prompts-retirement.json', home_prompts)
-        home_summary_slim = self.json_query('home-agreements-summary-slim',
-            source_text(SOURCE / 'home-agreements-summary-slim.sql'), bootstrap=True)
-        require(home_summary_slim.get('status') == 'HOME_AGREEMENTS_SUMMARY_SLIM_PASS'
-                and home_summary_slim.get('bodyMd5') == 'c83f3cb57626ecc937e3ff01e658c1f7',
-                'FRESH_HOME_AGREEMENTS_SUMMARY_SLIM_READBACK_FAILED')
-        write_json(self.proofs / 'home-agreements-summary-slim.json', home_summary_slim)
-        agreement_invalidation = self.json_query('agreement-lifecycle-invalidation',
-            source_text(SOURCE / 'agreement-lifecycle-invalidation.sql'), bootstrap=True)
-        require(agreement_invalidation.get('status') == 'UI011_AGREEMENT_INVALIDATION_PASS'
-                and agreement_invalidation.get('visibleMd5') == '04f594a93689f108bb0af49a8ea13d5e'
-                and agreement_invalidation.get('cleanupMd5') == 'f66fbcb9ec59c7dfb9d757055e0f73cc'
-                and agreement_invalidation.get('triggerCount') == 3,
-                'FRESH_AGREEMENT_INVALIDATION_READBACK_FAILED')
-        write_json(self.proofs / 'agreement-lifecycle-invalidation.json', agreement_invalidation)
-        retired_catalog_query = self.json_query('retired-catalog-query',
-            source_text(SOURCE / 'retired-catalog-query.sql'), bootstrap=True)
-        require(retired_catalog_query.get('status') == 'RETIRED_CATALOG_QUERY_PASS'
-                and retired_catalog_query.get('remainingFunctions') == 0,
-                'FRESH_RETIRED_CATALOG_QUERY_READBACK_FAILED')
-        write_json(self.proofs / 'retired-catalog-query.json', retired_catalog_query)
+        # The current capture already contains M02, Worker/R10, SQL-004 and all
+        # reviewed retirements. Install one schema, then compare every catalog
+        # object; never replay hosted migration guards against a fabricated LAB.
         for index, seed in enumerate(review['referenceSeeds']):
             reference = self.json_query(f'reference-seed-{index}', source_text(source_file(seed['path'])), bootstrap=True)
             require(reference.get('status') == 'FRESH_REFERENCE_PARITY_PASS', 'FRESH_REFERENCE_PARITY_NOT_CONFIRMED')
             write_json(self.proofs / f'reference-seed-{index}.json', reference)
-        legacy_taxonomy = self.json_query('legacy-taxonomy-retirement',
-            source_text(SOURCE / 'legacy-taxonomy-retirement.sql'), bootstrap=True)
-        require(legacy_taxonomy.get('status') == 'LEGACY_TAXONOMY_RETIREMENT_PASS'
-                and legacy_taxonomy.get('remainingTables') == 0
-                and legacy_taxonomy.get('remainingFunctions') == 0,
-                'FRESH_LEGACY_TAXONOMY_RETIREMENT_READBACK_FAILED')
-        write_json(self.proofs / 'legacy-taxonomy-retirement.json', legacy_taxonomy)
-        taxonomy_producers = self.json_query('taxonomy-producer-retirement',
-            source_text(SOURCE / 'taxonomy-producer-retirement.sql'), bootstrap=True)
-        require(taxonomy_producers.get('status') == 'TAXONOMY_PRODUCERS_RETIRED_PASS'
-                and taxonomy_producers.get('remainingTriggers') == 0,
-                'FRESH_TAXONOMY_PRODUCERS_REMAIN')
-        write_json(self.proofs / 'taxonomy-producer-retirement.json', taxonomy_producers)
-        capacity_probe = self.json_query('capacity4-probe-retirement',
-            source_text(SOURCE / 'capacity4-probe-retirement.sql'), bootstrap=True)
-        require(capacity_probe.get('status') == 'SQL003_FRESH_RETIREMENT_PASS'
-                and capacity_probe.get('tableAbsent') is True
-                and capacity_probe.get('routineAbsent') is True,
-                'FRESH_CAPACITY_PROBE_REMAINS')
-        write_json(self.proofs / 'capacity4-probe-retirement.json', capacity_probe)
+        current = admit_current_runtime(self.json_query('current-runtime-readback',
+            source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), review)
+        write_json(self.proofs / 'current-runtime-readback.json', current)
         self.storage()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
@@ -747,7 +595,20 @@ class Runner:
         http = read_json(self.proofs / 'http/local-http-lifecycle.json')
         require(http.get('schemaVersion') == 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1'
                 and http.get('status') == 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
-                and http.get('sourceSha') == self.source_sha, 'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
+                and http.get('sourceSha') == self.source_sha
+                and http.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
+                'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
+        after_http = self.json_query('application-capture-after-http',
+            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
+        after_http_capture = self.private / 'installed-capture-after-http.json'
+        write_json(after_http_capture, {'data': after_http}, True)
+        _, after_http_manifest, _ = build(after_http_capture, sha(after_http_capture.read_bytes()))
+        after_http_parity = parity(manifest, after_http_manifest)
+        write_json(self.proofs / 'application-parity-after-http.json', after_http_parity)
+        require(after_http_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH')
+        restored_runtime = admit_restored_runtime(self.json_query('current-runtime-readback-after-http',
+            source_text(SOURCE / 'current-runtime-readback.sql')), current, http)
+        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_runtime)
         self.command('http-email-auth-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
                               USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=600)
@@ -756,42 +617,17 @@ class Runner:
                 and auth.get('status') == 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'
                 and auth.get('sourceSha') == self.source_sha, 'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
         self.concurrency()
-        write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS', 'sourceSha': self.source_sha,
-                   'labParity': 'NOT_VERIFIED',
-                   'pendingLabOverlays': {'status': review['pendingLabOverlays']['status'],
-                                          'freshReplaySupported': False,
-                                          'targetSourceDigest': review['pendingLabOverlays']['targetSourceDigest'],
-                                          'targetErasureDigest': review['pendingLabOverlays']['targetErasureDigest'],
-                                          'targetSchemaDigest': review['pendingLabOverlays']['targetSchemaDigest']},
+        write_json(self.proofs / 'qualification.json', {'status': 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS',
+                   'sourceSha': self.source_sha, 'labSchemaParity': 'NORMALIZED_OBJECT_PARITY_PASS',
+                   'labCaptureAt': review['labSnapshot']['capturedAt'],
                    'captureSha256': review['captureSha256'], 'sourceSqlSha256': manifest['sql_sha256'],
-                   'postCaptureGroupMediaOverlaySha256': review['files']['group-media-processing-lease.sql'],
-                   'postCaptureGroupMediaSourceMd5': lease['sourceMd5'],
-                   'postCaptureD12ReviewOverlaySha256': review['files']['d12-review-retirement.sql'],
-                   'postCaptureD12LegacyCount': d12['legacyCount'],
-                   'postCaptureApplicationReaderOverlaySha256': review['files']['application-reader-retirement.sql'],
-                   'postCaptureInboxLifecycleOverlaySha256': review['files']['inbox-lifecycle.sql'],
-                   'postCaptureGroupInboxMediaOverlaySha256': review['files']['group-inbox-media.sql'],
-                   'postCaptureSql019ManualApplicationOverlaySha256': review['files']['sql019-manual-application.sql'],
-                   'postCaptureHomeOwnedTasksOverlaySha256': review['files']['home-owned-tasks.sql'],
-                   'postCaptureOwnedTaskListRetirementOverlaySha256': review['files']['owned-task-list-retirement.sql'],
-                   'postCaptureAgreementHistoryV1RetirementOverlaySha256': review['files']['agreement-history-v1-retirement.sql'],
-                   'postCaptureAgreementTaskGroupFilterOverlaySha256': review['files']['agreement-task-group-filter.sql'],
-                   'postCaptureAgreementTaskGroupUuidFixOverlaySha256': review['files']['agreement-task-group-uuid-fix.sql'],
-                   'postCaptureDuplicateIndexRetirementOverlaySha256': review['files']['duplicate-index-retirement.sql'],
-                   'postCaptureProfileOneNameOverlaySha256': review['files']['profile-one-name.sql'],
-                   'postCaptureRetiredPlatformPriceOverlaySha256': review['files']['retired-platform-price.sql'],
-                   'postCaptureRetiredWorkerCapacityOverlaySha256': review['files']['retired-worker-capacity.sql'],
-                   'postCaptureHomeAttentionRetirementOverlaySha256': review['files']['home-attention-retirement.sql'],
-                   'postCaptureHomeAgreementPromptsRetirementOverlaySha256': review['files']['home-agreement-prompts-retirement.sql'],
-                   'postCaptureHomeAgreementsSummarySlimOverlaySha256': review['files']['home-agreements-summary-slim.sql'],
-                   'postCaptureAgreementLifecycleInvalidationOverlaySha256': review['files']['agreement-lifecycle-invalidation.sql'],
-                   'postCaptureRetiredCatalogQueryOverlaySha256': review['files']['retired-catalog-query.sql'],
-                   'postCaptureLegacyTaxonomyRetirementOverlaySha256': review['files']['legacy-taxonomy-retirement.sql'],
-                   'postCaptureTaxonomyProducerRetirementOverlaySha256': review['files']['taxonomy-producer-retirement.sql'],
-                   'postCaptureCapacityProbeRetirementOverlaySha256': review['files']['capacity4-probe-retirement.sql'],
+                   'freshInstall': 'ONE_CONSOLIDATED_SCHEMA_NO_HISTORICAL_OVERLAY_REPLAY',
+                   'applicationCatalogAfterHttp': 'NORMALIZED_OBJECT_PARITY_PASS',
+                   'runtimeReadback': current,
+                   'runtimeReadbackAfterHttp': restored_runtime,
                    'twoSessionMvcc': 'PRIMITIVE_ONLY_NOT_COMPLETE_MATCHER_QUALIFICATION',
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
-                              'productionPlatformApproved': False}})
+                              'productionPlatformApproved': False, 'legalPolicyCertified': False}})
 
     def cleanup(self):
         owner_path = self.private / 'owner.json'

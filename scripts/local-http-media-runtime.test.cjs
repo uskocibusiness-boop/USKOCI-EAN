@@ -2,7 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { localURL, validateRuntime, initialSQL, qualificationInputSQL, businessSQL, png } = require('./lab/final-runtime-20261211/lifecycle/local-http-media.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { localURL, validateRuntime, admitCohort, reviewedCohort, initialSQL, qualificationInputSQL,
+  restorationSQL, businessSQL, png } = require('./lab/final-runtime-20261211/lifecycle/local-http-media.cjs');
 const revision = 'a'.repeat(40);
 // Deliberately unsigned, non-network parser inputs. No credential is read.
 const token = role => ['e30', Buffer.from(JSON.stringify({ role, ref: 'supabase-ref', iss: 'supabase-demo' })).toString('base64url'), 'unit-test-not-a-signature'].join('.');
@@ -42,14 +45,57 @@ test('cross-request test input preserves complete R10 predicate and explicit sco
   const preflight = initialSQL(), fixture = qualificationInputSQL();
   assert.match(preflight, /LOCAL_QUALIFICATION_COHORT_DRIFT/);
   assert.match(preflight, /LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN/);
-  assert.match(preflight, /sourceMd5/);
+  assert.match(preflight, /body_md5/);
+  assert.match(preflight, /pinned_definition_md5/);
+  assert.match(preflight, /p\.prosecdef/);
+  assert.match(preflight, /p\.proconfig/);
   assert.match(fixture, /LIFECYCLE_STRUCTURAL_OR_SEAL_FIXTURE_FAILED/);
   assert.match(fixture, /LIFECYCLE_SOURCE_BINDING_MISMATCH_ACCEPTED/);
   assert.match(fixture, /FINAL_POLICY_HASH_DRIFT_ACCEPTED/);
+  assert.match(fixture, /OWN_ACCOUNT_V5_20/);
+  assert.doesNotMatch(fixture, /OWN_ACCOUNT_V5_19/);
+  assert.ok(fixture.includes(reviewedCohort().syntheticFixture.expectedSourceSha256));
   assert.match(fixture, /'hostedActivation',false,'legalApproval',false/);
   assert.doesNotMatch(fixture, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:auth\.|storage\.)/i);
   assert.doesNotMatch(fixture, /(?:INSERT\s+INTO|UPDATE)\s+private\.closure_(?:redaction_certificate|actions|redaction_steps)_v5/i);
   assert.doesNotMatch(fixture, /disable\s+trigger|session_replication_role|storage\.allow_delete_query/i);
+});
+
+test('HTTP cohort uses the reviewed current generation objects and rejects metadata or source substitution', () => {
+  const directory = path.join(__dirname, 'lab/fresh-install-20261211/source');
+  const bytes = fs.readFileSync(path.join(directory, 'runtime-http-cohort.json'));
+  const review = JSON.parse(fs.readFileSync(path.join(directory, 'reviewed-source.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'current-generation-manifest.json'), 'utf8'));
+  const cohort = admitCohort(bytes, review, manifest);
+  assert.equal(cohort.functions.length, 47);
+  assert.ok(cohort.functions.some(row => row.name === 'rpc_group_media_upload_service_v5'));
+  assert.throws(() => admitCohort(Buffer.from('{}'), review, manifest), /COHORT_SOURCE_HASH_MISMATCH/);
+  for (const change of [row => { row.owner = 'authenticated'; }, row => { row.body_md5 = '0'.repeat(32); },
+    row => { row.acl = '{=X/postgres}'; }, row => { row.settings = ['search_path=public']; }]) {
+    const changed = structuredClone(cohort); change(changed.functions[0]);
+    const changedBytes = Buffer.from(JSON.stringify(changed));
+    const repinned = structuredClone(review);
+    repinned.files['runtime-http-cohort.json'] = crypto.createHash('sha256').update(changedBytes).digest('hex');
+    assert.throws(() => admitCohort(changedBytes, repinned, manifest), /COHORT_OBJECT_MISMATCH/);
+  }
+});
+
+test('local fixture restoration accepts only the exact captured readiness definition and checks cohort and real seals', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'lab/fresh-install-20261211/source/current-application.sql'), 'utf8');
+  const stored = source.match(/CREATE OR REPLACE FUNCTION private\.retention_ai_source_ready\(\)[\s\S]*?AS \$function\$[\s\S]*?\$function\$;\n/)[0];
+  // pg_get_functiondef includes its final newline but no statement semicolon.
+  const definition = stored.replace(/\$function\$;\n$/, '$function$\n');
+  const input = { definition, sourceSha256: 'a'.repeat(64), erasureSha256: 'b'.repeat(64) };
+  const restore = restorationSQL(input);
+  assert.match(restore, /LOCAL_APPLICATION_SOURCE_RESTORED/);
+  assert.match(restore, /LOCAL_QUALIFICATION_COHORT_DRIFT/);
+  assert.match(restore, /retention_ai_source_ready\(\) IS DISTINCT FROM false/);
+  assert.match(restore, /LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN/);
+  assert.doesNotMatch(restore, /DELETE FROM private\.(?:retention_policy|closure_)/);
+  for (const changed of [{ definition: definition.replace('count(*)=7', 'count(*)>0') },
+    { definition: definition + '\nSELECT true;' }, { sourceSha256: 'unknown' }, { erasureSha256: null }]) {
+    assert.throws(() => restorationSQL({ ...input, ...changed }), /ORIGINAL_DEFINITION_MISMATCH/);
+  }
 });
 
 test('business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship', () => {

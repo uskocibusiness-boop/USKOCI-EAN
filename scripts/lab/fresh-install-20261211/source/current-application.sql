@@ -2,7 +2,7 @@
 
 -- This source is NOT a product migration or a successful parity/HTTP proof.
 
--- Input SHA256: 1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d
+-- Input SHA256: c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44
 
 BEGIN;
 
@@ -151,6 +151,8 @@ AS $function$
  ))
 $function$;
 
+
+CREATE SEQUENCE "private"."dispatch_match_fact_order_v1" AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE;
 
 CREATE SEQUENCE "private"."gemini_debug_log_id_seq" AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 
@@ -475,12 +477,6 @@ CREATE TABLE "private"."ai_test_usage_v5" (
   "recorded_at" timestamp with time zone NOT NULL
 );
 
-CREATE TABLE "private"."capacity4_transaction_probe" (
-  "phase" text COLLATE "default" NOT NULL,
-  "transaction_id" bigint NOT NULL,
-  "observed_at" timestamp with time zone NOT NULL
-);
-
 CREATE TABLE "private"."classification_turn_hints" (
   "id" uuid NOT NULL,
   "conversation_id" uuid NOT NULL,
@@ -640,6 +636,53 @@ CREATE TABLE "private"."data_export_artifacts" (
   "deleted_at" timestamp with time zone
 );
 
+CREATE TABLE "private"."dispatch_match_facts_v1" (
+  "revision" bigint NOT NULL,
+  "source_kind" smallint NOT NULL,
+  "entity_key" text COLLATE "default" NOT NULL,
+  "writer_xid" xid8 NOT NULL,
+  "owner_account_id" uuid NOT NULL,
+  "peer_account_id" uuid,
+  "worker_profile_id" uuid,
+  "need_id" uuid,
+  "deleted" boolean NOT NULL,
+  "payload" jsonb,
+  "recorded_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "private"."dispatch_publication_members_v1" (
+  "need_id" uuid NOT NULL,
+  "worker_account_id" uuid NOT NULL,
+  "worker_profile_id" uuid NOT NULL,
+  "captured_revision" integer NOT NULL,
+  "recorded_at" timestamp with time zone NOT NULL,
+  "delivery_checked_at" timestamp with time zone,
+  "delivery_outcome" text COLLATE "default",
+  "delivery_reason_codes" text[] COLLATE "default" NOT NULL,
+  "delivery_id" uuid
+);
+
+CREATE TABLE "private"."dispatch_publications_v1" (
+  "need_id" uuid NOT NULL,
+  "requester_account_id" uuid NOT NULL,
+  "captured_revision" integer NOT NULL,
+  "published_at" timestamp with time zone NOT NULL,
+  "captured_at" timestamp with time zone NOT NULL,
+  "publication_snapshot" pg_snapshot NOT NULL,
+  "publisher_xid" xid8 NOT NULL,
+  "fact_barrier" bigint NOT NULL,
+  "matcher_contract" text COLLATE "default" NOT NULL,
+  "task_inputs" jsonb,
+  "task_inputs_sha256" text COLLATE "default" NOT NULL,
+  "cursor_profile_id" uuid,
+  "scanned_profiles" bigint NOT NULL,
+  "member_count" bigint NOT NULL,
+  "audience_completed_at" timestamp with time zone,
+  "distribution_completed_at" timestamp with time zone,
+  "stopped_at" timestamp with time zone,
+  "stop_reason" text COLLATE "default"
+);
+
 CREATE TABLE "private"."dispatch_schedule" (
   "need_id" uuid NOT NULL,
   "next_run_at" timestamp with time zone NOT NULL,
@@ -747,7 +790,9 @@ CREATE TABLE "private"."locality_boundaries_v1" (
   "boundary" extensions.geometry(MultiPolygon,4326) NOT NULL,
   "geometry_sha256" text COLLATE "default" NOT NULL,
   "provider" text COLLATE "default" NOT NULL,
-  "imported_at" timestamp with time zone NOT NULL
+  "imported_at" timestamp with time zone NOT NULL,
+  "dispatch_reference_revision" bigint NOT NULL,
+  "dispatch_reference_writer" xid8 NOT NULL
 );
 
 CREATE TABLE "private"."location_market_configs" (
@@ -1437,11 +1482,6 @@ CREATE TABLE "private"."work_taxonomy_audit" (
   "at" timestamp with time zone NOT NULL
 );
 
-CREATE TABLE "private"."work_taxonomy_binding_control_v1" (
-  "singleton" boolean NOT NULL,
-  "enabled" boolean NOT NULL
-);
-
 CREATE TABLE "private"."work_taxonomy_categories" (
   "id" uuid NOT NULL,
   "canonical_key" text COLLATE "default" NOT NULL,
@@ -1485,15 +1525,6 @@ CREATE TABLE "private"."work_taxonomy_gemini_turn_hints_v1" (
   "payload_digest" text COLLATE "default" NOT NULL,
   "created_at" timestamp with time zone NOT NULL,
   "catalog_resolution" jsonb
-);
-
-CREATE TABLE "private"."work_taxonomy_legacy_kind_map" (
-  "legacy_kind" text COLLATE "default" NOT NULL,
-  "category_id" uuid NOT NULL,
-  "authority" text COLLATE "default" NOT NULL,
-  "family_only" boolean NOT NULL,
-  "source_ref" text COLLATE "default" NOT NULL,
-  "mapped_at" timestamp with time zone NOT NULL
 );
 
 CREATE TABLE "private"."work_taxonomy_need_bindings_v1" (
@@ -1558,80 +1589,12 @@ CREATE TABLE "private"."work_taxonomy_review_batches_v1" (
   "committed_at" timestamp with time zone NOT NULL
 );
 
-CREATE TABLE "private"."work_taxonomy_review_outbox_control_v1" (
-  "singleton" boolean NOT NULL,
-  "enabled" boolean NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_review_outbox_v1" (
-  "id" uuid NOT NULL,
-  "owner_account_id" uuid NOT NULL,
-  "request_key" uuid NOT NULL,
-  "source_review_id" uuid NOT NULL,
-  "purpose" text COLLATE "default" NOT NULL,
-  "plans" jsonb NOT NULL,
-  "state" text COLLATE "default" NOT NULL,
-  "attempts" integer NOT NULL,
-  "lease_token" uuid,
-  "lease_until" timestamp with time zone,
-  "retry_after" timestamp with time zone NOT NULL,
-  "error_code" text COLLATE "default",
-  "result" jsonb,
-  "created_at" timestamp with time zone NOT NULL,
-  "updated_at" timestamp with time zone NOT NULL,
-  "binding_state" text COLLATE "default" NOT NULL,
-  "binding_attempts" integer NOT NULL,
-  "binding_retry_after" timestamp with time zone NOT NULL,
-  "binding_error_code" text COLLATE "default",
-  "binding_result" jsonb
-);
-
-CREATE TABLE "private"."work_taxonomy_risk_actions" (
-  "normalized_action" text COLLATE "default" NOT NULL,
-  "policy_version" bigint NOT NULL,
-  "enabled" boolean NOT NULL
-);
-
 CREATE TABLE "private"."work_taxonomy_risk_rules" (
   "id" bigint GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME "private"."work_taxonomy_risk_rules_id_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE) NOT NULL,
   "pattern" text COLLATE "default" NOT NULL,
   "decision" text COLLATE "default" NOT NULL,
   "policy_version" bigint NOT NULL,
   "enabled" boolean NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_sentence_prefixes" (
-  "normalized_prefix" text COLLATE "default" NOT NULL,
-  "provenance_ref" text COLLATE "default" NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_service_meanings" (
-  "category_id" uuid NOT NULL,
-  "canonical_action" text COLLATE "default" NOT NULL,
-  "canonical_object" text COLLATE "default" NOT NULL,
-  "source_ref" text COLLATE "default" NOT NULL,
-  "verified_at" timestamp with time zone NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_service_scopes" (
-  "category_id" uuid NOT NULL,
-  "normalized_scope" text COLLATE "default" NOT NULL,
-  "scope_role" text COLLATE "default" NOT NULL,
-  "source_ref" text COLLATE "default" NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_service_verbs" (
-  "category_id" uuid NOT NULL,
-  "normalized_action" text COLLATE "default" NOT NULL,
-  "source_ref" text COLLATE "default" NOT NULL
-);
-
-CREATE TABLE "private"."work_taxonomy_standard_coverage" (
-  "parent_category_id" uuid NOT NULL,
-  "child_category_id" uuid NOT NULL,
-  "verification" text COLLATE "default" NOT NULL,
-  "evidence_ref" text COLLATE "default" NOT NULL,
-  "reviewed_at" timestamp with time zone NOT NULL
 );
 
 CREATE TABLE "private"."work_taxonomy_worker_bindings_v1" (
@@ -2206,31 +2169,6 @@ CREATE TABLE "public"."opportunity_deliveries" (
   "updated_at" timestamp with time zone NOT NULL
 );
 
-CREATE TABLE "public"."profile_availability_rules" (
-  "id" uuid NOT NULL,
-  "profile_id" uuid NOT NULL,
-  "weekdays" smallint[] NOT NULL,
-  "start_time" time without time zone NOT NULL,
-  "end_time" time without time zone NOT NULL,
-  "starts_on" date NOT NULL,
-  "ends_on" date,
-  "label" text COLLATE "default" NOT NULL,
-  "active" boolean NOT NULL,
-  "created_at" timestamp with time zone NOT NULL,
-  "updated_at" timestamp with time zone NOT NULL
-);
-
-CREATE TABLE "public"."profile_availability_windows" (
-  "id" uuid NOT NULL,
-  "profile_id" uuid NOT NULL,
-  "starts_at" timestamp with time zone NOT NULL,
-  "ends_at" timestamp with time zone NOT NULL,
-  "label" text COLLATE "default" NOT NULL,
-  "availability_state" text COLLATE "default" NOT NULL,
-  "created_at" timestamp with time zone NOT NULL,
-  "updated_at" timestamp with time zone NOT NULL
-);
-
 CREATE TABLE "public"."user_activity_events" (
   "id" uuid NOT NULL,
   "recipient_user_id" uuid NOT NULL,
@@ -2379,8 +2317,16 @@ CREATE OR REPLACE FUNCTION private.account_visibility_world(p_account_id uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
+AS $function$ SELECT private.account_visibility_world_from_lineage_v1(private.account_lineage($1)) $function$;
+
+
+CREATE OR REPLACE FUNCTION private.account_visibility_world_from_lineage_v1(p_lineage text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
 AS $function$
-  select case when coalesce(private.account_lineage(p_account_id), 'UNCLASSIFIED')
+  select case when coalesce(p_lineage, 'UNCLASSIFIED')
                 in ('DEV_ACCEPTANCE_QA','SYNTHETIC_ACCEPTANCE_FIXTURE','OPERATOR',
                     -- PKG-029e, owner decision 2026-09-21 ("dok testiramo"): the owner's own accounts share the
                     -- test world while testing. Take these two out again before real users arrive.
@@ -2733,12 +2679,31 @@ CREATE OR REPLACE FUNCTION private.agreement_invalidation_cleanup_v1()
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
+declare aid uuid; ag public.agreements;
 begin
-  if new.status not in('CONFIRMED','SUPERSEDED')
-    or new.requester_account_id is distinct from old.requester_account_id
-    or new.worker_account_id is distinct from old.worker_account_id then
-    delete from public.agreement_invalidations_v1 where agreement_id=new.id;
+  if tg_relid='public.agreements'::regclass then
+    aid:=new.id;
+    if tg_op='UPDATE' then
+      if new.requester_account_id is distinct from old.requester_account_id
+        or new.worker_account_id is distinct from old.worker_account_id then
+        delete from public.agreement_invalidations_v1 where agreement_id=aid;
+        return new;
+      end if;
+    end if;
+  elsif tg_relid in('public.agreement_execution'::regclass,'public.agreement_change_proposals'::regclass) then
+    aid:=new.agreement_id;
+  else
+    raise exception 'UI011_UNEXPECTED_TRIGGER_RELATION';
   end if;
+  select * into ag from public.agreements where id=aid for share;
+  if not found or ag.status not in('CONFIRMED','SUPERSEDED','CANCELLED','COMPLETED')
+    or private.closure_account_restricted(ag.requester_account_id)
+    or private.closure_account_restricted(ag.worker_account_id) then
+    delete from public.agreement_invalidations_v1 where agreement_id=aid;
+    return new;
+  end if;
+  insert into public.agreement_invalidations_v1 as cache(agreement_id,revision) values(aid,1)
+  on conflict(agreement_id) do update set revision=cache.revision+1;
   return new;
 end
 $function$;
@@ -2828,19 +2793,6 @@ begin
   return new;
 end
 $function$;
-
-
-CREATE OR REPLACE FUNCTION private.agreement_messages_v1_view(v jsonb, schema_name text)
- RETURNS jsonb
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-  select (v - 'messages') || jsonb_build_object('schema', schema_name, 'messages', (
-    select coalesce(jsonb_agg(case when m->>'kind' = 'VOICE'
-        then (m - 'voice') || jsonb_build_object('kind', 'TEXT', 'body', 'Glasovna poruka. Ažuriraj aplikaciju da je poslušaš.')
-        else m - 'voice' end order by o), '[]'::jsonb)
-    from jsonb_array_elements(v->'messages') with ordinality t(m, o)));$function$;
 
 
 CREATE OR REPLACE FUNCTION private.agreement_photo_asset_guard_v5()
@@ -4132,47 +4084,6 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.auto_grant_exact_location_on_agreement()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'private', 'pg_temp'
-AS $function$
-begin
-  if new.status in ('CONFIRMED', 'AWAITING_REQUESTER') then
-    insert into public.access_grants (
-      agreement_id,
-      channel,
-      granted_by_account_id,
-      granted_to_account_id,
-      status,
-      granted_at,
-      revoked_at,
-      expires_at
-    )
-    select
-      new.id,
-      'EXACT_LOCATION',
-      new.requester_account_id,
-      new.worker_account_id,
-      'GRANTED',
-      statement_timestamp(),
-      null,
-      null
-    from public.needs n
-    join public.need_sensitive ns on ns.need_id = n.id
-    where n.id = new.need_id
-      and not (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE'))
-      and n.execution_location_mode is distinct from 'REMOTE'
-      and (ns.exact_address is not null or ns.resolved_location is not null or ns.exact_lat is not null)
-    on conflict (agreement_id, channel, granted_by_account_id, granted_to_account_id)
-    do nothing;
-  end if;
-  return new;
-end;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION private.auto_grant_exact_location_on_execution_v1()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -4376,22 +4287,6 @@ end;
 $function$;
 
 
-CREATE OR REPLACE PROCEDURE private.capacity4_transaction_probe_v1()
- LANGUAGE plpgsql
-AS $procedure$
-declare first_transaction bigint;
-begin
- if exists(select 1 from private.capacity4_transaction_probe where phase='after')then return;end if;
- first_transaction:=pg_catalog.txid_current();
- insert into private.capacity4_transaction_probe(phase,transaction_id)values('before',first_transaction)
- on conflict(phase)do update set transaction_id=excluded.transaction_id,observed_at=pg_catalog.clock_timestamp();
- commit;
- if pg_catalog.txid_current()=first_transaction then raise exception 'CAPACITY4_PROBE_TRANSACTION_NOT_CHANGED';end if;
- insert into private.capacity4_transaction_probe(phase,transaction_id)values('after',pg_catalog.txid_current());
- commit;
-end $procedure$;
-
-
 CREATE OR REPLACE FUNCTION private.capture_agreement_media_trigger_v5()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -4495,6 +4390,38 @@ begin
   select m.id,own,kind,sid,ver from private.owned_media_assets m where m.account_id=own and m.scope='TASK' and m.storage_path=any(n.public_photo_paths) on conflict do nothing;
  end if;
 end $function$;
+
+
+CREATE OR REPLACE FUNCTION private.capture_dispatch_publication_v1(p_need_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ DECLARE n public.needs;task jsonb;contract text;
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed'
+ THEN RAISE EXCEPTION 'DISPATCH_PUBLICATION_REQUIRES_READ_COMMITTED'; END IF;
+ SELECT * INTO n FROM public.needs WHERE id=p_need_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'NEED_NOT_FOUND'; END IF;
+ IF EXISTS(SELECT 1 FROM private.dispatch_publications_v1 WHERE need_id=n.id) THEN RETURN false; END IF;
+ IF n.status NOT IN('PUBLISHED','SELECTION','ACTIVE') OR n.published_at IS NULL
+ THEN RAISE EXCEPTION 'DISPATCH_PUBLICATION_NOT_PUBLISHED'; END IF;
+ -- A bounded history GC takes the exclusive side of this lock before it
+ -- checks pending snapshots. Publication takes only the shared side.
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('uskoci:dispatch-fact-gc:v1',0));
+ -- Public regional geometry changes are rare administrative operations. This
+ -- short SHARE lock establishes their order against a new publication; the
+ -- reference writer then refuses changes while an original audience is pending.
+ LOCK TABLE private.rs_district_boundary IN SHARE MODE;
+ task:=private.dispatch_publication_task_v1(n.id);contract:=private.dispatch_matching_contract_v1();
+ -- This INSERT is the authoritative publication witness. It contains no worker
+ -- scan, profile classification, member insert, delivery or external request.
+ INSERT INTO private.dispatch_publications_v1(need_id,requester_account_id,captured_revision,published_at,captured_at,
+  publication_snapshot,publisher_xid,fact_barrier,matcher_contract,task_inputs,task_inputs_sha256)
+ VALUES(n.id,n.requester_account_id,n.revision,n.published_at,clock_timestamp(),pg_current_snapshot(),pg_current_xact_id(),
+  nextval('private.dispatch_match_fact_order_v1'),contract,task,encode(sha256(convert_to(task::text,'UTF8')),'hex'));
+ RETURN true;
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.capture_media_active_hold_v5()
@@ -5077,7 +5004,7 @@ AS $function$
  select encode(extensions.digest(convert_to(jsonb_build_object(
  'functions',(select jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'source',md5(p.prosrc),'owner',p.proowner,'acl',p.proacl::text,'definer',p.prosecdef,'strict',p.proisstrict,'volatility',p.provolatile,'language',p.prolang,'config',p.proconfig,'args',p.proargtypes::text,'result',p.prorettype) order by p.oid::regprocedure::text)
  from pg_proc p where p.oid in(select to_regprocedure(x) from unnest('{"private.capture_agreement_media_v5(uuid,integer,boolean)","private.capture_case_media_v5(text,uuid,bigint,uuid,uuid,uuid,uuid)",private.media_owner_protected_v5(uuid),private.media_evidence_key_v5(uuid),private.closure_blockers_v5(uuid),"private.resolve_media_snapshot_v5(uuid,jsonb)",private.support_auth_v5(uuid),private.support_operator_key_v5(),"private.support_command_key_v5(uuid,uuid)","private.support_safe_exit_v5(uuid,uuid)",private.support_operator_revision_v5(uuid),private.support_immutable_v5(),private.support_case_guard_v5(),"private.support_command_document_v5(uuid,uuid)","public.rpc_support_read_command_v5(uuid,uuid)","public.rpc_support_cancel_command_v5(uuid,uuid)","private.support_reference_v5(uuid,jsonb)","private.support_capture_media_v5(uuid,integer,jsonb)","private.support_safety_case_v5(private.safety_reports,boolean)",private.support_safety_capture_v5(),private.support_safety_closure_v5(),private.support_event_document_v5(private.support_events_v5),private.support_decision_document_v5(private.support_decisions_v5),"private.support_allowed_actions_v5(private.support_cases_v5,uuid,integer)","public.rpc_support_set_operator_service_v5(uuid,boolean,integer,uuid)","public.rpc_support_submit_v5(uuid,uuid,text,uuid,integer,text)",public.rpc_support_capabilities_v5(uuid),"public.rpc_support_inbox_v5(uuid,text,text)","public.rpc_support_detail_v5(uuid,uuid,text)","public.rpc_support_mark_read_v5(uuid,uuid,text)","public.rpc_support_find_context_v5(uuid,text,uuid)","public.rpc_support_media_service_v5(uuid,uuid,uuid,uuid)",public.rpc_closure_api_guard(),private.agreement_photo_key_v5(uuid),"private.agreement_photo_context_v5(uuid,uuid,integer,boolean)",private.agreement_photo_document_v5(private.agreement_photo_uploads_v5),private.agreement_photo_transfer_v5(private.agreement_photo_uploads_v5),private.agreement_photo_message_guard_v5(),private.agreement_photo_link_guard_v5(),private.agreement_photo_asset_guard_v5(),private.agreement_photo_storage_guard_v5(),"public.rpc_agreement_photo_upload_service_v5(uuid,uuid,text,uuid,integer,uuid,jsonb)","public.rpc_agreement_photo_read_service_v5(uuid,uuid,uuid,uuid,uuid)","public.rpc_send_agreement_photo_message_v5(uuid,uuid,integer,text,text,uuid[])","public.rpc_read_agreement_photo_messages_v5(uuid,uuid,uuid[])","private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb)",private.closure_redaction_relations_v5(),"private.closure_erasure_media_protected_v5(uuid,text)",private.closure_erasure_agreement_protected_v5(uuid),"private.closure_erasure_scope_author_v5(uuid,integer)",private.closure_erasure_exceptions_v5(uuid),private.closure_redaction_scope_v5(text),"private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",private.closure_erasure_lock_v5(uuid),private.closure_erasure_hard_blockers_v5(uuid),private.closure_erasure_binding_v5(),private.closure_erasure_assert_current_v5(private.closure_executions_v5),private.closure_erasure_progress_v5(private.closure_executions_v5),private.closure_erasure_refresh_steps_v5(private.closure_executions_v5),private.closure_auth_dispatched_v5(uuid),"private.closure_support_source_fence_v5(uuid,text,uuid)","public.rpc_redact_account_closure_step_service(uuid,uuid,uuid,uuid)",public.rpc_review_account_closure_execution(uuid),"public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)","public.rpc_claim_account_closure_action_service(uuid,uuid)","public.rpc_dispatch_account_closure_action_service(uuid,uuid,uuid,uuid)","public.rpc_complete_account_closure_action_service(uuid,uuid,uuid,uuid,text)","public.rpc_finalize_account_closure_service(uuid,uuid)","public.rpc_read_account_closure_execution(uuid,uuid)",public.rpc_list_account_closure_work_service(integer),public.handle_uskoci_auth_user_updated(),private.closure_assert_current_v5(private.closure_executions_v5),private.closure_source_digest_v5(),private.closure_erasure_program_digest_v5(),private.agreement_voice_key_v1(uuid),"private.agreement_voice_context_v1(uuid,uuid,integer,boolean)",private.agreement_voice_document_v1(private.agreement_voice_uploads_v1),private.agreement_voice_transfer_v1(private.agreement_voice_uploads_v1),private.agreement_voice_message_guard_v1(),private.agreement_voice_link_guard_v1(),private.agreement_voice_asset_guard_v1(),private.agreement_voice_storage_guard_v1(),"public.rpc_agreement_voice_upload_service_v1(uuid,uuid,text,uuid,integer,uuid,jsonb)","public.rpc_agreement_voice_read_service_v1(uuid,uuid,uuid,uuid,uuid)","public.rpc_send_agreement_voice_message_v1(uuid,uuid,integer,text,uuid)",private.agreement_voice_surface_v1(),private.ai_location_context_valid(jsonb),"private.ai_location_request_hash(uuid,text,jsonb)","private.ai_location_review_matches(uuid,jsonb)","private.ai_location_turn_document(uuid,uuid,uuid)","private.ai_claim_need_turn_context_v1(uuid,uuid,uuid,text,jsonb)","public.rpc_ai_claim_need_location_turn_v1_service(uuid,uuid,uuid,text,jsonb)","public.rpc_ai_complete_need_location_turn_v1_service(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb,text)","public.rpc_ai_read_need_location_turn_v1(uuid,uuid)","public.rpc_ai_read_need_location_turn_v1_service(uuid,uuid,uuid)","public.rpc_ai_claim_need_turn_v2_service(uuid,uuid,uuid,text)","private.ai_need_turn_status(uuid,uuid,uuid)","public.rpc_claim_push_transport(text)","public.rpc_begin_push_send(uuid,uuid)","public.rpc_complete_push_transport(uuid,uuid,text,text)","private.push_session_valid(uuid,uuid)","private.push_suppression(public.notification_deliveries)","private.admit_push_single_target_v1(uuid,uuid,uuid,text,uuid,uuid,uuid,bigint,uuid,timestamptz,timestamptz)","public.rpc_claim_push_single_target(uuid)","public.rpc_claim_push_single_target_receipt(uuid)","private.revoke_push_single_target_v1(uuid)"}'::text[]) x)
- or p.oid in(select to_regprocedure(x) from unnest(ARRAY['private.closure_taxonomy_inventory_v1()','private.closure_taxonomy_semantic_keys_v1()','private.closure_taxonomy_reset_sections_v1()','private.closure_taxonomy_scope_v1(text)','private.closure_taxonomy_owner_immutable_v1()','private.closure_taxonomy_held_v1(text,jsonb,uuid)','private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)','private.closure_taxonomy_try_owner_v1(uuid)','private.closure_taxonomy_profile_erasing_v1(uuid)','private.closure_taxonomy_semantic_v1(jsonb)','private.closure_taxonomy_project_v1(text,jsonb,uuid)','private.closure_taxonomy_export_rows_v1(uuid)','private.closure_taxonomy_export_catalog_v1()','public.rpc_taxonomy_reconcile_reviewed_outbox_service(integer)','public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)','private.data_export_policy_binding()','private.closure_redaction_scope_v5(text)','public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)','private.taxonomy_signed_binding_requeue_v1()','private.data_export_dataset_catalog()','public.rpc_taxonomy_assign_worker_categories_service(uuid,uuid[])','private.closure_redaction_relations_v5()','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','private.data_export_projection_sha_v5()','public.rpc_set_worker_execution_modes(uuid,text[])','public.rpc_taxonomy_claim_reviewed_batches_service(integer)','private.sync_worker_skills_to_taxonomy_capabilities(uuid,text[])','private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)','public.rpc_taxonomy_bind_ready_reviews_service(integer)','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','public.rpc_taxonomy_finalize_reviewed_batch_service(uuid,uuid,text)','private.taxonomy_handoff_fit_v1(uuid,uuid)','private.taxonomy_handoff_display_v1(jsonb)','private.taxonomy_handoff_compatible_v1(jsonb,jsonb)','private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid)','private.taxonomy_handoff_valid_v1(jsonb)']::text[]) x)
+ or p.oid in(select to_regprocedure(x) from unnest(ARRAY['private.closure_taxonomy_inventory_v1()','private.closure_taxonomy_semantic_keys_v1()','private.closure_taxonomy_reset_sections_v1()','private.closure_taxonomy_scope_v1(text)','private.closure_taxonomy_owner_immutable_v1()','private.closure_taxonomy_held_v1(text,jsonb,uuid)','private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)','private.closure_taxonomy_try_owner_v1(uuid)','private.closure_taxonomy_profile_erasing_v1(uuid)','private.closure_taxonomy_semantic_v1(jsonb)','private.closure_taxonomy_project_v1(text,jsonb,uuid)','private.closure_taxonomy_export_rows_v1(uuid)','private.closure_taxonomy_export_catalog_v1()','public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)','private.data_export_policy_binding()','private.closure_redaction_scope_v5(text)','public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)','private.taxonomy_signed_binding_requeue_v1()','private.data_export_dataset_catalog()','public.rpc_taxonomy_assign_worker_categories_service(uuid,uuid[])','private.closure_redaction_relations_v5()','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','private.data_export_projection_sha_v5()','public.rpc_set_worker_execution_modes(uuid,text[])','private.sync_worker_skills_to_taxonomy_capabilities(uuid,text[])','private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','private.taxonomy_handoff_fit_v1(uuid,uuid)','private.taxonomy_handoff_display_v1(jsonb)','private.taxonomy_handoff_compatible_v1(jsonb,jsonb)','private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid)','private.taxonomy_handoff_valid_v1(jsonb)']::text[]) x)
  or p.oid in(select oid from extra_required)
  or p.oid in(select tgfoid from pg_trigger where not tgisinternal and tgrelid in(select unnest(private.closure_redaction_relations_v5())::regclass))),
  'tables',(select jsonb_agg(jsonb_build_array(c.oid::regclass::text,c.relowner,c.relacl::text,c.relrowsecurity,c.relforcerowsecurity) order by c.oid::regclass::text)
@@ -5288,7 +5215,27 @@ declare p jsonb:='{}';k text;h text;ag public.agreements;terms jsonb;
 begin
  if r is null or t is null or a is null or g is null or not(r=any(private.closure_redaction_relations_v5()))
  then raise exception 'ERASURE_RELATION_NOT_ADMITTED';end if;
- if r=ANY(ARRAY['private.work_taxonomy_review_outbox_v1','private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1']::text[]) then return private.closure_taxonomy_patch_v1(r,t,a,g);end if;
+ if r=ANY(ARRAY['private.dispatch_publication_members_v1','private.dispatch_publications_v1','private.dispatch_match_facts_v1']::text[]) then
+  -- Only an original as-of fact or a row of this pending publication can
+  -- still be needed. An unrelated pending task must not stall account closure.
+  if exists(select 1 from private.dispatch_publications_v1 p
+   where p.audience_completed_at is null and p.stopped_at is null
+    and ((r in('private.dispatch_publications_v1','private.dispatch_publication_members_v1')
+      and p.need_id=(t->>'need_id')::uuid)
+     or (r='private.dispatch_match_facts_v1' and (t->>'revision')::bigint<p.fact_barrier
+      and ((t->>'writer_xid')::xid8=p.publisher_xid
+       or pg_visible_in_snapshot((t->>'writer_xid')::xid8,p.publication_snapshot)))))
+  then raise exception 'ERASURE_PRODUCER_UNSETTLED';end if;
+  if exists(select 1 from private.retention_holds h where h.active and h.account_id in(a,
+     nullif(t->>'owner_account_id','')::uuid,nullif(t->>'peer_account_id','')::uuid))
+  then return null;end if;
+  if r='private.dispatch_publications_v1' and exists(
+   select 1 from private.dispatch_publication_members_v1 m join private.retention_holds h
+   on h.account_id=m.worker_account_id and h.active where m.need_id=(t->>'need_id')::uuid)
+  then return null;end if;
+  return jsonb_build_object('operation','DELETE','patch','{}'::jsonb);
+ end if;
+ if r=ANY(ARRAY['private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1']::text[]) then return private.closure_taxonomy_patch_v1(r,t,a,g);end if;
  if r='private.geo_privacy_20261121_preimage' then
   if not exists(select 1 from public.needs n where n.id=(t->>'need_id')::uuid and n.requester_account_id=a) then return null;end if;
   if exists(select 1 from private.retention_holds h where h.account_id=a and h.active and (h.conversation_id is null or exists(select 1 from public.ai_conversations c where c.id=h.conversation_id and c.account_id=a and c.bound_need_id=(t->>'need_id')::uuid))) then return null;end if;
@@ -5355,7 +5302,7 @@ begin
   'public.need_sensitive','public.need_geography','public.need_requirement_details',
   'private.data_export_artifacts','public.notification_push_attempts','public.notification_deliveries',
   'public.notification_push_devices','public.notification_preferences','public.opportunity_deliveries',
-  'private.dispatch_schedule','public.access_grants','public.profile_availability_rules','public.profile_availability_windows',
+  'private.dispatch_schedule','public.access_grants',
   'public.worker_match_preferences','private.worker_calendar_events','private.worker_calendar_serialization',
   'private.support_read_markers_v5','private.group_message_visibility_v5','private.agreement_review_comments_v1') then
   if r='private.data_export_artifacts' and exists(select 1 from storage.objects where bucket_id='data-export-artifacts' and name=t->>'object_path')
@@ -5485,7 +5432,7 @@ CREATE OR REPLACE FUNCTION private.closure_redaction_relations_v5()
  LANGUAGE sql
  IMMUTABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
-AS $function$ SELECT ARRAY['private.work_taxonomy_review_outbox_v1','private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1','private.requester_identity_commands','private.worker_ai_saves','private.ai_task_review_commands','private.ai_task_reviews','private.worker_ai_reviews','private.worker_ai_sessions','public.ai_action_proposals','public.ai_structured_facts','public.ai_messages','private.geo_privacy_20261121_preimage','private.retention_scan_cursors','private.classification_turn_hints','private.ai_task_review_pre_evaluations','private.response_decline_commands','private.ai_need_turn_commands','private.worker_ai_turns','private.ai_confirmed_pin_pending','private.ai_confirmed_pin_results','public.ai_conversations','private.need_draft_save_commands','private.need_edit_commands','private.need_publish_commands','private.response_submit_commands','private.response_withdraw_commands','private.response_revision_resolution_commands','private.remaining_search_close_commands','private.preselection_qa_commands','private.qa_ai_commands','private.need_publication_decisions','private.need_revision_events','private.preselection_qa_answer_versions','private.preselection_qa_questions','private.preselection_qa_policy_decisions','private.preselection_qa_materiality_decisions','private.response_application_snapshots','public.marketplace_response_versions','public.marketplace_responses','public.agreement_invalidations_v1','public.agreement_messages','private.group_messages_v5','public.agreement_versions','public.agreement_change_proposals','public.agreement_execution','private.agreement_location_points','private.agreement_location_commands','public.need_sensitive','public.need_geography','public.need_requirement_details','public.needs','public.data_export_requests','private.data_export_artifacts','public.notification_push_attempts','public.notification_deliveries','public.user_activity_events','public.notification_push_devices','public.notification_preferences','public.opportunity_deliveries','private.dispatch_schedule','public.dispatch_rounds','public.access_grants','public.profile_availability_rules','public.profile_availability_windows','public.worker_match_preferences','private.worker_calendar_events','private.worker_calendar_serialization','private.support_read_markers_v5','private.owned_media_assets','private.agreement_photo_uploads_v5','private.agreement_voice_uploads_v1','private.group_media_uploads_v5','private.account_block_commands','private.marketplace_audit_log','private.retention_jobs','private.retention_holds','private.support_commands_v5','private.support_grant_commands_v5','private.account_lineage_events_v5','private.account_lineage_v5','private.group_message_visibility_v5','private.ai_test_accounts_v5','private.support_operator_grants_v5','public.app_profiles','public.app_accounts','private.agreement_review_comments_v1','private.agreement_personal_periods','private.provider_capacity_declarations_v1']::text[]; $function$;
+AS $function$ SELECT ARRAY['private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1','private.requester_identity_commands','private.worker_ai_saves','private.ai_task_review_commands','private.ai_task_reviews','private.worker_ai_reviews','private.worker_ai_sessions','public.ai_action_proposals','public.ai_structured_facts','public.ai_messages','private.geo_privacy_20261121_preimage','private.retention_scan_cursors','private.classification_turn_hints','private.ai_task_review_pre_evaluations','private.response_decline_commands','private.ai_need_turn_commands','private.worker_ai_turns','private.ai_confirmed_pin_pending','private.ai_confirmed_pin_results','public.ai_conversations','private.need_draft_save_commands','private.need_edit_commands','private.need_publish_commands','private.response_submit_commands','private.response_withdraw_commands','private.response_revision_resolution_commands','private.remaining_search_close_commands','private.preselection_qa_commands','private.qa_ai_commands','private.need_publication_decisions','private.need_revision_events','private.preselection_qa_answer_versions','private.preselection_qa_questions','private.preselection_qa_policy_decisions','private.preselection_qa_materiality_decisions','private.response_application_snapshots','public.marketplace_response_versions','public.marketplace_responses','public.agreement_invalidations_v1','public.agreement_messages','private.group_messages_v5','public.agreement_versions','public.agreement_change_proposals','public.agreement_execution','private.agreement_location_points','private.agreement_location_commands','public.need_sensitive','public.need_geography','public.need_requirement_details','public.needs','public.data_export_requests','private.data_export_artifacts','public.notification_push_attempts','public.notification_deliveries','public.user_activity_events','public.notification_push_devices','public.notification_preferences','public.opportunity_deliveries','private.dispatch_schedule','public.dispatch_rounds','public.access_grants','public.worker_match_preferences','private.worker_calendar_events','private.worker_calendar_serialization','private.support_read_markers_v5','private.owned_media_assets','private.agreement_photo_uploads_v5','private.agreement_voice_uploads_v1','private.group_media_uploads_v5','private.account_block_commands','private.marketplace_audit_log','private.retention_jobs','private.retention_holds','private.support_commands_v5','private.support_grant_commands_v5','private.account_lineage_events_v5','private.account_lineage_v5','private.group_message_visibility_v5','private.ai_test_accounts_v5','private.support_operator_grants_v5','public.app_profiles','public.app_accounts','private.agreement_review_comments_v1','private.agreement_personal_periods','private.provider_capacity_declarations_v1','private.dispatch_publication_members_v1','private.dispatch_publications_v1','private.dispatch_match_facts_v1']::text[]; $function$;
 
 
 CREATE OR REPLACE FUNCTION private.closure_redaction_scope_v5(r text)
@@ -5495,7 +5442,10 @@ CREATE OR REPLACE FUNCTION private.closure_redaction_scope_v5(r text)
  SET search_path TO 'pg_catalog'
 AS $function$
 begin
- if r=ANY(ARRAY['private.work_taxonomy_review_outbox_v1','private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1']::text[]) then return private.closure_taxonomy_scope_v1(r);end if;
+ if r='private.dispatch_match_facts_v1' then return 't.owner_account_id=$1 or t.peer_account_id=$1';end if;
+ if r='private.dispatch_publications_v1' then return 't.requester_account_id=$1';end if;
+ if r='private.dispatch_publication_members_v1' then return 't.worker_account_id=$1';end if;
+ if r=ANY(ARRAY['private.work_taxonomy_gemini_turn_hints_v1','private.work_taxonomy_admissions_v1','private.work_taxonomy_review_batches_v1','private.work_taxonomy_related_acceptances','private.taxonomy_confirmed_worker_modes_v1','private.work_taxonomy_worker_capabilities','private.worker_execution_mode_choices','private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots','private.work_taxonomy_need_bindings_v1','private.work_taxonomy_worker_bindings_v1']::text[]) then return private.closure_taxonomy_scope_v1(r);end if;
  if not(r=any(private.closure_redaction_relations_v5())) then raise exception 'ERASURE_RELATION_NOT_ADMITTED';end if;
  return case
  when r='public.agreement_invalidations_v1' then
@@ -5517,7 +5467,6 @@ begin
  when r='private.agreement_review_comments_v1' then 't.author_account_id=$1' when r in('private.need_edit_commands','private.need_publish_commands','private.remaining_search_close_commands') then 't.requester_account_id=$1'
  when r in('private.response_submit_commands','private.response_withdraw_commands','private.response_revision_resolution_commands',
   'public.marketplace_responses','public.worker_match_preferences','private.worker_calendar_events','public.opportunity_deliveries') then 't.worker_account_id=$1'
- when r in('public.profile_availability_rules','public.profile_availability_windows') then 't.profile_id in(select id from public.app_profiles where account_id=$1)'
  when r='private.worker_calendar_serialization' then 't.worker_profile_id in(select id from public.app_profiles where account_id=$1)'
  when r in('public.need_sensitive','public.need_geography','public.need_requirement_details','private.need_revision_events','private.need_publication_decisions',
   'private.dispatch_schedule','public.dispatch_rounds') then 't.need_id in(select id from public.needs where requester_account_id=$1)'
@@ -5586,7 +5535,7 @@ AS $function$
  'public.rpc_agreement_photo_upload_service_v5(uuid,uuid,text,uuid,integer,uuid,jsonb)','public.rpc_agreement_photo_read_service_v5(uuid,uuid,uuid,uuid,uuid)',
  'public.rpc_send_agreement_photo_message_v5(uuid,uuid,integer,text,text,uuid[])','public.rpc_read_agreement_photo_messages_v5(uuid,uuid,uuid[])','private.closure_redaction_allowed_v5(oid,text,jsonb,jsonb)','private.closure_redaction_relations_v5()','private.closure_erasure_media_protected_v5(uuid,text)','private.closure_erasure_agreement_protected_v5(uuid)','private.closure_erasure_scope_author_v5(uuid,integer)','private.closure_erasure_exceptions_v5(uuid)','private.closure_redaction_scope_v5(text)','private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)','private.closure_erasure_lock_v5(uuid)','private.closure_erasure_hard_blockers_v5(uuid)','private.closure_erasure_binding_v5()','private.closure_erasure_assert_current_v5(private.closure_executions_v5)','private.closure_erasure_progress_v5(private.closure_executions_v5)','private.closure_erasure_refresh_steps_v5(private.closure_executions_v5)','private.closure_auth_dispatched_v5(uuid)','private.closure_support_source_fence_v5(uuid,text,uuid)','public.rpc_redact_account_closure_step_service(uuid,uuid,uuid,uuid)','public.rpc_review_account_closure_execution(uuid)','public.rpc_start_account_closure_execution(uuid,uuid,integer,uuid,text)','public.rpc_claim_account_closure_action_service(uuid,uuid)','public.rpc_dispatch_account_closure_action_service(uuid,uuid,uuid,uuid)','public.rpc_complete_account_closure_action_service(uuid,uuid,uuid,uuid,text)','public.rpc_finalize_account_closure_service(uuid,uuid)','public.rpc_read_account_closure_execution(uuid,uuid)','public.rpc_list_account_closure_work_service(integer)','public.handle_uskoci_auth_user_updated()','private.closure_assert_current_v5(private.closure_executions_v5)',
  'public.rpc_agreement_invalidation_visible_v1(uuid)','private.agreement_message_invalidate_v1()',
- 'private.agreement_invalidation_cleanup_v1()','private.agreement_invalidation_surface_v1()','private.agreement_voice_key_v1(uuid)','private.agreement_voice_context_v1(uuid,uuid,integer,boolean)','private.agreement_voice_document_v1(private.agreement_voice_uploads_v1)','private.agreement_voice_transfer_v1(private.agreement_voice_uploads_v1)','private.agreement_voice_message_guard_v1()','private.agreement_voice_link_guard_v1()','private.agreement_voice_asset_guard_v1()','private.agreement_voice_storage_guard_v1()','public.rpc_agreement_voice_upload_service_v1(uuid,uuid,text,uuid,integer,uuid,jsonb)','public.rpc_agreement_voice_read_service_v1(uuid,uuid,uuid,uuid,uuid)','public.rpc_send_agreement_voice_message_v1(uuid,uuid,integer,text,uuid)','private.agreement_voice_surface_v1()','private.ai_location_context_valid(jsonb)','private.ai_location_request_hash(uuid,text,jsonb)','private.ai_location_review_matches(uuid,jsonb)','private.ai_location_turn_document(uuid,uuid,uuid)','private.ai_claim_need_turn_context_v1(uuid,uuid,uuid,text,jsonb)','public.rpc_ai_claim_need_location_turn_v1_service(uuid,uuid,uuid,text,jsonb)','public.rpc_ai_complete_need_location_turn_v1_service(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb,text)','public.rpc_ai_read_need_location_turn_v1(uuid,uuid)','public.rpc_ai_read_need_location_turn_v1_service(uuid,uuid,uuid)','public.rpc_ai_claim_need_turn_v2_service(uuid,uuid,uuid,text)','private.ai_need_turn_status(uuid,uuid,uuid)','public.rpc_claim_push_transport(text)','public.rpc_begin_push_send(uuid,uuid)','public.rpc_complete_push_transport(uuid,uuid,text,text)','private.push_session_valid(uuid,uuid)','private.push_suppression(public.notification_deliveries)','private.admit_push_single_target_v1(uuid,uuid,uuid,text,uuid,uuid,uuid,bigint,uuid,timestamptz,timestamptz)','public.rpc_claim_push_single_target(uuid)','public.rpc_claim_push_single_target_receipt(uuid)','private.revoke_push_single_target_v1(uuid)','private.closure_taxonomy_inventory_v1()','private.closure_taxonomy_semantic_keys_v1()','private.closure_taxonomy_reset_sections_v1()','private.closure_taxonomy_scope_v1(text)','private.closure_taxonomy_owner_immutable_v1()','private.closure_taxonomy_held_v1(text,jsonb,uuid)','private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)','private.closure_taxonomy_try_owner_v1(uuid)','private.closure_taxonomy_profile_erasing_v1(uuid)','private.closure_taxonomy_semantic_v1(jsonb)','private.closure_taxonomy_project_v1(text,jsonb,uuid)','private.closure_taxonomy_export_rows_v1(uuid)','private.closure_taxonomy_export_catalog_v1()','public.rpc_taxonomy_reconcile_reviewed_outbox_service(integer)','public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)','private.data_export_policy_binding()','public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)','private.taxonomy_signed_binding_requeue_v1()','private.data_export_dataset_catalog()','public.rpc_taxonomy_assign_worker_categories_service(uuid,uuid[])','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','private.data_export_projection_sha_v5()','public.rpc_set_worker_execution_modes(uuid,text[])','public.rpc_taxonomy_claim_reviewed_batches_service(integer)','private.sync_worker_skills_to_taxonomy_capabilities(uuid,text[])','public.rpc_taxonomy_bind_ready_reviews_service(integer)','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','public.rpc_taxonomy_finalize_reviewed_batch_service(uuid,uuid,text)','private.taxonomy_handoff_fit_v1(uuid,uuid)','private.taxonomy_handoff_display_v1(jsonb)','private.taxonomy_handoff_compatible_v1(jsonb,jsonb)','private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid)','private.taxonomy_handoff_valid_v1(jsonb)',
+ 'private.agreement_invalidation_cleanup_v1()','private.agreement_invalidation_surface_v1()','private.agreement_voice_key_v1(uuid)','private.agreement_voice_context_v1(uuid,uuid,integer,boolean)','private.agreement_voice_document_v1(private.agreement_voice_uploads_v1)','private.agreement_voice_transfer_v1(private.agreement_voice_uploads_v1)','private.agreement_voice_message_guard_v1()','private.agreement_voice_link_guard_v1()','private.agreement_voice_asset_guard_v1()','private.agreement_voice_storage_guard_v1()','public.rpc_agreement_voice_upload_service_v1(uuid,uuid,text,uuid,integer,uuid,jsonb)','public.rpc_agreement_voice_read_service_v1(uuid,uuid,uuid,uuid,uuid)','public.rpc_send_agreement_voice_message_v1(uuid,uuid,integer,text,uuid)','private.agreement_voice_surface_v1()','private.ai_location_context_valid(jsonb)','private.ai_location_request_hash(uuid,text,jsonb)','private.ai_location_review_matches(uuid,jsonb)','private.ai_location_turn_document(uuid,uuid,uuid)','private.ai_claim_need_turn_context_v1(uuid,uuid,uuid,text,jsonb)','public.rpc_ai_claim_need_location_turn_v1_service(uuid,uuid,uuid,text,jsonb)','public.rpc_ai_complete_need_location_turn_v1_service(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb,text)','public.rpc_ai_read_need_location_turn_v1(uuid,uuid)','public.rpc_ai_read_need_location_turn_v1_service(uuid,uuid,uuid)','public.rpc_ai_claim_need_turn_v2_service(uuid,uuid,uuid,text)','private.ai_need_turn_status(uuid,uuid,uuid)','public.rpc_claim_push_transport(text)','public.rpc_begin_push_send(uuid,uuid)','public.rpc_complete_push_transport(uuid,uuid,text,text)','private.push_session_valid(uuid,uuid)','private.push_suppression(public.notification_deliveries)','private.admit_push_single_target_v1(uuid,uuid,uuid,text,uuid,uuid,uuid,bigint,uuid,timestamptz,timestamptz)','public.rpc_claim_push_single_target(uuid)','public.rpc_claim_push_single_target_receipt(uuid)','private.revoke_push_single_target_v1(uuid)','private.closure_taxonomy_inventory_v1()','private.closure_taxonomy_semantic_keys_v1()','private.closure_taxonomy_reset_sections_v1()','private.closure_taxonomy_scope_v1(text)','private.closure_taxonomy_owner_immutable_v1()','private.closure_taxonomy_held_v1(text,jsonb,uuid)','private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)','private.closure_taxonomy_try_owner_v1(uuid)','private.closure_taxonomy_profile_erasing_v1(uuid)','private.closure_taxonomy_semantic_v1(jsonb)','private.closure_taxonomy_project_v1(text,jsonb,uuid)','private.closure_taxonomy_export_rows_v1(uuid)','private.closure_taxonomy_export_catalog_v1()','public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)','private.data_export_policy_binding()','public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)','private.taxonomy_signed_binding_requeue_v1()','private.data_export_dataset_catalog()','public.rpc_taxonomy_assign_worker_categories_service(uuid,uuid[])','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','private.data_export_projection_sha_v5()','public.rpc_set_worker_execution_modes(uuid,text[])','private.sync_worker_skills_to_taxonomy_capabilities(uuid,text[])','private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)','private.taxonomy_handoff_fit_v1(uuid,uuid)','private.taxonomy_handoff_display_v1(jsonb)','private.taxonomy_handoff_compatible_v1(jsonb,jsonb)','private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid)','private.taxonomy_handoff_valid_v1(jsonb)',
  'private.group_can_send_v5(private.group_conversations_v5,uuid)',
  'private.group_media_document_v5(private.group_media_uploads_v5)',
  'private.group_media_link_guard_v5()',
@@ -5614,7 +5563,7 @@ AS $function$
  'public.rpc_send_group_message_v5(uuid,uuid,uuid,text)',
  'public.rpc_set_notification_preferences(uuid,text,jsonb,bigint)',
  'public.rpc_store_locality_boundary_service(text,text,text,jsonb)']) signature
- join pg_proc p on p.oid=to_regprocedure(signature) having count(*)=168
+ join pg_proc p on p.oid=to_regprocedure(signature) having count(*)=164
 $function$;
 
 
@@ -5715,7 +5664,7 @@ CREATE OR REPLACE FUNCTION private.closure_taxonomy_inventory_v1()
  LANGUAGE sql
  IMMUTABLE
  SET search_path TO 'pg_catalog'
-AS $function$ SELECT '[{"relation":"private.work_taxonomy_review_outbox_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyQueue","ownerColumn":"owner_account_id","fields":["id","request_key","source_review_id","purpose","plans","state","binding_state","error_code","binding_error_code","result","binding_result","created_at","updated_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_gemini_turn_hints_v1","dataClass":"AI_VOLATILE","key":"taxonomyTurnProposals","ownerColumn":"account_id","fields":["id","purpose","conversation_id","client_request_id","turn_id","proposals","catalog_version","catalog_resolution","created_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_admissions_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyAdmissions","ownerColumn":"owner_account_id","fields":["id","request_key","purpose","source_review_id","plan","status","result","approved_at","committed_at","created_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_review_batches_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyReviewedBatches","ownerColumn":"owner_account_id","fields":["id","request_key","purpose","source_review_id","plans","catalog_version","result","committed_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_related_acceptances","dataClass":"PROFILE_DATA","key":"taxonomyRelatedConsent","ownerColumn":"worker_account_id","fields":["source_category_id","target_category_id","explicitly_confirmed_at","relationship_version"],"mode":"ACCOUNT"},{"relation":"private.taxonomy_confirmed_worker_modes_v1","dataClass":"PROFILE_DATA","key":"taxonomyServiceModes","ownerColumn":"worker_account_id","fields":["category_id","execution_scope","source_review_id","source_request_key","confirmed_at","active","handoff"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_worker_capabilities","dataClass":"PROFILE_DATA","key":"taxonomyCapabilities","ownerColumn":"worker_account_id","fields":["category_id","confirmed_at","allow_related_offers","excluded","origin","updated_at"],"mode":"ACCOUNT"},{"relation":"private.worker_execution_mode_choices","dataClass":"PROFILE_DATA","key":"workerModeConsent","ownerColumn":"worker_account_id","fields":["worker_profile_id","modes","consent_source","confirmed_at","updated_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_need_skills","dataClass":"NEED_PUBLIC","key":"taxonomyTaskSkills","ownerColumn":"need_id","fields":["need_id","need_revision","category_id"],"mode":"NEED"},{"relation":"private.work_taxonomy_need_snapshots","dataClass":"NEED_PUBLIC","key":"taxonomyTaskSnapshots","ownerColumn":"need_id","fields":["need_id","need_revision","category_id","catalog_version","reviewed_by_requester","source","classification_state","original_category","created_at"],"mode":"NEED"},{"relation":"private.work_taxonomy_need_bindings_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyTaskBindings","ownerColumn":"owner_account_id","fields":["request_key","source_review_id","need_id","need_revision","category_id","catalog_version","result","bound_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_worker_bindings_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyWorkerBindings","ownerColumn":"owner_account_id","fields":["request_key","source_review_id","profile_id","catalog_version","result","bound_at"],"mode":"ACCOUNT"}]'::jsonb; $function$;
+AS $function$ SELECT '[{"relation":"private.work_taxonomy_gemini_turn_hints_v1","dataClass":"AI_VOLATILE","key":"taxonomyTurnProposals","ownerColumn":"account_id","fields":["id","purpose","conversation_id","client_request_id","turn_id","proposals","catalog_version","catalog_resolution","created_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_admissions_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyAdmissions","ownerColumn":"owner_account_id","fields":["id","request_key","purpose","source_review_id","plan","status","result","approved_at","committed_at","created_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_review_batches_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyReviewedBatches","ownerColumn":"owner_account_id","fields":["id","request_key","purpose","source_review_id","plans","catalog_version","result","committed_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_related_acceptances","dataClass":"PROFILE_DATA","key":"taxonomyRelatedConsent","ownerColumn":"worker_account_id","fields":["source_category_id","target_category_id","explicitly_confirmed_at","relationship_version"],"mode":"ACCOUNT"},{"relation":"private.taxonomy_confirmed_worker_modes_v1","dataClass":"PROFILE_DATA","key":"taxonomyServiceModes","ownerColumn":"worker_account_id","fields":["category_id","execution_scope","source_review_id","source_request_key","confirmed_at","active","handoff"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_worker_capabilities","dataClass":"PROFILE_DATA","key":"taxonomyCapabilities","ownerColumn":"worker_account_id","fields":["category_id","confirmed_at","allow_related_offers","excluded","origin","updated_at"],"mode":"ACCOUNT"},{"relation":"private.worker_execution_mode_choices","dataClass":"PROFILE_DATA","key":"workerModeConsent","ownerColumn":"worker_account_id","fields":["worker_profile_id","modes","consent_source","confirmed_at","updated_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_need_skills","dataClass":"NEED_PUBLIC","key":"taxonomyTaskSkills","ownerColumn":"need_id","fields":["need_id","need_revision","category_id"],"mode":"NEED"},{"relation":"private.work_taxonomy_need_snapshots","dataClass":"NEED_PUBLIC","key":"taxonomyTaskSnapshots","ownerColumn":"need_id","fields":["need_id","need_revision","category_id","catalog_version","reviewed_by_requester","source","classification_state","original_category","created_at"],"mode":"NEED"},{"relation":"private.work_taxonomy_need_bindings_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyTaskBindings","ownerColumn":"owner_account_id","fields":["request_key","source_review_id","need_id","need_revision","category_id","catalog_version","result","bound_at"],"mode":"ACCOUNT"},{"relation":"private.work_taxonomy_worker_bindings_v1","dataClass":"COMMAND_LEDGERS","key":"taxonomyWorkerBindings","ownerColumn":"owner_account_id","fields":["request_key","source_review_id","profile_id","catalog_version","result","bound_at"],"mode":"ACCOUNT"}]'::jsonb; $function$;
 
 
 CREATE OR REPLACE FUNCTION private.closure_taxonomy_owner_immutable_v1()
@@ -5744,12 +5693,7 @@ BEGIN
  OR t IS NULL OR a IS NULL OR g IS NULL THEN RAISE EXCEPTION 'F01_PATCH_CONTEXT_INVALID';END IF;
  IF private.closure_taxonomy_held_v1(r,t,a) THEN RETURN NULL;END IF;
  h:=encode(extensions.digest(convert_to('AF-D22:F01:'||r||':'||coalesce(t->>'id',t->>'request_key',a::text),'UTF8'),'sha256'),'hex');
- IF r='private.work_taxonomy_review_outbox_v1' THEN
-  -- A retained replay tombstone has no plans, result copy, or usable lease.
-  p:=jsonb_build_object('plans','[]'::jsonb,'state','REVIEW_REQUIRED','binding_state','REVIEW_REQUIRED',
-   'lease_token',null,'lease_until',null,'error_code','CLOSURE_ERASED','binding_error_code','CLOSURE_ERASED',
-   'result',jsonb_build_object('erasedBy','AF-D22'),'binding_result',jsonb_build_object('erasedBy','AF-D22'));
- ELSIF r='private.work_taxonomy_review_batches_v1' THEN
+ IF r='private.work_taxonomy_review_batches_v1' THEN
   p:=jsonb_build_object('plans','[]'::jsonb,'review_digest',h,'plans_digest',h,'result',jsonb_build_object('erasedBy','AF-D22'));
  ELSIF r='private.work_taxonomy_admissions_v1' THEN
   p:=jsonb_build_object('plan','{}'::jsonb,'source_review_digest',h,'plan_digest',h);
@@ -6060,7 +6004,7 @@ CREATE OR REPLACE FUNCTION private.data_export_dataset_catalog()
  LANGUAGE sql
  IMMUTABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
-AS $function$ select '[{"key": "account", "fields": ["activeMode", "city", "createdAt", "email", "fullName", "id", "phone"], "dataClass": "ACCOUNT_IDENTITY", "ownershipFilter": "t.id=REQUEST_ACCOUNT"}, {"key": "profiles", "fields": ["bio", "city", "displayName", "headline", "id", "kind", "operatingCountryCode", "skills", "status", "dispatchEligibleSince", "dispatchClockSource"], "dataClass": "PROFILE_DATA", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "availabilityWindows", "fields": ["endsAt", "id", "label", "profileId", "startsAt", "state"], "dataClass": "PROFILE_DATA", "ownershipFilter": "p.account_id=REQUEST_ACCOUNT"}, {"key": "availabilityRules", "fields": ["active", "endTime", "endsOn", "id", "label", "profileId", "startTime", "startsOn", "weekdays"], "dataClass": "PROFILE_DATA", "ownershipFilter": "p.account_id=REQUEST_ACCOUNT"}, {"key": "calendar", "fields": ["agreementId", "endsAt", "startsAt", "state"], "dataClass": "PROFILE_DATA", "ownershipFilter": "t.worker_account_id=REQUEST_ACCOUNT"}, {"key": "needs", "fields": ["countryCode", "description", "endsAt", "executionMode", "id", "requiredSlots", "revision", "startsAt", "status", "timezone", "title"], "dataClass": "NEED_PUBLIC", "ownershipFilter": "t.requester_account_id=REQUEST_ACCOUNT"}, {"key": "needPrivate", "fields": ["accessNotes", "exactAddress", "latitude", "longitude", "needId", "resolvedPoints"], "dataClass": "NEED_SENSITIVE", "ownershipFilter": "n.requester_account_id=REQUEST_ACCOUNT"}, {"key": "responses", "fields": ["coveredSlots", "createdAt", "id", "kind", "message", "needId", "needRevision", "priceRsd", "scopeNote", "status"], "dataClass": "RESPONSES_SELECTION", "ownershipFilter": "t.worker_account_id=REQUEST_ACCOUNT"}, {"key": "ownQuestions", "fields": ["createdAt", "id", "needId", "question", "status"], "dataClass": "PRESELECTION_QA", "ownershipFilter": "t.asker_account_id=REQUEST_ACCOUNT"}, {"key": "ownAnswers", "fields": ["answer", "createdAt", "id", "questionId", "version"], "dataClass": "PRESELECTION_QA", "ownershipFilter": "t.answered_by_account_id=REQUEST_ACCOUNT"}, {"key": "agreements", "fields": ["createdAt", "currentVersion", "id", "needId", "status"], "dataClass": "AGREEMENT_CORE", "ownershipFilter": "t.requester_account_id=REQUEST_ACCOUNT or t.worker_account_id=REQUEST_ACCOUNT"}, {"key": "ownAgreementMessages", "fields": ["agreementId", "body", "createdAt", "id", "agreementVersion", "assetIds", "voiceAssetId"], "dataClass": "AGREEMENT_MESSAGES", "ownershipFilter": "t.sender_account_id=REQUEST_ACCOUNT and (a.requester_account_id=REQUEST_ACCOUNT or a.worker_account_id=REQUEST_ACCOUNT)"}, {"key": "consent", "fields": ["acceptedAt", "id", "privacySha256", "privacyVersion", "termsSha256", "termsVersion"], "dataClass": "LEGAL_CONSENT", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "notifications", "fields": ["body", "channel", "createdAt", "id", "readAt", "role", "state", "title"], "dataClass": "NOTIFICATION_DELIVERY", "ownershipFilter": "t.recipient_user_id=REQUEST_ACCOUNT"}, {"key": "aiMessages", "fields": ["content", "conversationId", "createdAt", "id", "pinEventRevision", "role"], "dataClass": "AI_VOLATILE", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "mediaMetadata", "fields": ["bytesIncluded", "createdAt", "name"], "dataClass": "MEDIA_OBJECTS", "ownershipFilter": "t.bucket_id=''profile-media'' and split_part(t.name,''/'',1)=REQUEST_ACCOUNT::text"}, {"key": "exportRequests", "fields": ["completedAt", "id", "kind", "requestedAt", "status"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownAudit", "fields": ["createdAt", "entityId", "entityType", "eventType", "id"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.actor_user_id=REQUEST_ACCOUNT"}, {"key": "ownAgreementReviews", "fields": ["agreementId", "createdAt", "id", "rating", "tags", "comment"], "dataClass": "AGREEMENT_REVIEWS", "ownershipFilter": "t.reviewer_account_id=REQUEST_ACCOUNT and (a.requester_account_id=REQUEST_ACCOUNT or a.worker_account_id=REQUEST_ACCOUNT)"}, {"key": "ownSafetyReports", "fields": ["agreementId", "category", "createdAt", "id", "narrative", "needId", "reason", "status"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.reporter_account_id=REQUEST_ACCOUNT"}, {"key": "ownBlocks", "fields": ["active", "revision", "targetAccountId", "updatedAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.blocker_account_id=REQUEST_ACCOUNT"}, {"key": "workerAiDrafts", "fields": ["conversationId", "createdAt", "profile", "profileId", "revision", "safety", "providerCapacities"], "dataClass": "AI_VOLATILE", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "workerAiReviews", "fields": ["activate", "conversationId", "createdAt", "id", "profile", "revision", "providerCapacities"], "dataClass": "AI_VOLATILE", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "taskAiReviews", "fields": ["conversationId", "createdAt", "draftId", "draftRevision", "id", "privateFacts", "publicFacts", "responseDeadline"], "dataClass": "AI_VOLATILE", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "taskAiFacts", "fields": ["conversationId", "facts", "id"], "dataClass": "AI_VOLATILE", "ownershipFilter": "c.account_id=REQUEST_ACCOUNT"}, {"key": "workerAiTurns", "fields": ["cancelledAt", "conversationId", "createdAt", "id", "preparedAt", "preparedInput", "state"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "workerAiSaves", "fields": ["createdAt", "reviewId"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "taskReviewCommands", "fields": ["createdAt", "needId", "needRevision", "reviewId", "state"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "taskAiTurns", "fields": ["cancelledAt", "conversationId", "createdAt", "id", "preparedAt", "preparedInput", "state"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "qaClassifications", "fields": ["createdAt", "id", "materiality", "needId", "needRevision", "outcome", "questionId", "state", "type"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "qaCommands", "fields": ["createdAt", "questionId", "status", "type"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.actor_account_id=REQUEST_ACCOUNT"}, {"key": "ownedMediaAssets", "fields": ["byteSize", "bytesIncluded", "conversationId", "createdAt", "height", "id", "profileId", "scope", "selected", "state", "width"], "dataClass": "MEDIA_OBJECTS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "testAdmission", "fields": ["admittedAt", "retiredAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key":"testAllocations","fields":["allocatedMaximumMicrousd","createdAt","kind","measuredAudioBytes","measuredProviderCharge","measuredTranscriptChars","model","outputTokens","promptTokens","settledAt","settledMicrousd","settlementBasis","totalTokens","usageRecordedAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}, {"key": "closureRequests", "fields": ["closedAt", "id", "preparedAt", "requestedAt", "revision", "state"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "closureExecution", "fields": ["closedAt", "requestId", "requestedAt", "state"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "closureActions", "fields": ["dispatchedAt", "evidence", "kind", "state", "verifiedAt"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownGroupMessages", "fields": ["id", "groupId", "body", "createdAt"], "dataClass": "AGREEMENT_MESSAGES", "ownershipFilter": "t.sender_account_id=REQUEST_ACCOUNT"}, {"key": "ownGroupMemberships", "fields": ["groupId", "agreementId", "joinedAt", "endedAt"], "dataClass": "AGREEMENT_CORE", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownLocationSnapshots", "fields": ["agreementId", "agreementVersion", "latitude", "longitude", "accuracyMeters", "capturedAt", "sharedAt"], "dataClass": "NEED_SENSITIVE", "ownershipFilter": "t.actor_account_id=REQUEST_ACCOUNT and a.worker_account_id=REQUEST_ACCOUNT"}, {"key": "ownLocationCommands", "fields": ["agreementId", "agreementVersion", "kind", "state", "createdAt"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.actor_account_id=REQUEST_ACCOUNT and REQUEST_ACCOUNT in(a.requester_account_id,a.worker_account_id)"}, {"key": "ownAcceptedTaskMedia", "fields": ["agreementId", "agreementVersion", "needId", "needRevision", "state", "assets", "capturedAt", "bytesIncluded"], "dataClass": "MEDIA_OBJECTS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and a.requester_account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportCases", "fields": ["id", "caseNumber", "channel", "topic", "title", "desiredOutcome", "context", "status", "revision", "createdAt", "updatedAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportEvents", "fields": ["id", "caseId", "sequence", "kind", "authorRole", "body", "decisionId", "appealId", "createdAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "c.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportDecisions", "fields": ["id", "caseId", "caseRevision", "outcome", "reasonCode", "explanation", "effect", "evidenceIds", "priorDecisionId", "createdAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "c.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportAppeals", "fields": ["id", "caseId", "decisionId", "status", "decisionResultId", "createdAt"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportEvidence", "fields": ["id", "caseId", "eventId", "reference", "createdAt", "bytesIncluded"], "dataClass": "AUDIT_SECURITY_LOGS", "ownershipFilter": "t.submitted_by_account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportCommands", "fields": ["kind", "state", "caseId", "createdAt"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownSupportReadMarkers", "fields": ["caseId", "sequence", "updatedAt"], "dataClass": "NOTIFICATION_DELIVERY", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownAgreementPhotos", "fields": ["id", "agreementId", "agreementVersion", "messageId", "state", "width", "height", "byteSize", "createdAt", "cancelledAt", "bytesIncluded"], "dataClass": "MEDIA_OBJECTS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownErasureSteps", "fields": ["generation", "ordinal", "state", "rowsChanged", "verifiedAt"], "dataClass": "COMMAND_LEDGERS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}, {"key": "ownAgreementVoice", "fields": ["id", "agreementId", "agreementVersion", "messageId", "state", "durationMs", "byteSize", "createdAt", "cancelledAt", "bytesIncluded"], "dataClass": "MEDIA_OBJECTS", "ownershipFilter": "t.account_id=REQUEST_ACCOUNT"}]'::jsonb || private.closure_taxonomy_export_catalog_v1() || '[{"key":"needRequirements","fields":["needId","criticalConditions","handoff"],"dataClass":"NEED_PUBLIC","ownershipFilter":"n.requester_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownAgreementPersonalPeriods","fields":["agreementId","startsAt","endsAt","updatedAt"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and REQUEST_ACCOUNT in(a.requester_account_id,a.worker_account_id)"}]'::jsonb || '[{"key":"ownClassificationHints","fields":["conversationId","draftRevision","service","mode","ambiguityPrompt","reason","createdAt","consumedAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"c.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownTaskPreEvaluations","fields":["reviewId","state","outcome","createdAt","settledAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownResponseDeclines","fields":["responseId","responseVersion","status","createdAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.requester_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownLocationMigrationPreimage","fields":["needId","capturedAt","confirmedAt","points"],"dataClass":"NEED_SENSITIVE","ownershipFilter":"n.requester_account_id=REQUEST_ACCOUNT; points only when confirmedByAccountId=REQUEST_ACCOUNT"},{"key":"ownRetentionCursor","fields":["abandonedAt","conversationId"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.scope_id=REQUEST_ACCOUNT and scope is not global"}]'::jsonb || '[{"key":"ownProviderCapacityDeclarations","fields":["revision","capacity","declaredAt","categoryId","declarationScope"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownApplicationCapacitySnapshots","fields":["responseId","responseVersion","capacity","declarationRevision","createdAt","categoryId"],"dataClass":"RESPONSES_SELECTION","ownershipFilter":"r.worker_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"aiPinPending","fields":["conversationId","locationRevision","changedAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"aiPinResults","fields":["conversationId","locationRevision","assistantMessage","title","description","createdAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownGroupMedia","fields":["id","groupId","messageId","kind","state","width","height","durationMs","byteSize","createdAt","cancelledAt","bytesIncluded"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}]'::jsonb $function$;
+AS $function$ select '[{"key":"account","fields":["activeMode","city","createdAt","email","fullName","id","phone"],"dataClass":"ACCOUNT_IDENTITY","ownershipFilter":"t.id=REQUEST_ACCOUNT"},{"key":"profiles","fields":["bio","city","displayName","headline","id","kind","operatingCountryCode","skills","status","dispatchEligibleSince","dispatchClockSource"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"calendar","fields":["agreementId","endsAt","startsAt","state"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.worker_account_id=REQUEST_ACCOUNT"},{"key":"needs","fields":["countryCode","description","endsAt","executionMode","id","requiredSlots","revision","startsAt","status","timezone","title"],"dataClass":"NEED_PUBLIC","ownershipFilter":"t.requester_account_id=REQUEST_ACCOUNT"},{"key":"needPrivate","fields":["accessNotes","exactAddress","latitude","longitude","needId","resolvedPoints"],"dataClass":"NEED_SENSITIVE","ownershipFilter":"n.requester_account_id=REQUEST_ACCOUNT"},{"key":"responses","fields":["coveredSlots","createdAt","id","kind","message","needId","needRevision","priceRsd","scopeNote","status"],"dataClass":"RESPONSES_SELECTION","ownershipFilter":"t.worker_account_id=REQUEST_ACCOUNT"},{"key":"ownQuestions","fields":["createdAt","id","needId","question","status"],"dataClass":"PRESELECTION_QA","ownershipFilter":"t.asker_account_id=REQUEST_ACCOUNT"},{"key":"ownAnswers","fields":["answer","createdAt","id","questionId","version"],"dataClass":"PRESELECTION_QA","ownershipFilter":"t.answered_by_account_id=REQUEST_ACCOUNT"},{"key":"agreements","fields":["createdAt","currentVersion","id","needId","status"],"dataClass":"AGREEMENT_CORE","ownershipFilter":"t.requester_account_id=REQUEST_ACCOUNT or t.worker_account_id=REQUEST_ACCOUNT"},{"key":"ownAgreementMessages","fields":["agreementId","body","createdAt","id","agreementVersion","assetIds","voiceAssetId"],"dataClass":"AGREEMENT_MESSAGES","ownershipFilter":"t.sender_account_id=REQUEST_ACCOUNT and (a.requester_account_id=REQUEST_ACCOUNT or a.worker_account_id=REQUEST_ACCOUNT)"},{"key":"consent","fields":["acceptedAt","id","privacySha256","privacyVersion","termsSha256","termsVersion"],"dataClass":"LEGAL_CONSENT","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"notifications","fields":["body","channel","createdAt","id","readAt","role","state","title"],"dataClass":"NOTIFICATION_DELIVERY","ownershipFilter":"t.recipient_user_id=REQUEST_ACCOUNT"},{"key":"aiMessages","fields":["content","conversationId","createdAt","id","pinEventRevision","role"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"mediaMetadata","fields":["bytesIncluded","createdAt","name"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.bucket_id=''profile-media'' and split_part(t.name,''/'',1)=REQUEST_ACCOUNT::text"},{"key":"exportRequests","fields":["completedAt","id","kind","requestedAt","status"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownAudit","fields":["createdAt","entityId","entityType","eventType","id"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.actor_user_id=REQUEST_ACCOUNT"},{"key":"ownAgreementReviews","fields":["agreementId","createdAt","id","rating","tags","comment"],"dataClass":"AGREEMENT_REVIEWS","ownershipFilter":"t.reviewer_account_id=REQUEST_ACCOUNT and (a.requester_account_id=REQUEST_ACCOUNT or a.worker_account_id=REQUEST_ACCOUNT)"},{"key":"ownSafetyReports","fields":["agreementId","category","createdAt","id","narrative","needId","reason","status"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.reporter_account_id=REQUEST_ACCOUNT"},{"key":"ownBlocks","fields":["active","revision","targetAccountId","updatedAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.blocker_account_id=REQUEST_ACCOUNT"},{"key":"workerAiDrafts","fields":["conversationId","createdAt","profile","profileId","revision","safety","providerCapacities"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"workerAiReviews","fields":["activate","conversationId","createdAt","id","profile","revision","providerCapacities"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"taskAiReviews","fields":["conversationId","createdAt","draftId","draftRevision","id","privateFacts","publicFacts","responseDeadline"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"taskAiFacts","fields":["conversationId","facts","id"],"dataClass":"AI_VOLATILE","ownershipFilter":"c.account_id=REQUEST_ACCOUNT"},{"key":"workerAiTurns","fields":["cancelledAt","conversationId","createdAt","id","preparedAt","preparedInput","state"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"workerAiSaves","fields":["createdAt","reviewId"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"taskReviewCommands","fields":["createdAt","needId","needRevision","reviewId","state"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"taskAiTurns","fields":["cancelledAt","conversationId","createdAt","id","preparedAt","preparedInput","state"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"qaClassifications","fields":["createdAt","id","materiality","needId","needRevision","outcome","questionId","state","type"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"qaCommands","fields":["createdAt","questionId","status","type"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.actor_account_id=REQUEST_ACCOUNT"},{"key":"ownedMediaAssets","fields":["byteSize","bytesIncluded","conversationId","createdAt","height","id","profileId","scope","selected","state","width"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"testAdmission","fields":["admittedAt","retiredAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"testAllocations","fields":["allocatedMaximumMicrousd","createdAt","kind","measuredAudioBytes","measuredProviderCharge","measuredTranscriptChars","model","outputTokens","promptTokens","settledAt","settledMicrousd","settlementBasis","totalTokens","usageRecordedAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"closureRequests","fields":["closedAt","id","preparedAt","requestedAt","revision","state"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"closureExecution","fields":["closedAt","requestId","requestedAt","state"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"closureActions","fields":["dispatchedAt","evidence","kind","state","verifiedAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownGroupMessages","fields":["id","groupId","body","createdAt"],"dataClass":"AGREEMENT_MESSAGES","ownershipFilter":"t.sender_account_id=REQUEST_ACCOUNT"},{"key":"ownGroupMemberships","fields":["groupId","agreementId","joinedAt","endedAt"],"dataClass":"AGREEMENT_CORE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownLocationSnapshots","fields":["agreementId","agreementVersion","latitude","longitude","accuracyMeters","capturedAt","sharedAt"],"dataClass":"NEED_SENSITIVE","ownershipFilter":"t.actor_account_id=REQUEST_ACCOUNT and a.worker_account_id=REQUEST_ACCOUNT"},{"key":"ownLocationCommands","fields":["agreementId","agreementVersion","kind","state","createdAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.actor_account_id=REQUEST_ACCOUNT and REQUEST_ACCOUNT in(a.requester_account_id,a.worker_account_id)"},{"key":"ownAcceptedTaskMedia","fields":["agreementId","agreementVersion","needId","needRevision","state","assets","capturedAt","bytesIncluded"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and a.requester_account_id=REQUEST_ACCOUNT"},{"key":"ownSupportCases","fields":["id","caseNumber","channel","topic","title","desiredOutcome","context","status","revision","createdAt","updatedAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportEvents","fields":["id","caseId","sequence","kind","authorRole","body","decisionId","appealId","createdAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"c.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportDecisions","fields":["id","caseId","caseRevision","outcome","reasonCode","explanation","effect","evidenceIds","priorDecisionId","createdAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"c.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportAppeals","fields":["id","caseId","decisionId","status","decisionResultId","createdAt"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportEvidence","fields":["id","caseId","eventId","reference","createdAt","bytesIncluded"],"dataClass":"AUDIT_SECURITY_LOGS","ownershipFilter":"t.submitted_by_account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportCommands","fields":["kind","state","caseId","createdAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownSupportReadMarkers","fields":["caseId","sequence","updatedAt"],"dataClass":"NOTIFICATION_DELIVERY","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownAgreementPhotos","fields":["id","agreementId","agreementVersion","messageId","state","width","height","byteSize","createdAt","cancelledAt","bytesIncluded"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownErasureSteps","fields":["generation","ordinal","state","rowsChanged","verifiedAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownAgreementVoice","fields":["id","agreementId","agreementVersion","messageId","state","durationMs","byteSize","createdAt","cancelledAt","bytesIncluded"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}]'::jsonb || private.closure_taxonomy_export_catalog_v1() || '[{"key":"needRequirements","fields":["needId","criticalConditions","handoff"],"dataClass":"NEED_PUBLIC","ownershipFilter":"n.requester_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownAgreementPersonalPeriods","fields":["agreementId","startsAt","endsAt","updatedAt"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and REQUEST_ACCOUNT in(a.requester_account_id,a.worker_account_id)"}]'::jsonb || '[{"key":"ownClassificationHints","fields":["conversationId","draftRevision","service","mode","ambiguityPrompt","reason","createdAt","consumedAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"c.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownTaskPreEvaluations","fields":["reviewId","state","outcome","createdAt","settledAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"},{"key":"ownResponseDeclines","fields":["responseId","responseVersion","status","createdAt"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.requester_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownLocationMigrationPreimage","fields":["needId","capturedAt","confirmedAt","points"],"dataClass":"NEED_SENSITIVE","ownershipFilter":"n.requester_account_id=REQUEST_ACCOUNT; points only when confirmedByAccountId=REQUEST_ACCOUNT"},{"key":"ownRetentionCursor","fields":["abandonedAt","conversationId"],"dataClass":"COMMAND_LEDGERS","ownershipFilter":"t.scope_id=REQUEST_ACCOUNT and scope is not global"}]'::jsonb || '[{"key":"ownProviderCapacityDeclarations","fields":["revision","capacity","declaredAt","categoryId","declarationScope"],"dataClass":"PROFILE_DATA","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownApplicationCapacitySnapshots","fields":["responseId","responseVersion","capacity","declarationRevision","createdAt","categoryId"],"dataClass":"RESPONSES_SELECTION","ownershipFilter":"r.worker_account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"aiPinPending","fields":["conversationId","locationRevision","changedAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"},{"key":"aiPinResults","fields":["conversationId","locationRevision","assistantMessage","title","description","createdAt"],"dataClass":"AI_VOLATILE","ownershipFilter":"t.account_id=REQUEST_ACCOUNT and c.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"ownGroupMedia","fields":["id","groupId","messageId","kind","state","width","height","durationMs","byteSize","createdAt","cancelledAt","bytesIncluded"],"dataClass":"MEDIA_OBJECTS","ownershipFilter":"t.account_id=REQUEST_ACCOUNT"}]'::jsonb || '[{"key":"dispatchMatchingFacts","fields":["revision","sourceKind","entityKey","recordedAt","deleted","payload"],"dataClass":"NOTIFICATION_DELIVERY","ownershipFilter":"t.owner_account_id=REQUEST_ACCOUNT"},{"key":"dispatchOwnPublications","fields":["needId","needRevision","publishedAt","audienceCompletedAt","distributionCompletedAt","stoppedAt","memberCount"],"dataClass":"NOTIFICATION_DELIVERY","ownershipFilter":"t.requester_account_id=REQUEST_ACCOUNT"},{"key":"dispatchOwnMemberships","fields":["needId","needRevision","recordedAt","checkedAt","outcome","reasonCodes"],"dataClass":"NOTIFICATION_DELIVERY","ownershipFilter":"t.worker_account_id=REQUEST_ACCOUNT"}]'::jsonb $function$;
 
 
 CREATE OR REPLACE FUNCTION private.data_export_descriptor(p_receipt_id uuid, p_account_id uuid)
@@ -6149,7 +6093,7 @@ begin
  m:=p.export_delivery;
  if jsonb_typeof(m) is distinct from 'object' or m-ARRAY['schemaVersion','projectionVersion','projectionSha256','privacyDocumentId','privacyContentSha256','contentSha256','artifactLifetimeSeconds','snapshotLifetimeSeconds','downloadLifetimeSeconds','cleanupMode','snapshotCleanupMode','datasets']<>'{}'::jsonb
  or not(m ?& ARRAY['schemaVersion','projectionVersion','projectionSha256','privacyDocumentId','privacyContentSha256','contentSha256','artifactLifetimeSeconds','snapshotLifetimeSeconds','downloadLifetimeSeconds','cleanupMode','snapshotCleanupMode','datasets'])
- or m->>'schemaVersion' is distinct from 'USKOCI_EXPORT_DELIVERY_V2' or m->>'projectionVersion' is distinct from 'OWN_ACCOUNT_V5_19'
+ or m->>'schemaVersion' is distinct from 'USKOCI_EXPORT_DELIVERY_V2' or m->>'projectionVersion' is distinct from 'OWN_ACCOUNT_V5_20'
  or jsonb_typeof(m->'projectionSha256') is distinct from 'string' or coalesce(m->>'projectionSha256','')!~'^[a-f0-9]{64}$'
  or m->>'projectionSha256' is distinct from private.data_export_projection_sha_v5()
  or m->>'cleanupMode' is distinct from 'DELETE_EXPORT_COPY' or m->>'snapshotCleanupMode' is distinct from 'DELETE_TEMP_SNAPSHOT'
@@ -6222,10 +6166,6 @@ AS $function$
  owned_rows as materialized (select 'account' as key,jsonb_build_object('id',t.id,'email',t.email,'fullName',t.full_name,'city',t.city,'phone',t.phone,'activeMode',t.active_mode,'createdAt',t.created_at) as value from public.app_accounts t where t.id=p_account_id
 union all
 select 'profiles' as key,jsonb_build_object('id',t.id,'kind',t.kind,'displayName',t.display_name,'city',t.city,'headline',t.headline,'bio',t.bio,'status',t.profile_status,'skills',t.skills,'operatingCountryCode',t.operating_country_code,'dispatchEligibleSince',t.worker_dispatch_eligible_since,'dispatchClockSource',t.worker_dispatch_clock_source) as value from public.app_profiles t where t.account_id=p_account_id
-union all
-select 'availabilityWindows' as key,jsonb_build_object('id',t.id,'profileId',t.profile_id,'startsAt',t.starts_at,'endsAt',t.ends_at,'state',t.availability_state,'label',t.label) as value from public.profile_availability_windows t join public.app_profiles p on p.id=t.profile_id where p.account_id=p_account_id
-union all
-select 'availabilityRules' as key,jsonb_build_object('id',t.id,'profileId',t.profile_id,'weekdays',t.weekdays,'startTime',t.start_time,'endTime',t.end_time,'startsOn',t.starts_on,'endsOn',t.ends_on,'active',t.active,'label',t.label) as value from public.profile_availability_rules t join public.app_profiles p on p.id=t.profile_id where p.account_id=p_account_id
 union all
 select 'calendar' as key,jsonb_build_object('agreementId',t.agreement_id,'startsAt',t.starts_at,'endsAt',t.ends_at,'state',t.state) as value from private.worker_calendar_events t where t.worker_account_id=p_account_id
 union all
@@ -6361,13 +6301,24 @@ select 'ownErasureSteps',jsonb_build_object('generation',t.generation,'ordinal',
  union all select 'ownApplicationCapacitySnapshots',jsonb_build_object('responseId',t.response_id,'responseVersion',t.response_version,'capacity',t.provider_capacity,'declarationRevision',t.provider_capacity_revision,'createdAt',t.created_at,'categoryId',t.provider_capacity_category_id) from private.response_application_snapshots t join public.marketplace_responses r on r.id=t.response_id where r.worker_account_id=p_account_id and t.provider_capacity_revision is not null
  union all select 'ownProviderCapacityDeclarations',jsonb_build_object('revision',t.revision,'capacity',t.capacity,'declaredAt',t.declared_at,'categoryId',t.category_id,'declarationScope',t.declaration_scope) from private.provider_capacity_declarations_v1 t where t.account_id=p_account_id
  union all select 'ownAgreementPersonalPeriods',jsonb_build_object('agreementId',t.agreement_id,'startsAt',t.starts_at,'endsAt',t.ends_at,'updatedAt',t.updated_at) from private.agreement_personal_periods t join public.agreements a on a.id=t.agreement_id where t.account_id=p_account_id and p_account_id in(a.requester_account_id,a.worker_account_id)
- union all select key,value from private.closure_taxonomy_export_rows_v1(p_account_id) union all select 'needRequirements',jsonb_build_object('needId',t.need_id,'criticalConditions',t.critical_conditions,'handoff',t.handoff) from public.need_requirement_details t join public.needs n on n.id=t.need_id where n.requester_account_id=p_account_id),
+ union all select key,value from private.closure_taxonomy_export_rows_v1(p_account_id) union all select 'needRequirements',jsonb_build_object('needId',t.need_id,'criticalConditions',t.critical_conditions,'handoff',t.handoff) from public.need_requirement_details t join public.needs n on n.id=t.need_id where n.requester_account_id=p_account_id
+ union all select 'dispatchMatchingFacts',jsonb_build_object('revision',t.revision,'sourceKind',t.source_kind,
+  'entityKey',t.entity_key,'recordedAt',t.recorded_at,'deleted',t.deleted,'payload',t.payload)
+  from private.dispatch_match_facts_v1 t where t.owner_account_id=p_account_id
+ union all select 'dispatchOwnPublications',jsonb_build_object('needId',t.need_id,'needRevision',t.captured_revision,
+  'publishedAt',t.published_at,'audienceCompletedAt',t.audience_completed_at,
+  'distributionCompletedAt',t.distribution_completed_at,'stoppedAt',t.stopped_at,'memberCount',t.member_count)
+  from private.dispatch_publications_v1 t where t.requester_account_id=p_account_id
+ union all select 'dispatchOwnMemberships',jsonb_build_object('needId',t.need_id,'needRevision',t.captured_revision,
+  'recordedAt',t.recorded_at,'checkedAt',t.delivery_checked_at,
+  'outcome',t.delivery_outcome,'reasonCodes',t.delivery_reason_codes)
+  from private.dispatch_publication_members_v1 t where t.worker_account_id=p_account_id),
  projected as (select r.key,(select jsonb_object_agg(field,r.value->field order by field) from jsonb_array_elements_text(c.config->'fields') field) as value
  from owned_rows r join configured c on c.config->>'key'=r.key and c.config->>'mode'='INCLUDE'),
  grouped as (select c.config->>'key' as key,coalesce(jsonb_agg(p.value order by p.value::text) filter(where p.key is not null),'[]'::jsonb) as rows
  from configured c left join projected p on p.key=c.config->>'key' where c.config->>'mode'='INCLUDE' group by c.config->>'key')
  select jsonb_build_object('schemaVersion','USKOCI_DATA_EXPORT_V2','receiptId',p_receipt_id,'accountId',p_account_id,'snapshotAt',p_cutoff,
- 'projectionVersion','OWN_ACCOUNT_V5_19','policy',jsonb_build_object('policyId',p_binding->'policyId','policyVersion',p_binding->'policyVersion','privacyDocumentId',p_binding->'privacyDocumentId','privacyContentSha256',p_binding->'privacyContentSha256','sha256',p_binding->'sha256'),
+ 'projectionVersion','OWN_ACCOUNT_V5_20','policy',jsonb_build_object('policyId',p_binding->'policyId','policyVersion',p_binding->'policyVersion','privacyDocumentId',p_binding->'privacyDocumentId','privacyContentSha256',p_binding->'privacyContentSha256','sha256',p_binding->'sha256'),
  'datasets',(select jsonb_object_agg(key,rows order by key) from grouped),
  'datasetCounts',(select jsonb_object_agg(key,jsonb_array_length(rows) order by key) from grouped),
  'reviewedOmissions',(select coalesce(jsonb_agg(config order by config->>'key'),'[]'::jsonb) from configured where config->>'mode'='EXCLUDE'))::text
@@ -6453,50 +6404,49 @@ $function$;
 CREATE OR REPLACE FUNCTION private.dispatch_candidates_v2(nid uuid, p_limit integer)
  RETURNS TABLE(pid uuid, uid uuid, detail jsonb)
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO 'pg_catalog'
-AS $function$
-declare n public.needs; cats uuid[]; place_only boolean; lo uuid; c record; d jsonb; got integer := 0;
-begin
-  -- Dopuna 10 t.7-8 (owner): EVERY relevant worker of a publication, ON_SITE, REMOTE or both, with equal standing: no waves,
-  -- no ceiling, no ranking by distance or score, no ON_SITE priority. The order is the stable profile id only, so a technical
-  -- chunk is never a business group: the next chunk continues after the last worker this revision reached (keyset).
-  -- A worker reached for ANY revision of this task is not reached again (one notification per publication, t.10).
-  select * into n from public.needs where id = nid;
-  if not found or p_limit is null or p_limit < 1 then return; end if;
-  cats := private.need_service_path_categories_v1(n.id);
-  -- Place-only task: the 300 km superset of the area rule (t.11 finding) plus every worker with saved areas or no point.
-  -- A task with a REMOTE alternative or without a place is not limited by geography at all.
-  place_only := n.execution_location_mode in ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED')
-    and n.approx_geog is not null and private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE') is not true;
-  select od.worker_profile_id into lo from public.opportunity_deliveries od
-   where od.need_id = n.id and od.need_revision = n.revision order by od.worker_profile_id desc limit 1;
-  for c in
-    select p.id as pid, p.account_id as uid
-      from public.app_profiles p
-      left join public.worker_match_preferences pref on pref.worker_profile_id = p.id
-     where p.kind = 'WORKER' and p.profile_status = 'ACTIVE'
-       and (lo is null or p.id > lo)
-       and (cats is null or exists(select 1 from private.taxonomy_confirmed_worker_modes_v1 m
-            where m.worker_account_id = p.account_id and m.active and m.category_id = any(cats)))
-       and (not place_only or pref.approximate_geog is null
-            or extensions.ST_DWithin(pref.approximate_geog, n.approx_geog, 300000.0)
-            or jsonb_array_length(private.worker_saved_areas_v1(p.account_id)) > 0)
-       and not exists(select 1 from public.opportunity_deliveries od
-            where od.worker_account_id = p.account_id and od.need_id = n.id)
-     order by p.id
-  loop
-    if private.dispatch_cheap_candidate_admitted(n.id, c.pid) then
-      d := private.match_detail(n.id, c.pid);
-      if coalesce((d->>'dispatchEligible')::boolean, false) then
-        pid := c.pid; uid := c.uid; detail := d; return next;
-        got := got + 1;
-        exit when got >= p_limit;
-      end if;
-    end if;
-  end loop;
-end;
-$function$;
+AS $function$ DECLARE c record;d jsonb;reasons text[];recorded_delivery uuid;owner_id uuid;revision integer;
+BEGIN
+ IF p_limit IS NULL OR p_limit<1 THEN RETURN; END IF;
+ SELECT n.requester_account_id,n.revision INTO owner_id,revision FROM public.needs n WHERE n.id=nid;
+ -- This private owner has exactly one caller, dispatch_next_wave, which holds
+ -- the Need lock. Checked markers and emitted deliveries share its transaction;
+ -- a crash rolls both back. Failed current relevance is checked once, so a later
+ -- profile change neither adds recipients nor keeps rescanning earlier rows.
+ FOR c IN SELECT m.worker_profile_id pid,m.worker_account_id uid
+  FROM private.dispatch_publication_members_v1 m WHERE m.need_id=nid AND m.delivery_checked_at IS NULL
+  ORDER BY m.worker_profile_id LIMIT p_limit LOOP
+  SELECT od.id INTO recorded_delivery FROM public.opportunity_deliveries od
+   WHERE od.need_id=nid AND od.worker_account_id=c.uid ORDER BY od.id LIMIT 1;
+  IF FOUND THEN
+   UPDATE private.dispatch_publication_members_v1 SET delivery_checked_at=clock_timestamp(),delivery_outcome='DEDUPLICATED',
+    delivery_reason_codes='{}',delivery_id=recorded_delivery WHERE need_id=nid AND worker_account_id=c.uid;
+   CONTINUE;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.app_profiles p WHERE p.id=c.pid AND p.account_id=c.uid) THEN
+   reasons:=ARRAY['WORKER_PROFILE_NOT_FOUND'];
+  ELSE
+   d:=private.match_detail(nid,c.pid);
+   IF private.dispatch_cheap_candidate_admitted(nid,c.pid) AND coalesce((d->>'dispatchEligible')::boolean,false) THEN
+    -- dispatch_next_wave records DELIVERED only after insert+emit succeeds.
+    pid:=c.pid;uid:=c.uid;detail:=d;RETURN NEXT;CONTINUE;
+   END IF;
+   reasons:=ARRAY(SELECT DISTINCT r FROM jsonb_array_elements_text(coalesce(d->'hardBlockers','[]'::jsonb)||coalesce(d->'dispatchBlockers','[]'::jsonb)) r ORDER BY r);
+   IF private.safety_pair_blocked(owner_id,c.uid) THEN reasons:=array_append(reasons,'ACCOUNT_BLOCKED');END IF;
+   -- Existing push_suppression uses this same reason for active offers and
+   -- final withdrawals; preserve that vocabulary instead of inventing one.
+   IF (SELECT r.status FROM public.marketplace_responses r WHERE r.need_id=nid AND r.worker_account_id=c.uid AND r.status<>'DRAFT'
+      ORDER BY r.created_at DESC,r.id DESC LIMIT 1)='WITHDRAWN'
+    OR EXISTS(SELECT 1 FROM public.marketplace_responses r WHERE r.need_id=nid AND r.worker_account_id=c.uid
+     AND r.submitted_against_need_revision=revision AND r.response_kind='OFFER' AND r.status IN('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED'))
+   THEN reasons:=array_append(reasons,'ALREADY_RESPONDED');END IF;
+   IF cardinality(reasons)=0 THEN RAISE EXCEPTION 'DISPATCH_REFUSAL_REASON_UNACCOUNTED';END IF;
+  END IF;
+  UPDATE private.dispatch_publication_members_v1 SET delivery_checked_at=clock_timestamp(),delivery_outcome='CURRENTLY_REFUSED',
+   delivery_reason_codes=reasons WHERE need_id=nid AND worker_account_id=c.uid;
+ END LOOP;
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.dispatch_cheap_candidate_admitted(nid uuid, pid uuid)
@@ -6514,10 +6464,11 @@ AS $function$
       and p.kind = 'WORKER'
       and p.profile_status = 'ACTIVE'
       and coalesce(pref.proactive_notifications, true) = true
-      -- R09: old tasks stay discoverable; only a publication after the
-      -- worker's immutable notification clock is proactively announced.
-      and p.worker_dispatch_eligible_since is not null
-      and n.published_at > p.worker_dispatch_eligible_since
+      -- Factual original membership now owns the publication boundary. A later
+      -- current recheck cannot veto a worker merely because the RPC's earlier
+      -- statement_timestamp preceded activation before the actual witness.
+      and exists(select 1 from private.dispatch_publication_members_v1 m
+       where m.need_id=n.id and m.worker_account_id=p.account_id and m.worker_profile_id=p.id)
       -- Final withdrawal is account/task scoped, not publication revision scoped.
       and (select r.status from public.marketplace_responses r
           where r.need_id = n.id and r.worker_account_id = p.account_id and r.status <> 'DRAFT'
@@ -6532,12 +6483,8 @@ AS $function$
           and r.submitted_against_need_revision = n.revision
           and r.response_kind = 'OFFER'
           and r.status in ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED'))
-      -- MATCH-V1 (owner 2026-10-07): the ONE shared "Odgovara mi" rule: kind of work + area + time and the existing
-      -- hard exceptions (own task, other world, identity, exclusions). Tools, vehicles, experience and the
-      -- minimum fee are no longer conditions; licenses were retired by WPP01. The rule takes the ROW columns, never
-      -- the bare parameters: a parameter-only call is a one-time filter that would run before the status filter above,
-      -- for every draft or suspended profile the candidate loop visits.
-      and private.worker_need_match_v1(n.id, p.id)
+      -- The caller has already computed match_detail for this exact pair; its
+      -- dispatchEligible bit includes the canonical fit and fixed calendar.
       and not exists (
         select 1 from public.opportunity_deliveries od
         where od.worker_account_id = p.account_id
@@ -6564,6 +6511,269 @@ end;
 $procedure$;
 
 
+CREATE OR REPLACE FUNCTION private.dispatch_match_current_rows_v1(p_source smallint, p_accounts uuid[], p_need_id uuid DEFAULT NULL::uuid)
+ RETURNS SETOF jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$ BEGIN
+ IF p_accounts IS NULL THEN RAISE EXCEPTION 'DISPATCH_CURRENT_INPUT_ACCOUNTS_REQUIRED'; END IF;
+ CASE p_source
+ WHEN 1 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(1::smallint,to_jsonb(r))
+  FROM (SELECT t.id,t.account_id,t.kind,t.profile_status,t.radius_km,t.operating_country_code,t.worker_dispatch_eligible_since FROM public.app_profiles t WHERE (t.account_id=ANY(p_accounts))) r;
+ WHEN 2 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(2::smallint,to_jsonb(r))
+  FROM (SELECT t.worker_profile_id,t.worker_account_id,t.proactive_notifications,t.approximate_lat,t.approximate_lng FROM public.worker_match_preferences t WHERE (t.worker_account_id=ANY(p_accounts))) r;
+ WHEN 3 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(3::smallint,to_jsonb(r))
+  FROM (SELECT t.review_id,t.account_id,t.client_request_id,t.created_at,t.receipt FROM private.worker_ai_saves t WHERE (t.account_id=ANY(p_accounts))) r;
+ WHEN 4 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(4::smallint,to_jsonb(r))
+  FROM (SELECT t.id,t.account_id,t.envelope FROM private.worker_ai_reviews t WHERE (t.account_id=ANY(p_accounts))) r;
+ WHEN 5 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(5::smallint,to_jsonb(r))
+  FROM (SELECT t.worker_account_id,t.category_id,t.execution_scope,t.source_review_id,t.source_request_key,t.confirmed_at,t.active,t.handoff FROM private.taxonomy_confirmed_worker_modes_v1 t WHERE (t.worker_account_id=ANY(p_accounts))) r;
+ WHEN 6 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(6::smallint,to_jsonb(r))
+  FROM (SELECT t.worker_account_id,t.category_id,t.confirmed_at,t.excluded,t.origin,t.updated_at FROM private.work_taxonomy_worker_capabilities t WHERE (t.worker_account_id=ANY(p_accounts))) r;
+ WHEN 7 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(7::smallint,to_jsonb(r))
+  FROM (SELECT t.owner_account_id,t.request_key,t.source_review_id,t.purpose,t.catalog_version,t.result FROM private.work_taxonomy_review_batches_v1 t WHERE (t.owner_account_id=ANY(p_accounts))) r;
+ WHEN 8 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(8::smallint,to_jsonb(r))
+  FROM (SELECT t.owner_account_id,t.request_key,t.source_review_id,t.profile_id,t.catalog_version,t.bound_at,t.result FROM private.work_taxonomy_worker_bindings_v1 t WHERE (t.owner_account_id=ANY(p_accounts))) r;
+ WHEN 9 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(9::smallint,to_jsonb(r))
+  FROM (SELECT t.worker_profile_id,t.worker_account_id,t.modes,t.consent_source,t.confirmed_at FROM private.worker_execution_mode_choices t WHERE (t.worker_account_id=ANY(p_accounts))) r;
+ WHEN 10 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(10::smallint,to_jsonb(r))
+  FROM (SELECT t.id,t.worker_account_id,t.worker_profile_id,t.agreement_id,t.state,t.starts_at,t.ends_at FROM private.worker_calendar_events t WHERE (t.worker_account_id=ANY(p_accounts))) r;
+ WHEN 11 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(11::smallint,to_jsonb(r))
+  FROM (SELECT t.account_id,t.lineage FROM private.account_lineage_v5 t WHERE (t.account_id=ANY(p_accounts))) r;
+ WHEN 12 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(12::smallint,to_jsonb(r))
+  FROM (SELECT t.blocker_account_id,t.blocked_account_id,t.active FROM private.account_blocks t WHERE (t.blocker_account_id=ANY(p_accounts) OR t.blocked_account_id=ANY(p_accounts))) r;
+ WHEN 13 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(13::smallint,to_jsonb(r))
+  FROM (SELECT t.id,t.need_id,t.worker_account_id,t.status,t.created_at,t.submitted_against_need_revision,t.response_kind FROM public.marketplace_responses t WHERE (t.worker_account_id=ANY(p_accounts)) AND t.need_id=p_need_id) r;
+ WHEN 14 THEN RETURN QUERY SELECT private.dispatch_match_fact_project_v1(14::smallint,to_jsonb(r))
+  FROM (SELECT t.id,t.need_id,t.need_revision,t.worker_account_id FROM public.opportunity_deliveries t WHERE (t.worker_account_id=ANY(p_accounts)) AND t.need_id=p_need_id) r;
+ ELSE RAISE EXCEPTION 'DISPATCH_FACT_SOURCE_NOT_ADMITTED'; END CASE;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_backfill_v1()
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ DECLARE s jsonb;written bigint;total bigint:=0;
+BEGIN
+ IF EXISTS(SELECT 1 FROM private.dispatch_match_facts_v1) THEN RAISE EXCEPTION 'DISPATCH_FACT_BACKFILL_REQUIRES_EMPTY_HISTORY'; END IF;
+ -- The deployable installer must hold all source write locks and create their
+ -- triggers in the same transaction. This one-time read is never a publisher.
+ FOR s IN SELECT value FROM jsonb_array_elements(private.dispatch_match_fact_sources_v1()) LOOP
+  EXECUTE format('INSERT INTO private.dispatch_match_facts_v1(source_kind,entity_key,owner_account_id,peer_account_id,worker_profile_id,need_id,payload)
+   SELECT %s,private.dispatch_match_fact_key_v1(%s::smallint,d),
+    (d->>%L)::uuid,(d->>%L)::uuid,(d->>%L)::uuid,(d->>%L)::uuid,
+    private.dispatch_match_fact_project_v1(%s::smallint,d)
+   FROM (SELECT to_jsonb(t) d FROM %I.%I t) rows',
+   s->>'source_kind',s->>'source_kind',s->>'export_owner',s->>'peer_column',s->>'profile_column',s->>'need_column',
+   s->>'source_kind',split_part(s->>'relation','.',1),split_part(s->>'relation','.',2));
+  GET DIAGNOSTICS written=ROW_COUNT;total:=total+written;
+ END LOOP;
+ RETURN total;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_capture_v1()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE spec jsonb;kind smallint;old_doc jsonb;new_doc jsonb;image jsonb;current_doc jsonb;
+ old_key text;new_key text;predicate text;owned uuid;peer uuid;profile uuid;need uuid;
+BEGIN
+ -- R10's exact row certificate owns authorized source erasure. Never turn its
+ -- redaction into a fresh, personal journal tombstone after the journal step.
+ IF TG_OP IN('UPDATE','DELETE') AND private.closure_redaction_allowed_v5(
+  TG_RELID,TG_OP,to_jsonb(OLD),CASE WHEN TG_OP='UPDATE' THEN to_jsonb(NEW) ELSE NULL END) THEN
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+ END IF;
+ SELECT s INTO spec FROM jsonb_array_elements(private.dispatch_match_fact_sources_v1()) s
+ WHERE s->>'relation'=TG_TABLE_SCHEMA||'.'||TG_TABLE_NAME;
+ IF spec IS NULL OR TG_OP NOT IN('INSERT','UPDATE','DELETE') THEN RAISE EXCEPTION 'DISPATCH_FACT_SOURCE_NOT_ADMITTED'; END IF;
+ kind:=(spec->>'source_kind')::smallint;
+ IF TG_OP<>'INSERT' THEN old_doc:=to_jsonb(OLD);old_key:=private.dispatch_match_fact_key_v1(kind,old_doc);END IF;
+ IF TG_OP<>'DELETE' THEN new_doc:=to_jsonb(NEW);new_key:=private.dispatch_match_fact_key_v1(kind,new_doc);END IF;
+ IF TG_OP='UPDATE' AND old_key=new_key
+  AND private.dispatch_match_fact_project_v1(kind,old_doc)=private.dispatch_match_fact_project_v1(kind,new_doc) THEN RETURN NEW; END IF;
+ SELECT string_agg(format('t.%I=v.%I',k,k),' AND ') INTO predicate FROM jsonb_array_elements_text(spec->'key') k;
+ -- Read the current row by its verified primary/unique key. An AFTER trigger can
+ -- have recursively changed it; writing stale outer NEW would lose that fact.
+ FOR image IN SELECT d FROM (VALUES(old_doc),(new_doc)) docs(d)
+  WHERE d IS NOT NULL AND (TG_OP<>'UPDATE' OR d=new_doc OR old_key IS DISTINCT FROM new_key) LOOP
+  EXECUTE format('SELECT to_jsonb(t) FROM %I.%I t CROSS JOIN LATERAL jsonb_populate_record(NULL::%I.%I,$1) v WHERE %s',
+   TG_TABLE_SCHEMA,TG_TABLE_NAME,TG_TABLE_SCHEMA,TG_TABLE_NAME,predicate) INTO current_doc USING image;
+  owned:=((coalesce(current_doc,image))->>(spec->>'export_owner'))::uuid;
+  peer:=((coalesce(current_doc,image))->>(spec->>'peer_column'))::uuid;
+  profile:=((coalesce(current_doc,image))->>(spec->>'profile_column'))::uuid;
+  need:=((coalesce(current_doc,image))->>(spec->>'need_column'))::uuid;
+  INSERT INTO private.dispatch_match_facts_v1(source_kind,entity_key,owner_account_id,peer_account_id,worker_profile_id,need_id,deleted,payload)
+  VALUES(kind,private.dispatch_match_fact_key_v1(kind,image),owned,peer,profile,need,current_doc IS NULL,
+   private.dispatch_match_fact_project_v1(kind,current_doc));
+ END LOOP;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;RETURN NEW;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_gc_v1(p_limit integer DEFAULT 200)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ DECLARE removed integer:=0;
+BEGIN
+ IF p_limit IS NULL OR p_limit<1 OR p_limit>500 THEN RAISE EXCEPTION 'DISPATCH_GC_LIMIT_INVALID'; END IF;
+ -- Publication has the shared side. A held exclusive lock keeps the pending
+ -- snapshot check stable until this transaction commits.
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:dispatch-fact-gc:v1',0))
+ THEN RETURN jsonb_build_object('status','BUSY','deleted',0); END IF;
+ IF EXISTS(SELECT 1 FROM private.dispatch_publications_v1
+  WHERE audience_completed_at IS NULL AND stopped_at IS NULL)
+ THEN RETURN jsonb_build_object('status','PENDING_AUDIENCE','deleted',0); END IF;
+ -- Do not prune across an in-flight source insert or hold change. The latest
+ -- version of each key is retained for future publication; only older versions
+ -- with no legal hold are eligible. NOWAIT leaves ordinary writers unblocked.
+ BEGIN
+  LOCK TABLE private.retention_holds IN SHARE MODE NOWAIT;
+  LOCK TABLE private.dispatch_match_facts_v1 IN SHARE MODE NOWAIT;
+ EXCEPTION WHEN lock_not_available THEN
+  RETURN jsonb_build_object('status','BUSY','deleted',0);
+ END;
+ WITH ranked AS MATERIALIZED(
+  SELECT revision,row_number() OVER(PARTITION BY source_kind,entity_key ORDER BY revision DESC) ordinal
+  FROM private.dispatch_match_facts_v1
+ ), candidates AS MATERIALIZED(
+  SELECT f.revision FROM private.dispatch_match_facts_v1 f JOIN ranked r USING(revision)
+  WHERE r.ordinal>1
+   AND NOT EXISTS(SELECT 1 FROM private.retention_holds h WHERE h.active
+    AND h.account_id IN(f.owner_account_id,f.peer_account_id))
+  ORDER BY f.revision LIMIT p_limit
+ )
+ DELETE FROM private.dispatch_match_facts_v1 f USING candidates c WHERE f.revision=c.revision;
+ GET DIAGNOSTICS removed=ROW_COUNT;
+ RETURN jsonb_build_object('status','PRUNED','deleted',removed);
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_key_v1(p_source smallint, p_row jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$ SELECT jsonb_agg(p_row->k.value ORDER BY k.ordinality)::text
+ FROM jsonb_array_elements(private.dispatch_match_fact_sources_v1()) s,
+ LATERAL jsonb_array_elements_text(s->'key') WITH ORDINALITY k(value,ordinality)
+ WHERE (s->>'source_kind')::smallint=p_source $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_project_v1(p_source smallint, p_row jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$ BEGIN
+ IF p_row IS NULL THEN RETURN NULL; END IF;
+ CASE p_source
+ WHEN 1 THEN RETURN jsonb_build_object('id',p_row#>'{id}','account_id',p_row#>'{account_id}','kind',p_row#>'{kind}','profile_status',p_row#>'{profile_status}','radius_km',p_row#>'{radius_km}','operating_country_code',p_row#>'{operating_country_code}','worker_dispatch_eligible_since',p_row#>'{worker_dispatch_eligible_since}');
+ WHEN 2 THEN RETURN jsonb_build_object('worker_profile_id',p_row#>'{worker_profile_id}','worker_account_id',p_row#>'{worker_account_id}','proactive_notifications',p_row#>'{proactive_notifications}','approximate_lat',p_row#>'{approximate_lat}','approximate_lng',p_row#>'{approximate_lng}');
+ WHEN 3 THEN RETURN jsonb_build_object('review_id',p_row#>'{review_id}','account_id',p_row#>'{account_id}','client_request_id',p_row#>'{client_request_id}','created_at',p_row#>'{created_at}','receipt',jsonb_build_object('saved',p_row#>'{receipt,saved}','authoritative',p_row#>'{receipt,authoritative}','profileStatus',p_row#>'{receipt,profileStatus}','profileId',p_row#>'{receipt,profileId}'));
+ WHEN 4 THEN RETURN jsonb_set(jsonb_build_object('id',p_row#>'{id}','account_id',p_row#>'{account_id}','envelope',jsonb_build_object('profile',jsonb_build_object('workAreas',p_row#>'{envelope,profile,workAreas}'))),'{envelope,profile,workAreas}',CASE WHEN jsonb_typeof(p_row#>'{envelope,profile,workAreas}')='array' THEN coalesce((SELECT jsonb_agg(jsonb_build_object('kind',a->'kind','sourceRef',a->'sourceRef','latitude',a->'latitude','longitude',a->'longitude','radiusKm',a->'radiusKm')) FROM jsonb_array_elements(p_row#>'{envelope,profile,workAreas}') a),'[]'::jsonb) ELSE coalesce(p_row#>'{envelope,profile,workAreas}','null'::jsonb) END,true);
+ WHEN 5 THEN RETURN jsonb_build_object('worker_account_id',p_row#>'{worker_account_id}','category_id',p_row#>'{category_id}','execution_scope',p_row#>'{execution_scope}','source_review_id',p_row#>'{source_review_id}','source_request_key',p_row#>'{source_request_key}','confirmed_at',p_row#>'{confirmed_at}','active',p_row#>'{active}','handoff',p_row#>'{handoff}');
+ WHEN 6 THEN RETURN jsonb_build_object('worker_account_id',p_row#>'{worker_account_id}','category_id',p_row#>'{category_id}','confirmed_at',p_row#>'{confirmed_at}','excluded',p_row#>'{excluded}','origin',p_row#>'{origin}','updated_at',p_row#>'{updated_at}');
+ WHEN 7 THEN RETURN jsonb_set(jsonb_build_object('owner_account_id',p_row#>'{owner_account_id}','request_key',p_row#>'{request_key}','source_review_id',p_row#>'{source_review_id}','purpose',p_row#>'{purpose}','catalog_version',p_row#>'{catalog_version}','result',jsonb_build_object('schema',p_row#>'{result,schema}','status',p_row#>'{result,status}')),'{result,items}',coalesce((SELECT jsonb_agg(jsonb_build_object('categoryId',i->'categoryId','mode',i->'mode','handoff',i->'handoff')) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_row#>'{result,items}')='array' THEN p_row#>'{result,items}' ELSE '[]'::jsonb END) i),'[]'::jsonb),true);
+ WHEN 8 THEN RETURN jsonb_build_object('owner_account_id',p_row#>'{owner_account_id}','request_key',p_row#>'{request_key}','source_review_id',p_row#>'{source_review_id}','profile_id',p_row#>'{profile_id}','catalog_version',p_row#>'{catalog_version}','bound_at',p_row#>'{bound_at}','result',jsonb_build_object('status',p_row#>'{result,status}'));
+ WHEN 9 THEN RETURN jsonb_build_object('worker_profile_id',p_row#>'{worker_profile_id}','worker_account_id',p_row#>'{worker_account_id}','modes',p_row#>'{modes}','consent_source',p_row#>'{consent_source}','confirmed_at',p_row#>'{confirmed_at}');
+ WHEN 10 THEN RETURN jsonb_build_object('id',p_row#>'{id}','worker_account_id',p_row#>'{worker_account_id}','worker_profile_id',p_row#>'{worker_profile_id}','agreement_id',p_row#>'{agreement_id}','state',p_row#>'{state}','starts_at',p_row#>'{starts_at}','ends_at',p_row#>'{ends_at}');
+ WHEN 11 THEN RETURN jsonb_build_object('account_id',p_row#>'{account_id}','lineage',p_row#>'{lineage}');
+ WHEN 12 THEN RETURN jsonb_build_object('blocker_account_id',p_row#>'{blocker_account_id}','blocked_account_id',p_row#>'{blocked_account_id}','active',p_row#>'{active}');
+ WHEN 13 THEN RETURN jsonb_build_object('id',p_row#>'{id}','need_id',p_row#>'{need_id}','worker_account_id',p_row#>'{worker_account_id}','status',p_row#>'{status}','created_at',p_row#>'{created_at}','submitted_against_need_revision',p_row#>'{submitted_against_need_revision}','response_kind',p_row#>'{response_kind}');
+ WHEN 14 THEN RETURN jsonb_build_object('id',p_row#>'{id}','need_id',p_row#>'{need_id}','need_revision',p_row#>'{need_revision}','worker_account_id',p_row#>'{worker_account_id}');
+ ELSE RAISE EXCEPTION 'DISPATCH_FACT_SOURCE_NOT_ADMITTED'; END CASE;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_rows_v1(p_source smallint, p_snapshot pg_snapshot, p_publisher xid8, p_barrier bigint, p_accounts uuid[] DEFAULT NULL::uuid[], p_need_id uuid DEFAULT NULL::uuid)
+ RETURNS SETOF jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$ BEGIN
+ IF p_source NOT BETWEEN 1 AND 14 OR p_snapshot IS NULL OR p_publisher IS NULL OR p_barrier IS NULL THEN
+  RAISE EXCEPTION 'DISPATCH_FACT_WITNESS_INVALID'; END IF;
+ IF p_accounts IS NULL THEN
+  RETURN QUERY WITH latest AS MATERIALIZED(
+   SELECT DISTINCT ON(h.entity_key) h.payload,h.deleted,h.need_id FROM private.dispatch_match_facts_v1 h
+   WHERE h.source_kind=p_source AND h.revision<p_barrier
+    AND (h.writer_xid=p_publisher OR pg_visible_in_snapshot(h.writer_xid,p_snapshot))
+   ORDER BY h.entity_key,h.revision DESC)
+  SELECT payload FROM latest WHERE NOT deleted AND (p_need_id IS NULL OR need_id=p_need_id);
+ ELSE
+  -- Select candidate keys by indexed ownership first, but resolve their newest
+  -- visible version without that filter. Otherwise an owner/Need change could
+  -- resurrect a preceding row under its old owner's historical key.
+  RETURN QUERY WITH candidate_keys AS MATERIALIZED(
+   SELECT DISTINCT h.entity_key FROM unnest(p_accounts) a(id)
+    JOIN private.dispatch_match_facts_v1 h ON h.source_kind=p_source AND h.owner_account_id=a.id
+   UNION
+   SELECT DISTINCT h.entity_key FROM unnest(p_accounts) a(id)
+    JOIN private.dispatch_match_facts_v1 h ON h.source_kind=p_source AND h.peer_account_id=a.id
+  ), latest AS MATERIALIZED(
+   SELECT h.* FROM candidate_keys k CROSS JOIN LATERAL(
+    SELECT f.payload,f.deleted,f.owner_account_id,f.peer_account_id,f.need_id
+     FROM private.dispatch_match_facts_v1 f
+     WHERE f.source_kind=p_source AND f.entity_key=k.entity_key AND f.revision<p_barrier
+      AND (f.writer_xid=p_publisher OR pg_visible_in_snapshot(f.writer_xid,p_snapshot))
+     ORDER BY f.revision DESC LIMIT 1) h)
+  SELECT payload FROM latest WHERE NOT deleted
+   AND (owner_account_id=ANY(p_accounts) OR peer_account_id=ANY(p_accounts))
+   AND (p_need_id IS NULL OR need_id=p_need_id);
+ END IF;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_match_fact_sources_v1()
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$ SELECT '[{"relation":"public.app_profiles","key":["id"],"projected_fields":["id","account_id","kind","profile_status","radius_km","operating_country_code","worker_dispatch_eligible_since"],"export_owner":"account_id","fact_kind":"WORKER_PROFILE","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":1,"profile_column":"id","peer_column":null,"need_column":null},{"relation":"public.worker_match_preferences","key":["worker_profile_id"],"projected_fields":["worker_profile_id","worker_account_id","proactive_notifications","approximate_lat","approximate_lng"],"export_owner":"worker_account_id","fact_kind":"WORKER_PREFERENCES","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":2,"profile_column":"worker_profile_id","peer_column":null,"need_column":null},{"relation":"private.worker_ai_saves","key":["review_id"],"projected_fields":["review_id","account_id","client_request_id","created_at","receipt.saved","receipt.authoritative","receipt.profileStatus","receipt.profileId"],"export_owner":"account_id","fact_kind":"WORKER_SAVE_RECEIPT","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":3,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.worker_ai_reviews","key":["id"],"projected_fields":["id","account_id","envelope.profile.workAreas"],"export_owner":"account_id","fact_kind":"WORKER_SAVED_AREAS","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":4,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.taxonomy_confirmed_worker_modes_v1","key":["worker_account_id","category_id","execution_scope"],"projected_fields":["worker_account_id","category_id","execution_scope","source_review_id","source_request_key","confirmed_at","active","handoff"],"export_owner":"worker_account_id","fact_kind":"WORKER_CONFIRMED_MODE","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":5,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.work_taxonomy_worker_capabilities","key":["worker_account_id","category_id"],"projected_fields":["worker_account_id","category_id","confirmed_at","excluded","origin","updated_at"],"export_owner":"worker_account_id","fact_kind":"WORKER_CAPABILITY","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":6,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.work_taxonomy_review_batches_v1","key":["owner_account_id","request_key"],"projected_fields":["owner_account_id","request_key","source_review_id","purpose","catalog_version","result.schema","result.status","result.items[].categoryId","result.items[].mode","result.items[].handoff"],"export_owner":"owner_account_id","fact_kind":"WORKER_BATCH_RECEIPT","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":7,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.work_taxonomy_worker_bindings_v1","key":["owner_account_id","request_key"],"projected_fields":["owner_account_id","request_key","source_review_id","profile_id","catalog_version","bound_at","result.status"],"export_owner":"owner_account_id","fact_kind":"WORKER_BINDING_RECEIPT","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":8,"profile_column":"profile_id","peer_column":null,"need_column":null},{"relation":"private.worker_execution_mode_choices","key":["worker_profile_id"],"projected_fields":["worker_profile_id","worker_account_id","modes","consent_source","confirmed_at"],"export_owner":"worker_account_id","fact_kind":"WORKER_MODE_CONSENT","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":9,"profile_column":"worker_profile_id","peer_column":null,"need_column":null},{"relation":"private.worker_calendar_events","key":["id"],"projected_fields":["id","worker_account_id","worker_profile_id","agreement_id","state","starts_at","ends_at"],"export_owner":"worker_account_id","fact_kind":"WORKER_CALENDAR","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":10,"profile_column":"worker_profile_id","peer_column":null,"need_column":null},{"relation":"private.account_lineage_v5","key":["account_id"],"projected_fields":["account_id","lineage"],"export_owner":"account_id","fact_kind":"ACCOUNT_WORLD","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":11,"profile_column":null,"peer_column":null,"need_column":null},{"relation":"private.account_blocks","key":["blocker_account_id","blocked_account_id"],"projected_fields":["blocker_account_id","blocked_account_id","active"],"export_owner":"blocker_account_id","fact_kind":"PAIR_BLOCK","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":12,"profile_column":null,"peer_column":"blocked_account_id","need_column":null},{"relation":"public.marketplace_responses","key":["id"],"projected_fields":["id","need_id","worker_account_id","status","created_at","submitted_against_need_revision","response_kind"],"export_owner":"worker_account_id","fact_kind":"RESPONSE_SUPPRESSION","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":13,"profile_column":null,"peer_column":null,"need_column":"need_id"},{"relation":"public.opportunity_deliveries","key":["id"],"projected_fields":["id","need_id","need_revision","worker_account_id"],"export_owner":"worker_account_id","fact_kind":"DELIVERY_SUPPRESSION","operations":["INSERT","UPDATE_PROJECTED_FIELDS","DELETE_TOMBSTONE"],"source_kind":14,"profile_column":null,"peer_column":null,"need_column":"need_id"}]'::jsonb $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_matching_contract_v1()
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE signatures text[]:=ARRAY[
+ 'private.dispatch_match_fact_sources_v1()','private.dispatch_match_fact_project_v1(smallint,jsonb)',
+ 'private.dispatch_match_fact_capture_v1()','private.dispatch_match_fact_rows_v1(smallint,pg_snapshot,xid8,bigint,uuid[],uuid)',
+ 'private.taxonomy_scope_fit_facts_v3(jsonb,jsonb,text)','private.worker_need_fit_context_v1(uuid,uuid,boolean,jsonb)',
+ 'private.worker_need_geo_context_v1(public.needs,public.app_profiles,jsonb)','private.worker_need_time_context_v1(uuid,uuid,jsonb)',
+ 'private.worker_calendar_source_v1(uuid,jsonb)','private.worker_calendar_conflict_context_v1(uuid,timestamptz,timestamptz,uuid,jsonb)',
+ 'private.account_visibility_world_from_lineage_v1(text)','private.identity_admitted(uuid)',
+ 'private.worker_area_fit_v1(jsonb,text,text,text,numeric,numeric)','private.effective_radius_km(integer)',
+ 'private.haversine_km(numeric,numeric,numeric,numeric)','private.rs_district_at_v1(numeric,numeric)',
+ 'private.worker_region_districts_v1(text)','private.availability_timezone_valid(text)',
+ 'private.relative_schedule_end_v5(text,timestamptz,text)',
+ 'public.need_relative_schedule_end_v1(text,timestamptz,text)',
+ 'public.need_time_open_v1(text,timestamptz,timestamptz,timestamptz,text,timestamptz)',
+ 'private.taxonomy_handoff_valid_v1(jsonb)','private.taxonomy_handoff_compatible_v1(jsonb,jsonb)',
+ 'private.worker_need_fit_asof_batch_v1(uuid,uuid[])','private.dispatch_publication_inputs_v1(private.dispatch_publications_v1,uuid[])'
+ ];value text;
+BEGIN
+ IF EXISTS(SELECT 1 FROM unnest(signatures) s WHERE to_regprocedure(s) IS NULL)
+ THEN RAISE EXCEPTION 'DISPATCH_MATCHING_CONTRACT_INCOMPLETE'; END IF;
+ SELECT encode(sha256(convert_to(string_agg(s||E'\n'||pg_get_functiondef(to_regprocedure(s)),E'\n' ORDER BY s),'UTF8')),'hex') INTO value
+ FROM unnest(signatures) s;
+ RETURN value;
+END $function$;
+
+
 CREATE OR REPLACE FUNCTION private.dispatch_next_wave(nid uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6573,7 +6783,7 @@ AS $function$
 declare
   n public.needs; sw jsonb; valid_min integer; budget integer; used integer; lim integer;
   roundid uuid := gen_random_uuid(); roundno integer; inserted integer := 0; c record; d jsonb;
-  valid_until timestamptz; selected integer; remaining integer; more boolean;
+  valid_until timestamptz; selected integer; remaining integer; more boolean; scan jsonb; publication private.dispatch_publications_v1; recorded_delivery uuid;
 begin
   -- Dopuna 10 t.7-12 (owner): one publication reaches every relevant worker at once. A call sends one technical chunk (at most
   -- workerNotifyPerTransaction recipients: every notified recipient holds shared-lock-table entries until commit); a full chunk
@@ -6581,15 +6791,23 @@ begin
   -- profile changes never re-notify about it (t.10, ZA MENE shows it). No waves, ceiling, response stop, daily cap or ranking.
   select * into n from public.needs where id = nid for update;
   if not found then raise exception using errcode='P0002', message='NEED_NOT_FOUND'; end if;
+  select * into publication from private.dispatch_publications_v1 where need_id=n.id for update;
+  if not found then return jsonb_build_object('status','STOPPED','reason','ORIGINAL_PUBLICATION_WITNESS_MISSING','inserted',0);end if;
+  if publication.distribution_completed_at is not null or publication.stopped_at is not null then
+    return jsonb_build_object('status','COMPLETE','reason','DISTRIBUTION_COMPLETE','inserted',0,'authoritative',true);
+  end if;
   -- t.8: filling the places during the distribution does not cut it short (ACTIVE continues); a withdrawn, expired, cancelled
   -- or closed search does.
   if n.status not in ('PUBLISHED','SELECTION','ACTIVE') then
+    perform private.stop_dispatch_publication_v1(n.id,'NEED_NOT_OPEN');
     return jsonb_build_object('status','STOPPED','reason','NEED_NOT_OPEN','inserted',0);
   end if;
   if n.remaining_search_closed_at is not null then
+    perform private.stop_dispatch_publication_v1(n.id,'REMAINING_SEARCH_CLOSED');
     return jsonb_build_object('status','STOPPED','reason','REMAINING_SEARCH_CLOSED','inserted',0);
   end if;
   if not public.need_time_open_v1(n.schedule_kind,n.starts_at,n.ends_at,n.published_at,n.task_timezone,clock_timestamp()) then
+    perform private.stop_dispatch_publication_v1(n.id,'SEARCH_WINDOW_CLOSED');
     return jsonb_build_object('status','STOPPED','reason','SEARCH_WINDOW_CLOSED','inserted',0);
   end if;
   if private.taxonomy_need_scope_admitted_v2(n.id,'ON_SITE') is not true
@@ -6613,6 +6831,7 @@ begin
       'deadlineAt',statement_timestamp(),'txNotifyBudget',budget);
   end if;
   lim := budget - used;
+  scan := private.prepare_dispatch_audience_chunk_v1(n.id,lim);
 
   select coalesce(sum(covered_slots),0) into selected from public.need_selections where need_id = nid and status = 'SELECTED';
   remaining := greatest(0, n.required_slots - selected);
@@ -6625,12 +6844,10 @@ begin
   for c in select * from private.dispatch_candidates_v2(n.id, lim) loop
     d := c.detail;
     insert into public.opportunity_deliveries(worker_account_id,worker_profile_id,need_id,
-        need_revision,dispatch_round_id,match_score,score_components,reason_codes,status,expires_at)
-      values (c.uid,c.pid,n.id,n.revision,roundid,(d->>'score')::numeric,
-        coalesce(d->'scoreComponents','{}'::jsonb) || jsonb_build_object(
-          'taskLocationMode', d->'taskLocationMode','matchingExecutionScopes',d->'matchingExecutionScopes'),
+        need_revision,dispatch_round_id,reason_codes,status,expires_at)
+      values (c.uid,c.pid,n.id,n.revision,roundid,
         array(select jsonb_array_elements_text(d->'reasonCodes')), 'READY', valid_until)
-      on conflict do nothing;
+      on conflict do nothing returning id into recorded_delivery;
     if found then
       inserted := inserted + 1;
       perform private.emit_event(
@@ -6643,15 +6860,27 @@ begin
         p_urgency => 'NORMAL',
         p_payload => jsonb_build_object('needRevision',n.revision,'reasonCodes',d->'reasonCodes','remainingSlots',remaining),
         p_expires_at => valid_until);
+      update private.dispatch_publication_members_v1 set delivery_checked_at=clock_timestamp(),delivery_outcome='DELIVERED',
+        delivery_reason_codes=array(select jsonb_array_elements_text(coalesce(d->'reasonCodes','[]'::jsonb))),delivery_id=recorded_delivery
+        where need_id=n.id and worker_account_id=c.uid;
+    else
+      select od.id into recorded_delivery from public.opportunity_deliveries od where od.need_id=n.id and od.worker_account_id=c.uid
+        order by od.id limit 1;
+      if not found then raise exception 'DISPATCH_DELIVERY_CONFLICT_UNEXPLAINED';end if;
+      update private.dispatch_publication_members_v1 set delivery_checked_at=clock_timestamp(),delivery_outcome='DEDUPLICATED',
+        delivery_reason_codes='{}',delivery_id=recorded_delivery where need_id=n.id and worker_account_id=c.uid;
     end if;
   end loop;
   perform set_config('uskoci.dispatch_notified', (used + inserted)::text, true);
-  more := inserted >= lim;
+  more := coalesce((scan->>'more')::boolean,false) or exists(
+    select 1 from private.dispatch_publication_members_v1 m where m.need_id=n.id and m.delivery_checked_at is null);
 
   if inserted = 0 then
-    update public.dispatch_rounds set status = 'STOPPED', stop_reason = 'NO_ELIGIBLE_CANDIDATES' where id = roundid;
+    update public.dispatch_rounds set status = 'STOPPED', stop_reason =
+      case when more then 'NO_CURRENT_RECIPIENTS_IN_TECHNICAL_CHUNK' else 'NO_ELIGIBLE_CANDIDATES' end where id = roundid;
   end if;
   if not more then
+    update private.dispatch_publications_v1 set distribution_completed_at=clock_timestamp() where need_id=n.id;
     -- The publication of this revision has reached everybody it was for. A separate STOPPED marker (never SENT, so expiry
     -- and closing never rewrite it) tells enqueue_dispatch that a later re-queue of this revision is not a new publication.
     insert into public.dispatch_rounds(need_id,need_revision,round_no,urgency,batch_size,target_responses,candidate_limit_used,
@@ -6661,11 +6890,88 @@ begin
   return jsonb_build_object(
     'status', case when more then 'SENT' else 'COMPLETE' end,
     'reason', case when more then null else 'DISTRIBUTION_COMPLETE' end,
-    'round', roundno, 'inserted', inserted, 'chunkLimit', lim,
+    'round', roundno, 'inserted', inserted, 'chunkLimit', lim,'audienceScan',scan,
     'deadlineAt', case when more then statement_timestamp() else null end,
     'selectedSlots', selected, 'remainingSlots', remaining, 'validUntil', valid_until, 'authoritative', true);
 end;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_publication_inputs_v1(p private.dispatch_publications_v1, p_accounts uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ DECLARE kind smallint;rows jsonb;inputs jsonb:='{}'::jsonb;
+BEGIN
+ IF p_accounts IS NULL THEN RAISE EXCEPTION 'DISPATCH_INPUT_ACCOUNT_CHUNK_REQUIRED'; END IF;
+ FOR kind IN 1..14 LOOP
+  SELECT coalesce(jsonb_agg(r),'[]'::jsonb) INTO rows
+  FROM private.dispatch_match_fact_rows_v1(kind::smallint,p.publication_snapshot,p.publisher_xid,p.fact_barrier,p_accounts,
+   CASE WHEN kind IN(13,14) THEN p.need_id ELSE NULL END) r;
+  inputs:=inputs||jsonb_build_object(kind::text,rows);
+ END LOOP;
+ RETURN inputs;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_publication_profile_chunk_v1(p private.dispatch_publications_v1, p_after uuid, p_limit integer)
+ RETURNS TABLE(profile_id uuid, profile jsonb)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$ BEGIN
+ IF p_limit IS NULL OR p_limit<1 OR p_limit>1501 THEN RAISE EXCEPTION 'DISPATCH_TECHNICAL_CHUNK_INVALID'; END IF;
+ RETURN QUERY WITH keys AS MATERIALIZED(
+  SELECT DISTINCT h.worker_profile_id id FROM private.dispatch_match_facts_v1 h
+  WHERE h.source_kind=1 AND h.payload->>'kind'='WORKER' AND h.revision<p.fact_barrier
+   AND (p_after IS NULL OR h.worker_profile_id>p_after)
+  ORDER BY h.worker_profile_id LIMIT p_limit)
+ SELECT k.id,CASE WHEN f.deleted THEN NULL ELSE f.payload END FROM keys k LEFT JOIN LATERAL(
+  SELECT h.payload,h.deleted FROM private.dispatch_match_facts_v1 h
+  WHERE h.source_kind=1 AND h.entity_key=jsonb_build_array(k.id)::text AND h.revision<p.fact_barrier
+   AND (h.writer_xid=p.publisher_xid OR pg_visible_in_snapshot(h.writer_xid,p.publication_snapshot))
+  ORDER BY h.revision DESC LIMIT 1) f ON true ORDER BY k.id;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_publication_task_v1(p_need_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ DECLARE n public.needs;task jsonb;point jsonb;
+BEGIN
+ SELECT * INTO n FROM public.needs WHERE id=p_need_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'NEED_NOT_FOUND'; END IF;
+ task:=private.taxonomy_need_inputs_v3(n.id,NULL);
+ IF task#>'{scopeWitness,ON_SITE,admitted}' IS DISTINCT FROM 'true'::jsonb
+  AND task#>'{scopeWitness,REMOTE,admitted}' IS DISTINCT FROM 'true'::jsonb
+ THEN RAISE EXCEPTION 'DISPATCH_PUBLICATION_CLASSIFICATION_REQUIRED'; END IF;
+ SELECT jsonb_build_object('latitudeE6',p.value->'latitudeE6','longitudeE6',p.value->'longitudeE6') INTO point
+ FROM public.need_sensitive s CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.resolved_location#>'{value,points}','[]'::jsonb)) p(value)
+ WHERE s.need_id=n.id AND p.value->>'slot'=CASE
+  WHEN n.execution_location_mode='AREA_BASED' AND (s.resolved_location#>'{value,binding,geography}')?'serviceArea' THEN 'serviceArea' ELSE 'start' END;
+ RETURN task||jsonb_build_object('privatePoint',point,'need',jsonb_build_object(
+  'id',n.id,'requester_account_id',n.requester_account_id,'category_id',n.category_id,'revision',n.revision,'published_at',n.published_at,
+  'execution_location_mode',n.execution_location_mode,'verified_identity_required',n.verified_identity_required,
+  'task_country_code',n.task_country_code,'task_timezone',n.task_timezone,'approximate_city',n.approximate_city,
+  'approximate_lat',n.approximate_lat,'approximate_lng',n.approximate_lng,'schedule_kind',n.schedule_kind,'starts_at',n.starts_at,'ends_at',n.ends_at));
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.dispatch_reference_guard_v1()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ BEGIN
+ IF TG_TABLE_NAME='locality_boundaries_v1' THEN RAISE EXCEPTION 'DISPATCH_LOCALITY_REFERENCE_IMMUTABLE'; END IF;
+ IF EXISTS(SELECT 1 FROM private.dispatch_publications_v1 WHERE audience_completed_at IS NULL AND stopped_at IS NULL)
+ THEN RAISE EXCEPTION 'DISPATCH_REFERENCE_HAS_PENDING_PUBLICATIONS'; END IF;
+ RETURN NULL;
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.dispatch_tick(p_batch integer DEFAULT 25, p_at timestamp with time zone DEFAULT statement_timestamp())
@@ -6955,7 +7261,9 @@ AS $function$
   -- a later re-queue (a cancelled Dogovor, a reopened search, a status change) is not a new publication and adds nothing.
   insert into private.dispatch_schedule (need_id, next_run_at)
   select p_need_id, p_at
-   where not exists (select 1 from public.dispatch_rounds r join public.needs n on n.id = r.need_id and n.revision = r.need_revision
+   where exists(select 1 from private.dispatch_publications_v1 p where p.need_id=p_need_id
+    and p.distribution_completed_at is null and p.stopped_at is null)
+    and not exists (select 1 from public.dispatch_rounds r join public.needs n on n.id = r.need_id and n.revision = r.need_revision
                       where r.need_id = p_need_id and r.stop_reason = 'DISTRIBUTION_COMPLETE')
   on conflict (need_id) do update
     set next_run_at = least(private.dispatch_schedule.next_run_at, excluded.next_run_at),
@@ -6976,15 +7284,24 @@ begin
   end if;
  end if;
 
+  if new.remaining_search_closed_at is not null then
+    perform private.stop_dispatch_publication_v1(new.id,'REMAINING_SEARCH_CLOSED');
+    delete from private.dispatch_schedule where need_id=new.id;
+    return new;
+  end if;
   if new.status in ('PUBLISHED','SELECTION') then
     if tg_op = 'INSERT'
        or old.status is distinct from new.status
        or old.revision is distinct from new.revision then
+      if tg_op='INSERT' or (old.status='DRAFT' and new.status='PUBLISHED') then
+        perform private.capture_dispatch_publication_v1(new.id);
+      end if;
       perform private.enqueue_dispatch(new.id, statement_timestamp());
       -- Durable dispatch_schedule is serviced outside the publication transaction.
     end if;
   elsif tg_op = 'UPDATE' and old.status is distinct from new.status and new.status <> 'ACTIVE' then
     -- Dopuna 10 t.8: places filled (ACTIVE) do not cut a running distribution short; leaving the open lifecycle does.
+    perform private.stop_dispatch_publication_v1(new.id,'NEED_'||new.status);
     delete from private.dispatch_schedule where need_id = new.id;
   end if;
   return new;
@@ -8932,16 +9249,19 @@ CREATE OR REPLACE FUNCTION private.marketplace_tick(p_batch integer DEFAULT 25, 
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare expiry jsonb;dispatch jsonb;completion jsonb;export_maintenance jsonb;retention_maintenance jsonb;ai_turn_sweep jsonb;
+declare expiry jsonb;dispatch jsonb;completion jsonb;export_maintenance jsonb;retention_maintenance jsonb;ai_turn_sweep jsonb;match_fact_gc jsonb;
 begin
  expiry:=private.expire_lifecycle(p_at);
- -- Dopuna 10 t.12: the dispatch runs in its own job (private.dispatch_drain_v1), chunk after chunk while there is work.
+ -- Distribution drains independently, so publishing never waits for its audience.
  dispatch:=jsonb_build_object('status','OWN_JOB');
  completion:=to_jsonb(public.rpc_tick_auto_completion());export_maintenance:=private.data_export_maintenance(p_batch);
  retention_maintenance:=private.retention_maintenance(p_batch);
  ai_turn_sweep:=private.ai_turn_sweep_v5(p_at);
+ -- Reuse the existing maintenance tick. The bounded GC keeps pending publication
+ -- facts, latest revisions and legal holds, and yields when its lock is busy.
+ match_fact_gc:=private.dispatch_match_fact_gc_v1(least(p_batch,500));
  return jsonb_build_object('at',p_at,'expiry',expiry,'dispatch',dispatch,'completion',completion,'authoritative',true,
- 'exportMaintenance',export_maintenance,'retentionMaintenance',retention_maintenance,'aiTurnSweep',ai_turn_sweep);
+ 'exportMaintenance',export_maintenance,'retentionMaintenance',retention_maintenance,'aiTurnSweep',ai_turn_sweep,'matchFactGc',match_fact_gc);
 end $function$;
 
 
@@ -8995,12 +9315,8 @@ declare
   n public.needs; p public.app_profiles; pref public.worker_match_preferences;
   hard text[] := '{}'; disp text[] := '{}'; reasons text[] := '{}';
   tz text; local_day date; fit jsonb; tier integer;
-  svc boolean;
-  sched boolean; dist numeric; radiusok boolean;
-  effective_radius numeric; exposure integer;
-  v_worker_rating numeric; v_match_scope text;
-  cap numeric := 0; ss numeric := 0; ds numeric := 0; rs numeric := 0;
-  rels numeric := 0; fair numeric := 0;
+  svc boolean; sched boolean; dist numeric; radiusok boolean;
+  effective_radius numeric; v_match_scope text;
 begin
   select * into n from public.needs where id = nid;
   if not found then
@@ -9028,38 +9344,26 @@ begin
 
   if p.profile_status <> 'ACTIVE' then hard := array_append(hard,'ACCOUNT_OR_PROFILE_RESTRICTED'); end if;
   if n.requester_account_id = p.account_id then hard := array_append(hard,'OWN_NEED'); end if;
-  -- The same world is a hard boundary for manual applications as well as
-  -- proactive matching, even if the legacy fit stopped before checking it.
+  if coalesce(fit->'hard','[]'::jsonb) ? 'ACCOUNT_BLOCKED'
+    then hard := array_append(hard,'ACCOUNT_BLOCKED'); end if;
+  -- The same world is a hard boundary for manual applications as well as proactive matching.
   if not private.accounts_same_world(n.requester_account_id,p.account_id)
     then hard := array_append(hard,'OTHER_WORLD'); end if;
   if n.verified_identity_required and not private.identity_admitted(p.account_id)
     then hard := array_append(hard,'IDENTITY_VERIFICATION_NOT_ADMITTED'); end if;
-  -- Dopuna 10 t.14 / WI-62: the V1 free-text exclusions are retired; V2 exclusions are part of the service path (scope fit). end if;
+  -- V2 exclusions are part of the service path (scope fit).
 
   if not coalesce(pref.proactive_notifications,true) then disp := array_append(disp,'PROACTIVE_NOTIFICATIONS_PAUSED'); end if;
   if not svc then disp := array_append(disp,'SERVICE_NOT_IN_WORK_PROFILE'); end if;
   if not sched then disp := array_append(disp,'OUTSIDE_AVAILABILITY'); end if;
   if not radiusok then disp := array_append(disp,'OUTSIDE_PREFERRED_RADIUS'); end if;
 
-  if svc then reasons := array_append(reasons,'SERVICE_MATCH'); cap := 30; end if;
-  if sched then reasons := array_append(reasons,'SCHEDULE_MATCH'); ss := 25; end if;
+  if svc then reasons := array_append(reasons,'SERVICE_MATCH'); end if;
+  if sched then reasons := array_append(reasons,'SCHEDULE_MATCH'); end if;
   if radiusok then
     reasons := array_append(reasons, case when v_match_scope='REMOTE'
                  then 'REMOTE_LOCATION_NOT_REQUIRED' else 'START_PROXIMITY_MATCH' end);
-    ds := case
-      when v_match_scope='REMOTE' then 15
-      when dist is null or effective_radius is null or effective_radius <= 0 then 10
-      else round(15 * (1 - 0.55 * least(1, greatest(0, dist/effective_radius))), 1)
-    end;
   end if;
-
-  v_worker_rating := coalesce((private.account_reputation(p.account_id)->>'averageRating')::numeric, p.rating_worker);
-  rels := round(greatest(0, least(100, coalesce(v_worker_rating*20, 50)))/10, 1);
-  select count(*) into exposure from public.opportunity_deliveries d
-   where d.worker_account_id = p.account_id
-     and d.created_at > statement_timestamp() - interval '7 days';
-  fair := case when v_worker_rating is null then 5 else greatest(0, 5 - least(5, exposure)) end;
-  if v_worker_rating is null then reasons := array_append(reasons,'NEWCOMER_FAIRNESS'); end if;
 
   return jsonb_build_object(
     'workerAccountId', p.account_id,
@@ -9078,11 +9382,7 @@ begin
     'distanceSource', case when dist is null then null else 'GEODESIC' end,
     'routingProvider', null,
     'liveStateDate', local_day,
-    'timeTier', tier,
-    'score', round(least(100, cap+ss+ds+rs+rels+fair), 1),
-    'scoreComponents', jsonb_build_object(
-      'capability', cap, 'schedule', ss, 'distanceToStart', ds,
-      'resources', rs, 'reliability', rels, 'fairness', fair)
+    'timeTier', tier
   );
 end;
 $function$;
@@ -9318,7 +9618,7 @@ begin
     select r.id,r.worker_profile_id,r.worker_account_id,r.status,r.current_version,r.covered_slots,
       r.submitted_against_need_revision,v.need_revision as version_revision,v.content_hash,v.price_rsd as version_price,
       v.covered_slots as version_slots, v.proposed_start_at as version_start, v.proposed_end_at as version_end,
-      p.account_id as profile_account, p.kind, p.profile_status, p.display_name, p.city, p.skills, p.team_capacity,
+      p.account_id as profile_account, p.kind, p.profile_status, p.display_name, p.city, p.skills,
       exists(select 1 from public.agreements a where a.selected_response_id=r.id and a.status<>'CANCELLED') as has_agreement
     from public.marketplace_responses r
     left join public.marketplace_response_versions v on v.response_id=r.id and v.version=r.current_version
@@ -9331,9 +9631,14 @@ begin
     location_ready:=false;
     if c.kind='WORKER' and c.profile_account=c.worker_account_id
       and c.profile_status='ACTIVE' and char_length(btrim(coalesce(c.display_name,'')))>=2
-      and cardinality(coalesce(c.skills,'{}'::text[]))>=1
       and c.status in ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED') then
-      location_ready:=char_length(btrim(coalesce(c.city,'')))>=2
+      location_ready:=((n.execution_location_mode='REMOTE'
+        or (n.execution_location_mode in ('STATIONARY','AREA_BASED')
+          and private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')))
+        and exists(select 1 from private.response_application_snapshots snap
+          where snap.response_id=c.id and snap.response_version=c.current_version
+            and (snap.execution_scope='REMOTE' or (snap.execution_scope is null and n.execution_location_mode='REMOTE'))))
+        or char_length(btrim(coalesce(c.city,'')))>=2
         or private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE;
       if location_ready IS NOT TRUE then
         begin
@@ -9356,7 +9661,6 @@ begin
         or c.profile_status is distinct from 'ACTIVE'
         or char_length(btrim(coalesce(c.display_name,'')))<2
         or location_ready IS NOT TRUE
-        or cardinality(coalesce(c.skills,'{}'::text[]))<1
         or c.version_slots is null
         or c.status in ('STALE','STALE_REVIEW_REQUIRED') or c.current_version is null or c.content_hash is null
         or c.version_revision is distinct from n.revision
@@ -9418,7 +9722,7 @@ begin
     select r.id,r.worker_profile_id,r.worker_account_id,r.status,r.current_version,r.covered_slots,
       r.submitted_against_need_revision,v.need_revision as version_revision,v.content_hash,v.price_rsd as version_price,
       v.covered_slots as version_slots, v.proposed_start_at as version_start, v.proposed_end_at as version_end,
-      p.account_id as profile_account, p.kind, p.profile_status, p.display_name, p.city, p.skills, p.team_capacity,
+      p.account_id as profile_account, p.kind, p.profile_status, p.display_name, p.city, p.skills,
       exists(select 1 from public.agreements a where a.selected_response_id=r.id and a.status<>'CANCELLED') as has_agreement
     from public.marketplace_responses r
     left join public.marketplace_response_versions v on v.response_id=r.id and v.version=r.current_version
@@ -9431,9 +9735,14 @@ begin
     location_ready:=false;
     if c.kind='WORKER' and c.profile_account=c.worker_account_id
       and c.profile_status='ACTIVE' and char_length(btrim(coalesce(c.display_name,'')))>=2
-      and cardinality(coalesce(c.skills,'{}'::text[]))>=1
       and c.status in ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED') then
-      location_ready:=char_length(btrim(coalesce(c.city,'')))>=2
+      location_ready:=((n.execution_location_mode='REMOTE'
+        or (n.execution_location_mode in ('STATIONARY','AREA_BASED')
+          and private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')))
+        and exists(select 1 from private.response_application_snapshots snap
+          where snap.response_id=c.id and snap.response_version=c.current_version
+            and (snap.execution_scope='REMOTE' or (snap.execution_scope is null and n.execution_location_mode='REMOTE'))))
+        or char_length(btrim(coalesce(c.city,'')))>=2
         or private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE;
       if location_ready IS NOT TRUE then
         begin
@@ -9456,7 +9765,6 @@ begin
         or c.profile_status is distinct from 'ACTIVE'
         or char_length(btrim(coalesce(c.display_name,'')))<2
         or location_ready IS NOT TRUE
-        or cardinality(coalesce(c.skills,'{}'::text[]))<1
         or c.version_slots is null
         or c.status in ('STALE','STALE_REVIEW_REQUIRED') or c.current_version is null or c.content_hash is null
         or c.version_revision is distinct from n.revision
@@ -10256,278 +10564,6 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.platform_payments_enabled()
- RETURNS boolean
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-  -- PKG-051: on only when the switch row is exactly the enabled V1 object AND the charge ledger a payment package
-  -- creates exists. A missing, malformed or differently shaped row, or no ledger, means off.
-  select coalesce((select c.value = '{"schema": "PLATFORM_PAYMENTS_SWITCH_V1", "enabled": true}'::jsonb
-                     from private.marketplace_config c
-                    where c.key = 'platform_payments'), false)
-     and pg_catalog.to_regclass('private.platform_charges') is not null
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.platform_price_add_version(p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_currency text DEFAULT 'RSD'::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  v_versions jsonb; v_latest_version integer; v_now timestamptz; v_effective timestamptz; v_value jsonb;
-begin
-  -- PKG-051: the only writer. It appends version N+1 of one product and moves the head; it never edits a version.
-  if p_product is null or p_product not in ('CONNECTION', 'URGENT_BOOST') then
-    raise exception 'PRICE_PRODUCT_UNKNOWN' using errcode = '22023';
-  end if;
-  if p_expected_latest_version is null or p_expected_latest_version < 1 then
-    raise exception 'PRICE_EXPECTED_VERSION_REQUIRED' using errcode = '22023';
-  end if;
-  if p_amount_minor is null or p_amount_minor < 0 or p_amount_minor > 10000000 then
-    raise exception 'PRICE_AMOUNT_INVALID' using errcode = '22023';
-  end if;
-  if p_currency is null or p_currency <> 'RSD' then
-    raise exception 'PRICE_CURRENCY_UNSUPPORTED' using errcode = '22023';
-  end if;
-  if p_payer_role is null or p_payer_role not in ('REQUESTER', 'WORKER') then
-    raise exception 'PRICE_PAYER_ROLE_INVALID' using errcode = '22023';
-  end if;
-  if p_unit_basis is null or p_unit_basis not in ('HEADCOUNT', 'FLAT') then
-    raise exception 'PRICE_UNIT_BASIS_INVALID' using errcode = '22023';
-  end if;
-  -- One writer at a time: the head row is the lock, and the switch cannot flip until this commits.
-  perform 1 from private.marketplace_config c where c.key = 'platform_price_head' for update;
-  if not found then
-    raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = 'HEAD:MISSING';
-  end if;
-  perform 1 from private.marketplace_config c where c.key = 'platform_payments' for share;
-  -- The time is read after any wait for the lock: a new version never takes effect before it was recorded.
-  v_now := pg_catalog.clock_timestamp();
-  v_effective := coalesce(p_effective_at, v_now);
-  if v_effective < v_now then
-    raise exception 'PRICE_EFFECTIVE_IN_PAST' using errcode = '22023';
-  end if;
-  if v_effective > v_now + interval '366 days' then
-    raise exception 'PRICE_EFFECTIVE_TOO_FAR' using errcode = '22023';
-  end if;
-  -- Never append to a broken or hand-edited list.
-  v_versions := private.platform_price_versions()->'products';
-  v_latest_version := pg_catalog.jsonb_array_length(v_versions->p_product);
-  if p_expected_latest_version <> v_latest_version then
-    raise exception 'PRICE_VERSION_STALE' using errcode = 'PT409', detail = 'latest=' || v_latest_version::text;
-  end if;
-  if p_amount_minor > 0 and not private.platform_payments_enabled() then
-    raise exception 'PLATFORM_PAYMENTS_DISABLED' using errcode = '55000', detail = p_product;
-  end if;
-  if v_latest_version >= 999999 then
-    raise exception 'PRICE_VERSION_LIMIT' using errcode = '54000';
-  end if;
-  v_value := private.platform_price_canonical(p_product, v_latest_version + 1, p_amount_minor, p_currency,
-    p_payer_role, p_unit_basis, v_effective, v_now, v_versions->p_product->(v_latest_version - 1)->>'sha256');
-  insert into private.marketplace_config(key, value)
-  values ('platform_price:' || p_product || ':' || pg_catalog.lpad((v_latest_version + 1)::text, 6, '0'), v_value);
-  update private.marketplace_config c
-     set value = pg_catalog.jsonb_set(c.value, array['heads', p_product],
-                   pg_catalog.jsonb_build_object('version', v_latest_version + 1, 'sha256', v_value->'sha256')),
-         updated_at = pg_catalog.statement_timestamp()
-   where c.key = 'platform_price_head';
-  perform private.platform_price_versions();
-  return v_value;
-end
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.platform_price_canonical(p_product text, p_version integer, p_amount_minor bigint, p_currency text, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_recorded_at timestamp with time zone, p_previous_sha256 text)
- RETURNS jsonb
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-  -- PKG-051: the one canonical form of a price version. Times are UTC text with microseconds and a Z, whatever the
-  -- session time zone. The sha256 covers a fixed '|'-joined string, so it can be recomputed outside the database.
-  select pg_catalog.jsonb_build_object(
-           'schema', 'PLATFORM_PRICE_V1',
-           'product', p_product,
-           'version', p_version,
-           'amountMinor', p_amount_minor,
-           'currency', p_currency,
-           'payerRole', p_payer_role,
-           'unitBasis', p_unit_basis,
-           'effectiveAt', t.effective_at,
-           'recordedAt', t.recorded_at,
-           'previousSha256', p_previous_sha256,
-           'sha256', pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
-             'PLATFORM_PRICE_V1|' || p_product || '|' || p_version::text || '|' || p_amount_minor::text || '|'
-             || p_currency || '|' || p_payer_role || '|' || p_unit_basis || '|' || t.effective_at || '|'
-             || t.recorded_at || '|' || coalesce(p_previous_sha256, ''), 'UTF8')), 'hex'))
-    from (select pg_catalog.to_char(p_effective_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as effective_at,
-                 pg_catalog.to_char(p_recorded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as recorded_at) as t
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.platform_price_list_at(p_at timestamp with time zone)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  v_versions jsonb; v_enabled boolean; v_product text; v_list jsonb; v_current jsonb; v_next jsonb;
-  v_change timestamptz; v_products jsonb := '[]'::jsonb;
-begin
-  -- PKG-051: the price list as of one moment. Integrity first, then the kill switch, then resolution.
-  if p_at is null then
-    raise exception 'PRICE_AS_OF_REQUIRED' using errcode = '22023';
-  end if;
-  if not pg_catalog.isfinite(p_at) then
-    raise exception 'PRICE_AS_OF_INVALID' using errcode = '22023';
-  end if;
-  v_versions := private.platform_price_versions()->'products';
-  v_enabled := private.platform_payments_enabled();
-  foreach v_product in array array['CONNECTION', 'URGENT_BOOST'] loop
-    v_list := v_versions->v_product;
-    -- Current: the highest version number already in effect at p_at.
-    select e.value into v_current
-      from pg_catalog.jsonb_array_elements(v_list) as e
-     where (e.value->>'effectiveAt')::timestamptz <= p_at
-     order by (e.value->>'version')::integer desc
-     limit 1;
-    -- Next: what is current at the first later moment when a higher version takes effect.
-    select min((e.value->>'effectiveAt')::timestamptz) into v_change
-      from pg_catalog.jsonb_array_elements(v_list) as e
-     where (e.value->>'version')::integer > coalesce((v_current->>'version')::integer, 0);
-    v_next := null;
-    if v_change is not null then
-      select e.value into v_next
-        from pg_catalog.jsonb_array_elements(v_list) as e
-       where (e.value->>'effectiveAt')::timestamptz <= v_change
-       order by (e.value->>'version')::integer desc
-       limit 1;
-    end if;
-    -- Kill switch: while payments are off, a price above 0 is never served as current or next.
-    if not v_enabled and (coalesce((v_current->>'amountMinor')::bigint, 0) > 0
-                          or coalesce((v_next->>'amountMinor')::bigint, 0) > 0) then
-      raise exception 'PLATFORM_PAYMENTS_DISABLED' using errcode = '55000', detail = v_product;
-    end if;
-    v_products := v_products || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-      'product', v_product,
-      'latestVersion', pg_catalog.jsonb_array_length(v_list),
-      'current', v_current - array['schema', 'product', 'previousSha256'],
-      'next', v_next - array['schema', 'product', 'previousSha256']));
-  end loop;
-  return pg_catalog.jsonb_build_object(
-    'schema', 'PLATFORM_PRICE_LIST_V1',
-    'asOf', pg_catalog.to_char(p_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-    'paymentsEnabled', v_enabled,
-    'products', v_products);
-end
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.platform_price_versions()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  v_row record; v_match text[]; v_value jsonb; v_detail text; v_product text; v_list jsonb; v_entry jsonb;
-  v_prior jsonb; v_index integer; v_head jsonb; v_heads jsonb := '{}'::jsonb;
-  v_versions jsonb := '{"CONNECTION": [], "URGENT_BOOST": []}'::jsonb;
-begin
-  -- PKG-051: integrity only, no price policy. Every failure is PRICE_LIST_INTEGRITY_FAILED with a reason in DETAIL.
-  -- 1. Each stored version: a known key, a well-formed value, and exactly its own canonical form (self-hash included).
-  for v_row in
-    select c.key, c.value from private.marketplace_config c
-     where pg_catalog.starts_with(c.key, 'platform_price') and c.key <> 'platform_price_head'
-     order by c.key collate "C"
-  loop
-    v_match := pg_catalog.regexp_match(v_row.key, '^platform_price:(CONNECTION|URGENT_BOOST):([0-9]{6})$');
-    if v_match is null then
-      raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = 'KEY';
-    end if;
-    v_value := v_row.value;
-    v_detail := 'CONTENT:' || v_match[1] || ':' || (v_match[2])::integer::text;
-    begin
-      if pg_catalog.jsonb_typeof(v_value) is distinct from 'object'
-         or pg_catalog.jsonb_typeof(v_value->'version') is distinct from 'number'
-         or not coalesce((v_value->>'version') ~ '^[1-9][0-9]{0,5}$', false)
-         or pg_catalog.jsonb_typeof(v_value->'amountMinor') is distinct from 'number'
-         or not coalesce((v_value->>'amountMinor') ~ '^(0|[1-9][0-9]{0,7})$', false)
-         or pg_catalog.jsonb_typeof(v_value->'effectiveAt') is distinct from 'string'
-         or not coalesce((v_value->>'effectiveAt') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z$', false)
-         or pg_catalog.jsonb_typeof(v_value->'recordedAt') is distinct from 'string'
-         or not coalesce((v_value->>'recordedAt') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z$', false)
-         or not coalesce(pg_catalog.jsonb_typeof(v_value->'previousSha256') in ('null', 'string'), false)
-         or not coalesce((v_value->>'previousSha256') ~ '^[0-9a-f]{64}$', true)
-         or (v_value->>'product') is distinct from v_match[1]
-         or (v_value->>'version')::integer <> (v_match[2])::integer
-         or (v_value->>'amountMinor')::bigint > 10000000
-         or (v_value->>'currency') is distinct from 'RSD'
-         or not coalesce((v_value->>'payerRole') in ('REQUESTER', 'WORKER'), false)
-         or not coalesce((v_value->>'unitBasis') in ('HEADCOUNT', 'FLAT'), false)
-         or v_value::text is distinct from private.platform_price_canonical(
-              v_value->>'product', (v_value->>'version')::integer, (v_value->>'amountMinor')::bigint,
-              v_value->>'currency', v_value->>'payerRole', v_value->>'unitBasis',
-              (v_value->>'effectiveAt')::timestamptz, (v_value->>'recordedAt')::timestamptz,
-              v_value->>'previousSha256')::text then
-        raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = v_detail;
-      end if;
-    exception when others then
-      -- A malformed value (a bad date, a cast that fails) is the same finding as any other content mismatch.
-      raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = v_detail;
-    end;
-    v_versions := pg_catalog.jsonb_set(v_versions, array[v_match[1]],
-                    (v_versions->v_match[1]) || pg_catalog.jsonb_build_array(v_value));
-  end loop;
-  -- 2. Each product: versions 1..N without a gap, each naming its predecessor's hash, never effective before it
-  --    was recorded, and recorded in order.
-  foreach v_product in array array['CONNECTION', 'URGENT_BOOST'] loop
-    v_list := v_versions->v_product;
-    if pg_catalog.jsonb_array_length(v_list) = 0 then
-      raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = 'PRODUCT_MISSING:' || v_product;
-    end if;
-    v_prior := null;
-    for v_index in 0 .. pg_catalog.jsonb_array_length(v_list) - 1 loop
-      v_entry := v_list->v_index;
-      if (v_entry->>'version')::integer <> v_index + 1 then
-        raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000',
-          detail = 'GAP:' || v_product || ':' || (v_entry->>'version');
-      end if;
-      if (v_entry->'previousSha256') is distinct from coalesce(v_prior->'sha256', 'null'::jsonb) then
-        raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000',
-          detail = 'CHAIN:' || v_product || ':' || (v_entry->>'version');
-      end if;
-      if (v_entry->>'effectiveAt')::timestamptz < (v_entry->>'recordedAt')::timestamptz
-         or (v_entry->>'recordedAt')::timestamptz < coalesce((v_prior->>'recordedAt')::timestamptz, '-infinity') then
-        raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000',
-          detail = 'TIME:' || v_product || ':' || (v_entry->>'version');
-      end if;
-      v_prior := v_entry;
-    end loop;
-    v_heads := v_heads || pg_catalog.jsonb_build_object(v_product, pg_catalog.jsonb_build_object(
-      'version', pg_catalog.jsonb_array_length(v_list), 'sha256', v_prior->'sha256'));
-  end loop;
-  -- 3. The head names exactly the latest version and hash of each product.
-  select c.value into v_head from private.marketplace_config c where c.key = 'platform_price_head';
-  if v_head is null then
-    raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000', detail = 'HEAD:MISSING';
-  end if;
-  if v_head::text is distinct from
-     pg_catalog.jsonb_build_object('schema', 'PLATFORM_PRICE_HEAD_V1', 'heads', v_heads)::text then
-    raise exception 'PRICE_LIST_INTEGRITY_FAILED' using errcode = '55000',
-      detail = 'HEAD:' || coalesce((select p.product from unnest(array['CONNECTION', 'URGENT_BOOST']) with ordinality as p(product, n)
-                                     where (v_head->'heads'->p.product) is distinct from (v_heads->p.product)
-                                     order by p.n limit 1), 'SHAPE');
-  end if;
-  return pg_catalog.jsonb_build_object('schema', 'PLATFORM_PRICE_VERSIONS_V1', 'products', v_versions);
-end
-$function$;
-
-
 CREATE OR REPLACE FUNCTION private.pre_v3_application_event()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -10563,6 +10599,44 @@ begin
  return new;
 end;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION private.prepare_dispatch_audience_chunk_v1(p_need_id uuid, p_limit integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE publication private.dispatch_publications_v1;keys uuid[];profiles uuid[];last_id uuid;more boolean;added bigint;scanned integer;
+BEGIN
+ IF p_limit IS NULL OR p_limit<1 OR p_limit>1500 THEN RAISE EXCEPTION 'DISPATCH_TECHNICAL_CHUNK_INVALID'; END IF;
+ -- Preserve the existing dispatcher lock order: Need first, publication second.
+ PERFORM 1 FROM public.needs WHERE id=p_need_id FOR UPDATE;
+ SELECT * INTO publication FROM private.dispatch_publications_v1 WHERE need_id=p_need_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'DISPATCH_ORIGINAL_WITNESS_UNAVAILABLE'; END IF;
+ IF publication.audience_completed_at IS NOT NULL OR publication.stopped_at IS NOT NULL
+ THEN RETURN jsonb_build_object('scanned',0,'added',0,'more',false); END IF;
+ LOCK TABLE private.rs_district_boundary IN SHARE MODE;
+ SELECT array_agg(c.profile_id ORDER BY c.profile_id),
+  array_agg(c.profile_id ORDER BY c.profile_id) FILTER(WHERE c.position<=p_limit AND c.profile->>'kind'='WORKER' AND c.profile->>'profile_status'='ACTIVE')
+ INTO keys,profiles FROM(
+  SELECT c.*,row_number() OVER(ORDER BY c.profile_id) position
+  FROM private.dispatch_publication_profile_chunk_v1(publication,publication.cursor_profile_id,p_limit+1) c) c;
+ scanned:=least(coalesce(cardinality(keys),0),p_limit);more:=coalesce(cardinality(keys),0)>p_limit;
+ last_id:=CASE WHEN scanned>0 THEN keys[scanned] ELSE publication.cursor_profile_id END;
+ INSERT INTO private.dispatch_publication_members_v1(need_id,worker_account_id,worker_profile_id,captured_revision)
+ SELECT p_need_id,f.uid,f.pid,publication.captured_revision
+ FROM private.worker_need_fit_asof_batch_v1(p_need_id,coalesce(profiles,'{}'::uuid[])) f WHERE f.dispatch_original
+ ON CONFLICT DO NOTHING;
+ GET DIAGNOSTICS added=ROW_COUNT;
+ UPDATE private.dispatch_publications_v1 SET cursor_profile_id=last_id,scanned_profiles=scanned_profiles+scanned,
+  member_count=member_count+added,audience_completed_at=CASE WHEN more THEN NULL ELSE clock_timestamp() END,
+  -- Once the original set is materialized, detailed geographic/calendar input
+  -- snapshots are not needed for delivery. The proof fingerprint remains.
+  task_inputs=CASE WHEN more THEN task_inputs ELSE NULL END
+ WHERE need_id=p_need_id;
+ RETURN jsonb_build_object('scanned',scanned,'added',added,'more',more);
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.profile_trust_visibility_v1()
@@ -11405,7 +11479,7 @@ AS $function$
  join pg_proc p on p.oid=to_regprocedure(x.signature))
  -- Pin the complete reviewed139 relation/trigger inventory. Any later schema
  -- addition requires another exact admission review, including semantic sidecars.
- and private.closure_source_digest_v5()='0201a7ccf74a3a5d0ed397d714392881af6ea1056b42f549097f9d3ecd9a4acb';
+ and private.closure_source_digest_v5()='b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c';
 $function$;
 
 
@@ -12304,6 +12378,16 @@ BEGIN
  AND s.provider_capacity IN ('PRIVATE','BUSINESS') AND s.provider_capacity_revision>0;
  RETURN coalesce(result,private.provider_service_capacity_snapshot_v1(a,c));
 END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.stop_dispatch_publication_v1(p_need_id uuid, p_reason text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ UPDATE private.dispatch_publications_v1 SET stopped_at=coalesce(stopped_at,clock_timestamp()),
+ stop_reason=coalesce(stop_reason,p_reason),task_inputs=NULL WHERE need_id=p_need_id
+ AND distribution_completed_at IS NULL $function$;
 
 
 CREATE OR REPLACE FUNCTION private.support_allowed_actions_v5(c private.support_cases_v5, u uuid, g integer)
@@ -13236,28 +13320,6 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.taxonomy_check_standard_coverage_v1()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO 'pg_catalog'
-AS $function$
-BEGIN
- IF NOT EXISTS (
-  SELECT 1 FROM private.work_taxonomy_categories c
-  JOIN private.work_taxonomy_categories p ON p.id=NEW.parent_category_id
-  WHERE c.id=NEW.child_category_id AND c.parent_id=p.id
-    AND c.state='ESTABLISHED' AND p.state='ESTABLISHED'
-    AND EXISTS (
-      SELECT 1 FROM private.work_taxonomy_category_modes cm
-      JOIN private.work_taxonomy_category_modes pm
-        ON pm.execution_scope=cm.execution_scope AND pm.category_id=p.id
-      WHERE cm.category_id=c.id
-    )
- ) THEN RAISE EXCEPTION 'TAXONOMY_COVERAGE_NOT_VERIFIED_PARENT_SCOPE'; END IF;
- RETURN NEW;
-END $function$;
-
-
 CREATE OR REPLACE FUNCTION private.taxonomy_commit_signed_capture_v2(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -13829,6 +13891,32 @@ AS $function$
 $function$;
 
 
+CREATE OR REPLACE FUNCTION private.taxonomy_need_inputs_v3(p_need_id uuid, p_scope text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE n public.needs;handoff jsonb;scopes jsonb:='{}'::jsonb;scope text;admitted boolean;witness jsonb;
+BEGIN
+ SELECT * INTO n FROM public.needs WHERE id=p_need_id;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT d.handoff INTO handoff FROM public.need_requirement_details d WHERE d.need_id=n.id;
+ FOREACH scope IN ARRAY CASE WHEN p_scope IS NULL THEN ARRAY['ON_SITE','REMOTE'] ELSE ARRAY[p_scope] END LOOP
+  IF scope NOT IN('ON_SITE','REMOTE') THEN RAISE EXCEPTION 'DISPATCH_SCOPE_INVALID'; END IF;
+  admitted:=private.taxonomy_need_scope_admitted_v2(n.id,scope) IS TRUE;
+  witness:='[]'::jsonb;
+  IF admitted THEN
+   SELECT coalesce(jsonb_agg(jsonb_build_object('category_id',w.category_id,'depth',w.depth,'mode_supported',w.mode_supported) ORDER BY w.depth,w.category_id),'[]'::jsonb)
+    INTO witness FROM private.taxonomy_service_path_witness_v2(n.category_id,scope) w;
+  END IF;
+  scopes:=scopes||jsonb_build_object(scope,jsonb_build_object('admitted',admitted,'path',witness));
+ END LOOP;
+ RETURN jsonb_build_object('need',jsonb_build_object('id',n.id,'category_id',n.category_id,'revision',n.revision,
+  'requester_account_id',n.requester_account_id,'execution_location_mode',n.execution_location_mode),'handoff',handoff,'scopeWitness',scopes);
+END $function$;
+
+
 CREATE OR REPLACE FUNCTION private.taxonomy_need_mixed_declared_v2(p_need_id uuid)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -13979,165 +14067,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION private.taxonomy_queue_review_after_save_v1()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
-DECLARE v_review jsonb;v_purpose text;v_plans jsonb;v_enabled boolean;
-BEGIN
- SELECT enabled INTO v_enabled FROM private.work_taxonomy_review_outbox_control_v1
- WHERE singleton;
- IF v_enabled IS DISTINCT FROM true THEN RETURN NEW; END IF;
- IF TG_TABLE_NAME='worker_ai_saves' THEN
-  v_purpose:='WORKER_CAPABILITY';
-  SELECT envelope INTO v_review FROM private.worker_ai_reviews
-   WHERE id=NEW.review_id AND account_id=NEW.account_id;
- ELSIF TG_TABLE_NAME='ai_task_review_commands' THEN
-  IF NEW.state NOT IN ('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED')
-   THEN RETURN NEW; END IF;
-  v_purpose:='NEED_SERVICE';
-  SELECT envelope INTO v_review FROM private.ai_task_reviews
-   WHERE id=NEW.review_id AND account_id=NEW.account_id;
- ELSE RETURN NEW; END IF;
- -- V2 Save and Accept commit synchronously. A second asynchronous catalog
- -- admission must never reinterpret a completed V2 confirmation.
- IF v_review->>'classificationCatalogSchema'='CATALOG_TREE_V2' THEN RETURN NEW; END IF;
- IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN RETURN NEW; END IF;
- IF v_review IS NULL OR v_review->'canAccept' IS DISTINCT FROM 'true'::jsonb
-    OR jsonb_typeof(v_review->'classificationCandidates')<>'array'
-    OR NOT (
-       (v_purpose='WORKER_CAPABILITY'
-         AND jsonb_array_length(v_review->'classificationCandidates') BETWEEN 1 AND 200)
-       OR (v_purpose='NEED_SERVICE'
-         AND jsonb_array_length(v_review->'classificationCandidates')=1))
-    OR v_review->>'classificationCatalogFingerprint' IS NULL
- THEN RETURN NEW; END IF;
- v_plans:=v_review->'classificationCandidates';
- INSERT INTO private.work_taxonomy_review_outbox_v1
-  (owner_account_id,request_key,source_review_id,purpose,plans)
- VALUES(NEW.account_id,NEW.client_request_id,NEW.review_id,v_purpose,v_plans)
- ON CONFLICT(owner_account_id,request_key) DO NOTHING;
- RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
- -- Classification cannot veto the person's successful profile/task save.
- -- This is an observable, sanitized failure; recovery worker must reconcile
- -- signed reviews with saved commands and missing outbox records.
- RAISE LOG 'TAXONOMY_OUTBOX_ENQUEUE_FAILURE:%',SQLSTATE;
- RETURN NEW;
-END $function$;
-
-
-CREATE OR REPLACE FUNCTION private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)
- RETURNS text
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-BEGIN
- IF p_req IS NULL OR p_worker_account_id IS NULL OR NOT EXISTS (
-  SELECT 1 FROM private.work_taxonomy_categories c
-  WHERE c.id=p_req AND c.state<>'RETIRED'
- ) THEN RETURN 'NO_SAFE_MATCH'; END IF;
-
- IF EXISTS (
-  SELECT 1 FROM private.work_taxonomy_worker_capabilities w
-  WHERE w.worker_account_id=p_worker_account_id
-    AND w.category_id=p_req AND w.excluded
- ) THEN RETURN 'NO_SAFE_MATCH'; END IF;
-
- IF EXISTS (
-  SELECT 1 FROM private.work_taxonomy_worker_capabilities w
-  WHERE w.worker_account_id=p_worker_account_id
-    AND w.category_id=p_req AND NOT w.excluded
- ) THEN RETURN 'EXACT'; END IF;
-
- IF EXISTS (
-  SELECT 1 FROM private.work_taxonomy_worker_capabilities w
-  JOIN private.work_taxonomy_relations r
-    ON r.source_id=w.category_id AND r.target_id=p_req
-  WHERE w.worker_account_id=p_worker_account_id AND NOT w.excluded
-    AND r.relation='EQUIVALENT_VERIFIED' AND r.verification='VERIFIED'
-    AND r.evidence_ref IS NOT NULL AND left(r.evidence_ref,3) <> 'AI_'
- ) THEN RETURN 'EQUIVALENT'; END IF;
-
- IF EXISTS (
-  SELECT 1 FROM private.work_taxonomy_worker_capabilities w
-  JOIN private.work_taxonomy_relations r
-    ON r.source_id=w.category_id AND r.target_id=p_req
-  JOIN private.work_taxonomy_related_acceptances a
-    ON a.worker_account_id=w.worker_account_id
-      AND a.source_category_id=w.category_id AND a.target_category_id=p_req
-      AND a.relationship_version=r.version
-  WHERE w.worker_account_id=p_worker_account_id AND NOT w.excluded
-    AND w.allow_related_offers AND r.relation='CAPABILITY_CONFIRMED'
-    AND r.verification='VERIFIED' AND r.evidence_ref IS NOT NULL AND left(r.evidence_ref,3) <> 'AI_'
- ) THEN RETURN 'RELATED_CONFIRMED'; END IF;
-
- -- Standard coverage tree walk with strict RELEVANCE CEILING (STOP LINE):
- -- Cannot walk up to Level 0 (Crown) or Level 1 (Macro Sectors).
- IF EXISTS (
-  WITH RECURSIVE coverage(ancestor_id,visited,depth) AS (
-    SELECT e.parent_category_id,
-           ARRAY[e.child_category_id,e.parent_category_id]::uuid[],1
-    FROM private.work_taxonomy_standard_coverage e
-    JOIN private.work_taxonomy_categories c
-      ON c.id=e.child_category_id AND c.parent_id=e.parent_category_id
-         AND c.state='ESTABLISHED'
-    JOIN private.work_taxonomy_categories p
-      ON p.id=e.parent_category_id AND p.state='ESTABLISHED'
-    WHERE e.child_category_id=p_req
-      AND left(e.evidence_ref,3) <> 'AI_'
-      -- RELEVANCE CEILING: Exclude Crown (parent_id IS NULL) and Sectors (parent is Crown)
-      AND p.parent_id IS NOT NULL 
-      AND p.parent_id <> '00000000-0000-4000-8000-000000000001'::uuid
-      AND EXISTS (
-        SELECT 1 FROM private.work_taxonomy_category_modes cm
-        JOIN private.work_taxonomy_category_modes pm
-          ON pm.category_id=p.id AND pm.execution_scope=cm.execution_scope
-        WHERE cm.category_id=c.id
-      )
-    UNION ALL
-    SELECT e.parent_category_id,
-           coverage.visited || e.parent_category_id,coverage.depth+1
-    FROM coverage
-    JOIN private.work_taxonomy_standard_coverage e
-      ON e.child_category_id=coverage.ancestor_id
-    JOIN private.work_taxonomy_categories c
-      ON c.id=e.child_category_id AND c.parent_id=e.parent_category_id
-        AND c.state='ESTABLISHED'
-    JOIN private.work_taxonomy_categories p
-      ON p.id=e.parent_category_id AND p.state='ESTABLISHED'
-    WHERE coverage.depth<32
-      AND left(e.evidence_ref,3) <> 'AI_'
-      AND NOT e.parent_category_id=ANY(coverage.visited)
-      -- RELEVANCE CEILING: Exclude Crown and Sectors from upward expansion
-      AND p.parent_id IS NOT NULL 
-      AND p.parent_id <> '00000000-0000-4000-8000-000000000001'::uuid
-      AND EXISTS (
-        SELECT 1 FROM private.work_taxonomy_category_modes cm
-        JOIN private.work_taxonomy_category_modes pm
-          ON pm.category_id=p.id AND pm.execution_scope=cm.execution_scope
-        WHERE cm.category_id=c.id
-      )
-  )
-  SELECT 1 FROM coverage path
-  JOIN private.work_taxonomy_worker_capabilities w
-    ON w.category_id=path.ancestor_id
-    AND w.worker_account_id=p_worker_account_id AND NOT w.excluded
-  WHERE NOT EXISTS (
-    SELECT 1 FROM private.work_taxonomy_worker_capabilities x
-    WHERE x.worker_account_id=p_worker_account_id
-      AND x.excluded AND x.category_id=ANY(path.visited)
-  )
- ) THEN RETURN 'INHERITED_STANDARD'; END IF;
-
- RETURN 'NO_SAFE_MATCH';
-END;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -14285,84 +14214,94 @@ BEGIN
 END $function$;
 
 
+CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_facts_v3(p_task jsonb, p_inputs jsonb, p_scope text)
+ RETURNS TABLE(worker_account_id uuid, tier text)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$ BEGIN
+ RETURN QUERY WITH input_profiles AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'1','[]'::jsonb)) AS r(id uuid,account_id uuid,kind text,profile_status text,radius_km integer,operating_country_code text,worker_dispatch_eligible_since timestamp with time zone)),
+ input_saves AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'3','[]'::jsonb)) AS r(review_id uuid,account_id uuid,client_request_id uuid,receipt jsonb,created_at timestamp with time zone)),
+ input_modes AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'5','[]'::jsonb)) AS r(worker_account_id uuid,category_id uuid,execution_scope text,source_review_id uuid,source_request_key uuid,confirmed_at timestamp with time zone,active boolean,handoff jsonb)),
+ input_capabilities AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'6','[]'::jsonb)) AS r(worker_account_id uuid,category_id uuid,confirmed_at timestamp with time zone,excluded boolean,origin text,updated_at timestamp with time zone)),
+ input_batches AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'7','[]'::jsonb)) AS r(owner_account_id uuid,request_key uuid,purpose text,source_review_id uuid,catalog_version bigint,result jsonb)),
+ input_bindings AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'8','[]'::jsonb)) AS r(owner_account_id uuid,request_key uuid,source_review_id uuid,profile_id uuid,catalog_version bigint,result jsonb,bound_at timestamp with time zone)),
+ input_choices AS MATERIALIZED(SELECT * FROM jsonb_to_recordset(coalesce(p_inputs->'9','[]'::jsonb)) AS r(worker_profile_id uuid,worker_account_id uuid,modes text[],consent_source text,confirmed_at timestamp with time zone)),
+ need AS MATERIALIZED(
+  SELECT n.*,p_task->'handoff' handoff FROM jsonb_to_record(p_task->'need') AS n(id uuid,category_id uuid,revision integer,requester_account_id uuid,execution_location_mode text)
+  WHERE n.category_id IS NOT NULL AND n.revision IS NOT NULL AND n.requester_account_id IS NOT NULL
+   AND p_scope IN('ON_SITE','REMOTE') AND n.execution_location_mode IN('REMOTE','STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED')
+   AND (p_scope<>'ON_SITE' OR n.execution_location_mode<>'REMOTE')
+   AND (p_scope<>'REMOTE' OR private.taxonomy_handoff_valid_v1(p_task->'handoff') IS TRUE)
+   AND p_task#>ARRAY['scopeWitness',p_scope,'admitted']='true'::jsonb
+ ), path AS MATERIALIZED(
+  SELECT w.* FROM need n CROSS JOIN LATERAL jsonb_to_recordset(coalesce(p_task#>ARRAY['scopeWitness',p_scope,'path'],'[]'::jsonb))
+   AS w(category_id uuid,depth integer,mode_supported boolean)
+ )
+ SELECT m.worker_account_id,CASE WHEN min(w.depth)=0 THEN 'EXACT' ELSE 'INHERITED_STANDARD' END
+ FROM need n CROSS JOIN path w
+ JOIN input_modes m ON m.category_id=w.category_id
+ JOIN input_capabilities cap ON cap.worker_account_id=m.worker_account_id
+  AND cap.category_id=m.category_id AND NOT cap.excluded AND cap.origin='WORKER_CONFIRMED'
+  AND cap.confirmed_at=m.confirmed_at AND cap.updated_at<=m.confirmed_at
+ JOIN input_saves saved ON saved.account_id=m.worker_account_id
+  AND saved.review_id=m.source_review_id AND saved.client_request_id=m.source_request_key
+ JOIN input_batches batch ON batch.owner_account_id=m.worker_account_id
+  AND batch.request_key=m.source_request_key AND batch.source_review_id=m.source_review_id
+  AND batch.purpose='WORKER_CAPABILITY'
+ JOIN input_bindings b ON b.owner_account_id=m.worker_account_id
+  AND b.request_key=m.source_request_key AND b.source_review_id=m.source_review_id
+  AND b.catalog_version=batch.catalog_version AND b.bound_at=m.confirmed_at
+ JOIN input_profiles profile ON profile.id=b.profile_id AND profile.account_id=m.worker_account_id
+  AND profile.kind='WORKER' AND profile.profile_status='ACTIVE'
+ JOIN input_choices choice ON choice.worker_profile_id=b.profile_id
+  AND choice.worker_account_id=m.worker_account_id
+ WHERE w.mode_supported AND m.active AND m.execution_scope=p_scope AND m.worker_account_id<>n.requester_account_id
+  AND choice.consent_source='EXPLICIT_PROFILE_REVIEW' AND choice.confirmed_at=m.confirmed_at
+  AND p_scope=ANY(choice.modes)
+  AND saved.receipt->'saved'='true'::jsonb AND saved.receipt->'authoritative'='true'::jsonb
+  AND saved.receipt->>'profileStatus'='ACTIVE' AND saved.receipt->>'profileId'=b.profile_id::text
+  AND b.bound_at>=saved.created_at
+  AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
+  AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
+  AND NOT EXISTS(SELECT 1 FROM input_saves newer
+   WHERE newer.account_id=saved.account_id AND newer.review_id<>saved.review_id
+    AND newer.receipt->>'profileId'=b.profile_id::text AND newer.created_at>=saved.created_at)
+  AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
+   THEN batch.result->'items' ELSE '[]'::jsonb END) item
+   WHERE item->>'categoryId'=w.category_id::text AND item->>'mode'=p_scope
+    AND (p_scope='ON_SITE' OR item->'handoff' IS NOT DISTINCT FROM m.handoff))
+  AND NOT EXISTS(SELECT 1 FROM path blocked
+   JOIN input_capabilities exclusion ON exclusion.category_id=blocked.category_id
+    AND exclusion.worker_account_id=m.worker_account_id AND exclusion.excluded
+   WHERE blocked.depth<=w.depth)
+  AND (p_scope='ON_SITE' OR private.taxonomy_handoff_compatible_v1(n.handoff,m.handoff) IS TRUE)
+ GROUP BY m.worker_account_id;
+END $function$;
+
+
 CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_v2(p_need_id uuid, p_worker_account_id uuid, p_scope text)
  RETURNS text
  LANGUAGE plpgsql
  STABLE
  SET search_path TO 'pg_catalog'
 AS $function$
-DECLARE v_category uuid; v_revision integer; v_owner uuid; v_scope text; v_handoff jsonb; v_depth integer;
+DECLARE task jsonb;inputs jsonb:='{}'::jsonb;kind smallint;source_rows jsonb;result text;
 BEGIN
- IF p_need_id IS NULL OR p_worker_account_id IS NULL OR p_scope IS NULL OR p_scope NOT IN ('ON_SITE','REMOTE') THEN
-  RETURN 'NO_SAFE_MATCH';
- END IF;
- SELECT n.category_id,n.revision,n.requester_account_id,
-  CASE n.execution_location_mode WHEN 'REMOTE' THEN 'REMOTE'
-   WHEN 'STATIONARY' THEN 'ON_SITE' WHEN 'POINT_TO_POINT' THEN 'ON_SITE'
-   WHEN 'MULTI_STOP' THEN 'ON_SITE' WHEN 'AREA_BASED' THEN 'ON_SITE' ELSE NULL END,
-  d.handoff
- INTO v_category,v_revision,v_owner,v_scope,v_handoff
- FROM public.needs n LEFT JOIN public.need_requirement_details d ON d.need_id=n.id WHERE n.id=p_need_id;
- IF NOT FOUND OR v_category IS NULL OR v_revision IS NULL OR v_owner IS NULL
-  OR v_owner=p_worker_account_id OR v_scope IS NULL
-  OR (p_scope='ON_SITE' AND v_scope<>'ON_SITE') THEN RETURN 'NO_SAFE_MATCH'; END IF;
- IF p_scope='REMOTE' AND private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true THEN
-  RETURN 'NO_SAFE_MATCH';
- END IF;
- -- The existing revision snapshot, binding receipt, committed typed batch
- -- and owner command must all refer to the SAME task/revision/category.
- IF private.taxonomy_need_scope_admitted_v2(p_need_id,p_scope) IS NOT TRUE THEN RETURN 'NO_SAFE_MATCH'; END IF;
- -- One directional path computation for this task. Match exact first,
- -- otherwise the closest currently valid ancestor with a frozen reviewed
- -- path, active saved mode and no explicit exclusion along that route.
- WITH path AS MATERIALIZED (
-  SELECT * FROM private.taxonomy_service_path_witness_v2(v_category,p_scope)
- )
- SELECT min(w.depth) INTO v_depth
- FROM path w
- JOIN private.taxonomy_confirmed_worker_modes_v1 m ON m.category_id=w.category_id
-  AND m.worker_account_id=p_worker_account_id AND m.execution_scope=p_scope AND m.active
- JOIN private.work_taxonomy_worker_capabilities cap ON cap.worker_account_id=m.worker_account_id
-  AND cap.category_id=m.category_id AND NOT cap.excluded AND cap.origin='WORKER_CONFIRMED'
-  AND cap.confirmed_at=m.confirmed_at AND cap.updated_at<=m.confirmed_at
- JOIN private.worker_ai_saves saved ON saved.account_id=m.worker_account_id
-  AND saved.review_id=m.source_review_id AND saved.client_request_id=m.source_request_key
- JOIN private.work_taxonomy_review_batches_v1 batch ON batch.owner_account_id=m.worker_account_id
-  AND batch.request_key=m.source_request_key AND batch.source_review_id=m.source_review_id
-  AND batch.purpose='WORKER_CAPABILITY'
- JOIN private.work_taxonomy_worker_bindings_v1 b ON b.owner_account_id=m.worker_account_id
-  AND b.request_key=m.source_request_key AND b.source_review_id=m.source_review_id
-  AND b.catalog_version=batch.catalog_version AND b.bound_at=m.confirmed_at
- JOIN public.app_profiles profile ON profile.id=b.profile_id AND profile.account_id=m.worker_account_id
-  AND profile.kind='WORKER' AND profile.profile_status='ACTIVE'
- JOIN private.worker_execution_mode_choices choice ON choice.worker_profile_id=b.profile_id
-  AND choice.worker_account_id=m.worker_account_id
- WHERE w.mode_supported AND choice.consent_source='EXPLICIT_PROFILE_REVIEW'
-  AND choice.confirmed_at=m.confirmed_at AND p_scope=ANY(choice.modes)
-  AND saved.receipt->'saved'='true'::jsonb AND saved.receipt->'authoritative'='true'::jsonb
-  AND saved.receipt->>'profileStatus'='ACTIVE' AND saved.receipt->>'profileId'=b.profile_id::text
-  AND b.bound_at>=saved.created_at
-  AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
-  AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
-  AND NOT EXISTS(SELECT 1 FROM private.worker_ai_saves newer
-   WHERE newer.account_id=saved.account_id AND newer.review_id<>saved.review_id
-    AND newer.receipt->>'profileId'=b.profile_id::text AND newer.created_at>=saved.created_at)
-  AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
-    THEN batch.result->'items' ELSE '[]'::jsonb END) item
-   WHERE item->>'categoryId'=w.category_id::text AND item->>'mode'=p_scope
-    AND (p_scope='ON_SITE' OR item->'handoff' IS NOT DISTINCT FROM m.handoff))
-  -- 09.12.2026 (owner): a confirmed broader SERVICE covers its current AND future
-  -- descendants. The live directional path above (path witness from the task's
-  -- service up to this ancestor, mode support, exclusions on the way) is the
-  -- authority; the descendant list frozen at Save no longer limits matching.
-  AND NOT EXISTS(SELECT 1 FROM path blocked
-   JOIN private.work_taxonomy_worker_capabilities exclusion
-    ON exclusion.category_id=blocked.category_id AND exclusion.worker_account_id=p_worker_account_id AND exclusion.excluded
-   WHERE blocked.depth<=w.depth)
-  AND (p_scope='ON_SITE' OR private.taxonomy_handoff_compatible_v1(v_handoff,m.handoff) IS TRUE);
- RETURN CASE WHEN v_depth=0 THEN 'EXACT' WHEN v_depth>0 THEN 'INHERITED_STANDARD' ELSE 'NO_SAFE_MATCH' END;
-END
-$function$;
+ IF p_need_id IS NULL OR p_worker_account_id IS NULL OR p_scope IS NULL OR p_scope NOT IN('ON_SITE','REMOTE') THEN RETURN 'NO_SAFE_MATCH'; END IF;
+ task:=private.taxonomy_need_inputs_v3(p_need_id,p_scope);
+ IF task IS NULL OR task#>ARRAY['scopeWitness',p_scope,'admitted'] IS DISTINCT FROM 'true'::jsonb
+  OR task#>>'{need,requester_account_id}'=p_worker_account_id::text
+  OR (p_scope='ON_SITE' AND task#>>'{need,execution_location_mode}'='REMOTE')
+  OR (p_scope='REMOTE' AND private.taxonomy_handoff_valid_v1(task->'handoff') IS NOT TRUE) THEN RETURN 'NO_SAFE_MATCH'; END IF;
+ FOREACH kind IN ARRAY ARRAY[1,3,5,6,7,8,9]::smallint[] LOOP
+  SELECT coalesce(jsonb_agg(r),'[]'::jsonb) INTO source_rows FROM private.dispatch_match_current_rows_v1(kind,ARRAY[p_worker_account_id],p_need_id) r;
+  inputs:=inputs||jsonb_build_object(kind::text,source_rows);
+ END LOOP;
+ SELECT f.tier INTO result FROM private.taxonomy_scope_fit_facts_v3(task,inputs,p_scope) f WHERE f.worker_account_id=p_worker_account_id;
+ RETURN coalesce(result,'NO_SAFE_MATCH');
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.taxonomy_service_ancestors_v2(p_category_id uuid, p_scope text)
@@ -14374,50 +14313,6 @@ AS $function$
  SELECT w.category_id,w.depth,w.mode_supported
  FROM private.taxonomy_service_path_witness_v2(p_category_id,p_scope) w
  ORDER BY w.depth
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.taxonomy_service_meaning_ids_v1(p_label text)
- RETURNS uuid[]
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
- SELECT coalesce(array_agg(DISTINCT v.category_id),ARRAY[]::uuid[])
- FROM private.work_taxonomy_service_verbs v
- JOIN private.work_taxonomy_service_scopes s
-   ON s.category_id=v.category_id
- JOIN private.work_taxonomy_service_meanings m
-   ON m.category_id=v.category_id
- JOIN private.work_taxonomy_categories c
-   ON c.id=v.category_id
- WHERE c.state<>'RETIRED'
-   AND v.normalized_action =
-     split_part(private.taxonomy_normalize_v1(p_label),' ',1)
-   -- A numeric quantity (e.g. "2 sobe") is task SCOPE, not a work kind.
-   -- Strip it only when the remaining complete phrase is VERIFIED in the
-   -- trusted scope registry; "2 automobila" cannot become "sobe".
-   AND s.normalized_scope =
-     regexp_replace(
-       substr(private.taxonomy_normalize_v1(p_label),
-              char_length(v.normalized_action)+2),
-       '^[1-9][0-9]{0,2}[[:space:]]+', ''
-     )
-$function$;
-
-
-CREATE OR REPLACE FUNCTION private.taxonomy_service_needs_disambiguation_v1(p_label text)
- RETURNS boolean
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
- SELECT EXISTS (
-   SELECT 1 FROM private.work_taxonomy_service_verbs v
-   JOIN private.work_taxonomy_categories c ON c.id=v.category_id
-   WHERE c.state<>'RETIRED'
-     AND v.normalized_action=split_part(private.taxonomy_normalize_v1(p_label),' ',1)
- )
 $function$;
 
 
@@ -15723,13 +15618,21 @@ CREATE OR REPLACE FUNCTION private.worker_calendar_conflict(p_worker_profile_id 
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
+AS $function$ SELECT private.worker_calendar_conflict_context_v1($1,$2,$3,$4,NULL) $function$;
+
+
+CREATE OR REPLACE FUNCTION private.worker_calendar_conflict_context_v1(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid, p_input jsonb)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
 AS $function$
   select case
     when p_worker_profile_id is null or p_starts_at is null or p_ends_at is null then false
     when p_starts_at >= p_ends_at then false
     else exists (
       select 1
-      from private.worker_calendar_events e
+      from private.worker_calendar_source_v1(p_worker_profile_id,p_input) e
       where e.worker_profile_id = p_worker_profile_id
         and e.state = 'BLOCKING'
         and (p_exclude_agreement_id is null or e.agreement_id <> p_exclude_agreement_id)
@@ -15740,18 +15643,18 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.worker_capacity_document(pid uuid)
- RETURNS jsonb
- LANGUAGE sql
+CREATE OR REPLACE FUNCTION private.worker_calendar_source_v1(p_worker_profile_id uuid, p_input jsonb)
+ RETURNS SETOF private.worker_calendar_events
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
-AS $function$
-  with material as (
-    select jsonb_build_object('accountId',p.account_id,'profileId',p.id,'teamCapacity',p.team_capacity,
-      'status',p.profile_status) as doc
-    from public.app_profiles p where p.id=pid and p.kind='WORKER'
-  ) select (doc-'status')||jsonb_build_object('revision',encode(extensions.digest(doc::text,'sha256'),'hex')) from material;
-$function$;
+AS $function$ BEGIN
+ IF p_input IS NULL THEN
+  RETURN QUERY SELECT * FROM private.worker_calendar_events c WHERE c.worker_profile_id=p_worker_profile_id;
+ ELSE
+  RETURN QUERY SELECT * FROM jsonb_populate_recordset(NULL::private.worker_calendar_events,p_input) c WHERE c.worker_profile_id=p_worker_profile_id;
+ END IF;
+END $function$;
 
 
 CREATE OR REPLACE FUNCTION private.worker_location_document(pid uuid)
@@ -15769,7 +15672,86 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.worker_need_fit_v1(nid uuid, pid uuid, p_first_refusal boolean)
+CREATE OR REPLACE FUNCTION private.worker_need_fit_asof_batch_v1(p_need_id uuid, p_profile_ids uuid[])
+ RETURNS TABLE(pid uuid, uid uuid, fit jsonb, dispatch_original boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE publication private.dispatch_publications_v1;profiles jsonb;accounts uuid[];inputs jsonb;on_tiers jsonb;remote_tiers jsonb;
+ profile jsonb;preferences jsonb;areas jsonb;calendar jsonb;requester_lineage text;worker_lineage text;blocked boolean;
+ context jsonb;last_response text;original_clock timestamptz;
+BEGIN
+ IF p_profile_ids IS NULL OR cardinality(p_profile_ids)>1500 THEN RAISE EXCEPTION 'DISPATCH_INPUT_PROFILE_CHUNK_REQUIRED'; END IF;
+ SELECT * INTO publication FROM private.dispatch_publications_v1 WHERE need_id=p_need_id;
+ IF NOT FOUND OR publication.task_inputs IS NULL THEN RAISE EXCEPTION 'DISPATCH_ORIGINAL_WITNESS_UNAVAILABLE'; END IF;
+ IF publication.matcher_contract IS DISTINCT FROM private.dispatch_matching_contract_v1()
+ THEN RAISE EXCEPTION 'DISPATCH_MATCHING_CONTRACT_CHANGED_PENDING_AUDIENCE'; END IF;
+ SELECT coalesce(jsonb_agg(h.payload),'[]'::jsonb) INTO profiles
+ FROM (SELECT DISTINCT value id FROM unnest(p_profile_ids) value) selected
+ CROSS JOIN LATERAL(SELECT h.payload,h.deleted FROM private.dispatch_match_facts_v1 h
+  WHERE h.source_kind=1 AND h.entity_key=jsonb_build_array(selected.id)::text AND h.revision<publication.fact_barrier
+   AND (h.writer_xid=publication.publisher_xid OR pg_visible_in_snapshot(h.writer_xid,publication.publication_snapshot))
+  ORDER BY h.revision DESC LIMIT 1) h
+ WHERE NOT h.deleted AND h.payload->>'kind'='WORKER';
+ SELECT ARRAY(SELECT DISTINCT id FROM(
+  SELECT (p.value->>'account_id')::uuid id FROM jsonb_array_elements(profiles) p(value)
+  UNION ALL SELECT publication.requester_account_id) a) INTO accounts;
+ inputs:=private.dispatch_publication_inputs_v1(publication,accounts);
+ SELECT coalesce(jsonb_object_agg(t.worker_account_id::text,t.tier),'{}'::jsonb) INTO on_tiers
+ FROM private.taxonomy_scope_fit_facts_v3(publication.task_inputs,inputs,'ON_SITE') t;
+ SELECT coalesce(jsonb_object_agg(t.worker_account_id::text,t.tier),'{}'::jsonb) INTO remote_tiers
+ FROM private.taxonomy_scope_fit_facts_v3(publication.task_inputs,inputs,'REMOTE') t;
+ SELECT l->>'lineage' INTO requester_lineage FROM jsonb_array_elements(inputs->'11') l
+ WHERE l->>'account_id'=publication.requester_account_id::text;
+
+ FOR profile IN SELECT value FROM jsonb_array_elements(profiles) ORDER BY (value->>'id')::uuid LOOP
+  pid:=(profile->>'id')::uuid;uid:=(profile->>'account_id')::uuid;
+  SELECT p INTO preferences FROM jsonb_array_elements(inputs->'2') p WHERE p->>'worker_profile_id'=pid::text;
+  SELECT r#>'{envelope,profile,workAreas}' INTO areas
+  FROM jsonb_array_elements(inputs->'3') s JOIN jsonb_array_elements(inputs->'4') r
+   ON r->>'id'=s->>'review_id' AND r->>'account_id'=s->>'account_id'
+  WHERE s->>'account_id'=uid::text ORDER BY (s->>'created_at')::timestamptz DESC,(s->>'review_id')::uuid DESC LIMIT 1;
+  areas:=coalesce(areas,'[]'::jsonb);
+  -- Keep an unavailable CITY as a CITY with no admitted reference, so it
+  -- cannot accidentally fall back to the saved-point/radius legacy path.
+  SELECT coalesce(jsonb_agg(CASE WHEN a->>'kind'='CITY' AND NOT EXISTS(
+   SELECT 1 FROM private.locality_boundaries_v1 b WHERE b.source_ref=a->>'sourceRef'
+    AND b.dispatch_reference_revision<publication.fact_barrier
+    AND (b.dispatch_reference_writer=publication.publisher_xid OR pg_visible_in_snapshot(b.dispatch_reference_writer,publication.publication_snapshot)))
+   THEN jsonb_set(a,'{sourceRef}','null'::jsonb) ELSE a END),'[]'::jsonb) INTO areas FROM jsonb_array_elements(areas) a;
+  SELECT coalesce(jsonb_agg(c),'[]'::jsonb) INTO calendar FROM jsonb_array_elements(inputs->'10') c
+  WHERE c->>'worker_profile_id'=pid::text;
+  SELECT l->>'lineage' INTO worker_lineage FROM jsonb_array_elements(inputs->'11') l WHERE l->>'account_id'=uid::text;
+  SELECT EXISTS(SELECT 1 FROM jsonb_array_elements(inputs->'12') b WHERE b->'active'='true'::jsonb AND(
+   (b->>'blocker_account_id'=uid::text AND b->>'blocked_account_id'=publication.requester_account_id::text)
+   OR(b->>'blocked_account_id'=uid::text AND b->>'blocker_account_id'=publication.requester_account_id::text))) INTO blocked;
+  context:=jsonb_build_object('contract','MATCHING_INPUTS_V1','task',publication.task_inputs,'profile',profile,
+   'preferences',preferences,'savedAreas',areas,'calendar',calendar,'at',publication.captured_at,
+   'blocked',blocked,'sameWorld',private.account_visibility_world_from_lineage_v1(requester_lineage)=private.account_visibility_world_from_lineage_v1(worker_lineage),
+   'identityAdmitted',private.identity_admitted(uid),'onTier',coalesce(on_tiers->>uid::text,'NO_SAFE_MATCH'),
+   'remoteTier',coalesce(remote_tiers->>uid::text,'NO_SAFE_MATCH'));
+  fit:=private.worker_need_fit_context_v1(p_need_id,pid,false,context);
+  SELECT r->>'status' INTO last_response FROM jsonb_array_elements(inputs->'13') r
+  WHERE r->>'worker_account_id'=uid::text AND r->>'status'<>'DRAFT'
+  ORDER BY (r->>'created_at')::timestamptz DESC,(r->>'id')::uuid DESC LIMIT 1;
+  original_clock:=(profile->>'worker_dispatch_eligible_since')::timestamptz;
+  dispatch_original:=coalesce((fit->>'matches')::boolean,false)
+   AND profile->>'profile_status'='ACTIVE' AND coalesce((preferences->>'proactive_notifications')::boolean,true)
+   -- A worker activated during the publish RPC but before the factual witness
+   -- is part of that publication. Earlier RPC statement_timestamp is not a veto.
+   AND original_clock IS NOT NULL AND original_clock<=publication.captured_at
+   AND last_response IS DISTINCT FROM 'WITHDRAWN'
+   AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(inputs->'13') r
+    WHERE r->>'worker_account_id'=uid::text AND (r->>'submitted_against_need_revision')::integer=publication.captured_revision
+     AND r->>'response_kind'='OFFER' AND r->>'status' IN('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED'))
+   AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(inputs->'14') d WHERE d->>'worker_account_id'=uid::text);
+  RETURN NEXT;
+ END LOOP;
+END $function$;
+
+
+CREATE OR REPLACE FUNCTION private.worker_need_fit_context_v1(nid uuid, pid uuid, p_first_refusal boolean, p_context jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -15780,13 +15762,28 @@ declare
   hard text[]:='{}'; svc boolean := false; area boolean; dist numeric; radius numeric; tier integer;
   v_tax_tier text; v_on_tier text; v_remote_tier text; v_scopes text[]:='{}'; v_match_scope text;
 begin
-  select * into n from public.needs where id=nid;
-  if not found then
+  IF p_context IS NOT NULL AND (
+   p_context->>'contract' IS DISTINCT FROM 'MATCHING_INPUTS_V1'
+   OR p_context#>>'{task,need,id}' IS DISTINCT FROM nid::text
+   OR p_context#>>'{profile,id}' IS DISTINCT FROM pid::text
+   OR jsonb_typeof(p_context->'blocked') IS DISTINCT FROM 'boolean'
+   OR jsonb_typeof(p_context->'sameWorld') IS DISTINCT FROM 'boolean'
+   OR jsonb_typeof(p_context->'identityAdmitted') IS DISTINCT FROM 'boolean'
+   OR coalesce(p_context->>'onTier','') NOT IN('EXACT','INHERITED_STANDARD','NO_SAFE_MATCH')
+   OR coalesce(p_context->>'remoteTier','') NOT IN('EXACT','INHERITED_STANDARD','NO_SAFE_MATCH')
+   OR jsonb_typeof(p_context->'calendar') IS DISTINCT FROM 'array'
+   OR jsonb_typeof(p_context->'savedAreas') IS DISTINCT FROM 'array'
+   OR p_context->>'at' IS NULL OR NOT isfinite((p_context->>'at')::timestamptz)
+  ) THEN RAISE EXCEPTION 'DISPATCH_MATCH_INPUTS_INVALID'; END IF;
+  IF p_context IS NULL THEN select * into n from public.needs where id=nid;
+  ELSE n:=jsonb_populate_record(NULL::public.needs,p_context#>'{task,need}'); END IF;
+  if n.id IS NULL then
     return jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,
       'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('NEED_NOT_FOUND'));
   end if;
-  select * into p from public.app_profiles where id=pid and kind='WORKER';
-  if not found then
+  IF p_context IS NULL THEN select * into p from public.app_profiles where id=pid and kind='WORKER';
+  ELSE p:=jsonb_populate_record(NULL::public.app_profiles,p_context->'profile'); END IF;
+  if p.id IS NULL OR p.kind IS DISTINCT FROM 'WORKER' then
     return jsonb_build_object('matches',false,'service',false,'area',false,'timeTier',null,
       'distanceKm',null,'effectiveRadiusKm',null,'hard',jsonb_build_array('WORKER_PROFILE_NOT_FOUND'));
   end if;
@@ -15794,7 +15791,7 @@ begin
   if n.requester_account_id=p.account_id then hard:=array_append(hard,'OWN_NEED'); end if;
   -- Dopuna 9 t.18: a blocked pair can neither apply nor talk (guards on responses, Dogovori, messages, deliveries), so the
   -- worker is not offered the task: no opportunity, no daily-cap use, no place in a wave, nothing in "Za mene".
-  if private.safety_pair_blocked(n.requester_account_id,p.account_id) then hard:=array_append(hard,'ACCOUNT_BLOCKED'); end if;
+  if (CASE WHEN p_context IS NULL THEN private.safety_pair_blocked(n.requester_account_id,p.account_id) ELSE (p_context->>'blocked')::boolean END) then hard:=array_append(hard,'ACCOUNT_BLOCKED'); end if;
   if p_first_refusal and cardinality(hard)>0 then return jsonb_build_object('matches',false,'hard',to_jsonb(hard)); end if;
 
   -- WI-20 / O-01 (owner 2026-12-04): "Za mene" and push candidates come ONLY from a service the worker confirmed in
@@ -15805,14 +15802,14 @@ begin
   -- task outside the worker's area can then only match through its REMOTE alternative, so the costly on-site path check is
   -- skipped. Same outcome as before: such a worker ended at the area step with matches=false, area=false.
   IF p_first_refusal AND n.execution_location_mode<>'REMOTE' THEN
-    v_geo:=private.worker_need_geo_area_v1(n,p); v_geo_read:=true;
+    v_geo:=private.worker_need_geo_context_v1(n,p,p_context); v_geo_read:=true;
     IF v_geo.area IS NOT TRUE
-       AND private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE') NOT IN ('EXACT','INHERITED_STANDARD') THEN
+       AND (CASE WHEN p_context IS NULL THEN private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE') ELSE coalesce(p_context->>'remoteTier','NO_SAFE_MATCH') END) NOT IN ('EXACT','INHERITED_STANDARD') THEN
       RETURN jsonb_build_object('matches',false,'area',false);
     END IF;
   END IF;
-  v_on_tier:=private.taxonomy_scope_fit_v2(n.id,p.account_id,'ON_SITE');
-  v_remote_tier:=private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE');
+  v_on_tier:=(CASE WHEN p_context IS NULL THEN private.taxonomy_scope_fit_v2(n.id,p.account_id,'ON_SITE') ELSE coalesce(p_context->>'onTier','NO_SAFE_MATCH') END);
+  v_remote_tier:=(CASE WHEN p_context IS NULL THEN private.taxonomy_scope_fit_v2(n.id,p.account_id,'REMOTE') ELSE coalesce(p_context->>'remoteTier','NO_SAFE_MATCH') END);
 
   -- 1. Area filter (radijus / mesto / workAreas)
   radius:=private.effective_radius_km(p.radius_km);
@@ -15822,7 +15819,7 @@ begin
     area:=false;dist:=null;radius:=null;
   else
     -- The one geographic predicate (worker_need_geo_area_v1), read once per call.
-    if not v_geo_read then v_geo:=private.worker_need_geo_area_v1(n,p); end if;
+    if not v_geo_read then v_geo:=private.worker_need_geo_context_v1(n,p,p_context); end if;
     area:=v_geo.area; dist:=v_geo.dist; radius:=v_geo.radius;
   end if;
   BEGIN
@@ -15837,8 +15834,8 @@ begin
   END;
   if p_first_refusal and area IS NOT TRUE then return jsonb_build_object('matches',false,'area',false); end if;
 
-  if not private.accounts_same_world(n.requester_account_id,p.account_id) then hard:=array_append(hard,'OTHER_WORLD'); end if;
-  if n.verified_identity_required and not private.identity_admitted(p.account_id)
+  if not (CASE WHEN p_context IS NULL THEN private.accounts_same_world(n.requester_account_id,p.account_id) ELSE (p_context->>'sameWorld')::boolean END) then hard:=array_append(hard,'OTHER_WORLD'); end if;
+  if n.verified_identity_required and not (CASE WHEN p_context IS NULL THEN private.identity_admitted(p.account_id) ELSE (p_context->>'identityAdmitted')::boolean END)
     then hard:=array_append(hard,'IDENTITY_VERIFICATION_NOT_ADMITTED'); end if;
   if p_first_refusal and cardinality(hard)>0 then return jsonb_build_object('matches',false,'hard',to_jsonb(hard)); end if;
 
@@ -15847,7 +15844,7 @@ begin
   -- 3. Exclusions: the V2 exclusions on the service path are already part of the scope tiers above.
 
   -- 4. Time filter
-  tier:=private.worker_need_time_tier_v1(nid,pid);
+  tier:=private.worker_need_time_context_v1(nid,pid,p_context);
   return jsonb_build_object('matches',cardinality(hard)=0 and svc and area and tier is not null,
     'service',svc,'area',area,'timeTier',tier,'distanceKm',dist,'effectiveRadiusKm',radius,'hard',to_jsonb(hard),
     'taxonomyTier',v_tax_tier,
@@ -15857,7 +15854,23 @@ end;
 $function$;
 
 
+CREATE OR REPLACE FUNCTION private.worker_need_fit_v1(nid uuid, pid uuid, p_first_refusal boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ SELECT private.worker_need_fit_context_v1($1,$2,$3,NULL) $function$;
+
+
 CREATE OR REPLACE FUNCTION private.worker_need_geo_area_v1(n public.needs, p public.app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric)
+ RETURNS record
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ SELECT * FROM private.worker_need_geo_context_v1(n,p,NULL) $function$;
+
+
+CREATE OR REPLACE FUNCTION private.worker_need_geo_context_v1(n public.needs, p public.app_profiles, p_context jsonb, OUT area boolean, OUT dist numeric, OUT radius numeric)
  RETURNS record
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -15868,7 +15881,7 @@ DECLARE saved_areas jsonb; city_areas jsonb; other_areas jsonb; private_point js
  pref public.worker_match_preferences;
 BEGIN
  IF n.execution_location_mode='REMOTE' THEN area:=NULL; dist:=NULL; radius:=NULL; RETURN; END IF;
- saved_areas:=private.worker_saved_areas_v1(p.account_id);
+ saved_areas:=CASE WHEN p_context IS NULL THEN private.worker_saved_areas_v1(p.account_id) ELSE coalesce(p_context->'savedAreas','[]'::jsonb) END;
  IF jsonb_array_length(saved_areas)>0 THEN
   radius:=NULL; dist:=NULL;
   SELECT coalesce(jsonb_agg(a.value) FILTER (WHERE a.value->>'kind'='CITY'),'[]'::jsonb),
@@ -15878,11 +15891,13 @@ BEGIN
    -- Current private, user-confirmed geometry is already atomically bound by
    -- materialize_resolved_location/check_need_resolved_location_binding.
    -- Rounding the point before a boundary check can put it across that boundary.
+   IF p_context IS NULL THEN
    SELECT point.value INTO private_point FROM public.need_sensitive s
    CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.resolved_location#>'{value,points}','[]'::jsonb)) point(value)
    WHERE s.need_id=n.id AND point.value->>'slot'=CASE
     WHEN n.execution_location_mode='AREA_BASED' AND (s.resolved_location#>'{value,binding,geography}') ? 'serviceArea'
      THEN 'serviceArea' ELSE 'start' END;
+   ELSE private_point:=p_context#>'{task,privatePoint}'; END IF;
    exact_lat:=(private_point->>'latitudeE6')::numeric/1000000;
    exact_lng:=(private_point->>'longitudeE6')::numeric/1000000;
    city_fits:=coalesce(private.worker_area_fit_v1(city_areas,n.execution_location_mode,n.task_country_code,
@@ -15899,7 +15914,8 @@ BEGIN
   -- A genuine saved point/radius still works. A profile's administrative city
   -- spelling alone has never proved a work territory or a Need locality.
   radius:=private.effective_radius_km(p.radius_km);
-  SELECT * INTO pref FROM public.worker_match_preferences WHERE worker_profile_id=p.id;
+  IF p_context IS NULL THEN SELECT * INTO pref FROM public.worker_match_preferences WHERE worker_profile_id=p.id;
+  ELSE pref:=jsonb_populate_record(NULL::public.worker_match_preferences,p_context->'preferences'); END IF;
   dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);
   area:=coalesce(dist<=radius,false);
  END IF;
@@ -15917,29 +15933,33 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION private.worker_need_time_tier_v1(nid uuid, pid uuid)
+CREATE OR REPLACE FUNCTION private.worker_need_time_context_v1(nid uuid, pid uuid, p_context jsonb)
  RETURNS integer
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
 declare
-  n public.needs; at_now timestamptz:=statement_timestamp();
+  n public.needs; at_now timestamptz:=CASE WHEN p_context IS NULL THEN statement_timestamp() ELSE (p_context->>'at')::timestamptz END;
   ws timestamptz; we timestamptz; tz text; day0 date;
   blocked tstzmultirange; remaining tstzmultirange;
 begin
-  select * into n from public.needs where id=nid;
-  if not found then return null; end if;
-  if not exists(select 1 from public.app_profiles p where p.id=pid and p.kind='WORKER' and p.profile_status='ACTIVE') then return null; end if;
+  IF p_context IS NULL THEN select * into n from public.needs where id=nid;
+  ELSE n:=jsonb_populate_record(NULL::public.needs,p_context#>'{task,need}'); END IF;
+  if n.id IS NULL then return null; end if;
+  IF p_context IS NULL THEN
+   if not exists(select 1 from public.app_profiles p where p.id=pid and p.kind='WORKER' and p.profile_status='ACTIVE') then return null; end if;
+  ELSIF p_context#>>'{profile,id}' IS DISTINCT FROM pid::text OR p_context#>>'{profile,kind}' IS DISTINCT FROM 'WORKER'
+    OR p_context#>>'{profile,profile_status}' IS DISTINCT FROM 'ACTIVE' THEN RETURN NULL; END IF;
   -- Task deadlines and confirmed agreement conflicts remain authoritative.
   -- No weekly preferences, manually entered windows or current-status flags.
-  if not private.need_search_time_admitted_v1(nid,at_now) then return null; end if;
+  if not public.need_time_open_v1(n.schedule_kind,n.starts_at,n.ends_at,n.published_at,n.task_timezone,at_now) then return null; end if;
   if n.schedule_kind='FIXED_WINDOW' then
     if n.starts_at is null then return null; end if;
     if n.ends_at is null then
-      if exists(select 1 from private.worker_calendar_events c where c.worker_profile_id=pid
+      if exists(select 1 from private.worker_calendar_source_v1(pid,p_context->'calendar') c where c.worker_profile_id=pid
         and c.state='BLOCKING' and c.starts_at<=n.starts_at and c.ends_at>n.starts_at) then return null; end if;
-    elsif private.worker_calendar_conflict(pid,n.starts_at,n.ends_at,null) then return null;
+    elsif private.worker_calendar_conflict_context_v1(pid,n.starts_at,n.ends_at,null,p_context->'calendar') then return null;
     end if;
     return 2;
   end if;
@@ -15961,7 +15981,7 @@ begin
   end if;
   if not isfinite(ws) or not isfinite(we) or ws>=we then return null; end if;
   select coalesce(range_agg(tstzrange(greatest(c.starts_at,ws),least(c.ends_at,we),'[)')),'{}'::tstzmultirange)
-    into blocked from private.worker_calendar_events c
+    into blocked from private.worker_calendar_source_v1(pid,p_context->'calendar') c
     where c.worker_profile_id=pid and c.state='BLOCKING'
       and c.starts_at<we and c.ends_at>ws and c.starts_at<c.ends_at;
   remaining:=tstzmultirange(tstzrange(ws,we,'[)'))-blocked;
@@ -15969,6 +15989,14 @@ begin
   return 2;
 end;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION private.worker_need_time_tier_v1(nid uuid, pid uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$ SELECT private.worker_need_time_context_v1($1,$2,NULL) $function$;
 
 
 CREATE OR REPLACE FUNCTION private.worker_profile_sync_taxonomy_capabilities_trg_fn()
@@ -16733,25 +16761,6 @@ AS $function$
 $function$;
 
 
-CREATE OR REPLACE FUNCTION public.fn_need_urgency(p_need_id uuid)
- RETURNS jsonb
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog'
-AS $function$
-  select case when n.id is null then null else jsonb_build_object(
-    'needId', n.id,
-    'level', 'NORMAL',
-    'activatedAt', null,
-    'expiresAt', null,
-    'policyVersion', null,
-    'reasonCodes', jsonb_build_array('URGENCY_RETIRED'),
-    'authoritative', true)
-  end
-  from public.needs n where n.id = p_need_id;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.fn_safety_need_grant_valid(p_need_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -16839,9 +16848,7 @@ CREATE OR REPLACE FUNCTION public.my_cloud_profile_bundle()
 AS $function$
   SELECT jsonb_build_object(
     'account', (SELECT to_jsonb(a) FROM public.app_accounts a WHERE a.id=(SELECT auth.uid())),
-    'profiles', COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY CASE p.kind WHEN 'REQUESTER' THEN 0 ELSE 1 END) FROM public.app_profiles p WHERE p.account_id=(SELECT auth.uid())), '[]'::jsonb),
-    'availabilityWindows', COALESCE((SELECT jsonb_agg(to_jsonb(w) ORDER BY w.starts_at) FROM public.profile_availability_windows w JOIN public.app_profiles p ON p.id=w.profile_id WHERE p.account_id=(SELECT auth.uid())), '[]'::jsonb),
-    'availabilityRules', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.starts_on,r.start_time) FROM public.profile_availability_rules r JOIN public.app_profiles p ON p.id=r.profile_id WHERE p.account_id=(SELECT auth.uid())), '[]'::jsonb)
+    'profiles', COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY CASE p.kind WHEN 'REQUESTER' THEN 0 ELSE 1 END) FROM public.app_profiles p WHERE p.account_id=(SELECT auth.uid())), '[]'::jsonb)
   );
 $function$;
 
@@ -17394,8 +17401,9 @@ begin
     u:=private.support_auth_v5(auth.uid());
     select * into ag from public.agreements where id=p_agreement_id;
     if not found or (u is distinct from ag.requester_account_id and u is distinct from ag.worker_account_id)
-      or ag.status not in('CONFIRMED','SUPERSEDED') then return false; end if;
-    -- Per-event RLS: no cached channel-membership decision and no client-supplied account ID.
+      or ag.status not in('CONFIRMED','SUPERSEDED','CANCELLED','COMPLETED') then return false; end if;
+    -- RLS is evaluated for each committed WAL event. Terminal changes remain
+    -- visible only to the same open participants who can read the workspace.
     perform private.closure_assert_open(ag.requester_account_id,ag.worker_account_id);
     perform private.support_auth_v5(u);
     return true;
@@ -21095,7 +21103,7 @@ AS $function$
 declare a public.notification_push_attempts%rowtype; d public.notification_deliveries%rowtype; token text; receipt boolean; v_now timestamptz:=clock_timestamp(); next_state text;
 begin
  if auth.role() is distinct from 'service_role' then raise exception 'FORBIDDEN' using errcode='42501'; end if;
- if p_result is null or p_result not in ('TICKET','PROVIDER_ACCEPTED','DEVICE_NOT_REGISTERED','RETRYABLE','RECEIPT_RATE_EXCEEDED','FATAL','UNKNOWN','RECEIPT_PENDING') or
+ if p_result is null or p_result not in ('TICKET','PROVIDER_ACCEPTED','DEVICE_NOT_REGISTERED','INVALID_PUSH_TOKEN','RETRYABLE','RECEIPT_RATE_EXCEEDED','FATAL','UNKNOWN','RECEIPT_PENDING') or
   (p_result='TICKET' and (p_ticket_id is null or p_ticket_id!~'^[A-Za-z0-9_-]{1,200}$')) or (p_result<>'TICKET' and p_ticket_id is not null) then raise exception 'INVALID_PUSH_RESULT' using errcode='22023'; end if;
  select x.expo_push_token into token from public.notification_push_devices x join public.notification_push_attempts y on y.device_id=x.id where y.id=p_attempt_id;
  if token is not null then perform pg_advisory_xact_lock(hashtextextended('uskoci:push-token:'||token,0)); end if;
@@ -21120,7 +21128,7 @@ begin
   receipt_checked_at=case when receipt then v_now else receipt_checked_at end,
   next_attempt_at=case when next_state='TICKET_PENDING' then v_now+interval '15 minutes' when next_state='RETRYABLE' then v_now+make_interval(secs=>power(2,a.send_count)::integer*30) else null end,
   lease_id=null,lease_until=null where id=a.id;
- if p_result='DEVICE_NOT_REGISTERED' then
+ if p_result in ('DEVICE_NOT_REGISTERED','INVALID_PUSH_TOKEN') then
   -- Token rebind / revoke / re-registration changes revision. An old provider
   -- result must never disable a different user's or a newer registration.
   update public.notification_push_devices set active=false,revision=revision+1,bound_session_id=null,bound_revision=null
@@ -23175,29 +23183,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_get_my_agreement_review(p_agreement_id uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare u uuid:=auth.uid(); a public.agreements; r private.agreement_reviews; own_review jsonb;
-begin
- if u is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
- select * into a from public.agreements where id=p_agreement_id and u in(requester_account_id,worker_account_id);
- if not found then raise exception 'REVIEW_NOT_ALLOWED' using errcode='42501'; end if;
- select * into r from private.agreement_reviews where agreement_id=a.id and reviewer_account_id=u;
- own_review:=case when found then private.review_receipt(r,false) else null end;
- return jsonb_build_object('accountId',u,'agreementId',a.id,
- 'targetAccountId',case when u=a.requester_account_id then a.worker_account_id else a.requester_account_id end,
- 'eligible',coalesce(own_review is null and not private.closure_account_restricted(u)
-   and statement_timestamp()<private.agreement_review_deadline_v1(a.id),false),
- 'review',own_review,'tagCatalog',jsonb_build_object('version','PRE_V3_REVIEW_TAGS_V1','maxTags',3,'tags',to_jsonb(private.review_tag_catalog())),
- 'authoritative',true);
-end;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_get_my_agreement_review_v2(p_agreement_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -23999,23 +23984,6 @@ end;
 $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_get_worker_capacity()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare p public.app_profiles;
-begin
-  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
-  select * into p from public.app_profiles where account_id=auth.uid() and kind='WORKER';
-  if not found then raise exception 'WORKER_PROFILE_REQUIRED' using errcode='55000'; end if;
-  if p.profile_status not in ('DRAFT','ACTIVE') then raise exception 'WORKER_PROFILE_RESTRICTED' using errcode='42501'; end if;
-  return private.worker_capacity_document(p.id);
-end;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_get_worker_execution_modes(p_worker_profile_id uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -24286,6 +24254,19 @@ begin
   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',
    state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
  end if;
+ -- Edge has a 50-second absolute budget. A CLAIM with no STAGE/path after
+ -- 60 seconds cannot still produce an admitted Storage object. The row lock
+ -- fences a late STAGE and frees the active-upload slot on READ or retry.
+ if present and a.state='PROCESSING' and a.admitted_at<=clock_timestamp()-interval '60 seconds'
+  and p_operation in('READ','CLAIM','CANCEL','STAGE') then
+  update private.group_media_uploads_v5 set state='FAILED' where id=a.id returning * into a;
+  -- Return a terminal receipt instead of raising: an exception would roll
+  -- back the FAILED transition and leave the original command stuck.
+  if p_operation='STAGE' then
+   return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+    'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',false);
+  end if;
+ end if;
 
  if p_operation='READ' and not present then
   return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,
@@ -24349,230 +24330,140 @@ begin
 end $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_home_agreement_prompts_page_v1(p_limit integer DEFAULT 20, p_cursor jsonb DEFAULT NULL::jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-DECLARE
-  v_uid uuid:=auth.uid();
-  v_now timestamptz:=statement_timestamp();
-  v_view_at timestamptz;
-  v_before_at timestamptz;
-  v_before_id uuid;
-  v_result jsonb;
-BEGIN
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING errcode='28000'; END IF;
-  IF NOT public.rpc_storage_account_open() OR private.closure_account_restricted(v_uid) THEN
-    RAISE EXCEPTION 'ACCOUNT_NOT_OPEN' USING errcode='42501';
-  END IF;
-  IF p_limit IS NULL OR p_limit<1 OR p_limit>30 THEN RAISE EXCEPTION 'HOME_PROMPTS_INVALID_PAGE' USING errcode='22023'; END IF;
-  v_view_at:=v_now;
-  IF p_cursor IS NOT NULL THEN
-    IF jsonb_typeof(p_cursor)<>'object'
-      OR p_cursor-ARRAY['schemaVersion','accountId','viewAt','at','id']<>'{}'::jsonb
-      OR NOT(p_cursor ?& ARRAY['schemaVersion','accountId','viewAt','at','id'])
-      OR p_cursor->'schemaVersion'<>'1'::jsonb
-      OR jsonb_typeof(p_cursor->'accountId')<>'string' OR p_cursor->>'accountId'<>v_uid::text
-      OR jsonb_typeof(p_cursor->'id')<>'string'
-      OR p_cursor->>'id' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-      OR private.agreement_list_instant_v1(p_cursor->>'viewAt') IS NULL
-      OR private.agreement_list_instant_v1(p_cursor->>'at') IS NULL THEN
-      RAISE EXCEPTION 'HOME_PROMPTS_INVALID_PAGE' USING errcode='22023';
-    END IF;
-    v_view_at:=private.agreement_list_instant_v1(p_cursor->>'viewAt');
-    v_before_at:=private.agreement_list_instant_v1(p_cursor->>'at');
-    v_before_id:=(p_cursor->>'id')::uuid;
-    IF v_view_at>v_now OR v_before_at>v_view_at THEN RAISE EXCEPTION 'HOME_PROMPTS_INVALID_PAGE' USING errcode='22023'; END IF;
-    IF v_now>v_view_at+interval '30 minutes' THEN RAISE EXCEPTION 'HOME_PROMPTS_EXPIRED' USING errcode='22023'; END IF;
-  END IF;
-  WITH prompts AS MATERIALIZED (
-    SELECT f.*,CASE WHEN change_id IS NOT NULL THEN 'CHANGE' ELSE 'TERM' END AS reason
-    FROM private.home_agreement_facts_v1() f WHERE created_at<=v_view_at
-      AND state IN('CONFIRMED','AWAITING_REQUESTER')
-      AND (change_id IS NOT NULL AND NOT change_mine
-        OR state='CONFIRMED' AND terms_known AND start_at IS NULL AND change_id IS NULL)
-  ), remaining AS MATERIALIZED (
-    SELECT * FROM prompts WHERE p_cursor IS NULL OR (created_at,id)<(v_before_at,v_before_id)
-  ), page AS MATERIALIZED (SELECT * FROM remaining ORDER BY created_at DESC,id DESC LIMIT p_limit)
-  SELECT jsonb_build_object('schemaVersion',1,'accountId',v_uid,'asOf',v_now,'viewAt',v_view_at,
-    'counts',jsonb_build_object('total',(SELECT count(*) FROM prompts),'remaining',(SELECT count(*) FROM remaining)),
-    'items',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'needId',need_id,'version',current_version,
-      'title',title,'reason',reason,'changeId',change_id,'createdAt',created_at)
-      ORDER BY created_at DESC,id DESC) FROM page),'[]'::jsonb),
-    'hasMore',(SELECT count(*)>p_limit FROM remaining),
-    'nextCursor',CASE WHEN (SELECT count(*)>p_limit FROM remaining) THEN
-      (SELECT jsonb_build_object('schemaVersion',1,'accountId',v_uid,'viewAt',v_view_at,'at',created_at,'id',id)
-        FROM page ORDER BY created_at,id LIMIT 1) END) INTO v_result;
-  RETURN v_result;
-END;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_home_agreements_summary_v1()
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-DECLARE
+declare
   v_uid uuid:=auth.uid();
   v_now timestamptz:=statement_timestamp();
   v_week_from timestamptz;
   v_week_to timestamptz;
   v_result jsonb;
-BEGIN
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING errcode='28000'; END IF;
-  IF NOT public.rpc_storage_account_open() OR private.closure_account_restricted(v_uid) THEN
-    RAISE EXCEPTION 'ACCOUNT_NOT_OPEN' USING errcode='42501';
-  END IF;
-  v_week_from:=date_trunc('week',v_now AT TIME ZONE 'Europe/Belgrade') AT TIME ZONE 'Europe/Belgrade';
-  v_week_to:=(date_trunc('week',v_now AT TIME ZONE 'Europe/Belgrade')+interval '1 week') AT TIME ZONE 'Europe/Belgrade';
-  WITH facts AS MATERIALIZED (SELECT * FROM private.home_agreement_facts_v1()),
-  active AS MATERIALIZED (SELECT * FROM facts WHERE state IN ('CONFIRMED','AWAITING_REQUESTER')),
-  upcoming AS MATERIALIZED (SELECT * FROM active WHERE state='CONFIRMED' AND start_at IS NOT NULL
-    AND CASE WHEN end_at IS NOT NULL THEN end_at>v_now ELSE start_at>=v_now END),
-  featured AS (SELECT * FROM upcoming ORDER BY start_at,created_at DESC,id DESC LIMIT 1),
-  prompts AS MATERIALIZED (
-    SELECT a.*,CASE WHEN change_id IS NOT NULL THEN 'CHANGE' ELSE 'TERM' END AS reason,
-      CASE WHEN change_id IS NOT NULL THEN 0 ELSE 1 END AS rank
-    FROM active a WHERE change_id IS NOT NULL AND NOT change_mine
-      OR state='CONFIRMED' AND terms_known AND start_at IS NULL AND change_id IS NULL
-  ), preview AS (SELECT * FROM prompts ORDER BY rank,created_at DESC,id DESC LIMIT 4)
-  SELECT jsonb_build_object('schemaVersion',1,'accountId',v_uid,'asOf',v_now,
+begin
+  if v_uid is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;
+  if not public.rpc_storage_account_open() or private.closure_account_restricted(v_uid) then
+    raise exception 'ACCOUNT_NOT_OPEN' using errcode='42501';
+  end if;
+  v_week_from:=date_trunc('week',v_now at time zone 'Europe/Belgrade') at time zone 'Europe/Belgrade';
+  v_week_to:=(date_trunc('week',v_now at time zone 'Europe/Belgrade')+interval '1 week') at time zone 'Europe/Belgrade';
+  with facts as materialized (select * from private.home_agreement_facts_v1()),
+  active as materialized (select * from facts where state in ('CONFIRMED','AWAITING_REQUESTER')),
+  upcoming as materialized (select * from active where state='CONFIRMED' and start_at is not null
+    and case when end_at is not null then end_at>v_now else start_at>=v_now end),
+  featured as (select * from upcoming order by start_at,created_at desc,id desc limit 1)
+  select jsonb_build_object('schemaVersion',2,'accountId',v_uid,'asOf',v_now,
     'counts',jsonb_build_object(
-      'hasAny',EXISTS(SELECT 1 FROM public.agreements a WHERE v_uid IN(a.requester_account_id,a.worker_account_id)),
-      'active',(SELECT count(*) FROM active),
-      'upcoming',(SELECT count(*) FROM upcoming),
-      'withoutExactTerm',(SELECT count(*) FROM active WHERE terms_known AND end_at IS NULL),
-      'awaitingFinish',(SELECT count(*) FROM active WHERE state='CONFIRMED' AND end_at<=v_now),
-      'remainingThisWeek',(SELECT count(*) FROM upcoming u WHERE u.end_at IS NOT NULL
-        AND u.start_at<v_week_to AND u.end_at>v_week_from AND u.id<>(SELECT id FROM featured))),
-    'next',(SELECT jsonb_build_object('id',id,'needId',need_id,'version',current_version,
+      'hasAny',exists(select 1 from public.agreements a where v_uid in(a.requester_account_id,a.worker_account_id)),
+      'active',(select count(*) from active),
+      'upcoming',(select count(*) from upcoming),
+      'withoutExactTerm',(select count(*) from active where terms_known and end_at is null),
+      'awaitingFinish',(select count(*) from active where state='CONFIRMED' and end_at<=v_now),
+      'remainingThisWeek',(select count(*) from upcoming u where u.end_at is not null
+        and u.start_at<v_week_to and u.end_at>v_week_from and u.id<>(select id from featured))),
+    'next',(select jsonb_build_object('id',id,'needId',need_id,'version',current_version,
       'title',title,'role',mine_role,'counterpartProfileId',counterpart_profile_id,'counterpartName',counterpart_name,
-      'startAt',start_at,'endAt',end_at) FROM featured),
-    'ratings',jsonb_build_object('due',(SELECT count(*) FROM facts WHERE rating_due),
-      'agreementId',(SELECT CASE WHEN count(*)=1 THEN (array_agg(id))[1] END FROM facts WHERE rating_due)),
-    'prompts',jsonb_build_object('total',(SELECT count(*) FROM prompts),
-      'changes',(SELECT count(*) FROM prompts WHERE reason='CHANGE'),
-      'terms',(SELECT count(*) FROM prompts WHERE reason='TERM'),
-      'items',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'needId',need_id,'version',current_version,
-        'title',title,'reason',reason,'changeId',change_id,'createdAt',created_at)
-        ORDER BY rank,created_at DESC,id DESC) FROM preview),'[]'::jsonb))) INTO v_result;
-  RETURN v_result;
-END;
+      'startAt',start_at,'endAt',end_at) from featured),
+    'ratings',jsonb_build_object('due',(select count(*) from facts where rating_due),
+      'agreementId',(select case when count(*)=1 then (array_agg(id))[1] end from facts where rating_due))) into v_result;
+  return v_result;
+end;
 $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_home_attention()
+CREATE OR REPLACE FUNCTION public.rpc_home_owned_tasks_summary_v1()
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
 declare
   v_uid uuid := auth.uid();
-  v_result jsonb;
-  v_restricted boolean;
+  v_as_of timestamptz := date_trunc('milliseconds', statement_timestamp());
+  v_counts jsonb;
+  v_items jsonb;
+  v_fresh_draft jsonb;
 begin
-  if v_uid is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;
-  -- Match the restrictive direct-read fence, including its denial for a closed account.
-  -- Definer is required for own applications on non-public tasks, just like the existing readers.
-  -- Never accept a caller-supplied account, and never grant private-schema access to the client.
-  if not public.rpc_storage_account_open() then
-    raise exception 'ACCOUNT_NOT_OPEN' using errcode = '42501';
+  if v_uid is null then
+    raise exception 'AUTH_REQUIRED' using errcode='28000';
   end if;
-  v_restricted := private.closure_account_restricted(v_uid);
+  if not public.rpc_storage_account_open() then
+    raise exception 'ACCOUNT_NOT_OPEN' using errcode='42501';
+  end if;
 
-  with own_needs as materialized (
-    select n.id, n.title, n.status, n.created_at,
-      greatest(1, n.required_slots) - greatest(0, least(greatest(1, n.required_slots), public.covered_slots(n))) as remaining,
-      -- PKG-035: attention means an application the owner can currently select, not history.
-      public.selectable_application_count(n)::bigint as application_count
-    from public.needs n where n.requester_account_id = v_uid
-      and n.status not in ('COMPLETED','CANCELLED','EXPIRED','ARCHIVED')
-  ), own_applications as materialized (
-    select r.id, r.need_id, n.title, r.submitted_at,
-      private.my_application_state(r.status, r.submitted_against_need_revision, n.revision, n.status,
-        exists(select 1 from public.agreements a where a.selected_response_id = r.id and a.status <> 'CANCELLED')) as state
-    from public.marketplace_responses r join public.needs n on n.id = r.need_id
-    where r.worker_account_id = v_uid and r.status <> 'DRAFT'
-  ), flagged_applications as (
-    select o.*, state = 'STALE_REVIEW_REQUIRED' as requires_stale_review,
-      state in ('STALE_REVIEW_REQUIRED','SELECTED') as attention_required
-    from own_applications o
-  ), own_agreements as materialized (
-    select a.id, a.need_id, n.title, a.created_at, a.requester_account_id,
-      coalesce(ae.state, a.status) as state, ae.problem_opened_at is not null as problem_opened
-    from public.agreements a
-    join public.agreement_versions av on av.agreement_id = a.id and av.version = a.current_version
-    join public.needs n on n.id = a.need_id
-    join public.app_profiles rp on rp.id = a.requester_profile_id
-    join public.app_profiles wp on wp.id = a.worker_profile_id
-    left join public.agreement_execution ae on ae.agreement_id = a.id
-    where v_uid in (a.requester_account_id, a.worker_account_id)
-      and coalesce(ae.state, a.status) in ('CONFIRMED','AWAITING_REQUESTER')
-  ), rating_due as materialized (
-    -- EX-04 S3 (RC-03): the finished Dogovori that wait for MY rating, by the answer of rpc_get_my_agreement_review(...).eligible, in one bounded pass.
-    select a.id from public.agreements a
-      join public.agreement_execution ae on ae.agreement_id = a.id and ae.state = 'COMPLETED'
-    where v_uid in (a.requester_account_id, a.worker_account_id) and a.status = 'COMPLETED' and not v_restricted
-      and statement_timestamp()<private.agreement_review_deadline_v1(a.id)
-      and not exists (select 1 from private.agreement_reviews rv where rv.agreement_id = a.id and rv.reviewer_account_id = v_uid)
-  ), attention as materialized (
-    select 1 as priority, 'AGREEMENT_CONFIRM_COMPLETION'::text as reason,
-      a.id as subject_id, a.need_id as task_id, a.id as agreement_id, null::uuid as application_id,
-      a.title as task_title, null::bigint as application_count, a.created_at as sort_at
-    from own_agreements a where a.state = 'AWAITING_REQUESTER' and a.requester_account_id = v_uid
-    union all
-    select 2, 'AGREEMENT_OPEN_PROBLEM', a.id, a.need_id, a.id, null::uuid, a.title, null::bigint, a.created_at
-    from own_agreements a where a.problem_opened
-    union all
-    select 3, case when a.state = 'STALE_REVIEW_REQUIRED' or a.requires_stale_review
-        then 'APPLICATION_STALE' else 'APPLICATION_ATTENTION' end,
-      a.id, a.need_id, null::uuid, a.id, a.title, null::bigint, a.submitted_at
-    from flagged_applications a
-    where a.state in ('SUBMITTED','VIEWED','SHORTLISTED','STALE_REVIEW_REQUIRED')
-      and (a.state = 'STALE_REVIEW_REQUIRED' or a.requires_stale_review or a.attention_required)
-    union all
-    select 4, 'TASK_APPLICATIONS', n.id, n.id, null::uuid, null::uuid, n.title, n.application_count, n.created_at
-    from own_needs n where n.status <> 'DRAFT' and n.remaining > 0 and n.application_count > 0
-  ), preview as (
-    select * from attention
-    order by priority, sort_at desc nulls last,
-      case when priority = 3 then subject_id end asc,
-      case when priority <> 3 then subject_id end desc
-    limit 3
-  ), totals as (
-    select (select count(*) from attention) as attention_count,
-      (select count(*) from own_agreements) as agreement_count,
-      (select count(*) from own_needs) as need_count,
-      (select count(*) from own_applications where state in
-        ('SUBMITTED','VIEWED','SHORTLISTED','STALE_REVIEW_REQUIRED')) as application_count,
-      (select count(*) from rating_due) as ratings_due,
-      (select case when count(*) = 1 then (array_agg(id))[1] end from rating_due) as rating_due_agreement_id
+  with owned as materialized (
+    select n as need_row, n.id, n.status, n.created_at, n.updated_at, n.title, n.required_slots,
+      regexp_replace(btrim(translate(coalesce(n.title,''), U&'\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF', repeat(' ',19))), '[[:space:]]+', ' ', 'g') as normalized_title
+    from public.needs n
+    where n.requester_account_id = v_uid
+  ), classified as materialized (
+    select o.*,
+      case
+        when length(o.normalized_title) > 1 and (
+          (left(o.normalized_title,1) = '"' and right(o.normalized_title,1) = '"') or
+          (left(o.normalized_title,1) = '„' and right(o.normalized_title,1) = '“') or
+          (left(o.normalized_title,1) = '“' and right(o.normalized_title,1) = '”') or
+          (left(o.normalized_title,1) = '''' and right(o.normalized_title,1) = '''')
+        ) then btrim(substr(o.normalized_title,2,length(o.normalized_title)-2))
+        else o.normalized_title
+      end <> '' as readable_title,
+      (o.updated_at is null or date_trunc('milliseconds', o.updated_at) >= v_as_of - interval '7 days') as fresh_draft
+    from owned o
+  ), preview_ids as (
+    select id, created_at
+    from classified
+    where status in ('PUBLISHED','SELECTION','ACTIVE')
+       or (status = 'DRAFT' and fresh_draft and readable_title)
+    order by created_at desc, id desc
+    limit 6
+  ), fresh_draft_id as (
+    select id, created_at
+    from classified
+    where status = 'DRAFT' and fresh_draft and readable_title
+    order by created_at desc, id desc
+    limit 1
+  ), requested_ids as (
+    select id, created_at from preview_ids
+    union
+    select id, created_at from fresh_draft_id
+  ), documents as materialized (
+    select r.id, r.created_at,
+      public.rpc_read_task(r.id) || jsonb_build_object('sortAt',r.created_at) as document
+    from requested_ids r
+  ), counts as (
+    select jsonb_build_object(
+      'total', count(*),
+      'active', count(*) filter (where c.status in ('PUBLISHED','SELECTION','ACTIVE')),
+      'drafts', count(*) filter (where c.status = 'DRAFT'),
+      'history', count(*) filter (where c.status in ('COMPLETED','CANCELLED','EXPIRED','ARCHIVED')),
+      'waiting', count(*) filter (where c.status in ('PUBLISHED','SELECTION','ACTIVE')
+        and greatest(1, c.required_slots) - greatest(0, least(greatest(1, c.required_slots),
+          case when d.id is not null then coalesce((d.document->>'covered_slots')::int,0)
+            else public.covered_slots(c.need_row) end)) > 0
+        and case when d.id is not null then coalesce((d.document->>'selectable_application_count')::int,0)
+          else coalesce(public.selectable_application_count(c.need_row),0) end > 0)
+    ) as value
+    from classified c
+    left join documents d on d.id=c.id
   )
-  select jsonb_build_object(
+  select
+    (select value from counts),
+    coalesce((select jsonb_agg(d.document order by d.created_at desc,d.id desc)
+      from documents d join preview_ids p using (id)), '[]'::jsonb),
+    (select d.document from documents d join fresh_draft_id f using (id))
+  into v_counts, v_items, v_fresh_draft;
+
+  return jsonb_build_object(
     'schemaVersion', 1,
-    'asOf', statement_timestamp(),
-    'items', (select coalesce(jsonb_agg(jsonb_build_object(
-      'reason', reason, 'subjectId', subject_id, 'taskId', task_id,
-      'agreementId', agreement_id, 'applicationId', application_id,
-      'taskTitle', task_title, 'applicationCount', application_count, 'sortAt', sort_at
-    ) order by priority, sort_at desc nulls last,
-      case when priority = 3 then subject_id end asc,
-      case when priority <> 3 then subject_id end desc), '[]'::jsonb) from preview),
-    'counts', jsonb_build_object(
-      'attention', t.attention_count, 'attentionMore', greatest(0, t.attention_count - 3),
-      'activeAgreements', t.agreement_count, 'agreementsMore', greatest(0, t.agreement_count - 2),
-      'ownActiveTasks', t.need_count, 'activeApplications', t.application_count,
-      'activities', t.need_count + t.application_count,
-      'activitiesMore', greatest(0, t.need_count + t.application_count - 5)),
-    'ratings', jsonb_build_object('due', t.ratings_due, 'dueAgreementId', t.rating_due_agreement_id)
-  ) into v_result from totals t;
-  return v_result;
-end
+    'accountId', v_uid,
+    'asOf', v_as_of,
+    'counts', v_counts,
+    'items', v_items,
+    'freshDraft', v_fresh_draft
+  );
+end;
 $function$;
 
 
@@ -24729,6 +24620,7 @@ DECLARE
   v_outcome text;
   v_confirmation boolean;
   v_words text[];
+  v_need_id uuid;
   v_before_at timestamptz;
   v_before_id uuid;
   v_before_role text;
@@ -24739,13 +24631,15 @@ BEGIN
   IF private.closure_account_restricted(v_uid) THEN RAISE EXCEPTION 'ACCOUNT_CLOSING' USING errcode='42501'; END IF;
   IF p_limit IS NULL OR p_limit<1 OR p_limit>30 THEN RAISE EXCEPTION 'INVALID_PAGE' USING errcode='22023'; END IF;
   IF p_view IS NULL OR jsonb_typeof(p_view)<>'object'
-    OR p_view-ARRAY['section','role','outcome','confirmationOnly','query']<>'{}'::jsonb
+    OR p_view-ARRAY['section','role','outcome','confirmationOnly','query','needId']<>'{}'::jsonb
     OR NOT (p_view ?& ARRAY['section','role','outcome','confirmationOnly','query'])
     OR jsonb_typeof(p_view->'section')<>'string' OR jsonb_typeof(p_view->'role')<>'string' OR jsonb_typeof(p_view->'outcome')<>'string'
     OR p_view->>'section' NOT IN ('active','history') OR p_view->>'role' NOT IN ('all','narucilac','uskocer')
     OR p_view->>'outcome' NOT IN ('all','completed','cancelled')
     OR jsonb_typeof(p_view->'confirmationOnly')<>'boolean' OR jsonb_typeof(p_view->'query')<>'string'
     OR length(p_view->>'query')>480
+    OR (p_view ? 'needId' AND (jsonb_typeof(p_view->'needId')<>'string'
+      OR p_view->>'needId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'))
     OR p_view->>'query'<>private.agreement_list_search_v1(p_view->>'query') THEN
     RAISE EXCEPTION 'INVALID_VIEW' USING errcode='22023';
   END IF;
@@ -24755,6 +24649,7 @@ BEGIN
     RAISE EXCEPTION 'INVALID_VIEW' USING errcode='22023';
   END IF;
   v_words:=string_to_array(p_view->>'query',' ');
+  IF p_view ? 'needId' THEN v_need_id:=(p_view->>'needId')::uuid; END IF;
   v_view_at:=v_now;
   IF p_cursor IS NOT NULL THEN
     IF jsonb_typeof(p_cursor)<>'object'
@@ -24785,7 +24680,8 @@ BEGIN
       a.requester_account_id,a.worker_account_id,a.requester_profile_id,a.worker_profile_id,
       CASE WHEN a.requester_account_id=v_uid THEN 'narucilac' ELSE 'uskocer' END AS mine_role
     FROM public.agreements a
-    WHERE a.requester_account_id=v_uid OR a.worker_account_id=v_uid
+    WHERE (a.requester_account_id=v_uid OR a.worker_account_id=v_uid)
+      AND (v_need_id IS NULL OR a.need_id=v_need_id)
   ), facts AS MATERIALIZED (
     SELECT a.*,av.terms,n.title,n.approximate_area,n.approximate_city,n.required_slots,n.starts_at,
       rp.display_name AS requester_name,wp.display_name AS worker_name,
@@ -25060,145 +24956,6 @@ end
 $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_list_my_applications()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  v_actor uuid := auth.uid();
-  v_result jsonb;
-begin
-  if v_actor is null then
-    raise exception using errcode='42501', message='AUTH_REQUIRED';
-  end if;
-
-  with own_rows as (
-    select
-      r.id as application_id,
-      r.need_id,
-      n.revision as current_need_revision,
-      r.submitted_against_need_revision,
-      r.current_version,
-      r.status as raw_response_status,
-      r.price_rsd,
-      r.price_basis as application_price_basis,
-      snap.pricing_mode as application_price_mode,
-      snap.execution_scope,
-      r.covered_slots,
-      r.scope_note,
-      r.submitted_at,
-      n.title,
-      n.description,
-      n.status as raw_need_status,
-      n.approximate_city,
-      n.approximate_area,
-      n.starts_at,
-      (
-        select a.id
-          from public.agreements a
-         where a.selected_response_id = r.id
-         order by a.created_at desc, a.id desc
-         limit 1
-      ) as agreement_id
-    from public.marketplace_responses r
-    join public.needs n on n.id = r.need_id
-    left join private.response_application_snapshots snap on snap.response_id=r.id and snap.response_version=r.current_version
-    where r.worker_account_id = v_actor
-      and r.status <> 'DRAFT'
-  ), state_rows as (
-    select
-      o.*,
-      case
-        -- PKG-029b (deep read 7.49): an application whose Agreement was cancelled is no longer chosen.
-        when (o.agreement_id is not null and not exists (select 1 from public.agreements ag
-                where ag.id = o.agreement_id and ag.status = 'CANCELLED'))
-             or o.raw_response_status = 'SELECTED'
-          then 'SELECTED'
-        when o.raw_response_status = 'WITHDRAWN'
-          then 'WITHDRAWN'
-        when (o.application_price_basis is null and o.raw_response_status in ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED') and o.raw_need_status in ('PUBLISHED','SELECTION'))
-             or o.raw_response_status in ('STALE','STALE_REVIEW_REQUIRED')
-             or o.submitted_against_need_revision is distinct from o.current_need_revision
-          then 'STALE_REVIEW_REQUIRED'
-        when o.raw_response_status in ('NOT_SELECTED','EXPIRED')
-             or o.raw_need_status not in ('PUBLISHED','SELECTION')
-          then 'CLOSED'
-        when o.raw_response_status = 'VIEWED'
-          then 'VIEWED'
-        when o.raw_response_status = 'SHORTLISTED'
-          then 'SHORTLISTED'
-        when o.raw_response_status in ('SUBMITTED','DELIVERED')
-          then 'SUBMITTED'
-        else 'CLOSED'
-      end as application_state
-    from own_rows o
-  ), mapped as (
-    select st.*, (st.application_state = 'STALE_REVIEW_REQUIRED'
-        or (st.application_state = 'SELECTED' and exists (select 1 from public.agreements a
-          left join public.agreement_execution ae on ae.agreement_id = a.id
-          where a.id = st.agreement_id and a.status in ('CONFIRMED','SUPERSEDED')
-            and coalesce(ae.state, a.status) in ('CONFIRMED','AWAITING_REQUESTER')))) as attention_required
-    from state_rows st
-  )
-  select coalesce(
-    jsonb_agg(
-      jsonb_build_object(
-        'applicationId', m.application_id,
-        'needId', m.need_id,
-        'needRevision', m.current_need_revision,
-        'submittedNeedRevision', m.submitted_against_need_revision,
-        'version', m.current_version,
-        'state', m.application_state,
-        'title', m.title,
-        'description', m.description,
-        'approximateCity', nullif(btrim(m.approximate_city), ''),
-        'approximateArea', nullif(btrim(m.approximate_area), ''),
-        'startsAt', m.starts_at,
-        'priceRsd', m.price_rsd,
-        'applicationPriceBasis', m.application_price_basis,
-        'applicationPriceMode', m.application_price_mode,
-        'executionScope', m.execution_scope,
-        'currency', 'RSD',
-        'priceReviewRequired', m.application_price_basis is null and m.application_state='STALE_REVIEW_REQUIRED',
-        'coveredSlots', m.covered_slots,
-        'scopeNote', coalesce(m.scope_note, ''),
-        'agreementId', m.agreement_id,
-        'requiresStaleReview', m.application_state = 'STALE_REVIEW_REQUIRED',
-        'attentionRequired', m.attention_required,
-        'canWithdraw',
-          m.application_state in ('SUBMITTED','VIEWED','SHORTLISTED')
-          and m.raw_response_status in ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED')
-          and m.submitted_against_need_revision = m.current_need_revision
-          and m.raw_need_status in ('PUBLISHED','SELECTION')
-          and m.agreement_id is null,
-        'submittedAt', m.submitted_at
-      )
-      order by
-        case
-          when m.attention_required then 0
-          when m.application_state in ('SUBMITTED','VIEWED','SHORTLISTED') then 1
-          else 2
-        end,
-        m.submitted_at desc nulls last,
-        m.application_id
-    ),
-    '[]'::jsonb
-  )
-  into v_result
-  from mapped m;
-
-  -- CAL01: boolean only, behind the existing owner-scoped reader; no foreign agreement details.
-  select coalesce(jsonb_agg(item || jsonb_build_object('calendarConflict',
-    private.application_calendar_conflict_v1((item->>'applicationId')::uuid)) order by ord), '[]'::jsonb)
-  into v_result from jsonb_array_elements(v_result) with ordinality as entries(item,ord);
-
-  return v_result;
-end;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_list_my_applications_page(p_scope text DEFAULT 'ALL'::text, p_limit integer DEFAULT 30, p_before_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_before_rank integer DEFAULT NULL::integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -25353,7 +25110,7 @@ begin
             when cardinality(m.photo_asset_ids) > 0 then 'PHOTO' else 'TEXT' end,
           'preview',case when m.voice_asset_id is not null then null else nullif(left(btrim(m.body),240),'') end),
         -- Legacy Agreement read_at is not maintained by the measured-message ACK.
-        'unreadMessageCount',null) document
+        'unreadMessageCount',null,'closed',a.status in ('COMPLETED','CANCELLED')) document
     from own_agreements a join public.needs n on n.id = a.need_id
     left join public.app_profiles p on p.id = case when a.requester_account_id = u then a.worker_profile_id else a.requester_profile_id end
     join lateral (
@@ -25374,15 +25131,18 @@ begin
         'task',jsonb_build_object('id',g.need_id,'title',left(coalesce(nullif(btrim(n.title),''),'Zadatak'),1000)),
         'counterpart',null,
         'lastMessage',jsonb_build_object('id',m.id,'createdAt',m.created_at,'mine',m.sender_account_id = u,
-          'kind','TEXT','preview',nullif(left(btrim(m.body),240),'')),
+          'kind',coalesce(m.media_kind,'TEXT'),
+          'preview',case when m.media_kind='VOICE' then null else nullif(left(btrim(m.body),240),'') end),
         'unreadMessageCount',(select count(*) from private.group_messages_v5 gm
           join private.group_message_visibility_v5 visible on visible.message_id = gm.id and visible.account_id = u
-          where gm.group_id = g.id and gm.created_at <= snapshot_at and visible.read_at is null)) document
+          where gm.group_id = g.id and gm.created_at <= snapshot_at and visible.read_at is null),'closed',null) document
     from own_groups g join public.needs n on n.id = g.need_id
     join lateral (
       -- Membership does not imply access to messages sent before admission or after removal.
-      select x.id,x.created_at,x.sender_account_id,x.body from private.group_messages_v5 x
+      select x.id,x.created_at,x.sender_account_id,x.body,media.kind media_kind from private.group_messages_v5 x
       join private.group_message_visibility_v5 visible on visible.message_id = x.id and visible.account_id = u
+      left join private.group_media_uploads_v5 media on media.id = x.media_asset_id
+        and media.attached_message_id = x.id and media.state = 'READY'
       where x.group_id = g.id and x.created_at <= snapshot_at
       order by x.created_at desc,x.id desc limit 1
     ) m on true
@@ -25479,25 +25239,6 @@ BEGIN
  (SELECT x.capacity,x.revision,x.declared_at FROM private.provider_capacity_declarations_v1 x WHERE x.account_id=u AND x.category_id=c.category_id AND x.declaration_scope='PROFILE' ORDER BY x.revision DESC LIMIT 1) d ON true;
  RETURN jsonb_build_object('accountId',u,'services',rows,'authoritative',true);
 END $function$;
-
-
-CREATE OR REPLACE FUNCTION public.rpc_list_my_tasks()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare actor uuid:=auth.uid(); result jsonb;
-begin
-  if actor is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;
-  if not public.rpc_storage_account_open() then raise exception 'ACCOUNT_NOT_OPEN' using errcode='42501'; end if;
-  -- The only elevated reader: no caller-supplied account; enumerate ONLY this account's own tasks.
-  -- Its document reader omits internal account IDs, close reason and private location data.
-  select coalesce(jsonb_agg(public.rpc_read_task(n.id) order by n.created_at desc, n.id desc), '[]'::jsonb)
-    into result from public.needs n where n.requester_account_id=actor;
-  return result;
-end;
-$function$;
 
 
 CREATE OR REPLACE FUNCTION public.rpc_list_need_candidates(p_need_id uuid)
@@ -28165,19 +27906,6 @@ begin
 end; $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_read_agreement_message_window_v1(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer DEFAULT 24, p_after_count integer DEFAULT 25)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-begin
-  return private.agreement_messages_v1_view(public.rpc_read_agreement_message_window_v2(p_expected_user_id, p_agreement_id, p_target_message_id, p_before_count, p_after_count),
-    'AGREEMENT_MESSAGE_WINDOW_V1');
-end
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_read_agreement_message_window_v2(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer DEFAULT 24, p_after_count integer DEFAULT 25)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -28240,19 +27968,6 @@ begin
   return jsonb_build_object('schema', 'AGREEMENT_MESSAGE_WINDOW_V2', 'accountId', u, 'agreementId', p_agreement_id,
     'targetMessageId', p_target_message_id, 'messages', messages, 'beforeCursor', before_cursor, 'afterCursor', after_cursor,
     'asOf', statement_timestamp(), 'authoritative', true);
-end
-$function$;
-
-
-CREATE OR REPLACE FUNCTION public.rpc_read_agreement_messages_page_v1(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer DEFAULT 50, p_before_created_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-begin
-  return private.agreement_messages_v1_view(public.rpc_read_agreement_messages_page_v2(p_expected_user_id, p_agreement_id, p_limit, p_before_created_at, p_before_id),
-    'AGREEMENT_MESSAGES_PAGE_V1');
 end
 $function$;
 
@@ -29373,6 +29088,9 @@ begin
  if exists(select 1 from private.closure_actions_v5 where generation=e.generation and kind='STORAGE_DELETE' and state<>'VERIFIED') then raise exception 'CLOSURE_STORAGE_NOT_CLEAN' using errcode='55000';end if;
  select * into s from private.closure_redaction_steps_v5 where action_id=act.id and state='PENDING' order by ordinal limit 1 for update;
  if found then
+  if s.relation_name=ANY(ARRAY['private.dispatch_publication_members_v1','private.dispatch_publications_v1','private.dispatch_match_facts_v1']::text[]) then
+   perform pg_advisory_xact_lock(hashtextextended('uskoci:dispatch-fact-gc:v1',0));
+  end if;
   where_sql:=private.closure_redaction_scope_v5(s.relation_name);rel:=s.relation_name::regclass;
   if where_sql is null then raise exception 'ERASURE_RELATION_NOT_ADMITTED';end if;
   for r in execute format('select t.ctid as row_ctid,to_jsonb(t) as row_json from %s t where (%s) and private.closure_redaction_patch_v5($2,to_jsonb(t),$1,$3) is not null order by t.ctid limit 100 for update of t',rel,where_sql) using e.account_id,s.relation_name,e.generation loop
@@ -30150,10 +29868,11 @@ begin
     end if;
   IF v_profile.profile_status='ACTIVE'
     AND char_length(btrim(coalesce(v_profile.display_name,'')))>=2
-    AND cardinality(coalesce(v_profile.skills,'{}'))>=1 THEN
+ THEN
   -- An ACTIVE worker can have saved work areas without a legacy city.
   -- Read only the existing owned Save projection; invalid areas fail closed.
-  v_location_ready := char_length(btrim(coalesce(v_profile.city,''))) >= 2
+  v_location_ready := p_execution_scope='REMOTE' OR (p_execution_scope IS NULL AND v_need.execution_location_mode='REMOTE')
+    OR char_length(btrim(coalesce(v_profile.city,''))) >= 2
     OR private.worker_remote_only_activation_ready_v1(v_profile.account_id,v_profile.skills) IS TRUE;
   IF v_location_ready IS NOT TRUE THEN
     BEGIN
@@ -30167,7 +29886,7 @@ begin
     if v_profile.profile_status is distinct from 'ACTIVE'
        or char_length(btrim(coalesce(v_profile.display_name,''))) < 2
        or v_location_ready IS NOT TRUE
-       or cardinality(coalesce(v_profile.skills,'{}')) < 1 then
+   then
       raise exception 'WORKER_PROFILE_NOT_READY' using errcode='P0001';
     end if;
     select coalesce(sum(s.covered_slots),0)::integer into v_selected_slots
@@ -31271,8 +30990,6 @@ begin
    raise exception 'REQUESTER_PROFILE_INPUT_INVALID' using errcode='22023'; end if;
  wanted:=btrim(supplied);
  h:=encode(extensions.digest(jsonb_build_object('revision',p_expected_revision,'displayName',wanted)::text,'sha256'),'hex');
- -- The single existing profile row serializes different request IDs and CAS;
- -- all successful retries are read-only and return the original immutable receipt.
  select * into p from public.app_profiles where account_id=auth.uid() and kind='REQUESTER' for update;
  if not found then raise exception 'REQUESTER_PROFILE_REQUIRED' using errcode='55000'; end if;
  if p.profile_status not in('ACTIVE','DRAFT') then raise exception 'REQUESTER_PROFILE_RESTRICTED' using errcode='42501'; end if;
@@ -31289,6 +31006,10 @@ begin
    update public.app_profiles set display_name=wanted where id=p.id;
    perform set_config('uskoci.profile_mutation',coalesce(previous_token,''),true);
  end if;
+ -- The optional WORKER row is changed in this same transaction. A failed
+ -- second update rolls back the first update and its idempotency receipt.
+ update public.app_profiles set display_name=wanted
+   where account_id=auth.uid() and kind='WORKER' and display_name is distinct from wanted;
  doc:=jsonb_build_object('saved',true,'idempotentReplay',false,'clientRequestId',p_client_request_id,
    'identity',private.requester_identity_document(p.id));
  insert into private.requester_identity_commands(account_id,client_request_id,profile_id,input_hash,receipt)
@@ -31306,7 +31027,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(p_review_id uuid, p_
 AS $function$
 declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb; v_checked jsonb; v_batch jsonb; v_binding jsonb;
  v_application public.marketplace_responses; v_task public.needs; v_capture jsonb; v_source jsonb;
- v_initial_profile jsonb; v_existing_slots jsonb;
+ v_initial_profile jsonb; v_existing_slots jsonb; v_requester_name text;
 begin
  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
  perform private.closure_assert_open(auth.uid());
@@ -31384,6 +31105,10 @@ begin
        OR EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=s.conversation_id)
      THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
  END IF;
+ -- Lock the account name before Worker, in the same order as the identity writer.
+ select display_name into v_requester_name from public.app_profiles
+  where account_id=auth.uid() and kind='REQUESTER' for share;
+ if not found then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
  select * into p from public.app_profiles where account_id=auth.uid() and kind='WORKER' for update;
  if r.revision<>s.revision or r.base_hash<>private.worker_ai_source_hash(auth.uid()) or r.expires_at<clock_timestamp()
   or r.envelope->'profile'<>s.candidate or r.envelope->'canAccept'<>'true'::jsonb
@@ -31482,6 +31207,10 @@ begin
   or value-array['displayName','bio','skills','workAreas','location']<>'{}'::jsonb
   or not(value ?& array['displayName','bio','skills','workAreas','location'])
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
+ -- A review signed before an account-name change needs a new confirmation.
+ if value->>'displayName' is distinct from v_requester_name then
+  raise exception 'WORKER_AI_STALE' using errcode='PT409';
+ end if;
  if p.id is null then
   insert into public.app_profiles(id,account_id,kind,display_name,bio,skills)
   values(s.profile_id,auth.uid(),'WORKER',value->>'displayName',value->>'bio',
@@ -31530,18 +31259,6 @@ begin
  WHERE conversation_id=s.conversation_id AND account_id=auth.uid();
  return receipt;
 end $function$;
-
-
-CREATE OR REPLACE FUNCTION public.rpc_save_worker_capacity(p_expected_revision text, p_team_capacity jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-begin
-  raise exception 'WORKER_TEAM_CAPACITY_RETIRED' using errcode='55000';
-end;
-$function$;
 
 
 CREATE OR REPLACE FUNCTION public.rpc_save_worker_location(p_expected_revision text, p_value jsonb, p_confirmed boolean)
@@ -31752,10 +31469,13 @@ begin
 
   IF FOUND AND v_profile.kind='WORKER' AND v_profile.account_id=v_resp.worker_account_id AND v_profile.profile_status='ACTIVE'
     AND char_length(btrim(coalesce(v_profile.display_name,'')))>=2
-    AND cardinality(coalesce(v_profile.skills,'{}'))>=1 THEN
+ THEN
   -- An ACTIVE worker can have saved work areas without a legacy city.
   -- Read only the existing owned Save projection; invalid areas fail closed.
-  v_location_ready := char_length(btrim(coalesce(v_profile.city,''))) >= 2
+  v_location_ready := EXISTS(SELECT 1 FROM private.response_application_snapshots snap
+    WHERE snap.response_id=v_resp.id AND snap.response_version=v_ver.version
+      AND (snap.execution_scope='REMOTE' OR (snap.execution_scope IS NULL AND v_need.execution_location_mode='REMOTE')))
+    OR char_length(btrim(coalesce(v_profile.city,''))) >= 2
     OR private.worker_remote_only_activation_ready_v1(v_profile.account_id,v_profile.skills) IS TRUE;
   IF v_location_ready IS NOT TRUE THEN
     BEGIN
@@ -31772,7 +31492,7 @@ begin
      or v_profile.profile_status <> 'ACTIVE'
      or char_length(btrim(v_profile.display_name)) < 2
      or v_location_ready IS NOT TRUE
-     or cardinality(v_profile.skills) < 1 then
+ then
     raise exception 'WORKER_PROFILE_NOT_READY' using errcode = 'P0001',
       hint = 'Uskocer vise nema vazeci spreman profil za izbor.';
   end if;
@@ -31914,13 +31634,6 @@ begin
     'CONFIRMED'
   );
 
-  IF (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) AND private.agreement_exact_location_applicable_v1(v_agreement_id) THEN
-    INSERT INTO public.access_grants(agreement_id,channel,granted_by_account_id,granted_to_account_id,status,granted_at,revoked_at,expires_at)
-    SELECT v_agreement_id,'EXACT_LOCATION',v_need.requester_account_id,v_resp.worker_account_id,'GRANTED',statement_timestamp(),NULL,NULL
-    FROM public.need_sensitive ns WHERE ns.need_id=v_need.id
-      AND (ns.exact_address IS NOT NULL OR ns.resolved_location IS NOT NULL OR ns.exact_lat IS NOT NULL)
-    ON CONFLICT (agreement_id,channel,granted_by_account_id,granted_to_account_id) DO NOTHING;
-  END IF;
   insert into private.connection_activations(
     requester_account_id,beneficiary_account_id,client_request_id,request_hash,
     policy_key,policy_version,policy_snapshot,activation_reason,
@@ -32786,71 +32499,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_submit_agreement_review(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare u uuid:=auth.uid(); a public.agreements; r private.agreement_reviews;
- rating_value numeric; tags_value text[]; h text; target_role text; review_deadline timestamptz;
-begin
- if u is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
- if p_agreement_id is null or p_target_account_id is null or p_target_account_id=u or p_client_request_id is null
- or jsonb_typeof(p_rating) is distinct from 'number' or length(p_rating::text)>30 then
-  raise exception 'REVIEW_INPUT_INVALID' using errcode='22023';
- end if;
- rating_value:=(p_rating#>>'{}')::numeric;
- if rating_value not between 1 and 5 or trunc(rating_value)<>rating_value then
-  raise exception 'REVIEW_INPUT_INVALID' using errcode='22023';
- end if;
- if jsonb_typeof(p_tags) is distinct from 'array' then raise exception 'REVIEW_TAGS_INVALID' using errcode='22023'; end if;
- if jsonb_array_length(p_tags)>3 or exists(select 1 from jsonb_array_elements(p_tags) t
-  where jsonb_typeof(t.value)<>'string' or not (t.value#>>'{}'=any(private.review_tag_catalog()))) then
-  raise exception 'REVIEW_TAGS_INVALID' using errcode='22023';
- end if;
- tags_value:=array(select t.value#>>'{}' from jsonb_array_elements(p_tags) t order by (t.value#>>'{}') collate "C");
- if not private.review_tags_valid(tags_value) then raise exception 'REVIEW_TAGS_INVALID' using errcode='22023'; end if;
- h:=encode(extensions.digest(jsonb_build_object('agreementId',p_agreement_id,'target',p_target_account_id,
-  'rating',rating_value::integer,'tags',to_jsonb(tags_value))::text,'sha256'),'hex');
- -- Same successful command remains an immutable read, even after a later block.
- perform pg_advisory_xact_lock(hashtextextended('uskoci:review-command:'||u::text||':'||p_client_request_id::text,9120));
- select * into r from private.agreement_reviews where reviewer_account_id=u and client_request_id=p_client_request_id;
- if found then
-  if r.input_hash<>h then raise exception 'REQUEST_ID_REUSED' using errcode='22023'; end if;
-  return private.review_receipt(r,true);
- end if;
- select * into a from public.agreements where id=p_agreement_id and u in(requester_account_id,worker_account_id) for share;
- if not found then raise exception 'REVIEW_NOT_ALLOWED' using errcode='42501'; end if;
- if p_target_account_id<>(case when u=a.requester_account_id then a.worker_account_id else a.requester_account_id end) then
-  raise exception 'REVIEW_NOT_ALLOWED' using errcode='42501';
- end if;
- -- A successful immutable request replay above remains readable after expiry.
- -- New reviews require the actual current-version completion timestamp.
- review_deadline:=private.agreement_review_deadline_v1(a.id);
- if review_deadline is null then
-  raise exception 'REVIEW_NOT_COMPLETED' using errcode='55000';
- end if;
- if statement_timestamp()>=review_deadline then
-  raise exception 'REVIEW_WINDOW_CLOSED' using errcode='55000';
- end if;
- perform pg_advisory_xact_lock(hashtextextended('uskoci:review-agreement:'||a.id::text||':'||u::text,9120));
- if exists(select 1 from private.agreement_reviews where agreement_id=a.id and reviewer_account_id=u) then
-  raise exception 'REVIEW_ALREADY_SUBMITTED' using errcode='55000';
- end if;
- -- A block cannot remove the counterpart's completed-work review entitlement.
- -- P8 suppresses ordinary deliveries, including this event, for blocked pairs.
- insert into private.agreement_reviews(agreement_id,reviewer_account_id,target_account_id,rating,tags,client_request_id,input_hash)
- values(a.id,u,p_target_account_id,rating_value::integer,tags_value,p_client_request_id,h) returning * into r;
- perform private.audit_marketplace(u,'AGREEMENT_REVIEW_SUBMITTED','AGREEMENT',a.id,a.current_version,jsonb_build_object('reviewId',r.id));
- target_role:=case when u=a.requester_account_id then 'WORKER' else 'REQUESTER' end;
- perform private.emit_event(p_target_account_id,target_role,'REVIEW_RECEIVED','AGREEMENT',a.id,a.current_version,
-  'Nova ocena','Dobili ste ocenu za završen Dogovor.','agreement-review:'||r.id::text,'NORMAL','{}'::jsonb,null);
- return private.review_receipt(r,false);
-end;
-$function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_submit_agreement_review_v2(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid, p_comment jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -33131,10 +32779,11 @@ begin
 
   IF v_profile.profile_status='ACTIVE'
     AND char_length(btrim(coalesce(v_profile.display_name,'')))>=2
-    AND cardinality(coalesce(v_profile.skills,'{}'))>=1 THEN
+ THEN
   -- An ACTIVE worker can have saved work areas without a legacy city.
   -- Read only the existing owned Save projection; invalid areas fail closed.
-  v_location_ready := char_length(btrim(coalesce(v_profile.city,''))) >= 2
+  v_location_ready := p_execution_scope='REMOTE' OR (p_execution_scope IS NULL AND n.execution_location_mode='REMOTE')
+    OR char_length(btrim(coalesce(v_profile.city,''))) >= 2
     OR private.worker_remote_only_activation_ready_v1(v_profile.account_id,v_profile.skills) IS TRUE;
   IF v_location_ready IS NOT TRUE THEN
     BEGIN
@@ -33148,7 +32797,7 @@ begin
   if v_profile.profile_status <> 'ACTIVE'
      or char_length(btrim(v_profile.display_name)) < 2
      or v_location_ready IS NOT TRUE
-     or cardinality(v_profile.skills) < 1 then
+ then
     raise exception using errcode='P0001', message='WORKER_PROFILE_NOT_READY';
   end if;
 
@@ -33797,118 +33446,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_ready_reviews_service(p_limit integer DEFAULT 3)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
-DECLARE
- v_enabled boolean;
- v_q private.work_taxonomy_review_outbox_v1%ROWTYPE;
- v_profile_id uuid;v_need_id uuid;v_need_revision integer;
- v_receipt jsonb;v_sqlstate text;v_attempts integer;v_v2 boolean;
- v_claimed integer:=0;v_bound integer:=0;v_review_required integer:=0;v_retry integer:=0;
- -- WI-32: oldest eligible rows first, skipping held rows and owners under closure, until p_limit are processed.
- c_rows CURSOR FOR SELECT q.* FROM private.work_taxonomy_review_outbox_v1 q
-  WHERE NOT private.closure_account_restricted(q.owner_account_id) AND q.state='COMMITTED'
-    AND q.binding_state IN ('PENDING','RETRY')
-    AND q.binding_retry_after<=statement_timestamp()
-  ORDER BY q.created_at,q.id FOR UPDATE OF q SKIP LOCKED;
-BEGIN
- IF coalesce(auth.jwt()->>'role','')<>'service_role'
- THEN RAISE EXCEPTION 'BINDING_TICK_SERVICE_ROLE_REQUIRED' USING errcode='42501'; END IF;
- IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 5
- THEN RAISE EXCEPTION 'BINDING_TICK_LIMIT_INVALID' USING errcode='22023'; END IF;
- SELECT enabled INTO v_enabled FROM private.work_taxonomy_binding_control_v1 WHERE singleton;
- IF v_enabled IS DISTINCT FROM true THEN
-  RETURN jsonb_build_object('kind','BINDING_DISABLED','claimed',0,
-   'bound',0,'retry',0,'reviewRequired',0,
-   'dispatchAuthority','NONE','notificationAuthority','NONE');
- END IF;
- OPEN c_rows;
- LOOP
-  EXIT WHEN v_claimed>=p_limit;
-  FETCH c_rows INTO v_q;
-  EXIT WHEN NOT FOUND;
-  CONTINUE WHEN NOT private.closure_taxonomy_try_owner_v1(v_q.owner_account_id);
-  v_claimed:=v_claimed+1;v_attempts:=v_q.binding_attempts+1;
-  BEGIN
-   SELECT EXISTS(SELECT 1 FROM private.work_taxonomy_review_batches_v1 b
-    WHERE b.owner_account_id=v_q.owner_account_id AND b.request_key=v_q.request_key
-     AND b.source_review_id=v_q.source_review_id AND b.purpose=v_q.purpose
-     AND b.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND b.result->>'status'='COMMITTED_V2') INTO v_v2;
-   IF v_q.purpose='WORKER_CAPABILITY' THEN
-    SELECT (r.envelope->>'profileId')::uuid INTO v_profile_id
-    FROM private.worker_ai_reviews r
-    WHERE r.id=v_q.source_review_id AND r.account_id=v_q.owner_account_id
-      AND r.envelope->>'classificationState'='READY';
-    IF v_profile_id IS NULL THEN
-     RAISE EXCEPTION 'BINDING_SIGNED_WORKER_REVIEW_MISSING' USING errcode='42501';
-    END IF;
-    -- The binder rechecks original owner, Save receipt, digest, mode and current
-    -- profile under lock. Never use an Edge-supplied profile or AI-proposed mode.
-    v_receipt:=public.rpc_taxonomy_bind_reviewed_worker_service(
-      v_q.owner_account_id,v_q.request_key,v_q.source_review_id,v_profile_id);
-   ELSIF v_q.purpose='NEED_SERVICE' THEN
-    SELECT c.need_id,c.need_revision INTO v_need_id,v_need_revision
-    FROM private.ai_task_review_commands c
-    WHERE c.review_id=v_q.source_review_id AND c.account_id=v_q.owner_account_id
-      AND c.client_request_id=v_q.request_key
-      AND c.state IN('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED')
-    ORDER BY c.created_at DESC LIMIT 1;
-    IF v_need_id IS NULL OR v_need_revision IS NULL THEN
-     RAISE EXCEPTION 'BINDING_ACCEPTED_NEED_NOT_READY' USING errcode='PT409';
-    END IF;
-    v_receipt:=public.rpc_taxonomy_bind_reviewed_need_service(
-      v_q.owner_account_id,v_q.request_key,v_q.source_review_id,
-      v_need_id,v_need_revision);
-   ELSE
-    RAISE EXCEPTION 'BINDING_PURPOSE_INVALID' USING errcode='22023';
-   END IF;
-   IF v_receipt->>'status' IS DISTINCT FROM
-       (CASE WHEN v_q.purpose='WORKER_CAPABILITY' THEN
-         CASE WHEN v_v2 THEN 'BOUND_WORKER_SERVICES_V2' ELSE 'BOUND_WORKER_SERVICES' END
-        ELSE CASE WHEN v_v2 THEN 'BOUND_NEED_REVISION_V2' ELSE 'BOUND_NEED_REVISION' END END)
-     OR v_receipt->>'notificationAuthority' IS DISTINCT FROM 'NONE'
-     OR v_receipt->>'dispatchAuthority' IS DISTINCT FROM 'NONE' THEN
-     RAISE EXCEPTION 'BINDING_RECEIPT_PROTOCOL_INVALID' USING errcode='42501';
-   END IF;
-   UPDATE private.work_taxonomy_review_outbox_v1
-    SET binding_state='BOUND',binding_attempts=v_attempts,
-      binding_error_code=NULL,binding_result=v_receipt,updated_at=statement_timestamp()
-    WHERE id=v_q.id;
-   v_bound:=v_bound+1;
-  EXCEPTION WHEN OTHERS THEN
-   -- Per-item subtransaction rolls back any partly written binder receipt,
-   -- capability or snapshot. Catalog commit and prior Save remain untouched.
-   GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE;
-   IF v_sqlstate IN('PT409','40001','40P01','55P03','57014') AND v_attempts<5 THEN
-    UPDATE private.work_taxonomy_review_outbox_v1
-     SET binding_state='RETRY',binding_attempts=v_attempts,
-       binding_error_code='BINDING_STALE_OR_BUSY',
-       binding_retry_after=statement_timestamp()
-         +make_interval(secs=>LEAST(900,15*power(2,LEAST(v_attempts,5)))::integer),
-       updated_at=statement_timestamp()
-     WHERE id=v_q.id;
-    v_retry:=v_retry+1;
-   ELSE
-    UPDATE private.work_taxonomy_review_outbox_v1
-     SET binding_state='REVIEW_REQUIRED',binding_attempts=v_attempts,
-       binding_error_code='BINDING_REVIEW_REQUIRED',
-       updated_at=statement_timestamp()
-     WHERE id=v_q.id;
-    v_review_required:=v_review_required+1;
-   END IF;
-  END;
- END LOOP;
- CLOSE c_rows;
- RETURN jsonb_build_object('kind','BINDING_ONLY_TICK','claimed',v_claimed,
-  'bound',v_bound,'retry',v_retry,'reviewRequired',v_review_required,
-  'dispatchAuthority','NONE','notificationAuthority','NONE');
-END $function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -34224,49 +33761,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_taxonomy_claim_reviewed_batches_service(p_limit integer DEFAULT 5)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
-DECLARE v_docs jsonb; v_ids uuid[]:='{}'::uuid[]; v_row record;
- -- WI-32: walk the eligible rows oldest first, skipping rows another tick holds and owners under closure, until p_limit
- -- are admitted. The old form took the oldest p_limit before those checks, so busy rows could hide ready ones.
- -- An explicit cursor locks only the rows actually fetched.
- c_rows CURSOR FOR SELECT q.id,q.owner_account_id FROM private.work_taxonomy_review_outbox_v1 q
-  WHERE NOT private.closure_account_restricted(q.owner_account_id) AND ((q.state IN ('PENDING','RETRY') AND q.retry_after<=statement_timestamp())
-     OR (q.state='CLAIMED' AND q.lease_until<statement_timestamp()))
-  ORDER BY q.created_at,q.id FOR UPDATE OF q SKIP LOCKED;
-BEGIN
- IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 20 THEN
-  RAISE EXCEPTION 'OUTBOX_CLAIM_LIMIT_INVALID' USING errcode='22023'; END IF;
- OPEN c_rows;
- LOOP
-  EXIT WHEN cardinality(v_ids)>=p_limit;
-  FETCH c_rows INTO v_row;
-  EXIT WHEN NOT FOUND;
-  IF private.closure_taxonomy_try_owner_v1(v_row.owner_account_id) THEN v_ids:=v_ids||v_row.id; END IF;
- END LOOP;
- CLOSE c_rows;
- WITH claimed AS (
-  UPDATE private.work_taxonomy_review_outbox_v1 q
-   SET state='CLAIMED',attempts=q.attempts+1,
-       lease_token=gen_random_uuid(),lease_until=statement_timestamp()+interval '2 minutes',
-       updated_at=statement_timestamp()
-   WHERE q.id=ANY(v_ids)
-   RETURNING q.id,q.owner_account_id,q.request_key,q.source_review_id,
-    q.purpose,q.plans,q.lease_token,q.attempts
- )
- SELECT coalesce(jsonb_agg(jsonb_build_object(
-  'id',id,'ownerAccountId',owner_account_id,'requestKey',request_key,
-  'sourceReviewId',source_review_id,'purpose',purpose,'plans',plans,
-  'leaseToken',lease_token,'attempts',attempts) ORDER BY id),'[]'::jsonb)
- INTO v_docs FROM claimed;
- RETURN v_docs;
-END $function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_consume_turn_hint_revision_service(p_conversation_id uuid, p_draft_revision bigint, p_service text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -34436,54 +33930,6 @@ BEGIN
 END $function$;
 
 
-CREATE OR REPLACE FUNCTION public.rpc_taxonomy_finalize_reviewed_batch_service(p_outbox_id uuid, p_lease_token uuid, p_error_code text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
-DECLARE v private.work_taxonomy_review_outbox_v1%ROWTYPE;v_receipt jsonb;
- v_status text;v_retry timestamptz;
-BEGIN
- PERFORM private.closure_assert_open(owner_account_id)
- FROM private.work_taxonomy_review_outbox_v1 WHERE id=p_outbox_id;
- SELECT * INTO v FROM private.work_taxonomy_review_outbox_v1
- WHERE id=p_outbox_id FOR UPDATE;
- IF NOT FOUND OR v.state<>'CLAIMED' OR v.lease_token IS DISTINCT FROM p_lease_token
-    OR v.lease_until<=statement_timestamp()
- THEN RAISE EXCEPTION 'OUTBOX_STALE_LEASE' USING errcode='42501'; END IF;
- IF p_error_code IS NOT NULL AND p_error_code !~ '^[A-Z][A-Z0-9_]{2,79}$' THEN
-  RAISE EXCEPTION 'OUTBOX_ERROR_CODE_INVALID' USING errcode='22023'; END IF;
-
- -- Transport failure is not rollback. Read the same immutable batch receipt
- -- before exhausting retries; a different owner/key/review/plan is no evidence.
- SELECT b.result INTO v_receipt FROM private.work_taxonomy_review_batches_v1 b
- WHERE b.owner_account_id=v.owner_account_id AND b.request_key=v.request_key
-   AND b.source_review_id=v.source_review_id AND b.purpose=v.purpose
-   AND b.plans IS NOT DISTINCT FROM v.plans
-   AND b.plans_digest=encode(extensions.digest(convert_to(v.plans::text,'UTF8'),'sha256'),'hex')
-   AND b.result->>'status'='COMMITTED';
- IF v_receipt IS NOT NULL THEN
-  v_status:='COMMITTED';v_retry:=statement_timestamp();
- ELSIF p_error_code IS NULL THEN
-  RAISE EXCEPTION 'OUTBOX_COMMIT_RECEIPT_MISSING' USING errcode='42501';
- ELSIF p_error_code IN('TIMEOUT','NETWORK_UNAVAILABLE','TEMPORARY_UNAVAILABLE')
-   AND v.attempts<5 THEN
-  v_status:='RETRY';
-  v_retry:=statement_timestamp()+make_interval(secs=>LEAST(1800,15*power(2,LEAST(v.attempts,7)))::integer);
- ELSE
-  -- Without a committed receipt, keep the existing permanent/max-attempt denial.
-  v_status:='REVIEW_REQUIRED';v_retry:=statement_timestamp();
- END IF;
- UPDATE private.work_taxonomy_review_outbox_v1
- SET state=v_status,lease_token=NULL,lease_until=NULL,retry_after=v_retry,
-   error_code=CASE WHEN v_status='COMMITTED' THEN NULL ELSE p_error_code END,
-   result=v_receipt,updated_at=statement_timestamp()
- WHERE id=v.id;
- RETURN jsonb_build_object('status',v_status,'outboxId',v.id);
-END $function$;
-
-
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_get_unconsumed_turn_hint_service(p_conversation_id uuid, p_draft_revision bigint)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -34506,289 +33952,6 @@ begin
  return jsonb_build_object('conversationId',v_row.conversation_id,'draftRevision',v_row.draft_revision,
   'service',v_row.service,'mode',v_row.mode,'ambiguityPrompt',v_row.ambiguity_prompt,'reason',v_row.reason);
 end $function$;
-
-
-CREATE OR REPLACE FUNCTION public.rpc_taxonomy_query_catalog_service(p_query jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'pg_catalog'
- SET statement_timeout TO '5s'
-AS $function$
-DECLARE
- v_operation text;v_scope text;v_text text;v_anchor uuid;v_ids uuid[];
- v_limit integer:=32;v_version bigint;v_fingerprint text;v_query_digest text;
- v_cursor jsonb;v_after_rank integer;v_after_key text;v_after_id uuid;
- v_count integer;v_complete integer;v_total bigint;v_more boolean;v_items jsonb;
- v_next_rank integer;v_next_key text;v_next_id uuid;v_next text;v_result jsonb;
-BEGIN
- IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN
-  RAISE EXCEPTION 'TAXONOMY_QUERY_DENIED' USING errcode='42501'; END IF;
- IF jsonb_typeof(p_query) IS DISTINCT FROM 'object' OR octet_length(p_query::text)>16384
- OR p_query-array['operation','scope','text','categoryId','categoryIds','limit','cursor','catalogVersion','catalogFingerprint']<>'{}'::jsonb
- OR jsonb_typeof(p_query->'operation') IS DISTINCT FROM 'string' THEN
-  RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
- -- Typed cutover uses the existing full and conditional readers. Refuse a
- -- legacy lexical/paged fallback against the new typed tree.
- IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED' AND c.node_kind='ROOT') THEN
-  RAISE EXCEPTION 'TAXONOMY_LEGACY_QUERY_RETIRED' USING errcode='PT409'; END IF;
- v_operation:=p_query->>'operation';v_scope:=coalesce(p_query->>'scope','ALL');
- IF v_operation NOT IN('META','EXACT','SEARCH','ROOTS','CHILDREN','SIBLINGS','ANCESTORS','RESOLVE')
- OR v_scope NOT IN('ALL','REMOTE','ON_SITE')
- OR (p_query?'scope' AND jsonb_typeof(p_query->'scope') IS DISTINCT FROM 'string')
- OR (v_operation='EXACT' AND v_scope<>'ALL') THEN
-  RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
- IF p_query?'limit' THEN
-  IF jsonb_typeof(p_query->'limit') IS DISTINCT FROM 'number' OR (p_query->>'limit')!~'^[0-9]{1,3}$' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  v_limit:=(p_query->>'limit')::integer;
- END IF;
- IF v_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
- IF v_operation IN('SEARCH','EXACT') THEN
-  IF jsonb_typeof(p_query->'text') IS DISTINCT FROM 'string' OR char_length(btrim(p_query->>'text')) NOT BETWEEN 1 AND 256
-   OR (p_query->>'text')~'[[:cntrl:]]' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  v_text:=private.taxonomy_normalize_v1(p_query->>'text');
-  IF v_text='' THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
- ELSIF p_query?'text' THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023';
- END IF;
- IF v_operation IN('CHILDREN','SIBLINGS','ANCESTORS') THEN
-  IF jsonb_typeof(p_query->'categoryId') IS DISTINCT FROM 'string'
-   OR (p_query->>'categoryId')!~'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  v_anchor:=(p_query->>'categoryId')::uuid;
- ELSIF p_query?'categoryId' THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023';
- END IF;
- IF v_operation='RESOLVE' THEN
-  IF jsonb_typeof(p_query->'categoryIds') IS DISTINCT FROM 'array' OR jsonb_array_length(p_query->'categoryIds') NOT BETWEEN 1 AND 100 THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_query->'categoryIds') x(value)
-   WHERE jsonb_typeof(x.value) IS DISTINCT FROM 'string' OR (x.value#>>'{}')!~'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  SELECT array_agg(DISTINCT x.value::uuid ORDER BY x.value::uuid) INTO v_ids FROM jsonb_array_elements_text(p_query->'categoryIds') x(value);
-  IF cardinality(v_ids)<>jsonb_array_length(p_query->'categoryIds') THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
- ELSIF p_query?'categoryIds' THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023';
- END IF;
-
- SELECT catalog_version INTO v_version FROM private.work_taxonomy_control WHERE singleton;
- v_fingerprint:=private.taxonomy_admission_fingerprint_v1();
- IF v_version IS NULL OR v_version<1 OR v_fingerprint IS NULL OR v_fingerprint!~'^[0-9a-f]{32}$' THEN
-  RAISE EXCEPTION 'TAXONOMY_QUERY_CATALOG_UNAVAILABLE' USING errcode='55000'; END IF;
- -- The same canonical snapshot pair used by signed reviews. A new request may
- -- establish the snapshot; every supplied pair and cursor must match it exactly.
- IF p_query?'catalogVersion' OR p_query?'catalogFingerprint' THEN
-  IF jsonb_typeof(p_query->'catalogVersion') IS DISTINCT FROM 'number'
-   OR (p_query->>'catalogVersion')!~'^[1-9][0-9]{0,17}$'
-   OR jsonb_typeof(p_query->'catalogFingerprint') IS DISTINCT FROM 'string'
-   OR (p_query->>'catalogFingerprint')!~'^[0-9a-f]{32}$' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  IF (p_query->>'catalogVersion')::bigint<>v_version OR p_query->>'catalogFingerprint'<>v_fingerprint THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_STALE_CATALOG' USING errcode='PT409'; END IF;
- END IF;
- v_query_digest:=md5(jsonb_build_object('operation',v_operation,'scope',v_scope,'text',v_text,'categoryId',v_anchor,'categoryIds',v_ids)::text);
- IF p_query->>'cursor' IS NOT NULL THEN
-  IF jsonb_typeof(p_query->'cursor') IS DISTINCT FROM 'string' OR char_length(p_query->>'cursor') NOT BETWEEN 1 AND 2048 OR v_operation='META' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_CURSOR_INVALID' USING errcode='22023'; END IF;
-  BEGIN v_cursor:=convert_from(decode(p_query->>'cursor','base64'),'UTF8')::jsonb;
-  EXCEPTION WHEN OTHERS THEN RAISE EXCEPTION 'TAXONOMY_QUERY_CURSOR_INVALID' USING errcode='22023'; END;
-  IF jsonb_typeof(v_cursor) IS DISTINCT FROM 'object' OR NOT(v_cursor?&array['schema','query','version','fingerprint','rank','key','id'])
-   OR v_cursor-array['schema','query','version','fingerprint','rank','key','id']<>'{}'::jsonb
-   OR v_cursor->>'schema' IS DISTINCT FROM '1' OR v_cursor->>'query' IS DISTINCT FROM v_query_digest
-   OR jsonb_typeof(v_cursor->'version') IS DISTINCT FROM 'number' OR (v_cursor->>'version')!~'^[1-9][0-9]{0,17}$'
-   OR jsonb_typeof(v_cursor->'fingerprint') IS DISTINCT FROM 'string' OR (v_cursor->>'fingerprint')!~'^[0-9a-f]{32}$'
-   OR jsonb_typeof(v_cursor->'rank') IS DISTINCT FROM 'number' OR (v_cursor->>'rank')!~'^[0-9]{1,9}$'
-   OR jsonb_typeof(v_cursor->'key') IS DISTINCT FROM 'string' OR char_length(v_cursor->>'key') NOT BETWEEN 1 AND 160
-   OR jsonb_typeof(v_cursor->'id') IS DISTINCT FROM 'string' OR (v_cursor->>'id')!~'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_CURSOR_INVALID' USING errcode='22023'; END IF;
-  IF (v_cursor->>'version')::bigint<>v_version OR v_cursor->>'fingerprint'<>v_fingerprint THEN
-   RAISE EXCEPTION 'TAXONOMY_QUERY_STALE_CATALOG' USING errcode='PT409'; END IF;
-  v_after_rank:=(v_cursor->>'rank')::integer;v_after_key:=v_cursor->>'key';v_after_id:=(v_cursor->>'id')::uuid;
- END IF;
- IF v_anchor IS NOT NULL AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c
-  WHERE c.id=v_anchor AND c.state='ESTABLISHED') THEN
-  RAISE EXCEPTION 'TAXONOMY_QUERY_ANCHOR_NOT_FOUND' USING errcode='P0002'; END IF;
-
- IF v_operation='META' THEN
-  SELECT count(*) INTO v_total FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED'
-   AND EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m WHERE m.category_id=c.id
-    AND m.execution_scope IN('ON_SITE','REMOTE') AND (v_scope='ALL' OR m.execution_scope=v_scope));
-  v_items:='[]'::jsonb;v_count:=0;
- ELSE
-  WITH RECURSIVE ancestry(id,parent_id,visited,distance) AS (
-   SELECT c.id,c.parent_id,ARRAY[c.id],0 FROM private.work_taxonomy_categories c WHERE c.id=v_anchor AND c.state='ESTABLISHED'
-   UNION ALL SELECT c.id,c.parent_id,a.visited||c.id,a.distance+1 FROM ancestry a
-    JOIN private.work_taxonomy_categories c ON c.id=a.parent_id AND c.state='ESTABLISHED' WHERE NOT c.id=ANY(a.visited)
-  ), candidates AS (
-   SELECT c.id,c.label,c.canonical_key,c.parent_id,
-    CASE WHEN v_operation='ANCESTORS' THEN (SELECT a.distance FROM ancestry a WHERE a.id=c.id)
-     WHEN v_operation='SEARCH' THEN CASE
-      WHEN private.taxonomy_normalize_v1(c.label)=v_text OR c.canonical_key=v_text THEN 0
-      WHEN EXISTS(SELECT 1 FROM private.work_taxonomy_aliases a WHERE a.category_id=c.id AND a.normalized_key=v_text) THEN 1
-      WHEN starts_with(private.taxonomy_normalize_v1(c.label),v_text) THEN 2
-      WHEN EXISTS(SELECT 1 FROM private.work_taxonomy_aliases a WHERE a.category_id=c.id AND starts_with(a.normalized_key,v_text)) THEN 3
-      ELSE 4 END ELSE 0 END sort_rank
-   FROM private.work_taxonomy_categories c
-   WHERE c.state='ESTABLISHED' AND EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m
-    WHERE m.category_id=c.id AND m.execution_scope IN('ON_SITE','REMOTE') AND (v_scope='ALL' OR m.execution_scope=v_scope))
-   AND CASE v_operation
-    WHEN 'ROOTS' THEN c.parent_id IS NULL
-    WHEN 'CHILDREN' THEN c.parent_id=v_anchor
-    WHEN 'SIBLINGS' THEN c.id<>v_anchor AND c.parent_id IS NOT DISTINCT FROM (SELECT parent_id FROM private.work_taxonomy_categories WHERE id=v_anchor)
-    WHEN 'ANCESTORS' THEN c.id<>v_anchor AND EXISTS(SELECT 1 FROM ancestry a WHERE a.id=c.id)
-    WHEN 'RESOLVE' THEN c.id=ANY(v_ids)
-    WHEN 'EXACT' THEN private.taxonomy_normalize_v1(c.label)=v_text OR c.canonical_key=v_text
-     OR EXISTS(SELECT 1 FROM private.work_taxonomy_aliases a WHERE a.category_id=c.id AND a.normalized_key=v_text)
-    WHEN 'SEARCH' THEN strpos(private.taxonomy_normalize_v1(c.label),v_text)>0 OR strpos(c.canonical_key,v_text)>0
-     OR EXISTS(SELECT 1 FROM private.work_taxonomy_aliases a WHERE a.category_id=c.id AND strpos(a.normalized_key,v_text)>0)
-    ELSE false END
-  ), selected AS (
-   SELECT * FROM candidates c WHERE v_after_id IS NULL OR
-    (c.sort_rank,c.canonical_key COLLATE "C",c.id)>(v_after_rank,v_after_key COLLATE "C",v_after_id)
-   ORDER BY c.sort_rank,c.canonical_key COLLATE "C",c.id LIMIT(v_limit+1)
-  ), page AS (
-   SELECT * FROM selected ORDER BY sort_rank,canonical_key COLLATE "C",id LIMIT v_limit
-  ), walk(origin_id,parent_id,labels,path_ids,visited) AS (
-   SELECT p.id,p.parent_id,ARRAY[p.label],ARRAY[p.id],ARRAY[p.id] FROM page p
-   UNION ALL SELECT w.origin_id,c.parent_id,ARRAY[c.label]||w.labels,ARRAY[c.id]||w.path_ids,w.visited||c.id
-    FROM walk w JOIN private.work_taxonomy_categories c ON c.id=w.parent_id AND c.state='ESTABLISHED'
-    WHERE NOT c.id=ANY(w.visited)
-  ), paths AS (
-   -- Ancestry is organization, not permission to perform the leaf's mode.
-   -- The selected service still requires its own direct category_modes row.
-   SELECT w.* FROM walk w WHERE w.parent_id IS NULL
-  )
-  SELECT (SELECT count(*) FROM page),(SELECT count(*) FROM paths),(SELECT count(*)>v_limit FROM selected),
-   (SELECT sort_rank FROM page ORDER BY sort_rank DESC,canonical_key COLLATE "C" DESC,id DESC LIMIT 1),
-   (SELECT canonical_key FROM page ORDER BY sort_rank DESC,canonical_key COLLATE "C" DESC,id DESC LIMIT 1),
-   (SELECT id FROM page ORDER BY sort_rank DESC,canonical_key COLLATE "C" DESC,id DESC LIMIT 1),
-   (SELECT coalesce(jsonb_agg(jsonb_build_object('categoryId',p.id,'label',p.label,'parentId',p.parent_id,
-    'aliases',coalesce((SELECT jsonb_agg(a.label ORDER BY a.label COLLATE "C") FROM
-     (SELECT DISTINCT a.label FROM private.work_taxonomy_aliases a WHERE a.category_id=p.id) a),'[]'::jsonb),
-    'modes',(SELECT jsonb_agg(m.execution_scope ORDER BY m.execution_scope) FROM private.work_taxonomy_category_modes m
-     WHERE m.category_id=p.id AND m.execution_scope IN('ON_SITE','REMOTE')),
-    'path',path.labels,'pathIds',path.path_ids,'isLeaf',NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child
-     WHERE child.parent_id=p.id AND child.state='ESTABLISHED' AND EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes cm
-      WHERE cm.category_id=child.id AND cm.execution_scope IN('ON_SITE','REMOTE') AND (v_scope='ALL' OR cm.execution_scope=v_scope))))
-    ORDER BY p.sort_rank,p.canonical_key COLLATE "C",p.id),'[]'::jsonb) FROM page p JOIN paths path ON path.origin_id=p.id)
-   INTO v_count,v_complete,v_more,v_next_rank,v_next_key,v_next_id,v_items;
-  IF v_count<>v_complete THEN RAISE EXCEPTION 'TAXONOMY_QUERY_PARENT_OR_MODE_INTEGRITY' USING errcode='55000'; END IF;
-  IF v_more THEN
-   v_next:=replace(encode(convert_to(jsonb_build_object('schema',1,'query',v_query_digest,'version',v_version,
-    'fingerprint',v_fingerprint,'rank',v_next_rank,'key',v_next_key,'id',v_next_id)::text,'UTF8'),'base64'),E'\n','');
-  END IF;
- END IF;
- v_result:=jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_QUERY_V1','action','CATALOG_QUERY',
-  'operation',v_operation,'scope',v_scope,'catalogVersion',v_version,'catalogFingerprint',v_fingerprint,
-  'items',v_items,'count',v_count,'nextCursor',v_next,
-  'classificationAuthority','NONE','capabilityAuthority','NONE','notificationAuthority','NONE',
-  'requiresRequesterReview',true,'requiresWorkerConfirmation',true);
- IF v_operation='META' THEN v_result:=v_result||jsonb_build_object('totalCategories',v_total); END IF;
- -- A transport resource failure is explicit, never a partial empty catalogue.
- IF octet_length(v_result::text)>1048576 THEN RAISE EXCEPTION 'TAXONOMY_QUERY_PAGE_TOO_LARGE' USING errcode='54000'; END IF;
- RETURN v_result;
-END $function$;
-
-
-CREATE OR REPLACE FUNCTION public.rpc_taxonomy_reconcile_reviewed_outbox_service(p_limit integer DEFAULT 50)
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'private'
-AS $function$
-DECLARE v_enabled boolean;v_count integer;v_repaired integer;
-BEGIN
- IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 200 THEN
-  RAISE EXCEPTION 'OUTBOX_RECOVERY_LIMIT_INVALID' USING errcode='22023'; END IF;
- SELECT enabled INTO v_enabled FROM private.work_taxonomy_review_outbox_control_v1
- WHERE singleton;
- IF v_enabled IS DISTINCT FROM true THEN RETURN 0; END IF;
-
- -- Match receipts BEFORE limiting: old absent/mismatched receipts cannot starve
- -- later recoverable work. Preserve the existing closure-before-row lock order.
- WITH candidates AS MATERIALIZED (
-  SELECT q.id,q.owner_account_id FROM private.work_taxonomy_review_outbox_v1 q
-  JOIN private.work_taxonomy_review_batches_v1 b
-    ON b.owner_account_id=q.owner_account_id AND b.request_key=q.request_key
-   AND b.source_review_id=q.source_review_id AND b.purpose=q.purpose
-   AND b.plans IS NOT DISTINCT FROM q.plans
-   AND b.plans_digest=encode(extensions.digest(convert_to(q.plans::text,'UTF8'),'sha256'),'hex')
-   AND b.result->>'status'='COMMITTED'
-  WHERE q.state='REVIEW_REQUIRED'
-    AND q.error_code IN('TIMEOUT','NETWORK_UNAVAILABLE','TEMPORARY_UNAVAILABLE')
-    AND NOT private.closure_account_restricted(q.owner_account_id)
-  ORDER BY q.created_at,q.id LIMIT p_limit
- ),
- admitted AS MATERIALIZED (
-  SELECT id FROM candidates WHERE private.closure_taxonomy_try_owner_v1(owner_account_id)
- ),
- selected AS (
-  SELECT q.id,b.result FROM private.work_taxonomy_review_outbox_v1 q
-  JOIN admitted a ON a.id=q.id
-  JOIN private.work_taxonomy_review_batches_v1 b
-    ON b.owner_account_id=q.owner_account_id AND b.request_key=q.request_key
-   AND b.source_review_id=q.source_review_id AND b.purpose=q.purpose
-   AND b.plans IS NOT DISTINCT FROM q.plans
-   AND b.plans_digest=encode(extensions.digest(convert_to(q.plans::text,'UTF8'),'sha256'),'hex')
-   AND b.result->>'status'='COMMITTED'
-  WHERE q.state='REVIEW_REQUIRED'
-    AND q.error_code IN('TIMEOUT','NETWORK_UNAVAILABLE','TEMPORARY_UNAVAILABLE')
-  FOR UPDATE OF q SKIP LOCKED
- ),
- repaired AS (
-  UPDATE private.work_taxonomy_review_outbox_v1 q
-  SET state='COMMITTED',result=s.result,error_code=NULL,updated_at=statement_timestamp()
-  FROM selected s WHERE q.id=s.id RETURNING q.id
- )
- SELECT count(*)::integer INTO v_repaired FROM repaired;
- -- Existing receipt repair remains readback recovery; do not recreate V1 work
- -- after typed cutover. Uncommitted historic reviews require a fresh review.
- IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN RETURN v_repaired; END IF;
-
- -- Keep the existing missing-save recovery and share its original mutation
- -- budget; the Edge contract requires total reconciled <= requested limit.
- WITH accepted AS (
-   SELECT s.account_id,s.client_request_id,s.review_id,
-      'WORKER_CAPABILITY'::text AS purpose,
-      w.envelope->'classificationCandidates' AS plans,s.created_at
-   FROM private.worker_ai_saves s
-   JOIN private.worker_ai_reviews w ON w.id=s.review_id AND w.account_id=s.account_id
-   WHERE w.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
-     AND w.envelope->'canAccept'='true'::jsonb
-     AND w.envelope->>'classificationCatalogFingerprint' IS NOT NULL
-     AND CASE WHEN jsonb_typeof(w.envelope->'classificationCandidates')='array'
-       THEN jsonb_array_length(w.envelope->'classificationCandidates') BETWEEN 1 AND 200
-       ELSE false END
-   UNION ALL
-   SELECT c.account_id,c.client_request_id,c.review_id,
-      'NEED_SERVICE'::text AS purpose,
-      t.envelope->'classificationCandidates' AS plans,c.created_at
-   FROM private.ai_task_review_commands c
-   JOIN private.ai_task_reviews t ON t.id=c.review_id AND t.account_id=c.account_id
-   WHERE c.state IN ('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED')
-     AND t.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
-     AND t.envelope->'canAccept'='true'::jsonb
-     AND t.envelope->>'classificationCatalogFingerprint' IS NOT NULL
-     AND CASE WHEN jsonb_typeof(t.envelope->'classificationCandidates')='array'
-       THEN jsonb_array_length(t.envelope->'classificationCandidates')=1
-       ELSE false END
- ),
- missing AS MATERIALIZED (
-   SELECT a.* FROM accepted a
-   WHERE NOT private.closure_account_restricted(a.account_id) AND NOT EXISTS (SELECT 1 FROM private.work_taxonomy_review_outbox_v1 q
-     WHERE q.owner_account_id=a.account_id AND q.request_key=a.client_request_id)
-   ORDER BY a.created_at,a.review_id LIMIT greatest(0,p_limit-v_repaired)
- ),
- admitted AS MATERIALIZED (SELECT * FROM missing WHERE private.closure_taxonomy_try_owner_v1(account_id)),
- inserted AS (
-   INSERT INTO private.work_taxonomy_review_outbox_v1
-     (owner_account_id,request_key,source_review_id,purpose,plans)
-   SELECT account_id,client_request_id,review_id,purpose,plans FROM admitted
-   ON CONFLICT(owner_account_id,request_key) DO NOTHING
-   RETURNING id
- )
- SELECT count(*)::integer INTO v_count FROM inserted;
- RETURN v_repaired+v_count;
-END $function$;
 
 
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_store_classification_turn_hint_service(p_conversation_id uuid, p_draft_revision bigint, p_service text, p_mode text, p_ambiguity_prompt text, p_reason text)
@@ -36282,8 +35445,6 @@ ALTER TABLE "private"."ai_test_reservations_v5" ALTER COLUMN "created_at" SET DE
 
 ALTER TABLE "private"."ai_test_usage_v5" ALTER COLUMN "recorded_at" SET DEFAULT clock_timestamp();
 
-ALTER TABLE "private"."capacity4_transaction_probe" ALTER COLUMN "observed_at" SET DEFAULT clock_timestamp();
-
 ALTER TABLE "private"."classification_turn_hints" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
 
 ALTER TABLE "private"."classification_turn_hints" ALTER COLUMN "created_at" SET DEFAULT now();
@@ -36317,6 +35478,22 @@ ALTER TABLE "private"."connection_policy_versions" ALTER COLUMN "created_at" SET
 ALTER TABLE "private"."data_export_artifacts" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
 
 ALTER TABLE "private"."data_export_artifacts" ALTER COLUMN "created_at" SET DEFAULT clock_timestamp();
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "revision" SET DEFAULT nextval('private.dispatch_match_fact_order_v1'::regclass);
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "writer_xid" SET DEFAULT pg_current_xact_id();
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "deleted" SET DEFAULT false;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "recorded_at" SET DEFAULT statement_timestamp();
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "recorded_at" SET DEFAULT statement_timestamp();
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "delivery_reason_codes" SET DEFAULT '{}'::text[];
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "scanned_profiles" SET DEFAULT 0;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "member_count" SET DEFAULT 0;
 
 ALTER TABLE "private"."dispatch_schedule" ALTER COLUMN "next_run_at" SET DEFAULT statement_timestamp();
 
@@ -36361,6 +35538,10 @@ ALTER TABLE "private"."legal_document_versions" ALTER COLUMN "created_at" SET DE
 ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "provider" SET DEFAULT 'LOCATIONIQ_OSM_LOOKUP'::text;
 
 ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "imported_at" SET DEFAULT statement_timestamp();
+
+ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "dispatch_reference_revision" SET DEFAULT nextval('private.dispatch_match_fact_order_v1'::regclass);
+
+ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "dispatch_reference_writer" SET DEFAULT pg_current_xact_id();
 
 ALTER TABLE "private"."marketplace_audit_log" ALTER COLUMN "detail" SET DEFAULT '{}'::jsonb;
 
@@ -36606,10 +35787,6 @@ ALTER TABLE "private"."work_taxonomy_aliases" ALTER COLUMN "created_at" SET DEFA
 
 ALTER TABLE "private"."work_taxonomy_audit" ALTER COLUMN "at" SET DEFAULT now();
 
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ALTER COLUMN "singleton" SET DEFAULT true;
-
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ALTER COLUMN "enabled" SET DEFAULT false;
-
 ALTER TABLE "private"."work_taxonomy_categories" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
 
 ALTER TABLE "private"."work_taxonomy_categories" ALTER COLUMN "state" SET DEFAULT 'AUTO_PROVISIONAL'::text;
@@ -36634,14 +35811,6 @@ ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ALTER COLUMN "id" SET
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ALTER COLUMN "created_at" SET DEFAULT statement_timestamp();
 
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "authority" SET DEFAULT 'NONE'::text;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "family_only" SET DEFAULT true;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "source_ref" SET DEFAULT 'WORK_KINDS_HEAD_V1'::text;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "mapped_at" SET DEFAULT now();
-
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ALTER COLUMN "bound_at" SET DEFAULT statement_timestamp();
 
 ALTER TABLE "private"."work_taxonomy_need_snapshots" ALTER COLUMN "reviewed_by_requester" SET DEFAULT false;
@@ -36656,39 +35825,9 @@ ALTER TABLE "private"."work_taxonomy_review_batches_v1" ALTER COLUMN "id" SET DE
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" ALTER COLUMN "committed_at" SET DEFAULT statement_timestamp();
 
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ALTER COLUMN "singleton" SET DEFAULT true;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ALTER COLUMN "enabled" SET DEFAULT false;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "state" SET DEFAULT 'PENDING'::text;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "attempts" SET DEFAULT 0;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "retry_after" SET DEFAULT statement_timestamp();
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "created_at" SET DEFAULT statement_timestamp();
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "updated_at" SET DEFAULT statement_timestamp();
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_state" SET DEFAULT 'PENDING'::text;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_attempts" SET DEFAULT 0;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_retry_after" SET DEFAULT statement_timestamp();
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ALTER COLUMN "policy_version" SET DEFAULT 1;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ALTER COLUMN "enabled" SET DEFAULT true;
-
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "policy_version" SET DEFAULT 1;
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "enabled" SET DEFAULT true;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "verification" SET DEFAULT 'VERIFIED'::text;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "reviewed_at" SET DEFAULT now();
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ALTER COLUMN "bound_at" SET DEFAULT statement_timestamp();
 
@@ -37023,26 +36162,6 @@ ALTER TABLE "public"."opportunity_deliveries" ALTER COLUMN "status" SET DEFAULT 
 ALTER TABLE "public"."opportunity_deliveries" ALTER COLUMN "created_at" SET DEFAULT statement_timestamp();
 
 ALTER TABLE "public"."opportunity_deliveries" ALTER COLUMN "updated_at" SET DEFAULT statement_timestamp();
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "label" SET DEFAULT ''::text;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "active" SET DEFAULT true;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "created_at" SET DEFAULT now();
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "updated_at" SET DEFAULT now();
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "id" SET DEFAULT gen_random_uuid();
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "label" SET DEFAULT ''::text;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "availability_state" SET DEFAULT 'AVAILABLE'::text;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "created_at" SET DEFAULT now();
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "updated_at" SET DEFAULT now();
 
 ALTER TABLE "public"."user_activity_events" ALTER COLUMN "id" SET DEFAULT extensions.gen_random_uuid();
 
@@ -37546,12 +36665,6 @@ ALTER TABLE "private"."ai_test_usage_v5" ALTER COLUMN "total_tokens" SET STORAGE
 
 ALTER TABLE "private"."ai_test_usage_v5" ALTER COLUMN "recorded_at" SET STORAGE PLAIN;
 
-ALTER TABLE "private"."capacity4_transaction_probe" ALTER COLUMN "phase" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."capacity4_transaction_probe" ALTER COLUMN "transaction_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."capacity4_transaction_probe" ALTER COLUMN "observed_at" SET STORAGE PLAIN;
-
 ALTER TABLE "private"."classification_turn_hints" ALTER COLUMN "id" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."classification_turn_hints" ALTER COLUMN "conversation_id" SET STORAGE PLAIN;
@@ -37792,6 +36905,82 @@ ALTER TABLE "private"."data_export_artifacts" ALTER COLUMN "cleanup_deleted" SET
 
 ALTER TABLE "private"."data_export_artifacts" ALTER COLUMN "deleted_at" SET STORAGE PLAIN;
 
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "revision" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "source_kind" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "entity_key" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "writer_xid" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "owner_account_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "peer_account_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "worker_profile_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "need_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "deleted" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "payload" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ALTER COLUMN "recorded_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "need_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "worker_account_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "worker_profile_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "captured_revision" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "recorded_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "delivery_checked_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "delivery_outcome" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "delivery_reason_codes" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ALTER COLUMN "delivery_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "need_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "requester_account_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "captured_revision" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "published_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "captured_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "publication_snapshot" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "publisher_xid" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "fact_barrier" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "matcher_contract" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "task_inputs" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "task_inputs_sha256" SET STORAGE EXTENDED;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "cursor_profile_id" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "scanned_profiles" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "member_count" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "audience_completed_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "distribution_completed_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "stopped_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."dispatch_publications_v1" ALTER COLUMN "stop_reason" SET STORAGE EXTENDED;
+
 ALTER TABLE "private"."dispatch_schedule" ALTER COLUMN "need_id" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."dispatch_schedule" ALTER COLUMN "next_run_at" SET STORAGE PLAIN;
@@ -37951,6 +37140,10 @@ ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "geometry_sha256" SE
 ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "provider" SET STORAGE EXTENDED;
 
 ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "imported_at" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "dispatch_reference_revision" SET STORAGE PLAIN;
+
+ALTER TABLE "private"."locality_boundaries_v1" ALTER COLUMN "dispatch_reference_writer" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."location_market_configs" ALTER COLUMN "country_code" SET STORAGE EXTENDED;
 
@@ -38988,10 +38181,6 @@ ALTER TABLE "private"."work_taxonomy_audit" ALTER COLUMN "source_ref" SET STORAG
 
 ALTER TABLE "private"."work_taxonomy_audit" ALTER COLUMN "at" SET STORAGE PLAIN;
 
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ALTER COLUMN "singleton" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ALTER COLUMN "enabled" SET STORAGE PLAIN;
-
 ALTER TABLE "private"."work_taxonomy_categories" ALTER COLUMN "id" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_categories" ALTER COLUMN "canonical_key" SET STORAGE EXTENDED;
@@ -39057,18 +38246,6 @@ ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ALTER COLUMN "payload
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ALTER COLUMN "created_at" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ALTER COLUMN "catalog_resolution" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "legacy_kind" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "authority" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "family_only" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "source_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ALTER COLUMN "mapped_at" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ALTER COLUMN "owner_account_id" SET STORAGE PLAIN;
 
@@ -39158,56 +38335,6 @@ ALTER TABLE "private"."work_taxonomy_review_batches_v1" ALTER COLUMN "result" SE
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" ALTER COLUMN "committed_at" SET STORAGE PLAIN;
 
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ALTER COLUMN "singleton" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ALTER COLUMN "enabled" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "owner_account_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "request_key" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "source_review_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "purpose" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "plans" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "state" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "attempts" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "lease_token" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "lease_until" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "retry_after" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "error_code" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "result" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "created_at" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "updated_at" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_state" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_attempts" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_retry_after" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_error_code" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ALTER COLUMN "binding_result" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ALTER COLUMN "normalized_action" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ALTER COLUMN "policy_version" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ALTER COLUMN "enabled" SET STORAGE PLAIN;
-
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "id" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "pattern" SET STORAGE EXTENDED;
@@ -39217,44 +38344,6 @@ ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "decision" SET STO
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "policy_version" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" ALTER COLUMN "enabled" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ALTER COLUMN "normalized_prefix" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ALTER COLUMN "provenance_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ALTER COLUMN "category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ALTER COLUMN "canonical_action" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ALTER COLUMN "canonical_object" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ALTER COLUMN "source_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ALTER COLUMN "verified_at" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ALTER COLUMN "category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ALTER COLUMN "normalized_scope" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ALTER COLUMN "scope_role" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ALTER COLUMN "source_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ALTER COLUMN "category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ALTER COLUMN "normalized_action" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ALTER COLUMN "source_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "parent_category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "child_category_id" SET STORAGE PLAIN;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "verification" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "evidence_ref" SET STORAGE EXTENDED;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ALTER COLUMN "reviewed_at" SET STORAGE PLAIN;
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ALTER COLUMN "owner_account_id" SET STORAGE PLAIN;
 
@@ -40154,44 +39243,6 @@ ALTER TABLE "public"."opportunity_deliveries" ALTER COLUMN "created_at" SET STOR
 
 ALTER TABLE "public"."opportunity_deliveries" ALTER COLUMN "updated_at" SET STORAGE PLAIN;
 
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "id" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "profile_id" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "weekdays" SET STORAGE EXTENDED;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "start_time" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "end_time" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "starts_on" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "ends_on" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "label" SET STORAGE EXTENDED;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "active" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "created_at" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_rules" ALTER COLUMN "updated_at" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "id" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "profile_id" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "starts_at" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "ends_at" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "label" SET STORAGE EXTENDED;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "availability_state" SET STORAGE EXTENDED;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "created_at" SET STORAGE PLAIN;
-
-ALTER TABLE "public"."profile_availability_windows" ALTER COLUMN "updated_at" SET STORAGE PLAIN;
-
 ALTER TABLE "public"."user_activity_events" ALTER COLUMN "id" SET STORAGE PLAIN;
 
 ALTER TABLE "public"."user_activity_events" ALTER COLUMN "recipient_user_id" SET STORAGE PLAIN;
@@ -40290,8 +39341,6 @@ ALTER TABLE "private"."ai_test_reservations_v5" ADD CONSTRAINT "ai_test_reservat
 
 ALTER TABLE "private"."ai_test_usage_v5" ADD CONSTRAINT "ai_test_usage_v5_pkey" PRIMARY KEY (operation_id);
 
-ALTER TABLE "private"."capacity4_transaction_probe" ADD CONSTRAINT "capacity4_transaction_probe_pkey" PRIMARY KEY (phase);
-
 ALTER TABLE "private"."classification_turn_hints" ADD CONSTRAINT "classification_turn_hints_pkey" PRIMARY KEY (id);
 
 ALTER TABLE "private"."closure_actions_v5" ADD CONSTRAINT "closure_actions_v5_pkey" PRIMARY KEY (id);
@@ -40317,6 +39366,12 @@ ALTER TABLE "private"."connection_activations" ADD CONSTRAINT "connection_activa
 ALTER TABLE "private"."connection_policy_versions" ADD CONSTRAINT "connection_policy_versions_pkey" PRIMARY KEY (policy_key, version);
 
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifacts_pkey" PRIMARY KEY (id);
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ADD CONSTRAINT "dispatch_match_facts_v1_pkey" PRIMARY KEY (revision);
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_pkey" PRIMARY KEY (need_id, worker_account_id);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_pkey" PRIMARY KEY (need_id);
 
 ALTER TABLE "private"."dispatch_schedule" ADD CONSTRAINT "dispatch_schedule_pkey" PRIMARY KEY (need_id);
 
@@ -40450,8 +39505,6 @@ ALTER TABLE "private"."work_taxonomy_aliases" ADD CONSTRAINT "work_taxonomy_alia
 
 ALTER TABLE "private"."work_taxonomy_audit" ADD CONSTRAINT "work_taxonomy_audit_pkey" PRIMARY KEY (id);
 
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ADD CONSTRAINT "work_taxonomy_binding_control_v1_pkey" PRIMARY KEY (singleton);
-
 ALTER TABLE "private"."work_taxonomy_categories" ADD CONSTRAINT "work_taxonomy_categories_pkey" PRIMARY KEY (id);
 
 ALTER TABLE "private"."work_taxonomy_category_modes" ADD CONSTRAINT "work_taxonomy_category_modes_pkey" PRIMARY KEY (category_id, execution_scope);
@@ -40459,8 +39512,6 @@ ALTER TABLE "private"."work_taxonomy_category_modes" ADD CONSTRAINT "work_taxono
 ALTER TABLE "private"."work_taxonomy_control" ADD CONSTRAINT "work_taxonomy_control_pkey" PRIMARY KEY (singleton);
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ADD CONSTRAINT "work_taxonomy_gemini_turn_hints_v1_pkey" PRIMARY KEY (id);
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ADD CONSTRAINT "work_taxonomy_legacy_kind_map_pkey" PRIMARY KEY (legacy_kind);
 
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ADD CONSTRAINT "work_taxonomy_need_bindings_v1_pkey" PRIMARY KEY (owner_account_id, request_key);
 
@@ -40474,23 +39525,7 @@ ALTER TABLE "private"."work_taxonomy_relations" ADD CONSTRAINT "work_taxonomy_re
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" ADD CONSTRAINT "work_taxonomy_review_batches_v1_pkey" PRIMARY KEY (id);
 
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_control_v1_pkey" PRIMARY KEY (singleton);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_pkey" PRIMARY KEY (id);
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ADD CONSTRAINT "work_taxonomy_risk_actions_pkey" PRIMARY KEY (normalized_action);
-
 ALTER TABLE "private"."work_taxonomy_risk_rules" ADD CONSTRAINT "work_taxonomy_risk_rules_pkey" PRIMARY KEY (id);
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ADD CONSTRAINT "work_taxonomy_sentence_prefixes_pkey" PRIMARY KEY (normalized_prefix);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_pkey" PRIMARY KEY (category_id);
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ADD CONSTRAINT "work_taxonomy_service_scopes_pkey" PRIMARY KEY (category_id, normalized_scope);
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ADD CONSTRAINT "work_taxonomy_service_verbs_pkey" PRIMARY KEY (category_id, normalized_action);
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_pkey" PRIMARY KEY (child_category_id);
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ADD CONSTRAINT "work_taxonomy_worker_bindings_v1_pkey" PRIMARY KEY (owner_account_id, request_key);
 
@@ -40568,10 +39603,6 @@ ALTER TABLE "public"."notification_push_devices" ADD CONSTRAINT "notification_pu
 
 ALTER TABLE "public"."opportunity_deliveries" ADD CONSTRAINT "opportunity_deliveries_pkey" PRIMARY KEY (id);
 
-ALTER TABLE "public"."profile_availability_rules" ADD CONSTRAINT "profile_availability_rules_pkey" PRIMARY KEY (id);
-
-ALTER TABLE "public"."profile_availability_windows" ADD CONSTRAINT "profile_availability_windows_pkey" PRIMARY KEY (id);
-
 ALTER TABLE "public"."user_activity_events" ADD CONSTRAINT "user_activity_events_pkey" PRIMARY KEY (id);
 
 ALTER TABLE "public"."worker_match_preferences" ADD CONSTRAINT "worker_match_preferences_pkey" PRIMARY KEY (worker_profile_id);
@@ -40617,6 +39648,10 @@ ALTER TABLE "private"."connection_activations" ADD CONSTRAINT "connection_activa
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifacts_object_path_key" UNIQUE (object_path);
 
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifacts_receipt_id_attempt_number_key" UNIQUE (receipt_id, attempt_number);
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_need_id_worker_profile_id_key" UNIQUE (need_id, worker_profile_id);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_fact_barrier_key" UNIQUE (fact_barrier);
 
 ALTER TABLE "private"."group_conversations_v5" ADD CONSTRAINT "group_conversations_v5_need_id_key" UNIQUE (need_id);
 
@@ -40684,15 +39719,9 @@ ALTER TABLE "private"."work_taxonomy_categories" ADD CONSTRAINT "work_taxonomy_c
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ADD CONSTRAINT "work_taxonomy_gemini_turn_hints__purpose_account_id_turn_id_key" UNIQUE (purpose, account_id, turn_id);
 
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ADD CONSTRAINT "work_taxonomy_legacy_kind_map_category_id_key" UNIQUE (category_id);
-
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ADD CONSTRAINT "work_taxonomy_need_bindings_v1_need_id_need_revision_key" UNIQUE (need_id, need_revision);
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" ADD CONSTRAINT "work_taxonomy_review_batches_v_owner_account_id_request_key_key" UNIQUE (owner_account_id, request_key);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_owner_account_id_request_key_key" UNIQUE (owner_account_id, request_key);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meaning_canonical_action_canonical_ob_key" UNIQUE (canonical_action, canonical_object);
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ADD CONSTRAINT "work_taxonomy_worker_bindings_v1_source_review_id_key" UNIQUE (source_review_id);
 
@@ -40987,8 +40016,6 @@ ALTER TABLE "private"."ai_test_usage_v5" ADD CONSTRAINT "ai_test_usage_v5_prompt
 
 ALTER TABLE "private"."ai_test_usage_v5" ADD CONSTRAINT "ai_test_usage_v5_total_tokens_check" CHECK (total_tokens >= 0 AND total_tokens <= 20000000);
 
-ALTER TABLE "private"."capacity4_transaction_probe" ADD CONSTRAINT "capacity4_transaction_probe_phase_check" CHECK (phase = ANY (ARRAY['before'::text, 'after'::text]));
-
 ALTER TABLE "private"."classification_turn_hints" ADD CONSTRAINT "classification_turn_hints_ambiguity_prompt_check" CHECK (char_length(ambiguity_prompt) >= 1 AND char_length(ambiguity_prompt) <= 600);
 
 ALTER TABLE "private"."classification_turn_hints" ADD CONSTRAINT "classification_turn_hints_mode_check" CHECK (mode IS NULL OR (mode = ANY (ARRAY['ON_SITE'::text, 'REMOTE'::text])));
@@ -41096,6 +40123,36 @@ ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "export_artifact_gr
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "export_artifact_path_bound" CHECK (object_path = (((((account_id::text || '/'::text) || receipt_id::text) || '/'::text) || id::text) || '.json'::text));
 
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "export_artifact_snapshot_identity" CHECK (snapshot_text IS NULL OR octet_length(snapshot_text) = byte_length AND md5(snapshot_text) = md5 AND encode(extensions.digest(convert_to(snapshot_text, 'UTF8'::name), 'sha256'::text), 'hex'::text) = sha256);
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ADD CONSTRAINT "dispatch_match_facts_v1_check" CHECK (deleted AND payload IS NULL OR NOT deleted AND jsonb_typeof(payload) = 'object'::text);
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ADD CONSTRAINT "dispatch_match_facts_v1_entity_key_check" CHECK (length(entity_key) >= 2 AND length(entity_key) <= 512);
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ADD CONSTRAINT "dispatch_match_facts_v1_source_kind_check" CHECK (source_kind >= 1 AND source_kind <= 14);
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_captured_revision_check" CHECK (captured_revision > 0);
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_check" CHECK ((delivery_checked_at IS NULL) = (delivery_outcome IS NULL));
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_check1" CHECK (delivery_outcome IS DISTINCT FROM 'CURRENTLY_REFUSED'::text OR cardinality(delivery_reason_codes) > 0);
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_delivery_outcome_check" CHECK (delivery_outcome = ANY (ARRAY['DELIVERED'::text, 'DEDUPLICATED'::text, 'CURRENTLY_REFUSED'::text]));
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_captured_revision_check" CHECK (captured_revision > 0);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_check" CHECK (task_inputs IS NOT NULL OR audience_completed_at IS NOT NULL OR stopped_at IS NOT NULL);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_check1" CHECK (distribution_completed_at IS NULL OR audience_completed_at IS NOT NULL OR stopped_at IS NOT NULL);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_check2" CHECK ((stopped_at IS NULL) = (stop_reason IS NULL));
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_matcher_contract_check" CHECK (length(matcher_contract) = 64);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_member_count_check" CHECK (member_count >= 0);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_scanned_profiles_check" CHECK (scanned_profiles >= 0);
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_task_inputs_sha256_check" CHECK (length(task_inputs_sha256) = 64);
 
 ALTER TABLE "private"."dispatch_schedule" ADD CONSTRAINT "dispatch_schedule_attempts_check" CHECK (attempts >= 0);
 
@@ -41653,8 +40710,6 @@ ALTER TABLE "private"."work_taxonomy_aliases" ADD CONSTRAINT "work_taxonomy_alia
 
 ALTER TABLE "private"."work_taxonomy_audit" ADD CONSTRAINT "work_taxonomy_audit_action_check" CHECK (action = ANY (ARRAY['AUTO_CREATED'::text, 'EXISTING_REUSED'::text, 'ALIAS_COLLISION'::text, 'CORRECTED'::text, 'RETIRED'::text, 'MERGED'::text]));
 
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ADD CONSTRAINT "work_taxonomy_binding_control_v1_singleton_check" CHECK (singleton);
-
 ALTER TABLE "private"."work_taxonomy_categories" ADD CONSTRAINT "taxonomy_node_kind_v2_check" CHECK (node_kind IS NULL OR (node_kind = ANY (ARRAY['ROOT'::text, 'GROUP'::text, 'SERVICE'::text])) AND (node_kind = 'ROOT'::text) = (parent_id IS NULL));
 
 ALTER TABLE "private"."work_taxonomy_categories" ADD CONSTRAINT "work_taxonomy_categories_canonical_key_check" CHECK (char_length(canonical_key) >= 3 AND char_length(canonical_key) <= 160);
@@ -41695,10 +40750,6 @@ ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ADD CONSTRAINT "work_
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ADD CONSTRAINT "work_taxonomy_gemini_turn_hints_v1_source_fingerprint_check" CHECK (source_fingerprint ~ '^[a-f0-9]{64}$'::text);
 
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ADD CONSTRAINT "work_taxonomy_legacy_kind_map_authority_check" CHECK (authority = 'NONE'::text);
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ADD CONSTRAINT "work_taxonomy_legacy_kind_map_family_only_check" CHECK (family_only = true);
-
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ADD CONSTRAINT "work_taxonomy_need_bindings_v1_catalog_version_check" CHECK (catalog_version > 0);
 
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ADD CONSTRAINT "work_taxonomy_need_bindings_v1_need_revision_check" CHECK (need_revision > 0);
@@ -41737,61 +40788,11 @@ ALTER TABLE "private"."work_taxonomy_review_batches_v1" ADD CONSTRAINT "work_tax
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" ADD CONSTRAINT "work_taxonomy_review_batches_v1_review_digest_check" CHECK (review_digest ~ '^[0-9a-f]{64}$'::text);
 
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_control_v1_singleton_check" CHECK (singleton);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_binding_state_v1_check" CHECK (binding_state = ANY (ARRAY['PENDING'::text, 'RETRY'::text, 'BOUND'::text, 'REVIEW_REQUIRED'::text]));
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_attempts_check" CHECK (attempts >= 0);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_check" CHECK (state = 'CLAIMED'::text AND lease_token IS NOT NULL AND lease_until IS NOT NULL OR state <> 'CLAIMED'::text AND lease_token IS NULL AND lease_until IS NULL);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_plans_check" CHECK (jsonb_typeof(plans) = 'array'::text);
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_purpose_check" CHECK (purpose = ANY (ARRAY['WORKER_CAPABILITY'::text, 'NEED_SERVICE'::text]));
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" ADD CONSTRAINT "work_taxonomy_review_outbox_v1_state_check" CHECK (state = ANY (ARRAY['PENDING'::text, 'CLAIMED'::text, 'RETRY'::text, 'COMMITTED'::text, 'REVIEW_REQUIRED'::text]));
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ADD CONSTRAINT "work_taxonomy_risk_actions_normalized_action_check" CHECK (char_length(normalized_action) >= 3 AND char_length(normalized_action) <= 50);
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ADD CONSTRAINT "work_taxonomy_risk_actions_policy_version_check" CHECK (policy_version > 0);
-
 ALTER TABLE "private"."work_taxonomy_risk_rules" ADD CONSTRAINT "work_taxonomy_risk_rules_decision_check" CHECK (decision = ANY (ARRAY['BLOCKED'::text, 'REVIEW_REQUIRED'::text]));
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" ADD CONSTRAINT "work_taxonomy_risk_rules_pattern_check" CHECK (char_length(pattern) >= 3 AND char_length(pattern) <= 300);
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" ADD CONSTRAINT "work_taxonomy_risk_rules_policy_version_check" CHECK (policy_version > 0);
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ADD CONSTRAINT "work_taxonomy_sentence_prefixes_normalized_prefix_check" CHECK (char_length(normalized_prefix) >= 6 AND char_length(normalized_prefix) <= 120);
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ADD CONSTRAINT "work_taxonomy_sentence_prefixes_normalized_prefix_check1" CHECK (normalized_prefix = private.taxonomy_normalize_v1(normalized_prefix));
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ADD CONSTRAINT "work_taxonomy_sentence_prefixes_provenance_ref_check" CHECK (char_length(provenance_ref) >= 3 AND char_length(provenance_ref) <= 200);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_canonical_action_check" CHECK (canonical_action = private.taxonomy_normalize_v1(canonical_action));
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_canonical_action_check1" CHECK (char_length(canonical_action) >= 3 AND char_length(canonical_action) <= 80);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_canonical_object_check" CHECK (canonical_object = private.taxonomy_normalize_v1(canonical_object));
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_canonical_object_check1" CHECK (char_length(canonical_object) >= 3 AND char_length(canonical_object) <= 120);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_source_ref_check" CHECK (char_length(source_ref) >= 3 AND char_length(source_ref) <= 200);
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ADD CONSTRAINT "work_taxonomy_service_scopes_normalized_scope_check" CHECK (normalized_scope = private.taxonomy_normalize_v1(normalized_scope));
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ADD CONSTRAINT "work_taxonomy_service_scopes_normalized_scope_check1" CHECK (char_length(normalized_scope) >= 3 AND char_length(normalized_scope) <= 120);
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ADD CONSTRAINT "work_taxonomy_service_scopes_scope_role_check" CHECK (scope_role = ANY (ARRAY['PLACE'::text, 'SIZE'::text, 'TARGET'::text]));
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ADD CONSTRAINT "work_taxonomy_service_verbs_normalized_action_check" CHECK (normalized_action = private.taxonomy_normalize_v1(normalized_action));
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ADD CONSTRAINT "work_taxonomy_service_verbs_normalized_action_check1" CHECK (normalized_action ~ '^[[:alnum:]]+$'::text);
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_check" CHECK (parent_category_id <> child_category_id);
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_evidence_ref_check" CHECK (char_length(btrim(evidence_ref)) >= 8 AND char_length(btrim(evidence_ref)) <= 240);
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_verification_check" CHECK (verification = 'VERIFIED'::text);
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ADD CONSTRAINT "work_taxonomy_worker_bindings_v1_catalog_version_check" CHECK (catalog_version > 0);
 
@@ -42087,16 +41088,6 @@ ALTER TABLE "public"."notification_push_devices" ADD CONSTRAINT "notification_pu
 
 ALTER TABLE "public"."opportunity_deliveries" ADD CONSTRAINT "opportunity_deliveries_status_check" CHECK (status = ANY (ARRAY['READY'::text, 'SEEN'::text, 'DECLINED'::text, 'RESPONDED'::text, 'EXPIRED'::text]));
 
-ALTER TABLE "public"."profile_availability_rules" ADD CONSTRAINT "profile_availability_rule_dates_check" CHECK (ends_on IS NULL OR ends_on >= starts_on);
-
-ALTER TABLE "public"."profile_availability_rules" ADD CONSTRAINT "profile_availability_rule_time_check" CHECK (end_time > start_time);
-
-ALTER TABLE "public"."profile_availability_rules" ADD CONSTRAINT "profile_availability_rule_weekdays_check" CHECK (cardinality(weekdays) >= 1 AND cardinality(weekdays) <= 7 AND weekdays <@ ARRAY[0::smallint, 1::smallint, 2::smallint, 3::smallint, 4::smallint, 5::smallint, 6::smallint]);
-
-ALTER TABLE "public"."profile_availability_windows" ADD CONSTRAINT "profile_availability_window_range_check" CHECK (ends_at > starts_at);
-
-ALTER TABLE "public"."profile_availability_windows" ADD CONSTRAINT "profile_availability_window_state_check" CHECK (availability_state = ANY (ARRAY['AVAILABLE'::text, 'UNAVAILABLE'::text]));
-
 ALTER TABLE "public"."user_activity_events" ADD CONSTRAINT "user_activity_events_entity_type_check" CHECK (entity_type = ANY (ARRAY['NEED'::text, 'RESPONSE'::text, 'AGREEMENT'::text, 'CLARIFICATION'::text]));
 
 ALTER TABLE "public"."user_activity_events" ADD CONSTRAINT "user_activity_events_event_type_check" CHECK ((event_type = ANY (ARRAY['OPPORTUNITY_AVAILABLE'::text, 'RESPONSE_RECEIVED'::text, 'RESPONSE_UPDATED'::text, 'RESPONSE_VIEWED'::text, 'RESPONSE_SHORTLISTED'::text, 'RESPONSE_SELECTED'::text, 'RESPONSE_NOT_SELECTED'::text, 'RESPONSE_STALE'::text, 'RESPONSE_WITHDRAWN'::text, 'RESPONSE_EXPIRED'::text, 'NEED_REVISED'::text, 'NEED_CANCELLED'::text, 'AGREEMENT_VERSION_CHANGED'::text, 'AGREEMENT_CHANGE_PROPOSED'::text, 'AGREEMENT_CHANGE_REJECTED'::text, 'EXECUTION_STATE_CHANGED'::text, 'COMPLETION_REQUIRED'::text, 'MESSAGE_RECEIVED'::text, 'PRIVATE_ACCESS_GRANTED'::text, 'RECOVERY_OPENED'::text, 'REVIEW_RECEIVED'::text, 'CLARIFICATION_CREATED'::text, 'CLARIFICATION_ANSWERED'::text, 'NEED_SEARCH_ENDED'::text])) OR event_type = 'AGREEMENT_CANCELLED'::text);
@@ -42210,6 +41201,18 @@ ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifa
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifacts_policy_id_fkey" FOREIGN KEY (policy_id) REFERENCES private.retention_policy_sets(id) ON DELETE RESTRICT;
 
 ALTER TABLE "private"."data_export_artifacts" ADD CONSTRAINT "data_export_artifacts_receipt_id_fkey" FOREIGN KEY (receipt_id) REFERENCES public.data_export_requests(id) ON DELETE RESTRICT;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_delivery_id_fkey" FOREIGN KEY (delivery_id) REFERENCES public.opportunity_deliveries(id) ON DELETE SET NULL;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_need_id_fkey" FOREIGN KEY (need_id) REFERENCES private.dispatch_publications_v1(need_id) ON DELETE CASCADE;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_worker_account_id_fkey" FOREIGN KEY (worker_account_id) REFERENCES public.app_accounts(id) ON DELETE CASCADE;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ADD CONSTRAINT "dispatch_publication_members_v1_worker_profile_id_fkey" FOREIGN KEY (worker_profile_id) REFERENCES public.app_profiles(id) ON DELETE CASCADE;
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_need_id_fkey" FOREIGN KEY (need_id) REFERENCES public.needs(id) ON DELETE CASCADE;
+
+ALTER TABLE "private"."dispatch_publications_v1" ADD CONSTRAINT "dispatch_publications_v1_requester_account_id_fkey" FOREIGN KEY (requester_account_id) REFERENCES public.app_accounts(id) ON DELETE CASCADE;
 
 ALTER TABLE "private"."dispatch_schedule" ADD CONSTRAINT "dispatch_schedule_need_id_fkey" FOREIGN KEY (need_id) REFERENCES public.needs(id) ON DELETE CASCADE;
 
@@ -42405,8 +41408,6 @@ ALTER TABLE "private"."work_taxonomy_categories" ADD CONSTRAINT "work_taxonomy_c
 
 ALTER TABLE "private"."work_taxonomy_category_modes" ADD CONSTRAINT "work_taxonomy_category_modes_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_categories(id) ON DELETE RESTRICT;
 
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ADD CONSTRAINT "work_taxonomy_legacy_kind_map_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_categories(id) ON DELETE RESTRICT;
-
 ALTER TABLE "private"."work_taxonomy_need_skills" ADD CONSTRAINT "work_taxonomy_need_skills_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_categories(id);
 
 ALTER TABLE "private"."work_taxonomy_need_skills" ADD CONSTRAINT "work_taxonomy_need_skills_need_id_need_revision_fkey" FOREIGN KEY (need_id, need_revision) REFERENCES private.work_taxonomy_need_snapshots(need_id, need_revision) ON DELETE RESTRICT;
@@ -42422,16 +41423,6 @@ ALTER TABLE "private"."work_taxonomy_related_acceptances" ADD CONSTRAINT "work_t
 ALTER TABLE "private"."work_taxonomy_relations" ADD CONSTRAINT "work_taxonomy_relations_source_id_fkey" FOREIGN KEY (source_id) REFERENCES private.work_taxonomy_categories(id);
 
 ALTER TABLE "private"."work_taxonomy_relations" ADD CONSTRAINT "work_taxonomy_relations_target_id_fkey" FOREIGN KEY (target_id) REFERENCES private.work_taxonomy_categories(id);
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ADD CONSTRAINT "work_taxonomy_service_meanings_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_categories(id);
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ADD CONSTRAINT "work_taxonomy_service_scopes_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_service_meanings(category_id);
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ADD CONSTRAINT "work_taxonomy_service_verbs_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_service_meanings(category_id);
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_child_category_id_fkey" FOREIGN KEY (child_category_id) REFERENCES private.work_taxonomy_categories(id) ON DELETE RESTRICT;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ADD CONSTRAINT "work_taxonomy_standard_coverage_parent_category_id_fkey" FOREIGN KEY (parent_category_id) REFERENCES private.work_taxonomy_categories(id) ON DELETE RESTRICT;
 
 ALTER TABLE "private"."work_taxonomy_worker_capabilities" ADD CONSTRAINT "work_taxonomy_worker_capabilities_category_id_fkey" FOREIGN KEY (category_id) REFERENCES private.work_taxonomy_categories(id);
 
@@ -42581,10 +41572,6 @@ ALTER TABLE "public"."opportunity_deliveries" ADD CONSTRAINT "opportunity_delive
 
 ALTER TABLE "public"."opportunity_deliveries" ADD CONSTRAINT "opportunity_deliveries_worker_profile_id_fkey" FOREIGN KEY (worker_profile_id) REFERENCES public.app_profiles(id) ON DELETE CASCADE;
 
-ALTER TABLE "public"."profile_availability_rules" ADD CONSTRAINT "profile_availability_rules_profile_id_fkey" FOREIGN KEY (profile_id) REFERENCES public.app_profiles(id) ON DELETE CASCADE;
-
-ALTER TABLE "public"."profile_availability_windows" ADD CONSTRAINT "profile_availability_windows_profile_id_fkey" FOREIGN KEY (profile_id) REFERENCES public.app_profiles(id) ON DELETE CASCADE;
-
 ALTER TABLE "public"."user_activity_events" ADD CONSTRAINT "user_activity_events_recipient_user_id_fkey" FOREIGN KEY (recipient_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 ALTER TABLE "public"."worker_match_preferences" ADD CONSTRAINT "worker_match_preferences_worker_account_id_fkey" FOREIGN KEY (worker_account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -42635,6 +41622,22 @@ CREATE UNIQUE INDEX closure_one_redaction146 ON private.closure_actions_v5 USING
 
 CREATE INDEX export_artifact_cleanup_idx ON private.data_export_artifacts USING btree (COALESCE(cleanup_next_at, cleanup_not_before), id);
 
+CREATE INDEX dispatch_fact_original_profile_keys_v1 ON private.dispatch_match_facts_v1 USING btree (worker_profile_id, revision) WHERE ((source_kind = 1) AND ((payload ->> 'kind'::text) = 'WORKER'::text));
+
+CREATE INDEX dispatch_match_fact_key_v1 ON private.dispatch_match_facts_v1 USING btree (source_kind, entity_key, revision DESC);
+
+CREATE INDEX dispatch_match_fact_need_v1 ON private.dispatch_match_facts_v1 USING btree (source_kind, need_id, owner_account_id, revision DESC) WHERE (need_id IS NOT NULL);
+
+CREATE INDEX dispatch_match_fact_owner_v1 ON private.dispatch_match_facts_v1 USING btree (source_kind, owner_account_id, revision DESC);
+
+CREATE INDEX dispatch_match_fact_peer_v1 ON private.dispatch_match_facts_v1 USING btree (peer_account_id) WHERE (peer_account_id IS NOT NULL);
+
+CREATE INDEX dispatch_match_fact_profile_v1 ON private.dispatch_match_facts_v1 USING btree (source_kind, worker_profile_id, revision DESC) WHERE (worker_profile_id IS NOT NULL);
+
+CREATE INDEX dispatch_original_unchecked_v1 ON private.dispatch_publication_members_v1 USING btree (need_id, worker_profile_id) WHERE (delivery_checked_at IS NULL);
+
+CREATE INDEX dispatch_pending_publications_v1 ON private.dispatch_publications_v1 USING btree (captured_at, need_id) WHERE ((audience_completed_at IS NULL) AND (stopped_at IS NULL));
+
 CREATE INDEX dispatch_schedule_due_idx ON private.dispatch_schedule USING btree (next_run_at, locked_until);
 
 CREATE INDEX group_media_uploads_admission_v5 ON private.group_media_uploads_v5 USING btree (account_id, kind, admitted_at DESC);
@@ -42681,8 +41684,6 @@ CREATE INDEX preselection_qa_questions_asker_idx ON private.preselection_qa_ques
 
 CREATE INDEX preselection_qa_questions_need_revision_idx ON private.preselection_qa_questions USING btree (need_id, need_revision, created_at, id);
 
-CREATE INDEX processor_map_entries_map_idx ON private.processor_map_entries USING btree (map_id, provider_code);
-
 CREATE UNIQUE INDEX processor_map_one_active_uq ON private.processor_map_sets USING btree ((true)) WHERE (retired_at IS NULL);
 
 CREATE INDEX provider_capacity_service_latest_v1 ON private.provider_capacity_declarations_v1 USING btree (account_id, category_id, revision DESC);
@@ -42694,8 +41695,6 @@ CREATE INDEX qa_ai_commands_need_idx ON private.qa_ai_commands USING btree (need
 CREATE INDEX retention_holds_active_idx ON private.retention_holds USING btree (account_id, conversation_id) WHERE active;
 
 CREATE INDEX retention_jobs_retry_idx ON private.retention_jobs USING btree (next_attempt_at, conversation_id) WHERE (status = ANY (ARRAY['BLOCKED'::text, 'FAILED'::text]));
-
-CREATE INDEX retention_policy_rules_policy_idx ON private.retention_policy_rules USING btree (policy_id, data_class);
 
 CREATE UNIQUE INDEX retention_policy_one_active_uq ON private.retention_policy_sets USING btree ((true)) WHERE (retired_at IS NULL);
 
@@ -42734,16 +41733,6 @@ CREATE INDEX work_taxonomy_need_by_category_idx ON private.work_taxonomy_need_sn
 CREATE INDEX work_taxonomy_related_target_idx ON private.work_taxonomy_related_acceptances USING btree (target_category_id, worker_account_id);
 
 CREATE INDEX work_taxonomy_relation_target_idx ON private.work_taxonomy_relations USING btree (target_id, relation, verification);
-
-CREATE INDEX work_taxonomy_review_outbox_bind_next_v1 ON private.work_taxonomy_review_outbox_v1 USING btree (state, binding_state, binding_retry_after, created_at);
-
-CREATE INDEX work_taxonomy_review_outbox_next_v1 ON private.work_taxonomy_review_outbox_v1 USING btree (state, retry_after, created_at);
-
-CREATE INDEX work_taxonomy_service_scopes_lookup ON private.work_taxonomy_service_scopes USING btree (category_id, normalized_scope);
-
-CREATE INDEX work_taxonomy_service_verbs_lookup ON private.work_taxonomy_service_verbs USING btree (normalized_action, category_id);
-
-CREATE INDEX work_taxonomy_coverage_parent_idx ON private.work_taxonomy_standard_coverage USING btree (parent_category_id);
 
 CREATE INDEX work_taxonomy_worker_lookup_idx ON private.work_taxonomy_worker_capabilities USING btree (category_id, worker_account_id) WHERE (excluded = false);
 
@@ -42790,8 +41779,6 @@ CREATE INDEX idx_ai_messages_account_id ON public.ai_messages USING btree (accou
 CREATE UNIQUE INDEX ai_structured_facts_one_live_per_key ON public.ai_structured_facts USING btree (conversation_id, fact_key) WHERE (superseded_at IS NULL);
 
 CREATE INDEX app_profiles_available_idx ON public.app_profiles USING btree (available_now, available_now_expires_at) WHERE ((kind = 'WORKER'::text) AND (profile_status = 'ACTIVE'::text));
-
-CREATE INDEX idx_app_profiles_account_kind ON public.app_profiles USING btree (account_id, kind);
 
 CREATE INDEX data_export_account_requested_idx ON public.data_export_requests USING btree (account_id, requested_at DESC);
 
@@ -42862,10 +41849,6 @@ CREATE INDEX opportunity_deliveries_expiry_idx ON public.opportunity_deliveries 
 CREATE INDEX opportunity_deliveries_need_idx ON public.opportunity_deliveries USING btree (need_id, need_revision);
 
 CREATE INDEX opportunity_deliveries_worker_inbox_idx ON public.opportunity_deliveries USING btree (worker_account_id, status, created_at DESC);
-
-CREATE INDEX idx_profile_rules_profile_dates ON public.profile_availability_rules USING btree (profile_id, active, starts_on, ends_on);
-
-CREATE INDEX idx_profile_windows_profile_time ON public.profile_availability_windows USING btree (profile_id, starts_at, ends_at);
 
 CREATE INDEX activity_inbox_page_idx ON public.user_activity_events USING btree (recipient_user_id, created_at DESC, id DESC);
 
@@ -43031,46 +42014,6 @@ CREATE POLICY "od_worker_select" ON "public"."opportunity_deliveries" AS PERMISS
 
 CREATE POLICY "v5_closed_account_visibility" ON "public"."opportunity_deliveries" AS RESTRICTIVE FOR SELECT TO "authenticated" USING (public.rpc_storage_account_open());
 
-CREATE POLICY "profile_rules_delete_own" ON "public"."profile_availability_rules" AS PERMISSIVE FOR DELETE TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_rules.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)))));
-
-CREATE POLICY "profile_rules_insert_own" ON "public"."profile_availability_rules" AS PERMISSIVE FOR INSERT TO "authenticated" WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_rules.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)) AND p.kind = 'WORKER'::text)));
-
-CREATE POLICY "profile_rules_select_own" ON "public"."profile_availability_rules" AS PERMISSIVE FOR SELECT TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_rules.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)))));
-
-CREATE POLICY "profile_rules_update_own" ON "public"."profile_availability_rules" AS PERMISSIVE FOR UPDATE TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_rules.profile_id AND p.account_id = (( SELECT auth.uid() AS uid))))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_rules.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)) AND p.kind = 'WORKER'::text)));
-
-CREATE POLICY "v5_closed_account_visibility" ON "public"."profile_availability_rules" AS RESTRICTIVE FOR SELECT TO "authenticated" USING (public.rpc_storage_account_open());
-
-CREATE POLICY "profile_windows_delete_own" ON "public"."profile_availability_windows" AS PERMISSIVE FOR DELETE TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_windows.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)))));
-
-CREATE POLICY "profile_windows_insert_own" ON "public"."profile_availability_windows" AS PERMISSIVE FOR INSERT TO "authenticated" WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_windows.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)) AND p.kind = 'WORKER'::text)));
-
-CREATE POLICY "profile_windows_select_own" ON "public"."profile_availability_windows" AS PERMISSIVE FOR SELECT TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_windows.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)))));
-
-CREATE POLICY "profile_windows_update_own" ON "public"."profile_availability_windows" AS PERMISSIVE FOR UPDATE TO "authenticated" USING ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_windows.profile_id AND p.account_id = (( SELECT auth.uid() AS uid))))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.app_profiles p
-  WHERE p.id = profile_availability_windows.profile_id AND p.account_id = (( SELECT auth.uid() AS uid)) AND p.kind = 'WORKER'::text)));
-
-CREATE POLICY "v5_closed_account_visibility" ON "public"."profile_availability_windows" AS RESTRICTIVE FOR SELECT TO "authenticated" USING (public.rpc_storage_account_open());
-
 CREATE POLICY "events_own" ON "public"."user_activity_events" AS PERMISSIVE FOR SELECT TO "authenticated" USING (recipient_user_id = (( SELECT auth.uid() AS uid)));
 
 CREATE POLICY "v5_closed_account_visibility" ON "public"."user_activity_events" AS RESTRICTIVE FOR SELECT TO "authenticated" USING (public.rpc_storage_account_open());
@@ -43215,10 +42158,6 @@ ALTER TABLE "private"."ai_test_usage_v5" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."ai_test_usage_v5" FORCE ROW LEVEL SECURITY;
 
-ALTER TABLE "private"."capacity4_transaction_probe" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."capacity4_transaction_probe" NO FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE "private"."classification_turn_hints" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."classification_turn_hints" NO FORCE ROW LEVEL SECURITY;
@@ -43270,6 +42209,18 @@ ALTER TABLE "private"."connection_policy_versions" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "private"."data_export_artifacts" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."data_export_artifacts" FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_match_facts_v1" NO FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_publication_members_v1" NO FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_publications_v1" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "private"."dispatch_publications_v1" NO FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."dispatch_schedule" ENABLE ROW LEVEL SECURITY;
 
@@ -43535,10 +42486,6 @@ ALTER TABLE "private"."work_taxonomy_audit" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_audit" NO FORCE ROW LEVEL SECURITY;
 
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_binding_control_v1" NO FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE "private"."work_taxonomy_categories" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_categories" NO FORCE ROW LEVEL SECURITY;
@@ -43554,10 +42501,6 @@ ALTER TABLE "private"."work_taxonomy_control" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_gemini_turn_hints_v1" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_legacy_kind_map" NO FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_need_bindings_v1" ENABLE ROW LEVEL SECURITY;
 
@@ -43583,41 +42526,9 @@ ALTER TABLE "private"."work_taxonomy_review_batches_v1" DISABLE ROW LEVEL SECURI
 
 ALTER TABLE "private"."work_taxonomy_review_batches_v1" NO FORCE ROW LEVEL SECURITY;
 
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" DISABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_control_v1" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" DISABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_review_outbox_v1" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_risk_actions" NO FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE "private"."work_taxonomy_risk_rules" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_risk_rules" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_sentence_prefixes" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_meanings" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_scopes" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_service_verbs" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "private"."work_taxonomy_standard_coverage" NO FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE "private"."work_taxonomy_worker_bindings_v1" ENABLE ROW LEVEL SECURITY;
 
@@ -43771,14 +42682,6 @@ ALTER TABLE "public"."opportunity_deliveries" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."opportunity_deliveries" NO FORCE ROW LEVEL SECURITY;
 
-ALTER TABLE "public"."profile_availability_rules" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "public"."profile_availability_rules" NO FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE "public"."profile_availability_windows" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "public"."profile_availability_windows" NO FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE "public"."user_activity_events" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."user_activity_events" NO FORCE ROW LEVEL SECURITY;
@@ -43791,7 +42694,11 @@ CREATE TRIGGER on_uskoci_auth_user_created AFTER INSERT ON auth.users FOR EACH R
 
 CREATE TRIGGER on_uskoci_auth_user_updated AFTER UPDATE OF email, phone ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_uskoci_auth_user_updated();
 
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.account_blocks FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
 CREATE TRIGGER account_lineage_events_v5_append_only BEFORE DELETE OR UPDATE ON private.account_lineage_events_v5 FOR EACH ROW EXECUTE FUNCTION private.account_lineage_events_append_only();
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.account_lineage_v5 FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER agreement_location_command_closure BEFORE INSERT OR UPDATE ON private.agreement_location_commands FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'actor_account_id');
 
@@ -43817,8 +42724,6 @@ CREATE TRIGGER pre_v3_closure_ai_command BEFORE INSERT OR UPDATE ON private.ai_n
 
 CREATE TRIGGER ai_pin_guard_command_insert BEFORE INSERT OR UPDATE OF state ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review();
 
-CREATE TRIGGER taxonomy_enqueue_need_accepted_v1 AFTER INSERT ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.taxonomy_queue_review_after_save_v1();
-
 CREATE TRIGGER ai_pin_guard_review_insert BEFORE INSERT ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review();
 
 CREATE TRIGGER ai_task_review_immutable BEFORE UPDATE ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_task_review_immutable();
@@ -43830,6 +42735,8 @@ CREATE TRIGGER connection_policy_versions_immutable_trg BEFORE DELETE OR UPDATE 
 CREATE CONSTRAINT TRIGGER group_media_link_guard_v5 AFTER INSERT OR UPDATE ON private.group_messages_v5 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.group_media_link_guard_v5();
 
 CREATE TRIGGER group_media_message_guard_v5 BEFORE INSERT OR UPDATE ON private.group_messages_v5 FOR EACH ROW EXECUTE FUNCTION private.group_media_message_guard_v5();
+
+CREATE TRIGGER dispatch_locality_reference_immutable_v1 BEFORE DELETE OR UPDATE OR TRUNCATE ON private.locality_boundaries_v1 FOR EACH STATEMENT EXECUTE FUNCTION private.dispatch_reference_guard_v1();
 
 CREATE TRIGGER media_evidence_gap_immutable_v5 BEFORE DELETE OR UPDATE ON private.media_evidence_gaps_v5 FOR EACH ROW EXECUTE FUNCTION private.media_evidence_immutable_v5();
 
@@ -43848,6 +42755,8 @@ CREATE TRIGGER qa_ai_closure_guard BEFORE INSERT OR UPDATE ON private.qa_ai_comm
 CREATE TRIGGER media_hold_evidence_v5 AFTER INSERT OR UPDATE ON private.retention_holds FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5();
 
 CREATE TRIGGER pre_v3_closure_retention_claim BEFORE INSERT OR UPDATE ON private.retention_jobs FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id');
+
+CREATE TRIGGER dispatch_region_reference_pending_v1 BEFORE INSERT OR DELETE OR UPDATE OR TRUNCATE ON private.rs_district_boundary FOR EACH STATEMENT EXECUTE FUNCTION private.dispatch_reference_guard_v1();
 
 CREATE TRIGGER media_safety_evidence_v5 AFTER INSERT ON private.safety_reports FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5();
 
@@ -43872,6 +42781,8 @@ CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_o
 CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.taxonomy_confirmed_worker_modes_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id');
 
 CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.taxonomy_confirmed_worker_modes_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id');
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.taxonomy_confirmed_worker_modes_v1 FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_admissions_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id');
 
@@ -43905,15 +42816,13 @@ CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_revi
 
 CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_review_batches_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id');
 
-CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_review_outbox_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id');
-
-CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_review_outbox_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id');
-
-CREATE TRIGGER taxonomy_check_standard_coverage BEFORE INSERT OR UPDATE ON private.work_taxonomy_standard_coverage FOR EACH ROW EXECUTE FUNCTION private.taxonomy_check_standard_coverage_v1();
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.work_taxonomy_review_batches_v1 FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id');
 
 CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id');
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER worker_provider_capacity_bind_review_v1 BEFORE INSERT ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.worker_provider_capacity_bind_review_v1();
 
@@ -43921,25 +42830,37 @@ CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_work
 
 CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_capabilities FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id');
 
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_capabilities FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.worker_ai_reviews FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
 CREATE TRIGGER worker_ai_review_immutable BEFORE UPDATE ON private.worker_ai_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_task_review_immutable();
 
-CREATE TRIGGER taxonomy_enqueue_worker_saved_v1 AFTER INSERT ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.taxonomy_queue_review_after_save_v1();
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER worker_ai_area_source_continuity_v1 AFTER INSERT ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.worker_ai_area_source_continuity_v1();
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.worker_calendar_events FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.worker_execution_mode_choices FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id');
 
 CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.worker_execution_mode_choices FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id');
 
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON private.worker_execution_mode_choices FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
 CREATE TRIGGER pre_v3_closure_grant BEFORE INSERT OR UPDATE ON public.access_grants FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PAIR', 'granted_by_account_id', 'granted_to_account_id');
 
 CREATE TRIGGER pre_v3_safety_grant BEFORE INSERT OR UPDATE ON public.access_grants FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write();
+
+CREATE TRIGGER chat_b3c_invalidation_proposal AFTER INSERT OR UPDATE ON public.agreement_change_proposals FOR EACH ROW EXECUTE FUNCTION private.agreement_invalidation_cleanup_v1();
 
 CREATE TRIGGER pre_v3_closure_proposal BEFORE INSERT OR UPDATE ON public.agreement_change_proposals FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('AGREEMENT', 'agreement_id');
 
 CREATE TRIGGER pre_v3_safety_proposal BEFORE INSERT OR UPDATE ON public.agreement_change_proposals FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write();
 
 CREATE TRIGGER agreement_execution_set_updated_at BEFORE UPDATE ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
+
+CREATE TRIGGER chat_b3c_invalidation_execution AFTER INSERT OR UPDATE ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.agreement_invalidation_cleanup_v1();
 
 CREATE TRIGGER media_problem_evidence_v5 AFTER INSERT OR UPDATE OF problem_opened_at ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5();
 
@@ -43971,7 +42892,7 @@ CREATE CONSTRAINT TRIGGER agreements_require_connection_activation_trg AFTER INS
 
 CREATE TRIGGER agreements_set_updated_at BEFORE UPDATE ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
-CREATE TRIGGER chat_b3c_invalidation_lifecycle AFTER UPDATE OF status, requester_account_id, worker_account_id ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.agreement_invalidation_cleanup_v1();
+CREATE TRIGGER chat_b3c_invalidation_lifecycle AFTER INSERT OR UPDATE OF status, current_version, requester_account_id, worker_account_id ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.agreement_invalidation_cleanup_v1();
 
 CREATE TRIGGER pre_v3_closure_agreement BEFORE INSERT OR UPDATE ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PAIR', 'requester_account_id', 'worker_account_id');
 
@@ -44011,6 +42932,8 @@ CREATE TRIGGER pre_v3_closure_account BEFORE UPDATE ON public.app_accounts FOR E
 
 CREATE TRIGGER app_profiles_set_updated_at BEFORE UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
 CREATE TRIGGER guard_profile_write_trg BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_profile_write();
 
 CREATE TRIGGER guard_worker_equipment_retired_v1 BEFORE INSERT OR UPDATE OF tools, vehicles ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_worker_equipment_retired_v1();
@@ -44032,6 +42955,8 @@ CREATE TRIGGER pre_v3_closure_export_claim BEFORE INSERT OR UPDATE ON public.dat
 CREATE TRIGGER pre_v3_application_event AFTER INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.pre_v3_application_event();
 
 CREATE TRIGGER pre_v3_closure_response_version BEFORE INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('RESPONSE', 'response_id');
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER guard_closed_remaining_search_response_trg BEFORE INSERT OR UPDATE OF status, submitted_against_need_revision, current_version ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.guard_closed_remaining_search_response();
 
@@ -44063,7 +42988,7 @@ CREATE TRIGGER guard_unavailable_identity_requirement_v5_trg BEFORE INSERT OR UP
 
 CREATE TRIGGER needs_after_revision AFTER UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.after_need_revision();
 
-CREATE TRIGGER needs_enqueue_dispatch AFTER INSERT OR UPDATE OF status, revision ON public.needs FOR EACH ROW EXECUTE FUNCTION private.enqueue_on_need_change();
+CREATE TRIGGER needs_enqueue_dispatch AFTER INSERT OR UPDATE OF status, revision, remaining_search_closed_at ON public.needs FOR EACH ROW EXECUTE FUNCTION private.enqueue_on_need_change();
 
 CREATE TRIGGER needs_guard_urgent BEFORE INSERT OR UPDATE OF urgent ON public.needs FOR EACH ROW EXECUTE FUNCTION private.guard_urgent_need();
 
@@ -44091,19 +43016,15 @@ CREATE TRIGGER notification_preferences_guard BEFORE INSERT OR UPDATE ON public.
 
 CREATE TRIGGER pre_v3_closure_device BEFORE INSERT OR UPDATE ON public.notification_push_devices FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'user_id');
 
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON public.opportunity_deliveries FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
+
 CREATE TRIGGER guard_closed_remaining_search_delivery_trg BEFORE INSERT OR UPDATE OF status ON public.opportunity_deliveries FOR EACH ROW EXECUTE FUNCTION private.guard_closed_remaining_search_delivery();
 
 CREATE TRIGGER od_updated_at BEFORE UPDATE ON public.opportunity_deliveries FOR EACH ROW EXECUTE FUNCTION private.set_updated_at();
 
-CREATE TRIGGER pre_v3_closure_availability_rule BEFORE INSERT OR DELETE OR UPDATE ON public.profile_availability_rules FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PROFILE', 'profile_id');
-
-CREATE TRIGGER profile_rules_set_updated_at BEFORE UPDATE ON public.profile_availability_rules FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER pre_v3_closure_availability_window BEFORE INSERT OR DELETE OR UPDATE ON public.profile_availability_windows FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PROFILE', 'profile_id');
-
-CREATE TRIGGER profile_windows_set_updated_at BEFORE UPDATE ON public.profile_availability_windows FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 CREATE TRIGGER user_activity_events_inbox_signal_v1 AFTER INSERT ON public.user_activity_events FOR EACH ROW EXECUTE FUNCTION private.inbox_signal_v1();
+
+CREATE TRIGGER dispatch_matching_fact_v1 AFTER INSERT OR DELETE OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.dispatch_match_fact_capture_v1();
 
 CREATE TRIGGER guard_wmp_write_trg BEFORE INSERT OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.guard_wmp_write();
 
@@ -44151,7 +43072,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('TABLE','"private"."ai_test_budget_v5"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."ai_test_reservations_v5"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."ai_test_usage_v5"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."capacity4_transaction_probe"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."classification_turn_hints"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."closure_actions_v5"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."closure_dataset_catalog_v5"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
@@ -44165,6 +43085,10 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('TABLE','"private"."connection_activations"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."connection_policy_versions"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."data_export_artifacts"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
+('SEQUENCE','"private"."dispatch_match_fact_order_v1"','{postgres=rwU/postgres}',NULL,NULL,NULL),
+('TABLE','"private"."dispatch_match_facts_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
+('TABLE','"private"."dispatch_publication_members_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
+('TABLE','"private"."dispatch_publications_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."dispatch_schedule"',NULL,NULL,NULL,NULL),
 ('TABLE','"private"."gemini_debug_log"','{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('SEQUENCE','"private"."gemini_debug_log_id_seq"',NULL,NULL,NULL,NULL),
@@ -44237,28 +43161,18 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('SEQUENCE','"private"."work_taxonomy_aliases_id_seq"','{postgres=rwU/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_audit"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('SEQUENCE','"private"."work_taxonomy_audit_id_seq"','{postgres=rwU/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_binding_control_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_categories"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_category_modes"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_control"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_gemini_turn_hints_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_legacy_kind_map"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_need_bindings_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_need_skills"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_need_snapshots"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_related_acceptances"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_relations"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_review_batches_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_review_outbox_control_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_review_outbox_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_risk_actions"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_risk_rules"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('SEQUENCE','"private"."work_taxonomy_risk_rules_id_seq"',NULL,NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_sentence_prefixes"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_service_meanings"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_service_scopes"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_service_verbs"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
-('TABLE','"private"."work_taxonomy_standard_coverage"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_worker_bindings_v1"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."work_taxonomy_worker_capabilities"','{postgres=arwdDxtm/postgres,service_role=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"private"."worker_ai_reviews"','{postgres=arwdDxtm/postgres}',NULL,NULL,NULL),
@@ -44299,8 +43213,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('TABLE','"public"."notification_push_attempts"','{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"public"."notification_push_devices"','{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}',NULL,NULL,NULL),
 ('TABLE','"public"."opportunity_deliveries"','{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"public"."profile_availability_rules"','{postgres=arwdDxtm/postgres,authenticated=rDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
-('TABLE','"public"."profile_availability_windows"','{postgres=arwdDxtm/postgres,authenticated=rDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"public"."user_activity_events"','{postgres=arwdDxtm/postgres,anon=rDxtm/postgres,authenticated=rDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('TABLE','"public"."worker_match_preferences"','{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}',NULL,NULL,NULL),
 ('FUNCTION','"private"."account_closure_document"(r private.account_closure_requests)','{postgres=X/postgres}','private','account_closure_document','r private.account_closure_requests'),
@@ -44310,6 +43222,7 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."account_lineage_events_append_only"()','{postgres=X/postgres}','private','account_lineage_events_append_only',''),
 ('FUNCTION','"private"."account_reputation"(account_id uuid)','{postgres=X/postgres}','private','account_reputation','account_id uuid'),
 ('FUNCTION','"private"."account_visibility_world"(p_account_id uuid)','{postgres=X/postgres}','private','account_visibility_world','p_account_id uuid'),
+('FUNCTION','"private"."account_visibility_world_from_lineage_v1"(p_lineage text)','{postgres=X/postgres}','private','account_visibility_world_from_lineage_v1','p_lineage text'),
 ('FUNCTION','"private"."accounts_same_world"(p_a uuid, p_b uuid)','{postgres=X/postgres}','private','accounts_same_world','p_a uuid, p_b uuid'),
 ('FUNCTION','"private"."admit_push_opportunity_single_target_v1"(p_admission_id uuid, p_authorization_id uuid, p_recipient_user_id uuid, p_event_id uuid, p_delivery_id uuid, p_device_id uuid, p_device_revision bigint, p_bound_session_id uuid, p_expires_at timestamp with time zone, p_receipt_deadline timestamp with time zone)','{postgres=X/postgres}','private','admit_push_opportunity_single_target_v1','p_admission_id uuid, p_authorization_id uuid, p_recipient_user_id uuid, p_event_id uuid, p_delivery_id uuid, p_device_id uuid, p_device_revision bigint, p_bound_session_id uuid, p_expires_at timestamp with time zone, p_receipt_deadline timestamp with time zone'),
 ('FUNCTION','"private"."admit_push_single_target_v1"(p_admission_id uuid, p_authorization_id uuid, p_recipient_user_id uuid, p_recipient_role text, p_event_id uuid, p_delivery_id uuid, p_device_id uuid, p_device_revision bigint, p_bound_session_id uuid, p_expires_at timestamp with time zone, p_receipt_deadline timestamp with time zone)','{postgres=X/postgres}','private','admit_push_single_target_v1','p_admission_id uuid, p_authorization_id uuid, p_recipient_user_id uuid, p_recipient_role text, p_event_id uuid, p_delivery_id uuid, p_device_id uuid, p_device_revision bigint, p_bound_session_id uuid, p_expires_at timestamp with time zone, p_receipt_deadline timestamp with time zone'),
@@ -44324,7 +43237,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."agreement_list_search_v1"(p_value text)','{postgres=X/postgres}','private','agreement_list_search_v1','p_value text'),
 ('FUNCTION','"private"."agreement_location_receipt"(c private.agreement_location_commands)','{postgres=X/postgres}','private','agreement_location_receipt','c private.agreement_location_commands'),
 ('FUNCTION','"private"."agreement_message_invalidate_v1"()','{postgres=X/postgres}','private','agreement_message_invalidate_v1',''),
-('FUNCTION','"private"."agreement_messages_v1_view"(v jsonb, schema_name text)','{postgres=X/postgres}','private','agreement_messages_v1_view','v jsonb, schema_name text'),
 ('FUNCTION','"private"."agreement_photo_asset_guard_v5"()','{postgres=X/postgres}','private','agreement_photo_asset_guard_v5',''),
 ('FUNCTION','"private"."agreement_photo_context_v5"(a uuid, g uuid, v integer, writing boolean)','{postgres=X/postgres}','private','agreement_photo_context_v5','a uuid, g uuid, v integer, writing boolean'),
 ('FUNCTION','"private"."agreement_photo_document_v5"(a private.agreement_photo_uploads_v5)','{postgres=X/postgres}','private','agreement_photo_document_v5','a private.agreement_photo_uploads_v5'),
@@ -44371,15 +43283,14 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."assert_application_price_v5"(n public.needs, p_covered_slots integer, p_price_rsd integer)','{postgres=X/postgres}','private','assert_application_price_v5','n public.needs, p_covered_slots integer, p_price_rsd integer'),
 ('FUNCTION','"private"."assert_task_replacement_source"(p_source uuid, p_revision integer, p_fingerprint text)','{postgres=X/postgres}','private','assert_task_replacement_source','p_source uuid, p_revision integer, p_fingerprint text'),
 ('FUNCTION','"private"."audit_marketplace"(p_actor uuid, p_event_type text, p_entity_type text, p_entity_id uuid, p_entity_version integer, p_detail jsonb)','{postgres=X/postgres}','private','audit_marketplace','p_actor uuid, p_event_type text, p_entity_type text, p_entity_id uuid, p_entity_version integer, p_detail jsonb'),
-('FUNCTION','"private"."auto_grant_exact_location_on_agreement"()',NULL,'private','auto_grant_exact_location_on_agreement',''),
 ('FUNCTION','"private"."auto_grant_exact_location_on_execution_v1"()','{postgres=X/postgres}','private','auto_grant_exact_location_on_execution_v1',''),
 ('FUNCTION','"private"."availability_timezone_valid"(value text)','{postgres=X/postgres}','private','availability_timezone_valid','value text'),
 ('FUNCTION','"private"."cancel_replaced_task"(p_need_id uuid, p_need_revision integer, p_reason text)','{postgres=X/postgres}','private','cancel_replaced_task','p_need_id uuid, p_need_revision integer, p_reason text'),
-('PROCEDURE','"private"."capacity4_transaction_probe_v1"()','{postgres=X/postgres}','private','capacity4_transaction_probe_v1',''),
 ('FUNCTION','"private"."capture_agreement_media_trigger_v5"()','{postgres=X/postgres}','private','capture_agreement_media_trigger_v5',''),
 ('FUNCTION','"private"."capture_agreement_media_v5"(aid uuid, ver integer, strict_capture boolean)','{postgres=X/postgres}','private','capture_agreement_media_v5','aid uuid, ver integer, strict_capture boolean'),
 ('FUNCTION','"private"."capture_case_media_trigger_v5"()','{postgres=X/postgres}','private','capture_case_media_trigger_v5',''),
 ('FUNCTION','"private"."capture_case_media_v5"(kind text, sid uuid, ver bigint, aid uuid, nid uuid, owner_id uuid, conversation uuid)','{postgres=X/postgres}','private','capture_case_media_v5','kind text, sid uuid, ver bigint, aid uuid, nid uuid, owner_id uuid, conversation uuid'),
+('FUNCTION','"private"."capture_dispatch_publication_v1"(p_need_id uuid)','{postgres=X/postgres}','private','capture_dispatch_publication_v1','p_need_id uuid'),
 ('FUNCTION','"private"."capture_media_active_hold_v5"()','{postgres=X/postgres}','private','capture_media_active_hold_v5',''),
 ('FUNCTION','"private"."category_of_event"(p_event_type text)','{postgres=X/postgres}','private','category_of_event','p_event_type text'),
 ('FUNCTION','"private"."check_need_resolved_location_binding"()','{postgres=X/postgres}','private','check_need_resolved_location_binding',''),
@@ -44446,7 +43357,20 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."dispatch_candidates_v2"(nid uuid, p_limit integer)','{postgres=X/postgres}','private','dispatch_candidates_v2','nid uuid, p_limit integer'),
 ('FUNCTION','"private"."dispatch_cheap_candidate_admitted"(nid uuid, pid uuid)','{postgres=X/postgres}','private','dispatch_cheap_candidate_admitted','nid uuid, pid uuid'),
 ('PROCEDURE','"private"."dispatch_drain_v1"(IN p_batch integer, IN p_max_seconds integer)','{postgres=X/postgres}','private','dispatch_drain_v1','IN p_batch integer, IN p_max_seconds integer'),
+('FUNCTION','"private"."dispatch_match_current_rows_v1"(p_source smallint, p_accounts uuid[], p_need_id uuid)','{postgres=X/postgres}','private','dispatch_match_current_rows_v1','p_source smallint, p_accounts uuid[], p_need_id uuid'),
+('FUNCTION','"private"."dispatch_match_fact_backfill_v1"()','{postgres=X/postgres}','private','dispatch_match_fact_backfill_v1',''),
+('FUNCTION','"private"."dispatch_match_fact_capture_v1"()','{postgres=X/postgres}','private','dispatch_match_fact_capture_v1',''),
+('FUNCTION','"private"."dispatch_match_fact_gc_v1"(p_limit integer)','{postgres=X/postgres}','private','dispatch_match_fact_gc_v1','p_limit integer'),
+('FUNCTION','"private"."dispatch_match_fact_key_v1"(p_source smallint, p_row jsonb)','{postgres=X/postgres}','private','dispatch_match_fact_key_v1','p_source smallint, p_row jsonb'),
+('FUNCTION','"private"."dispatch_match_fact_project_v1"(p_source smallint, p_row jsonb)','{postgres=X/postgres}','private','dispatch_match_fact_project_v1','p_source smallint, p_row jsonb'),
+('FUNCTION','"private"."dispatch_match_fact_rows_v1"(p_source smallint, p_snapshot pg_snapshot, p_publisher xid8, p_barrier bigint, p_accounts uuid[], p_need_id uuid)','{postgres=X/postgres}','private','dispatch_match_fact_rows_v1','p_source smallint, p_snapshot pg_snapshot, p_publisher xid8, p_barrier bigint, p_accounts uuid[], p_need_id uuid'),
+('FUNCTION','"private"."dispatch_match_fact_sources_v1"()','{postgres=X/postgres}','private','dispatch_match_fact_sources_v1',''),
+('FUNCTION','"private"."dispatch_matching_contract_v1"()','{postgres=X/postgres}','private','dispatch_matching_contract_v1',''),
 ('FUNCTION','"private"."dispatch_next_wave"(nid uuid)','{postgres=X/postgres}','private','dispatch_next_wave','nid uuid'),
+('FUNCTION','"private"."dispatch_publication_inputs_v1"(p private.dispatch_publications_v1, p_accounts uuid[])','{postgres=X/postgres}','private','dispatch_publication_inputs_v1','p private.dispatch_publications_v1, p_accounts uuid[]'),
+('FUNCTION','"private"."dispatch_publication_profile_chunk_v1"(p private.dispatch_publications_v1, p_after uuid, p_limit integer)','{postgres=X/postgres}','private','dispatch_publication_profile_chunk_v1','p private.dispatch_publications_v1, p_after uuid, p_limit integer'),
+('FUNCTION','"private"."dispatch_publication_task_v1"(p_need_id uuid)','{postgres=X/postgres}','private','dispatch_publication_task_v1','p_need_id uuid'),
+('FUNCTION','"private"."dispatch_reference_guard_v1"()','{postgres=X/postgres}','private','dispatch_reference_guard_v1',''),
 ('FUNCTION','"private"."dispatch_tick"(p_batch integer, p_at timestamp with time zone)','{postgres=X/postgres}','private','dispatch_tick','p_batch integer, p_at timestamp with time zone'),
 ('FUNCTION','"private"."edge_worker_tick_v5"(p_at timestamp with time zone)','{postgres=X/postgres}','private','edge_worker_tick_v5','p_at timestamp with time zone'),
 ('FUNCTION','"private"."effective_radius_km"(base_radius integer)','{postgres=X/postgres}','private','effective_radius_km','base_radius integer'),
@@ -44546,12 +43470,8 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."notification_preferences_write_guard"()','{postgres=X/postgres}','private','notification_preferences_write_guard',''),
 ('FUNCTION','"private"."own_application_rows"(p_account uuid)','{postgres=X/postgres}','private','own_application_rows','p_account uuid'),
 ('FUNCTION','"private"."own_task_counts"(a uuid)','{postgres=X/postgres}','private','own_task_counts','a uuid'),
-('FUNCTION','"private"."platform_payments_enabled"()','{postgres=X/postgres}','private','platform_payments_enabled',''),
-('FUNCTION','"private"."platform_price_add_version"(p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_currency text)','{postgres=X/postgres}','private','platform_price_add_version','p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_currency text'),
-('FUNCTION','"private"."platform_price_canonical"(p_product text, p_version integer, p_amount_minor bigint, p_currency text, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_recorded_at timestamp with time zone, p_previous_sha256 text)','{postgres=X/postgres}','private','platform_price_canonical','p_product text, p_version integer, p_amount_minor bigint, p_currency text, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_recorded_at timestamp with time zone, p_previous_sha256 text'),
-('FUNCTION','"private"."platform_price_list_at"(p_at timestamp with time zone)','{postgres=X/postgres}','private','platform_price_list_at','p_at timestamp with time zone'),
-('FUNCTION','"private"."platform_price_versions"()','{postgres=X/postgres}','private','platform_price_versions',''),
 ('FUNCTION','"private"."pre_v3_application_event"()','{postgres=X/postgres}','private','pre_v3_application_event',''),
+('FUNCTION','"private"."prepare_dispatch_audience_chunk_v1"(p_need_id uuid, p_limit integer)','{postgres=X/postgres}','private','prepare_dispatch_audience_chunk_v1','p_need_id uuid, p_limit integer'),
 ('FUNCTION','"private"."profile_trust_visibility_v1"()','{postgres=X/postgres}','private','profile_trust_visibility_v1',''),
 ('FUNCTION','"private"."provider_capacity_actor_v1"()','{postgres=X/postgres}','private','provider_capacity_actor_v1',''),
 ('FUNCTION','"private"."provider_capacity_snapshot_v1"(a uuid)','{postgres=X/postgres}','private','provider_capacity_snapshot_v1','a uuid'),
@@ -44613,6 +43533,7 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."set_updated_at"()','{postgres=X/postgres}','private','set_updated_at',''),
 ('FUNCTION','"private"."stage_task_replacement"(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb)','{postgres=X/postgres}','private','stage_task_replacement','p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb'),
 ('FUNCTION','"private"."stale_response_capacity_v1"(a uuid, r uuid, v integer, c uuid)','{postgres=X/postgres}','private','stale_response_capacity_v1','a uuid, r uuid, v integer, c uuid'),
+('FUNCTION','"private"."stop_dispatch_publication_v1"(p_need_id uuid, p_reason text)','{postgres=X/postgres}','private','stop_dispatch_publication_v1','p_need_id uuid, p_reason text'),
 ('FUNCTION','"private"."support_allowed_actions_v5"(c private.support_cases_v5, u uuid, g integer)','{postgres=X/postgres}','private','support_allowed_actions_v5','c private.support_cases_v5, u uuid, g integer'),
 ('FUNCTION','"private"."support_auth_v5"(expected uuid)','{postgres=X/postgres}','private','support_auth_v5','expected uuid'),
 ('FUNCTION','"private"."support_capture_media_v5"(cid uuid, ver integer, snapshot jsonb)','{postgres=X/postgres}','private','support_capture_media_v5','cid uuid, ver integer, snapshot jsonb'),
@@ -44639,7 +43560,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."taxonomy_browse_children_v1"(p_scope text, p_parent_id uuid, p_limit integer, p_offset integer)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_browse_children_v1','p_scope text, p_parent_id uuid, p_limit integer, p_offset integer'),
 ('FUNCTION','"private"."taxonomy_catalog_snapshot_v2"()','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_catalog_snapshot_v2',''),
 ('FUNCTION','"private"."taxonomy_category_path_valid_v1"(p_category_id uuid)','{postgres=X/postgres}','private','taxonomy_category_path_valid_v1','p_category_id uuid'),
-('FUNCTION','"private"."taxonomy_check_standard_coverage_v1"()','{postgres=X/postgres}','private','taxonomy_check_standard_coverage_v1',''),
 ('FUNCTION','"private"."taxonomy_commit_signed_capture_v2"(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid)','{postgres=X/postgres}','private','taxonomy_commit_signed_capture_v2','p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid'),
 ('FUNCTION','"private"."taxonomy_execution_scope_v1"(p_location_mode text)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_execution_scope_v1','p_location_mode text'),
 ('FUNCTION','"private"."taxonomy_first_plan_complete_receipt_v1"(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_purpose text, p_safety text, p_turn jsonb, p_taxonomy_plan jsonb, p_completion_digest text, p_was_completed boolean)','{postgres=X/postgres}','private','taxonomy_first_plan_complete_receipt_v1','p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_purpose text, p_safety text, p_turn jsonb, p_taxonomy_plan jsonb, p_completion_digest text, p_was_completed boolean'),
@@ -44652,18 +43572,16 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."taxonomy_handoff_valid_v1"(p_value jsonb)','{postgres=X/postgres}','private','taxonomy_handoff_valid_v1','p_value jsonb'),
 ('FUNCTION','"private"."taxonomy_lock_bound_catalog_v2"(p_version bigint, p_fingerprint text)','{postgres=X/postgres}','private','taxonomy_lock_bound_catalog_v2','p_version bigint, p_fingerprint text'),
 ('FUNCTION','"private"."taxonomy_need_classification_digest_v2"(p_account_id uuid, p_conversation_id uuid)','{postgres=X/postgres}','private','taxonomy_need_classification_digest_v2','p_account_id uuid, p_conversation_id uuid'),
+('FUNCTION','"private"."taxonomy_need_inputs_v3"(p_need_id uuid, p_scope text)','{postgres=X/postgres}','private','taxonomy_need_inputs_v3','p_need_id uuid, p_scope text'),
 ('FUNCTION','"private"."taxonomy_need_mixed_declared_v2"(p_need_id uuid)','{postgres=X/postgres}','private','taxonomy_need_mixed_declared_v2','p_need_id uuid'),
 ('FUNCTION','"private"."taxonomy_need_review_facts_v2"(p_review jsonb)','{postgres=X/postgres}','private','taxonomy_need_review_facts_v2','p_review jsonb'),
 ('FUNCTION','"private"."taxonomy_need_scope_admitted_v2"(p_need_id uuid, p_scope text)','{postgres=X/postgres}','private','taxonomy_need_scope_admitted_v2','p_need_id uuid, p_scope text'),
 ('FUNCTION','"private"."taxonomy_normalize_v1"(p_value text)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_normalize_v1','p_value text'),
 ('FUNCTION','"private"."taxonomy_preserve_review_handoff_v1"(p jsonb, account_id uuid, conversation_id uuid)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_preserve_review_handoff_v1','p jsonb, account_id uuid, conversation_id uuid'),
-('FUNCTION','"private"."taxonomy_queue_review_after_save_v1"()','{postgres=X/postgres}','private','taxonomy_queue_review_after_save_v1',''),
-('FUNCTION','"private"."taxonomy_requirement_tier_inherited_v1"(p_req uuid, p_worker_account_id uuid)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_requirement_tier_inherited_v1','p_req uuid, p_worker_account_id uuid'),
 ('FUNCTION','"private"."taxonomy_review_candidate_projection_v2"(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)','{postgres=X/postgres}','private','taxonomy_review_candidate_projection_v2','p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid'),
+('FUNCTION','"private"."taxonomy_scope_fit_facts_v3"(p_task jsonb, p_inputs jsonb, p_scope text)','{postgres=X/postgres}','private','taxonomy_scope_fit_facts_v3','p_task jsonb, p_inputs jsonb, p_scope text'),
 ('FUNCTION','"private"."taxonomy_scope_fit_v2"(p_need_id uuid, p_worker_account_id uuid, p_scope text)','{postgres=X/postgres}','private','taxonomy_scope_fit_v2','p_need_id uuid, p_worker_account_id uuid, p_scope text'),
 ('FUNCTION','"private"."taxonomy_service_ancestors_v2"(p_category_id uuid, p_scope text)','{postgres=X/postgres}','private','taxonomy_service_ancestors_v2','p_category_id uuid, p_scope text'),
-('FUNCTION','"private"."taxonomy_service_meaning_ids_v1"(p_label text)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_service_meaning_ids_v1','p_label text'),
-('FUNCTION','"private"."taxonomy_service_needs_disambiguation_v1"(p_label text)','{postgres=X/postgres,service_role=X/postgres}','private','taxonomy_service_needs_disambiguation_v1','p_label text'),
 ('FUNCTION','"private"."taxonomy_service_path_witness_v2"(p_category_id uuid, p_scope text)','{postgres=X/postgres}','private','taxonomy_service_path_witness_v2','p_category_id uuid, p_scope text'),
 ('FUNCTION','"private"."taxonomy_signed_binding_requeue_v1"()','{postgres=X/postgres}','private','taxonomy_signed_binding_requeue_v1',''),
 ('FUNCTION','"private"."taxonomy_turn_category_identity_v1"(p_category uuid)','{postgres=X/postgres}','private','taxonomy_turn_category_identity_v1','p_category uuid'),
@@ -44693,11 +43611,16 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"private"."worker_area_fit_v1"(areas jsonb, mode text, country text, city text, lat numeric, lng numeric)','{postgres=X/postgres}','private','worker_area_fit_v1','areas jsonb, mode text, country text, city text, lat numeric, lng numeric'),
 ('FUNCTION','"private"."worker_bind_confirmed_review_v1"(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)','{postgres=X/postgres}','private','worker_bind_confirmed_review_v1','p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid'),
 ('FUNCTION','"private"."worker_calendar_conflict"(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid)','{postgres=X/postgres}','private','worker_calendar_conflict','p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid'),
-('FUNCTION','"private"."worker_capacity_document"(pid uuid)','{postgres=X/postgres}','private','worker_capacity_document','pid uuid'),
+('FUNCTION','"private"."worker_calendar_conflict_context_v1"(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid, p_input jsonb)','{postgres=X/postgres}','private','worker_calendar_conflict_context_v1','p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid, p_input jsonb'),
+('FUNCTION','"private"."worker_calendar_source_v1"(p_worker_profile_id uuid, p_input jsonb)','{postgres=X/postgres}','private','worker_calendar_source_v1','p_worker_profile_id uuid, p_input jsonb'),
 ('FUNCTION','"private"."worker_location_document"(pid uuid)','{postgres=X/postgres}','private','worker_location_document','pid uuid'),
+('FUNCTION','"private"."worker_need_fit_asof_batch_v1"(p_need_id uuid, p_profile_ids uuid[])','{postgres=X/postgres}','private','worker_need_fit_asof_batch_v1','p_need_id uuid, p_profile_ids uuid[]'),
+('FUNCTION','"private"."worker_need_fit_context_v1"(nid uuid, pid uuid, p_first_refusal boolean, p_context jsonb)','{postgres=X/postgres}','private','worker_need_fit_context_v1','nid uuid, pid uuid, p_first_refusal boolean, p_context jsonb'),
 ('FUNCTION','"private"."worker_need_fit_v1"(nid uuid, pid uuid, p_first_refusal boolean)','{postgres=X/postgres}','private','worker_need_fit_v1','nid uuid, pid uuid, p_first_refusal boolean'),
 ('FUNCTION','"private"."worker_need_geo_area_v1"(n public.needs, p public.app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric)','{postgres=X/postgres}','private','worker_need_geo_area_v1','n public.needs, p public.app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric'),
+('FUNCTION','"private"."worker_need_geo_context_v1"(n public.needs, p public.app_profiles, p_context jsonb, OUT area boolean, OUT dist numeric, OUT radius numeric)','{postgres=X/postgres}','private','worker_need_geo_context_v1','n public.needs, p public.app_profiles, p_context jsonb, OUT area boolean, OUT dist numeric, OUT radius numeric'),
 ('FUNCTION','"private"."worker_need_match_v1"(nid uuid, pid uuid)','{postgres=X/postgres}','private','worker_need_match_v1','nid uuid, pid uuid'),
+('FUNCTION','"private"."worker_need_time_context_v1"(nid uuid, pid uuid, p_context jsonb)','{postgres=X/postgres}','private','worker_need_time_context_v1','nid uuid, pid uuid, p_context jsonb'),
 ('FUNCTION','"private"."worker_need_time_tier_v1"(nid uuid, pid uuid)','{postgres=X/postgres}','private','worker_need_time_tier_v1','nid uuid, pid uuid'),
 ('FUNCTION','"private"."worker_profile_sync_taxonomy_capabilities_trg_fn"()',NULL,'private','worker_profile_sync_taxonomy_capabilities_trg_fn',''),
 ('FUNCTION','"private"."worker_provider_capacity_bind_review_v1"()','{postgres=X/postgres}','private','worker_provider_capacity_bind_review_v1',''),
@@ -44716,7 +43639,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."discovery_remote_admitted_v1"(p_need_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','discovery_remote_admitted_v1','p_need_id uuid'),
 ('FUNCTION','"public"."fn_is_party"(p_agreement_id uuid, p_uid uuid)','{postgres=X/postgres,service_role=X/postgres}','public','fn_is_party','p_agreement_id uuid, p_uid uuid'),
 ('FUNCTION','"public"."fn_need_covered_slots"(p_need_id uuid)','{postgres=X/postgres,service_role=X/postgres}','public','fn_need_covered_slots','p_need_id uuid'),
-('FUNCTION','"public"."fn_need_urgency"(p_need_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','fn_need_urgency','p_need_id uuid'),
 ('FUNCTION','"public"."fn_safety_need_grant_valid"(p_need_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','fn_safety_need_grant_valid','p_need_id uuid'),
 ('FUNCTION','"public"."handle_uskoci_auth_user_created"()','{postgres=X/postgres,supabase_auth_admin=X/postgres,service_role=X/postgres}','public','handle_uskoci_auth_user_created',''),
 ('FUNCTION','"public"."handle_uskoci_auth_user_updated"()','{postgres=X/postgres,supabase_auth_admin=X/postgres,service_role=X/postgres}','public','handle_uskoci_auth_user_updated',''),
@@ -44854,7 +43776,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_get_data_export_status"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_data_export_status',''),
 ('FUNCTION','"public"."rpc_get_legal_bundle"()','{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_legal_bundle',''),
 ('FUNCTION','"public"."rpc_get_my_agreement_periods"(p_from timestamp with time zone, p_to timestamp with time zone)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_my_agreement_periods','p_from timestamp with time zone, p_to timestamp with time zone'),
-('FUNCTION','"public"."rpc_get_my_agreement_review"(p_agreement_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_my_agreement_review','p_agreement_id uuid'),
 ('FUNCTION','"public"."rpc_get_my_agreement_review_v2"(p_agreement_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_my_agreement_review_v2','p_agreement_id uuid'),
 ('FUNCTION','"public"."rpc_get_my_provider_capacity_v1"()','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_get_my_provider_capacity_v1',''),
 ('FUNCTION','"public"."rpc_get_my_safety_report"(p_report_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_my_safety_report','p_report_id uuid'),
@@ -44879,16 +43800,14 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_get_retention_policy_status"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_retention_policy_status',''),
 ('FUNCTION','"public"."rpc_get_stale_response_capacity_v1"(p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer)','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_get_stale_response_capacity_v1','p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer'),
 ('FUNCTION','"public"."rpc_get_worker_calendar"(p_from timestamp with time zone, p_to timestamp with time zone)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_calendar','p_from timestamp with time zone, p_to timestamp with time zone'),
-('FUNCTION','"public"."rpc_get_worker_capacity"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_capacity',''),
 ('FUNCTION','"public"."rpc_get_worker_execution_modes"(p_worker_profile_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_execution_modes','p_worker_profile_id uuid'),
 ('FUNCTION','"public"."rpc_get_worker_execution_modes"(p_worker_profile_id uuid, p_include_provider_capacity boolean)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_execution_modes','p_worker_profile_id uuid, p_include_provider_capacity boolean'),
 ('FUNCTION','"public"."rpc_get_worker_location"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_location',''),
 ('FUNCTION','"public"."rpc_get_worker_profile_for_edit"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_get_worker_profile_for_edit',''),
 ('FUNCTION','"public"."rpc_group_media_read_service_v5"(p_account_id uuid, p_session_id uuid, p_group_id uuid, p_message_id uuid, p_asset_id uuid)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_group_media_read_service_v5','p_account_id uuid, p_session_id uuid, p_group_id uuid, p_message_id uuid, p_asset_id uuid'),
 ('FUNCTION','"public"."rpc_group_media_upload_service_v5"(p_account_id uuid, p_session_id uuid, p_group_id uuid, p_client_request_id uuid, p_operation text, p_input jsonb)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_group_media_upload_service_v5','p_account_id uuid, p_session_id uuid, p_group_id uuid, p_client_request_id uuid, p_operation text, p_input jsonb'),
-('FUNCTION','"public"."rpc_home_agreement_prompts_page_v1"(p_limit integer, p_cursor jsonb)','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_home_agreement_prompts_page_v1','p_limit integer, p_cursor jsonb'),
 ('FUNCTION','"public"."rpc_home_agreements_summary_v1"()','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_home_agreements_summary_v1',''),
-('FUNCTION','"public"."rpc_home_attention"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_home_attention',''),
+('FUNCTION','"public"."rpc_home_owned_tasks_summary_v1"()','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_home_owned_tasks_summary_v1',''),
 ('FUNCTION','"public"."rpc_list_account_closure_work_service"(p_limit integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_list_account_closure_work_service','p_limit integer'),
 ('FUNCTION','"public"."rpc_list_inbox"(p_role text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_inbox','p_role text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid'),
 ('FUNCTION','"public"."rpc_list_location_markets"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_location_markets',''),
@@ -44896,12 +43815,10 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_list_my_agreement_groups_page"(p_view jsonb, p_limit integer, p_cursor jsonb)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_agreement_groups_page','p_view jsonb, p_limit integer, p_cursor jsonb'),
 ('FUNCTION','"public"."rpc_list_my_agreements"()','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}','public','rpc_list_my_agreements',''),
 ('FUNCTION','"public"."rpc_list_my_agreements_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_agreements_page','p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid'),
-('FUNCTION','"public"."rpc_list_my_applications"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_applications',''),
 ('FUNCTION','"public"."rpc_list_my_applications_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid, p_before_rank integer)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_applications_page','p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid, p_before_rank integer'),
 ('FUNCTION','"public"."rpc_list_my_conversations_v1"(p_expected_user_id uuid, p_limit integer, p_cursor jsonb)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_conversations_v1','p_expected_user_id uuid, p_limit integer, p_cursor jsonb'),
 ('FUNCTION','"public"."rpc_list_my_needs_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_my_needs_page','p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid'),
 ('FUNCTION','"public"."rpc_list_my_service_capacity_v1"()','{postgres=X/postgres,authenticated=X/postgres}','public','rpc_list_my_service_capacity_v1',''),
-('FUNCTION','"public"."rpc_list_my_tasks"()','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}','public','rpc_list_my_tasks',''),
 ('FUNCTION','"public"."rpc_list_need_candidates"(p_need_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_need_candidates','p_need_id uuid'),
 ('FUNCTION','"public"."rpc_list_need_candidates_page"(p_need_id uuid, p_limit integer, p_after_at timestamp with time zone, p_after_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_need_candidates_page','p_need_id uuid, p_limit integer, p_after_at timestamp with time zone, p_after_id uuid'),
 ('FUNCTION','"public"."rpc_list_open_tasks_v3"(p_bbox jsonb, p_filters jsonb, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_list_open_tasks_v3','p_bbox jsonb, p_filters jsonb, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid'),
@@ -44939,9 +43856,7 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_read_account_lineage_service"(p_account_id uuid)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_read_account_lineage_service','p_account_id uuid'),
 ('FUNCTION','"public"."rpc_read_agreement_current_location"(p_expected_user_id uuid, p_agreement_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_current_location','p_expected_user_id uuid, p_agreement_id uuid'),
 ('FUNCTION','"public"."rpc_read_agreement_location_command"(p_expected_user_id uuid, p_agreement_id uuid, p_client_request_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_location_command','p_expected_user_id uuid, p_agreement_id uuid, p_client_request_id uuid'),
-('FUNCTION','"public"."rpc_read_agreement_message_window_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_message_window_v1','p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer'),
 ('FUNCTION','"public"."rpc_read_agreement_message_window_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_message_window_v2','p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer'),
-('FUNCTION','"public"."rpc_read_agreement_messages_page_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_messages_page_v1','p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid'),
 ('FUNCTION','"public"."rpc_read_agreement_messages_page_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_messages_page_v2','p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid'),
 ('FUNCTION','"public"."rpc_read_agreement_photo_messages_v5"(p_expected_user_id uuid, p_agreement_id uuid, p_message_ids uuid[])','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_agreement_photo_messages_v5','p_expected_user_id uuid, p_agreement_id uuid, p_message_ids uuid[]'),
 ('FUNCTION','"public"."rpc_read_ai_task_review"(p_review_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_read_ai_task_review','p_review_id uuid'),
@@ -45008,7 +43923,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_save_need_location_review"(p_conversation_id uuid, p_expected_revision text, p_value jsonb, p_confirmed boolean)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_save_need_location_review','p_conversation_id uuid, p_expected_revision text, p_value jsonb, p_confirmed boolean'),
 ('FUNCTION','"public"."rpc_save_requester_profile"(p_expected_revision text, p_display_name jsonb, p_client_request_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_save_requester_profile','p_expected_revision text, p_display_name jsonb, p_client_request_id uuid'),
 ('FUNCTION','"public"."rpc_save_worker_ai_review"(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_save_worker_ai_review','p_review_id uuid, p_displayed_digest text, p_client_request_id uuid'),
-('FUNCTION','"public"."rpc_save_worker_capacity"(p_expected_revision text, p_team_capacity jsonb)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_save_worker_capacity','p_expected_revision text, p_team_capacity jsonb'),
 ('FUNCTION','"public"."rpc_save_worker_location"(p_expected_revision text, p_value jsonb, p_confirmed boolean)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_save_worker_location','p_expected_revision text, p_value jsonb, p_confirmed boolean'),
 ('FUNCTION','"public"."rpc_select_response"(p_need_id uuid, p_need_revision integer, p_response_id uuid, p_response_version integer, p_content_hash text, p_client_request_id text)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_select_response','p_need_id uuid, p_need_revision integer, p_response_id uuid, p_response_version integer, p_content_hash text, p_client_request_id text'),
 ('FUNCTION','"public"."rpc_send_agreement_message"(p_agreement_id uuid, p_body text)','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}','public','rpc_send_agreement_message','p_agreement_id uuid, p_body text'),
@@ -45031,7 +43945,6 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_start_account_closure_execution"(p_expected_user_id uuid, p_request_id uuid, p_expected_revision integer, p_client_request_id uuid, p_policy_sha256 text)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_start_account_closure_execution','p_expected_user_id uuid, p_request_id uuid, p_expected_revision integer, p_client_request_id uuid, p_policy_sha256 text'),
 ('FUNCTION','"public"."rpc_storage_account_open"()','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_storage_account_open',''),
 ('FUNCTION','"public"."rpc_store_locality_boundary_service"(p_source_ref text, p_country_code text, p_locality_type text, p_geometry jsonb)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_store_locality_boundary_service','p_source_ref text, p_country_code text, p_locality_type text, p_geometry jsonb'),
-('FUNCTION','"public"."rpc_submit_agreement_review"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_submit_agreement_review','p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid'),
 ('FUNCTION','"public"."rpc_submit_agreement_review_v2"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid, p_comment jsonb)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_submit_agreement_review_v2','p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid, p_comment jsonb'),
 ('FUNCTION','"public"."rpc_submit_classified_preselection_qa"(p_expected_user_id uuid, p_type text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_text text, p_client_request_id uuid)','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}','public','rpc_submit_classified_preselection_qa','p_expected_user_id uuid, p_type text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_text text, p_client_request_id uuid'),
 ('FUNCTION','"public"."rpc_submit_response"(p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_client_request_id text)','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}','public','rpc_submit_response','p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_client_request_id text'),
@@ -45051,20 +43964,15 @@ FOR target IN SELECT * FROM (VALUES ('TABLE','"private"."account_block_commands"
 ('FUNCTION','"public"."rpc_taxonomy_ai_catalog_context_service"(p_execution_location_mode text, p_limit integer, p_after_key text)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_ai_catalog_context_service','p_execution_location_mode text, p_limit integer, p_after_key text'),
 ('FUNCTION','"public"."rpc_taxonomy_assign_worker_categories_service"(p_worker_account_id uuid, p_category_ids uuid[])','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_assign_worker_categories_service','p_worker_account_id uuid, p_category_ids uuid[]'),
 ('FUNCTION','"public"."rpc_taxonomy_assign_worker_skills_service"(p_worker_account_id uuid, p_skill_labels text[])','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_assign_worker_skills_service','p_worker_account_id uuid, p_skill_labels text[]'),
-('FUNCTION','"public"."rpc_taxonomy_bind_ready_reviews_service"(p_limit integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_bind_ready_reviews_service','p_limit integer'),
 ('FUNCTION','"public"."rpc_taxonomy_bind_reviewed_need_service"(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_bind_reviewed_need_service','p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer'),
 ('FUNCTION','"public"."rpc_taxonomy_bind_reviewed_worker_service"(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_bind_reviewed_worker_service','p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid'),
 ('FUNCTION','"public"."rpc_taxonomy_capture_gemini_turn_hints_service"(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_turn_id uuid, p_attempt_id uuid, p_purpose text, p_catalog_version bigint, p_proposals jsonb)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_capture_gemini_turn_hints_service','p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_turn_id uuid, p_attempt_id uuid, p_purpose text, p_catalog_version bigint, p_proposals jsonb'),
-('FUNCTION','"public"."rpc_taxonomy_claim_reviewed_batches_service"(p_limit integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_claim_reviewed_batches_service','p_limit integer'),
 ('FUNCTION','"public"."rpc_taxonomy_consume_turn_hint_revision_service"(p_conversation_id uuid, p_draft_revision bigint, p_service text)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_consume_turn_hint_revision_service','p_conversation_id uuid, p_draft_revision bigint, p_service text'),
 ('FUNCTION','"public"."rpc_taxonomy_consume_turn_hint_service"(p_conversation_id uuid, p_service text)','{postgres=X/postgres}','public','rpc_taxonomy_consume_turn_hint_service','p_conversation_id uuid, p_service text'),
 ('FUNCTION','"public"."rpc_taxonomy_ensure_path_service"(p_path text[], p_execution_location_mode text, p_related_labels text[])','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_ensure_path_service','p_path text[], p_execution_location_mode text, p_related_labels text[]'),
 ('FUNCTION','"public"."rpc_taxonomy_fetch_snapshot_if_changed_v1"(p_known_content_stamp text)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_fetch_snapshot_if_changed_v1','p_known_content_stamp text'),
 ('FUNCTION','"public"."rpc_taxonomy_fetch_snapshot_v1"(p_generation integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_fetch_snapshot_v1','p_generation integer'),
-('FUNCTION','"public"."rpc_taxonomy_finalize_reviewed_batch_service"(p_outbox_id uuid, p_lease_token uuid, p_error_code text)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_finalize_reviewed_batch_service','p_outbox_id uuid, p_lease_token uuid, p_error_code text'),
 ('FUNCTION','"public"."rpc_taxonomy_get_unconsumed_turn_hint_service"(p_conversation_id uuid, p_draft_revision bigint)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_get_unconsumed_turn_hint_service','p_conversation_id uuid, p_draft_revision bigint'),
-('FUNCTION','"public"."rpc_taxonomy_query_catalog_service"(p_query jsonb)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_query_catalog_service','p_query jsonb'),
-('FUNCTION','"public"."rpc_taxonomy_reconcile_reviewed_outbox_service"(p_limit integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_reconcile_reviewed_outbox_service','p_limit integer'),
 ('FUNCTION','"public"."rpc_taxonomy_store_classification_turn_hint_service"(p_conversation_id uuid, p_draft_revision bigint, p_service text, p_mode text, p_ambiguity_prompt text, p_reason text)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_taxonomy_store_classification_turn_hint_service','p_conversation_id uuid, p_draft_revision bigint, p_service text, p_mode text, p_ambiguity_prompt text, p_reason text'),
 ('FUNCTION','"public"."rpc_test_create_simulation_need"(p_need_id uuid, p_requester_account_id uuid, p_requester_profile_id uuid, p_title text, p_category text, p_city text, p_area text, p_price_rsd integer)','{postgres=X/postgres,service_role=X/postgres}','public','rpc_test_create_simulation_need','p_need_id uuid, p_requester_account_id uuid, p_requester_profile_id uuid, p_title text, p_category text, p_city text, p_area text, p_price_rsd integer'),
 ('FUNCTION','"public"."rpc_tick_auto_completion"()','{postgres=X/postgres,service_role=X/postgres}','public','rpc_tick_auto_completion',''),
@@ -45164,8 +44072,6 @@ GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."ai_test_usage_v5" TO "postgres";
 
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."capacity4_transaction_probe" TO "postgres";
-
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."classification_turn_hints" TO "postgres";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."closure_actions_v5" TO "postgres";
@@ -45191,6 +44097,14 @@ GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."connection_policy_versions" TO "postgres";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."data_export_artifacts" TO "postgres";
+
+GRANT SELECT, UPDATE, USAGE ON SEQUENCE "private"."dispatch_match_fact_order_v1" TO "postgres";
+
+GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."dispatch_match_facts_v1" TO "postgres";
+
+GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."dispatch_publication_members_v1" TO "postgres";
+
+GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."dispatch_publications_v1" TO "postgres";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."gemini_debug_log" TO "postgres";
 
@@ -45334,8 +44248,6 @@ GRANT SELECT ON TABLE "private"."work_taxonomy_audit" TO "service_role";
 
 GRANT SELECT, UPDATE, USAGE ON SEQUENCE "private"."work_taxonomy_audit_id_seq" TO "postgres";
 
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_binding_control_v1" TO "postgres";
-
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_categories" TO "postgres";
 
 GRANT SELECT ON TABLE "private"."work_taxonomy_categories" TO "service_role";
@@ -45349,10 +44261,6 @@ GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
 GRANT SELECT ON TABLE "private"."work_taxonomy_control" TO "service_role";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_gemini_turn_hints_v1" TO "postgres";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_legacy_kind_map" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_legacy_kind_map" TO "service_role";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_need_bindings_v1" TO "postgres";
 
@@ -45374,37 +44282,9 @@ GRANT SELECT ON TABLE "private"."work_taxonomy_relations" TO "service_role";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_review_batches_v1" TO "postgres";
 
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_review_outbox_control_v1" TO "postgres";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_review_outbox_v1" TO "postgres";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_risk_actions" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_risk_actions" TO "service_role";
-
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_risk_rules" TO "postgres";
 
 GRANT SELECT ON TABLE "private"."work_taxonomy_risk_rules" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_sentence_prefixes" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_sentence_prefixes" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_service_meanings" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_service_meanings" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_service_scopes" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_service_scopes" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_service_verbs" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_service_verbs" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_standard_coverage" TO "postgres";
-
-GRANT SELECT ON TABLE "private"."work_taxonomy_standard_coverage" TO "service_role";
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "private"."work_taxonomy_worker_bindings_v1" TO "postgres";
 
@@ -45646,18 +44526,6 @@ GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
 
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."opportunity_deliveries" TO "service_role";
 
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_rules" TO "postgres";
-
-GRANT SELECT, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_rules" TO "authenticated";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_rules" TO "service_role";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_windows" TO "postgres";
-
-GRANT SELECT, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_windows" TO "authenticated";
-
-GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."profile_availability_windows" TO "service_role";
-
 GRANT INSERT, SELECT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."user_activity_events" TO "postgres";
 
 GRANT SELECT, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLE "public"."user_activity_events" TO "anon";
@@ -45688,6 +44556,8 @@ GRANT EXECUTE ON FUNCTION "private"."account_reputation"(account_id uuid) TO "po
 
 GRANT EXECUTE ON FUNCTION "private"."account_visibility_world"(p_account_id uuid) TO "postgres";
 
+GRANT EXECUTE ON FUNCTION "private"."account_visibility_world_from_lineage_v1"(p_lineage text) TO "postgres";
+
 GRANT EXECUTE ON FUNCTION "private"."accounts_same_world"(p_a uuid, p_b uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."admit_push_opportunity_single_target_v1"(p_admission_id uuid, p_authorization_id uuid, p_recipient_user_id uuid, p_event_id uuid, p_delivery_id uuid, p_device_id uuid, p_device_revision bigint, p_bound_session_id uuid, p_expires_at timestamp with time zone, p_receipt_deadline timestamp with time zone) TO "postgres";
@@ -45715,8 +44585,6 @@ GRANT EXECUTE ON FUNCTION "private"."agreement_list_search_v1"(p_value text) TO 
 GRANT EXECUTE ON FUNCTION "private"."agreement_location_receipt"(c private.agreement_location_commands) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."agreement_message_invalidate_v1"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."agreement_messages_v1_view"(v jsonb, schema_name text) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."agreement_photo_asset_guard_v5"() TO "postgres";
 
@@ -45816,8 +44684,6 @@ GRANT EXECUTE ON FUNCTION "private"."availability_timezone_valid"(value text) TO
 
 GRANT EXECUTE ON FUNCTION "private"."cancel_replaced_task"(p_need_id uuid, p_need_revision integer, p_reason text) TO "postgres";
 
-GRANT EXECUTE ON PROCEDURE "private"."capacity4_transaction_probe_v1"() TO "postgres";
-
 GRANT EXECUTE ON FUNCTION "private"."capture_agreement_media_trigger_v5"() TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."capture_agreement_media_v5"(aid uuid, ver integer, strict_capture boolean) TO "postgres";
@@ -45825,6 +44691,8 @@ GRANT EXECUTE ON FUNCTION "private"."capture_agreement_media_v5"(aid uuid, ver i
 GRANT EXECUTE ON FUNCTION "private"."capture_case_media_trigger_v5"() TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."capture_case_media_v5"(kind text, sid uuid, ver bigint, aid uuid, nid uuid, owner_id uuid, conversation uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."capture_dispatch_publication_v1"(p_need_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."capture_media_active_hold_v5"() TO "postgres";
 
@@ -45960,7 +44828,33 @@ GRANT EXECUTE ON FUNCTION "private"."dispatch_cheap_candidate_admitted"(nid uuid
 
 GRANT EXECUTE ON PROCEDURE "private"."dispatch_drain_v1"(IN p_batch integer, IN p_max_seconds integer) TO "postgres";
 
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_current_rows_v1"(p_source smallint, p_accounts uuid[], p_need_id uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_backfill_v1"() TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_capture_v1"() TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_gc_v1"(p_limit integer) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_key_v1"(p_source smallint, p_row jsonb) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_project_v1"(p_source smallint, p_row jsonb) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_rows_v1"(p_source smallint, p_snapshot pg_snapshot, p_publisher xid8, p_barrier bigint, p_accounts uuid[], p_need_id uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_match_fact_sources_v1"() TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_matching_contract_v1"() TO "postgres";
+
 GRANT EXECUTE ON FUNCTION "private"."dispatch_next_wave"(nid uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_publication_inputs_v1"(p private.dispatch_publications_v1, p_accounts uuid[]) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_publication_profile_chunk_v1"(p private.dispatch_publications_v1, p_after uuid, p_limit integer) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_publication_task_v1"(p_need_id uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."dispatch_reference_guard_v1"() TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."dispatch_tick"(p_batch integer, p_at timestamp with time zone) TO "postgres";
 
@@ -46158,17 +45052,9 @@ GRANT EXECUTE ON FUNCTION "private"."own_application_rows"(p_account uuid) TO "p
 
 GRANT EXECUTE ON FUNCTION "private"."own_task_counts"(a uuid) TO "postgres";
 
-GRANT EXECUTE ON FUNCTION "private"."platform_payments_enabled"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."platform_price_add_version"(p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_currency text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."platform_price_canonical"(p_product text, p_version integer, p_amount_minor bigint, p_currency text, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_recorded_at timestamp with time zone, p_previous_sha256 text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."platform_price_list_at"(p_at timestamp with time zone) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."platform_price_versions"() TO "postgres";
-
 GRANT EXECUTE ON FUNCTION "private"."pre_v3_application_event"() TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."prepare_dispatch_audience_chunk_v1"(p_need_id uuid, p_limit integer) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."profile_trust_visibility_v1"() TO "postgres";
 
@@ -46294,6 +45180,8 @@ GRANT EXECUTE ON FUNCTION "private"."stage_task_replacement"(p_conversation_id u
 
 GRANT EXECUTE ON FUNCTION "private"."stale_response_capacity_v1"(a uuid, r uuid, v integer, c uuid) TO "postgres";
 
+GRANT EXECUTE ON FUNCTION "private"."stop_dispatch_publication_v1"(p_need_id uuid, p_reason text) TO "postgres";
+
 GRANT EXECUTE ON FUNCTION "private"."support_allowed_actions_v5"(c private.support_cases_v5, u uuid, g integer) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."support_auth_v5"(expected uuid) TO "postgres";
@@ -46354,8 +45242,6 @@ GRANT EXECUTE ON FUNCTION "private"."taxonomy_catalog_snapshot_v2"() TO "service
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_category_path_valid_v1"(p_category_id uuid) TO "postgres";
 
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_check_standard_coverage_v1"() TO "postgres";
-
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_commit_signed_capture_v2"(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_execution_scope_v1"(p_location_mode text) TO "postgres";
@@ -46388,6 +45274,8 @@ GRANT EXECUTE ON FUNCTION "private"."taxonomy_lock_bound_catalog_v2"(p_version b
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_need_classification_digest_v2"(p_account_id uuid, p_conversation_id uuid) TO "postgres";
 
+GRANT EXECUTE ON FUNCTION "private"."taxonomy_need_inputs_v3"(p_need_id uuid, p_scope text) TO "postgres";
+
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_need_mixed_declared_v2"(p_need_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_need_review_facts_v2"(p_review jsonb) TO "postgres";
@@ -46402,25 +45290,13 @@ GRANT EXECUTE ON FUNCTION "private"."taxonomy_preserve_review_handoff_v1"(p json
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_preserve_review_handoff_v1"(p jsonb, account_id uuid, conversation_id uuid) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_queue_review_after_save_v1"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_requirement_tier_inherited_v1"(p_req uuid, p_worker_account_id uuid) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_requirement_tier_inherited_v1"(p_req uuid, p_worker_account_id uuid) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_review_candidate_projection_v2"(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."taxonomy_scope_fit_facts_v3"(p_task jsonb, p_inputs jsonb, p_scope text) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_scope_fit_v2"(p_need_id uuid, p_worker_account_id uuid, p_scope text) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_ancestors_v2"(p_category_id uuid, p_scope text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_meaning_ids_v1"(p_label text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_meaning_ids_v1"(p_label text) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_needs_disambiguation_v1"(p_label text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_needs_disambiguation_v1"(p_label text) TO "service_role";
 
 GRANT EXECUTE ON FUNCTION "private"."taxonomy_service_path_witness_v2"(p_category_id uuid, p_scope text) TO "postgres";
 
@@ -46480,15 +45356,25 @@ GRANT EXECUTE ON FUNCTION "private"."worker_bind_confirmed_review_v1"(p_owner_ac
 
 GRANT EXECUTE ON FUNCTION "private"."worker_calendar_conflict"(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid) TO "postgres";
 
-GRANT EXECUTE ON FUNCTION "private"."worker_capacity_document"(pid uuid) TO "postgres";
+GRANT EXECUTE ON FUNCTION "private"."worker_calendar_conflict_context_v1"(p_worker_profile_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_exclude_agreement_id uuid, p_input jsonb) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."worker_calendar_source_v1"(p_worker_profile_id uuid, p_input jsonb) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."worker_location_document"(pid uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."worker_need_fit_asof_batch_v1"(p_need_id uuid, p_profile_ids uuid[]) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."worker_need_fit_context_v1"(nid uuid, pid uuid, p_first_refusal boolean, p_context jsonb) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."worker_need_fit_v1"(nid uuid, pid uuid, p_first_refusal boolean) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."worker_need_geo_area_v1"(n public.needs, p public.app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric) TO "postgres";
 
+GRANT EXECUTE ON FUNCTION "private"."worker_need_geo_context_v1"(n public.needs, p public.app_profiles, p_context jsonb, OUT area boolean, OUT dist numeric, OUT radius numeric) TO "postgres";
+
 GRANT EXECUTE ON FUNCTION "private"."worker_need_match_v1"(nid uuid, pid uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."worker_need_time_context_v1"(nid uuid, pid uuid, p_context jsonb) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "private"."worker_need_time_tier_v1"(nid uuid, pid uuid) TO "postgres";
 
@@ -46547,12 +45433,6 @@ GRANT EXECUTE ON FUNCTION "public"."fn_is_party"(p_agreement_id uuid, p_uid uuid
 GRANT EXECUTE ON FUNCTION "public"."fn_need_covered_slots"(p_need_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."fn_need_covered_slots"(p_need_id uuid) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."fn_need_urgency"(p_need_id uuid) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."fn_need_urgency"(p_need_id uuid) TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."fn_need_urgency"(p_need_id uuid) TO "service_role";
 
 GRANT EXECUTE ON FUNCTION "public"."fn_safety_need_grant_valid"(p_need_id uuid) TO "postgres";
 
@@ -47226,12 +46106,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_periods"(p_from timesta
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_periods"(p_from timestamp with time zone, p_to timestamp with time zone) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_review"(p_agreement_id uuid) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_review"(p_agreement_id uuid) TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_review"(p_agreement_id uuid) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_review_v2"(p_agreement_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_my_agreement_review_v2"(p_agreement_id uuid) TO "authenticated";
@@ -47368,12 +46242,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_calendar"(p_from timestamp wi
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_calendar"(p_from timestamp with time zone, p_to timestamp with time zone) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_capacity"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_capacity"() TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_capacity"() TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_execution_modes"(p_worker_profile_id uuid) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_get_worker_execution_modes"(p_worker_profile_id uuid) TO "authenticated";
@@ -47406,19 +46274,13 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_group_media_upload_service_v5"(p_account
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_group_media_upload_service_v5"(p_account_id uuid, p_session_id uuid, p_group_id uuid, p_client_request_id uuid, p_operation text, p_input jsonb) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_home_agreement_prompts_page_v1"(p_limit integer, p_cursor jsonb) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_home_agreement_prompts_page_v1"(p_limit integer, p_cursor jsonb) TO "authenticated";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_home_agreements_summary_v1"() TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_home_agreements_summary_v1"() TO "authenticated";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_home_attention"() TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."rpc_home_owned_tasks_summary_v1"() TO "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_home_attention"() TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_home_attention"() TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."rpc_home_owned_tasks_summary_v1"() TO "authenticated";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_account_closure_work_service"(p_limit integer) TO "postgres";
 
@@ -47460,12 +46322,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_agreements_page"(p_scope text, p
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_agreements_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_applications"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_applications"() TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_applications"() TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_applications_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid, p_before_rank integer) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_applications_page"(p_scope text, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid, p_before_rank integer) TO "authenticated";
@@ -47487,12 +46343,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_needs_page"(p_scope text, p_limi
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_service_capacity_v1"() TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_service_capacity_v1"() TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_tasks"() TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_tasks"() TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_list_my_tasks"() TO "authenticated";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_list_need_candidates"(p_need_id uuid) TO "postgres";
 
@@ -47700,23 +46550,11 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_location_command"(p_expec
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_location_command"(p_expected_user_id uuid, p_agreement_id uuid, p_client_request_id uuid) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "authenticated";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_message_window_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_target_message_id uuid, p_before_count integer, p_after_count integer) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_messages_page_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_messages_page_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid) TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_messages_page_v1"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid) TO "service_role";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_read_agreement_messages_page_v2"(p_expected_user_id uuid, p_agreement_id uuid, p_limit integer, p_before_created_at timestamp with time zone, p_before_id uuid) TO "postgres";
 
@@ -48078,10 +46916,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_ai_review"(p_review_id uuid,
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_ai_review"(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_capacity"(p_expected_revision text, p_team_capacity jsonb) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_capacity"(p_expected_revision text, p_team_capacity jsonb) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_location"(p_expected_revision text, p_value jsonb, p_confirmed boolean) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_save_worker_location"(p_expected_revision text, p_value jsonb, p_confirmed boolean) TO "service_role";
@@ -48198,12 +47032,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_store_locality_boundary_service"(p_sourc
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_store_locality_boundary_service"(p_source_ref text, p_country_code text, p_locality_type text, p_geometry jsonb) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_submit_agreement_review"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_submit_agreement_review"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid) TO "authenticated";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_submit_agreement_review"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_submit_agreement_review_v2"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid, p_comment jsonb) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_submit_agreement_review_v2"(p_agreement_id uuid, p_target_account_id uuid, p_rating jsonb, p_tags jsonb, p_client_request_id uuid, p_comment jsonb) TO "authenticated";
@@ -48304,10 +47132,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_assign_worker_skills_service"(p
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_assign_worker_skills_service"(p_worker_account_id uuid, p_skill_labels text[]) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_bind_ready_reviews_service"(p_limit integer) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_bind_ready_reviews_service"(p_limit integer) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_bind_reviewed_need_service"(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_bind_reviewed_need_service"(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer) TO "service_role";
@@ -48319,10 +47143,6 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_bind_reviewed_worker_service"(p
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_capture_gemini_turn_hints_service"(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_turn_id uuid, p_attempt_id uuid, p_purpose text, p_catalog_version bigint, p_proposals jsonb) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_capture_gemini_turn_hints_service"(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_turn_id uuid, p_attempt_id uuid, p_purpose text, p_catalog_version bigint, p_proposals jsonb) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_claim_reviewed_batches_service"(p_limit integer) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_claim_reviewed_batches_service"(p_limit integer) TO "service_role";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_consume_turn_hint_revision_service"(p_conversation_id uuid, p_draft_revision bigint, p_service text) TO "postgres";
 
@@ -48342,21 +47162,9 @@ GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_fetch_snapshot_v1"(p_generation
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_fetch_snapshot_v1"(p_generation integer) TO "service_role";
 
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_finalize_reviewed_batch_service"(p_outbox_id uuid, p_lease_token uuid, p_error_code text) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_finalize_reviewed_batch_service"(p_outbox_id uuid, p_lease_token uuid, p_error_code text) TO "service_role";
-
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_get_unconsumed_turn_hint_service"(p_conversation_id uuid, p_draft_revision bigint) TO "postgres";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_get_unconsumed_turn_hint_service"(p_conversation_id uuid, p_draft_revision bigint) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_query_catalog_service"(p_query jsonb) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_query_catalog_service"(p_query jsonb) TO "service_role";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_reconcile_reviewed_outbox_service"(p_limit integer) TO "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_reconcile_reviewed_outbox_service"(p_limit integer) TO "service_role";
 
 GRANT EXECUTE ON FUNCTION "public"."rpc_taxonomy_store_classification_turn_hint_service"(p_conversation_id uuid, p_draft_revision bigint, p_service text, p_mode text, p_ambiguity_prompt text, p_reason text) TO "postgres";
 

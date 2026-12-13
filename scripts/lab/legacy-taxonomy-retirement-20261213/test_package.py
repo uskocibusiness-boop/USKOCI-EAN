@@ -3,7 +3,7 @@ import re
 import unittest
 from pathlib import Path
 
-from build_rollback import FUNCTIONS, SOURCE, TABLES, build
+from build_rollback import FUNCTIONS, TABLES, build, load_source
 
 HERE = Path(__file__).resolve().parent
 
@@ -13,7 +13,7 @@ class RetirementPackageTest(unittest.TestCase):
         self.assertEqual((HERE / "rollback.sql").read_text(encoding="utf-8"), build())
 
     def test_helper_bodies_match_lab_preimage(self):
-        source = SOURCE.read_text(encoding="utf-8")
+        source = load_source()
         expected = {
             "taxonomy_check_standard_coverage_v1": "40142ea31f36f85375bd608078cb8352",
             "taxonomy_requirement_tier_inherited_v1": "c0ddc6a6347384bfcb87d2cca96bc08a",

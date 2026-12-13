@@ -4,15 +4,16 @@ import { PGlite } from '@electric-sql/pglite';
 
 const forward = readFileSync(new URL('./sql019_manual_application.sql', import.meta.url), 'utf8');
 const rollback = readFileSync(new URL('./sql019_manual_application.rollback.sql', import.meta.url), 'utf8');
-const overlay = readFileSync(new URL('../lab/fresh-install-20261211/source/sql019-manual-application.sql', import.meta.url), 'utf8');
-assert.equal(overlay, forward);
+const current = readFileSync(new URL('../lab/fresh-install-20261211/source/current-application.sql', import.meta.url), 'utf8');
 const definitions = sql => [...sql.matchAll(/CREATE OR REPLACE FUNCTION [^\n]+\n[\s\S]*?AS \$function\$\n[\s\S]*?\$function\$;\n/g)].map(match => match[0]);
 const changed = definitions(forward);
 const original = definitions(rollback);
+const installed = new Map(definitions(current).map(source => [source.split('\n', 1)[0], source]));
 assert.equal(changed.length, 5);
 assert.equal(original.length, 5);
 for (let i = 0; i < changed.length; i++) {
   assert.equal(changed[i].split('\n', 1)[0], original[i].split('\n', 1)[0]);
+  assert.ok(installed.has(changed[i].split('\n', 1)[0]), 'Canonical manual application routine belongs to the consolidated fresh source');
   assert.doesNotMatch(changed[i], /cardinality\((?:coalesce\()?\s*(?:c|v_profile)\.skills/);
   assert.match(changed[i], /profile_status/);
   assert.match(changed[i], /v_location_ready|location_ready/);
@@ -37,4 +38,4 @@ for (const [kind, batch] of [['forward', changed], ['rollback', original]]) {
   }
 }
 await pg.close();
-process.stdout.write('SQL-019: five forward and rollback PL/pgSQL bodies compile; overlay and guard scope verified.\n');
+process.stdout.write('SQL-019: five forward and rollback PL/pgSQL bodies compile; canonical routines remain in the consolidated fresh source.\n');

@@ -86,29 +86,66 @@ function databaseClient(runtime) {
   };
 }
 
-function cohortPins() {
-  const main = JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8'));
-  const closure = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8'));
-  const overflow = JSON.parse(fs.readFileSync(path.join(__dirname, '../../export-outcome-20261211/manifest.json'), 'utf8'));
-  const pins = new Map([...main.changedFunctions, ...main.preservedFunctions, ...main.cohortFunctions, ...closure.after]
-    .map(item => [item.signature, item]));
-  // The fresh installer captures the currently installed LAB schema. The
-  // newer group-upload lease is a separate uninstalled candidate in main's
-  // cohort; application-parity already checks the installed function body.
-  pins.delete('public.rpc_group_media_upload_service_v5(uuid,uuid,uuid,uuid,text,jsonb)');
-  pins.set(overflow.changed.signature, { signature: overflow.changed.signature, sourceMd5: overflow.changed.postSourceMd5 });
-  return [...pins.values()];
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  return value;
+}
+
+function admitCohort(bytes, review, manifest) {
+  demand(review?.schemaVersion === 'USKOCI_FRESH_SOURCE_REVIEW_V2'
+    && sha(bytes) === review.files?.['runtime-http-cohort.json'], 'LOCAL_QUALIFICATION_COHORT_SOURCE_HASH_MISMATCH');
+  const cohort = JSON.parse(bytes.toString('utf8'));
+  demand(cohort.schemaVersion === 'USKOCI_FRESH_HTTP_COHORT_V1'
+    && cohort.captureSha256 === review.captureSha256 && manifest.input_capture_sha256 === review.captureSha256
+    && Array.isArray(cohort.functions) && cohort.functions.length > 0, 'LOCAL_QUALIFICATION_COHORT_PROVENANCE_MISMATCH');
+  const objects = new Map(manifest.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
+  const identities = cohort.functions.map(row => `${row.schema}.${row.name}(${row.identity_arguments})`);
+  demand(new Set(identities).size === identities.length && cohort.functions.every((row, i) =>
+    objects.get(identities[i]) === sha(JSON.stringify(canonical(row)))), 'LOCAL_QUALIFICATION_COHORT_OBJECT_MISMATCH');
+  demand(/^OWN_ACCOUNT_V5_[0-9]+$/.test(cohort.syntheticFixture?.projectionVersion)
+    && HASH.test(cohort.syntheticFixture.expectedSourceSha256), 'LOCAL_QUALIFICATION_FIXTURE_CONTRACT_INVALID');
+  return cohort;
+}
+
+function reviewedCohort() {
+  const directory = path.join(ROOT, 'scripts/lab/fresh-install-20261211/source');
+  return admitCohort(fs.readFileSync(path.join(directory, 'runtime-http-cohort.json')),
+    JSON.parse(fs.readFileSync(path.join(directory, 'reviewed-source.json'), 'utf8')),
+    JSON.parse(fs.readFileSync(path.join(directory, 'current-generation-manifest.json'), 'utf8')));
+}
+
+function cohortAssertionSQL() {
+  return `IF EXISTS(SELECT 1 FROM jsonb_array_elements(${sql(JSON.stringify(reviewedCohort().functions))}::jsonb) e
+ LEFT JOIN pg_namespace n ON n.nspname=e->>'schema'
+ LEFT JOIN pg_proc p ON p.pronamespace=n.oid AND p.proname=e->>'name'
+  AND pg_get_function_identity_arguments(p.oid)=e->>'identity_arguments'
+ WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM e->>'body_md5'
+ OR md5(pg_get_functiondef(p.oid)) IS DISTINCT FROM e->>'pinned_definition_md5'
+ OR pg_get_userbyid(p.proowner) IS DISTINCT FROM e->>'owner'
+ OR (p.proacl IS NULL) IS DISTINCT FROM (e->>'acl' IS NULL)
+ OR ARRAY(SELECT a::text FROM unnest(p.proacl) a ORDER BY a::text)
+  IS DISTINCT FROM ARRAY(SELECT a::text FROM unnest((e->>'acl')::aclitem[]) a ORDER BY a::text)
+ OR to_jsonb(p.proconfig) IS DISTINCT FROM nullif(e->'settings','null'::jsonb)
+ OR p.prosecdef IS DISTINCT FROM (e->>'security_definer')::boolean
+ OR p.proisstrict IS DISTINCT FROM (e->>'strict')::boolean
+ OR p.provolatile::text IS DISTINCT FROM e->>'volatility')
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_COHORT_DRIFT';END IF;`;
+}
+
+function localTargetSQL() {
+  return `IF current_user<>'postgres' OR current_database()<>'postgres' OR current_setting('server_version_num')::int/10000<>17
+ OR inet_server_addr() IS NULL OR inet_server_addr() NOT IN('127.0.0.1'::inet,'::1'::inet)
+ THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_WRONG_DATABASE'; END IF;
+ IF to_regnamespace('uskoci_lab') IS NOT NULL THEN
+  RAISE EXCEPTION 'LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN';
+ END IF;`;
 }
 
 function initialSQL() {
   return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
 DO $local_target$ BEGIN
- IF current_user<>'postgres' OR current_database()<>'postgres' OR current_setting('server_version_num')::int<170000
- OR NOT (inet_server_addr() <<= '127.0.0.0/8'::inet OR inet_server_addr()='::1'::inet)
- THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_WRONG_DATABASE'; END IF;
- IF to_regclass('uskoci_lab.environment_marker') IS NOT NULL THEN
-  IF EXISTS(SELECT 1 FROM uskoci_lab.environment_marker) THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_HOSTED_MARKER_FORBIDDEN';END IF;
- END IF;
+ ${localTargetSQL()}
  IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects)
  OR EXISTS(SELECT 1 FROM private.retention_policy_sets) OR EXISTS(SELECT 1 FROM private.legal_document_versions WHERE is_active)
  OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5) OR private.retention_ai_source_ready() IS DISTINCT FROM false
@@ -118,31 +155,62 @@ DO $local_target$ BEGIN
  OR NOT EXISTS(SELECT 1 FROM private.closure_dataset_catalog_v5 WHERE data_class='AI_VOLATILE'
  AND ARRAY['private.ai_confirmed_pin_pending','private.ai_confirmed_pin_results']::text[] <@ relations)
  THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_CURRENT_REFERENCE_SEED_REQUIRED';END IF;
- IF EXISTS(SELECT 1 FROM jsonb_array_elements(${sql(JSON.stringify(cohortPins()))}::jsonb) e
- LEFT JOIN pg_proc p ON p.oid=to_regprocedure(e->>'signature')
- WHERE p.oid IS NULL OR md5(p.prosrc) IS DISTINCT FROM e->>'sourceMd5'
- OR pg_get_userbyid(p.proowner) IS DISTINCT FROM coalesce(e->>'owner','postgres')
- OR (e?'acl' AND ARRAY(SELECT a::text FROM unnest(p.proacl) a ORDER BY a::text)
- IS DISTINCT FROM ARRAY(SELECT a::text FROM unnest((e->>'acl')::aclitem[]) a ORDER BY a::text)))
- THEN RAISE EXCEPTION 'LOCAL_QUALIFICATION_COHORT_DRIFT';END IF;
+ ${cohortAssertionSQL()}
 END $local_target$;
 SELECT jsonb_build_object('sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5(),
+ 'originalReadinessDefinition',pg_get_functiondef('private.retention_ai_source_ready()'::regprocedure),
  'catalogDatasets',jsonb_array_length(private.data_export_dataset_catalog()),'postgresVersion',current_setting('server_version'));
 ROLLBACK;`;
 }
 
+function replaceExactly(source, previous, current, count, code) {
+  demand(source.split(previous).length - 1 === count, code);
+  return source.replaceAll(previous, current);
+}
+
 function qualificationInputSQL() {
-  const policy = fs.readFileSync(path.join(__dirname, '../policy-probe.sql'), 'utf8');
-  const original = fs.readFileSync(path.join(__dirname, 'technical-fixture.sql'), 'utf8');
+  const contract = reviewedCohort().syntheticFixture;
+  let policy = fs.readFileSync(path.join(__dirname, '../policy-probe.sql'), 'utf8');
+  let original = fs.readFileSync(path.join(__dirname, 'technical-fixture.sql'), 'utf8');
+  demand(sha(policy) === contract.policyTemplateSha256 && sha(original) === contract.technicalTemplateSha256,
+    'LOCAL_QUALIFICATION_FIXTURE_TEMPLATE_DRIFT');
+  // These historical rollback templates stay immutable. Only their obsolete
+  // projection label and exact historical digest operand are adapted to the
+  // independently captured current source; all validation and negative controls
+  // are retained. The resulting input is admitted only on the owned local stack.
+  policy = replaceExactly(policy, 'OWN_ACCOUNT_V5_19', contract.projectionVersion, 1, 'LOCAL_POLICY_PROJECTION_TEMPLATE_CHANGED');
+  original = replaceExactly(original, '0201a7ccf74a3a5d0ed397d714392881af6ea1056b42f549097f9d3ecd9a4acb',
+    contract.expectedSourceSha256, 2, 'LOCAL_TECHNICAL_SOURCE_TEMPLATE_CHANGED');
   const split = original.indexOf('-- Prepared by real AI pin RPCs.');
   demand(split > 0, 'LOCAL_QUALIFICATION_TECHNICAL_FIXTURE_BOUNDARY_MISSING');
-  // The same complete predicate and mismatch controls as the native rollback
-  // proof. Here it persists only in this isolated runtime because HTTP requests
-  // use independent DB transactions. It is explicitly NOT a durable LAB seal.
-  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';\n${policy}\n${original.slice(0, split)}
+  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
+DO $local_fixture$ BEGIN ${localTargetSQL()} ${cohortAssertionSQL()} END $local_fixture$;
+${policy}\n${original.slice(0, split)}
 SELECT jsonb_build_object('qualificationInput',true,'hostedActivation',false,'legalApproval',false,
  'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5(),
  'exportBinding',private.data_export_policy_binding() IS NOT NULL,'erasureBinding',private.closure_erasure_binding_v5() IS NOT NULL);
+COMMIT;`;
+}
+
+function restorationSQL(input) {
+  const cohort = reviewedCohort();
+  const readiness = cohort.functions.find(row => row.schema === 'private' && row.name === 'retention_ai_source_ready' && row.identity_arguments === '');
+  demand(readiness && typeof input?.definition === 'string'
+    && crypto.createHash('md5').update(input.definition).digest('hex') === readiness.pinned_definition_md5
+    && HASH.test(input.sourceSha256) && HASH.test(input.erasureSha256), 'LOCAL_RESTORE_ORIGINAL_DEFINITION_MISMATCH');
+  return `BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL statement_timeout='120s';
+DO $restore_source$ BEGIN
+ ${localTargetSQL()}
+ EXECUTE ${sql(input.definition)};
+ ${cohortAssertionSQL()}
+ IF private.retention_ai_source_ready() IS DISTINCT FROM false
+ OR private.closure_source_digest_v5() IS DISTINCT FROM ${sql(input.sourceSha256)}
+ OR private.closure_erasure_program_digest_v5() IS DISTINCT FROM ${sql(input.erasureSha256)}
+ THEN RAISE EXCEPTION 'LOCAL_ORIGINAL_SOURCE_NOT_RESTORED';END IF;
+END $restore_source$;
+SELECT jsonb_build_object('status','LOCAL_APPLICATION_SOURCE_RESTORED',
+ 'cohortFunctions',${cohort.functions.length},'retentionAiSourceReady',private.retention_ai_source_ready(),
+ 'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5());
 COMMIT;`;
 }
 
@@ -217,15 +285,17 @@ async function run() {
     stackId: runtime.stackId, startedAt: new Date().toISOString(), steps: [], sourceFiles: {},
     boundaries: { isolatedLocalRuntime: true, hostedMutation: false, physicalPhone: false, externalProviderCalls: false,
       syntheticPolicyInput: true, syntheticSourceInput: true, legalApproval: false, hostedR10Certificate: false,
-      authRowsCreatedByAdminHTTP: true, storageObjectsCreatedAndDeletedByHTTP: true, applicationSourceUnmodifiedByFixture: false } };
+      authRowsCreatedByAdminHTTP: true, storageObjectsCreatedAndDeletedByHTTP: true,
+      applicationSourceUnmodifiedByFixture: false, applicationSourceRestoredAfterFixture: false } };
   for (const file of ['supabase/functions/uskoci-media/index.ts', 'supabase/functions/uskoci-account-closure-worker/closure.ts',
     'supabase/functions/uskoci-data-export-worker/index.ts', 'supabase/functions/uskoci-data-export-download/index.ts',
     'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs', 'scripts/lab/fresh-install-20261211/local-config-probe/index.ts',
+    'scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json',
     'scripts/lab/final-runtime-20261211/policy-probe.sql',
     'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql',
     'scripts/lab/scenarios/wi23_direct_service_rollback.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
-  let phase = 'preflight';
+  let phase = 'preflight', restorationInput = null, completed = false;
   const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localQualificationStep: name, status: 'PASS' }).trim()); };
   async function request(actor, endpoint, { body, binary = false, method = 'POST', headers = {}, statuses = [200], service = false } = {}) {
     demand(endpoint.startsWith('/') && !endpoint.startsWith('//') && !endpoint.includes('..'), 'LOCAL_HTTP_ENDPOINT_INVALID');
@@ -272,8 +342,13 @@ async function run() {
       && typeof configuration.publishableUsable === 'boolean' && typeof configuration.serviceUsable === 'boolean',
     'LOCAL_EDGE_CONFIG_PROBE_INVALID');
     record('isolatedEdgeConfigReadback', configuration);
-    const preflight = execute(initialSQL()).at(-1);
+    const { originalReadinessDefinition, ...preflight } = execute(initialSQL()).at(-1) || {};
     demand(preflight && HASH.test(preflight.sourceSha256) && HASH.test(preflight.erasureSha256), 'LOCAL_SOURCE_DIGEST_UNAVAILABLE');
+    restorationInput = { definition: originalReadinessDefinition,
+      sourceSha256: preflight.sourceSha256, erasureSha256: preflight.erasureSha256 };
+    // Validate the exact original definition before the cross-request fixture
+    // can change it. The definition stays in memory, outside proof artifacts.
+    restorationSQL(restorationInput);
     record('nativeCurrentCohortAndEmptyLocalStack', preflight);
     phase = 'explicit_isolated_qualification_input';
     const input = execute(qualificationInputSQL()).at(-1);
@@ -564,20 +639,41 @@ async function run() {
       && final.softDeletedSubjects === ACTORS.length && final.closedExecutions === ACTORS.length, 'LOCAL_FINAL_PERSONAL_CONTENT_OR_AUTH_RESIDUE');
     demand(final.sourceSha256 === preflight.sourceSha256 && final.erasureSha256 === preflight.erasureSha256, 'LOCAL_SOURCE_CHANGED_DURING_QUALIFICATION');
     record('finalNativeAbsenceAndPseudonymousSubjectReadback', final);
-    evidence.status = 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'; evidence.finishedAt = new Date().toISOString();
     evidence.boundaries.applicationSourceUnmodifiedByFixture = false; // exact readiness digest test input only
     evidence.boundaries.readinessPredicateStructuralAndEqualityChecksPreserved = true;
     evidence.boundaries.fixtureTechnicalSealMustNotBePromoted = true;
-    save(); console.log(json({ status: evidence.status, sourceSha: evidence.sourceSha, steps: evidence.steps.length }).trim());
+    completed = true;
   } catch (error) {
     evidence.status = 'ISOLATED_LOCAL_QUALIFICATION_FAILED';
     evidence.failure = { phase, code: typeof error.message === 'string' && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_TRANSPORT_OR_RESPONSE_FAILURE' };
     evidence.finishedAt = new Date().toISOString(); save(); throw new Error(evidence.failure.code);
   } finally {
-    sessions.clear(); for (const actor of Object.values(actors)) actor.password = '';
-    runtime.serviceRoleKey = ''; runtime.anonKey = ''; runtime.databaseUrl = '';
+    try {
+      if (restorationInput) {
+        const restored = execute(restorationSQL(restorationInput)).at(-1);
+        demand(restored?.status === 'LOCAL_APPLICATION_SOURCE_RESTORED' && restored.retentionAiSourceReady === false,
+          'LOCAL_ORIGINAL_SOURCE_NOT_RESTORED');
+        evidence.boundaries.applicationSourceRestoredAfterFixture = true;
+        record('exactOriginalReadinessAndCohortRestored', restored);
+      }
+      if (completed) {
+        demand(evidence.boundaries.applicationSourceRestoredAfterFixture, 'LOCAL_ORIGINAL_SOURCE_NOT_RESTORED');
+        evidence.status = 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS';
+        evidence.finishedAt = new Date().toISOString(); save();
+        console.log(json({ status: evidence.status, sourceSha: evidence.sourceSha, steps: evidence.steps.length }).trim());
+      }
+    } catch (error) {
+      evidence.status = 'ISOLATED_LOCAL_QUALIFICATION_FAILED';
+      evidence.failure = { phase: 'restore_application_source',
+        code: typeof error.message === 'string' && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_SOURCE_RESTORE_FAILURE' };
+      evidence.finishedAt = new Date().toISOString(); save(); throw new Error(evidence.failure.code);
+    } finally {
+      sessions.clear(); for (const actor of Object.values(actors)) actor.password = '';
+      runtime.serviceRoleKey = ''; runtime.anonKey = ''; runtime.databaseUrl = '';
+    }
   }
 }
 
 if (require.main === module) run().catch(error => { console.error(error.message && /^[A-Z0-9_]{1,160}$/.test(error.message) ? error.message : 'LOCAL_QUALIFICATION_FAILED'); process.exitCode = 1; });
-module.exports = { localURL, validateRuntime, readRuntime, databaseClient, initialSQL, qualificationInputSQL, businessSQL, wi23SQL, png };
+module.exports = { localURL, validateRuntime, readRuntime, databaseClient, admitCohort, reviewedCohort,
+  initialSQL, qualificationInputSQL, restorationSQL, businessSQL, wi23SQL, png };

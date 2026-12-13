@@ -1,5 +1,5 @@
 -- Execute only in the owned disposable PG17/PostGIS CI stack after native-race.
--- The runner wraps this and the pinned R10 forward definitions in one ROLLBACK.
+-- The runner wraps only this fixture in ROLLBACK; installed runtime definitions stay intact.
 DO $pre$ BEGIN
  IF current_setting('uskoci.r01.bootstrap',true) IS DISTINCT FROM 'LOCAL_ONLY'
   OR current_user<>'postgres' OR current_database()<>'postgres'

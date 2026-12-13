@@ -1,65 +1,47 @@
 {
-  "schemaVersion": "USKOCI_FRESH_SOURCE_REVIEW_V1",
-  "captureSha256": "1eec0b46f53bd915832380fff53a245f9d2ba0352e5523e8baae9cbfe060f19d",
+  "schemaVersion": "USKOCI_FRESH_SOURCE_REVIEW_V2",
+  "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
   "files": {
-    "current-application.sql": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
-    "group-media-processing-lease.sql": "8d05602ea128aea9b2001a07e19bbe90d36ff221ae60ce3057bf3019a33ceac6",
-    "current-generation-manifest.json": "093ab43906c66cfb695d8200b26577455362304327543d57ecd27b460320a052",
-    "current-generation-coverage.json": "a638dc43e5655b729ae0aed9b708dd5cf8a54d59d3c43b3fd7b57a7974ceaf1c",
+    "current-application.sql": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+    "current-generation-manifest.json": "d7e9051c93c6c124a38b102f717a9c8d9fec8a7f2313204658859e2b8a4a8acd",
+    "current-generation-coverage.json": "536a113d54f8f6f92de3dfce42e98a16bd676e4b3ebfda93cd0945f68ea33f83",
     "storage-buckets.json": "031f33837fba1b3e42b114e8f6ce56224c0ebd1533128831e9c98a7ef48e7354",
-    "reference-seed.sql": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e",
-    "reference-manifest.json": "dc110458d501db5b0b315158a3a27c15a7d9f682f45e35164c06da615d66a0aa",
-    "runtime-reference.json": "f09648f545d9fa837f89174169092a94fb6dabf0e224fbb35039f26cc51b50f9",
-    "closure-dataset-catalog.json": "58b503cefc69a985240ad52b41e11934510f670c7442f5ae3e4d62ae1ab6727c",
-    "inventory-review.json": "357fe59a6668b369f38ec26c4dbda71ed104366b90b981a81b9c126a57e5ac53",
-    "d12-review-retirement.sql": "517e115e786a74aa649d9e73dd8b1d6c3fc655003bca87f7c5a2f204c6da07a7",
-    "application-reader-retirement.sql": "33c2bd473dd8b6b0fbf61f4a44eba423e3ba32c73bb25637ac730d84f4ddd3f8",
-    "inbox-lifecycle.sql": "e61194689b945715a0aaab9d09ab44b1dd7a4c198d94a40f7dc5b04b6ba38d37",
-    "group-inbox-media.sql": "a8dcf390397a7bf51e7a34b774c020c3c1e84ce5be2301f0a07de2a5fb1acd78",
-    "sql019-manual-application.sql": "4cdd801ae68f55e8592eaad214512ea01556da5e56ee5a92cff4dec39dbedf8e",
-    "home-owned-tasks.sql": "7f9811d60367f61893fba11431d80e7f9607285bdccb12ebfaf26a28912ade29",
-    "owned-task-list-retirement.sql": "a2c0e86995bb5c1d32bbfa848c394778644b13cf86c98efacae1a1094fedd9cb",
-    "agreement-history-v1-retirement.sql": "b5580beee070609ef6d7c84ca77295a6adda3be64cf9169c149aedb392405b28",
-    "agreement-task-group-filter.sql": "c5b84d96a09e0f3f6ab0bd132f4f620204f6c87f3090d1da165d21b0d1791dac",
-    "agreement-task-group-uuid-fix.sql": "a13d02d502cd359f4bd3836a07334069a13c3c65365b15837f9b3236445e90d2",
-    "duplicate-index-retirement.sql": "ee5e0c74cd1c24bbc1dab014bbc2233a7b2173f933eb294ee1466a10cfda3fce",
-    "profile-one-name.sql": "f8c447ab4e7cc9ba20e5b5a98ce5272f6df0570ad69c622a9499a5ea01478de1",
-    "retired-platform-price.sql": "76fcfb75509d7fc8404d1c5bcb98095818d11195bdc71f188ae40ffcaa3ab6b6",
-    "retired-worker-capacity.sql": "03ac0d8c83da67a98a548ebc4b2d3fea1c054f3eb504664838715eb65a64755b",
-    "home-attention-retirement.sql": "99ef4df51c586545c23ccc73b3d623147e1c5125995eedad0260cca70c739ba9",
-    "home-agreement-prompts-retirement.sql": "b216ef1831b25518677668c3394121155f79b663a8dc19a9a3e49610fc3e740f",
-    "home-agreements-summary-slim.sql": "86f0453b30c8876486dda65ed38bfbc5fbca3e0a28172617b3a1206192f7c1e4",
-    "agreement-lifecycle-invalidation.sql": "e47e860bc54ceb6dde167feb3ac71b51763383f793ce3793c7819067f38dd88c",
-    "retired-catalog-query.sql": "e4d78addc45516de2585a13400160da4a4c7f1b5ed29f44196868a6f5d717527",
-    "legacy-taxonomy-retirement.sql": "ebdff7d54b219d646b4974fa3ca455749ecf15fbd86af3ba03b2e8e30a1964f7",
-    "taxonomy-producer-retirement.sql": "063094a644ea364d60822f1f9014e315c0608696c45d4bff833136b4ddf9aeed",
-    "capacity4-probe-retirement.sql": "22e06ddd405f288bc98cefdc71472942770defda7b7e465417d173c458ae4a73"
+    "reference-seed.sql": "228abd0d221969b97894cf88b07fc9d954d3bccf8d5ecef958f898a44d0f82b4",
+    "reference-manifest.json": "b134138e2aceb74cbb2546f1c7c83241fd26b3589974b87cf0daef10afd81435",
+    "runtime-reference.json": "ea6ceb879bcf0d2498f52e586060a60e5d5f27596339ff9d15856674b0c648a5",
+    "closure-dataset-catalog.json": "f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4",
+    "inventory-review.json": "e820fc876de9fcf37165799194ed397bd18d6c8a9d645502891d77d6c534e2ea",
+    "current-runtime-readback.sql": "0279dc7e7ca4b7d2ba1bfd7f96d5e86ba1bac82185223db6ac57b992869b0cb0",
+    "runtime-http-cohort.json": "0662be3db07e4b7c953dcbec22692ea337c0779ff47b22588896e3152b9cd1fc"
   },
-  "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
+  "reviewedPublicationRisksSha256": "7b686d05f854b853ce8d43498e87f1c249f3b856fb032d3386ff13dc7f75e224",
   "referenceSeeds": [
     {
       "path": "scripts/lab/fresh-install-20261211/source/reference-seed.sql",
-      "sha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e"
+      "sha256": "228abd0d221969b97894cf88b07fc9d954d3bccf8d5ecef958f898a44d0f82b4"
     }
   ],
-  "scope": "Reviewed current LAB schema and explicit nonpersonal references, executable only on an independently admitted disposable local managed platform; no production or hosted qualification claimed.",
-  "pendingLabOverlays": {
-    "status": "SOURCE_ONLY_NOT_INSTALLED",
-    "reason": "The captured fresh baseline predates M02. Its durable install requires a hosted LAB preimage, and the later M02, Worker/R10 and SQL-004 changes have not been composed and qualified as a fresh replay. These hashed sources record known lineage, not an exhaustive or executable fresh-install sequence.",
-    "freshReplaySupported": false,
-    "targetProjectRef": "fvyqqudqvizjrxaflhex",
-    "targetSourceDigest": "b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c",
-    "targetErasureDigest": "ae41b4e432091fabec1adecc1fafaf9443c99814d30aeb22668f268d46c6bbbb",
-    "targetSchemaDigest": "06357d83d24abde2e80ed4c6105c57a61bfe96397491d737c7b9fa4745eb0b9b",
-    "sourceDependencies": [
-      {"path": "scripts/lab/distribution-integral-20261211/durable-install/forward.sql", "sha256": "8305f3457df737a0ffdf402867cc6da5792127723e581fee15a2e0188919a828", "hostedOnly": true},
-      {"path": "scripts/lab/dispatch-single-fit-20261213/forward.sql", "sha256": "609be626437366714797940b2badf3fcac777bea1ee4533e99d3049f3fbd52f9"},
-      {"path": "scripts/lab/dispatch-no-ranking-20261213/forward.sql", "sha256": "9282ecfcd9c6074766682992247e3d3b264e0ad6e9265a48795dc2ef528801a2"},
-      {"path": "scripts/lab/worker-name-review-20261213/forward.sql", "sha256": "69a34ec63841f5b2c91ed06d66b89ba99fc184e78de3458dc99bdaa142259082"},
-      {"path": "scripts/lab/worker-name-review-20261213/r10-forward.sql", "sha256": "82f4dc88b65c54a7c267db3b6ebaf93e97f525e6d4b034b029ea2181457cafa8"},
-      {"path": "scripts/lab/m02-gc-tick-20261213/forward.sql", "sha256": "47f6ed8930cdda583b153f730fb1d7de03221d5d5300bafe14b8efee53855284"},
-      {"path": "scripts/lab/sql-004-availability-inventory-20261213/candidate-state-forward.sql", "sha256": "cc21879f56e2cba320b8d807870a3f105dc1d9d63ae8a64408d2e9875f2a96f4"},
-      {"path": "scripts/lab/sql-004-availability-inventory-20261213/combined-forward.sql", "sha256": "27b618483d4ba30454d06c0e54f233b56d66af1a45e72075db34b28d86ef8994"}
-    ]
+  "scope": "One consolidated current LAB application schema and explicit nonpersonal references; executable only on an independently admitted disposable local managed platform. Historical hosted migration packages remain upgrade evidence. No production, legal or hosted-runtime qualification is claimed.",
+  "labSnapshot": {
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "capturedAt": "2026-12-13T14:25:35.083291+00:00",
+    "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+    "runtimeReadback": {
+      "status": "FRESH_CURRENT_SCHEMA_READBACK",
+      "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+      "schemaDigest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+      "sourceDigest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+      "erasureDigest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+      "outboxRetired": true,
+      "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+      "bindingsUnbound": true,
+      "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+      "availabilityRetired": true,
+      "m02PrivateRelations": 3,
+      "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+      "globalFactOrderUnowned": true,
+      "retentionAiSourceReady": false
+    },
+    "nativeReplay": "NOT_ATTESTED_BY_SOURCE_GENERATION"
   }
 }
