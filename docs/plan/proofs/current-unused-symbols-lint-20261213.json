@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "USKOCI_CURRENT_UNUSED_SYMBOLS_LOCAL_LINT_V1",
+  "sourceSha": "36a912b83b138979dfd1aca869b78393202cdeb4",
+  "sourceTree": "1c31581976794a8dec518b36d43b7657deaa3bb5",
+  "observedOn": "2026-12-13",
+  "command": "npm run lint:ci -- src --format json --output-file <private-scratch-report>",
+  "pinnedEslint": "9.39.4",
+  "pinnedExpoEslintConfig": "58.0.4",
+  "exitCode": 0,
+  "files": 727,
+  "errors": 0,
+  "warnings": 139,
+  "noUnusedVarsFindings": 0,
+  "rules": {
+    "@typescript-eslint/array-type": 6,
+    "@typescript-eslint/no-require-imports": 13,
+    "eslint_directive_warning": 2,
+    "import/first": 15,
+    "import/no-duplicates": 2,
+    "react-hooks/exhaustive-deps": 100,
+    "unicode-bom": 1
+  },
+  "rawReportSha256": "c26ee67e7f9509f8e471b96aec04915e77e19f1a835667cb652826f1c83c72c2",
+  "sourceMutated": false,
+  "scope": "WI-60 current src unused-symbol criterion only; no global zero-warning, hosted, runtime or physical-device claim. Historical 64-symbol baseline is superseded for this source. Full npm regression was not repeated for evidence-only reconciliation."
+}
