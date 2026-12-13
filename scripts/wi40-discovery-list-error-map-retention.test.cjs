@@ -68,6 +68,16 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
     assert.equal(mapUnmounts, 0, 'a list read failure does not retire the independent native map');
     await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, loaded)); });
     assert.equal(mapMounts, 1, 'retry reuses the map and camera instead of reloading tiles and pins');
+    const place = { kind: 'PLACE', key: '45.25,19.84', point: marker.point, taskCount: 2 };
+    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, {
+      ...loaded, p6Seam: { ...seam, map: { ...seam.map, markers: [place], selectedKey: place.key },
+        peek: { key: 'place:45.25:19.84', item: null, place: [item], placeTotalCount: 1 } },
+    })); });
+    assert.equal(tree.root.findAllByType('DiscoveryPeek').length, 1,
+      'a live place with one remaining task still opens a card the person can use or close');
+    await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, loaded)); });
+    assert.equal(tree.root.findAllByType('DiscoveryPeek').length, 0, 'clearing the place closes the card');
+    assert.equal(mapMounts, 1, 'closing the card keeps the same native map and its other pins');
   } finally {
     if (tree) await RTR.act(async () => { tree.unmount(); });
   }

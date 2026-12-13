@@ -25,7 +25,7 @@ function notification(title, body) {
 }
 
 test('normal opportunity notifications remain admitted', () => {
-  const title = 'Novi zadatak za tebe', body = 'Pojavila se nova prilika koja može da ti odgovara.';
+  const title = 'Novi zadatak za Vas', body = 'Pojavila se nova prilika koja može da Vam odgovara.';
   assert.equal(isPublicInboxCopy(title, body), true);
   assert.equal(isPublicInboxNotification(notification(title, body)), true);
 });

@@ -1,5 +1,5 @@
 // WI-33: RESPONSE_NOT_SELECTED is emitted only when a requester declines an application (rpc_decline_response); the push
-// must not claim that another person was chosen. The app accepts the new pair before the server sends it.
+// must not claim that another person was chosen. The app accepts the current server pair.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,10 +18,10 @@ test('a declined application is reported as not selected, without claiming that 
   assert.doesNotMatch(copy.title + copy.body, /druga osoba|popunjen/);
 });
 
-test('the app recognises every pair the server sends, and still recognises the old pair for pushes already delivered', () => {
+test('the app recognises every pair the server sends, and no retired pair', () => {
   for (const type of PUSH_EVENT_TYPES) {
     const { title, body } = notificationPushCopy(type);
     assert.equal(isPublicInboxCopy(title, body), true, type);
   }
-  assert.equal(isPublicInboxCopy('Prijava je završena', 'Za ovaj zadatak je izabrana druga osoba.'), true);
+  assert.equal(isPublicInboxCopy('Prijava je završena', 'Za ovaj zadatak je izabrana druga osoba.'), false);
 });

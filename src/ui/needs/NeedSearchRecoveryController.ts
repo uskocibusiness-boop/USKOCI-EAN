@@ -7,7 +7,7 @@ export type SearchRecoveryView = {
   phase: SearchRecoveryPhase;
   snapshot: NeedSearchState | null;
   command: ReopenSearchCommand | null;
-  result: 'CONFIRMED' | 'REFUSED' | null;
+  result: 'CONFIRMED' | 'REFUSED' | 'STATE_CHANGED' | null;
   error: string | null;
   retryAllowed: boolean;
 };
@@ -122,6 +122,14 @@ export class NeedSearchRecoveryController {
     }
     if (receipt.podatak.state === 'CONFIRMED') {
       this.set({ phase: 'RESOLVED', result: 'CONFIRMED', error: null, retryAllowed: false });
+      return;
+    }
+    // The original request has no receipt, but the task has moved beyond the
+    // closure it reviewed. The current state is known; repeated checks cannot
+    // make this old command applicable again. Retire its local journal on ACK.
+    if (snapshot.revision !== command.revision || snapshot.searchAuthority === 'OPEN'
+      || !sameClosure(snapshot.closedAt, command.closedAt)) {
+      this.set({ phase: 'RESOLVED', result: 'STATE_CHANGED', error: null, retryAllowed: false });
       return;
     }
     // NOT_CONFIRMED is observation, not proof that a delayed writer cannot still commit.

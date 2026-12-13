@@ -1,8 +1,8 @@
 'use strict';
 // WI-52: the app addresses people with Vi/Vam/Vas. Every string literal and JSX text in src/ is read; a second-person
 // singular verb, a Ti imperative that opens a sentence, or ti/tebe/tvoj fails the test. The two primary actions keep
-// their exact owner-approved words ("Objavi zadatak", "Uskoči i zaradi"). Exceptions are only tables that must keep
-// matching words a server or an older build already sent (push titles, inbox destinations, task relation labels).
+// their exact owner-approved words ("Objavi zadatak", "Uskoči i zaradi"). Exceptions are only tables that must match
+// received historical data (inbox destinations and task relation labels).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -10,7 +10,6 @@ const ROOT = path.resolve(__dirname, '..');
 
 // Files (and, where given, the one line) whose Ti words are matched against text the app receives, never shown as its own.
 const RECEIVED_TEXT = [
-  { file: 'src/ui/notifications/publicInboxCopy.ts' },            // exact push title/body pairs of earlier server versions
   { file: 'src/ui/notifications/inboxCopy.ts' },                  // inbox destination labels of earlier server versions
   { file: 'src/ui/v2/discovery/TaskRecordBody.tsx', includes: 'const MARK_WORDS' },
   { file: 'src/data/homeSnapshot.ts', includes: "roleLabel: 'Tvoj zadatak'" },

@@ -44,6 +44,13 @@ export function needSearchRecoveryCopy(view: SearchRecoveryView): SearchRecovery
     quiet: true,
     primary: { label: 'Prikažite trenutno stanje', action: 'ACK' },
   };
+  if (view.phase === 'RESOLVED' && view.result === 'STATE_CHANGED') return {
+    title: 'Stanje potrage je promenjeno',
+    detail: 'Prethodni zahtev više ne odgovara trenutnom zadatku. Pogledajte potragu i svoje Dogovore.',
+    art: 'info',
+    quiet: true,
+    primary: { label: 'Prikažite trenutno stanje', action: 'ACK' },
+  };
 
   const state = view.snapshot;
   if (!state) return null;

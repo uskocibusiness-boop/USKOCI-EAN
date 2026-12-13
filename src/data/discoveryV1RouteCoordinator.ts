@@ -130,7 +130,9 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
   const refreshSelectedPlaceInBackground=(g:number,chosen:number)=>{
     if(!current(g)||chosen!==selections)return;
     void screen.refreshSelectedPlace().then(result=>{
-      if(current(g)&&chosen===selections&&result.kind==='applied')binding.onOptionalState();
+      if(!current(g)||chosen!==selections||result.kind!=='applied')return;
+      if(screen.chosenKey()===null){selectedMarkerKey=null;if(routeView)routeView={...routeView,selectedId:null,selectedPlace:null};}
+      binding.onOptionalState();
     }).catch(()=>{});
   };
 

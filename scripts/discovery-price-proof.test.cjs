@@ -160,6 +160,45 @@ test('closing while the exact read is in flight ignores its late answer', async 
   assert.equal(session.snapshot().exactTaskId, null);
 });
 
+test('a place whose live members disappeared clears its chosen pin instead of leaving a dead selection', async () => {
+  const state = { calls: {}, patch: {} };
+  state.mapReply = (_request, answer) => ({ ...answer, buckets: [
+    { kind: 'PLACE', key: '45.25,19.84', point: { lat: 45.25, lng: 19.84 }, taskCount: 2 },
+  ] });
+  state.pageReply = (request, answer) => request.scope.kind === 'POINT_MEMBERS'
+    ? { ...answer, items: [], counts: { ...answer.counts, listed: 0, inArea: 0 } } : answer;
+  const { client } = server(state), c = clients(client);
+  const session = c.load('src/data/discoveryV1ScreenSession.ts').createDiscoveryV1ScreenSession(c.transport);
+  await session.open(c.view({ area: [19.8, 45.2, 19.9, 45.3] }));
+  const marker = session.snapshot().mapMarkers.find(m => m.kind === 'PLACE');
+  assert.ok(marker);
+  assert.deepEqual(await session.selectMarker(marker), { kind: 'PLACE', applied: false });
+  assert.equal(session.snapshot().chosenMarker, null);
+  assert.equal(session.snapshot().peek, null);
+});
+
+test('a background place refresh that finds no live members also retires the route halo', async () => {
+  const state = { calls: {}, patch: {}, members: [item(1), item(2, { pin: { lat: 45.25, lng: 19.84, precision: 'COARSE_1KM' } })] };
+  state.mapReply = (_request, answer) => ({ ...answer, buckets: [
+    { kind: 'PLACE', key: '45.25,19.84', point: { lat: 45.25, lng: 19.84 }, taskCount: 2 },
+  ] });
+  state.pageReply = (request, answer) => request.scope.kind === 'POINT_MEMBERS'
+    ? { ...answer, items: state.members, counts: { ...answer.counts, listed: state.members.length, inArea: state.members.length } } : answer;
+  const { client } = server(state), c = clients(client), route = c.coordinator();
+  await route.open(c.view({ area: [19.8, 45.2, 19.9, 45.3] }));
+  const marker = route.snapshot().screen.mapMarkers.find(m => m.kind === 'PLACE');
+  assert.ok(marker);
+  assert.equal((await route.selectMarker(marker)).kind, 'PLACE');
+  assert.equal(route.snapshot().selectedMarkerKey, marker.key);
+  state.patch = { revision: 2 };
+  state.members = [];
+  assert.equal((await route.settleMap([19.81, 45.21, 19.91, 45.31])).kind, 'applied');
+  for (let attempt = 0; attempt < 10 && route.snapshot().selectedMarkerKey; attempt++)
+    await new Promise(resolve => setImmediate(resolve));
+  assert.equal(route.snapshot().selectedMarkerKey, null);
+  assert.equal(route.snapshot().screen.peek, null);
+});
+
 test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => {
   const layer = require('node:fs').readFileSync(require('node:path').join(ROOT, 'src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
   const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const priceData = useMemo('));

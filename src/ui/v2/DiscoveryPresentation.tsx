@@ -626,7 +626,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const tallHeader = !!mapClearSheet && peek + 2 > mapClearSheet;
   const scrollHeader = true;
   // A chosen pin's card, at the very bottom of the screen: the list's top line steps out of sight behind it; the row of map furniture stands above the card.
-  const cardShown = mapShown && (!!chosen || placeTasks.length > 1) && panel === null;
+  const cardShown = mapShown && (!!chosen || placeTasks.length > 0) && panel === null;
   const [cardHeight, setCardHeight] = useState(0);
   const coverBottom = cardShown && cardHeight ? cardHeight + cardBottom + GAP : 0;
   // Android: Reanimated writes a view's opacity and transform by a synchronous update that is lost when Fabric has not mounted the view yet, and nothing

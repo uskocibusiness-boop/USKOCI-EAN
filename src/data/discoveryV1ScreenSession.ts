@@ -339,6 +339,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       }
       if(selection!==selectionSequence||!isCurrent()||result.kind==='stale') return {kind:'stale'};
       if(result.kind!=='applied'){if(!known){peek=null;failed();}return {kind:'PLACE',applied:!!known};}
+      if(result.value.counts.listed===0||result.value.items.length===0){failed();return {kind:'PLACE',applied:false};}
       // POINT_MEMBERS counts the entire filtered place; its bounded rows are only a preview. The live count may change even when those rows do not.
       if(!known||result.value.counts.listed!==marker.taskCount||JSON.stringify(result.value.items)!==JSON.stringify(known))
         peek={kind:'PLACE',point:{...marker.point},items:discoveryV1Opportunities(result.value.items),totalCount:result.value.counts.listed};
@@ -361,6 +362,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       catch{return {kind:'failed' as const};}
       if(selection!==selectionSequence||generation!==priceGeneration||!isCurrent()||result.kind==='stale') return {kind:'stale' as const};
       if(result.kind!=='applied')return {kind:'failed' as const};
+      if(result.value.counts.listed===0||result.value.items.length===0){letGo();return {kind:'applied' as const};}
       peek={kind:'PLACE',point:{...marker.point},items:discoveryV1Opportunities(result.value.items),totalCount:result.value.counts.listed};
       verifiedPlaceKey=pointKey(marker.point);
       return {kind:'applied' as const};
