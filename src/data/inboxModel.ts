@@ -19,6 +19,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
   let epoch = 0;
   let messageRead: AbortController | null = null;
   let pendingArrival = false;
+  let arrivalRead: number | null = null;
   const listeners = new Set<() => void>();
   const valid = (token: number) => active && token === epoch && isCurrent();
   function set(patch: Partial<InboxState>) {
@@ -33,13 +34,14 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       unreadCount:Math.max(0,previous.unreadCount-(wasUnread ? 1 : 0))};
   }
   function drainArrival() {
-    if (!pendingArrival || !active || !isCurrent() || state.acting || state.loading || state.paging) return;
+    if (!pendingArrival || !active || !isCurrent() || state.acting || state.loading || state.paging || arrivalRead !== null) return;
     pendingArrival = false;
     void arrived();
   }
   async function refresh() {
     if (!active || !isCurrent() || state.acting) return;
     const token = ++epoch;
+    arrivalRead = null;
     set({loading:true,paging:false,error:null,unavailable:false});
     try {
       const page = await port.list(role);
@@ -55,12 +57,14 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
    */
   async function arrived() {
     if (!active || !isCurrent()) return;
-    if (state.acting || state.loading || state.paging) { pendingArrival = true; return; }
+    if (state.acting || state.loading || state.paging || arrivalRead !== null) { pendingArrival = true; return; }
     if (!state.page) return refresh();
     const token = ++epoch;
+    arrivalRead = token;
     try {
       const head = await port.list(role);
       if (!valid(token) || state.acting || !state.page) return;
+      if (state.paging) { pendingArrival = true; return; }
       const previous = state.page, last = head.items.at(-1);
       const ids = new Set(head.items.map(item => item.id));
       const older = (item: InboxItem) => !!last && (Date.parse(item.occurredAt) < Date.parse(last.occurredAt)
@@ -68,6 +72,12 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       const tail = head.hasMore ? previous.items.filter(item => !ids.has(item.id) && older(item)) : [];
       set({page: tail.length ? {...head, items: [...head.items, ...tail], hasMore: previous.hasMore} : head, error: null});
     } catch { /* The list on screen stays; the next focus, pull or hint reads again. */ }
+    finally {
+      if (arrivalRead === token) {
+        arrivalRead = null;
+        drainArrival();
+      }
+    }
   }
   async function more() {
     if (!active || !isCurrent() || state.loading || state.paging || state.acting || !state.page?.hasMore) return;
@@ -172,7 +182,7 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     snapshot: () => state,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start() { if (active) return; active=true; set({acting:null}); void refresh(); },
-    stop() { active=false; pendingArrival=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
+    stop() { active=false; pendingArrival=false; arrivalRead=null; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
     refresh,arrived,more,open,markRead,readAll,
   };
 }

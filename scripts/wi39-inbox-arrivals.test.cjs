@@ -137,6 +137,56 @@ test('an arrival during the opening read catches up once, unless the inbox blurr
   assert.deepEqual(m.snapshot().page?.items.map(x=>x.id)??[],blur?[]:['e2','e1']);
  }
 });
+test('hints during one quiet head read share it and request only one trailing read',async()=>{
+ const first={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:1,asOf:'x'};
+ const second={items:[item('e2','2026-12-06T10:02:00Z'),...first.items],hasMore:false,unreadCount:2,asOf:'y'};
+ const third={items:[item('e3','2026-12-06T10:03:00Z'),...second.items],hasMore:false,unreadCount:3,asOf:'z'};
+ let release;const waiting=new Promise(resolve=>{release=resolve;});let reads=0;
+ const h=load();
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{
+  reads++;return reads===1?first:reads===2?waiting:third;
+ },read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();
+ const pending=m.arrived();
+ await m.arrived();await m.arrived();
+ assert.equal(reads,2,'repeated hints do not start overlapping head reads');
+ release(second);await pending;await flush();
+ assert.equal(reads,3,'the hints request one fresh read after the first settles');
+ assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e3','e2','e1']);
+});
+test('a quiet head reply waits for an overlapping older-page read before replacing the list',async()=>{
+ const first={items:[item('e2','2026-12-06T10:02:00Z')],hasMore:true,unreadCount:1,asOf:'x'};
+ const older={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:1,asOf:'x'};
+ const head={items:[item('e3','2026-12-06T10:03:00Z'),...first.items],hasMore:true,unreadCount:2,asOf:'y'};
+ let releaseHead,releaseOlder;const headWait=new Promise(resolve=>{releaseHead=resolve;});
+ const olderWait=new Promise(resolve=>{releaseOlder=resolve;});let reads=0;
+ const h=load();
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{
+  reads++;return reads===1?first:reads===2?headWait:reads===3?olderWait:head;
+ },read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();const quiet=m.arrived();const paging=m.more();
+ releaseHead(head);await quiet;
+ assert.equal(m.snapshot().paging,true);
+ assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2'],'quiet read cannot discard a page in progress');
+ releaseOlder(older);await paging;await flush();
+ assert.equal(reads,4,'one queued head read follows pagination');
+ assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e3','e2','e1']);
+});
+test('blur retires a pending quiet read and its hints before the next visit',async()=>{
+ const old={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:1,asOf:'x'};
+ const fresh={items:[item('e2','2026-12-06T10:02:00Z')],hasMore:false,unreadCount:1,asOf:'y'};
+ let release;const waiting=new Promise(resolve=>{release=resolve;});let reads=0;
+ const h=load();
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{
+  reads++;return reads===1?old:reads===2?waiting:fresh;
+ },read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();
+ const pending=m.arrived();await m.arrived();
+ m.stop();m.start();await flush();
+ release(old);await pending;await flush();
+ assert.equal(reads,3,'the next visit has its own opening read and no old trailing hint');
+ assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2']);
+});
 test('the inbox hook listens only while focused and in front, and never polls',()=>{
  const hook=fs.readFileSync(path.join(__dirname,'../src/hooks/useInbox.ts'),'utf8');
  assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, isCurrent: model\.canNavigate/);

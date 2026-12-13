@@ -493,7 +493,7 @@ export const lazniIzvor: Izvor = {
 
   async mojiDogovoriStrana(request) {
     const all = await lazniIzvor.mojiDogovori(), now = new Date();
-    const view = request.view;
+    const groups = groupAgreementTasks(all), view = request.view;
     const roleGroups = groupAgreementTasks(filterAgreementRole(all, view.role));
     const visible = view.section === 'history'
       ? roleGroups.filter(group => !isActiveAgreementTask(group) && filterHistory(group.items, view.outcome).length > 0
