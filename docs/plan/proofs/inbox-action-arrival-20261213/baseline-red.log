@@ -1,0 +1,152 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ one private topic per account is shared by the bell and the list and closes with the last reader (99.717567ms)
+✔ the first join is the opening read; a rejoin catches up once (34.019714ms)
+✔ token refresh retains the account channel; a new account incarnation, background or blur does not receive old hints (35.58066ms)
+✔ focused Inbox keeps its read and subscription through token rotation, then retires on account change (21.969162ms)
+✔ an arrival puts the new head on top quietly and keeps the older pages already loaded (25.981416ms)
+✔ a failed hint read keeps the list and shows no error; a hint while acting or paging waits (12.514601ms)
+✔ an arrival during older-page loading re-reads the head after pagination settles (10.377099ms)
+✔ an arrival during the opening read catches up once, unless the inbox blurred (27.446199ms)
+✔ hints during one quiet head read share it and request only one trailing read (22.01526ms)
+✔ a quiet head reply waits for an overlapping older-page read before replacing the list (9.755266ms)
+✔ blur retires a pending quiet read and its hints before the next visit (17.974594ms)
+✖ a started quiet hint survives markRead when the action settles first (19.042699ms)
+✖ a started quiet hint survives markRead when the old head settles first (22.488532ms)
+✖ a started quiet hint survives open when the action settles first (9.98674ms)
+✖ a started quiet hint survives open when the old head settles first (10.690334ms)
+✖ read-all retains a hint interrupted by its failed command (8.628726ms)
+✔ read-all uses its required refresh once (18.210293ms)
+✖ a trailing head preserves the visible markRead failure without inventing a read receipt (10.684176ms)
+✖ a trailing head preserves the visible open failure without inventing a read receipt (9.981813ms)
+✔ an interrupted hint and repeated hints stay coalesced, and account teardown cancels them (16.065852ms)
+✔ ordinary or rejected actions do not invent a catch-up read (38.395347ms)
+✔ the inbox hook listens only while focused and in front, and never polls (0.618077ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 15
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 895.195609
+
+✖ failing tests:
+
+test at scripts/wi39-inbox-arrivals.test.cjs:192:2
+✖ a started quiet hint survives markRead when the action settles first (19.042699ms)
+  AssertionError [ERR_ASSERTION]: the interrupted hint must schedule exactly one authoritative head after both settle
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:192:2
+✖ a started quiet hint survives markRead when the old head settles first (22.488532ms)
+  AssertionError [ERR_ASSERTION]: the interrupted hint must schedule exactly one authoritative head after both settle
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:192:2
+✖ a started quiet hint survives open when the action settles first (9.98674ms)
+  AssertionError [ERR_ASSERTION]: the interrupted hint must schedule exactly one authoritative head after both settle
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:192:2
+✖ a started quiet hint survives open when the old head settles first (10.690334ms)
+  AssertionError [ERR_ASSERTION]: the interrupted hint must schedule exactly one authoritative head after both settle
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:226:2
+✖ read-all retains a hint interrupted by its failed command (8.628726ms)
+  AssertionError [ERR_ASSERTION]: one catch-up, with no redundant read after successful read-all
+  
+  2 !== 3
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:244:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:253:2
+✖ a trailing head preserves the visible markRead failure without inventing a read receipt (10.684176ms)
+  AssertionError [ERR_ASSERTION]: successful list reading cannot hide the unsuccessful user action
+  
+  null !== 'action'
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:269:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'action',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts/wi39-inbox-arrivals.test.cjs:253:2
+✖ a trailing head preserves the visible open failure without inventing a read receipt (9.981813ms)
+  AssertionError [ERR_ASSERTION]: successful list reading cannot hide the unsuccessful user action
+  
+  null !== 'action'
+  
+      at TestContext.<anonymous> (/workspace/scratch/06877eab8578/worktrees/inbox-action-arrival/scripts/wi39-inbox-arrivals.test.cjs:269:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'action',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

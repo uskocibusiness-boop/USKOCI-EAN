@@ -187,6 +187,130 @@ test('blur retires a pending quiet read and its hints before the next visit',asy
  assert.equal(reads,3,'the next visit has its own opening read and no old trailing hint');
  assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2']);
 });
+const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
+for(const action of ['markRead','open'])for(const headFirst of [false,true]){
+ test(`a started quiet hint survives ${action} when ${headFirst?'the old head':'the action'} settles first`,async()=>{
+  const row=item('e1','2026-12-06T10:01:00Z');
+  const readAt='2026-12-06T10:04:00Z';
+  const initial={items:[row],hasMore:false,unreadCount:1,asOf:'2026-12-06T10:02:00Z'};
+  const arriving=item('e2','2026-12-06T10:03:00Z');
+  const beforeAck={...initial,items:[arriving,row],unreadCount:2,asOf:'2026-12-06T10:03:30Z'};
+  const afterAck={...beforeAck,items:[arriving,{...row,readAt}],unreadCount:1,asOf:'2026-12-06T10:05:00Z'};
+  const head=deferred(),ack=deferred();let lists=0,readCalls=0;
+  const m=load().load('src/data/inboxModel.ts').createInboxModel({
+   list:async()=>{lists++;return lists===1?initial:lists===2?head.promise:afterAck;},
+   read:async()=>{readCalls++;return ack.promise;},readAll:async()=>0,resolve:async()=>({kind:'UNAVAILABLE'}),
+  },null,()=>true);
+  m.start();await flush();const quiet=m.arrived();const acting=m[action](row);
+  if(headFirst){
+   head.resolve(beforeAck);await quiet;
+   assert.equal(lists,2,'a stale head cannot start another read while the command is pending');
+   assert.deepEqual(m.snapshot().page.items,[row],'the pre-command head cannot overwrite the owned row');
+   ack.resolve(readAt);await acting;
+  }else{
+   ack.resolve(readAt);await acting;
+   assert.equal(lists,2,'the invalidated quiet request still owns its single-flight slot');
+   assert.equal(m.snapshot().page.items[0].readAt,readAt,'only the command receipt marks the row read');
+   head.resolve(beforeAck);await quiet;
+  }
+  await flush();
+  assert.equal(lists,3,'the interrupted hint must schedule exactly one authoritative head after both settle');
+  assert.equal(readCalls,1,'catch-up does not repeat the acknowledgement');
+  assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2','e1']);
+  assert.equal(m.snapshot().page.items[1].readAt,readAt);
+  assert.equal(m.snapshot().page.unreadCount,1);
+  m.stop();
+ });
+}
+for(const succeeds of [false,true]){
+ test(`read-all ${succeeds?'uses its required refresh once':'retains a hint interrupted by its failed command'}`,async()=>{
+  const row=item('e1','2026-12-06T10:01:00Z');
+  const initial={items:[row],hasMore:false,unreadCount:1,asOf:'2026-12-06T10:02:00Z'};
+  const arriving=item('e2','2026-12-06T10:03:00Z');
+  const oldHead={...initial,items:[arriving,row],unreadCount:2,asOf:'2026-12-06T10:03:30Z'};
+  const fresh={...oldHead,items:[arriving,{...row,readAt:succeeds?'2026-12-06T10:04:00Z':null}],
+   unreadCount:succeeds?1:2,asOf:'2026-12-06T10:05:00Z'};
+  const head=deferred(),ack=deferred();let lists=0,readAllCalls=0;
+  const m=load().load('src/data/inboxModel.ts').createInboxModel({
+   list:async()=>{lists++;return lists===1?initial:lists===2?head.promise:fresh;},
+   read:async()=>null,readAll:async through=>{assert.equal(through,initial.asOf);readAllCalls++;return ack.promise;},
+   resolve:async()=>({kind:'UNAVAILABLE'}),
+  },null,()=>true);
+  m.start();await flush();const quiet=m.arrived();const acting=m.readAll();
+  if(succeeds)ack.resolve(1);else ack.reject(new Error('unconfirmed command'));
+  await acting;
+  assert.equal(lists,succeeds?3:2,'only successful read-all already owns a fresh post-command read');
+  head.resolve(oldHead);await quiet;await flush();
+  assert.equal(lists,3,'one catch-up, with no redundant read after successful read-all');
+  assert.equal(readAllCalls,1);
+  assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2','e1']);
+  assert.equal(m.snapshot().page.items[1].readAt,succeeds?'2026-12-06T10:04:00Z':null);
+  assert.equal(m.snapshot().error,succeeds?null:'action','a quiet catch-up is not a successful command receipt');
+  m.stop();
+ });
+}
+for(const action of ['markRead','open']){
+ test(`a trailing head preserves the visible ${action} failure without inventing a read receipt`,async()=>{
+  const row=item('e1','2026-12-06T10:01:00Z');
+  const initial={items:[row],hasMore:false,unreadCount:1,asOf:'2026-12-06T10:02:00Z'};
+  const fresh={...initial,items:[item('e2','2026-12-06T10:03:00Z'),row],unreadCount:2};
+  const ack=deferred(),head=deferred();let lists=0;
+  const m=load().load('src/data/inboxModel.ts').createInboxModel({
+   list:async()=>{lists++;return lists===1?initial:head.promise;},read:async()=>ack.promise,
+   readAll:async()=>0,resolve:async()=>({kind:'UNAVAILABLE'}),
+  },null,()=>true);
+  m.start();await flush();const acting=m[action](row);await m.arrived();
+  ack.reject(new Error('unconfirmed acknowledgement'));await acting;
+  assert.equal(m.snapshot().error,'action');assert.equal(lists,2);
+  head.resolve(fresh);await flush();
+  assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e2','e1']);
+  assert.equal(m.snapshot().page.items[1].readAt,null);
+  assert.equal(m.snapshot().page.unreadCount,2);
+  assert.equal(m.snapshot().error,'action','successful list reading cannot hide the unsuccessful user action');
+  m.stop();
+ });
+}
+test('an interrupted hint and repeated hints stay coalesced, and account teardown cancels them',async()=>{
+ for(const retire of [false,true]){
+  const row=item('e1','2026-12-06T10:01:00Z');
+  const initial={items:[row],hasMore:false,unreadCount:1,asOf:'2026-12-06T10:02:00Z'};
+  const readAt='2026-12-06T10:04:00Z';
+  const fresh={...initial,items:[item('e2','2026-12-06T10:03:00Z'),{...row,readAt}],unreadCount:1};
+  const head=deferred(),ack=deferred();let lists=0,current=true;
+  const m=load().load('src/data/inboxModel.ts').createInboxModel({
+   list:async()=>{lists++;return lists===1?initial:lists===2?head.promise:fresh;},read:async()=>ack.promise,
+   readAll:async()=>0,resolve:async()=>({kind:'UNAVAILABLE'}),
+  },null,()=>current);
+  m.start();await flush();const quiet=m.arrived();const acting=m.markRead(row);
+  await m.arrived();await m.arrived();
+  if(retire){current=false;m.stop();}
+  head.resolve(initial);await quiet;ack.resolve(readAt);await acting;await flush();
+  assert.equal(lists,retire?2:3);
+  assert.deepEqual(m.snapshot().page?.items.map(x=>x.id)??[],retire?[]:['e2','e1']);
+  if(!retire)assert.equal(m.snapshot().page.items[1].readAt,readAt,'coalesced catch-up preserves the confirmed read');
+  m.stop();
+ }
+});
+test('ordinary or rejected actions do not invent a catch-up read',async()=>{
+ const row=item('e1','2026-12-06T10:01:00Z');
+ const initial={items:[row],hasMore:false,unreadCount:1,asOf:'2026-12-06T10:02:00Z'};
+ for(const action of ['open','markRead']){
+  let lists=0;
+  const m=load().load('src/data/inboxModel.ts').createInboxModel({list:async()=>{lists++;return initial;},
+   read:async()=> '2026-12-06T10:04:00Z',readAll:async()=>0,resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+  m.start();await flush();await m[action](row);await flush();
+  assert.equal(lists,1,'no hint was interrupted');m.stop();
+ }
+ const head=deferred();let lists=0;
+ const m=load().load('src/data/inboxModel.ts').createInboxModel({list:async()=>{lists++;return lists===1?initial:head.promise;},
+  read:async()=>{throw new Error('stale row must not issue a command');},readAll:async()=>0,
+  resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();const quiet=m.arrived();
+ assert.equal(await m.markRead({...row,id:'other'}),false);
+ assert.equal(await m.open({...row,id:'other'}),null);
+ head.resolve(initial);await quiet;await flush();
+ assert.equal(lists,2,'a rejected action does not invalidate the running hint');m.stop();
+});
 test('the inbox hook listens only while focused and in front, and never polls',()=>{
  const hook=fs.readFileSync(path.join(__dirname,'../src/hooks/useInbox.ts'),'utf8');
  assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, isCurrent: model\.canNavigate/);

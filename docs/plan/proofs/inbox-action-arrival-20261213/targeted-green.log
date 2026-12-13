@@ -1,0 +1,45 @@
+✔ inbox decodes private lifecycle on its own page and never infers group closure (168.176249ms)
+✔ pull refresh keeps the loaded conversation chain until all pages are confirmed (59.339771ms)
+✔ a failed pull retains private previews but cannot open them until a complete readback (38.173201ms)
+✔ account retirement rejects a late pull result and clears the old previews (32.799236ms)
+✔ F-180: pending and failed swipe do not change the row or count (111.687624ms)
+✔ F-180: confirmed swipe updates the one owned row and unread count once (42.619355ms)
+✔ F-180: a blurred or replaced account cannot publish a late read (25.653086ms)
+✔ inbox timeout aborts the actual RPC instead of leaving it running (111.890795ms)
+✔ production inbox transport attaches its abort signal and retains the page contract (27.751828ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ one private topic per account is shared by the bell and the list and closes with the last reader (125.0129ms)
+✔ the first join is the opening read; a rejoin catches up once (50.163213ms)
+✔ token refresh retains the account channel; a new account incarnation, background or blur does not receive old hints (55.234066ms)
+✔ focused Inbox keeps its read and subscription through token rotation, then retires on account change (34.840179ms)
+✔ an arrival puts the new head on top quietly and keeps the older pages already loaded (55.34147ms)
+✔ a failed hint read keeps the list and shows no error; a hint while acting or paging waits (16.718477ms)
+✔ an arrival during older-page loading re-reads the head after pagination settles (13.376913ms)
+✔ an arrival during the opening read catches up once, unless the inbox blurred (36.322832ms)
+✔ hints during one quiet head read share it and request only one trailing read (24.386038ms)
+✔ a quiet head reply waits for an overlapping older-page read before replacing the list (12.254185ms)
+✔ blur retires a pending quiet read and its hints before the next visit (17.70329ms)
+✔ a started quiet hint survives markRead when the action settles first (16.813538ms)
+✔ a started quiet hint survives markRead when the old head settles first (21.038405ms)
+✔ a started quiet hint survives open when the action settles first (9.767971ms)
+✔ a started quiet hint survives open when the old head settles first (14.091073ms)
+✔ read-all retains a hint interrupted by its failed command (14.487573ms)
+✔ read-all uses its required refresh once (23.366634ms)
+✔ a trailing head preserves the visible markRead failure without inventing a read receipt (13.916183ms)
+✔ a trailing head preserves the visible open failure without inventing a read receipt (13.29377ms)
+✔ an interrupted hint and repeated hints stay coalesced, and account teardown cancels them (15.351927ms)
+✔ ordinary or rejected actions do not invent a catch-up read (42.645043ms)
+✔ the inbox hook listens only while focused and in front, and never polls (0.678919ms)
+✔ a new event sends one empty private hint on the recipient topic; a duplicate sends nothing (2997.664614ms)
+✔ a failed send never fails the event write (1422.583224ms)
+✔ only the recipient may join its topic; nobody else, and anon never (1347.099648ms)
+✔ preflight refuses a second run; rollback returns to the preimage (1188.75153ms)
+✔ package text: gates checked, no grant to clients, no change to sealed bodies (1.258288ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7134.259582

@@ -110,6 +110,8 @@ docs/continuation/*.py text eol=lf
 scripts/lab/checkpoint-20261211/** -text -whitespace
 # Preserve the current fresh-install function bodies and their reviewed byte hashes.
 scripts/lab/fresh-install-20261211/source/** -text -whitespace
+# Preserve the original RED/GREEN inbox regression output and its recorded hashes.
+docs/plan/proofs/inbox-action-arrival-20261213/*.log -text -whitespace
 # The inbox migration embeds the exact CRLF pg_proc preimage/body recorded on LAB.
 scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace
