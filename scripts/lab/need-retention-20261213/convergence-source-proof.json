@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "USKOCI_O10_SCOPE_CONVERGENCE_SOURCE_PROOF_V1",
+  "status": "LOCAL_SOURCE_AND_12_AFFECTED_CHECKS_PASS_NATIVE_SUCCESSOR_PENDING",
+  "baseline": {
+    "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8",
+    "nativeRun": 49156096781,
+    "applicationSqlSha256": "b713565238c12b80ac8dcfcb2003e6eff5ee6415975daa77de3ac29740715999",
+    "manifestSha256": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359",
+    "qualification": "ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS"
+  },
+  "successor": {
+    "manifestSha256": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+    "expectedCatalogDeltaSha256": "cb0853c2913a2962b4cf6d6dc80af17944b1a47d6958b42835fafebe7086eb12",
+    "definitionsSha256": "0f54d8cbb3945150dd09209f161359e8fc0766ba4d2b41c5585f64deeacab400",
+    "forwardSha256": "f3ea9b29d79a2dcff8ecfdcaa92bb30743b16a321efadb4650cfddf6b4f18d8b",
+    "applicationFunctions": 797,
+    "applicationRelations": 170,
+    "newFunctionsFromQualified797": 0,
+    "newRelationsFromQualified797": 0,
+    "changedBodyCount": 5,
+    "allPackageFilePinsVerified": 15
+  },
+  "changedFunctions": [
+    {
+      "signature": "private.execute_need_retention_job(uuid,uuid)",
+      "beforeBodyMd5": "7eb7a555d3d76d3303d7d67bd7aacfa0",
+      "afterBodyMd5": "92ab63757eb3e8cc5ac4379c7ad0d169"
+    },
+    {
+      "signature": "private.retention_need_scope_snapshot(uuid,jsonb)",
+      "beforeBodyMd5": "6cd008f1684413f208688950bca49b78",
+      "afterBodyMd5": "72e39fa61678e132e71def87a3f9337b"
+    },
+    {
+      "signature": "private.retention_need_relations()",
+      "beforeBodyMd5": "ff704b423083a2203fff495ba0d8f3a3",
+      "afterBodyMd5": "3ca9a21708c8bd0163ca0f6b70888bd8"
+    },
+    {
+      "signature": "private.retention_need_scope(text)",
+      "beforeBodyMd5": "9b612ebb25124554b7587da7dcb79b83",
+      "afterBodyMd5": "3d8d5665052cf0414ec3083b7c719a30"
+    },
+    {
+      "signature": "private.retention_need_row_blocker(private.retention_jobs,text,jsonb)",
+      "beforeBodyMd5": "51735af7c71844c7e9fd3813642deedf",
+      "afterBodyMd5": "16f6fe27a03f00aebea36ce653ddea84"
+    }
+  ],
+  "preservedClosureEqualityFunctions": [
+    {
+      "signature": "private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)",
+      "bodyMd5": "532ad7a7f9e30ee39a6851742a459647"
+    },
+    {
+      "signature": "private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)",
+      "bodyMd5": "9d3d5e9735be4c60ccd0a1fc6331e935"
+    }
+  ],
+  "scope": [
+    "CLARIFICATION notifications only for the exact persisted task question IDs",
+    "Existing task-specific M02 source kinds13/14 and proven NEED_SERVICE kind7 history; worker/other-task/mixed-purpose keys excluded",
+    "Inherited recipient and worker hold/closure fences for push attempts and response versions; owner/peer locks for task facts",
+    "Exact batch-key to source-review/conversation evidence retained across bounded cleanup and NULL-payload tombstones"
+  ],
+  "checks": {
+    "command": "node --test scripts/lab/need-retention-20261213/runtime.test.cjs scripts/lab/need-retention-20261213/catalog-projector.test.cjs",
+    "exitCode": 0,
+    "runtimeTests": 7,
+    "projectorTests": 5,
+    "totalPassed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "log": "convergence-runtime-projector.log",
+    "logSha256": "27d82c98a2c049b50af32ac24e4f4237dbaa26c1effde2dea1acbc1e5bcbf970",
+    "logSource": "Complete stdout returned by the local executor; initial yielded output was empty",
+    "sqlParse": "scope.sql and runtime.sql plus the actual dynamic M02 WHERE predicate parsed successfully",
+    "fullExpectedCatalogDerivation": "PASS",
+    "gitDiffCheck": "PASS"
+  },
+  "independentProofOwners": {
+    "actualRedGreenRegression": "lab_state: task-scope-hold-regression.test.cjs plus immutable e41 RED and reviewed successor GREEN receipts",
+    "closureReceiptAndSourceReview": "ci_release_state: closure-receipt.test.cjs explicit seven-delta admission"
+  },
+  "boundaries": {
+    "hostedMutation": false,
+    "devAccess": false,
+    "readinessAdvanced": false,
+    "bindingsWritten": false,
+    "newWorkerOrCron": false,
+    "productionDataUsed": false,
+    "nativeSuccessorAlreadyQualified": false,
+    "localRuntime": "Actual relational application bodies in the existing PGlite loader; managed platform/PostGIS seams remain explicit"
+  }
+}

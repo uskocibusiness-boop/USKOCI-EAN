@@ -141,3 +141,11 @@ scripts/lab/fresh-install-20261211/ci/run-*/proofs/isolated-candidate-applicatio
 scripts/lab/fresh-install-20261211/ci/run-*/proofs/isolated-candidate-reference.sql -text -whitespace
 docs/plan/proofs/closure-json-redaction-20261213/*.tap -text -whitespace
 docs/plan/proofs/closure-json-redaction-20261213/*.log -text -whitespace
+docs/plan/proofs/retention-convergence-20261213/**/*.tap -text -whitespace
+docs/plan/proofs/retention-convergence-20261213/**/*.log -text -whitespace
+scripts/lab/need-retention-20261213/convergence-runtime-projector.log -text -whitespace
+docs/plan/proofs/remote-owner-source-reconciliation-20261213/** -text -whitespace
+
+# Preserve concurrently recovered original source and qualification artifacts.
+docs/plan/proofs/integral-source-20261213/*.tap -text -whitespace
+docs/plan/proofs/integral-source-20261213/*.log -text -whitespace

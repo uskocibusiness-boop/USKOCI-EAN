@@ -1,0 +1,50 @@
+{
+  "status": "TARGETED_SOURCE_REVIEW_AND_CLOSURE_REGRESSION_PASS_NATIVE_SUCCESSOR_PENDING",
+  "scope": "READ_ONLY_REVIEW_OF_FIVE_PRODUCTION_DELTAS_PLUS_ONE_TEST_ADMISSION_EDIT",
+  "manifestSha256": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+  "expectedCatalogDeltaSha256": "cb0853c2913a2962b4cf6d6dc80af17944b1a47d6958b42835fafebe7086eb12",
+  "reviewedSourceFunctions": [
+    "private.execute_need_retention_job(uuid,uuid)",
+    "private.retention_need_scope_snapshot(uuid,jsonb)",
+    "private.retention_need_relations()",
+    "private.retention_need_scope(text)",
+    "private.retention_need_row_blocker(private.retention_jobs,text,jsonb)"
+  ],
+  "sourceReview": {
+    "exactClarificationQuestionIds": true,
+    "needOnlyFactKinds13And14": true,
+    "exactOwnNeedServiceKind7Keys": true,
+    "mixedPurposeOrForeignReviewKeysExcluded": true,
+    "inheritedRecipientAndWorkerHolds": true,
+    "ownerAndPeerClosureAndRetentionLocks": true,
+    "conversationHoldBoundToExactKind7KeyIncludingPayloadNullTombstone": true,
+    "noGlobalConversationHoldBlocker": true,
+    "existingExecutorAndBoundedProgressPreserved": true,
+    "newArbitraryLimits": false,
+    "newFunctions": false
+  },
+  "sourceFindingResolved": "M02 kind7 must inherit its exact source review conversation hold even when GC leaves only a tombstone. The accepted batchReferences snapshot preserves this key-scoped authority.",
+  "ownedFile": "scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs",
+  "ownedFileSha256": "111d8284d9e90fea246a7feaca0f8b71368b5848a27c4ae7f6df7379ab021c74",
+  "admission": {
+    "immutable4316ApplicationSha256": "d544cbc36d37d6b07058cc6b7851618fef05f1ddf75e1b02d2aadfdfef085547",
+    "explicitReviewedDeltas": 7,
+    "closureDeltas": 2,
+    "unrelatedReviewedTaskScopeDeltas": 5,
+    "immutableBodiesActuallyRestoredAndCompared": 797,
+    "successorBodiesActuallyComparedAfterRollback": 797,
+    "exactManifestAndFullDefinitionShaPins": true,
+    "closureAssertionsChanged": false,
+    "historicalRedGreenEvidenceModified": false
+  },
+  "tests": {
+    "command": "node --test scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "logSha256": "6b8794a34fdab899225067cd04e0e7f79ce6ec3ba528cd96e2facb69c449dd31",
+    "proofSha256": "d881560bdac6c1fe168232f69ed27a56d5e78c6567a8a20d91b3383533566e52"
+  },
+  "otherIndependentEvidence": "lab_state reports final actual task-scope RED0/4 versus GREEN4/4. Its separate original logs and proof remain owned by lab_state.",
+  "nativeBoundary": "Historical run49156096781 qualifies e41 only. This successor has not been qualified in a new native run by this review."
+}

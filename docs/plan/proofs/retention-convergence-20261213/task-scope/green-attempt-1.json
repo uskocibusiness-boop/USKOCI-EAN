@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "USKOCI_TASK_SCOPE_AND_INHERITED_HOLD_REGRESSION_V1",
+  "mode": "REVIEWED_SCOPE_HOLD_SUCCESSOR",
+  "baselineCommit": "e41f87b7a998a1536f6246ceb825155d518673d8",
+  "originalSqlSha256": "b713565238c12b80ac8dcfcb2003e6eff5ee6415975daa77de3ac29740715999",
+  "originalNativeRun": 49156096781,
+  "scope": "RELATIONAL_SOURCE_EXECUTION_NOT_NATIVE_OR_HOSTED_QUALIFICATION",
+  "cases": [
+    {
+      "case": "clarificationQuestionCopies",
+      "result": {
+        "status": "SUCCEEDED",
+        "phase": "RETENTION_END",
+        "code": null,
+        "rowsChanged": 12,
+        "deletedNeed": true,
+        "locationErased": true
+      },
+      "questionsRemaining": 0,
+      "targetEvents": 0,
+      "targetDeliveries": 0,
+      "targetAttempts": 0,
+      "otherEvents": 2,
+      "otherTaskAndProfilesUnchanged": true,
+      "status": "PASS"
+    },
+    {
+      "case": "m02LatestTaskCopies",
+      "result": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 11,
+        "deletedNeed": false,
+        "locationErased": false
+      },
+      "gcStatus": "PRUNED",
+      "targetKindsBefore": [
+        7,
+        13,
+        14
+      ],
+      "targetKindsAfter": [],
+      "targetFactCountAfter": 0,
+      "heldConversationTombstoneUnchanged": true,
+      "otherTaskAndWorkerFactsUnchanged": true,
+      "otherTaskAndProfilesUnchanged": true,
+      "afterConversationHoldRelease": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 11,
+        "deletedNeed": false,
+        "locationErased": false
+      }
+    },
+    {
+      "case": "inheritedResponseWorkerHold",
+      "result": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 11,
+        "deletedNeed": false,
+        "locationErased": true
+      },
+      "heldParent": 1,
+      "heldVersion": 1,
+      "unheldVersions": 0,
+      "privateLocationRows": 0,
+      "otherVersionUnchanged": true,
+      "otherTaskAndProfilesUnchanged": true,
+      "afterHoldRelease": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 11,
+        "deletedNeed": false,
+        "locationErased": true
+      }
+    },
+    {
+      "case": "inheritedPushRecipientHold",
+      "result": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 6,
+        "deletedNeed": false,
+        "locationErased": true
+      },
+      "heldDelivery": 1,
+      "heldAttempt": 1,
+      "unheldAttempt": 0,
+      "privateLocationRows": 0,
+      "otherAttemptUnchanged": true,
+      "otherTaskAndProfilesUnchanged": true,
+      "afterHoldRelease": {
+        "status": "WAITING",
+        "phase": "RETENTION_END",
+        "code": "HELD",
+        "rowsChanged": 6,
+        "deletedNeed": false,
+        "locationErased": true
+      }
+    }
+  ],
+  "boundaries": {
+    "hostedCalls": false,
+    "paidCalls": false,
+    "businessFunctionStubs": false,
+    "historicalInputs": "Persisted QA, response and push-attempt rows with all real constraints/triggers enabled",
+    "actualWriters": [
+      "private.emit_event",
+      "private.dispatch_match_fact_capture_v1",
+      "public.rpc_cancel_need",
+      "public.rpc_set_retention_hold",
+      "public.rpc_claim_retention_job",
+      "public.rpc_execute_retention_job"
+    ],
+    "platform": "Existing qualified-source PGlite loader; managed Auth/Storage tables and fail-closed PostGIS seams",
+    "sourceAdmission": "Existing exact-local-seal-only temporary admission with full original-source restoration"
+  },
+  "exactApplicationBodies": 797,
+  "manifestSha256": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+  "reviewedSourceDelta": [
+    {
+      "name": "private.execute_need_retention_job",
+      "beforeBodyMd5": "7eb7a555d3d76d3303d7d67bd7aacfa0",
+      "afterBodyMd5": "92ab63757eb3e8cc5ac4379c7ad0d169"
+    },
+    {
+      "name": "private.retention_need_scope_snapshot",
+      "beforeBodyMd5": "6cd008f1684413f208688950bca49b78",
+      "afterBodyMd5": "72e39fa61678e132e71def87a3f9337b"
+    },
+    {
+      "name": "private.retention_need_relations",
+      "beforeBodyMd5": "ff704b423083a2203fff495ba0d8f3a3",
+      "afterBodyMd5": "3ca9a21708c8bd0163ca0f6b70888bd8"
+    },
+    {
+      "name": "private.retention_need_scope",
+      "beforeBodyMd5": "9b612ebb25124554b7587da7dcb79b83",
+      "afterBodyMd5": "3d8d5665052cf0414ec3083b7c719a30"
+    },
+    {
+      "name": "private.retention_need_row_blocker",
+      "beforeBodyMd5": "51735af7c71844c7e9fd3813642deedf",
+      "afterBodyMd5": "16f6fe27a03f00aebea36ce653ddea84"
+    }
+  ]
+}

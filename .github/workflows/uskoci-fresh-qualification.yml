@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B scripts/lab/need-retention-20261213/build.py --check
-          node --test scripts/lab/need-retention-20261213/preimage-pins.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs scripts/lab/need-retention-20261213/runtime.test.cjs scripts/need-retention-storage-edge.test.cjs
+          node --test scripts/lab/need-retention-20261213/preimage-pins.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs scripts/lab/need-retention-20261213/task-scope-hold-regression.test.cjs scripts/lab/need-retention-20261213/runtime.test.cjs scripts/need-retention-storage-edge.test.cjs
       - name: Install the pinned local Supabase CLI
         shell: bash
         run: |

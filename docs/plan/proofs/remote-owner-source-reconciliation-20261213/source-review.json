@@ -1,0 +1,245 @@
+{
+  "schemaVersion": "USKOCI_REMOTE_OWNER_SOURCE_RECONCILIATION_V1",
+  "sourceCommit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+  "sourceParent": "8eaeea274903468fc22c0d6d1068971e4c0293aa",
+  "sourceGrandparent": "23e9628ca8c73d41f9f428bc92e5d3226bcfa2e6",
+  "rootSupplementIntroducedBy": "8eaeea274903468fc22c0d6d1068971e4c0293aa",
+  "observedLabAt": "2026-12-13T20:03:57.285211+00:00",
+  "sources": [
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/ROOT_MASTER_KOMANDA.md",
+      "bytes": 289923,
+      "sha256": "01073d0fbec790b1e991db1b948b72d2256704b643417c6120e198d2631c9b6a",
+      "gitBlob": "e463b7163cb66491f1e1244b342e7a1d67e868dd"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/CODEX_PLAN_RADA.md",
+      "bytes": 2479550,
+      "sha256": "c1a8fa9132698fff1e177fc68b9e148a44915a8026bda28d93c5696c3d55bc02",
+      "gitBlob": "25766053b6b81bf355e86ce5203fb3c68764b0fb"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/proofs/integral-source-20261213/apk-config-prepreke-20261213.md",
+      "bytes": 7845,
+      "sha256": "538610c48258f4d2659a094c7be9bee5bc5a338651da1409d5e4e22d0a5c3720",
+      "gitBlob": "4257c39c6fc20a65f04899928d996d6f8e5ec9d2"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/proofs/r45b-work-items/22_ODLUKE_VLASNIKA.csv",
+      "bytes": 10271,
+      "sha256": "20c664517a60b288f60188d64c669abb5d2c5514392e772e9851921694fff814",
+      "gitBlob": "4877f7e6dfe8e7b60e30ffce2405c21829069891"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "scripts/lab/final-runtime-20261211/legal-approval-continuity.json",
+      "bytes": 11627,
+      "sha256": "71e005692d8154fcef1a326d197a0e3b055f8a93c778237a67fa5fe935ab4354",
+      "gitBlob": "ab6a185797d540faa177712d3b194aa4ff56b278"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "scripts/lab/legal-r53-20261213/README.md",
+      "bytes": 9585,
+      "sha256": "5df4e3f4b304f450faf4654cf2b642489569c1a3ee89c25b837a564c3d3ffc3f",
+      "gitBlob": "b652ee2f031dbdbb8c77fbb91107c9411fe3e880"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "scripts/lab/legal-r53-20261213/lab-publication-metadata.json",
+      "bytes": 5211,
+      "sha256": "1a9765b34439ec7a17e2dc6af01f2a27c88fc2583e34b7b95c1b17319efb3cb1",
+      "gitBlob": "d49dd9e4b4eaa2cf508a1681959b81e643d53ad6"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/proofs/ai-budget-allocation-preflight-20261213.json",
+      "bytes": 734,
+      "sha256": "fd14dc29577162a0d62f027ed9b25760211a0523a374c8c93205af742c6daec0",
+      "gitBlob": "9db476f8bdd240d45a1fe6895a79c79ba7659728"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "docs/plan/proofs/lab-admin-access-20261213.json",
+      "bytes": 878,
+      "sha256": "0ce596977a5eb27f0261155f093c1108ca77bccc1550514e952fe763c5993852",
+      "gitBlob": "a334da35861cf5ab8cc553462abd18367c9888f1"
+    },
+    {
+      "commit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+      "path": "scripts/lab/task-retention-20261213/manifest.json",
+      "bytes": 1893,
+      "sha256": "1f930c3c0abb1fbbe66e9fa9ca299c52c9e65aba62ab2ad54ea6547dcc5b5d0f",
+      "gitBlob": "7fa66f9291bd67764c5c8dad9395ef2c9dbb105d"
+    }
+  ],
+  "authorityFindings": {
+    "latestRootSupplement": "Reaffirms immediate integral development, same LAB/read-only DEV, no public PROD/publication, paid service or budget increase without express consent; final mobile reference remains outstanding.",
+    "newBudgetIncreaseAuthorized": false,
+    "devWriteExceptionAuthorized": false,
+    "aiBudgetProposalStatus": "REQUESTED_ASYNC_NOT_GRANTED",
+    "existingBudgetProposal": "Application reservation limit reallocation only; no new grant, paid model call or DEV write is established by the new source.",
+    "legalContentAuthority": "Existing O-09/O-10 and recovered owner R53 archive acceptance are preserved. New legal package explicitly treats functional private LAB authorization as sufficient for the exact R53-LAB pair; no new owner decision expands public PROD or spending.",
+    "legalSourceStatusAtCommit": "PREPARED_NOT_APPLIED",
+    "legalSourceHostedAppliedAtCommit": false,
+    "actualLegalStatusSupersedingPreparedMetadata": "Exactly two active 1.0-R53-LAB documents now exist in LAB, with the exact canonical TERMS/PRIVACY SHA256 values and one equal published/effective timestamp. This readback does not identify who executed publication.",
+    "actualLegalPublishedEffectiveAt": "2026-12-13T20:01:24.306157+00:00",
+    "r10ActivationObserved": false,
+    "publicProdLaunchAuthorizedOrObserved": false,
+    "existingDecisionRegister": "O-09/O-10 periods and earlier bounded O-32 model-check authorization are unchanged; none grants the new DEV-write budget exception."
+  },
+  "sourceDivergence": {
+    "remoteRetentionCandidate": "scripts/lab/task-retention-20261213",
+    "remoteDeclaredRoutines": 776,
+    "remoteMediaBoundary": "MEDIA_REQUIRES_STORAGE_CLEANUP",
+    "reviewedNativeCandidate": "e41f87b7a998a1536f6246ceb825155d518673d8",
+    "reviewedNativeRoutines": 797,
+    "finding": "The remote introduces a distinct terminal-task retention source and qualification path. It must be reconciled with the qualified 797 Storage-integrated source before selecting one migration. Source addition is not hosted application evidence."
+  },
+  "readbackChecks": {
+    "correctLabMarker": true,
+    "readOnlyRepeatableRead": true,
+    "routineCountUnchanged773": true,
+    "relationCountUnchanged169": true,
+    "fourLegacyWrappersStillPresent": true,
+    "sql006NotApplied": true,
+    "integralNotApplied": true,
+    "threeHostedSealsUnchanged": true,
+    "allFourBindingsNull": true,
+    "readinessFalse": true,
+    "noActiveOrBoundClosure": true,
+    "noSourceAttestationOrPolicyPublication": true,
+    "retentionStorageAndTerminalClockAbsent": true,
+    "activeR53PairMatchesNewSourceMetadata": true,
+    "legalAcceptancesZero": true
+  },
+  "actualReadback": {
+    "scope": "REMOTE_OWNER_SOURCE_RECONCILIATION_SMALL_READ_ONLY",
+    "observedAt": "2026-12-13T20:03:57.285211+00:00",
+    "databaseName": "postgres",
+    "databaseUser": "postgres",
+    "schemaDigest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+    "sourceDigest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+    "erasureDigest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+    "postgresMajor": 17,
+    "legacyWrappers": [
+      {
+        "name": "rpc_read_response_submit_result",
+        "bodyMd5": "f7e9160f6467549680dfc7633315c41c",
+        "definitionMd5": "874c24def907a1dfeda4831e502c7c8d"
+      },
+      {
+        "name": "rpc_read_response_submit_result_with_capacity_v1",
+        "bodyMd5": "37c01cd28eb1f97eb4b3f1c610787f9c",
+        "definitionMd5": "a1094b2edadd41b98ec6182024cb08be"
+      },
+      {
+        "name": "rpc_submit_response",
+        "bodyMd5": "6ef68d66a3757f2171f84fe69ba719c1",
+        "definitionMd5": "bcf6614534775ff118b8a0c905d38d95"
+      },
+      {
+        "name": "rpc_submit_response_with_capacity_v1",
+        "bodyMd5": "84798e203eab301fb84f85091cd6bb76",
+        "definitionMd5": "58cae721504111f202d8d0cc3faadf1a"
+      }
+    ],
+    "legalDocuments": [
+      {
+        "kind": "PRIVACY",
+        "active": true,
+        "version": "1.0-R53-LAB",
+        "effectiveAt": "2026-12-13T20:01:24.306157+00:00",
+        "publishedAt": "2026-12-13T20:01:24.306157+00:00",
+        "contentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715"
+      },
+      {
+        "kind": "TERMS",
+        "active": true,
+        "version": "1.0-R53-LAB",
+        "effectiveAt": "2026-12-13T20:01:24.306157+00:00",
+        "publishedAt": "2026-12-13T20:01:24.306157+00:00",
+        "contentSha256": "5df6cec657af16c806356807e74a82e8822d8829c06d9b4040068b08c0a2eb3a"
+      }
+    ],
+    "latestMigrations": [
+      {
+        "name": "taxonomy_postsave_final_retirement_20261213",
+        "version": "20261213141036"
+      },
+      {
+        "name": "home_agreements_summary_slim_20261213",
+        "version": "20261213124025"
+      },
+      {
+        "name": "home_agreement_prompts_page_retirement_20261213",
+        "version": "20261213123159"
+      },
+      {
+        "name": "sql003_retire_capacity4_probe_20261213",
+        "version": "20261213122253"
+      },
+      {
+        "name": "sql014_retire_taxonomy_producers_20261213",
+        "version": "20261213122038"
+      },
+      {
+        "name": "sql018_retire_empty_lexical_taxonomy_20261213",
+        "version": "20261213121034"
+      },
+      {
+        "name": "retired_catalog_query_20261213",
+        "version": "20261213114648"
+      },
+      {
+        "name": "home_attention_retirement_20261213",
+        "version": "20261213110002"
+      }
+    ],
+    "sql006LedgerRows": 0,
+    "exportBindingNull": true,
+    "mutationPerformed": false,
+    "closureBindingNull": true,
+    "environmentMarkers": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "erasureBindingNull": true,
+    "integralLedgerRows": 0,
+    "legalDocumentCount": 2,
+    "sourceAttestations": 0,
+    "applicationRoutines": 773,
+    "erasureAttestations": 0,
+    "transactionReadOnly": "on",
+    "applicationRelations": 169,
+    "legalAcceptanceCount": 0,
+    "processorMapSetCount": 0,
+    "retentionBindingNull": true,
+    "retentionSourceReady": false,
+    "transactionIsolation": "repeatable read",
+    "activeClosureRequests": 0,
+    "boundClosureExecutions": 0,
+    "activeClosureExecutions": 0,
+    "retentionPolicySetCount": 0,
+    "activeLegalDocumentCount": 2,
+    "needTerminalClockPresent": false,
+    "retentionStorageTablePresent": false
+  },
+  "scopeLimits": {
+    "hostedQueries": 1,
+    "full66Or67PinPreflightExecuted": false,
+    "applyMigrationCalls": 0,
+    "devCalls": 0,
+    "sourceTreeEdits": 0,
+    "databaseMutations": 0,
+    "secretValuesOrUserPayloadsRead": false,
+    "notAFullPostimageQualification": true
+  },
+  "conclusion": "HOSTED_RUNTIME_UNCHANGED_773_169_WITH_NEW_LEGAL_ONLY_R53_PAIR; DISTINCT_SOURCE_RETENTION_CANDIDATES_REQUIRE_RECONCILIATION"
+}

@@ -1,0 +1,355 @@
+{
+  "schemaVersion": "USKOCI_NATIVE_FINAL_RETENTION_INDEPENDENT_ARTIFACT_REVIEW_V1",
+  "status": "PASS_FOR_RECORDED_ISOLATED_NATIVE_SQL_HTTP_AUTH_SCOPE",
+  "runId": 49156096781,
+  "sourceCommit": "e41f87b7a998a1536f6246ceb825155d518673d8",
+  "sourceTree": "6c36b91958a7e9ede5414e9e3a3702b725ba6d2b",
+  "artifactRoot": "/workspace/scratch/06877eab8578/retention-ci/run-49156096781",
+  "originalZipSha256": "1dbd38a0eb4ca8a21120a5e8d8fe8bb0fc4a0f6a852ddc4ac1da387e3465b9c2",
+  "originalZipBytes": 994001,
+  "originalMemberCount": 32,
+  "reviewScope": "Actual phase/HTTP/Auth/final-parity receipts and source identity; no source/harness re-audit, rerun or hosted operation. Archive byte-integrity/secret scan was independently supplied by ci_release_state and was not duplicated.",
+  "verifiedSourcePins": {
+    "packageFiles": 45,
+    "httpFiles": 18,
+    "authFiles": 16,
+    "allComparedToExactGitCommit": true,
+    "mismatches": [],
+    "allEightPreparedEdgeFilesMatchNativeCopiedSource": true
+  },
+  "sql": {
+    "retentionPhaseCount": 5,
+    "prerequisitePhaseCount": 8,
+    "finalRoutines": 797,
+    "finalRelations": 170,
+    "fullExpectedMetadataAtEveryPhase": "FULL_EXPECTED_POSTIMAGE_AT_EVERY_PHASE",
+    "manualRollbackFollowedByExactPhysicalSavepointRestore": true,
+    "sameNormalizedForwardReplayCatalog": true,
+    "strictOidReplay": {
+      "status": "EXACT_TWO_SIGNATURE_ROWTYPE_OID_REPLAY_INPUTS_PASS",
+      "rawOidDelta": {
+        "type": "private.retention_storage_actions",
+        "after": "25241",
+        "before": "25113",
+        "functions": [
+          {
+            "afterArgs": "19791 25241",
+            "signature": "private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)",
+            "beforeArgs": "19791 25113",
+            "argumentIndex": 1
+          },
+          {
+            "afterArgs": "25241 19791",
+            "signature": "private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)",
+            "beforeArgs": "25113 19791",
+            "argumentIndex": 0
+          }
+        ]
+      },
+      "finalReplaySeals": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+        "erasure_digest": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e"
+      },
+      "firstForwardSeals": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "66bcb9698e394bc2920a14cf5ada39779aa3ab959498ac95c210122aa1bc2817",
+        "erasure_digest": "3eb0271842a1e9907cbb9034dd2591939239f2d37eaff5b39e2e8072d930474d"
+      },
+      "normalizedInputSha256": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "66bcb9698e394bc2920a14cf5ada39779aa3ab959498ac95c210122aa1bc2817",
+        "erasure_digest": "3eb0271842a1e9907cbb9034dd2591939239f2d37eaff5b39e2e8072d930474d"
+      }
+    },
+    "independentPostCommitMetadata": {
+      "status": "PASS",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8",
+      "expectedSha256": "6e638a199b123b2181665d838250df034b7a27d369997e5640ba0b5213f1ee8a",
+      "actualSha256": "6e638a199b123b2181665d838250df034b7a27d369997e5640ba0b5213f1ee8a",
+      "authority": "FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE",
+      "changedTopLevelKeys": []
+    },
+    "tenBehaviorCases": 10,
+    "behaviorSourceRestored": {
+      "ready": false,
+      "status": "O10_ORIGINAL_SOURCE_RESTORED",
+      "schemaDigest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+      "sourceDigest": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureDigest": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e"
+    },
+    "behaviorFixtureResidue": {
+      "jobs": 0,
+      "users": 0,
+      "actions": 0,
+      "objects": 0,
+      "policies": 0
+    }
+  },
+  "http": {
+    "recordedSteps": 47,
+    "statusCounts": {
+      "PASS": 45,
+      "OBSERVED": 1,
+      "LOCAL_APPLICATION_SOURCE_RESTORED": 1
+    },
+    "preClosureExpectedReceipt": {
+      "name": "terminalTaskRetentionExpectedCommandReceipt",
+      "status": "PASS",
+      "expectedJobs": 1,
+      "expectedActor": "retention",
+      "statusBeforeClosure": "SUCCEEDED",
+      "phaseBeforeClosure": "RETENTION_END",
+      "metadataColumns": 17,
+      "at": "2026-12-13T19:56:49.472Z"
+    },
+    "finalObservedBeforeAssertion": {
+      "name": "finalNativeClosureReadbackObserved",
+      "status": "OBSERVED",
+      "sessions": 0,
+      "aiMessages": 0,
+      "pinPending": 0,
+      "pinResults": 0,
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "storageObjects": 0,
+      "activeAuthUsers": 0,
+      "closedExecutions": 5,
+      "groupMediaUploads": 0,
+      "privateVoiceUploads": 0,
+      "softDeletedSubjects": 5,
+      "retentionStorageActions": 0,
+      "terminalTaskRetentionJobs": 1,
+      "redactionCertificateResidue": 0,
+      "terminalTaskRetentionReceiptShape": {
+        "knownColumns": true,
+        "expectedNeedAbsent": true,
+        "expectedOwnerClosed": true,
+        "exactRedactedReceipts": 1,
+        "canonicalPatchOffenders": 0,
+        "expectedMetadataMatches": 1
+      },
+      "at": "2026-12-13T19:59:10.419Z"
+    },
+    "sameReadbackSubsequentlyPassed": true,
+    "physicalStorageAbsence": {
+      "name": "needRetentionActualStorageObjectAbsent",
+      "status": "PASS",
+      "physicalHTTPAbsence": true,
+      "exactPath": true,
+      "actualEdgeWorker": true,
+      "verifiedActions": 1,
+      "policySeconds": 2592000,
+      "at": "2026-12-13T19:56:48.247Z"
+    },
+    "interruptedDispatchActualObjectPreserved": {
+      "name": "needRetentionInterruptedDispatchKeepsActualObject",
+      "status": "PASS",
+      "unknownOutcome": true,
+      "verified": false,
+      "sameBytesReadByHTTP": true,
+      "byteLength": 287,
+      "sha256": "d5d8ef5ec04c844d1d128b18a657434b8813d6ad6ff0437c589f2fbced3a0cf1",
+      "simulatedDeliveryInterruption": true,
+      "at": "2026-12-13T19:56:47.298Z"
+    },
+    "controlledRetry": {
+      "name": "needRetentionControlledPresentRetry",
+      "status": "PASS",
+      "phase": "RETRY_PRESENT",
+      "checks": {
+        "singleAction": true,
+        "staleAttemptDenied": true,
+        "positivePresentRetry": true,
+        "recentLeaseNotRotated": true,
+        "unknownRemainsUnverified": true,
+        "historicalDispatchClockFixture": true,
+        "firstDispatchFenceSurvivesRetry": true
+      },
+      "schemaSha256": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "at": "2026-12-13T19:56:47.928Z"
+    },
+    "verifiedReplay": {
+      "name": "needRetentionVerifiedStorageReplay",
+      "status": "PASS",
+      "phase": "VERIFIED",
+      "checks": {
+        "noSecondDispatch": true,
+        "actualMetadataAbsent": true,
+        "verifiedReplayStable": true
+      },
+      "schemaSha256": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "at": "2026-12-13T19:56:48.620Z"
+    },
+    "postPurgeReplay": {
+      "name": "needRetentionCorePurgeAndReceiptReplay",
+      "status": "PASS",
+      "phase": "AFTER_PURGE",
+      "checks": {
+        "noSecondDispatch": true,
+        "needAndAssetRemoved": true,
+        "actualMetadataAbsent": true,
+        "verifiedReplayStable": true,
+        "verifiedReplayAfterParentPurge": true
+      },
+      "schemaSha256": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "at": "2026-12-13T19:56:49.153Z"
+    },
+    "noSecondDispatch": {
+      "name": "needRetentionMaintenanceHasNoSecondDispatch",
+      "status": "PASS",
+      "checked": 0,
+      "noDuplicateAction": true,
+      "sharedNegativeNeedRolledBack": true,
+      "at": "2026-12-13T19:56:49.298Z"
+    },
+    "multipartClosureEveryPathAbsent": {
+      "name": "realMultipartExportClosureCleanup",
+      "status": "PASS",
+      "exactPaths": 2,
+      "eachStorageAbsenceConfirmed": true,
+      "syntheticAbsenceInserted": false,
+      "at": "2026-12-13T19:57:25.368Z"
+    },
+    "sourceAndOriginalSyntheticPolicyRestored": true
+  },
+  "auth": {
+    "recordedSteps": 12,
+    "statusCounts": {
+      "PASS": 11,
+      "LOCAL_APPLICATION_SOURCE_RESTORED": 1
+    },
+    "finalReadback": {
+      "name": "finalAuthAndOwnedMailAbsenceReadback",
+      "status": "PASS",
+      "sessions": 0,
+      "activeUsers": 0,
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "storageObjects": 0,
+      "closedExecutions": 7,
+      "softDeletedSubjects": 7,
+      "removedLocalMessages": 4,
+      "at": "2026-12-13T20:00:11.820Z"
+    },
+    "sevenPseudonymousSubjectsRetained": true
+  },
+  "finalCatalogAndSeals": {
+    "postHttpFullObjectParity": "PASS",
+    "postAuthFullObjectParity": "PASS",
+    "threeSealsIdenticalBeforeAfterBothFixtures": true,
+    "seals": {
+      "schemaDigest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+      "sourceDigest": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureDigest": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e"
+    },
+    "readinessFalse": true,
+    "bindingsUnboundSql": true,
+    "bindingsUnboundAfterHttpAndAuth": false,
+    "retainedBindingBoundary": "Synthetic policy/audit references remain in the owned local stack; this is not hosted legal/R10 activation."
+  },
+  "cleanup": {
+    "status": "OWN_ISOLATED_STACK_DESTROYED",
+    "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8",
+    "stackId": "8ed6772ddc1b3a05403ecb6ebac288e57c931fc21f0ff08a656eadd0eafb063e"
+  },
+  "blockersFound": [],
+  "limitations": {
+    "hostedDeployment": false,
+    "physicalDevice": false,
+    "externalProviders": false,
+    "productionPlatformApproved": false,
+    "legalPolicyCertified": false
+  },
+  "priorEvidenceNotReexecuted": {
+    "m02AndNativeR10": {
+      "runId": 49133361544,
+      "sourceSha": "040b41c134343aca09efed868e5496822efc9362",
+      "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49133361544",
+      "manifestSha256": "7050303b1444b6db45cf1e0b00112cb813340ea9e4ceded328e3f83aac070d4a",
+      "captureSha256": "c5ff2d86f01ac4ba24cacfb3bf11c0cf80535d53b94611935a91b37123e61a44",
+      "sourceSqlSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+      "m02AndNativeR10": "PRIOR_773_BASELINE_EVIDENCE_NOT_REEXECUTED_FOR_THIS_CANDIDATE"
+    },
+    "twoSessionMvcc": "PRIOR_BASELINE_EVIDENCE_NOT_REEXECUTED"
+  },
+  "references": [
+    {
+      "path": "workflow-run.json",
+      "bytes": 13552,
+      "sha256": "f8d68106ea653390c9706aa834fdd61e1cc0ab1e4b8e1768afd4f70282a1e5f2"
+    },
+    {
+      "path": "archive-manifest.json",
+      "bytes": 14913,
+      "sha256": "a0ed8085a9cd7e9d068d794ba52302b406179d6c00500d7872edcb983bda90a0"
+    },
+    {
+      "path": "proofs/qualification.json",
+      "bytes": 4474,
+      "sha256": "d1aab1896468bee20261d5cbf8262ccc1e5259c40eb799ee121c92163b2b7800"
+    },
+    {
+      "path": "proofs/candidate-sql-rehearsal.json",
+      "bytes": 59322,
+      "sha256": "a8d8f1c5babaf4e349b0b879295551ffdc7d5a5dc4d9d153b4895c16fd542648"
+    },
+    {
+      "path": "proofs/candidate-post-commit-parity.json",
+      "bytes": 402,
+      "sha256": "310fe2031636150cea2f02baa9132083b2574f103d15afc7da3a9a09a7c1fbf6"
+    },
+    {
+      "path": "proofs/need-retention-native-behavior.json",
+      "bytes": 5689,
+      "sha256": "d30aa565d8759e344a409011af64bd50b351f5e9e89f8b27a99b6c4aa9cb9049"
+    },
+    {
+      "path": "proofs/http/local-http-lifecycle.json",
+      "bytes": 20711,
+      "sha256": "37e6483ff91ccd9bb86fc77ae6cf6f4b17e182c3f2ab51ff0dbd9b90f52c4dfb"
+    },
+    {
+      "path": "proofs/http/local-http-auth.json",
+      "bytes": 7060,
+      "sha256": "6b9eee78b05e730e386a791161d627e5badee20c4b631ee4d47e07b46658efd6"
+    },
+    {
+      "path": "proofs/application-parity-after-http.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/application-parity-after-auth.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-http.json",
+      "bytes": 800,
+      "sha256": "43f32559907992fb7c9f721aabf0f9bf751d8861135d4cf264d53b39d6bfcbef"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-auth.json",
+      "bytes": 800,
+      "sha256": "43f32559907992fb7c9f721aabf0f9bf751d8861135d4cf264d53b39d6bfcbef"
+    },
+    {
+      "path": "proofs/edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "026f1e8338b16ca22b85ec3d705017460d2243527f75b586425c3403d85e19a1"
+    },
+    {
+      "path": "proofs/cleanup.json",
+      "bytes": 187,
+      "sha256": "1380ae5793f366aa810d166bfd5339e389350b2776841b3c6f25d50c2f7acd0f"
+    }
+  ]
+}

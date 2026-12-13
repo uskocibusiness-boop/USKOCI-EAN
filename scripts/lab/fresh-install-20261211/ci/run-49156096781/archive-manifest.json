@@ -1,0 +1,387 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL_NOT_HOSTED_LAB",
+  "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8",
+  "sourceTree": "6c36b91958a7e9ede5414e9e3a3702b725ba6d2b",
+  "runId": 49156096781,
+  "jobId": 151213879118,
+  "artifactId": 16694450591,
+  "zipSha256": "1dbd38a0eb4ca8a21120a5e8d8fe8bb0fc4a0f6a852ddc4ac1da387e3465b9c2",
+  "zipBytes": 994001,
+  "artifactMembers": 32,
+  "originalBytesPreserved": true,
+  "files": [
+    {
+      "path": "job-151213879118.log",
+      "bytes": 35263,
+      "sha256": "c9d6b87f502d833ac1faeff3273d611034b30af43c54e4ac456587434a9a2134"
+    },
+    {
+      "path": "proofs/application-parity-after-auth.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/application-parity-after-http.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "proofs/buckets.json",
+      "bytes": 713,
+      "sha256": "e189fb2d6d7e3a74655ea70a5e41ef3c76b8c95839f8a8088e149715180fa81d"
+    },
+    {
+      "path": "proofs/candidate-buckets.json",
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    },
+    {
+      "path": "proofs/candidate-cohort-lineage.json",
+      "bytes": 8768,
+      "sha256": "e461da941fba599881d70037eb43a44090757d1669193da988ee42761d0c17dd"
+    },
+    {
+      "path": "proofs/candidate-current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "ed3a8080ce2e12e9fadc2154076ed41e3d330d9bbf28223eacb7282d8b9488e0"
+    },
+    {
+      "path": "proofs/candidate-generation-coverage.json",
+      "bytes": 5082,
+      "sha256": "0aa3403ea83067d26848d30338a6f91797fdd9922b20a934138d6355fdfca502"
+    },
+    {
+      "path": "proofs/candidate-object-provenance.json",
+      "bytes": 564618,
+      "sha256": "36c55b712b55dd7d03093bd24367e2724f761b1671a83b60e8acc4a28835b5f7"
+    },
+    {
+      "path": "proofs/candidate-post-commit-parity.json",
+      "bytes": 402,
+      "sha256": "310fe2031636150cea2f02baa9132083b2574f103d15afc7da3a9a09a7c1fbf6"
+    },
+    {
+      "path": "proofs/candidate-reference-manifest.json",
+      "bytes": 1744,
+      "sha256": "0a9264df2a7817f1ea662ef4af767391f0616489cd76e6d12da889df71e1aeec"
+    },
+    {
+      "path": "proofs/candidate-sql-rehearsal.json",
+      "bytes": 59322,
+      "sha256": "a8d8f1c5babaf4e349b0b879295551ffdc7d5a5dc4d9d153b4895c16fd542648"
+    },
+    {
+      "path": "proofs/cleanup.json",
+      "bytes": 187,
+      "sha256": "1380ae5793f366aa810d166bfd5339e389350b2776841b3c6f25d50c2f7acd0f"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-auth.json",
+      "bytes": 800,
+      "sha256": "43f32559907992fb7c9f721aabf0f9bf751d8861135d4cf264d53b39d6bfcbef"
+    },
+    {
+      "path": "proofs/current-runtime-readback-after-http.json",
+      "bytes": 800,
+      "sha256": "43f32559907992fb7c9f721aabf0f9bf751d8861135d4cf264d53b39d6bfcbef"
+    },
+    {
+      "path": "proofs/current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "a51c6d4843ee02966a78c991c4d3f5f6bebe270a14fc648df1b21f4a556ee9a9"
+    },
+    {
+      "path": "proofs/database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "95e70d91adc614cca0e625a3622287a90a18f2b7b55d1c2f58d5a77168bf810a"
+    },
+    {
+      "path": "proofs/database-transport.json",
+      "bytes": 1056,
+      "sha256": "c59e18858327ec32b69f1047f635262a5f66c7bfbed6ee81faad0e154033b83a"
+    },
+    {
+      "path": "proofs/edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "026f1e8338b16ca22b85ec3d705017460d2243527f75b586425c3403d85e19a1"
+    },
+    {
+      "path": "proofs/empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "ced275f7f35cd05735db3a69ffce3775680a12e085ff902c9de8f1f64e1a96ef"
+    },
+    {
+      "path": "proofs/http/local-http-auth.json",
+      "bytes": 7060,
+      "sha256": "6b9eee78b05e730e386a791161d627e5badee20c4b631ee4d47e07b46658efd6"
+    },
+    {
+      "path": "proofs/http/local-http-lifecycle.json",
+      "bytes": 20711,
+      "sha256": "37e6483ff91ccd9bb86fc77ae6cf6f4b17e182c3f2ab51ff0dbd9b90f52c4dfb"
+    },
+    {
+      "path": "proofs/installed-object-provenance.json",
+      "bytes": 555480,
+      "sha256": "72b436fb38eba20b9e2503c351ae3e533591553f4506459f6706898f4b57c23d"
+    },
+    {
+      "path": "proofs/isolated-candidate-application.sql",
+      "bytes": 3078000,
+      "sha256": "b713565238c12b80ac8dcfcb2003e6eff5ee6415975daa77de3ac29740715999"
+    },
+    {
+      "path": "proofs/isolated-candidate-reference.sql",
+      "bytes": 1650387,
+      "sha256": "ab8529643f109cfa1b6d60a0ab5f899330dd202a2809f46b4386c4cb17df7c85"
+    },
+    {
+      "path": "proofs/need-retention-native-behavior.json",
+      "bytes": 5689,
+      "sha256": "d30aa565d8759e344a409011af64bd50b351f5e9e89f8b27a99b6c4aa9cb9049"
+    },
+    {
+      "path": "proofs/platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "proofs/platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "proofs/prerequisite-sql006-wi70-rehearsal.json",
+      "bytes": 31565,
+      "sha256": "72ebf92f606901143f83393afa4583841e5db294b38acb07b2cea9011ca1c0a7"
+    },
+    {
+      "path": "proofs/qualification.json",
+      "bytes": 4474,
+      "sha256": "d1aab1896468bee20261d5cbf8262ccc1e5259c40eb799ee121c92163b2b7800"
+    },
+    {
+      "path": "proofs/reference-seed-0.json",
+      "bytes": 919,
+      "sha256": "f2853cdbb61fccdf1d84392a4d56fba035da5b43f4bb24686224032fa71efb73"
+    },
+    {
+      "path": "proofs/runtime.json",
+      "bytes": 504,
+      "sha256": "b796a9bdb890594656e999ff71f2e4bbdb675a1ce686fdb2c2d5f5c9f368d2ea"
+    },
+    {
+      "path": "run-49156096781-original.zip",
+      "bytes": 994001,
+      "sha256": "1dbd38a0eb4ca8a21120a5e8d8fe8bb0fc4a0f6a852ddc4ac1da387e3465b9c2"
+    },
+    {
+      "path": "secret-pattern-scan.json",
+      "bytes": 273,
+      "sha256": "7a46934b2eff732d5c2dc163381f2440ddbc60b33ec6d4698caddafbc812a517"
+    },
+    {
+      "path": "workflow-artifacts.json",
+      "bytes": 916,
+      "sha256": "20f77f46f18d3ae70ada400fe44f305a2660aa4a09c01016d05b7859bccd1dcf"
+    },
+    {
+      "path": "workflow-jobs.json",
+      "bytes": 4058,
+      "sha256": "f0a945e3d88e3648fdf43f2b7db2880382785429fb0993148564fcd023d4e9be"
+    },
+    {
+      "path": "workflow-run.json",
+      "bytes": 13552,
+      "sha256": "f8d68106ea653390c9706aa834fdd61e1cc0ab1e4b8e1768afd4f70282a1e5f2"
+    }
+  ],
+  "sourcePins": {
+    "httpAndAuth": 31,
+    "package": 45,
+    "allMatchExactGitSource": true
+  },
+  "generatedApplicationSha256": "b713565238c12b80ac8dcfcb2003e6eff5ee6415975daa77de3ac29740715999",
+  "generatedProvenanceSha256": "36c55b712b55dd7d03093bd24367e2724f761b1671a83b60e8acc4a28835b5f7",
+  "generatedReferenceSha256": "ab8529643f109cfa1b6d60a0ab5f899330dd202a2809f46b4386c4cb17df7c85",
+  "referenceClosureRelations": 127,
+  "observed": {
+    "qualificationStatus": "ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "sqlRehearsalStatus": "ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS",
+    "retentionPhases": [
+      "RETENTION_BASELINE",
+      "RETENTION_FORWARD",
+      "RETENTION_MANUAL_ROLLBACK",
+      "RETENTION_SAVEPOINT_RESTORED",
+      "RETENTION_FINAL"
+    ],
+    "strictReplayProof": {
+      "status": "EXACT_TWO_SIGNATURE_ROWTYPE_OID_REPLAY_INPUTS_PASS",
+      "rawOidDelta": {
+        "type": "private.retention_storage_actions",
+        "after": "25241",
+        "before": "25113",
+        "functions": [
+          {
+            "afterArgs": "19791 25241",
+            "signature": "private.retention_storage_authorized(private.retention_jobs,private.retention_storage_actions)",
+            "beforeArgs": "19791 25113",
+            "argumentIndex": 1
+          },
+          {
+            "afterArgs": "25241 19791",
+            "signature": "private.retention_storage_document(private.retention_storage_actions,private.retention_jobs)",
+            "beforeArgs": "25113 19791",
+            "argumentIndex": 0
+          }
+        ]
+      },
+      "finalReplaySeals": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+        "erasure_digest": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e"
+      },
+      "firstForwardSeals": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "66bcb9698e394bc2920a14cf5ada39779aa3ab959498ac95c210122aa1bc2817",
+        "erasure_digest": "3eb0271842a1e9907cbb9034dd2591939239f2d37eaff5b39e2e8072d930474d"
+      },
+      "normalizedInputSha256": {
+        "schema_digest": "2fcaf73b6e83ba88ef99b8a0af13ce831a474cba948330f9909df57765484456",
+        "source_digest": "66bcb9698e394bc2920a14cf5ada39779aa3ab959498ac95c210122aa1bc2817",
+        "erasure_digest": "3eb0271842a1e9907cbb9034dd2591939239f2d37eaff5b39e2e8072d930474d"
+      }
+    },
+    "nativeBehaviorChecks": 10,
+    "postCommitFullMetadata": "PASS",
+    "postHttpFullCatalog": "PASS",
+    "postAuthFullCatalog": "PASS",
+    "httpStatus": "ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS",
+    "httpStepsRecorded": 47,
+    "httpPassSteps": [
+      "isolatedEdgeConfigReadback",
+      "isolatedEdgeConfigReadback",
+      "nativeCurrentCohortAndEmptyLocalStack",
+      "nativeCapturedMultipartExportContract",
+      "explicitDisposablePolicyAndExactSourceInput",
+      "realAuthRejectsMissingAdultDeclaration",
+      "realConfirmedPasswordSignIn",
+      "realConfirmedPasswordSignIn",
+      "realConfirmedPasswordSignIn",
+      "realConfirmedPasswordSignIn",
+      "realConfirmedPasswordSignIn",
+      "realSignOutRevokesPostgrestSessionAndReloginRestoresIt",
+      "wi23AuthenticatedTenArgPrepareAndSaveDenialTransport",
+      "wi23AuthenticatedPrepareSignedSaveProfileAndForMeReadback",
+      "nativeBoundAgreementFixture",
+      "realGroupMediaUploadAndMessageScopedRead",
+      "realGroupMediaUploadAndMessageScopedRead",
+      "concreteGroupMessageAssetMismatchDenied",
+      "realPrivateAndroidLayoutVoiceRoundtrip",
+      "realLaterMembershipAndFormerMemberHistory",
+      "actualPinReviewAndExplicitSyntheticPreparedResult",
+      "nativeLargeExportFromUnmodifiedAuthoritativeProjection",
+      "realExportStorageWorkerDownload",
+      "realExpiredExportGrantRejectsResolveAndConfirm",
+      "realExportRevocationPreventsRedelivery",
+      "nativeObservedRetentionHoldRaceAndReplay",
+      "needRetentionNativeStorageNegativeControls",
+      "needRetentionInterruptedDispatchKeepsActualObject",
+      "needRetentionControlledPresentRetry",
+      "needRetentionActualStorageObjectAbsent",
+      "needRetentionVerifiedStorageReplay",
+      "needRetentionCorePurgeAndReceiptReplay",
+      "needRetentionMaintenanceHasNoSecondDispatch",
+      "terminalTaskRetentionExpectedCommandReceipt",
+      "terminalTaskRetentionSqlEdgeStorageIntegrated",
+      "exactOriginalSyntheticRetentionPolicyRestored",
+      "wi23OwnerCancellationExpiresApplicationBeforeAccountClosure",
+      "realStorageObjectsBeforeCleanup",
+      "realStorageAndAuthClosure",
+      "realMultipartExportClosureCleanup",
+      "realStorageAndAuthClosure",
+      "realStorageAndAuthClosure",
+      "realStorageAndAuthClosure",
+      "realStorageAndAuthClosure",
+      "finalNativeAbsenceAndPseudonymousSubjectReadback"
+    ],
+    "retentionReceiptBeforeClosure": {
+      "name": "terminalTaskRetentionExpectedCommandReceipt",
+      "status": "PASS",
+      "expectedJobs": 1,
+      "expectedActor": "retention",
+      "statusBeforeClosure": "SUCCEEDED",
+      "phaseBeforeClosure": "RETENTION_END",
+      "metadataColumns": 17,
+      "at": "2026-12-13T19:56:49.472Z"
+    },
+    "finalObservedHttpReadback": {
+      "name": "finalNativeClosureReadbackObserved",
+      "status": "OBSERVED",
+      "sessions": 0,
+      "aiMessages": 0,
+      "pinPending": 0,
+      "pinResults": 0,
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "storageObjects": 0,
+      "activeAuthUsers": 0,
+      "closedExecutions": 5,
+      "groupMediaUploads": 0,
+      "privateVoiceUploads": 0,
+      "softDeletedSubjects": 5,
+      "retentionStorageActions": 0,
+      "terminalTaskRetentionJobs": 1,
+      "redactionCertificateResidue": 0,
+      "terminalTaskRetentionReceiptShape": {
+        "knownColumns": true,
+        "expectedNeedAbsent": true,
+        "expectedOwnerClosed": true,
+        "exactRedactedReceipts": 1,
+        "canonicalPatchOffenders": 0,
+        "expectedMetadataMatches": 1
+      },
+      "at": "2026-12-13T19:59:10.419Z"
+    },
+    "emailAuthStatus": "ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS",
+    "emailAuthSteps": 12,
+    "finalAuthReadback": {
+      "name": "finalAuthAndOwnedMailAbsenceReadback",
+      "status": "PASS",
+      "sessions": 0,
+      "activeUsers": 0,
+      "sourceSha256": "825184afb888b1f01b3510c07e14f62f58c76727c3ee659e5ee95fc35417c2e6",
+      "erasureSha256": "437a62c96712c70d153f7ae8b8688495b0e8fd969d7e983e642b56a283feeb5e",
+      "storageObjects": 0,
+      "closedExecutions": 7,
+      "softDeletedSubjects": 7,
+      "removedLocalMessages": 4,
+      "at": "2026-12-13T20:00:11.820Z"
+    },
+    "readinessFalseAfterRestore": true,
+    "threeSealsIdenticalAfterHttpAndAuth": true,
+    "bindingsUnboundInSqlPhases": true,
+    "bindingsUnboundAfterHttpAndAuth": false,
+    "retainedPolicyBoundary": "Synthetic policy/audit references retained locally; original readiness definition restored and false. Not a legal/source attestation.",
+    "cleanupStatus": "OWN_ISOLATED_STACK_DESTROYED",
+    "overallNativeQualificationPass": true
+  },
+  "limits": {
+    "hostedDeployment": false,
+    "physicalDevice": false,
+    "externalProviders": false,
+    "productionPlatformApproved": false,
+    "legalPolicyCertified": false,
+    "candidateStandaloneSqlReplay": false,
+    "priorM02AndNativeR10NotReexecuted": true
+  },
+  "generatedArtifactBoundary": "Consolidated797 SQL and reference seed generated from the actual qualified post-COMMIT capture; this run installed773 plus reviewed SQL006/WI70/retention replay, not a standalone797 bootstrap.",
+  "parallelSourceBoundary": "This proof covers exact e41f87b7 candidate only. A newer owner working branch requires independent reconciliation; no hosted mutation is implied.",
+  "secretPatternScan": "secret-pattern-scan.json"
+}

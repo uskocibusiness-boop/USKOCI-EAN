@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "USKOCI_REMOTE_SOURCE_RECONCILIATION_EVIDENCE_V1",
+  "sourceCommit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+  "observedAt": "2026-12-13T20:03:57.285211+00:00",
+  "queryCount": 1,
+  "status": "HOSTED_RUNTIME_UNCHANGED_773_169_WITH_NEW_LEGAL_ONLY_R53_PAIR; DISTINCT_SOURCE_RETENTION_CANDIDATES_REQUIRE_RECONCILIATION",
+  "files": [
+    {
+      "path": "execution.json",
+      "bytes": 542,
+      "sha256": "c3be2ee02c36266819fd8a4e2bb3ad17f85c846e370335239135ac7e43f44b03"
+    },
+    {
+      "path": "mcp-content.txt",
+      "bytes": 3718,
+      "sha256": "6c99aa3b9fd0db9ab55716f274a9a0b08982c90710d1a4399d3b09897ad8f97c"
+    },
+    {
+      "path": "mcp-response.json",
+      "bytes": 4361,
+      "sha256": "066006e5e5c6fcd234c42568915625edcf08da2ca8e9df6aa504fbe74cf32492"
+    },
+    {
+      "path": "query.sql",
+      "bytes": 4354,
+      "sha256": "d6cc9599e875b878db993c87347bd3eb455903a7bbeb80d44b7c994971506f99"
+    },
+    {
+      "path": "readback-normalized.json",
+      "bytes": 3572,
+      "sha256": "94b71f8e381ee50e7ac162231b935c399aa98a0c16081bd4a345904b9719a12a"
+    },
+    {
+      "path": "source-review.json",
+      "bytes": 10437,
+      "sha256": "988dd8c1cd44dc88b8932f55e949de7e5a3057df63c5a3b1460df232d7efd373"
+    }
+  ],
+  "preservation": "query.sql matches the exact submitted SQL bytes. mcp-response.json serializes the returned tool object and preserves the original content text string; not a raw HTTP wire capture."
+}

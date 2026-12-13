@@ -17,9 +17,9 @@ PACKAGES = (
     ('WI70', 'export-parts-20261213',
      '89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b'),
     ('O10', 'need-retention-20261213',
-     'f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359'),
+     'c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068'),
 )
-EXPECTED_DELTA_SHA = '29470facfba3d40e04b5338f32a7df195ac607c6156c0afd95fce605211230a2'
+EXPECTED_DELTA_SHA = 'cb0853c2913a2962b4cf6d6dc80af17944b1a47d6958b42835fafebe7086eb12'
 ERASURE = 'private.closure_erasure_program_digest_v5()'
 MIGRATION_NAME = 'terminal_task_retention_integral_20261213'
 ATTRIBUTES = (

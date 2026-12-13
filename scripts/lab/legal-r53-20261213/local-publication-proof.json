@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "USKOCI_R53_LOCAL_LAB_PUBLICATION_PROOF_V1",
+  "status": "PASS_BOUNDED_PGLITE_PUBLICATION_ACCEPTANCE_AND_ROLLBACK",
+  "sourcePath": "scripts/lab/fresh-install-20261211/source/current-application.sql",
+  "sourceSha256": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+  "runtime": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+  "files": {
+    "lab-publish.sql": {
+      "sha256": "f879f8d514f8259a0e15d51134ffbccc092c56f9d40af4563a72991680c2b2ad"
+    },
+    "lab-rollback.sql": {
+      "sha256": "96b8d3bcd661d9c278fc05d9915e4e3610bbafb5ce22cbd78023a17d22d681a0"
+    },
+    "lab-readback.sql": {
+      "sha256": "5fb02ecfebb64fe5ecfb3f60a3c6df58db2207b638ca4deb37e10c66f7336ad6"
+    },
+    "preflight.sql": {
+      "sha256": "8d4a360e6b38213dd49fa337777505a1c52e39c2291e8bfcc0e7d6cd844625a8"
+    },
+    "lab-publication-metadata.json": {
+      "sha256": "1a9765b34439ec7a17e2dc6af01f2a27c88fc2583e34b7b95c1b17319efb3cb1"
+    }
+  },
+  "verifierSha256": "045fda9d320a99238403e35062dc953c2b1a7c6ab6b9d01951e6d0f73e0735a8",
+  "assertions": {
+    "unmodifiedPg17CandidateRejectsPg18": true,
+    "wrongMarkerTableAclAndRpcAclRefusedBeforeWrite": true,
+    "activePairAndRealSingleTimestamp": true,
+    "publishReplayPreservesExactRows": true,
+    "rollbackBeforeAcceptanceAndReplay": true,
+    "anonymousDirectTableAndChangedReviewRefused": true,
+    "twoAccountsRealConsentWriterAndAudit": true,
+    "accountIsolationAndIdempotentAcceptance": true,
+    "rollbackAfterAcceptanceRefusedWithoutDeletingHistory": true,
+    "publishReplayAfterAcceptanceIsNoop": true,
+    "readOnlyPreflightAndRoutineParity": true
+  },
+  "extractedSource": [
+    "six table definitions/defaults/constraints/FKs/RLS/indexes",
+    "get/accept/reviewed-accept RPC bodies",
+    "real audit_marketplace writer"
+  ],
+  "fixtureBoundary": [
+    "auth.users only has id; auth.uid reads injected per-test identity",
+    "two synthetic accounts; no Auth login or PostgREST",
+    "local environment marker; no hosted credentials",
+    "one exact PG17-to-PG18 guard substitution in memory for the positive path",
+    "native PG17 delivery SQL tested unchanged for rejection on PG18",
+    "no full R10 source/processing attestation or concurrent multi-session qualification"
+  ],
+  "hostedDatabaseConnected": false,
+  "hostedLabApplied": false,
+  "nativePg17Qualified": false,
+  "publicProdActivated": false
+}

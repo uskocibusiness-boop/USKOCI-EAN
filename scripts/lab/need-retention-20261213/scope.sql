@@ -20,11 +20,26 @@ AS $function$
  q AS (SELECT id FROM private.preselection_qa_questions WHERE need_id=nid
    UNION SELECT unnest(private.retention_need_ids(previous,'questions'))),
  a AS (SELECT id FROM public.marketplace_responses WHERE need_id=nid
-   UNION SELECT unnest(private.retention_need_ids(previous,'responses')))
+   UNION SELECT unnest(private.retention_need_ids(previous,'responses'))),
+ bs AS (SELECT private.dispatch_match_fact_key_v1(7::smallint,to_jsonb(batch)) AS key,batch.source_review_id AS review_id
+   FROM private.work_taxonomy_review_batches_v1 batch JOIN public.needs n ON n.id=nid
+   WHERE batch.purpose='NEED_SERVICE' AND batch.owner_account_id=n.requester_account_id
+    AND batch.source_review_id IN(SELECT id FROM r)
+   UNION SELECT f.entity_key,(f.payload->>'source_review_id')::uuid FROM private.dispatch_match_facts_v1 f JOIN public.needs n ON n.id=nid
+   WHERE f.source_kind=7 AND f.owner_account_id=n.requester_account_id
+    AND f.payload->>'purpose'='NEED_SERVICE' AND f.payload->>'source_review_id' IN(SELECT id::text FROM r)),
+ b AS (SELECT key FROM bs
+   UNION SELECT jsonb_array_elements_text(coalesce(previous->'batchKeys','[]'::jsonb))),
+ br AS (SELECT bs.key,review.id AS review_id,review.conversation_id FROM bs JOIN private.ai_task_reviews review ON review.id=bs.review_id
+   UNION SELECT value->>'key',(value->>'reviewId')::uuid,(value->>'conversationId')::uuid
+   FROM jsonb_array_elements(coalesce(previous->'batchReferences','[]'::jsonb)))
  SELECT jsonb_build_object('conversations',(SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM c),
   'reviews',(SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM r),
   'questions',(SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM q),
-  'responses',(SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM a));
+  'responses',(SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM a),
+  'batchKeys',(SELECT coalesce(jsonb_agg(key ORDER BY key),'[]'::jsonb) FROM b),
+  'batchReferences',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',key,'reviewId',review_id,'conversationId',conversation_id)
+    ORDER BY key,review_id,conversation_id),'[]'::jsonb) FROM br));
 $function$;
 
 CREATE OR REPLACE FUNCTION private.retention_need_relations()
@@ -46,6 +61,7 @@ AS $function$
   'public.marketplace_responses','private.dispatch_publication_members_v1','private.dispatch_publications_v1',
   'private.dispatch_schedule','public.opportunity_deliveries','public.dispatch_rounds',
   'public.notification_push_attempts','public.notification_deliveries','public.user_activity_events',
+  'private.dispatch_match_facts_v1',
   'private.work_taxonomy_need_skills','private.work_taxonomy_need_snapshots',
   'public.need_sensitive','public.need_geography','public.need_requirement_details','public.needs']::text[];
 $function$;
@@ -71,9 +87,17 @@ BEGIN
  WHEN r IN('private.response_decline_commands','private.response_submit_commands','private.response_withdraw_commands',
   'private.response_revision_resolution_commands','private.response_application_snapshots','public.marketplace_response_versions')
  THEN 't.response_id=any(private.retention_need_ids($2,''responses''))'
- WHEN r='public.user_activity_events' THEN '(t.entity_type=''NEED'' and t.entity_id=$1) or (t.entity_type=''RESPONSE'' and t.entity_id=any(private.retention_need_ids($2,''responses'')))'
- WHEN r='public.notification_deliveries' THEN 't.event_id in(select id from public.user_activity_events e where (e.entity_type=''NEED'' and e.entity_id=$1) or (e.entity_type=''RESPONSE'' and e.entity_id=any(private.retention_need_ids($2,''responses''))))'
- WHEN r='public.notification_push_attempts' THEN 't.delivery_id in(select d.id from public.notification_deliveries d join public.user_activity_events e on e.id=d.event_id where (e.entity_type=''NEED'' and e.entity_id=$1) or (e.entity_type=''RESPONSE'' and e.entity_id=any(private.retention_need_ids($2,''responses''))))'
+ WHEN r='public.user_activity_events' THEN '(t.entity_type=''NEED'' and t.entity_id=$1) or (t.entity_type=''RESPONSE'' and t.entity_id=any(private.retention_need_ids($2,''responses''))) or (t.entity_type=''CLARIFICATION'' and t.entity_id=any(private.retention_need_ids($2,''questions'')))'
+ WHEN r='public.notification_deliveries' THEN 't.event_id in(select id from public.user_activity_events e where (e.entity_type=''NEED'' and e.entity_id=$1) or (e.entity_type=''RESPONSE'' and e.entity_id=any(private.retention_need_ids($2,''responses''))) or (e.entity_type=''CLARIFICATION'' and e.entity_id=any(private.retention_need_ids($2,''questions''))))'
+ WHEN r='public.notification_push_attempts' THEN 't.delivery_id in(select d.id from public.notification_deliveries d join public.user_activity_events e on e.id=d.event_id where (e.entity_type=''NEED'' and e.entity_id=$1) or (e.entity_type=''RESPONSE'' and e.entity_id=any(private.retention_need_ids($2,''responses''))) or (e.entity_type=''CLARIFICATION'' and e.entity_id=any(private.retention_need_ids($2,''questions''))))'
+ WHEN r='private.dispatch_match_facts_v1' THEN '(t.source_kind in(13,14) and t.need_id=$1) or (t.source_kind=7 and t.entity_key=any(array(select jsonb_array_elements_text(coalesce($2->''batchKeys'',''[]''::jsonb))))
+  and not exists(select 1 from private.dispatch_match_facts_v1 other where other.source_kind=7 and other.entity_key=t.entity_key and other.payload is not null
+   and (other.payload->>''purpose'' is distinct from ''NEED_SERVICE'' or (other.payload->>''source_review_id'' is not null
+    and not(other.payload->>''source_review_id''=any(array(select x::text from unnest(private.retention_need_ids($2,''reviews'')) x))))))
+  and not exists(select 1 from private.work_taxonomy_review_batches_v1 batch
+   where private.dispatch_match_fact_key_v1(7::smallint,to_jsonb(batch))=t.entity_key
+    and (batch.purpose is distinct from ''NEED_SERVICE'' or batch.source_review_id is null
+     or not(batch.source_review_id=any(private.retention_need_ids($2,''reviews''))))))'
  ELSE 't.need_id=$1' END;
 END $function$;
 
@@ -123,12 +147,38 @@ END $function$;
 CREATE OR REPLACE FUNCTION private.retention_need_row_blocker(j private.retention_jobs,r text,t jsonb)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog
 AS $function$
-DECLARE cid uuid; own uuid; rid uuid; path text; child text; more boolean;
+DECLARE cid uuid; own uuid; peer uuid; rid uuid; path text; child text; more boolean;
 BEGIN
  IF private.retention_need_account_held(j.account_id) THEN RETURN 'HELD';END IF;
  own:=nullif(coalesce(t->>'account_id',t->>'worker_account_id',t->>'asker_account_id',
   t->>'answered_by_account_id',t->>'actor_account_id',t->>'recipient_user_id',t->>'owner_account_id'),'')::uuid;
- IF own IS NOT NULL AND private.retention_need_account_held(own) THEN RETURN 'HELD';END IF;
+ -- These children carry only their immutable parent key. Their parent's
+ -- account hold/closure fence protects the same personal copy, not all rows
+ -- of this task. A missing parent is not permission to erase an unknown owner.
+ IF r='public.notification_push_attempts' THEN
+  SELECT recipient_user_id INTO own FROM public.notification_deliveries WHERE id=(t->>'delivery_id')::uuid;
+  IF NOT FOUND THEN RETURN 'SHARED_REFERENCE';END IF;
+ ELSIF r='public.marketplace_response_versions' THEN
+  SELECT worker_account_id INTO own FROM public.marketplace_responses WHERE id=(t->>'response_id')::uuid;
+  IF NOT FOUND THEN RETURN 'SHARED_REFERENCE';END IF;
+ END IF;
+ peer:=CASE WHEN r='private.dispatch_match_facts_v1' THEN nullif(t->>'peer_account_id','')::uuid END;
+ FOREACH own IN ARRAY array_remove(ARRAY[own,peer],NULL::uuid) LOOP
+  IF private.retention_need_account_held(own) THEN RETURN 'HELD';END IF;
+  IF private.closure_account_restricted(own) THEN RETURN 'PRODUCER_UNSETTLED';END IF;
+ END LOOP;
+ IF r='private.dispatch_match_facts_v1' AND t->>'source_kind'='7' THEN
+  -- A tombstone has no payload. Keep the exact review/conversation mapping
+  -- captured before parent cleanup so a later scoped hold still owns its key.
+  FOR cid IN SELECT DISTINCT (value->>'conversationId')::uuid
+   FROM jsonb_array_elements(coalesce(j.source_scope->'batchReferences','[]'::jsonb))
+   WHERE value->>'key'=t->>'entity_key' LOOP
+   IF private.retention_need_conversation_held(j.account_id,cid) THEN RETURN 'HELD';END IF;
+   IF EXISTS(SELECT 1 FROM public.ai_conversations WHERE id=cid)
+    AND NOT EXISTS(SELECT 1 FROM private.retention_need_conversations(j.need_id) c WHERE c.id=cid AND c.exclusive)
+   THEN RETURN 'SHARED_REFERENCE';END IF;
+  END LOOP;
+ END IF;
  cid:=CASE WHEN r='public.ai_conversations' THEN (t->>'id')::uuid ELSE nullif(t->>'conversation_id','')::uuid END;
  IF r IN('private.ai_task_review_commands','private.ai_task_review_pre_evaluations') THEN
   SELECT conversation_id INTO cid FROM private.ai_task_reviews WHERE id=(t->>'review_id')::uuid;
@@ -158,6 +208,9 @@ BEGIN
   IF EXISTS(SELECT 1 FROM private.dispatch_publication_members_v1 m WHERE m.need_id=j.need_id
     AND private.retention_need_account_held(m.worker_account_id)) THEN RETURN 'HELD';END IF;
  END IF;
+ IF r='private.dispatch_match_facts_v1' AND EXISTS(SELECT 1 FROM private.dispatch_publications_v1
+  WHERE need_id=j.need_id AND audience_completed_at IS NULL AND stopped_at IS NULL)
+ THEN RETURN 'PRODUCER_UNSETTLED';END IF;
  IF r='private.owned_media_assets' THEN
   IF t->>'scope'<>'TASK' OR own IS DISTINCT FROM j.account_id THEN RETURN 'SHARED_REFERENCE';END IF;
   IF t->>'dispatch_state'='DISPATCHING' OR t->>'state'='PROCESSING' THEN RETURN 'PRODUCER_UNSETTLED';END IF;

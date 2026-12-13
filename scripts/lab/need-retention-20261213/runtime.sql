@@ -252,7 +252,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog
 AS $function$
 DECLARE j private.retention_jobs;b jsonb;v jsonb;n public.needs;account uuid;r text;item record;action jsonb;
  changed integer:=0;blocked text[]:='{}';row_blockers text[];code text;pending boolean:=false;remaining boolean:=false;v_result jsonb;own uuid;
- old_row jsonb;old_tid tid;new_clock timestamptz;location_remaining boolean:=false;
+ old_row jsonb;old_tid tid;new_clock timestamptz;location_remaining boolean:=false;row_accounts uuid[];
 BEGIN
  LOCK TABLE private.retention_policy_sets,private.retention_policy_rules,private.retention_data_classes,private.legal_document_versions IN SHARE MODE;
  SELECT account_id INTO account FROM private.retention_jobs WHERE id=p_job_id;
@@ -280,12 +280,29 @@ BEGIN
  -- Each bounded batch makes durable progress. Holds/shared sources skip only
  -- their precise rows; there is no lifetime attempt cap for this dataset.
  FOREACH r IN ARRAY private.retention_need_relations() LOOP
+  -- Reuse M02's publication/GC fence only for its exact task-owned history.
+  -- A busy snapshot defers these facts; independent rows still make progress.
+  IF r='private.dispatch_match_facts_v1' AND j.phase='RETENTION_END'
+   AND NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:dispatch-fact-gc:v1',0)) THEN
+   blocked:=array_append(blocked,'PRODUCER_UNSETTLED');CONTINUE;END IF;
   FOR item IN EXECUTE format('SELECT t.ctid AS row_tid,to_jsonb(t) AS document FROM %s t WHERE (%s) AND private.retention_need_patch($3,to_jsonb(t),$4) IS NOT NULL AND ($3=''public.needs'' OR private.retention_need_row_blocker($5,$3,to_jsonb(t)) IS NULL) ORDER BY t.ctid LIMIT 100 FOR UPDATE OF t SKIP LOCKED',r::regclass,private.retention_need_scope(r))
    USING j.need_id,j.source_scope,r,j.phase,j LOOP
    own:=nullif(coalesce(item.document->>'account_id',item.document->>'worker_account_id',item.document->>'asker_account_id',
     item.document->>'answered_by_account_id',item.document->>'actor_account_id',item.document->>'recipient_user_id',item.document->>'owner_account_id'),'')::uuid;
-   IF own IS NOT NULL AND own<>account AND NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:retention:'||own::text,0)) THEN
-    blocked:=array_append(blocked,'HELD');CONTINUE;END IF;
+   IF r='public.notification_push_attempts' THEN
+    SELECT recipient_user_id INTO own FROM public.notification_deliveries WHERE id=(item.document->>'delivery_id')::uuid;
+   ELSIF r='public.marketplace_response_versions' THEN
+    SELECT worker_account_id INTO own FROM public.marketplace_responses WHERE id=(item.document->>'response_id')::uuid;
+   END IF;
+   row_accounts:=array_remove(ARRAY[own,CASE WHEN r='private.dispatch_match_facts_v1'
+    THEN nullif(item.document->>'peer_account_id','')::uuid END],NULL::uuid);
+   code:=NULL;
+   FOREACH own IN ARRAY row_accounts LOOP
+    IF own<>account AND (NOT pg_try_advisory_xact_lock_shared(private.closure_account_key(own))
+     OR NOT pg_try_advisory_xact_lock(hashtextextended('uskoci:retention:'||own::text,0))) THEN
+     code:='HELD';blocked:=array_append(blocked,code);EXIT;END IF;
+   END LOOP;
+   IF code IS NOT NULL THEN CONTINUE;END IF;
    code:=private.retention_need_row_blocker(j,r,item.document);
    IF r='public.needs' AND j.phase='RETENTION_END' AND code='SHARED_REFERENCE'
     AND item.document->'retention_content_erased_at'='null'::jsonb

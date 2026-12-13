@@ -1,0 +1,400 @@
+﻿2026-12-13T19:53:54.6452694Z Current runner version: '2.338.2'
+2026-12-13T19:53:54.6477148Z ##[group]Runner Image Provisioner
+2026-12-13T19:53:54.6478003Z Hosted Compute Agent
+2026-12-13T19:53:54.6479190Z Version: 20261111.635
+2026-12-13T19:53:54.6479850Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-13T19:53:54.6480634Z Build Date: 2026-11-11T01:49:01Z
+2026-12-13T19:53:54.6481348Z Worker ID: {f670a232-e5d8-42d8-8d60-03d615afd8ab}
+2026-12-13T19:53:54.6482096Z Region: eastus2
+2026-12-13T19:53:54.6483072Z Cloud: Azure
+2026-12-13T19:53:54.6483667Z ##[endgroup]
+2026-12-13T19:53:54.6485438Z ##[group]Operating System
+2026-12-13T19:53:54.6486105Z Ubuntu
+2026-12-13T19:53:54.6486664Z 24.04.5
+2026-12-13T19:53:54.6487280Z LTS
+2026-12-13T19:53:54.6487803Z ##[endgroup]
+2026-12-13T19:53:54.6488342Z ##[group]Runner Image
+2026-12-13T19:53:54.6489018Z Image: ubuntu-24.04
+2026-12-13T19:53:54.6489617Z Version: 20261129.29.1
+2026-12-13T19:53:54.6490918Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-13T19:53:54.6492775Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-13T19:53:54.6493893Z ##[endgroup]
+2026-12-13T19:53:54.6495031Z ##[group]GITHUB_TOKEN Permissions
+2026-12-13T19:53:54.6497224Z Contents: read
+2026-12-13T19:53:54.6497846Z Metadata: read
+2026-12-13T19:53:54.6498535Z ##[endgroup]
+2026-12-13T19:53:54.6501087Z Secret source: Actions
+2026-12-13T19:53:54.6502137Z Cache mode: write
+2026-12-13T19:53:54.6503660Z Prepare workflow directory
+2026-12-13T19:53:54.6889857Z Prepare all required actions
+2026-12-13T19:53:54.6959347Z Getting action download info
+2026-12-13T19:53:55.0052081Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-13T19:53:55.1839957Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-13T19:53:55.2703693Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-13T19:53:55.4792486Z Complete job name: fresh-docker
+2026-12-13T19:53:55.5664414Z ##[group]Run actions/checkout@v4
+2026-12-13T19:53:55.5665272Z with:
+2026-12-13T19:53:55.5665717Z   persist-credentials: false
+2026-12-13T19:53:55.5666270Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-13T19:53:55.5670233Z   token: ***
+2026-12-13T19:53:55.5670661Z   ssh-strict: true
+2026-12-13T19:53:55.5671083Z   ssh-user: git
+2026-12-13T19:53:55.5671494Z   clean: true
+2026-12-13T19:53:55.5671925Z   sparse-checkout-cone-mode: true
+2026-12-13T19:53:55.5672596Z   fetch-depth: 1
+2026-12-13T19:53:55.5673028Z   fetch-tags: false
+2026-12-13T19:53:55.5673457Z   show-progress: true
+2026-12-13T19:53:55.5673891Z   lfs: false
+2026-12-13T19:53:55.5674293Z   submodules: false
+2026-12-13T19:53:55.5674729Z   set-safe-directory: true
+2026-12-13T19:53:55.5675242Z   allow-unsafe-pr-checkout: false
+2026-12-13T19:53:55.5675992Z env:
+2026-12-13T19:53:55.5676390Z   CI: true
+2026-12-13T19:53:55.5676814Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:53:55.5677368Z ##[endgroup]
+2026-12-13T19:53:55.8712027Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-13T19:53:55.8715125Z ##[group]Getting Git version info
+2026-12-13T19:53:55.8716013Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-13T19:53:55.8717031Z [command]/usr/bin/git version
+2026-12-13T19:53:55.8833309Z git version 2.56.1
+2026-12-13T19:53:55.8855617Z ##[endgroup]
+2026-12-13T19:53:55.8870761Z Temporarily overriding HOME='/home/runner/work/_temp/bc29482a-236a-4be7-aaea-a5439c914efa' before making global git config changes
+2026-12-13T19:53:55.8873423Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-13T19:53:55.8877148Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-13T19:53:55.8936611Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-13T19:53:55.8941122Z ##[group]Initializing the repository
+2026-12-13T19:53:55.8945334Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-13T19:53:55.9099563Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-13T19:53:55.9101410Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-13T19:53:55.9103449Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-13T19:53:55.9115666Z hint: call:
+2026-12-13T19:53:55.9116999Z hint:
+2026-12-13T19:53:55.9118321Z hint: 	git config --global init.defaultBranch <name>
+2026-12-13T19:53:55.9119886Z hint:
+2026-12-13T19:53:55.9121160Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-13T19:53:55.9123259Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-13T19:53:55.9125069Z hint:
+2026-12-13T19:53:55.9126313Z hint: 	git branch -m <name>
+2026-12-13T19:53:55.9127513Z hint:
+2026-12-13T19:53:55.9129011Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-13T19:53:55.9131290Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-13T19:53:55.9135241Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-13T19:53:55.9199357Z ##[endgroup]
+2026-12-13T19:53:55.9200441Z ##[group]Disabling automatic garbage collection
+2026-12-13T19:53:55.9204550Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-13T19:53:55.9241448Z ##[endgroup]
+2026-12-13T19:53:55.9242798Z ##[group]Setting up auth
+2026-12-13T19:53:55.9253746Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T19:53:55.9304985Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T19:53:55.9751345Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T19:53:55.9799110Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T19:53:56.0044796Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T19:53:56.0089171Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T19:53:56.0328881Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-13T19:53:56.0376979Z ##[endgroup]
+2026-12-13T19:53:56.0377819Z ##[group]Fetching the repository
+2026-12-13T19:53:56.0392704Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +e41f87b7a998a1536f6246ceb825155d518673d8:refs/remotes/origin/work/retention-native-20261213
+2026-12-13T19:53:58.9403548Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-13T19:53:58.9408086Z  * [new ref]         e41f87b7a998a1536f6246ceb825155d518673d8 -> origin/work/retention-native-20261213
+2026-12-13T19:53:58.9411998Z ##[endgroup]
+2026-12-13T19:53:58.9413612Z ##[group]Determining the checkout info
+2026-12-13T19:53:58.9415473Z ##[endgroup]
+2026-12-13T19:53:58.9416855Z [command]/usr/bin/git sparse-checkout disable
+2026-12-13T19:53:58.9489742Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-13T19:53:58.9533541Z ##[group]Checking out the ref
+2026-12-13T19:53:58.9538138Z [command]/usr/bin/git checkout --progress --force -B work/retention-native-20261213 refs/remotes/origin/work/retention-native-20261213
+2026-12-13T19:53:59.5337331Z Switched to a new branch 'work/retention-native-20261213'
+2026-12-13T19:53:59.5346583Z branch 'work/retention-native-20261213' set up to track 'origin/work/retention-native-20261213'.
+2026-12-13T19:53:59.5386073Z ##[endgroup]
+2026-12-13T19:53:59.5439711Z [command]/usr/bin/git log -1 --format=%H
+2026-12-13T19:53:59.5473196Z e41f87b7a998a1536f6246ceb825155d518673d8
+2026-12-13T19:53:59.5483028Z ##[group]Removing auth
+2026-12-13T19:53:59.5486640Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T19:53:59.5526656Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T19:53:59.5768907Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T19:53:59.5805371Z http.https://github.com/.extraheader
+2026-12-13T19:53:59.5814713Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-13T19:53:59.5857636Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T19:53:59.6098887Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T19:53:59.6169567Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T19:53:59.6387896Z ##[endgroup]
+2026-12-13T19:53:59.6670970Z ##[group]Run actions/setup-node@v4
+2026-12-13T19:53:59.6671409Z with:
+2026-12-13T19:53:59.6671690Z   node-version: 24
+2026-12-13T19:53:59.6671981Z   cache: npm
+2026-12-13T19:53:59.6672266Z   always-auth: false
+2026-12-13T19:53:59.6672874Z   check-latest: false
+2026-12-13T19:53:59.6675703Z   token: ***
+2026-12-13T19:53:59.6675990Z env:
+2026-12-13T19:53:59.6676249Z   CI: true
+2026-12-13T19:53:59.6676545Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:53:59.6676910Z ##[endgroup]
+2026-12-13T19:53:59.8163011Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-13T19:53:59.8167361Z (node:2436) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-13T19:53:59.8168867Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-13T19:53:59.8170169Z ##[group]Environment details
+2026-12-13T19:54:00.2596557Z node: v24.22.3
+2026-12-13T19:54:00.2597080Z npm: 11.19.1
+2026-12-13T19:54:00.2597391Z yarn: 1.22.22
+2026-12-13T19:54:00.2598208Z ##[endgroup]
+2026-12-13T19:54:00.2618792Z [command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+2026-12-13T19:54:00.3776546Z /home/runner/.npm
+2026-12-13T19:54:00.4657553Z npm cache is not found
+2026-12-13T19:54:00.4811073Z ##[group]Run node scripts/lab/fresh-install-20261211/admit.cjs
+2026-12-13T19:54:00.4811614Z [36;1mnode scripts/lab/fresh-install-20261211/admit.cjs[0m
+2026-12-13T19:54:00.4867284Z shell: /usr/bin/bash -e {0}
+2026-12-13T19:54:00.4867557Z env:
+2026-12-13T19:54:00.4867750Z   CI: true
+2026-12-13T19:54:00.4867969Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:54:00.4868249Z ##[endgroup]
+2026-12-13T19:54:00.5257431Z {"status":"ADMITTED_LOCAL_QUALIFICATION_ONLY","sha":"e41f87b7a998a1536f6246ceb825155d518673d8","scenario":"need-retention-candidate"}
+2026-12-13T19:54:00.5335859Z ##[group]Run npm ci
+2026-12-13T19:54:00.5336157Z [36;1mnpm ci[0m
+2026-12-13T19:54:00.5379563Z shell: /usr/bin/bash -e {0}
+2026-12-13T19:54:00.5379825Z env:
+2026-12-13T19:54:00.5380008Z   CI: true
+2026-12-13T19:54:00.5380224Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:54:00.5380500Z ##[endgroup]
+2026-12-13T19:54:24.4310997Z 
+2026-12-13T19:54:24.4311591Z > uskoci-app@1.0.0 postinstall
+2026-12-13T19:54:24.4312109Z > node ./scripts/sync-entry-reference-assets.cjs
+2026-12-13T19:54:24.4312653Z 
+2026-12-13T19:54:24.4843345Z [entry-assets] 3 preserved resources verified; no HTML build input.
+2026-12-13T19:54:24.5500038Z 
+2026-12-13T19:54:24.5500684Z added 683 packages, and audited 685 packages in 24s
+2026-12-13T19:54:24.5502720Z 
+2026-12-13T19:54:24.5503112Z 61 packages are looking for funding
+2026-12-13T19:54:24.5503693Z   run `npm fund` for details
+2026-12-13T19:54:24.5601407Z 
+2026-12-13T19:54:24.5602056Z 7 moderate severity vulnerabilities
+2026-12-13T19:54:24.5602628Z 
+2026-12-13T19:54:24.5603133Z To address all issues (including breaking changes), run:
+2026-12-13T19:54:24.5603802Z   npm audit fix --force
+2026-12-13T19:54:24.5604099Z 
+2026-12-13T19:54:24.5604371Z Run `npm audit` for details.
+2026-12-13T19:54:24.6648272Z ##[group]Run set -euo pipefail
+2026-12-13T19:54:24.6648632Z [36;1mset -euo pipefail[0m
+2026-12-13T19:54:24.6648984Z [36;1mnode --test scripts/fresh-qualification-admission.test.cjs[0m
+2026-12-13T19:54:24.6649454Z [36;1mpython3 -B scripts/lab/fresh-install-20261211/test_runner.py[0m
+2026-12-13T19:54:24.6649943Z [36;1mpython3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py[0m
+2026-12-13T19:54:24.6707999Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T19:54:24.6708352Z env:
+2026-12-13T19:54:24.6708537Z   CI: true
+2026-12-13T19:54:24.6708745Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:54:24.6709030Z ##[endgroup]
+2026-12-13T19:54:24.7601269Z ✔ isolated qualification admits only the exact reviewed branch, commit and marker (1.037705ms)
+2026-12-13T19:54:24.7605366Z ✔ each qualification marker is bound to its own branch (0.180206ms)
+2026-12-13T19:54:24.7607509Z ✔ the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification (0.442505ms)
+2026-12-13T19:54:24.7609966Z ✔ ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification (0.388715ms)
+2026-12-13T19:54:24.7612997Z ✔ terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario (0.963497ms)
+2026-12-13T19:54:24.7715384Z ℹ tests 5
+2026-12-13T19:54:24.7717670Z ℹ suites 0
+2026-12-13T19:54:24.7718565Z ℹ pass 5
+2026-12-13T19:54:24.7718959Z ℹ fail 0
+2026-12-13T19:54:24.7719322Z ℹ cancelled 0
+2026-12-13T19:54:24.7719696Z ℹ skipped 0
+2026-12-13T19:54:24.7720044Z ℹ todo 0
+2026-12-13T19:54:24.7720456Z ℹ duration_ms 61.942335
+2026-12-13T19:54:25.1064917Z .............................
+2026-12-13T19:54:25.1065664Z ----------------------------------------------------------------------
+2026-12-13T19:54:25.1066375Z Ran 29 tests in 0.193s
+2026-12-13T19:54:25.1066618Z 
+2026-12-13T19:54:25.1066742Z OK
+2026-12-13T19:54:25.1971211Z .................
+2026-12-13T19:54:25.1971913Z ----------------------------------------------------------------------
+2026-12-13T19:54:25.1972831Z Ran 17 tests in 0.002s
+2026-12-13T19:54:25.1973076Z 
+2026-12-13T19:54:25.1973210Z OK
+2026-12-13T19:54:25.2086778Z ##[group]Run set -euo pipefail
+2026-12-13T19:54:25.2087124Z [36;1mset -euo pipefail[0m
+2026-12-13T19:54:25.2088208Z [36;1mnode --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs scripts/lab/export-parts-20261213/native-rehearsal/catalog-roundtrip.test.cjs[0m
+2026-12-13T19:54:25.2089565Z [36;1mpython3 -B -m unittest discover -s scripts/lab/export-parts-20261213/native-rehearsal -p 'test_*.py'[0m
+2026-12-13T19:54:25.2132608Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T19:54:25.2133008Z env:
+2026-12-13T19:54:25.2133182Z   CI: true
+2026-12-13T19:54:25.2133380Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:54:25.2133639Z ##[endgroup]
+2026-12-13T19:54:27.3566149Z ✔ candidate transport requires a real captured postimage lineage distinct from the unchanged LAB source (240.943463ms)
+2026-12-13T19:54:27.3634342Z ✔ repinning a cohort file cannot substitute owners, ACLs, definitions, settings or extra overloads (315.768619ms)
+2026-12-13T19:54:27.3683894Z ✔ partial replay, count drift, absent seals and an enabled readiness gate never admit candidate HTTP (275.795349ms)
+2026-12-13T19:54:27.3713671Z ✔ private candidate transport refuses any other CI scope and unowned or symlinked files (3.567284ms)
+2026-12-13T19:54:27.3773817Z ✔ candidate export and closure Edge entrypoints register handlers without startup RPC, Storage or timers (511.181661ms)
+2026-12-13T19:54:27.3803829Z ✔ retention successor requires its own source-bound replay and refuses a WI70 descriptor or stale package (326.767789ms)
+2026-12-13T19:54:27.3863792Z ✔ retention successor advances only reviewed body pins and cannot open export ownership or privileges (110.057389ms)
+2026-12-13T19:54:29.3514290Z ✔ new routine metadata and all three column contracts match real PG17 canonicalization (3757.495876ms)
+2026-12-13T19:54:31.1782297Z ✔ manual rollback keeps only the reviewed dropped slots; savepoint restores every pg_attribute field (1835.135637ms)
+2026-12-13T19:54:32.7300219Z ✔ manual restore guard rejects an altered original column even when new parts columns were dropped (1552.553218ms)
+2026-12-13T19:54:34.2423348Z ✔ hosted marker is refused before temporary evidence or application DDL (1515.616995ms)
+2026-12-13T19:54:34.3167982Z ✔ only the observed recipient and one exact local Auth verification URL can leave the mailbox parser (3.328348ms)
+2026-12-13T19:54:34.3169748Z ✔ actual selected application clients load with native-only dependencies fenced and retain callback/recovery separation (432.097654ms)
+2026-12-13T19:54:34.3171344Z ✔ legal fixture is visibly synthetic and cannot create consent, identities, sessions or a source certificate (3.495631ms)
+2026-12-13T19:54:34.3172596Z ✔ actual restored-media CI artifact keeps its successful seal restoration and failed Auth prerequisite (0.621138ms)
+2026-12-13T19:54:34.3173915Z ✔ multipart admission requires the actual captured postimage of all 29 export routines; old capture and partial/new-name-only substitutions fail closed (47.341915ms)
+2026-12-13T19:54:34.3175165Z ✔ native multipart preflight requires real columns, guards, private per-part bucket and closed readiness before fixtures (0.465068ms)
+2026-12-13T19:54:34.3176330Z ✔ native large fixture uses real bounded owned AI rows and preserves the complete authoritative projection and every trigger (56.488042ms)
+2026-12-13T19:54:34.3177538Z ✔ native driver continues authoritative PROCESSING readback and does not mistake READY transport alone for a ready owned receipt (32.561285ms)
+2026-12-13T19:54:34.3178701Z ✔ native driver joins raw UTF8-split parts into one physically hashed JSON file and removes the private temporary copy (573.074023ms)
+2026-12-13T19:54:34.3179718Z ✔ native driver refuses part reorder, incorrect total/hash and expired grants; failed output is removed (30.5882ms)
+2026-12-13T19:54:34.3181959Z ✔ native authority denial requires the real finite export code, not a missing partIndex 400; each Storage absence needs explicit object evidence (4.548254ms)
+2026-12-13T19:54:34.3184733Z ✔ late native grant fixture shortens only an exact verified existing grant to a future deadline without modifying authority functions (3.576441ms)
+2026-12-13T19:54:34.3187028Z ✔ actual lifecycle SQL reports the exact late grant error while the owned artifact stays READY (3725.818531ms)
+2026-12-13T19:54:34.3189214Z ✔ the late-expiry HTTP negative probe requires native 500 plus exactly 55000/EXPORT_GRANT_EXPIRED (2.148379ms)
+2026-12-13T19:54:34.3191587Z ✔ local qualification accepts literal loopback only; URL normalization never turns an unapproved address into authority (7.162774ms)
+2026-12-13T19:54:34.3193988Z ✔ runtime source, purpose and roles cannot be substituted with hosted fixture keys (3.071461ms)
+2026-12-13T19:54:34.3196362Z ✔ cross-request test input preserves complete R10 predicate and explicit scope without manufacturing identities, Storage absences or redaction receipts (55.45742ms)
+2026-12-13T19:54:34.3198780Z ✔ HTTP cohort uses the reviewed current generation objects and rejects metadata or source substitution (29.257698ms)
+2026-12-13T19:54:34.3200903Z ✔ retained local qualification reopens the same predicate without changing retained policy or source bindings (43.41416ms)
+2026-12-13T19:54:34.3202982Z ✔ local fixture restoration accepts only the exact captured readiness definition and checks cohort and real seals (73.792518ms)
+2026-12-13T19:54:34.3205367Z ✔ business fixture consumes real Auth-created IDs and keeps actual selection activation units and known scope authorship (4.256261ms)
+2026-12-13T19:54:34.3206434Z ℹ tests 32
+2026-12-13T19:54:34.3206786Z ℹ suites 0
+2026-12-13T19:54:34.3207120Z ℹ pass 32
+2026-12-13T19:54:34.3207499Z ℹ fail 0
+2026-12-13T19:54:34.3207878Z ℹ cancelled 0
+2026-12-13T19:54:34.3208259Z ℹ skipped 0
+2026-12-13T19:54:34.3208491Z ℹ todo 0
+2026-12-13T19:54:34.3208725Z ℹ duration_ms 9069.951781
+2026-12-13T19:54:34.6317589Z ........
+2026-12-13T19:54:34.6318155Z ----------------------------------------------------------------------
+2026-12-13T19:54:34.6318630Z Ran 8 tests in 0.236s
+2026-12-13T19:54:34.6318812Z 
+2026-12-13T19:54:34.6318909Z OK
+2026-12-13T19:54:34.6506006Z ##[group]Run set -euo pipefail
+2026-12-13T19:54:34.6506336Z [36;1mset -euo pipefail[0m
+2026-12-13T19:54:34.6506698Z [36;1mpython3 -B scripts/lab/need-retention-20261213/build.py --check[0m
+2026-12-13T19:54:34.6508135Z [36;1mnode --test scripts/lab/need-retention-20261213/preimage-pins.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs scripts/lab/need-retention-20261213/runtime.test.cjs scripts/need-retention-storage-edge.test.cjs[0m
+2026-12-13T19:54:34.6550351Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T19:54:34.6550687Z env:
+2026-12-13T19:54:34.6550862Z   CI: true
+2026-12-13T19:54:34.6551062Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:54:34.6551322Z ##[endgroup]
+2026-12-13T19:54:35.3255280Z {"changed": 34, "added": 26, "functionCount": 797, "relationCount": 170}
+2026-12-13T19:55:28.8402054Z ✔ actual R10 executor erases private payload and retains exact opaque receipt: ordinaryResult (25013.547979ms)
+2026-12-13T19:55:28.8404177Z ✔ actual R10 executor erases private payload and retains exact opaque receipt: markerSuperset (14092.392018ms)
+2026-12-13T19:55:28.8406133Z ✔ actual R10 executor erases private payload and retains exact opaque receipt: taxonomySuperset (14040.093527ms)
+2026-12-13T19:55:28.9134634Z ✔ actual replay preserves full catalog and exactly normalizes the two newly allocated composite arguments (11702.011686ms)
+2026-12-13T19:55:28.9136891Z ✔ a third signature cannot use the same OID exception even with internally consistent raw hashes (126.415514ms)
+2026-12-13T19:55:28.9139036Z ✔ an extra body or ACL change in either allowed signature is not normalized away (91.267944ms)
+2026-12-13T19:55:28.9140870Z ✔ the other composite argument must remain byte-identical (83.996228ms)
+2026-12-13T19:55:28.9142710Z ✔ source suffix drift fails even when its supplied hash is recomputed (83.002145ms)
+2026-12-13T19:55:28.9144416Z ✔ raw input must independently hash to its supplied actual seal (57.183519ms)
+2026-12-13T19:55:28.9146618Z ✔ Python receipt admission accepts the actual SQL proof and rejects a changed seal or wider exception (155.846078ms)
+2026-12-13T19:55:28.9149103Z ✔ all 38 changed and preserved preimage bodies plus full metadata equal the exact qualified771 bytes and satisfy real SQL pins (8647.638422ms)
+2026-12-13T19:55:28.9151486Z ✔ normalizing the real preserved helper CRLF bytes is rejected by the unchanged source-drift guard (20.477923ms)
+2026-12-13T19:55:28.9153899Z ✔ qualified 771 source and business bodies are loaded; unavailable spatial execution fails explicitly (5989.738577ms)
+2026-12-13T19:55:28.9156104Z ✔ canonical cancellation owns the terminal clock and replay cannot extend the thirty-day origin (55.474473ms)
+2026-12-13T19:55:28.9158105Z ✔ client dates and direct terminal-clock writes cannot mint retention authority (18.709293ms)
+2026-12-13T19:55:28.9160361Z ✔ historical canonical cancel restores exact clock source; pure candidate changes phase at exactly 2592000 seconds (104.585255ms)
+2026-12-13T19:55:28.9162886Z ✔ canonical expiration stamps its observed server transition rather than the task end or updated_at (48.513457ms)
+2026-12-13T19:55:28.9164821Z ✔ actual account and conversation holds retain their distinct scopes (25.290681ms)
+2026-12-13T19:55:28.9167467Z ✔ portable exact-source behavior executes real purpose/deadline/holds/races/shared/security/storage/export contracts (3866.512423ms)
+2026-12-13T19:55:28.9169530Z ✔ retention accepts only exact task-owned PHOTO paths and complete immutable action identities (2.197339ms)
+2026-12-13T19:55:28.9171572Z ✔ one admitted exact-path DELETE is settled only after a separate positive absence read (33.067381ms)
+2026-12-13T19:55:28.9173926Z ✔ a successful DELETE, generic 404, permission failure, missing status or contradictory error never proves absence (4.943472ms)
+2026-12-13T19:55:28.9176559Z ✔ DISPATCHED and already-admitted attempts reconcile without repeating DELETE (1.614872ms)
+2026-12-13T19:55:28.9178333Z ✔ policy/source refusal and scoped dispatch refusal never touch Storage (1.356721ms)
+2026-12-13T19:55:28.9180151Z ✔ changed owner/path/attempt/job/policy at dispatch blocks every external request (0.941697ms)
+2026-12-13T19:55:28.9182108Z ✔ completion rechecks immutable identities and remains unsettled after a new SQL hold/reference (2.014438ms)
+2026-12-13T19:55:28.9184287Z ✔ abort after dispatch prevents DELETE; abort after absence prevents recording completion (0.95962ms)
+2026-12-13T19:55:28.9186387Z ✔ bounded retention maintenance stops on unknown outcomes and never spins on an unavailable policy (0.788942ms)
+2026-12-13T19:55:28.9188435Z ✔ actual maintenance starts both bounded lifecycles; failure of either leaves the other executable (166.715182ms)
+2026-12-13T19:55:28.9190469Z ✔ actual maintenance keeps the internal authority, enable switch and input bounds (9.987923ms)
+2026-12-13T19:55:28.9191604Z ℹ tests 30
+2026-12-13T19:55:28.9192201Z ℹ suites 0
+2026-12-13T19:55:28.9192835Z ℹ pass 30
+2026-12-13T19:55:28.9193166Z ℹ fail 0
+2026-12-13T19:55:28.9193438Z ℹ cancelled 0
+2026-12-13T19:55:28.9193653Z ℹ skipped 0
+2026-12-13T19:55:28.9193852Z ℹ todo 0
+2026-12-13T19:55:28.9194085Z ℹ duration_ms 53551.86312
+2026-12-13T19:55:28.9270380Z ##[group]Run set -euo pipefail
+2026-12-13T19:55:28.9270942Z [36;1mset -euo pipefail[0m
+2026-12-13T19:55:28.9271377Z [36;1mcommand -v docker[0m
+2026-12-13T19:55:28.9272017Z [36;1mdocker --host unix:///var/run/docker.sock info --format '{{.OSType}}'[0m
+2026-12-13T19:55:28.9272970Z [36;1mcommand -v tar[0m
+2026-12-13T19:55:28.9273918Z [36;1mnpm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0[0m
+2026-12-13T19:55:28.9325549Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T19:55:28.9325901Z env:
+2026-12-13T19:55:28.9326078Z   CI: true
+2026-12-13T19:55:28.9326281Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:55:28.9326556Z ##[endgroup]
+2026-12-13T19:55:28.9386960Z /usr/bin/docker
+2026-12-13T19:55:31.1916997Z linux
+2026-12-13T19:55:31.1936198Z /usr/bin/tar
+2026-12-13T19:55:33.6251692Z 
+2026-12-13T19:55:33.6252503Z added 9 packages in 2s
+2026-12-13T19:55:33.6475547Z ##[group]Run set -euo pipefail
+2026-12-13T19:55:33.6475955Z [36;1mset -euo pipefail[0m
+2026-12-13T19:55:33.6476222Z [36;1mscenario=current-lab[0m
+2026-12-13T19:55:33.6476711Z [36;1mif [ "$GITHUB_REF" = 'refs/heads/work/wi70-native-rehearsal-20261213' ]; then scenario=wi70-candidate; fi[0m
+2026-12-13T19:55:33.6477492Z [36;1mif [ "$GITHUB_REF" = 'refs/heads/work/retention-native-20261213' ]; then scenario=need-retention-candidate; fi[0m
+2026-12-13T19:55:33.6478107Z [36;1mpython3 scripts/lab/fresh-install-20261211/run.py run \[0m
+2026-12-13T19:55:33.6478557Z [36;1m  --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \[0m
+2026-12-13T19:55:33.6479051Z [36;1m  --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \[0m
+2026-12-13T19:55:33.6479510Z [36;1m  --source-sha "$GITHUB_SHA" --scenario "$scenario"[0m
+2026-12-13T19:55:33.6522002Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T19:55:33.6522573Z env:
+2026-12-13T19:55:33.6522803Z   CI: true
+2026-12-13T19:55:33.6523008Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T19:55:33.6523272Z ##[endgroup]
+2026-12-13T20:00:14.1745967Z {"status": "COMPLETED", "operation": "run", "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8"}
+2026-12-13T20:00:14.2031028Z ##[group]Run python3 scripts/lab/fresh-install-20261211/run.py cleanup \
+2026-12-13T20:00:14.2031596Z [36;1mpython3 scripts/lab/fresh-install-20261211/run.py cleanup \[0m
+2026-12-13T20:00:14.2032034Z [36;1m  --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \[0m
+2026-12-13T20:00:14.2032882Z [36;1m  --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \[0m
+2026-12-13T20:00:14.2033309Z [36;1m  --source-sha "$GITHUB_SHA"[0m
+2026-12-13T20:00:14.2074824Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-13T20:00:14.2075154Z env:
+2026-12-13T20:00:14.2075326Z   CI: true
+2026-12-13T20:00:14.2075527Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T20:00:14.2075788Z ##[endgroup]
+2026-12-13T20:00:27.6235103Z {"status": "COMPLETED", "operation": "cleanup", "sourceSha": "e41f87b7a998a1536f6246ceb825155d518673d8"}
+2026-12-13T20:00:27.6415442Z ##[group]Run actions/upload-artifact@v4
+2026-12-13T20:00:27.6427861Z with:
+2026-12-13T20:00:27.6428455Z   name: uskoci-fresh-qualification-e41f87b7a998a1536f6246ceb825155d518673d8
+2026-12-13T20:00:27.6429300Z   path: /home/runner/work/_temp/uskoci-fresh-qualification/proofs/
+2026-12-13T20:00:27.6429888Z   if-no-files-found: error
+2026-12-13T20:00:27.6430120Z   retention-days: 7
+2026-12-13T20:00:27.6430329Z   compression-level: 6
+2026-12-13T20:00:27.6430546Z   overwrite: false
+2026-12-13T20:00:27.6430759Z   include-hidden-files: false
+2026-12-13T20:00:27.6430982Z env:
+2026-12-13T20:00:27.6431143Z   CI: true
+2026-12-13T20:00:27.6431333Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-13T20:00:27.6431593Z ##[endgroup]
+2026-12-13T20:00:27.8170915Z (node:14268) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-13T20:00:27.8172277Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-13T20:00:27.8305374Z With the provided path, there will be 32 files uploaded
+2026-12-13T20:00:27.8311803Z Artifact name is valid!
+2026-12-13T20:00:27.8312739Z Root directory input is valid!
+2026-12-13T20:00:28.0672244Z Beginning upload of artifact content to blob storage
+2026-12-13T20:00:28.2180125Z (node:14268) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-13T20:00:28.2897812Z Uploaded bytes 994001
+2026-12-13T20:00:28.3025588Z Finished uploading artifact content to blob storage!
+2026-12-13T20:00:28.3026849Z SHA256 digest of uploaded artifact zip is 1dbd38a0eb4ca8a21120a5e8d8fe8bb0fc4a0f6a852ddc4ac1da387e3465b9c2
+2026-12-13T20:00:28.3028616Z Finalizing artifact upload
+2026-12-13T20:00:28.5949584Z Artifact uskoci-fresh-qualification-e41f87b7a998a1536f6246ceb825155d518673d8.zip successfully finalized. Artifact ID 16694450591
+2026-12-13T20:00:28.5953151Z Artifact uskoci-fresh-qualification-e41f87b7a998a1536f6246ceb825155d518673d8 has been successfully uploaded! Final size is 994001 bytes. Artifact ID is 16694450591
+2026-12-13T20:00:28.5957835Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49156096781/artifacts/16694450591
+2026-12-13T20:00:28.6160944Z Post job cleanup.
+2026-12-13T20:00:28.7424880Z (node:14280) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-13T20:00:28.7426370Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-13T20:00:28.7665331Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/USKOCI-EAN/USKOCI-EAN --files-from manifest.txt --use-compress-program zstdmt
+2026-12-13T20:00:29.5235284Z (node:14280) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-13T20:00:30.5086018Z Sent 67108864 of 320764365 (20.9%), 63.9 MBs/sec
+2026-12-13T20:00:31.0269562Z Sent 320764365 of 320764365 (100.0%), 201.4 MBs/sec
+2026-12-13T20:00:31.1655514Z Cache saved with the key: node-cache-Linux-x64-npm-2d035d6e1561e57756205bebd27519ee2afef0a757aa85c1177ec17c20b6529c
+2026-12-13T20:00:31.1849372Z Post job cleanup.
+2026-12-13T20:00:31.2752197Z [command]/usr/bin/git version
+2026-12-13T20:00:31.2800561Z git version 2.56.1
+2026-12-13T20:00:31.2879663Z Temporarily overriding HOME='/home/runner/work/_temp/9127f7ab-c8c7-4507-a57f-24df65ea618a' before making global git config changes
+2026-12-13T20:00:31.2881375Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-13T20:00:31.2885748Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-13T20:00:31.2929118Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-13T20:00:31.2967196Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-13T20:00:31.3260409Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-13T20:00:31.3321030Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-13T20:00:31.3598670Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-13T20:00:31.3659341Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-13T20:00:31.4098367Z Cleaning up orphan processes
+2026-12-13T20:00:31.4481810Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

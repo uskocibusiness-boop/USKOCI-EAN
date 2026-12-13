@@ -1,0 +1,230 @@
+{
+  "status": "HISTORICAL_PARALLEL_CANDIDATE_SOURCE_PRESERVED_NO_SECOND_EXECUTION_OWNER",
+  "originalCommit": "ec5aaee3854382a286c3d605f8c2e31e7597070a",
+  "originalPrefix": "scripts/lab/task-retention-20261213/",
+  "archive": "parallel-task-retention-ec5aaee-original.zip",
+  "archiveBytes": 180454,
+  "archiveSha256": "6199c9e898c02833ab00bd054d43eb36d37fb7120c835fcb2f75525ab7a120e8",
+  "fileCount": 35,
+  "files": [
+    {
+      "path": "scripts/lab/task-retention-20261213/README.md",
+      "bytes": 12554,
+      "sha256": "89430a2b085f0e3e838a144246b8923d2e83b88936f0eb7b6def9c610e420046",
+      "gitBlob": "cab29a1a404c695608e685e712f79897ff0025d5"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/backfill.sql",
+      "bytes": 316,
+      "sha256": "521b6fd298a372c1f63bcc004d5bce3cbb2f3f705bb2a34073cf217f21755c3e",
+      "gitBlob": "a3fc98ed661052c71a3ed0dcc57cf35c4502f964"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/build.py",
+      "bytes": 23726,
+      "sha256": "c95eec986f22c0a26ea7ae542086b6091faabd75d354781ab08641dfa3c1c37d",
+      "gitBlob": "e1a6e2e8853ea439adcf1e5ad6f56c065750b349"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/capture-preimage.sql",
+      "bytes": 1005,
+      "sha256": "06425220259b70b8ee17df6b29b2f61495a72276fc8ec935e41b25a47e858311",
+      "gitBlob": "cc9fec39fe92ba9503b6f336b7d2abe410666fbf"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/definitions.sql",
+      "bytes": 148043,
+      "sha256": "26f60ccf70a0c743c89fbf4187df26293de3a78ac6b9b7564f98618bfe1ae3ca",
+      "gitBlob": "a3821dad18f9d3645bd01c10196e45b99026aba4"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/fixture.cjs",
+      "bytes": 10295,
+      "sha256": "2b05068ef8e9791e487613e511681801df1a374d24340b1d2c647a6aaaa91f79",
+      "gitBlob": "cb30f4af943df4c0ab4112f169189e9d0734ec7a"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/forward.sql",
+      "bytes": 155781,
+      "sha256": "b5061dd2e4d612370dbbc2d6a45f958c5815cc9a76e0e8e9e54eff7b6619e07d",
+      "gitBlob": "010d3db1ae34895467da9f1e0b3e9dc8187e73df"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/independent-review.json",
+      "bytes": 1879,
+      "sha256": "7985a889645279d41fab88600868aedb4cfa03d22d143019558c48b25d9227ab",
+      "gitBlob": "3676635bff82c471fddaf8e8173b8e7e4745d7ba"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/local-proof.json",
+      "bytes": 5365,
+      "sha256": "21c3b56b551d96cca53163abe5ad59582db5b62bd59fae190e3edaa1780d7b55",
+      "gitBlob": "e71f80f46bd698b090839cc8b4e5bf7cbd731106"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/manifest.json",
+      "bytes": 1893,
+      "sha256": "1f930c3c0abb1fbbe66e9fa9ca299c52c9e65aba62ab2ad54ea6547dcc5b5d0f",
+      "gitBlob": "7fa66f9291bd67764c5c8dad9395ef2c9dbb105d"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/README.md",
+      "bytes": 6202,
+      "sha256": "75ca4e2a5dcf4516d25d51ccc6a393fcc7f82c5bf6aa013bad08bf2871943252",
+      "gitBlob": "d97683d3e07b393a26edf64b4aa1423752ac7b3d"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/admission.test.cjs",
+      "bytes": 3279,
+      "sha256": "0e9660e6acd6487124af6aa49782e88b213b25776f32f55ec339d4efa30912ce",
+      "gitBlob": "b959f431fd4b444e2b1e64e37a75e801c088cda9"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/behavior.sql",
+      "bytes": 9365,
+      "sha256": "3d568a93e5dc8a59137f26c837ed17a4b1b34f1aa9e42185441ef4f4260a1531",
+      "gitBlob": "75b4267db9bb46556fa7fc1617dacfb77933f80b"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/capture-contract.cjs",
+      "bytes": 3076,
+      "sha256": "c9e8c4c15847511fe626b69ba21de50758b39dd0c67dbf8682a1ee4573763353",
+      "gitBlob": "de8490213f9b5a37e066f2aacba0140da29bf07e"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/catalog-contract.json",
+      "bytes": 35849,
+      "sha256": "c9f736f1ddf4e11f8aea9704fed99a6f1386f38b9bb856c708d53e3d506e8a49",
+      "gitBlob": "1801b4d9a5149bb527b40fef8a13f10ea9b6a7a9"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/catalog.test.cjs",
+      "bytes": 2233,
+      "sha256": "d4043360dbb1d2b9778dd089be39f72f2a237d475ad0d1b6b2579986aa4eaa56",
+      "gitBlob": "4466b607043e08e0a6f40a951b388ca15b10c5e9"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/fixture.sql",
+      "bytes": 5396,
+      "sha256": "c40b87279e12b72791d26e60fa6915c2d340ebf474e3ef2ad1ab7d81b10dcf5c",
+      "gitBlob": "d26ab1c3ec1bbf0d9c4538ee66f4c9a4e3371465"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/harness.py",
+      "bytes": 25801,
+      "sha256": "c6df89913ded5e73566c27714905a07357454a5f4e1c2022d718c9caa659a8ac",
+      "gitBlob": "ae72546445de4c877c3ab1e0a424115d5b87228a"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/inputs.json",
+      "bytes": 733,
+      "sha256": "f98181a877246dcd54a7f732df17ef741efc80299c4b09da7fda8440a00fc9b7",
+      "gitBlob": "dc9fa68687cf4208d45a9df9b7b1a398c6543123"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/local-checks.log",
+      "bytes": 1591,
+      "sha256": "c4c84248874772f8e09b8f97dadf2b93e7873209f95dd21ffe6af7b2f315582c",
+      "gitBlob": "a1bcc1072301fa6dc927a73e5b6e135f09ca11f9"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/local-proof.json",
+      "bytes": 4333,
+      "sha256": "52b76ff3c46a3d509b399badb08cffd1d81e7aaff3d3ff59c3c6edb3fe93a41a",
+      "gitBlob": "8e6262d3830ff5b2e8c807432ccfdb3118aa5dae"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/race-executor-a.sql",
+      "bytes": 963,
+      "sha256": "353f92768f41269ef6a83253f675189fe943aaa7a4fb6e808d1e0e39e2692cbb",
+      "gitBlob": "01b4467f4fedf44e622515ec03f453e49173e4fc"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/race-executor-b.sql",
+      "bytes": 1522,
+      "sha256": "17c6d4ac4df03a21585da2baec1662e7e2f0f639f79867d2fa7b1a89961c4f56",
+      "gitBlob": "5617f54bf690200abe6de56022c52b6574fb7267"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/race-readback.sql",
+      "bytes": 1587,
+      "sha256": "266066079c8e68677038f17e0b313669bed78b7aefd237a269892293fa4b8d00",
+      "gitBlob": "f6bd92e2ed64ddddaabf8d30ee9f94e0b8fb171f"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/race-setup.sql",
+      "bytes": 1166,
+      "sha256": "019f08fb87c56338bfbff7abf7594ea09ff080673fd6159862d86a76258d2748",
+      "gitBlob": "cdd1d0cb1b6360462c88bbcf3e190dd674fb629c"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/session-helpers.sql",
+      "bytes": 3360,
+      "sha256": "fbdc9c05db11cc05f4bd67af2fd8b30e00f953dd571d10b6c6c909f6994965e5",
+      "gitBlob": "c5f5fc51a3eeea27affbc883d8b67041523ad19e"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/native/test_harness.py",
+      "bytes": 7734,
+      "sha256": "57b44c2d928ee72c0b71391607b82dc2e57f5fcac1e4c420d0a6b5af006330f0",
+      "gitBlob": "450734a8735ea0d6e069f88219965b127265dd5a"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/new-functions.sql",
+      "bytes": 19689,
+      "sha256": "3505c5ce2422002d49e29d5c35d32fc925d7cb55320dc59e10dc72ec99f06e6c",
+      "gitBlob": "4a3b8f587ed4d099a2341244dd86cc5b1b07cbda"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/preflight.sql",
+      "bytes": 3550,
+      "sha256": "ca0f71685ab840bba9c1f4e2d3eccbc7885a242c722e32da4ba6e56d0118e226",
+      "gitBlob": "d3da22c7c0e64cca9ce27d063249402a9b61352b"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/preimage.json",
+      "bytes": 125158,
+      "sha256": "5dcf16af4f603757bf6a804a89eedbe4e5fa5323058afae716b38e5787aa82a3",
+      "gitBlob": "2d50af07d7825cfb09354bb9ee9f06adddc9287e"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/relation-inventory.json",
+      "bytes": 5163,
+      "sha256": "0332aeececd273fd63e153df2cc61b35392c4fcc6248178fd45fa612e7711ff0",
+      "gitBlob": "de52a1ac4446df2dbdf5932b7be455516ec7487b"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/rollback.sql",
+      "bytes": 121665,
+      "sha256": "a8a7766163d4a46d28fc57ee247af0ab902a3d236e336b2167a229f112aa2e89",
+      "gitBlob": "026bcf925cbb3be4eacee4f6f321f4ddd3eaaf8e"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/schema.sql",
+      "bytes": 1519,
+      "sha256": "d33f3684f3eecca75577d5774ed3aa3a41b08394a2f5e9a9b1d0b926a2b7bfc2",
+      "gitBlob": "33b7b3a0c7ff6f5436f35137c83ecf46f4fef038"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/task-retention.test.cjs",
+      "bytes": 21003,
+      "sha256": "f2af410cd0000c88fff9326270644148312741b2c214138e2fa57d179c592118",
+      "gitBlob": "d20c897f772cf221668a21a323ce9db9cf0c32b3"
+    },
+    {
+      "path": "scripts/lab/task-retention-20261213/test-results.tap",
+      "bytes": 3000,
+      "sha256": "1ce50fca71dada8d652538f47c43beaba68c81682aa4b00581c5d50d3b6890be",
+      "gitBlob": "f0fd7ba9ee0ce5c05cb603acee830a2bb6fe12ff"
+    }
+  ],
+  "canonicalSource": "scripts/lab/need-retention-20261213/",
+  "reviewedSuccessorManifestSha256": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+  "qualification": "New five-body convergence has local RED/GREEN evidence; a subsequent exact-source native result is still required. Prior native797 e41 evidence remains source-specific.",
+  "preservedUsefulDeltas": [
+    "CLARIFICATION task-only notification copies",
+    "M02 task-only latest facts and NEED_SERVICE batch keys",
+    "Inherited exact account/conversation holds"
+  ],
+  "hostedObservation": "At 2026-12-13T20:03:57.285211Z the actual LAB remained773/169 and neither O10 candidate had been applied."
+}

@@ -2051,8 +2051,8 @@
       "support_function": null,
       "pinned_arguments_md5": "99a69588c16da7abd5bed7ec0cf4762e",
       "signature": "private.execute_need_retention_job(uuid,uuid)",
-      "body_md5": "7eb7a555d3d76d3303d7d67bd7aacfa0",
-      "definition_md5": "61de31aa34838ed419e3fa9ae0cbe356"
+      "body_md5": "92ab63757eb3e8cc5ac4379c7ad0d169",
+      "definition_md5": "b5e040c758a24a6d34e5781433be7468"
     },
     {
       "owner": "postgres",
@@ -2706,8 +2706,8 @@
       "support_function": null,
       "pinned_arguments_md5": "d41d8cd98f00b204e9800998ecf8427e",
       "signature": "private.retention_need_relations()",
-      "body_md5": "ff704b423083a2203fff495ba0d8f3a3",
-      "definition_md5": "25d6d7146ef07f2962bcab2ae7497caa"
+      "body_md5": "3ca9a21708c8bd0163ca0f6b70888bd8",
+      "definition_md5": "9dab3beab27252aee96e4bb837205bcc"
     },
     {
       "owner": "postgres",
@@ -2730,8 +2730,8 @@
       "support_function": null,
       "pinned_arguments_md5": "d2b903325bbf83da2e04a34e1617d0bc",
       "signature": "private.retention_need_row_blocker(private.retention_jobs,text,jsonb)",
-      "body_md5": "51735af7c71844c7e9fd3813642deedf",
-      "definition_md5": "162ea88ba53d2de793c4d98e3545f340"
+      "body_md5": "16f6fe27a03f00aebea36ce653ddea84",
+      "definition_md5": "ffa8e5a38ea98bbce4b3bbafffde1d7a"
     },
     {
       "owner": "postgres",
@@ -2754,8 +2754,8 @@
       "support_function": null,
       "pinned_arguments_md5": "d0584cba9f7db3ca0129712839ff7ab2",
       "signature": "private.retention_need_scope(text)",
-      "body_md5": "9b612ebb25124554b7587da7dcb79b83",
-      "definition_md5": "cb45a77bd0fd0d6445472bf25fa75f79"
+      "body_md5": "3d8d5665052cf0414ec3083b7c719a30",
+      "definition_md5": "0f867145d84f4970ccc33b8fce6a3256"
     },
     {
       "owner": "postgres",
@@ -2778,8 +2778,8 @@
       "support_function": null,
       "pinned_arguments_md5": "44e4d9a1a99e8ca81c86b911251a73f7",
       "signature": "private.retention_need_scope_snapshot(uuid,jsonb)",
-      "body_md5": "6cd008f1684413f208688950bca49b78",
-      "definition_md5": "dc39f745e0546dc4e6cb3791d783af5d"
+      "body_md5": "72e39fa61678e132e71def87a3f9337b",
+      "definition_md5": "c13db57cfce60a474b9c86f4989530c9"
     },
     {
       "owner": "postgres",

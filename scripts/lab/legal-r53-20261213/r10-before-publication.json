@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "USKOCI_R53_R10_BEFORE_PUBLICATION_V1",
+  "queryPath": "scripts/lab/legal-r53-20261213/r10-readback.sql",
+  "querySha256": "b83f1b7576b4aa0c4b2c443de7bf27dedd55866631cd3aede10b9d8d4767c2d8",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "transaction": "BEGIN TRANSACTION READ ONLY; ... ROLLBACK;",
+  "queryResult": {
+    "scope": "R53_LEGAL_PUBLICATION_R10_SEPARATION",
+    "observedAt": "2026-12-13T19:51:48.08628+00:00",
+    "exportBinding": null,
+    "closureBinding": null,
+    "erasureBinding": null,
+    "processorMapRows": 0,
+    "retentionBinding": null,
+    "closureSourceRows": 0,
+    "erasureSourceRows": 0,
+    "mutationPerformed": false,
+    "retentionPolicyRows": 0,
+    "activeLegalDocuments": 0,
+    "retentionSourceReady": false
+  },
+  "candidateApplied": false
+}

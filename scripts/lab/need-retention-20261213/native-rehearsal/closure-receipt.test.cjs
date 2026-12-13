@@ -16,7 +16,33 @@ const archive = path.join(root, 'scripts/lab/fresh-install-20261211/ci/run-49153
 const archivedSha256 = 'd544cbc36d37d6b07058cc6b7851618fef05f1ddf75e1b02d2aadfdfef085547';
 const baseline = process.env.USKOCI_CLOSURE_RECEIPT_BASELINE === '1';
 assert.ok([undefined, '1'].includes(process.env.USKOCI_CLOSURE_RECEIPT_BASELINE), 'explicit immutable RED mode only');
-const reviewedChanges = new Set(['private.closure_redaction_patch_v5', 'private.closure_taxonomy_patch_v1']);
+const reviewedManifestSha256 = 'c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068';
+// The immutable 4316 RED source stays authoritative. The current successor
+// contains the two closure fixes plus five separately reviewed task-scope/hold
+// changes; a manifest entry by itself is not permission for another change.
+const reviewedChanges = [
+  { signature: 'private.closure_redaction_patch_v5(text,jsonb,uuid,uuid)', declaration: 'changed',
+    beforeBodyMd5: '5ec6da1b40f74c000632c017cfe1607a', afterBodyMd5: '532ad7a7f9e30ee39a6851742a459647',
+    definitionSha256: '9ea6256b0b0716ca9ba95b9196ad4d804be73c3215c0d58173504aae909c1647' },
+  { signature: 'private.closure_taxonomy_patch_v1(text,jsonb,uuid,uuid)', declaration: 'changed',
+    beforeBodyMd5: 'a59e63ce33eee55244a2a3807a4fa626', afterBodyMd5: '9d3d5e9735be4c60ccd0a1fc6331e935',
+    definitionSha256: '47a23bd6a0017f65f05ccbc3d5fd3233900c53087c5764053a119ab6a9b3263a' },
+  { signature: 'private.execute_need_retention_job(uuid,uuid)', declaration: 'added',
+    beforeBodyMd5: '7eb7a555d3d76d3303d7d67bd7aacfa0', afterBodyMd5: '92ab63757eb3e8cc5ac4379c7ad0d169',
+    definitionSha256: '1579183954b672bfc4c46e0be6217f1f6fffc6359e029417a018558a397a0798' },
+  { signature: 'private.retention_need_scope_snapshot(uuid,jsonb)', declaration: 'added',
+    beforeBodyMd5: '6cd008f1684413f208688950bca49b78', afterBodyMd5: '72e39fa61678e132e71def87a3f9337b',
+    definitionSha256: '96df88d6bb62f72e1a24592abbcee9d1fe616484ce7392a7bb68ec2cc82db0d8' },
+  { signature: 'private.retention_need_relations()', declaration: 'added',
+    beforeBodyMd5: 'ff704b423083a2203fff495ba0d8f3a3', afterBodyMd5: '3ca9a21708c8bd0163ca0f6b70888bd8',
+    definitionSha256: 'b0e186c9b4cb9dd1c51fcfb50da1f14d03841d2ce36a139d0d68cc2255ba29c0' },
+  { signature: 'private.retention_need_scope(text)', declaration: 'added',
+    beforeBodyMd5: '9b612ebb25124554b7587da7dcb79b83', afterBodyMd5: '3d8d5665052cf0414ec3083b7c719a30',
+    definitionSha256: '4b63335ab9a7d3e41e3503df8f1560ad504ed54045591d68567fb63e11857eeb' },
+  { signature: 'private.retention_need_row_blocker(private.retention_jobs,text,jsonb)', declaration: 'added',
+    beforeBodyMd5: '51735af7c71844c7e9fd3813642deedf', afterBodyMd5: '16f6fe27a03f00aebea36ce653ddea84',
+    definitionSha256: 'e442856fb33ffb10b3ff28e501f5024db5af02314cefad65426b36b850c95a56' },
+];
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const A = id(9101), N = id(9201), S = id(9301), ASSET = id(9401), ADMISSION = id(9501), BATCH = id(9502);
 const md5 = value => crypto.createHash('md5').update(value).digest('hex');
@@ -24,7 +50,7 @@ const body = sql => sql.match(/\bAS (\$(?:function|procedure)\$)([\s\S]*?)\1/)[2
 const name = sql => sql.match(/^CREATE OR REPLACE (?:FUNCTION|PROCEDURE) ([^(]+)/)[1];
 const marker = { erasedBy: 'AF-D22' };
 const proof = { scope: 'EXACT_797_RELATIONAL_SOURCE_NOT_NATIVE_HTTP_PROOF',
-  mode: baseline ? 'IMMUTABLE_4316_BASELINE_RED' : 'REVIEWED_TWO_HELPER_SUCCESSOR',
+  mode: baseline ? 'IMMUTABLE_4316_BASELINE_RED' : 'REVIEWED_CLOSURE_AND_TASK_SCOPE_SUCCESSOR',
   originalRun: 49153325199, originalApplicationSha256: archivedSha256, cases: [],
   boundaries: { hostedMutation: false, externalCalls: false, businessFunctionStubs: false,
     platform: 'Existing PGlite Auth/Storage tables and fail-closed PostGIS seams',
@@ -35,6 +61,14 @@ const value = async (sql, args = []) => (await db.query(sql, args)).rows[0]?.val
 const call = (fn, args = []) => value(`SELECT ${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) value`, args);
 const document = async sql => Object.values((await db.query(sql)).rows[0])[0];
 
+async function assertApplicationBodies(expected, label) {
+  const actual = (await db.query(`SELECT n.nspname||'.'||p.proname||':'||md5(p.prosrc) value
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname IN('public','private','rls_private') ORDER BY 1`)).rows.map(r => r.value);
+  assert.equal(actual.length, 797);
+  assert.deepEqual(actual, [...expected.keys()].sort(), label);
+}
+
 before(async () => {
   const original = fs.readFileSync(archive);
   assert.equal(sha256(original), archivedSha256, 'immutable original native source');
@@ -42,27 +76,46 @@ before(async () => {
   const originalFunctions = statements(originalSQL).filter(s => /^CREATE OR REPLACE (?:FUNCTION|PROCEDURE) /.test(s));
   assert.equal(originalFunctions.length, 797);
   const current = candidateSources();
+  assert.equal(current.manifestSha256, reviewedManifestSha256, 'exact separately reviewed successor manifest');
   db = await database();
-  const expected = new Map(originalFunctions.map(s => [name(s) + ':' + md5(body(s)), true]));
+  const originalBodies = new Map(originalFunctions.map(s => [name(s) + ':' + md5(body(s)), true]));
+  assert.equal(originalBodies.size, 797, 'unique immutable routine bodies');
+  const expected = new Map(originalBodies);
   const deltas = [];
-  for (const routine of reviewedChanges) {
+  const restorations = [];
+  for (const reviewed of reviewedChanges) {
+    const routine = reviewed.signature.split('(')[0];
     const previous = definition(originalSQL, routine);
-    const next = current.manifest.changed.find(r => r.signature.startsWith(routine + '('));
-    assert.ok(next?.afterDefinition, 'reviewed manifest definition for ' + routine);
-    assert.equal(md5(body(next.afterDefinition)), next.afterBodyMd5);
-    assert.notEqual(next.afterBodyMd5, md5(body(previous)), 'the regression requires the reviewed successor');
-    if (baseline) await db.exec(previous);
-    else {
-      expected.delete(routine + ':' + md5(body(previous)));
-      expected.set(routine + ':' + next.afterBodyMd5, true);
-    }
-    deltas.push({ name: routine, beforeBodyMd5: md5(body(previous)), afterBodyMd5: next.afterBodyMd5 });
+    assert.equal(md5(body(previous)), reviewed.beforeBodyMd5, 'exact original body for ' + routine);
+    const matches = current.manifest[reviewed.declaration].filter(r => r.signature === reviewed.signature);
+    assert.equal(matches.length, 1, 'one reviewed manifest declaration for ' + routine);
+    const next = matches[0];
+    const nextDefinition = reviewed.declaration === 'changed' ? next.afterDefinition : next.definition;
+    const nextBodyMd5 = reviewed.declaration === 'changed' ? next.afterBodyMd5 : next.bodyMd5;
+    assert.equal(nextBodyMd5, reviewed.afterBodyMd5, 'explicitly reviewed successor body for ' + routine);
+    assert.equal(md5(body(nextDefinition)), reviewed.afterBodyMd5);
+    assert.equal(sha256(nextDefinition), reviewed.definitionSha256, 'exact declaration bytes for ' + routine);
+    assert.notEqual(reviewed.afterBodyMd5, reviewed.beforeBodyMd5);
+    restorations.push(previous);
+    expected.delete(routine + ':' + reviewed.beforeBodyMd5);
+    expected.set(routine + ':' + reviewed.afterBodyMd5, true);
+    deltas.push({ name: routine, signature: reviewed.signature, declaration: reviewed.declaration,
+      beforeBodyMd5: reviewed.beforeBodyMd5, afterBodyMd5: reviewed.afterBodyMd5,
+      definitionSha256: reviewed.definitionSha256 });
   }
-  const actual = (await db.query(`SELECT n.nspname||'.'||p.proname||':'||md5(p.prosrc) value
-    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname IN('public','private','rls_private') ORDER BY 1`)).rows.map(r => r.value);
-  assert.equal(actual.length, 797);
-  assert.deepEqual(actual, [...expected.keys()].sort(), 'only the two reviewed closure helpers differ from the exact 797 source');
+  // Exercise the complete RED source restoration even in a GREEN run, without
+  // repeating the historical failing business cases. ROLLBACK must restore the
+  // exact reviewed successor before its actual closure assertions execute.
+  if (!baseline) await db.exec('BEGIN');
+  try {
+    for (const previous of restorations) await db.exec(previous);
+    await assertApplicationBodies(originalBodies, 'all 797 immutable 4316 bodies restored, including every reviewed scope delta');
+    proof.immutableBaselineAdmissionBodies = 797;
+  } finally {
+    if (!baseline) await db.exec('ROLLBACK');
+  }
+  await assertApplicationBodies(baseline ? originalBodies : expected,
+    'only the seven explicitly reviewed definitions may differ from the immutable 797 source');
   proof.exactApplicationBodies = 797;
   proof.reviewedDeltas = deltas;
   proof.manifestSha256 = current.manifestSha256;

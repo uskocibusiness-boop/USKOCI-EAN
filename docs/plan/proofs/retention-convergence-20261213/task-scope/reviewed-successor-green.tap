@@ -1,0 +1,12 @@
+✔ canonical CLARIFICATION emitter copies are erased with their question and preserve another task (4522.995499ms)
+✔ task-only M02 latest history 13/14 and NEED_SERVICE 7 is purged while worker and other-task facts remain (1327.08484ms)
+✔ response-version rows inherit the held worker while unheld copies and purpose-end private data progress (1321.132868ms)
+✔ push-attempt rows inherit the held recipient while another recipient and task remain correctly scoped (1450.466095ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8894.812507

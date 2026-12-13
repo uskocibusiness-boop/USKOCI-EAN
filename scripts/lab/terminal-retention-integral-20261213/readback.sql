@@ -467,10 +467,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.edge_worker_tick_v5(timestamp with time zone)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.execute_need_retention_job(uuid,uuid)')
-  AND md5(p.prosrc)='7eb7a555d3d76d3303d7d67bd7aacfa0'
+  AND md5(p.prosrc)='92ab63757eb3e8cc5ac4379c7ad0d169'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='61de31aa34838ed419e3fa9ae0cbe356'
+  AND md5(pg_get_functiondef(p.oid))='b5e040c758a24a6d34e5781433be7468'
   AND p.prokind='f'
   AND p.provolatile='v'
   AND p.proparallel='u'
@@ -1012,10 +1012,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.retention_need_patch(text,jsonb,text)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_relations()')
-  AND md5(p.prosrc)='ff704b423083a2203fff495ba0d8f3a3'
+  AND md5(p.prosrc)='3ca9a21708c8bd0163ca0f6b70888bd8'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='25d6d7146ef07f2962bcab2ae7497caa'
+  AND md5(pg_get_functiondef(p.oid))='9dab3beab27252aee96e4bb837205bcc'
   AND p.prokind='f'
   AND p.provolatile='i'
   AND p.proparallel='u'
@@ -1032,10 +1032,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.retention_need_relations()';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_row_blocker(private.retention_jobs,text,jsonb)')
-  AND md5(p.prosrc)='51735af7c71844c7e9fd3813642deedf'
+  AND md5(p.prosrc)='16f6fe27a03f00aebea36ce653ddea84'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='162ea88ba53d2de793c4d98e3545f340'
+  AND md5(pg_get_functiondef(p.oid))='ffa8e5a38ea98bbce4b3bbafffde1d7a'
   AND p.prokind='f'
   AND p.provolatile='s'
   AND p.proparallel='u'
@@ -1052,10 +1052,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.retention_need_row_blocker(private.retention_jobs,text,jsonb)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope(text)')
-  AND md5(p.prosrc)='9b612ebb25124554b7587da7dcb79b83'
+  AND md5(p.prosrc)='3d8d5665052cf0414ec3083b7c719a30'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='cb45a77bd0fd0d6445472bf25fa75f79'
+  AND md5(pg_get_functiondef(p.oid))='0f867145d84f4970ccc33b8fce6a3256'
   AND p.prokind='f'
   AND p.provolatile='i'
   AND p.proparallel='u'
@@ -1072,10 +1072,10 @@ DO $integral_pins$ BEGIN
   AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
   AND p.prosupport=0) THEN RAISE EXCEPTION 'INTEGRAL_POSTIMAGE_SOURCE_DRIFT' USING DETAIL='private.retention_need_scope(text)';END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope_snapshot(uuid,jsonb)')
-  AND md5(p.prosrc)='6cd008f1684413f208688950bca49b78'
+  AND md5(p.prosrc)='72e39fa61678e132e71def87a3f9337b'
   AND pg_get_userbyid(p.proowner)='postgres'
   AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres}'
-  AND md5(pg_get_functiondef(p.oid))='dc39f745e0546dc4e6cb3791d783af5d'
+  AND md5(pg_get_functiondef(p.oid))='c13db57cfce60a474b9c86f4989530c9'
   AND p.prokind='f'
   AND p.provolatile='s'
   AND p.proparallel='u'
@@ -1788,13 +1788,13 @@ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.reten
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_conversation_held(uuid,uuid)') AND md5(p.prosrc)='42eb08dff250505ab710aafe73603e6b' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_conversation_held(uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_apply_row(uuid,text,tid,jsonb,jsonb)') AND md5(p.prosrc)='6955e2bde3548cbfdc38d6a3084fa0a4' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_apply_row(uuid,text,tid,jsonb,jsonb)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.claim_need_retention_job(uuid)') AND md5(p.prosrc)='78a5408c4b89e0a766002cb4a0ab237c' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.claim_need_retention_job(uuid)';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.execute_need_retention_job(uuid,uuid)') AND md5(p.prosrc)='7eb7a555d3d76d3303d7d67bd7aacfa0' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.execute_need_retention_job(uuid,uuid)';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.execute_need_retention_job(uuid,uuid)') AND md5(p.prosrc)='92ab63757eb3e8cc5ac4379c7ad0d169' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.execute_need_retention_job(uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_ids(jsonb,text)') AND md5(p.prosrc)='66344a735d7abb94d492e8f11e377d4e' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_ids(jsonb,text)';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope_snapshot(uuid,jsonb)') AND md5(p.prosrc)='6cd008f1684413f208688950bca49b78' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_scope_snapshot(uuid,jsonb)';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_relations()') AND md5(p.prosrc)='ff704b423083a2203fff495ba0d8f3a3' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_relations()';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope(text)') AND md5(p.prosrc)='9b612ebb25124554b7587da7dcb79b83' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_scope(text)';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope_snapshot(uuid,jsonb)') AND md5(p.prosrc)='72e39fa61678e132e71def87a3f9337b' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_scope_snapshot(uuid,jsonb)';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_relations()') AND md5(p.prosrc)='3ca9a21708c8bd0163ca0f6b70888bd8' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_relations()';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_scope(text)') AND md5(p.prosrc)='3d8d5665052cf0414ec3083b7c719a30' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_scope(text)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_patch(text,jsonb,text)') AND md5(p.prosrc)='b5b4c2995cc8ec5fd9b7e65641a6ce2f' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_patch(text,jsonb,text)';END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_row_blocker(private.retention_jobs,text,jsonb)') AND md5(p.prosrc)='51735af7c71844c7e9fd3813642deedf' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_row_blocker(private.retention_jobs,text,jsonb)';END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_row_blocker(private.retention_jobs,text,jsonb)') AND md5(p.prosrc)='16f6fe27a03f00aebea36ce653ddea84' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_row_blocker(private.retention_jobs,text,jsonb)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_need_media_exclusive(uuid,uuid)') AND md5(p.prosrc)='de204c03c7594eb54e34ce1b1685ad2d' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_need_media_exclusive(uuid,uuid)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_storage_path_retired(text)') AND md5(p.prosrc)='2c3788e450221f1ef0e3991840fda6f7' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_storage_path_retired(text)';END IF;
 IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('private.retention_assert_media_path_available(text)') AND md5(p.prosrc)='5e3e9bb63a95ee3283811c7c2a208ad9' AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text='{postgres=X/postgres}') THEN RAISE EXCEPTION 'NEED_RETENTION_NEW_SOURCE_DRIFT' USING DETAIL='private.retention_assert_media_path_available(text)';END IF;
