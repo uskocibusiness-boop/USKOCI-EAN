@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { spawnSync } = require('node:child_process');
 const { PART_BYTES, LARGE_MESSAGE_COUNT, admitExportPartsCohort, exportPartsPreflightSQL, largeExportFixtureSQL,
-  prepareExportReady, exportDescriptor, collectExportDocument, readExportPart, assertExportDenied, assertExpiredExportGrant, storageObjectAbsent,
+  prepareExportReady, exportDescriptor, collectExportDocument, readExportPart, assertExportDenied, readExpiredExportGrant, storageObjectAbsent,
   shortenGrantFixtureSQL } = require('./local-http-export.cjs');
 const ROOT = path.resolve(__dirname, '../../../..');
 const ACTORS = ['requester', 'photo', 'voice', 'outsider', 'retention'];
@@ -645,13 +645,12 @@ async function run() {
     await pause(250);
     demand(await rpc('photo', 'rpc_confirm_data_export_download', { p_receipt_id: requested.receiptId,
       p_download_grant_id: grant.downloadGrantId }) === false, 'LOCAL_EXPORT_EXPIRED_GRANT_CONFIRMED');
-    const expiredResolve = await (await request(null, '/rest/v1/rpc/rpc_resolve_data_export_download', { service: true,
-      body: { p_receipt_id: requested.receiptId, p_download_grant_id: grant.downloadGrantId, p_account_id: actors.photo.id }, statuses: [400, 409] })).json();
-    assertExpiredExportGrant(expiredResolve);
+    const expiredResolve = await readExpiredExportGrant(await request(null, '/rest/v1/rpc/rpc_resolve_data_export_download', { service: true,
+      body: { p_receipt_id: requested.receiptId, p_download_grant_id: grant.downloadGrantId, p_account_id: actors.photo.id }, statuses: [500] }));
     const afterGrantExpiry = exportDescriptor(await rpc('photo', 'rpc_get_data_export_status', {}), requested.receiptId);
     demand(JSON.stringify(afterGrantExpiry) === JSON.stringify(descriptor), 'LOCAL_EXPORT_GRANT_EXPIRY_CHANGED_ARTIFACT');
     record('realExpiredExportGrantRejectsResolveAndConfirm', { confirmedBeforeExpiry: true, futureGrantFixtureMs: 200,
-      expiredAfterRealClock: true, artifactStayedReady: true, sqlstate: expiredResolve.code,
+      expiredAfterRealClock: true, artifactStayedReady: true, httpStatus: 500, sqlstate: expiredResolve.code,
       code: expiredResolve.message, responseTransportDelaySimulated: false });
     const startedAgain = await readExportPart(request, 'photo', descriptor, 0); startedAgain.fill(0);
     const revoked = await rpc('photo', 'rpc_revoke_data_export_download', { p_receipt_id: requested.receiptId });

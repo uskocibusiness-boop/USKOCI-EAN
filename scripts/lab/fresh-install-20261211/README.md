@@ -221,6 +221,22 @@ testovi dokazuju admission/transport i redosled, a stvarni PG17/Storage/Edge
 ishod mora dati zaseban uspešan CI run. Kandidat ne tvrdi upgrade postojećih
 korisničkih podataka niti novu hosted LAB konfiguraciju.
 
+Prvi stvarni candidate run `49137560472` na
+`d082c1ef5062c8e6eea4d1ed5236062be390cb35` ostaje **FAILED**. Svih osam
+SQL faza, fizičko vraćanje savepoint-a, nezavisni post-COMMIT full catalog
+paritet i stvarni 771/cohort65 snimak prošli su. Prošao je i stvaran
+izvoz **9.314.179 UTF-8 bajtova u dva dela**, spojenih u jedan JSON sa svih
+2300 pripadajućih poruka. Driver je zatim odbio HTTP500/SQLSTATE55000 na
+namernoj late-expiry probi jer je taj poziv dopuštao samo HTTP400/409.
+Uska ispravka prihvata samo HTTP500 uz tačne `55000` i
+`EXPORT_GRANT_EXPIRED`; nepovezani HTTP500 ostaje neuspeh, a provera istog
+READY artefakta ostaje obavezna. Poslovni SQL i Edge nisu menjani.
+Originalni ZIP, originalni log bajtovi, fazni rezultati i generisani 771 SQL
+su u `ci/run-49137560472/`, sa hashovima i scan-om bez secret-pattern nalaza.
+Readiness i svih 65 cohort objekata vraćeni su u `finally`, a stack je
+uklonjen. Email/Auth i završni post-HTTP katalog u tom pokušaju nisu izvršeni;
+popravka još zahteva novi povezani native run.
+
 ## Stvarna platforma i autorizovan workflow
 
 `.github/workflows/uskoci-fresh-qualification.yml` i `admit.cjs` određuju

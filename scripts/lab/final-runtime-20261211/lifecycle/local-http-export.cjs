@@ -208,6 +208,18 @@ function assertExpiredExportGrant(error) {
   demand(error?.code === '55000' && error.message === 'EXPORT_GRANT_EXPIRED', 'LOCAL_EXPORT_EXPIRED_GRANT_RESOLVED');
 }
 
+async function readExpiredExportGrant(response) {
+  // Observed native PostgREST maps SQLSTATE 55000 to HTTP 500. Accept that
+  // transport only for this deliberate negative probe and its exact SQL error;
+  // an unrelated 500 or a different authority failure remains a failure.
+  demand(response?.status === 500, 'LOCAL_EXPORT_EXPIRED_GRANT_HTTP_STATUS');
+  const bytes = await boundedBytes(response, 4096, false);
+  try {
+    const error = JSON.parse(bytes.toString('utf8')); assertExpiredExportGrant(error);
+    return { code: error.code, message: error.message };
+  } finally { bytes.fill(0); }
+}
+
 async function storageObjectAbsent(response) {
   if (![400, 404].includes(response.status)) { await response.body?.cancel(); return false; }
   let bytes;
@@ -235,4 +247,4 @@ COMMIT;`;
 
 module.exports = { PART_BYTES, LARGE_MESSAGE_COUNT, exportCohortRequirements, exportCohortNames, admitExportPartsCohort,
   exportPartsPreflightSQL, largeExportFixtureSQL, exportDescriptor, prepareExportReady, boundedBytes, readExportPart,
-  collectExportDocument, assertExportDenied, assertExpiredExportGrant, storageObjectAbsent, shortenGrantFixtureSQL };
+  collectExportDocument, assertExportDenied, assertExpiredExportGrant, readExpiredExportGrant, storageObjectAbsent, shortenGrantFixtureSQL };

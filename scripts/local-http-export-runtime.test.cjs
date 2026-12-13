@@ -8,7 +8,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { PART_BYTES, LARGE_MESSAGE_COUNT, exportCohortRequirements, exportCohortNames, admitExportPartsCohort,
   exportPartsPreflightSQL, largeExportFixtureSQL, exportDescriptor, prepareExportReady, readExportPart,
-  collectExportDocument, assertExportDenied, assertExpiredExportGrant, storageObjectAbsent, shortenGrantFixtureSQL } = require('./lab/final-runtime-20261211/lifecycle/local-http-export.cjs');
+  collectExportDocument, assertExportDenied, assertExpiredExportGrant, readExpiredExportGrant, storageObjectAbsent, shortenGrantFixtureSQL } = require('./lab/final-runtime-20261211/lifecycle/local-http-export.cjs');
 const { reviewedCohort } = require('./lab/final-runtime-20261211/lifecycle/local-http-media.cjs');
 const A = '00000000-0000-4000-8000-000000000701', B = '00000000-0000-4000-8000-000000000702';
 const R = '00000000-0000-4000-8000-000000000710', G = '00000000-0000-4000-8000-000000000711';
@@ -166,4 +166,15 @@ test('actual lifecycle SQL reports the exact late grant error while the owned ar
   assert.deepEqual(exportDescriptor(await f.call('public.rpc_get_data_export_status'), requested.receiptId), descriptor);
   for (const error of [{ code: '55000', message: 'EXPORT_NOT_READY' }, { code: '42501', message: 'EXPORT_GRANT_EXPIRED' }])
     assert.throws(() => assertExpiredExportGrant(error), /EXPIRED_GRANT_RESOLVED/);
+});
+
+test('the late-expiry HTTP negative probe requires native 500 plus exactly 55000/EXPORT_GRANT_EXPIRED', async () => {
+  const expected = { code: '55000', message: 'EXPORT_GRANT_EXPIRED' };
+  const response = (value, status = 500) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+  assert.deepEqual(await readExpiredExportGrant(response({ ...expected, details: null, hint: null })), expected);
+  for (const value of [{ code: '55000', message: 'EXPORT_NOT_READY' }, { code: '42501', message: 'EXPORT_GRANT_EXPIRED' },
+    { code: 'XX000', message: 'EXPORT_GRANT_EXPIRED' }, { message: 'EXPORT_GRANT_EXPIRED' }, { code: '55000' }, {}])
+    await assert.rejects(readExpiredExportGrant(response(value)), /EXPIRED_GRANT_RESOLVED/);
+  for (const status of [200, 400, 409, 502, 503])
+    await assert.rejects(readExpiredExportGrant(response(expected, status)), /EXPIRED_GRANT_HTTP_STATUS/);
 });

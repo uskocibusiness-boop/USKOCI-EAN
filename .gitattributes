@@ -110,6 +110,10 @@ docs/continuation/*.py text eol=lf
 scripts/lab/checkpoint-20261211/** -text -whitespace
 # Preserve the current fresh-install function bodies and their reviewed byte hashes.
 scripts/lab/fresh-install-20261211/source/** -text -whitespace
+# CI preserves original returned logs and captured SQL bytes, including CRLF
+# inside function bodies. Their manifest hashes must survive every checkout.
+scripts/lab/fresh-install-20261211/ci/run-*/workflow-job.log -text -whitespace
+scripts/lab/fresh-install-20261211/ci/run-*/isolated-candidate-application.sql -text -whitespace
 # The inbox migration embeds the exact CRLF pg_proc preimage/body recorded on LAB.
 scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace

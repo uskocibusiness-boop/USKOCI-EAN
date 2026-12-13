@@ -1,0 +1,5 @@
+{
+  "stage": "http-media-qualification",
+  "exitCode": 1,
+  "diagnostic": "LOCAL_HTTP_STATUS_500_55000"
+}
