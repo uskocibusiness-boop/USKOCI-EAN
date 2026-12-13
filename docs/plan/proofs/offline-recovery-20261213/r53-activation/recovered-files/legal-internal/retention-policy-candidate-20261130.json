@@ -1,0 +1,269 @@
+{
+  "status": "OWNER_R53_TEXT_LINKED_EXECUTION_BINDING_PENDING",
+  "policyVersion": "R53-LAB-EXPORT-V1",
+  "counselReference": "Kontinuitet vlasničkog odobrenja O-09/O-10 i kanonskog R53; scripts/lab/final-runtime-20261211/legal-approval-continuity.json; PRIVACY SHA-256 05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715. Nije nova pravna revizija SQL adaptera.",
+  "effectiveAt": null,
+  "executionEnabled": false,
+  "exportDelivery": {
+    "artifactLifetimeSeconds": 604800,
+    "sourceClause": "R53 Politika privatnosti, odeljak 6: pripremljene kopije najviše 7 dana.",
+    "executionBinding": "USKOCI_EXPORT_DELIVERY_V2",
+    "projectionVersion": "OWN_ACCOUNT_V5_20",
+    "snapshotLifetimeSeconds": 604800,
+    "downloadLifetimeSeconds": 900,
+    "bindingState": "Izabrane su postojeće tehničke granice. Konačan payload se vezuje za post-O10 katalog/projekciju i upareni Edge; datum LAB publikacije uzima se tek u toj transakciji. Ovo nije dodatna vlasnička odluka o sadržaju.",
+    "destructiveRetentionActivated": false,
+    "technicalBasis": "Privremeni snapshot i gotov izvoz imaju isti odobreni maksimum od sedam dana. Dozvola pojedinačnog preuzimanja traje najviše 900 sekundi, što je postojeća gornja granica validatora; korisnički zahtev za novu dozvolu ostaje postojeći serverski tok."
+  },
+  "rules": [
+    {
+      "dataClass": "ACCOUNT_IDENTITY",
+      "purpose": "Nalog i autentifikacija",
+      "retentionPeriod": "Dok je nalog aktivan, uz postupak brisanja i opravdane izuzetke.",
+      "deletionTrigger": "Zahtev za brisanje naloga i završetak pripadajućeg postupka, uz procenu izuzetaka.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Dokazati stvarni Auth opoziv/brisanje i sprečavanje vraćanja obrisanih podataka iz rezervne kopije.",
+      "legalBasis": "R53 odeljak 2, Nalog i pristup: izvršenje ugovora ili radnje na zahtev pre zaključenja; bezbednost naloga na osnovu legitimnog interesa.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Nalog i pristup; 6: Nalog i profil; 8: Brisanje naloga.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Identitet naloga i stanje povezano sa autentifikacijom; kanonski vlasnik podataka je app_accounts."
+    },
+    {
+      "dataClass": "PROFILE_DATA",
+      "purpose": "Profil i potvrđene sposobnosti",
+      "retentionPeriod": "Dok je nalog aktivan, uz postupak brisanja i opravdane izuzetke.",
+      "deletionTrigger": "Validna izmena profila ili postupak brisanja naloga, uz odvajanje zajedničkih podataka i opravdanih izuzetaka.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Odvojiti tekući profil od minimalnih istorijskih podataka Dogovora; bez vraćanja povučenog globalnog trader modela.",
+      "legalBasis": "R53 odeljak 2, Profil, zadaci i saradnja: izvršenje ugovora ili postupanje po zahtevu za korišćenu funkciju; Svojstvo pružaoca: odgovarajuća zakonska obaveza i dokazivanje prihvaćenih uslova.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Profil, zadaci i saradnja/Svojstvo pružaoca; 6: Nalog i profil/Ocene, komentari i zajednički podaci.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Profili, potvrđene usluge, načini i područja rada, lični termini i izjave svojstva po kategoriji."
+    },
+    {
+      "dataClass": "AI_VOLATILE",
+      "purpose": "Napušteni AI razgovori i nacrti",
+      "retentionPeriod": "30 dana od završetka ili utvrđene neaktivnosti, zavisno od vrste podataka.",
+      "deletionTrigger": "Završetak ili utvrđena neaktivnost nezavršenog AI razgovora/nacrta, prema odgovarajućem tehničkom adapteru.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Kvalifikovati postojeći AI abandonment adapter, tačan source digest i zaštitu aktivnih/vezanih razgovora. Rokovi Gemini-ja su odvojeni od lokalnog brisanja.",
+      "legalBasis": "R53 odeljak 4: priprema na zahtev kao izvršenje ugovora; provere sadržaja radi legitimnog interesa zaštite korisnika odnosno primenljive zakonske obaveze; zasebna dozvola kada je potrebna.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 4: Veštačka inteligencija i preporuke; 6: AI razgovori koje niste završili.",
+      "numericRuleInferred": false,
+      "technicalDescription": "AI razgovori, poruke, strukturisane činjenice, predlozi, pregledi i privremeni rezultati potvrđenih lokacija."
+    },
+    {
+      "dataClass": "NEED_PUBLIC",
+      "purpose": "Zadaci bez Dogovora",
+      "retentionPeriod": "30 dana od završetka ili utvrđene neaktivnosti za nacrte i istekle zadatke bez Dogovora.",
+      "deletionTrigger": "Konačan završetak/istek ili utvrđena neaktivnost zadatka bez Dogovora.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Kvalifikovati O10 adapter za zadatke bez Dogovora; ne primeniti njegov rok na aktivni Dogovor ili zajedničke dokaze.",
+      "legalBasis": "R53 odeljak 2, Profil, zadaci i saradnja: izvršenje ugovora ili postupanje po korisničkom zahtevu.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Profil, zadaci i saradnja; 6: nacrti i istekli zadaci bez Dogovora.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Javni sadržaj i stanje zadataka, uslovi, revizije i potvrđene klasifikacije zadatka."
+    },
+    {
+      "dataClass": "NEED_SENSITIVE",
+      "purpose": "Precizna lokacija",
+      "retentionPeriod": "Dok je neophodna za konkretnu saradnju ili drugu opravdanu svrhu.",
+      "deletionTrigger": "Prestanak potrebe za konkretnom saradnjom/pristupom, uz zasebnu procenu opravdane svrhe i kopija.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Odobren je kriterijum, a ne univerzalni broj dana. Mapirati A/B lokacije, snimke i dozvole pristupa na stvarne događaje prestanka potrebe.",
+      "legalBasis": "R53 odeljak 2, Profil, zadaci i saradnja: izvršenje ugovora; odeljak 3 određuje usko ovlašćen pristup lokaciji i kontaktu.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 3: Lokacija i kontakt; 6: Tačna lokacija.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Privatna lokacija i detalji zadatka, geografski zapisi, dozvole pristupa i ovlašćeni lokacijski snimci."
+    },
+    {
+      "dataClass": "RESPONSES_SELECTION",
+      "purpose": "Neuspešne prijave",
+      "retentionPeriod": "30 dana od završetka ili utvrđene neaktivnosti za prijave koje nisu dovele do Dogovora.",
+      "deletionTrigger": "Konačna odluka, povlačenje ili završetak bez Dogovora, u skladu sa vrstom podataka.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Sačuvane uslove nastalog Dogovora razdvojiti od prijave koja nije dovela do Dogovora.",
+      "legalBasis": "R53 odeljak 2, Profil, zadaci i saradnja/Svojstvo pružaoca: izvršenje ugovora, relevantna zakonska obaveza i dokazivanje prihvaćenih uslova.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Profil, zadaci i saradnja/Svojstvo pružaoca; 6: prijave koje nisu dovele do Dogovora.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Prijave, verzije prijava, pregledani snimci prijave i izbor kandidata."
+    },
+    {
+      "dataClass": "PRESELECTION_QA",
+      "purpose": "Pitanja bez realizacije",
+      "retentionPeriod": "30 dana od završetka ili utvrđene neaktivnosti za pitanja koja nisu dovela do Dogovora.",
+      "deletionTrigger": "Konačno zatvaranje toka bez Dogovora ili utvrđena neaktivnost, zavisno od vrste podataka.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Odvojiti ugovorene uslove i minimalni dokaz nastalog Dogovora.",
+      "legalBasis": "R53 odeljci 2 i 4: saradnja/komunikacija na zahtev; AI razvrstavanje sadržaja u navedenoj svrsi.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Profil, zadaci i saradnja/Komunikacija; 4: razvrstavanje pitanja i odgovora; 6: pitanja bez Dogovora.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Pitanja pre Dogovora, verzije odgovora i pripadajuće odluke."
+    },
+    {
+      "dataClass": "AGREEMENT_CORE",
+      "purpose": "Minimalni dokaz Dogovora",
+      "retentionPeriod": "3 godine od završetka za osnovne podatke o završenom Dogovoru.",
+      "deletionTrigger": "Konačan završetak Dogovora; za otkazane i druge završne statuse precizno primeniti postojeću O10 odluku bez automatskog širenja na sve lične podatke.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Kvalifikovati minimalan obim osnovnog dokaza, ograničen pristup i konkretan hold; ne izjednačavati ceo nalog sa osnovnim podacima Dogovora.",
+      "legalBasis": "R53 odeljak 2: izvršenje ugovora za saradnju, relevantna zakonska obaveza i legitimni interes za dokazivanje prihvaćenih uslova i pravnih zahteva.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "O-10; R53 2: Profil, zadaci i saradnja/Svojstvo pružaoca; 6: Osnovni podaci o završenom Dogovoru.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Dogovori i njihove verzije, predlozi izmena, izvršavanje, potvrde povezivanja i članstvo u grupama."
+    },
+    {
+      "dataClass": "AGREEMENT_MESSAGES",
+      "purpose": "Poruke i mediji Dogovora",
+      "retentionPeriod": "1 godina od završetka za poruke, fotografije i glasovne poruke u Dogovoru.",
+      "deletionTrigger": "Završetak pripadajućeg Dogovora, uz procenu zajedničkih podataka i konkretnog izuzetka.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Kvalifikovati zajedničke poruke, fizičke objekte i hold; grupne zapise ne pridružiti proizvoljno samo jednom završnom događaju.",
+      "legalBasis": "R53 odeljak 2, Komunikacija: izvršenje ugovora; podrška/bezbednost i pravni zahtevi samo u opravdanom obimu.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Komunikacija; 6: Poruke, fotografije i glasovne poruke u Dogovoru.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Privatne poruke Dogovora i grupa, vidljivost poruka i relevantni događaji promena Dogovora."
+    },
+    {
+      "dataClass": "AGREEMENT_REVIEWS",
+      "purpose": "Ocene i reputacija",
+      "retentionPeriod": "Dok postoji opravdana svrha za reputaciju i zajedničke zapise, uz procenu prilikom brisanja naloga.",
+      "deletionTrigger": "Procena prestanka opravdane svrhe i procena u postupku brisanja naloga.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Odobren je kriterijum; nema odobrenog univerzalnog broja dana. Dokazati uklanjanje ličnih komentara i nepovezivost samo kada se tvrdi anonimizacija.",
+      "legalBasis": "R53 odeljak 2, Reputacija, podrška i bezbednost: legitimni interes pouzdanosti reputacije, sprečavanja zloupotreba, zaštite korisnika i pravnih zahteva.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Reputacija, podrška i bezbednost; 6: Ocene, komentari i zajednički podaci.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Bilateralne ocene završenih Dogovora i povezani komentari/reputacija."
+    },
+    {
+      "dataClass": "MEDIA_OBJECTS",
+      "purpose": "Mediji profila, zadataka i komunikacije",
+      "retentionPeriod": "Nedovršena slanja 24 sata; profil dok je nalog aktivan; poruke, fotografije i glasovne poruke u Dogovoru 1 godina od završetka; opravdani dokazi prema konkretnoj svrsi i izuzetku.",
+      "deletionTrigger": "Prekid/nedovršeno slanje, validna promena/brisanje profila, završetak Dogovora ili prestanak opravdane dokazne svrhe, prema vrsti objekta.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Kvalifikovati sve reference i fizičko brisanje kroz Storage API; deljeni ili dokazni objekat ne brisati samo na osnovu vlasništva jednog reda.",
+      "legalBasis": "R53 odeljak 2: profil i komunikacija kao izvršenje ugovora; podrška/bezbednost i pravni zahtevi prema navedenom osnovu.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Profil/Komunikacija/Reputacija, podrška i bezbednost; 6: mediji/nedovršeno slanje/podrška.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Metapodaci i reference vlasničkih medija, snimci medija Dogovora i slanja fotografija/glasovnih i grupnih medija."
+    },
+    {
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "purpose": "Tehnički i sigurnosni zapisi",
+      "retentionPeriod": "Tehnički zapisi 30 dana; bezbednosni zapisi 90 dana. Obični upiti podrške samo dok su potrebni; opravdani dokazi do 3 godine od relevantnog završetka uz procenu; zakonska evidencija reklamacija najmanje 2 godine od podnošenja kada je obavezno.",
+      "deletionTrigger": "Od nastanka tehničkog/bezbednosnog zapisa odnosno relevantnog završetka ili podnošenja predmeta, zavisno od konkretne vrste.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Jedna tehnička klasa sadrži različite rokove. Ne primeniti 30/90 dana na opravdane dokaze ili zakonsku evidenciju bez razvrstavanja.",
+      "legalBasis": "R53 odeljak 2, Reputacija, podrška i bezbednost/Tehnički podaci i pravna evidencija: izvršenje ugovora, legitimni interes ili konkretna zakonska obaveza prema svrsi.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Reputacija, podrška i bezbednost/Tehnički podaci; 6: Tehnički zapisi/Bezbednosni zapisi/Podrška.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Tehnički i bezbednosni tragovi, evidencija zloupotreba, predmeti podrške/dokazi, postojeća evidencija AI potrošnje i porekla naloga."
+    },
+    {
+      "dataClass": "LEGAL_CONSENT",
+      "purpose": "Dokaz prihvatanja verzije",
+      "retentionPeriod": "3 godine od zatvaranja naloga za evidenciju prihvatanja Uslova, uz opravdani ograničeni izuzetak.",
+      "deletionTrigger": "Zatvaranje naloga.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Čuvati minimalan dokaz i ograničiti pristup; prihvatanje Politike ne pretvarati u opšti pristanak za sve obrade.",
+      "legalBasis": "R53 odeljak 2, Tehnički podaci i pravna evidencija: dokazivanje prihvaćene verzije, legitimni interes ili konkretna zakonska obaveza prema svrsi.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: Tehnički podaci i pravna evidencija; 6: Evidencija prihvatanja Uslova.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Evidencija prihvatanja konkretnih verzija pravnih dokumenata po nalogu."
+    },
+    {
+      "dataClass": "COMMAND_LEDGERS",
+      "purpose": "Idempotency i retry",
+      "retentionPeriod": "Samo koliko je potrebno za konkretnu svrhu potvrde radnje, pouzdanosti i dokazivanja, uz opravdane ograničene izuzetke; R53 ne propisuje jedinstven broj dana za sve command ledgere.",
+      "deletionTrigger": "Prestanak konkretne svrhe uz završene zavisne operacije i dokazanu bezbednost ponavljanja; precizna tehnička mapa ostaje potrebna.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Ne izmišljati univerzalni rok od 30 dana. Utvrditi retry horizon i zavisnosti po stvarnom ledgeru pre destruktivnog izvršavanja.",
+      "legalBasis": "R53 odeljak 2, Tehnički podaci i pravna evidencija: neophodne funkcije kao izvršenje ugovora; legitimni interes pouzdanosti, bezbednosti i dokazivanja ili konkretna zakonska obaveza.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: potvrde radnji/Tehnički podaci i pravna evidencija; 6: opšti kriterijum svrhe i ograničeni izuzeci.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Serverove potvrde idempotentnih radnji i oporavka, uključujući zahteve izvoza i zatvaranja naloga; bez jedinstvenog izvedenog roka."
+    },
+    {
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "purpose": "Tokeni i dostava",
+      "retentionPeriod": "Identifikatori uređaja do opoziva, isteka ili prestanka potrebe. Podešavanja i evidencija dostave samo koliko je potrebno za konkretnu svrhu; R53 ne daje jedinstven broj dana svim dispatch/attempt redovima.",
+      "deletionTrigger": "Opoziv, istek ili prestanak potrebe za tokenom; promena podešavanja/zatvaranje naloga odnosno završetak potrebe za konkretnom dostavom.",
+      "state": "OWNER_TEXT_CONFIRMED_TECHNICAL_MAPPING_PENDING",
+      "blocker": "Odvojiti token, preference, read marker i dostavne/pokušajne/fan-out redove; bez proizvoljnog univerzalnog roka.",
+      "legalBasis": "R53 odeljak 2, Tehnički podaci i pravna evidencija: izvršenje ugovora za neophodne funkcije i legitimni interes pouzdanosti/bezbednosti prema svrsi.",
+      "exceptionRule": "Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Za zajedničke podatke procenjuju se prava drugih lica.",
+      "sourceClauses": "R53 2: tehničke oznake i podešavanja obaveštenja; 6: Identifikatori uređaja i opšti kriterijum svrhe.",
+      "numericRuleInferred": false,
+      "technicalDescription": "Podešavanja obaveštenja, uređaji, dostave i pokušaji, relevantne prilike i pomoćna stanja distribucije/čitanja."
+    }
+  ],
+  "processorInventoryReview": [
+    "Supabase LAB region eu-central-1 potvrđen je metapodacima 13.12.2026; iz toga ne sledi region svake prateće obrade, DPA, transfer ili raspored rezervnih kopija.",
+    "Aktuelni izvori imaju Gemini, LocationIQ i Expo transport. OPENAI_* i OpenAI adapter su povučeni; ne vraćati istorijski OPENAI_AI kao aktivan zbog starog registra.",
+    "R53 je potvrđen izvor imenovanih pružalaca i ImprovMX evidencije od sedam dana. Taj period ne važi za Gmail sanduče i nije nov zahtev vlasniku.",
+    "R53 navod o plaćenom Gemini API-ju i 55 dana zaštite od zloupotreba nije dokaz billing/config postavke konkretnog LAB kredencijala.",
+    "Za pravnu processor mapu potrebni su stvarni primenljivi ugovor/entitet i uloga, DPA, regioni/prenosi, podobrađivači i pravila brisanja. Ne koristiti ranije karantinisane 20261108 tvrdnje kao dokaz.",
+    "Google/SMTP/Expo credential i Edge flags proveriti kroz već postojeću administrativnu granicu; nepoznato nije odsutno. Apple ostaje uslovna buduća platforma, ne nova obavezna LAB integracija."
+  ],
+  "approvalSource": {
+    "contentAlreadyApproved": true,
+    "continuity": "scripts/lab/final-runtime-20261211/legal-approval-continuity.json",
+    "ownerDecisions": [
+      "O-09",
+      "O-10"
+    ],
+    "r53ZipSha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+    "privacyEntry": "legal/politika-privatnosti.html",
+    "privacyContentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+    "labPrivacyId": "a05495fe-659b-54c8-86a8-f1907c2798c3",
+    "labVersion": "1.0-R53-LAB",
+    "labPublicationEvidence": "scripts/lab/legal-r53-20261213/lab-publication-result.json",
+    "scope": "Odobren sadržaj R53 i O-09/O-10. Ovo povezivanje ne tvrdi novu pravnu reviziju izvršnih SQL adaptera, ne određuje datum javnog PROD-a i ne ponavlja zahtev za odobrenje sadržaja."
+  },
+  "activationDependencies": {
+    "ownerEventErasure": {
+      "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+      "legalPolicyAttested": false,
+      "requiresNewContentApproval": false,
+      "requiresProcessorMap": false,
+      "requiresRetentionPolicy": false,
+      "requires": [
+        "Konačan kvalifikovan closure source i erasure program.",
+        "Stvarno važeći retention_ai_source_ready predikat; ne prepisivati istorijski pečat bez kvalifikacije.",
+        "Tačan closure_erasure_source_v5 red vezan za kvalifikovan source.",
+        "Stvarni Edge/Auth/Storage transport i uključena postojeća worker konfiguracija."
+      ]
+    },
+    "dataExport": {
+      "requiresProcessorMap": false,
+      "requiresErasureCertificate": false,
+      "requires": [
+        "Tehnički inventar svih 15 klasa.",
+        "R53 pravila za svih 15 klasa u postojećem retention_policy registru.",
+        "USKOCI_EXPORT_DELIVERY_V2 sa aktuelnom post-O10 OWN_ACCOUNT_V5_20 projekcijom, 76 ili drugim tačno pregledanim skupovima podataka, poljima i privatnošću.",
+        "Stvarna Edge/Storage kvalifikacija odgovarajućeg multipart worker/download koda."
+      ],
+      "destructiveRetentionRequired": false
+    },
+    "automaticRetention": {
+      "executionActivated": false,
+      "requires": "Poseban tačan kvalifikovan adapter/config za odgovarajuću klasu; ovaj tekstualni kandidat ga ne zamenjuje."
+    }
+  },
+  "runtimeObservation": "scripts/lab/final-runtime-20261211/activation/read-only-20261213.json"
+}

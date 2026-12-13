@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "USKOCI_REFERENCE_CLASSES_DO_LOCAL_PROOF_V1",
+  "status": "PASS_SCOPED_PGLITE_ONLY",
+  "observedAt": "2026-12-13T22:07:59.059Z",
+  "sourceHead": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "engine": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+  "results": {
+    "noDdlOrDynamicExecutionAndOneDoPerFile": true,
+    "c8ReferenceOnlyAddsOneRelationWithinExisting15Classes": true,
+    "pg17CandidateWrongMarkerAndPublicAclRefused": true,
+    "realFourBindingsRemainClosedAndNoObjectsCreated": true,
+    "seedAndReplayPreserveExactRowsAndTimestamps": true,
+    "differentInventoryRefused": true,
+    "c8Successor78Datasets127RelationsSameClassSeedAndClosedBindings": true,
+    "readOnlyPreflightAndReadbackPreserveInventoryAndObjects": true,
+    "policySourceCertificateOrReadyStatePreventMutation": true,
+    "rollbackAndEmptyRollbackReplayPreserveClosedState": true,
+    "preimageChangeRollsBackEntireInsert": true
+  },
+  "sql": {
+    "reference-forward.sql": "3a102498d4148f33efbd3a781e1ef0ac68c0e698b0e301a631a2429514b45124",
+    "reference-rollback.sql": "1cb869dda4be4ca00aaf9b50ac63aee06afc6f2db5e8802d6003dca1f546befe",
+    "reference-preflight.sql": "222f78fd18cbd559cbfbc4e2354053ceeffb75445c73565cc8b5f6a3b8cd69a2",
+    "reference-readback.sql": "552c3fcc6d44d31e1bb7cd6cabd1812042b218cf13c995ef68fc9b14821b7490"
+  },
+  "inputs": {
+    "scripts/lab/fresh-install-20261211/source/current-application.sql": "8c5acba8a49b482f8c40f9a9b1528e2870ff3bc914392a659d5442027f0ce2f2",
+    "scripts/lab/fresh-install-20261211/ci/run-49140327354/isolated-candidate-application.sql": "e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a",
+    "scripts/lab/need-retention-20261213/definitions.sql": "0f54d8cbb3945150dd09209f161359e8fc0766ba4d2b41c5585f64deeacab400",
+    "scripts/lab/fresh-install-20261211/source/closure-dataset-catalog.json": "f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4",
+    "scripts/lab/need-retention-20261213/closure-dataset-catalog.json": "b8848028d9be5ac72efd2ed65869f5ffa8fcee496b3f7de554e71cee72489529"
+  },
+  "boundary": [
+    "PGlite PG18: kandidati zadržavaju PG17 uslov; test menja samo jednu tačnu verzijsku proveru u memoriji.",
+    "Stvarne relevantne tabele/ograničenja/RLS, 76/78 dataset katalozi i četiri binding funkcije. Readiness=false i puni source/projection digest su izričite lokalne test granice.",
+    "Nema nove source kvalifikacije, native PG17/MVCC dokaza, hosted promene, policy aktivacije, Auth/Storage HTTP-a ili tvrdnje o javnom PROD-u."
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "abis": [
+    "arm64-v8a"
+  ],
+  "embeddedBundle": true,
+  "otaEnabled": false,
+  "firebaseConfigured": true,
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "dexFiles": 2,
+  "bundledAudioSha256": {
+    "uskoci_confirm_v1.wav": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1",
+    "uskoci_message_v1.wav": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed",
+    "uskoci_opportunity_v1.wav": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+  },
+  "bundledAudioResources": {
+    "uskoci_confirm_v1.wav": {
+      "logicalName": "raw/uskoci_confirm_v1",
+      "resourceId": "0x7f100003",
+      "apkPath": "res/F2.wav",
+      "bytes": 20330,
+      "sha256": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1"
+    },
+    "uskoci_message_v1.wav": {
+      "logicalName": "raw/uskoci_message_v1",
+      "resourceId": "0x7f100004",
+      "apkPath": "res/ES.wav",
+      "bytes": 10628,
+      "sha256": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed"
+    },
+    "uskoci_opportunity_v1.wav": {
+      "logicalName": "raw/uskoci_opportunity_v1",
+      "resourceId": "0x7f100005",
+      "apkPath": "res/fp.wav",
+      "bytes": 18566,
+      "sha256": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+    }
+  },
+  "audioResourceTableVerification": {
+    "aapt2": {
+      "version": "Android Asset Packaging Tool (aapt) 2.20-15087165",
+      "sha256": "0f1c0e560f99db510a76ebc99ad5c3e68438f62e8e8617018a716ca4a589a699"
+    },
+    "resourceDump": {
+      "bytes": 2216906,
+      "sha256": "2abd454260ab87a2915f36ce4b71c5f177fc07cf2ffacbb79697fc5ed621e0dd"
+    }
+  },
+  "customSoundActivation": "NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED"
+}

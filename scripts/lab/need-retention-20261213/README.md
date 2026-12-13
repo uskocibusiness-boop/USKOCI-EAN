@@ -33,6 +33,16 @@ The existing 15-minute lease recovery permits a fresh attempt only when the SQL 
 
 The existing account closure worker runs closure and retention independently inside its existing bounded maintenance invocation. No new Cron, environment variable, standalone worker, or business quota is introduced.
 
+### Granica Storage dokaza — 13.12.2026.
+
+Stanje `VERIFIED` potvrđuje postojeći ugovor `STORAGE_OBJECT_ABSENT`: tipizirano odsustvo tačnog objekta preko Storage API-ja i odsustvo njegovog reda u `storage.objects`, uz ponovljene provere istog vlasnika, posla, pokušaja, source-a, politike i hold-a. To je **API_VERIFIED** u opisnom smislu; naziv postojećeg SQL stanja i receipt-a nije promenjen. Receipt ne tvrdi da je DELETE HTTP odgovor primljen niti da su nezavisno izmereni fizičko uklanjanje svih backend bajtova ili provider backup-a. Taj deo ostaje **PROVIDER_MANAGED**.
+
+Nepoznat odgovor prethodnog DELETE zahteva ne znači da je i trenutno API stanje objekta nepoznato. Zaseban važeći GET odgovor i SQL readback mogu potvrditi API odsustvo. Generički 404, odgovor o nedovoljnoj dozvoli, protivrečan odgovor ili još prisutan objekat ne daju tu potvrdu. Postojeći oporavak posle 15 minuta i dalje ponavlja DELETE samo kada je objekat pozitivno prisutan; ne uvodi se drugi pokušaj samo zbog izgubljenog odgovora.
+
+Ova granica odgovara pinovanoj izolovanoj verziji `supabase/storage-api:v1.106.5`. Njen [uploader](https://github.com/supabase/storage/blob/v1.106.5/src/storage/uploader.ts) upisuje backend sadržaj pre završnog metadata commita. Njeno [brisanje objekata](https://github.com/supabase/storage/blob/v1.106.5/src/storage/object.ts) završava metadata transakciju pre fizičkog cleanup-a, a [cleanup vlasnik](https://github.com/supabase/storage/blob/v1.106.5/src/storage/object-cleanup.ts) može koristiti provider red. Zato se API odsustvo ne predstavlja kao nezavisna potvrda provider diska ili backup-a. Za istragu takvog provider problema koriste se postojeći action/attempt zapis i provider evidencija, bez direktnog menjanja Storage metapodataka ili proglašavanja nedokazanog fizičkog ishoda.
+
+[Kratka ponovljena provera](../../../docs/plan/proofs/storage-api-boundary-20261213/verification.json) potvrđuje tri postojeća ciljna scenarija. Početna sumnja da izgubljeni DELETE odgovor uz pozitivno API odsustvo krši stvarni runtime ugovor **nije potvrđena**. SQL, Edge, retry politika i native kvalifikovani izvršni izvor ostaju neizmenjeni; ova dopuna pojašnjava granicu dokaza.
+
 ## Reproducible source and admission
 
 Run `python scripts/lab/need-retention-20261213/build.py` from the repository. `preimage.json` pins the exact predecessor definitions, owners, ACLs, routine attributes, qualified source, and reference row. Generation produces:

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "USKOCI_STORAGE_API_BOUNDARY_REVIEW_V1",
+  "observedAt": "2026-12-13T21:59:24Z",
+  "head": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "decision": "INITIAL_RUNTIME_INVARIANT_SUSPICION_NOT_CONFIRMED",
+  "conclusion": "Postojeći VERIFIED znači STORAGE_OBJECT_ABSENT preko API-ja uz SQL odsustvo tačne putanje i postojeću autorizaciju. Ne predstavlja nezavisan dokaz fizičkog provider sweep-a ili backup brisanja.",
+  "runtimeChanged": false,
+  "sqlChanged": false,
+  "edgeChanged": false,
+  "newNativeRunRequiredByThisDocumentationChange": false,
+  "hostedChanged": false,
+  "command": "node --test --test-name-pattern='one admitted exact-path DELETE|DISPATCHED and already-admitted attempts|a successful DELETE' scripts/need-retention-storage-edge.test.cjs",
+  "result": {
+    "exitCode": 0,
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "durationMs": 663.531653,
+    "log": "targeted-test.log",
+    "logCapturedFromToolOutput": true
+  },
+  "observedCases": [
+    {
+      "case": "Admitted DELETE503 ili transport izuzetak, zatim tipizirano GET odsustvo",
+      "result": "STEP_VERIFIED sa tačnim STORAGE_OBJECT_ABSENT receipt-om",
+      "scope": "Stvarni Edge kod; deklarisani RPC/HTTP transport seam."
+    },
+    {
+      "case": "Nasleđeni DISPATCHED ili admitted=false; tipizirano GET odsustvo",
+      "result": "STEP_VERIFIED bez ponovljenog DELETE zahteva",
+      "scope": "Stvarni Edge kod; deklarisani RPC/HTTP transport seam."
+    },
+    {
+      "case": "PRESENT, generički404, permission failure, nedostajući status ili protivrečni error",
+      "result": "PENDING, bez poziva completion RPC-a",
+      "scope": "Stvarni Edge kod; deklarisani RPC/HTTP transport seam."
+    }
+  ],
+  "sqlReview": {
+    "file": "scripts/lab/need-retention-20261213/storage.sql",
+    "function": "public.rpc_complete_retention_storage_action_service",
+    "evidence": "STORAGE_OBJECT_ABSENT",
+    "checks": [
+      "service_role",
+      "job/action/attempt/account identity",
+      "policy/source/hold/reference authorization",
+      "metadata absence for exact bucket/path"
+    ],
+    "recordsDeleteHttpAck": false,
+    "nativeSqlNotReexecutedInThisReview": true
+  },
+  "providerBoundary": {
+    "isolatedImage": "supabase/storage-api:v1.106.5",
+    "hostedVersionClaimed": false,
+    "apiEvidence": "API_VERIFIED",
+    "physicalSweep": "PROVIDER_MANAGED",
+    "independentPhysicalSweepProven": false,
+    "backupErasureMeasured": false,
+    "officialSources": [
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/uploader.ts",
+        "gitBlobSha": "6b5867719e0e25bd06732da6c3562c9f65374553"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/object.ts",
+        "gitBlobSha": "4adc134fa9b24e3fb2edcd59c1357901f1c90b35"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/object-cleanup.ts",
+        "gitBlobSha": "d01a7ac5871da91e8a3f01309143cfe932d06974"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/events/objects/object-admin-delete-batch.ts",
+        "gitBlobSha": "cb3b10a4c6bc799e15be3b78c6e0b03dff351e70"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/events/objects/object-admin-delete.ts",
+        "gitBlobSha": "36e998a134437ef890c9fc990a83fbf2a70949e8"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/storage/database/pg.ts",
+        "gitBlobSha": "6301e7ebbedf9cbdd08b5919842a9083ac309bc9"
+      },
+      {
+        "url": "https://github.com/supabase/storage/blob/v1.106.5/src/internal/hashing/string-to-int.ts",
+        "gitBlobSha": "0105e3b56be4c9671a5172ba372caa9b8144e290"
+      }
+    ]
+  },
+  "limitations": [
+    "Ovo nije stvarna provider DELETE500 fault injection niti novi native HTTP/Storage dokaz.",
+    "Prethodni kvalifikovani native izvor nije menjan ovom proverom.",
+    "Opisne oznake API_VERIFIED i PROVIDER_MANAGED ne menjaju postojeći SQL enum/receipt."
+  ],
+  "sourceSha256": {
+    "supabase/functions/uskoci-account-closure-worker/retention.ts": "18fa3f236bb337de10941ada2ff61409f7c7bcf9bd8210fa3f3e21bb58376ef7",
+    "scripts/lab/need-retention-20261213/storage.sql": "58072c406f86f3bfe9447f46a754b9af9e792f19c7ec81f52b4cfb140d4db74c",
+    "scripts/lab/need-retention-20261213/schema.sql": "8ace2c8249b0cda162d2755801fe5995503d8b63095ed30cbdaf45a8a4dae5a1",
+    "scripts/need-retention-storage-edge.test.cjs": "36f69143787d388cd281accf5c6e3c1f09e1310bad591f204ac9b4086e6923be",
+    "scripts/lab/fresh-install-20261211/supabase.lock": "bc942f4db27701f1589ea399686e6d08cdd4e2372c955fe25d1e6408b82511e5"
+  }
+}

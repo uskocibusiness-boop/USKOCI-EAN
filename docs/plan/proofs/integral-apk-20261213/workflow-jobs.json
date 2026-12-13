@@ -1,0 +1,276 @@
+{
+  "total_count": 2,
+  "jobs": [
+    {
+      "id": 151209503042,
+      "run_id": 49154734185,
+      "workflow_name": "USKOCI Android test APK proof",
+      "head_branch": "work/codex-integral-resume-20261212",
+      "run_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49154734185",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOU---088AAAAjNMnpQg",
+      "head_sha": "8eaeea274903468fc22c0d6d1068971e4c0293aa",
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/jobs/151209503042",
+      "html_url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49154734185/job/151209503042",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-13T19:40:50Z",
+      "started_at": "2026-12-13T19:40:51Z",
+      "completed_at": "2026-12-13T20:09:53Z",
+      "name": "qa-apk",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-13T19:40:52Z",
+          "completed_at": "2026-12-13T19:40:53Z"
+        },
+        {
+          "name": "Check out exact source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-13T19:40:53Z",
+          "completed_at": "2026-12-13T19:40:57Z"
+        },
+        {
+          "name": "Capture tracked source for offline audit",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-13T19:40:57Z",
+          "completed_at": "2026-12-13T19:41:00Z"
+        },
+        {
+          "name": "Upload exact source snapshot separately from APK",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-13T19:41:00Z",
+          "completed_at": "2026-12-13T19:41:03Z"
+        },
+        {
+          "name": "Set up Node",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-13T19:41:03Z",
+          "completed_at": "2026-12-13T19:41:05Z"
+        },
+        {
+          "name": "Set up Java 17",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-13T19:41:05Z",
+          "completed_at": "2026-12-13T19:41:06Z"
+        },
+        {
+          "name": "Set up Android SDK",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-13T19:41:06Z",
+          "completed_at": "2026-12-13T19:41:11Z"
+        },
+        {
+          "name": "Install exact dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-13T19:41:11Z",
+          "completed_at": "2026-12-13T19:41:25Z"
+        },
+        {
+          "name": "Archive bounded test runtime for reproducible offline checks",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-13T19:41:25Z",
+          "completed_at": "2026-12-13T19:41:27Z"
+        },
+        {
+          "name": "Upload bounded test runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-13T19:41:27Z",
+          "completed_at": "2026-12-13T19:41:29Z"
+        },
+        {
+          "name": "Verify the active clean source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-13T19:41:29Z",
+          "completed_at": "2026-12-13T19:41:35Z"
+        },
+        {
+          "name": "Run application regression",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-13T19:41:35Z",
+          "completed_at": "2026-12-13T19:52:56Z"
+        },
+        {
+          "name": "Check TypeScript independently",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-13T19:52:56Z",
+          "completed_at": "2026-12-13T19:53:08Z"
+        },
+        {
+          "name": "Check migration integrity independently",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-13T19:53:08Z",
+          "completed_at": "2026-12-13T19:53:08Z"
+        },
+        {
+          "name": "Verify complete regression evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-13T19:53:08Z",
+          "completed_at": "2026-12-13T19:53:08Z"
+        },
+        {
+          "name": "Upload source check results",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-13T19:53:08Z",
+          "completed_at": "2026-12-13T19:53:09Z"
+        },
+        {
+          "name": "Pin reviewed backend and native test identity",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-13T19:53:09Z",
+          "completed_at": "2026-12-13T19:53:09Z"
+        },
+        {
+          "name": "Generate only the Android native project",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-13T19:53:09Z",
+          "completed_at": "2026-12-13T19:53:13Z"
+        },
+        {
+          "name": "Verify generated native update isolation",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-13T19:53:13Z",
+          "completed_at": "2026-12-13T19:53:14Z"
+        },
+        {
+          "name": "Prepare pinned Gradle distribution with bounded retry",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 20,
+          "started_at": "2026-12-13T19:53:14Z",
+          "completed_at": "2026-12-13T19:53:16Z"
+        },
+        {
+          "name": "Build standalone installable release JS bundle and APK",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 21,
+          "started_at": "2026-12-13T19:53:16Z",
+          "completed_at": "2026-12-13T20:09:47Z"
+        },
+        {
+          "name": "Attest isolated APK and source identity",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2026-12-13T20:09:47Z",
+          "completed_at": "2026-12-13T20:09:49Z"
+        },
+        {
+          "name": "Upload installable APK and bounded receipt",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23,
+          "started_at": "2026-12-13T20:09:49Z",
+          "completed_at": "2026-12-13T20:09:51Z"
+        },
+        {
+          "name": "Post Set up Java 17",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 44,
+          "started_at": "2026-12-13T20:09:51Z",
+          "completed_at": "2026-12-13T20:09:51Z"
+        },
+        {
+          "name": "Post Set up Node",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 45,
+          "started_at": "2026-12-13T20:09:51Z",
+          "completed_at": "2026-12-13T20:09:51Z"
+        },
+        {
+          "name": "Post Check out exact source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 46,
+          "started_at": "2026-12-13T20:09:51Z",
+          "completed_at": "2026-12-13T20:09:52Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 47,
+          "started_at": "2026-12-13T20:09:52Z",
+          "completed_at": "2026-12-13T20:09:52Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/check-runs/151209503042",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000016514,
+      "runner_name": "GitHub Actions 1000016514",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 151219316438,
+      "run_id": 49154734185,
+      "workflow_name": "USKOCI Android test APK proof",
+      "head_branch": "work/codex-integral-resume-20261212",
+      "run_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49154734185",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOU---088AAAAjNV-m1g",
+      "head_sha": "8eaeea274903468fc22c0d6d1068971e4c0293aa",
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/jobs/151219316438",
+      "html_url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49154734185/job/151219316438",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-13T20:09:54Z",
+      "started_at": "2026-12-13T20:09:54Z",
+      "completed_at": "2026-12-13T20:09:54Z",
+      "name": "record-ux-checkpoint",
+      "steps": [],
+      "check_run_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/check-runs/151219316438",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    }
+  ]
+}

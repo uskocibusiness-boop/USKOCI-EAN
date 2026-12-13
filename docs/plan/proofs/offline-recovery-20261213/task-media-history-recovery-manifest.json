@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "USKOCI_INACTIVE_TASK_MEDIA_HISTORY_RECOVERY_V1",
+  "status": "INACTIVE_PARTIAL_HISTORY_RECOVERY",
+  "supersededBy": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "canonicalRuntimeOwner": "supabase/functions/uskoci-account-closure-worker/retention.ts",
+  "originalFilesystemAvailable": false,
+  "originalFilesystemShaMapAvailable": false,
+  "reconstructedCopiesRetestedAsRuntime": false,
+  "originalCandidateNativeQualified": false,
+  "hostedApplied": false,
+  "treeCreated": false,
+  "commitCreated": false,
+  "refChanged": false,
+  "explanation": "Stari disk je izgubljen pri zameni runtime-a. Ovi nepovezani GitHub blobovi i zasebne lokalne kopije obnovljeni su iz punih vidljivih tool izlaza/patch-eva. Readback potvrđuje sačuvane rekonstruisane bajtove, ne ponovnu proveru izgubljenog diska. Samo opisni/provider nalazi mogu se porediti sa novim jedinstvenim owner-om; stari paralelni owner se ne vraća.",
+  "recovered": [
+    {
+      "originalPath": "supabase/functions/uskoci-data-export-worker/task-media-retention.ts",
+      "blobSha": "fc7d0b3bf3c2f956c037dd8db08272970f59d9bb",
+      "provenance": "FULL_VISIBLE_TOOL_OUTPUT",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 6800,
+      "sha256": "80e25f1fb4cd60eb9157f8f7cf552a239c088591dbc900c5ddb11ddeeb854fa0",
+      "gitBlobSha": "fc7d0b3bf3c2f956c037dd8db08272970f59d9bb",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/new-functions.sql",
+      "blobSha": "aa9d92fa17e5495ed32ecfe16febbf933b107372",
+      "provenance": "TWO_FULL_VISIBLE_TOOL_OUTPUTS_LINES_1_450",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 25225,
+      "sha256": "6cf1dc4949e3155d3e7998deeb82fbd1aea6c8665ca0ff9c1c89fed533104e17",
+      "gitBlobSha": "aa9d92fa17e5495ed32ecfe16febbf933b107372",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/build.py",
+      "blobSha": "89224a64fe4b168f8b87cfb4baf09cc6a80cd12f",
+      "provenance": "FULL_VISIBLE_TOOL_OUTPUT",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 14048,
+      "sha256": "5a7e7cd0d543e67aeb35df04a42e91f4ada03e15183dd4f21790d3792cf2ab61",
+      "gitBlobSha": "89224a64fe4b168f8b87cfb4baf09cc6a80cd12f",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "supabase/functions/uskoci-data-export-worker/index.ts",
+      "blobSha": "8241d1042dc303f10bfa2ac2f679a056c296fa80",
+      "provenance": "PINNED_EC5_BASE_PLUS_FULL_VISIBLE_GIT_DIFF",
+      "historicallyObservedGitPrefix": "8241d104",
+      "historicalPrefixMatched": true,
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 12909,
+      "sha256": "602ab9d2215258a2ceeeee49be57b35d3d715a9c2d558cdfb679e25e478aa97d",
+      "gitBlobSha": "8241d1042dc303f10bfa2ac2f679a056c296fa80",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/preimage.json",
+      "blobSha": "9ffe6f8893b6d6b9d39831056bbcf5054e1c30a7",
+      "provenance": "FULL_VISIBLE_TOOL_OUTPUT",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 485,
+      "sha256": "86ceb393aca79a43de46e1319f8fa7615631dd7a611e5cb4a31ec24d5e51ddc0",
+      "gitBlobSha": "9ffe6f8893b6d6b9d39831056bbcf5054e1c30a7",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/provider-source-contract.json",
+      "blobSha": "8d748c201be1782315b87eb96a5d92e8406da76d",
+      "provenance": "FULL_VISIBLE_CREATION_CALL_AND_METADATA_READBACK",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 7655,
+      "sha256": "269cf98c82d170d91ef511d8621dc81d61ed4514fb508222b990fe5322081cfe",
+      "gitBlobSha": "8d748c201be1782315b87eb96a5d92e8406da76d",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/source-test.log",
+      "blobSha": "06e37457092b76622a4e9f46c07dbf89886ab5ab",
+      "provenance": "FULL_VISIBLE_TEST_LOG_TOOL_OUTPUT",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 2260,
+      "sha256": "8c2b7c11d4af1b8d554a6301a4d2571de6be55e7ecb2e04d492c7cd431ae88ca",
+      "gitBlobSha": "06e37457092b76622a4e9f46c07dbf89886ab5ab",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    },
+    {
+      "originalPath": "scripts/lab/task-media-retention-20261213/native-admission-test.log",
+      "blobSha": "e10d45d4efbf99b2780dd729a1ee6d799dfa39d8",
+      "provenance": "FULL_VISIBLE_TEST_LOG_TOOL_OUTPUT",
+      "filesystemShaReverified": false,
+      "inactiveOnly": true,
+      "bytes": 566,
+      "sha256": "361f504e7bbbc0a67faec65a10b34145d29ec876cd6f256820091dd261856715",
+      "gitBlobSha": "e10d45d4efbf99b2780dd729a1ee6d799dfa39d8",
+      "githubReadbackByteEqual": true,
+      "localRecoveredCopyMatchesBlob": true
+    }
+  ],
+  "originalBytesNotRecoverableFromAvailableFullText": [
+    {
+      "path": "scripts/lab/task-media-retention-20261213/schema.sql",
+      "reason": "U dostupnoj istoriji postoji semantički sažetak, ali ne puno originalno telo; nije izmišljena zamena."
+    },
+    {
+      "path": "scripts/lab/task-media-retention-20261213/worker-flow.test.cjs",
+      "reason": "Sačuvani su rezultati i opisi šest slučajeva, ali ne puno originalno telo."
+    },
+    {
+      "path": "scripts/lab/task-media-retention-20261213/local-proof.json",
+      "reason": "Vidljiv je generator dokaza i rezultati, ali originalna kompletna SHA mapa nikada nije ispisana. Ne može se verno tvrditi njen oporavak."
+    }
+  ],
+  "notRebuiltGeneratedFiles": [
+    "scripts/lab/task-media-retention-20261213/definitions.sql",
+    "scripts/lab/task-media-retention-20261213/source-preimage.sql",
+    "scripts/lab/task-media-retention-20261213/relation-inventory.json",
+    "scripts/lab/task-media-retention-20261213/preflight.sql",
+    "scripts/lab/task-media-retention-20261213/forward.sql",
+    "scripts/lab/task-media-retention-20261213/rollback.sql",
+    "scripts/lab/task-media-retention-20261213/isolated-candidate.sql",
+    "scripts/lab/task-media-retention-20261213/manifest.json"
+  ],
+  "visibleHistoryButNotRebuiltAfterSupersession": [
+    "scripts/lab/task-media-retention-20261213/fixture.cjs",
+    "scripts/lab/task-media-retention-20261213/task-media-retention.test.cjs",
+    "scripts/lab/task-media-retention-20261213/native-http.cjs",
+    "scripts/lab/task-media-retention-20261213/native-http.test.cjs",
+    "scripts/lab/task-media-retention-20261213/README.md"
+  ],
+  "historyOnlyReason": "Ovi istorijski fixture/harness/dokumentacioni fajlovi nisu vraćani u novi repo. Sačuvani su konkretni izvorni SQL/Edge/generator i provider nalazi za poređenje; širi nekvalifikovani stari izvršni put ostaje povučen. Dostupnost istorijskog teksta nije predstavljena kao novo filesystem ili native čitanje.",
+  "originalEvidenceLimits": {
+    "combinedSourceGate": {
+      "passed": 18,
+      "failed": 0,
+      "log": "scripts/lab/task-media-retention-20261213/source-test.log"
+    },
+    "laterNativeAdmissionOnly": {
+      "passed": 4,
+      "failed": 0,
+      "log": "scripts/lab/task-media-retention-20261213/native-admission-test.log"
+    },
+    "distinctScenarios": 19,
+    "realStorageNativeExecuted": false,
+    "independentPhysicalSweepProven": false
+  },
+  "currentCanonicalReview": {
+    "runtimeInvariantViolationConfirmed": false,
+    "decision": "STORAGE_OBJECT_ABSENT is API evidence; independent provider physical sweep is not measured.",
+    "proof": "docs/plan/proofs/storage-api-boundary-20261213/verification.json"
+  }
+}

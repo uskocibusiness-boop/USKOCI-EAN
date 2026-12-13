@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "USKOCI_R53_ACTIVATION_PRELOSS_EVIDENCE_EXCERPT_V1",
+  "status": "HISTORY_EXCERPTS_NOT_ORIGINAL_PROOF_FILES",
+  "source": "Vidljivi rezultati konkretnih tool poziva u ovoj sesiji pre gubitka izvršnog diska.",
+  "newHostedReadPerformed": false,
+  "newHostedWritePerformed": false,
+  "testsRerunAfterRecovery": false,
+  "lastReadOnlyReference": {
+    "observedAt": "2026-12-13T20:17:50.88277+00:00",
+    "scope": "R53_TECHNICAL_CLASS_REFERENCE_ONLY",
+    "source": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+    "classes": [],
+    "erasure": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+    "policyRows": 0,
+    "projection": "5146eb4d20c26d083f37deb4ae313ac45d39b9f2311514dafdc95c84b6aa74fc",
+    "sourceRows": 0,
+    "sourceReady": false,
+    "exportBinding": null,
+    "closureBinding": null,
+    "erasureBinding": null,
+    "processorMapRows": 0,
+    "retentionBinding": null,
+    "erasureSourceRows": 0,
+    "legalDocumentRows": 2,
+    "processorInventoryRows": 0
+  },
+  "readinessObservedDuring2014Utc": {
+    "ready": false,
+    "policies": 0,
+    "predicates": {
+      "source_seal": false,
+      "base_relations": true,
+      "no_inheritance": true,
+      "message_columns": true,
+      "trigger_options": true,
+      "cascade_fk_shapes": true,
+      "pin_result_columns": true,
+      "closure_helper_pins": true,
+      "pin_pending_columns": true,
+      "conversation_columns": true,
+      "no_incoming_message_fk": true,
+      "trigger_body_event_pins": true,
+      "incoming_conversation_fks": true
+    },
+    "activeLegal": 2
+  },
+  "exportPreviewSummaryDuring2014Utc": {
+    "scope": "R53_EXISTING_POLICY_EXPORT_PREVIEW_ONLY",
+    "effectiveAt": null,
+    "mutationPerformed": false,
+    "policyVersion": "R53-LAB-EXPORT-V1",
+    "ruleCount": 15,
+    "datasetCount": 76,
+    "deliverySha": "ea230bad2050dd3f4135334848ef93f3f4cd4365832e728004fca01d71131a01",
+    "projectionSha": "5146eb4d20c26d083f37deb4ae313ac45d39b9f2311514dafdc95c84b6aa74fc",
+    "fullDeliveryPayloadRecovered": false
+  },
+  "originalLocalTestStdout": {
+    "status": "PASS_LOCAL_SCOPED_ONLY",
+    "results": {
+      "unmodifiedCandidateRefusesPg18": true,
+      "wrongTargetAndPublicAclRefused": true,
+      "seedAndIdempotentReplayPreserveFirstTimestamps": true,
+      "unexpectedInventoryRefusedAndEmptyRollbackReplays": true,
+      "actualPublishRpcAcceptsAll15SourceLinkedRules": true,
+      "actualV520ValidatorAcceptsExactPreviewWithNativeJsonbHash": true,
+      "missingRuleWrongPrivacyHashAndInactivePrivacyRefused": true,
+      "activePolicyPreventsReferenceRollback": true
+    }
+  },
+  "originalFileHashesPrintedBeforeLoss": {
+    "manifest.json": "09003a591e375511544633d026ec380cb40359f49cdf0a05b6812ef9eab6d253",
+    "reference-forward.sql": "b8e65cc02c9b36d1b8cd4a9e48f0f81a30868706673e38a0a3476dd0f9cdd704",
+    "reference-rollback.sql": "c698b6655b0ebf5fae8a8eac9e107b98524a805dcb288afc8a9136f93af4f3f1",
+    "export-preview.sql": "c72e78add1bb78a2465efa2873593c9e889c871afd617e5eec78a7aab080375b",
+    "local-verification.json": "ad329ebdce440bb9cb6b1258736d909201d51ad20823ca11f796da1a67b374ef",
+    "hosted-readonly-results.json": "5c44b86acee40fc0b84466a9b62f76fa7a7da2df2eb751102104b133b6e7a05b"
+  },
+  "notRecoveredByteForByte": [
+    "read-only-20261213.json: potpuni izvorni 76-dataset capture i ceo wrapper nisu vidljivi u neskraćenom istorijskom izlazu.",
+    "manifest.json: izvorni readOnlyCaptureSha256 nije oporavljen; originalni kompletni manifest se ne izmišlja.",
+    "local-verification.json: potpuni originalni engine/observedAt/capture hash wrapper nije oporavljen; sačuvan je stvarni stdout rezultata.",
+    "hosted-readonly-results.json: nije oporavljen ceo originalni export payload i wrapper; ovde su samo vidljivi stvarni rezultati.",
+    "provider-observation.json i edge-source-observation.json: metadata/hash vrednosti ostaju u istoriji; originalni puni wrapper bajtovi nisu oporavljeni.",
+    "export-preview.sql: generator je oporavljen, ali originalni potpuni capture potreban za reprodukciju nije; ne stvara se lažno isti payload."
+  ],
+  "boundary": "Ovo su arhivski izvodi prethodnih stvarnih poziva, ne novi native PG17/PGlite/HTTP/provider/telefon dokaz. Source certificate, policy, processor map i reference seed nisu izvršeni tokom oporavka. Noviji c8 HEAD i vlasnici need-retention/terminal-retention-integral imaju prednost."
+}

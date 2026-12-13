@@ -1,14 +1,34 @@
 {
   "schemaVersion": "USKOCI_PREPARED_INTEGRAL_SQL_EDGE_SOURCE_BINDING_V1",
   "status": "SOURCE_PREPARED_NOT_APPLIED",
-  "preparedAtUtc": "2026-12-13T20:01:06.474104+00:00",
-  "reviewScope": "LOCAL_READ_ONLY_SOURCE_AND_SAVED_EVIDENCE_REVIEW_WITH_NEW_PROVENANCE_RECORD_ONLY",
+  "preparedAtUtc": "2026-12-13T22:09:48Z",
+  "reviewScope": "LOCAL_SOURCE_AND_ARCHIVED_NATIVE_REVIEW_NO_HOSTED_CALLS",
   "projectRef": "fvyqqudqvizjrxaflhex",
   "nativeCandidate": {
-    "commit": "e41f87b7a998a1536f6246ceb825155d518673d8",
-    "tree": "6c36b91958a7e9ede5414e9e3a3702b725ba6d2b",
+    "commit": "c8e85d42f4def03667911eb7592825275b86f94b",
+    "tree": "f1cab619b0aa0114a7bb119a2d22dbea671d2c47",
     "sourceBytesVerifiedAgainstCommit": true,
-    "nativeQualification": "SEPARATE_NATIVE_RUN_EVIDENCE_REQUIRED_NOT_ASSERTED_BY_THIS_RECORD"
+    "nativeQualification": "ARCHIVED_ISOLATED_NATIVE_PASS_NOT_HOSTED_POSTFLIGHT",
+    "runId": 49159911907,
+    "evidence": [
+      {
+        "path": "scripts/lab/fresh-install-20261211/ci/run-49159911907/workflow-run.json",
+        "bytes": 13553,
+        "sha256": "443da3b0ecc067cd66e398a7a7cd0af28aedc87467981fe8f595241b0bd7d61c"
+      },
+      {
+        "path": "scripts/lab/fresh-install-20261211/ci/run-49159911907/proofs/qualification.json",
+        "bytes": 4474,
+        "sha256": "1ebf47c53e478f8567860935077bf5f914bf13533b481fe5cc548251f0d197a2"
+      },
+      {
+        "path": "scripts/lab/fresh-install-20261211/ci/run-49159911907/proofs/edge-source-copy.json",
+        "bytes": 7730,
+        "sha256": "a03af4edbec6ecb555346c831e6cb57888f9c6a53dc5430a32c3ed13d413acb5"
+      }
+    ],
+    "allPreparedEdgeFilesMatchNativeSourceCopy": true,
+    "qualificationScope": "Izolovana SQL/HTTP/Auth kvalifikacija izvora c8; ne predstavlja hosted SQL postflight, Edge deploy niti aktivaciju politike."
   },
   "executionBoundary": {
     "hostedCalls": 0,
@@ -19,7 +39,8 @@
     "newTestsExecuted": 0,
     "baselineEvidenceModified": false,
     "sourceFilesModified": false,
-    "secretsRead": false
+    "secretsRead": false,
+    "localSourceVerificationExecuted": true
   },
   "supersession": {
     "historicalBaselineManifest": {
@@ -30,21 +51,31 @@
     "historicalSourceCommit": "f99bba0f0546f14cbe2cd136a1949005e49b2220",
     "historicalPayloadSha256": "ce7b9dca2777efe48565192b8fbdcb4a1ba3acfe5483351a9ff1e14c477beef9",
     "historicalPayloadBytes": 791369,
-    "scope": "Only the current prepared source/payload binding is replaced. Historical observations, original manifest statements and original saved MCP bytes remain unchanged.",
+    "scope": "Ažurirano je samo postojeće vezivanje pripremljenog izvora. Istorijski baseline manifest i sačuvani MCP bajtovi ostaju neizmenjeni; prethodni ce7b9dca i a7a4e71c SQL nisu kandidati za primenu.",
     "oldPayloadEligibleForApplication": false,
-    "newPayloadStillRequiresIndependentAdmission": true
+    "newPayloadStillRequiresIndependentAdmission": true,
+    "previousPreparedBinding": {
+      "path": "docs/plan/proofs/edge-integral-preflight-20261213/prepared-source-binding-20261213.json",
+      "bytes": 34089,
+      "sha256": "fcedd790b35bcadcf0c1b42291630f89a98727e59a00c3be0ff89ee6bbaf9f5e",
+      "sourceCommit": "e41f87b7a998a1536f6246ceb825155d518673d8",
+      "forwardSha256": "a7a4e71c8fbee498c135e38bec81f34dc640c86cd884e4aea80d300e436458ae",
+      "forwardBytes": 797740,
+      "uniqueEdgeSourceFileCount": 8,
+      "eligibleForApplicationOrDeployment": false
+    }
   },
   "integralSql": {
     "manifest": {
       "path": "scripts/lab/terminal-retention-integral-20261213/manifest.json",
       "bytes": 6310,
-      "sha256": "3638d2efba9a852e1c39c51334a239053ef1f09a00e8430387968b8d300a5185"
+      "sha256": "4e8f9f6bdb7a0ba56be0adecbaf45b3c5f35696bb7e79d7bf57e0ad591386a8a"
     },
     "manifestStatus": "REVIEW_DRAFT_NOT_APPLIED_OR_ADMITTED",
     "forward": {
       "path": "scripts/lab/terminal-retention-integral-20261213/forward.review.sql",
-      "bytes": 797740,
-      "sha256": "a7a4e71c8fbee498c135e38bec81f34dc640c86cd884e4aea80d300e436458ae"
+      "bytes": 803448,
+      "sha256": "92dd9f21ac7e6da919c65c0fd6b68101fe905f8a902209211b0034d9d439d9fb"
     },
     "preflight": {
       "path": "scripts/lab/terminal-retention-integral-20261213/preflight.sql",
@@ -54,12 +85,12 @@
     "readback": {
       "path": "scripts/lab/terminal-retention-integral-20261213/readback.sql",
       "bytes": 145428,
-      "sha256": "225f96a36f6d8625fc119d775b3db310b950bb76ef5d1da280206af148e20c2f"
+      "sha256": "1c679a90d7c478d52a52529998da0f9d364b9a0f54302022d0a9c392bf6240db"
     },
     "composition": {
       "path": "scripts/lab/terminal-retention-integral-20261213/composition.json",
       "bytes": 116304,
-      "sha256": "8f3ac222b2f84cff1ae6f1310125039080ddd1eb79cb101d248e765373cd995a"
+      "sha256": "770c9ee48626b044c23874fa0c167365b038b9b1e7441ccc35e8a98edfa3750d"
     },
     "migrationName": "terminal_task_retention_integral_20261213",
     "migrationHistoryWriter": "SUPABASE_APPLY_MIGRATION_TOOL_ONLY",
@@ -91,9 +122,9 @@
     "constituentPackageManifests": {
       "application-submit-wrapper-retirement-20261213": "a86d10c0f3b1ed10407d7426436322ffc0995803480ebab0650375b88eeda36f",
       "export-parts-20261213": "89acfa16dbb704f8bfee362f4056e662e527d5c0defa8d1a1257a517ab573a2b",
-      "need-retention-20261213": "f6ddb34a989d493144b7b1365f6a039185d2ca2e85241d81c699d0ab47394359"
+      "need-retention-20261213": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068"
     },
-    "expectedCatalogDeltaSha256": "29470facfba3d40e04b5338f32a7df195ac607c6156c0afd95fce605211230a2",
+    "expectedCatalogDeltaSha256": "cb0853c2913a2962b4cf6d6dc80af17944b1a47d6958b42835fafebe7086eb12",
     "originalStageBodyComposition": [
       {
         "stage": "SQL006",
@@ -123,11 +154,11 @@
         "stage": "O10",
         "originalForward": {
           "path": "scripts/lab/need-retention-20261213/forward.sql",
-          "bytes": 357981,
-          "sha256": "f241880fa197a3592ad12244ce0f6326e4142d9a95a137b67e3e068fc0c598f1"
+          "bytes": 363689,
+          "sha256": "f3ea9b29d79a2dcff8ecfdcaa92bb30743b16a321efadb4650cfddf6b4f18d8b"
         },
         "outerTransactionOnlyRemoved": true,
-        "bodySha256": "d16c31912529d081b8bb331fb9149ff4291c8a01350a8fc063476bd36c26e5e7",
+        "bodySha256": "0d94eb294b7a24a637a276e0ea4fefbe08c4e714c6e3f8d6584121e7d3cc3ff4",
         "offsetInIntegralUtf8": 255081,
         "exactBodyOccurrences": 1
       }
@@ -206,78 +237,94 @@
     "migrationName": "terminal_task_retention_integral_20261213",
     "projectRef": "fvyqqudqvizjrxaflhex",
     "sourcePath": "scripts/lab/terminal-retention-integral-20261213/forward.review.sql",
-    "sourceSha256": "a7a4e71c8fbee498c135e38bec81f34dc640c86cd884e4aea80d300e436458ae",
-    "sqlUtf8Bytes": 797740,
+    "sourceSha256": "92dd9f21ac7e6da919c65c0fd6b68101fe905f8a902209211b0034d9d439d9fb",
+    "sqlUtf8Bytes": 803448,
     "jsonKeys": [
       "link_id",
       "project_id",
       "name",
       "query"
     ],
-    "compactJsonUtf8Bytes": 811498,
-    "compactJsonAsciiEscapedBytes": 811550,
-    "compactJsonUtf8Sha256": "2fac7e7f94d700caec02e40f449f1afda275ce81d9e1e10ad16b16bb027e5981",
+    "compactJsonUtf8Bytes": 817276,
+    "compactJsonAsciiEscapedBytes": 817328,
+    "compactJsonUtf8Sha256": "29fc6d136c99b80621b542b3d792098764381258a4388e69df94533554315448",
     "below1000000Bytes": true,
     "below1048576Bytes": true,
-    "serializationNote": "Exact raw UTF-8 SQL bytes decoded without newline normalization; payload computed locally, not submitted or approved."
+    "serializationNote": "Tačni UTF-8 SQL bajtovi bez normalizacije novih redova; lokalno serijalizovan payload sa postojećom LAB konektorskom referencom, bez slanja. Promena konektorske reference zahteva ponovno računanje JSON hasha; sourceSha256 ostaje autoritativni SQL pin."
   },
-  "uniqueEdgeSourceFileCount": 8,
+  "uniqueEdgeSourceFileCount": 9,
   "edgeSourceFiles": [
     {
       "path": "supabase/functions/_shared/data-export.ts",
       "bytes": 12030,
       "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
       "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
+    },
+    {
+      "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+      "bytes": 427,
+      "sha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+      "matchesNativeCandidateCommit": true,
+      "matchesHistoricalSourceFilePin": false,
+      "matchesArchivedNativeCopy": true
     },
     {
       "path": "supabase/functions/_shared/supabaseKeys.mjs",
       "bytes": 4452,
       "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
       "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
-    },
-    {
-      "path": "supabase/functions/uskoci-data-export-worker/index.ts",
-      "bytes": 12434,
-      "sha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1",
-      "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
-    },
-    {
-      "path": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
-      "bytes": 980,
-      "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67",
-      "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
-    },
-    {
-      "path": "supabase/functions/uskoci-data-export-download/index.ts",
-      "bytes": 5342,
-      "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
-      "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
-    },
-    {
-      "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
-      "bytes": 2945,
-      "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade",
-      "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
     },
     {
       "path": "supabase/functions/uskoci-account-closure-worker/closure.ts",
       "bytes": 10070,
       "sha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
       "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
+    },
+    {
+      "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+      "bytes": 2945,
+      "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade",
+      "matchesNativeCandidateCommit": true,
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
     },
     {
       "path": "supabase/functions/uskoci-account-closure-worker/retention.ts",
       "bytes": 5602,
       "sha256": "18fa3f236bb337de10941ada2ff61409f7c7bcf9bd8210fa3f3e21bb58376ef7",
       "matchesNativeCandidateCommit": true,
-      "matchesHistoricalSourceFilePin": true
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
+    },
+    {
+      "path": "supabase/functions/uskoci-data-export-download/index.ts",
+      "bytes": 5342,
+      "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
+      "matchesNativeCandidateCommit": true,
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
+    },
+    {
+      "path": "supabase/functions/uskoci-data-export-worker/index.ts",
+      "bytes": 12434,
+      "sha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1",
+      "matchesNativeCandidateCommit": true,
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
+    },
+    {
+      "path": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
+      "bytes": 980,
+      "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67",
+      "matchesNativeCandidateCommit": true,
+      "matchesHistoricalSourceFilePin": true,
+      "matchesArchivedNativeCopy": true
     }
   ],
   "edgeDeployments": [
@@ -289,35 +336,40 @@
       "importMapPath": null,
       "files": [
         {
-          "path": "supabase/functions/uskoci-data-export-download/index.ts",
-          "bytes": 5342,
-          "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb"
-        },
-        {
           "path": "supabase/functions/_shared/data-export.ts",
           "bytes": 12030,
           "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
         },
         {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "bytes": 427,
+          "sha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a"
+        },
+        {
           "path": "supabase/functions/_shared/supabaseKeys.mjs",
           "bytes": 4452,
           "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+        },
+        {
+          "path": "supabase/functions/uskoci-data-export-download/index.ts",
+          "bytes": 5342,
+          "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb"
         }
       ],
-      "fileCount": 3,
-      "sourceBytes": 21824,
-      "reviewedSourceSetSha256": "6751d5c63bff382d498f603259e8d6412928229f463fe77043814ca902d744c0",
+      "fileCount": 4,
+      "sourceBytes": 22251,
+      "reviewedSourceSetSha256": "9ac9224109a6037413c8fbefd5005a95a816b7b9381625df357877f5a210bd19",
       "reviewedSourceSetHashDomain": "Canonical compact sorted-key JSON of name, entrypointPath, verifyJwt, importMapPath and ordered per-file byte/SHA256 records; not a hosted ezbr hash.",
       "staticImportDependencies": [
-        {
-          "from": "supabase/functions/uskoci-data-export-download/index.ts",
-          "specifier": "../_shared/data-export.ts",
-          "resolvedPath": "supabase/functions/_shared/data-export.ts"
-        },
         {
           "from": "supabase/functions/_shared/data-export.ts",
           "specifier": "./supabaseKeys.mjs",
           "resolvedPath": "supabase/functions/_shared/supabaseKeys.mjs"
+        },
+        {
+          "from": "supabase/functions/uskoci-data-export-download/index.ts",
+          "specifier": "../_shared/data-export.ts",
+          "resolvedPath": "supabase/functions/_shared/data-export.ts"
         }
       ],
       "unresolvedDependencies": [],
@@ -355,8 +407,22 @@
           "historicalDeployedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "preparedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "status": "SAME"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "historicalDeployedFileSha256": null,
+          "preparedFileSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "status": "ADDED_PAIRED_DECLARATION_NOT_IN_HISTORICAL_CAPTURE"
         }
-      ]
+      ],
+      "pairedDeclarationDependencies": [
+        {
+          "from": "supabase/functions/_shared/supabaseKeys.mjs",
+          "resolvedPath": "supabase/functions/_shared/supabaseKeys.d.mts"
+        }
+      ],
+      "builderBundleSha256": "becba39c16b0cdb1c684422a9813fb0a9383a7f508eeb2c4c6c4fcf96e0fc73a",
+      "builderBundleHashDomain": "JSON.stringify(builder-ovog sortiranog niza files sa name/content); nije per-file hash, reviewedSourceSet hash niti hosted ezbr hash."
     },
     {
       "order": 2,
@@ -366,9 +432,19 @@
       "importMapPath": null,
       "files": [
         {
-          "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
-          "bytes": 2945,
-          "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade"
+          "path": "supabase/functions/_shared/data-export.ts",
+          "bytes": 12030,
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "bytes": 427,
+          "sha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "bytes": 4452,
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
         },
         {
           "path": "supabase/functions/uskoci-account-closure-worker/closure.ts",
@@ -376,26 +452,31 @@
           "sha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd"
         },
         {
+          "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+          "bytes": 2945,
+          "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade"
+        },
+        {
           "path": "supabase/functions/uskoci-account-closure-worker/retention.ts",
           "bytes": 5602,
           "sha256": "18fa3f236bb337de10941ada2ff61409f7c7bcf9bd8210fa3f3e21bb58376ef7"
-        },
-        {
-          "path": "supabase/functions/_shared/data-export.ts",
-          "bytes": 12030,
-          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
-        },
-        {
-          "path": "supabase/functions/_shared/supabaseKeys.mjs",
-          "bytes": 4452,
-          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
         }
       ],
-      "fileCount": 5,
-      "sourceBytes": 35099,
-      "reviewedSourceSetSha256": "4b4107818c88a2d4f894981f7a3de078d8daa3a8cae398123e70cfb04995eb78",
+      "fileCount": 6,
+      "sourceBytes": 35526,
+      "reviewedSourceSetSha256": "97523259cd1bcd920c8392e2be0e6e99d14d931ab2ce5b1fa6c86c8f79b08101",
       "reviewedSourceSetHashDomain": "Canonical compact sorted-key JSON of name, entrypointPath, verifyJwt, importMapPath and ordered per-file byte/SHA256 records; not a hosted ezbr hash.",
       "staticImportDependencies": [
+        {
+          "from": "supabase/functions/_shared/data-export.ts",
+          "specifier": "./supabaseKeys.mjs",
+          "resolvedPath": "supabase/functions/_shared/supabaseKeys.mjs"
+        },
+        {
+          "from": "supabase/functions/uskoci-account-closure-worker/closure.ts",
+          "specifier": "../_shared/data-export.ts",
+          "resolvedPath": "supabase/functions/_shared/data-export.ts"
+        },
         {
           "from": "supabase/functions/uskoci-account-closure-worker/index.ts",
           "specifier": "../_shared/data-export.ts",
@@ -412,11 +493,6 @@
           "resolvedPath": "supabase/functions/uskoci-account-closure-worker/retention.ts"
         },
         {
-          "from": "supabase/functions/uskoci-account-closure-worker/closure.ts",
-          "specifier": "../_shared/data-export.ts",
-          "resolvedPath": "supabase/functions/_shared/data-export.ts"
-        },
-        {
           "from": "supabase/functions/uskoci-account-closure-worker/retention.ts",
           "specifier": "../_shared/data-export.ts",
           "resolvedPath": "supabase/functions/_shared/data-export.ts"
@@ -425,11 +501,6 @@
           "from": "supabase/functions/uskoci-account-closure-worker/retention.ts",
           "specifier": "./closure.ts",
           "resolvedPath": "supabase/functions/uskoci-account-closure-worker/closure.ts"
-        },
-        {
-          "from": "supabase/functions/_shared/data-export.ts",
-          "specifier": "./supabaseKeys.mjs",
-          "resolvedPath": "supabase/functions/_shared/supabaseKeys.mjs"
         }
       ],
       "unresolvedDependencies": [],
@@ -479,8 +550,22 @@
           "historicalDeployedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "preparedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "status": "SAME"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "historicalDeployedFileSha256": null,
+          "preparedFileSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "status": "ADDED_PAIRED_DECLARATION_NOT_IN_HISTORICAL_CAPTURE"
         }
-      ]
+      ],
+      "pairedDeclarationDependencies": [
+        {
+          "from": "supabase/functions/_shared/supabaseKeys.mjs",
+          "resolvedPath": "supabase/functions/_shared/supabaseKeys.d.mts"
+        }
+      ],
+      "builderBundleSha256": "c0a68374061cf5c713ea4998e9aa707cc8e53080d36854c65f690996595e5626",
+      "builderBundleHashDomain": "JSON.stringify(builder-ovog sortiranog niza files sa name/content); nije per-file hash, reviewedSourceSet hash niti hosted ezbr hash."
     },
     {
       "order": 3,
@@ -490,6 +575,21 @@
       "importMapPath": null,
       "files": [
         {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "bytes": 12030,
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "bytes": 427,
+          "sha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "bytes": 4452,
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+        },
+        {
           "path": "supabase/functions/uskoci-data-export-worker/index.ts",
           "bytes": 12434,
           "sha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1"
@@ -498,23 +598,18 @@
           "path": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
           "bytes": 980,
           "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67"
-        },
-        {
-          "path": "supabase/functions/_shared/data-export.ts",
-          "bytes": 12030,
-          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
-        },
-        {
-          "path": "supabase/functions/_shared/supabaseKeys.mjs",
-          "bytes": 4452,
-          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
         }
       ],
-      "fileCount": 4,
-      "sourceBytes": 29896,
-      "reviewedSourceSetSha256": "1a06c22cd020da5620d4d5b3d70bd38a56c1c72ac459ab47fc10cf63e3e5d6a3",
+      "fileCount": 5,
+      "sourceBytes": 30323,
+      "reviewedSourceSetSha256": "91757ce35464e9a97c538d8441df5ddf815b0f7e20494b208d438708ca965c43",
       "reviewedSourceSetHashDomain": "Canonical compact sorted-key JSON of name, entrypointPath, verifyJwt, importMapPath and ordered per-file byte/SHA256 records; not a hosted ezbr hash.",
       "staticImportDependencies": [
+        {
+          "from": "supabase/functions/_shared/data-export.ts",
+          "specifier": "./supabaseKeys.mjs",
+          "resolvedPath": "supabase/functions/_shared/supabaseKeys.mjs"
+        },
         {
           "from": "supabase/functions/uskoci-data-export-worker/index.ts",
           "specifier": "../_shared/data-export.ts",
@@ -524,11 +619,6 @@
           "from": "supabase/functions/uskoci-data-export-worker/index.ts",
           "specifier": "./maintenance.mjs",
           "resolvedPath": "supabase/functions/uskoci-data-export-worker/maintenance.mjs"
-        },
-        {
-          "from": "supabase/functions/_shared/data-export.ts",
-          "specifier": "./supabaseKeys.mjs",
-          "resolvedPath": "supabase/functions/_shared/supabaseKeys.mjs"
         }
       ],
       "unresolvedDependencies": [],
@@ -572,8 +662,22 @@
           "historicalDeployedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "preparedFileSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
           "status": "SAME"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "historicalDeployedFileSha256": null,
+          "preparedFileSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "status": "ADDED_PAIRED_DECLARATION_NOT_IN_HISTORICAL_CAPTURE"
         }
-      ]
+      ],
+      "pairedDeclarationDependencies": [
+        {
+          "from": "supabase/functions/_shared/supabaseKeys.mjs",
+          "resolvedPath": "supabase/functions/_shared/supabaseKeys.d.mts"
+        }
+      ],
+      "builderBundleSha256": "5d9ad0aa22b33e6fecdfb1ba356e208c3533e4eddecdc130981cbab50ba0bed1",
+      "builderBundleHashDomain": "JSON.stringify(builder-ovog sortiranog niza files sa name/content); nije per-file hash, reviewedSourceSet hash niti hosted ezbr hash."
     }
   ],
   "historicalHostedEvidence": {
@@ -737,57 +841,159 @@
   "nextExecutionSequence": [
     {
       "order": 1,
-      "step": "Review the separate native result for the exact candidate commit/tree and current SQL/Edge source pins. This file does not establish native PASS."
+      "step": "Pregledati arhivirani native PASS 49159911907 za tačan c8 izvor i uporediti sadašnje SQL/Edge pinove. Ovaj dokaz ne zamenjuje hosted postflight."
     },
     {
       "order": 2,
-      "step": "Run a fresh read-only current 67-pin LAB 773/169 preflight and review current target/source/policy/binding/ledger state. Obtain fresh Edge metadata before any overwrite; abort on drift."
+      "step": "Za integralnu operaciju koristiti aktuelni 67-pin LAB preflight, 773/169 i stvarne target/source/policy/binding/ledger rezultate; ako je došlo do promene od sačuvanog 22:01 preflight-a, ponoviti read-only proveru."
     },
     {
       "order": 3,
-      "step": "Submit only the newly bound exact a7a4e71c forward once through the standard apply_migration operation named terminal_task_retention_integral_20261213, with the tool confirmation if required. No old SQL006 retry, no alternate mutation route."
+      "step": "Poslati samo tačan 92dd9f21 forward kroz standardni apply_migration, terminal_task_retention_integral_20261213, uz obaveznu potvrdu alata ako je zatražena. Nema starog SQL006 retry-ja ni zamenskog puta mutacije."
     },
     {
       "order": 4,
-      "step": "Run the exact current read-only 797/170 final 91-pin readback, including one new ledger, measured hosted seals, four NULL bindings and readiness false."
+      "step": "Pre bilo kog Edge deploy-a zahtevati uspešan aktuelni readback 797/170 sa svih 91 finalnih pinova, jednim novim ledger redom, izmerenim hosted pečatima, četiri NULL bindinga i readiness=false. Zatim očitati sveže Edge metapodatke i izvor; prekinuti na neočekivanom drift-u."
     },
     {
       "order": 5,
-      "step": "Deploy uskoci-data-export-download with the recorded three files and verifyJwt=true, then read back actual metadata and every exact file byte hash."
+      "step": "Preneti uskoci-data-export-download sa četiri navedena fajla i verifyJwt=true; očitati stvarne metapodatke i tačne hashove svih fajlova."
     },
     {
       "order": 6,
-      "step": "Deploy uskoci-account-closure-worker with the recorded five files and verifyJwt=false, then read back actual metadata and every exact file byte hash."
+      "step": "Preneti uskoci-account-closure-worker sa šest navedenih fajlova, uključujući kanonski retention.ts, i verifyJwt=false; očitati stvarne metapodatke i tačne hashove svih fajlova."
     },
     {
       "order": 7,
-      "step": "Deploy uskoci-data-export-worker with the recorded four files and verifyJwt=false, then read back actual metadata and every exact file byte hash."
+      "step": "Preneti uskoci-data-export-worker sa pet navedenih fajlova i verifyJwt=false; očitati stvarne metapodatke i tačne hashove svih fajlova."
     },
     {
       "order": 8,
-      "step": "Handle existing transport configuration and authenticated hosted qualification separately. This preparation does not enable Cron, write a missing worker key, set the enable variable, attest source, bind policy or advance readiness."
+      "step": "Tek posle celog kohorta rešavati postojeću transport konfiguraciju i autentifikovanu hosted kvalifikaciju. Ova priprema ne uključuje Cron, ne upisuje worker ključ, ne postavlja enable promenljivu, ne potvrđuje source/policy i ne podiže readiness. Ne pokretati stari ili mešoviti kohort."
     }
   ],
   "reviewConclusion": {
     "sourceCompositionBlockers": [],
     "edgeDependencyOrBytePinBlockers": [],
-    "resolvedProvenanceIssue": "The unchanged baseline points to an older source commit and ce7b9dca SQL query; this new record explicitly binds the current e41f87b7 source and a7a4e71c query.",
+    "resolvedProvenanceIssue": "Prethodno vezivanje e41/a7a4 zamenjeno je stvarno proverenim c8/92dd9 izvorom; istorijski f99/ce7 baseline ostaje netaknut. Dopunjen je supabaseKeys.d.mts, jedini izostavljeni fajl punog autoritativnog deploy grafa.",
     "remainingExecutionPrerequisites": [
-      "Separate exact-source native PASS evidence.",
-      "Fresh 67-pin LAB preflight and actual post-application readback.",
-      "Fresh Edge target metadata and actual post-deploy file readback."
+      "Stvaran prihvaćen integralni LAB SQL postflight sa 797/170 i svih 91 pinova.",
+      "Sveži Edge target metapodaci i tačan post-deploy readback svakog fajla sva tri člana.",
+      "Zasebna postojeća transport/auth kvalifikacija pre pokretanja celog kohorta."
     ],
     "separateTransportGapsFromHistoricalEvidence": [
       "Vault name uskoci_edge_worker_key has zero rows",
       "Existing uskoci_edge_workers Cron is inactive"
     ],
-    "workerEnableValue": "NOT_OBSERVED_BY_AVAILABLE_METADATA_API"
+    "workerEnableValue": "NOT_OBSERVED_BY_AVAILABLE_METADATA_API",
+    "verifiedChanges": [
+      {
+        "field": "sourceCommit",
+        "before": "e41f87b7a998a1536f6246ceb825155d518673d8",
+        "after": "c8e85d42f4def03667911eb7592825275b86f94b"
+      },
+      {
+        "field": "integralForwardSha256",
+        "before": "a7a4e71c8fbee498c135e38bec81f34dc640c86cd884e4aea80d300e436458ae",
+        "after": "92dd9f21ac7e6da919c65c0fd6b68101fe905f8a902209211b0034d9d439d9fb"
+      },
+      {
+        "field": "integralManifestSha256",
+        "before": "3638d2efba9a852e1c39c51334a239053ef1f09a00e8430387968b8d300a5185",
+        "after": "4e8f9f6bdb7a0ba56be0adecbaf45b3c5f35696bb7e79d7bf57e0ad591386a8a"
+      },
+      {
+        "field": "uniqueEdgeSourceFileCount",
+        "before": 8,
+        "after": 9
+      },
+      {
+        "field": "edgeFileCountsDownloadClosureWorker",
+        "before": [
+          3,
+          5,
+          4
+        ],
+        "after": [
+          4,
+          6,
+          5
+        ]
+      },
+      {
+        "field": "verifyJwtDownloadClosureWorker",
+        "before": [
+          true,
+          false,
+          false
+        ],
+        "after": [
+          true,
+          false,
+          false
+        ]
+      }
+    ]
   },
   "limitations": [
-    "No hosted read or mutation occurred during this source binding review. Historical observations do not establish current hosted freshness.",
-    "Saved MCP evidence is the serialization of returned tool objects with their content text, not raw HTTP wire captures.",
-    "Per-file source SHA256, locally calculated source-set SHA256 and remote ezbr bundle SHA256 have distinct hash domains.",
-    "No native PASS, hosted application, Edge deployment, authenticated hosted lifecycle or R10/legal activation is asserted.",
-    "Original historical source manifest and evidence remain byte-exact; this new record is an additional provenance binding."
-  ]
+    "U ovom pregledu nije bilo hosted čitanja ni mutacije. Istorijski MCP zapisi ne dokazuju sadašnju hosted svežinu.",
+    "Sačuvani MCP dokazi predstavljaju serijalizovane povratne objekte alata, a ne sirove HTTP wire capture zapise.",
+    "Per-file SHA256, reviewedSourceSet SHA256, builderBundle SHA256 i hosted ezbr SHA256 imaju različite domene i nisu međusobno zamenjivi.",
+    "Arhivirani izolovani native PASS je potvrđen za c8; ovde se ne potvrđuju hosted SQL primena, Edge deployment, kompletan hosted lifecycle, provider fizički cleanup niti R10/legal aktivacija.",
+    "Istorijski baseline manifest i MCP fajlovi ostaju byte-identični. Ažuriran je samo ovaj postojeći pripremni binding; nije dodat drugi paket niti promenjen runtime izvor."
+  ],
+  "deployContract": {
+    "builder": {
+      "path": "scripts/lab/build_edge_runtime_bundle.cjs",
+      "bytes": 6278,
+      "sha256": "0af7d66404d135488c06f5c23948db1d04f502a6afd7e90bcd23ff426e45fe65"
+    },
+    "sourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
+    "authMap": "AUTH u kanonskom LAB deploy builder-u: download=true; closure-worker=false; export-worker=false.",
+    "pairedDeclarationPolicy": "collectFiles dodaje postojeći supabaseKeys.d.mts uz importovani supabaseKeys.mjs radi Deno validacije. Stari spisak od osam fajlova je izostavljao ovu deklaraciju.",
+    "localQualificationConfig": {
+      "path": "scripts/lab/fresh-install-20261211/config.jsonc",
+      "bytes": 1870,
+      "sha256": "d91942557929c87ce0d52952eb9db9bf49241aa301be27697216dcd1843cfed9"
+    },
+    "localConfigScope": "uskoci-fresh-qualification koristi zaseban lokalni gateway i proveru aplikacione autorizacije; njegove verify_jwt=false vrednosti ne menjaju hosted AUTH mapu.",
+    "handlerAuth": {
+      "uskoci-data-export-download": "Stvarna transport.user() autentikacija i owner-scoped authorize/confirm RPC.",
+      "uskoci-data-export-worker": "Interni poziv preko isInternal() ili stvarna transport.user() autentikacija.",
+      "uskoci-account-closure-worker": "Odbija poziv bez isInternal(); verify_jwt=false omogućava postojeći interni poziv sa modernim secret apikey koji nije JWT."
+    },
+    "unresolvedImports": [],
+    "externalImports": [],
+    "applicableDenoConfigs": [],
+    "runtimeSourceChanged": false
+  },
+  "executionGate": {
+    "status": "WAITING_FOR_EXACT_LAB_SQL_POSTFLIGHT",
+    "edgeDeploymentEligible": false,
+    "workerActivationEligible": false,
+    "lastReviewedHostedPreflight": {
+      "path": "docs/plan/proofs/integral-hosted-admission-20261213/preflight-result.json",
+      "bytes": 1237,
+      "sha256": "e8ca2ec394a0b1b83b8f3642514392e0ce760f430b02f960b705aeed9d903efb"
+    },
+    "preflightScope": "Sačuvani read-only PASS od 22:01:38–22:01:40 UTC; nije postflight niti potvrda primene.",
+    "requiredPostflight": {
+      "query": {
+        "path": "scripts/lab/terminal-retention-integral-20261213/readback.sql",
+        "bytes": 145428,
+        "sha256": "1c679a90d7c478d52a52529998da0f9d364b9a0f54302022d0a9c392bf6240db"
+      },
+      "routines": 797,
+      "relations": 170,
+      "finalFunctionPins": 91,
+      "newIntegralLedgerRows": 1,
+      "fourBindingsNull": true,
+      "retentionAiSourceReady": false,
+      "hostedSeals": "Stvarno izmereni na LAB-u; ne prepisivati native OID digest-e."
+    },
+    "postflightEvidence": null,
+    "requiredBeforeDeployment": "Prihvaćen tačan integralni SQL postflight; zatim sveža provera postojećih hosted Edge verzija/izvora i prekid ako postoji drift.",
+    "requiredBeforeWorkerActivation": "Tačan post-deploy readback sva tri člana kohorta i svih devet jedinstvenih fajlova, pa zasebno postojeća transport/auth kvalifikacija. Ne pokretati stari ili mešoviti kohort niti uključivati Cron/enable flag pre tih dokaza.",
+    "gateScope": "Ovo je izvršni uslov pripreme, a ne tvrdnja da je trenutno hosted pokretanje već tehnički onemogućeno. Tokom ovog pregleda nije bilo hosted poziva niti konfiguracionih promena."
+  }
 }

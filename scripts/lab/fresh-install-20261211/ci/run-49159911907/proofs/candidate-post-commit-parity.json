@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "c8e85d42f4def03667911eb7592825275b86f94b",
+  "expectedSha256": "635aadbf32c520f2eec8765e32b36e6374fcb57b2e56ee5c9e269d3697739e19",
+  "actualSha256": "635aadbf32c520f2eec8765e32b36e6374fcb57b2e56ee5c9e269d3697739e19",
+  "authority": "FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE",
+  "changedTopLevelKeys": []
+}

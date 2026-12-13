@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "USKOCI_R53_REFERENCE_SOURCE_RECOVERY_V1",
+  "status": "INACTIVE_SOURCE_RECOVERY_ONLY",
+  "generatorSha256": "6dcfc2e313730e504fec05618ce5b5cd04f01dde0b257cdac89e58e5d4400b0b",
+  "candidateSha256": "6ee8c4fd87614ee3e7d1f6a41641d131855b018d092a7909e7454fab1bfe7a08",
+  "databaseContacted": false,
+  "testsRerun": false,
+  "policyOrSourceBindingActivated": false,
+  "files": [
+    {
+      "path": "recovered-files/scripts/lab/final-runtime-20261211/activation/reference-preflight.sql",
+      "sha256": "1dd4eefc1c9b1eab53620a93a2afaa1a09d3bbbb9e0fc20d63122aca5d238a97",
+      "originalPreLossHashMatched": false
+    },
+    {
+      "path": "recovered-files/scripts/lab/final-runtime-20261211/activation/reference-forward.sql",
+      "sha256": "b8e65cc02c9b36d1b8cd4a9e48f0f81a30868706673e38a0a3476dd0f9cdd704",
+      "originalPreLossHashMatched": true
+    },
+    {
+      "path": "recovered-files/scripts/lab/final-runtime-20261211/activation/reference-rollback.sql",
+      "sha256": "c698b6655b0ebf5fae8a8eac9e107b98524a805dcb288afc8a9136f93af4f3f1",
+      "originalPreLossHashMatched": true
+    },
+    {
+      "path": "recovered-files/scripts/lab/final-runtime-20261211/activation/reference-readback.sql",
+      "sha256": "ca88dc9272d59a82d201176a7b7a676fd16c330a190c4dad2443a4ee9fd50932",
+      "originalPreLossHashMatched": false
+    }
+  ],
+  "boundary": "Forward i rollback byte-identični ranijim sačuvanim SHA-256 vrednostima. Preflight/readback izvedeni iz istog sačuvanog AST prefiksa; nema tvrdnje o novom hosted rezultatu."
+}
