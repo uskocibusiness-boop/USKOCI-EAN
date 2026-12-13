@@ -4,7 +4,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MojaPrijavaProjekcija } from '../../contracts/projections';
 import type { Ishod, Izvor, PovuciPrijavuKomanda } from '../../data/ports';
 import { applicationSelectionErrors, boundedApplicationSelectionRead } from '../../data/applicationSelectionClientService';
-import { applicationScopeV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../data/applicationServiceOfferGate';
 import { readApplicationCommandState, readExistingApplicationInterval, readStaleApplicationCapacity, type StaleApplicationCapacity, type ApplicationCommandState } from '../../data/myApplicationsClientService';
 import { applicationSection } from '../../data/myApplicationsView';
 import { ownApplicationsScope, type OwnApplicationsPageRequest } from '../../data/ownApplicationsPage';
@@ -323,9 +322,6 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     if (action!=='WITHDRAW' && (!capacity || capacity.facts.capacity==='UNKNOWN' && !capacity.chosen)) {
       lease.current.message='Izaberite u kom svojstvu pružate ovu uslugu.';publish();return;
     }
-    if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && !applicationScopeV2Built()) {
-      lease.current.message=APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE;publish();return;
-    }
     if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && (!capacity.executionScope || !capacity.facts.matchingExecutionScopes.includes(capacity.executionScope))) {
       lease.current.message=capacity.facts.matchingExecutionScopes.length?'Izaberite način izvršenja zadatka.':'Trenutno nema dostupnog načina izvršenja za ovu prijavu.';publish();return;
     }
@@ -413,7 +409,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     providerCapacity={session.capacityReview?.chosen}
     onProviderCapacity={value=>{if(current() && idle() && editedRow && lease.current.capacityReview?.forRow===identity(editedRow) && lease.current.capacityReview.facts.capacity==='UNKNOWN') {lease.current.capacityReview={...lease.current.capacityReview,chosen:value};lease.current.message=null;publish();}}}
     executionScopes={editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.matchingExecutionScopes!==undefined
-      ? (applicationScopeV2Built()?session.capacityReview.facts.matchingExecutionScopes:[]) : undefined}
+      ? session.capacityReview.facts.matchingExecutionScopes : undefined}
     executionScope={editedRow && session.capacityReview?.forRow===identity(editedRow)?session.capacityReview.executionScope:undefined}
     onExecutionScope={value=>{if(current() && idle() && editedRow && lease.current.capacityReview?.forRow===identity(editedRow) && lease.current.capacityReview.facts.matchingExecutionScopes?.includes(value)){lease.current.capacityReview={...lease.current.capacityReview,executionScope:value};lease.current.message=null;publish();}}}
     onKeep={p => void makeIntent(p, 'KEEP')} onUpdate={p => void makeIntent(p, 'UPDATE')} onWithdraw={withdraw}

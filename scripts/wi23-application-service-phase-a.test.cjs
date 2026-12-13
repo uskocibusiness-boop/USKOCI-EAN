@@ -10,11 +10,11 @@ const {React,RTR,createHarness,mount,nodes,target,press,unmount,ROOT}=require('.
 const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
 const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
 
-function setup(built,scopeBuilt=false){
+function setup(built){
  const calls=[];
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
-  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built,applicationScopeV2Built:()=>scopeBuilt},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built},
   'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
    read:async(...a)=>{calls.push(['read',a[1]===true]);return {ok:true,podatak:{state:'NONE'}};},
    save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
@@ -109,11 +109,10 @@ test('failed passive offer read keeps the editable JA MOGU path available',async
  } finally { await unmount(r); }
 });
 
-function loadData(rel,flag,scopeBuilt=false){
+function loadData(rel,flag){
  const rpcs=[];
  const h=createHarness({
-  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag,applicationScopeV2Built:()=>scopeBuilt,APPLICATION_SCOPE_V2_UNAVAILABLE:'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
-   APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE:'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.'},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag},
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:name=>{rpcs.push(name);throw new Error('NETWORK_FORBIDDEN_IN_TEST');}})},
   'src/store/sesija.ts':{sesijaSada:()=>({user:{id:input.accountId},accountRevision:1})},
   'src/data/workerAiClientService.ts':{decodeWorkerAiReview:()=>null,workerAiClientService:{save:async()=>{throw new Error('NO_SAVE');}}},
@@ -127,22 +126,20 @@ test('flag off: the service client refuses before any rpc (no 10-arg call, not e
  const r=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
  assert.equal(r.ok,false);assert.equal(r.kod,'APPLICATION_SERVICE_OFFER_UNAVAILABLE');assert.deepEqual(rpcs,[]);
 });
-test('flag off: scope_v2 submit/readback/resolve are never called; the plain paths stay',()=>{
+test('qualified mixed scope uses its canonical submit, readback and stale-resolution paths',()=>{
  const sel=fs.readFileSync(path.join(ROOT,'src/data/applicationSelectionClientService.ts'),'utf8');
  const ru4=fs.readFileSync(path.join(ROOT,'src/data/ru4Production.ts'),'utf8');
  for(const [src,name] of [[sel,'rpc_read_response_submit_result_with_scope_v2'],[sel,'rpc_submit_response_with_scope_v2'],[ru4,'rpc_resolve_stale_response_with_scope_v2']]){
-  const call=src.indexOf(`'${name}'`),guard=src.lastIndexOf('applicationScopeV2Built()',call);
-  assert.ok(guard>0&&call-guard<700,name+' is behind the gate just before the call');
+  assert.ok(src.includes(`'${name}'`),name+' remains the selected server contract');
  }
  const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
  assert.match(route,/const mixed=data\.need\.detalji\?\.geografija\?\.acceptsRemote===true \|\| scopes!==undefined/);
- assert.match(route,/if\(mixed&&!applicationScopeV2Built\(\)\)\{setValidation\(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE\);return;\}/);
- assert.ok(route.indexOf('if(mixed&&!applicationScopeV2Built()')<route.indexOf('const command: PodnesiPrijavuKomanda'));
- assert.match(route,/applicationScopeV2Built\(\) \? data\.capacity\?\.executionScopes \?\? \[\] : \[\]/);
+ assert.match(route,/if\(mixed&&\(!executionScope\|\|!scopes\?\.includes\(executionScope\)\)\)/);
+ assert.match(route,/\? data\.capacity\?\.executionScopes \?\? \[\]/);
  const stale=fs.readFileSync(path.join(ROOT,'src/app/(app)/moje-prijave.tsx'),'utf8');
- assert.match(stale,/if \(action!=='WITHDRAW' && capacity\?\.facts\.matchingExecutionScopes!==undefined && !applicationScopeV2Built\(\)\)/);
- assert.ok(stale.indexOf("capacity?.facts.matchingExecutionScopes!==undefined && !applicationScopeV2Built()")<stale.indexOf('const intent: Intent = stale'));
- assert.match(stale,/applicationScopeV2Built\(\)\?session\.capacityReview\.facts\.matchingExecutionScopes:\[\]/);
+ assert.match(stale,/!capacity\.facts\.matchingExecutionScopes\.includes\(capacity\.executionScope\)/);
+ assert.match(stale,/\? session\.capacityReview\.facts\.matchingExecutionScopes : undefined/);
+ assert.doesNotMatch(sel+ru4+route+stale,/applicationScopeV2Built|APPLICATION_SCOPE_V2_UNAVAILABLE/);
  assert.match(route,/<ApplicationReceiptServiceOffer/);
 });
 test('gate defaults to off and only "1" turns it on',()=>{
@@ -165,14 +162,6 @@ test('scope release does not enable the older signed service offer or make a pro
  const result=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
  assert.equal(result.ok,false);assert.deepEqual(rpcs,[]);
 });
-test('independent scope flag is fail-closed and does not read the older offer setting',()=>{
- const {applicationScopeV2Built,applicationServiceOfferV2Built}=createHarness().load('src/data/applicationServiceOfferGate.ts');
- assert.equal(applicationScopeV2Built(null),false);
- assert.equal(applicationScopeV2Built('true'),false);
- assert.equal(applicationScopeV2Built('1'),true);
- assert.equal(applicationServiceOfferV2Built(null),false);
-});
-
 
 test('disabled direct service offer also fences Save of a previously prepared receipt',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
@@ -189,7 +178,7 @@ test('disabled direct service offer also fences Save of a previously prepared re
  for(const enabled of [false,true]){
   const saves=[];
   const h=createHarness({
-   'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>enabled,applicationScopeV2Built:()=>true},
+   'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>enabled},
    'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
    'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('NO_DIRECT_RPC');}},
    'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},

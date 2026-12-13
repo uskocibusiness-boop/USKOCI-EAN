@@ -6,11 +6,8 @@ const LAB_URL = 'https://fvyqqudqvizjrxaflhex.supabase.co';
 const LAB_PUBLIC_KEY = 'sb_publishable_Uy4WcXRTWYy9xzoqRrMgYQ_jtaMii-a';
 const LAB_PROFILE = 'lab-preview';
 const LAB_RUNTIME = 'uskoci-v2-lab-r1';
-// Dopuna 10 t.28: the mixed (on site OR remote) application contract is qualified for DEV: the DEV signatures of
-// rpc_submit_response_with_scope_v2 / rpc_get_application_provider_capacity_v1 / rpc_resolve_stale_response_with_scope_v2 were read
-// back and the whole server flow passed in the lab (scripts/lab/scenarios/mixed_application.sql). A DEV build therefore carries it.
-// DEV only until PROD carries the same functions (the production profile follows PROD; see Dopuna 10 t.45).
-const DEV_REQUIRED_BUILD_ENV = Object.freeze({ EXPO_PUBLIC_APPLICATION_SCOPE_V2: '1' });
+// Mixed application scope is an active DEV/LAB server contract. The separate
+// production backend remains blocked until its full release contract is verified.
 
 function assertProductionTarget(environment) {
   if (environment.EAS_BUILD_PROFILE === 'production' || environment.USKOCI_OTA_TARGET === 'production') {
@@ -44,9 +41,6 @@ function assertDevBuildContract(environment) {
   if (environment.EXPO_PUBLIC_SUPABASE_URL !== DEV_URL) {
     throw new Error('EXPO_PUBLIC_SUPABASE_URL must identify the confirmed canonical DEV project.');
   }
-  for (const [key, value] of Object.entries(DEV_REQUIRED_BUILD_ENV)) {
-    if (environment[key] !== value) throw new Error(`USKOCI_BUILD_CONTRACT_MISMATCH:${key}`);
-  }
 }
 
 function assertLabBuildContract(environment) {
@@ -55,7 +49,7 @@ function assertLabBuildContract(environment) {
   if (environment.EXPO_PUBLIC_SUPABASE_URL !== LAB_URL || environment.EXPO_PUBLIC_SUPABASE_ANON_KEY !== LAB_PUBLIC_KEY) {
     throw new Error('USKOCI_LAB_PUBLIC_TARGET_MISMATCH');
   }
-  for (const [key, value] of Object.entries({ ...DEV_REQUIRED_BUILD_ENV,
+  for (const [key, value] of Object.entries({
     EAS_BUILD_PROFILE: LAB_PROFILE, USKOCI_OTA_TARGET: LAB_PROFILE,
     USKOCI_LAB_PHONE_PREVIEW_BUILD: '1', USKOCI_PHONE_PREVIEW_BUILD: '1', USKOCI_PUSH_PROOF_BUILD: '1',
     EXPO_PUBLIC_USE_FAKE_SOURCE: '0', EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1',

@@ -33,11 +33,6 @@ function harness(result, options = {}) {
   const stubs = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
-    ...(options.scopeBuilt === undefined ? {} : {'src/data/applicationServiceOfferGate.ts': {
-      applicationScopeV2Built: () => options.scopeBuilt,
-      APPLICATION_SCOPE_V2_UNAVAILABLE: 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
-      APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Izbor načina izvršenja još nije dostupan.',
-    }}),
   };
   const cache = new Map();
   function load(relative) {
@@ -242,21 +237,18 @@ test('stale command refuses a foreign, incomplete, or inconsistent ACK instead o
   }
 });
 
-test('scoped UPDATE checks the exact mode, price, slots and capacity; gate off dispatches nothing', async () => {
+test('scoped UPDATE checks the exact mode, price, slots and capacity', async () => {
   const input=staleCommand({akcija:'UPDATE',cenaRsd:1500,pokrivenaMesta:2,executionScope:'REMOTE',
     capacityReview:{categoryId:ID(7),revision:4}});
   const value=staleReceipt({action:'UPDATE',priceRsd:1500,executionScope:'REMOTE',
     providerCapacity:{categoryId:ID(7),revision:4,capacity:'PRIVATE'}});
-  const disabled=harness(value,{scopeBuilt:false});
-  assert.equal((await disabled.ru4().resolveChangedApplication(input)).kod,'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE');
-  assert.equal(disabled.calls.length,0);
-  const enabled=harness(value,{scopeBuilt:true});
+  const enabled=harness(value);
   assert.equal((await enabled.ru4().resolveChangedApplication(input)).podatak.executionScope,'REMOTE');
   assert.equal(enabled.calls[0].name,'rpc_resolve_stale_response_with_scope_v2');
   assert.equal(enabled.calls[0].args.p_execution_scope,'REMOTE');
   for (const patch of [{executionScope:'ON_SITE'},{priceRsd:1499},{coveredSlots:1},
     {providerCapacity:{...value.providerCapacity,revision:5}}]) {
-    const h=harness({...value,...patch},{scopeBuilt:true});
+    const h=harness({...value,...patch});
     assert.equal((await h.ru4().resolveChangedApplication(input)).kod,'STALE_RESPONSE_RESOLUTION_UNCONFIRMED');
   }
 });

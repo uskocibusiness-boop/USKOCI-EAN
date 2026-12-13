@@ -71,7 +71,7 @@ test('LAB source refuses swapped public credentials, unknown profiles and dilute
     { EXPO_PUBLIC_SUPABASE_ANON_KEY: '' }, { EAS_BUILD_PROFILE: 'preview' },
     { USKOCI_OTA_TARGET: 'preview' }, { USKOCI_PHONE_PREVIEW_BUILD: '0' },
     { USKOCI_LAB_PHONE_PREVIEW_BUILD: '0' }, { USKOCI_PUSH_PROOF_BUILD: '0' },
-    { EXPO_PUBLIC_USE_FAKE_SOURCE: '1' }, { EXPO_PUBLIC_APPLICATION_SCOPE_V2: '0' },
+    { EXPO_PUBLIC_USE_FAKE_SOURCE: '1' },
     { EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '0' },
   ]) {
     const env = { ...environment(), ...change };

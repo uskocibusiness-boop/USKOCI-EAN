@@ -260,10 +260,9 @@ test('official preview and Expo/OTA config refuse the unqualified V2 service-off
   }
 });
 
-test('Dopuna 10 t.28: a DEV build carries the qualified mixed-application contract; the store profile follows PROD', () => {
-  assert.equal(eas.build.preview.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2, '1');
+test('mixed-application scope has one active client path; the store profile still needs its own backend', () => {
+  assert.equal(eas.build.preview.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2, undefined);
   assert.equal(eas.build.production.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2, undefined);
   const without = { ...preview }; delete without.EXPO_PUBLIC_APPLICATION_SCOPE_V2;
-  assert.throws(() => assertDevBuildContract(without), { message: 'USKOCI_BUILD_CONTRACT_MISMATCH:EXPO_PUBLIC_APPLICATION_SCOPE_V2' });
-  assert.doesNotThrow(() => assertDevBuildContract({ ...preview, EXPO_PUBLIC_APPLICATION_SCOPE_V2: '1' }));
+  assert.doesNotThrow(() => assertDevBuildContract(without));
 });

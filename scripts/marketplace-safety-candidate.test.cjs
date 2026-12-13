@@ -352,7 +352,7 @@ function loadClient(rpcError) {
   const calls = [];
   const wire = { rpc: async (name, args) => { calls.push(name); return name.startsWith('rpc_read_') ? { data: null, error: { message: 'offline' } } : { data: null, error: rpcError }; } };
   const stubs = { 'src/data/supabaseClient.ts': { supabaseKlijent: () => wire }, 'src/store/sesija.ts': { sesijaSada: () => session },
-    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => true } };
+  };
   const cache = new Map();
   function load(relative) {
     if (stubs[relative]) return stubs[relative];

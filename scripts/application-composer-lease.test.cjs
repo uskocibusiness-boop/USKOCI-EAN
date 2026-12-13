@@ -45,7 +45,6 @@ test('application composer retires an old account read and renders only the new 
       reconcileApplicationCapacityDraft: draft => draft, reconcileApplicationExecutionDraft: draft => draft,
     },
     'src/data/needDetailPresentation.ts': { fixedApplicationPrice: () => 100 },
-    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => false, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Unavailable' },
     'src/data/aiCorrectionIntent.ts': { rememberApplicationServiceSuggestion: () => null },
     'src/ui/workerProfile/ApplicationServiceOffer.tsx': { ApplicationReceiptServiceOffer: () => null },
   });

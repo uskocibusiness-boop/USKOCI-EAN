@@ -14,7 +14,6 @@ import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
 import { ApplicationComposerPresentation, ComposerUnavailable, type ApplicationDraft } from '../../../../ui/v2/ApplicationComposerPresentation';
 import { ApplicationReceiptServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
-import { applicationScopeV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../../../data/applicationServiceOfferGate';
 import { rememberApplicationServiceSuggestion } from '../../../../data/aiCorrectionIntent';
 
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
@@ -198,9 +197,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? (draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === data.capacity.categoryId && draft.capacityNeedRevision === data.need.revizija ? draft.providerCapacity : undefined) : data.capacity?.capacity;
       if (!data.capacity || (providerCapacity !== 'PRIVATE' && providerCapacity !== 'BUSINESS')) { setValidation('Izaberite u kom svojstvu pružate ovu uslugu.'); return; }
       const scopes=data.capacity.executionScopes;
-      // WI-23 A / O-15: no mixed ON_SITE/REMOTE application is sent until the server scope_v2 contract exists.
       const mixed=data.need.detalji?.geografija?.acceptsRemote===true || scopes!==undefined;
-      if(mixed&&!applicationScopeV2Built()){setValidation(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);return;}
       const executionScope=draft.executionNeedRevision===data.need.revizija?draft.executionScope:undefined;
       if(mixed&&(!executionScope||!scopes?.includes(executionScope))){setValidation('Proverite način izvršenja zadatka.');return;}
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
@@ -308,7 +305,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
     askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
     executionScopes={currentNeed.detalji?.geografija?.acceptsRemote===true || data.capacity?.executionScopes!==undefined
-      ? (applicationScopeV2Built() ? data.capacity?.executionScopes ?? [] : [])
+      ? data.capacity?.executionScopes ?? []
       : undefined}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !lease.current.pending && !lease.current.resetting && !lease.current.journaling && !lease.current.journalRecovery && !lease.current.reading) {
       const previous = lease.current.draft;

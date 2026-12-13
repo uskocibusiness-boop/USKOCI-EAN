@@ -36,7 +36,6 @@ async function harness() {
         React.useEffect(() => active ? fn() : undefined, [active, fn]);
       } },
     'src/data/applicationSelectionClientService.ts': { applicationSelectionErrors: {}, boundedApplicationSelectionRead: promise => promise },
-    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => false, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: '' },
     'src/data/myApplicationsClientService.ts': { readApplicationCommandState: async () => null,
       readExistingApplicationInterval: async () => ({ ok: true, podatak: { start: null, end: null,
         pricing: { rezimCene: 'OFFERS', pokrivenost: { ukupno: 2 } } } }), readStaleApplicationCapacity: async () => ({ ok: false }) },
