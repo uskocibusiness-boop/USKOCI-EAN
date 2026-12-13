@@ -30,8 +30,8 @@ import { hasNeedAttention, initialMarketplaceView, isOwnedNeed, marketplaceItems
 import { applicationCounts } from './myApplicationsView';
 import { applicationRank, ownApplicationsScopeRank } from './ownApplicationsPage';
 import { ownAgreementScope, type OwnAgreementGroup } from './ownAgreementGroupsPage';
-import { agreementAttention, awaitsMyConfirmation, groupAgreementTasks, groupActiveAgreementTasks, isActiveAgreementTask } from '../ui/agreements/agreementListModel';
-import { visibleAgreementTaskGroups } from '../ui/agreements/optionalReadScope';
+import { agreementAttention, awaitsMyConfirmation, filterAgreementRole, filterHistory, groupAgreementTasks, groupActiveAgreementTasks, isActiveAgreementTask } from '../ui/agreements/agreementListModel';
+import { agreementGroupMatchesSearch } from '../ui/agreements/agreementSearch';
 import { dogovorenoVreme } from '../lib/dogovorenoVreme';
 import { sesijaSada } from '../store/sesija';
 
@@ -493,9 +493,14 @@ export const lazniIzvor: Izvor = {
 
   async mojiDogovoriStrana(request) {
     const all = await lazniIzvor.mojiDogovori(), now = new Date();
-    const groups = groupAgreementTasks(all), view = request.view;
-    const visible = visibleAgreementTaskGroups(all, { section: view.section, roleFilter: view.role,
-      historyFilter: view.outcome, confirmationOnly: view.confirmationOnly, searchQuery: view.query });
+    const view = request.view;
+    const roleGroups = groupAgreementTasks(filterAgreementRole(all, view.role));
+    const visible = view.section === 'history'
+      ? roleGroups.filter(group => !isActiveAgreementTask(group) && filterHistory(group.items, view.outcome).length > 0
+        && agreementGroupMatchesSearch(group, view.query, view.outcome))
+      : roleGroups.filter(group => isActiveAgreementTask(group)
+        && (!view.confirmationOnly || group.items.some(item => agreementAttention(item) !== null))
+        && agreementGroupMatchesSearch(group, view.query));
     const ordered = view.section === 'active' ? groupActiveAgreementTasks(visible, now).flatMap(group => group.items) : visible;
     // Demo cursors remain local positions, as in the existing demo tasks/applications readers.
     const from = request.cursor ? Number(request.cursor.at) : 0;

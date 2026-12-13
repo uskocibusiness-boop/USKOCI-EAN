@@ -270,13 +270,13 @@ test('R09 mounted background gate retires private rows and stale load-more callb
 async function presentationHarness(patch={}){
  const h=createHarness(),calls=[];h.native.Keyboard={dismiss:()=>{}};
  h.native.FlatList=function MockFlatList(p){return React.createElement('FlatList',p,p.data.length?p.data.map((item,index)=>React.createElement(React.Fragment,{key:item.id},p.renderItem({item,index}))):p.ListEmptyComponent,p.ListFooterComponent);};
- for(const [file,name] of [['src/ui/system/ScreenChrome.tsx','ChromeIconButton'],['src/ui/system/StateView.tsx','StateView'],['src/ui/agreements/AgreementListCard.tsx','AgreementTaskRow'],['src/ui/agreements/AgreementTaskCard.tsx','AgreementTaskCard'],['src/ui/v2/discovery/DiscoveryChipRow.tsx','DiscoveryChipRow'],['src/ui/v2/discovery/DateRangeGrid.tsx','DateRangeGrid'],['src/ui/agreements/GroupHeader.tsx','GroupHeader'],['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/v2/discovery/SearchParts.tsx','SearchField'],['src/ui/system/Skeleton.tsx','SkeletonList']])h.stubs[file]={[name]:h.host(name)};
+ for(const [file,name] of [['src/ui/system/ScreenChrome.tsx','ChromeIconButton'],['src/ui/system/StateView.tsx','StateView'],['src/ui/agreements/AgreementTaskCard.tsx','AgreementTaskCard'],['src/ui/v2/discovery/DiscoveryChipRow.tsx','DiscoveryChipRow'],['src/ui/v2/discovery/DateRangeGrid.tsx','DateRangeGrid'],['src/ui/agreements/GroupHeader.tsx','GroupHeader'],['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/v2/discovery/SearchParts.tsx','SearchField'],['src/ui/system/Skeleton.tsx','SkeletonList']])h.stubs[file]={[name]:h.host(name)};
  h.stubs['src/ui/system/ScreenChrome.tsx'].ScreenChrome=h.host('ScreenChrome');h.stubs['react-native-safe-area-context']={SafeAreaView:h.host('SafeAreaView')};
  const C=h.load('src/ui/v2/AgreementCollectionPresentation.tsx').AgreementCollectionPresentation;
  const row={id:ID(10),izvor:{zadatakId:ID(110),prijavaId:ID(210)},naslov:'Selidba',stanje:'CONFIRMED',ocenaMoguca:false,stanjeProvereOcene:'NOT_DUE',
   ucesnici:[{id:account,viSte:true,uloga:'narucilac'},{id:other,ime:'Marko',viSte:false,uloga:'uskocer'}],rezim:'FIZICKI',putanjaTekst:'Liman',izmenaCeka:null};
  const counts={matching:100,attention:0,confirmation:0,active:100,activeAttention:0,history:8,hasAny:true,hasBothRoles:true,historyInActive:false,viewKey:''};
- const props={items:[row],section:'active',confirmationOnly:false,loading:false,error:false,onSection:s=>calls.push(['section',s]),onConfirmationOnly:()=>{},onRefresh:()=>calls.push(['refresh']),onOpen:()=>{},onCalendar:()=>{},onProfile:()=>{},onHome:()=>{},
+ const props={items:[row],section:'active',confirmationOnly:false,loading:false,error:false,onSection:s=>calls.push(['section',s]),onConfirmationOnly:()=>{},onRefresh:()=>calls.push(['refresh']),onOpenTask:()=>{},onCalendar:()=>{},onProfile:()=>{},onHome:()=>{},
   pagination:{hasMore:true,loadingMore:false,moreError:false,loadedGroups:1,counts,onMore:()=>calls.push(['more'])},...patch};
  const r=await mount(C,props);return{r,props,calls,row,counts,update:async value=>{Object.assign(props,value);await RTR.act(async()=>r.update(React.createElement(C,props)));},stop:()=>unmount(r)};
 }
@@ -284,16 +284,15 @@ test('R09 mounted list keeps cards after next-page failure and retries explicitl
  const h=await presentationHarness();const list=()=>nodes(h.r,n=>n.type==='FlatList')[0];
  await RTR.act(async()=>list().props.onEndReached());assert.deepEqual(h.calls,[['more']]);
  await h.update({pagination:{...h.props.pagination,moreError:true}});await RTR.act(async()=>list().props.onEndReached());assert.equal(h.calls.length,1);
- assert.equal(nodes(h.r,n=>n.type==='AgreementTaskRow').length,1);
+ assert.equal(nodes(h.r,n=>n.type==='AgreementTaskCard').length,1);
  await press(target(h.r,'Pokušajte ponovo da učitate saradnje'));assert.equal(h.calls.length,2);await h.stop();
 });
-test('R09 task-card mode does not render the legacy row that consumes optional capacity and cancellation facts',async()=>{
+test('R09 task cards open the exact owned group',async()=>{
  const opened=[];
- const h=await presentationHarness({onOpenTask:group=>opened.push(group.key),ownerCapacities:new Map(),cancellations:new Map()});
+ const h=await presentationHarness({onOpenTask:group=>opened.push(group.key)});
  try{
   const cards=nodes(h.r,n=>n.type==='AgreementTaskCard');
   assert.equal(cards.length,1);
-  assert.equal(nodes(h.r,n=>n.type==='AgreementTaskRow').length,0);
   await RTR.act(async()=>cards[0].props.onOpen(cards[0].props.group));
   assert.deepEqual(opened,[cards[0].props.group.key]);
  }finally{await h.stop();}
@@ -301,7 +300,7 @@ test('R09 task-card mode does not render the legacy row that consumes optional c
 test('R09 stale refresh disables later pages but preserves the last cards and refresh recovery',async()=>{
  const h=await presentationHarness({refreshError:true});const list=nodes(h.r,n=>n.type==='FlatList')[0];
  await RTR.act(async()=>list.props.onEndReached());assert.equal(h.calls.length,0);assert.equal(target(h.r,'Učitajte još saradnji').props.disabled,true);
- assert.equal(nodes(h.r,n=>n.type==='AgreementTaskRow')[0].props.stale,true);
+ assert.equal(nodes(h.r,n=>n.type==='AgreementTaskCard')[0].props.stale,true);
  await press(target(h.r,'Ponovo osvežite Dogovore'));assert.deepEqual(h.calls,[['refresh']]);await h.stop();
 });
 test('R09 server counts preserve role filters and distinguish no active work from no agreements',async()=>{

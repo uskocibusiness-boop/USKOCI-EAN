@@ -3,8 +3,6 @@ import { FlatList, Keyboard, Modal, Platform, Pressable, StyleSheet, View, type 
 import { V2Action } from './V2Action';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DogovorProjekcija } from '../../contracts/projections';
-import type { NeedSearchState } from '../../contracts/needSearchRecovery';
-import type { AgreementCancellations } from '../../data/agreementCancellationClientService';
 import type { OwnAgreementCounts } from '../../data/ownAgreementGroupsPage';
 import { Press } from '../Press';
 import { useAppear } from '../system/Appear';
@@ -19,7 +17,6 @@ import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { SearchField } from './discovery/SearchParts';
 import { agreementGroupMatchesSearch, agreementSearchQuery, AGREEMENT_SEARCH_MAX_LENGTH } from '../agreements/agreementSearch';
-import { AgreementTaskRow } from '../agreements/AgreementListCard';
 import { AgreementTaskCard } from '../agreements/AgreementTaskCard';
 import { DiscoveryChipRow, type QuickChip } from './discovery/DiscoveryChipRow';
 import { DateRangeGrid } from './discovery/DateRangeGrid';
@@ -36,12 +33,9 @@ type Props = {
   items: readonly DogovorProjekcija[]; loading: boolean; refreshing?: boolean; refreshError?: boolean; error: boolean;
   section: AgreementCollectionSection; confirmationOnly: boolean;
   onSection: (value: AgreementCollectionSection) => void; onConfirmationOnly: (value: boolean) => void;
-  onRefresh: () => void; onOpen: (agreement: DogovorProjekcija) => void;
-  /** Optional owner-only task-wide read; missing values make no coverage claim. */
-  ownerCapacities?: ReadonlyMap<string, NeedSearchState> | null;
-  onOpenOwnerTask?: (taskId: string, witness: DogovorProjekcija) => void;
+  onRefresh: () => void;
   /** The task card (owner's design 22.11.2026) opens one Dogovor screen per task. */
-  onOpenTask?: (group: AgreementTaskGroup) => void;
+  onOpenTask: (group: AgreementTaskGroup) => void;
   /**
    * Opens the rating of a finished Dogovor straight from its card (round-1 critique A2). The route owns the guard and
    * the navigation. Without it the card still says the rating waits, as words inside the card's own press.
@@ -59,14 +53,8 @@ type Props = {
   /** Istorija shows "Sve · Završeni · Otkazani". The route may keep the choice through the foreground gate; without it the list keeps its own. */
   historyFilter?: HistoryFilter; onHistoryFilter?: (value: HistoryFilter) => void;
   roleFilter?: AgreementRoleFilter; onRoleFilter?: (value: AgreementRoleFilter) => void;
-  expandedTaskKey?: string | null; onExpandedTask?: (key: string | null, witness: DogovorProjekcija) => void;
   /** "Now" for the day groups ("Danas", "Sutra"…). The screen leaves it out; the tests and the gallery fix it. */
   now?: Date;
-  /**
-   * When, by whom and why the cancelled Dogovori of the list were cancelled (CANCEL-INFO, `agreementCancellationService`). The
-   * route reads it for the current section, including cancelled siblings of active tasks; no answer says only "Otkazan".
-   */
-  cancellations?: AgreementCancellations | null;
 };
 /** The Aktivni list is groups, each a heading followed by its cards; one flat list keeps the virtualised window and the row memo. */
 type ListRow = { id: string; kind: 'group'; title: string } | { id: string; kind: 'item'; task: AgreementTaskGroup };
@@ -114,7 +102,7 @@ function scrollMemory() {
 }
 /** D01 shares the accepted Agreement projection in both account roles. Presentation only. */
 export function AgreementCollectionPresentation(props: Props) {
-  const { items, section, confirmationOnly, loading, error, onOpen, onRate } = props;
+  const { items, section, confirmationOnly, loading, error, onRate } = props;
   const [ownSearch, setOwnSearch] = useState({ active: { query: '', open: false }, history: { query: '', open: false } });
   const search = props.search ?? { ...ownSearch[section],
     onChange: (query: string) => setOwnSearch(value => ({ ...value, [section]: { open: true, query: query.slice(0, AGREEMENT_SEARCH_MAX_LENGTH) } })),
@@ -145,12 +133,6 @@ export function AgreementCollectionPresentation(props: Props) {
   const tasks = useMemo(() => groupAgreementTasks(roleItems), [roleItems]);
   const activeItems = useMemo(() => tasks.filter(isActiveAgreementTask), [tasks]);
   const historyItems = useMemo(() => tasks.filter(task => !isActiveAgreementTask(task)), [tasks]);
-  const [ownExpandedKey, setOwnExpandedKey] = useState<string | null>(null);
-  const expandedKey = props.expandedTaskKey === undefined ? ownExpandedKey : props.expandedTaskKey;
-  const expandRef = useRef(props.onExpandedTask); useSyncRef(expandRef, props.onExpandedTask);
-  const expand = useCallback((key: string | null, witness: DogovorProjekcija) => {
-    if (expandRef.current) expandRef.current(key, witness); else setOwnExpandedKey(key);
-  }, []);
   // Aktivni is groups ("Čeka tebe" first, then the days), each a heading and its cards; Istorija keeps the newest-first order
   // the server gave, narrowed by its chips. One flat list, so the window and the row memo stay as they were.
   const rows = useMemo<ListRow[]>(() => {
@@ -180,29 +162,18 @@ export function AgreementCollectionPresentation(props: Props) {
   const [sawLoading, setSawLoading] = useState(false);
   if (loading && !sawLoading) setSawLoading(true);
   appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading || loading });
-  // `useAppear` returns a new object each render over the same two refs, and the route's `onOpen`
+  // `useAppear` returns a new object each render over the same two refs, and the route's `onOpenTask`
   // is a fresh closure each render; both are read through refs so `renderItem` keeps its identity.
   const appearRef = useRef(appear); useSyncRef(appearRef, appear);
-  const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
   const rateRef = useRef(onRate); useSyncRef(rateRef, onRate);
-  const openItem = useCallback((item: DogovorProjekcija) => openRef.current(item), []);
   const rateItem = useCallback((item: DogovorProjekcija) => rateRef.current?.(item), []);
   const rates = !!onRate;
-  const cancellations = props.cancellations;
-  const ownerCapacities = props.ownerCapacities;
-  const ownerTaskRef = useRef(props.onOpenOwnerTask); useSyncRef(ownerTaskRef, props.onOpenOwnerTask);
-  const openOwnerTask = useCallback((taskId: string, witness: DogovorProjekcija) => ownerTaskRef.current?.(taskId, witness), []);
   const taskRef = useRef(props.onOpenTask); useSyncRef(taskRef, props.onOpenTask);
-  const openTask = useCallback((group: AgreementTaskGroup) => taskRef.current?.(group), []);
+  const openTask = useCallback((group: AgreementTaskGroup) => taskRef.current(group), []);
   const renderItem = useCallback(({ item: row, index }: ListRenderItemInfo<ListRow>) => row.kind === 'group'
     ? <GroupHeader title={row.title} first={index === 0} />
-    : taskRef.current ? <AgreementTaskCard group={row.task} index={index} animate={appearRef.current.isNew(row.id)} stale={stale}
-      onOpen={openTask} onRate={rates ? rateItem : undefined} />
-    : <AgreementTaskRow group={row.task} index={index} now={now} animate={appearRef.current.isNew(row.id)} stale={stale} onOpen={openItem}
-      searchQuery={query} expanded={expandedKey === row.task.key} onExpand={expand} cancellations={cancellations}
-      ownerCapacities={ownerCapacities} onOpenOwnerTask={props.onOpenOwnerTask ? openOwnerTask : undefined}
-      prioritize={section === 'history' ? historyFilter : filtering ? 'confirmation' : 'all'}
-      onRate={rates ? rateItem : undefined} />, [openItem, openTask, rateItem, rates, now, cancellations, ownerCapacities, props.onOpenOwnerTask, openOwnerTask, expandedKey, expand, section, historyFilter, filtering, stale, query]);
+    : <AgreementTaskCard group={row.task} index={index} animate={appearRef.current.isNew(row.id)} stale={stale}
+      onOpen={openTask} onRate={rates ? rateItem : undefined} />, [openTask, rateItem, rates, stale]);
   // A set that is empty while the other one is not leads to the one that has Dogovori, with the filter off, so the
   // way forward never lands on another empty view (review r3 item 7).
   const target: AgreementCollectionSection = (section === 'active' && !filtering) || !activeCount ? 'history' : 'active';

@@ -151,7 +151,7 @@ test('Home shows each activity once: no redundant next appointment or duplicated
   const labels = nodes(r, n => typeof n.props?.title === 'string' || typeof n.props?.label === 'string' || typeof n.props?.accessibilityLabel === 'string')
     .map(n => [n.props.title, n.props.label, n.props.accessibilityLabel].filter(v => typeof v === 'string').join(' ')).join(' | ');
   assert.doesNotMatch(labels, /Čeka Vas|Prikažite pregled obaveza|Saradnja 9000|Ocenite/);
-  for (const name of ['TaskCard', 'OwnTaskCard', 'ApplicationCard', 'AgreementRow']) assert.equal(nodes(r, n => n.type === name).length, 0);
+  for (const name of ['TaskCard', 'OwnTaskCard', 'ApplicationCard']) assert.equal(nodes(r, n => n.type === name).length, 0);
   await unmount(r);
 });
 test('Home puts active agreements before matching opportunities and offers a truthful all-tasks link', async () => {

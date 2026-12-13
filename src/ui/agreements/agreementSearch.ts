@@ -31,14 +31,3 @@ export function agreementGroupMatchesSearch(group: AgreementTaskGroup, query: st
   return group.items.some(item => (outcome === 'all' || item.stanje === (outcome === 'completed' ? 'COMPLETED' : 'CANCELLED'))
     && matchesWords(item, words));
 }
-
-/** A matching collaborator must not hide below the three-row disclosure. */
-export function prioritizeAgreementSearch(items: readonly DogovorProjekcija[], query: string, outcome: HistoryFilter = 'all'): readonly DogovorProjekcija[] {
-  const words = searchWords(query);
-  if (!words.length) return items;
-  const found = (item: DogovorProjekcija) => (outcome === 'all' || item.stanje === (outcome === 'completed' ? 'COMPLETED' : 'CANCELLED'))
-    && matchesWords(item, words);
-  const matches: DogovorProjekcija[] = [], rest: DogovorProjekcija[] = [];
-  for (const item of items) (found(item) ? matches : rest).push(item);
-  return [...matches, ...rest];
-}

@@ -593,7 +593,7 @@ test('R11 Dogovori show no tip card in any state',async()=>{
   ['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/agreements/GroupHeader.tsx','GroupHeader'],['src/ui/v2/discovery/SearchParts.tsx','SearchField'],['src/ui/agreements/AgreementTaskCard.tsx','AgreementTaskCard'],['src/ui/v2/discovery/DiscoveryChipRow.tsx','DiscoveryChipRow'],['src/ui/v2/discovery/DateRangeGrid.tsx','DateRangeGrid'],['src/ui/system/Skeleton.tsx','SkeletonList']])h.stubs[file]={[name]:h.host(name)};
  const C=h.load('src/ui/v2/AgreementCollectionPresentation.tsx').AgreementCollectionPresentation;
  const props={items:[],section:'active',confirmationOnly:false,loading:false,error:false,
-  onSection:()=>{},onConfirmationOnly:()=>{},onRefresh:()=>{},onOpen:()=>{},onCalendar:()=>{},onProfile:()=>{},onHome:()=>{}};
+  onSection:()=>{},onConfirmationOnly:()=>{},onRefresh:()=>{},onOpenTask:()=>{},onCalendar:()=>{},onProfile:()=>{},onHome:()=>{}};
  const r=await mount(C,props);assert.equal(nodes(r,n=>n.type==='HowItWorks').length,0);
  for(const patch of [{loading:true},{error:true},{section:'history'},{search:{open:true,query:'',onToggle:()=>{},onChange:()=>{}}}]){
   await RTR.act(async()=>r.update(React.createElement(C,{...props,...patch})));assert.equal(nodes(r,n=>n.type==='HowItWorks').length,0);

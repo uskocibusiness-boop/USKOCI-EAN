@@ -48,8 +48,8 @@ test('Dogovori page, append and refresh use only the owned group read; task deta
     const shown = () => tree.root.findByType('AgreementList').props;
     assert.deepEqual(capacityReads, []);
     assert.deepEqual(cancellationReads, []);
-    assert.equal(shown().ownerCapacities, undefined);
-    assert.equal(shown().cancellations, undefined);
+    assert.equal(Object.hasOwn(shown(), 'ownerCapacities'), false);
+    assert.equal(Object.hasOwn(shown(), 'cancellations'), false);
 
     groups = [firstPage, secondPage];
     await RTR.act(async () => { tree.update(React.createElement(Dogovori)); });

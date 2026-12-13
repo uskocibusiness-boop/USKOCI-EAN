@@ -174,7 +174,7 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     onConfirmationOnly={value => { if (current()) onConfirmationOnly(value); }}
     onHistoryFilter={value => { if (current()) onHistoryFilter(value); }}
     onRoleFilter={value => { if (current()) onRoleFilter(value); }}
-    onRefresh={() => { if (current()) void resource.refresh(); }} onOpen={open} onOpenTask={openTask} onRate={rate}
+    onRefresh={() => { if (current()) void resource.refresh(); }} onOpenTask={openTask} onRate={rate}
     onCalendar={() => navigate(() => router.navigate('/raspored'))}
     onProfile={onProfile}
     onHome={() => navigate(() => router.navigate('/'))}

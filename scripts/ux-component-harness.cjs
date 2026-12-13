@@ -41,7 +41,6 @@ function createHarness(extra = {}, timerModules = {}) {
     'src/ui/v2/TaskPublisherPortrait.tsx':ui(['TaskPublisherPortrait']),
     'src/ui/v2/OwnTaskCard.tsx':ui(['OwnTaskCard']),
     'src/ui/v2/ApplicationFace.tsx':ui(['ApplicationCard']),
-    'src/ui/agreements/AgreementListCard.tsx':ui(['AgreementRow','AgreementTaskRow']),
     ...extra,
   };
   const cache = new Map();
