@@ -24,7 +24,8 @@
     "agreement-task-group-uuid-fix.sql": "a13d02d502cd359f4bd3836a07334069a13c3c65365b15837f9b3236445e90d2",
     "duplicate-index-retirement.sql": "ee5e0c74cd1c24bbc1dab014bbc2233a7b2173f933eb294ee1466a10cfda3fce",
     "profile-one-name.sql": "f8c447ab4e7cc9ba20e5b5a98ce5272f6df0570ad69c622a9499a5ea01478de1",
-    "retired-platform-price.sql": "76fcfb75509d7fc8404d1c5bcb98095818d11195bdc71f188ae40ffcaa3ab6b6"
+    "retired-platform-price.sql": "76fcfb75509d7fc8404d1c5bcb98095818d11195bdc71f188ae40ffcaa3ab6b6",
+    "retired-worker-capacity.sql": "03ac0d8c83da67a98a548ebc4b2d3fea1c054f3eb504664838715eb65a64755b"
   },
   "reviewedPublicationRisksSha256": "f0191511f88940bebc825b02d59f48f10aa4d46dd4c0cd36606761f3460e3e3e",
   "referenceSeeds": [
