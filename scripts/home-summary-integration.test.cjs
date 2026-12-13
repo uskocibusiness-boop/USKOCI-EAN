@@ -184,7 +184,6 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
       if (failOptional) throw Error('NETWORK_ERROR'); return optionalCards ? [{ id: ID(801) }] : []; },
     mojiDogovoriStrana: async () => { if (failOptional) throw Error('NETWORK_ERROR');
       return { items: optionalCards ? [{ items: [{ id: ID(802) }] }] : [] }; },
-    paznjaZaPocetnu: async () => assert.fail('Home must not read the "Čeka Vas" attention list'),
     mojRadnikProfil: async () => null,
   };
   const h = createHarness({

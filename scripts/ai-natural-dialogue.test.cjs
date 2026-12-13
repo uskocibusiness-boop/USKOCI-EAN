@@ -86,6 +86,20 @@ test('Need finish follows the model intent, not a literal phrase, and keeps Gemi
   assert.equal(clarification.assistantMessage,unclear.assistantMessage);
 });
 
+test('Need finish accepts Gemini paraphrases for missing presentation from the known description',()=>{
+  const facts=active([['need.description','Potrebna pomoć oko nošenja kutija iz podruma.'],
+    ['need.people_needed',1],['need.price_mode','OFFERS'],['need.schedule_kind','FLEXIBLE'],
+    ['need.task_country_code','RS'],['need.task_geography',{mode:'REMOTE'}],['need.handoff',{required:false}]]);
+  const reply='Opis zadatka je spreman za Vaš pregled.';
+  const proposals=[fact('need.title','Prenošenje kutija iz podruma','prenošenje kutija'),
+    fact('need.category','Nošenje stvari','prenošenje kutija'),
+    fact('need.description','Drugi posao','drugi posao')];
+  const out=run(turn(reply,proposals,'','REVIEW'),'To je sve.',facts,[],time,false,null,true,true);
+  assert.deepEqual(Array.from(out.proposals,p=>p.key),['need.title','need.category']);
+  assert.equal(out.assistantMessage,reply);
+  assert.equal(out.dialogue.next,'REVIEW');
+});
+
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'rejectedGeographyReply');
   assert.ok(node, 'exercise the real Need Edge reply guard');
@@ -141,6 +155,7 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
   assert.match(scope.prompt, /NO fixed order for scope, place, time, people or budget/);
   assert.match(scope.prompt, /situation behind the request/);
   assert.match(scope.prompt, /Leave optional unanswered details for agreement/);
+  assert.match(scope.prompt, /without requiring an exact quote/);
   assert.match(scope.prompt, /A scheduled event\/required working interval is fixed; a result\/delivery deadline is FLEXIBLE/);
   assert.match(scope.prompt, /REMOTE je isključivo način rada na daljinu u geografiji/);
   assert.match(scope.prompt, /samo kada korisnik izričito naglasi da nema nikakvog termina ili roka/);
@@ -149,6 +164,18 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
   assert.match(scope.prompt, /FLEXIBLE=flexible choice with zero, one or two bounds/);
   assert.match(scope.prompt, /FLEXIBLE_RANGE=only a genuinely bounded choice/);
   assert.doesNotMatch(scope.prompt, /Prioritize missing scope, execution\/place, time, budget\/offers/);
+});
+
+test('Need finish context asks Gemini to derive missing presentation by meaning',()=>{
+  const node=parsed.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='needFinishContext');
+  assert.ok(node);
+  const scope={};
+  vm.runInNewContext(ts.transpileModule(node.getText(parsed),{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
+  }).outputText+'\nthis.context=needFinishContext;',scope);
+  const prompt=scope.context(active([['need.description','Potrebna pomoć oko nošenja kutija iz podruma.']]));
+  assert.match(prompt,/preformulišite naziv i kategoriju prema značenju opisa/u);
+  assert.doesNotMatch(prompt,/doslovan isečak/u);
 });
 
 test('B: facts from the current message prevent a repeated people question', () => {

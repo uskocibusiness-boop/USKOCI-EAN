@@ -18,7 +18,6 @@ import type {
   RadnikProfilProjekcija,
 } from '../contracts/projections';
 import type { TaskRelationIndex } from './taskRelation';
-import type { HomeAttentionPreview } from './homeSnapshot';
 import type { CandidatesPage, CandidatesPageRequest } from './candidatesPage';
 import type { OwnApplicationsPage, OwnApplicationsPageRequest } from './ownApplicationsPage';
 import type { OwnAgreementPage, OwnAgreementPageRequest } from './ownAgreementGroupsPage';
@@ -49,8 +48,6 @@ export type ExactPublicOpportunityRead = {
 };
 
 export interface PotrebeCitanje {
-  /** Account-owned server attention; failure is unavailable, never an empty list. */
-  paznjaZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeAttentionPreview>;
   /** Home-only bounded owner summary. */
   mojePotrebeZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeOwnedTasksSummary>;
   /** EX-04 S1 (A09) — one keyset page of my own tasks in one of the server's sets. */

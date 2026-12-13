@@ -11,7 +11,6 @@ import { responseClientService } from './responseClientService';
 import { supabaseIzvor } from './supabaseIzvor';
 import { supabaseKonfigurisan } from './supabaseClient';
 import { Izvor } from './ports';
-import { homeAttentionClientService } from './homeAttentionClientService';
 import { homeAgreementsClientService } from './homeAgreementsClientService';
 
 // Eksplicitna kompoziciona granica.
@@ -46,7 +45,6 @@ const produkcijskiIzvor: Izvor = {
   ...responseClientService,
   ...needClientService,
   ...agreementClientService,
-  ...homeAttentionClientService,
   dogovoriZaPocetnu: homeAgreementsClientService.summary,
   podsetniciDogovoraZaPocetnu: homeAgreementsClientService.promptsPage,
   poreklo: 'supabase',

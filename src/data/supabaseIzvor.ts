@@ -173,7 +173,6 @@ type SupabaseIzvor = Omit<
   | 'opoziviTacnuLokaciju'
   | 'javniProfil'
   | 'mojePrijaveStrana'
-  | 'paznjaZaPocetnu'
   | 'povuciPrijavu'
   | 'podnesiPrijavu'
   | 'izaberiPrijavu'

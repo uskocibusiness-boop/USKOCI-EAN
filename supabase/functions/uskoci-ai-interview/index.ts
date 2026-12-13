@@ -588,7 +588,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, inclu
     'need.people_needed: integer 1..50; default 1 for ordinary individual work. For unclear team work, ask rather than guess.',
     'need.category: natural action+object, without path, place, price, date, quantity or generic fallback. Preserve specialties that affect who can do the work. facts: new/changed schema keys; valueJson encodes the registered type. evidence: short verbatim USER quote; synthesized title/description may use "Sinteza potvrđenih činjenica i razgovora". An acknowledgement alone is not a fact update.',
     'dialogue.next: ASK=one missing fact with questionKey; CLARIFY=ambiguity, including known description; ACK=correction without question; ANSWER=explanation; REVIEW=business essentials clear, an internal intent only. Non-ASK questionKey=NONE.',
-    'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
+    'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description; describe that source in evidence without requiring an exact quote. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
     'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. For a price expressed in words, quote the complete monetary phrase in need.price_rsd evidence; a generic acknowledgement alone cannot source a new amount. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. An amount-only correction keeps the known basis, headcount and schedule: propose only need.price_rsd, not a rewritten snapshot. Change need.price_basis only when the user changes that unit; a stated hourly price is HOURLY even if the old price was TOTAL. Interpret small amounts by context, not their size; a headcount/date/time is not a price. Preserve independent facts from the same message. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. If duration is known, propose a total in RSD and ask for approval; do not claim the daily rate was recorded. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY / UNSPECIFIED. An amount-only correction preserves known currency, basis, people and time; clarify only if its target is unclear.',
     'need.schedule_kind: FIXED_WINDOW=required start, end only if stated; FLEXIBLE=flexible choice with zero, one or two bounds; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour, WEEK_FLEXIBLE=current calendar week. REMOTE_ANYTIME=samo kada korisnik izričito naglasi da nema nikakvog termina ili roka za rad na daljinu. REMOTE je isključivo način rada na daljinu u geografiji: online sastanak ili čas u zakazano vreme je FIXED_WINDOW; remote posao sa rokom je FLEXIBLE. A scheduled event/required working interval is fixed; a result/delivery deadline is FLEXIBLE, ends_at only. A choice within hours has both bounds; earliest start has only starts_at; "po dogovoru" is FLEXIBLE without bounds. A day without an hour is a flexible choice during that day, not a fixed appointment: "u petak" = FLEXIBLE, local midnight to next midnight; "do petka" = FLEXIBLE with only the exclusive midnight after Friday; "od petka" = FLEXIBLE, Friday midnight only. Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW at both midnights. Use date-specific local offsets and server nextCalendarWeek. A date correction preserves required hours unless changed. Duration belongs in description. If the person asks to start as soon as possible before a deadline, store FLEXIBLE from today to that deadline. Ask about hours only if meaning genuinely unclear; do not invent bounds.',
@@ -608,7 +608,7 @@ function needFinishContext(activeFacts: any[]) {
   const description = known.get('need.description');
   const missingPresentation = ['need.title', 'need.category'].filter(key => !known.has(key));
   return (missingPresentation.length && typeof description === 'string' && description.trim() ? [
-      `Ako korisnik završava opis istog zadatka, iz postojećeg need.description u serverskim činjenicama možete dopuniti samo ${missingPresentation.join(', ')}; evidence je doslovan isečak tog opisa, ne komanda završetka. Bez izmene drugih vrednosti/uslova. Nejasan zadatak razjasnite, bez rezervne kategorije.`,
+      `Ako korisnik završava opis istog zadatka, iz postojećeg need.description u serverskim činjenicama možete dopuniti samo ${missingPresentation.join(', ')}; u evidence navedite da je izvor taj sačuvani opis, ne komanda završetka. Slobodno prirodno preformulišite naziv i kategoriju prema značenju opisa. Bez izmene drugih vrednosti/uslova. Nejasan zadatak razjasnite, bez rezervne kategorije.`,
     ] : []).join(' ');
 }
 
@@ -1473,18 +1473,16 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     return guardTimestampProposals(filtered, input, activeFacts, time, placeState);
   }
   if (finishRequested) {
-    // Ending the interview supplies no new terms. Only missing presentation of an existing
-    // description may be completed, with literal evidence from that description. Map replies
-    // and task/price/schedule ambiguity never take this exception. Semantic accuracy still
-    // belongs to the provider; the final review remains an explicit human decision.
+    // Ending the interview supplies no new terms. Gemini may complete missing
+    // presentation from the known description in its own words. Map replies and
+    // task/price/schedule ambiguity never take this exception. The final review
+    // remains an explicit human decision.
     const known = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
     const description = known.get('need.description');
     const plainFinish = !contextualLocation && turn.dialogue?.taskRelation === 'CONTINUE'
       && turn.dialogue.priceUnit === 'UNSPECIFIED' && turn.dialogue.schedulePattern === 'UNSPECIFIED';
     const proposals = plainFinish && typeof description === 'string' && description.trim()
-      ? turn.proposals.filter(proposal => ['need.title', 'need.category'].includes(proposal.key) && !known.has(proposal.key)
-        && typeof proposal.evidence === 'string' && proposal.evidence.trim().length >= 3
-        && description.includes(proposal.evidence.trim())) : [];
+      ? turn.proposals.filter(proposal => ['need.title', 'need.category'].includes(proposal.key) && !known.has(proposal.key)) : [];
     const remaining = needMissingFacts(effectiveNeedFacts(activeFacts, { ...turn, proposals }));
     const askedRequired = turn.dialogue?.next === 'ASK' && remaining.includes(turn.dialogue.questionKey)
       && !['need.people_needed', 'need.task_country_code'].includes(turn.dialogue.questionKey);

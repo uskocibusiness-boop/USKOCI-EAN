@@ -18,8 +18,8 @@ import { isHomePreviewState } from './homeTaskPreviewState';
  * same rule as the list it opens; the preview of their rows ("Moje aktivnosti") is retired, and since 2026-09-24 its
  * address redirects to Početna, so its composition is gone too.
  *
- * PKG-042 supplies server attention separately. The legacy attention composition stays as the
- * historical SQL proof oracle and test-source adapter, never a production fallback after an RPC failure.
+ * The owner removed "Čeka Vas" from the live Home screen. The legacy attention composition below
+ * remains a historical SQL proof oracle; the live route never reads or renders it.
  * Production application totals use the first-page aggregate. Agreement facts use their
  * dedicated bounded summary; full Agreement arrays are the explicit fake/proof adapter only.
  * Production reads the bounded task summary; full owner arrays remain useful only to proof and fake adapters.
@@ -36,7 +36,7 @@ export type HomeSection<T> = { kind: 'known'; value: T } | { kind: 'unavailable'
  */
 export type HomeWorkProfileRead = Pick<RadnikProfilProjekcija, 'stanje'>;
 export type HomeReads = { needs: HomeSection<PotrebaProjekcija[] | HomeOwnedTasksSummary>;
-  /** Production reads exact aggregate counts (and optional first-page items); full arrays remain the legacy proof/gallery adapter. */
+  /** Production reads exact aggregate counts (and optional first-page items); full arrays remain the fake/proof adapter. */
   applications: HomeSection<MojaPrijavaProjekcija[] | ApplicationCounts | { counts: ApplicationCounts; items: MojaPrijavaProjekcija[] }>;
   agreements: HomeSection<HomeAgreementsSummary | DogovorProjekcija[]>; workerProfile?: HomeSection<HomeWorkProfileRead | null>;
   opportunities?: HomeSection<PrilikaProjekcija[]>;

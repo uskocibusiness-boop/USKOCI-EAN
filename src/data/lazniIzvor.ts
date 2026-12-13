@@ -369,14 +369,6 @@ async function demoOpenTasks(): Promise<PrilikaProjekcija[]> {
 }
 
 export const lazniIzvor: Izvor = {
-  async paznjaZaPocetnu() {
-    // Explicit test source only; production never derives attention from these local lists.
-    const [needs, applications, agreements] = await Promise.all([
-      demoOwnedTasks(), demoMyApplications(), lazniIzvor.mojiDogovori()]);
-    const home = composeHome({ needs: { kind: 'known', value: needs }, applications: { kind: 'known', value: applications },
-      agreements: { kind: 'known', value: agreements } });
-    return { rows: home.attention, more: home.attentionMore, asOf: new Date().toISOString() };
-  },
   poreklo: 'lazni',
 
   async mojePotrebeZaPocetnu(): Promise<HomeOwnedTasksSummary> {

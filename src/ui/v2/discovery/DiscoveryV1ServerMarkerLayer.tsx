@@ -145,12 +145,12 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
       paint={{ 'text-color': sys.color.ink, 'text-halo-color': sys.color.surface, 'text-halo-width': 2 }} />
   </GeoJSONSource>
   <GeoJSONSource id={SERVER_MARKER_SOURCE_ID} data={data} hitbox={{ top: 24, right: 24, bottom: 24, left: 24 }} onPress={pressBucket}>
-    <Layer id="p6-pins" type="symbol" filter={['all', ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
+    <Layer id="p6-pins" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
     {/* A place whose tasks can stand apart: its capsule farther out, its own task pins from DISCOVERY_V1_SPREAD_ZOOM on. */}
-    <Layer id="p6-place-far" type="symbol" maxzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadPlace']}
+    <Layer id="p6-place-far" type="symbol" maxzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadPlace']]}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
-    <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadTask']}
+    <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadTask']]}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
   </GeoJSONSource>
   <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
