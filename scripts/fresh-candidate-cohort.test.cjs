@@ -12,25 +12,31 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
 const bytes = value => Buffer.from(JSON.stringify(value));
 const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
-function fixture() {
+function fixture(retention = false) {
+  const retentionManifestPath = 'scripts/lab/need-retention-20261213/manifest.json';
+  const rawRetention = retention ? fs.readFileSync(path.join(ROOT, retentionManifestPath)) : null;
+  const functionCount = retention ? JSON.parse(rawRetention).afterFunctionCount : 771;
+  const relationCount = retention ? 170 : 169;
+  const prefix = retention ? 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL' : 'USKOCI_ISOLATED_WI70_REHEARSAL';
   const source = path.join(__dirname, 'lab/fresh-install-20261211/source');
   const baselineReviewBytes = fs.readFileSync(path.join(source, 'reviewed-source.json'));
   const baseline = JSON.parse(baselineReviewBytes), original = JSON.parse(fs.readFileSync(path.join(source, 'runtime-http-cohort.json')));
-  const rows = Array.from({ length: 771 }, (_, n) => ({ ...original.functions[0], name: 'unit_capture_' + n }));
+  const rows = Array.from({ length: functionCount }, (_, n) => ({ ...original.functions[0], name: 'unit_capture_' + n }));
   const capture = { data: { format_version: 3, unit: 'R01_BOOTSTRAP_METADATA_ONLY', transaction_read_only: 'on',
     normalization: { search_path: 'pg_catalog' }, server_version_num: 170011, catalog_sections: { function_inventory: rows } } };
   const captureBytes = bytes(capture), captureSha256 = sha(captureBytes);
   const manifest = { unit: 'R01_BOOTSTRAP_OBJECT_PROVENANCE', qualification_scope: SCOPE, input_capture_sha256: captureSha256,
-    sections: { function_inventory: { row_count: 771, objects: rows.map(row => ({ identity: identity(row), sha256: sha(bytes(canonical(row))) })) },
-      application_relations: { row_count: 169 } } };
+    sections: { function_inventory: { row_count: functionCount, objects: rows.map(row => ({ identity: identity(row), sha256: sha(bytes(canonical(row))) })) },
+      application_relations: { row_count: relationCount } } };
   const cohort = { schemaVersion: 'USKOCI_FRESH_HTTP_COHORT_V1', scope: SCOPE, captureSha256,
     functions: rows.slice(0, 65), syntheticFixture: original.syntheticFixture };
   const runtime = { sourceSha: 'a'.repeat(40), stackId: 'unit-owned-stack' };
-  const receipt = { status: 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
-    expectedFunctionCount: 771, actualFunctionCount: 771, expectedRelationCount: 169, packageHashes: { 'unit.sql': 'f'.repeat(64) },
+  const receipt = { status: retention ? 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS' : 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', scope: SCOPE, sourceSha: runtime.sourceSha,
+    expectedFunctionCount: functionCount, actualFunctionCount: functionCount, expectedRelationCount: relationCount,
+    packageHashes: retention ? { [retentionManifestPath]: sha(rawRetention) } : { 'unit.sql': 'f'.repeat(64) },
     finalReadback: { sourceDigest: 'a'.repeat(64), erasureDigest: 'b'.repeat(64), schemaDigest: 'c'.repeat(64), retentionAiSourceReady: false, bindingsUnbound: true } };
   const documents = { 'capture.json': captureBytes, 'manifest.json': bytes(manifest), 'cohort.json': bytes(cohort), 'receipt.json': bytes(receipt) };
-  const review = { schemaVersion: 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1', scope: SCOPE,
+  const review = { schemaVersion: prefix + '_REVIEW_V1', scope: SCOPE,
     sourceSha: runtime.sourceSha, stackId: runtime.stackId, captureSha256,
     hostedMutation: false, legalOrSourceCertificate: false, packageHashes: receipt.packageHashes,
     httpInvocationBarrier: 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION',
@@ -41,8 +47,8 @@ function fixture() {
     baselineQualification: { runId: 49133361544, sourceSha: '040b41c134343aca09efed868e5496822efc9362',
       captureSha256: baseline.captureSha256, sourceSqlSha256: baseline.files['current-application.sql'] },
     files: Object.fromEntries(Object.entries(documents).map(([name, raw]) => [name, sha(raw)])) };
-  const reviewBytes = bytes(review), descriptor = { schemaVersion: 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1', scope: SCOPE,
-    sourceSha: runtime.sourceSha, stackId: runtime.stackId, directory: 'wi70-candidate', reviewSha256: sha(reviewBytes) };
+  const reviewBytes = bytes(review), descriptor = { schemaVersion: prefix + '_INPUT_V1', scope: SCOPE,
+    sourceSha: runtime.sourceSha, stackId: runtime.stackId, directory: retention ? 'need-retention-candidate' : 'wi70-candidate', reviewSha256: sha(reviewBytes) };
   return { input: { descriptor, reviewBytes, documents, baselineReviewBytes }, runtime };
 }
 function repin(value, name, change) {
@@ -123,4 +129,39 @@ test('candidate export and closure Edge entrypoints register handlers without st
   for (const name of ['uskoci-data-export-worker', 'uskoci-data-export-download', 'uskoci-account-closure-worker'])
     load(path.join(ROOT, 'supabase/functions', name, 'index.ts'));
   assert.equal(handlers, 3); assert.equal(requests, 0); assert.equal(timers, 0);
+});
+
+
+test('retention successor requires its own source-bound replay and refuses a WI70 descriptor or stale package', () => {
+  const value = fixture(true), result = validateRehearsalDocuments(value.input, value.runtime);
+  assert.equal(result.contract.scenario, 'need-retention-candidate');
+  assert.equal(result.receipt.actualFunctionCount, result.contract.functions);
+  for (const change of [
+    x => { x.input.descriptor.schemaVersion = 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1'; },
+    x => { x.input.descriptor.directory = 'wi70-candidate'; },
+    x => repin(x, 'receipt.json', receipt => { receipt.expectedFunctionCount = 771; }),
+    x => repin(x, 'receipt.json', receipt => { receipt.packageHashes['scripts/lab/need-retention-20261213/manifest.json'] = '0'.repeat(64); }),
+  ]) {
+    const invalid = fixture(true); change(invalid);
+    assert.throws(() => validateRehearsalDocuments(invalid.input, invalid.runtime), /LOCAL_CANDIDATE_/);
+  }
+});
+
+test('retention successor advances only reviewed body pins and cannot open export ownership or privileges', () => {
+  const { exportCohortRequirements, admitExportPartsCohort } = require('./lab/final-runtime-20261211/lifecycle/local-http-export.cjs');
+  const successor = { scenario: 'need-retention-candidate',
+    manifestSha256: sha(fs.readFileSync(path.join(ROOT, 'scripts/lab/need-retention-20261213/manifest.json'))) };
+  const requirements = exportCohortRequirements(successor);
+  assert.equal(requirements.length, 29);
+  const cohort = { functions: requirements.map(({ signature, ...row }) => ({ ...row,
+    identity_arguments: signature.slice(signature.indexOf('(') + 1, -1).split(',').filter(Boolean).map((type, i) => 'p' + i + ' ' + type).join(', ') })) };
+  assert.equal(admitExportPartsCohort(cohort, successor), cohort);
+  assert.throws(() => admitExportPartsCohort(cohort), /POST_WI70_CAPTURE_REQUIRED/);
+  for (const change of [row => { row.owner = 'authenticated'; }, row => { row.acl = '{=X/postgres}'; },
+    row => { row.settings = ['search_path=public']; }, row => { row.security_definer = false; },
+    row => { row.body_md5 = '0'.repeat(32); }]) {
+    const invalid = structuredClone(cohort); change(invalid.functions.find(row => row.security_definer));
+    assert.throws(() => admitExportPartsCohort(invalid, successor), /POST_WI70_CAPTURE_REQUIRED/);
+  }
+  assert.throws(() => exportCohortRequirements({ ...successor, manifestSha256: '0'.repeat(64) }), /SOURCE_MISMATCH/);
 });

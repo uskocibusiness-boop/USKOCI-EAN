@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -69,4 +69,17 @@ test('ordinary checkpoints, forks, ref drift, stale checkout and unreviewed disp
   for (const mutate of mutations) {
     const input = push(); mutate(input); assert.equal(admit(input), false);
   }
+});
+
+test('terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario', () => {
+  const input = push(); input.ref = input.event.ref = RETENTION_REF; input.event.head_commit.message = RETENTION_MARKER;
+  assert.equal(admit(input), true); assert.equal(scenarioFor(RETENTION_REF), 'need-retention-candidate');
+  for (const ref of [REF, RESUME_REF, CANDIDATE_REF, 'refs/heads/work/retention-o10-contract-20261213']) {
+    const other = structuredClone(input); other.ref = other.event.ref = ref; assert.equal(admit(other), false);
+  }
+  for (const marker of [MARKER, RESUME_MARKER, CANDIDATE_MARKER, RETENTION_MARKER + '\n', 'Checkpoint retention']) {
+    const other = structuredClone(input); other.event.head_commit.message = marker; assert.equal(admit(other), false);
+  }
+  input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };
+  assert.equal(admit(input), true); input.head = 'f'.repeat(40); assert.equal(admit(input), false);
 });

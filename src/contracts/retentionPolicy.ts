@@ -23,19 +23,21 @@ export type RetentionPolicyStatus =
   | { ready: false; reason: RetentionPolicyNotReadyReason; missingDataClasses: string[] }
   | { ready: true; policyVersion: string; effectiveAt: string; rules: RetentionRule[] };
 
-/** Capability of this one adapter. It does not admit account closure, media
- * cleanup, other AI records, or execution for the full retention schedule. */
+export type RetentionDatasetStatus = {
+  dataset: 'AI_ABANDONED_UNBOUND' | 'NEED_TERMINAL_UNAGREED';
+  dataClass: 'AI_VOLATILE' | 'NEED_PUBLIC';
+  action: 'DELETE';
+  ready: boolean;
+  reason: null | 'POLICY_NOT_READY' | 'SOURCE_NOT_READY';
+};
+
+/** Dataset-specific admission. A published policy, executable source and the
+ * outcome of one person's deletion are separate facts. */
 export type RetentionExecutionStatus = {
-  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1';
+  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2';
   executionAdmitted: boolean;
   policyVersion: string | null;
-  datasets: [{
-    dataset: 'AI_ABANDONED_UNBOUND';
-    dataClass: 'AI_VOLATILE';
-    action: 'DELETE';
-    ready: boolean;
-    reason: null | 'POLICY_NOT_READY' | 'SOURCE_NOT_READY';
-  }];
+  datasets: RetentionDatasetStatus[];
   unsupportedDataClasses: string[];
-  storageCleanup: 'NOT_APPLICABLE';
+  storageCleanup: 'NOT_APPLICABLE' | 'TASK_OWNED_MEDIA_ONLY';
 };

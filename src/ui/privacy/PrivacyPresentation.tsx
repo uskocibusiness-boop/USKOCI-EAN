@@ -92,6 +92,8 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
   const reading = policy.loading || execution.loading || refreshing;
   // A re-read that failed leaves the last answer in `data`, but the claim it makes is no longer confirmed: it is said as not confirmed.
   const executionFailed = execution.error || !!execution.refreshError;
+  const conversationAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AI_ABANDONED_UNBOUND' && item.ready);
+  const taskAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'NEED_TERMINAL_UNAGREED' && item.ready);
   if (policy.loading) return <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo rokove čuvanja…</T>;
   // The retry stands as a word only where a read FAILED and there is nothing else to touch; every other re-read is the pull of the screen.
   if (policy.error) return <View style={s.stack}>
@@ -123,9 +125,16 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
       {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
         : executionFailed || (execution.data?.executionAdmitted && !admitted)
           ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
-          : admitted ? <T variant="copy" tone="muted">Automatsko brisanje je omogućeno samo za napuštene razgovore sa asistentom, bez zadatka i sačuvanih podataka. Primenjuju se objavljena pravila i izuzeci. Ovo nije potvrda da je određeni razgovor obrisan.</T>
+          : conversationAdmitted ? <T variant="copy" tone="muted">Automatsko brisanje je omogućeno za napuštene razgovore sa asistentom, bez zadatka i sačuvanih podataka. Primenjuju se objavljena pravila i izuzeci. Ovo nije potvrda da je određeni razgovor obrisan.</T>
             : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View>
+    {execution.data?.engineVersion === 'O10_RETENTION_V2' ? <View style={s.deletion}>
+      <T variant="bodyStrong">Brisanje zatvorenih zadataka bez Dogovora</T>
+      {executionFailed || (execution.data.executionAdmitted && !admitted)
+        ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
+        : taskAdmitted ? <T variant="copy" tone="muted">Obrada isteklih i otkazanih zadataka koji nikada nisu imali Dogovor je omogućena prema objavljenim rokovima. Privatna lokacija uklanja se kada prestane svrha. Primenjuju se objavljena pravila i izuzeci. Ovaj status nije potvrda da je određeni zadatak obrisan.</T>
+          : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+    </View> : null}
   </View>;
 }
 

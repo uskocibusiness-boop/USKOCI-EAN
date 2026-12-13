@@ -1,4 +1,4 @@
-import type { RetentionExecutionStatus, RetentionPolicyStatus, RetentionRule } from '../contracts/retentionPolicy';
+import type { RetentionDatasetStatus, RetentionExecutionStatus, RetentionPolicyStatus, RetentionRule } from '../contracts/retentionPolicy';
 import type { Ishod } from './ports';
 import { readReceipt, record, timestamp } from './serverReceipt';
 
@@ -54,20 +54,29 @@ function policyStatus(value: unknown): RetentionPolicyStatus | null {
 
 function executionStatus(value: unknown): RetentionExecutionStatus | null {
   const row = record(value);
-  if (!row || row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' || typeof row.executionAdmitted !== 'boolean'
-    || row.storageCleanup !== 'NOT_APPLICABLE' || !Array.isArray(row.datasets) || row.datasets.length !== 1
+  if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2')
+    || typeof row.executionAdmitted !== 'boolean' || !Array.isArray(row.datasets)
     || !(row.policyVersion === null || text(row.policyVersion, 1, 80))) return null;
-  const dataset = record(row.datasets[0]);
+  const successor = row.engineVersion === 'O10_RETENTION_V2';
+  if (row.datasets.length !== (successor ? 2 : 1)
+    || row.storageCleanup !== (successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE')) return null;
   const unsupported = classes(row.unsupportedDataClasses);
-  if (!dataset || !unsupported || unsupported.includes('AI_VOLATILE') || dataset.dataset !== 'AI_ABANDONED_UNBOUND' || dataset.dataClass !== 'AI_VOLATILE'
-    || dataset.action !== 'DELETE' || dataset.ready !== row.executionAdmitted) return null;
-  if (row.executionAdmitted) {
-    if (dataset.reason !== null || row.policyVersion === null) return null;
-  } else if (dataset.reason !== 'POLICY_NOT_READY' && dataset.reason !== 'SOURCE_NOT_READY') return null;
+  if (!unsupported || unsupported.includes('AI_VOLATILE') || (successor && unsupported.includes('NEED_PUBLIC'))) return null;
+  const datasets: RetentionDatasetStatus[] = [];
+  const expected = [['AI_ABANDONED_UNBOUND', 'AI_VOLATILE'], ['NEED_TERMINAL_UNAGREED', 'NEED_PUBLIC']] as const;
+  for (let i = 0; i < row.datasets.length; i++) {
+    const item = record(row.datasets[i]);
+    if (!item || item.dataset !== expected[i][0] || item.dataClass !== expected[i][1]
+      || item.action !== 'DELETE' || typeof item.ready !== 'boolean') return null;
+    if (item.ready ? item.reason !== null || row.policyVersion === null
+      : item.reason !== 'POLICY_NOT_READY' && item.reason !== 'SOURCE_NOT_READY') return null;
+    datasets.push({ dataset: expected[i][0], dataClass: expected[i][1], action: 'DELETE', ready: item.ready,
+      reason: item.reason as RetentionDatasetStatus['reason'] });
+  }
+  if (row.executionAdmitted !== datasets.some(item => item.ready)) return null;
   return { engineVersion: row.engineVersion, executionAdmitted: row.executionAdmitted, policyVersion: row.policyVersion,
-    datasets: [{ dataset: dataset.dataset, dataClass: dataset.dataClass, action: dataset.action,
-      ready: row.executionAdmitted, reason: dataset.reason as null | 'POLICY_NOT_READY' | 'SOURCE_NOT_READY' }],
-    unsupportedDataClasses: unsupported, storageCleanup: row.storageCleanup };
+    datasets,
+    unsupportedDataClasses: unsupported, storageCleanup: successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE' };
 }
 
 /** Read-only server receipts, fenced to the current account incarnation. A

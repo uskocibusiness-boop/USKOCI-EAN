@@ -1,0 +1,48 @@
+✔ candidate transport requires a real captured postimage lineage distinct from the unchanged LAB source (164.136364ms)
+✔ repinning a cohort file cannot substitute owners, ACLs, definitions, settings or extra overloads (231.794905ms)
+✔ partial replay, count drift, absent seals and an enabled readiness gate never admit candidate HTTP (143.313164ms)
+✔ private candidate transport refuses any other CI scope and unowned or symlinked files (1.605891ms)
+✔ candidate export and closure Edge entrypoints register handlers without startup RPC, Storage or timers (220.390803ms)
+✔ retention successor requires its own source-bound replay and refuses a WI70 descriptor or stale package (216.602546ms)
+✔ retention successor advances only reviewed body pins and cannot open export ownership or privileges (80.915374ms)
+✔ isolated qualification admits only the exact reviewed branch, commit and marker (1.225898ms)
+✔ each qualification marker is bound to its own branch (0.209952ms)
+✔ the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification (0.433472ms)
+✔ ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification (0.53945ms)
+✔ terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario (0.419402ms)
+✔ reviewed pure projection equals full observed relational catalog delta without projecting spatial placeholders (5899.200854ms)
+✔ wrong function body, ACL and qualified relation preimages reject before projection (163.98423ms)
+✔ out-of-scope metadata, unknown columns and inconsistent after definitions reject (11.529952ms)
+✔ manual SQL rollback preserves only the exact added attribute holes and no logical successor fields (60.625322ms)
+✔ unmentioned native platform and catalog metadata is preserved without adopting successor observations (59.620012ms)
+✔ qualified 771 source and business bodies are loaded; unavailable spatial execution fails explicitly (5033.642555ms)
+✔ canonical cancellation owns the terminal clock and replay cannot extend the thirty-day origin (48.411357ms)
+✔ client dates and direct terminal-clock writes cannot mint retention authority (13.957101ms)
+✔ historical canonical cancel restores exact clock source; pure candidate changes phase at exactly 2592000 seconds (89.49919ms)
+✔ canonical expiration stamps its observed server transition rather than the task end or updated_at (39.767085ms)
+✔ actual account and conversation holds retain their distinct scopes (21.631215ms)
+✔ portable exact-source behavior executes real purpose/deadline/holds/races/shared/security/storage/export contracts (3339.68127ms)
+✔ successor capabilities keep separate dataset admission, including partial policy rollout (210.053623ms)
+✔ currently hosted predecessor remains readable until the reviewed SQL successor is installed (25.115045ms)
+✔ a duplicated, reordered or falsely admitted dataset never becomes an enabled capability (175.044746ms)
+✔ an enabled dataset needs the actual policy version and a null failure reason (41.686825ms)
+✔ a late capability reply cannot move from the first account into another account (12.784669ms)
+✔ retention accepts only exact task-owned PHOTO paths and complete immutable action identities (2.068247ms)
+✔ one admitted exact-path DELETE is settled only after a separate positive absence read (5.49585ms)
+✔ a successful DELETE, generic 404, permission failure, missing status or contradictory error never proves absence (2.646926ms)
+✔ DISPATCHED and already-admitted attempts reconcile without repeating DELETE (0.792645ms)
+✔ policy/source refusal and scoped dispatch refusal never touch Storage (0.441424ms)
+✔ changed owner/path/attempt/job/policy at dispatch blocks every external request (0.589254ms)
+✔ completion rechecks immutable identities and remains unsettled after a new SQL hold/reference (1.488557ms)
+✔ abort after dispatch prevents DELETE; abort after absence prevents recording completion (0.68052ms)
+✔ bounded retention maintenance stops on unknown outcomes and never spins on an unavailable policy (0.51909ms)
+✔ actual maintenance starts both bounded lifecycles; failure of either leaves the other executable (120.061608ms)
+✔ actual maintenance keeps the internal authority, enable switch and input bounds (4.790263ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8960.694232

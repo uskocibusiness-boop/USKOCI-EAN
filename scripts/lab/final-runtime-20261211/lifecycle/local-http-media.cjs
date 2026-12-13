@@ -374,7 +374,7 @@ async function run() {
   try {
     // Refuse before any Edge/fixture request when the reviewed capture still
     // describes the old single-object contract. Never project metadata into it.
-    admitExportPartsCohort(reviewedCohort());
+    admitExportPartsCohort(reviewedCohort(), activeRehearsal?.exportSuccessor);
     const configuration = await (await request(null, '/functions/v1/uskoci-local-config-probe', { service: true, body: {} })).json();
     const readback = { urlKind: ['kong8000', 'stackGateway', 'loopback', 'https'].includes(configuration?.urlKind) ? configuration.urlKind : 'invalid',
       urlShape: configuration?.urlShape && typeof configuration.urlShape === 'object' ? {
@@ -670,6 +670,53 @@ async function run() {
       ${retentionFixture} COMMIT;`);
     record('nativeObservedRetentionHoldRaceAndReplay', { syntheticRetentionSeconds: 1, abandonedTimestampBackdated: false, serviceHTTPClaimed: false });
 
+    if (activeRehearsal?.exportSuccessor?.scenario === 'need-retention-candidate') {
+      phase = 'terminal_task_retention_http';
+      const fixtureId = '00000000-0000-4000-8000-00000000fc02';
+      const originalPolicy = execute(`BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;
+        DO $target$ BEGIN ${localTargetSQL()} END $target$;
+        SELECT jsonb_build_object('document',retention_execution) FROM private.retention_policy_sets WHERE id=${sql(fixtureId)};
+        ROLLBACK;`).at(-1)?.document;
+      demand(originalPolicy && typeof originalPolicy === 'object' && !Array.isArray(originalPolicy)
+        && originalPolicy.adapterVersion === 'P3_AI_ABANDONED_UNBOUND_V1'
+        && !Object.hasOwn(originalPolicy, 'needTerminal'), 'LOCAL_RETENTION_ORIGINAL_FIXTURE_POLICY_REQUIRED');
+      try {
+        execute(`BEGIN; SET LOCAL search_path=pg_catalog;
+          DO $target$ BEGIN ${localTargetSQL()} END $target$;
+          DO $fixture$ DECLARE original jsonb:=${sql(JSON.stringify(originalPolicy))}::jsonb; next jsonb; BEGIN
+            IF (SELECT retention_execution FROM private.retention_policy_sets WHERE id=${sql(fixtureId)}) IS DISTINCT FROM original
+              OR private.retention_ai_source_ready() IS DISTINCT FROM true THEN RAISE EXCEPTION 'LOCAL_RETENTION_FIXTURE_STATE_CHANGED'; END IF;
+            next:=(original-'contentSha256')||jsonb_build_object('needTerminal',jsonb_build_object('schemaVersion',1,
+              'adapterVersion','O10_NEED_TERMINAL_UNAGREED_V1','dataset','NEED_TERMINAL_UNAGREED','dataClass','NEED_PUBLIC',
+              'action','DELETE','trigger','SERVER_TERMINAL_TRANSITION','retentionSeconds',2592000,
+              'preciseLocationAction','PURPOSE_END','subject','NEVER_AGREED'));
+            UPDATE private.retention_policy_sets SET retention_execution=next||jsonb_build_object('contentSha256',
+              encode(extensions.digest(next::text,'sha256'),'hex')) WHERE id=${sql(fixtureId)};
+            IF private.retention_need_binding() IS NULL THEN RAISE EXCEPTION 'LOCAL_RETENTION_NEED_BINDING_NOT_READY'; END IF;
+          END $fixture$; COMMIT;`);
+        const helper = require('../../need-retention-20261213/native-rehearsal/local-http-need-retention.cjs');
+        const retained = await helper.qualifyNeedRetention({ execute, request, serviceRPC, record,
+          targetSQL: localTargetSQL(), accountId: actors.retention.id });
+        demand(retained.status === 'PASS' && retained.realStorageObjectsDeleted === 1 && retained.policySeconds === 2592000,
+          'LOCAL_RETENTION_HTTP_BEHAVIOR_NOT_CONFIRMED');
+        for (const [file, digest] of Object.entries(retained.sourceFiles)) {
+          demand(HASH.test(digest), 'LOCAL_RETENTION_SOURCE_HASH_INVALID');
+          evidence.sourceFiles['scripts/lab/need-retention-20261213/' +
+            (file === 'scenario-setup.sql' ? 'fixtures/' : 'native-rehearsal/') + file] = digest;
+        }
+        record('terminalTaskRetentionSqlEdgeStorageIntegrated', { policySeconds: 2592000,
+          actualStorageDeleted: 1, unknownDispatchRecovered: true, sourceReadinessPermanentlyEnabled: false });
+      } finally {
+        const restoredPolicy = execute(`BEGIN; SET LOCAL search_path=pg_catalog;
+          DO $target$ BEGIN ${localTargetSQL()} END $target$;
+          UPDATE private.retention_policy_sets SET retention_execution=${sql(JSON.stringify(originalPolicy))}::jsonb WHERE id=${sql(fixtureId)};
+          SELECT jsonb_build_object('restored',retention_execution=${sql(JSON.stringify(originalPolicy))}::jsonb)
+            FROM private.retention_policy_sets WHERE id=${sql(fixtureId)}; COMMIT;`).at(-1);
+        demand(restoredPolicy?.restored === true, 'LOCAL_RETENTION_ORIGINAL_POLICY_NOT_RESTORED');
+        record('exactOriginalSyntheticRetentionPolicyRestored');
+      }
+    }
+
     phase = 'closure_http';
     for (const [name, agreementId] of [['photo', context.privateAgreementId], ['voice', context.secondAgreementId]]) {
       await rpc(name, 'rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: 'Lokalna provera zatvaranja probnog naloga.', p_expected_terms_version: 1 });
@@ -738,7 +785,10 @@ async function run() {
       'pinResults',(SELECT count(*) FROM private.ai_confirmed_pin_results),'aiMessages',(SELECT count(*) FROM public.ai_messages),
       'redactionCertificateResidue',(SELECT count(*) FROM private.closure_redaction_certificate_v5),
       'closedExecutions',(SELECT count(*) FROM private.closure_executions_v5 WHERE state='CLOSED'),
+      ${activeRehearsal?.exportSuccessor ? "'retentionStorageActions',(SELECT count(*) FROM private.retention_storage_actions),'terminalTaskRetentionJobs',(SELECT count(*) FROM private.retention_jobs WHERE dataset='NEED_TERMINAL_UNAGREED')," : ''}
       'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5());`).at(-1);
+    if (activeRehearsal?.exportSuccessor) demand(final.retentionStorageActions === 0 && final.terminalTaskRetentionJobs === 0,
+      'LOCAL_TERMINAL_RETENTION_CLOSURE_RESIDUE');
     demand(['storageObjects', 'activeAuthUsers', 'sessions', 'groupMediaUploads', 'privateVoiceUploads', 'pinPending', 'pinResults', 'aiMessages', 'redactionCertificateResidue'].every(k => final[k] === 0)
       && final.softDeletedSubjects === ACTORS.length && final.closedExecutions === ACTORS.length, 'LOCAL_FINAL_PERSONAL_CONTENT_OR_AUTH_RESIDUE');
     demand(final.sourceSha256 === preflight.sourceSha256 && final.erasureSha256 === preflight.erasureSha256, 'LOCAL_SOURCE_CHANGED_DURING_QUALIFICATION');

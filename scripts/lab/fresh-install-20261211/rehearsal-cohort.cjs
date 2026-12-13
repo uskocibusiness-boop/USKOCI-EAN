@@ -14,14 +14,34 @@ const canonical = value => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
 const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
 
+const RETENTION_MANIFEST = 'scripts/lab/need-retention-20261213/manifest.json';
+function candidateContract(descriptor) {
+  if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1') {
+    const raw = fs.readFileSync(path.join(ROOT, RETENTION_MANIFEST)), manifest = JSON.parse(raw);
+    demand(manifest.scope === 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
+      && manifest.beforeFunctionCount === 771 && manifest.beforeRelationCount === 169
+      && manifest.afterFunctionCount === 771 + manifest.added.length && manifest.afterRelationCount === 170
+      && manifest.readinessActivated === false && manifest.bindingsWritten === false,
+    'LOCAL_CANDIDATE_RETENTION_PACKAGE_INVALID');
+    return { scenario: 'need-retention-candidate', directory: 'need-retention-candidate',
+      input: 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1', review: 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_REVIEW_V1',
+      ref: 'refs/heads/work/retention-native-20261213', status: 'ISOLATED_NATIVE_NEED_RETENTION_REHEARSAL_PASS',
+      functions: manifest.afterFunctionCount, relations: manifest.afterRelationCount, manifestSha256: sha(raw) };
+  }
+  return { scenario: 'wi70-candidate', directory: 'wi70-candidate', input: 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1',
+    review: 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1', ref: 'refs/heads/work/wi70-native-rehearsal-20261213',
+    status: 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS', functions: 771, relations: 169 };
+}
+
 function validateRehearsalDocuments(input, runtime) {
   const { descriptor, reviewBytes, documents, baselineReviewBytes } = input;
-  demand(descriptor?.schemaVersion === 'USKOCI_ISOLATED_WI70_REHEARSAL_INPUT_V1' && descriptor.scope === SCOPE
-    && descriptor.directory === 'wi70-candidate' && descriptor.sourceSha === runtime.sourceSha
+  const contract = candidateContract(descriptor);
+  demand(descriptor?.schemaVersion === contract.input && descriptor.scope === SCOPE
+    && descriptor.directory === contract.directory && descriptor.sourceSha === runtime.sourceSha
     && descriptor.stackId === runtime.stackId && HASH.test(descriptor.reviewSha256)
     && sha(reviewBytes) === descriptor.reviewSha256, 'LOCAL_CANDIDATE_DESCRIPTOR_MISMATCH');
   const review = JSON.parse(reviewBytes);
-  demand(review.schemaVersion === 'USKOCI_ISOLATED_WI70_REHEARSAL_REVIEW_V1' && review.scope === SCOPE
+  demand(review.schemaVersion === contract.review && review.scope === SCOPE
     && review.sourceSha === runtime.sourceSha && review.stackId === runtime.stackId
     && review.hostedMutation === false && review.legalOrSourceCertificate === false
     && review.httpInvocationBarrier === 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION'
@@ -48,15 +68,15 @@ function validateRehearsalDocuments(input, runtime) {
     && Math.floor(capture.server_version_num / 10000) === 17
     && manifest.unit === 'R01_BOOTSTRAP_OBJECT_PROVENANCE' && manifest.qualification_scope === SCOPE
     && manifest.input_capture_sha256 === review.captureSha256
-    && manifest.sections?.function_inventory?.row_count === 771
-    && manifest.sections?.application_relations?.row_count === 169
+    && manifest.sections?.function_inventory?.row_count === contract.functions
+    && manifest.sections?.application_relations?.row_count === contract.relations
     && cohort.schemaVersion === 'USKOCI_FRESH_HTTP_COHORT_V1' && cohort.scope === SCOPE
     && cohort.captureSha256 === review.captureSha256 && Array.isArray(cohort.functions) && cohort.functions.length === 65,
   'LOCAL_CANDIDATE_CAPTURE_PROVENANCE_MISMATCH');
   const actual = capture.catalog_sections?.function_inventory?.filter(row => ['public', 'private', 'rls_private'].includes(row.schema));
   const objects = new Map(manifest.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
   const captured = new Map(actual?.map(row => [identity(row), row]));
-  demand(actual?.length === 771 && objects.size === 771 && captured.size === 771
+  demand(actual?.length === contract.functions && objects.size === contract.functions && captured.size === contract.functions
     && actual.every(row => objects.get(identity(row)) === sha(JSON.stringify(canonical(row))))
     && new Set(cohort.functions.map(identity)).size === cohort.functions.length
     && cohort.functions.every(row => objects.get(identity(row)) === sha(JSON.stringify(canonical(row)))
@@ -66,14 +86,17 @@ function validateRehearsalDocuments(input, runtime) {
     && HASH.test(cohort.syntheticFixture.expectedSourceSha256)
     && HASH.test(cohort.syntheticFixture.policyTemplateSha256) && HASH.test(cohort.syntheticFixture.technicalTemplateSha256),
   'LOCAL_CANDIDATE_FIXTURE_CONTRACT_INVALID');
-  demand(receipt.status === 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS' && receipt.scope === SCOPE
-    && receipt.sourceSha === runtime.sourceSha && receipt.expectedFunctionCount === 771 && receipt.actualFunctionCount === 771
-    && receipt.expectedRelationCount === 169 && receipt.finalReadback?.retentionAiSourceReady === false
+  demand(receipt.status === contract.status && receipt.scope === SCOPE
+    && receipt.sourceSha === runtime.sourceSha && receipt.expectedFunctionCount === contract.functions && receipt.actualFunctionCount === contract.functions
+    && receipt.expectedRelationCount === contract.relations && receipt.finalReadback?.retentionAiSourceReady === false
     && receipt.finalReadback.bindingsUnbound === true
     && ['sourceDigest', 'erasureDigest', 'schemaDigest'].every(key => HASH.test(receipt.finalReadback[key]))
     && JSON.stringify(canonical(receipt.packageHashes)) === JSON.stringify(canonical(review.packageHashes)),
   'LOCAL_CANDIDATE_SQL_REPLAY_RECEIPT_MISMATCH');
-  return { cohort, review, receipt };
+  if (contract.scenario === 'need-retention-candidate') demand(
+    receipt.packageHashes[RETENTION_MANIFEST] === contract.manifestSha256,
+    'LOCAL_CANDIDATE_RETENTION_PACKAGE_MISMATCH');
+  return { cohort, review, receipt, contract };
 }
 
 function privateFile(file, directory, mode = 0o600) {
@@ -84,7 +107,8 @@ function privateFile(file, directory, mode = 0o600) {
 }
 
 function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
-  demand(env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === 'refs/heads/work/wi70-native-rehearsal-20261213'
+  const contract = candidateContract(runtime.rehearsal);
+  demand(env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === contract.ref
     && env.GITHUB_SHA === runtime.sourceSha, 'LOCAL_CANDIDATE_REVIEWED_CI_ONLY');
   const actual = fs.realpathSync(runtimeFile), directory = path.dirname(actual);
   demand(!directory.startsWith(ROOT + path.sep) && directory !== ROOT
@@ -92,14 +116,14 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   const owner = JSON.parse(privateFile(path.join(directory, 'owner.json'), directory));
   const transport = JSON.parse(privateFile(path.join(directory, 'docker-psql.json'), directory));
   demand(owner.schemaVersion === runtime.schemaVersion && owner.sourceSha === runtime.sourceSha
-    && owner.stackId === runtime.stackId && owner.runtime === 'docker' && owner.scenario === 'wi70-candidate'
+    && owner.stackId === runtime.stackId && owner.runtime === 'docker' && owner.scenario === contract.scenario
     && transport.schemaVersion === 'USKOCI_OWN_DOCKER_PSQL_V1' && transport.sourceSha === runtime.sourceSha
     && transport.stackId === runtime.stackId && transport.containerId === owner.databaseContainerId
     && transport.daemonId === owner.dockerDaemonId && transport.supabaseHome === owner.supabaseHome
     && transport.dockerHost === 'unix:///var/run/docker.sock'
     && env.USKOCI_LOCAL_PSQL === path.join(directory, 'psql'), 'LOCAL_CANDIDATE_OWN_STACK_TRANSPORT_REQUIRED');
   privateFile(env.USKOCI_LOCAL_PSQL, directory, 0o700);
-  const candidate = path.join(directory, 'wi70-candidate');
+  const candidate = path.join(directory, contract.directory);
   demand(fs.realpathSync(candidate) === candidate && !fs.lstatSync(candidate).isSymbolicLink()
     && (fs.statSync(candidate).mode & 0o777) === 0o700, 'LOCAL_CANDIDATE_PRIVATE_DIRECTORY_REQUIRED');
   const documents = Object.fromEntries(FILES.map(name => [name, privateFile(path.join(candidate, name), candidate)]));
@@ -117,7 +141,9 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   // The full changed/preserved export footprint must also match the reviewed
   // package body/owner/ACL contracts, not merely a self-consistent capture.
   const { exportCohortNames, admitExportPartsCohort } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
-  admitExportPartsCohort(value.cohort);
+  if (contract.scenario === 'need-retention-candidate') value.exportSuccessor = {
+    scenario: contract.scenario, manifestSha256: contract.manifestSha256 };
+  admitExportPartsCohort(value.cohort, value.exportSuccessor);
   const canonicalCohort = JSON.parse(fs.readFileSync(path.join(__dirname, 'source/runtime-http-cohort.json')));
   const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...exportCohortNames()]);
   const selected = JSON.parse(documents['capture.json']).data.catalog_sections.function_inventory

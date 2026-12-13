@@ -12,6 +12,7 @@ const COPY: Readonly<Record<string, string>> = {
   LOCATION_INPUT_INVALID: 'Proverite javno mesto, privatnu adresu i način rada.',
   LOCATION_CONFIRMATION_REQUIRED: 'Potvrdite lokaciju pre čuvanja.',
   LOCATION_REVIEW_NOT_FOUND: 'Priprema zadatka nije pronađena.',
+  TASK_PRIVATE_SOURCE_RETIRED: 'Privatna lokacija ovog zatvorenog zadatka više nije dostupna.',
   LOCATION_REVIEW_NOT_EDITABLE: 'Ova priprema zadatka više ne može da se menja.',
   LOCATION_VERSION_CONFLICT: 'Lokacija je u međuvremenu promenjena. Učitajte novo stanje pre čuvanja.',
   LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označite i potvrdite tačke na mapi.',

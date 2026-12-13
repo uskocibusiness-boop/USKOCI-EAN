@@ -48,6 +48,7 @@ const ERRORS: Readonly<Record<string, string>> = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.',
   AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvorite razgovor.',
   CONVERSATION_NOT_FOUND: 'Razgovor nije pronađen.',
+  TASK_PRIVATE_SOURCE_RETIRED: 'Privatni sadržaj ovog zatvorenog zadatka više nije dostupan.',
   CONVERSATION_NOT_OPEN: 'Ovaj razgovor više nije otvoren.',
   CONVERSATION_PURPOSE_MISMATCH: 'Ovaj razgovor ne pripada unosu zadatka.',
   CONVERSATION_SCHEMA_MISMATCH: 'Ovaj razgovor nije spreman za ovaj unos.',

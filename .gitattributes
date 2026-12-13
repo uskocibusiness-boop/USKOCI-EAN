@@ -125,3 +125,8 @@ scripts/lab/inbox-lifecycle-20261212/** -text -whitespace
 scripts/lab/group-inbox-media-20261212/** -text -whitespace
 # Preserve the raw public HTTP response bytes recorded by the publication readback.
 docs/plan/proofs/legal-publication-20261211/**/*.html -text -whitespace
+
+# Preserve reviewed retention SQL function bodies and immutable qualification logs.
+scripts/lab/need-retention-20261213/*.sql -text -whitespace
+docs/plan/proofs/need-retention-source-20261213/*.log -text -whitespace
+scripts/lab/fresh-install-20261211/ci/run-*/isolated-candidate-reference.sql -text -whitespace

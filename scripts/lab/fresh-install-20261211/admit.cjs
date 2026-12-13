@@ -8,8 +8,13 @@ const RESUME_REF = 'refs/heads/work/codex-integral-resume-20261212';
 const RESUME_MARKER = 'Qualify isolated current LAB schema 20261212';
 const CANDIDATE_REF = 'refs/heads/work/wi70-native-rehearsal-20261213';
 const CANDIDATE_MARKER = 'Qualify isolated WI70 export candidate 20261213';
-const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER]]);
-function scenarioFor(ref) { return MARKERS.has(ref) ? (ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab') : null; }
+const RETENTION_REF = 'refs/heads/work/retention-native-20261213';
+const RETENTION_MARKER = 'Qualify isolated terminal task retention 20261213';
+const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER]]);
+function scenarioFor(ref) {
+  if (!MARKERS.has(ref)) return null;
+  return ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
+}
 function admit({ event, eventName, repository, ref, sha, head }) {
   if (repository !== REPOSITORY || event?.repository?.full_name !== REPOSITORY || !MARKERS.has(ref)
     || !/^[a-f0-9]{40}$/.test(sha ?? '') || head !== sha) return false;
@@ -27,4 +32,4 @@ if (require.main === module) {
   } else console.log(JSON.stringify({ status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head,
     scenario: scenarioFor(process.env.GITHUB_REF) }));
 }
-module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER };
+module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER };

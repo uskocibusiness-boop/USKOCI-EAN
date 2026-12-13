@@ -62,7 +62,67 @@ def ident(value):
     return '"' + value.replace('"', '""') + '"'
 
 
-def build(capture, capture_sha, source=SOURCE):
+def retention_successor(closure_raw, manifest_path, manifest_sha256, qualification_scope):
+    """Admit only the reviewed 126→127 reference successor for a native candidate.
+
+    The caller already pins the package manifest as part of its owned native
+    scenario. This function independently verifies those bytes and proves the
+    complete old and new row sets. It never treats a generated catalog as LAB.
+    """
+    require(qualification_scope == 'ISOLATED_NATIVE_REHEARSAL',
+            'REFERENCE_RETENTION_NATIVE_SCOPE_REQUIRED')
+    path = Path(manifest_path)
+    raw = path.read_bytes()
+    require(isinstance(manifest_sha256, str) and sha(raw) == manifest_sha256,
+            'REFERENCE_RETENTION_MANIFEST_HASH_MISMATCH')
+    manifest = json.loads(raw)
+    require(manifest.get('scope') == 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
+            and manifest.get('qualifiedApplicationSha256') ==
+            'e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a'
+            and manifest.get('beforeFunctionCount') == 771
+            and manifest.get('beforeRelationCount') == 169
+            and manifest.get('bindingsWritten') is False
+            and manifest.get('readinessActivated') is False,
+            'REFERENCE_RETENTION_SUCCESSOR_NOT_ADMITTED')
+    descriptor = manifest.get('referenceData', {})
+    require(descriptor.get('beforeFile') == 'closure-dataset-catalog.preimage.json'
+            and descriptor.get('afterFile') == 'closure-dataset-catalog.json'
+            and descriptor.get('dataClasses') == 15
+            and descriptor.get('beforeRelations') == 126
+            and descriptor.get('afterRelations') == 127
+            and descriptor.get('dataClass') == 'COMMAND_LEDGERS'
+            and descriptor.get('addedRelation') == 'private.retention_storage_actions',
+            'REFERENCE_RETENTION_TRANSFORM_NOT_ADMITTED')
+    before_raw = (path.parent / descriptor['beforeFile']).read_bytes()
+    after_raw = (path.parent / descriptor['afterFile']).read_bytes()
+    require(sha(closure_raw) ==
+            'f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4'
+            and before_raw == closure_raw
+            and sha(before_raw) == descriptor['beforeSha256']
+            == manifest['files'][descriptor['beforeFile']],
+            'REFERENCE_RETENTION_PREIMAGE_MISMATCH')
+    require(sha(after_raw) == descriptor['afterSha256']
+            == manifest['files'][descriptor['afterFile']],
+            'REFERENCE_RETENTION_POSTIMAGE_HASH_MISMATCH')
+    before, after = json.loads(before_raw), json.loads(after_raw)
+    require(len(before) == 15 and sum(len(row['relations']) for row in before) == 126
+            and len({row['data_class'] for row in before}) == 15,
+            'REFERENCE_RETENTION_PREIMAGE_SHAPE')
+    expected = [dict(row, relations=row['relations'] + ['private.retention_storage_actions'])
+                if row['data_class'] == 'COMMAND_LEDGERS' else row for row in before]
+    require(after == expected, 'REFERENCE_RETENTION_UNREVIEWED_CATALOG_DELTA')
+    return after_raw, {
+        'scope': 'ISOLATED_NATIVE_REHEARSAL',
+        'scenario': 'need-retention-candidate',
+        'manifestSha256': manifest_sha256,
+        'beforeSha256': sha(before_raw),
+        'afterSha256': sha(after_raw),
+        'transformation': 'COMMAND_LEDGERS_ADD_RETENTION_STORAGE_ACTIONS_ONLY',
+    }
+
+
+def build(capture, capture_sha, source=SOURCE, *, retention_manifest=None,
+          retention_manifest_sha256=None, qualification_scope=None):
     raw_capture = Path(capture).read_bytes()
     require(sha(raw_capture) == capture_sha, 'REFERENCE_CAPTURE_HASH_MISMATCH')
     captured = json.loads(raw_capture)
@@ -75,8 +135,15 @@ def build(capture, capture_sha, source=SOURCE):
     counts = {name: len(rows) for name, rows in refs['references'].items()}
     require(counts == EXPECTED_COUNTS, 'REFERENCE_COUNTS_REQUIRE_REVIEW')
     closure_raw = (source / 'closure-dataset-catalog.json').read_bytes()
+    successor = None
+    if retention_manifest is not None:
+        closure_raw, successor = retention_successor(
+            closure_raw, retention_manifest, retention_manifest_sha256, qualification_scope)
+    else:
+        require(retention_manifest_sha256 is None, 'REFERENCE_RETENTION_MANIFEST_REQUIRED')
     closure = json.loads(closure_raw)
-    require(len(closure) == 15 and sum(len(row['relations']) for row in closure) == 126,
+    closure_relations = 127 if successor else 126
+    require(len(closure) == 15 and sum(len(row['relations']) for row in closure) == closure_relations,
             'REFERENCE_CLOSURE_CATALOG_REVIEW_REQUIRED')
     require(all(set(row) == {'data_class', 'relations'} for row in closure), 'REFERENCE_CLOSURE_ROW_SHAPE')
     require(refs['references']['work_taxonomy_control'][0]['catalog_version'] == 2,
@@ -93,7 +160,8 @@ def build(capture, capture_sha, source=SOURCE):
         columns = {column['name'] for column in tables[name]['columns'] if not column.get('dropped', False)}
         require(all(set(row) == columns for row in rows), 'REFERENCE_ROW_COLUMNS_CHANGED_' + name)
     output = [
-        '-- Current LAB reference data; executable only on an empty disposable local stack.',
+        ('-- Reviewed retention candidate reference data; not current hosted LAB.' if successor else
+         '-- Current LAB reference data; executable only on an empty disposable local stack.'),
         '-- No account rows, sequence snapshots, AI budget, Vault secrets, Cron jobs, retention policies,',
         '-- closure lineage, source qualifications or certificates are copied.',
         '-- Existing owner product publication metadata is preserved as data, not promoted to legal certification.',
@@ -133,16 +201,21 @@ def build(capture, capture_sha, source=SOURCE):
                       'FROM jsonb_array_elements(' + payload + ') j) THEN RAISE EXCEPTION '
                       + quote('FRESH_REFERENCE_PARITY_' + name.upper()) + '; END IF; END $reference_equal$;')
     counts['closure_dataset_catalog_v5'] = len(closure)
-    proof = {'status': 'FRESH_REFERENCE_PARITY_PASS', 'tables': counts, 'closureRelations': 126,
+    proof = {'status': 'FRESH_REFERENCE_PARITY_PASS', 'tables': counts, 'closureRelations': closure_relations,
              'runtimeInputSha256': sha(raw), 'closureInputSha256': sha(closure_raw),
              'scope': 'CURRENT_REVIEWED_REFERENCES_LOCAL_ONLY_NO_PERSONAL_OR_BUDGET_STATE'}
+    if successor:
+        proof['scope'] = 'ISOLATED_NATIVE_REHEARSAL_REFERENCE_SUCCESSOR_NOT_CURRENT_HOSTED_LAB'
+        proof['retentionSuccessor'] = successor
     output += ['SELECT ' + quote(json.dumps(proof, ensure_ascii=False, separators=(',', ':'))) + '::jsonb;', 'COMMIT;']
     text = '\n\n'.join(output) + '\n'
     manifest = {'schemaVersion': 'USKOCI_CURRENT_REFERENCE_SEED_V1', 'status': 'GENERATED_NOT_EXECUTED',
                 'captureSha256': capture_sha, 'runtimeInputSha256': sha(raw), 'closureInputSha256': sha(closure_raw),
-                'sqlSha256': sha(text.encode()), 'counts': counts, 'closureRelations': 126,
+                'sqlSha256': sha(text.encode()), 'counts': counts, 'closureRelations': closure_relations,
                 'verification': 'Every row/column value compared with original captured JSONB inside the seed transaction.',
                 'sequenceValues': 'Only fresh identity progression from explicitly seeded reference IDs; no hosted values copied.'}
+    if successor:
+        manifest['retentionSuccessor'] = successor
     return text, manifest
 
 

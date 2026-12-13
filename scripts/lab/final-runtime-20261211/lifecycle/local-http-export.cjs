@@ -18,7 +18,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const acl = value => value === null ? null : value.slice(1, -1).split(',').sort();
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
-function exportCohortRequirements() {
+function exportCohortRequirements(successor) {
   const manifest = JSON.parse(fs.readFileSync(path.join(PACKAGE, 'manifest.json'), 'utf8'));
   const preimageBytes = fs.readFileSync(path.join(PACKAGE, 'preimage.json'));
   const definitions = fs.readFileSync(path.join(PACKAGE, 'definitions.sql'));
@@ -32,13 +32,40 @@ function exportCohortRequirements() {
     signature: row.signature, body_md5: row.bodyMd5, owner: 'postgres', security_definer: true,
     settings: ['search_path=pg_catalog'], acl: row.signature.startsWith('public.') ? '{postgres=X/postgres,service_role=X/postgres}' : '{postgres=X/postgres}' });
   demand(rows.length === 29 && new Set(rows.map(row => row.signature)).size === rows.length, 'LOCAL_EXPORT_CANDIDATE_COHORT_INVALID');
+  if (successor !== undefined) {
+    // Only the reviewed retention migration may advance an intersecting body
+    // pin. Ownership, ACLs, settings, signatures and all other WI70 pins remain.
+    demand(successor?.scenario === 'need-retention-candidate' && HASH.test(successor.manifestSha256)
+      && JSON.stringify(Object.keys(successor).sort()) === JSON.stringify(['manifestSha256', 'scenario']),
+    'LOCAL_EXPORT_RETENTION_SUCCESSOR_INVALID');
+    const directory = path.join(ROOT, 'scripts/lab/need-retention-20261213');
+    const raw = fs.readFileSync(path.join(directory, 'manifest.json'));
+    demand(sha(raw) === successor.manifestSha256, 'LOCAL_EXPORT_RETENTION_SUCCESSOR_SOURCE_MISMATCH');
+    const next = JSON.parse(raw);
+    demand(next.scope === 'DERIVED_FROM_771_ISOLATED_NATIVE_PASS_NOT_CURRENT_HOSTED_LAB'
+      && next.qualifiedPreimageSource === '94ed81c4868635859351848aff3795fa0bfbac73'
+      && next.qualifiedApplicationSha256 === 'e7914e6b75a19fbb2d6007ea8f6266be2a134ee5f5993670f866b5d3fc1e181a'
+      && next.beforeFunctionCount === 771 && next.readinessActivated === false && next.bindingsWritten === false
+      && Object.entries(next.files).every(([name, expected]) => path.basename(name) === name && HASH.test(expected)
+        && sha(fs.readFileSync(path.join(directory, name))) === expected), 'LOCAL_EXPORT_RETENTION_SUCCESSOR_SOURCE_MISMATCH');
+    for (const row of rows) {
+      const matches = next.changed.filter(value => value.signature === row.signature);
+      demand(matches.length <= 1, 'LOCAL_EXPORT_RETENTION_SUCCESSOR_PIN_AMBIGUOUS');
+      if (!matches.length) continue;
+      const change = matches[0];
+      demand(change.beforeBodyMd5 === row.body_md5 && /^[a-f0-9]{32}$/.test(change.afterBodyMd5)
+        && change.owner === row.owner && JSON.stringify(acl(change.acl)) === JSON.stringify(acl(row.acl)),
+      'LOCAL_EXPORT_RETENTION_SUCCESSOR_PREIMAGE_MISMATCH');
+      row.body_md5 = change.afterBodyMd5;
+    }
+  }
   return rows.sort((a, b) => a.signature.localeCompare(b.signature));
 }
 function exportCohortNames() { return [...new Set(exportCohortRequirements().map(row => `${row.schema}.${row.name}`))].sort(); }
-function admitExportPartsCohort(cohort) {
+function admitExportPartsCohort(cohort, successor) {
   demand(Array.isArray(cohort?.functions), 'LOCAL_EXPORT_POST_WI70_CAPTURE_REQUIRED');
   const actual = new Map(cohort.functions.map(row => [signature(row), row]));
-  for (const expected of exportCohortRequirements()) {
+  for (const expected of exportCohortRequirements(successor)) {
     const found = actual.get(expected.signature);
     demand(found && found.body_md5 === expected.body_md5 && found.owner === expected.owner
       && JSON.stringify(acl(found.acl)) === JSON.stringify(acl(expected.acl))
