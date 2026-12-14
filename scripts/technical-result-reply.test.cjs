@@ -129,7 +129,7 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
   assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, null), true,
     'an ordinary rejected fact still receives Gemini wording from its technical result');
   assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
-    'the later catalog reply must not discard an earlier paid check reply');
+    'a simultaneous catalog refusal retains the local check without another inference');
   const intentCondition = src.match(/else if \((aiTurn\.intentDecision\?\.replyClaimed[\s\S]*?)\) \{/);
   assert.ok(intentCondition, 'the actual Need intent-reply branch is present');
   const shouldRequestIntentReply = new Function('aiTurn', 'catalogCaptureIssue', `return Boolean(${intentCondition[1]});`);
@@ -137,35 +137,28 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
   assert.equal(shouldRequestIntentReply(intentTurn, null), true,
     'an ordinary unperformed intent still receives its own Gemini wording');
   assert.equal(shouldRequestIntentReply(intentTurn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
-    'the later catalog reply must not discard an earlier paid intent reply');
+    'a simultaneous catalog refusal uses a safe local status');
   assert.match(src, /if \(informed\) aiTurn = \{ \.\.\.aiTurn, assistantMessage: informed \};/);
   // Only the reply text changes: proposals, safety and dialogue stay what the server check decided.
   const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf("if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID'"));
   assert.doesNotMatch(block, /proposals:|safety:/);
 });
-test('typed catalog identity refusal reaches the existing budgeted Gemini reply path without inventing a user fact', async () => {
-  for (const domain of ['NEED', 'WORKER']) {
-    const h = setup({ reply: domain === 'NEED'
-      ? 'Kategorija još nije potvrđena. Možete li mi reći više o poslu ako nešto nedostaje?'
-      : 'Kategorija veštine još nije potvrđena. Opis profila možemo nastaviti.',
-      result: { operation: 'CATALOG_CAPTURE', domain, code: 'EXISTING_CATALOG_LABEL_REQUIRES_ID' } });
-    assert.match(await h.run(), /još nije potvrđena/);
-    assert.equal(h.reservations[0].p_operation_id, await h.technicalReplyOperationId('c1', 'CATALOG_CAPTURE'));
-    const instruction = h.provider[0].body.systemInstruction.parts[0].text;
-    assert.match(instruction, /predlog nove kategorije ponavlja postojeći kanonski naziv/);
-    assert.match(instruction, /Korisnik ne bira tehnički ID kategorije/);
-    assert.match(instruction, /Druge nezavisno ispravne činjenice iz poruke mogu ostati u nacrtu/);
-    assert.match(instruction, /ne tvrdite da je klasifikacija potvrđena/);
-  }
-  const rejected = setup({ reply: 'Klasifikacija je sačuvana.', claimsSuccessfulSave: true,
-    result: { operation: 'CATALOG_CAPTURE', domain: 'NEED', code: 'EXISTING_CATALOG_LABEL_REQUIRES_ID' } });
-  assert.equal(await rejected.run(), null);
+test('typed catalog identity refusal uses no paid prose correction and preserves independent grounded questions', async () => {
+  const { catalogCaptureFailureReply } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const status = 'Trenutno nije moguće potvrditi vrstu usluge.';
+  assert.equal(catalogCaptureFailureReply(), status);
+  assert.equal(catalogCaptureFailureReply('Koji iznos želite u dinarima?'), 'Koji iznos želite u dinarima? '+status);
+  assert.equal(catalogCaptureFailureReply('Koju opštinu mislite?'), 'Koju opštinu mislite? '+status);
   const need = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   const worker = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.match(need, /const taxonomyPlan = singlePassCapturePlan\(builtTaxonomy, fullCatalog, \(code: string\)/);
-  assert.match(worker, /const taxonomyPlan = singlePassCapturePlan\(builtTaxonomy, fullCatalog, \(code: string\)/);
-  assert.match(need, /completionArgs = \{ \.\.\.identityArgs\(\), p_attempt_id: attemptId,[\s\S]*?p_proposals: needTurnPersistenceProposals\(aiTurn\)/);
-  assert.match(worker, /completionOutput=\{\.\.\.completionOutput,safety:'CLARIFY',assistantMessage:informed\?\?/);
+  const technical = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/technicalResultReply.ts'), 'utf8');
+  assert.doesNotMatch(need, /NEED_CATALOG_REPLY/);
+  assert.doesNotMatch(worker, /WORKER_CATALOG_REPLY/);
+  assert.doesNotMatch(technical, /CATALOG_CAPTURE|najviše jedno/);
+  assert.ok(need.includes('assistantMessage: catalogCaptureFailureReply(independentReply)'));
+  assert.ok(worker.includes('assistantMessage:catalogCaptureFailureReply(independentReply)'));
+  assert.ok(need.includes('p_proposals: needTurnPersistenceProposals(aiTurn)'));
+  assert.ok(worker.includes('p_output:completionOutput'));
 });
 test('JA MOGU: catalog refusal does not discard an earlier paid intent reply', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
@@ -178,7 +171,7 @@ test('JA MOGU: catalog refusal does not discard an earlier paid intent reply', (
   assert.equal(shouldRequestIntentReply(decision, true, turn, turn, null, true), true,
     'an ordinary unperformed edit still receives its own Gemini correction');
   assert.equal(shouldRequestIntentReply(decision, true, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', true), false,
-    'the catalog reply owns the final text when its identity refusal is known');
+    'the catalog failure uses a local status when its identity refusal is known');
   assert.equal(shouldRequestIntentReply(decision, true, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', false), true,
     'a rejected service edit has no catalog reply to replace the intent correction');
   assert.equal(shouldRequestIntentReply(decision, false, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', true), true,

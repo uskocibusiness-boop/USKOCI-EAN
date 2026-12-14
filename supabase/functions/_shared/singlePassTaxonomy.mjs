@@ -202,6 +202,15 @@ export function withUnresolvedSinglePassReply(turn, built, plan, options = {}) {
     ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
 }
 
+// A rejected catalog wire decision is not a missing user fact. A second prose-only
+// inference cannot repair its identity. Preserve a separate server-grounded reply
+// when available; otherwise report the technical status without asking for an ID.
+export function catalogCaptureFailureReply(independentReply = null) {
+  const status = 'Trenutno nije moguće potvrditi vrstu usluge.';
+  return typeof independentReply === 'string' && independentReply.trim()
+    ? `${independentReply.trim()} ${status}` : status;
+}
+
 // The public/mobile completion envelope stays unchanged. A resolved catalog ID
 // is not a published task, an activated profile or saved worker consent.
 export function singlePassCompletion(envelope) {

@@ -7,7 +7,7 @@ const path = require('node:path');
 test('Worker catalog refusal does not discard a paid area clarification', async () => {
   const { resolveWorkerAreas } = await import('../supabase/functions/_shared/workerAreaResolver.mjs');
   const { buildWorkerFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const { singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { singlePassCapturePlan, catalogCaptureFailureReply } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
   const query = 'Nepoznato Mesto';
   let areaFailure;
   try {
@@ -22,7 +22,7 @@ test('Worker catalog refusal does not discard a paid area clarification', async 
   const catalogFingerprint = 'a'.repeat(64);
   const nodes = [
     { id: root, parentId: null, kind: 'ROOT', label: 'USKOČI', modes: [] },
-    { id: existing, parentId: root, kind: 'SERVICE', label: 'Krečenje', modes: ['ON_SITE'] },
+    { id: existing, parentId: root, kind: 'SERVICE', label: 'Krečenje', modes: ['ON_SITE','REMOTE'] },
   ];
   const catalog = { verifiedComplete: true, catalogVersion: 1, catalogFingerprint,
     categories: nodes.map(n => ({ categoryId: n.id, parentId: n.parentId, kind: n.kind, label: n.label, modes: n.modes })),
@@ -36,6 +36,7 @@ test('Worker catalog refusal does not discard a paid area clarification', async 
   let catalogCaptureIssue = null;
   assert.equal(singlePassCapturePlan(built, catalog, code => { catalogCaptureIssue = code; }), null);
   assert.equal(catalogCaptureIssue, 'EXISTING_CATALOG_LABEL_REQUIRES_ID');
+  assert.match(catalogCaptureFailureReply('Koju opštinu mislite?'), /Koju opštinu mislite\?.*nije moguće potvrditi/);
 
   const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   assert.ok(source.indexOf('const taxonomyPlan = singlePassCapturePlan') < source.indexOf("measureAiPhase('WORKER_AREA_REPLY'"),
@@ -48,7 +49,7 @@ test('Worker catalog refusal does not discard a paid area clarification', async 
   assert.equal(requestAreaReply(failure, null, true, true, output, null), true,
     'ordinary area failure still receives Gemini wording');
   assert.equal(requestAreaReply(failure, catalogCaptureIssue, true, true, output, null), false,
-    'the catalog reply owns the final wording when both independent failures occur');
+    'the grounded area question and local catalog status replace a second inference');
   assert.equal(requestAreaReply(failure, catalogCaptureIssue, true, false, output, null), true,
     'a rejected service edit has no catalog reply to replace the area clarification');
   assert.equal(requestAreaReply(failure, catalogCaptureIssue, false, true, output, null), true,

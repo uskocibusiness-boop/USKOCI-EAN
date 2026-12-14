@@ -28,7 +28,7 @@ import { realignLookupOnPlaceChange } from '../_shared/placeCorrection.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, catalogCaptureFailureReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
@@ -580,7 +580,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, inclu
     return `${key}:${definition.valueType}${definition.requiredForDraft ? ' required' : ''}${definition.privacyClass === 'PRIVATE' ? ' private' : ''}`;
   }).join(', ');
   return [
-    'CONVERSATIONAL TASK INTAKE: Understand the situation behind the request. NO fixed order for scope, place, time, people or budget. Leave optional unanswered details for agreement. When a correction changes something mentioned in the saved description, update that claim. Ask about "okvirni budžet ili ponude", not a predetermined price. When business essentials are clear, dialogue.next=REVIEW; actual review and publication remain separate.',
+    'CONVERSATIONAL TASK INTAKE: Understand the situation behind the request. Leave optional unanswered details for agreement. When a correction changes something mentioned in the saved description, update that claim. Ask about "okvirni budžet ili ponude", not a predetermined price. When business essentials are clear, dialogue.next=REVIEW; actual review and publication remain separate.',
     ...commonInstruction(),
     needConversationIntentInstruction(),
     'ROLE BOUNDARY: For a provider offer return dialogue.next=ANSWER and no task facts; follow the intent instruction for mixed requests. The app offers the actual switch, never the model.',
@@ -2114,7 +2114,8 @@ Deno.serve(async (req: Request) => {
       // Dopuna 8 t.4: a server check refused part of this answered turn. Gemini receives the structured result and writes the
       // final reply before the person sees it — only on such a refusal, reply text only, its own idempotent budget operation;
       // any failure keeps the server's reply built from the same result.
-      // The catalog refusal below owns the final reply when both refusals occur in one turn.
+      // A catalog wire refusal uses a local status below. If both refusals occur,
+      // preserve the already grounded independent check instead of paying for prose.
       if (aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply && aiTurn.safety === 'CLARIFY'
         && !(catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges)) {
         const result = aiTurn.technicalResult;
@@ -2152,16 +2153,11 @@ Deno.serve(async (req: Request) => {
       }
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
-        const informed = await measureAiPhase('NEED_CATALOG_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
-          supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
-          history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
-          userText: effectiveUserMessage, result: { operation: 'CATALOG_CAPTURE', domain: 'NEED', code: catalogCaptureIssue },
-          signal: new AbortController().signal,
-          recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
-            p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
+        const independentReply = aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply
+          ? guardReply : null;
         aiTurn = { ...aiTurn, safety: 'CLARIFY',
-          assistantMessage: informed ?? 'Predlog kategorije za ovu uslugu nije potvrđen. Možete nastaviti da uređujete nacrt; klasifikacija ostaje nerešena.',
-          ...(aiTurn.dialogue ? { dialogue: { ...aiTurn.dialogue, next: 'CLARIFY', questionKey: '' } } : {}) };
+          assistantMessage: catalogCaptureFailureReply(independentReply),
+          ...(aiTurn.dialogue && !independentReply ? { dialogue: { ...aiTurn.dialogue, next: 'CLARIFY', questionKey: '' } } : {}) };
       }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')

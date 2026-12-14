@@ -6,13 +6,13 @@ const path = require('node:path');
 
 test('Worker does not pay for a mode reply replaced by a simultaneous catalog refusal', async () => {
   const { buildWorkerFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const { singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { singlePassCapturePlan, catalogCaptureFailureReply } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
   const root = '00000000-0000-4000-8000-000000000001';
   const existing = '00000000-0000-4000-8000-000000000002';
   const catalogFingerprint = 'a'.repeat(64);
   const nodes = [
     { id: root, parentId: null, kind: 'ROOT', label: 'USKOČI', modes: [] },
-    { id: existing, parentId: root, kind: 'SERVICE', label: 'Krečenje', modes: ['ON_SITE'] },
+    { id: existing, parentId: root, kind: 'SERVICE', label: 'Krečenje', modes: ['ON_SITE','REMOTE'] },
   ];
   const catalog = { verifiedComplete: true, catalogVersion: 1, catalogFingerprint,
     categories: nodes.map(n => ({ categoryId: n.id, parentId: n.parentId, kind: n.kind, label: n.label, modes: n.modes })),
@@ -33,6 +33,7 @@ test('Worker does not pay for a mode reply replaced by a simultaneous catalog re
   let catalogCaptureIssue = null;
   assert.equal(singlePassCapturePlan(built, catalog, code => { catalogCaptureIssue = code; }), null);
   assert.equal(catalogCaptureIssue, 'EXISTING_CATALOG_LABEL_REQUIRES_ID');
+  assert.match(catalogCaptureFailureReply('Promena načina rada nije potvrđena.'), /Promena načina rada nije potvrđena\..*nije moguće potvrditi/);
 
   const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   assert.ok(source.indexOf('const taxonomyPlan = singlePassCapturePlan') < source.indexOf('const modeReply='),
@@ -42,7 +43,7 @@ test('Worker does not pay for a mode reply replaced by a simultaneous catalog re
   const requestModeReply = new Function('areaCheckFailed', 'catalogCaptureIssue', 'capacity', 'intentAllowsChanges', 'serviceChangesValid', 'output', `return Boolean(${condition[1]});`);
   const allow = { safety: 'ALLOW' };
   assert.equal(requestModeReply(false, null, null, true, true, allow), true, 'ordinary rejected mode still receives Gemini wording');
-  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, allow), false, 'catalog reply replaces mode wording in this turn');
+  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, allow), false, 'catalog status retains the local mode refusal without another inference');
   assert.equal(requestModeReply(false, null, { valid: false }, true, true, allow), false, 'invalid capacity replaces mode wording in this turn');
   assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, false, allow), true, 'a rejected service edit cannot invoke the later catalog reply');
   assert.equal(requestModeReply(false, catalogCaptureIssue, null, false, true, allow), true, 'read-only intent cannot invoke the later catalog reply');

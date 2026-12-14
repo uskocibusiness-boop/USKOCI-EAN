@@ -11,7 +11,7 @@ import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.
 import { workerConversationInstruction } from '../_shared/workerConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, experimentalGeminiResponseSchema, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, catalogCaptureFailureReply } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
@@ -116,10 +116,10 @@ function instruction() {
 ${workerConversationInstruction()}
 ${workerConversationIntentInstruction()}
 ${workerServiceChangesInstruction()}
-WORKER INTAKE (WORKER_PROFILE_V1): friendly, capable business conversation—not onboarding paperwork. NO fixed order for services, execution mode, territory or bio. Follow shared concise conversation guidance for assistantMessage.
+WORKER INTAKE (WORKER_PROFILE_V1): friendly, capable business conversation—not onboarding paperwork. Follow shared concise conversation guidance for assistantMessage.
 patch: declared changes only; omissions preserve data. Omit unchanged fields and admitted modes/declarations; recover unresolved modes per their instruction. Re-offers use serviceChanges REUSE. REVIEW/BLOCK or WORKER_FINISH: patch {}; no new service or declaration.
 Keep each specialty that affects competency as a distinct service; clarify unspecified specialties before review. The bio must agree with effective services but grants no matching rights.
-Signed review owns readiness; do not ask unrelated optional questions to finish. Apply independent corrections while clarifying another fact; preserve unmentioned services and keep distinct services separate.
+Signed review owns readiness; do not ask unrelated optional questions to finish.
 Modes/handoff are per-service metadata, not patch fields. Country is not inferred from language. No permanent team capacity. Reuse the same catalog identity for either Serbian script and use its Latin service label. Do not invent experience, verification, ratings, priority or legal eligibility.
 For ON_SITE, ask for the city and area where the person WANTS TO WORK when that work territory is missing. A BOTH service or a mixed REMOTE/ON_SITE profile still needs territory for its ON_SITE work. Keep known areas and ask only the missing extent. REMOTE-only digital work does not require a city or physical address.
 ON_SITE patch.areaRequests is a COMPLETE list (any number of places, up to 200), preserving untouched areas. COUNTRY/RS: query="", radiusKm=null. REGION: query is one region code, radiusKm=null: RS-VO cela Vojvodina, RS-BG ceo Beograd (sve opštine), RS-SZ Šumadija i Zapadna Srbija, RS-JI Južna i Istočna Srbija, RS-BACKA Bačka, RS-BANAT Banat, RS-SREM Srem, or a district RS-01 Severnobački, 02 Srednjobanatski, 03 Severnobanatski, 04 Južnobanatski, 05 Zapadnobački, 06 Južnobački, 07 Sremski, 08 Mačvanski, 09 Kolubarski, 10 Podunavski, 11 Braničevski, 12 Šumadijski, 13 Pomoravski, 14 Borski, 15 Zaječarski, 16 Zlatiborski, 17 Moravički, 18 Raški, 19 Rasinski, 20 Nišavski, 21 Toplički, 22 Pirotski, 23 Jablanički, 24 Pčinjski okrug. Understand the meaning yourself (e.g. „po celoj Vojvodini“ = RS-VO, „Mačva“ = RS-08) and confirm it in the reply; regions and cities may be combined. CITY: nominative locality, radiusKm=null. RADIUS: locality + explicit 1–200 km. Novi Sad i Beograd = two CITY areas; i okolina needs km. When a same-name place was ambiguous and the person clarifies its municipality or nearby city, send query as "locality, municipality"; never invent the qualifier. Server resolves places: no coordinates/sourceRef/workAreas or simultaneous legacy patch.location. Places outside Serbia are not supported yet: explain and ask for Serbian places/all Serbia; never silently narrow or substitute a giant radius. Search radius changes do not remove service areas.
@@ -579,7 +579,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           ? bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext)
           : null;
         if (areaFailure) {
-          // Wait for the local catalog check before paying for area wording that its final reply would replace.
+          // A catalog wire failure uses a local status and retains the grounded area reply.
           // An outage stays a technical status; failure of this call keeps the structured server reply.
           const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS'].includes(areaFailure.code)
             && capacity?.valid!==false
@@ -622,13 +622,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let completionOutput=output;
         if(capacity){
           if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:biographyAuthorized ? output.patch : rest,
-            safety:'CLARIFY',assistantMessage:workerProviderCapacityFailureMessage(capacity.invalidServices)};}
+            safety:'CLARIFY',assistantMessage:areaCheckFailed || invalidModeRequest
+              ? `${output.assistantMessage} ${workerProviderCapacityFailureMessage(capacity.invalidServices)}`
+              : workerProviderCapacityFailureMessage(capacity.invalidServices)};}
           completionOutput={...output,providerCapacityChanges:capacity.changes};
         }
         if (intentDecision.replyClaimed
           && (!intentAllowsChanges || completionOutput.assistantMessage===intentDecision.output?.assistantMessage)
           && ['ALLOW','CLARIFY'].includes(output.safety)
-          // A known catalog refusal writes the final reply below; do not pay for wording it replaces.
+          // A known catalog refusal gets a safe local reply below; no prose-only inference.
           && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid)) {
           // This bounded correction changes prose only. Valid draft proposals
           // remain separate from the signed Save/activation operation.
@@ -651,13 +653,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
           &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){
-          const informed=await measureAiPhase('WORKER_CATALOG_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
-            accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-            result:{operation:'CATALOG_CAPTURE',domain:'WORKER',code:'EXISTING_CATALOG_LABEL_REQUIRES_ID'},signal:completionSignal,
-            recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
-              p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
-          completionOutput={...completionOutput,safety:'CLARIFY',assistantMessage:informed??
-            'Predlog kategorije za ovu veštinu nije potvrđen. Možete nastaviti da uređujete nacrt profila; klasifikacija ostaje nerešena.'};
+          const independentReply=areaCheckFailed || invalidModeRequest || capacity?.valid===false
+            ? completionOutput.assistantMessage : null;
+          completionOutput={...completionOutput,safety:'CLARIFY',
+            assistantMessage:catalogCaptureFailureReply(independentReply)};
         }
         const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};

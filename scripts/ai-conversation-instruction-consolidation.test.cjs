@@ -38,3 +38,15 @@ test('existing Need primary question metadata and Worker biography consent stay 
   assert.match(source, /questionKey is the primary missing fact/u);
   assert.match(source, /valueJson: \{ type: 'STRING'/u);
 });
+
+// The role modules already own these rules; avoid a second copy in the assembled prompt.
+test('role-specific fixed-order guidance is not repeated in the Edge prompt builder', async () => {
+  const need = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  const { needConversationInstruction } = await import('../supabase/functions/_shared/needConversationInstruction.mjs');
+  const { workerConversationInstruction } = await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
+  assert.match(needConversationInstruction(), /Bez fiksnog redosleda/);
+  assert.match(workerConversationInstruction(), /Bez fiksnog redosleda/);
+  assert.doesNotMatch(need, /NO fixed order for scope/);
+  assert.doesNotMatch(worker, /NO fixed order for services/);
+});
