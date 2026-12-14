@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_PURE_HOSTED_ASSEMBLY_V1",
+  "status": "PREPARED_NOT_APPLIED",
+  "authority": "ORIGINAL_PYTHON_TEMPLATE_KIT_AND_ACTUAL_ARCHIVE_ONLY_VERIFICATION",
+  "reproducibleBuilder": {
+    "path": "scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py",
+    "gitBlob": "4f5d3dc6070beda729aa716dd219727bce9df68d",
+    "sha256": "e8a463bd9757cda01241e25e652ea32a31fc1ec747f8ea2b2ffbda9af69e9583",
+    "parentGitBlob": "05cea3bd1e4f492e31864814b20fa8fd5658ab12"
+  },
+  "originalArchiveProofSha256": "4fe8c8385a577e66455607f2bbba2c2cd1cac87e455cb875f0f8927522256bc0",
+  "originalArchiveProofGitBlob": "7741bbd2ace37d6a99677665c6a2d2765461043a",
+  "originalHostedLineageSha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+  "originalHostedLineageGitBlob": "4726887878b7f8042b0197786aa305eed27079cb",
+  "originalTemplateKitSha256": "4f936dbe0ee66971e0c44b0251c7f0e6ae82a4fe0002c3c8a370435a93e3b77c",
+  "archiveVerifiedBy": "ACTUAL_ARCHIVE_ONLY_JOB",
+  "archiveExecution": {
+    "sourceSha": "0d4e751ec174f83ee405cac9466eb4113872b90c",
+    "runId": 49267252959,
+    "runAttempt": 1,
+    "job": "r10-operational-native-archive"
+  },
+  "zipReadByAssembler": false,
+  "zipCrcVerifiedByAssembler": false,
+  "relevantMemberBytesVerified": true,
+  "fullCatalogProjectedFromOriginalDelta": true,
+  "SQLTemplatesRewritten": false,
+  "filesystemCalls": 0,
+  "networkCalls": 0,
+  "hostedCalls": 0,
+  "sourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "nativeRunId": 49265610276,
+  "files": {
+    "preflight.sql": "ed61cf2303f20d0059923373f1785d29de908e1f25a68931b8ff443add2a9541",
+    "forward.review.sql": "c89c7c4d85f9e1b5c8f35e73a06ca2daf4d7b40f58cc4e01c0e9740784349a96",
+    "readback.sql": "88c5e99495c17851f6d6ff3b634e41bd6264ac1a23672a1fffcaa8e4d458140e"
+  },
+  "sourceModuleGitBlobs": {
+    "projector": "9e96fc517a39b8cb1b298b243564e7d07087cb51",
+    "cohort": "961a297bb79715ed40ad8ffb832ce33098a72803",
+    "sourceInputs": "5ced73e70ef2a0b92675c461e4426da126a6e8f5"
+  }
+}

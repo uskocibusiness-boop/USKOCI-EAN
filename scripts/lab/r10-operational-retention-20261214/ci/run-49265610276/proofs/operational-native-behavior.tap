@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: exact approved subtype bindings, private ACL and original disabled enabled partial V7 status
+ok 1 - exact approved subtype bindings, private ACL and original disabled enabled partial V7 status
+  ---
+  duration_ms: 3147.924023
+  type: 'test'
+  ...
+# Subtest: server-created thirty-day events expire while real Need and export recovery receipts survive
+ok 2 - server-created thirty-day events expire while real Need and export recovery receipts survive
+  ---
+  duration_ms: 233.207476
+  type: 'test'
+  ...
+# Subtest: pending export actions, account holds and active closure preserve their exact technical logs
+ok 3 - pending export actions, account holds and active closure preserve their exact technical logs
+  ---
+  duration_ms: 270.810783
+  type: 'test'
+  ...
+# Subtest: real terminal push transport is minimized without altering in-app content or allowing a normal resend
+ok 4 - real terminal push transport is minimized without altering in-app content or allowing a normal resend
+  ---
+  duration_ms: 177.415153
+  type: 'test'
+  ...
+# Subtest: expired message single-target receipt keeps its original hash and returns only a terminal replay
+ok 5 - expired message single-target receipt keeps its original hash and returns only a terminal replay
+  ---
+  duration_ms: 149.350939
+  type: 'test'
+  ...
+# Subtest: real WORKER opportunity producer passes the corrected CHECK while target device deadline and replay fences remain
+ok 6 - real WORKER opportunity producer passes the corrected CHECK while target device deadline and replay fences remain
+  ---
+  duration_ms: 142.5181
+  type: 'test'
+  ...
+# Subtest: ninety-day block access history expires without losing current block state command replay or live safety evidence
+ok 7 - ninety-day block access history expires without losing current block state command replay or live safety evidence
+  ---
+  duration_ms: 97.581163
+  type: 'test'
+  ...
+# Subtest: ninety-day operator access alone may leave immutable history while grants cases and concrete holds remain
+ok 8 - ninety-day operator access alone may leave immutable history while grants cases and concrete holds remain
+  ---
+  duration_ms: 530.700413
+  type: 'test'
+  ...
+# Subtest: a protected old prefix cannot hide a later independent due event and deletion is idempotent
+ok 9 - a protected old prefix cannot hide a later independent due event and deletion is idempotent
+  ---
+  duration_ms: 200.156614
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6177.934829

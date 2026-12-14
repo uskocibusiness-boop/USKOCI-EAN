@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_ARCHIVE_PUBLICATION_V1",
+  "scope": "ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION",
+  "status": "ORIGINAL_NATIVE_SUCCESS_ARCHIVED",
+  "refMutated": false,
+  "businessTestsExecutedByPublisher": 0,
+  "nativeExecutedByPublisher": false,
+  "hostedExecuted": false,
+  "nativeQualified": true,
+  "hostedLineage": {
+    "path": "hosted-native-lineage.json",
+    "sha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+    "gitBlob": "4726887878b7f8042b0197786aa305eed27079cb"
+  },
+  "originalSourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "originalSourceTree": "3adeda42f9036f437c6d1a9ba2d782e051825395",
+  "originalRunId": 49265610276,
+  "originalJobId": 151570428699,
+  "originalArtifactId": 16740352329,
+  "originalRunConclusion": "success",
+  "originalJobConclusion": "success",
+  "originalQualificationStatus": "ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS",
+  "originalZipSha256": "9e58c132f55604d81644be2c17e7718f920daf79b5d62b3fb440e645c028e0e4",
+  "originalZipBytes": 2061147,
+  "originalZipMembers": 144,
+  "archiveRoot": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276",
+  "files": 155,
+  "originalLineage": {
+    "path": "hosted-native-lineage.json",
+    "sha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+    "gitBlob": "4726887878b7f8042b0197786aa305eed27079cb"
+  },
+  "diagnosticMembers": [],
+  "verificationSha256": "4fe8c8385a577e66455607f2bbba2c2cd1cac87e455cb875f0f8927522256bc0",
+  "verificationGitBlob": "7741bbd2ace37d6a99677665c6a2d2765461043a",
+  "expectedParentSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "objectState": "CREATED_PENDING_OWNER_REF",
+  "archiveCommitSha": "0e68ed3c54a30b35a4eaa351ef54e98885419608",
+  "archiveTreeSha": "32ea50117e25d818083e8f98052e60ab4c29c814"
+}

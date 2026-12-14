@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_HOSTED_PREFLIGHT_OBSERVATION_V1",
+  "status": "PREPARED_AND_READ_ONLY_LAB_PREFLIGHT_PASS",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "nativeSourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "nativeRunId": 49265610276,
+  "archiveCommit": "0e68ed3c54a30b35a4eaa351ef54e98885419608",
+  "nativeQualificationStatus": "ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS",
+  "capture": {
+    "capturedAt": "2026-12-14T10:39:50.600664+00:00",
+    "sha256": "81cf13d19dc6ae761df91fc6dad53147c666bb204a4f831635a75d5f39ba55aa",
+    "readOnly": true,
+    "published": false
+  },
+  "sourceInputs": {
+    "gitBlob": "f3799039aa99cfcf346f082fffbc394fd42f8c9f",
+    "sha256": "c5e78f5f585eb8dc3a03e111f89502b356506ab716b6f7482ef892a9ed6ce4a7",
+    "executionEvidenceGitBlob": "f622dc8eea29b5d644be89487ad9ba20717fa1f4",
+    "recomputedFromFinalNativeSource": true
+  },
+  "assemblerGitBlob": "29d5e0df697a3c8aa03d061485e5548f04a2c0e1",
+  "preflightSQLSha256": "ed61cf2303f20d0059923373f1785d29de908e1f25a68931b8ff443add2a9541",
+  "forwardSQLSha256": "c89c7c4d85f9e1b5c8f35e73a06ca2daf4d7b40f58cc4e01c0e9740784349a96",
+  "forwardBytes": 589426,
+  "observed": {
+    "status": "OPERATIONAL_HOSTED_812_PREFLIGHT_PASS",
+    "sourceReady": false,
+    "schemaDigest": "92a719af9e217df9b282e1bae95cfa843df13476392349dd3148cf366c86ecff",
+    "sourceDigest": "b0423586280ea6bf306cef6f0203af679d594c11690d022751d37ae984d000bf",
+    "erasureDigest": "ee436e43fa0d2c414f417d34488c28b316fa9d22478e8b48068fb8eec9b9a403",
+    "bindingsChecked": 7,
+    "bindingsUnbound": true,
+    "sourceAttestations": 0,
+    "erasureAttestations": 0,
+    "exportProjectionDigest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+  },
+  "migrationApplied": false,
+  "policyActivated": false,
+  "sourceAttestationWritten": false,
+  "DEVMutations": 0
+}

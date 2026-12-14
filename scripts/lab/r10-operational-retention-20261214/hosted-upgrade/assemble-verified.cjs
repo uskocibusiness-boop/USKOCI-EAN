@@ -211,7 +211,8 @@ function validateNative(archive,input) {
     cleanPlatformBeforeSha256:'platform-before.json'}))equal(clean[field],sha(read(name)),'CLEAN_INPUT_HASH_'+field);
   const platform=doc('platform-before.json');
   need(platform.applicationRoutines===0&&platform.applicationRelations===0,'CLEAN_STACK_ORIGINALLY_EMPTY');
-  need(doc('candidate-generation-coverage.json').publication_risks?.blocking===false,'CLEAN_SOURCE_COVERAGE');
+  const blocking=doc('candidate-generation-coverage.json').publication_risks?.blocking;
+  need(Array.isArray(blocking)&&blocking.length===0,'CLEAN_SOURCE_COVERAGE');
   for(const value of [q.packageHashes,receipt.packageHashes,phase.packageHashes])equal(value,input.packageHashes,'ALL_QUALIFIED_SOURCE_BYTES');
   equal([receipt.schemaVersion,receipt.status,receipt.sourceSha,receipt.scope,
     receipt.expectedFunctionCount,receipt.actualFunctionCount,receipt.expectedRelationCount,receipt.actualRelationCount],

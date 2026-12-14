@@ -1,0 +1,306 @@
+{
+  "format_version": 1,
+  "unit": "R01_BOOTSTRAP_GENERATION_COVERAGE",
+  "result": "SOURCE_GENERATED_RUNTIME_UNVERIFIED",
+  "counts": {
+    "tables": 160,
+    "views": 0,
+    "sequences": 10,
+    "functions": 850,
+    "constraints": 1171,
+    "explicit_constraints": 1164,
+    "indexes": 394,
+    "standalone_indexes": 150,
+    "policies": 88,
+    "triggers": 194,
+    "dropped_column_slots": 10,
+    "application_event_triggers": 1
+  },
+  "publication_risks": {
+    "blocking": [],
+    "warnings": [
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "ai_turn_sweep_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 4,
+        "lines": [
+          43,
+          57,
+          63,
+          73
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "closure_erasure_refresh_steps_v5",
+        "identity_arguments": "e private.closure_executions_v5",
+        "count": 1,
+        "lines": [
+          12
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "closure_taxonomy_export_rows_v1",
+        "identity_arguments": "a uuid",
+        "count": 1,
+        "lines": [
+          11
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "dispatch_match_fact_backfill_v1",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          12
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "dispatch_match_fact_capture_v1",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          34
+        ]
+      },
+      {
+        "rule": "outbound_http",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 1,
+        "lines": [
+          61
+        ]
+      },
+      {
+        "rule": "vault_secret_access",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 2,
+        "lines": [
+          24,
+          25
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "schema": "private",
+        "name": "edge_worker_tick_v5",
+        "identity_arguments": "p_at timestamp with time zone",
+        "count": 1,
+        "lines": [
+          27
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "execute_core_retention_job",
+        "identity_arguments": "p_job_id uuid, p_attempt_id uuid",
+        "count": 2,
+        "lines": [
+          27,
+          34
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "execute_need_retention_job",
+        "identity_arguments": "p_job_id uuid, p_attempt_id uuid",
+        "count": 2,
+        "lines": [
+          42,
+          85
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_agreement_apply_row",
+        "identity_arguments": "jid uuid, rel regclass, row_id uuid",
+        "count": 3,
+        "lines": [
+          23,
+          44,
+          47
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_agreement_storage_lock_asset",
+        "identity_arguments": "j private.retention_jobs, a private.retention_storage_actions",
+        "count": 1,
+        "lines": [
+          11
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_core_apply_row",
+        "identity_arguments": "jid uuid, r text, row_tid tid, before_row jsonb",
+        "count": 3,
+        "lines": [
+          20,
+          29,
+          33
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_need_apply_row",
+        "identity_arguments": "jid uuid, r text, row_tid tid, before_row jsonb, action jsonb",
+        "count": 2,
+        "lines": [
+          22,
+          26
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_need_row_blocker",
+        "identity_arguments": "j private.retention_jobs, r text, t jsonb",
+        "count": 1,
+        "lines": [
+          106
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_operational_apply_row",
+        "identity_arguments": "p_relation text, p_row_id text",
+        "count": 4,
+        "lines": [
+          16,
+          20,
+          29,
+          33
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_operational_maintenance",
+        "identity_arguments": "p_batch integer",
+        "count": 1,
+        "lines": [
+          29
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_upload_apply_row",
+        "identity_arguments": "jid uuid",
+        "count": 2,
+        "lines": [
+          18,
+          34
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_upload_document",
+        "identity_arguments": "r text, aid uuid",
+        "count": 1,
+        "lines": [
+          12
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "private",
+        "name": "retention_upload_lock",
+        "identity_arguments": "r text, aid uuid",
+        "count": 1,
+        "lines": [
+          38
+        ]
+      },
+      {
+        "rule": "outbound_http",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          29
+        ]
+      },
+      {
+        "rule": "vault_secret_access",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 2,
+        "lines": [
+          19,
+          20
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "schema": "private",
+        "name": "wake_push_worker",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          21
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "public",
+        "name": "rls_auto_enable",
+        "identity_arguments": "",
+        "count": 1,
+        "lines": [
+          18
+        ]
+      },
+      {
+        "rule": "dynamic_sql",
+        "schema": "public",
+        "name": "rpc_redact_account_closure_step_service",
+        "identity_arguments": "p_account_id uuid, p_generation uuid, p_action_id uuid, p_attempt_id uuid",
+        "count": 4,
+        "lines": [
+          24,
+          30,
+          33,
+          38
+        ]
+      },
+      {
+        "rule": "url_literal",
+        "identity": "constraints:private.legal_document_versions.legal_document_public_url_chk:definition",
+        "count": 1
+      },
+      {
+        "rule": "url_literal",
+        "identity": "constraints:private.processor_map_entries.processor_entry_privacy_url_chk:definition",
+        "count": 1
+      }
+    ]
+  },
+  "input_capture_sha256": "f31efc23da40109bac16309a5164d7b2b4c740efb5e46e59694ca73b2aed3f8d",
+  "output_sql_sha256": "72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d",
+  "qualification_scope": "ISOLATED_NATIVE_REHEARSAL"
+}
