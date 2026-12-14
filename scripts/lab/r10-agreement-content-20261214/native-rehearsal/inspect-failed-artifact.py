@@ -5,10 +5,10 @@ from pathlib import Path, PurePosixPath
 REPO = 'uskocibusiness-boop/USKOCI-EAN'
 BRANCH = 'work/r10-agreement-content-20261214'
 MARKER = 'Inspect native R10 agreement failure 20261214'
-SOURCE = 'ed3b41e6907da2c2f7308111eefabad19cdc8b2b'
-RUN, JOB, ARTIFACT = 49224770146, 151434427242, 16723090456
-SIZE = 158611
-ZIP_SHA = 'c9231fed377ef6363d26a04d181422de29fd03f56426fd428e77d7eb962e8dfa'
+SOURCE = 'f3a19e5050419a4965426a070ab4f7183db1782b'
+RUN, JOB, ARTIFACT = 49227004414, 151441692815, 16722917853
+SIZE = 164461
+ZIP_SHA = 'ba6f46d46893abcefa0e84f5d5bcfdadb808f03969bd35ab2bdb8f82501220c9'
 
 def require(value, code):
     if not value:
@@ -80,13 +80,15 @@ def main():
     (root / ('original-run-' + str(RUN) + '.zip')).write_bytes(archive)
     selected = {'agreement-content-native-behavior-failure.json', 'agreement-content-native-behavior.tap',
                 'agreement-content-native-behavior.json', 'outcome.json', 'cleanup.json',
-                'database-transport.json'}
+                'database-transport.json', 'agreement-native-phases.json',
+                'agreement-native-four-phase-failure.json', 'agreement-native-semantic-summary.json',
+                'agreement-native-client-projections.tap'}
     inventory, outputs = [], []
     with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
         infos = zipped.infolist()
         require(len({item.filename for item in infos}) == len(infos), 'DUPLICATE_PATH')
         files = [item for item in infos if not item.is_dir()]
-        require(len(files) == 18 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
+        require(len(files) == 21 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
         for item in infos:
             name = item.filename
             p = PurePosixPath(name)
