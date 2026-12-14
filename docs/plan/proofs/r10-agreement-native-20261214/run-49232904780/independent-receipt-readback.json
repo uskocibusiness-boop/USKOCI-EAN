@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "USKOCI_CI_ARTIFACT_INDEPENDENT_READBACK_V1",
+  "runId": 49232904780,
+  "artifactId": 16725559833,
+  "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+  "archive": {
+    "bytes": 1089791,
+    "sha256": "97f822d94d759656b4542a44b83781c3f0e624a8c26e1181eb5b8e0ab87e7a9b",
+    "memberCount": 46,
+    "zipCrcCheck": "PASS",
+    "originalArchiveStoredInGithubByThisAction": false
+  },
+  "verifiedReceipts": {
+    "qualification.json": "ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "candidate-sql-rehearsal.json": {
+      "status": "ISOLATED_NATIVE_AGREEMENT_CONTENT_REHEARSAL_PASS",
+      "actualFunctionCount": 812,
+      "actualRelationCount": 170,
+      "expectedTableCount": 160,
+      "semanticCases": 10
+    },
+    "candidate-post-commit-parity.json": "PASS",
+    "agreement-configuration.json": "PASS_SCOPED_NATIVE_812_CONFIGURATION",
+    "agreement-content-native-behavior-rollback.json": {
+      "status": "PASS",
+      "applicationTables": 160,
+      "managedTables": 6,
+      "allTableRowsRestored": true,
+      "fullApplicationMetadataRestored": true
+    },
+    "agreement-content-client-projections.tap": {
+      "pass": 3,
+      "fail": 0
+    },
+    "http/local-http-auth.json": {
+      "status": "ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS",
+      "steps": 12,
+      "pass": 11,
+      "sourceRestored": 1
+    },
+    "http/local-http-lifecycle.json": {
+      "status": "ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS",
+      "steps": 55,
+      "pass": 53,
+      "observed": 1,
+      "sourceRestored": 1,
+      "agreementFourActualMediaUploadedReadRetired": true,
+      "multipartExport": true
+    },
+    "cleanup.json": "OWN_ISOLATED_STACK_DESTROYED"
+  },
+  "limits": {
+    "hostedDeployment": false,
+    "physicalDevice": false,
+    "externalProviders": false,
+    "productionPlatformApproved": false,
+    "legalPolicyCertified": false
+  },
+  "hostedLabSeparateObservation": "docs/plan/proofs/lab-execution-readback-20261214/applied-readback-0726Z.json",
+  "note": "Artifact CRC and hash independently checked; selected principal receipts and TAP/HTTP steps read from original ZIP. Not a claim that all source files or every proof member was substantively reviewed; not a hosted 812 installation."
+}
