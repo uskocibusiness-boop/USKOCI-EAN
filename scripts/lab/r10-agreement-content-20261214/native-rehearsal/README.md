@@ -51,6 +51,26 @@ are used.
 
 ## Evidence meaning
 
+Native attempt49224770146 admitted the real PostgreSQL17 transport and restored
+797 after the successor fixture, but passed only7/10 business cases. Its three
+failures came from the pinned Storage platform's direct-DELETE guard. That run
+does not qualify812 and its original failing TAP/proof remain preserved.
+
+The shared fixture now models only the documented Storage v1.106.5 database
+context around one parameterized object-metadata deletion. It verifies the
+original guard body and enabled statement trigger, uses the provider's
+transaction-local storage.allow_delete_query setting, and restores the denying
+context and existing role through a SAVEPOINT on success and failure. An unset
+custom setting can become an empty string; both deny deletion and the proof
+does not claim their byte identity. The case still proves bare SQL receives42501
+and the application rejects deletion before dispatch even inside that API
+database context. No trigger is disabled, no role is elevated, and all six
+production SQL files remain unchanged. The ten business expectations remain;
+transport call sites and an additional platform assertion are explicitly
+different source bytes. The nativeStorageMetadataContext proof records this
+metadata-only seam and its restoration counts. Physical object deletion still
+requires the separate four-shape real HTTP/Storage case above.
+
 The four structural phases are AGREEMENT_BASELINE797, AGREEMENT_FORWARD812,
 AGREEMENT_SAVEPOINT_RESTORED797 and AGREEMENT_FINAL812. They count797/812
 application routines, specifically796/811 functions plus the unchanged one

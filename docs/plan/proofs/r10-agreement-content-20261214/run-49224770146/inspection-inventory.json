@@ -1,0 +1,104 @@
+{
+  "status": "ORIGINAL_NATIVE_FAILURE_INSPECTED_NOT_REQUALIFIED",
+  "sourceSha": "ed3b41e6907da2c2f7308111eefabad19cdc8b2b",
+  "runId": 49224770146,
+  "jobId": 151434427242,
+  "artifactId": 16723090456,
+  "zipBytes": 158611,
+  "zipSha256": "c9231fed377ef6363d26a04d181422de29fd03f56426fd428e77d7eb962e8dfa",
+  "members": [
+    {
+      "path": "agreement-content-native-behavior-failure.json",
+      "bytes": 1867,
+      "sha256": "c6f70a9c7ce9aafd0e9f1b8af1c9f4e1de5b08cfde1849848969b901853d8f35"
+    },
+    {
+      "path": "agreement-content-native-behavior.tap",
+      "bytes": 6712,
+      "sha256": "0e27e3bfca59afc9c610d67f3076cdb0c8b0ee16d3f601b87760ab706ae62b80"
+    },
+    {
+      "path": "agreement-content-native-behavior.json",
+      "bytes": 6522,
+      "sha256": "e2d0e3a2651d1fa5ddcbf507e64df96e7971bac186b08aff93cee59b109d6966"
+    },
+    {
+      "path": "application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "cleanup.json",
+      "bytes": 187,
+      "sha256": "8ca061b9db1d5aa294dfaab2ba7158e23f6f35b43b00075e40260bf792a84b7e"
+    },
+    {
+      "path": "current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6"
+    },
+    {
+      "path": "database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "2353ec327f87082b99bb95dfd17ffedbdf7841856a035340dc981364036f60d3"
+    },
+    {
+      "path": "database-transport.json",
+      "bytes": 1056,
+      "sha256": "1d67e1bfadf8aac96ae99c1dca449a353b35045f0b85f324ec1e274e18a12c0e"
+    },
+    {
+      "path": "edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "ac71f5f04e158b1740c54db5b80ec3cc737d11665b15b1e2c0f2cc599258ec46"
+    },
+    {
+      "path": "empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "06218c531b0ba6ab23ec45a74f22e57077fca236df127b5b9ed9c94281e5fb44"
+    },
+    {
+      "path": "installed-object-provenance.json",
+      "bytes": 564087,
+      "sha256": "42a794a7c5733dc33bb2130a53c42b175ee86cd283dab7c5fd5632cb28c3f502"
+    },
+    {
+      "path": "outcome.json",
+      "bytes": 193,
+      "sha256": "2390d8301e1d5fd91505780b3251eb1e7897f5ab302caff0d6415b7c76a2c538"
+    },
+    {
+      "path": "platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "qualified-797-preimage.json",
+      "bytes": 812,
+      "sha256": "496d49ec06a4d8fab9b5d20cd55948f6178e4b480c5f59e4ac8d80b0495b4492"
+    },
+    {
+      "path": "reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "runtime.json",
+      "bytes": 504,
+      "sha256": "3802cc3459508e7994e048f2ef49274efb8a9ec627eef36878365adbb3fc86bb"
+    }
+  ],
+  "cleanup": "SUCCESS",
+  "hostedCalls": 0,
+  "nativeRerun": false
+}

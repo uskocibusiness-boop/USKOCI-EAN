@@ -69,8 +69,8 @@ ARCHIVE_GIT_PINS = {
 }
 PACKAGE_GIT_PINS = {
     "review-input.json": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
-    "fixture.cjs": "3f55839efab672e1e86fbd35223ad96c7e5a3e43",
-    "behavior.test.cjs": "4ec82d2bd715630d828a07cf170c4dc5518c6ecd",
+    "fixture.cjs": "cf071dfae385f7dc36d5be01f4a906ff44bfb892",
+    "behavior.test.cjs": "9fa6136a0e23c333fbb04ebf32cdae274079213f",
     "client-projections.cjs": "e839cc5860ac55d9477dee911d5228a36a3d8ef7",
     "native-db.cjs": "d02efc2488d24cf0300adb1942847bf266de00ae",
     "native-db/package.json": "d3d0088b35967a788c904b6f5dfae82c9bb89ed0",
@@ -370,19 +370,34 @@ def launch_node(runner, name, arguments, extra_env, namespace, db_descriptor, ti
     args.extend([namespace['node'], *map(str, arguments)])
     try:
         return runner.command(name, args, env={'PATH': child_env['PATH'], 'LANG': 'C.UTF-8'}, timeout=timeout)
+    except Exception:
+        # Runner.command already redacts this public artifact. Print it only
+        # after the same additional secret admission used for original TAP.
+        failure = Path(runner.proofs) / (name + '-failure.json')
+        if failure.is_file():
+            diagnostic = text(failure)
+            if public_output_safe(runner, diagnostic):
+                print('NATIVE_STAGE_FAILURE ' + diagnostic, flush=True)
+        raise
     finally:
         after = owned_namespace(runner)
         require(all(after[key] == namespace[key] for key in ('pid', 'networkNamespace'))
                 and after['config'] == namespace['config'], 'OWNED_NAMESPACE_CHANGED_AFTER_NODE')
 
 
-def public_tap(runner, name, stdout, count):
-    # Preserve original safe TAP bytes, including a failing business assertion.
-    require(not any(secret in stdout for secret in runner.secrets if isinstance(secret, str) and len(secret) > 5)
+def public_output_safe(runner, value):
+    return (not any(secret in value for secret in runner.secrets if isinstance(secret, str) and len(secret) > 5)
             and re.search(r'(?:gh[pousr]_|github_pat_|sb_secret_|sbp_|-----BEGIN [A-Z ]*PRIVATE KEY|'
-                          r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)', stdout) is None,
-            'PUBLIC_TAP_SECRET_SCAN_REFUSED')
+                          r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)', value) is None)
+
+
+def public_tap(runner, name, stdout, count):
+    # Preserve and print original safe TAP before admission, including failure.
+    require(public_output_safe(runner, stdout), 'PUBLIC_TAP_SECRET_SCAN_REFUSED')
     (Path(runner.proofs) / (name + '.tap')).write_text(stdout, encoding='utf-8')
+    print('ORIGINAL_NATIVE_TAP_BEGIN ' + name, flush=True)
+    print(stdout, end='' if stdout.endswith('\n') else '\n', flush=True)
+    print('ORIGINAL_NATIVE_TAP_END ' + name, flush=True)
     expected = {'tests': count, 'pass': count, 'fail': 0, 'cancelled': 0, 'skipped': 0, 'todo': 0}
     actual = {}
     for key in expected:
@@ -430,6 +445,27 @@ def qualify_semantics(runner, namespace, db_descriptor):
             and native.get('captureSearchPath') == 'pg_catalog'
             and native.get('serverVersionNum', 0) // 10000 == 17,
             'NATIVE_TEN_CASES_OR_RESTORATION_REQUIRED')
+    context = proof.get('nativeStorageMetadataContext', {})
+    expected_context = {
+        'schemaVersion': 'USKOCI_NATIVE_STORAGE_METADATA_CONTEXT_V1', 'storageVersion': '1.106.5',
+        'upstreamCommit': '790c44ae050de273bd01a28822396d19e7cbb79b',
+        'guardMigrationGitBlob': '15119ffe63c55a398482ade2bd0bd28091003ef6',
+        'backendScopeGitBlob': '11f148240973279ba79970dee5e54f7fcb7b7374',
+        'originalGuardVerified': True, 'originalTriggerEnabled': True,
+        'setting': 'storage.allow_delete_query', 'admittedValue': 'true',
+        'transactionLocal': True, 'savepointBounded': True, 'roleChanged': False,
+        'triggersDisabled': False, 'metadataOnly': True, 'physicalStorageClaim': False,
+        'unsetAndEmptyBothDeny': True}
+    require(all(context.get(key) == value for key, value in expected_context.items())
+            and all(re.fullmatch('[a-f0-9]{64}', context.get(key, '')) for key in
+                    ('guardDefinitionSha256', 'triggerDefinitionSha256'))
+            and all(type(context.get(key)) is int for key in
+                    ('contextEntries', 'completedDeletes', 'rejectedDeletes', 'scopeRestorations'))
+            and context['completedDeletes'] > 0 and context['rejectedDeletes'] >= 1
+            and context['contextEntries'] == context['scopeRestorations']
+                == context['completedDeletes'] + context['rejectedDeletes']
+            and proof['cases'][7].get('nativePlatformDeleteDenied') is True,
+            'EXACT_NATIVE_STORAGE_METADATA_CONTEXT_AND_RESTORATION_REQUIRED')
     # Exercise the existing client decoders against this run's four native RPC
     # pages and its original restored V4 status, not the prior PG18 proof.
     client_name = 'agreement-native-client-projections'
@@ -441,7 +477,8 @@ def qualify_semantics(runner, namespace, db_descriptor):
         {'status': 'PASS', 'sourceSha': runner.source_sha, 'stackId': runner.owner['stackId'],
          'business': counters, 'originalRpcClient': client_counters,
          'businessProofSha256': sha(proof_path.read_bytes()),
-         'sameTenScenarioBodies': True, 'hostedCalls': 0})
+         'sameTenBusinessScenarios': True, 'businessExpectationsUnchanged': True,
+         'nativeStorageMetadataContext': context, 'hostedCalls': 0})
     return proof
 
 

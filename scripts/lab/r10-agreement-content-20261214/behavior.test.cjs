@@ -38,11 +38,18 @@ before(async()=>{
   proof.seams[0]='Owned isolated PostgreSQL 17 Auth/Storage/PostGIS catalog; synthetic relational inputs remain declared below';
  });
  proof.before=f.before;proof.after=f.after;
+ if(f.nativeStorageMetadataContext){
+  proof.nativeStorageMetadataContext=f.nativeStorageMetadataContext;
+  proof.seams[3]='Pinned Storage v1.106.5 transaction-local metadata deletion context; original platform/app guards remain active, no HTTP or binary-storage claim';
+ }
 });
 after(async()=>{
  let restored=false;
  try {
   if(f){
+   if(f.nativeStorageMetadataContext){
+    assert.equal(f.nativeStorageMetadataContext.scopeRestorations,f.nativeStorageMetadataContext.contextEntries,'every native metadata context restored');
+   }
    await f.call('pg_temp.o10_restore_source');
    proof.sourceReady=await f.call('private.retention_ai_source_ready');assert.equal(proof.sourceReady,false);
    await f.actor(f.legacyEvent,f.legacyEvent.requester);
@@ -223,7 +230,13 @@ scenario(7,async()=>{
  const d=await f.domain(),m=await f.mediaMessage(d,'PHOTO');await f.complete(d);
  const j=await f.claim(d.workers[0]);await f.execute(j);await f.auth(null,'service_role');
  let a=await f.call('public.rpc_claim_retention_storage_action_service');
- await f.reject(()=>f.db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[a.bucket,a.objectPath]),/IMMUTABLE/);
+ let nativePlatformDeleteDenied=null;
+ if(f.nativeStorageMetadataContext){
+  await f.reject(()=>f.db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[a.bucket,a.objectPath]),
+   error=>error.code==='42501'&&error.message==='Direct deletion from storage tables is not allowed. Use the Storage API instead.');
+  nativePlatformDeleteDenied=true;
+ }
+ await f.reject(()=>f.deleteStorageMetadata(a.bucket,a.objectPath),/IMMUTABLE/);
  await f.reject(async()=>{await f.db.exec("SET LOCAL ROLE service_role");await f.call('private.retention_agreement_apply_row',[j.jobId,'private.agreement_photo_uploads_v5',m.assetId]);},/permission denied/);
  await f.reject(async()=>{await f.db.exec("SELECT set_config('uskoci.retention_mutation','authorized',true)");await f.db.query('DELETE FROM private.agreement_photo_uploads_v5 WHERE id=$1',[m.assetId]);},/IMMUTABLE/);
  assert.equal((await f.call('public.rpc_dispatch_retention_storage_action_service',[a.jobId,a.actionId,a.attemptId])).admitted,true);
@@ -237,14 +250,14 @@ scenario(7,async()=>{
  const snapshot={kind:'AGREEMENT_MESSAGE',id:m.result.messageId,revision:1,content:{media:[{assetId:m.assetId,sha256:'b'.repeat(64)}]}};
  await f.reject(()=>f.call('private.support_capture_media_v5',[next(),1,JSON.stringify(snapshot)]),/RETENTION_STORAGE_PATH_RETIRED/);
  await f.db.exec("SELECT set_config('request.jwt.claims','{}',true)");
- await f.db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[a.bucket,a.objectPath]);
+ await f.deleteStorageMetadata(a.bucket,a.objectPath);
  await f.auth(null,'service_role');
  const verified=await f.call('public.rpc_complete_retention_storage_action_service',[a.jobId,a.actionId,a.attemptId,'STORAGE_OBJECT_ABSENT']);
  assert.equal(verified.state,'VERIFIED');
  assert.deepEqual(await f.call('public.rpc_complete_retention_storage_action_service',[a.jobId,a.actionId,a.attemptId,'STORAGE_OBJECT_ABSENT']),verified);
  await f.reject(()=>f.db.query("INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES($1,$2,$3,'{\"size\":80,\"mimetype\":\"image/jpeg\"}')",[a.bucket,a.objectPath,d.workers[0]]),/RETIRED|IMMUTABLE/);
  const again=await f.claim(d.workers[0]);assert.equal((await f.execute(again)).status,'SUCCEEDED');
- return {nakedStorageDeleteDenied:true,privateMutationDenied:true,forgedGucDenied:true,lostOutcomeRetriedWithNewAttempt:true,
+ return {nakedStorageDeleteDenied:true,nativePlatformDeleteDenied,privateMutationDenied:true,forgedGucDenied:true,lostOutcomeRetriedWithNewAttempt:true,
  presentObjectNotAbsence:true,lateReferenceDenied:true,retiredPathCannotReappear:true,verifiedReplayStable:true};
 });
 scenario(8,async()=>{

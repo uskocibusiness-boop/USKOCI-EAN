@@ -1,0 +1,7 @@
+{
+  "status": "FAILED",
+  "operation": "run",
+  "code": "FRESH_STAGE_FAILED_AGREEMENT_CONTENT_NATIVE_BEHAVIOR",
+  "type": "Refused",
+  "sourceSha": "ed3b41e6907da2c2f7308111eefabad19cdc8b2b"
+}
