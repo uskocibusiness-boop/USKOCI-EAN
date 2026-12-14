@@ -1,18 +1,18 @@
 {
   "schemaVersion": "USKOCI_R10_APPROVED_CONFIG_MANIFEST_V1",
   "status": "SOURCE_CANDIDATE_NOT_HOSTED_APPLIED",
-  "sourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
-  "configurationBaseCommit": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+  "sourceCommit": "d093c99a04555ca22a532c7984c8885554993b80",
+  "configurationBaseCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
   "targetProjectRef": "fvyqqudqvizjrxaflhex",
   "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
-  "inputSha256": "989ff4ee093c38fead369f62fa00f5a9d480abd00cf7fe5a22e36194f1d72cb3",
-  "sourceContractSha256": "80e8284839d7ca90805d64bb54b9f8c7e9d6aa1c44082b0f442708bb255d7d29",
-  "builderSha256": "ca5a688f58a82c4c07e6d95f1c3f486b43fa9fc37057d9e5709abc2615a9527d",
+  "inputSha256": "d0758e41e338aec7b5fd1979c291537af9468703a3b2738e2370b831f2758010",
+  "sourceContractSha256": "8c870ba6b27d90d617b22649a6b240bcb2c77b6df9cd59eec16e4b25d37ffdfe",
+  "builderSha256": "ddeac0d4887289742a8a54b23eddbbdc1f98493ceee84df602ecc875f1f1daa9",
   "files": {
-    "preflight.sql": "b9454d37da02c6364e3c350c9ec5d891a9baa7b73524d894a77fda42dba66cbc",
-    "forward.review.sql": "724c1259db140714bed62674f0623332d8a64908645cb30d716bfbb1a2cdfb11",
-    "readback.sql": "ecb8b24f70b94efd7988995de4606a5d9504b503c081cfdd594deb33f430a8d4",
-    "retire-unused.review.sql": "3c8dcedd7e7fd62e2ec496565ae1f1119f68063c973946311f2c7c16ea915c0c"
+    "preflight.sql": "5fb447b17aea62fa49b32b1420c643fe23c3b279975606b4a37c6dc911420d9a",
+    "forward.review.sql": "5de83ea93bab1dcb7e1787f4f3668613742a212cfd76d678cf4087f7599ddf7c",
+    "readback.sql": "e1e5d80aa16b186cc7b624cad9fab6512bb7f77ab284a1a991d72969aac624aa",
+    "retire-unused.review.sql": "a59152381d36c19aba5b4c781c2049fb5ce6d311bbaad912f8d2cb4455ea0f47"
   },
   "counts": {
     "classes": 15,
@@ -36,9 +36,10 @@
     "existingCanonicalClassTimestampsPreserved": true
   },
   "limitations": [
-    "Two current periodic adapters cover only their exact subtypes; this configuration does not implement all periods stated by the policy.",
+    "The runtime source is the actual native R10 successor d093c99a04555ca22a532c7984c8885554993b80, qualified in run 49202158145 and preserved in archive commit df43e3ffa22c92ba0532f414dbff457f9c9497a4. Configuration source extraction, generation and its targeted qualification remain separately required.",
+    "Three periodic adapters cover only their exact subtypes; this configuration does not implement all periods stated by the approved policy.",
     "No new user acceptance, provider/DPA/region fact, source attestation, readiness literal, legacy closure binding or Cron is created.",
-    "Before hosted publication, the final qualified source cohort and worker transport must be verified. This source is pinned to c8/797, not a later 795 cohort.",
+    "Before hosted publication, verify the actual final hosted source cohort and export worker transport. This candidate uses the qualified final797 R10 source and does not assert hosted application or readiness activation.",
     "This is a reconstructed source package after executor loss; lost original local test log bytes are not fabricated."
   ]
 }

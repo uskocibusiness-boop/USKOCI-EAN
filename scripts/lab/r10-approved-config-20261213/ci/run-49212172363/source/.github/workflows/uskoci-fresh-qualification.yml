@@ -1,0 +1,1067 @@
+name: USKOCI isolated fresh qualification
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact reviewed commit SHA on one approved qualification branch
+        required: true
+        type: string
+  push:
+    branches:
+      - work/lab-integral-resume-20261211
+      - work/codex-integral-resume-20261212
+      - work/wi70-native-rehearsal-20261213
+      - work/retention-native-20261213
+      - work/profile-retired-native-20261213
+      - work/r10-followup-native-20261214
+      - work/r10-approved-config-20261214
+      - work/r10-recovery-qualification-20261214
+permissions:
+  contents: read
+concurrency:
+  group: uskoci-fresh-qualification-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  fresh-docker:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      ((github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')) ||
+       (github.ref == 'refs/heads/work/codex-integral-resume-20261212' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212')) ||
+       (github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated WI70 export candidate 20261213')) ||
+       (github.ref == 'refs/heads/work/retention-native-20261213' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated terminal task retention 20261213')) ||
+       (github.ref == 'refs/heads/work/profile-retired-native-20261213' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated retired profile cleanup 20261213')) ||
+       (github.ref == 'refs/heads/work/r10-followup-native-20261214' &&
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated R10 retention followup 20261214')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      SUPABASE_EXPERIMENTAL_STACK_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit only the reviewed source event
+        run: node scripts/lab/fresh-install-20261211/admit.cjs
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Validate the exact-source local runner admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/fresh-qualification-admission.test.cjs
+          python3 -B scripts/lab/fresh-install-20261211/test_runner.py
+          python3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py
+      - name: Validate isolated WI70 candidate input boundaries
+        if: github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' || github.ref == 'refs/heads/work/retention-native-20261213'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs scripts/lab/export-parts-20261213/native-rehearsal/catalog-roundtrip.test.cjs
+          python3 -B -m unittest discover -s scripts/lab/export-parts-20261213/native-rehearsal -p 'test_*.py'
+      - name: Validate the terminal task retention package and linked worker
+        if: github.ref == 'refs/heads/work/retention-native-20261213'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/need-retention-20261213/build.py --check
+          node --test scripts/lab/need-retention-20261213/preimage-pins.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/replay-seals.test.cjs scripts/lab/need-retention-20261213/native-rehearsal/closure-receipt.test.cjs scripts/lab/need-retention-20261213/task-scope-hold-regression.test.cjs scripts/lab/need-retention-20261213/runtime.test.cjs scripts/need-retention-storage-edge.test.cjs
+      - name: Validate final profile retirement and its exact native input
+        if: github.ref == 'refs/heads/work/profile-retired-native-20261213'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/profile-retired-final-20261213/source.test.py
+          python3 -B -m unittest discover -s scripts/lab/profile-retired-final-20261213/native-rehearsal -p 'test_*.py'
+          node --test scripts/lab/profile-retired-final-20261213/runtime.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+      - name: Validate the R10 followup package and exact native adapter
+        if: github.ref == 'refs/heads/work/r10-followup-native-20261214'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-retention-followup-20261213/test_source.py
+          python3 -B -m unittest discover -s scripts/lab/r10-retention-followup-20261213/native-rehearsal -p 'test_*.py'
+          node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+      - name: Install the pinned local Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v docker
+          docker --host unix:///var/run/docker.sock info --format '{{.OSType}}'
+          command -v tar
+          npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
+      - name: Install and qualify the admitted isolated scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          scenario=current-lab
+          if [ "$GITHUB_REF" = 'refs/heads/work/wi70-native-rehearsal-20261213' ]; then scenario=wi70-candidate; fi
+          if [ "$GITHUB_REF" = 'refs/heads/work/retention-native-20261213' ]; then scenario=need-retention-candidate; fi
+          if [ "$GITHUB_REF" = 'refs/heads/work/profile-retired-native-20261213' ]; then scenario=profile-retired-candidate; fi
+          if [ "$GITHUB_REF" = 'refs/heads/work/r10-followup-native-20261214' ]; then scenario=r10-followup-candidate; fi
+          python3 scripts/lab/fresh-install-20261211/run.py run \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA" --scenario "$scenario"
+      - name: Qualify M02 native publication races in the owned stack
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/lab/distribution-integral-20261211/native-race/run.py \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
+      - name: Qualify M02 own-account R10 behavior in the owned stack
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/lab/distribution-integral-20261211/native-r10-behavior/run.py \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
+      - name: Destroy only this job's isolated local runtime
+        if: always()
+        shell: bash
+        run: |
+          python3 scripts/lab/fresh-install-20261211/run.py cleanup \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA"
+      - name: Publish sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-fresh-qualification-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-fresh-qualification/proofs/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+
+  r10-source-recovery:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Recover isolated R10 source package 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+    steps:
+      - name: Initialize the recovery artifact location
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'RECOVERY_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-source-recovery" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit the exact isolated recovery source
+        id: admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RECOVERY_ROOT/proofs"
+          node <<'NODE' 2>&1 | tee "$RECOVERY_ROOT/proofs/admission.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const repository = 'uskocibusiness-boop/USKOCI-EAN';
+          const ref = 'refs/heads/work/r10-recovery-qualification-20261214';
+          const marker = 'Recover isolated R10 source package 20261214';
+          const sha = process.env.GITHUB_SHA;
+          assert.equal(process.env.GITHUB_REPOSITORY, repository);
+          assert.equal(event.repository.full_name, repository);
+          assert.equal(process.env.GITHUB_EVENT_NAME, 'push');
+          assert.equal(process.env.GITHUB_REF, ref);
+          assert.equal(event.ref, ref);
+          assert.notEqual(event.deleted, true);
+          assert.match(sha, /^[0-9a-f]{40}$/);
+          assert.equal(event.after, sha);
+          assert.equal(event.head_commit.id, sha);
+          assert.equal(event.head_commit.message, marker);
+          assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sha);
+          for (const key of ['USKOCI_CONSENT_795_ARCHIVE', 'USKOCI_CONSENT_BASELINE']) {
+            assert.equal(process.env[key], undefined, 'recovery must use canonical tracked input: ' + key);
+          }
+          const admission = {
+            status: 'EXACT_SOURCE_RECOVERY_EVENT_ADMITTED',
+            scope: 'LOCAL_SOURCE_REGENERATION_AND_PGLITE_ONLY',
+            repository, ref, sourceSha: sha, event: 'push', marker,
+            runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            nativeExecuted: false, hostedExecuted: false
+          };
+          fs.writeFileSync(path.join(process.env.RECOVERY_ROOT, 'proofs/admission.json'), JSON.stringify(admission, null, 2) + '\n');
+          console.log(JSON.stringify(admission));
+          NODE
+      - name: Install the locked local dependencies
+        id: dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee "$RECOVERY_ROOT/proofs/npm-ci.log"
+      - name: Record the actual locked runtime and timezone
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$RECOVERY_ROOT/proofs/runtime-versions.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { PGlite } = require('@electric-sql/pglite');
+          (async () => {
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            const locked = lock.packages['node_modules/@electric-sql/pglite'];
+            const installed = JSON.parse(fs.readFileSync('node_modules/@electric-sql/pglite/package.json', 'utf8'));
+            assert.equal(locked.version, '0.5.8');
+            assert.equal(installed.version, locked.version);
+            assert.equal(locked.integrity, 'sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q==');
+            assert.equal(process.versions.node.split('.')[0], '24');
+            const db = new PGlite();
+            try {
+              const { rows } = await db.query("SELECT version() AS postgres, current_setting('server_version_num') AS server_version_num, current_setting('TimeZone') AS timezone");
+              const result = {
+                scope: 'LOCKED_PGLITE_RUNTIME_PROBE_NOT_HARVEST_SESSION',
+                sourceSha: process.env.GITHUB_SHA,
+                node: process.version, npm: execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim(),
+                python: execFileSync('python3', ['--version'], { encoding: 'utf8' }).trim(),
+                pglite: installed.version, integrity: locked.integrity,
+                processTimezone: process.env.TZ || null,
+                intlTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                database: rows[0]
+              };
+              fs.writeFileSync(path.join(process.env.RECOVERY_ROOT, 'proofs/runtime-versions.json'), JSON.stringify(result, null, 2) + '\n');
+              console.log(JSON.stringify(result));
+            } finally { await db.close(); }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Regenerate the strict combined source package
+        id: regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/ai-security-retention-20261213/build.py --check 2>&1 | tee "$RECOVERY_ROOT/proofs/ai-source-check.log"
+          python3 -B scripts/lab/legal-consent-retention-20261213/build.py 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-build.log"
+          python3 - <<'PY' 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-exact-output.log"
+          import hashlib, json
+          from pathlib import Path
+          folder = Path('scripts/lab/legal-consent-retention-20261213')
+          expected = {
+              'component.json': '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7',
+              'definitions.sql': 'a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01',
+          }
+          actual = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in expected}
+          if actual != expected:
+              raise SystemExit('CONSENT_REGENERATION_MISMATCH ' + json.dumps(actual, sort_keys=True))
+          print(json.dumps({'status': 'EXACT_CONSENT_COMPONENT_REPRODUCED', 'sha256': actual}, sort_keys=True))
+          PY
+          node scripts/lab/r10-retention-followup-20261213/harvest.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/catalog-harvest.log"
+          python3 -B scripts/lab/r10-retention-followup-20261213/build.py 2>&1 | tee "$RECOVERY_ROOT/proofs/combined-build.log"
+      - name: Qualify only the recovered source and linked client
+        id: targeted_tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_AI_SECURITY_MODE=CANDIDATE USKOCI_AI_SECURITY_PROOF="$RECOVERY_ROOT/proofs/ai-runtime.json" node --test scripts/lab/ai-security-retention-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/ai-runtime.tap"
+          USKOCI_CONSENT_COMBINED=1 USKOCI_CONSENT_PROOF="$RECOVERY_ROOT/proofs/consent-runtime.json" node --test scripts/lab/legal-consent-retention-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-runtime.tap"
+          USKOCI_R10_PACKAGE_PROOF="$RECOVERY_ROOT/proofs/package-runtime.json" node --test scripts/lab/r10-retention-followup-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/package-runtime.tap"
+          python3 -B scripts/lab/r10-retention-followup-20261213/test_source.py 2>&1 | tee "$RECOVERY_ROOT/proofs/source-admission.log"
+          node --test scripts/need-retention-client.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/client-runtime.tap"
+          node node_modules/typescript/bin/tsc --noEmit 2>&1 | tee "$RECOVERY_ROOT/proofs/typescript.log"
+      - name: Preserve the actual recovery outcome and partial generated files
+        if: always()
+        shell: bash
+        env:
+          ADMISSION_OUTCOME: ${{ steps.admission.outcome }}
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          VERSIONS_OUTCOME: ${{ steps.versions.outcome }}
+          REGENERATION_OUTCOME: ${{ steps.regeneration.outcome }}
+          TARGETED_TESTS_OUTCOME: ${{ steps.targeted_tests.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path(os.environ['RECOVERY_ROOT'])
+          (root / 'proofs').mkdir(parents=True, exist_ok=True)
+          packages = {
+              'ai-security-retention-20261213': ['manifest.json', 'definitions.sql', 'rollback-definitions.sql'],
+              'legal-consent-retention-20261213': ['component.json', 'definitions.sql'],
+              'r10-retention-followup-20261213': ['preimage.json', 'expected-catalog-delta.json', 'definitions.sql', 'preflight.sql', 'forward.review.sql', 'rollback.sql', 'readback.sql', 'manifest.json'],
+          }
+          missing = []
+          for package, names in packages.items():
+              destination = root / 'generated' / package
+              destination.mkdir(parents=True, exist_ok=True)
+              for name in names:
+                  source = Path('scripts/lab') / package / name
+                  if source.is_file():
+                      shutil.copyfile(source, destination / name)
+                  else:
+                      missing.append(package + '/' + name)
+          outcomes = {
+              name: os.environ.get(name.upper() + '_OUTCOME', '')
+              for name in ['admission', 'dependencies', 'versions', 'regeneration', 'targeted_tests']
+          }
+          commands_passed = all(value == 'success' for value in outcomes.values())
+          passed = commands_passed and not missing
+          qualification = {
+              'status': 'SOURCE_RECOVERY_RELATIONAL_PASS_NOT_NATIVE_OR_HOSTED' if passed else 'SOURCE_RECOVERY_FAILED',
+              'scope': 'NEW_GITHUB_ACTIONS_SOURCE_REGENERATION_AND_PGLITE_QUALIFICATION',
+              'sourceSha': os.environ.get('GITHUB_SHA'),
+              'repository': os.environ.get('GITHUB_REPOSITORY'),
+              'ref': os.environ.get('GITHUB_REF'),
+              'runId': os.environ.get('GITHUB_RUN_ID'),
+              'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
+              'recordedAtUtc': datetime.now(timezone.utc).isoformat(),
+              'steps': outcomes, 'missingGeneratedFiles': missing,
+              'nativeExecuted': False, 'hostedExecuted': False, 'readinessActivated': False,
+              'historicalNativeBaselineRun': 49173065999,
+              'historicalResultsReusedAsNewPass': False,
+          }
+          (root / 'proofs/qualification.json').write_text(json.dumps(qualification, indent=2) + '\n', encoding='utf-8')
+          files = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name != 'artifact-manifest.json':
+                  data = filename.read_bytes()
+                  files.append({'path': filename.relative_to(root).as_posix(), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+          manifest = {'scope': 'SOURCE_RECOVERY_ARTIFACT_INVENTORY', 'sourceSha': os.environ.get('GITHUB_SHA'), 'files': files}
+          (root / 'artifact-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps({'status': qualification['status'], 'files': len(files), 'missingGeneratedFiles': missing}, sort_keys=True))
+          if commands_passed and missing:
+              raise SystemExit('Recovery commands completed but required output files are missing')
+          PY
+      - name: Publish the source recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-source-recovery-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-source-recovery/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+
+  r10-artifact-inspection:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
+      github.event_name == 'push' &&
+      (github.event.head_commit.message == 'Inspect isolated R10 recovery artifact 20261214' ||
+       github.event.head_commit.message == 'Recompose isolated R10 recovery payload 20261214')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect only the pinned original failed artifact
+        shell: bash
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export INSPECTION_ROOT="$RUNNER_TEMP/uskoci-r10-artifact-inspection"
+          mkdir -p "$INSPECTION_ROOT/proofs"
+          python3 - <<'PY' 2>&1 | tee "$INSPECTION_ROOT/proofs/inspection.log"
+          import hashlib, importlib.util, io, json, os, re, stat, subprocess, sys, urllib.error, urllib.parse, urllib.request, zipfile
+          from pathlib import Path, PurePosixPath
+          root = Path(os.environ['INSPECTION_ROOT'])
+          phase = 'EVENT_ADMISSION'
+          source = 'd32aabba6b0880dd7e8bd00f880c829456319997'
+          repository = 'uskocibusiness-boop/USKOCI-EAN'
+          branch = 'work/r10-recovery-qualification-20261214'
+          run_id, artifact_id = 49193288641, 16709476220
+          zip_sha = '3a4b4e974a961ef048cfe59171322c138624ff54416d9ce96549c2fd8d20ec27'
+          zip_size = 151669
+          def require(condition, label):
+              if not condition:
+                  raise ValueError(label)
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+          def write_json(name, value):
+              (root / 'proofs' / name).write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, request, fp, code, message, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          api_headers = {'Authorization': 'Bearer ' + os.environ['GH_READ_TOKEN'], 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'USKOCI-original-artifact-inspection'}
+          def api_json(suffix, name):
+              request = urllib.request.Request('https://api.github.com/repos/' + repository + suffix, headers=api_headers)
+              with opener.open(request, timeout=30) as response:
+                  require(response.status == 200, 'GITHUB_METADATA_STATUS')
+                  data = response.read()
+              (root / 'proofs' / name).write_bytes(data)
+              return json.loads(data)
+          try:
+              event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+              head = os.environ['GITHUB_SHA']
+              require(re.fullmatch('[0-9a-f]{40}', head) is not None, 'INSPECTION_SHA_SHAPE')
+              require(os.environ['GITHUB_REPOSITORY'] == repository == event['repository']['full_name'], 'INSPECTION_REPOSITORY')
+              require(os.environ['GITHUB_EVENT_NAME'] == 'push' and event.get('deleted') is not True, 'INSPECTION_EVENT')
+              require(os.environ['GITHUB_REF'] == event['ref'] == 'refs/heads/' + branch, 'INSPECTION_BRANCH')
+              require(head == event['after'] == event['head_commit']['id'], 'INSPECTION_EVENT_SHA')
+              marker = event['head_commit']['message']
+              require(marker in ['Inspect isolated R10 recovery artifact 20261214', 'Recompose isolated R10 recovery payload 20261214'], 'INSPECTION_MARKER')
+              require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == head, 'INSPECTION_CHECKOUT_SHA')
+              phase = 'ORIGINAL_GITHUB_METADATA'
+              run = api_json('/actions/runs/' + str(run_id), 'original-run.json')
+              artifact = api_json('/actions/artifacts/' + str(artifact_id), 'original-artifact.json')
+              require(run['id'] == run_id and run['head_sha'] == source and run['head_branch'] == branch and run['event'] == 'push', 'ORIGINAL_RUN_SOURCE')
+              require(run['workflow_id'] == 450437101 and run['status'] == 'completed' and run['conclusion'] == 'failure', 'ORIGINAL_RUN_RESULT')
+              require(artifact['id'] == artifact_id and artifact['workflow_run']['id'] == run_id and artifact['workflow_run']['head_sha'] == source, 'ORIGINAL_ARTIFACT_SOURCE')
+              require(artifact['name'] == 'uskoci-r10-source-recovery-' + source and artifact['expired'] is False, 'ORIGINAL_ARTIFACT_IDENTITY')
+              require(artifact['size_in_bytes'] == zip_size and artifact['digest'] == 'sha256:' + zip_sha, 'ORIGINAL_ARTIFACT_METADATA_HASH')
+              phase = 'ORIGINAL_ZIP_DOWNLOAD'
+              request = urllib.request.Request('https://api.github.com/repos/' + repository + '/actions/artifacts/' + str(artifact_id) + '/zip', headers=api_headers)
+              location = None
+              try:
+                  with opener.open(request, timeout=30) as response:
+                      raise ValueError('EXPECTED_ARTIFACT_REDIRECT')
+              except urllib.error.HTTPError as error:
+                  require(error.code == 302, 'ARTIFACT_REDIRECT_STATUS')
+                  location = error.headers.get('Location')
+                  error.close()
+              parsed = urllib.parse.urlsplit(location or '')
+              require(parsed.scheme == 'https' and bool(parsed.hostname) and not parsed.username and not parsed.password, 'ARTIFACT_REDIRECT_URL')
+              # The redirected request deliberately carries no GitHub authorization header.
+              with opener.open(urllib.request.Request(location, headers={'User-Agent': 'USKOCI-original-artifact-inspection'}), timeout=30) as response:
+                  require(response.status == 200, 'ARTIFACT_DOWNLOAD_STATUS')
+                  archive = response.read(zip_size + 1)
+              require(len(archive) == zip_size and sha(archive) == zip_sha, 'ORIGINAL_ZIP_BYTE_HASH')
+              (root / 'original-run-49193288641.zip').write_bytes(archive)
+              phase = 'ORIGINAL_ZIP_MEMBER_ADMISSION'
+              with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                  infos = zipped.infolist()
+                  names = [item.filename for item in infos]
+                  require(len(names) == len(set(names)), 'ZIP_DUPLICATE_PATH')
+                  for item in infos:
+                      path = PurePosixPath(item.filename)
+                      require(not path.is_absolute() and '..' not in path.parts and '\\' not in item.filename and '\x00' not in item.filename, 'ZIP_UNSAFE_PATH')
+                      require(not stat.S_ISLNK(item.external_attr >> 16), 'ZIP_SYMLINK')
+                  files = {item.filename for item in infos if not item.is_dir()}
+                  inventory_bytes = zipped.read('artifact-manifest.json')
+                  inventory = json.loads(inventory_bytes)
+                  require(inventory['scope'] == 'SOURCE_RECOVERY_ARTIFACT_INVENTORY' and inventory['sourceSha'] == source, 'ORIGINAL_INVENTORY_SOURCE')
+                  indexed = {}
+                  for entry in inventory['files']:
+                      name = entry['path']
+                      require(name not in indexed and name in files, 'INVENTORY_DUPLICATE_OR_MISSING_PATH')
+                      data = zipped.read(name)
+                      require(len(data) == entry['bytes'] and sha(data) == entry['sha256'], 'ORIGINAL_MEMBER_BYTE_HASH')
+                      indexed[name] = data
+                  require(set(indexed) | {'artifact-manifest.json'} == files and len(indexed) == 19, 'ORIGINAL_INVENTORY_COMPLETE')
+                  (root / 'proofs/original-artifact-manifest.json').write_bytes(inventory_bytes)
+                  prefix = 'generated/r10-retention-followup-20261213/'
+                  preimage_bytes = indexed[prefix + 'preimage.json']
+                  delta_bytes = indexed[prefix + 'expected-catalog-delta.json']
+                  require(sha(preimage_bytes) == 'bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f', 'ORIGINAL_PREIMAGE_HASH')
+                  require(sha(delta_bytes) == 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c', 'ORIGINAL_DELTA_HASH')
+                  phase = 'EXACT_DELTA_METADATA_INSPECTION'
+                  delta = json.loads(delta_bytes)
+                  preimage = json.loads(preimage_bytes)
+                  require(delta['scope'] == 'DERIVED_EXPECTATION_MATCHED_TO_NATIVE795_NOT_NATIVE_SUCCESSOR_PROOF', 'DELTA_SCOPE')
+                  require(delta['beforeFunctions'] == 795 and delta['afterFunctions'] == 797 and delta['relations'] == 170, 'DELTA_COUNTS')
+                  require(len(delta['functions']) == 11 and sum(item['before'] is None for item in delta['functions']) == 2, 'DELTA_ROUTINE_FOOTPRINT')
+                  require(len(preimage['functions']) == 795 and len(preimage['relations']) == 17, 'PREIMAGE_FOOTPRINT')
+                  require(delta['localSeals']['scope'] == 'PGLITE_LOCAL_OIDS_NEVER_HOSTED_PINS', 'LOCAL_SEAL_SCOPE')
+                  for stage in ['before', 'after']:
+                      require(delta['localSeals'][stage]['sourceReady'] is False and delta['localSeals'][stage]['unbound'] is True, 'LOCAL_SEAL_READINESS')
+                  functions = []
+                  for item in delta['functions']:
+                      result = {'identity': item['identity'], 'before': item['before'], 'after': item['after']}
+                      for side in ['before', 'after']:
+                          definition = item[side + 'Definition']
+                          metadata = item[side]
+                          require((definition is None) == (metadata is None), 'DEFINITION_METADATA_PRESENCE')
+                          if definition is None:
+                              result[side + 'DefinitionSha256'] = None
+                          else:
+                              require(len(metadata) == 24, 'EXACT_24_METADATA_FIELDS')
+                              raw = definition['definition'].encode('utf-8')
+                              require(hashlib.md5(raw).hexdigest() == metadata['pinned_definition_md5'], 'EXACT_FULL_DEFINITION_MD5')
+                              result[side + 'DefinitionSha256'] = sha(raw)
+                      functions.append(result)
+                  qualification = json.loads(indexed['proofs/qualification.json'])
+                  require(qualification['status'] == 'SOURCE_RECOVERY_FAILED' and qualification['sourceSha'] == source, 'ORIGINAL_QUALIFICATION_FAILURE')
+                  report = {
+                      'status': 'ORIGINAL_FAILED_ARTIFACT_INSPECTED_NOT_REQUALIFIED',
+                      'inspectionSourceSha': head, 'originalSourceSha': source, 'runId': run_id, 'artifactId': artifact_id,
+                      'zipSha256': zip_sha, 'zipBytes': len(archive), 'verifiedMembers': len(files),
+                      'preimageSha256': sha(preimage_bytes), 'actualDeltaSha256': sha(delta_bytes),
+                      'historicalDeltaSha256': '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161',
+                      'historicalDeltaBytesAvailable': False, 'historicalDeltaEqualityClaimed': False,
+                      'deltaHeaders': {key: value for key, value in delta.items() if key not in ['functions', 'localSeals']},
+                      'localSeals': delta['localSeals'], 'functions': functions,
+                      'originalRuntimeVersions': json.loads(indexed['proofs/runtime-versions.json']),
+                      'nativeExecuted': False, 'hostedExecuted': False, 'pinsChanged': False,
+                  }
+                  write_json('inspection.json', report)
+                  print('ORIGINAL_R10_ARTIFACT_INSPECTION ' + json.dumps(report, separators=(',', ':')))
+                  if marker == 'Recompose isolated R10 recovery payload 20261214':
+                      phase = 'DIAGNOSTIC_RECOMPOSITION_INPUTS'
+                      checkout = Path.cwd().resolve()
+                      diagnostic = root / 'diagnostic-recomposition'
+                      snapshot = diagnostic / 'source'
+                      snapshot.mkdir(parents=True)
+                      require(not snapshot.resolve().is_relative_to(checkout), 'DIAGNOSTIC_MUST_BE_OUTSIDE_CHECKOUT')
+                      source_pins = {
+                          'scripts/lab/r10-retention-followup-20261213/build.py': 'bce9904628e944377c4d1e0341317c3b55e15f8b7bffd32172907ff01903f8e7',
+                          'scripts/lab/r10-retention-followup-20261213/harvest.cjs': 'fd8de3f603ed974fa9065013d4e55684238b71f0054d07e34c76263e3875da33',
+                          'scripts/lab/r10-retention-followup-20261213/catalog-projector.cjs': 'a0f3446ffe667efcc9d8923e5a76bded71ba8f1973356c50656ca060f0759ac6',
+                          'scripts/lab/ai-security-retention-20261213/manifest.json': '13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25',
+                          'scripts/lab/ai-security-retention-20261213/definitions.sql': 'b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f',
+                          'scripts/lab/legal-consent-retention-20261213/component.json': '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7',
+                          'scripts/lab/legal-consent-retention-20261213/definitions.sql': 'a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01',
+                          'scripts/lab/legal-consent-retention-20261213/runtime.sql': '5b370cdc059297ab0f212b0d377a5c7a55aefb139b8e53ffa5e7887c66714cd3',
+                          'scripts/lab/legal-consent-retention-20261213/build.py': '5821f82438517bd8668fbaa6b6743b35524a85ad25d3ce67beb9b3b6d504c06e',
+                      }
+                      notice = {
+                          'scope': 'DIAGNOSTIC_RECOMPOSITION_NOT_ADMITTED_PACKAGE',
+                          'originalStrictBuildRunId': run_id, 'originalStrictBuildResult': 'FAIL_DELTA_PIN',
+                          'historicalDeltaSha256': '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161',
+                          'actualOriginalArtifactDeltaSha256': sha(delta_bytes),
+                          'historicalDeltaBytesRecovered': False,
+                          'inputSourcePins': source_pins,
+                          'admittedPackage': False, 'nativeExecuted': False, 'hostedExecuted': False,
+                          'soleSemanticOverride': 'DELTA_SHA changed in memory only for diagnostic construction; HERE and ROOT only redirect filesystem inputs',
+                      }
+                      (diagnostic / 'DIAGNOSTIC_ONLY.json').write_text(json.dumps(notice, indent=2) + '\n', encoding='utf-8')
+                      for relative, expected in source_pins.items():
+                          raw = (checkout / relative).read_bytes()
+                          require(sha(raw) == expected, 'DIAGNOSTIC_TRACKED_SOURCE_PIN')
+                          destination = snapshot / relative
+                          destination.parent.mkdir(parents=True, exist_ok=True)
+                          destination.write_bytes(raw)
+                      here = snapshot / 'scripts/lab/r10-retention-followup-20261213'
+                      (here / 'preimage.json').write_bytes(preimage_bytes)
+                      (here / 'expected-catalog-delta.json').write_bytes(delta_bytes)
+                      sys.dont_write_bytecode = True
+                      spec = importlib.util.spec_from_file_location('r10_diagnostic_exact_tracked_builder', checkout / 'scripts/lab/r10-retention-followup-20261213/build.py')
+                      builder = importlib.util.module_from_spec(spec)
+                      spec.loader.exec_module(builder)
+                      require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_ORIGINAL_DELTA_GUARD')
+                      require(builder.PREIMAGE_SHA == sha(preimage_bytes), 'DIAGNOSTIC_ORIGINAL_PREIMAGE_GUARD')
+                      original_delta_pin = builder.DELTA_SHA
+                      builder.HERE = here
+                      builder.ROOT = checkout
+                      phase = 'DIAGNOSTIC_CONSTRUCTION_WITH_EXPLICIT_MEMORY_OVERRIDE'
+                      try:
+                          builder.DELTA_SHA = sha(delta_bytes)
+                          generated_manifest = builder.build()
+                      finally:
+                          builder.DELTA_SHA = original_delta_pin
+                      require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_PIN_RESTORED')
+                      for relative, expected in source_pins.items():
+                          require(sha((checkout / relative).read_bytes()) == expected, 'TRACKED_SOURCE_CHANGED')
+                      phase = 'DIAGNOSTIC_HISTORICAL_EXECUTABLE_COMPARISON'
+                      expected_outputs = {
+                          'forward.review.sql': '2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466',
+                          'rollback.sql': '76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932',
+                          'definitions.sql': '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a',
+                      }
+                      comparisons = []
+                      for name, expected in expected_outputs.items():
+                          raw = (here / name).read_bytes()
+                          actual = sha(raw)
+                          comparisons.append({'path': name, 'bytes': len(raw), 'historicalSha256': expected, 'actualSha256': actual, 'byteIdenticalToHistoricalHash': actual == expected})
+                      inventory = []
+                      for filename in sorted(snapshot.rglob('*')):
+                          if filename.is_file():
+                              raw = filename.read_bytes()
+                              inventory.append({'path': filename.relative_to(snapshot).as_posix(), 'bytes': len(raw), 'sha256': sha(raw)})
+                      result = {
+                          **notice, 'inspectionSourceSha': head, 'originalZipSha256': zip_sha,
+                          'status': 'HISTORICAL_EXECUTABLE_BYTES_MATCH' if all(item['byteIdenticalToHistoricalHash'] for item in comparisons) else 'HISTORICAL_EXECUTABLE_BYTES_DIFFER',
+                          'comparisons': comparisons, 'generatedManifestSha256': sha((here / 'manifest.json').read_bytes()),
+                          'generatedForwardBytes': generated_manifest['forwardBytes'],
+                          'generatedApplyMigrationJsonBytes': generated_manifest['applyMigrationJsonBytes'],
+                          'trackedSourceFilesUnchanged': True,
+                          'originalMissingDeltaRecovered': False, 'OnlyLocalSealDifferenceProven': False,
+                      }
+                      write_json('diagnostic-recomposition.json', result)
+                      (diagnostic / 'inventory.json').write_text(json.dumps({'scope': notice['scope'], 'files': inventory}, indent=2) + '\n', encoding='utf-8')
+                      print('R10_DIAGNOSTIC_RECOMPOSITION ' + json.dumps(result, separators=(',', ':')))
+                      require(all(item['byteIdenticalToHistoricalHash'] for item in comparisons), 'HISTORICAL_EXECUTABLE_BYTES_DIFFER')
+          except Exception as error:
+              detail = str(error) if isinstance(error, ValueError) else type(error).__name__
+              write_json('inspection-failure.json', {'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail, 'originalRunId': run_id, 'originalArtifactId': artifact_id})
+              print(json.dumps({'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail}))
+              raise SystemExit(1)
+          PY
+      - name: Publish the original bytes and inspection evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-artifact-inspection-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-artifact-inspection/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+
+
+  r10-native-archive:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/work/r10-followup-native-20261214' &&
+      github.event.head_commit.message == 'Archive qualified R10 native result 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse the reviewed objects-only archive publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/lab/r10-retention-followup-20261213/publish-native-artifact.py').read_text()); print('NATIVE_ARCHIVE_PUBLISHER_SYNTAX_OK')"
+      - name: Preserve the qualified native result as unreferenced Git objects
+        shell: bash
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-retention-followup-20261213/publish-native-artifact.py \
+            --spec scripts/lab/r10-retention-followup-20261213/native-artifact-publication.json \
+            --output "$RUNNER_TEMP/uskoci-r10-native-publication" \
+            --create-objects
+      - name: Publish the original native bytes and object creation receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-native-archive-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-native-publication/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+
+
+  r10-approved-config:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-approved-config-20261214' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Qualify approved R10 configuration 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CI: 'true'
+      R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+      R10_NATIVE_RUN_ID: '49202158145'
+      R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+      R10_NATIVE_RUN_METADATA_PATH: scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json
+      R10_NATIVE_PROJECTION: 91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871
+    steps:
+      - name: Initialize the scoped configuration artifact location
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/uskoci-r10-approved-config/proofs"
+          printf 'R10_CONFIG_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-approved-config" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit the exact configuration event and preserve input source
+        id: admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$R10_CONFIG_ROOT/proofs/admission.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { execFileSync } = require('node:child_process');
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const repository = 'uskocibusiness-boop/USKOCI-EAN';
+          const ref = 'refs/heads/work/r10-approved-config-20261214';
+          const marker = 'Qualify approved R10 configuration 20261214';
+          const sourceSha = process.env.GITHUB_SHA;
+          assert.equal(process.env.GITHUB_REPOSITORY, repository);
+          assert.equal(event.repository.full_name, repository);
+          assert.equal(process.env.GITHUB_EVENT_NAME, 'push');assert.equal(process.env.GITHUB_REF, ref);
+          assert.equal(event.ref, ref);assert.notEqual(event.deleted, true);
+          assert.match(sourceSha, /^[0-9a-f]{40}$/);
+          assert.equal(event.after, sourceSha);assert.equal(event.head_commit.id, sourceSha);
+          assert.equal(event.head_commit.message, marker);
+          assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceSha);
+          assert.match(process.env.R10_NATIVE_ARCHIVE_COMMIT, /^[0-9a-f]{40}$/, 'actual native archive commit required');
+          assert.equal(process.env.R10_NATIVE_SOURCE_SHA, 'd093c99a04555ca22a532c7984c8885554993b80');
+          assert.equal(process.env.R10_NATIVE_RUN_ID, '49202158145');
+          for (const key of ['USKOCI_CONSENT_795_ARCHIVE', 'USKOCI_CONSENT_BASELINE', 'USKOCI_RETENTION_BASELINE_ROOT']) {
+            assert.equal(process.env[key], undefined, 'canonical tracked source required: ' + key);
+          }
+          const config = 'scripts/lab/r10-approved-config-20261213/';
+          const inputs = ['.github/workflows/uskoci-fresh-qualification.yml', 'package-lock.json',
+            ...['build.py','approved-policy-input.json','configuration.test.cjs','README.md','proofs/harvest.cjs'].map(name => config + name)];
+          const files = [];
+          for (const relative of inputs) {
+            const bytes = fs.readFileSync(relative);
+            const target = path.join(process.env.R10_CONFIG_ROOT, 'source', relative);
+            fs.mkdirSync(path.dirname(target), { recursive: true });fs.writeFileSync(target, bytes);
+            files.push({ path: relative, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex') });
+          }
+          const admission = { status: 'EXACT_R10_CONFIG_EVENT_ADMITTED', repository, ref, sourceSha,
+            event: 'push', marker, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            nativeSourceSha: process.env.R10_NATIVE_SOURCE_SHA, nativeRunId: Number(process.env.R10_NATIVE_RUN_ID),
+            nativeArchiveCommit: process.env.R10_NATIVE_ARCHIVE_COMMIT, files,
+            nativeExecuted: false, hostedExecuted: false };
+          fs.writeFileSync(path.join(process.env.R10_CONFIG_ROOT, 'proofs/admission.json'), JSON.stringify(admission, null, 2) + '\n');
+          console.log(JSON.stringify(admission));
+          NODE
+      - name: Install the locked configuration test dependencies
+        id: dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee "$R10_CONFIG_ROOT/proofs/npm-ci.log"
+      - name: Harvest all797 source metadata from the actual qualified native archive
+        id: harvest
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/lab/r10-approved-config-20261213/proofs/harvest.cjs \
+            --archive-dir "scripts/lab/fresh-install-20261211/ci/run-$R10_NATIVE_RUN_ID/proofs" \
+            --archive-commit "$R10_NATIVE_ARCHIVE_COMMIT" \
+            --run-metadata "$R10_NATIVE_RUN_METADATA_PATH" 2>&1 | tee "$R10_CONFIG_ROOT/proofs/source-harvest.log"
+      - name: Bind only the three policy source fields to the observed contract
+        id: policy_source
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$R10_CONFIG_ROOT/proofs/policy-source-binding.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const folder = 'scripts/lab/r10-approved-config-20261213';
+          const file = path.join(folder, 'approved-policy-input.json');
+          const bytes = fs.readFileSync(file);
+          const before = JSON.parse(bytes);
+          const contract = JSON.parse(fs.readFileSync(path.join(folder, 'source-contract.json')));
+          assert.equal(contract.runtimeSourceCommit, process.env.R10_NATIVE_SOURCE_SHA);
+          assert.equal(contract.qualifiedRun, process.env.R10_NATIVE_RUN_ID);
+          assert.equal(contract.archiveCommit, process.env.R10_NATIVE_ARCHIVE_COMMIT);
+          assert.equal(contract.projectionSha256, process.env.R10_NATIVE_PROJECTION);
+          assert.equal(contract.routines.length, 11);
+          assert.equal(contract.extraction.all797RoutineMetadataExactNative, true);
+          assert.equal(contract.extraction.sourceReadiness, false);
+          const after = structuredClone(before);
+          after.sourceCommit = contract.runtimeSourceCommit;
+          after.configurationBaseCommit = contract.archiveCommit;
+          after.execution.export.projectionSha256 = contract.projectionSha256;
+          const undo = structuredClone(after);
+          undo.sourceCommit = before.sourceCommit;undo.configurationBaseCommit = before.configurationBaseCommit;
+          undo.execution.export.projectionSha256 = before.execution.export.projectionSha256;
+          assert.deepEqual(undo, before, 'only the three provenance fields may change');
+          assert.equal(after.rules.length, 15);
+          assert.equal(after.policyId, 'aead87c3-0d8b-50c4-9463-bdcefcaca314');
+          const output = JSON.stringify(after, null, 2) + '\n';
+          fs.writeFileSync(file, output);
+          const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+          const proof = { status: 'ACTUAL_NATIVE_SOURCE_BOUND_TO_EXISTING_APPROVED_POLICY',
+            sourceSha: process.env.GITHUB_SHA, nativeSourceSha: after.sourceCommit,
+            nativeRunId: contract.qualifiedRun, archiveCommit: contract.archiveCommit,
+            projectionSha256: contract.projectionSha256, inputBeforeSha256: hash(bytes), inputAfterSha256: hash(output),
+            permittedFields: ['sourceCommit','configurationBaseCommit','execution.export.projectionSha256'],
+            original15RulesAndPolicyIdentityPreserved: true, noHostedCalls: true };
+          fs.writeFileSync(path.join(process.env.R10_CONFIG_ROOT, 'proofs/policy-source-binding.json'), JSON.stringify(proof, null, 2) + '\n');
+          console.log(JSON.stringify(proof));
+          NODE
+      - name: Generate the existing approved configuration SQL
+        id: generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-approved-config-20261213/build.py 2>&1 | tee "$R10_CONFIG_ROOT/proofs/configuration-build.log"
+      - name: Qualify the actual approved configuration and guarded retirement
+        id: targeted_tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_R10_CONFIG_PROOF="$R10_CONFIG_ROOT/proofs/configuration-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-approved-config-20261213/configuration.test.cjs 2>&1 | tee "$R10_CONFIG_ROOT/proofs/configuration-runtime.tap"
+      - name: Check the generated package and bounded file changes after tests
+        id: strict_check
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-approved-config-20261213/build.py --check 2>&1 | tee "$R10_CONFIG_ROOT/proofs/configuration-exact-check.log"
+          node <<'NODE' 2>&1 | tee "$R10_CONFIG_ROOT/proofs/source-boundary-check.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const folder = 'scripts/lab/r10-approved-config-20261213/';
+          const allowed = new Set(['approved-policy-input.json','source-contract.json','preflight.sql',
+            'forward.review.sql','readback.sql','retire-unused.review.sql','manifest.json','proofs/source-harvest-proof.json'].map(name => folder + name));
+          const changed = execFileSync('git', ['diff','--name-only'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+          assert.ok(changed.every(relative => allowed.has(relative)), 'unexpected tracked source mutation');
+          const runtime = JSON.parse(fs.readFileSync(path.join(process.env.R10_CONFIG_ROOT,'proofs/configuration-runtime.json')));
+          assert.equal(runtime.status, 'PASS_SCOPED_FULL_797_PGLITE_CONFIGURATION');
+          assert.equal(runtime.runtimeSourceCommit, process.env.R10_NATIVE_SOURCE_SHA);
+          assert.equal(runtime.configurationBaseCommit, process.env.R10_NATIVE_ARCHIVE_COMMIT);
+          assert.equal(runtime.cases.length, 5);assert.ok(runtime.cases.every(row => row.status === 'PASS'));
+          assert.ok(runtime.negativeControls.every(row => row.status === 'REJECTED'));
+          const proof = { status: 'CONFIGURATION_SOURCE_BOUNDARY_AND_RESULTS_PASS', changedFiles: changed,
+            configurationCases: runtime.cases.length, rejectedControls: runtime.negativeControls.length,
+            localPostgresVersion: runtime.localPostgresVersion, hostedCalls: 0 };
+          fs.writeFileSync(path.join(process.env.R10_CONFIG_ROOT,'proofs/source-boundary-check.json'), JSON.stringify(proof,null,2)+'\n');
+          console.log(JSON.stringify(proof));
+          NODE
+      - name: Preserve actual outcomes and complete configuration source files
+        id: preserve
+        if: always()
+        shell: bash
+        env:
+          ADMISSION_OUTCOME: ${{ steps.admission.outcome }}
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          HARVEST_OUTCOME: ${{ steps.harvest.outcome }}
+          POLICY_SOURCE_OUTCOME: ${{ steps.policy_source.outcome }}
+          GENERATION_OUTCOME: ${{ steps.generation.outcome }}
+          TARGETED_TESTS_OUTCOME: ${{ steps.targeted_tests.outcome }}
+          STRICT_CHECK_OUTCOME: ${{ steps.strict_check.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil
+          from pathlib import Path
+          root = Path(os.environ['R10_CONFIG_ROOT'])
+          proofs = root / 'proofs'
+          proofs.mkdir(parents=True, exist_ok=True)
+          package = Path('scripts/lab/r10-approved-config-20261213')
+          generated = root / 'generated/r10-approved-config-20261213'
+          outcomes = {name: os.environ.get(name.upper() + '_OUTCOME', '')
+            for name in ['admission','dependencies','harvest','policy_source','generation','targeted_tests','strict_check']}
+          complete = all(value == 'success' for value in outcomes.values())
+          copies = []
+          if outcomes['harvest'] == 'success':
+              copies.extend((package / name, generated / name) for name in ['source-contract.json','proofs/source-harvest-proof.json'])
+          if outcomes['policy_source'] == 'success':
+              copies.append((package / 'approved-policy-input.json', generated / 'approved-policy-input.json'))
+          if outcomes['generation'] == 'success':
+              copies.extend((package / name, generated / name) for name in
+                ['preflight.sql','forward.review.sql','readback.sql','retire-unused.review.sql','manifest.json'])
+          for source_name, target_name in [('configuration-runtime.json','qualification.json'),('configuration-runtime.tap','local-qualification.tap')]:
+              if (proofs / source_name).is_file():
+                  copies.append((proofs / source_name, generated / target_name))
+          missing = []
+          for source, target in copies:
+              if not source.is_file():
+                  missing.append(str(source));continue
+              target.parent.mkdir(parents=True, exist_ok=True);shutil.copyfile(source, target)
+          required = ['approved-policy-input.json','source-contract.json','preflight.sql','forward.review.sql','readback.sql',
+            'retire-unused.review.sql','manifest.json','proofs/source-harvest-proof.json','qualification.json','local-qualification.tap']
+          if complete:
+              missing.extend(name for name in required if not (generated / name).is_file())
+          runtime = json.loads((proofs / 'configuration-runtime.json').read_text()) if (proofs / 'configuration-runtime.json').is_file() else None
+          tap = (proofs / 'configuration-runtime.tap').read_text() if (proofs / 'configuration-runtime.tap').is_file() else ''
+          counts = {key: int(values[-1]) for key in ['tests','pass','fail','cancelled','skipped']
+            if (values := re.findall(r'^# ' + key + r' (\d+)$', tap, re.M))}
+          runtime_pass = bool(runtime and runtime.get('status') == 'PASS_SCOPED_FULL_797_PGLITE_CONFIGURATION'
+            and runtime.get('runtimeSourceCommit') == os.environ['R10_NATIVE_SOURCE_SHA']
+            and runtime.get('configurationBaseCommit') == os.environ['R10_NATIVE_ARCHIVE_COMMIT']
+            and len(runtime.get('cases', [])) == 5 and all(row.get('status') == 'PASS' for row in runtime['cases']))
+          passed = complete and not missing and runtime_pass and counts.get('tests', 0) > 0 \
+            and counts.get('tests') == counts.get('pass') and all(counts.get(key) == 0 for key in ['fail','cancelled','skipped'])
+          qualification = {
+            'status': 'R10_APPROVED_CONFIG_RELATIONAL_CHECKS_PASS_NOT_HOSTED' if passed else 'R10_APPROVED_CONFIG_FAILED_OR_INCOMPLETE',
+            'scope': 'EXISTING_APPROVED_POLICY_CONFIGURATION_ON_QUALIFIED_NATIVE797_SOURCE',
+            'sourceSha': os.environ.get('GITHUB_SHA'), 'repository': os.environ.get('GITHUB_REPOSITORY'),
+            'ref': os.environ.get('GITHUB_REF'), 'runId': os.environ.get('GITHUB_RUN_ID'),
+            'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'), 'steps': outcomes, 'missingGeneratedFiles': missing,
+            'tapCounts': counts, 'configurationCases': len(runtime.get('cases', [])) if runtime else 0,
+            'rejectedControls': len(runtime.get('negativeControls', [])) if runtime else 0,
+            'nativeEvidence': {'runId': int(os.environ['R10_NATIVE_RUN_ID']), 'sourceSha': os.environ['R10_NATIVE_SOURCE_SHA'],
+              'archiveCommit': os.environ['R10_NATIVE_ARCHIVE_COMMIT']},
+            'nativeExecutedByThisJob': False, 'hostedExecuted': False, 'readinessActivated': False,
+            'gitObjectPublication': 'PENDING' if passed else 'NOT_ADMITTED', 'workflowConclusion': 'NOT_ASSERTED_BEFORE_RUN_COMPLETION',
+          }
+          (proofs / 'qualification.json').write_text(json.dumps(qualification,indent=2)+'\n')
+          inventory = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name not in ['source-archive-manifest.json','artifact-manifest.json']:
+                  data = filename.read_bytes()
+                  inventory.append({'path': filename.relative_to(root).as_posix(), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+          manifest = {'schemaVersion': 'USKOCI_R10_CONFIG_SOURCE_ARCHIVE_V1', 'sourceSha': os.environ.get('GITHUB_SHA'),
+            'runId': os.environ.get('GITHUB_RUN_ID'), 'qualified': passed, 'files': inventory,
+            'boundary': 'COMPLETE_CONFIGURATION_SOURCES_OUTPUTS_AND_LOGS_BEFORE_OBJECT_PUBLICATION_NO_REF_WRITE'}
+          (root / 'source-archive-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('qualified=' + ('true' if passed else 'false') + '\n')
+          print(json.dumps({'status':qualification['status'],'tapCounts':counts,'configurationCases':qualification['configurationCases'],
+            'rejectedControls':qualification['rejectedControls'],'files':len(inventory),'missingGeneratedFiles':missing},sort_keys=True))
+          if complete and not passed:
+              raise SystemExit('Configuration commands finished but actual proof/output admission failed')
+          PY
+      - name: Preserve qualified outputs as Git objects without moving any ref
+        id: objects
+        if: success() && steps.preserve.outputs.qualified == 'true'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, json, os, urllib.error, urllib.request
+          from pathlib import Path
+          root = Path(os.environ['R10_CONFIG_ROOT'])
+          repository = 'uskocibusiness-boop/USKOCI-EAN'
+          source = os.environ['GITHUB_SHA']
+          token = os.environ['GITHUB_TOKEN']
+          phase = 'VERIFY_COMPLETE_ARCHIVE'
+          def require(condition, code):
+              if not condition:
+                  raise ValueError(code)
+          def api(method, suffix, value=None):
+              request = urllib.request.Request('https://api.github.com/repos/' + repository + suffix,
+                data=json.dumps(value,separators=(',',':')).encode() if value is not None else None, method=method,
+                headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json',
+                  'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
+              try:
+                  with urllib.request.urlopen(request,timeout=60) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  raise ValueError('GITHUB_API_HTTP_' + str(error.code)) from None
+          try:
+              require(os.environ['GITHUB_REPOSITORY'] == repository, 'REPOSITORY_REQUIRED')
+              manifest_bytes = (root / 'source-archive-manifest.json').read_bytes()
+              manifest = json.loads(manifest_bytes)
+              require(manifest['qualified'] is True and manifest['sourceSha'] == source, 'QUALIFIED_SOURCE_REQUIRED')
+              qualification = json.loads((root / 'proofs/qualification.json').read_bytes())
+              require(qualification['status'] == 'R10_APPROVED_CONFIG_RELATIONAL_CHECKS_PASS_NOT_HOSTED'
+                and qualification['sourceSha'] == source
+                and all(value == 'success' for value in qualification['steps'].values()), 'ACTUAL_CHECKS_PASS_REQUIRED')
+              files = {}
+              for item in manifest['files']:
+                  relative = item['path']
+                  require(relative not in files and not Path(relative).is_absolute()
+                    and all(part not in ('','..','.') for part in relative.split('/')), 'ARCHIVE_PATH_REQUIRED')
+                  data = (root / relative).read_bytes()
+                  require(len(data) == item['bytes'] and hashlib.sha256(data).hexdigest() == item['sha256'], 'ARCHIVE_BYTE_HASH')
+                  files[relative] = data
+              require({f.relative_to(root).as_posix() for f in root.rglob('*') if f.is_file()}
+                == set(files) | {'source-archive-manifest.json'}, 'COMPLETE_ARCHIVE_REQUIRED')
+              files['source-archive-manifest.json'] = manifest_bytes
+              phase = 'READ_QUALIFICATION_SOURCE_PARENT'
+              parent = api('GET', '/git/commits/' + source)
+              require(parent['sha'] == source, 'QUALIFICATION_SOURCE_PARENT_CHANGED')
+              canonical_names = ['approved-policy-input.json','source-contract.json','preflight.sql','forward.review.sql',
+                'readback.sql','retire-unused.review.sql','manifest.json','proofs/source-harvest-proof.json',
+                'qualification.json','local-qualification.tap']
+              archive_prefix = 'scripts/lab/r10-approved-config-20261213/ci/run-' + os.environ['GITHUB_RUN_ID'] + '/'
+              destinations = {archive_prefix + name: data for name, data in files.items()}
+              for name in canonical_names:
+                  destinations['scripts/lab/r10-approved-config-20261213/' + name] = files['generated/r10-approved-config-20261213/' + name]
+              phase = 'CREATE_CONTENT_BLOBS'
+              blobs = {}
+              entries = []
+              for relative, data in sorted(destinations.items()):
+                  key = hashlib.sha256(data).hexdigest()
+                  if key not in blobs:
+                      created = api('POST','/git/blobs',{'encoding':'base64','content':base64.b64encode(data).decode()})
+                      expected = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+                      require(created['sha'] == expected, 'GIT_BLOB_IDENTITY')
+                      blobs[key] = created['sha']
+                  entries.append({'path':relative,'mode':'100644','type':'blob','sha':blobs[key]})
+              phase = 'CREATE_REVIEWABLE_TREE'
+              tree = api('POST','/git/trees',{'base_tree':parent['tree']['sha'],'tree':entries})
+              phase = 'CREATE_UNREFERENCED_COMMIT'
+              commit = api('POST','/git/commits',{'message':'Preserve qualified R10 configuration package 20261214',
+                'parents':[source],'tree':tree['sha']})
+              require(commit['tree']['sha'] == tree['sha'] and [item['sha'] for item in commit['parents']] == [source],
+                'CREATED_COMMIT_PARENT_TREE')
+              receipt = {'status':'QUALIFIED_R10_CONFIG_OBJECTS_CREATED_NO_REF',
+                'qualificationSourceSha':source,'runId':os.environ['GITHUB_RUN_ID'],
+                'createdCommit':commit['sha'],'createdTree':tree['sha'],'baseTree':parent['tree']['sha'],
+                'sourceArchiveManifestSha256':hashlib.sha256(manifest_bytes).hexdigest(),
+                'archivePrefix':archive_prefix,'canonicalFiles':canonical_names,
+                'archiveMembers':len(files),'treeEntries':len(entries),'uniqueBlobs':len(blobs),
+                'refUpdated':False,'hostedExecuted':False,
+                'reviewRequired':'Root verifies workflow SUCCESS and object readback before linking any ref.'}
+              (root / 'object-publication-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+              print('R10_CONFIG_OBJECT_PUBLICATION '+json.dumps(receipt,separators=(',',':')))
+          except Exception as error:
+              detail = str(error) if isinstance(error,ValueError) else type(error).__name__
+              failure = {'status':'R10_CONFIG_OBJECT_PUBLICATION_FAILED','phase':phase,'error':detail,
+                'qualificationSourceSha':source,'refUpdated':False,'hostedExecuted':False}
+              (root / 'object-publication-failure.json').write_text(json.dumps(failure,indent=2)+'\n')
+              print(json.dumps(failure))
+              raise SystemExit(1)
+          PY
+      - name: Record the final artifact inventory without asserting unfinished run status
+        if: always()
+        shell: bash
+        env:
+          PRESERVE_OUTCOME: ${{ steps.preserve.outcome }}
+          OBJECTS_OUTCOME: ${{ steps.objects.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ['R10_CONFIG_ROOT'])
+          root.mkdir(parents=True,exist_ok=True)
+          final = {'scope':'CONFIGURATION_ARTIFACT_CAPTURE',
+            'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),
+            'preservationOutcome':os.environ.get('PRESERVE_OUTCOME'),
+            'objectPublicationOutcome':os.environ.get('OBJECTS_OUTCOME'),
+            'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',
+            'refUpdated':False,'hostedExecuted':False}
+          (root / 'artifact-outcome.json').write_text(json.dumps(final,indent=2)+'\n')
+          files = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name != 'artifact-manifest.json':
+                  data = filename.read_bytes()
+                  files.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),
+                    'sha256':hashlib.sha256(data).hexdigest()})
+          manifest = {'scope':'R10_APPROVED_CONFIG_COMPLETE_ARTIFACT_INVENTORY',
+            'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),'files':files}
+          (root / 'artifact-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('R10_CONFIG_FINAL_ARTIFACT '+json.dumps({'sourceSha':manifest['sourceSha'],'files':len(files),
+            'objectPublicationOutcome':final['objectPublicationOutcome']}))
+          PY
+      - name: Publish the actual configuration sources and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-approved-config-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-approved-config/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+          compression-level: 6

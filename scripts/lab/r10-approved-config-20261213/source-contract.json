@@ -1,15 +1,15 @@
 {
   "schemaVersion": "USKOCI_R10_CONFIGURATION_SOURCE_CONTRACT_V1",
-  "runtimeSourceCommit": "c8e85d42f4def03667911eb7592825275b86f94b",
-  "archiveCommit": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
-  "qualifiedRun": "49159911907",
-  "artifact": "scripts/lab/fresh-install-20261211/ci/run-49159911907/proofs/isolated-candidate-application.sql",
-  "artifactSha256": "45e5835c5224242799b825c53fa4fff701a805a97e411cbd91a4b15da6d8a718",
+  "runtimeSourceCommit": "d093c99a04555ca22a532c7984c8885554993b80",
+  "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+  "qualifiedRun": "49202158145",
+  "artifact": "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-application.sql",
+  "artifactSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
   "applicationRoutines": 797,
   "applicationRelations": 170,
-  "bodyCensusSha256": "9458ddb96e5064d6cf9d052a6d60f7822928084f17ef8b9b77b13f4a2536da0d",
+  "bodyCensusSha256": "bd0455feef22c73aa1a89c726b16074095f94d52472496abc768a1b7b6912127",
   "bodyCensusEncoding": "Sorted schema.name:md5(prosrc), joined by one LF, no trailing LF",
-  "projectionSha256": "9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993",
+  "projectionSha256": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871",
   "datasetCatalog": [
     {
       "key": "account",
@@ -1355,7 +1355,7 @@
     {
       "signature": "private.retention_ai_source_ready()",
       "identityArguments": "",
-      "bodyMd5": "23a5b8292ccf21bf94245916c0ef79f6",
+      "bodyMd5": "fdf161f6f49653d938b9c77c91ea1f41",
       "owner": "postgres",
       "securityDefiner": true,
       "strict": false,
@@ -1365,12 +1365,12 @@
         "search_path=pg_catalog"
       ],
       "aclText": "{postgres=X/postgres}",
-      "definitionSha256": "7040414117d8dac5a8d50f483eda230ab15f0671a5dbc2039fded49267633373"
+      "definitionSha256": "5ef176b51fbbd5299dc63511cacf2a370d2cb20fb232357602d05599dbd9b6b5"
     },
     {
       "signature": "private.retention_execution_binding()",
       "identityArguments": "",
-      "bodyMd5": "cd27c9fb59ff6989f0d3484e3cb9889a",
+      "bodyMd5": "f2d7324886b28c1f73935e39bccfa467",
       "owner": "postgres",
       "securityDefiner": true,
       "strict": false,
@@ -1380,7 +1380,23 @@
         "search_path=pg_catalog"
       ],
       "aclText": "{postgres=X/postgres}",
-      "definitionSha256": "0c0ca40b7d0b6bdf12eb23cb2cf7abad5788637fac439a6bfc6c66b74d1c68e9"
+      "definitionSha256": "2ff4f43aa8e5329461fd29040bcdaf6d05e2c36f45a73cc906e259fd3796d510"
+    },
+    {
+      "signature": "private.retention_legal_consent_binding()",
+      "identityArguments": "",
+      "bodyMd5": "c64166596a4e6e7379d0087c462a3018",
+      "owner": "postgres",
+      "securityDefiner": true,
+      "strict": false,
+      "volatility": "s",
+      "language": "plpgsql",
+      "config": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ],
+      "aclText": "{postgres=X/postgres}",
+      "definitionSha256": "27340ede711cf28fd6e510eaf90bd8e036bbe8d48540d1cef30b5b82a419116c"
     },
     {
       "signature": "private.retention_need_binding()",
@@ -1413,11 +1429,47 @@
       "definitionSha256": "53b3fcf22e3731e4c943a52ab28f18082b3ca0313907b33e6d3d5a9c7ad85de8"
     }
   ],
+  "nativeEvidence": {
+    "qualificationStatus": "ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "workflowRun": {
+      "id": 49202158145,
+      "sourceCommit": "d093c99a04555ca22a532c7984c8885554993b80",
+      "workflowId": 450437101,
+      "status": "completed",
+      "conclusion": "success",
+      "path": "scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json"
+    },
+    "files": {
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json": "0112b6b86918b65807a0bcbfa4768f166ea409e4d44267fbedb915eb96fa43fb",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-application.sql": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-object-provenance.json": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-generation-coverage.json": "d01e28f7b75c7c38604116203610ad96fb504d773058df165626b2b80006d770",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/qualification.json": "84dffbca15f9937626ced3cfa15d7dfd5d5026e9708ddb1b807a6db2cc2cfed1",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-cohort-lineage.json": "273b24087148a82554e4d6874a927f6af4ffd99e6681cb4da47eda0e0c999847",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-sql-rehearsal.json": "64b2641e78f3d4897f85a14dfc967c38c1e3558f2729665d4229ca14526a5ce5",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-post-commit-parity.json": "2a6dfb2ad88016ac053412213294b75612e969dc6ae067d7341d943e63741105",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-reference-manifest.json": "c311b62e8994b8942e9276ed9b8193973abdb832ae6eb6cf9256b5d475be28fa",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-reference.sql": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-current-runtime-readback.json": "b405ecfc79dfa7c33c8f0c5f62c4503411dec56576451f423fa54aeba88a63f6",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/r10-followup-native-behavior.json": "b8be7df96a32977baac465bf19d767a27ae42780d290ff1a881b92d615f1f318",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/application-parity-after-http.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/application-parity-after-auth.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+      "scripts/lab/r10-retention-followup-20261213/manifest.json": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a"
+    }
+  },
   "extraction": {
-    "type": "FULL_797_LOCAL_LOAD_VERIFIED_AGAINST_IMMUTABLE_NATIVE_BYTES",
+    "type": "FULL_797_LOCAL_LOAD_VERIFIED_AGAINST_QUALIFIED_NATIVE_R10_BYTES",
     "localPostgresVersion": "180003",
+    "all797RoutineMetadataExactNative": true,
     "fullDefinitionsExactNativeBytes": true,
     "aclExactNativeSource": true,
-    "noHostedCalls": true
+    "all6BindingsNull": true,
+    "sourceReadiness": false,
+    "sourceAttestationRows": 0,
+    "erasureAttestationRows": 0,
+    "noHostedCalls": true,
+    "separateFresh797Replay": false,
+    "note": "Actual native proof installed795 then replayed R10; this extraction checks the existing relational loader against those final797 bytes."
   }
 }

@@ -1,0 +1,196 @@
+{
+  "status": "PASS_SCOPED_FULL_797_PGLITE_CONFIGURATION",
+  "scope": "SCOPED_FULL_797_PGLITE_CONFIGURATION_ONLY",
+  "runtimeSourceCommit": "d093c99a04555ca22a532c7984c8885554993b80",
+  "configurationBaseCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+  "manifestSha256": "cca2c87f067d284c6b62ff428cbd97142b7ec2bdde7dd4f7ee13c1f299ab3487",
+  "negativeControls": [
+    {
+      "label": "unmodified PG17 target rejected on local platform",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "missing real R53 documents",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong project marker",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong privacy content bytes",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "STRICT leaves body census intact but fails full definition",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "unexpected execute ACL",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "closure reference catalog drift",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_CATALOG_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "partial or different reference inventory",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_REFERENCE_INVENTORY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "duplicate publication",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_EMPTY_POLICY_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "overlong artifact lifetime despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "different calendar period despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "different calendar zone despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "missing legal-consent adapter despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "additional unapproved adapter field despite recomputed content hash",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "real accepted export request requires successor",
+      "code": "P0001",
+      "message": "P0001: R10_CONFIG_ALREADY_USED_REQUIRES_SUCCESSOR",
+      "status": "REJECTED"
+    }
+  ],
+  "cases": [
+    {
+      "name": "exact source and authority admission",
+      "status": "PASS"
+    },
+    {
+      "name": "actual publication and binding",
+      "status": "PASS",
+      "readback": {
+        "scope": "R10_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": true,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-14T04:26:03.085+00:00",
+        "needBinding": true,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": true,
+        "activePolicies": 1,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "legalConsentBinding": true,
+        "transactionReadOnly": "off",
+        "legacyClosureBinding": false,
+        "transactionIsolation": "read committed"
+      },
+      "values": {
+        "ai": 2592000,
+        "need": 2592000,
+        "consentdataset": "LEGAL_CONSENT_CLOSED",
+        "consentyears": 3,
+        "consentzone": "UTC",
+        "consentpolicy": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+        "artifact": 604800,
+        "snapshot": 604800,
+        "download": 300,
+        "datasets": 78,
+        "claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        }
+      }
+    },
+    {
+      "name": "duplicate and policy drift",
+      "status": "PASS"
+    },
+    {
+      "name": "legal-consent exact contract and restored binding",
+      "status": "PASS",
+      "negativeCases": 4
+    },
+    {
+      "name": "real request denial and unused retirement",
+      "status": "PASS",
+      "requestWasAccepted": true,
+      "requestFixtureRolledBack": true,
+      "readback": {
+        "scope": "R10_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": false,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-14T04:26:05.101+00:00",
+        "needBinding": false,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": false,
+        "activePolicies": 0,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "legalConsentBinding": false,
+        "transactionReadOnly": "off",
+        "legacyClosureBinding": false,
+        "transactionIsolation": "read committed"
+      },
+      "audit": [
+        {
+          "event_type": "RETENTION_POLICY_PUBLISHED",
+          "count": 1
+        },
+        {
+          "event_type": "RETENTION_POLICY_RETIRED_UNUSED",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "hostedCalls": 0,
+  "nativeConcurrentProof": false,
+  "lostOriginalLogBytesReconstructed": false,
+  "localPostgresVersion": "180003"
+}
