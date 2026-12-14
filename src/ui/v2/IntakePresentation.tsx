@@ -167,6 +167,7 @@ type Props = {
   onCancelPending?: () => void; cancelPendingDisabled?: boolean; cancelPendingDispatched?: boolean;
   /** Explicit continuation of an owned server snapshot; readback never triggers it. */
   onResumePrepared?: () => void; resumePreparedDisabled?: boolean;
+  onRetryPin?: () => void; pinRetryDisabled?: boolean;
 };
 
 // The live card's public summary is the shared pure one (src/ui/v2/draftSummary.ts), also used by the publish review.
@@ -597,8 +598,10 @@ export function IntakePresentation(props: Props) {
       {statusCopy ? <T accessibilityLiveRegion="polite" variant="note" style={s.muted}>{statusCopy}</T> : null}
       {/* What can be done, most likely first: read what happened ("Proverite", the app's one word for it), and only then the rarer way out, with
           what it costs written right above it. */}
-      {props.showReadback ? <V2Action tone="neutral" label={OUTCOME_ACTION.check} accessibilityLabel={`${OUTCOME_ACTION.check} da li je poruka poslata`}
+      {props.showReadback ? <V2Action tone="neutral" label={OUTCOME_ACTION.check} accessibilityLabel={props.onRetryPin
+        ? 'Proverite usklađivanje teksta sa potvrđenim mestom' : `${OUTCOME_ACTION.check} da li je poruka poslata`}
         disabled={props.readbackDisabled} onPress={props.onRefresh} /> : null}
+      {props.onRetryPin ? <V2Action label="Ponovo uskladite tekst" disabled={props.pinRetryDisabled} onPress={props.onRetryPin} /> : null}
       {props.onResumePrepared ? <V2Action label="Nastavite odgovor" disabled={props.resumePreparedDisabled}
         onPress={props.onResumePrepared} /> : null}
       {props.onCancelPending ? <>

@@ -1725,12 +1725,14 @@ Deno.serve(async (req: Request) => {
     return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationMode = body.mode === 'locationReply';
   const pinMode = body.mode === 'confirmedPin';
+  const pinKeys = Object.hasOwn(body, 'clientRequestId')
+    ? ['mode', 'conversationId', 'locationRevision', 'clientRequestId'] : ['mode', 'conversationId', 'locationRevision'];
   const recoveryMode = body.mode === 'CHECK_PREPARED' || body.mode === 'RESUME_PREPARED' ? body.mode : null;
   if (recoveryMode && (!exact(body, ['mode', 'conversationId', 'clientRequestId']) || !isUuid(body.clientRequestId)))
     return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationContext: LocationContext | undefined = locationMode && validLocationContext(body.locationContext) ? body.locationContext : undefined;
   if (locationMode && (!locationContext || !exact(body, ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']))
-    || pinMode && (!exact(body, ['mode', 'conversationId', 'locationRevision'])
+    || pinMode && (!exact(body, pinKeys) || Object.hasOwn(body, 'clientRequestId') && !isUuid(body.clientRequestId)
       || typeof body.locationRevision !== 'string' || !/^[0-9a-f]{64}$/.test(body.locationRevision))
     || !locationMode && !pinMode && !recoveryMode && (Object.hasOwn(body, 'mode') || Object.hasOwn(body, 'locationContext') || Object.hasOwn(body, 'locationRevision')))
     return response(400, { code: 'LOCATION_CONTEXT_INVALID', message: 'Ponovo otvori prikaz mesta.' });
@@ -1806,7 +1808,7 @@ Deno.serve(async (req: Request) => {
     // cannot reach the paid provider or an obsolete parallel writer.
     if (rows[0].fact_schema_version !== NEED_FACT_SCHEMA_V2)
       return response(409, { code: 'CONVERSATION_SCHEMA_RETIRED', message: 'Otvorite novi razgovor za zadatak.' });
-    const allowedKeys = pinMode ? ['mode', 'conversationId', 'locationRevision']
+    const allowedKeys = pinMode ? pinKeys
       : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
       ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
       : ['conversationId', 'text', 'clientRequestId'];
@@ -1817,7 +1819,8 @@ Deno.serve(async (req: Request) => {
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
     if (pinMode) {
       const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
-        revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
+        revision: body.locationRevision, clientRequestId: body.clientRequestId?.toLowerCase(),
+        apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
         model: Deno.env.get('GEMINI_MODEL') ?? '',
         providerEnabled: Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
           && aiProviderRuntimeEnabled(name => Deno.env.get(name)),

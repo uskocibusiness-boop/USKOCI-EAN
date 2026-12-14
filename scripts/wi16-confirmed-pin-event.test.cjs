@@ -21,11 +21,12 @@ const budget = value => ({ ok: true, body: { getReader: () => { let done = false
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
 function harness({ state = 'READY', admitted = true, providerOk = true, providerEnabled = true, apiKey = 'fixture', rewrite = true,
-  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false } = {}) {
-  const calls = [], provider = [], reservations = [];
+  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false, trackBudget = false, providerFailures = 0 } = {}) {
+  const calls = [], provider = [], reservations = [], seen = new Set();
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
-    return budget({ admitted, replay: !admitted, reservationId: admitted ? '11111111-2222-4333-8444-555555555555' : null,
-      code: admitted ? 'AI_TEST_RESERVED' : 'AI_TEST_OPERATION_REPLAY' }); } });
+    const id = reservations.at(-1).p_operation_id, allowed = admitted && (!trackBudget || !seen.has(id)); seen.add(id);
+    return budget({ admitted: allowed, replay: !allowed, reservationId: allowed ? '11111111-2222-4333-8444-555555555555' : null,
+      code: allowed ? 'AI_TEST_RESERVED' : 'AI_TEST_OPERATION_REPLAY' }); } });
   const { confirmedPinEvent } = load('supabase/functions/_shared/confirmedPinEvent.ts');
   const rpc = async (name, args) => {
     calls.push({ name, args });
@@ -41,7 +42,7 @@ function harness({ state = 'READY', admitted = true, providerOk = true, provider
       : completionFails ? { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } }
       : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
   };
-  const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk,
+  const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk && providerFailures-- <= 0,
     json: async () => ({ ...(blockReason ? { promptFeedback: { blockReason } } : {}), candidates: [{
       finishReason, ...(blocked ? { safetyRatings: [{ blocked: true }] } : {}), content: { parts: [{ text: JSON.stringify({
       assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
@@ -49,9 +50,9 @@ function harness({ state = 'READY', admitted = true, providerOk = true, provider
       descriptionDependsOnPreviousPlace: rewrite, description: rewrite ? 'Potrebna dva radnika.' : '',
     }) }] } }] }) };
   };
-  const run = () => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid', serviceRoleKey: 'sb_secret_fixture',
+  const run = clientRequestId => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid', serviceRoleKey: 'sb_secret_fixture',
     accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
-    revision: REVISION, apiKey, model: 'gemini-3.8-flash', providerEnabled });
+    revision: REVISION, apiKey, model: 'gemini-3.8-flash', providerEnabled, clientRequestId });
   return { run, calls, provider, reservations };
 }
 test('confirmed pin is a typed result: Gemini sees the new public place and SQL writes one assistant acknowledgement', async () => {
@@ -110,6 +111,75 @@ test('budget refusal or provider failure leaves the already confirmed pin unchan
     assert.equal(h.calls.length, 1, 'no assistant write without a validated model answer');
   }
 });
+
+test('failed provider call can recover the same pin through an explicit retry without releasing its earlier reservation', async () => {
+  const h = harness({ trackBudget: true, providerFailures: 1 });
+  assert.equal((await h.run()).body.code, 'PIN_EVENT_PROVIDER_FAILED');
+  assert.equal((await h.run()).body.code, 'PIN_EVENT_UNAVAILABLE');
+  assert.equal(h.provider.length, 1, 'refresh cannot repeat the original paid attempt');
+  assert.equal((await h.run('cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa')).status, 200);
+  assert.equal(h.provider.length, 2);
+  assert.equal(h.reservations[0].p_operation_id, h.reservations[1].p_operation_id);
+  assert.notEqual(h.reservations[0].p_operation_id, h.reservations[2].p_operation_id);
+  assert.equal(h.calls.at(-1).args.p_location_revision, REVISION);
+});
+
+test('explicit retry admits a distinct operation; replay and a late first result remain idempotent', async () => {
+  const seen = new Set(), reservations = [], calls = [], gates = [];
+  let prepared = null, completed = null, writes = 0;
+  const load = loadWith({ fetch: async (_url, init) => {
+    const request = JSON.parse(init.body), id = request.p_operation_id;
+    reservations.push(id);
+    const replay = seen.has(id); seen.add(id);
+    return budget({ admitted: !replay, replay, reservationId: replay ? null : '11111111-2222-4333-8444-555555555555',
+      code: replay ? 'AI_TEST_OPERATION_REPLAY' : 'AI_TEST_RESERVED' });
+  } });
+  const { confirmedPinEvent } = load('supabase/functions/_shared/confirmedPinEvent.ts');
+  const rpc = async (name, args) => {
+    calls.push(name);
+    if (name === 'rpc_ai_confirmed_pin_context_service') return { ok: true, data: completed ?? prepared ?? {
+      state: 'READY', contextHash: HASH, history: [], geography: { mode: 'STATIONARY', start: { city: 'Novi Sad' } },
+      previousGeography: null, confirmedSlots: ['start'], title: 'Selidba', description: 'Dva radnika.',
+    } };
+    if (name === 'rpc_ai_store_confirmed_pin_result_service') {
+      if (completed) return { ok: true, data: completed };
+      if (prepared) return { ok: false, data: { message: 'PIN_EVENT_RESULT_CONFLICT' } };
+      prepared = { state: 'PREPARED', contextHash: HASH, assistantMessage: args.p_assistant_message,
+        titleDepends: false, title: null, descriptionDepends: false, description: null };
+      // The first attempt stores its result, but its completion ACK fails.
+      return { ok: true, data: { state: 'PREPARED' } };
+    }
+    if (!writes++) return { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } };
+    assert.equal(args.p_assistant_message, 'Prvi odgovor potvrđuje mesto.');
+    completed = { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' };
+    return { ok: true, data: completed };
+  };
+  const fetcher = () => new Promise(resolve => gates.push(text => resolve({ ok: true, json: async () => ({
+    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ assistantMessage: text,
+      titleDependsOnPreviousPlace: false, title: '', descriptionDependsOnPreviousPlace: false, description: '' }) }] } }],
+  }) })));
+  const run = clientRequestId => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid',
+    serviceRoleKey: 'sb_secret_fixture', accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff', revision: REVISION,
+    apiKey: 'fixture', model: 'gemini-3.8-flash', providerEnabled: true, clientRequestId });
+  const until = async count => { for (let n = 0; n < 100 && gates.length < count; n++) await new Promise(setImmediate);
+    assert.equal(gates.length, count); };
+  const initial = run(); await until(1);
+  const retryId = 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa';
+  const retry = run(retryId); await until(2);
+  assert.equal((await run(retryId)).status, 503, 'same retry ID cannot dispatch another provider call');
+  assert.equal(gates.length, 2);
+  assert.equal(seen.size, 2, 'both reservations are retained; initial and explicit retry differ');
+  assert.equal(reservations[1], reservations[2]);
+  gates[0]('Prvi odgovor potvrđuje mesto.');
+  assert.equal((await initial).status, 502);
+  gates[1]('Drugi odgovor potvrđuje mesto.');
+  assert.equal((await retry).status, 200, 'retry recovers the first durable answer after SQL conflict');
+  assert.equal(prepared.assistantMessage, 'Prvi odgovor potvrđuje mesto.');
+  assert.equal(writes, 2);
+  assert.equal((await run(retryId)).status, 200);
+  assert.equal(gates.length, 2); assert.equal(reservations.length, 3, 'DONE replay does not reserve');
+});
 test('a blocked or incomplete Gemini candidate cannot write a parseable pin acknowledgement', async () => {
   for (const options of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' },
     { blockReason: 'SAFETY' }, { blocked: true }]) {
@@ -133,9 +203,10 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   assert.match(recovery, /create table private\.ai_confirmed_pin_results/);
   assert.match(recovery, /create trigger ai_pin_guard_review_insert/);
   const client = fs.readFileSync(path.join(ROOT, 'src/app/(app)/nova.tsx'), 'utf8');
-  assert.match(client, /await editor\.refresh\(\);[\s\S]*confirmSavedPin\(saved\.conversationId, saved\.revision\)/);
+  assert.match(client, /await editor\.refresh\(\);[\s\S]*confirmSavedPin\(saved\.conversationId, saved\.revision,/);
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  assert.match(edge, /const allowedKeys = pinMode \? \['mode', 'conversationId', 'locationRevision'\]/);
+  assert.match(edge, /const allowedKeys = pinMode \? pinKeys/);
+  assert.match(edge, /pinMode && \(!exact\(body, pinKeys\) \|\| Object.hasOwn\(body, 'clientRequestId'\) && !isUuid\(body.clientRequestId\)/);
   assert.match(edge, /\(!pinMode && !isUuid\(body\.clientRequestId\)\)/);
   const pinHandler = edge.slice(edge.indexOf('if (pinMode) {', edge.indexOf('const allowedKeys = pinMode')),
     edge.indexOf('let history: any[]', edge.indexOf('const allowedKeys = pinMode')));
@@ -222,6 +293,9 @@ test('SQL migration executes: only dependent title/description are proposed, oth
     assert.equal((await q('select public.rpc_get_ai_confirmed_pin_state($1) value', [conversation]))[0].value.state, 'PENDING');
     const stored = (await q('select public.rpc_ai_store_confirmed_pin_result_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
     assert.equal(stored.state, 'PREPARED');
+    const conflicting = [...args]; conflicting[4] = 'Drugi odgovor o istom mestu.';
+    await assert.rejects(() => q('select public.rpc_ai_store_confirmed_pin_result_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', conflicting),
+      /PIN_EVENT_RESULT_CONFLICT/);
     assert.equal((await q('select public.rpc_ai_confirmed_pin_context_service($1,$2,$3) value', [account, conversation, REVISION]))[0].value.state, 'PREPARED');
     const completed = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
     assert.equal(completed.state, 'DONE');

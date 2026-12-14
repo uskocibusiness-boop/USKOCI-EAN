@@ -21,19 +21,30 @@ const RESERVATION = '11111111-2222-4333-8444-555555555555';
 const receipt = body => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(body)) }), cancel() {} }; } } });
 function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: false, code: 'AI_TEST_RESERVED' }, reply, claimsSuccessfulSave = false, status = 200,
+  finishReason = 'STOP', blockReason = null, blocked = false,
   result = { operation: 'WORKER_AREA', code: 'WORKER_AREA_UNRESOLVED', place: 'Petrovac na Mlavi' } } = {}) {
   const reservations = [], provider = [], usage = [];
   const load = loader({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body)); return receipt(budget); } });
   const { technicalResultReply, technicalReplyOperationId } = load('supabase/functions/_shared/technicalResultReply.ts');
   const fetcher = async (url, init) => { provider.push({ url, body: JSON.parse(init.body) });
     return { ok: status === 200, json: async () => ({ usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40, totalTokenCount: 940 },
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: reply, claimsSuccessfulSave }) }] } }] }) }; };
+      ...(blockReason ? { promptFeedback: { blockReason } } : {}),
+      candidates: [{ finishReason, safetyRatings: [{ blocked }], content: { parts: [{ text: JSON.stringify({ assistantMessage: reply, claimsSuccessfulSave }) }] } }] }) }; };
   const run = () => technicalResultReply({ apiKey: 'k', model: 'gemini-3.8-flash', supabaseUrl: 'https://x.invalid', serviceRoleKey: 'sb_secret_fixture',
     accountId: 'a', clientRequestId: 'c1', history: [{ role: 'ASSISTANT', body: 'Gde radite?' }, { role: 'USER', body: 'Radim u Petrovcu na Mlavi' }],
     userText: 'Radim u Petrovcu na Mlavi', result,
     fetcher, recordUsage: (op, u) => usage.push([op, u]) });
   return { run, reservations, provider, usage, technicalReplyOperationId };
 }
+
+test('technical reply rejects uncompleted or blocked JSON while retaining measured usage', async () => {
+  for (const flags of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' }, { finishReason: null },
+    { blockReason: 'SAFETY' }, { blocked: true }]) {
+    const h = setup({ ...flags, reply: 'Područje nije promenjeno. U kojoj opštini radite?' });
+    assert.equal(await h.run(), null);
+    assert.equal(h.reservations.length, 1); assert.equal(h.provider.length, 1); assert.equal(h.usage.length, 1);
+  }
+});
 test('Gemini writes the final reply from the structured result; usage is recorded on its own operation', async () => {
   const h = setup({ reply: 'Mesto „Petrovac na Mlavi“ nisam našao u Srbiji. Da li mislite na Petrovac ili na celu Braničevsku oblast?' });
   assert.match(await h.run(), /^Mesto „Petrovac na Mlavi“ nisam našao/);

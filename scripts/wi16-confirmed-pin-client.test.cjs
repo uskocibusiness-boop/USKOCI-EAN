@@ -48,8 +48,9 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
     'src/data/confirmedPinEventClient.ts': { readConfirmedPinState: async cid => {
       assert.equal(cid, CID); return { ok: true, podatak: pinState === 'PENDING'
         ? { state: 'PENDING', revision: REVISION } : { state: 'SETTLED' } };
-    }, confirmSavedPin: async (cid, revision) => {
+    }, confirmSavedPin: async (cid, revision, options) => {
       calls.push('event'); assert.equal(cid, CID); assert.equal(revision, REVISION);
+      if (options?.retry) calls.push('explicit-retry');
       if (eventWait) await eventWait.promise;
       if (commit) { canonical = snapshot('Novo naselje', true); pinState = 'SETTLED'; }
       if (receipt === 'throw') throw new Error('connection lost after commit');
@@ -113,6 +114,23 @@ test('confirmed pin event survives the canonical pin read being committed before
     assert.deepEqual(h.calls, ['read', 'read', 'event', 'read']);
     assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba');
     assert.equal(h.shell().props.conversation.messages.length, 1);
+  } finally { await h.close(); }
+});
+
+test('pending pin exposes an explicit retry and blocks repeated taps while it runs', async () => {
+  const h = routeHarness({ receipt: 'lost', commit: false });
+  try {
+    await h.mount(); await h.confirm();
+    assert.equal(h.shell().props.canReview, false);
+    assert.equal(typeof h.shell().props.onRetryPin, 'function');
+    const gate = h.holdEvent(), retry = h.shell().props.onRetryPin;
+    await RTR.act(async () => { retry(); retry(); });
+    assert.equal(h.calls.filter(value => value === 'explicit-retry').length, 1);
+    assert.equal(h.shell().props.pinRetryDisabled, true);
+    await RTR.act(async () => gate.resolve());
+    assert.equal(h.shell().props.pinRetryDisabled, false);
+    await RTR.act(async () => h.shell().props.onRefresh());
+    assert.equal(h.calls.filter(value => value === 'explicit-retry').length, 1, 'ordinary readback is not a new retry');
   } finally { await h.close(); }
 });
 

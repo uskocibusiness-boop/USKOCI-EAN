@@ -121,6 +121,11 @@ export async function technicalResultReply(input: {
       if (usage && Number.isSafeInteger(usage.promptTokenCount) && Number.isSafeInteger(usage.candidatesTokenCount))
         input.recordUsage?.(operationId, { promptTokens: usage.promptTokenCount, outputTokens: usage.candidatesTokenCount,
           totalTokens: Number.isSafeInteger(usage.totalTokenCount) ? usage.totalTokenCount : usage.promptTokenCount + usage.candidatesTokenCount });
+      // Valid JSON is not proof of a completed answer. Preserve usage even when
+      // the provider blocks or truncates a response, but never show that prose.
+      if (data?.promptFeedback?.blockReason || !Array.isArray(data?.candidates) || !data.candidates.length
+        || data.candidates.some((candidate: any) => candidate?.finishReason !== 'STOP'
+          || candidate?.safetyRatings?.some((rating: any) => rating?.blocked === true))) return null;
       const text = data?.candidates?.[0]?.content?.parts?.map((part: { text?: unknown }) => typeof part?.text === 'string' ? part.text : '').join('');
       const parsed = JSON.parse(String(text ?? ''));
       const message = parsed?.assistantMessage;

@@ -662,7 +662,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       },
     });
   };
-  const finishSavedPin = async (saved: { conversationId: string; revision: string }, readPinFirst: boolean) => {
+  const finishSavedPin = async (saved: { conversationId: string; revision: string }, readPinFirst: boolean, retry = false) => {
     if (pinFlight.current || !ownsVisit() || navigating.current || conversation.current !== saved.conversationId) return;
     const flight = {}; pinFlight.current = flight; setPinBusy(true);
     const ownsPin = () => ownsVisit() && pinFlight.current === flight && !navigating.current
@@ -670,7 +670,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     await settle(async () => {
       if (readPinFirst) await editor.refresh();
       if (!ownsPin()) return;
-      const outcome = await attempt(() => confirmSavedPin(saved.conversationId, saved.revision));
+      const outcome = await attempt(() => confirmSavedPin(saved.conversationId, saved.revision, retry ? { retry: true } : undefined));
       if (!ownsPin()) return;
       // A lost completion ACK can still have committed the canonical reply.
       await editor.refresh();
@@ -686,6 +686,15 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       ? { conversationId: razgovorId!, revision: editor.data.pinEventState.revision } : null);
     if (saved && saved.conversationId === razgovorId) { setPendingPin(saved); void finishSavedPin(saved, false); }
     else void editor.refresh(); };
+  const retryPin = () => {
+    if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
+    const saved = pendingPin.current ?? (editor.data?.pinEventState?.state === 'PENDING' && editor.data.pinEventState.revision
+      ? { conversationId: razgovorId!, revision: editor.data.pinEventState.revision } : null);
+    if (saved && saved.conversationId === razgovorId) {
+      preparedReview.current = null; voice.controller.cancel('navigation'); setPendingPin(saved);
+      void finishSavedPin(saved, false, true);
+    }
+  };
   const napusti = () => {
     if (!canAct() || !razgovorId || stanje?.status !== 'OPEN' || stanje.review.boundNeedId) return;
     const submit = () => {
@@ -725,7 +734,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     ? stanje.status === 'ABANDONED' ? 'Razgovor je napušten.'
       : stanje.status === 'COMPLETED' ? 'Razgovor je završen. Sačuvani zadatak možete otvoriti iz pregleda.'
         : 'Nastavak ovog razgovora nije dostupan.'
-    : pinUnresolved ? 'Potvrđeno mesto je sačuvano. Usklađivanje teksta još nije završeno; osvežite razgovor pre pregleda.'
+    : pinUnresolved ? pinBusy ? 'Mesto je sačuvano. Proveravamo usklađivanje teksta…'
+      : editor.data?.pinEventReadFailed && !pendingPinShown ? 'Stanje potvrđenog mesta trenutno nije dostupno. Proverite ga pre pregleda.'
+      : 'Mesto je sačuvano, ali usklađivanje teksta nije potvrđeno. Proverite stanje ili ponovo pokrenite usklađivanje pre pregleda.'
     : abandoningShown ? 'Ne znamo da li je razgovor napušten.'
       // A dispatched attempt that can already be cancelled is one whose lease the server has let
       // go: on 2026-09-18 two of these sat at "AI još obrađuje poruku" for over two hours while the
@@ -779,6 +790,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     reviewLabel={canOpenOutcome ? 'Proverite sačuvani zadatak' : stanje.review.boundNeedId ? 'Pregledajte izmene' : 'Pregledajte zadatak'}
     showReadback={!sending && !!(pinUnresolved || editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
     readbackDisabled={radi || editor.loading || pinBusy}
+    onRetryPin={!sending && writable && (pendingPinShown?.conversationId === razgovorId
+      || editor.data?.pinEventState?.state === 'PENDING' && !!editor.data.pinEventState.revision) ? retryPin : undefined}
+    pinRetryDisabled={radi || editor.loading || pinBusy || !renderedForeground}
     onResumePrepared={!sending && preparedAvailable ? () => { void resumePrepared(); } : undefined}
     resumePreparedDisabled={!actable || !writable || voiceBusy || !renderedForeground}
     onCancelPending={!sending && pending && editor.data?.recovery?.canCancel ? cancelPendingTurn : undefined}

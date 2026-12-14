@@ -15,7 +15,7 @@ const safeText = (value: unknown, max: number): value is string => typeof value 
 /** A typed server result for one confirmed pin; no USER message or coordinates enter the model history. */
 export async function confirmedPinEvent(input: {
   rpc: Rpc; supabaseUrl: string; serviceRoleKey: string; accountId: string; conversationId: string; revision: string;
-  apiKey: string; model: string; providerEnabled: boolean; signal?: AbortSignal;
+  apiKey: string; model: string; providerEnabled: boolean; signal?: AbortSignal; clientRequestId?: string;
   recordUsage?: (operationId: string, usage: { promptTokens: number; outputTokens: number; totalTokens: number }) => void;
   fetcher?: typeof fetch;
 }): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -39,15 +39,15 @@ export async function confirmedPinEvent(input: {
   };
   // A prior provider answer was committed before its final fact/message write failed.
   // Replay exactly that answer; never reserve budget or call Gemini a second time.
-  if (read.data?.state === 'PREPARED') {
-    const saved = read.data as Prepared;
+  const completePrepared = async (saved: Prepared) => {
     if (!digest(saved.contextHash) || !safeText(saved.assistantMessage, 1000)
       || typeof saved.titleDepends !== 'boolean' || typeof saved.descriptionDepends !== 'boolean'
       || (saved.titleDepends ? !safeText(saved.title, 140) : saved.title !== null)
       || (saved.descriptionDepends ? !safeText(saved.description, 6000) : saved.description !== null))
       return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
     return complete(saved);
-  }
+  };
+  if (read.data?.state === 'PREPARED') return completePrepared(read.data as Prepared);
   const context = read.data as Context;
   // A durable DONE/PREPARED result above needs no provider. Only a fresh
   // inference must depend on the current provider configuration.
@@ -57,7 +57,10 @@ export async function confirmedPinEvent(input: {
     || !Array.isArray(context.confirmedSlots) || !context.confirmedSlots.every(slot => typeof slot === 'string')
     || !context.geography || typeof context.geography !== 'object')
     return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
-  const operationId = await technicalReplyOperationId(input.conversationId, `CONFIRMED_PIN:${input.revision}`);
+  // Only an explicit user retry introduces another operation. Its opaque ID is
+  // retained by the client for transport recovery; earlier charges stay reserved.
+  const operationId = await technicalReplyOperationId(input.conversationId,
+    `CONFIRMED_PIN:${input.revision}${input.clientRequestId ? `:RETRY:${input.clientRequestId}` : ''}`);
   const reserved = await reserveAiTestBudget({ supabaseUrl: input.supabaseUrl, serviceRoleKey: input.serviceRoleKey,
     accountId: input.accountId, operationId, kind: 'LLM', signal: input.signal });
   if (!reserved.admitted || reserved.replay || !reserved.reservationId)
@@ -118,14 +121,24 @@ export async function confirmedPinEvent(input: {
     const prepared: Prepared = { state: 'PREPARED', contextHash: context.contextHash,
       assistantMessage: answer.assistantMessage.trim(), titleDepends, title,
       descriptionDepends, description };
-    // A failed durable-result write cannot be recovered from a paid response.
-    // Keep the budget reservation conservative and never try the provider again.
+    // An earlier attempt may finish while an explicit retry is in flight. SQL
+    // keeps the first durable answer; recover that winner without another model call.
+    const recoverStored = async () => {
+      try {
+        const current = await input.rpc('rpc_ai_confirmed_pin_context_service', args, undefined);
+        if (current.ok && current.data?.state === 'DONE' && typeof current.data.assistantMessageId === 'string')
+          return { status: 200, body: { state: 'DONE', assistantMessageId: current.data.assistantMessageId, authoritative: true } };
+        if (current.ok && current.data?.state === 'PREPARED') return completePrepared(current.data as Prepared);
+      } catch { /* Keep the reservation and pending state for an owned retry. */ }
+      return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } };
+    };
     let stored;
     try { stored = await input.rpc('rpc_ai_store_confirmed_pin_result_service', { ...args,
       p_context_hash: prepared.contextHash, p_assistant_message: prepared.assistantMessage,
       p_title_depends: prepared.titleDepends, p_title: prepared.title,
       p_description_depends: prepared.descriptionDepends, p_description: prepared.description }, undefined); }
-    catch { return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } }; }
+    catch { return recoverStored(); }
+    if (!stored.ok && stored.data?.message === 'PIN_EVENT_RESULT_CONFLICT') return recoverStored();
     if (!stored.ok || !['PREPARED', 'DONE'].includes(stored.data?.state))
       return { status: stored.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
         body: { code: stored.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
