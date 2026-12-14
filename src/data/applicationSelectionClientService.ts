@@ -29,6 +29,7 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   APPLICATION_WITHDRAWN_FINAL: 'Povukli ste prijavu za ovaj zadatak. Ponovna prijava nije moguća.',
   // O-31 (owner, 06.12.2026): a cancelled Dogovor is final for that task too.
   AGREEMENT_CANCELLED_FINAL: 'Saradnja na ovom zadatku je otkazana. Ponovna prijava nije moguća.',
+  AGREEMENT_CONTENT_EXPIRED: 'Uslovi završene saradnje su uklonjeni nakon tri godine. Evidencija je sačuvana u Vašim prijavama i Dogovorima.',
   APPLICATION_NOTE_CONTACT: APPLICATION_NOTE_CONTACT_MESSAGE,
   RESPONSE_VERSION_NOT_FOUND: 'Ova verzija prijave više nije dostupna. Osvežite prijave i pokušajte ponovo.',
   RESPONSE_NEED_MISMATCH: 'Ova prijava ne pripada ovom zadatku. Osvežite prijave i pokušajte ponovo.',
@@ -113,6 +114,23 @@ const conclusiveSubmitSqlstate: Readonly<Record<string, string>> = {
   // r10_reseal_package_20261206 (O-31): refused before any write; an idempotent replay returns earlier.
   AGREEMENT_CANCELLED_FINAL: 'P0001',
 };
+/** The exact request was accepted earlier and its selected collaboration is
+ * now minimized. This terminal readback is not a fresh submit success, nor a
+ * refusal claiming that the old application was never received. */
+export type ApplicationContentExpired = {
+  ok: false; kod: 'AGREEMENT_CONTENT_EXPIRED'; poruka: string; applicationContentExpired: true;
+};
+function decodeApplicationContentExpired(raw: unknown): ApplicationContentExpired | null {
+  const error = record(raw);
+  return error?.code === '55000' && error.message === 'AGREEMENT_CONTENT_EXPIRED'
+    ? { ok: false, kod: 'AGREEMENT_CONTENT_EXPIRED', poruka: applicationSelectionErrors.AGREEMENT_CONTENT_EXPIRED, applicationContentExpired: true }
+    : null;
+}
+export function isApplicationContentExpired(result: Ishod<unknown>): result is ApplicationContentExpired {
+  const value = record(result);
+  return value?.ok === false && value.kod === 'AGREEMENT_CONTENT_EXPIRED' && value.applicationContentExpired === true;
+}
+
 export type ApplicationSubmitRefusal = {
   ok: false; kod: string; poruka: string; applicationRefusal: true;
   hardBlockers: readonly ApplicationEligibilityBlocker[];
@@ -250,21 +268,36 @@ function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): Application
 /** Only the account's exact request key AND original request digest may prove
  * a saved submit. NOT_FOUND is one observation, not proof that an earlier
  * in-flight request cannot commit; it never authorizes changing the old intent. */
-export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: ReceiptAccount): Promise<Ishod<ApplicationSubmitReadback>> {
+export async function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: ReceiptAccount): Promise<Ishod<ApplicationSubmitReadback>> {
   const args = submitArguments(k);
-  if (!args) return Promise.resolve(invalid());
-  return readReceipt({ account, errors: applicationSelectionErrors,
+  if (!args) return invalid();
+  type Envelope = { kind: 'READ'; result: ApplicationSubmitReadback } | { kind: 'EXPIRED'; result: ApplicationContentExpired };
+  const outcome = await readOwnedResult<Envelope>({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
-    rpc: 'rpc_read_response_submit_result_with_scope_v2', args,
-    decode(raw): ApplicationSubmitReadback | null {
-      const envelope = record(raw);
+    request: async signal => {
+      const request = supabaseKlijent().rpc('rpc_read_response_submit_result_with_scope_v2', args);
+      const response = await (typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request);
+      const expired = decodeApplicationContentExpired(response.error);
+      if (expired) return { data: { kind: 'EXPIRED', result: expired }, error: null };
+      return response.error ? response : { data: { kind: 'READ', raw: response.data }, error: null };
+    },
+    decode(raw): Envelope | null {
+      const outer = record(raw);
+      if (outer?.kind === 'EXPIRED') {
+        const result = outer.result as Ishod<unknown>;
+        return isApplicationContentExpired(result) ? { kind: 'EXPIRED', result } : null;
+      }
+      if (outer?.kind !== 'READ') return null;
+      const envelope = record(outer.raw);
       if (!envelope || envelope.authoritative !== true || typeof envelope.found !== 'boolean') return null;
-      if (!envelope.found) return envelope.result == null ? { state: 'NOT_FOUND' } : null;
+      if (!envelope.found) return envelope.result == null ? { kind: 'READ', result: { state: 'NOT_FOUND' } } : null;
       if (record(envelope.result)?.idempotentReplay !== true) return null;
       const receipt = decodeSubmitResult(envelope.result, k);
-      return receipt ? { state: 'CONFIRMED', receipt } : null;
+      return receipt ? { kind: 'READ', result: { state: 'CONFIRMED', receipt } } : null;
     },
   });
+  if (!outcome.ok) return outcome;
+  return outcome.podatak.kind === 'EXPIRED' ? outcome.podatak.result : { ok: true, podatak: outcome.podatak.result };
 }
 export type SelectionAgreementStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'SUPERSEDED';
 export type SelectionReceipt = { dogovorId: string; agreementStatus?: SelectionAgreementStatus };
@@ -349,11 +382,14 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     if (!args) return invalid();
     type Envelope =
       | { kind: 'SUCCESS'; result: ApplicationSubmitReceipt }
-      | { kind: 'REFUSAL'; refusal: ApplicationSubmitRefusal };
+      | { kind: 'REFUSAL'; refusal: ApplicationSubmitRefusal }
+      | { kind: 'EXPIRED'; result: ApplicationContentExpired };
     const outcome = await readOwnedResult<Envelope>({ write: true, errors: applicationSelectionErrors,
       fallback: 'APPLICATION_SELECTION_UNCONFIRMED', invalid: 'APPLICATION_SELECTION_INVALID_RECEIPT',
       request: async () => {
         const response = await supabaseKlijent().rpc('rpc_submit_response_with_scope_v2', args);
+        const expired = decodeApplicationContentExpired(response.error);
+        if (expired) return { data: { kind: 'EXPIRED', result: expired }, error: null };
         const refusal = decodeSubmitRefusal(response.error);
         if (refusal) return { data: { kind: 'REFUSAL', refusal }, error: null };
         const calendar = calendarFailure(response.error);
@@ -362,6 +398,10 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
       },
       decode(raw) {
         const envelope = record(raw);
+        if (envelope?.kind === 'EXPIRED') {
+          const result = envelope.result as Ishod<unknown>;
+          return isApplicationContentExpired(result) ? { kind: 'EXPIRED', result } : null;
+        }
         if (envelope?.kind === 'REFUSAL') {
           const refusal = envelope.refusal as Ishod<unknown>;
           return conclusiveApplicationRefusal(refusal) ? { kind: 'REFUSAL', refusal } : null;
@@ -373,6 +413,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     });
     if (!outcome.ok) return outcome;
     if (outcome.podatak.kind === 'REFUSAL') return outcome.podatak.refusal;
+    if (outcome.podatak.kind === 'EXPIRED') return outcome.podatak.result;
     return { ok: true as const, podatak: outcome.podatak.result };
   },
   izaberiPrijavu(k: IzborKomanda) {

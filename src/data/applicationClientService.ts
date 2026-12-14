@@ -7,7 +7,8 @@ import { podrucjeTekst } from '../lib/location';
 import { timeZone } from '../lib/market';
 import { needScheduleText } from './needDetailPresentation';
 import { decodeOwnApplicationsPage, isOwnApplicationsPageRequest } from './ownApplicationsPage';
-import { positiveInteger, readReceipt, record, sameId } from './serverReceipt';
+import { positiveInteger, readReceipt, record, sameId, uuid } from './serverReceipt';
+import { decodeAgreementCoreRetention } from './agreementCoreRetention';
 
 type ApplicationLifecycleService = Pick<Izvor, 'mojePrijaveStrana' | 'povuciPrijavu'>;
 
@@ -63,13 +64,36 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
   const coveredSlots = Number(raw?.coveredSlots ?? 0);
 
   // PostgREST numeric fields can be number-like, but NaN/Infinity and fractional revisions/seats never become a valid card.
-  if (!raw?.applicationId || !raw?.needId || !Number.isFinite(amount) || amount <= 0
+  if (!raw?.applicationId || !raw?.needId
     || !Number.isSafeInteger(currentNeedRevision) || currentNeedRevision < 1
     || !Number.isSafeInteger(submittedNeedRevision) || submittedNeedRevision < 1
     || !Number.isSafeInteger(version) || version < 1
     || !Number.isSafeInteger(coveredSlots) || coveredSlots < 1) {
     throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
   }
+  if (Object.prototype.hasOwnProperty.call(raw, 'coreRetention')) {
+    const coreRetention = decodeAgreementCoreRetention(raw.coreRetention);
+    // Only the server's selected, canonically completed record may omit the
+    // expired offer and task terms. A null price on an ordinary row is invalid.
+    const expiredFields = ['priceRsd', 'applicationPriceBasis', 'applicationPriceMode', 'priceMode', 'priceBasis',
+      'requiredSlots', 'startsAt', 'endsAt', 'scheduleKind', 'executionLocationMode', 'taskTimezone', 'executionScope'] as const;
+    const inactiveFlags = ['requiresStaleReview', 'attentionRequired', 'canWithdraw', 'priceReviewRequired', 'calendarConflict'] as const;
+    if (!coreRetention || state !== 'SELECTED' || !uuid(raw.applicationId) || !uuid(raw.needId) || !uuid(raw.agreementId)
+      || coveredSlots !== coreRetention.coveredSlots || raw.currency !== 'RSD'
+      || raw.title !== 'Završena saradnja' || raw.description !== null || raw.scopeNote !== ''
+      || expiredFields.some(key => raw[key] !== null) || inactiveFlags.some(key => raw[key] !== false)) {
+      throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
+    }
+    return {
+      prijavaId: raw.applicationId, potrebaId: raw.needId, potrebaRevizija: currentNeedRevision,
+      prijavaRevizija: submittedNeedRevision, prijavaVerzija: version, stanje: state,
+      naslov: raw.title, opis: '', cena: null, pokrivaMesta: coveredSlots, napomena: '', podrucjeTekst: '',
+      vremeTekst: `Završeno ${dogovorenoVreme(coreRetention.completedAt, '')}`,
+      dogovorId: raw.agreementId, promenjenaPotreba: false, mozePovuci: false, traziPaznju: false,
+      osnovicaZaProveru: false, terminZauzet: false, coreRetention,
+    };
+  }
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
   if (raw.applicationPriceBasis != null && !['TOTAL', 'HOURLY'].includes(raw.applicationPriceBasis))
     throw new Error('APPLICATION_PRICE_BASIS_INVALID');
   if (raw.currency != null && raw.currency !== 'RSD') throw new Error('APPLICATION_CURRENCY_INVALID');

@@ -1,5 +1,40 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Povezani R10 izvršni rezultat — SQL i klijent potvrđeni, native850 još nije izvršen
+
+Stvarni [run49247807948](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49247807948), izvor `0a83a0723752adc4d0c1d0af8ed25498b0ef026a`, izvršio je31 novi test: CORE SQL8, CORE klijent4, Applications3, oporavak otkazivanja3, operativni SQL9, V7 klijent2 i klijent nezavršenih otpremanja2. Svih31 je PASS; dodatnih10 nepromenjenih SQL testova preuzeto je kao originalni potvrđeni izlaz run49241807125. Ukupno je pokrivena41 provera. Puni TypeScript, tačnost pregledanih izvora i završna provera dokaznog skupa su PASS.
+
+Originalni ukupni CI ostaje FAILURE: stroga provera potpunosti Git arhive odbila je popis koji je zbog poređenja samo imena fajla izostavio dva originalna ugnježdena manifesta. Poslovni rezultat se ne ponavlja radi te infrastrukturne greške; ZIP16732960278 je uspešno sačuvan (1400037B, SHA2563b1a1bac2e83250228f609d220840f34919dc7a840a93b642cf4de45b3cce5f3). Originalni log, koraci, ishod i nalaz ostaju trajno sačuvani. Popravka izuzima isključivo tačne korenske putanje, uz očuvanje oba originalna ugnježdena manifesta i strogog proverača potpunosti.
+
+Nezavisni read-only LAB capture08:58:30Z potvrđuje punu saglasnost trenutno ugrađenih812 rutina i170 relacija sa originalnim native812 dokazom: svih812 definicija,1170 ograničenja,384 indeksa,88 politika,177 trigger-a,šeme/ACL,sekvence,view/event ugovori i pre-request. Raw capture ostaje privatan; dokaz čuva samo vreme, otiske i poređenje. Nije ponovljena nijedna već izvršena LAB migracija.
+
+Sledeći neizvršeni korak je native812→850 kvalifikacija18 povezanih SQL izvora i stvarna instalacija konačnog konsolidovanog SQL-a u drugu praznu bazu. To je preduslov za odgovarajuću LAB primenu;41 scoped prolaz nije proglašen native, hosted ili telefonskim dokazom. Stvarni workerski ključ/raspored, živi AI u odobrenom budžetu, konačna vizuelna referenca i telefonski tokovi ostaju zasebne otvorene zavisnosti.
+
+**Arhiva je sada stvarno obnovljena.** [Archive-only run 49250487903](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49250487903), izvor `8ec16276ff444d9b5dac90e3e753292504b6c076`, završio je SUCCESS bez izvršavanja poslovnih testova. Commit `33cc0a66aa87d08432e5cad54abe7f49e8171642` čuva svih 125 originalnih članova, originalni ZIP i zasebnu evidenciju oporavka, ukupno 136 fajlova. Root je nezavisno uporedio svih 125 Git blobova i veličine sa potpunim inventarom i potvrdio svih 58 neizmenjenih aktivnih pregledanih izvora. Originalni run 49247807948 i njegov publisher FAILURE ostaju zabeleženi tačno; 31 novi i 10 nasleđenih testova imaju svoj potvrđeni rezultat. Povezani izvor i arhiva uključuju se u vlasničku razvojnu granu bez prepisivanja njene otkazne ispravke i izvršene LAB 812 primene.
+
+## Istorija neposrednog povezanog nastavka
+
+
+## Poslednji povezani rezultat i tačne ispravke probnih ulaza
+
+Stvarni run `49244917251` potvrdio je CORE SQL8/8, klijent otpremanja2/2, oporavak otkazivanja3/3 i TypeScript. Ukupan rezultat ostaje FAILED:29 novih izvršenja,23 PASS i6 FAIL, uz10 originalnih nasleđenih SQL provera; operativne2 klijentske provere nisu izvršene zbog SQL pada.
+
+Šest padova vezano je za konkretne probne ulaze i transportne zamene. Kompaktna Agreement lista ne emituje identifikatore izvornog zadatka/prijave, pa se sada proverava njen originalni dokument umesto workspace očekivanja. Proposal koristi stvarni UUID ugovor lokalnog journal-a. Application storage stub sada pravilno predstavlja postojeći ES default export. Export artifact SQL ima eksplicitne UUID/text tipove. Probni WORKER se aktivira kroz originalni guarded writer pre opportunity device provere, uz sintetički pregled i stvarni katalog/digest; nema direktnog menjanja statusa ili isključivanja zaštite.
+
+Svih24 produkciona SQL izvora i aplikacioni/Edge kod ostaju neizmenjeni u ovoj korekciji. Manifest `7c6e24eb5dae6032243207f76d54a98e4d9a2282` i dalje ima58 izvora i isti konkretni kvalifikacioni obim31 novog +10 nasleđenih provera. Novo izvršenje tek sledi; nijedan prethodni FAILED rezultat nije preimenovan u PASS.
+
+## Povezani nastavak — aktuelni owner LAB812 i završavanje naslednika850
+
+Preuzet je noviji owner checkpoint `d430c31b726d96493c737b7043b5b0cc5698c5a4`. Sve njegove izvršne SQL/Edge potvrde i četiri klijentska koda odbijenog otkazivanja očuvani su. Nezavisno read-only očitavanje u08:24:19Z potvrdilo je812 rutina,170 relacija i160 tabela; standardne797 i812 migracije se ne ponavljaju.
+
+Drugi stvarni povezani run `49241807125` ima10/10 unfinished SQL,2/2 originalne klijentske provere i TypeScript PASS; CORE ima5 PASS/3 FAIL. Dva pada su bila nedostajući eksplicitni tip jednog parametra u scoped snapshot-u. Treći je stvarna nepotpuna CHECK definicija: postojeći executor vraća ROWS_REMAIN pri nastavku posle100 redova, a šema ga nije prihvatala. Dodata je samo dozvola za taj kod uz AGREEMENT_CORE, uz očuvanje svih ranijih kodova i neizmenjen executor.
+
+Pripremljen je operational850 naslednik za već odobrene tehničke rokove i V7 klijentski prikaz. Zadržava poslovne potvrde, postojeću autorizaciju i ograničene svrhe; koristi postojeće održavanje, bez novog radnika ili rasporeda. Već završeni minimalni push zapisi preskaču se u ponovljenom scan-u. Owner ispravka otkazivanja je spojena sa CORE servisom kroz tačan proverljiv patch od četiri dodate linije.
+
+Konačni manifest `45b6248881430b105bde9fe00930587626d46fc2` ima58 izvora. Sledeći posao izvršava31 ciljani test i puni TypeScript, uz10 nepromenjenih SQL provera preuzetih kao originalni bajtovi prethodnog uspešnog827 koraka. Nema tvrdnje o novom PASS-u pri ovom čuvanju. Native850 uključuje i stvarnu instalaciju konačnog čistog SQL-a u drugom praznom owned stack-u; dosadašnji capture nad delta-apply bazom se ne predstavlja kao taj dokaz.
+
+Konkretna hosted zavisnost ostaje stvarni `uskoci_edge_worker_key` u LAB Vault-u i postojeći raspored `uskoci_edge_workers`. Nisu dostupni kroz trenutne alate za tajne; politika i source ostaju zatvoreni do uredne konfiguracije i pozitivne transportne provere. DEV, javni PROD i finansijski budžet nisu menjani. Konačna vizuelna referenca i telefon ostaju otvoreni.
+
 ## Aktuelno izvršno stanje — 14.12.2026, LAB 812
 
 Nastavak je krenuo sa čistog `b5e59d16f581026c4ac237dac4c4c3b495272a4d`. U međuvremenu je očuvan i noviji udaljeni checkpoint `04250309fdd9b7b042d4f17e056a13465c463d66`, sa istim originalnim native dokazima i dodatnom evidencijom drugog nastavka. Sledeći rezultati nadređuju istorijskim statusima 773/795/797 i beleškama o neizvršenoj primeni ispod.

@@ -42,7 +42,8 @@ import { TaskTopBar, type TaskTab } from './TaskTabs';
 import { MyPeriodSheet, periodLine } from './MyPeriodSheet';
 import { readMyAgreementPeriods, type AgreementPeriod } from '../../data/agreementPeriodClientService';
 import { TaskDecisionTitle } from '../v2/detail/TaskDecision';
-import { agreementPlace, agreementTaskSummary, isLiveAgreement, isOpenAgreement, type AgreementTaskPerson } from './agreementTaskModel';
+import { ProductHeader } from '../product/ProductDetails';
+import { agreementPlace, agreementTaskSummary, fillText, groupTermsRetained, isLiveAgreement, isOpenAgreement, isRetainedAgreement, retainedCompletionText, type AgreementTaskPerson } from './agreementTaskModel';
 
 type Role = 'narucilac' | 'uskocer';
 type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group';
@@ -55,6 +56,30 @@ function Face({ person, size }: { person: { profileId: string | null; initials: 
   return person.profileId ? <ProfilePhoto profileId={person.profileId} size={size} fallback={letters} /> : letters;
 }
 
+/** A completed minimized row keeps its participants and canonical completion
+ * facts. It has no term, price, map, calendar editor or pending business step. */
+function RetainedPersonCard({ person, onProfile }: { person: AgreementTaskPerson; onProfile: () => void }) {
+  const item = person.agreement;
+  if (!isRetainedAgreement(item)) return null;
+  const who = <>
+    <Avatar initials={person.initials} size={48} edge />
+    <View style={s.flex}>
+      <T variant="bodyStrong" numberOfLines={1}>{person.name}</T>
+      <T variant="note" tone="muted">Učesnik završene saradnje</T>
+    </View>
+  </>;
+  return <View style={s.person} testID="agreement-retained-person">
+    <View style={s.personHead}>
+      {person.profileId ? <Press accessibilityRole="button" accessibilityLabel={`Profil: ${person.name}`}
+        accessibilityHint="Otvara javni profil i ocene." onPress={onProfile} style={s.personWho}>{who}</Press>
+        : <View style={s.personWho}>{who}</View>}
+      <AgreementStatusChip chip={{ kind: 'status', key: 'task.completed' }} />
+    </View>
+    <FactRow art="calendar" value={retainedCompletionText(item)} />
+    <FactRow art="users" value={`Pokrivena mesta: ${item.coreRetention.coveredSlots}`} />
+  </View>;
+}
+
 /** An agreed person (🤝): avatar on the left with the name under it; rating, price, place and date; remove and a private message. */
 function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete, onRate, onChanges, facts = true, period, onPeriod, periodError, cancelled }: {
   person: AgreementTaskPerson; owner: boolean; now: Date; rating: string | null;
@@ -65,7 +90,9 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
   onProfile: () => void; onMore?: () => void; onComplete: () => void; onRate: () => void;
   onChanges: () => void;
 }) {
-  const item = person.agreement, attention = agreementAttention(item), place = agreementPlace(item);
+  const item = person.agreement;
+  if (isRetainedAgreement(item)) return <RetainedPersonCard person={person} onProfile={onProfile} />;
+  const attention = agreementAttention(item), place = agreementPlace(item);
   // Completion is per person (owner, 22.11.2026). The server's allowed actions decide when they are known; the state is
   // only a fallback for a list row without them. The button opens the existing completion review of that Dogovor.
   const canConfirm = owner && (item.radnje ? item.radnje.mozePotvrditiZavrsetak && item.stanje === 'AWAITING_REQUESTER' : awaitsMyConfirmation(item));
@@ -140,7 +167,6 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const owner = role === 'narucilac';
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [pane, setPane] = useState<Pane>(initialPane && initialPane !== 'overview' ? initialPane : role === 'narucilac' ? 'agreed' : 'overview');
-  const paneRef = useRef(pane); useSyncRef(paneRef, pane);
   const [menuFor, setMenuFor] = useState<{ person: AgreementTaskPerson; run: number } | null>(null);
   const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
   const [periodError, setPeriodError] = useState(false);
@@ -149,7 +175,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const periods = periodSnapshot?.items;
   const readCandidates = useCallback((request: CandidatesPageRequest, signal?: AbortSignal) =>
     source.prijaveZaPotrebuStrana(needId, request, { signal }), [source, needId]);
-  const { state: candidatePage, pager: candidatePager } = useCandidatesPager(readCandidates, false, undefined, owner && pane === 'applications');
+  const canReadTask = !!loaded && 'items' in loaded && !groupTermsRetained(loaded.items);
+  const { state: candidatePage, pager: candidatePager } = useCandidatesPager(readCandidates, false, undefined, owner && pane === 'applications' && canReadTask);
   const candidateItemsRef = useRef(candidatePage.items); useSyncRef(candidateItemsRef, candidatePage.items);
   const [need, setNeed] = useState<PotrebaProjekcija | null>(null);
   // The task's own description, for a worker (owner, 26.11.2026): the Dogovor's accepted scope was the worker's application note.
@@ -198,32 +225,31 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         declineFlight.current = null;
       if (!declineFlight.current) setDeciding(null);
     }
-    // These independent reads need not wait for the agreement group before
-    // starting. Ownership is checked when each result returns.
-    if (owner) {
-      source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
-      if (paneRef.current === 'applications') void candidatePager.reload();
-    } else {
-      source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
-    }
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, controller.signal).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
     setLoaded(items ? { items, run } : { error: true });
-    if (items?.length && account) loadPeriods(run, account);
+    // The actual owned group decides whether source terms are still in scope.
+    // Cancelled history cannot reintroduce source terms for retained live rows.
+    const termsRetained = !!items && groupTermsRetained(items);
+    if (items && !termsRetained) {
+      if (owner) source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
+      else source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
+    }
+    if (items?.some(item => !isRetainedAgreement(item) && item.stanje === 'CONFIRMED') && account) loadPeriods(run, account);
     // NOVO-01: when, by whom and why each cancelled Dogovor of the task ended; a failed read leaves the chip alone ("Otkazan").
     const cancelledIds = (items ?? []).filter(item => item.stanje === 'CANCELLED').map(item => item.id);
     if (cancelledIds.length && account) void agreementCancellationService.read(cancelledIds, { accountId: account, accountRevision })
       .then(result => { if (owns(run, account) && result.ok) setCancellations({ run, value: result.podatak }); }, () => {});
-    const ids = [...new Set((items ?? []).flatMap(item => item.ucesnici.filter(p => !p.viSte && p.profilId).map(p => p.profilId!)))];
+    const ids = [...new Set((items ?? []).filter(item => !isRetainedAgreement(item)).flatMap(item => item.ucesnici.filter(p => !p.viSte && p.profilId).map(p => p.profilId!)))];
     if (ids.length) publicProfileClientService.javniProfili(ids).then(list => {
       if (!owns(run, account)) return;
       const known = new Map<string, JavniProfilProjekcija>();
       for (const [id, profile] of list) if (profile) known.set(id, profile);
       setProfiles(known);
     }, () => {});
-  }, [source, needId, role, user?.id, owner, owns, accountRevision, loadPeriods, candidatePager]);
+  }, [source, needId, role, user?.id, owner, owns, accountRevision, loadPeriods]);
   useFocusEffect(useCallback(() => {
     const retire = () => {
       generation.current++; profileRequest.current++;
@@ -256,21 +282,29 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const loadedRun = loaded && 'items' in loaded ? loaded.run : null;
   const appRows = candidatePage.items.filter(c => OPEN_APPLICATION.has(c.stanje) && !declinedIds.has(c.prijavaId));
   const openPeriod = (id: string) => {
-    if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
-    if (periodError && !groupRead.current && !periodRead.current && user?.id) { loadPeriods(generation.current, user.id); return; }
+    const item = items?.find(value => value.id === id);
+    if (!item || isRetainedAgreement(item) || item.stanje !== 'CONFIRMED' || loadedRun === null
+      || !focused.current || AppState.currentState !== 'active' || !owns(loadedRun, user?.id)) return;
+    if (periodError && !groupRead.current && !periodRead.current && user?.id) { loadPeriods(loadedRun, user.id); return; }
     if (periodSnapshot && owns(periodSnapshot.run, user?.id)) setPeriodFor({ id, run: periodSnapshot.run });
   };
   const summary = useMemo(() => items?.length ? agreementTaskSummary({ key: needId, items }) : null, [items, needId]);
   const now = new Date();
-  const anchor = items?.find(isOpenAgreement) ?? items?.find(isLiveAgreement) ?? items?.[0] ?? null;
-  const oneShownAgreement = (items?.filter(isLiveAgreement).length || items?.length) === 1;
+  const availableItems = items?.filter(item => !isRetainedAgreement(item)) ?? [];
+  const anchor = summary?.termsRetained ? null : availableItems.find(isOpenAgreement) ?? availableItems.find(isLiveAgreement) ?? availableItems[0] ?? null;
+  const oneShownAgreement = (availableItems.filter(isLiveAgreement).length || availableItems.length) === 1;
   const goLoadedAgreement = (run: number | null, action: () => void) => {
     if (run !== null && owns(run, user?.id)) go(action);
   };
   const openAgreement = (id: string, run: number | null) => goLoadedAgreement(run, () => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: 'poruke' } }));
   const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
-  const people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : []) : [];
-  const live = people.filter(p => isLiveAgreement(p.agreement)), earlier = people.filter(p => !isLiveAgreement(p.agreement));
+  const people = summary ? (owner || summary.termsRetained ? summary.people : [
+    ...(summary.owner ? [summary.owner] : []),
+    ...summary.people.filter(person => isRetainedAgreement(person.agreement) && person.agreementId !== summary.owner?.agreementId),
+  ]) : [];
+  const retained = people.filter(p => isRetainedAgreement(p.agreement));
+  const live = people.filter(p => isLiveAgreement(p.agreement) && !isRetainedAgreement(p.agreement));
+  const earlier = people.filter(p => !isLiveAgreement(p.agreement));
   // A closed task can lose its Poruke tab while this screen remains mounted.
   // Derive the visible pane from the current agreements instead of drawing an empty, unselectable tab.
   const visiblePane = (pane === 'messages' || pane === 'group') && !live.length ? owner ? 'agreed' : 'overview' : pane;
@@ -291,7 +325,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       () => { if (request === profileRequest.current) setProfile({ loading: false, data: null }); });
   };
   const candidateRun = (c: KandidatProjekcija) => {
-    return owner && user?.id && focused.current && AppState.currentState === 'active' && !navigating.current
+    return owner && canReadTask && user?.id && focused.current && AppState.currentState === 'active' && !navigating.current
       && loadedRun !== null && owns(loadedRun, user.id) && candidateItemsRef.current.includes(c)
       && !retiredCandidates.current.has(c) ? loadedRun : null;
   };
@@ -326,11 +360,12 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   // fetch every candidate page just to draw the Prijave tab badge.
   const appCount = need?.brojPrijavaZaIzbor ?? 0;
   const openPersonMenu = (person: AgreementTaskPerson, run: number | null) => {
-    if (run === null || !owns(run, user?.id) || !focused.current || navigating.current || AppState.currentState !== 'active') return;
+    if (isRetainedAgreement(person.agreement) || run === null || !owns(run, user?.id) || !focused.current || navigating.current || AppState.currentState !== 'active') return;
     setMenuFor({ person, run });
   };
   // A person's "···": the steps that used to need the old Dogovor page, each on its own clean screen.
   const personActions = ({ person, run }: { person: AgreementTaskPerson; run: number }): SheetAction[] => {
+    if (isRetainedAgreement(person.agreement)) return [];
     const id = person.agreementId, open = isOpenAgreement(person.agreement);
     // The sheet closes before dispatching its chosen action. A refresh can begin
     // during that close, so its old row must not navigate after the new read starts.
@@ -353,10 +388,13 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   // The owner's Pregled is the task's own page (owner, 25.11.2026: the task looks like its Dogovor from the moment it is
   // published); the two pages carry the same top, so moving between them reads as one screen.
   const openOverview = () => {
+    if (loadedRun === null || !owns(loadedRun, user?.id)) return;
+    if (summary?.termsRetained) { setPane('overview'); return; }
     if (owner) go(() => router.replace({ pathname: '/potrebe/[id]/pregled', params: { id: needId } }));
     else setPane('overview');
   };
   const openMessages = () => {
+    if (summary?.termsRetained || !live.length) return;
     if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, loadedRun);
     else setPane('messages');
   };
@@ -364,12 +402,26 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   // Owner-approved look (canvas of 25.11.2026, with the app's 3D pictures): back, the task and its pencil on top; under them
   // the four parts of the task - Pregled, Dogovoreni, Prijave, Poruke - each saying how many, the open one underlined.
   // Owner, 25.11.2026: the same quiet navigation as the task's own page - back, the parts, nothing more; the title is the large heading below.
-  const bar = <TaskTopBar owner={owner} agreed={live.length} applications={appCount} messages={!!anchor && live.length > 0}
+  const bar = !loaded || 'error' in loaded || summary?.termsRetained ? <ProductHeader title="Dogovor" back={back} />
+    : <TaskTopBar owner={owner} agreed={live.length + retained.length} applications={appCount} messages={!!anchor && live.length > 0}
     selected={visiblePane === 'group' ? 'messages' : visiblePane}
     onSelect={tab => tab === 'overview' ? openOverview() : tab === 'messages' ? openMessages() : setPane(tab)}
     onBack={back} backLabel="Nazad na Dogovore"
     right={!owner && live[0] && isLiveAgreement(live[0].agreement) && loadedRun !== null ? <ChromeIconButton glyph="more" label="Više radnji" onPress={() => openPersonMenu(live[0], loadedRun)} /> : undefined} />;
   const heading = <TaskDecisionTitle prominent onLayout={() => undefined}>{summary?.title || title || 'Dogovor'}</TaskDecisionTitle>;
+
+  // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
+  const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={!!summary?.termsRetained || visiblePane !== 'overview'}
+    onComplete={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
+    onRate={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
+    now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
+    onChanges={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
+    period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
+    onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
+    onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) && !isRetainedAgreement(person.agreement) && loadedRun !== null ? () => openPersonMenu(person, loadedRun) : undefined}
+    cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
+      ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
+      : null} />]));
 
   let body: ReactNode;
   if (!loaded) body = <StateView skeleton={{ rows: 3, face: true }} title="Učitavamo Dogovor…" body="Proveravamo dogovorene osobe i uslove." />;
@@ -377,23 +429,19 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     primary={{ label: 'Pokušajte ponovo', onPress: () => { setLoaded(null); void load(); } }} />;
   else if (!summary && !owner) body = <StateView art="agreements" title="Dogovor nije pronađen" body="Možda je zadatak promenjen ili je Dogovor otkazan."
     primary={fallbackAgreementId ? { label: 'Otvorite Dogovor', onPress: () => openAgreement(fallbackAgreementId, loadedRun) } : { label: 'Nazad na Dogovore', onPress: back }} />;
+  else if (summary?.termsRetained) body = <ScrollView contentContainerStyle={s.content}>
+    {heading}
+    <T variant="note" tone="muted">Uslovi su uklonjeni nakon tri godine. Sačuvana je osnovna evidencija završene saradnje.</T>
+    <FactRow art="users" value={fillText(summary)} />
+    {retained.map(person => cards.get(person))}
+    {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>
+      {earlier.map(person => cards.get(person))}</> : null}
+  </ScrollView>;
   else if (visiblePane === 'group' && anchor) body = <View style={s.flex}><GroupConversationScreen agreementId={anchor.id} embedded /></View>;
   else {
-    const first = summary?.people[0]?.agreement ?? items?.[0];
+    const first = summary?.termsAgreement;
     const amount = first?.cena.prikaz, priceCommon = summary?.priceCommon;
     const approx = need?.priblizno ?? null;
-    // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
-    const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={visiblePane !== 'overview'}
-      onComplete={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
-      onRate={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
-      now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
-      onChanges={() => goLoadedAgreement(loadedRun, () => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
-      period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
-      onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
-      onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) && loadedRun !== null ? () => openPersonMenu(person, loadedRun) : undefined}
-      cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
-        ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
-        : null} />]));
     body = <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {heading}
       {visiblePane === 'overview' && summary ? <View style={s.overview}>
@@ -440,11 +488,19 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       </View> : null}
       {visiblePane === 'agreed' ? <View style={s.list}>
         {live.length ? live.map(person => cards.get(person))
-          : <StateView compact art="agreements" title={owner ? 'Još nema dogovorenih osoba' : 'Dogovor nije aktivan'}
+          : retained.length ? null : <StateView compact art="agreements" title={owner ? 'Još nema dogovorenih osoba' : 'Dogovor nije aktivan'}
             body={owner ? 'Prevucite prijavu udesno da izaberete osobu.' : 'Ranije saradnje su ispod.'} />}
+        {retained.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Sačuvana evidencija</T>
+          <T variant="note" tone="muted">Uslovi ovih završenih saradnji uklonjeni su nakon tri godine.</T>
+          {retained.map(person => cards.get(person))}</> : null}
         {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>{earlier.map(person => cards.get(person))}</> : null}
       </View> : null}
-      {visiblePane === 'applications' ? <View style={s.list}>
+      {visiblePane === 'overview' && !owner && retained.length ? <View style={s.list}>
+        <T variant="label" tone="muted">Sačuvana evidencija</T>
+        <T variant="note" tone="muted">Uslovi ovih završenih saradnji uklonjeni su nakon tri godine.</T>
+        {retained.map(person => cards.get(person))}
+      </View> : null}
+      {visiblePane === 'applications' && canReadTask ? <View style={s.list}>
         {candidatePage.loading && !candidatePage.items.length ? <StateView skeleton={{ rows: 2, face: true }} title="Učitavamo prijave…" body="Proveravamo ko se prijavio." />
           : candidatePage.error ? <StateView kind="error" art="applications" title="Prijave nisu učitane" body="Proverite vezu i pokušajte ponovo."
             primary={{ label: 'Pokušajte ponovo', onPress: () => { void candidatePager.reload(); } }} />
@@ -480,7 +536,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   return <SafeAreaView edges={['top']} style={s.screen}>
     {bar}
     {body}
-    {periodFor && user && shownFocused ? <MyPeriodSheet key={`${periodFor.id}:${periodFor.run}`} agreementId={periodFor.id}
+    {periodFor && user && shownFocused && loadedRun === periodFor.run
+      && items?.some(item => item.id === periodFor.id && !isRetainedAgreement(item) && item.stanje === 'CONFIRMED') ? <MyPeriodSheet key={`${periodFor.id}:${periodFor.run}`} agreementId={periodFor.id}
       account={{ accountId: user.id, accountRevision }} isCurrent={() => focused.current && owns(periodFor.run, user.id)}
       current={periods?.get(periodFor.id.toLowerCase()) ?? null} onClose={() => setPeriodFor(null)}
       day={items?.find(item => item.id === periodFor.id)?.prihvacenPocetak ?? null}

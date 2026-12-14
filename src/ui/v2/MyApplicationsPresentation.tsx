@@ -96,7 +96,7 @@ export function MyApplicationsPresentation(props: Props) {
   // The review of changed conditions belongs to one row at most; it is composed once per render, here.
   // Keep a retained edit visible after a background refresh changes the row, so its text can be copied.
   // The route refuses submission against a different row revision.
-  const expandedRow = props.expanded ? visible.find(p => p.prijavaId === props.expanded &&
+  const expandedRow = props.expanded ? visible.find(p => p.prijavaId === props.expanded && !p.coreRetention &&
     (p.stanje === 'STALE_REVIEW_REQUIRED' || !!props.draft)) ?? null : null;
   function reviewOf(p: MojaPrijavaProjekcija) {
     const scopeRequired=props.executionScopes!==undefined && (!props.executionScope || !props.executionScopes.includes(props.executionScope));

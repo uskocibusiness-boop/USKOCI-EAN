@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "USKOCI_HOSTED850_PREFLIGHT_OBSERVATION_V1",
+  "status": "OBSERVED_812_FULL_NATIVE_APPLICATION_PARITY_PASS_NOT_MIGRATED",
+  "project": "fvyqqudqvizjrxaflhex",
+  "capturedAt": "2026-12-14T08:58:30.764806+00:00",
+  "captureSha256": "8df2cf76ec51f9b89e3945f40e5222f883d53df87ea52ec4c82edac3f38cc7bd",
+  "serverVersionNum": 170011,
+  "native812": {
+    "runId": 49232904780,
+    "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+    "provenanceSha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229"
+  },
+  "sectionCounts": {
+    "application_relations": 170,
+    "function_inventory": 812,
+    "constraints": 1170,
+    "indexes": 384,
+    "policies": 88,
+    "triggers": 177,
+    "schemas": 3,
+    "default_acl": 3
+  },
+  "routines": 812,
+  "relations": 170,
+  "fullFunctionDefinitionsVerified": 812,
+  "sqlAlreadyAppliedRepeated": false,
+  "native850Qualified": false,
+  "hosted850Applied": false
+}

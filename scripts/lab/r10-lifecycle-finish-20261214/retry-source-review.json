@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_REPAIRED_AWAITING_REAL_RETRY",
+  "base": {
+    "commit": "04250309fdd9b7b042d4f17e056a13465c463d66",
+    "tree": "64a28574d1489133ee96d5ada0f728a63fdc7878",
+    "ownerNative812Preserved": true
+  },
+  "previousFailure": {
+    "commit": "e860e149dc5cce24c166ebd56519938fcb93940b",
+    "runId": 49238313303,
+    "jobId": 151478444294,
+    "artifactId": 16728232115,
+    "logGitBlob": "f9a5d3eec9dc3fbec2be9053de047dd82eae7e59",
+    "jobsGitBlob": "ca39d41a49d80a4f844e968079293f3da0723cfd",
+    "runGitBlob": "48214151a8aaade1effee57c8941be18409272bc",
+    "conclusion": "failure"
+  },
+  "reviewedManifest": "f07f0e9577643c93dc39f4505ee9c06411c0de13",
+  "sourceCorrections": {
+    "applicationReadback": "Explicit discriminated-union narrowing before journal clear; no invented receipt or resubmit.",
+    "unfinishedEvidenceScenario": "Retain the original two immutable evidence receipts after hold release, and separately verify a newly admitted upload.",
+    "unfinishedAllocationScenario": "Use the existing allocator contract and verify exact subject/job identity after both objects enter WAITING.",
+    "coreReadiness": "Replace exactly three obsolete closure guard body pins in the existing readiness definition; retain all other checks and the closed source seal.",
+    "nestedRestore": "Explicit sourceAlreadyRestored branch requires an empty admission backup and false readiness; exact catalog rollback 844→827→812→797 is preserved."
+  },
+  "census": {
+    "unfinished": 827,
+    "core": 844,
+    "relations": 170,
+    "tables": 160,
+    "coreNewRoutines": 17,
+    "coreChangedRoutines": 21,
+    "coreSourceSignatures": 305
+  },
+  "ownerSourceReuse": {
+    "fixture": "65f4e8beaf251149c1b3abf335d681e9dcc39ef4",
+    "transport": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+    "qualification": "e4702959469ca17170f7ee0e870413d56258e3b4",
+    "sourceCompatibilityReview": "d312f585bbd56dec5b44c5565f0a20ed673fb513"
+  },
+  "expectedTests": {
+    "unfinishedSql": 10,
+    "unfinishedOriginalRpc": 2,
+    "coreSql": 8,
+    "coreOriginalRpc": 4,
+    "applicationOriginalRpc": 3,
+    "total": 27
+  },
+  "fullActiveTypeScript": true,
+  "runtimePassClaimed": false,
+  "hostedMutations": 0,
+  "paidAiCalls": 0,
+  "apkBuild": false,
+  "remaining": "Operational850 is prepared separately. Hosted retention activation, actual device validation, final owner UI and release consent remain."
+}

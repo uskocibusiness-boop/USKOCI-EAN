@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "status": "REVIEWED_SOURCE_ONLY_NOT_EXECUTED",
+  "original": {
+    "sourceSha": "0a83a0723752adc4d0c1d0af8ed25498b0ef026a",
+    "runId": 49247807948,
+    "jobId": 151510043345,
+    "artifactId": 16732960278,
+    "zipBytes": 1400037,
+    "zipSha256": "3b1a1bac2e83250228f609d220840f34919dc7a840a93b642cf4de45b3cce5f3",
+    "workflowConclusion": "failure",
+    "businessChecks": {
+      "executed": 31,
+      "inheritedSql": 10,
+      "covered": 41,
+      "typeScript": "success",
+      "strictBoundary": "success"
+    }
+  },
+  "template": {
+    "sourceSha": "34d33da0c79888be00287414416357892b142ea2",
+    "runId": 49238586796,
+    "scriptGitBlob": "fc0383517cba3721871f8d4c89c362c1441f22d6"
+  },
+  "changes": {
+    "script": {
+      "path": "scripts/lab/r10-lifecycle-finish-20261214/archive-qualified-result.py",
+      "gitBlob": "21b515bd823bb6c76aa6010488dabc8c9d1ba335"
+    },
+    "workflow": {
+      "path": ".github/workflows/uskoci-fresh-qualification.yml",
+      "preimageGitBlob": "1c9193977e4dbdbbd5ce9545eb459d0324315779",
+      "gitBlob": "7c64bcdc38084f2f4905688ee54380256685b026",
+      "existingDelta": "Exactly two lifecycle inventory predicates use root-relative paths instead of basenames. Earlier owner jobs and publisher completeness guard unchanged.",
+      "newJob": "r10-lifecycle-archive",
+      "branch": "work/r10-lifecycle-finish-20261214",
+      "marker": "Archive qualified R10 lifecycle result 20261214"
+    }
+  },
+  "expectedChecks": {
+    "originalZipMembers": 125,
+    "sourceInventoryEntries": 119,
+    "finalInventoryEntries": 123,
+    "sourceInventoryOmissions": [
+      "inherited/run-49241807125/source-archive-manifest.json",
+      "inherited/run-49241807125/artifact-manifest.json"
+    ],
+    "finalInventoryOmission": "inherited/run-49241807125/artifact-manifest.json",
+    "originalSourceFiles": 93,
+    "reviewedPins": 58,
+    "plannedGitFiles": 136,
+    "allOriginalMemberBytesUnchanged": true,
+    "originalInventoriesUnchanged": true,
+    "archiveParent": "0a83a0723752adc4d0c1d0af8ed25498b0ef026a",
+    "allowedPostEndpoints": [
+      "/git/blobs",
+      "/git/trees",
+      "/git/commits"
+    ],
+    "completeOutputPathEqualityRequired": true
+  },
+  "review": {
+    "selfReview": "No concrete source blocker identified.",
+    "independentReviewer": "/root/native_ci_resume",
+    "independentResult": "No concrete source blocker identified; confirmed inventory counts, digest/source/proof bindings, exact parent/API scope and token separation.",
+    "pythonExecuted": false,
+    "yamlExecuted": false,
+    "originalZipReadByThisReview": false
+  },
+  "boundaries": {
+    "testsRunByRecovery": 0,
+    "nativeRunByRecovery": false,
+    "hostedCalls": 0,
+    "refChanges": 0,
+    "ciTriggered": false,
+    "createdArchiveCommit": null
+  }
+}

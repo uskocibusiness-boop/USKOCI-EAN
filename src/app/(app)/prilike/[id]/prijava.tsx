@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../../../../contracts/projections';
 import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
-import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext } from '../../../../data/applicationSelectionClientService';
+import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, isApplicationContentExpired, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext, type ApplicationContentExpired } from '../../../../data/applicationSelectionClientService';
 import { applicationCommandJournal, type ApplicationCommandRecord } from '../../../../data/applicationCommandJournal';
 import type { ReceiptAccount } from '../../../../data/serverReceipt';
 import { applicationComposerDraftMemory, reconcileApplicationCapacityDraft, reconcileApplicationExecutionDraft } from '../../../../data/applicationComposerDraftMemory';
@@ -29,21 +29,31 @@ const newSession = () => ({ pending: null as Pending | null, draft: null as Appl
 type Session = ReturnType<typeof newSession>;
 /** A refresh only reads the original command's result. An absent or incomplete
  * receipt cannot retire the journal or authorize a different request. */
-async function recoverSavedApplication(record: ApplicationCommandRecord, account: ReceiptAccount, current: () => boolean): Promise<Ishod<{ applicationId: string } | null>> {
-  const result = await readApplicationSubmitResult(record.command, account);
+type RecoveredApplication = { state: 'CONFIRMED'; applicationId: string } | { state: 'CONTENT_EXPIRED' };
+async function recoverSavedApplication(record: ApplicationCommandRecord, account: ReceiptAccount, current: () => boolean,
+  knownExpired?: ApplicationContentExpired): Promise<Ishod<RecoveredApplication | null>> {
+  // A strict terminal reply already read for this exact command needs only
+  // local journal retirement. Refreshing it must not resubmit or reread terms.
+  const result = knownExpired ?? await readApplicationSubmitResult(record.command, account);
   if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
-  if (!result.ok) return result;
-  if (result.podatak.state === 'NOT_FOUND') return { ok: true, podatak: null };
-  if (result.podatak.state === 'CONFIRMED' && record.applicationPriceBasis !== undefined &&
-      record.applicationPriceBasis !== result.podatak.receipt.osnovaCene) {
-    return { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Način obračuna cene se ne poklapa sa sačuvanom prijavom. Proverite svoje prijave.' };
+  let recovered: RecoveredApplication;
+  if (result.ok) {
+    if (result.podatak.state === 'NOT_FOUND') return { ok: true, podatak: null };
+    const receipt = result.podatak.receipt;
+    if (record.applicationPriceBasis !== undefined && record.applicationPriceBasis !== receipt.osnovaCene) {
+      return { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Način obračuna cene se ne poklapa sa sačuvanom prijavom. Proverite svoje prijave.' };
+    }
+    recovered = { state: 'CONFIRMED', applicationId: receipt.prijavaId };
+  } else {
+    if (!isApplicationContentExpired(result)) return result;
+    recovered = { state: 'CONTENT_EXPIRED' };
   }
   try {
     const retired = await applicationCommandJournal.clear(account.accountId, record.needId, record.command.clientRequestId, current);
     if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
     if (!retired) return { ok: false, kod: 'APPLICATION_JOURNAL_RETIRE_FAILED', poruka: NOT_RETIRED_ON_DEVICE };
   } catch { return { ok: false, kod: 'APPLICATION_JOURNAL_RETIRE_FAILED', poruka: NOT_RETIRED_ON_DEVICE }; }
-  return { ok: true, podatak: { applicationId: result.podatak.receipt.prijavaId } };
+  return { ok: true, podatak: recovered };
 }
 /** A NEW offer follows the task's own term. Older unconfirmed journals are never rewritten:
  * those exact commands bypass this draft normalizer and keep their original key/terms. */
@@ -116,7 +126,8 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
         }
       }
       if (storedRecord) {
-        const recovered = await recoverSavedApplication(storedRecord, { accountId, accountRevision }, ownsRead);
+        const knownExpired = previous?.result && isApplicationContentExpired(previous.result) ? previous.result : undefined;
+        const recovered = await recoverSavedApplication(storedRecord, { accountId, accountRevision }, ownsRead, knownExpired);
         if (!ownsRead()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
         if (!recovered.ok) return recovered;
         if (recovered.podatak) {
@@ -124,6 +135,10 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
           // current application and any required price review, without a new send.
           lease.current.pending = null; lease.current.draft = null; lease.current.navigated = true;
           if (draftScope) applicationComposerDraftMemory.clear(draftScope);
+          if (recovered.podatak.state === 'CONTENT_EXPIRED') {
+            router.replace('/moje-prijave');
+            return { ok: false, kod: 'AGREEMENT_CONTENT_EXPIRED', poruka: 'Otvaramo sačuvanu evidenciju završene saradnje.' };
+          }
           router.replace({ pathname: '/moje-prijave', params: { prijavaId: recovered.podatak.applicationId } });
           return { ok: false, kod: 'APPLICATION_RECEIPT_FOUND', poruka: 'Prijava je pronađena. Otvaramo Vaše prijave.' };
         }
@@ -182,7 +197,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
   };
   const submit = async () => {
     if (!current() || !data || !lease.current.draft || lease.current.pending?.inFlight || lease.current.journaling || lease.current.journalRecovery || lease.current.resetting || lease.current.reading || editor.busy || editor.uncertain || !accountId) return;
-    if (lease.current.pending?.result && conclusiveApplicationRefusal(lease.current.pending.result)) return;
+    if (lease.current.pending?.result && (conclusiveApplicationRefusal(lease.current.pending.result) || isApplicationContentExpired(lease.current.pending.result))) return;
     // The price and people sent are derived from the same Need read as the revision, never from a stale draft.
     const draft = withTaskPrice(lease.current.draft, data.need);
     if (!lease.current.pending) {
@@ -249,18 +264,31 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       if (result.ok && current() && pending.offerEligible) { lease.current.offerReceiptId = result.podatak.prijavaId; lease.current.offerReceiptVersion = result.podatak.verzija; pending.offerEligible = false; }
       // Only an exact refusal in the original focus settles the route's second fence.
       // Success belongs to the editor receipt; a late success/refusal still needs fresh readback.
-      pending.reconciled = current() && conclusiveApplicationRefusal(result);
-      // Only this command's own authoritative receipt retires the durable identity.
+      pending.reconciled = current() && (conclusiveApplicationRefusal(result) || isApplicationContentExpired(result));
+      // Success or an exact SQLSTATE-bound retained outcome may retire only
+      // this durable identity. Expiry never supplies a fresh success receipt.
       if (result.ok) {
         await applicationCommandJournal.clear(accountId, pending.command.potrebaId, pending.command.clientRequestId).catch(() => undefined);
+      } else if (isApplicationContentExpired(result) && current()) {
+        const ownsTerminal = () => current() && lease.current.pending === pending && pending.result === result;
+        const recovered = await recoverSavedApplication({ version: 1, accountId, needId: pending.command.potrebaId, command: pending.command },
+          { accountId, accountRevision }, ownsTerminal, result);
+        if (ownsTerminal()) {
+          if (recovered.ok && recovered.podatak?.state === 'CONTENT_EXPIRED') {
+            lease.current.pending = null; lease.current.draft = null; lease.current.navigated = true;
+            if (draftScope) applicationComposerDraftMemory.clear(draftScope);
+            router.replace('/moje-prijave');
+          } else if (!recovered.ok) setValidation(recovered.poruka);
+        }
       }
       if (lease.current.focused && currentAccount()) publish();
       return result.ok ? { ok: true, podatak: { ...data, receipt: result.podatak } } : result;
-    }, { settledFailure: conclusiveApplicationRefusal });
+    }, { settledFailure: result => conclusiveApplicationRefusal(result) || isApplicationContentExpired(result) });
   };
   if (!data || !session.draft) return <ComposerUnavailable loading={editor.loading} message={editor.error ?? 'Podaci za prijavu nisu dostupni.'}
     retry={refresh} back={back} />;
   const pending = session.pending;
+  const contentExpired = pending?.result && isApplicationContentExpired(pending.result) ? pending.result : null;
   // Only SQLSTATE-bound submit evidence may retire this exact intent. A matching message,
   // a fresh collection read or IDEMPOTENCY_KEY_REUSED never does.
   const refusal = pending?.result && conclusiveApplicationRefusal(pending.result) ? pending.result : null;
@@ -289,7 +317,10 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
   } : undefined;
   const priceBasisReview = pending?.applicationPriceBasis === null ||
     pending?.result?.ok === false && pending.result.kod === 'APPLICATION_PRICE_BASIS_REVIEW_REQUIRED';
-  const pendingHelp = priceBasisReview ? {
+  const pendingHelp = contentExpired ? {
+    lines: ['Sačuvana evidencija završene saradnje dostupna je u Vašim prijavama.'],
+    actions: [{ label: 'Otvorite moje prijave', onPress: refresh }],
+  } : priceBasisReview ? {
     lines: ['Sačuvana prijava ostaje na telefonu dok proveravate postojeće prijave.'],
     actions: [{ label: 'Otvorite moje prijave', onPress: () => { if (current()) router.push('/moje-prijave'); } }],
   } : pending && !data.receipt && (!refusal || guidance) ? {
@@ -314,20 +345,20 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       if (draftScope) applicationComposerDraftMemory.remember(draftScope, lease.current.draft);
       setValidation(null); publish();
     } }}
-    busy={editor.busy || !!pending?.inFlight || session.resetting || session.journaling} pending={!!pending} uncertain={editor.uncertain || session.journalRecovery || (!!pending && (!pending.reconciled || pending.applicationPriceBasis === null) && !data.receipt)} confirmed={!!data.receipt}
+    busy={editor.busy || !!pending?.inFlight || session.resetting || session.journaling} pending={!!pending} uncertain={editor.uncertain || session.journalRecovery || (!!pending && !contentExpired && (!pending.reconciled || pending.applicationPriceBasis === null) && !data.receipt)} confirmed={!!data.receipt}
     // A conclusive refusal carries its outcome beside the new-offer action immediately.
     // Other failures keep their error and exact-command retry; a collection read never proves refusal.
-    error={validation ?? session.notice ?? (pending?.applicationPriceBasis === null
+    error={validation ?? session.notice ?? (contentExpired ? contentExpired.poruka : pending?.applicationPriceBasis === null
       ? 'Prethodna prijava nema potvrđen način obračuna. Proverite da li je poslata ili otvorite svoje prijave.'
       : refusal && !editor.uncertain
       ? `Ova prijava nije primljena. ${refusal.poruka}`
       : editor.error ?? (pending && !data.receipt && !editor.uncertain
         ? 'Ne znamo da li je prijava stigla. Pošaljite istu prijavu još jednom — ako je već stigla, neće biti poslata dvaput.'
         : null))}
-    refreshHelps={validation !== NOT_SAVED_ON_DEVICE && validation !== NOT_RETIRED_ON_DEVICE}
-    canSubmit={!session.journalRecovery && data.profile.stanje === 'ACTIVE' && data.opportunity.primaNovePrijave === true && (!!pending || !!data.capacity)}
+    refreshHelps={!contentExpired && validation !== NOT_SAVED_ON_DEVICE && validation !== NOT_RETIRED_ON_DEVICE}
+    canSubmit={!contentExpired && !session.journalRecovery && data.profile.stanje === 'ACTIVE' && data.opportunity.primaNovePrijave === true && (!!pending || !!data.capacity)}
     // The same two facts that decide canSubmit, said in words with the way out (owner's rule: a grey button has a reason beside it).
-    blocked={data.profile.stanje !== 'ACTIVE'
+    blocked={contentExpired ? null : data.profile.stanje !== 'ACTIVE'
       ? { reason: 'Profil majstora još nije aktivan — bez njega ponuda ne može da se pošalje.', actionLabel: 'Dopunite profil majstora',
         onAction: () => { if (current()) router.push('/profil/radnik'); } }
       // A task that closed under the draft is a dead end without a way on (r6): the other tasks are it. Back stays the

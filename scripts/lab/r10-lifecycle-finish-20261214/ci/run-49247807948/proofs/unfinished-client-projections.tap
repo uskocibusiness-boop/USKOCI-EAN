@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: the original disabled and locally admitted V5 status retains the exact 24-hour PROCESSING/STAGED scope
+ok 1 - the original disabled and locally admitted V5 status retains the exact 24-hour PROCESSING/STAGED scope
+  ---
+  duration_ms: 117.5008
+  type: 'test'
+  ...
+# Subtest: all six unfinished-media forms decode original retired reads as terminal FAILED without readable media
+ok 2 - all six unfinished-media forms decode original retired reads as terminal FAILED without readable media
+  ---
+  duration_ms: 349.656333
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 660.352611

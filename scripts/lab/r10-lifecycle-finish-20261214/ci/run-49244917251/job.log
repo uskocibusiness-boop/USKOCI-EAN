@@ -1,0 +1,1195 @@
+﻿2026-12-14T08:31:23.4748262Z Current runner version: '2.338.2'
+2026-12-14T08:31:23.4778885Z ##[group]Runner Image Provisioner
+2026-12-14T08:31:23.4779933Z Hosted Compute Agent
+2026-12-14T08:31:23.4780547Z Version: 20261111.635
+2026-12-14T08:31:23.4781349Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T08:31:23.4782128Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T08:31:23.4782879Z Worker ID: {f1bd7c37-4979-4bdc-a01c-52f559f55950}
+2026-12-14T08:31:23.4783657Z Region: eastus
+2026-12-14T08:31:23.4784611Z Cloud: Azure
+2026-12-14T08:31:23.4785354Z ##[endgroup]
+2026-12-14T08:31:23.4787055Z ##[group]Operating System
+2026-12-14T08:31:23.4787865Z Ubuntu
+2026-12-14T08:31:23.4788415Z 24.04.5
+2026-12-14T08:31:23.4788945Z LTS
+2026-12-14T08:31:23.4789593Z ##[endgroup]
+2026-12-14T08:31:23.4790171Z ##[group]Runner Image
+2026-12-14T08:31:23.4790852Z Image: ubuntu-24.04
+2026-12-14T08:31:23.4791475Z Version: 20261129.29.1
+2026-12-14T08:31:23.4793034Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T08:31:23.4794841Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T08:31:23.4795881Z ##[endgroup]
+2026-12-14T08:31:23.4797170Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T08:31:23.4799754Z Actions: read
+2026-12-14T08:31:23.4800492Z Contents: write
+2026-12-14T08:31:23.4801149Z Metadata: read
+2026-12-14T08:31:23.4801766Z ##[endgroup]
+2026-12-14T08:31:23.4804693Z Secret source: Actions
+2026-12-14T08:31:23.4805860Z Cache mode: write
+2026-12-14T08:31:23.4806689Z Prepare workflow directory
+2026-12-14T08:31:23.5267023Z Prepare all required actions
+2026-12-14T08:31:23.5353385Z Getting action download info
+2026-12-14T08:31:23.8776480Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T08:31:24.0607685Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-14T08:31:24.2708098Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T08:31:24.5893662Z Complete job name: r10-lifecycle-finish
+2026-12-14T08:31:24.6979494Z ##[group]Run set -euo pipefail
+2026-12-14T08:31:24.6980427Z [36;1mset -euo pipefail[0m
+2026-12-14T08:31:24.6981421Z [36;1mmkdir -p "$RUNNER_TEMP/uskoci-r10-lifecycle-finish/proofs"[0m
+2026-12-14T08:31:24.6983170Z [36;1mprintf 'R10_LIFECYCLE_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-lifecycle-finish" >> "$GITHUB_ENV"[0m
+2026-12-14T08:31:24.7042357Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:31:24.7044655Z env:
+2026-12-14T08:31:24.7045466Z   CI: true
+2026-12-14T08:31:24.7046580Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:24.7047628Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:24.7048718Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:24.7049829Z ##[endgroup]
+2026-12-14T08:31:24.7591626Z ##[group]Run actions/checkout@v4
+2026-12-14T08:31:24.7592515Z with:
+2026-12-14T08:31:24.7593065Z   persist-credentials: false
+2026-12-14T08:31:24.7593999Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T08:31:24.7602122Z   token: ***
+2026-12-14T08:31:24.7602731Z   ssh-strict: true
+2026-12-14T08:31:24.7603270Z   ssh-user: git
+2026-12-14T08:31:24.7603892Z   clean: true
+2026-12-14T08:31:24.7604449Z   sparse-checkout-cone-mode: true
+2026-12-14T08:31:24.7605150Z   fetch-depth: 1
+2026-12-14T08:31:24.7605686Z   fetch-tags: false
+2026-12-14T08:31:24.7606240Z   show-progress: true
+2026-12-14T08:31:24.7606795Z   lfs: false
+2026-12-14T08:31:24.7607287Z   submodules: false
+2026-12-14T08:31:24.7607898Z   set-safe-directory: true
+2026-12-14T08:31:24.7608593Z   allow-unsafe-pr-checkout: false
+2026-12-14T08:31:24.7609332Z env:
+2026-12-14T08:31:24.7609809Z   CI: true
+2026-12-14T08:31:24.7610503Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:24.7611560Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:24.7612502Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:24.7614583Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:24.7615645Z ##[endgroup]
+2026-12-14T08:31:25.2506110Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T08:31:25.2511651Z ##[group]Getting Git version info
+2026-12-14T08:31:25.2515913Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T08:31:25.2519512Z [command]/usr/bin/git version
+2026-12-14T08:31:25.2591520Z git version 2.56.1
+2026-12-14T08:31:25.2628568Z ##[endgroup]
+2026-12-14T08:31:25.2646167Z Temporarily overriding HOME='/home/runner/work/_temp/21446fb6-8d61-4281-b3ed-f759d9fd708b' before making global git config changes
+2026-12-14T08:31:25.2650914Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T08:31:25.2658316Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T08:31:25.2736541Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T08:31:25.2743630Z ##[group]Initializing the repository
+2026-12-14T08:31:25.2749621Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T08:31:25.2937637Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T08:31:25.2942725Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T08:31:25.2947075Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T08:31:25.2950288Z hint: call:
+2026-12-14T08:31:25.2952230Z hint:
+2026-12-14T08:31:25.2954667Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T08:31:25.2957239Z hint:
+2026-12-14T08:31:25.2959534Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T08:31:25.2962913Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T08:31:25.2966193Z hint:
+2026-12-14T08:31:25.2968106Z hint: 	git branch -m <name>
+2026-12-14T08:31:25.2970011Z hint:
+2026-12-14T08:31:25.2972781Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T08:31:25.2977531Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T08:31:25.2984379Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T08:31:25.3061609Z ##[endgroup]
+2026-12-14T08:31:25.3064656Z ##[group]Disabling automatic garbage collection
+2026-12-14T08:31:25.3067312Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T08:31:25.3161195Z ##[endgroup]
+2026-12-14T08:31:25.3164815Z ##[group]Setting up auth
+2026-12-14T08:31:25.3168088Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T08:31:25.3223464Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T08:31:25.3782896Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T08:31:25.3840918Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T08:31:25.4137046Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T08:31:25.4200493Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T08:31:25.4538540Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T08:31:25.4601866Z ##[endgroup]
+2026-12-14T08:31:25.4604325Z ##[group]Fetching the repository
+2026-12-14T08:31:25.4617814Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +979873e39c843ef999131676d553203c452ba574:refs/remotes/origin/work/r10-lifecycle-finish-20261214
+2026-12-14T08:31:30.0523407Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T08:31:30.0536301Z  * [new ref]         979873e39c843ef999131676d553203c452ba574 -> origin/work/r10-lifecycle-finish-20261214
+2026-12-14T08:31:30.0538693Z ##[endgroup]
+2026-12-14T08:31:30.0539202Z ##[group]Determining the checkout info
+2026-12-14T08:31:30.0539683Z ##[endgroup]
+2026-12-14T08:31:30.0542755Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T08:31:30.0639375Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T08:31:30.0693139Z ##[group]Checking out the ref
+2026-12-14T08:31:30.0698873Z [command]/usr/bin/git checkout --progress --force -B work/r10-lifecycle-finish-20261214 refs/remotes/origin/work/r10-lifecycle-finish-20261214
+2026-12-14T08:31:30.8018678Z Switched to a new branch 'work/r10-lifecycle-finish-20261214'
+2026-12-14T08:31:30.8025225Z branch 'work/r10-lifecycle-finish-20261214' set up to track 'origin/work/r10-lifecycle-finish-20261214'.
+2026-12-14T08:31:30.8086070Z ##[endgroup]
+2026-12-14T08:31:30.8160676Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T08:31:30.8225339Z 979873e39c843ef999131676d553203c452ba574
+2026-12-14T08:31:30.8242780Z ##[group]Removing auth
+2026-12-14T08:31:30.8245027Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T08:31:30.8301068Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T08:31:30.8623278Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T08:31:30.8672413Z http.https://github.com/.extraheader
+2026-12-14T08:31:30.8684948Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T08:31:30.8746120Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T08:31:30.9060027Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T08:31:30.9117564Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T08:31:30.9452305Z ##[endgroup]
+2026-12-14T08:31:30.9713644Z ##[group]Run actions/setup-node@v4
+2026-12-14T08:31:30.9714310Z with:
+2026-12-14T08:31:30.9714528Z   node-version: 24
+2026-12-14T08:31:30.9714739Z   cache: npm
+2026-12-14T08:31:30.9714947Z   always-auth: false
+2026-12-14T08:31:30.9715220Z   check-latest: false
+2026-12-14T08:31:30.9717605Z   token: ***
+2026-12-14T08:31:30.9717818Z env:
+2026-12-14T08:31:30.9718000Z   CI: true
+2026-12-14T08:31:30.9718264Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:30.9718615Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:30.9718993Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:30.9719454Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:30.9719818Z ##[endgroup]
+2026-12-14T08:31:31.1531034Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-14T08:31:31.1537399Z (node:2405) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T08:31:31.1538635Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T08:31:31.1541806Z ##[group]Environment details
+2026-12-14T08:31:31.6664600Z node: v24.22.3
+2026-12-14T08:31:31.6665077Z npm: 11.19.1
+2026-12-14T08:31:31.6665394Z yarn: 1.22.22
+2026-12-14T08:31:31.6666117Z ##[endgroup]
+2026-12-14T08:31:31.6690083Z [command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+2026-12-14T08:31:31.8111158Z /home/runner/.npm
+2026-12-14T08:31:31.9248218Z npm cache is not found
+2026-12-14T08:31:31.9403146Z ##[group]Run set -euo pipefail
+2026-12-14T08:31:31.9404507Z [36;1mset -euo pipefail[0m
+2026-12-14T08:31:31.9404880Z [36;1mnode <<'NODE' 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/admission.log"[0m
+2026-12-14T08:31:31.9405317Z [36;1mconst assert = require('node:assert/strict');[0m
+2026-12-14T08:31:31.9405650Z [36;1mconst fs = require('node:fs');[0m
+2026-12-14T08:31:31.9405954Z [36;1mconst path = require('node:path');[0m
+2026-12-14T08:31:31.9406263Z [36;1mconst crypto = require('node:crypto');[0m
+2026-12-14T08:31:31.9406627Z [36;1mconst { execFileSync } = require('node:child_process');[0m
+2026-12-14T08:31:31.9407123Z [36;1mconst event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));[0m
+2026-12-14T08:31:31.9407626Z [36;1mconst repository = 'uskocibusiness-boop/USKOCI-EAN';[0m
+2026-12-14T08:31:31.9408044Z [36;1mconst ref = 'refs/heads/work/r10-lifecycle-finish-20261214';[0m
+2026-12-14T08:31:31.9408529Z [36;1mconst marker = 'Qualify connected R10 lifecycle 20261214';[0m
+2026-12-14T08:31:31.9408969Z [36;1mconst baseSha = '04250309fdd9b7b042d4f17e056a13465c463d66';[0m
+2026-12-14T08:31:31.9409353Z [36;1mconst sourceSha = process.env.GITHUB_SHA;[0m
+2026-12-14T08:31:31.9409833Z [36;1mconst manifestPath = 'scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json';[0m
+2026-12-14T08:31:31.9410377Z [36;1mconst manifestBlob = '45b6248881430b105bde9fe00930587626d46fc2';[0m
+2026-12-14T08:31:31.9410825Z [36;1massert.equal(process.env.GITHUB_REPOSITORY, repository);[0m
+2026-12-14T08:31:31.9411255Z [36;1massert.equal(event.repository.full_name, repository);[0m
+2026-12-14T08:31:31.9411656Z [36;1massert.equal(process.env.GITHUB_EVENT_NAME, 'push');[0m
+2026-12-14T08:31:31.9412026Z [36;1massert.equal(process.env.GITHUB_REF, ref);[0m
+2026-12-14T08:31:31.9412440Z [36;1massert.equal(event.ref, ref);assert.notEqual(event.deleted, true);[0m
+2026-12-14T08:31:31.9412847Z [36;1massert.match(sourceSha, /^[0-9a-f]{40}$/);[0m
+2026-12-14T08:31:31.9413326Z [36;1massert.equal(event.after, sourceSha);assert.equal(event.head_commit.id, sourceSha);[0m
+2026-12-14T08:31:31.9414154Z [36;1massert.equal(event.head_commit.message, marker);[0m
+2026-12-14T08:31:31.9414682Z [36;1massert.equal(execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim(), sourceSha);[0m
+2026-12-14T08:31:31.9415326Z [36;1massert.equal(process.env.R10_NATIVE_SOURCE_SHA, 'd093c99a04555ca22a532c7984c8885554993b80');[0m
+2026-12-14T08:31:31.9415871Z [36;1massert.equal(process.env.R10_NATIVE_RUN_ID, '49202158145');[0m
+2026-12-14T08:31:31.9416448Z [36;1massert.equal(process.env.R10_NATIVE_ARCHIVE_COMMIT, 'df43e3ffa22c92ba0532f414dbff457f9c9497a4');[0m
+2026-12-14T08:31:31.9417158Z [36;1mfor(const key of ['USKOCI_CONSENT_795_ARCHIVE','USKOCI_CONSENT_BASELINE','USKOCI_RETENTION_BASELINE_ROOT',[0m
+2026-12-14T08:31:31.9417925Z [36;1m 'USKOCI_AGREEMENT_NATIVE_DB_DESCRIPTOR','USKOCI_AGREEMENT_CONTENT_PROOF','USKOCI_AGREEMENT_PROJECTIONS_PROOF',[0m
+2026-12-14T08:31:31.9418633Z [36;1m 'USKOCI_UNFINISHED_UPLOAD_PROOF','USKOCI_UNFINISHED_UPLOAD_PROJECTIONS_PROOF',[0m
+2026-12-14T08:31:31.9419198Z [36;1m 'USKOCI_AGREEMENT_CORE_PROOF','USKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF',[0m
+2026-12-14T08:31:31.9419784Z [36;1m 'USKOCI_OPERATIONAL_RETENTION_PROOF','USKOCI_OPERATIONAL_RETENTION_PROJECTIONS_PROOF']){[0m
+2026-12-14T08:31:31.9420477Z [36;1m assert.equal(process.env[key],undefined,'canonical tracked source and job-owned proof required: '+key);[0m
+2026-12-14T08:31:31.9420974Z [36;1m}[0m
+2026-12-14T08:31:31.9421322Z [36;1mconst sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');[0m
+2026-12-14T08:31:31.9422031Z [36;1mconst gitBlob = bytes => crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');[0m
+2026-12-14T08:31:31.9422615Z [36;1mconst checked = new Map();[0m
+2026-12-14T08:31:31.9422909Z [36;1mfunction inspect(relative,expected){[0m
+2026-12-14T08:31:31.9424024Z [36;1m assert.ok(typeof relative==='string'&&!path.posix.isAbsolute(relative)&&relative.split('/').every(p=>p&&p!=='.'&&p!=='..'),'safe source path');[0m
+2026-12-14T08:31:31.9425050Z [36;1m assert.equal(fs.lstatSync(relative).isFile(),true,'regular tracked source required: '+relative);[0m
+2026-12-14T08:31:31.9425610Z [36;1m const bytes=fs.readFileSync(relative),blob=gitBlob(bytes);[0m
+2026-12-14T08:31:31.9426138Z [36;1m if(expected!==undefined)assert.equal(blob,expected,'reviewed source blob: '+relative);[0m
+2026-12-14T08:31:31.9426915Z [36;1m assert.equal(execFileSync('git',['rev-parse',sourceSha+':'+relative],{encoding:'utf8'}).trim(),blob,'tracked exact source: '+relative);[0m
+2026-12-14T08:31:31.9427541Z [36;1m const old=checked.get(relative);[0m
+2026-12-14T08:31:31.9427961Z [36;1m if(old)assert.deepEqual(bytes,old.bytes,'source changed during admission');[0m
+2026-12-14T08:31:31.9428475Z [36;1m checked.set(relative,{bytes,gitBlob:blob,sha256:sha256(bytes)});[0m
+2026-12-14T08:31:31.9428844Z [36;1m return bytes;[0m
+2026-12-14T08:31:31.9429065Z [36;1m}[0m
+2026-12-14T08:31:31.9429478Z [36;1mconst manifestBytes=inspect(manifestPath,manifestBlob),manifest=JSON.parse(manifestBytes);[0m
+2026-12-14T08:31:31.9430017Z [36;1massert.equal(manifest.schemaVersion,1);[0m
+2026-12-14T08:31:31.9430448Z [36;1massert.equal(manifest.status,'SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED');[0m
+2026-12-14T08:31:31.9430946Z [36;1massert.equal(manifest.branch,ref.slice('refs/heads/'.length));[0m
+2026-12-14T08:31:31.9431464Z [36;1massert.equal(manifest.baseSha,baseSha);assert.equal(manifest.marker,marker);[0m
+2026-12-14T08:31:31.9432113Z [36;1massert.equal(manifest.scope,'DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844_THEN_OPERATIONAL_850');[0m
+2026-12-14T08:31:31.9432979Z [36;1massert.equal(manifest.typeScriptRequired,true);assert.equal(manifest.hostedCalls,0);assert.equal(manifest.nativeQualification,false);[0m
+2026-12-14T08:31:31.9434628Z [36;1massert.deepEqual(manifest.expectedTests,{unfinishedSql:10,unfinishedOriginalRpc:2,coreSql:8,coreOriginalRpc:4,applicationOriginalRpc:3,operationalSql:9,operationalOriginalRpc:2,cancellationRecovery:3,inherited:10,executed:31,total:41});[0m
+2026-12-14T08:31:31.9435715Z [36;1mconst inherited=manifest.inheritedUnfinishedSql;[0m
+2026-12-14T08:31:31.9436190Z [36;1massert.equal(inherited.sourceSha,'b602cd0fb921a3e382f290ca7b212bb18b1c4eee');[0m
+2026-12-14T08:31:31.9436781Z [36;1massert.equal(inherited.runId,49241807125);assert.equal(inherited.jobId,151489885889);[0m
+2026-12-14T08:31:31.9437430Z [36;1massert.equal(inherited.artifactId,16730050807);assert.equal(inherited.artifactBytes,1270769);[0m
+2026-12-14T08:31:31.9438163Z [36;1massert.equal(inherited.artifactSha256,'516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a');[0m
+2026-12-14T08:31:31.9438984Z [36;1massert.equal(inherited.overallRunConclusion,'failure');assert.equal(inherited.specificSqlStepConclusion,'success');[0m
+2026-12-14T08:31:31.9439729Z [36;1massert.equal(inherited.tests,10);[0m
+2026-12-14T08:31:31.9440082Z [36;1massert.equal(manifest.files.length,58);[0m
+2026-12-14T08:31:31.9440474Z [36;1massert.equal(new Set(manifest.files.map(f=>f.path)).size,58);[0m
+2026-12-14T08:31:31.9441095Z [36;1mfor(const input of manifest.files){assert.match(input.gitBlob,/^[a-f0-9]{40}$/);inspect(input.path,input.gitBlob);}[0m
+2026-12-14T08:31:31.9441727Z [36;1mconst package827='scripts/lab/r10-unfinished-upload-20261214/';[0m
+2026-12-14T08:31:31.9442184Z [36;1mconst package844='scripts/lab/r10-agreement-core-20261214/';[0m
+2026-12-14T08:31:31.9442661Z [36;1mconst package850='scripts/lab/r10-operational-retention-20261214/';[0m
+2026-12-14T08:31:31.9443195Z [36;1mconst review827=JSON.parse(checked.get(package827+'review-input.json').bytes);[0m
+2026-12-14T08:31:31.9444087Z [36;1mconst review844=JSON.parse(checked.get(package844+'review-input.json').bytes);[0m
+2026-12-14T08:31:31.9444657Z [36;1mconst review850=JSON.parse(checked.get(package850+'review-input.json').bytes);[0m
+2026-12-14T08:31:31.9445410Z [36;1massert.equal(review827.schemaVersion,'USKOCI_UNFINISHED_UPLOAD_SUCCESSOR_V1');[0m
+2026-12-14T08:31:31.9446092Z [36;1massert.equal(review844.schemaVersion,'USKOCI_AGREEMENT_CORE_SUCCESSOR_V1');[0m
+2026-12-14T08:31:31.9446671Z [36;1massert.equal(review850.schemaVersion,'USKOCI_OPERATIONAL_RETENTION_SUCCESSOR_V1');[0m
+2026-12-14T08:31:31.9447245Z [36;1massert.equal(review850.preimage.kind,'REVIEWED_AGREEMENT_CORE844_REPLAY');[0m
+2026-12-14T08:31:31.9447787Z [36;1massert.deepEqual(review850.preimage.ancestor827,review844.preimage);[0m
+2026-12-14T08:31:31.9448362Z [36;1massert.deepEqual(review850.preimage.sqlGitBlobs,review844.sqlGitBlobs);[0m
+2026-12-14T08:31:31.9449042Z [36;1massert.equal(review850.preimage.reviewInputGitBlob,checked.get(package844+'review-input.json').gitBlob);[0m
+2026-12-14T08:31:31.9449808Z [36;1massert.equal(review850.preimage.fixtureGitBlob,checked.get(package844+'fixture.cjs').gitBlob);[0m
+2026-12-14T08:31:31.9450542Z [36;1massert.equal(review850.runtimeProof.scenarios,9);assert.equal(review850.runtimeProof.client.tests,2);[0m
+2026-12-14T08:31:31.9451154Z [36;1massert.equal(review850.postimage.applicationRoutines,850);[0m
+2026-12-14T08:31:31.9451843Z [36;1massert.equal(review850.postimage.statusVersion,'R10_RETENTION_V7');assert.equal(review850.postimage.statusDatasetCount,9);[0m
+2026-12-14T08:31:31.9452627Z [36;1massert.deepEqual(Object.values(review850.adapters).map(a=>[a.dataset,a.retentionSeconds]),[[0m
+2026-12-14T08:31:31.9453309Z [36;1m ['TECHNICAL_LOGS_30D',2592000],['NOTIFICATION_TECHNICAL_30D',2592000],['SECURITY_LOGS_90D',7776000]]);[0m
+2026-12-14T08:31:31.9454044Z [36;1minspect(package850+'fixture.cjs',review850.runtimeProof.fixtureGitBlob);[0m
+2026-12-14T08:31:31.9454616Z [36;1minspect(package850+'behavior.test.cjs',review850.runtimeProof.behaviorGitBlob);[0m
+2026-12-14T08:31:31.9455253Z [36;1minspect(review850.runtimeProof.client.path,review850.runtimeProof.client.gitBlob);[0m
+2026-12-14T08:31:31.9455839Z [36;1massert.equal(review827.preimage.kind,'DECLARED_FROZEN_812_REPLAY');[0m
+2026-12-14T08:31:31.9456358Z [36;1massert.equal(review844.preimage.kind,'REVIEWED_UNFINISHED_827_REPLAY');[0m
+2026-12-14T08:31:31.9456886Z [36;1massert.deepEqual(review844.preimage.ancestor812,review827.preimage);[0m
+2026-12-14T08:31:31.9457437Z [36;1massert.deepEqual(review844.preimage.sqlGitBlobs,review827.sqlGitBlobs);[0m
+2026-12-14T08:31:31.9458131Z [36;1massert.equal(review844.preimage.reviewInputGitBlob,checked.get(package827+'review-input.json').gitBlob);[0m
+2026-12-14T08:31:31.9458890Z [36;1massert.equal(review844.preimage.fixtureGitBlob,checked.get(package827+'fixture.cjs').gitBlob);[0m
+2026-12-14T08:31:31.9459613Z [36;1massert.equal(review827.runtimeProof.scenarios,10);assert.equal(review844.runtimeProof.scenarios,8);[0m
+2026-12-14T08:31:31.9460427Z [36;1massert.equal(review827.postimage.applicationRoutines,827);assert.equal(review844.postimage.applicationRoutines,844);[0m
+2026-12-14T08:31:31.9461306Z [36;1massert.equal(review827.adapter.retentionSeconds,86400);assert.equal(review827.adapter.scope,'PROCESSING_STAGED_ONLY');[0m
+2026-12-14T08:31:31.9462108Z [36;1massert.equal(review844.adapter.calendarYears,3);assert.equal(review844.adapter.calendarZone,'UTC');[0m
+2026-12-14T08:31:31.9462746Z [36;1massert.equal(review844.adapter.trigger,'CANONICAL_COMPLETED_AGREEMENT');[0m
+2026-12-14T08:31:31.9463242Z [36;1massert.equal(review844.clock.cancelledAdmitted,false);[0m
+2026-12-14T08:31:31.9463655Z [36;1mfor(const review of [review827,review844,review850]){[0m
+2026-12-14T08:31:31.9464300Z [36;1m assert.deepEqual(review.executionOrder.slice().sort(),Object.keys(review.sqlGitBlobs).sort());[0m
+2026-12-14T08:31:31.9465004Z [36;1m for(const [file,blob] of Object.entries(review.sqlGitBlobs))inspect(review.packagePath+'/'+file,blob);[0m
+2026-12-14T08:31:31.9465571Z [36;1m assert.equal(review.authority.existingClassCount,15);[0m
+2026-12-14T08:31:31.9466103Z [36;1m inspect(review.authority.policyInputPath,review.authority.policyInputGitBlob);[0m
+2026-12-14T08:31:31.9466694Z [36;1m}[0m
+2026-12-14T08:31:31.9467268Z [36;1massert.deepEqual(manifest.clientComposition.prepared827V5SourcePins,review827.clientGitBlobs);[0m
+2026-12-14T08:31:31.9467891Z [36;1mconst frozen=review827.preimage,folder=frozen.packagePath+'/';[0m
+2026-12-14T08:31:31.9468417Z [36;1mfor(const [name,blob] of Object.entries(frozen.sqlGitBlobs))inspect(folder+name,blob);[0m
+2026-12-14T08:31:31.9468952Z [36;1minspect(folder+'review-input.json',frozen.reviewInputGitBlob);[0m
+2026-12-14T08:31:31.9469390Z [36;1minspect(folder+'fixture.cjs',frozen.fixtureGitBlob);[0m
+2026-12-14T08:31:31.9469818Z [36;1minspect(folder+'native-db.cjs',frozen.nativeAdapterGitBlob);[0m
+2026-12-14T08:31:31.9470191Z [36;1mconst nativeEvidence = {[0m
+2026-12-14T08:31:31.9470575Z [36;1m sourceSha:'d093c99a04555ca22a532c7984c8885554993b80',runId:'49202158145',[0m
+2026-12-14T08:31:31.9471057Z [36;1m archiveCommit:'df43e3ffa22c92ba0532f414dbff457f9c9497a4',[0m
+2026-12-14T08:31:31.9471579Z [36;1m sqlSha256:'f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',[0m
+2026-12-14T08:31:31.9472189Z [36;1m provenanceSha256:'f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703',[0m
+2026-12-14T08:31:31.9472633Z [36;1m};[0m
+2026-12-14T08:31:31.9472915Z [36;1massert.deepEqual(frozen.qualified797,nativeEvidence);[0m
+2026-12-14T08:31:31.9473385Z [36;1massert.deepEqual(review844.preimage.qualified797,nativeEvidence);[0m
+2026-12-14T08:31:31.9474048Z [36;1mconst archive='scripts/lab/fresh-install-20261211/ci/run-49202158145/';[0m
+2026-12-14T08:31:31.9474439Z [36;1mconst nativePins={[0m
+2026-12-14T08:31:31.9474826Z [36;1m 'proofs/isolated-candidate-application.sql':nativeEvidence.sqlSha256,[0m
+2026-12-14T08:31:31.9475395Z [36;1m 'proofs/candidate-object-provenance.json':nativeEvidence.provenanceSha256,[0m
+2026-12-14T08:31:31.9475816Z [36;1m};[0m
+2026-12-14T08:31:31.9476403Z [36;1mfor(const [relative,expected] of Object.entries(nativePins))assert.equal(sha256(inspect(archive+relative)),expected,'qualified797 archived bytes');[0m
+2026-12-14T08:31:31.9477384Z [36;1mconst nativeQualification=JSON.parse(inspect(archive+'proofs/qualification.json','3916173746d36b63112a75e10d5a4d2f22dda633'));[0m
+2026-12-14T08:31:31.9478221Z [36;1mconst nativeRun=JSON.parse(inspect(archive+'github-run.json','61a058d1f21f7a8ae49df73e74ba58e2725146c8'));[0m
+2026-12-14T08:31:31.9478932Z [36;1minspect(archive+'proofs/candidate-buckets.json','dd93752c4202ba5c2e6dd518ea76c34481ffe330');[0m
+2026-12-14T08:31:31.9479620Z [36;1massert.equal(nativeQualification.status,'ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS');[0m
+2026-12-14T08:31:31.9480228Z [36;1massert.equal(nativeQualification.scope,'ISOLATED_NATIVE_REHEARSAL');[0m
+2026-12-14T08:31:31.9480772Z [36;1massert.equal(nativeQualification.sourceSha,nativeEvidence.sourceSha);[0m
+2026-12-14T08:31:31.9481351Z [36;1massert.equal(nativeQualification.sourceSqlSha256,nativeEvidence.sqlSha256);[0m
+2026-12-14T08:31:31.9482092Z [36;1massert.equal(nativeRun.id,Number(nativeEvidence.runId));assert.equal(nativeRun.head_sha,nativeEvidence.sourceSha);[0m
+2026-12-14T08:31:31.9482839Z [36;1massert.equal(nativeRun.status,'completed');assert.equal(nativeRun.conclusion,'success');[0m
+2026-12-14T08:31:31.9483314Z [36;1mconst supportGitBlobs={[0m
+2026-12-14T08:31:31.9483657Z [36;1m "package.json": "21c529678bbecbb0996b4f9cba7748a1d937b8e3",[0m
+2026-12-14T08:31:31.9484197Z [36;1m "package-lock.json": "0385aecd55cf4f421b756e88292c762e39ca8b95",[0m
+2026-12-14T08:31:31.9484717Z [36;1m "scripts/ux-component-harness.cjs": "250a4b2456b507af51ef922a0dee19f8febc4748",[0m
+2026-12-14T08:31:31.9485368Z [36;1m "scripts/conversation-intent-integration.test.cjs": "389d11311e71ec689d9ae5879eb0f8921ce9f240",[0m
+2026-12-14T08:31:31.9485994Z [36;1m "src/data/serverReceipt.ts": "168ae1a38ecd7f24159d3d299abf314450e2508c",[0m
+2026-12-14T08:31:31.9486522Z [36;1m "src/data/ownApplicationsPage.ts": "8241367da0c9d9018aa7a3b20568d8073164be28",[0m
+2026-12-14T08:31:31.9487220Z [36;1m "src/data/mediaClientService.ts": "42f49e62d7d2352bb6898a9e705f7f867da441f0",[0m
+2026-12-14T08:31:31.9487936Z [36;1m "src/data/agreementPhotoClientService.ts": "cdd327f06463f48a114b1b3c0403a7c2b81393f7",[0m
+2026-12-14T08:31:31.9488572Z [36;1m "src/data/agreementVoiceClientService.ts": "67356cbe95c1b1e82d64f0c6e4bad577a3e5e170",[0m
+2026-12-14T08:31:31.9489150Z [36;1m "src/data/groupMediaService.ts": "2b137361207df0342706bb6e2e0dd578514b98ef",[0m
+2026-12-14T08:31:31.9489755Z [36;1m "src/ui/agreements/agreementActionsModel.ts": "cca8bf35dba24bd6a17c5196ac36965f15394eec",[0m
+2026-12-14T08:31:31.9490463Z [36;1m "scripts/lab/legal-consent-retention-20261213/fixture.cjs": "529d47b372b12335c3ccd2cfd4312cb0e68f9d69",[0m
+2026-12-14T08:31:31.9491213Z [36;1m "scripts/lab/need-retention-20261213/fixtures/database.cjs": "4b42a0a6e0661e31fcf0c36acd756689b6a4dcb4",[0m
+2026-12-14T08:31:31.9491983Z [36;1m "scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs": "cf08cf1c747a9664db2172b942d5b187f017adda",[0m
+2026-12-14T08:31:31.9492788Z [36;1m "scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs": "00aa10b94d6468d4120fb5893baffa0bfedb8375",[0m
+2026-12-14T08:31:31.9493573Z [36;1m "scripts/lab/need-retention-20261213/fixtures/policy.sql": "c94529265e63d288b28561dca6873d561eb5932b",[0m
+2026-12-14T08:31:31.9494462Z [36;1m "scripts/lab/need-retention-20261213/fixtures/scenario-setup.sql": "948441e64d39ba86221f7bea495209e6af5229d8",[0m
+2026-12-14T08:31:31.9495157Z [36;1m "scripts/bootstrap/capture-metadata.sql": "59031c4aa140de8382238fe5e7ee8f72fa1799dc"[0m
+2026-12-14T08:31:31.9495582Z [36;1m};[0m
+2026-12-14T08:31:31.9495976Z [36;1mfor(const [relative,expected] of Object.entries(supportGitBlobs))inspect(relative,expected);[0m
+2026-12-14T08:31:31.9496544Z [36;1minspect('.github/workflows/uskoci-fresh-qualification.yml');[0m
+2026-12-14T08:31:31.9496909Z [36;1mconst files=[];[0m
+2026-12-14T08:31:31.9497175Z [36;1mfor(const [relative,entry] of checked){[0m
+2026-12-14T08:31:31.9497609Z [36;1m const target=path.join(process.env.R10_LIFECYCLE_ROOT,'source',relative);[0m
+2026-12-14T08:31:31.9498198Z [36;1m fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,entry.bytes);[0m
+2026-12-14T08:31:31.9498860Z [36;1m files.push({path:relative,bytes:entry.bytes.length,sha256:entry.sha256,gitBlob:entry.gitBlob});[0m
+2026-12-14T08:31:31.9499328Z [36;1m}[0m
+2026-12-14T08:31:31.9499517Z [36;1mconst admission={[0m
+2026-12-14T08:31:31.9500028Z [36;1m status:'EXACT_R10_LIFECYCLE_EVENT_ADMITTED',repository,ref,sourceSha,declaredBaseSha:baseSha,event:'push',marker,[0m
+2026-12-14T08:31:31.9500721Z [36;1m runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,[0m
+2026-12-14T08:31:31.9501438Z [36;1m reviewedManifest:{path:manifestPath,gitBlob:manifestBlob,sha256:sha256(manifestBytes),sourceFiles:manifest.files.length},[0m
+2026-12-14T08:31:31.9502178Z [36;1m nativeEvidence:{...nativeEvidence,archive},expectedTests:manifest.expectedTests,[0m
+2026-12-14T08:31:31.9502891Z [36;1m composition:'EXACT_797_METADATA_FROZEN_812_REVIEWED_827_844_850_WITH_ORIGINAL_UNCHANGED_827_SQL_AND_ONE_FINAL_V7_CLIENT',[0m
+2026-12-14T08:31:31.9503459Z [36;1m inheritedUnfinishedSql:inherited,[0m
+2026-12-14T08:31:31.9504086Z [36;1m files,nativeExecutedByThisJob:false,hostedExecuted:false,physicalStorageDeletionClaimed:false,[0m
+2026-12-14T08:31:31.9504574Z [36;1m};[0m
+2026-12-14T08:31:31.9505070Z [36;1mfs.writeFileSync(path.join(process.env.R10_LIFECYCLE_ROOT,'proofs/admission.json'),JSON.stringify(admission,null,2)+'\n');[0m
+2026-12-14T08:31:31.9506141Z [36;1mconsole.log(JSON.stringify({status:admission.status,sourceSha,inputs:files.length,reviewedManifest:admission.reviewedManifest,nativeEvidence:admission.nativeEvidence}));[0m
+2026-12-14T08:31:31.9506897Z [36;1m[0m
+2026-12-14T08:31:31.9507068Z [36;1mNODE[0m
+2026-12-14T08:31:31.9573991Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:31:31.9574391Z env:
+2026-12-14T08:31:31.9574587Z   CI: true
+2026-12-14T08:31:31.9575139Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:31.9575681Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:31.9576022Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:31.9576503Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:31.9576879Z ##[endgroup]
+2026-12-14T08:31:32.5338831Z {"status":"EXACT_R10_LIFECYCLE_EVENT_ADMITTED","sourceSha":"979873e39c843ef999131676d553203c452ba574","inputs":93,"reviewedManifest":{"path":"scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json","gitBlob":"45b6248881430b105bde9fe00930587626d46fc2","sha256":"87dde25b10e0b927dc6316bc91fbd7038bb40e6eb72f53fe6df85f57f06bd31e","sourceFiles":58},"nativeEvidence":{"sourceSha":"d093c99a04555ca22a532c7984c8885554993b80","runId":"49202158145","archiveCommit":"df43e3ffa22c92ba0532f414dbff457f9c9497a4","sqlSha256":"f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe","provenanceSha256":"f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703","archive":"scripts/lab/fresh-install-20261211/ci/run-49202158145/"}}
+2026-12-14T08:31:32.5487777Z ##[group]Run set -euo pipefail
+2026-12-14T08:31:32.5488181Z [36;1mset -euo pipefail[0m
+2026-12-14T08:31:32.5488596Z [36;1mnpm ci --no-audit --no-fund 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/npm-ci.log"[0m
+2026-12-14T08:31:32.5535683Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:31:32.5536066Z env:
+2026-12-14T08:31:32.5536256Z   CI: true
+2026-12-14T08:31:32.5536528Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:32.5536880Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:32.5537210Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:32.5537695Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:32.5538066Z ##[endgroup]
+2026-12-14T08:31:57.2407132Z 
+2026-12-14T08:31:57.2407944Z > uskoci-app@1.0.0 postinstall
+2026-12-14T08:31:57.2408490Z > node ./scripts/sync-entry-reference-assets.cjs
+2026-12-14T08:31:57.2408750Z 
+2026-12-14T08:31:57.3025847Z [entry-assets] 3 preserved resources verified; no HTML build input.
+2026-12-14T08:31:57.3806798Z 
+2026-12-14T08:31:57.3807785Z added 683 packages in 25s
+2026-12-14T08:31:57.4866521Z ##[group]Run set -euo pipefail
+2026-12-14T08:31:57.4867337Z [36;1mset -euo pipefail[0m
+2026-12-14T08:31:57.4867771Z [36;1mpython3 - <<'PY' 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/inherited-unfinished-source.log"[0m
+2026-12-14T08:31:57.4868403Z [36;1mimport hashlib, io, json, os, re, stat, urllib.error, urllib.parse, urllib.request, zipfile[0m
+2026-12-14T08:31:57.4869118Z [36;1mfrom pathlib import Path, PurePosixPath[0m
+2026-12-14T08:31:57.4869478Z [36;1mroot = Path(os.environ['R10_LIFECYCLE_ROOT'])[0m
+2026-12-14T08:31:57.4869799Z [36;1mproofs = root / 'proofs'[0m
+2026-12-14T08:31:57.4870107Z [36;1mrepository = 'uskocibusiness-boop/USKOCI-EAN'[0m
+2026-12-14T08:31:57.4870486Z [36;1msource = 'b602cd0fb921a3e382f290ca7b212bb18b1c4eee'[0m
+2026-12-14T08:31:57.4870940Z [36;1mrun_id, job_id, artifact_id = 49241807125, 151489885889, 16730050807[0m
+2026-12-14T08:31:57.4871561Z [36;1mzip_size, zip_sha = 1270769, '516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a'[0m
+2026-12-14T08:31:57.4872138Z [36;1moriginal_manifest_blob = 'f07f0e9577643c93dc39f4505ee9c06411c0de13'[0m
+2026-12-14T08:31:57.4872577Z [36;1mbranch = 'work/r10-lifecycle-finish-20261214'[0m
+2026-12-14T08:31:57.4872954Z [36;1minherited = root / 'inherited' / ('run-' + str(run_id))[0m
+2026-12-14T08:31:57.4873338Z [36;1minherited.mkdir(parents=True, exist_ok=True)[0m
+2026-12-14T08:31:57.4873900Z [36;1mphase = 'ORIGINAL_GITHUB_METADATA'[0m
+2026-12-14T08:31:57.4874214Z [36;1mdef require(condition, code):[0m
+2026-12-14T08:31:57.4874482Z [36;1m    if not condition:[0m
+2026-12-14T08:31:57.4874726Z [36;1m        raise ValueError(code)[0m
+2026-12-14T08:31:57.4874990Z [36;1mdef sha(data):[0m
+2026-12-14T08:31:57.4875247Z [36;1m    return hashlib.sha256(data).hexdigest()[0m
+2026-12-14T08:31:57.4875769Z [36;1mdef git_blob(data):[0m
+2026-12-14T08:31:57.4876146Z [36;1m    return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()[0m
+2026-12-14T08:31:57.4876577Z [36;1mdef save(relative, data):[0m
+2026-12-14T08:31:57.4876850Z [36;1m    target = inherited / relative[0m
+2026-12-14T08:31:57.4877207Z [36;1m    target.parent.mkdir(parents=True, exist_ok=True)[0m
+2026-12-14T08:31:57.4877543Z [36;1m    target.write_bytes(data)[0m
+2026-12-14T08:31:57.4877899Z [36;1mclass NoRedirect(urllib.request.HTTPRedirectHandler):[0m
+2026-12-14T08:31:57.4878365Z [36;1m    def redirect_request(self, request, fp, code, message, headers, newurl):[0m
+2026-12-14T08:31:57.4878759Z [36;1m        return None[0m
+2026-12-14T08:31:57.4879056Z [36;1mopener = urllib.request.build_opener(NoRedirect())[0m
+2026-12-14T08:31:57.4879621Z [36;1mheaders = {'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json',[0m
+2026-12-14T08:31:57.4880342Z [36;1m    'X-GitHub-Api-Version':'2022-11-28','User-Agent':'USKOCI-exact-successful-step-inheritance'}[0m
+2026-12-14T08:31:57.4880829Z [36;1mdef api(suffix, filename):[0m
+2026-12-14T08:31:57.4881240Z [36;1m    require(suffix.startswith('/actions/'), 'READ_ACTION_METADATA_ONLY')[0m
+2026-12-14T08:31:57.4881918Z [36;1m    request = urllib.request.Request('https://api.github.com/repos/'+repository+suffix,headers=headers,method='GET')[0m
+2026-12-14T08:31:57.4882517Z [36;1m    with opener.open(request,timeout=30) as response:[0m
+2026-12-14T08:31:57.4882926Z [36;1m        require(response.status == 200, 'GITHUB_METADATA_STATUS')[0m
+2026-12-14T08:31:57.4883291Z [36;1m        raw = response.read()[0m
+2026-12-14T08:31:57.4883563Z [36;1m    save(filename, raw)[0m
+2026-12-14T08:31:57.4884111Z [36;1m    return json.loads(raw)[0m
+2026-12-14T08:31:57.4884358Z [36;1mtry:[0m
+2026-12-14T08:31:57.4884710Z [36;1m    require(os.environ['GITHUB_REPOSITORY'] == repository, 'REPOSITORY_REQUIRED')[0m
+2026-12-14T08:31:57.4885230Z [36;1m    current = json.loads((proofs/'admission.json').read_bytes())[0m
+2026-12-14T08:31:57.4885696Z [36;1m    require(current['status'] == 'EXACT_R10_LIFECYCLE_EVENT_ADMITTED'[0m
+2026-12-14T08:31:57.4886449Z [36;1m        and current['sourceSha'] == os.environ['GITHUB_SHA'], 'CURRENT_SOURCE_ADMISSION')[0m
+2026-12-14T08:31:57.4886955Z [36;1m    run = api('/actions/runs/'+str(run_id),'github-run.json')[0m
+2026-12-14T08:31:57.4887356Z [36;1m    job = api('/actions/jobs/'+str(job_id),'github-job.json')[0m
+2026-12-14T08:31:57.4887831Z [36;1m    artifact = api('/actions/artifacts/'+str(artifact_id),'github-artifact.json')[0m
+2026-12-14T08:31:57.4888407Z [36;1m    require(run['id'] == run_id and run['head_sha'] == source and run['head_branch'] == branch[0m
+2026-12-14T08:31:57.4888957Z [36;1m        and run['event'] == 'push' and run['run_attempt'] == 1, 'ORIGINAL_RUN_SOURCE')[0m
+2026-12-14T08:31:57.4889464Z [36;1m    require(run['workflow_id'] == 450437101 and run['status'] == 'completed'[0m
+2026-12-14T08:31:57.4889984Z [36;1m        and run['conclusion'] == 'failure', 'ORIGINAL_RUN_RESULT_NOT_REINTERPRETED')[0m
+2026-12-14T08:31:57.4890525Z [36;1m    require(job['id'] == job_id and job['run_id'] == run_id and job['head_sha'] == source[0m
+2026-12-14T08:31:57.4891056Z [36;1m        and job['name'] == 'r10-lifecycle-finish' and job['status'] == 'completed'[0m
+2026-12-14T08:31:57.4891536Z [36;1m        and job['conclusion'] == 'failure', 'ORIGINAL_JOB_IDENTITY')[0m
+2026-12-14T08:31:57.4891937Z [36;1m    original_steps = [step for step in job['steps'][0m
+2026-12-14T08:31:57.4892448Z [36;1m        if step['name'] == 'Execute the ten unfinished-upload SQL cases on the exact frozen812 replay'][0m
+2026-12-14T08:31:57.4893046Z [36;1m    require(len(original_steps) == 1 and original_steps[0]['status'] == 'completed'[0m
+2026-12-14T08:31:57.4893629Z [36;1m        and original_steps[0]['conclusion'] == 'success', 'ORIGINAL_UNFINISHED_SQL_STEP_SUCCESS')[0m
+2026-12-14T08:31:57.4894714Z [36;1m    require(artifact['id'] == artifact_id and artifact['workflow_run']['id'] == run_id[0m
+2026-12-14T08:31:57.4895312Z [36;1m        and artifact['workflow_run']['head_sha'] == source and artifact['expired'] is False,[0m
+2026-12-14T08:31:57.4895764Z [36;1m        'ORIGINAL_ARTIFACT_SOURCE')[0m
+2026-12-14T08:31:57.4896159Z [36;1m    require(artifact['name'] == 'uskoci-r10-lifecycle-finish-'+source[0m
+2026-12-14T08:31:57.4896697Z [36;1m        and artifact['size_in_bytes'] == zip_size and artifact['digest'] == 'sha256:'+zip_sha,[0m
+2026-12-14T08:31:57.4897165Z [36;1m        'ORIGINAL_ARTIFACT_IDENTITY_AND_DIGEST')[0m
+2026-12-14T08:31:57.4897497Z [36;1m    phase = 'ORIGINAL_ZIP_DOWNLOAD'[0m
+2026-12-14T08:31:57.4898081Z [36;1m    request = urllib.request.Request('https://api.github.com/repos/'+repository+'/actions/artifacts/'+str(artifact_id)+'/zip',[0m
+2026-12-14T08:31:57.4898684Z [36;1m        headers=headers,method='GET')[0m
+2026-12-14T08:31:57.4898972Z [36;1m    location = None[0m
+2026-12-14T08:31:57.4899198Z [36;1m    try:[0m
+2026-12-14T08:31:57.4899441Z [36;1m        with opener.open(request,timeout=30):[0m
+2026-12-14T08:31:57.4899814Z [36;1m            raise ValueError('EXPECTED_ARTIFACT_REDIRECT')[0m
+2026-12-14T08:31:57.4900185Z [36;1m    except urllib.error.HTTPError as error:[0m
+2026-12-14T08:31:57.4900554Z [36;1m        require(error.code == 302, 'ARTIFACT_REDIRECT_STATUS')[0m
+2026-12-14T08:31:57.4900935Z [36;1m        location = error.headers.get('Location')[0m
+2026-12-14T08:31:57.4901246Z [36;1m        error.close()[0m
+2026-12-14T08:31:57.4901536Z [36;1m    parsed = urllib.parse.urlsplit(location or '')[0m
+2026-12-14T08:31:57.4902008Z [36;1m    require(parsed.scheme == 'https' and bool(parsed.hostname) and not parsed.username[0m
+2026-12-14T08:31:57.4902508Z [36;1m        and not parsed.password, 'ARTIFACT_REDIRECT_URL')[0m
+2026-12-14T08:31:57.4902973Z [36;1m    # The signed redirect is downloaded without the GitHub authorization header.[0m
+2026-12-14T08:31:57.4903927Z [36;1m    with opener.open(urllib.request.Request(location,headers={'User-Agent':'USKOCI-exact-successful-step-inheritance'}),[0m
+2026-12-14T08:31:57.4904705Z [36;1m            timeout=30) as response:[0m
+2026-12-14T08:31:57.4905093Z [36;1m        require(response.status == 200, 'ARTIFACT_DOWNLOAD_STATUS')[0m
+2026-12-14T08:31:57.4905486Z [36;1m        archive = response.read(zip_size+1)[0m
+2026-12-14T08:31:57.4905929Z [36;1m    require(len(archive) == zip_size and sha(archive) == zip_sha, 'ORIGINAL_ZIP_BYTE_HASH')[0m
+2026-12-14T08:31:57.4906388Z [36;1m    phase = 'ORIGINAL_ARCHIVE_INVENTORY'[0m
+2026-12-14T08:31:57.4906745Z [36;1m    with zipfile.ZipFile(io.BytesIO(archive)) as zipped:[0m
+2026-12-14T08:31:57.4907093Z [36;1m        infos = zipped.infolist()[0m
+2026-12-14T08:31:57.4907403Z [36;1m        names = [item.filename for item in infos][0m
+2026-12-14T08:31:57.4907804Z [36;1m        require(len(names) == len(set(names)), 'ZIP_DUPLICATE_PATH')[0m
+2026-12-14T08:31:57.4908171Z [36;1m        for item in infos:[0m
+2026-12-14T08:31:57.4908469Z [36;1m            relative = PurePosixPath(item.filename)[0m
+2026-12-14T08:31:57.4908901Z [36;1m            require(not relative.is_absolute() and '..' not in relative.parts[0m
+2026-12-14T08:31:57.4909443Z [36;1m                and '\\' not in item.filename and '\x00' not in item.filename, 'ZIP_UNSAFE_PATH')[0m
+2026-12-14T08:31:57.4909974Z [36;1m            require(not stat.S_ISLNK(item.external_attr >> 16), 'ZIP_SYMLINK')[0m
+2026-12-14T08:31:57.4910454Z [36;1m        files = {item.filename for item in infos if not item.is_dir()}[0m
+2026-12-14T08:31:57.4910911Z [36;1m        inventory_bytes = zipped.read('artifact-manifest.json')[0m
+2026-12-14T08:31:57.4911308Z [36;1m        inventory = json.loads(inventory_bytes)[0m
+2026-12-14T08:31:57.4911740Z [36;1m        require(inventory['scope'] == 'R10_LIFECYCLE_COMPLETE_ARTIFACT_INVENTORY'[0m
+2026-12-14T08:31:57.4912378Z [36;1m            and inventory['sourceSha'] == source and str(inventory['runId']) == str(run_id), 'ORIGINAL_INVENTORY_SOURCE')[0m
+2026-12-14T08:31:57.4913046Z [36;1m        indexed = {}[0m
+2026-12-14T08:31:57.4913305Z [36;1m        for entry in inventory['files']:[0m
+2026-12-14T08:31:57.4913610Z [36;1m            name = entry['path'][0m
+2026-12-14T08:31:57.4914280Z [36;1m            require(name not in indexed and name in files, 'INVENTORY_DUPLICATE_OR_MISSING_PATH')[0m
+2026-12-14T08:31:57.4914758Z [36;1m            raw = zipped.read(name)[0m
+2026-12-14T08:31:57.4915221Z [36;1m            require(len(raw) == entry['bytes'] and sha(raw) == entry['sha256'], 'ORIGINAL_MEMBER_BYTE_HASH')[0m
+2026-12-14T08:31:57.4915691Z [36;1m            indexed[name] = raw[0m
+2026-12-14T08:31:57.4916143Z [36;1m        require(set(indexed) | {'artifact-manifest.json'} == files, 'ORIGINAL_INVENTORY_COMPLETE')[0m
+2026-12-14T08:31:57.4916659Z [36;1m        save('artifact-manifest.json',inventory_bytes)[0m
+2026-12-14T08:31:57.4917114Z [36;1m        source_manifest = json.loads(indexed['source-archive-manifest.json'])[0m
+2026-12-14T08:31:57.4917699Z [36;1m        require(source_manifest['schemaVersion'] == 'USKOCI_R10_LIFECYCLE_SOURCE_ARCHIVE_V1'[0m
+2026-12-14T08:31:57.4918317Z [36;1m            and source_manifest['sourceSha'] == source and source_manifest['qualified'] is False,[0m
+2026-12-14T08:31:57.4918792Z [36;1m            'ORIGINAL_FAILED_ARCHIVE_BOUNDARY')[0m
+2026-12-14T08:31:57.4919123Z [36;1m        for entry in source_manifest['files']:[0m
+2026-12-14T08:31:57.4919442Z [36;1m            raw = indexed[entry['path']][0m
+2026-12-14T08:31:57.4919920Z [36;1m            require(len(raw) == entry['bytes'] and sha(raw) == entry['sha256'], 'ORIGINAL_SOURCE_ARCHIVE_HASH')[0m
+2026-12-14T08:31:57.4920550Z [36;1m        save('source-archive-manifest.json',indexed['source-archive-manifest.json'])[0m
+2026-12-14T08:31:57.4921091Z [36;1m        old_admission = json.loads(indexed['proofs/admission.json'])[0m
+2026-12-14T08:31:57.4921582Z [36;1m        old_qualification = json.loads(indexed['proofs/qualification.json'])[0m
+2026-12-14T08:31:57.4922236Z [36;1m        require(old_admission['sourceSha'] == source and old_admission['status'] == 'EXACT_R10_LIFECYCLE_EVENT_ADMITTED'[0m
+2026-12-14T08:31:57.4923139Z [36;1m            and old_admission['reviewedManifest']['gitBlob'] == original_manifest_blob, 'ORIGINAL_ADMITTED_SOURCE')[0m
+2026-12-14T08:31:57.4924015Z [36;1m        require(old_qualification['status'] == 'R10_LIFECYCLE_FAILED_OR_INCOMPLETE'[0m
+2026-12-14T08:31:57.4924519Z [36;1m            and old_qualification['sourceSha'] == source[0m
+2026-12-14T08:31:57.4925044Z [36;1m            and old_qualification['steps']['unfinished_sql'] == 'success', 'ORIGINAL_QUALIFICATION_SCOPE')[0m
+2026-12-14T08:31:57.4925611Z [36;1m        require(old_qualification['tapCounts']['unfinishedSql'] ==[0m
+2026-12-14T08:31:57.4926154Z [36;1m            {'tests':10,'pass':10,'fail':0,'cancelled':0,'skipped':0,'todo':0}, 'ORIGINAL_TEN_SQL_TAP_RESULT')[0m
+2026-12-14T08:31:57.4926819Z [36;1m        for filename in ['proofs/admission.json','proofs/qualification.json']:[0m
+2026-12-14T08:31:57.4927246Z [36;1m            save(filename,indexed[filename])[0m
+2026-12-14T08:31:57.4927632Z [36;1m        manifest_path = old_admission['reviewedManifest']['path'][0m
+2026-12-14T08:31:57.4928244Z [36;1m        require(git_blob(indexed['source/'+manifest_path]) == original_manifest_blob, 'ORIGINAL_REVIEW_MANIFEST_BLOB')[0m
+2026-12-14T08:31:57.4928864Z [36;1m        save('source/'+manifest_path,indexed['source/'+manifest_path])[0m
+2026-12-14T08:31:57.4929306Z [36;1m        phase = 'UNCHANGED_UNFINISHED_SQL_AND_ANCESTOR_INPUTS'[0m
+2026-12-14T08:31:57.4929732Z [36;1m        package = 'scripts/lab/r10-unfinished-upload-20261214/'[0m
+2026-12-14T08:31:57.4930189Z [36;1m        review = json.loads(Path(package+'review-input.json').read_bytes())[0m
+2026-12-14T08:31:57.4930601Z [36;1m        frozen = review['preimage'][0m
+2026-12-14T08:31:57.4930975Z [36;1m        required = {package+name for name in review['sqlGitBlobs']}[0m
+2026-12-14T08:31:57.4931802Z [36;1m        required.update(package+name for name in ['fixture.cjs','review-input.json','behavior.test.cjs'])[0m
+2026-12-14T08:31:57.4932461Z [36;1m        required.update(frozen['packagePath']+'/'+name for name in frozen['sqlGitBlobs'])[0m
+2026-12-14T08:31:57.4933144Z [36;1m        required.update(frozen['packagePath']+'/'+name for name in ['fixture.cjs','review-input.json','native-db.cjs'])[0m
+2026-12-14T08:31:57.4934043Z [36;1m        required.add(review['authority']['policyInputPath'])[0m
+2026-12-14T08:31:57.4934501Z [36;1m        old_inputs = {item['path']:item for item in old_admission['files']}[0m
+2026-12-14T08:31:57.4934976Z [36;1m        current_inputs = {item['path']:item for item in current['files']}[0m
+2026-12-14T08:31:57.4935496Z [36;1m        qualified_archive = 'scripts/lab/fresh-install-20261211/ci/run-49202158145/'[0m
+2026-12-14T08:31:57.4936073Z [36;1m        required.update(name for name in old_inputs if name.startswith(qualified_archive))[0m
+2026-12-14T08:31:57.4936776Z [36;1m        required.update(name for name in old_inputs if name.startswith('scripts/lab/need-retention-20261213/fixtures/'))[0m
+2026-12-14T08:31:57.4937335Z [36;1m        required.update([[0m
+2026-12-14T08:31:57.4937699Z [36;1m            'scripts/lab/legal-consent-retention-20261213/fixture.cjs',[0m
+2026-12-14T08:31:57.4938240Z [36;1m            'scripts/bootstrap/capture-metadata.sql','package.json','package-lock.json',[0m
+2026-12-14T08:31:57.4938665Z [36;1m        ])[0m
+2026-12-14T08:31:57.4938885Z [36;1m        verified_inputs = [][0m
+2026-12-14T08:31:57.4939171Z [36;1m        for relative in sorted(required):[0m
+2026-12-14T08:31:57.4939704Z [36;1m            require(relative in old_inputs and relative in current_inputs, 'REUSED_INPUT_PRESENT_IN_BOTH_ADMISSIONS')[0m
+2026-12-14T08:31:57.4940244Z [36;1m            old = old_inputs[relative][0m
+2026-12-14T08:31:57.4940555Z [36;1m            raw = indexed['source/'+relative][0m
+2026-12-14T08:31:57.4940961Z [36;1m            require(git_blob(raw) == old['gitBlob'] and sha(raw) == old['sha256'][0m
+2026-12-14T08:31:57.4941586Z [36;1m                and len(raw) == old['bytes'], 'ORIGINAL_ADMITTED_INPUT_HASH')[0m
+2026-12-14T08:31:57.4942004Z [36;1m            require(Path(relative).read_bytes() == raw[0m
+2026-12-14T08:31:57.4942515Z [36;1m                and current_inputs[relative]['gitBlob'] == old['gitBlob'], 'REUSED_INPUT_BYTES_CHANGED')[0m
+2026-12-14T08:31:57.4943229Z [36;1m            verified_inputs.append({'path':relative,'gitBlob':old['gitBlob'],'sha256':old['sha256'],'bytes':old['bytes']})[0m
+2026-12-14T08:31:57.4944044Z [36;1m        phase = 'EXACT_ORIGINAL_RUNTIME_PROOF'[0m
+2026-12-14T08:31:57.4944553Z [36;1m        runtime_name, tap_name = 'unfinished-upload-runtime.json','unfinished-upload-runtime.tap'[0m
+2026-12-14T08:31:57.4945193Z [36;1m        runtime_raw, tap_raw = indexed['proofs/'+runtime_name], indexed['proofs/'+tap_name][0m
+2026-12-14T08:31:57.4945649Z [36;1m        runtime = json.loads(runtime_raw)[0m
+2026-12-14T08:31:57.4946160Z [36;1m        require(runtime['schemaVersion'] == 1 and runtime['status'] == 'PASS' and runtime['sourceSha'] == source,[0m
+2026-12-14T08:31:57.4946703Z [36;1m            'ORIGINAL_UNFINISHED_RUNTIME_PASS')[0m
+2026-12-14T08:31:57.4947216Z [36;1m        require(runtime['preimage'] == review['preimage'] and runtime['engine'] == 'PGlite PostgreSQL 18'[0m
+2026-12-14T08:31:57.4947833Z [36;1m            and runtime['nativeExecuted'] is False and runtime['hostedCalls'] == 0[0m
+2026-12-14T08:31:57.4948473Z [36;1m            and runtime['noHostedCalls'] is True and runtime['finalSourceReady'] is False, 'ORIGINAL_RUNTIME_BOUNDARY')[0m
+2026-12-14T08:31:57.4949174Z [36;1m        require(len(runtime['cases']) == 10 and all(case['status'] == 'PASS' for case in runtime['cases']),[0m
+2026-12-14T08:31:57.4949656Z [36;1m            'ORIGINAL_TEN_CASES_PASS')[0m
+2026-12-14T08:31:57.4950270Z [36;1m        for key, expected in [('tests',10),('pass',10),('fail',0),('cancelled',0),('skipped',0),('todo',0)]:[0m
+2026-12-14T08:31:57.4950833Z [36;1m            values = re.findall(r'^# '+key+r' (\d+)$',tap_raw.decode(),re.M)[0m
+2026-12-14T08:31:57.4951378Z [36;1m            require(len(values) == 1 and int(values[0]) == expected, 'ORIGINAL_TAP_EXACT_COUNTS')[0m
+2026-12-14T08:31:57.4952091Z [36;1m        require(old_qualification['runtimeProofSha256']['unfinished827'] == sha(runtime_raw), 'ORIGINAL_RUNTIME_RECEIPT_HASH')[0m
+2026-12-14T08:31:57.4952896Z [36;1m        # Preserve the original bytes, including its original sourceSha. Never rewrite or reconstruct the proof.[0m
+2026-12-14T08:31:57.4953467Z [36;1m        (proofs/runtime_name).write_bytes(runtime_raw)[0m
+2026-12-14T08:31:57.4954012Z [36;1m        (proofs/tap_name).write_bytes(tap_raw)[0m
+2026-12-14T08:31:57.4954315Z [36;1m        receipt = {[0m
+2026-12-14T08:31:57.4954693Z [36;1m            'schemaVersion':1,'status':'ORIGINAL_UNFINISHED827_SQL_PASS_INHERITED',[0m
+2026-12-14T08:31:57.4955241Z [36;1m            'currentSourceSha':os.environ['GITHUB_SHA'],'originalSourceSha':source,[0m
+2026-12-14T08:31:57.4955929Z [36;1m            'originalRunId':run_id,'originalJobId':job_id,'originalRunConclusion':'failure','originalJobConclusion':'failure',[0m
+2026-12-14T08:31:57.4956740Z [36;1m            'originalStep':original_steps[0],'artifactId':artifact_id,'artifactBytes':zip_size,'artifactSha256':zip_sha,[0m
+2026-12-14T08:31:57.4957463Z [36;1m            'verifiedOriginalMembers':len(files),'originalManifestGitBlob':original_manifest_blob,[0m
+2026-12-14T08:31:57.4958166Z [36;1m            'verifiedInputs':verified_inputs,'runtimeProofSha256':sha(runtime_raw),'tapSha256':sha(tap_raw),[0m
+2026-12-14T08:31:57.4959081Z [36;1m            'inheritedSqlTests':10,'sqlTestsExecutedByThisStep':0,'runtimeProofBytesUnchanged':True,[0m
+2026-12-14T08:31:57.4959719Z [36;1m            'scope':'ONLY_THE_ORIGINAL_SUCCESSFUL_UNFINISHED827_SQL_STEP',[0m
+2026-12-14T08:31:57.4960316Z [36;1m            'newClientTestsRequired':True,'originalRunRequalified':False,'hostedExecuted':False,[0m
+2026-12-14T08:31:57.4960777Z [36;1m        }[0m
+2026-12-14T08:31:57.4961365Z [36;1m        (proofs/'inherited-unfinished-source.json').write_text(json.dumps(receipt,indent=2)+'\n')[0m
+2026-12-14T08:31:57.4962034Z [36;1m        print(json.dumps({'status':receipt['status'],'originalSourceSha':source,'runId':run_id,[0m
+2026-12-14T08:31:57.4962770Z [36;1m            'artifactId':artifact_id,'verifiedInputs':len(verified_inputs),'inheritedSqlTests':10,'executedSqlTests':0}))[0m
+2026-12-14T08:31:57.4963325Z [36;1mexcept Exception as error:[0m
+2026-12-14T08:31:57.4963931Z [36;1m    detail = str(error) if isinstance(error,ValueError) else type(error).__name__[0m
+2026-12-14T08:31:57.4964582Z [36;1m    failure = {'status':'UNFINISHED827_INHERITANCE_REFUSED','phase':phase,'error':detail,[0m
+2026-12-14T08:31:57.4965279Z [36;1m        'originalRunId':run_id,'originalArtifactId':artifact_id,'currentSourceSha':os.environ.get('GITHUB_SHA')}[0m
+2026-12-14T08:31:57.4966019Z [36;1m    (proofs/'inherited-unfinished-failure.json').write_text(json.dumps(failure,indent=2)+'\n')[0m
+2026-12-14T08:31:57.4966525Z [36;1m    print(json.dumps(failure))[0m
+2026-12-14T08:31:57.4966838Z [36;1m    raise SystemExit(1)[0m
+2026-12-14T08:31:57.4967078Z [36;1mPY[0m
+2026-12-14T08:31:57.5016473Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:31:57.5016839Z env:
+2026-12-14T08:31:57.5017029Z   CI: true
+2026-12-14T08:31:57.5017298Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:57.5017659Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:57.5017993Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:57.5018457Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:57.5021466Z   GITHUB_TOKEN: ***
+2026-12-14T08:31:57.5021709Z ##[endgroup]
+2026-12-14T08:31:58.7493161Z {"status": "ORIGINAL_UNFINISHED827_SQL_PASS_INHERITED", "originalSourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee", "runId": 49241807125, "artifactId": 16730050807, "verifiedInputs": 33, "inheritedSqlTests": 10, "executedSqlTests": 0}
+2026-12-14T08:31:58.7688087Z ##[group]Run set -euo pipefail
+2026-12-14T08:31:58.7688439Z [36;1mset -euo pipefail[0m
+2026-12-14T08:31:58.7688940Z [36;1mUSKOCI_UNFINISHED_UPLOAD_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/unfinished-upload-runtime.json" \[0m
+2026-12-14T08:31:58.7689948Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/unfinished-client-projections.tap"[0m
+2026-12-14T08:31:58.7735444Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:31:58.7735817Z env:
+2026-12-14T08:31:58.7736010Z   CI: true
+2026-12-14T08:31:58.7736285Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:31:58.7736647Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:31:58.7737018Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:31:58.7737486Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:31:58.7737967Z ##[endgroup]
+2026-12-14T08:31:58.8338302Z TAP version 13
+2026-12-14T08:31:59.9724002Z # Subtest: the original disabled and locally admitted V5 status retains the exact 24-hour PROCESSING/STAGED scope
+2026-12-14T08:31:59.9726964Z ok 1 - the original disabled and locally admitted V5 status retains the exact 24-hour PROCESSING/STAGED scope
+2026-12-14T08:31:59.9728901Z   ---
+2026-12-14T08:31:59.9730942Z   duration_ms: 204.987685
+2026-12-14T08:31:59.9732030Z   type: 'test'
+2026-12-14T08:31:59.9732750Z   ...
+2026-12-14T08:31:59.9756026Z # Subtest: all six unfinished-media forms decode original retired reads as terminal FAILED without readable media
+2026-12-14T08:31:59.9758187Z ok 2 - all six unfinished-media forms decode original retired reads as terminal FAILED without readable media
+2026-12-14T08:31:59.9759814Z   ---
+2026-12-14T08:31:59.9760607Z   duration_ms: 656.635078
+2026-12-14T08:31:59.9761358Z   type: 'test'
+2026-12-14T08:31:59.9761949Z   ...
+2026-12-14T08:32:00.0065347Z 1..2
+2026-12-14T08:32:00.0066212Z # tests 2
+2026-12-14T08:32:00.0067144Z # suites 0
+2026-12-14T08:32:00.0067734Z # pass 2
+2026-12-14T08:32:00.0068154Z # fail 0
+2026-12-14T08:32:00.0068819Z # cancelled 0
+2026-12-14T08:32:00.0069440Z # skipped 0
+2026-12-14T08:32:00.0070016Z # todo 0
+2026-12-14T08:32:00.0070637Z # duration_ms 1189.616696
+2026-12-14T08:32:00.0213375Z ##[group]Run set -euo pipefail
+2026-12-14T08:32:00.0213984Z [36;1mset -euo pipefail[0m
+2026-12-14T08:32:00.0214658Z [36;1mUSKOCI_AGREEMENT_CORE_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \[0m
+2026-12-14T08:32:00.0215594Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/behavior.test.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.tap"[0m
+2026-12-14T08:32:00.0262509Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:32:00.0262884Z env:
+2026-12-14T08:32:00.0263075Z   CI: true
+2026-12-14T08:32:00.0263346Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:32:00.0263910Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:32:00.0264364Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:32:00.0264831Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:32:00.0265198Z ##[endgroup]
+2026-12-14T08:32:00.0872656Z TAP version 13
+2026-12-14T08:33:34.3333580Z # Subtest: exact three-year authority, full private ACL, closed source and ordinary positive prices
+2026-12-14T08:33:34.3341638Z ok 1 - exact three-year authority, full private ACL, closed source and ordinary positive prices
+2026-12-14T08:33:34.3345033Z   ---
+2026-12-14T08:33:34.3354530Z   duration_ms: 10795.870955
+2026-12-14T08:33:34.3355705Z   type: 'test'
+2026-12-14T08:33:34.3356813Z   ...
+2026-12-14T08:33:34.3358929Z # Subtest: finite current-version COMPLETED clock and UTC calendar anniversary are the only admission
+2026-12-14T08:33:34.3360318Z ok 2 - finite current-version COMPLETED clock and UTC calendar anniversary are the only admission
+2026-12-14T08:33:34.3361068Z   ---
+2026-12-14T08:33:34.3361537Z   duration_ms: 197.981149
+2026-12-14T08:33:34.3361954Z   type: 'test'
+2026-12-14T08:33:34.3362318Z   ...
+2026-12-14T08:33:34.3363581Z # Subtest: actual complete minimization preserves a live sibling, ratings, receipts and original client projections
+2026-12-14T08:33:34.3365181Z ok 3 - actual complete minimization preserves a live sibling, ratings, receipts and original client projections
+2026-12-14T08:33:34.3366145Z   ---
+2026-12-14T08:33:34.3366812Z   duration_ms: 4928.680118
+2026-12-14T08:33:34.3367531Z   type: 'test'
+2026-12-14T08:33:34.3368192Z   ...
+2026-12-14T08:33:34.3369207Z # Subtest: concrete holds and live cases protect the shared source without preserving resolved content forever
+2026-12-14T08:33:34.3385325Z ok 4 - concrete holds and live cases protect the shared source without preserving resolved content forever
+2026-12-14T08:33:34.3465175Z   ---
+2026-12-14T08:33:34.3470485Z   duration_ms: 1720.34852
+2026-12-14T08:33:34.3471284Z   type: 'test'
+2026-12-14T08:33:34.3471883Z   ...
+2026-12-14T08:33:34.3473161Z # Subtest: stale attempts, source drift, policy changes and forged row authority cannot mutate source
+2026-12-14T08:33:34.3474843Z ok 5 - stale attempts, source drift, policy changes and forged row authority cannot mutate source
+2026-12-14T08:33:34.3475655Z   ---
+2026-12-14T08:33:34.3475970Z   duration_ms: 2115.142071
+2026-12-14T08:33:34.3476357Z   type: 'test'
+2026-12-14T08:33:34.3476643Z   ...
+2026-12-14T08:33:34.3477402Z # Subtest: one hundred actual row changes resume with a new attempt and retain stable public history
+2026-12-14T08:33:34.3478589Z ok 6 - one hundred actual row changes resume with a new attempt and retain stable public history
+2026-12-14T08:33:34.3479418Z   ---
+2026-12-14T08:33:34.3479775Z   duration_ms: 29112.335385
+2026-12-14T08:33:34.3480174Z   type: 'test'
+2026-12-14T08:33:34.3480472Z   ...
+2026-12-14T08:33:34.3481225Z # Subtest: one hundred held parents cannot hide a later independent completed Agreement
+2026-12-14T08:33:34.3482211Z ok 7 - one hundred held parents cannot hide a later independent completed Agreement
+2026-12-14T08:33:34.3482849Z   ---
+2026-12-14T08:33:34.3483172Z   duration_ms: 6814.259382
+2026-12-14T08:33:34.3483519Z   type: 'test'
+2026-12-14T08:33:34.3484046Z   ...
+2026-12-14T08:33:34.3485388Z # Subtest: MESSAGE and CORE coexist, AF-D22 remains valid and a CLOSED owner remains eligible
+2026-12-14T08:33:34.3486613Z ok 8 - MESSAGE and CORE coexist, AF-D22 remains valid and a CLOSED owner remains eligible
+2026-12-14T08:33:34.3487354Z   ---
+2026-12-14T08:33:34.3487711Z   duration_ms: 36589.131672
+2026-12-14T08:33:34.3488134Z   type: 'test'
+2026-12-14T08:33:34.3488460Z   ...
+2026-12-14T08:33:34.4696459Z 1..8
+2026-12-14T08:33:34.4697709Z # tests 8
+2026-12-14T08:33:34.4699480Z # suites 0
+2026-12-14T08:33:34.4700277Z # pass 8
+2026-12-14T08:33:34.4700892Z # fail 0
+2026-12-14T08:33:34.4701314Z # cancelled 0
+2026-12-14T08:33:34.4701746Z # skipped 0
+2026-12-14T08:33:34.4702104Z # todo 0
+2026-12-14T08:33:34.4702629Z # duration_ms 94398.326847
+2026-12-14T08:33:34.4809159Z ##[group]Run set -euo pipefail
+2026-12-14T08:33:34.4809522Z [36;1mset -euo pipefail[0m
+2026-12-14T08:33:34.4810003Z [36;1mUSKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \[0m
+2026-12-14T08:33:34.4810949Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/client-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/core-client-projections.tap"[0m
+2026-12-14T08:33:34.4857708Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:33:34.4858085Z env:
+2026-12-14T08:33:34.4858283Z   CI: true
+2026-12-14T08:33:34.4858549Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:33:34.4859149Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:33:34.4859481Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:33:34.4859948Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:33:34.4860424Z ##[endgroup]
+2026-12-14T08:33:34.5495394Z TAP version 13
+2026-12-14T08:33:36.8579445Z # Subtest: original Agreement workspace keeps basic identity after actual minimization and refuses contradictory retained content
+2026-12-14T08:33:36.8606631Z ok 1 - original Agreement workspace keeps basic identity after actual minimization and refuses contradictory retained content
+2026-12-14T08:33:36.8607654Z   ---
+2026-12-14T08:33:36.8608019Z   duration_ms: 1566.295146
+2026-12-14T08:33:36.8608445Z   type: 'test'
+2026-12-14T08:33:36.8608767Z   ...
+2026-12-14T08:33:36.8620674Z # Subtest: original paged and grouped Agreement reads preserve history and never borrow retired terms for the group summary
+2026-12-14T08:33:36.8634050Z not ok 2 - original paged and grouped Agreement reads preserve history and never borrow retired terms for the group summary
+2026-12-14T08:33:36.8662217Z   ---
+2026-12-14T08:33:36.8663099Z   duration_ms: 164.206879
+2026-12-14T08:33:36.8664090Z   type: 'test'
+2026-12-14T08:33:36.8665475Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/client-projections.cjs:122:1'
+2026-12-14T08:33:36.8666932Z   failureType: 'testCodeFailure'
+2026-12-14T08:33:36.8667602Z   error: |-
+2026-12-14T08:33:36.8668402Z     Expected values to be strictly equal:
+2026-12-14T08:33:36.8669263Z     + actual - expected
+2026-12-14T08:33:36.8669902Z     
+2026-12-14T08:33:36.8670399Z     + null
+2026-12-14T08:33:36.8670987Z     - '00000000-0000-4000-8000-000000910062'
+2026-12-14T08:33:36.8671629Z     
+2026-12-14T08:33:36.8672192Z   code: 'ERR_ASSERTION'
+2026-12-14T08:33:36.8672822Z   name: 'AssertionError'
+2026-12-14T08:33:36.8673519Z   expected: '00000000-0000-4000-8000-000000910062'
+2026-12-14T08:33:36.8674426Z   actual: ~
+2026-12-14T08:33:36.8675028Z   operator: 'strictEqual'
+2026-12-14T08:33:36.8675593Z   stack: |-
+2026-12-14T08:33:36.8676761Z     assertRetained (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/client-projections.cjs:85:10)
+2026-12-14T08:33:36.8678741Z     TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/client-projections.cjs:125:3)
+2026-12-14T08:33:36.8680174Z     async Test.run (node:internal/test_runner/test:1409:7)
+2026-12-14T08:33:36.8681213Z     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+2026-12-14T08:33:36.8682073Z   ...
+2026-12-14T08:33:36.8683366Z # Subtest: expired replay remains distinct from refusal and the original command identity recovers without resubmission
+2026-12-14T08:33:36.8685388Z not ok 3 - expired replay remains distinct from refusal and the original command identity recovers without resubmission
+2026-12-14T08:33:36.8686477Z   ---
+2026-12-14T08:33:36.8687023Z   duration_ms: 195.338624
+2026-12-14T08:33:36.8687635Z   type: 'test'
+2026-12-14T08:33:36.8688775Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/client-projections.cjs:183:1'
+2026-12-14T08:33:36.8692776Z   failureType: 'testCodeFailure'
+2026-12-14T08:33:36.8694359Z   error: |-
+2026-12-14T08:33:36.8695088Z     Expected values to be strictly equal:
+2026-12-14T08:33:36.8695808Z     + actual - expected
+2026-12-14T08:33:36.8696338Z     
+2026-12-14T08:33:36.8696804Z     + 'ERROR'
+2026-12-14T08:33:36.8697323Z     - 'CONFIRMED'
+2026-12-14T08:33:36.8697863Z     
+2026-12-14T08:33:36.8698376Z   code: 'ERR_ASSERTION'
+2026-12-14T08:33:36.8698940Z   name: 'AssertionError'
+2026-12-14T08:33:36.8699532Z   expected: 'CONFIRMED'
+2026-12-14T08:33:36.8700104Z   actual: 'ERROR'
+2026-12-14T08:33:36.8700663Z   operator: 'strictEqual'
+2026-12-14T08:33:36.8701222Z   stack: |-
+2026-12-14T08:33:36.8702534Z     TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/client-projections.cjs:208:10)
+2026-12-14T08:33:36.8704522Z     async Test.run (node:internal/test_runner/test:1409:7)
+2026-12-14T08:33:36.8705512Z     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+2026-12-14T08:33:36.8706280Z   ...
+2026-12-14T08:33:36.8707261Z # Subtest: original V6 retention capability admits only completed three-year core content
+2026-12-14T08:33:36.8708593Z ok 4 - original V6 retention capability admits only completed three-year core content
+2026-12-14T08:33:36.8709495Z   ---
+2026-12-14T08:33:36.8710016Z   duration_ms: 107.064608
+2026-12-14T08:33:36.8710578Z   type: 'test'
+2026-12-14T08:33:36.8711092Z   ...
+2026-12-14T08:33:36.9531876Z 1..4
+2026-12-14T08:33:36.9532327Z # tests 4
+2026-12-14T08:33:36.9532652Z # suites 0
+2026-12-14T08:33:36.9532974Z # pass 2
+2026-12-14T08:33:36.9533276Z # fail 2
+2026-12-14T08:33:36.9533583Z # cancelled 0
+2026-12-14T08:33:36.9534579Z # skipped 0
+2026-12-14T08:33:36.9534910Z # todo 0
+2026-12-14T08:33:36.9535600Z # duration_ms 2421.3544
+2026-12-14T08:33:36.9623312Z ##[error]Process completed with exit code 1.
+2026-12-14T08:33:36.9685592Z ##[group]Run set -euo pipefail
+2026-12-14T08:33:36.9685944Z [36;1mset -euo pipefail[0m
+2026-12-14T08:33:36.9686419Z [36;1mUSKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \[0m
+2026-12-14T08:33:36.9687416Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/application-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/application-client-projections.tap"[0m
+2026-12-14T08:33:36.9732934Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:33:36.9733290Z env:
+2026-12-14T08:33:36.9733485Z   CI: true
+2026-12-14T08:33:36.9734093Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:33:36.9734487Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:33:36.9734829Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:33:36.9735309Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:33:36.9735787Z ##[endgroup]
+2026-12-14T08:33:37.0354663Z TAP version 13
+2026-12-14T08:33:39.6588165Z # Subtest: original ordinary and minimized Application RPCs pass canonical list/command decoders; malformed and foreign rows fail
+2026-12-14T08:33:39.6592712Z ok 1 - original ordinary and minimized Application RPCs pass canonical list/command decoders; malformed and foreign rows fail
+2026-12-14T08:33:39.6596581Z   ---
+2026-12-14T08:33:39.6597055Z   duration_ms: 2068.492538
+2026-12-14T08:33:39.6597411Z   type: 'test'
+2026-12-14T08:33:39.6597625Z   ...
+2026-12-14T08:33:39.6611619Z # Subtest: original expired submit/read replies retire only the exact device journal and never resubmit or fabricate a receipt
+2026-12-14T08:33:39.6616112Z not ok 2 - original expired submit/read replies retire only the exact device journal and never resubmit or fabricate a receipt
+2026-12-14T08:33:39.6620695Z   ---
+2026-12-14T08:33:39.6621256Z   duration_ms: 144.049302
+2026-12-14T08:33:39.6621703Z   type: 'test'
+2026-12-14T08:33:39.6622750Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:222:1'
+2026-12-14T08:33:39.6623949Z   failureType: 'testCodeFailure'
+2026-12-14T08:33:39.6624546Z   error: 'appStorage_1.default.getItem is not a function'
+2026-12-14T08:33:39.6625041Z   code: 'ERR_TEST_FAILURE'
+2026-12-14T08:33:39.6625274Z   name: 'TypeError'
+2026-12-14T08:33:39.6625480Z   stack: |-
+2026-12-14T08:33:39.6626679Z     read (eval at load (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:115:5), <anonymous>:59:44)
+2026-12-14T08:33:39.6627936Z     eval (eval at load (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:115:5), <anonymous>:76:31)
+2026-12-14T08:33:39.6628609Z   ...
+2026-12-14T08:33:39.6633239Z # Subtest: a matching message without SQLSTATE, a changed account or a different journal key cannot retire the command
+2026-12-14T08:33:39.6635143Z not ok 3 - a matching message without SQLSTATE, a changed account or a different journal key cannot retire the command
+2026-12-14T08:33:39.6637458Z   ---
+2026-12-14T08:33:39.6637793Z   duration_ms: 151.643938
+2026-12-14T08:33:39.6638076Z   type: 'test'
+2026-12-14T08:33:39.6639052Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:255:1'
+2026-12-14T08:33:39.6639932Z   failureType: 'testCodeFailure'
+2026-12-14T08:33:39.6640630Z   error: 'appStorage_1.default.getItem is not a function'
+2026-12-14T08:33:39.6641161Z   code: 'ERR_TEST_FAILURE'
+2026-12-14T08:33:39.6641638Z   name: 'TypeError'
+2026-12-14T08:33:39.6642086Z   stack: |-
+2026-12-14T08:33:39.6643153Z     read (eval at load (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:115:5), <anonymous>:59:44)
+2026-12-14T08:33:39.6645385Z     eval (eval at load (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-core-20261214/application-projections.cjs:115:5), <anonymous>:76:31)
+2026-12-14T08:33:39.6646688Z   ...
+2026-12-14T08:33:39.7230135Z 1..3
+2026-12-14T08:33:39.7230600Z # tests 3
+2026-12-14T08:33:39.7230955Z # suites 0
+2026-12-14T08:33:39.7231295Z # pass 1
+2026-12-14T08:33:39.7231939Z # fail 2
+2026-12-14T08:33:39.7232705Z # cancelled 0
+2026-12-14T08:33:39.7233211Z # skipped 0
+2026-12-14T08:33:39.7234149Z # todo 0
+2026-12-14T08:33:39.7235021Z # duration_ms 2704.014965
+2026-12-14T08:33:39.7318040Z ##[error]Process completed with exit code 1.
+2026-12-14T08:33:39.7357109Z ##[group]Run set -euo pipefail
+2026-12-14T08:33:39.7357467Z [36;1mset -euo pipefail[0m
+2026-12-14T08:33:39.7358170Z [36;1mnode --test --test-reporter=tap scripts/agreement-cancellation-recovery.test.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/agreement-cancellation-recovery.tap"[0m
+2026-12-14T08:33:39.7404632Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:33:39.7405047Z env:
+2026-12-14T08:33:39.7405247Z   CI: true
+2026-12-14T08:33:39.7405517Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:33:39.7405864Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:33:39.7406188Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:33:39.7406659Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:33:39.7407023Z ##[endgroup]
+2026-12-14T08:33:39.8019297Z TAP version 13
+2026-12-14T08:33:42.0307767Z # Subtest: cancellation refused after work is reported done can be acknowledged and the current actions reopened
+2026-12-14T08:33:42.0310717Z ok 1 - cancellation refused after work is reported done can be acknowledged and the current actions reopened
+2026-12-14T08:33:42.0312020Z   ---
+2026-12-14T08:33:42.0312572Z   duration_ms: 580.305326
+2026-12-14T08:33:42.0313206Z   type: 'test'
+2026-12-14T08:33:42.0313894Z   ...
+2026-12-14T08:33:42.0314933Z # Subtest: current cancellation execution and input refusals do not become an uncertain write
+2026-12-14T08:33:42.0316311Z ok 2 - current cancellation execution and input refusals do not become an uncertain write
+2026-12-14T08:33:42.0317144Z   ---
+2026-12-14T08:33:42.0317632Z   duration_ms: 744.402719
+2026-12-14T08:33:42.0318159Z   type: 'test'
+2026-12-14T08:33:42.0318622Z   ...
+2026-12-14T08:33:42.0357527Z # Subtest: lost replies, unfamiliar errors and malformed acknowledgments remain unknown across reopening
+2026-12-14T08:33:42.0359848Z ok 3 - lost replies, unfamiliar errors and malformed acknowledgments remain unknown across reopening
+2026-12-14T08:33:42.0384634Z   ---
+2026-12-14T08:33:42.0393915Z   duration_ms: 623.640544
+2026-12-14T08:33:42.0396653Z   type: 'test'
+2026-12-14T08:33:42.0397067Z   ...
+2026-12-14T08:33:42.0963107Z 1..3
+2026-12-14T08:33:42.0963409Z # tests 3
+2026-12-14T08:33:42.0964630Z # suites 0
+2026-12-14T08:33:42.0965013Z # pass 3
+2026-12-14T08:33:42.0965522Z # fail 0
+2026-12-14T08:33:42.0965851Z # cancelled 0
+2026-12-14T08:33:42.0966444Z # skipped 0
+2026-12-14T08:33:42.0967321Z # todo 0
+2026-12-14T08:33:42.0967688Z # duration_ms 2310.953227
+2026-12-14T08:33:42.1088501Z ##[group]Run set -euo pipefail
+2026-12-14T08:33:42.1088854Z [36;1mset -euo pipefail[0m
+2026-12-14T08:33:42.1089349Z [36;1mUSKOCI_OPERATIONAL_RETENTION_PROOF="$R10_LIFECYCLE_ROOT/proofs/operational-retention-runtime.json" \[0m
+2026-12-14T08:33:42.1090349Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-operational-retention-20261214/behavior.test.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/operational-retention-runtime.tap"[0m
+2026-12-14T08:33:42.1138310Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:33:42.1138674Z env:
+2026-12-14T08:33:42.1138864Z   CI: true
+2026-12-14T08:33:42.1139130Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:33:42.1139476Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:33:42.1139819Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:33:42.1140299Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:33:42.1140758Z ##[endgroup]
+2026-12-14T08:33:42.1762432Z TAP version 13
+2026-12-14T08:34:01.7731548Z # Subtest: exact approved subtype bindings, private ACL and original disabled enabled partial V7 status
+2026-12-14T08:34:01.7738358Z ok 1 - exact approved subtype bindings, private ACL and original disabled enabled partial V7 status
+2026-12-14T08:34:01.7742831Z   ---
+2026-12-14T08:34:01.7743212Z   duration_ms: 13099.193625
+2026-12-14T08:34:01.7743588Z   type: 'test'
+2026-12-14T08:34:01.7747812Z   ...
+2026-12-14T08:34:01.7748962Z # Subtest: server-created thirty-day events expire while real Need and export recovery receipts survive
+2026-12-14T08:34:01.7751459Z ok 2 - server-created thirty-day events expire while real Need and export recovery receipts survive
+2026-12-14T08:34:01.7752343Z   ---
+2026-12-14T08:34:01.7752706Z   duration_ms: 648.288563
+2026-12-14T08:34:01.7753119Z   type: 'test'
+2026-12-14T08:34:01.7753467Z   ...
+2026-12-14T08:34:01.7770106Z # Subtest: pending export actions, account holds and active closure preserve their exact technical logs
+2026-12-14T08:34:01.7771998Z not ok 3 - pending export actions, account holds and active closure preserve their exact technical logs
+2026-12-14T08:34:01.7777287Z   ---
+2026-12-14T08:34:01.7777788Z   duration_ms: 96.724454
+2026-12-14T08:34:01.7778173Z   type: 'test'
+2026-12-14T08:34:01.7779142Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-operational-retention-20261214/behavior.test.cjs:53:2'
+2026-12-14T08:34:01.7780146Z   failureType: 'testCodeFailure'
+2026-12-14T08:34:01.7780703Z   error: 'inconsistent types deduced for parameter $1'
+2026-12-14T08:34:01.7781226Z   code: '42P08'
+2026-12-14T08:34:01.7781705Z   name: 'error'
+2026-12-14T08:34:01.7782129Z   stack: |-
+2026-12-14T08:34:01.7783290Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T08:34:01.7806460Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T08:34:01.7808043Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T08:34:01.7809309Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T08:34:01.7810548Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T08:34:01.7811480Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T08:34:01.7812106Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T08:34:01.7812718Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T08:34:01.7813316Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T08:34:01.7814128Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T08:34:01.7814627Z   ...
+2026-12-14T08:34:01.7815639Z # Subtest: real terminal push transport is minimized without altering in-app content or allowing a normal resend
+2026-12-14T08:34:01.7817908Z ok 4 - real terminal push transport is minimized without altering in-app content or allowing a normal resend
+2026-12-14T08:34:01.7818741Z   ---
+2026-12-14T08:34:01.7819083Z   duration_ms: 461.838764
+2026-12-14T08:34:01.7819455Z   type: 'test'
+2026-12-14T08:34:01.7819764Z   ...
+2026-12-14T08:34:01.7820622Z # Subtest: expired message single-target receipt keeps its original hash and returns only a terminal replay
+2026-12-14T08:34:01.7821925Z ok 5 - expired message single-target receipt keeps its original hash and returns only a terminal replay
+2026-12-14T08:34:01.7822649Z   ---
+2026-12-14T08:34:01.7822950Z   duration_ms: 356.052182
+2026-12-14T08:34:01.7823310Z   type: 'test'
+2026-12-14T08:34:01.7823613Z   ...
+2026-12-14T08:34:01.7824850Z # Subtest: real WORKER opportunity producer passes the corrected CHECK while target device deadline and replay fences remain
+2026-12-14T08:34:01.7826445Z not ok 6 - real WORKER opportunity producer passes the corrected CHECK while target device deadline and replay fences remain
+2026-12-14T08:34:01.7827319Z   ---
+2026-12-14T08:34:01.7827608Z   duration_ms: 116.839916
+2026-12-14T08:34:01.7827968Z   type: 'test'
+2026-12-14T08:34:01.7828878Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-operational-retention-20261214/behavior.test.cjs:53:2'
+2026-12-14T08:34:01.7829883Z   failureType: 'testCodeFailure'
+2026-12-14T08:34:01.7830276Z   error: |-
+2026-12-14T08:34:01.7830667Z     Expected values to be strictly equal:
+2026-12-14T08:34:01.7831074Z     + actual - expected
+2026-12-14T08:34:01.7831398Z     
+2026-12-14T08:34:01.7831718Z     + 'PUSH_TARGET_UNAVAILABLE'
+2026-12-14T08:34:01.7832106Z     - 'PUSH_DEVICE_CHANGED'
+2026-12-14T08:34:01.7832462Z             ^
+2026-12-14T08:34:01.7832734Z     
+2026-12-14T08:34:01.7833030Z   code: 'ERR_ASSERTION'
+2026-12-14T08:34:01.7833383Z   name: 'AssertionError'
+2026-12-14T08:34:01.7837527Z   expected: 'PUSH_DEVICE_CHANGED'
+2026-12-14T08:34:01.7838117Z   actual: 'PUSH_TARGET_UNAVAILABLE'
+2026-12-14T08:34:01.7838602Z   operator: 'strictEqual'
+2026-12-14T08:34:01.7839009Z   stack: |-
+2026-12-14T08:34:01.7840062Z     Object.expectError (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-operational-retention-20261214/fixture.cjs:116:105)
+2026-12-14T08:34:01.7841707Z     async /home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-operational-retention-20261214/behavior.test.cjs:186:2
+2026-12-14T08:34:01.7843412Z     async TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-operational-retention-20261214/behavior.test.cjs:55:22)
+2026-12-14T08:34:01.7844884Z     async Test.run (node:internal/test_runner/test:1409:7)
+2026-12-14T08:34:01.7845653Z     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+2026-12-14T08:34:01.7846253Z   ...
+2026-12-14T08:34:01.7847238Z # Subtest: ninety-day block access history expires without losing current block state command replay or live safety evidence
+2026-12-14T08:34:01.7848832Z ok 7 - ninety-day block access history expires without losing current block state command replay or live safety evidence
+2026-12-14T08:34:01.7849765Z   ---
+2026-12-14T08:34:01.7850079Z   duration_ms: 245.221834
+2026-12-14T08:34:01.7850441Z   type: 'test'
+2026-12-14T08:34:01.7850732Z   ...
+2026-12-14T08:34:01.7851644Z # Subtest: ninety-day operator access alone may leave immutable history while grants cases and concrete holds remain
+2026-12-14T08:34:01.7853095Z ok 8 - ninety-day operator access alone may leave immutable history while grants cases and concrete holds remain
+2026-12-14T08:34:01.7854159Z   ---
+2026-12-14T08:34:01.7854486Z   duration_ms: 1397.653246
+2026-12-14T08:34:01.7854864Z   type: 'test'
+2026-12-14T08:34:01.7855146Z   ...
+2026-12-14T08:34:01.7856005Z # Subtest: a protected old prefix cannot hide a later independent due event and deletion is idempotent
+2026-12-14T08:34:01.7857291Z ok 9 - a protected old prefix cannot hide a later independent due event and deletion is idempotent
+2026-12-14T08:34:01.7858403Z   ---
+2026-12-14T08:34:01.7858742Z   duration_ms: 624.713758
+2026-12-14T08:34:01.7859381Z   type: 'test'
+2026-12-14T08:34:01.7859703Z   ...
+2026-12-14T08:34:01.9015755Z 1..9
+2026-12-14T08:34:01.9016269Z # tests 9
+2026-12-14T08:34:01.9016654Z # suites 0
+2026-12-14T08:34:01.9017041Z # pass 7
+2026-12-14T08:34:01.9017403Z # fail 2
+2026-12-14T08:34:01.9017772Z # cancelled 0
+2026-12-14T08:34:01.9018336Z # skipped 0
+2026-12-14T08:34:01.9018751Z # todo 0
+2026-12-14T08:34:01.9019461Z # duration_ms 19741.439816
+2026-12-14T08:34:01.9097912Z ##[error]Process completed with exit code 1.
+2026-12-14T08:34:01.9145134Z ##[group]Run set -euo pipefail
+2026-12-14T08:34:01.9145491Z [36;1mset -euo pipefail[0m
+2026-12-14T08:34:01.9146025Z [36;1mnode node_modules/typescript/bin/tsc --noEmit --pretty false 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/typescript.log"[0m
+2026-12-14T08:34:01.9192052Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:34:01.9192437Z env:
+2026-12-14T08:34:01.9192651Z   CI: true
+2026-12-14T08:34:01.9192918Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:34:01.9193271Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:34:01.9193605Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:34:01.9194374Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:34:01.9194750Z ##[endgroup]
+2026-12-14T08:34:19.9918735Z ##[group]Run set -euo pipefail
+2026-12-14T08:34:19.9919210Z [36;1mset -euo pipefail[0m
+2026-12-14T08:34:19.9919449Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T08:34:19.9919701Z [36;1mimport hashlib, json, os, re[0m
+2026-12-14T08:34:19.9919975Z [36;1mfrom pathlib import Path[0m
+2026-12-14T08:34:19.9920275Z [36;1mroot = Path(os.environ['R10_LIFECYCLE_ROOT'])[0m
+2026-12-14T08:34:19.9920590Z [36;1mproofs = root / 'proofs'[0m
+2026-12-14T08:34:19.9920877Z [36;1mproofs.mkdir(parents=True, exist_ok=True)[0m
+2026-12-14T08:34:19.9921793Z [36;1mstep_names = ['admission','dependencies','inherited_unfinished_sql','unfinished_client','core_sql','core_client','application_client','operational_sql','operational_client','cancellation_recovery','typescript','strict_check'][0m
+2026-12-14T08:34:19.9922935Z [36;1moutcomes = {name: os.environ.get(name.upper() + '_OUTCOME', '') for name in step_names}[0m
+2026-12-14T08:34:19.9923522Z [36;1mcomplete = all(value == 'success' for value in outcomes.values())[0m
+2026-12-14T08:34:19.9924152Z [36;1munreadable = [][0m
+2026-12-14T08:34:19.9924385Z [36;1mdef read_json(name):[0m
+2026-12-14T08:34:19.9924611Z [36;1m    try:[0m
+2026-12-14T08:34:19.9924869Z [36;1m        return json.loads((proofs / name).read_bytes())[0m
+2026-12-14T08:34:19.9925223Z [36;1m    except (OSError, ValueError):[0m
+2026-12-14T08:34:19.9925521Z [36;1m        unreadable.append(name)[0m
+2026-12-14T08:34:19.9925781Z [36;1m        return None[0m
+2026-12-14T08:34:19.9926095Z [36;1munfinished = read_json('unfinished-upload-runtime.json')[0m
+2026-12-14T08:34:19.9926514Z [36;1mcore = read_json('agreement-core-runtime.json')[0m
+2026-12-14T08:34:19.9926927Z [36;1moperational = read_json('operational-retention-runtime.json')[0m
+2026-12-14T08:34:19.9927377Z [36;1minherited = read_json('inherited-unfinished-source.json')[0m
+2026-12-14T08:34:19.9927792Z [36;1mboundary = read_json('source-boundary-check.json')[0m
+2026-12-14T08:34:19.9928112Z [36;1mtap_files = {[0m
+2026-12-14T08:34:19.9928423Z [36;1m    'unfinishedSql': 'unfinished-upload-runtime.tap',[0m
+2026-12-14T08:34:19.9928876Z [36;1m    'unfinishedOriginalRpc': 'unfinished-client-projections.tap',[0m
+2026-12-14T08:34:19.9929297Z [36;1m    'coreSql': 'agreement-core-runtime.tap',[0m
+2026-12-14T08:34:19.9929681Z [36;1m    'coreOriginalRpc': 'core-client-projections.tap',[0m
+2026-12-14T08:34:19.9930138Z [36;1m    'applicationOriginalRpc': 'application-client-projections.tap',[0m
+2026-12-14T08:34:19.9930609Z [36;1m    'operationalSql': 'operational-retention-runtime.tap',[0m
+2026-12-14T08:34:19.9931303Z [36;1m    'operationalOriginalRpc': 'operational-client-projections.tap',[0m
+2026-12-14T08:34:19.9931804Z [36;1m    'cancellationRecovery': 'agreement-cancellation-recovery.tap',[0m
+2026-12-14T08:34:19.9932171Z [36;1m}[0m
+2026-12-14T08:34:19.9932885Z [36;1mexpected = {'unfinishedSql':10,'unfinishedOriginalRpc':2,'coreSql':8,'coreOriginalRpc':4,'applicationOriginalRpc':3,'operationalSql':9,'operationalOriginalRpc':2,'cancellationRecovery':3}[0m
+2026-12-14T08:34:19.9933857Z [36;1mtap_counts = {}[0m
+2026-12-14T08:34:19.9934287Z [36;1mfor name, filename in tap_files.items():[0m
+2026-12-14T08:34:19.9934746Z [36;1m    text = (proofs / filename).read_text() if (proofs / filename).is_file() else ''[0m
+2026-12-14T08:34:19.9935376Z [36;1m    tap_counts[name] = {key: int(values[-1]) for key in ['tests','pass','fail','cancelled','skipped','todo'][0m
+2026-12-14T08:34:19.9935949Z [36;1m        if (values := re.findall(r'^# ' + key + r' (\d+)$', text, re.M))}[0m
+2026-12-14T08:34:19.9936301Z [36;1mtap_pass = all([0m
+2026-12-14T08:34:19.9936677Z [36;1m    counts.get('tests') == expected[name] and counts.get('pass') == expected[name][0m
+2026-12-14T08:34:19.9937198Z [36;1m    and all(counts.get(key) == 0 for key in ['fail','cancelled','skipped','todo'])[0m
+2026-12-14T08:34:19.9937616Z [36;1m    for name, counts in tap_counts.items()[0m
+2026-12-14T08:34:19.9937888Z [36;1m)[0m
+2026-12-14T08:34:19.9938574Z [36;1mruntime_pass = all(bool(proof and proof.get('status') == 'PASS' and proof.get('sourceSha') == os.environ['GITHUB_SHA'])[0m
+2026-12-14T08:34:19.9939142Z [36;1m    for proof in [core, operational])[0m
+2026-12-14T08:34:19.9939477Z [36;1minherited_pass = bool(inherited and unfinished[0m
+2026-12-14T08:34:19.9939908Z [36;1m    and inherited.get('status') == 'ORIGINAL_UNFINISHED827_SQL_PASS_INHERITED'[0m
+2026-12-14T08:34:19.9940417Z [36;1m    and inherited.get('currentSourceSha') == os.environ['GITHUB_SHA'][0m
+2026-12-14T08:34:19.9940959Z [36;1m    and inherited.get('originalSourceSha') == 'b602cd0fb921a3e382f290ca7b212bb18b1c4eee'[0m
+2026-12-14T08:34:19.9941617Z [36;1m    and inherited.get('originalRunId') == 49241807125 and inherited.get('originalJobId') == 151489885889[0m
+2026-12-14T08:34:19.9942140Z [36;1m    and inherited.get('artifactId') == 16730050807[0m
+2026-12-14T08:34:19.9942693Z [36;1m    and inherited.get('artifactSha256') == '516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a'[0m
+2026-12-14T08:34:19.9943456Z [36;1m    and inherited.get('runtimeProofBytesUnchanged') is True and inherited.get('sqlTestsExecutedByThisStep') == 0[0m
+2026-12-14T08:34:19.9944475Z [36;1m    and unfinished.get('status') == 'PASS' and unfinished.get('sourceSha') == inherited.get('originalSourceSha')[0m
+2026-12-14T08:34:19.9945299Z [36;1m    and hashlib.sha256((proofs/'unfinished-upload-runtime.json').read_bytes()).hexdigest() == inherited.get('runtimeProofSha256')[0m
+2026-12-14T08:34:19.9946164Z [36;1m    and hashlib.sha256((proofs/'unfinished-upload-runtime.tap').read_bytes()).hexdigest() == inherited.get('tapSha256'))[0m
+2026-12-14T08:34:19.9946945Z [36;1mboundary_pass = bool(boundary and boundary.get('status') == 'R10_LIFECYCLE_SOURCE_AND_RESULTS_PASS'[0m
+2026-12-14T08:34:19.9947501Z [36;1m    and boundary.get('sourceSha') == os.environ['GITHUB_SHA'])[0m
+2026-12-14T08:34:19.9948084Z [36;1mpassed = complete and not unreadable and runtime_pass and inherited_pass and boundary_pass and tap_pass[0m
+2026-12-14T08:34:19.9948583Z [36;1mdef file_hash(filename):[0m
+2026-12-14T08:34:19.9948843Z [36;1m    file = proofs / filename[0m
+2026-12-14T08:34:19.9949254Z [36;1m    return hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else None[0m
+2026-12-14T08:34:19.9949674Z [36;1mqualification = {[0m
+2026-12-14T08:34:19.9950074Z [36;1m    'status': 'R10_LIFECYCLE_SQL_CLIENT_TYPESCRIPT_PASS_NOT_NATIVE_OR_HOSTED' if passed[0m
+2026-12-14T08:34:19.9950539Z [36;1m      else 'R10_LIFECYCLE_FAILED_OR_INCOMPLETE',[0m
+2026-12-14T08:34:19.9951076Z [36;1m    'scope': 'QUALIFIED797_THEN_FROZEN812_INHERITED827_SQL_AND_CORE844_OPERATIONAL850_RELATIONAL_SUCCESSORS',[0m
+2026-12-14T08:34:19.9951947Z [36;1m    'sourceSha': os.environ.get('GITHUB_SHA'), 'repository': os.environ.get('GITHUB_REPOSITORY'),[0m
+2026-12-14T08:34:19.9952524Z [36;1m    'ref': os.environ.get('GITHUB_REF'), 'runId': os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T08:34:19.9953045Z [36;1m    'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'), 'steps': outcomes,[0m
+2026-12-14T08:34:19.9953538Z [36;1m    'unreadableProofFiles': unreadable, 'tapCounts': tap_counts,[0m
+2026-12-14T08:34:19.9954192Z [36;1m    'expectedTests': {**expected, 'inherited':10, 'executed':31, 'total':41},[0m
+2026-12-14T08:34:19.9954812Z [36;1m    'actualTests': sum(counts.get('tests',0) for name, counts in tap_counts.items() if name != 'unfinishedSql'),[0m
+2026-12-14T08:34:19.9955430Z [36;1m    'inheritedTests': tap_counts.get('unfinishedSql',{}).get('tests',0),[0m
+2026-12-14T08:34:19.9955944Z [36;1m    'coveredTests': sum(counts.get('tests',0) for counts in tap_counts.values()),[0m
+2026-12-14T08:34:19.9956700Z [36;1m    'testProvenance': {name:('INHERITED_ORIGINAL_SUCCESSFUL_SQL_STEP' if name == 'unfinishedSql' else 'EXECUTED_THIS_RUN') for name in expected},[0m
+2026-12-14T08:34:19.9957349Z [36;1m    'inheritedUnfinishedSql': inherited,[0m
+2026-12-14T08:34:19.9957976Z [36;1m    'runtimeProofSha256': {'unfinished827':file_hash('unfinished-upload-runtime.json'),[0m
+2026-12-14T08:34:19.9958721Z [36;1m      'core844':file_hash('agreement-core-runtime.json'),'operational850':file_hash('operational-retention-runtime.json')},[0m
+2026-12-14T08:34:19.9959508Z [36;1m    'nativeEvidence': {'runId':int(os.environ['R10_NATIVE_RUN_ID']),'sourceSha':os.environ['R10_NATIVE_SOURCE_SHA'],[0m
+2026-12-14T08:34:19.9960095Z [36;1m      'archiveCommit':os.environ['R10_NATIVE_ARCHIVE_COMMIT']},[0m
+2026-12-14T08:34:19.9960650Z [36;1m    'nativeExecutedByThisJob':False,'hostedExecuted':False,'permanentReadinessActivated':False,[0m
+2026-12-14T08:34:19.9961279Z [36;1m    'unfinished827Core844Operational850NativeQualifiedByThisJob':False,[0m
+2026-12-14T08:34:19.9961822Z [36;1m    'physicalStorageDeletionClaimed':False,'physicalDeviceClaimed':False,[0m
+2026-12-14T08:34:19.9962511Z [36;1m    'clientAuthority':'ONE_FINAL_REVIEWED_V7_SOURCE_CONSUMES_ORIGINAL_V5_V6_V7_RPC_PROOFS_ALL_CLIENT_CHECKS_EXECUTED_THIS_RUN',[0m
+2026-12-14T08:34:19.9963188Z [36;1m    'gitObjectPublication':'PENDING' if passed else 'NOT_ADMITTED',[0m
+2026-12-14T08:34:19.9963655Z [36;1m    'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',[0m
+2026-12-14T08:34:19.9964143Z [36;1m}[0m
+2026-12-14T08:34:19.9964490Z [36;1m(proofs / 'qualification.json').write_text(json.dumps(qualification,indent=2)+'\n')[0m
+2026-12-14T08:34:19.9964916Z [36;1minventory = [][0m
+2026-12-14T08:34:19.9965170Z [36;1mfor filename in sorted(root.rglob('*')):[0m
+2026-12-14T08:34:19.9965695Z [36;1m    if filename.is_file() and filename.name not in ['source-archive-manifest.json','artifact-manifest.json']:[0m
+2026-12-14T08:34:19.9966223Z [36;1m        data = filename.read_bytes()[0m
+2026-12-14T08:34:19.9966798Z [36;1m        inventory.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})[0m
+2026-12-14T08:34:19.9967351Z [36;1mmanifest = {[0m
+2026-12-14T08:34:19.9967665Z [36;1m    'schemaVersion':'USKOCI_R10_LIFECYCLE_SOURCE_ARCHIVE_V1',[0m
+2026-12-14T08:34:19.9968167Z [36;1m    'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T08:34:19.9968615Z [36;1m    'qualified':passed,'files':inventory,[0m
+2026-12-14T08:34:19.9969188Z [36;1m    'boundary':'REVIEWED_SOURCES_ORIGINAL827_STEP_INHERITANCE_NEW844_850_REPLAY_ORIGINAL_RPC_PROOFS_AND_LOGS_NO_REF_WRITE',[0m
+2026-12-14T08:34:19.9969723Z [36;1m}[0m
+2026-12-14T08:34:19.9970085Z [36;1m(root / 'source-archive-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')[0m
+2026-12-14T08:34:19.9970591Z [36;1mwith open(os.environ['GITHUB_OUTPUT'],'a') as output:[0m
+2026-12-14T08:34:19.9971159Z [36;1m    output.write('qualified='+('true' if passed else 'false')+'\n')[0m
+2026-12-14T08:34:19.9971806Z [36;1mprint(json.dumps({'status':qualification['status'],'tapCounts':tap_counts,'actualTests':qualification['actualTests'],[0m
+2026-12-14T08:34:19.9972557Z [36;1m    'inheritedTests':qualification['inheritedTests'],'coveredTests':qualification['coveredTests'],[0m
+2026-12-14T08:34:19.9973171Z [36;1m    'files':len(inventory),'unreadableProofFiles':unreadable},sort_keys=True))[0m
+2026-12-14T08:34:19.9973583Z [36;1mif complete and not passed:[0m
+2026-12-14T08:34:19.9974145Z [36;1m    raise SystemExit('Qualification commands finished but original proof admission failed')[0m
+2026-12-14T08:34:19.9974593Z [36;1m[0m
+2026-12-14T08:34:19.9974768Z [36;1mPY[0m
+2026-12-14T08:34:20.0020113Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:34:20.0020480Z env:
+2026-12-14T08:34:20.0020683Z   CI: true
+2026-12-14T08:34:20.0020965Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:34:20.0021320Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:34:20.0021655Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:34:20.0022125Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:34:20.0022498Z   ADMISSION_OUTCOME: success
+2026-12-14T08:34:20.0023069Z   DEPENDENCIES_OUTCOME: success
+2026-12-14T08:34:20.0023375Z   INHERITED_UNFINISHED_SQL_OUTCOME: success
+2026-12-14T08:34:20.0023795Z   UNFINISHED_CLIENT_OUTCOME: success
+2026-12-14T08:34:20.0024075Z   CORE_SQL_OUTCOME: success
+2026-12-14T08:34:20.0024311Z   CORE_CLIENT_OUTCOME: failure
+2026-12-14T08:34:20.0024554Z   APPLICATION_CLIENT_OUTCOME: failure
+2026-12-14T08:34:20.0024813Z   OPERATIONAL_SQL_OUTCOME: failure
+2026-12-14T08:34:20.0025072Z   OPERATIONAL_CLIENT_OUTCOME: skipped
+2026-12-14T08:34:20.0025334Z   CANCELLATION_RECOVERY_OUTCOME: success
+2026-12-14T08:34:20.0025608Z   TYPESCRIPT_OUTCOME: success
+2026-12-14T08:34:20.0025858Z   STRICT_CHECK_OUTCOME: skipped
+2026-12-14T08:34:20.0026084Z ##[endgroup]
+2026-12-14T08:34:20.0678350Z {"actualTests": 29, "coveredTests": 39, "files": 116, "inheritedTests": 10, "status": "R10_LIFECYCLE_FAILED_OR_INCOMPLETE", "tapCounts": {"applicationOriginalRpc": {"cancelled": 0, "fail": 2, "pass": 1, "skipped": 0, "tests": 3, "todo": 0}, "cancellationRecovery": {"cancelled": 0, "fail": 0, "pass": 3, "skipped": 0, "tests": 3, "todo": 0}, "coreOriginalRpc": {"cancelled": 0, "fail": 2, "pass": 2, "skipped": 0, "tests": 4, "todo": 0}, "coreSql": {"cancelled": 0, "fail": 0, "pass": 8, "skipped": 0, "tests": 8, "todo": 0}, "operationalOriginalRpc": {}, "operationalSql": {"cancelled": 0, "fail": 2, "pass": 7, "skipped": 0, "tests": 9, "todo": 0}, "unfinishedOriginalRpc": {"cancelled": 0, "fail": 0, "pass": 2, "skipped": 0, "tests": 2, "todo": 0}, "unfinishedSql": {"cancelled": 0, "fail": 0, "pass": 10, "skipped": 0, "tests": 10, "todo": 0}}, "unreadableProofFiles": ["source-boundary-check.json"]}
+2026-12-14T08:34:20.0809228Z ##[group]Run set -euo pipefail
+2026-12-14T08:34:20.0809604Z [36;1mset -euo pipefail[0m
+2026-12-14T08:34:20.0809847Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T08:34:20.0810083Z [36;1mimport hashlib, json, os[0m
+2026-12-14T08:34:20.0810346Z [36;1mfrom pathlib import Path[0m
+2026-12-14T08:34:20.0810645Z [36;1mroot = Path(os.environ['R10_LIFECYCLE_ROOT'])[0m
+2026-12-14T08:34:20.0810988Z [36;1mroot.mkdir(parents=True,exist_ok=True)[0m
+2026-12-14T08:34:20.0811352Z [36;1mfinal = {'scope':'R10_LIFECYCLE_ARTIFACT_CAPTURE',[0m
+2026-12-14T08:34:20.0811831Z [36;1m  'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T08:34:20.0812342Z [36;1m  'preservationOutcome':os.environ.get('PRESERVE_OUTCOME'),[0m
+2026-12-14T08:34:20.0812798Z [36;1m  'objectPublicationOutcome':os.environ.get('OBJECTS_OUTCOME'),[0m
+2026-12-14T08:34:20.0813256Z [36;1m  'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',[0m
+2026-12-14T08:34:20.0814064Z [36;1m  'refUpdated':False,'hostedExecuted':False}[0m
+2026-12-14T08:34:20.0814496Z [36;1m(root / 'artifact-outcome.json').write_text(json.dumps(final,indent=2)+'\n')[0m
+2026-12-14T08:34:20.0814894Z [36;1mfiles = [][0m
+2026-12-14T08:34:20.0815129Z [36;1mfor filename in sorted(root.rglob('*')):[0m
+2026-12-14T08:34:20.0815532Z [36;1m    if filename.is_file() and filename.name != 'artifact-manifest.json':[0m
+2026-12-14T08:34:20.0815934Z [36;1m        data = filename.read_bytes()[0m
+2026-12-14T08:34:20.0816369Z [36;1m        files.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),[0m
+2026-12-14T08:34:20.0816832Z [36;1m          'sha256':hashlib.sha256(data).hexdigest()})[0m
+2026-12-14T08:34:20.0817234Z [36;1mmanifest = {'scope':'R10_LIFECYCLE_COMPLETE_ARTIFACT_INVENTORY',[0m
+2026-12-14T08:34:20.0817791Z [36;1m  'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),'files':files}[0m
+2026-12-14T08:34:20.0818416Z [36;1m(root / 'artifact-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')[0m
+2026-12-14T08:34:20.0819070Z [36;1mprint('R10_LIFECYCLE_FINAL_ARTIFACT '+json.dumps({'sourceSha':manifest['sourceSha'],'files':len(files),[0m
+2026-12-14T08:34:20.0819681Z [36;1m  'objectPublicationOutcome':final['objectPublicationOutcome']}))[0m
+2026-12-14T08:34:20.0820061Z [36;1mPY[0m
+2026-12-14T08:34:20.0867093Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T08:34:20.0867671Z env:
+2026-12-14T08:34:20.0867963Z   CI: true
+2026-12-14T08:34:20.0868390Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:34:20.0868967Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:34:20.0869476Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:34:20.0870261Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:34:20.0870891Z   PRESERVE_OUTCOME: success
+2026-12-14T08:34:20.0871276Z   OBJECTS_OUTCOME: skipped
+2026-12-14T08:34:20.0871684Z ##[endgroup]
+2026-12-14T08:34:20.1460383Z R10_LIFECYCLE_FINAL_ARTIFACT {"sourceSha": "979873e39c843ef999131676d553203c452ba574", "files": 119, "objectPublicationOutcome": "skipped"}
+2026-12-14T08:34:20.1622020Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T08:34:20.1622343Z with:
+2026-12-14T08:34:20.1622683Z   name: uskoci-r10-lifecycle-finish-979873e39c843ef999131676d553203c452ba574
+2026-12-14T08:34:20.1623157Z   path: /home/runner/work/_temp/uskoci-r10-lifecycle-finish/
+2026-12-14T08:34:20.1623498Z   if-no-files-found: error
+2026-12-14T08:34:20.1623889Z   include-hidden-files: true
+2026-12-14T08:34:20.1624129Z   retention-days: 7
+2026-12-14T08:34:20.1624336Z   compression-level: 6
+2026-12-14T08:34:20.1624561Z   overwrite: false
+2026-12-14T08:34:20.1624763Z env:
+2026-12-14T08:34:20.1624944Z   CI: true
+2026-12-14T08:34:20.1625199Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T08:34:20.1625533Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T08:34:20.1625856Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T08:34:20.1626338Z   R10_LIFECYCLE_ROOT: /home/runner/work/_temp/uskoci-r10-lifecycle-finish
+2026-12-14T08:34:20.1626768Z ##[endgroup]
+2026-12-14T08:34:20.3618757Z (node:2783) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T08:34:20.3644174Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T08:34:20.4069826Z With the provided path, there will be 121 files uploaded
+2026-12-14T08:34:20.4084642Z Artifact name is valid!
+2026-12-14T08:34:20.4085496Z Root directory input is valid!
+2026-12-14T08:34:20.6507861Z Beginning upload of artifact content to blob storage
+2026-12-14T08:34:20.8955029Z (node:2783) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T08:34:20.9517418Z Uploaded bytes 1384037
+2026-12-14T08:34:20.9683971Z Finished uploading artifact content to blob storage!
+2026-12-14T08:34:20.9685412Z SHA256 digest of uploaded artifact zip is acc97e77516166a1653f1aebaf2f2c21a8d4a38664465b8864efd5248ed35fde
+2026-12-14T08:34:20.9686879Z Finalizing artifact upload
+2026-12-14T08:34:21.2973945Z Artifact uskoci-r10-lifecycle-finish-979873e39c843ef999131676d553203c452ba574.zip successfully finalized. Artifact ID 16730697674
+2026-12-14T08:34:21.2976610Z Artifact uskoci-r10-lifecycle-finish-979873e39c843ef999131676d553203c452ba574 has been successfully uploaded! Final size is 1384037 bytes. Artifact ID is 16730697674
+2026-12-14T08:34:21.2982691Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49244917251/artifacts/16730697674
+2026-12-14T08:34:21.3264099Z Post job cleanup.
+2026-12-14T08:34:21.4363387Z [command]/usr/bin/git version
+2026-12-14T08:34:21.4427898Z git version 2.56.1
+2026-12-14T08:34:21.4474417Z Temporarily overriding HOME='/home/runner/work/_temp/5c5758de-ccb9-4e3f-b96c-f8f4347ab287' before making global git config changes
+2026-12-14T08:34:21.4476826Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T08:34:21.4481302Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T08:34:21.4545733Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T08:34:21.4608841Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T08:34:21.5006574Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T08:34:21.5071283Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T08:34:21.5549526Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T08:34:21.5637392Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T08:34:21.6120245Z Cleaning up orphan processes
+2026-12-14T08:34:21.6589989Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -55,18 +55,24 @@ function policyStatus(value: unknown): RetentionPolicyStatus | null {
 function executionStatus(value: unknown): RetentionExecutionStatus | null {
   const row = record(value);
   if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2'
-      && row.engineVersion !== 'R10_RETENTION_V3' && row.engineVersion !== 'R10_RETENTION_V4')
+      && row.engineVersion !== 'R10_RETENTION_V3' && row.engineVersion !== 'R10_RETENTION_V4' && row.engineVersion !== 'R10_RETENTION_V5' && row.engineVersion !== 'R10_RETENTION_V6' && row.engineVersion !== 'R10_RETENTION_V7')
     || typeof row.executionAdmitted !== 'boolean' || !Array.isArray(row.datasets)
     || !(row.policyVersion === null || text(row.policyVersion, 1, 80))) return null;
-  const agreement = row.engineVersion === 'R10_RETENTION_V4';
+  const operational = row.engineVersion === 'R10_RETENTION_V7';
+  const core = operational || row.engineVersion === 'R10_RETENTION_V6';
+  const unfinishedUploads = core || row.engineVersion === 'R10_RETENTION_V5';
+  const agreement = unfinishedUploads || row.engineVersion === 'R10_RETENTION_V4';
   const successor = row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1';
-  const datasetCount = agreement ? 4 : row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
-  const storageCleanup = agreement ? 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' : successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE';
+  const datasetCount = operational ? 9 : core ? 6 : unfinishedUploads ? 5 : agreement ? 4 : row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
+  const storageCleanup = unfinishedUploads ? 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA'
+    : agreement ? 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' : successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE';
   if (row.datasets.length !== datasetCount || row.storageCleanup !== storageCleanup) return null;
   const unsupported = classes(row.unsupportedDataClasses);
   if (!unsupported || unsupported.includes('AI_VOLATILE') || (successor && unsupported.includes('NEED_PUBLIC'))
     || (datasetCount >= 3 && unsupported.includes('LEGAL_CONSENT'))
-    || (agreement && unsupported.includes('AGREEMENT_MESSAGES'))) return null;
+    || (agreement && unsupported.includes('AGREEMENT_MESSAGES'))
+    || (unfinishedUploads && unsupported.includes('MEDIA_OBJECTS')) || (core && unsupported.includes('AGREEMENT_CORE'))
+    || (operational && (unsupported.includes('AUDIT_SECURITY_LOGS') || unsupported.includes('NOTIFICATION_DELIVERY')))) return null;
   const datasets: RetentionDatasetStatus[] = [];
   const expected = [['AI_ABANDONED_UNBOUND', 'AI_VOLATILE'], ['NEED_TERMINAL_UNAGREED', 'NEED_PUBLIC'], ['LEGAL_CONSENT_CLOSED', 'LEGAL_CONSENT']] as const;
   for (let i = 0; i < row.datasets.length; i++) {
@@ -74,7 +80,36 @@ function executionStatus(value: unknown): RetentionExecutionStatus | null {
     if (!item || typeof item.ready !== 'boolean') return null;
     if (item.ready ? item.reason !== null || row.policyVersion === null
       : item.reason !== 'POLICY_NOT_READY' && item.reason !== 'SOURCE_NOT_READY') return null;
-    if (i === 3) {
+    if (i >= 6) {
+      const scopes = [
+        { dataset: 'TECHNICAL_LOGS_30D', dataClass: 'AUDIT_SECURITY_LOGS', action: 'DELETE_SETTLED_OPERATIONS',
+          scope: 'SETTLED_EXPORT_RETENTION_EVENTS_ONLY', retentionSeconds: 2592000 },
+        { dataset: 'NOTIFICATION_TECHNICAL_30D', dataClass: 'NOTIFICATION_DELIVERY', action: 'MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY',
+          scope: 'PUSH_ONLY_TERMINAL_TRANSPORT', retentionSeconds: 2592000 },
+        { dataset: 'SECURITY_LOGS_90D', dataClass: 'AUDIT_SECURITY_LOGS', action: 'DELETE_ACCESS_LOGS_PRESERVE_CASES',
+          scope: 'OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY', retentionSeconds: 7776000 },
+      ] as const;
+      const expectedScope = scopes[i - 6];
+      if (!operational || !expectedScope || Object.keys(item).length !== 7
+        || item.dataset !== expectedScope.dataset || item.dataClass !== expectedScope.dataClass
+        || item.action !== expectedScope.action || item.scope !== expectedScope.scope
+        || item.retentionSeconds !== expectedScope.retentionSeconds) return null;
+      datasets.push({ ...expectedScope, ready: item.ready, reason: item.reason as RetentionDatasetStatus['reason'] });
+    } else if (i === 5) {
+      if (Object.keys(item).length !== 8 || item.dataset !== 'AGREEMENT_CORE' || item.dataClass !== 'AGREEMENT_CORE'
+        || item.action !== 'MINIMIZE_COMPLETED_PRESERVE_RECEIPTS' || item.scope !== 'PROVEN_COMPLETED_ONLY'
+        || item.calendarYears !== 3 || item.calendarZone !== 'UTC') return null;
+      datasets.push({ dataset: 'AGREEMENT_CORE', dataClass: 'AGREEMENT_CORE', action: 'MINIMIZE_COMPLETED_PRESERVE_RECEIPTS',
+        scope: 'PROVEN_COMPLETED_ONLY', calendarYears: 3, calendarZone: 'UTC', ready: item.ready,
+        reason: item.reason as RetentionDatasetStatus['reason'] });
+    } else if (i === 4) {
+      if (Object.keys(item).length !== 7 || item.dataset !== 'MEDIA_UPLOAD_UNFINISHED' || item.dataClass !== 'MEDIA_OBJECTS'
+        || item.action !== 'DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT' || item.scope !== 'PROCESSING_STAGED_ONLY'
+        || item.retentionSeconds !== 86400) return null;
+      datasets.push({ dataset: 'MEDIA_UPLOAD_UNFINISHED', dataClass: 'MEDIA_OBJECTS',
+        action: 'DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT', scope: 'PROCESSING_STAGED_ONLY', retentionSeconds: 86400,
+        ready: item.ready, reason: item.reason as RetentionDatasetStatus['reason'] });
+    } else if (i === 3) {
       // This capability authorizes only the exact completed-Agreement scope.
       // A cancelled Agreement or a different period cannot borrow its label.
       if (Object.keys(item).length !== 8 || item.dataset !== 'AGREEMENT_MESSAGES' || item.dataClass !== 'AGREEMENT_MESSAGES'

@@ -166,6 +166,15 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
           : <V2Action tone="neutral" label={words.again} disabled={!p.canRetry || p.needsReentry} reason={!p.canRetry || p.needsReentry ? 'Prvo proverite da li je prethodna radnja uspela.' : null}
             onPress={p.onRetry} />}
       </View>;
+    } else if (p.phase === 'RETAINED') {
+      body = <View style={s.done}>
+        <View style={s.mark}><View style={s.art}><FactArt kind="info" size={40} /></View></View>
+        <View style={s.doneCopy} accessibilityLiveRegion="polite">
+          <T variant="title" accessibilityRole="header">Sačuvana evidencija</T>
+          <T variant="copy">{p.message}</T>
+        </View>
+        <V2Action tone="neutral" label="Prikažite završeni Dogovor" style={brandAction} onPress={p.onAcknowledge} />
+      </View>;
     } else if (p.phase === 'CONFIRMED' || p.phase === 'REJECTED') {
       const words = wordsFor(p.journalKind), confirmed = p.phase === 'CONFIRMED', record = p.message ?? p.error;
       body = <View style={s.done}>
@@ -174,7 +183,7 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
         <View style={s.doneCopy} accessibilityLiveRegion="polite">
           <T variant="title" accessibilityRole="header">{confirmed ? words.confirmed : words.rejected}</T>
           {record ? <T variant="copy">{record}</T> : null}
-          {confirmed && p.journalKind === 'PROPOSE' ? <T variant="copy" tone="muted">Uslovi se menjaju tek kada druga strana prihvati predlog.</T> : null}
+          {confirmed && !snapshot?.coreRetention && p.journalKind === 'PROPOSE' ? <T variant="copy" tone="muted">Uslovi se menjaju tek kada druga strana prihvati predlog.</T> : null}
         </View>
         <V2Action tone="neutral" label="Prikažite aktuelni Dogovor" style={brandAction} onPress={p.onAcknowledge} />
       </View>;
@@ -192,6 +201,13 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
 
 function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }: { snapshot: AgreementChangeSnapshot; accountId: string; error: string | null; busy: boolean;
   onOpenForm: AgreementActionsPresentationProps['onOpenForm']; onPrepare: AgreementActionsPresentationProps['onPrepare']; mutual?: ReactNode }) {
+  if (snapshot.coreRetention) return <View style={s.stack}>
+    <View style={s.section}>
+      <T variant="heading" accessibilityRole="header">Završen Dogovor</T>
+      <T variant="copy" tone="muted">Detalji saradnje uklonjeni su po isteku roka čuvanja. Sačuvana je osnovna evidencija završenog Dogovora.</T>
+    </View>
+    {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
+  </View>;
   const actions = snapshot.actions;
   // One primary decision: the other side's proposal, when one waits for my answer; otherwise proposing a change.
   const answerWaits = actions.canRespondChange && snapshot.proposals.some(proposal => proposal.proposedBy !== accountId);

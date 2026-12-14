@@ -1,6 +1,7 @@
 import { legacyRpcFailure } from './legacyRpcFailure';
-import type { DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
+import type { AgreementCoreRetention, DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
 import { completionErrors } from './agreementCompletion';
+import { decodeAgreementCoreRetention } from './agreementCoreRetention';
 import type { Ishod, IzmenaKomanda, Izvor, PotvrdaZavrsetka } from './ports';
 import { calendarFailure } from './calendarErrors';
 import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
@@ -57,8 +58,27 @@ function ownedAgreementDocument(raw: unknown, uid: string): Record<string, unkno
     && (sameId(row.requesterAccountId, uid) || sameId(row.workerAccountId, uid)) ? row : null;
 }
 
+/** Content retirement is an explicit server state, never an age inferred by
+ * the phone. A marker next to still-live terms or capabilities is contradictory. */
+function retainedAgreementDocument(raw: Record<string, unknown>, uid: string): AgreementCoreRetention | null {
+  const retained = decodeAgreementCoreRetention(raw.coreRetention);
+  if (!retained || raw.status !== 'COMPLETED' || raw.agreementStatus !== 'COMPLETED'
+    || raw.title !== 'Završen Dogovor'
+    || ['terms', 'requiredSlots', 'startsAt', 'approximateArea', 'approximateCity', 'requesterDeadlineAt', 'theirPhone', 'pendingChange']
+      .some(key => raw[key] !== null)
+    || ['problemOpened', 'myPhoneShared', 'ratingDue'].some(key => raw[key] !== false)) return null;
+  if (Object.hasOwn(raw, 'actionState')) {
+    const actions = decodeActionState(raw.actionState, raw.id, raw.currentVersion, uid);
+    if (!actions || actions.canProposeChange || actions.canRespondChange || actions.canWithdrawChange
+      || actions.canMarkWorkDone || actions.canConfirmCompletion || actions.canCancel || actions.pendingChanges.length !== 0) return null;
+  }
+  return retained;
+}
+
 function mapAgreement(raw: any, uid: string): DogovorProjekcija {
   if (!ownedAgreementDocument(raw, uid)) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
+  const coreRetention = Object.hasOwn(raw, 'coreRetention') ? retainedAgreementDocument(raw, uid) : null;
+  if (Object.hasOwn(raw, 'coreRetention') && !coreRetention) throw new Error('AGREEMENT_CORE_RETENTION_INVALID');
   const requester = sameId(raw.requesterAccountId, uid);
   const myId = requester ? raw.requesterAccountId : raw.workerAccountId;
   const otherId = requester ? raw.workerAccountId : raw.requesterAccountId;
@@ -70,7 +90,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
   if (Object.prototype.hasOwnProperty.call(terms, 'currency') && terms.currency !== 'RSD')
     throw new Error('AGREEMENT_CURRENCY_INVALID');
   const acceptedTerms = record(raw.terms);
-  const covered = terms.covered_slots;
+  const covered = coreRetention?.coveredSlots ?? terms.covered_slots;
   if (!positiveInteger(covered) || covered > 50 || (terms.required_slots != null
     && (!positiveInteger(terms.required_slots) || terms.required_slots > 50 || terms.required_slots < covered)))
     throw new Error('AGREEMENT_COVERAGE_INVALID');
@@ -124,6 +144,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
 
   return {
     id: raw.id,
+    ...(coreRetention ? { coreRetention } : {}),
     verzija: Number(raw.currentVersion),
     naslov: raw.title ?? '',
     stanje: status,
@@ -131,7 +152,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     osnovaCene: terms.priceBasis ?? null,
     ...(executionScope === undefined ? {} : { nacinIzvrsenja: executionScope }),
     // Parent task edits cannot silently change an already accepted Agreement.
-    vremeTekst: acceptedSchedule(terms),
+    vremeTekst: coreRetention ? 'Termin uklonjen po isteku roka čuvanja' : acceptedSchedule(terms),
     ...(acceptedTerms ? {
       prihvacenPocetak: calendarInstant(acceptedTerms.proposed_start_at) !== null
         ? acceptedTerms.proposed_start_at as string
@@ -154,7 +175,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
       // Never surface those fields in the supported messages-only client.
       mojTelefonPodeljen: false,
       njihovTelefon: null,
-      lokacijaPostoji: mode !== 'REMOTE',
+      lokacijaPostoji: !coreRetention && mode !== 'REMOTE',
       tacnaLokacija: null,
       emailNijeDeljen: true,
     },
@@ -162,8 +183,9 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     rokPotvrdeIso: raw.requesterDeadlineAt ?? null,
     problemOtvoren: Boolean(raw.problemOpened),
     // Only whether the Dogovor is finished; the list below asks the review read whether MY rating is still due.
-    ocenaMoguca: status === 'COMPLETED',
-    hronologija: [{ vremeTekst: formatTime(raw.createdAt), tekst: 'Dogovor je sklopljen' }],
+    ocenaMoguca: !coreRetention && status === 'COMPLETED',
+    hronologija: [{ vremeTekst: formatTime(raw.createdAt), tekst: 'Dogovor je sklopljen' },
+      ...(coreRetention ? [{ vremeTekst: formatTime(coreRetention.completedAt), tekst: 'Dogovor je završen' }] : [])],
     radnje: agreementActions(raw, uid),
     // PKG-023a. The workspace read has never carried either of these, so a null here means the
     // reader did not say, not that there is no term and no pending change.
@@ -347,6 +369,7 @@ export type AgreementChangeProposal = {
 } & ({ termsAvailable: true; terms: AgreementChangeTerms } | { termsAvailable: false; terms: null });
 export type AgreementChangeSnapshot = {
   agreementId: string; agreementVersion: number;
+  coreRetention?: AgreementCoreRetention;
   /** Display context from the same workspace read; older in-memory snapshots may omit it. */
   title?: string | null;
   agreementStatus: 'CONFIRMED' | 'SUPERSEDED' | 'COMPLETED' | 'CANCELLED';
@@ -424,7 +447,11 @@ const changeErrors = {
 // former proves no command was accepted. The controller uses this same allowlist.
 export const knownAgreementChangeRefusal = (kod: string) => kod === 'AGREEMENT_CHANGE_INVALID'
   || Object.prototype.hasOwnProperty.call(changeErrors, kod);
-const changeOptions = { errors: changeErrors, fallback: 'AGREEMENT_CHANGE_UNCONFIRMED', invalid: 'AGREEMENT_CHANGE_INVALID_RECEIPT' };
+// Expired content does not prove that an earlier command was refused. Keep it
+// outside the conclusive-refusal allowlist; recovery reads the original identity.
+const changeOptions = { errors: { ...changeErrors,
+  AGREEMENT_CONTENT_EXPIRED: 'Detalji završenog Dogovora uklonjeni su po isteku roka čuvanja. Proveravamo sačuvanu evidenciju radnje.' },
+  fallback: 'AGREEMENT_CHANGE_UNCONFIRMED', invalid: 'AGREEMENT_CHANGE_INVALID_RECEIPT' };
 const changeFields = ['cenaIznos', 'cenaValuta', 'pocetakIso', 'krajIso', 'obim'];
 function changePatch(command: IzmenaKomanda): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
@@ -473,6 +500,8 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
     !uuid(row.requesterAccountId) || !uuid(row.workerAccountId) || sameId(row.requesterAccountId, row.workerAccountId) ||
     (!sameId(row.requesterAccountId, accountId) && !sameId(row.workerAccountId, accountId)) ||
     !['CONFIRMED', 'SUPERSEDED', 'COMPLETED', 'CANCELLED'].includes(row.agreementStatus as string)) return null;
+  const coreRetention = Object.hasOwn(row, 'coreRetention') ? retainedAgreementDocument(row, accountId) : null;
+  if (Object.hasOwn(row, 'coreRetention') && !coreRetention) return null;
   const actions = decodeActionState(row.actionState, agreementId, row.currentVersion, accountId);
   if (!actions) return null;
   const accepted = decodeChangeTerms(row.terms);
@@ -488,6 +517,7 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
   // The same two name fields the Dogovor projection reads (mapAgreement); a missing or blank one is null, never a label.
   const counterpart = sameId(row.requesterAccountId, accountId) ? row.workerName : row.requesterName;
   return { agreementId, agreementVersion: row.currentVersion,
+    ...(coreRetention ? { coreRetention } : {}),
     title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : null,
     agreementStatus: row.agreementStatus as AgreementChangeSnapshot['agreementStatus'],
     requesterAccountId: row.requesterAccountId, workerAccountId: row.workerAccountId,

@@ -1,0 +1,2123 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "sourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+  "preimage": {
+    "kind": "DECLARED_FROZEN_812_REPLAY",
+    "packagePath": "scripts/lab/r10-agreement-content-20261214",
+    "applicationRoutines": 812,
+    "applicationFunctions": 811,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "applicationTables": 160,
+    "sqlGitBlobs": {
+      "schema.sql": "85cac9fa20f618ddcaedd16bab28be77650111d9",
+      "cancellation-clock.sql": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
+      "new-functions.sql": "b9a5727899517a6b0945a64ec508ddddd695dc62",
+      "integrations.sql": "5432233e89999ff90148ea493746a778d620906d",
+      "export.sql": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618",
+      "grants.sql": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b"
+    },
+    "reviewInputGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
+    "fixtureGitBlob": "65f4e8beaf251149c1b3abf335d681e9dcc39ef4",
+    "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+    "nativeQualification": {
+      "status": "ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+      "sourceTree": "c3417f9f6026c6e75d476c96134d81277fcde562",
+      "runId": 49232904780,
+      "jobId": 151460819280,
+      "conclusion": "success",
+      "artifact": {
+        "id": 16725559833,
+        "bytes": 1089791,
+        "sha256": "97f822d94d759656b4542a44b83781c3f0e624a8c26e1181eb5b8e0ab87e7a9b",
+        "originalMembers": 46
+      },
+      "archiveCommit": "7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1",
+      "archiveTree": "99588e94db0f2614e0fa9c82206797bf3a87ba50",
+      "archiveRoot": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780",
+      "archiveStatus": "ORIGINAL_SUCCESSFUL_RUN_ARCHIVED_NOT_REQUALIFIED",
+      "qualificationProof": {
+        "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json",
+        "gitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4"
+      },
+      "applicationSql": {
+        "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql",
+        "gitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+        "sha256": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+        "bytes": 3136842
+      },
+      "applicationProvenance": {
+        "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json",
+        "gitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+        "sha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+        "captureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1"
+      },
+      "configurationSourceContract": {
+        "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/agreement-configuration-source-contract.json",
+        "gitBlob": "2c442f04486b158e0e0590dfd0c2f3cff383338f",
+        "sha256": "eb95823b345bde8b74a658b9847bcc968ac156dca1729d53aa1ca553c186e5aa",
+        "nativeCaptureSha256": "cc1c16dbdd6898a11e61a93da501d23abdbb04af75ede3c93aa659edc5334bc7",
+        "projectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+        "rawCaptureArchived": false
+      },
+      "physicalReplayContract": "ORIGINAL_OWNER_IMPLEMENTATION_ONLY_NOT_A_REINTERPRETED_V2_CLAIM",
+      "runtimeSourceReadyAfterHttp": false,
+      "runtimeSourceReadyAfterAuth": false,
+      "hostedDeployment": false
+    },
+    "nativeCaptureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1",
+    "nativeProjectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+    "qualified797": {
+      "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+      "runId": "49202158145",
+      "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+      "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+      "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+    }
+  },
+  "engine": "PGlite PostgreSQL 18",
+  "nativeExecuted": false,
+  "hostedCalls": 0,
+  "noHostedCalls": true,
+  "censusScope": {
+    "schemas": [
+      "public",
+      "private",
+      "rls_private"
+    ],
+    "relationKinds": [
+      "r",
+      "p",
+      "v",
+      "m",
+      "S",
+      "f"
+    ],
+    "routineKind": "APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE"
+  },
+  "seams": [
+    "Qualified native797 source plus exact frozen812 six-SQL replay; no claimed812 native capture until independently supplied",
+    "Synthetic initial historical upload rows obey original constraints and triggers; no immutable clock UPDATE or trigger disable",
+    "Real producer READ/CLAIM/STAGE/DISPATCH/SETTLE, retirement, Storage receipt, closure and own-export RPCs",
+    "Storage metadata uses the existing declared managed API database context only; no HTTP or physical-byte deletion claim",
+    "Exact temporary source admission and synthetic policy exist only inside the rolled-back fixture"
+  ],
+  "cases": [
+    {
+      "name": "exact24h authority, private ACL, closed source and actual V5 status projections",
+      "status": "PASS",
+      "newPrivateFunctions": 15,
+      "exactRowFences": 4,
+      "indexes": 5,
+      "negativeContracts": 3,
+      "originalStatusRpc": true,
+      "permanentSourceAdmissionClaimed": false
+    },
+    {
+      "name": "six PROCESSING forms become terminal receipts and fresh keys remain usable",
+      "status": "PASS",
+      "minimizedForms": [
+        "TASK",
+        "AVATAR",
+        "PRIVATE_PHOTO",
+        "PRIVATE_VOICE",
+        "GROUP_PHOTO",
+        "GROUP_VOICE"
+      ],
+      "originalReadAndClaimPairs": 6,
+      "freshKeysAccepted": 6,
+      "actualOwnExportSnapshots": 2,
+      "foreignJobsExcluded": true
+    },
+    {
+      "name": "six STAGED forms require positive Storage absence and reject every late producer",
+      "status": "PASS",
+      "storageForms": [
+        "TASK",
+        "AVATAR",
+        "PRIVATE_PHOTO",
+        "PRIVATE_VOICE",
+        "GROUP_PHOTO",
+        "GROUP_VOICE"
+      ],
+      "verifiedActions": 6,
+      "lateProducerRejections": 18,
+      "unknownNeverAbsence": true,
+      "verifiedReplayStable": true,
+      "lateMetadataAndPhysicalRowResurrectionDenied": true
+    },
+    {
+      "name": "finite canonical admission clock preserves younger uploads and every READY form",
+      "status": "PASS",
+      "youngerPreserved": 6,
+      "readyFormsPreserved": 6,
+      "nonfiniteClocksRetained": 2,
+      "canonicalPeriodSeconds": 86400
+    },
+    {
+      "name": "scoped holds, immutable evidence and shared facts protect only their own upload",
+      "status": "PASS",
+      "accountHold": true,
+      "preciseConversationHold": true,
+      "unrelatedUploadContinued": true,
+      "releasedHoldEvidenceRefs": 2,
+      "originalHeldTaskPreserved": true,
+      "releasedConversationAcceptsIndependentUpload": true,
+      "evidencePreserved": true,
+      "sharedFactPreserved": true,
+      "lateSharedReferenceDenied": true,
+      "alreadyAbsentPathStillVerified": true
+    },
+    {
+      "name": "blocked policy and unknown Storage outcomes retry without reviving an original command",
+      "status": "PASS",
+      "policyBlockRetried": true,
+      "retiredViewSurvivesPolicyChange": true,
+      "alreadySettledLateProducerDenied": true,
+      "staleJobAndStorageAttemptsDenied": true,
+      "unknownOutcomeRecoveredWithNewAttempt": true,
+      "oneExactStorageAction": true
+    },
+    {
+      "name": "one hundred protected uploads cannot hide an independent due receipt",
+      "status": "PASS",
+      "protectedPrefix": 101,
+      "independentLaterUploadMinimized": true,
+      "noPreLockBatchStarvation": true
+    },
+    {
+      "name": "pending unfinished Storage work blocks closure until verified minimization",
+      "status": "PASS",
+      "actualClosurePreparationBlocked": true,
+      "settledProducerNotTheBlocker": true,
+      "verifiedUploadUnblocksClosureReview": true
+    },
+    {
+      "name": "actual active peer closure blocks while a CLOSED peer cannot strand another owner",
+      "status": "PASS",
+      "actualPeerClosureFinalized": true,
+      "persistedActivePeerProtected": true,
+      "closedPeerDoesNotRetainOtherOwner": true,
+      "bothSubjectsRetiredBeforeRecovery": true,
+      "exactExistingJobsResumed": true,
+      "terminalParentWritingGuardsPreserved": true,
+      "terminalReads": [
+        {
+          "shape": "PRIVATE_PHOTO",
+          "accountId": "00000000-0000-4000-8000-000000910088",
+          "read": {
+            "path": null,
+            "sha256": null,
+            "receipt": {
+              "photo": null,
+              "state": "FAILED",
+              "assetId": "00000000-0000-4000-8000-000000980238",
+              "accountId": "00000000-0000-4000-8000-000000910088",
+              "agreementId": "00000000-0000-4000-8000-000000910099",
+              "authoritative": true,
+              "clientRequestId": "00000000-0000-4000-8000-000000980239",
+              "agreementVersion": 1,
+              "attachedMessageId": null
+            },
+            "acquired": false,
+            "byteSize": null,
+            "attemptId": "00000000-0000-4000-8000-000000980240",
+            "dispatchState": "NOT_DISPATCHED",
+            "dispatchOutcome": null
+          }
+        },
+        {
+          "shape": "GROUP_VOICE",
+          "accountId": "00000000-0000-4000-8000-000000910088",
+          "read": {
+            "path": null,
+            "sha256": null,
+            "receipt": {
+              "kind": "VOICE",
+              "media": null,
+              "state": "FAILED",
+              "assetId": "00000000-0000-4000-8000-000000980241",
+              "groupId": "be547ce5-3584-4e21-9654-c9bcf9632e9b",
+              "accountId": "00000000-0000-4000-8000-000000910088",
+              "authoritative": true,
+              "clientRequestId": "00000000-0000-4000-8000-000000980242",
+              "attachedMessageId": null
+            },
+            "acquired": false,
+            "byteSize": null,
+            "attemptId": "00000000-0000-4000-8000-000000980243",
+            "dispatchState": "NOT_DISPATCHED",
+            "dispatchOutcome": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "Need and Agreement cleanup owners cannot steal an unfinished retirement in either order",
+      "status": "PASS",
+      "existingAgreementOwnerWins": true,
+      "unfinishedOwnerWins": true,
+      "oneActionPerExactAsset": true,
+      "subsequentAuthorizedAgreementDeletionAllowed": true,
+      "noOrphanedPendingJob": true,
+      "realNeedScopeBlocker": true
+    }
+  ],
+  "clientProjections": {
+    "retentionReaderAccountId": "00000000-0000-4000-8000-000000910003",
+    "retentionStatusDisabled": {
+      "datasets": [
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "AI_ABANDONED_UNBOUND",
+          "dataClass": "AI_VOLATILE"
+        },
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "dataClass": "NEED_PUBLIC"
+        },
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "LEGAL_CONSENT_CLOSED",
+          "dataClass": "LEGAL_CONSENT"
+        },
+        {
+          "ready": false,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "AGREEMENT_MESSAGES",
+          "dataClass": "AGREEMENT_MESSAGES",
+          "calendarZone": "UTC",
+          "calendarYears": 1
+        },
+        {
+          "ready": false,
+          "scope": "PROCESSING_STAGED_ONLY",
+          "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "MEDIA_UPLOAD_UNFINISHED",
+          "dataClass": "MEDIA_OBJECTS",
+          "retentionSeconds": 86400
+        }
+      ],
+      "engineVersion": "R10_RETENTION_V5",
+      "policyVersion": "O10-LOCAL-FIXTURE",
+      "storageCleanup": "TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA",
+      "executionAdmitted": false,
+      "unsupportedDataClasses": [
+        "ACCOUNT_IDENTITY",
+        "AGREEMENT_CORE",
+        "AGREEMENT_REVIEWS",
+        "AUDIT_SECURITY_LOGS",
+        "COMMAND_LEDGERS",
+        "NEED_SENSITIVE",
+        "NOTIFICATION_DELIVERY",
+        "PRESELECTION_QA",
+        "PROFILE_DATA",
+        "RESPONSES_SELECTION"
+      ]
+    },
+    "retentionStatusEnabled": {
+      "datasets": [
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "AI_ABANDONED_UNBOUND",
+          "dataClass": "AI_VOLATILE"
+        },
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "dataClass": "NEED_PUBLIC"
+        },
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "LEGAL_CONSENT_CLOSED",
+          "dataClass": "LEGAL_CONSENT"
+        },
+        {
+          "ready": true,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+          "reason": null,
+          "dataset": "AGREEMENT_MESSAGES",
+          "dataClass": "AGREEMENT_MESSAGES",
+          "calendarZone": "UTC",
+          "calendarYears": 1
+        },
+        {
+          "ready": true,
+          "scope": "PROCESSING_STAGED_ONLY",
+          "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+          "reason": null,
+          "dataset": "MEDIA_UPLOAD_UNFINISHED",
+          "dataClass": "MEDIA_OBJECTS",
+          "retentionSeconds": 86400
+        }
+      ],
+      "engineVersion": "R10_RETENTION_V5",
+      "policyVersion": "O10-LOCAL-FIXTURE",
+      "storageCleanup": "TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA",
+      "executionAdmitted": true,
+      "unsupportedDataClasses": [
+        "ACCOUNT_IDENTITY",
+        "AGREEMENT_CORE",
+        "AGREEMENT_REVIEWS",
+        "AUDIT_SECURITY_LOGS",
+        "COMMAND_LEDGERS",
+        "NEED_SENSITIVE",
+        "NOTIFICATION_DELIVERY",
+        "PRESELECTION_QA",
+        "PROFILE_DATA",
+        "RESPONSES_SELECTION"
+      ]
+    },
+    "enabledScope": "ROLLBACK_ONLY_EXACT_SOURCE_AND_SYNTHETIC_POLICY_FIXTURE",
+    "uploads": [
+      {
+        "shape": "TASK",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980002",
+        "assetId": "00000000-0000-4000-8000-000000980001",
+        "conversationId": "00000000-0000-4000-8000-000000980004",
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "ref": null,
+          "scope": "TASK",
+          "state": "FAILED",
+          "width": null,
+          "height": null,
+          "sha256": null,
+          "assetId": "00000000-0000-4000-8000-000000980001",
+          "byteSize": null,
+          "selected": false,
+          "accountId": "00000000-0000-4000-8000-000000910038",
+          "profileId": null,
+          "contentType": "image/jpeg",
+          "authoritative": true,
+          "conversationId": "00000000-0000-4000-8000-000000980004",
+          "clientRequestId": "00000000-0000-4000-8000-000000980002"
+        },
+        "claim": {
+          "asset": {
+            "ref": null,
+            "scope": "TASK",
+            "state": "FAILED",
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "assetId": "00000000-0000-4000-8000-000000980001",
+            "byteSize": null,
+            "selected": false,
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "profileId": null,
+            "contentType": "image/jpeg",
+            "authoritative": true,
+            "conversationId": "00000000-0000-4000-8000-000000980004",
+            "clientRequestId": "00000000-0000-4000-8000-000000980002"
+          },
+          "staged": null,
+          "acquired": false,
+          "attemptId": null
+        }
+      },
+      {
+        "shape": "AVATAR",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980007",
+        "assetId": "00000000-0000-4000-8000-000000980006",
+        "conversationId": null,
+        "profileId": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "ref": null,
+          "scope": "AVATAR",
+          "state": "FAILED",
+          "width": null,
+          "height": null,
+          "sha256": null,
+          "assetId": "00000000-0000-4000-8000-000000980006",
+          "byteSize": null,
+          "selected": false,
+          "accountId": "00000000-0000-4000-8000-000000910038",
+          "profileId": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+          "contentType": "image/jpeg",
+          "authoritative": true,
+          "conversationId": null,
+          "clientRequestId": "00000000-0000-4000-8000-000000980007"
+        },
+        "claim": {
+          "asset": {
+            "ref": null,
+            "scope": "AVATAR",
+            "state": "FAILED",
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "assetId": "00000000-0000-4000-8000-000000980006",
+            "byteSize": null,
+            "selected": false,
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "profileId": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+            "contentType": "image/jpeg",
+            "authoritative": true,
+            "conversationId": null,
+            "clientRequestId": "00000000-0000-4000-8000-000000980007"
+          },
+          "staged": null,
+          "acquired": false,
+          "attemptId": null
+        }
+      },
+      {
+        "shape": "PRIVATE_PHOTO",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980011",
+        "assetId": "00000000-0000-4000-8000-000000980010",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": "00000000-0000-4000-8000-000000910049",
+        "agreementVersion": 1,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "photo": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980010",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "agreementId": "00000000-0000-4000-8000-000000910049",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980011",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980012",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "photo": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980010",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "agreementId": "00000000-0000-4000-8000-000000910049",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980011",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980012",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "PRIVATE_VOICE",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980015",
+        "assetId": "00000000-0000-4000-8000-000000980014",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": "00000000-0000-4000-8000-000000910049",
+        "agreementVersion": 1,
+        "groupId": null,
+        "kind": "VOICE",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "state": "FAILED",
+            "voice": null,
+            "assetId": "00000000-0000-4000-8000-000000980014",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "agreementId": "00000000-0000-4000-8000-000000910049",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980015",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980016",
+          "durationMs": null,
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "state": "FAILED",
+            "voice": null,
+            "assetId": "00000000-0000-4000-8000-000000980014",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "agreementId": "00000000-0000-4000-8000-000000910049",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980015",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980016",
+          "durationMs": null,
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "GROUP_PHOTO",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980019",
+        "assetId": "00000000-0000-4000-8000-000000980018",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+        "kind": "PHOTO",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "PHOTO",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980018",
+            "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980019",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980020",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "PHOTO",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980018",
+            "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980019",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980020",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "GROUP_VOICE",
+        "phase": "MINIMIZED",
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "clientRequestId": "00000000-0000-4000-8000-000000980023",
+        "assetId": "00000000-0000-4000-8000-000000980022",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+        "kind": "VOICE",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "VOICE",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980022",
+            "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980023",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980024",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "VOICE",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980022",
+            "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+            "accountId": "00000000-0000-4000-8000-000000910038",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980023",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980024",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "TASK",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980027",
+        "assetId": "00000000-0000-4000-8000-000000980026",
+        "conversationId": "00000000-0000-4000-8000-000000980029",
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "ref": null,
+          "scope": "TASK",
+          "state": "FAILED",
+          "width": null,
+          "height": null,
+          "sha256": null,
+          "assetId": "00000000-0000-4000-8000-000000980026",
+          "byteSize": null,
+          "selected": false,
+          "accountId": "00000000-0000-4000-8000-000000910056",
+          "profileId": null,
+          "contentType": "image/jpeg",
+          "authoritative": true,
+          "conversationId": "00000000-0000-4000-8000-000000980029",
+          "clientRequestId": "00000000-0000-4000-8000-000000980027"
+        },
+        "claim": {
+          "asset": {
+            "ref": null,
+            "scope": "TASK",
+            "state": "FAILED",
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "assetId": "00000000-0000-4000-8000-000000980026",
+            "byteSize": null,
+            "selected": false,
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "profileId": null,
+            "contentType": "image/jpeg",
+            "authoritative": true,
+            "conversationId": "00000000-0000-4000-8000-000000980029",
+            "clientRequestId": "00000000-0000-4000-8000-000000980027"
+          },
+          "staged": null,
+          "acquired": false,
+          "attemptId": null
+        }
+      },
+      {
+        "shape": "AVATAR",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980031",
+        "assetId": "00000000-0000-4000-8000-000000980030",
+        "conversationId": null,
+        "profileId": "4b69d9da-d0f6-42b6-a9d3-b162dfeb337c",
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "ref": null,
+          "scope": "AVATAR",
+          "state": "FAILED",
+          "width": null,
+          "height": null,
+          "sha256": null,
+          "assetId": "00000000-0000-4000-8000-000000980030",
+          "byteSize": null,
+          "selected": false,
+          "accountId": "00000000-0000-4000-8000-000000910056",
+          "profileId": "4b69d9da-d0f6-42b6-a9d3-b162dfeb337c",
+          "contentType": "image/jpeg",
+          "authoritative": true,
+          "conversationId": null,
+          "clientRequestId": "00000000-0000-4000-8000-000000980031"
+        },
+        "claim": {
+          "asset": {
+            "ref": null,
+            "scope": "AVATAR",
+            "state": "FAILED",
+            "width": null,
+            "height": null,
+            "sha256": null,
+            "assetId": "00000000-0000-4000-8000-000000980030",
+            "byteSize": null,
+            "selected": false,
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "profileId": "4b69d9da-d0f6-42b6-a9d3-b162dfeb337c",
+            "contentType": "image/jpeg",
+            "authoritative": true,
+            "conversationId": null,
+            "clientRequestId": "00000000-0000-4000-8000-000000980031"
+          },
+          "staged": null,
+          "acquired": false,
+          "attemptId": null
+        }
+      },
+      {
+        "shape": "PRIVATE_PHOTO",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980034",
+        "assetId": "00000000-0000-4000-8000-000000980033",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": "00000000-0000-4000-8000-000000910067",
+        "agreementVersion": 1,
+        "groupId": null,
+        "kind": "PHOTO",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "photo": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980033",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "agreementId": "00000000-0000-4000-8000-000000910067",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980034",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980035",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "photo": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980033",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "agreementId": "00000000-0000-4000-8000-000000910067",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980034",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980035",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "PRIVATE_VOICE",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980037",
+        "assetId": "00000000-0000-4000-8000-000000980036",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": "00000000-0000-4000-8000-000000910067",
+        "agreementVersion": 1,
+        "groupId": null,
+        "kind": "VOICE",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "state": "FAILED",
+            "voice": null,
+            "assetId": "00000000-0000-4000-8000-000000980036",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "agreementId": "00000000-0000-4000-8000-000000910067",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980037",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980038",
+          "durationMs": null,
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "state": "FAILED",
+            "voice": null,
+            "assetId": "00000000-0000-4000-8000-000000980036",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "agreementId": "00000000-0000-4000-8000-000000910067",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980037",
+            "agreementVersion": 1,
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980038",
+          "durationMs": null,
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "GROUP_PHOTO",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980040",
+        "assetId": "00000000-0000-4000-8000-000000980039",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+        "kind": "PHOTO",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "PHOTO",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980039",
+            "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980040",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980041",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "PHOTO",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980039",
+            "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980040",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980041",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      },
+      {
+        "shape": "GROUP_VOICE",
+        "phase": "STORAGE_PENDING",
+        "accountId": "00000000-0000-4000-8000-000000910056",
+        "clientRequestId": "00000000-0000-4000-8000-000000980043",
+        "assetId": "00000000-0000-4000-8000-000000980042",
+        "conversationId": null,
+        "profileId": null,
+        "agreementId": null,
+        "agreementVersion": null,
+        "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+        "kind": "VOICE",
+        "read": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "VOICE",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980042",
+            "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980043",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980044",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        },
+        "claim": {
+          "path": null,
+          "sha256": null,
+          "receipt": {
+            "kind": "VOICE",
+            "media": null,
+            "state": "FAILED",
+            "assetId": "00000000-0000-4000-8000-000000980042",
+            "groupId": "5a905f73-2eec-46cc-a5bf-42ef3363fcd5",
+            "accountId": "00000000-0000-4000-8000-000000910056",
+            "authoritative": true,
+            "clientRequestId": "00000000-0000-4000-8000-000000980043",
+            "attachedMessageId": null
+          },
+          "acquired": false,
+          "byteSize": null,
+          "attemptId": "00000000-0000-4000-8000-000000980044",
+          "dispatchState": "NOT_DISPATCHED",
+          "dispatchOutcome": null
+        }
+      }
+    ],
+    "ownExports": [
+      {
+        "accountId": "00000000-0000-4000-8000-000000910038",
+        "snapshot": {
+          "policy": {
+            "sha256": "8021777e3e979a69b169f3bf6aacf7bad01868f40da7de66ffdc9c5f4ed9b202",
+            "policyId": "00000000-0000-4000-8000-000000007902",
+            "policyVersion": "O10-LOCAL-FIXTURE",
+            "privacyDocumentId": "00000000-0000-4000-8000-000000007901",
+            "privacyContentSha256": "9523d59e72903deebbb6edd922866dfa357d972856067e24294d4009c6cb1dac"
+          },
+          "datasets": {
+            "needs": [],
+            "account": [
+              {
+                "id": "00000000-0000-4000-8000-000000910038",
+                "city": "",
+                "email": "00000000-0000-4000-8000-000000910038@fixture.invalid",
+                "phone": "",
+                "fullName": "O10 local fixture",
+                "createdAt": "2026-12-14T08:12:22.788+00:00",
+                "activeMode": "requester"
+              }
+            ],
+            "consent": [],
+            "calendar": [],
+            "ownAudit": [
+              {
+                "id": 10,
+                "entityId": "e40c6a97-bb68-4980-b599-e320cf335291",
+                "createdAt": "2026-12-14T08:12:26.015+00:00",
+                "eventType": "DATA_EXPORT_REQUESTED",
+                "entityType": "SYSTEM"
+              },
+              {
+                "id": 8,
+                "entityId": "00000000-0000-4000-8000-000000910038",
+                "createdAt": "2026-12-14T08:12:24.871+00:00",
+                "eventType": "AGE_18_SELF_ATTESTED_V1",
+                "entityType": "SYSTEM"
+              }
+            ],
+            "profiles": [
+              {
+                "id": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+                "bio": "",
+                "city": "",
+                "kind": "REQUESTER",
+                "skills": [],
+                "status": "ACTIVE",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              },
+              {
+                "id": "7111a7da-5f26-43a9-b9f7-07db4a185bb7",
+                "bio": "",
+                "city": "",
+                "kind": "WORKER",
+                "skills": [],
+                "status": "DRAFT",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              }
+            ],
+            "ownBlocks": [],
+            "responses": [
+              {
+                "id": "00000000-0000-4000-8000-000000910047",
+                "kind": "APPLICATION",
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "status": "SELECTED",
+                "message": "",
+                "priceRsd": 1000,
+                "createdAt": "2026-12-14T08:12:24.893+00:00",
+                "scopeNote": "",
+                "coveredSlots": 1,
+                "needRevision": 1
+              }
+            ],
+            "agreements": [
+              {
+                "id": "00000000-0000-4000-8000-000000910049",
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "status": "CONFIRMED",
+                "createdAt": "2026-12-14T08:12:24.898+00:00",
+                "cancelledAt": null,
+                "currentVersion": 1
+              }
+            ],
+            "aiMessages": [],
+            "ownAnswers": [],
+            "qaCommands": [],
+            "needPrivate": [],
+            "taskAiFacts": [],
+            "taskAiTurns": [],
+            "aiPinPending": [],
+            "aiPinResults": [],
+            "ownQuestions": [],
+            "mediaMetadata": [],
+            "notifications": [],
+            "ownGroupMedia": [
+              {
+                "id": "00000000-0000-4000-8000-000000980018",
+                "kind": "PHOTO",
+                "state": "FAILED",
+                "width": null,
+                "height": null,
+                "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+                "byteSize": null,
+                "createdAt": "2026-12-13T08:12:15.658+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "cancelledAt": null,
+                "bytesIncluded": false
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000980022",
+                "kind": "VOICE",
+                "state": "FAILED",
+                "width": null,
+                "height": null,
+                "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+                "byteSize": null,
+                "createdAt": "2026-12-13T08:12:15.842+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "cancelledAt": null,
+                "bytesIncluded": false
+              },
+              {
+                "id": "a4038d8e-d297-4f66-9897-a25d737c1dfd",
+                "kind": "PHOTO",
+                "state": "PROCESSING",
+                "width": null,
+                "height": null,
+                "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:25.841+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "cancelledAt": null,
+                "bytesIncluded": false
+              },
+              {
+                "id": "e1e54035-7278-40e8-8dc3-178efc7213f5",
+                "kind": "VOICE",
+                "state": "PROCESSING",
+                "width": null,
+                "height": null,
+                "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:26.013+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "cancelledAt": null,
+                "bytesIncluded": false
+              }
+            ],
+            "taskAiReviews": [],
+            "testAdmission": [],
+            "workerAiSaves": [],
+            "workerAiTurns": [],
+            "closureActions": [],
+            "exportRequests": [
+              {
+                "id": "e40c6a97-bb68-4980-b599-e320cf335291",
+                "kind": "ACCESS_EXPORT",
+                "status": "REQUESTED",
+                "completedAt": null,
+                "requestedAt": "2026-12-14T08:12:26.015+00:00"
+              }
+            ],
+            "workerAiDrafts": [],
+            "closureRequests": [],
+            "ownErasureSteps": [],
+            "ownSupportCases": [],
+            "testAllocations": [],
+            "workerAiReviews": [],
+            "closureExecution": [],
+            "needRequirements": [],
+            "ownGroupMessages": [],
+            "ownRetentionJobs": [
+              {
+                "id": "1a29bd89-ca4b-48d3-a4e8-21eb1610ed19",
+                "dueAt": "2026-12-14T08:12:15.477+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:25.533+00:00",
+                "updatedAt": "2026-12-14T08:12:25.645+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980014",
+                "conversationId": null
+              },
+              {
+                "id": "3d642575-54e6-4364-91a2-c8a262cc4c5e",
+                "dueAt": "2026-12-14T08:12:15.658+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:25.715+00:00",
+                "updatedAt": "2026-12-14T08:12:25.824+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980018",
+                "conversationId": null
+              },
+              {
+                "id": "9e70d2d0-50bd-49be-a6da-701cafe1f49e",
+                "dueAt": "2026-12-14T08:12:15.119+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:25.175+00:00",
+                "updatedAt": "2026-12-14T08:12:25.286+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980006",
+                "conversationId": null
+              },
+              {
+                "id": "bb2c331a-2d2a-4039-b26a-2cc5ff6f1d6f",
+                "dueAt": "2026-12-14T08:12:14.922+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:24.987+00:00",
+                "updatedAt": "2026-12-14T08:12:25.106+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980001",
+                "conversationId": null
+              },
+              {
+                "id": "d28ecdf4-a1fe-47e4-9f77-6c642fbf57ac",
+                "dueAt": "2026-12-14T08:12:15.842+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:25.897+00:00",
+                "updatedAt": "2026-12-14T08:12:26.004+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980022",
+                "conversationId": null
+              },
+              {
+                "id": "f67a9cca-d7f0-4b5c-bb1f-839c7b510edd",
+                "dueAt": "2026-12-14T08:12:15.297+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "MEDIA_UPLOAD_UNFINISHED",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T08:12:25.353+00:00",
+                "updatedAt": "2026-12-14T08:12:25.464+00:00",
+                "agreementId": null,
+                "mediaAssetId": "00000000-0000-4000-8000-000000980010",
+                "conversationId": null
+              }
+            ],
+            "ownSafetyReports": [],
+            "ownSupportEvents": [],
+            "ownedMediaAssets": [
+              {
+                "id": "00000000-0000-4000-8000-000000980001",
+                "scope": "TASK",
+                "state": "FAILED",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "selected": false,
+                "createdAt": "2026-12-13T08:12:14.922+00:00",
+                "profileId": null,
+                "bytesIncluded": false,
+                "conversationId": "00000000-0000-4000-8000-000000980004"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000980006",
+                "scope": "AVATAR",
+                "state": "FAILED",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "selected": false,
+                "createdAt": "2026-12-13T08:12:15.119+00:00",
+                "profileId": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+                "bytesIncluded": false,
+                "conversationId": null
+              },
+              {
+                "id": "13d60db8-3cc1-4ee0-a013-5a01462bd345",
+                "scope": "AVATAR",
+                "state": "PROCESSING",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "selected": true,
+                "createdAt": "2026-12-14T08:12:25.295+00:00",
+                "profileId": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+                "bytesIncluded": false,
+                "conversationId": null
+              },
+              {
+                "id": "ba16e3c0-b5d9-4467-af73-deb389232a86",
+                "scope": "TASK",
+                "state": "PROCESSING",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "selected": true,
+                "createdAt": "2026-12-14T08:12:25.117+00:00",
+                "profileId": null,
+                "bytesIncluded": false,
+                "conversationId": "00000000-0000-4000-8000-000000980004"
+              }
+            ],
+            "ownAgreementVoice": [
+              {
+                "id": "00000000-0000-4000-8000-000000980014",
+                "state": "FAILED",
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:25.478+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "agreementId": "00000000-0000-4000-8000-000000910049",
+                "cancelledAt": null,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              },
+              {
+                "id": "401810cb-5e6e-4a83-8ec8-245e4c3e99a7",
+                "state": "PROCESSING",
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:25.656+00:00",
+                "messageId": null,
+                "durationMs": null,
+                "agreementId": "00000000-0000-4000-8000-000000910049",
+                "cancelledAt": null,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              }
+            ],
+            "ownSupportAppeals": [],
+            "qaClassifications": [],
+            "workerModeConsent": [],
+            "ownAgreementPhotos": [
+              {
+                "id": "00000000-0000-4000-8000-000000980010",
+                "state": "FAILED",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:25.298+00:00",
+                "messageId": null,
+                "agreementId": "00000000-0000-4000-8000-000000910049",
+                "cancelledAt": null,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              },
+              {
+                "id": "211ef101-4ff4-41b0-8794-c99f6080dae9",
+                "state": "PROCESSING",
+                "width": null,
+                "height": null,
+                "byteSize": null,
+                "createdAt": "2026-12-14T08:12:25.476+00:00",
+                "messageId": null,
+                "agreementId": "00000000-0000-4000-8000-000000910049",
+                "cancelledAt": null,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              }
+            ],
+            "ownRetentionCursor": [],
+            "ownSupportCommands": [],
+            "ownSupportEvidence": [],
+            "taskReviewCommands": [],
+            "taxonomyAdmissions": [],
+            "taxonomyTaskSkills": [],
+            "ownAgreementReviews": [],
+            "ownGroupMemberships": [
+              {
+                "endedAt": null,
+                "groupId": "471f0395-d8e2-4243-9b8c-c6c338532318",
+                "joinedAt": "2026-12-14T08:12:24.908+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910049"
+              }
+            ],
+            "ownLocationCommands": [],
+            "ownResponseDeclines": [],
+            "ownSupportDecisions": [],
+            "ownAcceptedTaskMedia": [],
+            "ownAgreementMessages": [],
+            "ownLocationSnapshots": [],
+            "taxonomyCapabilities": [],
+            "taxonomyServiceModes": [],
+            "taxonomyTaskBindings": [],
+            "dispatchMatchingFacts": [
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "00000000-0000-4000-8000-000000910047",
+                  "status": "SELECTED",
+                  "need_id": "00000000-0000-4000-8000-000000910040",
+                  "created_at": "2026-12-14T08:12:24.893+00:00",
+                  "response_kind": "APPLICATION",
+                  "worker_account_id": "00000000-0000-4000-8000-000000910038",
+                  "submitted_against_need_revision": 1
+                },
+                "revision": 32,
+                "entityKey": "[\"00000000-0000-4000-8000-000000910047\"]",
+                "recordedAt": "2026-12-14T08:12:24.893+00:00",
+                "sourceKind": 13
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "63f5f176-ebaf-4181-a011-03fa4a89b5b7",
+                  "kind": "REQUESTER",
+                  "radius_km": 10,
+                  "account_id": "00000000-0000-4000-8000-000000910038",
+                  "profile_status": "ACTIVE",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 27,
+                "entityKey": "[\"63f5f176-ebaf-4181-a011-03fa4a89b5b7\"]",
+                "recordedAt": "2026-12-14T08:12:24.871+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "7111a7da-5f26-43a9-b9f7-07db4a185bb7",
+                  "kind": "WORKER",
+                  "radius_km": 15,
+                  "account_id": "00000000-0000-4000-8000-000000910038",
+                  "profile_status": "DRAFT",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 28,
+                "entityKey": "[\"7111a7da-5f26-43a9-b9f7-07db4a185bb7\"]",
+                "recordedAt": "2026-12-14T08:12:24.871+00:00",
+                "sourceKind": 1
+              }
+            ],
+            "ownSupportReadMarkers": [],
+            "ownTaskPreEvaluations": [],
+            "taxonomyTaskSnapshots": [],
+            "taxonomyTurnProposals": [],
+            "dispatchOwnMemberships": [],
+            "ownClassificationHints": [],
+            "taxonomyRelatedConsent": [],
+            "taxonomyWorkerBindings": [],
+            "dispatchOwnPublications": [],
+            "taxonomyReviewedBatches": [],
+            "ownRetentionStorageActions": [],
+            "ownAgreementPersonalPeriods": [],
+            "ownLocationMigrationPreimage": [],
+            "ownApplicationCapacitySnapshots": [],
+            "ownProviderCapacityDeclarations": []
+          },
+          "accountId": "00000000-0000-4000-8000-000000910038",
+          "receiptId": "e40c6a97-bb68-4980-b599-e320cf335291",
+          "snapshotAt": "2026-12-14T08:12:26.025+00:00",
+          "datasetCounts": {
+            "needs": 0,
+            "account": 1,
+            "consent": 0,
+            "calendar": 0,
+            "ownAudit": 2,
+            "profiles": 2,
+            "ownBlocks": 0,
+            "responses": 1,
+            "agreements": 1,
+            "aiMessages": 0,
+            "ownAnswers": 0,
+            "qaCommands": 0,
+            "needPrivate": 0,
+            "taskAiFacts": 0,
+            "taskAiTurns": 0,
+            "aiPinPending": 0,
+            "aiPinResults": 0,
+            "ownQuestions": 0,
+            "mediaMetadata": 0,
+            "notifications": 0,
+            "ownGroupMedia": 4,
+            "taskAiReviews": 0,
+            "testAdmission": 0,
+            "workerAiSaves": 0,
+            "workerAiTurns": 0,
+            "closureActions": 0,
+            "exportRequests": 1,
+            "workerAiDrafts": 0,
+            "closureRequests": 0,
+            "ownErasureSteps": 0,
+            "ownSupportCases": 0,
+            "testAllocations": 0,
+            "workerAiReviews": 0,
+            "closureExecution": 0,
+            "needRequirements": 0,
+            "ownGroupMessages": 0,
+            "ownRetentionJobs": 6,
+            "ownSafetyReports": 0,
+            "ownSupportEvents": 0,
+            "ownedMediaAssets": 4,
+            "ownAgreementVoice": 2,
+            "ownSupportAppeals": 0,
+            "qaClassifications": 0,
+            "workerModeConsent": 0,
+            "ownAgreementPhotos": 2,
+            "ownRetentionCursor": 0,
+            "ownSupportCommands": 0,
+            "ownSupportEvidence": 0,
+            "taskReviewCommands": 0,
+            "taxonomyAdmissions": 0,
+            "taxonomyTaskSkills": 0,
+            "ownAgreementReviews": 0,
+            "ownGroupMemberships": 1,
+            "ownLocationCommands": 0,
+            "ownResponseDeclines": 0,
+            "ownSupportDecisions": 0,
+            "ownAcceptedTaskMedia": 0,
+            "ownAgreementMessages": 0,
+            "ownLocationSnapshots": 0,
+            "taxonomyCapabilities": 0,
+            "taxonomyServiceModes": 0,
+            "taxonomyTaskBindings": 0,
+            "dispatchMatchingFacts": 3,
+            "ownSupportReadMarkers": 0,
+            "ownTaskPreEvaluations": 0,
+            "taxonomyTaskSnapshots": 0,
+            "taxonomyTurnProposals": 0,
+            "dispatchOwnMemberships": 0,
+            "ownClassificationHints": 0,
+            "taxonomyRelatedConsent": 0,
+            "taxonomyWorkerBindings": 0,
+            "dispatchOwnPublications": 0,
+            "taxonomyReviewedBatches": 0,
+            "ownRetentionStorageActions": 0,
+            "ownAgreementPersonalPeriods": 0,
+            "ownLocationMigrationPreimage": 0,
+            "ownApplicationCapacitySnapshots": 0,
+            "ownProviderCapacityDeclarations": 0
+          },
+          "schemaVersion": "USKOCI_DATA_EXPORT_V2",
+          "projectionVersion": "OWN_ACCOUNT_V5_20",
+          "reviewedOmissions": []
+        }
+      },
+      {
+        "accountId": "00000000-0000-4000-8000-000000910037",
+        "snapshot": {
+          "policy": {
+            "sha256": "8021777e3e979a69b169f3bf6aacf7bad01868f40da7de66ffdc9c5f4ed9b202",
+            "policyId": "00000000-0000-4000-8000-000000007902",
+            "policyVersion": "O10-LOCAL-FIXTURE",
+            "privacyDocumentId": "00000000-0000-4000-8000-000000007901",
+            "privacyContentSha256": "9523d59e72903deebbb6edd922866dfa357d972856067e24294d4009c6cb1dac"
+          },
+          "datasets": {
+            "needs": [
+              {
+                "id": "00000000-0000-4000-8000-000000910040",
+                "title": "R53 content fixture",
+                "endsAt": null,
+                "status": "ACTIVE",
+                "revision": 1,
+                "startsAt": null,
+                "timezone": null,
+                "countryCode": null,
+                "description": "Synthetic parent; actual guarded message and terminal RPCs",
+                "executionMode": "REMOTE",
+                "requiredSlots": 2
+              }
+            ],
+            "account": [
+              {
+                "id": "00000000-0000-4000-8000-000000910037",
+                "city": "",
+                "email": "00000000-0000-4000-8000-000000910037@fixture.invalid",
+                "phone": "",
+                "fullName": "O10 local fixture",
+                "createdAt": "2026-12-14T08:12:22.788+00:00",
+                "activeMode": "requester"
+              }
+            ],
+            "consent": [],
+            "calendar": [],
+            "ownAudit": [
+              {
+                "id": 12,
+                "entityId": "c3e018e4-8c00-4eb1-9619-f177207e1bd5",
+                "createdAt": "2026-12-14T08:12:26.083+00:00",
+                "eventType": "DATA_EXPORT_REQUESTED",
+                "entityType": "SYSTEM"
+              },
+              {
+                "id": 7,
+                "entityId": "00000000-0000-4000-8000-000000910037",
+                "createdAt": "2026-12-14T08:12:24.867+00:00",
+                "eventType": "AGE_18_SELF_ATTESTED_V1",
+                "entityType": "SYSTEM"
+              }
+            ],
+            "profiles": [
+              {
+                "id": "1570a381-db06-44a7-b44f-43c67cd18482",
+                "bio": "",
+                "city": "",
+                "kind": "WORKER",
+                "skills": [],
+                "status": "DRAFT",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              },
+              {
+                "id": "abb7a2b3-306b-4331-9a58-e06d14108014",
+                "bio": "",
+                "city": "",
+                "kind": "REQUESTER",
+                "skills": [],
+                "status": "ACTIVE",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              }
+            ],
+            "ownBlocks": [],
+            "responses": [],
+            "agreements": [
+              {
+                "id": "00000000-0000-4000-8000-000000910049",
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "status": "CONFIRMED",
+                "createdAt": "2026-12-14T08:12:24.898+00:00",
+                "cancelledAt": null,
+                "currentVersion": 1
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000910052",
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "status": "CONFIRMED",
+                "createdAt": "2026-12-14T08:12:24.907+00:00",
+                "cancelledAt": null,
+                "currentVersion": 1
+              }
+            ],
+            "aiMessages": [],
+            "ownAnswers": [],
+            "qaCommands": [],
+            "needPrivate": [],
+            "taskAiFacts": [],
+            "taskAiTurns": [],
+            "aiPinPending": [],
+            "aiPinResults": [],
+            "ownQuestions": [],
+            "mediaMetadata": [],
+            "notifications": [
+              {
+                "id": "0f5d83fa-bae4-4a30-bded-fb10e4f06b1d",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T08:12:24.895+00:00"
+              },
+              {
+                "id": "5a801b73-5ee4-422a-a5cc-f874aa896461",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T08:12:24.905+00:00"
+              },
+              {
+                "id": "5fd93314-21eb-4ed8-a336-d728f8b18ba8",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T08:12:24.905+00:00"
+              },
+              {
+                "id": "91e03b3d-45b4-4d21-b943-b4fa9ff3c062",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T08:12:24.895+00:00"
+              }
+            ],
+            "ownGroupMedia": [],
+            "taskAiReviews": [
+              {
+                "id": "00000000-0000-4000-8000-000000910044",
+                "draftId": null,
+                "createdAt": "2026-12-14T08:12:24.883+00:00",
+                "publicFacts": [
+                  {
+                    "key": "need.category",
+                    "value": "R53 synthetic remote service",
+                    "status": "CONFIRMED",
+                    "displayValue": null
+                  }
+                ],
+                "privateFacts": [],
+                "draftRevision": null,
+                "conversationId": "00000000-0000-4000-8000-000000910046",
+                "responseDeadline": null
+              }
+            ],
+            "testAdmission": [],
+            "workerAiSaves": [],
+            "workerAiTurns": [],
+            "closureActions": [],
+            "exportRequests": [
+              {
+                "id": "c3e018e4-8c00-4eb1-9619-f177207e1bd5",
+                "kind": "ACCESS_EXPORT",
+                "status": "REQUESTED",
+                "completedAt": null,
+                "requestedAt": "2026-12-14T08:12:26.083+00:00"
+              }
+            ],
+            "workerAiDrafts": [],
+            "closureRequests": [],
+            "ownErasureSteps": [],
+            "ownSupportCases": [],
+            "testAllocations": [],
+            "workerAiReviews": [],
+            "closureExecution": [],
+            "needRequirements": [
+              {
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "handoff": {
+                  "required": false
+                },
+                "criticalConditions": []
+              }
+            ],
+            "ownGroupMessages": [],
+            "ownRetentionJobs": [],
+            "ownSafetyReports": [],
+            "ownSupportEvents": [],
+            "ownedMediaAssets": [],
+            "ownAgreementVoice": [],
+            "ownSupportAppeals": [],
+            "qaClassifications": [],
+            "workerModeConsent": [],
+            "ownAgreementPhotos": [],
+            "ownRetentionCursor": [],
+            "ownSupportCommands": [],
+            "ownSupportEvidence": [],
+            "taskReviewCommands": [
+              {
+                "state": "ACCEPTED",
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "reviewId": "00000000-0000-4000-8000-000000910044",
+                "createdAt": "2026-12-14T08:12:24.884+00:00",
+                "needRevision": 1
+              }
+            ],
+            "taxonomyAdmissions": [],
+            "taxonomyTaskSkills": [],
+            "ownAgreementReviews": [],
+            "ownGroupMemberships": [],
+            "ownLocationCommands": [],
+            "ownResponseDeclines": [],
+            "ownSupportDecisions": [],
+            "ownAcceptedTaskMedia": [
+              {
+                "state": "RESOLVED",
+                "assets": [],
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "capturedAt": "2026-12-14T08:12:24.9+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910049",
+                "needRevision": 1,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              },
+              {
+                "state": "RESOLVED",
+                "assets": [],
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "capturedAt": "2026-12-14T08:12:24.911+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910052",
+                "needRevision": 1,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              }
+            ],
+            "ownAgreementMessages": [],
+            "ownLocationSnapshots": [],
+            "taxonomyCapabilities": [],
+            "taxonomyServiceModes": [],
+            "taxonomyTaskBindings": [
+              {
+                "result": {
+                  "needId": "00000000-0000-4000-8000-000000910040",
+                  "status": "BOUND_NEED_REVISION_V2",
+                  "categoryId": "00000000-0000-4000-8000-000000910002",
+                  "needRevision": 1,
+                  "catalogVersion": 1
+                },
+                "need_id": "00000000-0000-4000-8000-000000910040",
+                "bound_at": "2026-12-14T08:12:24.888+00:00",
+                "category_id": "00000000-0000-4000-8000-000000910002",
+                "request_key": "00000000-0000-4000-8000-000000910045",
+                "need_revision": 1,
+                "catalog_version": 1,
+                "source_review_id": "00000000-0000-4000-8000-000000910044"
+              }
+            ],
+            "dispatchMatchingFacts": [
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "1570a381-db06-44a7-b44f-43c67cd18482",
+                  "kind": "WORKER",
+                  "radius_km": 15,
+                  "account_id": "00000000-0000-4000-8000-000000910037",
+                  "profile_status": "DRAFT",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 26,
+                "entityKey": "[\"1570a381-db06-44a7-b44f-43c67cd18482\"]",
+                "recordedAt": "2026-12-14T08:12:24.867+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "abb7a2b3-306b-4331-9a58-e06d14108014",
+                  "kind": "REQUESTER",
+                  "radius_km": 10,
+                  "account_id": "00000000-0000-4000-8000-000000910037",
+                  "profile_status": "ACTIVE",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 25,
+                "entityKey": "[\"abb7a2b3-306b-4331-9a58-e06d14108014\"]",
+                "recordedAt": "2026-12-14T08:12:24.867+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "result": {
+                    "items": [
+                      {
+                        "mode": "REMOTE",
+                        "handoff": {
+                          "required": false
+                        },
+                        "categoryId": "00000000-0000-4000-8000-000000910002"
+                      }
+                    ],
+                    "schema": "CATALOG_REVIEW_BATCH_V2",
+                    "status": "COMMITTED_V2"
+                  },
+                  "purpose": "NEED_SERVICE",
+                  "request_key": "00000000-0000-4000-8000-000000910045",
+                  "catalog_version": 1,
+                  "owner_account_id": "00000000-0000-4000-8000-000000910037",
+                  "source_review_id": "00000000-0000-4000-8000-000000910044"
+                },
+                "revision": 31,
+                "entityKey": "[\"00000000-0000-4000-8000-000000910037\", \"00000000-0000-4000-8000-000000910045\"]",
+                "recordedAt": "2026-12-14T08:12:24.884+00:00",
+                "sourceKind": 7
+              }
+            ],
+            "ownSupportReadMarkers": [],
+            "ownTaskPreEvaluations": [],
+            "taxonomyTaskSnapshots": [
+              {
+                "source": "OWNER_REVIEWED_BATCH",
+                "need_id": "00000000-0000-4000-8000-000000910040",
+                "created_at": "2026-12-14T08:12:22.788+00:00",
+                "category_id": "00000000-0000-4000-8000-000000910002",
+                "need_revision": 1,
+                "catalog_version": 1,
+                "original_category": "R53 synthetic remote service",
+                "classification_state": "CONFIRMED",
+                "reviewed_by_requester": true
+              }
+            ],
+            "taxonomyTurnProposals": [],
+            "dispatchOwnMemberships": [],
+            "ownClassificationHints": [],
+            "taxonomyRelatedConsent": [],
+            "taxonomyWorkerBindings": [],
+            "dispatchOwnPublications": [
+              {
+                "needId": "00000000-0000-4000-8000-000000910040",
+                "stoppedAt": null,
+                "memberCount": 0,
+                "publishedAt": "2026-12-14T08:12:24.913+00:00",
+                "needRevision": 1,
+                "audienceCompletedAt": null,
+                "distributionCompletedAt": null
+              }
+            ],
+            "taxonomyReviewedBatches": [
+              {
+                "id": "a64abca6-73dc-4cba-9ac4-fd7b27f64a56",
+                "plans": [
+                  {
+                    "mode": "REMOTE",
+                    "action": "REUSE_EXISTING",
+                    "handoff": {
+                      "required": false
+                    },
+                    "service": "R53 synthetic remote service",
+                    "categoryId": "00000000-0000-4000-8000-000000910002"
+                  }
+                ],
+                "result": {
+                  "items": [
+                    {
+                      "mode": "REMOTE",
+                      "handoff": {
+                        "required": false
+                      },
+                      "service": "R53 synthetic remote service",
+                      "categoryId": "00000000-0000-4000-8000-000000910002"
+                    }
+                  ],
+                  "status": "COMMITTED_V2",
+                  "catalogVersion": 1
+                },
+                "purpose": "NEED_SERVICE",
+                "request_key": "00000000-0000-4000-8000-000000910045",
+                "committed_at": "2026-12-14T08:12:24.884+00:00",
+                "catalog_version": 1,
+                "source_review_id": "00000000-0000-4000-8000-000000910044"
+              }
+            ],
+            "ownRetentionStorageActions": [],
+            "ownAgreementPersonalPeriods": [],
+            "ownLocationMigrationPreimage": [],
+            "ownApplicationCapacitySnapshots": [],
+            "ownProviderCapacityDeclarations": []
+          },
+          "accountId": "00000000-0000-4000-8000-000000910037",
+          "receiptId": "c3e018e4-8c00-4eb1-9619-f177207e1bd5",
+          "snapshotAt": "2026-12-14T08:12:26.091+00:00",
+          "datasetCounts": {
+            "needs": 1,
+            "account": 1,
+            "consent": 0,
+            "calendar": 0,
+            "ownAudit": 2,
+            "profiles": 2,
+            "ownBlocks": 0,
+            "responses": 0,
+            "agreements": 2,
+            "aiMessages": 0,
+            "ownAnswers": 0,
+            "qaCommands": 0,
+            "needPrivate": 0,
+            "taskAiFacts": 0,
+            "taskAiTurns": 0,
+            "aiPinPending": 0,
+            "aiPinResults": 0,
+            "ownQuestions": 0,
+            "mediaMetadata": 0,
+            "notifications": 4,
+            "ownGroupMedia": 0,
+            "taskAiReviews": 1,
+            "testAdmission": 0,
+            "workerAiSaves": 0,
+            "workerAiTurns": 0,
+            "closureActions": 0,
+            "exportRequests": 1,
+            "workerAiDrafts": 0,
+            "closureRequests": 0,
+            "ownErasureSteps": 0,
+            "ownSupportCases": 0,
+            "testAllocations": 0,
+            "workerAiReviews": 0,
+            "closureExecution": 0,
+            "needRequirements": 1,
+            "ownGroupMessages": 0,
+            "ownRetentionJobs": 0,
+            "ownSafetyReports": 0,
+            "ownSupportEvents": 0,
+            "ownedMediaAssets": 0,
+            "ownAgreementVoice": 0,
+            "ownSupportAppeals": 0,
+            "qaClassifications": 0,
+            "workerModeConsent": 0,
+            "ownAgreementPhotos": 0,
+            "ownRetentionCursor": 0,
+            "ownSupportCommands": 0,
+            "ownSupportEvidence": 0,
+            "taskReviewCommands": 1,
+            "taxonomyAdmissions": 0,
+            "taxonomyTaskSkills": 0,
+            "ownAgreementReviews": 0,
+            "ownGroupMemberships": 0,
+            "ownLocationCommands": 0,
+            "ownResponseDeclines": 0,
+            "ownSupportDecisions": 0,
+            "ownAcceptedTaskMedia": 2,
+            "ownAgreementMessages": 0,
+            "ownLocationSnapshots": 0,
+            "taxonomyCapabilities": 0,
+            "taxonomyServiceModes": 0,
+            "taxonomyTaskBindings": 1,
+            "dispatchMatchingFacts": 3,
+            "ownSupportReadMarkers": 0,
+            "ownTaskPreEvaluations": 0,
+            "taxonomyTaskSnapshots": 1,
+            "taxonomyTurnProposals": 0,
+            "dispatchOwnMemberships": 0,
+            "ownClassificationHints": 0,
+            "taxonomyRelatedConsent": 0,
+            "taxonomyWorkerBindings": 0,
+            "dispatchOwnPublications": 1,
+            "taxonomyReviewedBatches": 1,
+            "ownRetentionStorageActions": 0,
+            "ownAgreementPersonalPeriods": 0,
+            "ownLocationMigrationPreimage": 0,
+            "ownApplicationCapacitySnapshots": 0,
+            "ownProviderCapacityDeclarations": 0
+          },
+          "schemaVersion": "USKOCI_DATA_EXPORT_V2",
+          "projectionVersion": "OWN_ACCOUNT_V5_20",
+          "reviewedOmissions": []
+        }
+      }
+    ]
+  },
+  "finalSourceReady": false,
+  "before": {
+    "tables": 160,
+    "functions": 812,
+    "relations": 170
+  },
+  "after": {
+    "tables": 160,
+    "functions": 827,
+    "relations": 170
+  },
+  "rollback": {
+    "tables": 160,
+    "functions": 812,
+    "relations": 170,
+    "fullCatalogRestored": true
+  },
+  "ancestorRollback": {
+    "tables": 160,
+    "functions": 797,
+    "relations": 170,
+    "fullCatalogRestored": true
+  }
+}

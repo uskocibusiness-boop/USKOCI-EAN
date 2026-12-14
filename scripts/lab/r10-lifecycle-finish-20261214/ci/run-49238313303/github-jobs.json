@@ -1,0 +1,197 @@
+{
+  "jobs": [
+    {
+      "id": 151478444294,
+      "name": "r10-lifecycle-finish",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Initialize the connected lifecycle qualification artifact location",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Admit the exact connected event and preserve all reviewed source bytes",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Install the existing locked test and TypeScript dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Execute the ten unfinished-upload SQL cases on the exact frozen812 replay",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 7
+        },
+        {
+          "name": "Decode the original V5 status and six upload receipts in the final V6 client",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8
+        },
+        {
+          "name": "Execute the eight Agreement CORE SQL cases on the exact reviewed827 replay",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 9
+        },
+        {
+          "name": "Decode the original CORE Agreement groups and V6 status and recover expired changes",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Decode original active and retained Applications and verify exact expired journal recovery",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11
+        },
+        {
+          "name": "Check the complete application and Edge TypeScript source",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 12
+        },
+        {
+          "name": "Admit both original runtime proofs and unchanged tested source",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13
+        },
+        {
+          "name": "Preserve actual outcomes and both original linked SQL proof files",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14
+        },
+        {
+          "name": "Preserve qualified outputs as Git objects without moving any ref",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15
+        },
+        {
+          "name": "Record the final artifact inventory without asserting unfinished run status",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16
+        },
+        {
+          "name": "Publish the actual connected lifecycle sources and original qualification evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 33
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35
+        }
+      ]
+    },
+    {
+      "id": 151478446690,
+      "name": "r10-approved-config",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478446751,
+      "name": "fresh-docker",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478446785,
+      "name": "r10-native-archive",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478447074,
+      "name": "r10-artifact-inspection",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478447251,
+      "name": "r10-agreement-content",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478447560,
+      "name": "r10-native-pg-dependency-lock",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151478447608,
+      "name": "r10-source-recovery",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49238313303,
+      "logs_url": null,
+      "steps": null
+    }
+  ]
+}

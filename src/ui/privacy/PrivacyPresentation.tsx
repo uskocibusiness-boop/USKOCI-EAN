@@ -96,6 +96,8 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
   const taskAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'NEED_TERMINAL_UNAGREED' && item.ready);
   const consentAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'LEGAL_CONSENT_CLOSED' && item.ready);
   const agreementAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_MESSAGES' && item.ready);
+  const coreAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_CORE' && item.ready);
+  const uploadsAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'MEDIA_UPLOAD_UNFINISHED' && item.ready);
   if (policy.loading) return <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo rokove čuvanja…</T>;
   // The retry stands as a word only where a read FAILED and there is nothing else to touch; every other re-read is the pull of the screen.
   if (policy.error) return <View style={s.stack}>
@@ -152,6 +154,41 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
           : agreementAdmitted ? <T variant="copy" tone="muted">Tekst poruka, fotografije i glas u porukama uklanjaju se po isteku godine dana od potvrđenog završetka Dogovora, uz objavljena pravila i izuzetke. Grupni sadržaj obrađuje se kada su završeni svi povezani Dogovori i zatvoren zadatak. Ovaj status nije potvrda pojedinačnog brisanja.</T>
             : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View> : null}
+    {execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_CORE') ? <View style={s.deletion}>
+      <T variant="bodyStrong">Detalji završenih saradnji</T>
+      {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
+        : executionFailed || (execution.data.executionAdmitted && !admitted)
+          ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog uklanjanja nije potvrđena.</InlineNote>
+          : coreAdmitted ? <T variant="copy" tone="muted">Detalji Dogovora i pripadajuće izabrane Prijave uklanjaju se nakon tri godine od potvrđenog završetka saradnje, uz objavljena pravila i izuzetke. Ostaje osnovna evidencija saradnje. Ovaj status nije potvrda pojedinačnog uklanjanja.</T>
+            : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+    </View> : null}
+    {execution.data?.datasets.some(item => item.dataset === 'MEDIA_UPLOAD_UNFINISHED') ? <View style={s.deletion}>
+      <T variant="bodyStrong">Nezavršeno slanje fotografija i glasa</T>
+      {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
+        : executionFailed || (execution.data.executionAdmitted && !admitted)
+          ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
+          : uploadsAdmitted ? <T variant="copy" tone="muted">Automatsko uklanjanje omogućeno je za slanja fotografija i glasa koja nisu završena u roku od 24 sata, uz objavljena pravila i izuzetke. Za sačuvane datoteke važe rokovi prema njihovoj nameni. Ovaj status nije potvrda pojedinačnog brisanja.</T>
+            : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+    </View> : null}
+    {([
+      { dataset: 'TECHNICAL_LOGS_30D', title: 'Tehnički zapisi završenih obrada',
+        description: 'Tehnički zapisi završenog izvoza i uklanjanja podataka brišu se nakon 30 dana, uz objavljena pravila i izuzetke.' },
+      { dataset: 'NOTIFICATION_TECHNICAL_30D', title: 'Podaci o isporuci obaveštenja',
+        description: 'Podaci o završenom dostavljanju obaveštenja na telefon uklanjaju se nakon 30 dana. Nužne potvrde sprečavaju ponovno slanje istog obaveštenja.' },
+      { dataset: 'SECURITY_LOGS_90D', title: 'Evidencija pristupa i blokiranja',
+        description: 'Zapisi pristupa podrške i istorijski zapisi o blokiranju uklanjaju se nakon 90 dana, uz objavljena pravila i opravdane izuzetke.' },
+    ] as const).map(item => {
+      const capability = execution.data?.datasets.find(dataset => dataset.dataset === item.dataset);
+      if (!capability) return null;
+      return <View key={item.dataset} style={s.deletion}>
+        <T variant="bodyStrong">{item.title}</T>
+        {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
+          : executionFailed || (execution.data?.executionAdmitted && !admitted)
+            ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog uklanjanja nije potvrđena.</InlineNote>
+            : admitted && capability.ready ? <T variant="copy" tone="muted">{item.description}</T>
+              : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+      </View>;
+    })}
   </View>;
 }
 

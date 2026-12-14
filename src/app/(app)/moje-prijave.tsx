@@ -68,11 +68,12 @@ const errors: Readonly<Record<string, string>> = { ...applicationSelectionErrors
   SCOPE_NOTE_TOO_LONG: 'Napomena može imati najviše 1.200 znakova.',
 };
 const unknown = () => ({ ok: false as const, kod: 'APPLICATION_OUTCOME_UNKNOWN', poruka: 'Ne znamo da li je radnja uspela. Osvežite listu pa pokušajte ponovo.' });
-const identity = (p: MojaPrijavaProjekcija) => `${p.prijavaId}:${p.potrebaId}:${p.potrebaRevizija}:${p.prijavaRevizija}:${p.prijavaVerzija}:${p.stanje}`;
+const identity = (p: MojaPrijavaProjekcija) => `${p.prijavaId}:${p.potrebaId}:${p.potrebaRevizija}:${p.prijavaRevizija}:${p.prijavaVerzija}:${p.stanje}:${p.coreRetention?.completedAt ?? ''}`;
 const samePending = (a: Pending | null, b: Pending | null) => !!a && !!b && a.intent.command === b.intent.command;
 const withdrawal = (pending: Pending) => pending.intent.kind === 'withdraw' || pending.intent.command.akcija === 'WITHDRAW';
 function observed(pending: Pending, row: ApplicationCommandState) {
   if (!sameId(row.applicationId, pending.row.prijavaId) || !sameId(row.needId, pending.row.potrebaId)) return false;
+  if (row.coreRetention || pending.row.coreRetention || !pending.row.cena) return false;
   // The exact persisted row establishes withdrawal. UPDATE/KEEP also require
   // the command receipt; a coincidentally similar offer never proves replay.
   if (withdrawal(pending)) return row.status === 'WITHDRAWN' && row.version >= pending.row.prijavaVerzija;
@@ -182,7 +183,12 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
         lease.current.pending!.reconciled = named.ok;
         publish();
         if (!named.ok) notice = 'Ne možemo da vidimo trenutno stanje ove prijave. Osvežite listu pre nove radnje.';
-        else if (observed(pending, named.podatak)) {
+        else if (named.podatak.coreRetention) {
+          // The same owned response is now retained history. Its deleted terms
+          // cannot confirm an old edit, and must not keep an edit/retry loop open.
+          notice = errors.AGREEMENT_CONTENT_EXPIRED;
+          lease.current.pending = null; clearReview(); publish();
+        } else if (observed(pending, named.podatak)) {
           // What happened is said once, in the app's one bar, and only after the readback confirmed it (a tick belongs to an outcome).
           // Neither command has an undo, so the bar carries no "Vratite".
           poruka.show({ text: withdrawal(pending) ? 'Prijava je povučena.' : 'Prijava je ažurirana prema izmenjenom zadatku.', confirmed: true });
@@ -282,6 +288,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     // Withdrawal's dialog captures and checks its own review revision. An explicit discard may
     // retire another row's edit before that question opens, so only KEEP/UPDATE use this render's revision.
     if (!rowCurrent(p) || !idle() || action !== 'WITHDRAW' && editRevision !== lease.current.editRevision) return;
+    if (p.coreRetention || !p.cena) { lease.current.message = errors.AGREEMENT_CONTENT_EXPIRED; publish(); return; }
     const stale = p.stanje === 'STALE_REVIEW_REQUIRED';
     if (stale && lease.current.expanded !== p.prijavaId || !stale && (action !== 'WITHDRAW' || !p.mozePovuci)) return;
     const draft = lease.current.draft ? pricedOffer(lease.current.draft) : null;
@@ -347,7 +354,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
       onConfirm: () => { if (current() && review === lease.current.editRevision) next(); } });
   };
   const withdraw = (p: MojaPrijavaProjekcija) => {
-    if (!rowCurrent(p) || !idle()) return;
+    if (!rowCurrent(p) || !idle() || p.coreRetention || !p.mozePovuci) return;
     discardIfDirty(() => {
       if (!rowCurrent(p) || !idle()) return;
       if (lease.current.draft) { clearReview(); publish(); }
@@ -363,6 +370,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
   };
   const edit = async (p: MojaPrijavaProjekcija) => {
     if (!rowCurrent(p) || !idle() || lease.current.expanded !== p.prijavaId) return;
+    if (p.coreRetention || !p.cena) { lease.current.message = errors.AGREEMENT_CONTENT_EXPIRED; publish(); return; }
     const generation = ++lease.current.editRevision; lease.current.editingLoading = true; lease.current.message = null; publish();
     try {
       const result = await readExistingApplicationInterval(p);
@@ -384,6 +392,11 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
   });
   const pending = session.pending, visible = session.focused && session.active && accountCurrent();
   const editedRow = session.expanded ? shownRows.find(p => p.prijavaId === session.expanded) : null;
+  useEffect(() => {
+    if (editedRow?.coreRetention && accountCurrent() && lease.current.expanded === editedRow.prijavaId) {
+      clearReview(); publish();
+    }
+  }, [editedRow, accountCurrent, clearReview, publish]);
   const draftStale = !!session.draft && (!editedRow || session.draftFor !== identity(editedRow));
   // Paged: nothing of another set is shown under this tab's title, a refresh keeps what is on screen, and a destination that is not in the shown set is never called missing.
   const reading = !session.focused || !session.active || !paged.settled || paged.state.loading || (editor.loading && shownRows.length === 0);
@@ -401,7 +414,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     canReset={!!pending?.reconciled && !editor.uncertain && (pending.result === 'rejected' || pending.result === 'receipt')}
     onRefresh={refresh} onExplore={() => navigate('/zadaci')} onProfile={() => navigate('/profil')}
     onBack={() => discardIfDirty(leaveScreen)}
-    onReview={p => { if (rowCurrent(p) && idle()) discardIfDirty(() => { clearReview(); lease.current.expanded = p.prijavaId; publish(); }); }}
+    onReview={p => { if (rowCurrent(p) && idle() && !p.coreRetention) discardIfDirty(() => { clearReview(); lease.current.expanded = p.prijavaId; publish(); }); }}
     onClose={() => { if (current() && !lease.current.pending) discardIfDirty(() => { clearReview(); publish(); }); }} onEdit={p => void edit(p)}
     onChange={draft => { if (current() && idle() && editRevision === lease.current.editRevision && lease.current.draft) { lease.current.draft = pricedOffer({ ...lease.current.draft, price: draft.price, people: draft.people, note: draft.note }); lease.current.editRevision++; lease.current.message = null; publish(); } }}
     onCancelEdit={() => { if (current() && idle()) discardIfDirty(() => { clearEdit(); publish(); }); }}

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_PREPARED_AWAITING_COMBINED_SCOPED_RUN",
+  "sourceManifest": "45b6248881430b105bde9fe00930587626d46fc2",
+  "declaredBase": "04250309fdd9b7b042d4f17e056a13465c463d66",
+  "ownerContinuation": "d430c31b726d96493c737b7043b5b0cc5698c5a4",
+  "previousRun": {
+    "id": 49241807125,
+    "jobId": 151489885889,
+    "conclusion": "failure",
+    "sourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+    "unfinishedSqlPass": 10,
+    "unfinishedClientPass": 2,
+    "coreSql": {
+      "pass": 5,
+      "fail": 3
+    },
+    "typeScript": "success"
+  },
+  "fixes": {
+    "coreSnapshot": "Both original SQL parameters receive explicit UUID/JSONB types while all fourteen scoped relation comparisons remain.",
+    "coreContinuation": "The existing last_code CHECK admits ROWS_REMAIN only for AGREEMENT_CORE, preserving all nine previous values and unchanged100-row executor behavior.",
+    "ownerCancellation": "Exactly four new refusal codes are merged into the existing CORE service without removing any prior source line. Original three recovery tests run in this composition.",
+    "operational": "Approved30-day technical and push cleanup,90-day read-access/block logs, settled-only purposes, original replay hash and receipts; no new worker, queue or scheduler."
+  },
+  "tests": {
+    "unfinishedSql": 10,
+    "unfinishedOriginalRpc": 2,
+    "coreSql": 8,
+    "coreOriginalRpc": 4,
+    "applicationOriginalRpc": 3,
+    "operationalSql": 9,
+    "operationalOriginalRpc": 2,
+    "inherited": 10,
+    "executed": 31,
+    "total": 41,
+    "cancellationRecovery": 3
+  },
+  "original827Reuse": {
+    "runId": 49241807125,
+    "jobId": 151489885889,
+    "sourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+    "artifactId": 16730050807,
+    "artifactBytes": 1270769,
+    "artifactSha256": "516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a",
+    "overallRunConclusion": "failure",
+    "specificSqlStepConclusion": "success",
+    "tests": 10,
+    "reason": "Unchanged SQL/fixture/review/behavior and frozen inputs; original runtime JSON/TAP copied byte-for-byte. Both client tests run again against the new V7 mapper."
+  },
+  "constraints": {
+    "hostedCalls": 0,
+    "paidAi": 0,
+    "apk": false,
+    "publicProd": false,
+    "sourceActivation": false
+  },
+  "next": "One scoped connected source qualification, then one PostgreSQL850 derivation and actual clean-install/config/HTTP/Auth qualification. Future hosted upgrade starts from actual812, never from a stale797 assumption."
+}

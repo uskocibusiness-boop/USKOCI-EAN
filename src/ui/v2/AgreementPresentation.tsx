@@ -18,6 +18,7 @@ import { sys } from '../system/tokens';
 import { osoba } from '../system/plural';
 import { applicationPriceBasisText, BEZ_IZNOSA } from '../../lib/novac';
 import { T } from '../Text';
+import { vreme } from '../../lib/vreme';
 
 export type AgreementTab = 'pregled' | 'poruke';
 /** Named destinations keep the conversation discoverable without squeezing the person's header. Two sets of equal width, never a scroller. */
@@ -107,17 +108,18 @@ export const agreementTaskPlace = (a: Pick<DogovorProjekcija, 'rezim' | 'putanja
  * The source task of a Dogovor as the chat's compact context draws it: its title, and one explicit way back to it when the
  * authoritative source task id is available. The overview names the same task as the Dogovor's own title and as the row "Otvorite zadatak".
  */
-export function AgreementTaskLink({ agreement: a, onOpenTask, disabled = false }: {
+export function AgreementTaskLink({ agreement: a, onOpenTask: requestedOpenTask, disabled = false }: {
   agreement: DogovorProjekcija;
   /** Only provided when the authoritative source task id is available. */
   onOpenTask?: () => void; disabled?: boolean;
 }) {
+  const onOpenTask = a.coreRetention ? undefined : requestedOpenTask;
   const title = readableTitle(a.naslov);
   const content = <View style={s.titleRow}>
     <FactArt kind="document" size={24} cut="art" />
     <View style={s.taskCopy}>
       <T accessibilityRole="header" variant="bodyStrong" style={s.ink}>{title}</T>
-      <T variant="note" tone={onOpenTask ? 'ink' : 'muted'}>{onOpenTask ? 'Otvorite zadatak' : 'Zadatak'}</T>
+      <T variant="note" tone={onOpenTask ? 'ink' : 'muted'}>{onOpenTask ? 'Otvorite zadatak' : a.coreRetention ? 'Sačuvana evidencija' : 'Zadatak'}</T>
     </View>
     {onOpenTask ? <Glyph name="caret-right" size={20} tone="muted" /> : null}
   </View>;
@@ -146,6 +148,22 @@ export function termValue(a: Pick<DogovorProjekcija, 'vremeTekst' | 'stanje'>): 
  */
 export function AgreementTerms({ agreement: a, compact = false, onProposeTerm }: { agreement: DogovorProjekcija; compact?: boolean; onProposeTerm?: () => void }) {
   const people = osoba(a.pokrivenost.popunjeno);
+  if (a.coreRetention) {
+    const completed = vreme(a.coreRetention.completedAt, { inace: 'Sačuvan datum završetka' });
+    const note = 'Detalji saradnje uklonjeni su po isteku roka čuvanja. Sačuvana je osnovna evidencija završenog Dogovora.';
+    if (compact) return <View style={s.facts}>
+      <T variant="note" tone="muted">{note}</T>
+      <AgreementFact art="calendar" label="Završeno" value={completed} />
+      <AgreementFact art="users" label="Ljudi" value={people} />
+    </View>;
+    return <Section title="Osnovna evidencija">
+      <T variant="copy" tone="muted">{note}</T>
+      <View style={s.acceptedFacts}>
+        <FactRow art="calendar" label="Završeno" value={completed} size="detail" />
+        <FactRow art="users" label="Ljudi" value={people} size="detail" />
+      </View>
+    </Section>;
+  }
   const ownRole = a.ucesnici.find(person => person.viSte)?.uloga;
   const hourly = a.osnovaCene === 'HOURLY';
   const priceLabel = ownRole === 'uskocer'
