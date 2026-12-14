@@ -1,0 +1,15 @@
+{
+  "schema": "vault",
+  "status": "OWN_EMPTY_LOCAL_VAULT_031_PREPARED",
+  "authUsers": 0,
+  "databaseRole": "supabase_admin",
+  "dropBehavior": "RESTRICT",
+  "serverAddress": "127.0.0.1/32",
+  "storageBuckets": 0,
+  "storageObjects": 0,
+  "previousVersion": "0.3.2",
+  "installedVersion": "0.3.1",
+  "vaultSecretCount": 0,
+  "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313",
+  "scope": "EMPTY_OWN_DISPOSABLE_STACK_BEFORE_APPLICATION_INSTALL"
+}
