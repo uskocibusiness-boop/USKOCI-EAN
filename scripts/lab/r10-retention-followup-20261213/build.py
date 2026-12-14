@@ -12,7 +12,14 @@ ROOT = HERE.parents[2]
 AI_SHA = '13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25'
 CONSENT_SHA = '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7'
 PREIMAGE_SHA = 'bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f'
-DELTA_SHA = '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161'
+# New reviewed capture from run 49193288641, not a recovery of the lost old JSON.
+# Run 49195099148 proved all three generated SQL outputs byte-identical.
+DELTA_SHA = 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c'
+REVIEWED_EXECUTABLE_SHA256 = {
+    'forward.review.sql': '2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466',
+    'rollback.sql': '76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932',
+    'definitions.sql': '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a',
+}
 SQL_SHA = '45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68'
 PROVENANCE_SHA = '081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d'
 QUALIFICATION_SHA = '50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7'
@@ -30,6 +37,12 @@ def pinned(path, expected):
     if sha(raw) != expected:
         raise ValueError('R10_FOLLOWUP_INPUT_DRIFT:'+str(path))
     return raw
+
+
+def require_reviewed_executable_bytes(files):
+    for name, expected in REVIEWED_EXECUTABLE_SHA256.items():
+        if sha(files[name].encode()) != expected:
+            raise ValueError('R10_FOLLOWUP_REVIEWED_EXECUTABLE_DRIFT:'+name)
 
 
 TARGET = """DO $target$ BEGIN
@@ -191,6 +204,7 @@ END $proof$;
         'rollback.sql':'BEGIN ISOLATION LEVEL READ COMMITTED;\n'+SETTINGS+TARGET+guard(after_rows,'ROLLBACK_PREIMAGE797',True)+rollback_definitions+drops+TARGET+guard(before_rows,'RESTORED795',unchanged=True)+'COMMIT;\n',
         'readback.sql':'BEGIN READ ONLY;\n'+SETTINGS+TARGET+guard(after_rows,'SUCCESSOR797')+report+'ROLLBACK;\n',
     }
+    require_reviewed_executable_bytes(files)
     for name,value in files.items():(HERE/name).write_bytes(value.encode())
     forward_bytes=len(files['forward.review.sql'].encode())
     payload_bytes=len(json.dumps({'project_id':'fvyqqudqvizjrxaflhex','name':'r10_retention_followup_20261213','query':files['forward.review.sql']},ensure_ascii=False).encode())

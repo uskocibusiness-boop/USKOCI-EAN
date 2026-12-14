@@ -26,6 +26,16 @@ class SourceContract(unittest.TestCase):
         self.assertEqual(len(self.manifest['changed']), 9)
         self.assertEqual(len(self.manifest['added']), 2)
 
+    def test_recovered_executable_gate_rejects_any_changed_output(self):
+        reviewed = {name: (HERE/name).read_text() for name in builder.REVIEWED_EXECUTABLE_SHA256}
+        builder.require_reviewed_executable_bytes(reviewed)
+        for name in reviewed:
+            with self.subTest(output=name):
+                altered = dict(reviewed)
+                altered[name] += '\n'
+                with self.assertRaisesRegex(ValueError, 'R10_FOLLOWUP_REVIEWED_EXECUTABLE_DRIFT'):
+                    builder.require_reviewed_executable_bytes(altered)
+
     def test_exact_raw_native_input_is_required(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

@@ -1,0 +1,391 @@
+﻿2026-12-14T01:57:17.0410836Z Current runner version: '2.338.2'
+2026-12-14T01:57:17.0434744Z ##[group]Runner Image Provisioner
+2026-12-14T01:57:17.0435666Z Hosted Compute Agent
+2026-12-14T01:57:17.0436209Z Version: 20261111.635
+2026-12-14T01:57:17.0437020Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T01:57:17.0437716Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T01:57:17.0438323Z Worker ID: {d1ab675d-5fcb-47cf-8d4d-0de354233ae6}
+2026-12-14T01:57:17.0439072Z Region: westus3
+2026-12-14T01:57:17.0439579Z Cloud: Azure
+2026-12-14T01:57:17.0440148Z ##[endgroup]
+2026-12-14T01:57:17.0441372Z ##[group]Operating System
+2026-12-14T01:57:17.0441921Z Ubuntu
+2026-12-14T01:57:17.0442484Z 24.04.5
+2026-12-14T01:57:17.0442965Z LTS
+2026-12-14T01:57:17.0443461Z ##[endgroup]
+2026-12-14T01:57:17.0444017Z ##[group]Runner Image
+2026-12-14T01:57:17.0444568Z Image: ubuntu-24.04
+2026-12-14T01:57:17.0445159Z Version: 20261129.29.1
+2026-12-14T01:57:17.0446236Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T01:57:17.0447772Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T01:57:17.0448605Z ##[endgroup]
+2026-12-14T01:57:17.0449724Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T01:57:17.0451654Z Actions: read
+2026-12-14T01:57:17.0452309Z Contents: read
+2026-12-14T01:57:17.0452814Z Metadata: read
+2026-12-14T01:57:17.0453342Z ##[endgroup]
+2026-12-14T01:57:17.0455218Z Secret source: Actions
+2026-12-14T01:57:17.0456158Z Cache mode: write
+2026-12-14T01:57:17.0456963Z Prepare workflow directory
+2026-12-14T01:57:17.0790870Z Prepare all required actions
+2026-12-14T01:57:17.0850724Z Getting action download info
+2026-12-14T01:57:17.5769320Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T01:57:17.7223119Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T01:57:18.0554553Z Complete job name: r10-artifact-inspection
+2026-12-14T01:57:18.1292818Z ##[group]Run actions/checkout@v4
+2026-12-14T01:57:18.1293608Z with:
+2026-12-14T01:57:18.1294005Z   persist-credentials: false
+2026-12-14T01:57:18.1294499Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T01:57:18.1298195Z   token: ***
+2026-12-14T01:57:18.1298575Z   ssh-strict: true
+2026-12-14T01:57:18.1298977Z   ssh-user: git
+2026-12-14T01:57:18.1299355Z   clean: true
+2026-12-14T01:57:18.1299745Z   sparse-checkout-cone-mode: true
+2026-12-14T01:57:18.1300209Z   fetch-depth: 1
+2026-12-14T01:57:18.1300598Z   fetch-tags: false
+2026-12-14T01:57:18.1300991Z   show-progress: true
+2026-12-14T01:57:18.1301390Z   lfs: false
+2026-12-14T01:57:18.1301772Z   submodules: false
+2026-12-14T01:57:18.1302180Z   set-safe-directory: true
+2026-12-14T01:57:18.1302638Z   allow-unsafe-pr-checkout: false
+2026-12-14T01:57:18.1303319Z ##[endgroup]
+2026-12-14T01:57:18.3357165Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T01:57:18.3359531Z ##[group]Getting Git version info
+2026-12-14T01:57:18.3360629Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T01:57:18.3362103Z [command]/usr/bin/git version
+2026-12-14T01:57:18.3418278Z git version 2.56.1
+2026-12-14T01:57:18.3435651Z ##[endgroup]
+2026-12-14T01:57:18.3449486Z Temporarily overriding HOME='/home/runner/work/_temp/e6868f45-909a-43ae-842e-e773977b4007' before making global git config changes
+2026-12-14T01:57:18.3451460Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T01:57:18.3453965Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T01:57:18.3501759Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T01:57:18.3506059Z ##[group]Initializing the repository
+2026-12-14T01:57:18.3509846Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T01:57:18.3593265Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T01:57:18.3595359Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T01:57:18.3596740Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T01:57:18.3597785Z hint: call:
+2026-12-14T01:57:18.3598315Z hint:
+2026-12-14T01:57:18.3599019Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T01:57:18.3599839Z hint:
+2026-12-14T01:57:18.3600618Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T01:57:18.3601844Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T01:57:18.3602734Z hint:
+2026-12-14T01:57:18.3603265Z hint: 	git branch -m <name>
+2026-12-14T01:57:18.3603858Z hint:
+2026-12-14T01:57:18.3604635Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T01:57:18.3605948Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T01:57:18.3623236Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T01:57:18.3670935Z ##[endgroup]
+2026-12-14T01:57:18.3671946Z ##[group]Disabling automatic garbage collection
+2026-12-14T01:57:18.3673913Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T01:57:18.3721367Z ##[endgroup]
+2026-12-14T01:57:18.3722971Z ##[group]Setting up auth
+2026-12-14T01:57:18.3724508Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T01:57:18.3761428Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T01:57:18.4104428Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T01:57:18.4149730Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T01:57:18.4384772Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T01:57:18.4426302Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T01:57:18.4650616Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T01:57:18.4708103Z ##[endgroup]
+2026-12-14T01:57:18.4708992Z ##[group]Fetching the repository
+2026-12-14T01:57:18.4718664Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +06a94ea36c8d7ec4511cd3d86889b3f7f633a58a:refs/remotes/origin/work/r10-recovery-qualification-20261214
+2026-12-14T01:57:22.7207332Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T01:57:22.7208070Z  * [new ref]         06a94ea36c8d7ec4511cd3d86889b3f7f633a58a -> origin/work/r10-recovery-qualification-20261214
+2026-12-14T01:57:22.7210540Z ##[endgroup]
+2026-12-14T01:57:22.7211042Z ##[group]Determining the checkout info
+2026-12-14T01:57:22.7212551Z ##[endgroup]
+2026-12-14T01:57:22.7218828Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T01:57:22.7282296Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T01:57:22.7322809Z ##[group]Checking out the ref
+2026-12-14T01:57:22.7327108Z [command]/usr/bin/git checkout --progress --force -B work/r10-recovery-qualification-20261214 refs/remotes/origin/work/r10-recovery-qualification-20261214
+2026-12-14T01:57:23.2743163Z Switched to a new branch 'work/r10-recovery-qualification-20261214'
+2026-12-14T01:57:23.2745686Z branch 'work/r10-recovery-qualification-20261214' set up to track 'origin/work/r10-recovery-qualification-20261214'.
+2026-12-14T01:57:23.2789910Z ##[endgroup]
+2026-12-14T01:57:23.2842550Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T01:57:23.2876526Z 06a94ea36c8d7ec4511cd3d86889b3f7f633a58a
+2026-12-14T01:57:23.2886053Z ##[group]Removing auth
+2026-12-14T01:57:23.2890439Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T01:57:23.2930527Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T01:57:23.3164173Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T01:57:23.3200702Z http.https://github.com/.extraheader
+2026-12-14T01:57:23.3207571Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T01:57:23.3249556Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T01:57:23.3481538Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T01:57:23.3522853Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T01:57:23.3753990Z ##[endgroup]
+2026-12-14T01:57:23.3968797Z ##[group]Run set -euo pipefail
+2026-12-14T01:57:23.3969644Z [36;1mset -euo pipefail[0m
+2026-12-14T01:57:23.3970023Z [36;1mexport INSPECTION_ROOT="$RUNNER_TEMP/uskoci-r10-artifact-inspection"[0m
+2026-12-14T01:57:23.3970412Z [36;1mmkdir -p "$INSPECTION_ROOT/proofs"[0m
+2026-12-14T01:57:23.3970756Z [36;1mpython3 - <<'PY' 2>&1 | tee "$INSPECTION_ROOT/proofs/inspection.log"[0m
+2026-12-14T01:57:23.3971329Z [36;1mimport hashlib, importlib.util, io, json, os, re, stat, subprocess, sys, urllib.error, urllib.parse, urllib.request, zipfile[0m
+2026-12-14T01:57:23.3971856Z [36;1mfrom pathlib import Path, PurePosixPath[0m
+2026-12-14T01:57:23.3972141Z [36;1mroot = Path(os.environ['INSPECTION_ROOT'])[0m
+2026-12-14T01:57:23.3972405Z [36;1mphase = 'EVENT_ADMISSION'[0m
+2026-12-14T01:57:23.3972678Z [36;1msource = 'd32aabba6b0880dd7e8bd00f880c829456319997'[0m
+2026-12-14T01:57:23.3973033Z [36;1mrepository = 'uskocibusiness-boop/USKOCI-EAN'[0m
+2026-12-14T01:57:23.3973374Z [36;1mbranch = 'work/r10-recovery-qualification-20261214'[0m
+2026-12-14T01:57:23.3973682Z [36;1mrun_id, artifact_id = 49193288641, 16709476220[0m
+2026-12-14T01:57:23.3974035Z [36;1mzip_sha = '3a4b4e974a961ef048cfe59171322c138624ff54416d9ce96549c2fd8d20ec27'[0m
+2026-12-14T01:57:23.3974376Z [36;1mzip_size = 151669[0m
+2026-12-14T01:57:23.3974587Z [36;1mdef require(condition, label):[0m
+2026-12-14T01:57:23.3974817Z [36;1m    if not condition:[0m
+2026-12-14T01:57:23.3975031Z [36;1m        raise ValueError(label)[0m
+2026-12-14T01:57:23.3975249Z [36;1mdef sha(data):[0m
+2026-12-14T01:57:23.3975467Z [36;1m    return hashlib.sha256(data).hexdigest()[0m
+2026-12-14T01:57:23.3975720Z [36;1mdef write_json(name, value):[0m
+2026-12-14T01:57:23.3976097Z [36;1m    (root / 'proofs' / name).write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')[0m
+2026-12-14T01:57:23.3976722Z [36;1mclass NoRedirect(urllib.request.HTTPRedirectHandler):[0m
+2026-12-14T01:57:23.3977169Z [36;1m    def redirect_request(self, request, fp, code, message, headers, newurl):[0m
+2026-12-14T01:57:23.3977516Z [36;1m        return None[0m
+2026-12-14T01:57:23.3977780Z [36;1mopener = urllib.request.build_opener(NoRedirect())[0m
+2026-12-14T01:57:23.3978474Z [36;1mapi_headers = {'Authorization': 'Bearer ' + os.environ['GH_READ_TOKEN'], 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'USKOCI-original-artifact-inspection'}[0m
+2026-12-14T01:57:23.3979126Z [36;1mdef api_json(suffix, name):[0m
+2026-12-14T01:57:23.3979570Z [36;1m    request = urllib.request.Request('https://api.github.com/repos/' + repository + suffix, headers=api_headers)[0m
+2026-12-14T01:57:23.3980035Z [36;1m    with opener.open(request, timeout=30) as response:[0m
+2026-12-14T01:57:23.3980376Z [36;1m        require(response.status == 200, 'GITHUB_METADATA_STATUS')[0m
+2026-12-14T01:57:23.3980889Z [36;1m        data = response.read()[0m
+2026-12-14T01:57:23.3981144Z [36;1m    (root / 'proofs' / name).write_bytes(data)[0m
+2026-12-14T01:57:23.3981408Z [36;1m    return json.loads(data)[0m
+2026-12-14T01:57:23.3981621Z [36;1mtry:[0m
+2026-12-14T01:57:23.3981894Z [36;1m    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())[0m
+2026-12-14T01:57:23.3982224Z [36;1m    head = os.environ['GITHUB_SHA'][0m
+2026-12-14T01:57:23.3982609Z [36;1m    require(re.fullmatch('[0-9a-f]{40}', head) is not None, 'INSPECTION_SHA_SHAPE')[0m
+2026-12-14T01:57:23.3983133Z [36;1m    require(os.environ['GITHUB_REPOSITORY'] == repository == event['repository']['full_name'], 'INSPECTION_REPOSITORY')[0m
+2026-12-14T01:57:23.3983711Z [36;1m    require(os.environ['GITHUB_EVENT_NAME'] == 'push' and event.get('deleted') is not True, 'INSPECTION_EVENT')[0m
+2026-12-14T01:57:23.3984247Z [36;1m    require(os.environ['GITHUB_REF'] == event['ref'] == 'refs/heads/' + branch, 'INSPECTION_BRANCH')[0m
+2026-12-14T01:57:23.3984735Z [36;1m    require(head == event['after'] == event['head_commit']['id'], 'INSPECTION_EVENT_SHA')[0m
+2026-12-14T01:57:23.3985285Z [36;1m    marker = event['head_commit']['message'][0m
+2026-12-14T01:57:23.3985807Z [36;1m    require(marker in ['Inspect isolated R10 recovery artifact 20261214', 'Recompose isolated R10 recovery payload 20261214'], 'INSPECTION_MARKER')[0m
+2026-12-14T01:57:23.3986528Z [36;1m    require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == head, 'INSPECTION_CHECKOUT_SHA')[0m
+2026-12-14T01:57:23.3987192Z [36;1m    phase = 'ORIGINAL_GITHUB_METADATA'[0m
+2026-12-14T01:57:23.3987516Z [36;1m    run = api_json('/actions/runs/' + str(run_id), 'original-run.json')[0m
+2026-12-14T01:57:23.3987959Z [36;1m    artifact = api_json('/actions/artifacts/' + str(artifact_id), 'original-artifact.json')[0m
+2026-12-14T01:57:23.3988551Z [36;1m    require(run['id'] == run_id and run['head_sha'] == source and run['head_branch'] == branch and run['event'] == 'push', 'ORIGINAL_RUN_SOURCE')[0m
+2026-12-14T01:57:23.3989218Z [36;1m    require(run['workflow_id'] == 450437101 and run['status'] == 'completed' and run['conclusion'] == 'failure', 'ORIGINAL_RUN_RESULT')[0m
+2026-12-14T01:57:23.3989959Z [36;1m    require(artifact['id'] == artifact_id and artifact['workflow_run']['id'] == run_id and artifact['workflow_run']['head_sha'] == source, 'ORIGINAL_ARTIFACT_SOURCE')[0m
+2026-12-14T01:57:23.3990795Z [36;1m    require(artifact['name'] == 'uskoci-r10-source-recovery-' + source and artifact['expired'] is False, 'ORIGINAL_ARTIFACT_IDENTITY')[0m
+2026-12-14T01:57:23.3991466Z [36;1m    require(artifact['size_in_bytes'] == zip_size and artifact['digest'] == 'sha256:' + zip_sha, 'ORIGINAL_ARTIFACT_METADATA_HASH')[0m
+2026-12-14T01:57:23.3991911Z [36;1m    phase = 'ORIGINAL_ZIP_DOWNLOAD'[0m
+2026-12-14T01:57:23.3992453Z [36;1m    request = urllib.request.Request('https://api.github.com/repos/' + repository + '/actions/artifacts/' + str(artifact_id) + '/zip', headers=api_headers)[0m
+2026-12-14T01:57:23.3992968Z [36;1m    location = None[0m
+2026-12-14T01:57:23.3993169Z [36;1m    try:[0m
+2026-12-14T01:57:23.3993402Z [36;1m        with opener.open(request, timeout=30) as response:[0m
+2026-12-14T01:57:23.3993718Z [36;1m            raise ValueError('EXPECTED_ARTIFACT_REDIRECT')[0m
+2026-12-14T01:57:23.3994015Z [36;1m    except urllib.error.HTTPError as error:[0m
+2026-12-14T01:57:23.3994326Z [36;1m        require(error.code == 302, 'ARTIFACT_REDIRECT_STATUS')[0m
+2026-12-14T01:57:23.3994646Z [36;1m        location = error.headers.get('Location')[0m
+2026-12-14T01:57:23.3994901Z [36;1m        error.close()[0m
+2026-12-14T01:57:23.3995152Z [36;1m    parsed = urllib.parse.urlsplit(location or '')[0m
+2026-12-14T01:57:23.3995678Z [36;1m    require(parsed.scheme == 'https' and bool(parsed.hostname) and not parsed.username and not parsed.password, 'ARTIFACT_REDIRECT_URL')[0m
+2026-12-14T01:57:23.3996267Z [36;1m    # The redirected request deliberately carries no GitHub authorization header.[0m
+2026-12-14T01:57:23.3997245Z [36;1m    with opener.open(urllib.request.Request(location, headers={'User-Agent': 'USKOCI-original-artifact-inspection'}), timeout=30) as response:[0m
+2026-12-14T01:57:23.3997821Z [36;1m        require(response.status == 200, 'ARTIFACT_DOWNLOAD_STATUS')[0m
+2026-12-14T01:57:23.3998150Z [36;1m        archive = response.read(zip_size + 1)[0m
+2026-12-14T01:57:23.3998522Z [36;1m    require(len(archive) == zip_size and sha(archive) == zip_sha, 'ORIGINAL_ZIP_BYTE_HASH')[0m
+2026-12-14T01:57:23.3998942Z [36;1m    (root / 'original-run-49193288641.zip').write_bytes(archive)[0m
+2026-12-14T01:57:23.3999258Z [36;1m    phase = 'ORIGINAL_ZIP_MEMBER_ADMISSION'[0m
+2026-12-14T01:57:23.3999558Z [36;1m    with zipfile.ZipFile(io.BytesIO(archive)) as zipped:[0m
+2026-12-14T01:57:23.3999850Z [36;1m        infos = zipped.infolist()[0m
+2026-12-14T01:57:23.4000117Z [36;1m        names = [item.filename for item in infos][0m
+2026-12-14T01:57:23.4000443Z [36;1m        require(len(names) == len(set(names)), 'ZIP_DUPLICATE_PATH')[0m
+2026-12-14T01:57:23.4000874Z [36;1m        for item in infos:[0m
+2026-12-14T01:57:23.4001116Z [36;1m            path = PurePosixPath(item.filename)[0m
+2026-12-14T01:57:23.4001619Z [36;1m            require(not path.is_absolute() and '..' not in path.parts and '\\' not in item.filename and '\x00' not in item.filename, 'ZIP_UNSAFE_PATH')[0m
+2026-12-14T01:57:23.4002161Z [36;1m            require(not stat.S_ISLNK(item.external_attr >> 16), 'ZIP_SYMLINK')[0m
+2026-12-14T01:57:23.4002543Z [36;1m        files = {item.filename for item in infos if not item.is_dir()}[0m
+2026-12-14T01:57:23.4002908Z [36;1m        inventory_bytes = zipped.read('artifact-manifest.json')[0m
+2026-12-14T01:57:23.4003218Z [36;1m        inventory = json.loads(inventory_bytes)[0m
+2026-12-14T01:57:23.4003722Z [36;1m        require(inventory['scope'] == 'SOURCE_RECOVERY_ARTIFACT_INVENTORY' and inventory['sourceSha'] == source, 'ORIGINAL_INVENTORY_SOURCE')[0m
+2026-12-14T01:57:23.4004210Z [36;1m        indexed = {}[0m
+2026-12-14T01:57:23.4004433Z [36;1m        for entry in inventory['files']:[0m
+2026-12-14T01:57:23.4004678Z [36;1m            name = entry['path'][0m
+2026-12-14T01:57:23.4005031Z [36;1m            require(name not in indexed and name in files, 'INVENTORY_DUPLICATE_OR_MISSING_PATH')[0m
+2026-12-14T01:57:23.4005392Z [36;1m            data = zipped.read(name)[0m
+2026-12-14T01:57:23.4005771Z [36;1m            require(len(data) == entry['bytes'] and sha(data) == entry['sha256'], 'ORIGINAL_MEMBER_BYTE_HASH')[0m
+2026-12-14T01:57:23.4006145Z [36;1m            indexed[name] = data[0m
+2026-12-14T01:57:23.4006729Z [36;1m        require(set(indexed) | {'artifact-manifest.json'} == files and len(indexed) == 19, 'ORIGINAL_INVENTORY_COMPLETE')[0m
+2026-12-14T01:57:23.4007289Z [36;1m        (root / 'proofs/original-artifact-manifest.json').write_bytes(inventory_bytes)[0m
+2026-12-14T01:57:23.4007805Z [36;1m        prefix = 'generated/r10-retention-followup-20261213/'[0m
+2026-12-14T01:57:23.4008150Z [36;1m        preimage_bytes = indexed[prefix + 'preimage.json'][0m
+2026-12-14T01:57:23.4008508Z [36;1m        delta_bytes = indexed[prefix + 'expected-catalog-delta.json'][0m
+2026-12-14T01:57:23.4009057Z [36;1m        require(sha(preimage_bytes) == 'bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f', 'ORIGINAL_PREIMAGE_HASH')[0m
+2026-12-14T01:57:23.4009754Z [36;1m        require(sha(delta_bytes) == 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c', 'ORIGINAL_DELTA_HASH')[0m
+2026-12-14T01:57:23.4010240Z [36;1m        phase = 'EXACT_DELTA_METADATA_INSPECTION'[0m
+2026-12-14T01:57:23.4010512Z [36;1m        delta = json.loads(delta_bytes)[0m
+2026-12-14T01:57:23.4010777Z [36;1m        preimage = json.loads(preimage_bytes)[0m
+2026-12-14T01:57:23.4011219Z [36;1m        require(delta['scope'] == 'DERIVED_EXPECTATION_MATCHED_TO_NATIVE795_NOT_NATIVE_SUCCESSOR_PROOF', 'DELTA_SCOPE')[0m
+2026-12-14T01:57:23.4011979Z [36;1m        require(delta['beforeFunctions'] == 795 and delta['afterFunctions'] == 797 and delta['relations'] == 170, 'DELTA_COUNTS')[0m
+2026-12-14T01:57:23.4012633Z [36;1m        require(len(delta['functions']) == 11 and sum(item['before'] is None for item in delta['functions']) == 2, 'DELTA_ROUTINE_FOOTPRINT')[0m
+2026-12-14T01:57:23.4013250Z [36;1m        require(len(preimage['functions']) == 795 and len(preimage['relations']) == 17, 'PREIMAGE_FOOTPRINT')[0m
+2026-12-14T01:57:23.4013787Z [36;1m        require(delta['localSeals']['scope'] == 'PGLITE_LOCAL_OIDS_NEVER_HOSTED_PINS', 'LOCAL_SEAL_SCOPE')[0m
+2026-12-14T01:57:23.4014186Z [36;1m        for stage in ['before', 'after']:[0m
+2026-12-14T01:57:23.4014665Z [36;1m            require(delta['localSeals'][stage]['sourceReady'] is False and delta['localSeals'][stage]['unbound'] is True, 'LOCAL_SEAL_READINESS')[0m
+2026-12-14T01:57:23.4015133Z [36;1m        functions = [][0m
+2026-12-14T01:57:23.4015359Z [36;1m        for item in delta['functions']:[0m
+2026-12-14T01:57:23.4015844Z [36;1m            result = {'identity': item['identity'], 'before': item['before'], 'after': item['after']}[0m
+2026-12-14T01:57:23.4016222Z [36;1m            for side in ['before', 'after']:[0m
+2026-12-14T01:57:23.4016495Z [36;1m                definition = item[side + 'Definition'][0m
+2026-12-14T01:57:23.4090927Z [36;1m                metadata = item[side][0m
+2026-12-14T01:57:23.4091656Z [36;1m                require((definition is None) == (metadata is None), 'DEFINITION_METADATA_PRESENCE')[0m
+2026-12-14T01:57:23.4092183Z [36;1m                if definition is None:[0m
+2026-12-14T01:57:23.4092627Z [36;1m                    result[side + 'DefinitionSha256'] = None[0m
+2026-12-14T01:57:23.4093075Z [36;1m                else:[0m
+2026-12-14T01:57:23.4093531Z [36;1m                    require(len(metadata) == 24, 'EXACT_24_METADATA_FIELDS')[0m
+2026-12-14T01:57:23.4094052Z [36;1m                    raw = definition['definition'].encode('utf-8')[0m
+2026-12-14T01:57:23.4094765Z [36;1m                    require(hashlib.md5(raw).hexdigest() == metadata['pinned_definition_md5'], 'EXACT_FULL_DEFINITION_MD5')[0m
+2026-12-14T01:57:23.4095381Z [36;1m                    result[side + 'DefinitionSha256'] = sha(raw)[0m
+2026-12-14T01:57:23.4095771Z [36;1m            functions.append(result)[0m
+2026-12-14T01:57:23.4096230Z [36;1m        qualification = json.loads(indexed['proofs/qualification.json'])[0m
+2026-12-14T01:57:23.4097231Z [36;1m        require(qualification['status'] == 'SOURCE_RECOVERY_FAILED' and qualification['sourceSha'] == source, 'ORIGINAL_QUALIFICATION_FAILURE')[0m
+2026-12-14T01:57:23.4097963Z [36;1m        report = {[0m
+2026-12-14T01:57:23.4098393Z [36;1m            'status': 'ORIGINAL_FAILED_ARTIFACT_INSPECTED_NOT_REQUALIFIED',[0m
+2026-12-14T01:57:23.4099135Z [36;1m            'inspectionSourceSha': head, 'originalSourceSha': source, 'runId': run_id, 'artifactId': artifact_id,[0m
+2026-12-14T01:57:23.4099950Z [36;1m            'zipSha256': zip_sha, 'zipBytes': len(archive), 'verifiedMembers': len(files),[0m
+2026-12-14T01:57:23.4100708Z [36;1m            'preimageSha256': sha(preimage_bytes), 'actualDeltaSha256': sha(delta_bytes),[0m
+2026-12-14T01:57:23.4101556Z [36;1m            'historicalDeltaSha256': '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161',[0m
+2026-12-14T01:57:23.4102493Z [36;1m            'historicalDeltaBytesAvailable': False, 'historicalDeltaEqualityClaimed': False,[0m
+2026-12-14T01:57:23.4103406Z [36;1m            'deltaHeaders': {key: value for key, value in delta.items() if key not in ['functions', 'localSeals']},[0m
+2026-12-14T01:57:23.4104208Z [36;1m            'localSeals': delta['localSeals'], 'functions': functions,[0m
+2026-12-14T01:57:23.4104931Z [36;1m            'originalRuntimeVersions': json.loads(indexed['proofs/runtime-versions.json']),[0m
+2026-12-14T01:57:23.4105701Z [36;1m            'nativeExecuted': False, 'hostedExecuted': False, 'pinsChanged': False,[0m
+2026-12-14T01:57:23.4106712Z [36;1m        }[0m
+2026-12-14T01:57:23.4107013Z [36;1m        write_json('inspection.json', report)[0m
+2026-12-14T01:57:23.4107644Z [36;1m        print('ORIGINAL_R10_ARTIFACT_INSPECTION ' + json.dumps(report, separators=(',', ':')))[0m
+2026-12-14T01:57:23.4108369Z [36;1m        if marker == 'Recompose isolated R10 recovery payload 20261214':[0m
+2026-12-14T01:57:23.4108807Z [36;1m            phase = 'DIAGNOSTIC_RECOMPOSITION_INPUTS'[0m
+2026-12-14T01:57:23.4109088Z [36;1m            checkout = Path.cwd().resolve()[0m
+2026-12-14T01:57:23.4109370Z [36;1m            diagnostic = root / 'diagnostic-recomposition'[0m
+2026-12-14T01:57:23.4109655Z [36;1m            snapshot = diagnostic / 'source'[0m
+2026-12-14T01:57:23.4109904Z [36;1m            snapshot.mkdir(parents=True)[0m
+2026-12-14T01:57:23.4110317Z [36;1m            require(not snapshot.resolve().is_relative_to(checkout), 'DIAGNOSTIC_MUST_BE_OUTSIDE_CHECKOUT')[0m
+2026-12-14T01:57:23.4110706Z [36;1m            source_pins = {[0m
+2026-12-14T01:57:23.4111402Z [36;1m                'scripts/lab/r10-retention-followup-20261213/build.py': 'bce9904628e944377c4d1e0341317c3b55e15f8b7bffd32172907ff01903f8e7',[0m
+2026-12-14T01:57:23.4112141Z [36;1m                'scripts/lab/r10-retention-followup-20261213/harvest.cjs': 'fd8de3f603ed974fa9065013d4e55684238b71f0054d07e34c76263e3875da33',[0m
+2026-12-14T01:57:23.4112908Z [36;1m                'scripts/lab/r10-retention-followup-20261213/catalog-projector.cjs': 'a0f3446ffe667efcc9d8923e5a76bded71ba8f1973356c50656ca060f0759ac6',[0m
+2026-12-14T01:57:23.4113718Z [36;1m                'scripts/lab/ai-security-retention-20261213/manifest.json': '13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25',[0m
+2026-12-14T01:57:23.4114471Z [36;1m                'scripts/lab/ai-security-retention-20261213/definitions.sql': 'b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f',[0m
+2026-12-14T01:57:23.4115233Z [36;1m                'scripts/lab/legal-consent-retention-20261213/component.json': '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7',[0m
+2026-12-14T01:57:23.4116046Z [36;1m                'scripts/lab/legal-consent-retention-20261213/definitions.sql': 'a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01',[0m
+2026-12-14T01:57:23.4117063Z [36;1m                'scripts/lab/legal-consent-retention-20261213/runtime.sql': '5b370cdc059297ab0f212b0d377a5c7a55aefb139b8e53ffa5e7887c66714cd3',[0m
+2026-12-14T01:57:23.4117818Z [36;1m                'scripts/lab/legal-consent-retention-20261213/build.py': '5821f82438517bd8668fbaa6b6743b35524a85ad25d3ce67beb9b3b6d504c06e',[0m
+2026-12-14T01:57:23.4118302Z [36;1m            }[0m
+2026-12-14T01:57:23.4118491Z [36;1m            notice = {[0m
+2026-12-14T01:57:23.4118769Z [36;1m                'scope': 'DIAGNOSTIC_RECOMPOSITION_NOT_ADMITTED_PACKAGE',[0m
+2026-12-14T01:57:23.4119212Z [36;1m                'originalStrictBuildRunId': run_id, 'originalStrictBuildResult': 'FAIL_DELTA_PIN',[0m
+2026-12-14T01:57:23.4119770Z [36;1m                'historicalDeltaSha256': '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161',[0m
+2026-12-14T01:57:23.4120257Z [36;1m                'actualOriginalArtifactDeltaSha256': sha(delta_bytes),[0m
+2026-12-14T01:57:23.4120596Z [36;1m                'historicalDeltaBytesRecovered': False,[0m
+2026-12-14T01:57:23.4120880Z [36;1m                'inputSourcePins': source_pins,[0m
+2026-12-14T01:57:23.4121238Z [36;1m                'admittedPackage': False, 'nativeExecuted': False, 'hostedExecuted': False,[0m
+2026-12-14T01:57:23.4121841Z [36;1m                'soleSemanticOverride': 'DELTA_SHA changed in memory only for diagnostic construction; HERE and ROOT only redirect filesystem inputs',[0m
+2026-12-14T01:57:23.4122328Z [36;1m            }[0m
+2026-12-14T01:57:23.4122702Z [36;1m            (diagnostic / 'DIAGNOSTIC_ONLY.json').write_text(json.dumps(notice, indent=2) + '\n', encoding='utf-8')[0m
+2026-12-14T01:57:23.4123349Z [36;1m            for relative, expected in source_pins.items():[0m
+2026-12-14T01:57:23.4123802Z [36;1m                raw = (checkout / relative).read_bytes()[0m
+2026-12-14T01:57:23.4124142Z [36;1m                require(sha(raw) == expected, 'DIAGNOSTIC_TRACKED_SOURCE_PIN')[0m
+2026-12-14T01:57:23.4124475Z [36;1m                destination = snapshot / relative[0m
+2026-12-14T01:57:23.4124793Z [36;1m                destination.parent.mkdir(parents=True, exist_ok=True)[0m
+2026-12-14T01:57:23.4125101Z [36;1m                destination.write_bytes(raw)[0m
+2026-12-14T01:57:23.4125420Z [36;1m            here = snapshot / 'scripts/lab/r10-retention-followup-20261213'[0m
+2026-12-14T01:57:23.4125779Z [36;1m            (here / 'preimage.json').write_bytes(preimage_bytes)[0m
+2026-12-14T01:57:23.4126125Z [36;1m            (here / 'expected-catalog-delta.json').write_bytes(delta_bytes)[0m
+2026-12-14T01:57:23.4126438Z [36;1m            sys.dont_write_bytecode = True[0m
+2026-12-14T01:57:23.4127159Z [36;1m            spec = importlib.util.spec_from_file_location('r10_diagnostic_exact_tracked_builder', checkout / 'scripts/lab/r10-retention-followup-20261213/build.py')[0m
+2026-12-14T01:57:23.4127861Z [36;1m            builder = importlib.util.module_from_spec(spec)[0m
+2026-12-14T01:57:23.4128153Z [36;1m            spec.loader.exec_module(builder)[0m
+2026-12-14T01:57:23.4128572Z [36;1m            require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_ORIGINAL_DELTA_GUARD')[0m
+2026-12-14T01:57:23.4129112Z [36;1m            require(builder.PREIMAGE_SHA == sha(preimage_bytes), 'DIAGNOSTIC_ORIGINAL_PREIMAGE_GUARD')[0m
+2026-12-14T01:57:23.4129509Z [36;1m            original_delta_pin = builder.DELTA_SHA[0m
+2026-12-14T01:57:23.4129764Z [36;1m            builder.HERE = here[0m
+2026-12-14T01:57:23.4129990Z [36;1m            builder.ROOT = checkout[0m
+2026-12-14T01:57:23.4130298Z [36;1m            phase = 'DIAGNOSTIC_CONSTRUCTION_WITH_EXPLICIT_MEMORY_OVERRIDE'[0m
+2026-12-14T01:57:23.4130613Z [36;1m            try:[0m
+2026-12-14T01:57:23.4130841Z [36;1m                builder.DELTA_SHA = sha(delta_bytes)[0m
+2026-12-14T01:57:23.4131132Z [36;1m                generated_manifest = builder.build()[0m
+2026-12-14T01:57:23.4131368Z [36;1m            finally:[0m
+2026-12-14T01:57:23.4131597Z [36;1m                builder.DELTA_SHA = original_delta_pin[0m
+2026-12-14T01:57:23.4131996Z [36;1m            require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_PIN_RESTORED')[0m
+2026-12-14T01:57:23.4132413Z [36;1m            for relative, expected in source_pins.items():[0m
+2026-12-14T01:57:23.4132811Z [36;1m                require(sha((checkout / relative).read_bytes()) == expected, 'TRACKED_SOURCE_CHANGED')[0m
+2026-12-14T01:57:23.4133227Z [36;1m            phase = 'DIAGNOSTIC_HISTORICAL_EXECUTABLE_COMPARISON'[0m
+2026-12-14T01:57:23.4133522Z [36;1m            expected_outputs = {[0m
+2026-12-14T01:57:23.4133909Z [36;1m                'forward.review.sql': '2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466',[0m
+2026-12-14T01:57:23.4134444Z [36;1m                'rollback.sql': '76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932',[0m
+2026-12-14T01:57:23.4134959Z [36;1m                'definitions.sql': '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a',[0m
+2026-12-14T01:57:23.4135316Z [36;1m            }[0m
+2026-12-14T01:57:23.4135507Z [36;1m            comparisons = [][0m
+2026-12-14T01:57:23.4135767Z [36;1m            for name, expected in expected_outputs.items():[0m
+2026-12-14T01:57:23.4136058Z [36;1m                raw = (here / name).read_bytes()[0m
+2026-12-14T01:57:23.4136309Z [36;1m                actual = sha(raw)[0m
+2026-12-14T01:57:23.4137059Z [36;1m                comparisons.append({'path': name, 'bytes': len(raw), 'historicalSha256': expected, 'actualSha256': actual, 'byteIdenticalToHistoricalHash': actual == expected})[0m
+2026-12-14T01:57:23.4137617Z [36;1m            inventory = [][0m
+2026-12-14T01:57:23.4137865Z [36;1m            for filename in sorted(snapshot.rglob('*')):[0m
+2026-12-14T01:57:23.4138300Z [36;1m                if filename.is_file():[0m
+2026-12-14T01:57:23.4138565Z [36;1m                    raw = filename.read_bytes()[0m
+2026-12-14T01:57:23.4139010Z [36;1m                    inventory.append({'path': filename.relative_to(snapshot).as_posix(), 'bytes': len(raw), 'sha256': sha(raw)})[0m
+2026-12-14T01:57:23.4139428Z [36;1m            result = {[0m
+2026-12-14T01:57:23.4139739Z [36;1m                **notice, 'inspectionSourceSha': head, 'originalZipSha256': zip_sha,[0m
+2026-12-14T01:57:23.4140392Z [36;1m                'status': 'HISTORICAL_EXECUTABLE_BYTES_MATCH' if all(item['byteIdenticalToHistoricalHash'] for item in comparisons) else 'HISTORICAL_EXECUTABLE_BYTES_DIFFER',[0m
+2026-12-14T01:57:23.4141120Z [36;1m                'comparisons': comparisons, 'generatedManifestSha256': sha((here / 'manifest.json').read_bytes()),[0m
+2026-12-14T01:57:23.4141602Z [36;1m                'generatedForwardBytes': generated_manifest['forwardBytes'],[0m
+2026-12-14T01:57:23.4142284Z [36;1m                'generatedApplyMigrationJsonBytes': generated_manifest['applyMigrationJsonBytes'],[0m
+2026-12-14T01:57:23.4142704Z [36;1m                'trackedSourceFilesUnchanged': True,[0m
+2026-12-14T01:57:23.4143099Z [36;1m                'originalMissingDeltaRecovered': False, 'OnlyLocalSealDifferenceProven': False,[0m
+2026-12-14T01:57:23.4143455Z [36;1m            }[0m
+2026-12-14T01:57:23.4143701Z [36;1m            write_json('diagnostic-recomposition.json', result)[0m
+2026-12-14T01:57:23.4144225Z [36;1m            (diagnostic / 'inventory.json').write_text(json.dumps({'scope': notice['scope'], 'files': inventory}, indent=2) + '\n', encoding='utf-8')[0m
+2026-12-14T01:57:23.4144832Z [36;1m            print('R10_DIAGNOSTIC_RECOMPOSITION ' + json.dumps(result, separators=(',', ':')))[0m
+2026-12-14T01:57:23.4145395Z [36;1m            require(all(item['byteIdenticalToHistoricalHash'] for item in comparisons), 'HISTORICAL_EXECUTABLE_BYTES_DIFFER')[0m
+2026-12-14T01:57:23.4145853Z [36;1mexcept Exception as error:[0m
+2026-12-14T01:57:23.4146182Z [36;1m    detail = str(error) if isinstance(error, ValueError) else type(error).__name__[0m
+2026-12-14T01:57:23.4147072Z [36;1m    write_json('inspection-failure.json', {'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail, 'originalRunId': run_id, 'originalArtifactId': artifact_id})[0m
+2026-12-14T01:57:23.4147823Z [36;1m    print(json.dumps({'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail}))[0m
+2026-12-14T01:57:23.4148215Z [36;1m    raise SystemExit(1)[0m
+2026-12-14T01:57:23.4148421Z [36;1mPY[0m
+2026-12-14T01:57:23.4197400Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T01:57:23.4197741Z env:
+2026-12-14T01:57:23.4200417Z   GH_READ_TOKEN: ***
+2026-12-14T01:57:23.4200623Z ##[endgroup]
+2026-12-14T01:57:25.1923657Z ORIGINAL_R10_ARTIFACT_INSPECTION {"status":"ORIGINAL_FAILED_ARTIFACT_INSPECTED_NOT_REQUALIFIED","inspectionSourceSha":"06a94ea36c8d7ec4511cd3d86889b3f7f633a58a","originalSourceSha":"d32aabba6b0880dd7e8bd00f880c829456319997","runId":49193288641,"artifactId":16709476220,"zipSha256":"3a4b4e974a961ef048cfe59171322c138624ff54416d9ce96549c2fd8d20ec27","zipBytes":151669,"verifiedMembers":20,"preimageSha256":"bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f","actualDeltaSha256":"fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c","historicalDeltaSha256":"67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161","historicalDeltaBytesAvailable":false,"historicalDeltaEqualityClaimed":false,"deltaHeaders":{"scope":"DERIVED_EXPECTATION_MATCHED_TO_NATIVE795_NOT_NATIVE_SUCCESSOR_PROOF","applicationSha256":"45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68","provenanceSha256":"081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d","aiManifestSha256":"13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25","consentComponentSha256":"4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7","beforeFunctions":795,"afterFunctions":797,"relations":170,"sourceReadyFinalLiteralUnchanged":true,"allOtherCatalogSectionsUnchanged":true},"localSeals":{"scope":"PGLITE_LOCAL_OIDS_NEVER_HOSTED_PINS","before":{"schema":"a891d6f41fc435c82bb178aa87bac42e807d5fbc05fc277f10919e09e4ba05ca","source":"7a5f55da9970673138b31e332fb0aaa7b8b5b6d63a1f75fff7429f4a4d9e0660","erasure":"adebb901c4bfc4546315338d14d4ea80bd5349e7a28ae60062844bd057890fa7","unbound":true,"sourceReady":false,"exportProjection":"91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"},"after":{"schema":"86cbb3e0feadb528e17c621de1b7b556174cf3a4132391a67b160435e69f2cab","source":"230955bca4f7123fcabee20e389f14aec00046cc6c1da78d7ef79a3e1010c0d2","erasure":"366827aa5a5f8b45396e97bdd3118e43875156771620cc46fb15b920c4b135ae","unbound":true,"sourceReady":false,"exportProjection":"91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"}},"functions":[{"identity":"private.closure_erasure_program_digest_v5()","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"closure_erasure_program_digest_v5","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"text","body_md5":"9a03299b43bf2631b75ed4b913c13040","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":20786,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"635a910da862d8215c0911d141591cef","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"closure_erasure_program_digest_v5","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"text","body_md5":"9c48d65d89c8461b604b5cfd7232ee24","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":20982,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"75a39c3cd15b200b2717a9ceb35732e1","default_argument_count":0},"beforeDefinitionSha256":"5fa06f6ef7272df230a2fa654b92055dda67d9a3683307e04b8b4a6962bf8d9d","afterDefinitionSha256":"718e8a64d88e700272f75cd5b854db9771eb7373da1afb316c628577a7900b8a"},{"identity":"private.closure_source_digest_v5()","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"closure_source_digest_v5","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"text","body_md5":"d1e37e318067cfda25d02299cd15ee11","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":12908,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"b9c089059970c920d145e3e461055998","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"closure_source_digest_v5","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"text","body_md5":"3a69060eaf1cf8d05cb928109e118203","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":13224,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"416bf0a5f824b355f50c3edf656c61ca","default_argument_count":0},"beforeDefinitionSha256":"6d17d53f44e97cc3cbde34ec38dc79aa179674a98580b74f536b8e54a067c701","afterDefinitionSha256":"c3c5d975d54450baca5d3e621f7a61ac0bf3d275911a22ff46b8c8cfab9c6155"},{"identity":"private.guard_retention_ai_child()","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"guard_retention_ai_child","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"trigger","body_md5":"57c374edac340755d033506c92a5eec1","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":1048,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"64d0f607635f9bf3f9a6d5dc540ad1f3","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"guard_retention_ai_child","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"trigger","body_md5":"7def0dcc456de4d51b602206c935b756","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":1101,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"c9f1b51386c1fcd52f8152b32c618bc4","default_argument_count":0},"beforeDefinitionSha256":"d2f25e0e86be29c714222a52f7855b455aa2aef199e4ad69eae68f507b3778b2","afterDefinitionSha256":"2777795eb3c34582ff3595b2248d5ed434e5478e5b8ef1c38a75bd482ac3ac32"},{"identity":"private.retention_ai_candidate(p_conversation_id uuid)","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_ai_candidate","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"8de3062737dbb064e326d097fa6dc155","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":2070,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_conversation_id uuid","pinned_arguments_md5":"21a169ea62c9e08c8943acf079463408","pinned_definition_md5":"8d32370fda85d5275247022a1cf70991","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_ai_candidate","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"6b170caf66e7591c0f16b81846370e76","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":2132,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_conversation_id uuid","pinned_arguments_md5":"21a169ea62c9e08c8943acf079463408","pinned_definition_md5":"59b691154a015d86e1c34e2f69a07a09","default_argument_count":0},"beforeDefinitionSha256":"076980f64c939c69fe7b02fd56b4d6693fdcd70a3c880867e91b3edbee280110","afterDefinitionSha256":"2f9be8328887f9ab93c71826fbc992e3530187514a190933414f5ad3779268a1"},{"identity":"private.retention_ai_source_ready()","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_ai_source_ready","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"boolean","body_md5":"23a5b8292ccf21bf94245916c0ef79f6","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":9063,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"19bd3ada0f736987ed45f52941414598","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_ai_source_ready","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"boolean","body_md5":"fdf161f6f49653d938b9c77c91ea1f41","language":"sql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":9063,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"ef8f7364053c41e966bf67ae704d1438","default_argument_count":0},"beforeDefinitionSha256":"7040414117d8dac5a8d50f483eda230ab15f0671a5dbc2039fded49267633373","afterDefinitionSha256":"5ef176b51fbbd5299dc63511cacf2a370d2cb20fb232357602d05599dbd9b6b5"},{"identity":"private.retention_execution_binding()","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_execution_binding","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"cd27c9fb59ff6989f0d3484e3cb9889a","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":2835,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"352948e5bdb4ebdce0a5dd6d38e3423a","default_argument_count":0},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_execution_binding","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"f2d7324886b28c1f73935e39bccfa467","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":2857,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"713a5ec514c52ac235ce309137eceb4a","default_argument_count":0},"beforeDefinitionSha256":"0c0ca40b7d0b6bdf12eb23cb2cf7abad5788637fac439a6bfc6c66b74d1c68e9","afterDefinitionSha256":"2ff4f43aa8e5329461fd29040bcdaf6d05e2c36f45a73cc906e259fd3796d510"},{"identity":"private.retention_legal_consent_binding()","before":null,"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_legal_consent_binding","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"c64166596a4e6e7379d0087c462a3018","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog","TimeZone=UTC"],"leakproof":false,"body_chars":884,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"d1085038d62e0113965304013669f4c6","default_argument_count":0},"beforeDefinitionSha256":null,"afterDefinitionSha256":"27340ede711cf28fd6e510eaf90bd8e036bbe8d48540d1cef30b5b82a419116c"},{"identity":"private.retention_legal_consent_maintenance(p_batch integer)","before":null,"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_legal_consent_maintenance","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"713e62ad1802b858d2012195bbc56e7f","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog","TimeZone=UTC"],"leakproof":false,"body_chars":4121,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_batch integer","pinned_arguments_md5":"eee42f2dc56a7d965d786ab2a725f71f","pinned_definition_md5":"1e21502c98cf721cb782f9ad351841c1","default_argument_count":1},"beforeDefinitionSha256":null,"afterDefinitionSha256":"25c96fb665a348aec1ab3314cb66b34f358b6ed04f35e3693d286e1d89cb280a"},{"identity":"private.retention_maintenance(p_batch integer)","before":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_maintenance","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"86fc69889b9dda5a94964f9454acacc3","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":729,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_batch integer","pinned_arguments_md5":"eee42f2dc56a7d965d786ab2a725f71f","pinned_definition_md5":"7d95e758537e91c0750f5d268b03ea10","default_argument_count":1},"after":{"acl":"{postgres=X/postgres}","cost":100,"kind":"f","name":"retention_maintenance","rows":0,"owner":"postgres","schema":"private","strict":false,"returns":"jsonb","body_md5":"73c14e033600d4f773a7ad4044443458","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog","TimeZone=UTC"],"leakproof":false,"body_chars":830,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":false},{"role":"authenticated","execute":false,"schema_usage":false},{"role":"authenticator","execute":false,"schema_usage":false},{"role":"service_role","execute":false,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_batch integer","pinned_arguments_md5":"eee42f2dc56a7d965d786ab2a725f71f","pinned_definition_md5":"7539973e9abdb2b3ba55f171fe3e24a7","default_argument_count":1},"beforeDefinitionSha256":"b2f7908763ef9437f27ed0066753de69d6bc70026e78887a3260b8f91290fc8c","afterDefinitionSha256":"13fe676c4d4d464696f58f7253ac8524540bc24bcd5bc6f6d6b9164c82211cc6"},{"identity":"public.rpc_accept_legal_bundle(p_client_request_id text)","before":{"acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}","cost":100,"kind":"f","name":"rpc_accept_legal_bundle","rows":0,"owner":"postgres","schema":"public","strict":false,"returns":"jsonb","body_md5":"774a7c76c8e9d8c608ce7d1124e5e8d8","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":3254,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":true},{"role":"authenticated","execute":true,"schema_usage":true},{"role":"authenticator","execute":false,"schema_usage":true},{"role":"service_role","execute":true,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_client_request_id text","pinned_arguments_md5":"4cb930d936fee50f2f88af3dd7923625","pinned_definition_md5":"3c8aedad6fe12be48b2925438ed935e1","default_argument_count":0},"after":{"acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}","cost":100,"kind":"f","name":"rpc_accept_legal_bundle","rows":0,"owner":"postgres","schema":"public","strict":false,"returns":"jsonb","body_md5":"fb3f3be10f43009f05316051f0f8d3b7","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":3445,"volatility":"v","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":true},{"role":"authenticated","execute":true,"schema_usage":true},{"role":"authenticator","execute":false,"schema_usage":true},{"role":"service_role","execute":true,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"p_client_request_id text","pinned_arguments_md5":"4cb930d936fee50f2f88af3dd7923625","pinned_definition_md5":"54ea7841b889f40adff3d346058d8700","default_argument_count":0},"beforeDefinitionSha256":"1c0041f39ac3608a0fb0939e45d82785e2f11de6d245eca83a45aafd0b47a453","afterDefinitionSha256":"8cabe75fce0627f0bb0dea1c3c01d1e77cc9790a186bd5f2c23971e9f7a35838"},{"identity":"public.rpc_get_retention_execution_status()","before":{"acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}","cost":100,"kind":"f","name":"rpc_get_retention_execution_status","rows":0,"owner":"postgres","schema":"public","strict":false,"returns":"jsonb","body_md5":"31290f5119203f622c3580dafa5af13d","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog"],"leakproof":false,"body_chars":1189,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":true},{"role":"authenticated","execute":true,"schema_usage":true},{"role":"authenticator","execute":false,"schema_usage":true},{"role":"service_role","execute":true,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"838bd678cb3c2987f167492328c42d57","default_argument_count":0},"after":{"acl":"{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}","cost":100,"kind":"f","name":"rpc_get_retention_execution_status","rows":0,"owner":"postgres","schema":"public","strict":false,"returns":"jsonb","body_md5":"8c44d781728dbbcdd104843fb7eb1ca4","language":"plpgsql","parallel":"u","settings":["search_path=pg_catalog","TimeZone=UTC"],"leakproof":false,"body_chars":1503,"volatility":"s","returns_set":false,"effective_access":[{"role":"anon","execute":false,"schema_usage":true},{"role":"authenticated","execute":true,"schema_usage":true},{"role":"authenticator","execute":false,"schema_usage":true},{"role":"service_role","execute":true,"schema_usage":true}],"security_definer":true,"support_function":null,"identity_arguments":"","pinned_arguments_md5":"d41d8cd98f00b204e9800998ecf8427e","pinned_definition_md5":"2f1e7d60bca9edbb095a4d4a651f7d3c","default_argument_count":0},"beforeDefinitionSha256":"b35686af16d9ca98d0048e531fe9c58bcce6df4ca7503d9c0bc295f5fe383fd8","afterDefinitionSha256":"8099f9316dc386edef446651dd8074356ca0c1665d8e5213689d3e721477b42d"}],"originalRuntimeVersions":{"scope":"LOCKED_PGLITE_RUNTIME_PROBE_NOT_HARVEST_SESSION","sourceSha":"d32aabba6b0880dd7e8bd00f880c829456319997","node":"v24.22.3","npm":"11.19.1","python":"Python 3.12.3","pglite":"0.5.8","integrity":"sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q==","processTimezone":null,"intlTimezone":"UTC","database":{"postgres":"PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit","server_version_num":"180003","timezone":"Etc/GMT0"}},"nativeExecuted":false,"hostedExecuted":false,"pinsChanged":false}
+2026-12-14T01:57:25.2023231Z R10_DIAGNOSTIC_RECOMPOSITION {"scope":"DIAGNOSTIC_RECOMPOSITION_NOT_ADMITTED_PACKAGE","originalStrictBuildRunId":49193288641,"originalStrictBuildResult":"FAIL_DELTA_PIN","historicalDeltaSha256":"67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161","actualOriginalArtifactDeltaSha256":"fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c","historicalDeltaBytesRecovered":false,"inputSourcePins":{"scripts/lab/r10-retention-followup-20261213/build.py":"bce9904628e944377c4d1e0341317c3b55e15f8b7bffd32172907ff01903f8e7","scripts/lab/r10-retention-followup-20261213/harvest.cjs":"fd8de3f603ed974fa9065013d4e55684238b71f0054d07e34c76263e3875da33","scripts/lab/r10-retention-followup-20261213/catalog-projector.cjs":"a0f3446ffe667efcc9d8923e5a76bded71ba8f1973356c50656ca060f0759ac6","scripts/lab/ai-security-retention-20261213/manifest.json":"13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25","scripts/lab/ai-security-retention-20261213/definitions.sql":"b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f","scripts/lab/legal-consent-retention-20261213/component.json":"4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7","scripts/lab/legal-consent-retention-20261213/definitions.sql":"a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01","scripts/lab/legal-consent-retention-20261213/runtime.sql":"5b370cdc059297ab0f212b0d377a5c7a55aefb139b8e53ffa5e7887c66714cd3","scripts/lab/legal-consent-retention-20261213/build.py":"5821f82438517bd8668fbaa6b6743b35524a85ad25d3ce67beb9b3b6d504c06e"},"admittedPackage":false,"nativeExecuted":false,"hostedExecuted":false,"soleSemanticOverride":"DELTA_SHA changed in memory only for diagnostic construction; HERE and ROOT only redirect filesystem inputs","inspectionSourceSha":"06a94ea36c8d7ec4511cd3d86889b3f7f633a58a","originalZipSha256":"3a4b4e974a961ef048cfe59171322c138624ff54416d9ce96549c2fd8d20ec27","status":"HISTORICAL_EXECUTABLE_BYTES_MATCH","comparisons":[{"path":"forward.review.sql","bytes":592814,"historicalSha256":"2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466","actualSha256":"2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466","byteIdenticalToHistoricalHash":true},{"path":"rollback.sql","bytes":583760,"historicalSha256":"76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932","actualSha256":"76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932","byteIdenticalToHistoricalHash":true},{"path":"definitions.sql","bytes":63020,"historicalSha256":"556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a","actualSha256":"556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a","byteIdenticalToHistoricalHash":true}],"generatedManifestSha256":"760dc720cb4d8f494d433f1052631209ad446766f773e2db9cd061c7ef402737","generatedForwardBytes":592814,"generatedApplyMigrationJsonBytes":622172,"trackedSourceFilesUnchanged":true,"originalMissingDeltaRecovered":false,"OnlyLocalSealDifferenceProven":false}
+2026-12-14T01:57:25.2301141Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T01:57:25.2301401Z with:
+2026-12-14T01:57:25.2301717Z   name: uskoci-r10-artifact-inspection-06a94ea36c8d7ec4511cd3d86889b3f7f633a58a
+2026-12-14T01:57:25.2302169Z   path: /home/runner/work/_temp/uskoci-r10-artifact-inspection/
+2026-12-14T01:57:25.2302474Z   if-no-files-found: error
+2026-12-14T01:57:25.2302683Z   retention-days: 7
+2026-12-14T01:57:25.2302869Z   compression-level: 6
+2026-12-14T01:57:25.2303057Z   overwrite: false
+2026-12-14T01:57:25.2303250Z   include-hidden-files: false
+2026-12-14T01:57:25.2303476Z ##[endgroup]
+2026-12-14T01:57:25.4580701Z (node:2207) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T01:57:25.4581422Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T01:57:25.4702990Z With the provided path, there will be 26 files uploaded
+2026-12-14T01:57:25.4703898Z Artifact name is valid!
+2026-12-14T01:57:25.4704553Z Root directory input is valid!
+2026-12-14T01:57:25.8224184Z Beginning upload of artifact content to blob storage
+2026-12-14T01:57:25.9254805Z (node:2207) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T01:57:26.3943243Z Uploaded bytes 839996
+2026-12-14T01:57:26.4547731Z Finished uploading artifact content to blob storage!
+2026-12-14T01:57:26.4548704Z SHA256 digest of uploaded artifact zip is 614630c4a06653e3ca747c24bb538b7367690814e903fa6eca77487db5834ab0
+2026-12-14T01:57:26.4549478Z Finalizing artifact upload
+2026-12-14T01:57:26.8163465Z Artifact uskoci-r10-artifact-inspection-06a94ea36c8d7ec4511cd3d86889b3f7f633a58a.zip successfully finalized. Artifact ID 16710420725
+2026-12-14T01:57:26.8164610Z Artifact uskoci-r10-artifact-inspection-06a94ea36c8d7ec4511cd3d86889b3f7f633a58a has been successfully uploaded! Final size is 839996 bytes. Artifact ID is 16710420725
+2026-12-14T01:57:26.8170697Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49195099148/artifacts/16710420725
+2026-12-14T01:57:26.8397313Z Post job cleanup.
+2026-12-14T01:57:26.9162505Z [command]/usr/bin/git version
+2026-12-14T01:57:26.9233149Z git version 2.56.1
+2026-12-14T01:57:26.9267197Z Temporarily overriding HOME='/home/runner/work/_temp/8ef0c7b4-d447-4707-ab92-bf5640eaa3fc' before making global git config changes
+2026-12-14T01:57:26.9268323Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T01:57:26.9271953Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T01:57:26.9326432Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T01:57:26.9359221Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T01:57:26.9633627Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T01:57:26.9671920Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T01:57:26.9931485Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T01:57:26.9985523Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T01:57:27.0381018Z Cleaning up orphan processes
+2026-12-14T01:57:27.0760636Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
