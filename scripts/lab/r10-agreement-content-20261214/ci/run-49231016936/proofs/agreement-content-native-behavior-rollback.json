@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_AGREEMENT_CONTENT_REHEARSAL_V1",
+  "status": "PASS",
+  "sourceSha": "bdeab83cae68c93fe39e5e5a02e85d486bf200e3",
+  "scope": "OWNED_PG17_TRANSACTION_ROLLBACK",
+  "applicationTables": 160,
+  "managedTables": 6,
+  "beforeSha256": "80ab44e322d8944cd5b777a4c559638e7263099f1c086d4ec27ce6afd17e928e",
+  "afterSha256": "80ab44e322d8944cd5b777a4c559638e7263099f1c086d4ec27ce6afd17e928e",
+  "fullApplicationMetadataRestored": true,
+  "allTableRowsRestored": true,
+  "syntheticReferenceRowsRetained": false,
+  "sequenceValuesCompared": false
+}

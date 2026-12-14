@@ -35,6 +35,14 @@ ORDER = ('schema.sql', 'cancellation-clock.sql', 'new-functions.sql',
          'integrations.sql', 'export.sql', 'grants.sql')
 PHASES = ('AGREEMENT_BASELINE', 'AGREEMENT_FORWARD',
           'AGREEMENT_SAVEPOINT_RESTORED', 'AGREEMENT_FINAL')
+NEW_VERSIONED_COLUMNS = frozenset((
+    'private.retention_jobs.agreement_id', 'private.retention_jobs.group_id',
+    'public.agreement_execution.cancelled_at', 'public.agreement_execution.cancelled_at_source'))
+PG17_ATTRIBUTE_FIELDS = frozenset(('attacl', 'attlen', 'attnum', 'attname', 'attalign', 'attbyval',
+    'attndims', 'attrelid', 'atttypid', 'atthasdef', 'atttypmod', 'attislocal', 'attnotnull',
+    'attoptions', 'attstorage', 'attcacheoff', 'attidentity', 'attinhcount', 'attcollation',
+    'attgenerated', 'attisdropped', 'attfdwoptions', 'atthasmissing', 'attmissingval',
+    'attstattarget', 'attcompression'))
 PARITY_FIELDS = ('sections', 'sequence_options_sha256', 'captured_view_definition_sha256',
                  'application_event_triggers_sha256', 'pre_request')
 ARCHIVE_PINS = {
@@ -341,10 +349,63 @@ def phase_receipt(row, buckets):
         'metadataSha256', 'functionDefinitionsSha256', 'physicalSha256', 'seals', 'readiness',
         'bindingsUnbound', 'checkFunctionBodies', 'buckets')}
     # Catalog-only diagnostic hashes; never substitute them for exact parity.
-    for key in ('physicalLayoutSha256', 'physicalFieldsSha256'):
+    for key in ('physicalLayoutSha256', 'physicalFieldsSha256', 'physicalReplaySha256',
+                'newColumnVersions', 'compositeTypeMismatch'):
         if key in row:
             result[key] = row[key]
     return result
+
+
+def validate_replay_physical(phases):
+    """Admit only fresh engine LSNs on the four reviewed ADD COLUMN objects.
+
+    Complete raw baseline restoration is mandatory. Every other physical
+    property and every other option remains in the exact replay image.
+    This is a proof comparison only, never a database/catalog mutation.
+    """
+    require(tuple(row.get('phase') for row in phases) == PHASES, 'PHASE_SEQUENCE_MISMATCH')
+    for row in phases:
+        hashes = row.get('physicalFieldsSha256', {})
+        require(row.get('compositeTypeMismatch') == 'error'
+                and all(isinstance(row.get(key), str) and re.fullmatch('[a-f0-9]{64}', row[key])
+                    for key in ('physicalSha256', 'physicalReplaySha256', 'physicalLayoutSha256'))
+                and isinstance(hashes, dict) and set(hashes) == PG17_ATTRIBUTE_FIELDS
+                and all(isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value) for value in hashes.values()),
+                'PHYSICAL_REPLAY_WITNESS_REQUIRED')
+    for a, b in ((0, 2), (1, 3)):
+        require(all(phases[a][key] == phases[b][key] for key in
+                    ('metadataSha256', 'functionDefinitionsSha256', 'seals')),
+                'EXACT_REPLAY_RESTORE_MISMATCH')
+    require(phases[0]['physicalSha256'] == phases[2]['physicalSha256']
+            and phases[0]['physicalReplaySha256'] == phases[2]['physicalReplaySha256'] == phases[0]['physicalSha256']
+            and phases[0].get('newColumnVersions') == phases[2].get('newColumnVersions') == {},
+            'EXACT_RAW_SAVEPOINT_RESTORE_REQUIRED')
+    forward, replay = phases[1], phases[3]
+    require(forward['physicalReplaySha256'] == replay['physicalReplaySha256']
+            and forward.get('physicalLayoutSha256') == replay.get('physicalLayoutSha256')
+            and set(forward.get('newColumnVersions', {})) == set(replay.get('newColumnVersions', {})) == NEW_VERSIONED_COLUMNS,
+            'EXACT_DECLARED_PHYSICAL_REPLAY_REQUIRED')
+    fields = forward.get('physicalFieldsSha256', {})
+    other = replay.get('physicalFieldsSha256', {})
+    require(set(fields) == set(other) == PG17_ATTRIBUTE_FIELDS
+            and all(fields[key] == other[key] for key in fields if key != 'attoptions'),
+            'UNDECLARED_PHYSICAL_FIELD_DRIFT')
+    versions = []
+    def lsn(value):
+        require(isinstance(value, str) and re.fullmatch('[0-9A-F]{1,8}/[0-9A-F]{1,8}', value),
+                'ATTRIBUTE_VERSION_LSN_REQUIRED')
+        hi, lo = value.split('/')
+        return (int(hi, 16) << 32) | int(lo, 16)
+    for identity in sorted(NEW_VERSIONED_COLUMNS):
+        before, after = forward['newColumnVersions'][identity], replay['newColumnVersions'][identity]
+        require(0 < lsn(before) < lsn(after), 'ATTRIBUTE_VERSION_MUST_ADVANCE')
+        versions.append({'column': identity, 'forward': before, 'replay': after})
+    return {'status': 'PASS', 'rawBaselineRestored': True,
+        'rawForwardSha256': forward['physicalSha256'], 'rawReplaySha256': replay['physicalSha256'],
+        'normalizedForwardReplaySha256': forward['physicalReplaySha256'],
+        'onlyDeclaredNewAttributeVersionsMayDiffer': versions,
+        'allOtherPhysicalFieldsAndOptionsExact': True, 'compositeTypeMismatch': 'error',
+        'upstreamCommit': 'bcbcbd5a23c6740a55d024a5e24c003fc1f2891a'}
 
 
 def json_lines(stdout):
@@ -486,10 +547,7 @@ def qualify_candidate(runner, installed, installed_manifest):
         'databaseScriptExit': 0, 'independentPostCommitReadbackCompleted': False,
         'hostedDeployment': False}, indent=2) + '\n')
     require(tuple(row['phase'] for row in phases) == PHASES, 'PHASE_SEQUENCE_MISMATCH')
-    for a, b in ((0, 2), (1, 3)):
-        require(all(phases[a][key] == phases[b][key] for key in
-                    ('metadataSha256', 'functionDefinitionsSha256', 'physicalSha256', 'seals')),
-                'EXACT_REPLAY_RESTORE_MISMATCH')
+    physical_replay = validate_replay_physical(phases)
     committed = runner.json_query('agreement-content-post-commit-capture', text(ROOT / CAPTURE))
     require(normalize_capture(committed) == states['AGREEMENT_AFTER'], 'POST_COMMIT_FULL_METADATA_MISMATCH')
     final = runner.json_query('agreement-content-final-runtime',
@@ -514,7 +572,8 @@ def qualify_candidate(runner, installed, installed_manifest):
         'syntheticReferenceRowsRetained': rollback['syntheticReferenceRowsRetained'],
         'metadataParity': 'FULL_REVIEWED_POSTIMAGE_VS_INDEPENDENT_POST_COMMIT_CAPTURE',
         'rollback': 'EXACT_ALL797_METADATA_DEFINITIONS_ACL_AND_LOCAL_SEALS_AFTER_SAVEPOINT',
-        'physicalRestore': 'EXACT_PG_ATTRIBUTE_SAVEPOINT_RESTORE_AND_FORWARD_REPLAY',
+        'physicalRestore': 'EXACT_RAW_SAVEPOINT_AND_REPLAY_EXCEPT_FOUR_PROVEN_NEW_PG_ATTVER_VALUES',
+        'physicalReplay': physical_replay,
         'functionValidation': 'ALL_SIX_REVIEWED_SQL_FILES_WITH_BODY_CHECKS_ON',
         'boundaries': {'hostedDeployment': False, 'labSnapshotUpdated': False,
             'readinessAdvanced': False, 'policyActivated': False, 'physicalDevice': False}}

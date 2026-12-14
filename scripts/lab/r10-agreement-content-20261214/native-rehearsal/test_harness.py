@@ -1,6 +1,7 @@
 """Source/receipt refusal tests, not a claim that native rehearsal executed."""
 import copy
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -11,6 +12,37 @@ spec.loader.exec_module(harness)
 
 
 class AdmissionTests(unittest.TestCase):
+    def test_new_column_engine_versions_do_not_hide_any_other_physical_drift(self):
+        # Actual failed native phase shapes, with explicitly SYNTHETIC new
+        # witness fields: this tests admission, not an upgraded native result.
+        observed = HERE.parent / 'ci/run-49231016936/proofs/agreement-content-native-phase-observation.json'
+        phases = json.loads(observed.read_text())['phases']
+        for row in phases:
+            row.update(compositeTypeMismatch='error', newColumnVersions={},
+                       physicalReplaySha256=row['physicalSha256'])
+        phases[1]['physicalReplaySha256'] = phases[3]['physicalReplaySha256'] = 'e' * 64
+        for index, name in enumerate(sorted(harness.NEW_VERSIONED_COLUMNS)):
+            phases[1]['newColumnVersions'][name] = '0/' + format(0xFFFFFFF0 + index, 'X')
+            phases[3]['newColumnVersions'][name] = '1/' + format(index + 1, 'X')
+        self.assertEqual(harness.validate_replay_physical(phases)['status'], 'PASS')
+        mutations = [
+            lambda p: p[2].update(physicalSha256='f' * 64),
+            lambda p: p[3].update(physicalReplaySha256='f' * 64),
+            lambda p: p[3]['physicalFieldsSha256'].update(attnotnull='f' * 64),
+            lambda p: p[3].update(compositeTypeMismatch='warning'),
+            lambda p: p[3]['newColumnVersions'].update({'public.other.secret': '1/1'}),
+            lambda p: p[3]['newColumnVersions'].update(p[1]['newColumnVersions']),
+            lambda p: p[3].update(functionDefinitionsSha256='f' * 64),
+            lambda p: p[3]['seals'].update(source_digest='f' * 64),
+            lambda p: (p[1].update(physicalLayoutSha256=None), p[3].update(physicalLayoutSha256=None)),
+            lambda p: (p[1]['physicalFieldsSha256'].update(attnotnull=None), p[3]['physicalFieldsSha256'].update(attnotnull=None)),
+            lambda p: (p[0].update(physicalReplaySha256='f' * 64), p[2].update(physicalReplaySha256='f' * 64)),
+        ]
+        for index, mutate in enumerate(mutations):
+            wrong = copy.deepcopy(phases); mutate(wrong)
+            with self.subTest(index=index), self.assertRaises(harness.Refused):
+                harness.validate_replay_physical(wrong)
+
     def test_exact_latest_qualified_797_preimage(self):
         baseline = harness.qualified_baseline()
         self.assertEqual(baseline['qualification']['runId'], 49202158145)

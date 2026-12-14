@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "sourceSha": "bdeab83cae68c93fe39e5e5a02e85d486bf200e3",
+  "preimage": {
+    "nativeRunId": "49202158145",
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+    "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+  },
+  "engine": "PostgreSQL 17 (native)",
+  "seams": [
+    "Owned PostgreSQL 17 through one persistent pg.Client; no PGlite platform substitution",
+    "Synthetic guarded parent/selection records; actual completion/cancellation/message/media/retention RPCs",
+    "Historical tests change only canonical completion timestamps after actual completion",
+    "Rollback-only SQL metadata fixture uses the official transaction-local Storage API DELETE context; managed and application triggers remain enabled. Actual HTTP/binary Storage is qualified separately.",
+    "Explicit managed Auth metadata outcome after actual closure dispatch; no GoTrue claim",
+    "Temporary exact source seal in rollback-only fixture; production readiness restored false"
+  ],
+  "censusScope": {
+    "schemas": [
+      "public",
+      "private",
+      "rls_private"
+    ],
+    "relationKinds": [
+      "r",
+      "p",
+      "v",
+      "m",
+      "S",
+      "f"
+    ]
+  },
+  "nativeRequested": true,
+  "nativeExecuted": true,
+  "nativeProvenance": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+    "driver": "pg",
+    "driverVersion": "8.23.1",
+    "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+    "engine": "PostgreSQL 17 (native)",
+    "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "serverVersionNum": 170012,
+    "sourceSha": "bdeab83cae68c93fe39e5e5a02e85d486bf200e3",
+    "stackId": "88e9b0712fb2b51449355602c94b838fc7c4647e340f8405d407534bbd76b478",
+    "containerId": "02b31be1fa222edafa308a2b8b68669775903f31dd748e2442df7b478ea4e296",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "networkNamespace": "net:[4026532495]",
+    "database": "postgres",
+    "role": "postgres",
+    "roleIsSuperuser": false,
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5432,
+    "backendPid": 376,
+    "clientBackendPid": 376,
+    "postmasterStartedAtText": "2026-12-14 06:57:11.34113+00",
+    "singlePersistentClient": true
+  },
+  "hostedCalls": 0,
+  "noHostedCalls": true,
+  "cases": [
+    {
+      "name": "source authority, ACL and exact calendar rule",
+      "status": "PASS",
+      "leapDayCalendarUTC": true,
+      "nonDuePreserved": true,
+      "privateHelpersDenied": 15,
+      "policyAndSourceDriftDenied": true
+    },
+    {
+      "name": "private and group text photo voice content completes through existing Storage owner",
+      "status": "PASS",
+      "redactedMessages": 6,
+      "verifiedStorageActions": 4,
+      "allFourMediaKinds": true,
+      "antiReplayIdentityRetained": true,
+      "coreTermsPreserved": true,
+      "actualRpcProjections": 4,
+      "actualOwnExports": 2,
+      "ownJobReferences": 2,
+      "peerJobReferences": 0
+    },
+    {
+      "name": "shared group waits for every completed Agreement and latest anniversary",
+      "status": "PASS",
+      "activeSharedPurposePreserved": true,
+      "latestCompletedCalendarClock": true
+    },
+    {
+      "name": "account-wide holds protect content while unrelated AI hold does not",
+      "status": "PASS",
+      "recipientAccountHoldApplied": true,
+      "unrelatedAiConversationHoldDoesNotCoverVoice": true
+    },
+    {
+      "name": "immutable evidence protects precise assets without first100 starvation",
+      "status": "PASS",
+      "protectedAssets": 101,
+      "independentLaterAssetDeleted": true,
+      "evidenceRowsPreserved": true
+    },
+    {
+      "name": "pending Storage outcomes do not starve later enqueue or dispatch",
+      "status": "PASS",
+      "pendingEarlierActions": 102,
+      "secondBatchEnqueued": true,
+      "laterIndependentStorageClaimed": true
+    },
+    {
+      "name": "hundred closing-peer parents cannot hide an independent eligible subject",
+      "status": "PASS",
+      "closingPeerParents": 100,
+      "laterIndependentParentClaimed": true
+    },
+    {
+      "name": "Storage unknown outcome, stale attempt, absence and retired path fences",
+      "status": "PASS",
+      "nakedStorageDeleteDenied": true,
+      "managedStorageApiGateDenied": true,
+      "providerContextApplicationGuardDenied": true,
+      "privateMutationDenied": true,
+      "forgedGucDenied": true,
+      "lostOutcomeRetriedWithNewAttempt": true,
+      "presentObjectNotAbsence": true,
+      "lateReferenceDenied": true,
+      "retiredPathCannotReappear": true,
+      "verifiedReplayStable": true
+    },
+    {
+      "name": "active peer closure blocks, confirmed CLOSED peer does not block another owner",
+      "status": "PASS",
+      "historicalScopeExceptions": [
+        "HISTORY_ATTRIBUTION_REVIEW_REQUIRED"
+      ],
+      "unknownHistoricalScopePreserved": true,
+      "actualPeerClosureFinalized": true,
+      "executingPeerBlocked": true,
+      "closedPeerDoesNotRetainOtherOwnerContent": true
+    },
+    {
+      "name": "canonical cancellation migration and writer clock do not admit a new deletion period",
+      "status": "PASS",
+      "exactEventBackfill": true,
+      "exactMutualReceiptBackfill": true,
+      "unknownClockRetainedNull": true,
+      "serverClockImmutable": true,
+      "cancelledPeriodicRuleNotAdmitted": true,
+      "actualCanonicalAndUnknownClockExports": 4
+    }
+  ],
+  "clientProjections": {
+    "privatePage": {
+      "asOf": "2026-12-14T06:57:27.152831+00:00",
+      "schema": "AGREEMENT_MESSAGES_PAGE_V2",
+      "messages": [
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": true,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.64211+00:00",
+          "messageId": "4814587a-8ae1-49ee-a3ac-dc1d2048a0d2",
+          "clientMessageId": "00000000-0000-4000-8000-000000910076",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": true,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.650611+00:00",
+          "messageId": "29569b17-5761-4574-8824-49221e9135ff",
+          "clientMessageId": "00000000-0000-4000-8000-000000910077",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": true,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.659073+00:00",
+          "messageId": "630ec180-3dba-4e06-8a25-56134161f175",
+          "clientMessageId": "00000000-0000-4000-8000-000000910078",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        }
+      ],
+      "accountId": "00000000-0000-4000-8000-000000910061",
+      "agreementId": "00000000-0000-4000-8000-000000910072",
+      "olderCursor": null,
+      "authoritative": true
+    },
+    "groupPage": {
+      "groupId": "5454b891-0101-4e25-9963-0bffe2730608",
+      "messages": [
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": true,
+          "sequence": "1",
+          "createdAt": "2026-12-14T06:57:25.663445+00:00",
+          "messageId": "60b16e31-1918-430f-8796-be584c8aa0ae",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": true,
+          "sequence": "2",
+          "createdAt": "2026-12-14T06:57:25.672968+00:00",
+          "messageId": "6b355093-860a-42ce-aa96-9277a2aa3e4f",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": true,
+          "sequence": "3",
+          "createdAt": "2026-12-14T06:57:25.681026+00:00",
+          "messageId": "207139b5-2509-4ded-84d8-3068a86c5b0c",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        }
+      ],
+      "accountId": "00000000-0000-4000-8000-000000910061",
+      "authoritative": true,
+      "nextAfterSequence": null,
+      "nextBeforeSequence": null
+    },
+    "privatePeerPage": {
+      "asOf": "2026-12-14T06:57:27.156196+00:00",
+      "schema": "AGREEMENT_MESSAGES_PAGE_V2",
+      "messages": [
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": false,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.64211+00:00",
+          "messageId": "4814587a-8ae1-49ee-a3ac-dc1d2048a0d2",
+          "clientMessageId": "00000000-0000-4000-8000-000000910076",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": false,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.650611+00:00",
+          "messageId": "29569b17-5761-4574-8824-49221e9135ff",
+          "clientMessageId": "00000000-0000-4000-8000-000000910077",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "kind": "TEXT",
+          "mine": false,
+          "voice": null,
+          "photos": [],
+          "createdAt": "2026-12-14T06:57:25.659073+00:00",
+          "messageId": "630ec180-3dba-4e06-8a25-56134161f175",
+          "clientMessageId": "00000000-0000-4000-8000-000000910078",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061",
+          "agreementVersion": 1
+        }
+      ],
+      "accountId": "00000000-0000-4000-8000-000000910060",
+      "agreementId": "00000000-0000-4000-8000-000000910072",
+      "olderCursor": null,
+      "authoritative": true
+    },
+    "groupPeerPage": {
+      "groupId": "5454b891-0101-4e25-9963-0bffe2730608",
+      "messages": [
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": false,
+          "sequence": "1",
+          "createdAt": "2026-12-14T06:57:25.663445+00:00",
+          "messageId": "60b16e31-1918-430f-8796-be584c8aa0ae",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": false,
+          "sequence": "2",
+          "createdAt": "2026-12-14T06:57:25.672968+00:00",
+          "messageId": "6b355093-860a-42ce-aa96-9277a2aa3e4f",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        },
+        {
+          "body": "Sadržaj uklonjen po isteku roka čuvanja.",
+          "mine": false,
+          "sequence": "3",
+          "createdAt": "2026-12-14T06:57:25.681026+00:00",
+          "messageId": "207139b5-2509-4ded-84d8-3068a86c5b0c",
+          "senderAccountId": "00000000-0000-4000-8000-000000910061"
+        }
+      ],
+      "accountId": "00000000-0000-4000-8000-000000910060",
+      "authoritative": true,
+      "nextAfterSequence": null,
+      "nextBeforeSequence": null
+    }
+  },
+  "before": {
+    "tables": 160,
+    "functions": 797,
+    "relations": 170
+  },
+  "after": {
+    "tables": 160,
+    "functions": 812,
+    "relations": 170
+  },
+  "storageMetadataFixture": {
+    "nativeProviderContext": true,
+    "physicalStorageExecuted": false,
+    "transactionLocalOnly": true,
+    "providerContextCalls": 7,
+    "contextRestorations": 7,
+    "observedManagedGuard": {
+      "owner": "supabase_storage_admin",
+      "bodyMd5": "998d324ea2b1abc49351e8c2367b5796",
+      "function": "storage.protect_delete()",
+      "enabledObjectGuards": 1,
+      "providerFlagPresent": true
+    }
+  },
+  "sourceReady": false,
+  "retentionStatus": {
+    "datasets": [
+      {
+        "ready": false,
+        "action": "DELETE",
+        "reason": "SOURCE_NOT_READY",
+        "dataset": "AI_ABANDONED_UNBOUND",
+        "dataClass": "AI_VOLATILE"
+      },
+      {
+        "ready": false,
+        "action": "DELETE",
+        "reason": "SOURCE_NOT_READY",
+        "dataset": "NEED_TERMINAL_UNAGREED",
+        "dataClass": "NEED_PUBLIC"
+      },
+      {
+        "ready": false,
+        "action": "DELETE",
+        "reason": "SOURCE_NOT_READY",
+        "dataset": "LEGAL_CONSENT_CLOSED",
+        "dataClass": "LEGAL_CONSENT"
+      },
+      {
+        "ready": false,
+        "scope": "PROVEN_COMPLETED_ONLY",
+        "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+        "reason": "SOURCE_NOT_READY",
+        "dataset": "AGREEMENT_MESSAGES",
+        "dataClass": "AGREEMENT_MESSAGES",
+        "calendarZone": "UTC",
+        "calendarYears": 1
+      }
+    ],
+    "engineVersion": "R10_RETENTION_V4",
+    "policyVersion": "O10-LOCAL-FIXTURE",
+    "storageCleanup": "TASK_AND_COMPLETED_AGREEMENT_MEDIA",
+    "executionAdmitted": false,
+    "unsupportedDataClasses": [
+      "ACCOUNT_IDENTITY",
+      "AGREEMENT_CORE",
+      "AGREEMENT_REVIEWS",
+      "AUDIT_SECURITY_LOGS",
+      "COMMAND_LEDGERS",
+      "MEDIA_OBJECTS",
+      "NEED_SENSITIVE",
+      "NOTIFICATION_DELIVERY",
+      "PRESELECTION_QA",
+      "PROFILE_DATA",
+      "RESPONSES_SELECTION"
+    ]
+  },
+  "rollback": {
+    "tables": 160,
+    "functions": 797,
+    "relations": 170,
+    "fullCatalogRestored": true
+  }
+}

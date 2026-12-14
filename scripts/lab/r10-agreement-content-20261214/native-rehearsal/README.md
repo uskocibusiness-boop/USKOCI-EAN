@@ -135,3 +135,22 @@ archive does not contain those phase rows, so their values are not invented.
 The run remains FAILED, without HTTP/config or complete812 qualification.
 The next observation records real phase digests before admission, plus per-field
 physical catalog digests to identify the difference. Exact parity is unchanged.
+
+## Exact PostgreSQL17 attribute-version replay boundary
+
+The original20-file run49231016936 archive identifies only `attoptions` as
+the forward/replay difference; baseline raw restoration, complete metadata,
+definitions, allfour seals, physical layout and the other25 fields match.
+It remains FAILED and contains no original pg_attver values.
+
+The PostgreSQL17 upstream commit `bcbcbd5a23c6740a55d024a5e24c003fc1f2891a`
+explains that ADD COLUMN assigns a fresh internal WAL-LSN `pg_attver`, which
+advances despite rollback. The shared proof now records the original raw hashes
+and allfour actual LSNs. Only `retention_jobs.agreement_id/group_id` and
+`agreement_execution.cancelled_at/cancelled_at_source` may carry exactlyone
+valid nonzero internal option, with an increasing version on replay.
+Every other field/option and the full remaining physical image stay exact;
+baseline/savepoint comparison stays fully raw. The engine safety setting must
+remain `composite_type_mismatch=error`. No production SQL, role, trigger or
+engine safety setting is modified. Native actual-values confirmation is still
+required; local admission5tests/11negative variants do not provide it.

@@ -1,0 +1,21 @@
+{
+  "status": "PRIMARY_SOURCE_REVIEW_NOT_NATIVE_FIX_PROOF",
+  "postgresVersionObserved": "17.12",
+  "commit": "bcbcbd5a23c6740a55d024a5e24c003fc1f2891a",
+  "sources": [
+    {
+      "url": "https://github.com/postgres/postgres/blob/bcbcbd5a23c6740a55d024a5e24c003fc1f2891a/src/backend/catalog/README.attver.md",
+      "blobSha": "fca1ab950aff1f65d841fee9b073a1843aee72c6"
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/bcbcbd5a23c6740a55d024a5e24c003fc1f2891a/src/backend/commands/tablecmds.c",
+      "blobSha": "982d98d43fa3fe9746c8cf1a8bbddf960d17459a"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/17/catalog-pg-attribute.html"
+    }
+  ],
+  "finding": "The internal pg_attver option uses an upcoming WAL LSN. ADD COLUMN generates a new version, which deliberately advances across transaction rollback. DROP COLUMN does not change versions. The option cannot be set by ordinary DDL. Keep composite_type_mismatch=error.",
+  "repairScope": "Preserve complete raw baseline/savepoint equality. Normalize only one valid nonzero pg_attver option on each of the four declared new columns, require increasing actual LSNs and identical complete remaining physical image. All metadata, definitions, seals, old columns and every other option stay exact.",
+  "actualValuesProofRequired": true
+}
