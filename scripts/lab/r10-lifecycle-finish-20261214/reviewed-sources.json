@@ -4,7 +4,7 @@
   "branch": "work/r10-lifecycle-finish-20261214",
   "baseSha": "04250309fdd9b7b042d4f17e056a13465c463d66",
   "marker": "Qualify connected R10 lifecycle 20261214",
-  "scope": "DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844",
+  "scope": "DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844_THEN_OPERATIONAL_850",
   "files": [
     {
       "path": "src/ui/agreements/AgreementActionsController.ts",
@@ -32,7 +32,7 @@
     },
     {
       "path": "src/data/agreementClientService.ts",
-      "gitBlob": "2b7c59dc5de67d0a3fc36a088b0e73b18b707eee"
+      "gitBlob": "d4ff737d8f22adbf554549545d0bbefd83c7eb67"
     },
     {
       "path": "src/data/agreementCoreRetention.ts",
@@ -40,15 +40,15 @@
     },
     {
       "path": "src/contracts/retentionPolicy.ts",
-      "gitBlob": "91213ceb1de52c0a97441f6738e3438c06e6473c"
+      "gitBlob": "f77922ec2f3fba0e131fc563ee6d131426761b1e"
     },
     {
       "path": "src/data/retentionPolicyClientService.ts",
-      "gitBlob": "611de6491b631a6145dedfe5ef65c1c473112805"
+      "gitBlob": "3da92c66437e28062d50c0a84908468610daadfa"
     },
     {
       "path": "src/ui/privacy/PrivacyPresentation.tsx",
-      "gitBlob": "fc9d9a4ce45098601e6a92b3c3b3ee3183fa7a7e"
+      "gitBlob": "5016d33a49b35040278feecb5115ccd010a2fb0e"
     },
     {
       "path": "src/data/applicationClientService.ts",
@@ -144,7 +144,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/schema.sql",
-      "gitBlob": "b614d526757db5e774b278317f36a12d4e537d79"
+      "gitBlob": "e87f17e4a6ec839abf50eada6088a5e46c1846ac"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/new-functions.sql",
@@ -172,7 +172,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
-      "gitBlob": "9ec8f85c8cd20c5c4e7080c63dd72c209bc3328a"
+      "gitBlob": "60129d12a2098f7534f290eb42f8bab244c293ca"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
@@ -180,11 +180,11 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
-      "gitBlob": "5e63fb91c5cdc2b00088fcfdb26d10c46444589c"
+      "gitBlob": "d345a1f76ae204af73076342fd6365060cbbd1eb"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/README.md",
-      "gitBlob": "dfecba2dbb00cfe800a95ee7f0bb41a14196609b"
+      "gitBlob": "befc185834c3511b81584ba91c85b6bc4bfd044f"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
@@ -193,6 +193,50 @@
     {
       "path": "tsconfig.json",
       "gitBlob": "66f81f9048793547549ba14d6cd8d2e8e1ba49eb"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/schema.sql",
+      "gitBlob": "3a3306e77cf08267805d5ebe45fc38935a8a1107"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/new-functions.sql",
+      "gitBlob": "70b175f1173d041023d17bcc824f6bd98b591d4c"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/guards.sql",
+      "gitBlob": "d75098d4a6e2eba8b45a60dbe15e77dae2b299cf"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/integrations.sql",
+      "gitBlob": "278879510cb96fdcd80040eac646f938c37a21dc"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/grants.sql",
+      "gitBlob": "94818b06ad554d7289f1f919f809cd16081c250f"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/fixture.cjs",
+      "gitBlob": "289753acfc18091b9bb2853df27cea31b45d5d72"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/behavior.test.cjs",
+      "gitBlob": "cd9424e20f5b22a9871b1e5c4483f23a5e4b4f25"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/review-input.json",
+      "gitBlob": "4b18de1ab91d0f187bd82e2246f3d84593bf785e"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/README.md",
+      "gitBlob": "efad2dd32808fd902a708294ad3f93cd35e5c744"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
+      "gitBlob": "4486ce233d2ed393aa58c584b4ecd2c8dcce6563"
+    },
+    {
+      "path": "scripts/agreement-cancellation-recovery.test.cjs",
+      "gitBlob": "148160835ce4885e60ffc004c7a03f8847c960c8"
     }
   ],
   "expectedTests": {
@@ -201,7 +245,12 @@
     "coreSql": 8,
     "coreOriginalRpc": 4,
     "applicationOriginalRpc": 3,
-    "total": 27
+    "operationalSql": 9,
+    "operationalOriginalRpc": 2,
+    "inherited": 10,
+    "executed": 31,
+    "total": 41,
+    "cancellationRecovery": 3
   },
   "typeScriptRequired": true,
   "hostedCalls": 0,
@@ -213,7 +262,27 @@
       "src/ui/privacy/PrivacyPresentation.tsx": "23864cbd71ff569634ef6fb859f9b4c6f865d4c1",
       "client-projections.cjs": "259dad38861308120bcc447f5b89fe773b8ac17b"
     },
-    "connectedClientAuthority": "This manifest's V6 sources consume original V5 and V6 responses in the same connected run. The frozen827 proposal's prepared V5 client pins are historical source inputs, not this run's executable client.",
-    "tests": "27 declared original SQL/client tests; no runtime result claimed until actual workflow completion."
+    "connectedClientAuthority": "This manifest's V7 sources consume original V5, V6 and V7 responses. The unchanged827 SQL proof is inherited from its actual successful step; all original client checks execute against this source.",
+    "tests": "31 executed tests plus 10 explicitly inherited unchanged SQL tests. The three original cancellation recovery tests qualify the integrated owner continuation. Full active TypeScript is required."
+  },
+  "inheritedUnfinishedSql": {
+    "runId": 49241807125,
+    "jobId": 151489885889,
+    "sourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+    "artifactId": 16730050807,
+    "artifactBytes": 1270769,
+    "artifactSha256": "516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a",
+    "overallRunConclusion": "failure",
+    "specificSqlStepConclusion": "success",
+    "tests": 10,
+    "reason": "Unchanged SQL/fixture/review/behavior and frozen inputs; original runtime JSON/TAP copied byte-for-byte. Both client tests run again against the new V7 mapper."
+  },
+  "integratedOwnerContinuation": {
+    "commit": "d430c31b726d96493c737b7043b5b0cc5698c5a4",
+    "serviceBase": "2fcdaa542b1d513d87c9c04ab901bc1c005cb2dd",
+    "ownerService": "37f9d436aa48efebfb414be3cf0b8eb4ba827ca0",
+    "coreService": "2b7c59dc5de67d0a3fc36a088b0e73b18b707eee",
+    "combinedService": "d4ff737d8f22adbf554549545d0bbefd83c7eb67",
+    "method": "Exact non-overlapping four-line owner refusal mapping patch; invertible byte-preserving merge of both source changes."
   }
 }

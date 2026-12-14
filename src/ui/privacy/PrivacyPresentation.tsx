@@ -170,6 +170,25 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
           : uploadsAdmitted ? <T variant="copy" tone="muted">Automatsko uklanjanje omogućeno je za slanja fotografija i glasa koja nisu završena u roku od 24 sata, uz objavljena pravila i izuzetke. Za sačuvane datoteke važe rokovi prema njihovoj nameni. Ovaj status nije potvrda pojedinačnog brisanja.</T>
             : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View> : null}
+    {([
+      { dataset: 'TECHNICAL_LOGS_30D', title: 'Tehnički zapisi završenih obrada',
+        description: 'Tehnički zapisi završenog izvoza i uklanjanja podataka brišu se nakon 30 dana, uz objavljena pravila i izuzetke.' },
+      { dataset: 'NOTIFICATION_TECHNICAL_30D', title: 'Podaci o isporuci obaveštenja',
+        description: 'Podaci o završenom dostavljanju obaveštenja na telefon uklanjaju se nakon 30 dana. Nužne potvrde sprečavaju ponovno slanje istog obaveštenja.' },
+      { dataset: 'SECURITY_LOGS_90D', title: 'Evidencija pristupa i blokiranja',
+        description: 'Zapisi pristupa podrške i istorijski zapisi o blokiranju uklanjaju se nakon 90 dana, uz objavljena pravila i opravdane izuzetke.' },
+    ] as const).map(item => {
+      const capability = execution.data?.datasets.find(dataset => dataset.dataset === item.dataset);
+      if (!capability) return null;
+      return <View key={item.dataset} style={s.deletion}>
+        <T variant="bodyStrong">{item.title}</T>
+        {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
+          : executionFailed || (execution.data?.executionAdmitted && !admitted)
+            ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog uklanjanja nije potvrđena.</InlineNote>
+            : admitted && capability.ready ? <T variant="copy" tone="muted">{item.description}</T>
+              : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+      </View>;
+    })}
   </View>;
 }
 

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "kind": "ACTUAL_CONNECTED_LIFECYCLE_RETRY_OBSERVATION",
+  "status": "FAILURE_WITH_REUSABLE_UNFINISHED_PASS",
+  "sourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+  "treeSha": "4fae0621ba3c42b2b8e51e227ef6c82ef44ad8ca",
+  "manifestGitBlob": "f07f0e9577643c93dc39f4505ee9c06411c0de13",
+  "workflowGitBlob": "d8f4ca82612f883755c92ee15ebaf74a489c8874",
+  "runId": 49241807125,
+  "jobId": 151489885889,
+  "runStatus": "completed",
+  "runConclusion": "failure",
+  "originalEvidence": {
+    "fullJobLogGitBlob": "f2a3585af75f39c072b078b02307806b968572bd",
+    "jobsGitBlob": "981b2cef9f47136d96f2d35893f078b0f7e9517e",
+    "runGitBlob": "0ee82eea867226d19530da64d009b2fc2b947239",
+    "artifacts": [
+      {
+        "id": 16730050807,
+        "name": "uskoci-r10-lifecycle-finish-b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+        "size_in_bytes": 1270769,
+        "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16730050807",
+        "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16730050807/zip",
+        "expired": false,
+        "created_at": "2026-12-14T08:13:50Z",
+        "expires_at": "2026-12-21T08:13:48Z",
+        "updated_at": "2026-12-14T08:13:50Z",
+        "digest": "sha256:516a0b664725db2714b09f7da27a9632b50499766678d232bf904efab8a3ad6a",
+        "workflow_run": {
+          "id": 49241807125,
+          "repository_id": 1408220883,
+          "head_repository_id": 1408220883,
+          "head_branch": "work/r10-lifecycle-finish-20261214",
+          "head_sha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee"
+        }
+      }
+    ]
+  },
+  "executed": {
+    "unfinishedSql": {
+      "tests": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "unfinishedOriginalClient": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0
+    },
+    "coreSql": {
+      "tests": 8,
+      "pass": 5,
+      "fail": 3
+    },
+    "typescript": "SUCCESS"
+  },
+  "notExecuted": {
+    "coreOriginalClient": "SKIPPED_AFTER_SQL_FAILURE",
+    "applicationsOriginalClient": "SKIPPED_AFTER_SQL_FAILURE",
+    "qualificationPublisher": "SKIPPED_AFTER_SQL_FAILURE"
+  },
+  "failures": [
+    {
+      "case": 3,
+      "name": "actual complete minimization preserves a live sibling, ratings, receipts and original client projections",
+      "sqlstate": "42P18",
+      "message": "could not determine data type of parameter $1"
+    },
+    {
+      "case": 5,
+      "name": "stale attempts, source drift, policy changes and forged row authority cannot mutate source",
+      "sqlstate": "42P18",
+      "message": "could not determine data type of parameter $1"
+    },
+    {
+      "case": 6,
+      "name": "one hundred actual row changes resume with a new attempt and retain stable public history",
+      "sqlstate": "23514",
+      "message": "new row for relation \"retention_jobs\" violates check constraint \"retention_jobs_last_code_check\""
+    }
+  ],
+  "limits": [
+    "Original job stack identifies the shared behavior runner, not the failing SQL query; exact source cause belongs to subsequent reviewed diagnosis.",
+    "No aggregate qualification PASS, native PostgreSQL execution, physical Storage deletion or hosted deployment is asserted.",
+    "Original runtime JSON remains in the original immutable artifact. Only downloaded decoded job log and metadata are copied by this observation.",
+    "All successful unfinished827 input pins must remain identical if its original evidence is reused."
+  ]
+}

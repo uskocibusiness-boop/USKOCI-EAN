@@ -6,6 +6,7 @@ ALTER TABLE private.retention_jobs
  DROP CONSTRAINT retention_jobs_subject_check,
  DROP CONSTRAINT retention_jobs_attempt_number_check,
  DROP CONSTRAINT retention_jobs_mutation_certificate_check,
+ DROP CONSTRAINT retention_jobs_last_code_check,
  DROP CONSTRAINT retention_jobs_account_agreement_key,
  ADD CONSTRAINT retention_jobs_dataset_check CHECK
   (dataset IN('AI_ABANDONED_UNBOUND','NEED_TERMINAL_UNAGREED','AGREEMENT_MESSAGES','MEDIA_UPLOAD_UNFINISHED','AGREEMENT_CORE')),
@@ -27,6 +28,9 @@ ALTER TABLE private.retention_jobs
  ADD CONSTRAINT retention_jobs_mutation_certificate_check CHECK
   (mutation_certificate IS NULL OR(dataset IN('NEED_TERMINAL_UNAGREED','AGREEMENT_MESSAGES','MEDIA_UPLOAD_UNFINISHED','AGREEMENT_CORE')
    AND status='CLAIMED' AND jsonb_typeof(mutation_certificate)='object' AND octet_length(mutation_certificate::text)<=8192)),
+ ADD CONSTRAINT retention_jobs_last_code_check CHECK(
+  last_code IN('HELD','POLICY_CHANGED','SOURCE_CHANGED','LEASE_EXPIRED','EXECUTION_FAILED','SHARED_REFERENCE','PRODUCER_UNSETTLED','STORAGE_PENDING','TERMINAL_CLOCK_MISSING')
+  OR(dataset='AGREEMENT_CORE' AND last_code='ROWS_REMAIN')),
  ADD CONSTRAINT retention_jobs_account_agreement_key UNIQUE(account_id,dataset,agreement_id);
 
 -- Detailed terms are physically absent after the approved lifetime. Existing

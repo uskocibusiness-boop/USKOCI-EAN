@@ -50,12 +50,30 @@ export type RetentionDatasetStatus = {
   scope: 'PROVEN_COMPLETED_ONLY';
   calendarYears: 3;
   calendarZone: 'UTC';
+} | {
+  dataset: 'TECHNICAL_LOGS_30D';
+  dataClass: 'AUDIT_SECURITY_LOGS';
+  action: 'DELETE_SETTLED_OPERATIONS';
+  scope: 'SETTLED_EXPORT_RETENTION_EVENTS_ONLY';
+  retentionSeconds: 2592000;
+} | {
+  dataset: 'NOTIFICATION_TECHNICAL_30D';
+  dataClass: 'NOTIFICATION_DELIVERY';
+  action: 'MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY';
+  scope: 'PUSH_ONLY_TERMINAL_TRANSPORT';
+  retentionSeconds: 2592000;
+} | {
+  dataset: 'SECURITY_LOGS_90D';
+  dataClass: 'AUDIT_SECURITY_LOGS';
+  action: 'DELETE_ACCESS_LOGS_PRESERVE_CASES';
+  scope: 'OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY';
+  retentionSeconds: 7776000;
 });
 
 /** Dataset-specific admission. A published policy, executable source and the
  * outcome of one person's deletion are separate facts. */
 export type RetentionExecutionStatus = {
-  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2' | 'R10_RETENTION_V3' | 'R10_RETENTION_V4' | 'R10_RETENTION_V5' | 'R10_RETENTION_V6';
+  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2' | 'R10_RETENTION_V3' | 'R10_RETENTION_V4' | 'R10_RETENTION_V5' | 'R10_RETENTION_V6' | 'R10_RETENTION_V7';
   executionAdmitted: boolean;
   policyVersion: string | null;
   datasets: RetentionDatasetStatus[];

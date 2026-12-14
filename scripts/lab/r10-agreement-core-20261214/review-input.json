@@ -1,6 +1,6 @@
 {
   "schemaVersion": "USKOCI_AGREEMENT_CORE_SUCCESSOR_V1",
-  "status": "SOURCE_REVISED_AFTER_FAILED_PREFLIGHT_NOT_RUNTIME_QUALIFIED",
+  "status": "SOURCE_REVISED_AFTER_FAILED_SCENARIOS_NOT_RUNTIME_QUALIFIED",
   "packagePath": "scripts/lab/r10-agreement-core-20261214",
   "preimage": {
     "kind": "REVIEWED_UNFINISHED_827_REPLAY",
@@ -170,7 +170,7 @@
     "grants.sql"
   ],
   "sqlGitBlobs": {
-    "schema.sql": "b614d526757db5e774b278317f36a12d4e537d79",
+    "schema.sql": "e87f17e4a6ec839abf50eada6088a5e46c1846ac",
     "new-functions.sql": "2928bde54adaceb68739cf8c2600a7c25b680b4e",
     "guards.sql": "019d69c094b6307c18a686b74deb9e1e3802b1a0",
     "read-rpcs.sql": "b4ff53e072154e0a20fe1619dd52b003c4abb590",
@@ -251,7 +251,7 @@
     "authority": "Exact source admission, fixed patch, live attempt/lease, backend/transaction/row preimage/postimage certificate; every new helper private-only.",
     "scope": "14 exact fixed-patch relations, 13 existing producer-table row fences; append-only dispatch facts retain existing publication/GC owner and pending-audience fence.",
     "guards": "Sorted per-party closure/retention/media evidence locks; Need/Agreement/execution/selected-response row locks; concrete hold/case/appeal and ownership checks.",
-    "batching": "100 actual changed rows per execute; no pre-lock parent prefix; preserved attempt/retry/idempotent result behavior.",
+    "batching": "100 actual changed rows per execute; no pre-lock parent prefix; preserved attempt/retry/idempotent result behavior. Existing last_code CHECK admits ROWS_REMAIN only for AGREEMENT_CORE.",
     "price": "SQL NULL for expired selected offer only under exact CORE certificate; ordinary INSERT/UPDATE remains positive-price-only.",
     "receipts": "Agreement/version/selection/parties/covered slots/completion, ratings, exact command keys and hashes remain; personal terms and application snapshots do not.",
     "sharedPurpose": "Active sibling Agreement/Need and shared media are preserved; unfinished as-of audience delays only its detailed calendar copy.",
@@ -288,7 +288,7 @@
     "positiveOutputs": "Only original executed RPC and participant-RLS results; client tests must not fabricate a positive response."
   },
   "limitations": [
-    "First connected execution failed before all CORE scenarios at exact readiness admission; the revised source and explicit nested rollback lifecycle still require execution.",
+    "The second connected execution passed five CORE scenarios and source/rollback setup but failed three concrete SQL branches. The exact snapshot typing and scoped last-code constraint repairs require the next actual execution.",
     "The immutable native812 predecessor is backed by original archived qualification; no827/844 native capture, export digest or PASS is inferred from it.",
     "No hosted LAB/DEV/PROD mutation, paid provider, budget increase, physical Storage deletion or public release.",
     "Shared Need content and evidence/reputation records keep their separately justified purposes; no cascade Agreement deletion."
@@ -304,6 +304,36 @@
       "repair": "Production exact-pin successor; no fixture/structural guard bypass.",
       "sourceCommit": "e860e149dc5cce24c166ebd56519938fcb93940b",
       "originalJobLogGitBlob": "f9a5d3eec9dc3fbec2be9053de047dd82eae7e59"
+    },
+    {
+      "sourceCommit": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+      "runId": 49241807125,
+      "jobId": 151489885889,
+      "status": "FAILED_CORE_SCENARIOS",
+      "scenariosPassed": 5,
+      "scenariosFailed": 3,
+      "sourceAdmissionAndNestedRestorePassed": true,
+      "originalJobLogGitBlob": "f2a3585af75f39c072b078b02307806b968572bd",
+      "errors": [
+        {
+          "code": "42P18",
+          "scenarios": [
+            3,
+            5
+          ],
+          "cause": "Four exact response scopes use only the second snapshot parameter; the first bound parameter lacked an explicit SQL type.",
+          "repair": "Explicit uuid cast on the first snapshot parameter; all fourteen relation scopes unchanged."
+        },
+        {
+          "code": "23514",
+          "scenarios": [
+            6
+          ],
+          "constraint": "retention_jobs_last_code_check",
+          "cause": "The existing allowed-code constraint did not admit the executor's actual bounded-batch ROWS_REMAIN result.",
+          "repair": "Admit ROWS_REMAIN only for AGREEMENT_CORE; every previous code remains admitted."
+        }
+      ]
     }
   ]
 }

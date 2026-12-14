@@ -1,21 +1,27 @@
-# R10 — povezan nastavak: nedovršena slanja i osnovni podaci Dogovora
+# R10 — povezan životni ciklus Dogovora, otpremanja i tehničkih zapisa
 
-Ovaj izvor povezuje tačno pregledan Agreement812 sa naslednicima unfinished827 i CORE844 i postojećim produkcionim klijentskim kodom. Status pri čuvanju: SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED. Izvršenje i rezultate određuje isključivo stvarni Actions run za reviewed-sources.json.
+Izvor povezuje potvrđeni Agreement812 sa unfinished827, CORE844 i operational850, uz postojeći klijent. Tačan sadržaj je u `reviewed-sources.json`. Status pri čuvanju: **SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED**. Novi rezultat određuje samo stvarni Actions run za taj manifest.
 
-## Ponašanje
+## Poslovno ponašanje
 
-Nedovršeni PROCESSING/STAGED prenosi koriste već postojeće poslove i Storage radnik. Posle odobrena 24 sata originalni zahtev postaje terminalan; kasni stage/dispatch/settle ne može da ga oživi. READY sadržaj ne dobija taj rok. Lični metapodaci se umanjuju tek nakon potvrđene odsutnosti objekta, uz postojeće hold/evidence/closure i zajedničke reference.
+Nezavršeni PROCESSING/STAGED prenosi koriste postojeće poslove i Storage radnik. Posle odobrena 24 sata originalni zahtev postaje terminalan; kasni stage/dispatch/settle ga ne oživljava. READY sadržaj nema taj rok. Lični metapodaci se umanjuju tek nakon potvrđene odsutnosti objekta, uz postojeće hold/evidence/closure i zajedničke reference.
 
-AGREEMENT_CORE koristi postojeći odobreni rok od tri UTC kalendarske godine samo od kanonskog COMPLETED završetka. Cena, uslovi, privatne lokacije/termini i nepotrebne kopije uklanjaju se povezano. Minimalni identitet saradnje, učesnici, pokrivena mesta, završetak, reputacija i nužne potvrde radnji ostaju. CANCELLED ne dobija novi rok.
+AGREEMENT_CORE koristi tri UTC kalendarske godine od dokazanog kanonskog COMPLETED završetka. Cena, privatni uslovi, lokacije, termini i nepotrebne kopije uklanjaju se povezano; minimalni identitet saradnje, učesnici, pokrivena mesta, završetak, reputacija i nužne potvrde radnji ostaju. CANCELLED ne dobija novo pravilo.
 
-Klijentski mapperi, Dogovor, njegove radnje, grupni prikaz i Moje prijave prepoznaju isključivo serverov strogi MINIMIZED marker. Ne izvode istek iz sata telefona. Istorija nema lažnu cenu 0 ni mogućnost ponovnog slanja stare komande. Oporavak zadržava neizvestan transportni ishod i razlikuje ranije prihvaćenu radnju od odbijanja. Lokalni journal zatvara samo tačan nalog i identitet komande.
+Klijent prihvata samo strogi serverov MINIMIZED marker. Istorija nema izmišljenu cenu nula ili ponavljanje stare komande. Nepoznat transportni ishod čuva lokalnu potvrdu. Istovremeno su sačuvana četiri nova originalna owner koda odbijenog otkazivanja, pa takvo potvrđeno odbijanje više ne postaje UNKNOWN.
 
-V6 klijent proverava originalne V5 i V6 SQL odgovore u istom izvršenju. Pripremljeni V5 pinovi iz frozen827 review-a ostaju istorijska evidencija; izvršni klijentski izvori ovog povezanog rada navedeni su u reviewed-sources.json.
+Operativni naslednik primenjuje odobrene rokove na završene tehničke zapise:30 dana za ograničene export/retention događaje i transport obaveštenja,90 dana za ograničene evidencije pristupa podrške i blokiranja. Slučajevi, odluke, dokazi i poslovne potvrde nisu obuhvaćeni tim tehničkim podtipovima. Minimalna autorizacija i hash prvobitnog slanja ostaju radi bezbednog oporavka. Već završeni minimalni push zapisi ne ulaze ponovo u isti periodični scan.
 
-## Kvalifikacija
+## Tačan obim dokaza
 
-Jedan povezani scoped posao izvršava 10 unfinished SQL scenarija i 2 provere originalnih klijentskih odgovora, zatim 8 CORE SQL scenarija, 4 Agreement/status/recovery provere i 3 Application/journal provere: ukupno 27. Sledi TypeScript provera celog aktivnog klijenta. Pozitivni SQL odgovori se ne rekonstruišu. Stvarni rollback vraća844→827→812→797 i zatvara privremeno lokalno vezivanje izvora.
+Ovaj posao izvršava31 ciljani test:8 CORE SQL,4 Agreement/status/recovery,3 Application/journal,9 operativnih SQL,2 V7 statusa,2 originalne V5 projekcije kroz novi V7 klijent i3 originalne provere otkazivanja. Proverava i TypeScript celog aktivnog klijenta.
 
-Ovaj posao nije hosted primena, native HTTP kvalifikacija, plaćeni AI poziv ili APK izgradnja. Prethodni native812 run49232904780 iz deb8939ea8dd3b775572206c6c7ed0efa90854b5 ima stvarni GitHub SUCCESS i isti šestodelni812SQL; njegov originalni ZIP i svih 46 članova već su sačuvani na vlasničkoj grani kroz arhivu 7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1, bez ponavljanja baze. U LAB-u je standardna integralna migracija20261214072539 već potvrđena sa797 rutina/170 relacija/160 tabela; izvršni retention seal i dalje je zatvoren.
+Nepromenjenih10 unfinished SQL provera preuzima se isključivo iz originalnog uspešnog koraka run-a49241807125/sourceb602cd0f. ZIP identitet, SHA256, veličina, run/job/korak, inventar i svi relevantni izvorni pinovi moraju odgovarati. Originalni JSON/TAP bajtovi se ne rekonstruišu. Završni dokaz zasebno prikazuje31 novo izvršenje i10 nasleđenih provera, ukupno41. Prethodni run kao celina ostaje FAILED.
 
-Konačna vizuelna referenca, integracija na aktuelnu vlasničku granu i završna telefonska provera ostaju zasebni koraci istog proizvoda.
+Puni rollback pokriva850→844→827→812→797, zatvoreno privremeno vezivanje izvora i tačno poređenje kataloga. Ovaj scoped posao ne predstavlja native HTTP, hosted primenu, plaćeni AI poziv ili APK.
+
+## Aktuelni LAB i integracija
+
+Nezavisno očitavanje LAB-a u08:24:19Z potvrdilo je812 rutina/170 relacija/160 tabela. Vlasnička grana d430c31b već sadrži standardnu812 migraciju i tri prenete Edge funkcije. Njihova primena se ne ponavlja. Source readiness ostaje false i binding-i su NULL.
+
+Sledeća puna native kvalifikacija mora proizvesti čist850 instalacioni SQL, zaista ga instalirati u novom praznom owned stack-u i tek tamo potvrditi konfiguraciju i HTTP/Auth/Storage. Nedostajući stvarni LAB worker ključ i postojeći neaktivan raspored ostaju konkretne konfiguracione zavisnosti. Konačni UI i telefonski dokaz ostaju deo završnog proizvoda.

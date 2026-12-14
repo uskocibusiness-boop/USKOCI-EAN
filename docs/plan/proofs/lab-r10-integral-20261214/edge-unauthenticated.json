@@ -1,0 +1,26 @@
+{
+  "observedAt": "2026-12-14T07:48:41.326924+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "request": "POST {} without credentials",
+  "results": [
+    {
+      "name": "uskoci-account-closure-worker",
+      "httpStatus": 401,
+      "body": "{\"code\":\"AUTH_REQUIRED\"}",
+      "authenticationRejected": true
+    },
+    {
+      "name": "uskoci-data-export-download",
+      "httpStatus": 401,
+      "body": "{\"code\":\"UNAUTHORIZED_NO_AUTH_HEADER\",\"message\":\"Missing authorization header\"}",
+      "authenticationRejected": true
+    },
+    {
+      "name": "uskoci-data-export-worker",
+      "httpStatus": 401,
+      "body": "{\"code\":\"AUTH_REQUIRED\"}",
+      "authenticationRejected": true
+    }
+  ],
+  "positiveAuthenticatedProof": false
+}

@@ -77,7 +77,7 @@ async function prepare(existingDb=null){
   const result={};
   for(const relation of await call('private.retention_core_relations')){
    const scope=await call('private.retention_core_scope',[relation]);
-   result[relation]=await value('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),\'[]\'::jsonb) value FROM '+relation+' t WHERE $2::jsonb IS NOT NULL AND('+scope+')',[aid,JSON.stringify(v)]);
+   result[relation]=await value('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),\'[]\'::jsonb) value FROM '+relation+' t WHERE $1::uuid IS NOT NULL AND $2::jsonb IS NOT NULL AND('+scope+')',[aid,JSON.stringify(v)]);
   }
   return result;
  }
