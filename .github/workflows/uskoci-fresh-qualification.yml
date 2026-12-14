@@ -607,3 +607,39 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
+
+  r10-source-publication:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Persist qualified R10 recovery source 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Archive only the reviewed successful source on its new branch
+        shell: bash
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          publication_root="$RUNNER_TEMP/uskoci-r10-recovery-publication"
+          mkdir -p "$publication_root"
+          python3 -B scripts/lab/r10-retention-followup-20261213/publish-recovery-artifact.py \
+            --spec scripts/lab/r10-retention-followup-20261213/publication-input.json \
+            --output "$publication_root" --publish 2>&1 | tee "$publication_root/publication.log"
+      - name: Preserve the publication or partial outcome evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-source-publication-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-recovery-publication/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6

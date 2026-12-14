@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "USKOCI_REVIEWED_R10_RECOVERY_PUBLICATION_V1",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "sourceSha": "911f41716734bebd176a2da20745b58333dea6c4",
+  "expectedParentSha": "911f41716734bebd176a2da20745b58333dea6c4",
+  "runId": 49196400810,
+  "artifactId": 16710327420,
+  "zipBytes": 669967,
+  "zipSha256": "e0f77216a8e51f74b05b2c21d4ce84499cd65d7b8e51225221ec3081c90ce09c",
+  "manifestSha256": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a"
+}
