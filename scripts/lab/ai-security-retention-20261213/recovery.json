@@ -1,6 +1,6 @@
 {
   "schemaVersion": "USKOCI_AI90D_OFFLINE_SOURCE_RECOVERY_V1",
-  "status": "EXACT_SOURCE_AND_ORIGINAL_RED_GREEN_RECOVERED_EXECUTOR_OFFLINE",
+  "status": "SOURCE_TEST_ORIGINAL_RED_GREEN_AND_DOCUMENTATION_RECOVERED_EXECUTOR_OFFLINE",
   "baseCommit": "79ff313143562e83417889a61fd02a49d0f090b5",
   "recoveryBranch": "work/recovery-ai90d-source-20261214",
   "cause": "Executor unavailable (HTTP502); previous transient filesystem and V8 stores unavailable.",
@@ -55,16 +55,29 @@
       "path": "proofs/candidate-attempt-01.json",
       "sha256": "0f4219797753711acf1b928aeba8b23c664d5e77a6faf3f5ed260d39c0dc2eb8",
       "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "README.md",
+      "sha256": "8017895f5b2c2e47ada6a83a0fff1d198d030c81278acbd1e574d0b32f4a6b73",
+      "evidence": "RESTORED_FROM_COMPLETE_ORIGINAL_TOOL_INPUT; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH"
+    },
+    {
+      "path": "coverage.md",
+      "sha256": "f5bcd5510767a6b52ecdb5358aebf76aeba7a6152b9fa684a6669946fd7767a8",
+      "evidence": "RESTORED_FROM_COMPLETE_ORIGINAL_TOOL_INPUT; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH"
+    },
+    {
+      "path": "proofs/parser.json",
+      "sha256": "32cdd45197abde98e80fcc4bcf89c1dcdfc75bbef9d51c4421f00888be866640",
+      "evidence": "DETERMINISTIC_RECONSTRUCTION_FROM_COMPLETE_ORIGINAL_PROOF_GENERATOR_INPUT_AND_RECORDED_PASS; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH; NOT_RERUN"
     }
   ],
   "qualification": "Original RED3PASS/3FAIL and GREEN6PASS/0FAIL logs and their observation JSON were restored from tool inputs/outputs and matched their recorded pre-loss SHA256. They are original historical evidence, not a rerun. No local or native test was executed during offline recovery.",
   "missingAtThisCheckpoint": [
-    "README.md",
-    "coverage.md",
-    "proofs/parser.json",
     "qualification.json"
   ],
   "hostedChanges": false,
   "ownerBranchChanged": false,
-  "notRecoveredOriginalQualificationSha256": "c1937a20ab6d2c5af066cbebc3cdc5540b316fc763fcec541a1ce7ada0110997"
+  "notRecoveredOriginalQualificationSha256": "c1937a20ab6d2c5af066cbebc3cdc5540b316fc763fcec541a1ce7ada0110997",
+  "missingReason": "The original qualification wrapper includes a nondeterministic recordedAtUTC value absent from retained tool output. Its known old SHA is preserved only as a missing-artifact identifier; the wrapper is not recreated."
 }
