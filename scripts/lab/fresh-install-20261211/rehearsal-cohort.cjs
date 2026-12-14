@@ -16,6 +16,96 @@ const identity = row => `${row.schema}.${row.name}(${row.identity_arguments})`;
 
 const RETENTION_MANIFEST = 'scripts/lab/need-retention-20261213/manifest.json';
 const PROFILE_MANIFEST = 'scripts/lab/profile-retired-final-20261213/manifest.json';
+
+const R10_MANIFEST = 'scripts/lab/r10-retention-followup-20261213/manifest.json';
+const R10_SCENARIO = 'r10-followup-candidate';
+const R10_SIGNATURES = [
+  'private.closure_erasure_program_digest_v5()', 'private.closure_source_digest_v5()',
+  'private.guard_retention_ai_child()', 'private.retention_ai_candidate(uuid)',
+  'private.retention_ai_source_ready()', 'private.retention_execution_binding()',
+  'private.retention_legal_consent_binding()', 'private.retention_legal_consent_maintenance(integer)',
+  'private.retention_maintenance(integer)', 'public.rpc_accept_legal_bundle(text)',
+  'public.rpc_get_retention_execution_status()',
+].sort();
+
+function qualifiedR10Contract() {
+  const directory = path.join(ROOT, 'scripts/lab/r10-retention-followup-20261213');
+  const raw = fs.readFileSync(path.join(ROOT, R10_MANIFEST)), manifest = JSON.parse(raw);
+  const native = manifest.nativePreimage;
+  demand(sha(raw) === '5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a'
+    && manifest.schemaVersion === 'USKOCI_R10_RETENTION_FOLLOWUP_V1'
+    && manifest.beforeFunctionCount === 795 && manifest.afterFunctionCount === 797 && manifest.relationCount === 170
+    && manifest.all795RoutineMetadataPinned === true && manifest.selectedRelationCount === 17 && manifest.noRelationalDdl === true
+    && manifest.sourceAttestationWritten === false && manifest.policyWritten === false
+    && manifest.readinessAdvanced === false && manifest.businessDataChangedByApply === false
+    && manifest.changed.length === 9 && manifest.added.length === 2
+    && JSON.stringify([...manifest.changed, ...manifest.added].map(row => row.signature).sort()) === JSON.stringify(R10_SIGNATURES)
+    && native.runId === 49173065999 && native.sourceSha === '637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98'
+    && native.archive === 'scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs'
+    && native.applicationSha256 === '45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68'
+    && native.provenanceSha256 === '081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d'
+    && native.qualificationSha256 === '50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7'
+    && manifest.files['preimage.json'] === 'bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f'
+    && manifest.files['expected-catalog-delta.json'] === 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c'
+    && manifest.files['forward.review.sql'] === '2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466'
+    && manifest.files['rollback.sql'] === '76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932'
+    && manifest.files['definitions.sql'] === '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a'
+    && Object.entries(manifest.files).every(([name, expected]) => path.basename(name) === name && HASH.test(expected)
+      && sha(fs.readFileSync(path.join(directory, name))) === expected), 'LOCAL_CANDIDATE_R10_PACKAGE_INVALID');
+  const archive = (name, expected) => {
+    const relative = native.archive + '/' + name, bytes = fs.readFileSync(path.join(ROOT, relative));
+    demand(sha(bytes) === expected, 'LOCAL_CANDIDATE_R10_ARCHIVE_CHANGED');
+    return { relative, bytes, value: name.endsWith('.json') ? JSON.parse(bytes) : null };
+  };
+  const qualification = archive('qualification.json', native.qualificationSha256);
+  const provenance = archive('candidate-object-provenance.json', native.provenanceSha256);
+  const application = archive('isolated-candidate-application.sql', native.applicationSha256);
+  const receipt = archive('candidate-sql-rehearsal.json', '80cb9c1e1e02d48fd39a0bdb88efa9fc286798c52d302cb65ac290cd431bb8fc');
+  const reference = archive('candidate-reference-manifest.json', '2785a9f309aec1fff8749dd061fadc35f97626a6a8bda0e00e8874a100c686e5');
+  archive('isolated-candidate-reference.sql', 'b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670');
+  const profileManifestSha256 = sha(fs.readFileSync(path.join(ROOT, PROFILE_MANIFEST)));
+  const retentionManifestSha256 = sha(fs.readFileSync(path.join(ROOT, RETENTION_MANIFEST)));
+  demand(qualification.value.status === 'ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS'
+    && qualification.value.scenario === 'profile-retired-candidate' && qualification.value.scope === SCOPE
+    && qualification.value.sourceSha === native.sourceSha && qualification.value.sourceSqlSha256 === sha(application.bytes)
+    && qualification.value.captureSha256 === provenance.value.input_capture_sha256
+    && qualification.value.applicationCatalogAfterHttp === 'NORMALIZED_OBJECT_PARITY_PASS'
+    && qualification.value.applicationCatalogAfterAuth === 'NORMALIZED_OBJECT_PARITY_PASS'
+    && provenance.value.sql_sha256 === sha(application.bytes)
+    && provenance.value.sections.function_inventory.row_count === 795
+    && provenance.value.sections.application_relations.row_count === 170
+    && receipt.value.status === 'ISOLATED_NATIVE_PROFILE_RETIRED_REHEARSAL_PASS'
+    && receipt.value.scope === SCOPE && receipt.value.sourceSha === native.sourceSha
+    && receipt.value.expectedFunctionCount === 795 && receipt.value.actualFunctionCount === 795
+    && receipt.value.expectedRelationCount === 170 && receipt.value.finalReadback.retentionAiSourceReady === false
+    && receipt.value.finalReadback.bindingsUnbound === true
+    && receipt.value.packageHashes[PROFILE_MANIFEST] === profileManifestSha256
+    && receipt.value.packageHashes[RETENTION_MANIFEST] === retentionManifestSha256
+    && reference.value.captureSha256 === provenance.value.input_capture_sha256
+    && reference.value.sqlSha256 === 'b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670'
+    && reference.value.closureRelations === 127
+    && reference.value.retentionSuccessor.manifestSha256 === retentionManifestSha256,
+  'LOCAL_CANDIDATE_R10_QUALIFIED_795_REQUIRED');
+  return { scenario: R10_SCENARIO, directory: R10_SCENARIO,
+    input: 'USKOCI_ISOLATED_R10_FOLLOWUP_REHEARSAL_INPUT_V1', review: 'USKOCI_ISOLATED_R10_FOLLOWUP_REHEARSAL_REVIEW_V1',
+    ref: 'refs/heads/work/r10-followup-native-20261214', status: 'ISOLATED_NATIVE_R10_FOLLOWUP_REHEARSAL_PASS',
+    functions: 797, relations: 170, cohortFunctions: 73, manifestSha256: sha(raw), profileManifestSha256, retentionManifestSha256,
+    qualifiedBaseline: { runId: native.runId, sourceSha: native.sourceSha,
+      qualificationSha256: sha(qualification.bytes), qualificationPath: qualification.relative,
+      captureSha256: provenance.value.input_capture_sha256, sourceSqlSha256: sha(application.bytes),
+      manifestSha256: sha(provenance.bytes), status: qualification.value.status,
+      applicationFunctions: 795, applicationRelations: 170,
+      sourcePurpose: 'QUALIFIED_NATIVE_795_PREIMAGE_NOT_CURRENT_HOSTED_LAB' } };
+}
+
+function rehearsalCohortNames(scenario) {
+  demand(['wi70-candidate', 'need-retention-candidate', 'profile-retired-candidate', R10_SCENARIO].includes(scenario),
+    'LOCAL_CANDIDATE_COHORT_SCENARIO_INVALID');
+  const { exportCohortNames } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
+  return [...new Set([...exportCohortNames(),
+    ...(scenario === R10_SCENARIO ? R10_SIGNATURES.map(value => value.slice(0, value.indexOf('('))) : [])])].sort();
+}
+
 function qualifiedProfileContract() {
   const raw = fs.readFileSync(path.join(ROOT, PROFILE_MANIFEST)), manifest = JSON.parse(raw);
   demand(manifest.scope === 'SQL004_RETIRED_PROFILE_FOUR_COLUMNS'
@@ -61,6 +151,7 @@ function qualifiedProfileContract() {
       sourcePurpose: 'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB' } };
 }
 function candidateContract(descriptor) {
+  if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_R10_FOLLOWUP_REHEARSAL_INPUT_V1') return qualifiedR10Contract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL_INPUT_V1') return qualifiedProfileContract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1') {
     const raw = fs.readFileSync(path.join(ROOT, RETENTION_MANIFEST)), manifest = JSON.parse(raw);
@@ -117,7 +208,7 @@ function validateRehearsalDocuments(input, runtime) {
     && manifest.sections?.function_inventory?.row_count === contract.functions
     && manifest.sections?.application_relations?.row_count === contract.relations
     && cohort.schemaVersion === 'USKOCI_FRESH_HTTP_COHORT_V1' && cohort.scope === SCOPE
-    && cohort.captureSha256 === review.captureSha256 && Array.isArray(cohort.functions) && cohort.functions.length === 65,
+    && cohort.captureSha256 === review.captureSha256 && Array.isArray(cohort.functions) && cohort.functions.length === (contract.cohortFunctions ?? 65),
   'LOCAL_CANDIDATE_CAPTURE_PROVENANCE_MISMATCH');
   const actual = capture.catalog_sections?.function_inventory?.filter(row => ['public', 'private', 'rls_private'].includes(row.schema));
   const objects = new Map(manifest.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
@@ -148,6 +239,13 @@ function validateRehearsalDocuments(input, runtime) {
     && JSON.stringify(canonical(receipt.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline))
     && JSON.stringify(canonical(review.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline)),
     'LOCAL_CANDIDATE_PROFILE_PACKAGE_OR_BASELINE_MISMATCH');
+  if (contract.scenario === R10_SCENARIO) demand(
+    receipt.packageHashes[R10_MANIFEST] === contract.manifestSha256
+    && receipt.packageHashes[PROFILE_MANIFEST] === contract.profileManifestSha256
+    && receipt.packageHashes[RETENTION_MANIFEST] === contract.retentionManifestSha256
+    && JSON.stringify(canonical(receipt.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline))
+    && JSON.stringify(canonical(review.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline)),
+    'LOCAL_CANDIDATE_R10_PACKAGE_OR_BASELINE_MISMATCH');
   return { cohort, review, receipt, contract };
 }
 
@@ -192,15 +290,18 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   demand(sha(baseline) === value.review.baselineQualification.manifestSha256, 'LOCAL_CANDIDATE_BASELINE_PROOF_MISMATCH');
   // The full changed/preserved export footprint must also match the reviewed
   // package body/owner/ACL contracts, not merely a self-consistent capture.
-  const { exportCohortNames, admitExportPartsCohort } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
+  const { admitExportPartsCohort } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
   if (contract.scenario === 'need-retention-candidate') value.exportSuccessor = {
     scenario: contract.scenario, manifestSha256: contract.manifestSha256 };
   if (contract.scenario === 'profile-retired-candidate') value.exportSuccessor = {
     scenario: contract.scenario, manifestSha256: contract.manifestSha256,
     retentionManifestSha256: contract.retentionManifestSha256 };
+  if (contract.scenario === R10_SCENARIO) value.exportSuccessor = {
+    scenario: contract.scenario, manifestSha256: contract.manifestSha256,
+    profileManifestSha256: contract.profileManifestSha256, retentionManifestSha256: contract.retentionManifestSha256 };
   admitExportPartsCohort(value.cohort, value.exportSuccessor);
   const canonicalCohort = JSON.parse(fs.readFileSync(path.join(__dirname, 'source/runtime-http-cohort.json')));
-  const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...exportCohortNames()]);
+  const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...rehearsalCohortNames(contract.scenario)]);
   const selected = JSON.parse(documents['capture.json']).data.catalog_sections.function_inventory
     .filter(row => names.has(row.schema + '.' + row.name)).map(identity).sort();
   demand(JSON.stringify(selected) === JSON.stringify(value.cohort.functions.map(identity).sort()),
@@ -208,4 +309,4 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   return value;
 }
 
-module.exports = { validateRehearsalDocuments, readRehearsalCohort };
+module.exports = { validateRehearsalDocuments, readRehearsalCohort, rehearsalCohortNames };

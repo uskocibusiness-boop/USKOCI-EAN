@@ -19,6 +19,47 @@ const acl = value => value === null ? null : value.slice(1, -1).split(',').sort(
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
 function exportCohortRequirements(successor) {
+  if (successor?.scenario === 'r10-followup-candidate') {
+    demand(HASH.test(successor.manifestSha256) && HASH.test(successor.profileManifestSha256)
+      && HASH.test(successor.retentionManifestSha256)
+      && JSON.stringify(Object.keys(successor).sort()) === JSON.stringify([
+        'manifestSha256', 'profileManifestSha256', 'retentionManifestSha256', 'scenario']),
+    'LOCAL_EXPORT_R10_SUCCESSOR_INVALID');
+    // Keep all 29 WI70 contracts through their exact O10 -> SQL004 preimage.
+    // R10 advances only the three intersecting digest/readiness bodies.
+    const rows = exportCohortRequirements({ scenario: 'profile-retired-candidate',
+      manifestSha256: successor.profileManifestSha256, retentionManifestSha256: successor.retentionManifestSha256 });
+    const directory = path.join(ROOT, 'scripts/lab/r10-retention-followup-20261213');
+    const raw = fs.readFileSync(path.join(directory, 'manifest.json')), next = JSON.parse(raw);
+    demand(sha(raw) === successor.manifestSha256
+      && sha(raw) === '5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a'
+      && next.schemaVersion === 'USKOCI_R10_RETENTION_FOLLOWUP_V1'
+      && next.beforeFunctionCount === 795 && next.afterFunctionCount === 797 && next.relationCount === 170
+      && next.changed.length === 9 && next.added.length === 2 && next.noRelationalDdl === true
+      && next.sourceAttestationWritten === false && next.policyWritten === false && next.readinessAdvanced === false
+      && next.nativePreimage.runId === 49173065999
+      && next.nativePreimage.sourceSha === '637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98'
+      && next.nativePreimage.applicationSha256 === '45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68'
+      && next.files['definitions.sql'] === '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a'
+      && next.files['preimage.json'] === 'bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f'
+      && next.files['expected-catalog-delta.json'] === 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c'
+      && Object.entries(next.files).every(([name, expected]) => path.basename(name) === name && HASH.test(expected)
+        && sha(fs.readFileSync(path.join(directory, name))) === expected), 'LOCAL_EXPORT_R10_SUCCESSOR_SOURCE_MISMATCH');
+    const intersections = next.changed.filter(change => rows.some(row => row.signature === change.signature));
+    demand(JSON.stringify(intersections.map(change => change.signature).sort()) === JSON.stringify([
+      'private.closure_erasure_program_digest_v5()', 'private.closure_source_digest_v5()', 'private.retention_ai_source_ready()']),
+    'LOCAL_EXPORT_R10_SUCCESSOR_FOOTPRINT_MISMATCH');
+    for (const row of rows) {
+      const change = intersections.find(value => value.signature === row.signature);
+      if (!change) continue;
+      demand(change.beforeBodyMd5 === row.body_md5 && /^[a-f0-9]{32}$/.test(change.afterBodyMd5)
+        && change.owner === row.owner && JSON.stringify(acl(change.acl)) === JSON.stringify(acl(row.acl)),
+      'LOCAL_EXPORT_R10_SUCCESSOR_PREIMAGE_MISMATCH');
+      row.body_md5 = change.afterBodyMd5;
+    }
+    demand(rows.length === 29, 'LOCAL_EXPORT_CANDIDATE_COHORT_INVALID');
+    return rows;
+  }
   if (successor?.scenario === 'profile-retired-candidate') {
     demand(HASH.test(successor.manifestSha256) && HASH.test(successor.retentionManifestSha256)
       && JSON.stringify(Object.keys(successor).sort()) === JSON.stringify(['manifestSha256', 'retentionManifestSha256', 'scenario']),

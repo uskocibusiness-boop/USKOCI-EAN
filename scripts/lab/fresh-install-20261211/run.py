@@ -31,6 +31,8 @@ REHEARSAL_SCOPE = 'ISOLATED_NATIVE_REHEARSAL'
 REHEARSAL_STATUS = 'ISOLATED_NATIVE_SQL006_WI70_REHEARSAL_PASS'
 PROFILE_SCENARIO = 'profile-retired-candidate'
 PROFILE_HARNESS = ROOT / 'scripts/lab/profile-retired-final-20261213/native-rehearsal/harness.py'
+R10_SCENARIO = 'r10-followup-candidate'
+R10_HARNESS = ROOT / 'scripts/lab/r10-retention-followup-20261213/native-rehearsal/harness.py'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
 sys.path.insert(0, str(HERE))
 import docker_psql
@@ -194,12 +196,16 @@ def admit_restored_runtime(actual, initial, http):
     return dict(actual, qualification='ORIGINAL_SOURCE_RESTORED_RETAINED_SYNTHETIC_POLICY_LOCAL_ONLY')
 
 
-def compose_rehearsal_cohort(data, manifest, capture_sha, names, functions=771, relations=169):
+def compose_rehearsal_cohort(data, manifest, capture_sha, names, functions=771, relations=169, scenario='wi70-candidate'):
     """Select actual post-COMMIT rows, including every overload of each name.
 
     No projected routine metadata is manufactured here. The SQL rehearsal must
     already have compared its full expected catalog to the real installed one.
     """
+    require(scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO),
+            'FRESH_CANDIDATE_COHORT_SCENARIO_INVALID')
+    require(scenario != R10_SCENARIO or (functions, relations) == (797, 170),
+            'FRESH_R10_CANDIDATE_SHAPE_REQUIRED')
     require(manifest.get('qualification_scope') == REHEARSAL_SCOPE
             and manifest['input_capture_sha256'] == capture_sha
             and manifest['sections']['function_inventory']['row_count'] == functions
@@ -215,7 +221,8 @@ def compose_rehearsal_cohort(data, manifest, capture_sha, names, functions=771, 
     identity = lambda row: f"{row['schema']}.{row['name']}({row['identity_arguments']})"
     functions.sort(key=identity)
     objects = {row['identity']: row['sha256'] for row in manifest['sections']['function_inventory']['objects']}
-    require(len(functions) == 65 and {row['schema'] + '.' + row['name'] for row in functions} == selected
+    require(len(functions) == (73 if scenario == R10_SCENARIO else 65)
+            and {row['schema'] + '.' + row['name'] for row in functions} == selected
             and len({identity(row) for row in functions}) == len(functions)
             and all(objects.get(identity(row)) == sha(canonical(row)) for row in functions),
             'FRESH_CANDIDATE_CAPTURE_COHORT_MISMATCH')
@@ -237,6 +244,15 @@ def qualified_profile_baseline():
     # The sole source alternative is the exact archived native 797 PASS pinned
     # by this reviewed SQL004 package. It is not a caller-supplied SQL override.
     spec = importlib.util.spec_from_file_location('profile_qualified_preimage', PROFILE_HARNESS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.qualified_baseline()
+
+
+def qualified_r10_baseline():
+    # Install only the exact archived native 795 PASS admitted by the R10
+    # adapter; no caller-supplied source path or hosted marker is accepted.
+    spec = importlib.util.spec_from_file_location('r10_qualified_preimage', R10_HARNESS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.qualified_baseline()
@@ -352,10 +368,11 @@ class Runner:
         require(re.fullmatch(r'[a-f0-9]{40}', source_sha) is not None, 'FRESH_EXACT_SOURCE_SHA_REQUIRED')
         self.cli = str(Path(cli).resolve())
         self.source_sha = source_sha
-        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
+        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
         self.scenario = scenario
         self.capture_scope = None
         self.profile_baseline = None
+        self.r10_baseline = None
         self.project = self.work / 'project'
         self.private = self.work / 'private'
         self.proofs = self.work / 'proofs'
@@ -530,14 +547,22 @@ class Runner:
         Edge handlers are already served but have made no business invocation.
         This method is the barrier before every HTTP qualification request.
         """
-        require(self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO) and self.owner['runtime'] == 'docker'
+        require(self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO) and self.owner['runtime'] == 'docker'
                 and self.owner['sourceSha'] == self.runtime['sourceSha'] == self.source_sha
                 and self.owner['stackId'] == self.runtime['stackId'], 'FRESH_CANDIDATE_OWNED_RUNTIME_REQUIRED')
         profile = self.scenario == PROFILE_SCENARIO
+        r10 = self.scenario == R10_SCENARIO
+        direct_baseline = self.r10_baseline if r10 else self.profile_baseline
         baseline = prior_native_qualification(review,
-            read_json(SOURCE / 'current-generation-manifest.json') if profile else manifest)
+            read_json(SOURCE / 'current-generation-manifest.json') if profile or r10 else manifest)
         retention = self.scenario == 'need-retention-candidate'
-        if profile:
+        if r10:
+            require(self.r10_baseline is not None, 'FRESH_R10_QUALIFIED_BASELINE_REQUIRED')
+            functions, relations = 797, 170
+            status = 'ISOLATED_NATIVE_R10_FOLLOWUP_REHEARSAL_PASS'
+            prefix = 'USKOCI_ISOLATED_R10_FOLLOWUP_REHEARSAL'
+            module_path = R10_HARNESS
+        elif profile:
             require(self.profile_baseline is not None, 'FRESH_PROFILE_QUALIFIED_BASELINE_REQUIRED')
             functions, relations = 795, 170
             status = 'ISOLATED_NATIVE_PROFILE_RETIRED_REHEARSAL_PASS'
@@ -564,7 +589,7 @@ class Runner:
             receipt = module.qualify_candidate(self, installed, installed_manifest)
         except module.Refused as error:
             code = str(error)
-            require(re.fullmatch(r'(?:WI70_NATIVE|NEED_RETENTION_NATIVE|PROFILE_NATIVE)_[A-Z0-9_]+', code) is not None,
+            require(re.fullmatch(r'(?:WI70_NATIVE|NEED_RETENTION_NATIVE|PROFILE_NATIVE|R10_FOLLOWUP_NATIVE)_[A-Z0-9_]+', code) is not None,
                     'FRESH_CANDIDATE_REHEARSAL_REFUSED')
             raise Refused(code) from None
         require(receipt.get('status') == status and receipt.get('scope') == REHEARSAL_SCOPE
@@ -580,16 +605,16 @@ class Runner:
         # Preserve the confirmed SQL/behavior receipt even when a later
         # generator or HTTP admission fails. This does not admit HTTP or turn
         # the overall outcome into PASS; those independent gates still follow.
-        if profile:
-            require(receipt.get('qualifiedBaseline') == self.profile_baseline['qualification'],
-                    'FRESH_PROFILE_REPLAY_BASELINE_CHANGED')
+        if profile or r10:
+            require(receipt.get('qualifiedBaseline') == direct_baseline['qualification'],
+                    'FRESH_CANDIDATE_QUALIFIED_BASELINE_CHANGED')
         write_json(self.proofs / 'candidate-sql-rehearsal.json', receipt)
         # Capture only after the harness has committed its final replay. The
         # original LAB capture/cohort/source files are never rewritten.
         directory = self.private / self.scenario
         directory.mkdir(mode=0o700)
         data = self.json_query('candidate-application-capture', source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
-        expected_postimage = module.expected_states(installed)['PROFILE_AFTER' if profile else 'RETENTION_AFTER' if retention else 'WI70_AFTER']
+        expected_postimage = module.expected_states(installed)['R10_AFTER' if r10 else 'PROFILE_AFTER' if profile else 'RETENTION_AFTER' if retention else 'WI70_AFTER']
         observed_postimage = module.normalize_capture(data)
         post_commit = {'status': 'PASS' if observed_postimage == expected_postimage else 'FAIL',
             'scope': REHEARSAL_SCOPE, 'sourceSha': self.source_sha,
@@ -606,10 +631,12 @@ class Runner:
         sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
         require(not coverage['publication_risks']['blocking'], 'FRESH_CANDIDATE_CAPTURE_PUBLICATION_BLOCKED')
         selection = self.command('candidate-export-cohort-selection', ['node', '-e',
-            "process.stdout.write(JSON.stringify(require('./scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs').exportCohortNames()))"], timeout=30)
-        cohort = compose_rehearsal_cohort(data, candidate_manifest, capture_sha, json.loads(selection), functions, relations)
+            "process.stdout.write(JSON.stringify(require('./scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs').rehearsalCohortNames(process.argv[1])))",
+            self.scenario], timeout=30)
+        cohort = compose_rehearsal_cohort(data, candidate_manifest, capture_sha, json.loads(selection), functions, relations, self.scenario)
         observed = self.json_query('candidate-current-runtime-readback', source_text(SOURCE / 'current-runtime-readback.sql'))
-        current = admit_current_runtime(observed, review)
+        current = admit_current_runtime(observed,
+            {'labSnapshot': {'runtimeReadback': direct_baseline['runtime']}} if r10 else review)
         for key in ('sourceDigest', 'erasureDigest', 'schemaDigest', 'retentionAiSourceReady', 'bindingsUnbound'):
             require(observed.get(key) == receipt.get('finalReadback', {}).get(key),
                     'FRESH_CANDIDATE_POST_COMMIT_RUNTIME_CHANGED')
@@ -627,8 +654,8 @@ class Runner:
             'fullCatalogAuthority': 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE',
             'httpInvocationBarrier': 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION',
             'hostedMutation': False, 'legalOrSourceCertificate': False}
-        if profile:
-            candidate_review['qualifiedBaseline'] = self.profile_baseline['qualification']
+        if profile or r10:
+            candidate_review['qualifiedBaseline'] = direct_baseline['qualification']
         write_json(directory / 'review.json', candidate_review, True)
         descriptor = {'schemaVersion': prefix + '_INPUT_V1', 'scope': REHEARSAL_SCOPE,
             'sourceSha': self.source_sha, 'stackId': self.owner['stackId'],
@@ -649,7 +676,7 @@ class Runner:
         # deliverable. Keep these exact generated bytes after stack cleanup;
         # raw captures and synthetic policy rows remain private and are removed.
         (self.proofs / 'isolated-candidate-application.sql').write_bytes(sql.encode())
-        if retention or profile:
+        if retention or profile or r10:
             from build_reference import build as build_reference
             reference_sql, reference_manifest = build_reference(capture_path, capture_sha,
                 retention_manifest=ROOT / 'scripts/lab/need-retention-20261213/manifest.json',
@@ -658,11 +685,11 @@ class Runner:
             require(reference_manifest['closureRelations'] == 127
                     and reference_manifest['retentionSuccessor']['scenario'] == 'need-retention-candidate',
                     'FRESH_RETENTION_REFERENCE_SUCCESSOR_REQUIRED')
-            if profile:
-                # SQL004 changes no reference row. The clean 795 seed must be
-                # byte-identical to its qualified 797 predecessor's seed.
-                require(reference_sql.encode() == self.profile_baseline['referencePath'].read_bytes(),
-                        'FRESH_PROFILE_REFERENCE_DATA_CHANGED')
+            if profile or r10:
+                # These routine-only successors change no reference row. Keep
+                # the exact seed bytes of the qualified direct predecessor.
+                require(reference_sql.encode() == direct_baseline['referencePath'].read_bytes(),
+                        'FRESH_CANDIDATE_REFERENCE_DATA_CHANGED')
             (self.proofs / 'isolated-candidate-reference.sql').write_bytes(reference_sql.encode())
             write_json(self.proofs / 'candidate-reference-manifest.json', reference_manifest)
         write_json(self.proofs / 'candidate-object-provenance.json', candidate_manifest)
@@ -746,6 +773,11 @@ class Runner:
             self.profile_baseline = qualified_profile_baseline()
             manifest = self.profile_baseline['manifest']
             write_json(self.proofs / 'qualified-797-preimage.json', self.profile_baseline['qualification'])
+        elif self.scenario == R10_SCENARIO:
+            self.r10_baseline = qualified_r10_baseline()
+            manifest = self.r10_baseline['manifest']
+            write_json(self.proofs / 'qualified-795-preimage.json', self.r10_baseline['qualification'])
+        direct_baseline = self.r10_baseline or self.profile_baseline
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
         self.command('checkout-source-clean', ['git', 'diff', '--quiet', 'HEAD', '--'], timeout=30)
@@ -805,10 +837,10 @@ class Runner:
         self.extensions(manifest)
         generated = self.work / 'generated'
         generated.mkdir()
-        if self.profile_baseline:
-            shutil.copyfile(self.profile_baseline['sqlPath'], generated / 'current-application.sql')
-            write_json(generated / 'current-generation-manifest.json', self.profile_baseline['manifest'])
-            write_json(generated / 'current-generation-coverage.json', self.profile_baseline['coverage'])
+        if direct_baseline:
+            shutil.copyfile(direct_baseline['sqlPath'], generated / 'current-application.sql')
+            write_json(generated / 'current-generation-manifest.json', direct_baseline['manifest'])
+            write_json(generated / 'current-generation-coverage.json', direct_baseline['coverage'])
         else:
             for name in ('current-application.sql', 'current-generation-manifest.json', 'current-generation-coverage.json'):
                 shutil.copyfile(SOURCE / name, generated / name)
@@ -819,7 +851,7 @@ class Runner:
         sys.path.insert(0, str(ROOT / 'scripts/bootstrap'))
         from generate import build
         _, actual_manifest, _ = build(capture_file, sha(capture_file.read_bytes()),
-            qualification_scope=REHEARSAL_SCOPE if self.profile_baseline else None)
+            qualification_scope=REHEARSAL_SCOPE if direct_baseline else None)
         comparison = parity(manifest, actual_manifest)
         write_json(self.proofs / 'application-parity.json', comparison)
         require(comparison['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_MISMATCH')
@@ -827,7 +859,7 @@ class Runner:
         # The current capture already contains M02, Worker/R10, SQL-004 and all
         # reviewed retirements. Install one schema, then compare every catalog
         # object; never replay hosted migration guards against a fabricated LAB.
-        seed_paths = ([self.profile_baseline['referencePath']] if self.profile_baseline else
+        seed_paths = ([direct_baseline['referencePath']] if direct_baseline else
                       [source_file(seed['path']) for seed in review['referenceSeeds']])
         for index, seed_path in enumerate(seed_paths):
             reference = self.json_query(f'reference-seed-{index}', source_text(seed_path), bootstrap=True)
@@ -836,14 +868,14 @@ class Runner:
         # The source seal includes agreement_voice_surface_v1(), including its
         # Storage bucket metadata. Finish both SQL and Storage reference inputs
         # before recording the immutable pre-behavior runtime baseline.
-        self.storage(self.profile_baseline['buckets'] if self.profile_baseline else None)
-        runtime_review = ({'labSnapshot': {'runtimeReadback': self.profile_baseline['runtime']}}
-                          if self.profile_baseline else review)
+        self.storage(direct_baseline['buckets'] if direct_baseline else None)
+        runtime_review = ({'labSnapshot': {'runtimeReadback': direct_baseline['runtime']}}
+                          if direct_baseline else review)
         current = admit_current_runtime(self.json_query('current-runtime-readback',
             source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), runtime_review)
         write_json(self.proofs / 'current-runtime-readback.json', current)
         baseline_manifest, prior_qualification = manifest, None
-        if self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO):
+        if self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO):
             manifest, current, prior_qualification = self.rehearse_candidate(review, manifest, actual, actual_manifest)
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
@@ -854,7 +886,7 @@ class Runner:
                 and http.get('sourceSha') == self.source_sha
                 and http.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
                 'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
-        if self.scenario in ('need-retention-candidate', PROFILE_SCENARIO):
+        if self.scenario in ('need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO):
             steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
             require({'needRetentionInterruptedDispatchKeepsActualObject', 'needRetentionActualStorageObjectAbsent',
                      'needRetentionCorePurgeAndReceiptReplay', 'needRetentionMaintenanceHasNoSecondDispatch',
@@ -901,13 +933,15 @@ class Runner:
         if self.scenario == 'current-lab':
             self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': (
-                    'ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == PROFILE_SCENARIO
+                    'ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == R10_SCENARIO
+                    else 'ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == PROFILE_SCENARIO
                     else 'ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == 'need-retention-candidate'
                     else 'ISOLATED_WI70_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == 'wi70-candidate'
                     else 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS'),
                    'sourceSha': self.source_sha, 'scenario': self.scenario,
                    'scope': self.capture_scope or 'CURRENT_LAB_SOURCE_ON_OWNED_LOCAL_RUNTIME',
-                   'labSchemaParity': ('QUALIFIED_797_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.profile_baseline
+                   'labSchemaParity': ('QUALIFIED_795_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.r10_baseline
+                                       else 'QUALIFIED_797_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.profile_baseline
                                        else 'BASELINE_773_NORMALIZED_OBJECT_PARITY_PASS' if prior_qualification
                                        else 'NORMALIZED_OBJECT_PARITY_PASS'),
                    'labCaptureAt': review['labSnapshot']['capturedAt'],
@@ -918,7 +952,10 @@ class Runner:
                    'candidateCaptureSha256': manifest['input_capture_sha256'] if prior_qualification else None,
                    'priorNativeQualification': prior_qualification,
                    'qualified797Preimage': self.profile_baseline['qualification'] if self.profile_baseline else None,
-                   'freshInstall': ('ONE_QUALIFIED_797_THEN_SQL004_SAVEPOINT_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
+                   **({'qualified795Preimage': self.r10_baseline['qualification']} if self.r10_baseline else {}),
+                   'freshInstall': ('ONE_QUALIFIED_795_THEN_R10_FOLLOWUP_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
+                                    if self.r10_baseline else
+                                    'ONE_QUALIFIED_797_THEN_SQL004_SAVEPOINT_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
                                     if self.profile_baseline else
                                     'ONE_773_BASELINE_THEN_SQL006_WI70_RETENTION_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
                                     if self.scenario == 'need-retention-candidate' else
@@ -977,7 +1014,7 @@ def main():
     parser.add_argument('--workdir', required=True)
     parser.add_argument('--cli', required=True)
     parser.add_argument('--source-sha', required=True)
-    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO), default='current-lab')
+    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO), default='current-lab')
     args = parser.parse_args()
     runner = Runner(args.workdir, args.cli, args.source_sha, args.scenario)
     try:

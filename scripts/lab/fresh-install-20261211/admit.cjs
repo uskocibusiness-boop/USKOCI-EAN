@@ -12,10 +12,12 @@ const RETENTION_REF = 'refs/heads/work/retention-native-20261213';
 const RETENTION_MARKER = 'Qualify isolated terminal task retention 20261213';
 const PROFILE_REF = 'refs/heads/work/profile-retired-native-20261213';
 const PROFILE_MARKER = 'Qualify isolated retired profile cleanup 20261213';
-const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER], [PROFILE_REF, PROFILE_MARKER]]);
+const R10_REF = 'refs/heads/work/r10-followup-native-20261214';
+const R10_MARKER = 'Qualify isolated R10 retention followup 20261214';
+const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER], [PROFILE_REF, PROFILE_MARKER], [R10_REF, R10_MARKER]]);
 function scenarioFor(ref) {
   if (!MARKERS.has(ref)) return null;
-  return ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
+  return ref === R10_REF ? 'r10-followup-candidate' : ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
 }
 function admit({ event, eventName, repository, ref, sha, head }) {
   if (repository !== REPOSITORY || event?.repository?.full_name !== REPOSITORY || !MARKERS.has(ref)
@@ -34,4 +36,4 @@ if (require.main === module) {
   } else console.log(JSON.stringify({ status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head,
     scenario: scenarioFor(process.env.GITHUB_REF) }));
 }
-module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER };
+module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER };

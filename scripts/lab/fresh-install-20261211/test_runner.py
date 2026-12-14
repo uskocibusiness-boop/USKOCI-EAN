@@ -87,10 +87,10 @@ class FreshAdmission(unittest.TestCase):
         self.assertNotIn("self.json_query('legacy-taxonomy-retirement'", run)
         self.assertLess(run.index("require(comparison['status'] == 'PASS'"),
                         run.index("self.json_query('current-runtime-readback'"))
-        self.assertLess(run.index("for index, seed_path in enumerate(seed_paths)"), run.index('self.storage(self.profile_baseline'))
+        self.assertLess(run.index("for index, seed_path in enumerate(seed_paths)"), run.index('self.storage(direct_baseline'))
         self.assertLess(run.index("for index, seed_path in enumerate(seed_paths)"),
                         run.index("self.json_query('current-runtime-readback'"))
-        self.assertLess(run.index('self.storage(self.profile_baseline'), run.index("self.json_query('current-runtime-readback'"))
+        self.assertLess(run.index('self.storage(direct_baseline'), run.index("self.json_query('current-runtime-readback'"))
         self.assertIn('FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH', run)
 
     def test_reference_seed_is_current_v2_and_excludes_retired_runtime_state(self):
@@ -431,7 +431,9 @@ class FreshAdmission(unittest.TestCase):
     def test_candidate_scenario_requires_matching_event_before_any_runtime_or_sql(self):
         for scenario, admitted in (('wi70-candidate', 'current-lab'), ('current-lab', 'wi70-candidate'),
                                    ('profile-retired-candidate', 'need-retention-candidate'),
-                                   ('need-retention-candidate', 'profile-retired-candidate')):
+                                   ('need-retention-candidate', 'profile-retired-candidate'),
+                                   ('r10-followup-candidate', 'profile-retired-candidate'),
+                                   ('profile-retired-candidate', 'r10-followup-candidate')):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
                 current = runner.Runner(Path(temp) / 'isolated', '/does-not-run', SHA, scenario)
                 with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_SHA': SHA}), \
@@ -488,6 +490,57 @@ class FreshAdmission(unittest.TestCase):
             runner.compose_rehearsal_cohort(changed, manifest, 'a' * 64, names)
         with self.assertRaisesRegex(runner.Refused, 'FRESH_CANDIDATE_CAPTURE_COHORT_MISMATCH'):
             runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names[:-1])
+
+    def test_r10_baseline_is_exact_qualified795_with_unchanged_reference_seed(self):
+        value = runner.qualified_r10_baseline()
+        self.assertEqual(value['qualification']['runId'], 49173065999)
+        self.assertEqual(value['qualification']['sourceSha'], '637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98')
+        self.assertEqual(value['qualification']['applicationFunctions'], 795)
+        self.assertEqual(value['qualification']['sourcePurpose'], 'QUALIFIED_NATIVE_795_PREIMAGE_NOT_CURRENT_HOSTED_LAB')
+        self.assertEqual(value['manifest']['sections']['function_inventory']['row_count'], 795)
+        self.assertEqual(value['manifest']['sections']['application_relations']['row_count'], 170)
+        self.assertEqual(runner.sha(value['sqlPath'].read_bytes()),
+                         '45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68')
+        self.assertEqual(runner.sha(value['referencePath'].read_bytes()),
+                         'b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670')
+        self.assertEqual(value['referenceManifest']['closureRelations'], 127)
+        self.assertFalse(value['runtime']['retentionAiSourceReady'])
+        self.assertTrue(value['runtime']['bindingsUnbound'])
+
+    def test_r10_cohort73_is_limited_to_exact_r10_shape_and_observed_metadata(self):
+        original = runner.read_json(HERE / 'source/runtime-http-cohort.json')
+        rows = deepcopy(original['functions'])
+        extra = [dict(deepcopy(rows[0]), schema='private', name='unit_r10_observed_' + str(n)) for n in range(26)]
+        rows.extend(extra)
+        identity = lambda row: f"{row['schema']}.{row['name']}({row['identity_arguments']})"
+        manifest = {'qualification_scope': runner.REHEARSAL_SCOPE, 'input_capture_sha256': 'a' * 64,
+                    'sections': {'function_inventory': {'row_count': 797, 'objects': [
+                        {'identity': identity(row), 'sha256': runner.sha(runner.canonical(row))} for row in rows]},
+                                 'application_relations': {'row_count': 170}}}
+        data = {'catalog_sections': {'function_inventory': rows}, 'function_definitions': [
+            {'schema': 'private', 'name': 'retention_ai_source_ready', 'definition':
+             "SELECT closure_source_digest_v5() = '" + original['syntheticFixture']['expectedSourceSha256'] + "'"},
+            {'schema': 'private', 'name': 'data_export_policy_binding', 'definition':
+             "m->>'projectionVersion' is distinct from '" + original['syntheticFixture']['projectionVersion'] + "'"}]}
+        names = ['private.' + row['name'] for row in extra]
+        composed = runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names, 797, 170, runner.R10_SCENARIO)
+        self.assertEqual(len(composed['functions']), 73)
+        self.assertEqual({identity(row) for row in composed['functions']}, {identity(row) for row in rows})
+        for scenario in ('wi70-candidate', 'need-retention-candidate', runner.PROFILE_SCENARIO):
+            with self.subTest(scenario=scenario), self.assertRaisesRegex(runner.Refused, 'CAPTURE_COHORT_MISMATCH'):
+                runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names, 797, 170, scenario)
+        with self.assertRaisesRegex(runner.Refused, 'R10_CANDIDATE_SHAPE_REQUIRED'):
+            runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names, 795, 170, runner.R10_SCENARIO)
+        with self.assertRaisesRegex(runner.Refused, 'COHORT_SCENARIO_INVALID'):
+            runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names, 797, 170, 'current-lab')
+        for field, value in (('owner', 'authenticated'), ('acl', '{=X/postgres}'),
+                             ('body_md5', '0' * 32), ('settings', ['search_path=public'])):
+            changed = deepcopy(data)
+            changed['catalog_sections']['function_inventory'][-1][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(runner.Refused, 'CAPTURE_COHORT_MISMATCH'):
+                runner.compose_rehearsal_cohort(changed, manifest, 'a' * 64, names, 797, 170, runner.R10_SCENARIO)
+        with self.assertRaisesRegex(runner.Refused, 'CAPTURE_COHORT_MISMATCH'):
+            runner.compose_rehearsal_cohort(data, manifest, 'a' * 64, names[:-1], 797, 170, runner.R10_SCENARIO)
 
     def test_existing_workspace_is_neither_reused_nor_deleted(self):
         with tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:

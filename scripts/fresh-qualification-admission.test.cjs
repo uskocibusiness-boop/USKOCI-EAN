@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -96,4 +96,34 @@ test('profile retirement admits only its exact marker and795 scenario, preservin
   }
   input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };
   assert.equal(admit(input), true); input.head = 'f'.repeat(40); assert.equal(admit(input), false);
+});
+
+
+test('R10 followup requires its own exact branch, source and marker while prior scenarios remain distinct', () => {
+  const input = push(); input.ref = input.event.ref = R10_REF; input.event.head_commit.message = R10_MARKER;
+  assert.equal(admit(input), true); assert.equal(scenarioFor(R10_REF), 'r10-followup-candidate');
+  for (const [ref, marker, scenario] of [
+    [REF, MARKER, 'current-lab'], [RESUME_REF, RESUME_MARKER, 'current-lab'],
+    [CANDIDATE_REF, CANDIDATE_MARKER, 'wi70-candidate'], [RETENTION_REF, RETENTION_MARKER, 'need-retention-candidate'],
+    [PROFILE_REF, PROFILE_MARKER, 'profile-retired-candidate'],
+  ]) {
+    const wrongBranch = structuredClone(input); wrongBranch.ref = wrongBranch.event.ref = ref;
+    assert.equal(admit(wrongBranch), false);
+    const wrongMarker = structuredClone(input); wrongMarker.event.head_commit.message = marker;
+    assert.equal(admit(wrongMarker), false);
+    wrongBranch.event.head_commit.message = marker;
+    assert.equal(admit(wrongBranch), true); assert.equal(scenarioFor(ref), scenario);
+  }
+  for (const mutate of [
+    x => { x.event.head_commit.message += '\n'; },
+    x => { x.event.ref = PROFILE_REF; },
+    x => { x.head = 'f'.repeat(40); },
+    x => { x.event.after = 'f'.repeat(40); },
+    x => { x.event.head_commit.id = 'f'.repeat(40); },
+    x => { x.event.deleted = true; },
+    x => { x.event.repository.full_name = 'other/USKOCI-EAN'; },
+  ]) { const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false); }
+  input.eventName = 'workflow_dispatch'; input.event.inputs = { reviewed_sha: sha };
+  assert.equal(admit(input), true);
+  input.event.inputs.reviewed_sha = 'f'.repeat(40); assert.equal(admit(input), false);
 });
