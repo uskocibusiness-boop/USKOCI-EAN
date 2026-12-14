@@ -5,10 +5,10 @@ from pathlib import Path, PurePosixPath
 REPO = 'uskocibusiness-boop/USKOCI-EAN'
 BRANCH = 'work/r10-agreement-content-20261214'
 MARKER = 'Inspect native R10 agreement failure 20261214'
-SOURCE = 'f3a19e5050419a4965426a070ab4f7183db1782b'
-RUN, JOB, ARTIFACT = 49227004414, 151441692815, 16722917853
-SIZE = 164461
-ZIP_SHA = 'ba6f46d46893abcefa0e84f5d5bcfdadb808f03969bd35ab2bdb8f82501220c9'
+SOURCE = 'df4b62f98966fdd80a1e87f6a64d87756d663f28'
+RUN, JOB, ARTIFACT = 49233513387, 151462785379, 16725497915
+SIZE = 175478
+ZIP_SHA = '327d166de9ea6c452e510aee54e31d7748660d69111dbabcd0d44e10ecc10014'
 
 def require(value, code):
     if not value:
@@ -88,7 +88,7 @@ def main():
         infos = zipped.infolist()
         require(len({item.filename for item in infos}) == len(infos), 'DUPLICATE_PATH')
         files = [item for item in infos if not item.is_dir()]
-        require(len(files) == 21 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
+        require(len(files) == 22 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
         for item in infos:
             name = item.filename
             p = PurePosixPath(name)
