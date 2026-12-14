@@ -101,6 +101,10 @@ async function createNativeDatabase(filename = process.env[DESCRIPTOR_ENV]) {
   try {
     await client.connect();
     await client.query("SET timezone='UTC'");
+    // The shared capture helper extracts the catalog SELECT from the capture
+    // script. Pin its documented formatting before the first baseline read,
+    // just as the existing relational fixture does.
+    await client.query('SET search_path=pg_catalog');
     const result = await client.query(`SELECT current_setting('server_version_num')::integer AS server_version_num,
       version() AS server_version, current_database() AS database_name, current_user AS role_name,
       (SELECT rolsuper FROM pg_roles WHERE rolname=current_user) AS role_is_superuser,
@@ -145,13 +149,16 @@ async function createNativeDatabase(filename = process.env[DESCRIPTOR_ENV]) {
 
 async function prepareWithDatabase(prepare, onNativeConnected = () => {}) {
   assert.equal(typeof prepare, 'function', 'Existing behavior prepare function is required');
+  assert.equal(typeof onNativeConnected, 'function', 'Native provenance callback must be a function');
   const filename = process.env[DESCRIPTOR_ENV];
-  if (!filename) return prepare();
+  // An explicitly supplied but empty or invalid descriptor is a native setup
+  // failure. It must never silently execute the PGlite path instead.
+  if (filename === undefined) return prepare();
   const db = await createNativeDatabase(filename);
   try {
     // Report only the actual connected/probed engine, including failed setup.
     // Do not wait for prepare to return: its before hook may fail before f exists.
-    onNativeConnected(db.nativeProvenance);
+    await onNativeConnected(db.nativeProvenance);
     const fixture = await prepare(db);
     assert.equal(fixture.db, db, 'Native behavior must retain the supplied persistent database');
     return fixture;

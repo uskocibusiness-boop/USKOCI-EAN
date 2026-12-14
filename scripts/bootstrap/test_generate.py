@@ -49,6 +49,21 @@ class GenerationBoundaries(unittest.TestCase):
             with self.subTest(shape=other), self.assertRaises(BootstrapError):
                 admit_inventory_shape(other, 'ISOLATED_NATIVE_REHEARSAL')
 
+    def test_agreement812_is_isolated_rehearsal_only_and_rejects_every_neighbor_shape(self):
+        shape = (812, 170, 160, 0)
+        admit_inventory_shape(shape, 'ISOLATED_NATIVE_REHEARSAL')
+        with self.assertRaisesRegex(BootstrapError, 'Unreviewed bootstrap inventory shape'):
+            admit_inventory_shape(shape)
+        for scope in ('HOSTED_LAB', 'CURRENT_LAB_SOURCE_ON_OWNED_LOCAL_RUNTIME',
+                      'ISOLATED_LOCAL', 'ISOLATED_NATIVE_REHEARSAL ', ''):
+            with self.subTest(scope=scope), self.assertRaises(BootstrapError):
+                admit_inventory_shape(shape, scope)
+        for other in ((811, 170, 160, 0), (813, 170, 160, 0),
+                      (812, 169, 160, 0), (812, 171, 160, 0),
+                      (812, 170, 159, 0), (812, 170, 161, 0), (812, 170, 160, 1)):
+            with self.subTest(shape=other), self.assertRaisesRegex(BootstrapError, 'Unreviewed isolated candidate inventory shape'):
+                admit_inventory_shape(other, 'ISOLATED_NATIVE_REHEARSAL')
+
     def sequence(self, **changes):
         return dict(type="bigint", start="1", increment="1", min="1", max="9223372036854775807", cache="1", cycle=False, **changes)
 
@@ -78,7 +93,7 @@ class GenerationBoundaries(unittest.TestCase):
         invalid_sets.extend([global_order | change, *owned] for change in
             ({'name': 'arbitrary_order'}, {'schema': 'public'}, {'type': 'integer'},
              {'cache': '2'}, {'increment': '2'}, {'cycle': True}, {'max': '9223372036854776000'}))
-        for shape in ((797, 170, 160, 0), (795, 170, 160, 0)):
+        for shape in ((797, 170, 160, 0), (795, 170, 160, 0), (812, 170, 160, 0)):
             admit_sequence_inventory([global_order, *owned], shape)
             for index, sequences in enumerate(invalid_sets):
                 with self.subTest(shape=shape, case=index), self.assertRaises(BootstrapError):

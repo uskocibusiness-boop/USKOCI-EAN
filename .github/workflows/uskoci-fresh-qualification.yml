@@ -6,6 +6,14 @@ on:
         description: Exact reviewed commit SHA on one approved qualification branch
         required: true
         type: string
+      scenario:
+        description: Branch default, or the reviewed Agreement candidate on the continuation branch
+        required: false
+        type: choice
+        default: branch-default
+        options:
+          - branch-default
+          - agreement-content-candidate
   push:
     branches:
       - work/lab-integral-resume-20261211
@@ -29,7 +37,7 @@ jobs:
       ((github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')) ||
        (github.ref == 'refs/heads/work/codex-integral-resume-20261212' &&
-        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212')) ||
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212' || github.event.head_commit.message == 'Qualify isolated Agreement content 20261214')) ||
        (github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated WI70 export candidate 20261213')) ||
        (github.ref == 'refs/heads/work/retention-native-20261213' &&
@@ -52,9 +60,13 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Admit only the reviewed source event
+        id: admission
         run: node scripts/lab/fresh-install-20261211/admit.cjs
       - name: Install locked application dependencies
         run: npm ci
+      - name: Install the locked native Agreement PostgreSQL transport
+        if: steps.admission.outputs.scenario == 'agreement-content-candidate'
+        run: npm ci --prefix scripts/lab/r10-agreement-content-20261214/native-db --ignore-scripts --no-audit --no-fund
       - name: Validate the exact-source local runner admission
         shell: bash
         run: |
@@ -92,6 +104,13 @@ jobs:
           python3 -B scripts/lab/r10-retention-followup-20261213/test_source.py
           python3 -B -m unittest discover -s scripts/lab/r10-retention-followup-20261213/native-rehearsal -p 'test_*.py'
           node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+      - name: Validate the Agreement candidate admission and native replay boundary
+        if: steps.admission.outputs.scenario == 'agreement-content-candidate'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts/lab/r10-agreement-content-20261214/native-rehearsal -p 'test_*.py'
+          node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
       - name: Install the pinned local Supabase CLI
         shell: bash
         run: |
@@ -102,19 +121,16 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
       - name: Install and qualify the admitted isolated scenario
         shell: bash
+        env:
+          QUALIFICATION_SCENARIO: ${{ steps.admission.outputs.scenario }}
         run: |
           set -euo pipefail
-          scenario=current-lab
-          if [ "$GITHUB_REF" = 'refs/heads/work/wi70-native-rehearsal-20261213' ]; then scenario=wi70-candidate; fi
-          if [ "$GITHUB_REF" = 'refs/heads/work/retention-native-20261213' ]; then scenario=need-retention-candidate; fi
-          if [ "$GITHUB_REF" = 'refs/heads/work/profile-retired-native-20261213' ]; then scenario=profile-retired-candidate; fi
-          if [ "$GITHUB_REF" = 'refs/heads/work/r10-followup-native-20261214' ]; then scenario=r10-followup-candidate; fi
           python3 scripts/lab/fresh-install-20261211/run.py run \
             --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
-            --source-sha "$GITHUB_SHA" --scenario "$scenario"
+            --source-sha "$GITHUB_SHA" --scenario "$QUALIFICATION_SCENARIO"
       - name: Qualify M02 native publication races in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
         shell: bash
         run: |
           set -euo pipefail
@@ -123,7 +139,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
       - name: Qualify M02 own-account R10 behavior in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
         shell: bash
         run: |
           set -euo pipefail

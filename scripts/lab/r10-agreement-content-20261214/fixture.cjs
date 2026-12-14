@@ -38,6 +38,7 @@ async function prepare(existingDb = null) {
  assert.match(qualification.status, /PASS$/);
  for (const [name, expected] of Object.entries(review.sqlGitBlobs)) assert.equal(gitBlob(read(name)), expected, name + ' reviewed bytes');
  const db = existingDb || (await prepareDatabase(true, { combined: true })).db;
+ await db.exec("SET timezone='UTC'");
  const baseline = await capture(db);
  const rows = baseline.catalog_sections.function_inventory.filter(r => ['public','private','rls_private'].includes(r.schema));
  const expected = new Map(provenance.sections.function_inventory.objects.map(r => [r.identity, r.sha256]));

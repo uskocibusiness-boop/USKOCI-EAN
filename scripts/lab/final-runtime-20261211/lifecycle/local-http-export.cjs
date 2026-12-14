@@ -19,6 +19,72 @@ const acl = value => value === null ? null : value.slice(1, -1).split(',').sort(
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
 function exportCohortRequirements(successor) {
+  if (successor?.scenario === 'agreement-content-candidate') {
+    demand(JSON.stringify(Object.keys(successor).sort()) === JSON.stringify([
+      'deltaSha256', 'manifestSha256', 'profileManifestSha256', 'r10ManifestSha256', 'retentionManifestSha256', 'scenario'])
+      && ['deltaSha256', 'manifestSha256', 'profileManifestSha256', 'r10ManifestSha256', 'retentionManifestSha256']
+        .every(key => HASH.test(successor[key])), 'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_INVALID');
+    // Preserve every existing WI70 -> O10 -> SQL004 -> R10 requirement before
+    // advancing only the exact reviewed797 ->812 source delta. Include all11
+    // R10 and all42 agreement routines, including unchanged R10 prerequisites.
+    const rows = exportCohortRequirements({ scenario: 'r10-followup-candidate',
+      manifestSha256: successor.r10ManifestSha256, profileManifestSha256: successor.profileManifestSha256,
+      retentionManifestSha256: successor.retentionManifestSha256 });
+    const directory = path.join(ROOT, 'scripts/lab/r10-agreement-content-20261214/native-rehearsal');
+    const { sourceInputs, REVIEW_SHA } = require(path.join(directory, 'source-inputs.cjs'));
+    const { validateDelta, digest, canonical } = require(path.join(directory, 'catalog-projector.cjs'));
+    const input = sourceInputs(), bytes = fs.readFileSync(path.join(directory, 'expected-catalog-delta.json'));
+    demand(successor.manifestSha256 === REVIEW_SHA
+      && successor.deltaSha256 === '202e31aa699bbf062b64757e3c68838e6732e2a9644a8dec554c2d1200752783'
+      && sha(bytes) === successor.deltaSha256, 'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_SOURCE_MISMATCH');
+    const delta = JSON.parse(bytes); validateDelta(delta, input.review);
+    demand(JSON.stringify(delta.sourceSha256) === JSON.stringify(Object.fromEntries(
+      Object.entries(input.sources).map(([name, value]) => [name, value.sha256]))),
+    'LOCAL_EXPORT_AGREEMENT_SQL_SOURCE_MISMATCH');
+    const fromMetadata = row => ({ schema: row.schema, name: row.name, signature: signature(row),
+      body_md5: row.body_md5, owner: row.owner, acl: row.acl, settings: row.settings,
+      security_definer: row.security_definer, fullMetadataSha256: digest(row) });
+    const sameContract = (actual, expected) => actual.signature === expected.signature
+      && actual.body_md5 === expected.body_md5 && actual.owner === expected.owner
+      && JSON.stringify(acl(actual.acl)) === JSON.stringify(acl(expected.acl))
+      && canonical(actual.settings) === canonical(expected.settings)
+      && actual.security_definer === expected.security_definer;
+    const r10Bytes = fs.readFileSync(path.join(ROOT, 'scripts/lab/r10-retention-followup-20261213/expected-catalog-delta.json'));
+    demand(sha(r10Bytes) === 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c',
+      'LOCAL_EXPORT_AGREEMENT_R10_PREIMAGE_CHANGED');
+    const r10 = JSON.parse(r10Bytes);
+    demand(r10.functions.length === 11, 'LOCAL_EXPORT_AGREEMENT_R10_FOOTPRINT_MISMATCH');
+    const nativePins = new Map(input.provenance.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
+    for (const change of r10.functions) {
+      const next = fromMetadata(change.after);
+      demand(nativePins.get(change.identity) === next.fullMetadataSha256, 'LOCAL_EXPORT_AGREEMENT_R10_NATIVE_METADATA_MISMATCH');
+      const at = rows.findIndex(row => row.signature === next.signature);
+      if (at < 0) rows.push(next);
+      else { demand(sameContract(rows[at], next), 'LOCAL_EXPORT_AGREEMENT_R10_CONTRACT_MISMATCH'); rows[at] = next; }
+    }
+    demand(rows.length === 37, 'LOCAL_EXPORT_AGREEMENT_R10_UNION_MISMATCH');
+    const intersections = [];
+    for (const change of delta.functions) {
+      const next = fromMetadata(change.after), at = rows.findIndex(row => row.signature === next.signature);
+      if (change.before) demand(nativePins.get(change.identity) === digest(change.before),
+        'LOCAL_EXPORT_AGREEMENT_EXACT_NATIVE_PREIMAGE_REQUIRED');
+      else demand(!nativePins.has(change.identity), 'LOCAL_EXPORT_AGREEMENT_NEW_ROUTINE_ALREADY_PRESENT');
+      if (at < 0) rows.push(next);
+      else {
+        demand(change.before && sameContract(rows[at], fromMetadata(change.before)),
+          'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_PREIMAGE_MISMATCH');
+        intersections.push(next.signature); rows[at] = next;
+      }
+    }
+    demand(JSON.stringify(intersections.sort()) === JSON.stringify([
+      'private.closure_erasure_program_digest_v5()', 'private.closure_source_digest_v5()',
+      'private.data_export_dataset_catalog()', 'private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)',
+      'private.retention_execution_binding()', 'private.retention_maintenance(integer)',
+      'public.rpc_get_retention_execution_status()',
+    ]) && rows.length === 72 && new Set(rows.map(row => row.signature)).size === rows.length,
+    'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_FOOTPRINT_MISMATCH');
+    return rows.sort((a, b) => a.signature.localeCompare(b.signature));
+  }
   if (successor?.scenario === 'r10-followup-candidate') {
     demand(HASH.test(successor.manifestSha256) && HASH.test(successor.profileManifestSha256)
       && HASH.test(successor.retentionManifestSha256)
@@ -144,6 +210,10 @@ function admitExportPartsCohort(cohort, successor) {
       && JSON.stringify(acl(found.acl)) === JSON.stringify(acl(expected.acl))
       && JSON.stringify(found.settings) === JSON.stringify(expected.settings)
       && found.security_definer === expected.security_definer, 'LOCAL_EXPORT_POST_WI70_CAPTURE_REQUIRED');
+    if (expected.fullMetadataSha256) {
+      const { digest } = require('../../r10-agreement-content-20261214/native-rehearsal/catalog-projector.cjs');
+      demand(digest(found) === expected.fullMetadataSha256, 'LOCAL_EXPORT_AGREEMENT_FULL_METADATA_REQUIRED');
+    }
   }
   return cohort;
 }
