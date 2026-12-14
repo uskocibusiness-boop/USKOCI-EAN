@@ -1,5 +1,13 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Aktuelni izvršni presek — LAB worker i R10 konfiguracija aktivirani, 14.12.2026.
+
+Nadjačava prethodne navode o isključenim workerima, neaktivnom rasporedu i neobjavljenoj R10 konfiguraciji. Vlasnik je u LAB Edge Secrets uneo obe tražene vrednosti true. Stvarni pozivi10/11/12 vratili su HTTP200: push READINESS_RECORDED enabled=true/PROBE_ENABLED, export TICK_COMPLETED i closure MAINTENANCE_CHECKED sa nula poslova i retention.notReady=true. Guarded preflight PASS, primenjen postojeći workers-activate.sql u12:50:53UTC. Nezavisni readback u12:51:03UTC: četiri postojeća Cron posla aktivna, push trigger O, stvarni zakazani run27550 succeeded u12:51:00UTC. Nijedan novi raspored ni Gemini poziv nije kreiran.
+
+Tačan prethodno kvalifikovani native850 operational-configuration-generated/preflight.sql PASS u12:51:55UTC; originalni forward.review.sql (blob a9b47d5fe5cb8bd9b2875c2a311d03e955277c0d) izvršen u12:52:05UTC; nezavisan readback12:52:15UTC potvrđuje jednu aktivnu politiku,15 klasa/pravila, export i devet periodičnih binding-a true, legacyClosure/erasure false, sourceReady=false, nula source/erasure atestacija i legal acceptance zapisa. Ne ponavljati SQL850, worker aktivaciju ili objavu konfiguracije. [Sažeti stvarni izvršni dokaz](proofs/r10-operational-retention-20261214/worker-activation-and-config-hosted-20261214.json).
+
+Sledeći konkretan zahvat: stvarni post-O capture i hosted-activation/build.py po README-u, obnoviti istekle stvarne probe postojećim configured-reprobe putem, primeniti samo kvalifikovani source/erasure admission i nezavisno očitati. Potom pozitivni end-to-end tokovi Auth/Storage/izvoz/brisanje/push/uređaj. Konfiguracija i prazan tick nisu dokaz isporuke, stvarnog izvoza ili zatvaranja naloga. Bez novih tajni ili troškova od vlasnika u ovom koraku. DEV i budući javni PROD nisu menjani. Ostaje revizija stvarne Edge/Vault/Cron konfiguracije i uklanjanje zaostalog no-op/rollout nazivlja samo uz potvrđene zavisnosti, plus sve još otvorene ROOT/WI celine, konačna vizuelna referenca i završni APK.
+
 ## Poslednje izvršeno usaglašavanje Edge izvora — 14.12.2026
 
 Stvarno su prenete tri preostale razlike između LAB deploymenta i aktuelnog sačuvanog koda: `uskoci-media` v14→v15, `uskoci-qa-classify` v12→v13 i `uskoci-publication-evaluate` v12→v13. Svih **22 izvršna uključivanja fajlova u ta tri paketa** nezavisno je ponovo preuzeto i bajtno jednako izvoru; `verify_jwt=true` i odsustvo import mape su očuvani. Predato je 23 fajla jer je uključen i originalni QA fajl sa isključivo TypeScript tipovima, koji opravdano nije u izvršnom eszip paketu.
