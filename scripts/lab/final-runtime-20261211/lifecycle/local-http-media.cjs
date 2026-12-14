@@ -34,6 +34,13 @@ const RETENTION_RECEIPT_METADATA_FIELDS = ['id', 'account_id', 'conversation_id'
   'attempt_number', 'lease_until', 'policy_id', 'policy_sha256', 'source_sha256', 'due_at', 'next_attempt_at',
   'last_code', 'created_at', 'need_id', 'phase'].sort();
 const RETENTION_RECEIPT_COLUMNS = [...RETENTION_RECEIPT_METADATA_FIELDS, ...RETENTION_RECEIPT_PRIVATE_FIELDS].sort();
+// Only the independently admitted Agreement successor adds these nullable
+// references. Unknown columns and predecessor shapes remain fail-closed.
+const agreementRetentionScenario = () => activeRehearsal?.exportSuccessor?.scenario === 'r10-agreement-content-candidate';
+const retentionReceiptMetadataFields = () => agreementRetentionScenario()
+  ? [...RETENTION_RECEIPT_METADATA_FIELDS, 'agreement_id', 'group_id'].sort() : RETENTION_RECEIPT_METADATA_FIELDS;
+const retentionReceiptColumns = () => agreementRetentionScenario()
+  ? [...RETENTION_RECEIPT_COLUMNS, 'agreement_id', 'group_id'].sort() : RETENTION_RECEIPT_COLUMNS;
 
 function retentionReceiptBaselineSQL(accountId) {
   demand(typeof accountId === 'string' && UUID.test(accountId), 'LOCAL_RETENTION_RECEIPT_ACCOUNT_INVALID');
@@ -47,9 +54,10 @@ function retentionReceiptBaselineSQL(accountId) {
 function admitRetentionReceiptBaseline(observed, accountId) {
   const row = observed?.metadata;
   demand(observed?.jobCount === 1 && observed.ownedJobCount === 1 && row && typeof row === 'object' && !Array.isArray(row)
-    && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(RETENTION_RECEIPT_METADATA_FIELDS)
+    && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(retentionReceiptMetadataFields())
     && ['id', 'account_id', 'need_id', 'attempt_id', 'policy_id'].every(k => typeof row[k] === 'string' && UUID.test(row[k]))
     && row.account_id === accountId && row.conversation_id === null && row.dataset === 'NEED_TERMINAL_UNAGREED'
+    && (!agreementRetentionScenario() || (row.agreement_id === null && row.group_id === null))
     && row.status === 'SUCCEEDED' && row.phase === 'RETENTION_END'
     && Number.isInteger(row.attempt_number) && row.attempt_number > 0
     && ['policy_sha256', 'source_sha256'].every(k => typeof row[k] === 'string' && HASH.test(row[k]))
@@ -67,7 +75,7 @@ function terminalRetentionClosureReadbackSQL(expected) {
       'retentionStorageActions',(SELECT count(*) FROM private.retention_storage_actions),
       'terminalTaskRetentionJobs',(SELECT count(*) FROM jobs),
       'terminalTaskRetentionReceiptShape',jsonb_build_object(
-        'knownColumns',(SELECT array_agg(attname::text ORDER BY attname)=ARRAY[${RETENTION_RECEIPT_COLUMNS.map(sql).join(',')}]
+        'knownColumns',(SELECT array_agg(attname::text ORDER BY attname)=ARRAY[${retentionReceiptColumns().map(sql).join(',')}]
           FROM pg_attribute WHERE attrelid='private.retention_jobs'::regclass AND attnum>0 AND NOT attisdropped),
         'expectedMetadataMatches',(SELECT count(*) FROM jobs j,expected e
           WHERE to_jsonb(j)-ARRAY[${RETENTION_RECEIPT_PRIVATE_FIELDS.map(sql).join(',')}]=e.metadata),
@@ -88,6 +96,62 @@ function assertTerminalRetentionClosureReadback(observed) {
     && shape.knownColumns === true && shape.expectedMetadataMatches === 1 && shape.exactRedactedReceipts === 1
     && shape.canonicalPatchOffenders === 0 && shape.expectedOwnerClosed === true && shape.expectedNeedAbsent === true,
   'LOCAL_TERMINAL_RETENTION_CLOSURE_RESIDUE');
+}
+
+
+function admitAgreementRetentionReceiptBaseline(observed, photoOwnerId, voiceOwnerId) {
+  const rows = observed?.metadata;
+  demand(agreementRetentionScenario() && UUID.test(photoOwnerId) && UUID.test(voiceOwnerId) && photoOwnerId !== voiceOwnerId
+    && observed?.jobCount === 3 && Array.isArray(rows) && rows.length === 3
+    && new Set(rows.map(row => row?.id)).size === 3, 'LOCAL_AGREEMENT_RETENTION_EXPECTED_RECEIPTS_MISSING');
+  for (const row of rows) {
+    demand(row && typeof row === 'object' && !Array.isArray(row)
+      && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(retentionReceiptMetadataFields())
+      && ['id', 'account_id', 'attempt_id', 'policy_id'].every(key => typeof row[key] === 'string' && UUID.test(row[key]))
+      && row.policy_id === '00000000-0000-4000-8000-00000000fc02'
+      && row.conversation_id === null && row.need_id === null && row.dataset === 'AGREEMENT_MESSAGES'
+      && row.status === 'SUCCEEDED' && row.phase === 'RETENTION_END'
+      && Number.isInteger(row.attempt_number) && row.attempt_number > 0
+      && ((UUID.test(row.agreement_id) && row.group_id === null) || (row.agreement_id === null && UUID.test(row.group_id)))
+      && ['policy_sha256', 'source_sha256'].every(key => typeof row[key] === 'string' && HASH.test(row[key]))
+      && ['lease_until', 'due_at', 'created_at'].every(key => typeof row[key] === 'string' && Number.isFinite(Date.parse(row[key])))
+      && row.next_attempt_at === null && row.last_code === null, 'LOCAL_AGREEMENT_RETENTION_EXPECTED_METADATA_INVALID');
+  }
+  const privateRows = rows.filter(row => row.agreement_id !== null), groupRows = rows.filter(row => row.group_id !== null);
+  demand(privateRows.length === 1 && privateRows[0].account_id === photoOwnerId && groupRows.length === 2
+    && groupRows[0].group_id === groupRows[1].group_id
+    && groupRows.filter(row => row.account_id === photoOwnerId).length === 1
+    && groupRows.filter(row => row.account_id === voiceOwnerId).length === 1
+    && new Set(rows.map(row => row.policy_sha256)).size === 1, 'LOCAL_AGREEMENT_RETENTION_EXPECTED_OWNERS_INVALID');
+  return Object.freeze({ photoOwnerId, voiceOwnerId, metadata: Object.freeze(rows.map(row => Object.freeze({ ...row }))) });
+}
+
+function agreementRetentionClosureReadbackSQL(expected) {
+  const admitted = admitAgreementRetentionReceiptBaseline({ jobCount: 3, metadata: expected?.metadata },
+    expected?.photoOwnerId, expected?.voiceOwnerId);
+  return `WITH expected AS (SELECT value AS metadata FROM jsonb_array_elements(${sql(JSON.stringify(admitted.metadata))}::jsonb)),
+    jobs AS (SELECT * FROM private.retention_jobs WHERE dataset='AGREEMENT_MESSAGES')
+    SELECT jsonb_build_object(
+      'agreementContentRetentionJobs',(SELECT count(*) FROM jobs),
+      'agreementContentRetentionReceiptShape',jsonb_build_object(
+        'expectedMetadataMatches',(SELECT count(*) FROM jobs j,expected e
+          WHERE to_jsonb(j)-ARRAY[${RETENTION_RECEIPT_PRIVATE_FIELDS.map(sql).join(',')}]=e.metadata),
+        'exactRedactedReceipts',(SELECT count(*) FROM jobs WHERE source_scope IS NULL AND mutation_certificate IS NULL
+          AND result='{"erasedBy":"AF-D22"}'::jsonb),
+        'canonicalPatchOffenders',(SELECT count(*) FROM jobs j LEFT JOIN private.closure_executions_v5 e
+          ON e.account_id=j.account_id AND e.state='CLOSED' WHERE e.account_id IS NULL
+          OR private.closure_redaction_patch_v5('private.retention_jobs',to_jsonb(j),j.account_id,e.generation) IS NOT NULL),
+        'allExpectedOwnersClosed',NOT EXISTS(SELECT 1 FROM expected x WHERE NOT EXISTS(
+          SELECT 1 FROM private.closure_executions_v5 e WHERE e.account_id=(x.metadata->>'account_id')::uuid AND e.state='CLOSED'))))`;
+}
+
+function assertAgreementRetentionClosureReadback(observed) {
+  const shape = observed?.agreementContentRetentionReceiptShape;
+  demand(observed?.retentionStorageActions === 0 && observed.storageObjects === 0
+    && observed.agreementContentRetentionJobs === 3 && shape && typeof shape === 'object' && !Array.isArray(shape)
+    && shape.expectedMetadataMatches === 3 && shape.exactRedactedReceipts === 3
+    && shape.canonicalPatchOffenders === 0 && shape.allExpectedOwnersClosed === true,
+  'LOCAL_AGREEMENT_RETENTION_CLOSURE_RESIDUE');
 }
 
 function localURL(value, database = false) {
@@ -405,9 +469,14 @@ async function run() {
     'scripts/lab/fresh-install-20261211/source/runtime-http-cohort.json',
     'scripts/lab/final-runtime-20261211/policy-probe.sql',
     'scripts/lab/final-runtime-20261211/lifecycle/technical-fixture.sql',
-    'scripts/lab/scenarios/wi23_direct_service_rollback.sql']) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
+    'scripts/lab/scenarios/wi23_direct_service_rollback.sql',
+    ...(agreementRetentionScenario() ? [
+      'scripts/lab/r10-agreement-content-20261214/native-rehearsal/local-http-agreement-retention.cjs',
+      'supabase/functions/uskoci-account-closure-worker/index.ts',
+      'supabase/functions/uskoci-account-closure-worker/retention.ts',
+    ] : [])]) evidence.sourceFiles[file] = sha(fs.readFileSync(path.join(ROOT, file)));
   const save = () => fs.writeFileSync(path.join(proofDir, 'local-http-lifecycle.json'), json(evidence));
-  let phase = 'preflight', restorationInput = null, terminalRetentionExpected = null, completed = false;
+  let phase = 'preflight', restorationInput = null, terminalRetentionExpected = null, agreementRetentionExpected = null, completed = false;
   const record = (name, detail = {}) => { evidence.steps.push({ name, status: 'PASS', ...detail, at: new Date().toISOString() }); save(); console.log(json({ localQualificationStep: name, status: 'PASS' }).trim()); };
   async function request(actor, endpoint, { body, binary = false, method = 'POST', headers = {}, statuses = [200], service = false } = {}) {
     demand(endpoint.startsWith('/') && !endpoint.startsWith('//') && !endpoint.includes('..'), 'LOCAL_HTTP_ENDPOINT_INVALID');
@@ -734,7 +803,7 @@ async function run() {
       ${retentionFixture} COMMIT;`);
     record('nativeObservedRetentionHoldRaceAndReplay', { syntheticRetentionSeconds: 1, abandonedTimestampBackdated: false, serviceHTTPClaimed: false });
 
-    if (['need-retention-candidate', 'profile-retired-candidate', 'r10-followup-candidate'].includes(activeRehearsal?.exportSuccessor?.scenario)) {
+    if (['need-retention-candidate', 'profile-retired-candidate', 'r10-followup-candidate', 'r10-agreement-content-candidate'].includes(activeRehearsal?.exportSuccessor?.scenario)) {
       phase = 'terminal_task_retention_http';
       const fixtureId = '00000000-0000-4000-8000-00000000fc02';
       const originalPolicy = execute(`BEGIN READ ONLY; SET LOCAL search_path=pg_catalog;
@@ -766,7 +835,7 @@ async function run() {
         terminalRetentionExpected = admitRetentionReceiptBaseline(
           execute(retentionReceiptBaselineSQL(actors.retention.id)).at(-1), actors.retention.id);
         record('terminalTaskRetentionExpectedCommandReceipt', { expectedJobs: 1, expectedActor: 'retention',
-          statusBeforeClosure: 'SUCCEEDED', phaseBeforeClosure: 'RETENTION_END', metadataColumns: RETENTION_RECEIPT_METADATA_FIELDS.length });
+          statusBeforeClosure: 'SUCCEEDED', phaseBeforeClosure: 'RETENTION_END', metadataColumns: retentionReceiptMetadataFields().length });
         for (const [file, digest] of Object.entries(retained.sourceFiles)) {
           demand(HASH.test(digest), 'LOCAL_RETENTION_SOURCE_HASH_INVALID');
           evidence.sourceFiles['scripts/lab/need-retention-20261213/' +
@@ -783,6 +852,28 @@ async function run() {
         demand(restoredPolicy?.restored === true, 'LOCAL_RETENTION_ORIGINAL_POLICY_NOT_RESTORED');
         record('exactOriginalSyntheticRetentionPolicyRestored');
       }
+    }
+
+    if (agreementRetentionScenario()) {
+      phase = 'agreement_content_retention_http';
+      const helper = require('../../r10-agreement-content-20261214/native-rehearsal/local-http-agreement-retention.cjs');
+      const retained = await helper.qualifyAgreementRetention({ execute, request, rpc, media, record,
+        targetSQL: localTargetSQL(), actors, businessSQL, png, classification: direct, protectedVoice: privateTarget });
+      demand(retained.status === 'PASS' && retained.realStorageObjectsDeleted === 4
+        && retained.protectedLiveVoiceUnchanged === true, 'LOCAL_AGREEMENT_RETENTION_HTTP_BEHAVIOR_NOT_CONFIRMED');
+      // Freeze the three exact successful commands before closure. Final
+      // readback must never turn an unexpected leftover into an allowed receipt.
+      agreementRetentionExpected = admitAgreementRetentionReceiptBaseline(
+        execute(`SELECT jsonb_build_object('jobCount',count(*),
+          'metadata',coalesce(jsonb_agg(to_jsonb(j)-ARRAY[${RETENTION_RECEIPT_PRIVATE_FIELDS.map(sql).join(',')}] ORDER BY j.id),'[]'::jsonb))
+          FROM private.retention_jobs j WHERE dataset='AGREEMENT_MESSAGES';`).at(-1),
+        actors.photo.id, actors.voice.id);
+      for (const [file, digest] of Object.entries(retained.sourceFiles)) {
+        demand(HASH.test(digest), 'LOCAL_AGREEMENT_RETENTION_SOURCE_HASH_INVALID');
+        evidence.sourceFiles[file] = digest;
+      }
+      record('agreementRetentionSqlEdgeStorageIntegrated', { actualStorageDeleted: 4,
+        protectedLiveVoiceUnchanged: true, expectedCommandReceipts: 3, sourceReadinessPermanentlyEnabled: false });
     }
 
     phase = 'closure_http';
@@ -854,12 +945,14 @@ async function run() {
       'redactionCertificateResidue',(SELECT count(*) FROM private.closure_redaction_certificate_v5),
       'closedExecutions',(SELECT count(*) FROM private.closure_executions_v5 WHERE state='CLOSED'),
       'sourceSha256',private.closure_source_digest_v5(),'erasureSha256',private.closure_erasure_program_digest_v5())
-      ${activeRehearsal?.exportSuccessor ? '||(' + terminalRetentionClosureReadbackSQL(terminalRetentionExpected) + ')' : ''};`).at(-1);
+      ${activeRehearsal?.exportSuccessor ? '||(' + terminalRetentionClosureReadbackSQL(terminalRetentionExpected) + ')' : ''}
+      ${agreementRetentionScenario() ? '||(' + agreementRetentionClosureReadbackSQL(agreementRetentionExpected) + ')' : ''};`).at(-1);
     // Save counts and strict shape booleans before any assertion. No job IDs,
     // result JSON, scope, certificate or Storage paths enter the artifact.
     evidence.steps.push({ name: 'finalNativeClosureReadbackObserved', status: 'OBSERVED', ...final, at: new Date().toISOString() });
     save(); console.log(json({ localQualificationStep: 'finalNativeClosureReadbackObserved', status: 'OBSERVED' }).trim());
     if (activeRehearsal?.exportSuccessor) assertTerminalRetentionClosureReadback(final);
+    if (agreementRetentionScenario()) assertAgreementRetentionClosureReadback(final);
     demand(['storageObjects', 'activeAuthUsers', 'sessions', 'groupMediaUploads', 'privateVoiceUploads', 'pinPending', 'pinResults', 'aiMessages', 'redactionCertificateResidue'].every(k => final[k] === 0)
       && final.softDeletedSubjects === ACTORS.length && final.closedExecutions === ACTORS.length, 'LOCAL_FINAL_PERSONAL_CONTENT_OR_AUTH_RESIDUE');
     demand(final.sourceSha256 === preflight.sourceSha256 && final.erasureSha256 === preflight.erasureSha256, 'LOCAL_SOURCE_CHANGED_DURING_QUALIFICATION');

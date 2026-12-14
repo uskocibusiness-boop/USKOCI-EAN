@@ -433,7 +433,9 @@ class FreshAdmission(unittest.TestCase):
                                    ('profile-retired-candidate', 'need-retention-candidate'),
                                    ('need-retention-candidate', 'profile-retired-candidate'),
                                    ('r10-followup-candidate', 'profile-retired-candidate'),
-                                   ('profile-retired-candidate', 'r10-followup-candidate')):
+                                   ('profile-retired-candidate', 'r10-followup-candidate'),
+                                   ('r10-agreement-content-candidate', 'r10-followup-candidate'),
+                                   ('r10-followup-candidate', 'r10-agreement-content-candidate')):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
                 current = runner.Runner(Path(temp) / 'isolated', '/does-not-run', SHA, scenario)
                 with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_SHA': SHA}), \

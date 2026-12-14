@@ -98,12 +98,89 @@ function qualifiedR10Contract() {
       sourcePurpose: 'QUALIFIED_NATIVE_795_PREIMAGE_NOT_CURRENT_HOSTED_LAB' } };
 }
 
+
+const AGREEMENT_PACKAGE = 'scripts/lab/r10-agreement-content-20261214';
+const AGREEMENT_REVIEW = AGREEMENT_PACKAGE + '/review-input.json';
+const AGREEMENT_SCENARIO = 'r10-agreement-content-candidate';
+const AGREEMENT_AUTHORITY = 'FIRST_NATIVE_REVIEWED_DELTA_THEN_EXACT_REPLAY_AND_INDEPENDENT_POST_COMMIT_CAPTURE';
+const gitBlob = bytes => crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+
+function agreementPackage() {
+  const raw=fs.readFileSync(path.join(ROOT,AGREEMENT_REVIEW)), review=JSON.parse(raw);
+  demand(gitBlob(raw)==='fe3ca632627a7bde8d48b02f8249ff5ffdf64e41'
+    && review.schemaVersion===1 && review.expected.beforeFunctions===797 && review.expected.afterFunctions===812
+    && review.expected.beforeRelations===170 && review.expected.afterRelations===170
+    && review.newSignatures.length===15 && review.modifiedFunctions.length===27,
+    'LOCAL_AGREEMENT_REVIEWED_PACKAGE_REQUIRED');
+  const names=['cancellation-clock.sql','export.sql','grants.sql','integrations.sql','new-functions.sql','schema.sql'];
+  demand(JSON.stringify(Object.keys(review.sqlGitBlobs).sort())===JSON.stringify(names),'LOCAL_AGREEMENT_SQL_SET_CHANGED');
+  const hashes={[AGREEMENT_REVIEW]:sha(raw)};
+  for(const name of names){
+    const relative=AGREEMENT_PACKAGE+'/'+name,bytes=fs.readFileSync(path.join(ROOT,relative));
+    demand(gitBlob(bytes)===review.sqlGitBlobs[name],'LOCAL_AGREEMENT_REVIEWED_SQL_CHANGED');
+    hashes[relative]=sha(bytes);
+  }
+  return {raw,review,hashes};
+}
+
+function qualifiedAgreementContract() {
+  const {raw,review,hashes}=agreementPackage(), native=review.preimage;
+  demand(native.nativeRunId==='49202158145' && native.sourceSha==='d093c99a04555ca22a532c7984c8885554993b80'
+    && native.archivePath==='scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs'
+    && native.sqlSha256==='f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe'
+    && native.provenanceSha256==='f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703',
+    'LOCAL_AGREEMENT_QUALIFIED797_LINEAGE_REQUIRED');
+  const archived=name=>fs.readFileSync(path.join(ROOT,native.archivePath,name));
+  const qb=archived('qualification.json'),pb=archived('candidate-object-provenance.json'),
+    rb=archived('candidate-sql-rehearsal.json'),reference=archived('candidate-reference-manifest.json');
+  const q=JSON.parse(qb),p=JSON.parse(pb),r=JSON.parse(rb),ref=JSON.parse(reference);
+  demand(gitBlob(qb)==='3916173746d36b63112a75e10d5a4d2f22dda633' && sha(pb)===native.provenanceSha256
+    && sha(archived('isolated-candidate-application.sql'))===native.sqlSha256
+    && gitBlob(rb)==='4aec402b66a9c4d33164a8d54cbc9bbe5c3dd110'
+    && gitBlob(reference)==='638a9c8038fdfbfe0e579716878b77030f87ce32'
+    && q.status==='ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS' && q.scope===SCOPE
+    && q.scenario==='r10-followup-candidate' && q.sourceSha===native.sourceSha
+    && q.sourceSqlSha256===native.sqlSha256 && q.captureSha256===p.input_capture_sha256
+    && q.applicationCatalogAfterHttp==='NORMALIZED_OBJECT_PARITY_PASS'
+    && q.applicationCatalogAfterAuth==='NORMALIZED_OBJECT_PARITY_PASS'
+    && p.sql_sha256===native.sqlSha256 && p.sections.function_inventory.row_count===797
+    && p.sections.application_relations.row_count===170
+    && r.status==='ISOLATED_NATIVE_R10_FOLLOWUP_REHEARSAL_PASS'
+    && r.sourceSha===native.sourceSha && r.scope===SCOPE
+    && r.expectedFunctionCount===797 && r.actualFunctionCount===797 && r.expectedRelationCount===170
+    && r.finalReadback.retentionAiSourceReady===false && r.finalReadback.bindingsUnbound===true
+    && ref.captureSha256===p.input_capture_sha256 && ref.closureRelations===127
+    && ref.sqlSha256==='b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670',
+    'LOCAL_AGREEMENT_QUALIFIED797_SOURCE_REQUIRED');
+  // Keep the existing WI70 -> Need -> retired-profile -> R10 source contracts.
+  // This reads immutable evidence; it does not rerun any predecessor test.
+  const old=qualifiedR10Contract();
+  demand(r.packageHashes[R10_MANIFEST]===old.manifestSha256
+    && r.packageHashes[PROFILE_MANIFEST]===old.profileManifestSha256
+    && r.packageHashes[RETENTION_MANIFEST]===old.retentionManifestSha256,
+    'LOCAL_AGREEMENT_COMMON_SOURCE_CHANGED');
+  return {scenario:AGREEMENT_SCENARIO,directory:AGREEMENT_SCENARIO,
+    input:'USKOCI_ISOLATED_R10_AGREEMENT_CONTENT_REHEARSAL_INPUT_V1',
+    review:'USKOCI_ISOLATED_R10_AGREEMENT_CONTENT_REHEARSAL_REVIEW_V1',
+    ref:'refs/heads/work/r10-agreement-content-20261214',status:'ISOLATED_NATIVE_R10_AGREEMENT_CONTENT_REHEARSAL_PASS',
+    functions:812,relations:170,cohortFunctions:103,manifestSha256:sha(raw),reviewedHashes:hashes,
+    r10ManifestSha256:old.manifestSha256,profileManifestSha256:old.profileManifestSha256,
+    retentionManifestSha256:old.retentionManifestSha256,
+    qualifiedBaseline:{runId:49202158145,sourceSha:native.sourceSha,qualificationSha256:sha(qb),
+      qualificationPath:native.archivePath+'/qualification.json',captureSha256:p.input_capture_sha256,
+      sourceSqlSha256:native.sqlSha256,manifestSha256:sha(pb),status:q.status,
+      applicationRoutines:797,applicationFunctions:796,applicationProcedures:1,applicationRelations:170,
+      sourcePurpose:'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB'}};
+}
+
 function rehearsalCohortNames(scenario) {
-  demand(['wi70-candidate', 'need-retention-candidate', 'profile-retired-candidate', R10_SCENARIO].includes(scenario),
+  demand(['wi70-candidate', 'need-retention-candidate', 'profile-retired-candidate', R10_SCENARIO, AGREEMENT_SCENARIO].includes(scenario),
     'LOCAL_CANDIDATE_COHORT_SCENARIO_INVALID');
   const { exportCohortNames } = require('../final-runtime-20261211/lifecycle/local-http-export.cjs');
   return [...new Set([...exportCohortNames(),
-    ...(scenario === R10_SCENARIO ? R10_SIGNATURES.map(value => value.slice(0, value.indexOf('('))) : [])])].sort();
+    ...([R10_SCENARIO,AGREEMENT_SCENARIO].includes(scenario) ? R10_SIGNATURES.map(value => value.slice(0, value.indexOf('('))) : []),
+    ...(scenario===AGREEMENT_SCENARIO ? [...agreementPackage().review.modifiedFunctions,
+      ...agreementPackage().review.newSignatures.map(value=>value.slice(0,value.indexOf('(')))] : [])])].sort();
 }
 
 function qualifiedProfileContract() {
@@ -151,6 +228,7 @@ function qualifiedProfileContract() {
       sourcePurpose: 'QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB' } };
 }
 function candidateContract(descriptor) {
+  if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_R10_AGREEMENT_CONTENT_REHEARSAL_INPUT_V1') return qualifiedAgreementContract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_R10_FOLLOWUP_REHEARSAL_INPUT_V1') return qualifiedR10Contract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_PROFILE_RETIRED_REHEARSAL_INPUT_V1') return qualifiedProfileContract();
   if (descriptor?.schemaVersion === 'USKOCI_ISOLATED_NEED_RETENTION_REHEARSAL_INPUT_V1') {
@@ -182,7 +260,7 @@ function validateRehearsalDocuments(input, runtime) {
     && review.sourceSha === runtime.sourceSha && review.stackId === runtime.stackId
     && review.hostedMutation === false && review.legalOrSourceCertificate === false
     && review.httpInvocationBarrier === 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION'
-    && review.fullCatalogAuthority === 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE'
+    && review.fullCatalogAuthority === (contract.scenario===AGREEMENT_SCENARIO ? AGREEMENT_AUTHORITY : 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE')
     && review.postCommitParity?.status === 'PASS' && review.postCommitParity.scope === SCOPE
     && review.postCommitParity.sourceSha === runtime.sourceSha && HASH.test(review.postCommitParity.actualSha256)
     && review.postCommitParity.actualSha256 === review.postCommitParity.expectedSha256
@@ -246,6 +324,31 @@ function validateRehearsalDocuments(input, runtime) {
     && JSON.stringify(canonical(receipt.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline))
     && JSON.stringify(canonical(review.qualifiedBaseline)) === JSON.stringify(canonical(contract.qualifiedBaseline)),
     'LOCAL_CANDIDATE_R10_PACKAGE_OR_BASELINE_MISMATCH');
+
+  if(contract.scenario===AGREEMENT_SCENARIO){
+    const four=receipt.fourPhaseRehearsal, labels=['AGREEMENT_BASELINE797','AGREEMENT_FORWARD812','AGREEMENT_SAVEPOINT_RESTORED797','AGREEMENT_FINAL812'];
+    demand(Object.entries(contract.reviewedHashes).every(([file,digest])=>receipt.packageHashes[file]===digest)
+      && receipt.packageHashes[R10_MANIFEST]===contract.r10ManifestSha256
+      && receipt.packageHashes[PROFILE_MANIFEST]===contract.profileManifestSha256
+      && receipt.packageHashes[RETENTION_MANIFEST]===contract.retentionManifestSha256
+      && JSON.stringify(canonical(receipt.qualifiedBaseline))===JSON.stringify(canonical(contract.qualifiedBaseline))
+      && JSON.stringify(canonical(review.qualifiedBaseline))===JSON.stringify(canonical(contract.qualifiedBaseline))
+      && JSON.stringify(canonical(receipt.qualified797Preimage))===JSON.stringify(canonical(contract.qualifiedBaseline))
+      && receipt.semanticCases===10 && receipt.semanticProof==='agreement-content-native-behavior.json'
+      && receipt.metadataParity==='FULL_REVIEWED_NATIVE_DELTA_THEN_EXACT_SAVEPOINT_REPLAY_AND_POST_COMMIT_CAPTURE'
+      && four?.schemaVersion==='USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_V1'
+      && JSON.stringify(four.phases)===JSON.stringify(labels) && four.savepointPreimageRestored===true
+      && four.forwardReplayExact===true && four.committedPostimageCaptured===true
+      && Array.isArray(receipt.phases) && receipt.phases.length===4
+      && receipt.phases.every((phase,index)=>phase.phase===labels[index] && phase.scope===SCOPE
+        && phase.applicationRoutines===(index%2===0?797:812) && phase.applicationFunctions===phase.applicationRoutines-1
+        && phase.applicationProcedures===1 && phase.applicationRelations===170 && phase.readiness===false
+        && phase.bindingsUnbound===true && phase.checkFunctionBodies==='on')
+      && [[0,2],[1,3]].every(([a,b])=>['metadataSha256','functionDefinitionsSha256','physicalSha256','seals'].every(key=>
+        JSON.stringify(canonical(receipt.phases[a][key]))===JSON.stringify(canonical(receipt.phases[b][key])))),
+      'LOCAL_AGREEMENT_PHASE_OR_SOURCE_RECEIPT_MISMATCH');
+  }
+
   return { cohort, review, receipt, contract };
 }
 
@@ -299,6 +402,9 @@ function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
   if (contract.scenario === R10_SCENARIO) value.exportSuccessor = {
     scenario: contract.scenario, manifestSha256: contract.manifestSha256,
     profileManifestSha256: contract.profileManifestSha256, retentionManifestSha256: contract.retentionManifestSha256 };
+  if (contract.scenario === AGREEMENT_SCENARIO) value.exportSuccessor = {
+    scenario:contract.scenario,manifestSha256:contract.manifestSha256,r10ManifestSha256:contract.r10ManifestSha256,
+    profileManifestSha256:contract.profileManifestSha256,retentionManifestSha256:contract.retentionManifestSha256 };
   admitExportPartsCohort(value.cohort, value.exportSuccessor);
   const canonicalCohort = JSON.parse(fs.readFileSync(path.join(__dirname, 'source/runtime-http-cohort.json')));
   const names = new Set([...canonicalCohort.functions.map(row => row.schema + '.' + row.name), ...rehearsalCohortNames(contract.scenario)]);

@@ -100,9 +100,13 @@ async function createNativeDatabase(filename = process.env[DESCRIPTOR_ENV]) {
   };
   try {
     await client.connect();
-    await client.query("SET timezone='UTC'");
+    await client.query("SET timezone='UTC'; SET search_path=pg_catalog");
+    // The shared fixture captures its baseline before BEGIN. Its capture()
+    // executes the catalog query alone, so establish the exact documented
+    // capture path here as well as in the later transaction-scoped phase runner.
     const result = await client.query(`SELECT current_setting('server_version_num')::integer AS server_version_num,
       version() AS server_version, current_database() AS database_name, current_user AS role_name,
+      current_setting('search_path') AS capture_search_path,
       (SELECT rolsuper FROM pg_roles WHERE rolname=current_user) AS role_is_superuser,
       inet_server_addr()::text AS server_address, inet_server_port() AS server_port,
       pg_backend_pid() AS backend_pid, ${POSTMASTER_SQL} AS postmaster_started_at`);
@@ -111,6 +115,7 @@ async function createNativeDatabase(filename = process.env[DESCRIPTOR_ENV]) {
     assert.equal(actual.server_version_num, d.serverVersionNum, 'Native server version changed after ownership inspection');
     assert.equal(Math.floor(actual.server_version_num / 10000), 17, 'Native behavior requires PostgreSQL 17');
     assert.equal(actual.database_name, 'postgres'); assert.equal(actual.role_name, 'postgres');
+    assert.equal(actual.capture_search_path, 'pg_catalog', 'The shared native capture requires its canonical search path');
     assert.equal(actual.role_is_superuser, false, 'Native behavior must use the existing non-superuser postgres role');
     assert.ok(['127.0.0.1', '127.0.0.1/32', '::1', '::1/128'].includes(actual.server_address), 'Native server must see a loopback connection');
     assert.equal(actual.server_port, 5432);
@@ -122,7 +127,7 @@ async function createNativeDatabase(filename = process.env[DESCRIPTOR_ENV]) {
       upstreamCommit: UPSTREAM_COMMIT, engine: 'PostgreSQL 17 (native)', serverVersion: actual.server_version,
       serverVersionNum: actual.server_version_num, sourceSha: d.sourceSha, stackId: d.stackId,
       containerId: d.containerId, daemonId: d.daemonId, networkNamespace: d.networkNamespace,
-      database: actual.database_name, role: actual.role_name, roleIsSuperuser: false,
+      database: actual.database_name, role: actual.role_name, roleIsSuperuser: false, captureSearchPath: actual.capture_search_path,
       serverAddress: actual.server_address, serverPort: actual.server_port,
       backendPid: actual.backend_pid, clientBackendPid: client.processID,
       postmasterStartedAtText: actual.postmaster_started_at, singlePersistentClient: true

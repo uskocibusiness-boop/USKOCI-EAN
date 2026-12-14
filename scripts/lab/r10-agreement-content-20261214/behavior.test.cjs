@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { prepare, MARKER, CONTRACT, next } = require('./fixture.cjs');
+const { prepareWithDatabase } = require('./native-db.cjs');
 const { capture } = require('../need-retention-20261213/fixtures/derive-catalog.cjs');
 const normalize = input => { const v=JSON.parse(JSON.stringify(input));for(const key of ['captured_at','transaction_read_only','normalized_sections'])delete v[key];return v; };
 const names = [
@@ -31,7 +32,13 @@ const proof = {
  nativeExecuted:false,hostedCalls:0,noHostedCalls:true,cases:[],clientProjections:{},
 };
 let f;
-before(async()=>{ f=await prepare();proof.before=f.before;proof.after=f.after; });
+before(async()=>{
+ f=await prepareWithDatabase(prepare, provenance=>{
+  proof.engine=provenance.engine;proof.nativeExecuted=true;proof.nativeDatabase=provenance;
+  proof.seams[0]='Owned isolated PostgreSQL 17 Auth/Storage/PostGIS catalog; synthetic relational inputs remain declared below';
+ });
+ proof.before=f.before;proof.after=f.after;
+});
 after(async()=>{
  let restored=false;
  try {

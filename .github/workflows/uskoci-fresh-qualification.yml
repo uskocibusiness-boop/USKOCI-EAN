@@ -37,7 +37,9 @@ jobs:
        (github.ref == 'refs/heads/work/profile-retired-native-20261213' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated retired profile cleanup 20261213')) ||
        (github.ref == 'refs/heads/work/r10-followup-native-20261214' &&
-        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated R10 retention followup 20261214')))
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated R10 retention followup 20261214')) ||
+       (github.ref == 'refs/heads/work/r10-agreement-content-20261214' && github.event_name == 'push' &&
+        github.event.head_commit.message == 'Qualify native R10 agreement content 20261214'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -56,6 +58,7 @@ jobs:
       - name: Install locked application dependencies
         run: npm ci
       - name: Validate the exact-source local runner admission
+        if: github.ref != 'refs/heads/work/r10-agreement-content-20261214'
         shell: bash
         run: |
           set -euo pipefail
@@ -92,6 +95,45 @@ jobs:
           python3 -B scripts/lab/r10-retention-followup-20261213/test_source.py
           python3 -B -m unittest discover -s scripts/lab/r10-retention-followup-20261213/native-rehearsal -p 'test_*.py'
           node --test scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-auth-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+      - name: Install the qualified isolated native PostgreSQL transport
+        if: github.ref == 'refs/heads/work/r10-agreement-content-20261214'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix scripts/lab/r10-agreement-content-20261214/native-db --ignore-scripts --no-audit --no-fund
+      - name: Validate changed Agreement native admission and exact source inputs
+        if: github.ref == 'refs/heads/work/r10-agreement-content-20261214'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/fresh-qualification-admission.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+          python3 -B scripts/lab/fresh-install-20261211/test_runner.py
+          node --check scripts/lab/r10-agreement-content-20261214/native-db.cjs
+          node --check scripts/lab/r10-agreement-content-20261214/behavior.test.cjs
+          node --check scripts/lab/r10-agreement-content-20261214/native-rehearsal/phase-run.cjs
+          node --check scripts/lab/r10-agreement-content-20261214/native-rehearsal/local-http-agreement-retention.cjs
+          python3 -B - <<'PY'
+          import ast, importlib.util, json, sys
+          from pathlib import Path
+          paths = [
+            'scripts/lab/fresh-install-20261211/run.py',
+            'scripts/lab/fresh-install-20261211/test_runner.py',
+            'scripts/lab/r10-agreement-content-20261214/native-rehearsal/catalog_contract.py',
+            'scripts/lab/r10-agreement-content-20261214/native-rehearsal/harness.py',
+          ]
+          for filename in paths:
+              ast.parse(Path(filename).read_text(encoding='utf-8'), filename=filename)
+          spec = importlib.util.spec_from_file_location('agreement_native_input_review', paths[-1])
+          module = importlib.util.module_from_spec(spec)
+          sys.modules[spec.name] = module
+          spec.loader.exec_module(module)
+          source = module.qualified_baseline()
+          assert source['qualification']['applicationRoutines'] == 797
+          assert source['qualification']['applicationFunctions'] == 796
+          assert source['qualification']['applicationProcedures'] == 1
+          print(json.dumps({'status': 'REVIEWED_NATIVE_AGREEMENT_INPUTS_ADMITTED',
+            'sourceFiles': len(source['packageHashes']), 'databaseAccessed': False}))
+          PY
       - name: Install the pinned local Supabase CLI
         shell: bash
         run: |
@@ -109,12 +151,13 @@ jobs:
           if [ "$GITHUB_REF" = 'refs/heads/work/retention-native-20261213' ]; then scenario=need-retention-candidate; fi
           if [ "$GITHUB_REF" = 'refs/heads/work/profile-retired-native-20261213' ]; then scenario=profile-retired-candidate; fi
           if [ "$GITHUB_REF" = 'refs/heads/work/r10-followup-native-20261214' ]; then scenario=r10-followup-candidate; fi
+          if [ "$GITHUB_REF" = 'refs/heads/work/r10-agreement-content-20261214' ]; then scenario=r10-agreement-content-candidate; fi
           python3 scripts/lab/fresh-install-20261211/run.py run \
             --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA" --scenario "$scenario"
       - name: Qualify M02 native publication races in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214' && github.ref != 'refs/heads/work/r10-agreement-content-20261214'
         shell: bash
         run: |
           set -euo pipefail
@@ -123,7 +166,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
       - name: Qualify M02 own-account R10 behavior in the owned stack
-        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214' && github.ref != 'refs/heads/work/r10-agreement-content-20261214'
         shell: bash
         run: |
           set -euo pipefail
@@ -1148,6 +1191,7 @@ jobs:
           assert.equal(nativeRun.status, 'completed');assert.equal(nativeRun.conclusion, 'success');
           const folder = 'scripts/lab/r10-agreement-content-20261214/';
           const reviewedGitBlobs = {
+            'scripts/lab/r10-agreement-content-20261214/native-db.cjs': 'd02efc2488d24cf0300adb1942847bf266de00ae',
             'scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json': 'dd93752c4202ba5c2e6dd518ea76c34481ffe330',
             'scripts/lab/r10-agreement-content-20261214/schema.sql': '85cac9fa20f618ddcaedd16bab28be77650111d9',
             'scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql': '22916b842f7d941b264a0dfa24e30e9cecce6b72',
@@ -1155,7 +1199,7 @@ jobs:
             'scripts/lab/r10-agreement-content-20261214/integrations.sql': '5432233e89999ff90148ea493746a778d620906d',
             'scripts/lab/r10-agreement-content-20261214/grants.sql': 'd4a5b2e2cdb7ca538fe029bbe02907156badd56b',
             'scripts/lab/r10-agreement-content-20261214/fixture.cjs': '3f55839efab672e1e86fbd35223ad96c7e5a3e43',
-            'scripts/lab/r10-agreement-content-20261214/behavior.test.cjs': '4b3655f4d34bb91af2fcb9ebbfe3c8215756fe65',
+            'scripts/lab/r10-agreement-content-20261214/behavior.test.cjs': '4ec82d2bd715630d828a07cf170c4dc5518c6ecd',
             'scripts/lab/r10-agreement-content-20261214/review-input.json': 'fe3ca632627a7bde8d48b02f8249ff5ffdf64e41',
             'scripts/lab/r10-agreement-content-20261214/README.md': 'def6d81e80ed962373f059791c6d0c0886a7a535',
             'scripts/lab/r10-agreement-content-20261214/client-projections.cjs': 'e839cc5860ac55d9477dee911d5228a36a3d8ef7',
@@ -1170,7 +1214,7 @@ jobs:
           const inputs = ['.github/workflows/uskoci-fresh-qualification.yml','package.json','package-lock.json','tsconfig.json',
             'scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json',
             ...['schema.sql','new-functions.sql','integrations.sql','grants.sql','cancellation-clock.sql',
-              'export.sql','fixture.cjs','behavior.test.cjs','client-projections.cjs','review-input.json','README.md'].map(name => folder + name),
+              'export.sql','fixture.cjs','behavior.test.cjs','native-db.cjs','client-projections.cjs','review-input.json','README.md'].map(name => folder + name),
             'scripts/need-retention-storage-edge.test.cjs','scripts/ux-component-harness.cjs',
             'scripts/conversation-intent-integration.test.cjs',
             'supabase/functions/uskoci-account-closure-worker/retention.ts',

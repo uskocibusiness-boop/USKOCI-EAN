@@ -14,10 +14,12 @@ const PROFILE_REF = 'refs/heads/work/profile-retired-native-20261213';
 const PROFILE_MARKER = 'Qualify isolated retired profile cleanup 20261213';
 const R10_REF = 'refs/heads/work/r10-followup-native-20261214';
 const R10_MARKER = 'Qualify isolated R10 retention followup 20261214';
-const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER], [PROFILE_REF, PROFILE_MARKER], [R10_REF, R10_MARKER]]);
+const AGREEMENT_REF = 'refs/heads/work/r10-agreement-content-20261214';
+const AGREEMENT_MARKER = 'Qualify native R10 agreement content 20261214';
+const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_REF, CANDIDATE_MARKER], [RETENTION_REF, RETENTION_MARKER], [PROFILE_REF, PROFILE_MARKER], [R10_REF, R10_MARKER], [AGREEMENT_REF, AGREEMENT_MARKER]]);
 function scenarioFor(ref) {
   if (!MARKERS.has(ref)) return null;
-  return ref === R10_REF ? 'r10-followup-candidate' : ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
+  return ref === AGREEMENT_REF ? 'r10-agreement-content-candidate' : ref === R10_REF ? 'r10-followup-candidate' : ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
 }
 function admit({ event, eventName, repository, ref, sha, head }) {
   if (repository !== REPOSITORY || event?.repository?.full_name !== REPOSITORY || !MARKERS.has(ref)
@@ -25,7 +27,7 @@ function admit({ event, eventName, repository, ref, sha, head }) {
   if (eventName === 'push') return event.ref === ref && event.deleted !== true
     && event.head_commit?.id === sha && event.after === sha
     && event.head_commit.message === MARKERS.get(ref);
-  return eventName === 'workflow_dispatch' && event.inputs?.reviewed_sha === sha;
+  return ref !== AGREEMENT_REF && eventName === 'workflow_dispatch' && event.inputs?.reviewed_sha === sha;
 }
 if (require.main === module) {
   const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
@@ -36,4 +38,4 @@ if (require.main === module) {
   } else console.log(JSON.stringify({ status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head,
     scenario: scenarioFor(process.env.GITHUB_REF) }));
 }
-module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER };
+module.exports = { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_REF, AGREEMENT_MARKER };

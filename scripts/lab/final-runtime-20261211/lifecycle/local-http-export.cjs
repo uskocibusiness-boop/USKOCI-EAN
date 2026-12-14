@@ -18,7 +18,66 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const acl = value => value === null ? null : value.slice(1, -1).split(',').sort();
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
+
+function reviewedFunctionBodies(source, onlyNames = null) {
+  const starts=[...source.matchAll(/^CREATE\s+OR\s+REPLACE\s+FUNCTION\s+("?[\w]+"?)\.("?[\w]+"?)\s*\(/gm)];
+  const result=new Map();
+  for(let index=0;index<starts.length;index++){
+    const row=starts[index],end=starts[index+1]?.index??source.length,statement=source.slice(row.index,end);
+    const name=row[1].replaceAll('"','')+'.'+row[2].replaceAll('"','');
+    if(onlyNames&&!onlyNames.has(name))continue;
+    const opening=/\bAS\s+(\$[A-Za-z0-9_]*\$)/.exec(statement);
+    demand(opening,'LOCAL_EXPORT_REVIEWED_BODY_REQUIRED');
+    const begin=opening.index+opening[0].length,finish=statement.indexOf(opening[1],begin);
+    demand(finish>=begin,'LOCAL_EXPORT_REVIEWED_BODY_UNCLOSED');
+    demand(!result.has(name),'LOCAL_EXPORT_REVIEWED_BODY_AMBIGUOUS');
+    result.set(name,statement.slice(begin,finish));
+  }
+  return result;
+}
+
 function exportCohortRequirements(successor) {
+  if(successor?.scenario==='r10-agreement-content-candidate'){
+    demand(['manifestSha256','r10ManifestSha256','profileManifestSha256','retentionManifestSha256'].every(key=>HASH.test(successor[key]))
+      && JSON.stringify(Object.keys(successor).sort())===JSON.stringify([
+        'manifestSha256','profileManifestSha256','r10ManifestSha256','retentionManifestSha256','scenario']),
+      'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_INVALID');
+    const rows=exportCohortRequirements({scenario:'r10-followup-candidate',manifestSha256:successor.r10ManifestSha256,
+      profileManifestSha256:successor.profileManifestSha256,retentionManifestSha256:successor.retentionManifestSha256});
+    const directory=path.join(ROOT,'scripts/lab/r10-agreement-content-20261214');
+    const raw=fs.readFileSync(path.join(directory,'review-input.json')),review=JSON.parse(raw);
+    const gitBlob=bytes=>crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+    demand(sha(raw)===successor.manifestSha256 && gitBlob(raw)==='fe3ca632627a7bde8d48b02f8249ff5ffdf64e41'
+      && review.preimage.archivePath==='scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs'
+      && review.preimage.sqlSha256==='f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',
+      'LOCAL_EXPORT_AGREEMENT_REVIEW_CHANGED');
+    const original=fs.readFileSync(path.join(ROOT,review.preimage.archivePath,'isolated-candidate-application.sql'));
+    demand(sha(original)===review.preimage.sqlSha256,'LOCAL_EXPORT_AGREEMENT_PREIMAGE_CHANGED');
+    const before=reviewedFunctionBodies(original.toString('utf8'),new Set(['private.closure_erasure_program_digest_v5',
+      'private.closure_source_digest_v5','private.data_export_dataset_catalog','private.data_export_snapshot'])),after=new Map();
+    for(const [name,pin] of Object.entries(review.sqlGitBlobs)){
+      demand(path.basename(name)===name,'LOCAL_EXPORT_AGREEMENT_SQL_PATH_INVALID');
+      const bytes=fs.readFileSync(path.join(directory,name));
+      demand(gitBlob(bytes)===pin,'LOCAL_EXPORT_AGREEMENT_SQL_CHANGED');
+      for(const [name,body] of reviewedFunctionBodies(bytes.toString('utf8'))){
+        demand(!after.has(name),'LOCAL_EXPORT_AGREEMENT_BODY_AMBIGUOUS');after.set(name,body);
+      }
+    }
+    const names=rows.filter(row=>review.modifiedFunctions.includes(row.schema+'.'+row.name))
+      .map(row=>row.schema+'.'+row.name).sort();
+    demand(JSON.stringify(names)===JSON.stringify(['private.closure_erasure_program_digest_v5',
+      'private.closure_source_digest_v5','private.data_export_dataset_catalog','private.data_export_snapshot']),
+      'LOCAL_EXPORT_AGREEMENT_FOUR_BODY_INTERSECTION_REQUIRED');
+    for(const row of rows){
+      const name=row.schema+'.'+row.name;
+      if(!names.includes(name))continue;
+      demand(before.has(name)&&after.has(name)&&md5(before.get(name))===row.body_md5,
+        'LOCAL_EXPORT_AGREEMENT_EXACT_PREIMAGE_REQUIRED');
+      row.body_md5=md5(after.get(name));
+    }
+    demand(rows.length===29,'LOCAL_EXPORT_AGREEMENT_COHORT_CHANGED');
+    return rows;
+  }
   if (successor?.scenario === 'r10-followup-candidate') {
     demand(HASH.test(successor.manifestSha256) && HASH.test(successor.profileManifestSha256)
       && HASH.test(successor.retentionManifestSha256)
