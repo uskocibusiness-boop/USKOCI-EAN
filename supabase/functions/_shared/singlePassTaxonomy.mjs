@@ -288,6 +288,34 @@ export function takeSinglePassTaxonomyV2(value){
     : d.categoryId===''&&v2Uuid(d.parentId)&&d.path.length>0)));
  return {output,decisions:valid?taxonomyDecisions:[],valid};
 }
+// Gemini may describe an already existing *exact* path as CREATE. Normalize
+// only a structurally identical prefix under the model-selected parent. This
+// is wire normalization, not classification from a user's words: never look
+// up a label in another branch or guess a synonym, kind, or mode.
+function admitBoundV2Proposal(tree,proposal){
+ try{return validateBoundCatalogProposalV2(tree,proposal)}catch(error){
+  if(!(error instanceof Error)||error.message!=='EXISTING_CATALOG_LABEL_REQUIRES_ID'
+    ||!['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(proposal.action))throw error;
+  let parentId=proposal.parentId, consumed=0;
+  for(const step of proposal.path){
+   const node=[...tree.byId.values()].find(n=>n.parentId===parentId&&n.label===step.label);
+   if(!node)break;
+   if(node.kind!==step.kind||node.modes.length!==step.modes.length
+     ||!step.modes.every(mode=>node.modes.includes(mode)))throw error;
+   parentId=node.id;
+   consumed++;
+  }
+  if(consumed===0)throw error;
+  if(consumed===proposal.path.length){
+   const {path:_path,parentId:_parentId,...binding}=proposal;
+   return validateBoundCatalogProposalV2(tree,{...binding,action:'REUSE_EXISTING',categoryId:parentId});
+  }
+  // The already-existing prefix is not a new branch. The strict validator
+  // still rejects any duplicate label or invalid node in the remaining path.
+  return validateBoundCatalogProposalV2(tree,{...proposal,action:'CREATE_CHILD',parentId,path:proposal.path.slice(consumed)});
+ }
+}
+
 // Expected slots MUST originate in separately guarded owned business facts,
 // not in taxonomyDecisions. Fail closed on a partial or conflicting batch.
 export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions,onReject}){
@@ -310,11 +338,11 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
   const existing=['REUSE_EXISTING','EXTEND_MODE'].includes(d.action);
   const proposal={schema:'CATALOG_PROPOSAL_V2',version:tree.version,catalogFingerprint:tree.catalogFingerprint,action:d.action,mode:d.mode,
    ...(existing?{categoryId:d.categoryId}:{parentId:d.parentId,path:d.path.map(n=>({...n,modes:[...n.modes].sort()}))})};
-  let admitted;try{admitted=validateBoundCatalogProposalV2(tree,proposal)}catch(error){
+  let admitted;try{admitted=admitBoundV2Proposal(tree,proposal)}catch(error){
    if(error instanceof Error&&error.message==='EXISTING_CATALOG_LABEL_REQUIRES_ID')onReject?.(error.message);
    return null;
   }
-  const identity=existing?JSON.stringify(['ID',admitted.categoryId]):JSON.stringify(['PATH',admitted.action,admitted.parentId,admitted.path]);
+  const identity=['REUSE_EXISTING','EXTEND_MODE'].includes(admitted.action)?JSON.stringify(['ID',admitted.categoryId]):JSON.stringify(['PATH',admitted.action,admitted.parentId,admitted.path]);
   if(byService.has(d.service)&&byService.get(d.service)!==identity)return null;
   // Distinct display labels may not become duplicate canonical competencies.
   // Do not silently merge user facts or infer a new semantic identity.
