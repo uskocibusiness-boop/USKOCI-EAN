@@ -95,6 +95,7 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
   const conversationAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AI_ABANDONED_UNBOUND' && item.ready);
   const taskAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'NEED_TERMINAL_UNAGREED' && item.ready);
   const consentAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'LEGAL_CONSENT_CLOSED' && item.ready);
+  const agreementAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_MESSAGES' && item.ready);
   if (policy.loading) return <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo rokove čuvanja…</T>;
   // The retry stands as a word only where a read FAILED and there is nothing else to touch; every other re-read is the pull of the screen.
   if (policy.error) return <View style={s.stack}>
@@ -142,6 +143,14 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
         ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
         : consentAdmitted ? <T variant="copy" tone="muted">Automatsko brisanje evidencije omogućeno je po isteku tri kalendarske godine od potvrđenog zatvaranja naloga, uz objavljena pravila i opravdane izuzetke. Ovaj status nije potvrda pojedinačnog brisanja.</T>
           : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
+    </View> : null}
+    {execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_MESSAGES') ? <View style={s.deletion}>
+      <T variant="bodyStrong">Poruke u završenim Dogovorima</T>
+      {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
+        : executionFailed || (execution.data.executionAdmitted && !admitted)
+          ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
+          : agreementAdmitted ? <T variant="copy" tone="muted">Tekst poruka, fotografije i glas u porukama uklanjaju se po isteku godine dana od potvrđenog završetka Dogovora, uz objavljena pravila i izuzetke. Grupni sadržaj obrađuje se kada su završeni svi povezani Dogovori i zatvoren zadatak. Ovaj status nije potvrda pojedinačnog brisanja.</T>
+            : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View> : null}
   </View>;
 }

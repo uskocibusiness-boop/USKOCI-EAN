@@ -54,31 +54,44 @@ function policyStatus(value: unknown): RetentionPolicyStatus | null {
 
 function executionStatus(value: unknown): RetentionExecutionStatus | null {
   const row = record(value);
-  if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2' && row.engineVersion !== 'R10_RETENTION_V3')
+  if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2'
+      && row.engineVersion !== 'R10_RETENTION_V3' && row.engineVersion !== 'R10_RETENTION_V4')
     || typeof row.executionAdmitted !== 'boolean' || !Array.isArray(row.datasets)
     || !(row.policyVersion === null || text(row.policyVersion, 1, 80))) return null;
+  const agreement = row.engineVersion === 'R10_RETENTION_V4';
   const successor = row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1';
-  const datasetCount = row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
-  if (row.datasets.length !== datasetCount
-    || row.storageCleanup !== (successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE')) return null;
+  const datasetCount = agreement ? 4 : row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
+  const storageCleanup = agreement ? 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' : successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE';
+  if (row.datasets.length !== datasetCount || row.storageCleanup !== storageCleanup) return null;
   const unsupported = classes(row.unsupportedDataClasses);
   if (!unsupported || unsupported.includes('AI_VOLATILE') || (successor && unsupported.includes('NEED_PUBLIC'))
-    || (datasetCount === 3 && unsupported.includes('LEGAL_CONSENT'))) return null;
+    || (datasetCount >= 3 && unsupported.includes('LEGAL_CONSENT'))
+    || (agreement && unsupported.includes('AGREEMENT_MESSAGES'))) return null;
   const datasets: RetentionDatasetStatus[] = [];
   const expected = [['AI_ABANDONED_UNBOUND', 'AI_VOLATILE'], ['NEED_TERMINAL_UNAGREED', 'NEED_PUBLIC'], ['LEGAL_CONSENT_CLOSED', 'LEGAL_CONSENT']] as const;
   for (let i = 0; i < row.datasets.length; i++) {
     const item = record(row.datasets[i]);
-    if (!item || item.dataset !== expected[i][0] || item.dataClass !== expected[i][1]
-      || item.action !== 'DELETE' || typeof item.ready !== 'boolean') return null;
+    if (!item || typeof item.ready !== 'boolean') return null;
     if (item.ready ? item.reason !== null || row.policyVersion === null
       : item.reason !== 'POLICY_NOT_READY' && item.reason !== 'SOURCE_NOT_READY') return null;
-    datasets.push({ dataset: expected[i][0], dataClass: expected[i][1], action: 'DELETE', ready: item.ready,
-      reason: item.reason as RetentionDatasetStatus['reason'] });
+    if (i === 3) {
+      // This capability authorizes only the exact completed-Agreement scope.
+      // A cancelled Agreement or a different period cannot borrow its label.
+      if (Object.keys(item).length !== 8 || item.dataset !== 'AGREEMENT_MESSAGES' || item.dataClass !== 'AGREEMENT_MESSAGES'
+        || item.action !== 'REDACT_CONTENT_AND_DELETE_MEDIA' || item.scope !== 'PROVEN_COMPLETED_ONLY'
+        || item.calendarYears !== 1 || item.calendarZone !== 'UTC') return null;
+      datasets.push({ dataset: 'AGREEMENT_MESSAGES', dataClass: 'AGREEMENT_MESSAGES', action: 'REDACT_CONTENT_AND_DELETE_MEDIA',
+        scope: 'PROVEN_COMPLETED_ONLY', calendarYears: 1, calendarZone: 'UTC', ready: item.ready,
+        reason: item.reason as RetentionDatasetStatus['reason'] });
+    } else {
+      if (item.dataset !== expected[i][0] || item.dataClass !== expected[i][1] || item.action !== 'DELETE') return null;
+      datasets.push({ dataset: expected[i][0], dataClass: expected[i][1], action: 'DELETE', ready: item.ready,
+        reason: item.reason as RetentionDatasetStatus['reason'] });
+    }
   }
   if (row.executionAdmitted !== datasets.some(item => item.ready)) return null;
   return { engineVersion: row.engineVersion, executionAdmitted: row.executionAdmitted, policyVersion: row.policyVersion,
-    datasets,
-    unsupportedDataClasses: unsupported, storageCleanup: successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE' };
+    datasets, unsupportedDataClasses: unsupported, storageCleanup };
 }
 
 /** Read-only server receipts, fenced to the current account incarnation. A

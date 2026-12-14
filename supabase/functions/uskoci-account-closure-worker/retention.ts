@@ -1,11 +1,11 @@
-/** Exact task-owned Storage removal. SQL owns purpose, holds, references and attempts. */
+/** Exact task and agreement Storage removal. SQL owns purpose, holds, references and attempts. */
 import { hash, objectAbsent, only, row, uuid, type Row } from '../_shared/data-export.ts';
 import type { ClosureTransport } from './closure.ts';
 
 export type RetentionStorageAction = {
   jobId: string; actionId: string; attemptId: string; accountId: string;
   kind: 'STORAGE_DELETE'; state: 'PENDING' | 'DISPATCHED' | 'VERIFIED';
-  bucket: 'profile-media'; objectPath: string; policySha256: string;
+  bucket: 'profile-media' | 'agreement-voice'; objectPath: string; policySha256: string;
 };
 export class RetentionRejected extends Error {
   constructor(readonly code: string) { super(code); }
@@ -19,10 +19,14 @@ export function decodeRetentionStorageAction(value: unknown): RetentionStorageAc
   if (!a || !only(a, ['jobId', 'actionId', 'attemptId', 'accountId', 'kind', 'state', 'bucket', 'objectPath', 'policySha256'])
     || !uuid(a.jobId) || !uuid(a.actionId) || !uuid(a.attemptId) || !uuid(a.accountId) || !hash(a.policySha256)
     || a.kind !== 'STORAGE_DELETE' || typeof a.state !== 'string' || !['PENDING', 'DISPATCHED', 'VERIFIED'].includes(a.state)
-    || a.bucket !== 'profile-media' || typeof a.objectPath !== 'string') throw invalid();
+    || typeof a.bucket !== 'string' || !['profile-media', 'agreement-voice'].includes(a.bucket)
+    || typeof a.objectPath !== 'string') throw invalid();
   const parts = a.objectPath.split('/');
-  if (parts.length !== 4 || parts[0] !== a.accountId || parts[1] !== 'v5' || !uuid(parts[2])
-    || !/^[a-f0-9]{64}\.jpg$/.test(parts[3])) throw invalid();
+  const photo = a.bucket === 'profile-media' && ['v5', 'agreement-v5', 'group-photo-v5'].includes(parts[1])
+    && /^[a-f0-9]{64}\.jpg$/.test(parts[3]);
+  const voice = a.bucket === 'agreement-voice' && ['agreement-voice-v1', 'group-voice-v5'].includes(parts[1])
+    && /^[a-f0-9]{64}\.m4a$/.test(parts[3]);
+  if (parts.length !== 4 || parts[0] !== a.accountId || !uuid(parts[2]) || (!photo && !voice)) throw invalid();
   return a as RetentionStorageAction;
 }
 function keys(a: RetentionStorageAction) {
@@ -52,7 +56,7 @@ export async function executeRetentionStorageStep(t: ClosureTransport): Promise<
     if (result.admitted) {
       assertLive(t.signal);
       try {
-        const response = await t.request('/storage/v1/object/profile-media', {
+        const response = await t.request(`/storage/v1/object/${action.bucket}`, {
           method: 'DELETE', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ prefixes: [action.objectPath] }),
         }, true);
@@ -66,7 +70,7 @@ export async function executeRetentionStorageStep(t: ClosureTransport): Promise<
     }
   }
   if (action.state === 'PENDING') throw invalid();
-  const response = await t.request(`/storage/v1/object/profile-media/${action.objectPath}`, { method: 'GET' }, true);
+  const response = await t.request(`/storage/v1/object/${action.bucket}/${action.objectPath}`, { method: 'GET' }, true);
   assertLive(t.signal);
   const absent = await objectAbsent(response, t.signal);
   assertLive(t.signal);

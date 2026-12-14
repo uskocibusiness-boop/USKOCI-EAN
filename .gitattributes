@@ -180,3 +180,6 @@ docs/plan/proofs/r10-source-recovery-qualification-20261214/run-*/** -text -whit
 scripts/lab/fresh-install-20261211/ci/run-49202158145/** -text -whitespace
 docs/plan/proofs/r10-native-20261214/** -text -whitespace
 scripts/lab/r10-approved-config-20261213/ci/** -text -whitespace
+# Reviewed Agreement retention source and original execution artifacts preserve exact bytes.
+scripts/lab/r10-agreement-content-20261214/** -text -whitespace
+docs/plan/proofs/r10-agreement-content-20261214/** -text -whitespace

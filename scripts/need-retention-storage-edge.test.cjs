@@ -46,13 +46,13 @@ function transport(options = {}) {
     async request(url, init, service) {
       calls.push({ method: init.method, url, body: init.body }); assert.equal(service, true);
       if (init.method === 'DELETE') {
-        assert.equal(url, '/storage/v1/object/profile-media');
+        assert.equal(url, `/storage/v1/object/${original.bucket}`);
         assert.deepEqual(JSON.parse(init.body), { prefixes: [original.objectPath] });
         if (options.deleteLost) throw Error('transport result lost');
         // A failure response can hide a committed delete; it is never completion evidence.
         return json({ error: 'transport failure' }, options.deleteStatus ?? 503);
       }
-      assert.equal(init.method, 'GET'); assert.equal(url, `/storage/v1/object/profile-media/${original.objectPath}`);
+      assert.equal(init.method, 'GET'); assert.equal(url, `/storage/v1/object/${original.bucket}/${original.objectPath}`);
       if (options.abortAfterRead) controller.abort();
       return options.read ? options.read() : absent();
     },
@@ -61,17 +61,42 @@ function transport(options = {}) {
 }
 const sequence = calls => calls.map(call => call.name ?? call.method);
 
-test('retention accepts only exact task-owned PHOTO paths and complete immutable action identities', () => {
+test('retention accepts only exact owner, asset and bucket path identities', () => {
   const good = action(); assert.deepEqual(decodeRetentionStorageAction(good), good);
   for (const change of [
     { accountId: uid(99) }, { jobId: null }, { actionId: '' }, { attemptId: undefined }, { policySha256: 'unknown' },
     { kind: 'AUTH_IDENTITY_ERASE' }, { bucket: 'data-export-artifacts' }, { state: 'PENDING_EXTRA' },
     { state: ['DISPATCHED'] }, { sql: 'delete' },
-    ...[good.objectPath.replace('/v5/', '/agreement-v5/'), good.objectPath.replace('/v5/', '/group-photo-v5/'),
+    ...[good.objectPath.replace('/v5/', '/profile-v5/'), good.objectPath.replace('/v5/', '/group-photo-v1/'),
       good.objectPath.replace('/v5/', '/../'), good.objectPath + '?token=x', good.objectPath + '/extra',
       good.objectPath.replace('.jpg', '.m4a'), good.objectPath.replace('/v5/', '/%76%35/'),
       good.objectPath.replace(uid(5), 'not-an-asset')].map(objectPath => ({ objectPath })),
   ]) assert.throws(() => decodeRetentionStorageAction({ ...good, ...change }), /RETENTION_RESPONSE_INVALID/);
+});
+
+test('private and group photo and voice use only the admitted bucket and immutable exact object path', async () => {
+  const filename = 'b'.repeat(64);
+  for (const [bucket, prefix, extension] of [
+    ['profile-media', 'agreement-v5', 'jpg'], ['profile-media', 'group-photo-v5', 'jpg'],
+    ['agreement-voice', 'agreement-voice-v1', 'm4a'], ['agreement-voice', 'group-voice-v5', 'm4a'],
+  ]) {
+    const good = action({ bucket, objectPath: `${A}/${prefix}/${uid(5)}/${filename}.${extension}` });
+    assert.deepEqual(decodeRetentionStorageAction(good), good);
+    for (const change of [
+      { bucket: bucket === 'profile-media' ? 'agreement-voice' : 'profile-media' },
+      { bucket: [bucket] }, { accountId: uid(99) },
+      { objectPath: good.objectPath.replace(uid(5), 'unbound-asset') },
+      { objectPath: good.objectPath.replace('.' + extension, extension === 'jpg' ? '.m4a' : '.jpg') },
+      { objectPath: good.objectPath + '?token=foreign' },
+      { objectPath: good.objectPath.replace('/' + prefix + '/', '/%2e%2e/') },
+    ]) assert.throws(() => decodeRetentionStorageAction({ ...good, ...change }), /RETENTION_RESPONSE_INVALID/);
+    const h = transport({ action: good, deleteLost: true });
+    assert.deepEqual(await executeRetentionStorageStep(h.t), { kind: 'STEP_VERIFIED', jobId: good.jobId, actionId: good.actionId });
+    assert.deepEqual(sequence(h.calls), ['rpc_claim_retention_storage_action_service', 'rpc_dispatch_retention_storage_action_service',
+      'DELETE', 'GET', 'rpc_complete_retention_storage_action_service']);
+    assert.equal(h.calls.find(call => call.method === 'DELETE').url, `/storage/v1/object/${bucket}`);
+    assert.equal(h.calls.find(call => call.method === 'GET').url, `/storage/v1/object/${bucket}/${good.objectPath}`);
+  }
 });
 
 test('one admitted exact-path DELETE is settled only after a separate positive absence read', async () => {
@@ -123,7 +148,8 @@ test('policy/source refusal and scoped dispatch refusal never touch Storage', as
 
 test('changed owner/path/attempt/job/policy at dispatch blocks every external request', async () => {
   for (const change of [{ accountId: uid(99) }, { objectPath: action().objectPath.replace(uid(5), uid(9)) },
-    { attemptId: uid(99) }, { actionId: uid(99) }, { jobId: uid(99) }, { policySha256: 'c'.repeat(64) }, { state: 'PENDING' }]) {
+    { attemptId: uid(99) }, { actionId: uid(99) }, { jobId: uid(99) }, { policySha256: 'c'.repeat(64) }, { state: 'PENDING' },
+    { bucket: 'agreement-voice', objectPath: `${A}/agreement-voice-v1/${uid(5)}/${'b'.repeat(64)}.m4a` }]) {
     const h = transport({ dispatch: { admitted: true, action: action({ state: 'DISPATCHED', ...change }) } });
     await assert.rejects(executeRetentionStorageStep(h.t), /RETENTION_RESPONSE_INVALID/);
     assert.equal(h.calls.filter(call => call.method).length, 0);
@@ -167,14 +193,20 @@ const ast = ts.createSourceFile('fixture.js', loaderSource, ts.ScriptTarget.Late
 const factory = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'sourceLoader').getText(ast);
 const sourceLoader = new Function('fs', 'path', 'ts', 'assert', 'ROOT', 'compiled', 'require', factory + ';return sourceLoader;')
   (fs, path, ts, assert, ROOT, compiled, require);
-function handlerHost(rpc, { internal = true, enabled = true } = {}) {
+function handlerHost(rpc, { internal = true, enabled = true, storage } = {}) {
   let handler;
   const calls = [], logs = [], env = { SUPABASE_URL: 'https://retention-fixture.supabase.co', SUPABASE_ANON_KEY: 'synthetic.anon.signature',
     SUPABASE_SERVICE_ROLE_KEY: 'synthetic.service.signature', USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED: String(enabled) };
   sourceLoader({}, {
     Deno: { env: { get: key => env[key] }, serve: value => { handler = value; } },
     fetch: async (url, init) => {
-      const name = new URL(url).pathname.split('/').at(-1), args = JSON.parse(init.body);
+      const pathname = new URL(url).pathname;
+      if (pathname.startsWith('/storage/v1/object/')) {
+        calls.push({ method: init.method, url: pathname, body: init.body });
+        assert.equal(typeof storage, 'function', 'unexpected Storage request');
+        return storage(pathname, init);
+      }
+      const name = pathname.split('/').at(-1), args = JSON.parse(init.body);
       calls.push({ name, args }); return rpc(name, args);
     },
     console: { log: (...args) => logs.push(args), warn: (...args) => logs.push(args), error: (...args) => logs.push(args) },
@@ -198,6 +230,51 @@ test('actual maintenance starts both bounded lifecycles; failure of either leave
     assert.equal(result.kind, 'MAINTENANCE_CHECKED');
     assert.equal(result.blocked, fail === 'closure' ? 1 : 0); assert.equal(result.retention.blocked, fail === 'retention' ? 1 : 0);
     assert.deepEqual(new Set(h.calls.map(call => call.name)), new Set(['rpc_list_account_closure_work_service', 'rpc_claim_retention_storage_action_service']));
+    assert.equal(h.logs.length, 0);
+  }
+});
+
+test('actual maintenance endpoint completes all four agreement and group media shapes through exact Storage requests', async () => {
+  for (const [bucket, prefix, extension] of [
+    ['profile-media', 'agreement-v5', 'jpg'], ['profile-media', 'group-photo-v5', 'jpg'],
+    ['agreement-voice', 'agreement-voice-v1', 'm4a'], ['agreement-voice', 'group-voice-v5', 'm4a'],
+  ]) {
+    const admitted = action({ bucket, objectPath: `${A}/${prefix}/${uid(5)}/${'b'.repeat(64)}.${extension}` });
+    const keys = { p_job_id: admitted.jobId, p_action_id: admitted.actionId, p_attempt_id: admitted.attemptId };
+    const h = handlerHost(async (name, args) => {
+      if (name === 'rpc_list_account_closure_work_service') {
+        assert.deepEqual(args, { p_limit: 1 }); return json([]);
+      }
+      if (name === 'rpc_claim_retention_storage_action_service') {
+        assert.deepEqual(args, {}); return json(admitted);
+      }
+      if (name === 'rpc_dispatch_retention_storage_action_service') {
+        assert.deepEqual(args, keys);
+        return json({ admitted: true, action: { ...admitted, state: 'DISPATCHED' } });
+      }
+      assert.equal(name, 'rpc_complete_retention_storage_action_service');
+      assert.deepEqual(args, { ...keys, p_evidence: 'STORAGE_OBJECT_ABSENT' });
+      return json({ ...admitted, state: 'VERIFIED', evidence: 'STORAGE_OBJECT_ABSENT' });
+    }, {
+      storage: async (url, init) => {
+        if (init.method === 'DELETE') {
+          assert.equal(url, `/storage/v1/object/${bucket}`);
+          assert.deepEqual(JSON.parse(init.body), { prefixes: [admitted.objectPath] });
+          return json([]);
+        }
+        assert.equal(init.method, 'GET');
+        assert.equal(url, `/storage/v1/object/${bucket}/${admitted.objectPath}`);
+        return absent();
+      },
+    });
+    const response = await h.invoke({ action: 'maintenance', maxSteps: 1 });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.kind, 'MAINTENANCE_CHECKED');
+    assert.deepEqual(result.retention, { checked: 1, verified: 1, pending: 0, blocked: 0, notReady: false });
+    assert.deepEqual(sequence(h.calls.filter(call => call.name !== 'rpc_list_account_closure_work_service')),
+      ['rpc_claim_retention_storage_action_service', 'rpc_dispatch_retention_storage_action_service',
+        'DELETE', 'GET', 'rpc_complete_retention_storage_action_service']);
     assert.equal(h.logs.length, 0);
   }
 });

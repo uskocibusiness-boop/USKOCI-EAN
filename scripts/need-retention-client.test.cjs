@@ -104,3 +104,35 @@ test('a late calendar-consent reply is also fenced when the same account signs i
   const result = await h.service.readExecutionStatus();
   assert.equal(result.ok, false);assert.equal(result.kod, 'AUTH_ACCOUNT_CHANGED');
 });
+
+function agreementReceipt(ready = false) {
+  const wire = consentReceipt();
+  wire.engineVersion = 'R10_RETENTION_V4'; wire.executionAdmitted = ready;
+  wire.storageCleanup = 'TASK_AND_COMPLETED_AGREEMENT_MEDIA';
+  wire.datasets.push({ dataset: 'AGREEMENT_MESSAGES', dataClass: 'AGREEMENT_MESSAGES',
+    action: 'REDACT_CONTENT_AND_DELETE_MEDIA', scope: 'PROVEN_COMPLETED_ONLY', calendarYears: 1, calendarZone: 'UTC',
+    ready, reason: ready ? null : 'SOURCE_NOT_READY' });
+  return wire;
+}
+test('completed Agreement retention keeps its own exact one-calendar-year scope and admission', async () => {
+  for (const enabled of [false, true]) {
+    const wire = agreementReceipt(enabled), h = harness(wire), result = await h.service.readExecutionStatus();
+    assert.equal(result.ok, true); assert.deepEqual(result.podatak, wire);
+    assert.deepEqual(h.calls, [{ name: 'rpc_get_retention_execution_status', args: {} }]);
+  }
+});
+test('completed Agreement capability cannot claim cancelled content, another period or another media scope', async () => {
+  for (const mutate of [
+    r => r.datasets.pop(), r => r.datasets.reverse(), r => r.datasets[3].dataset = ['AGREEMENT_MESSAGES'],
+    r => r.datasets[3].action = 'DELETE', r => r.datasets[3].scope = 'ALL_TERMINAL_AGREEMENTS',
+    r => r.datasets[3].calendarYears = 2, r => r.datasets[3].calendarYears = '1',
+    r => r.datasets[3].calendarZone = 'Europe/Belgrade', r => r.datasets[3].ready = true,
+    r => r.datasets[3].extraApproval = true, r => r.unsupportedDataClasses.push('AGREEMENT_MESSAGES'),
+    r => r.unsupportedDataClasses.push('LEGAL_CONSENT'), r => r.storageCleanup = 'TASK_OWNED_MEDIA_ONLY',
+    r => r.engineVersion = 'R10_RETENTION_V3',
+  ]) {
+    const wire = agreementReceipt(); mutate(wire);
+    const result = await harness(wire).service.readExecutionStatus();
+    assert.equal(result.ok, false); assert.equal(result.kod, 'RETENTION_EXECUTION_INVALID_RESPONSE');
+  }
+});
