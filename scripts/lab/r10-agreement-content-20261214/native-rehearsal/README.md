@@ -139,3 +139,27 @@ This qualification keeps permanent readiness false and admits no hosted policy,
 PROD, external provider, physical-device or store release claim. The archived797
 approved configuration cannot be represented as an812 configuration; a successor
 configuration must consume these original812 proofs after a successful run.
+
+## Consolidated-source admission after native5
+
+Run49233513387 on sourcedf4b62f98966fdd80a1e87f6a64d87756d663f28 produced
+an original PASS for all four native phases, committed812, preserved exact797
+SAVEPOINT metadata/physical attributes, and admitted only the four documented
+new-column version advances. Its ten business and three original-RPC client
+tests also passed. The parent wrote the SQL rehearsal and independent post-COMMIT
+parity receipts before consolidated-source generation. The overall run then
+failed with BootstrapError; it did not execute HTTP/Auth and does not qualify
+the final812 installation package.
+
+The generator's isolated inventory allowlist still contained771/795/797 and
+omitted the newly proven812/170/160/0 tuple. Its modern sequence branch likewise
+omitted812 despite the unchanged ten sequence definitions. The repair admits
+only that exact isolated tuple and keeps the existing global M02 sequence and
+all nine owned sequences exact. Default/current LAB inventory admission is
+unchanged. Two targeted existing-framework tests reject wrong scopes, adjacent
+routine/relation/table/view counts and changed/missing/extra/unowned sequences.
+The harness pins and records both modified generator sources. A BootstrapError
+now leaves a safe public failure receipt containing its static code, generator
+line numbers and metadata census, without the raw capture or exception values.
+This source repair is not a new runtime result; successful original generation,
+HTTP/Storage/Auth and cleanup evidence still must follow.

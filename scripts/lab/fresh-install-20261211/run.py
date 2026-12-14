@@ -648,8 +648,40 @@ class Runner:
         capture_path = directory / 'capture.json'
         write_json(capture_path, {'data': data}, True)
         capture_sha = sha(capture_path.read_bytes())
-        from generate import build
-        sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
+        from generate import BootstrapError, build
+        try:
+            sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
+        except BootstrapError as error:
+            # Preserve a safe, precise generator failure without exporting the
+            # raw capture or an exception's potentially sensitive interpolated values.
+            static_codes = {
+                'Unreviewed isolated candidate inventory shape': 'ISOLATED_INVENTORY_NOT_ADMITTED',
+                'Unexpected sequence coverage': 'SEQUENCE_COUNT_NOT_ADMITTED',
+                'Unreviewed unowned sequence': 'UNOWNED_SEQUENCE_NOT_ADMITTED',
+                'Capture SHA256 mismatch': 'CAPTURE_HASH_MISMATCH',
+                'Capture is not read-only': 'CAPTURE_NOT_READ_ONLY',
+                'Unpinned capture search_path': 'CAPTURE_SEARCH_PATH_NOT_PINNED',
+                'Publication scan found a high-confidence secret; do not export': 'SOURCE_PUBLICATION_REFUSED',
+                'Catalog expression publication scan found a high-confidence secret': 'CATALOG_PUBLICATION_REFUSED',
+            }
+            sites, trace = [], error.__traceback__
+            while trace is not None:
+                filename = Path(trace.tb_frame.f_code.co_filename).resolve()
+                if filename == (ROOT / 'scripts/bootstrap/generate.py').resolve():
+                    sites.append({'file': 'scripts/bootstrap/generate.py', 'line': trace.tb_lineno})
+                trace = trace.tb_next
+            rows = data['catalog_sections']['application_relations']
+            failure = {'status': 'FAILED', 'stage': 'candidate-application-generation',
+                'sourceSha': self.source_sha, 'stackId': self.owner['stackId'], 'type': 'BootstrapError',
+                'code': static_codes.get(str(error), 'GENERATOR_CONTRACT_REFUSED'),
+                'assertionSites': sites[-3:],
+                'inventory': {'routines': sum(row['schema'] in ('public', 'private', 'rls_private')
+                    for row in data['catalog_sections']['function_inventory']),
+                    'relations': len(rows), 'tables': sum(row['kind'] == 'r' for row in rows),
+                    'views': sum(row['kind'] == 'v' for row in rows), 'sequences': len(data['sequences'])}}
+            write_json(self.proofs / 'candidate-generation-failure.json', failure)
+            print('CANDIDATE_GENERATION_FAILURE ' + json.dumps(failure, sort_keys=True), flush=True)
+            raise Refused('FRESH_CANDIDATE_GENERATION_' + failure['code']) from None
         require(not coverage['publication_risks']['blocking'], 'FRESH_CANDIDATE_CAPTURE_PUBLICATION_BLOCKED')
         selection = self.command('candidate-export-cohort-selection', ['node', '-e',
             "process.stdout.write(JSON.stringify(require('./scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs').rehearsalCohortNames(process.argv[1])))",

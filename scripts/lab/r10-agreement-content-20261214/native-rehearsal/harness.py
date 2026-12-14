@@ -169,6 +169,8 @@ def verified_inputs(root=ROOT):
             and hashes[ARCHIVE + '/candidate-object-provenance.json'] == BASELINE_PROVENANCE,
             'QUALIFIED797_SHA256_CHANGED')
     fixed = {
+        'scripts/bootstrap/generate.py': '5884cad8097c10b7335f47a59ad4574febd89073',
+        'scripts/bootstrap/test_generate.py': '578a26de8e87f1e16c4e2f72e7e1430efa6acab3',
         SCOPED + '/proofs/qualification.json': '6ba835d24cc0f72055d725db0ddd0d431ecb6844',
         SCOPED + '/proofs/agreement-content-runtime.json': 'd475137c959a11adf65a89a450400818bbd85f92',
         SCOPED + '/source-archive-manifest.json': 'dbc419bbbe2f050b18fe4db3dec8069b5a1ad437',

@@ -108,6 +108,7 @@ jobs:
           set -euo pipefail
           node --test scripts/fresh-qualification-admission.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-export-runtime.test.cjs scripts/lab/r10-agreement-content-20261214/native-rehearsal/physical-replay.test.cjs
           python3 -B scripts/lab/fresh-install-20261211/test_runner.py
+          PYTHONPATH=scripts/bootstrap python3 -B -m unittest test_generate.GenerationBoundaries.test_agreement812_requires_exact_isolated_scope_and_rejects_inventory_drift test_generate.GenerationBoundaries.test_agreement812_preserves_only_the_exact_existing_ten_sequences
           node --check scripts/lab/r10-agreement-content-20261214/native-db.cjs
           node --check scripts/lab/r10-agreement-content-20261214/behavior.test.cjs
           node --check scripts/lab/r10-agreement-content-20261214/native-rehearsal/phase-run.cjs

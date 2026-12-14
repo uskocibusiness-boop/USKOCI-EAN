@@ -1,5 +1,16 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Nastavak 14.12.2026 — native812 četiri faze i COMMIT prolaze; završava se konsolidovani generator
+
+Stvarni run49233513387/job151462785379 iz df4b62f98966fdd80a1e87f6a64d87756d663f28 potvrdio je 10 SQL +3 originalne RPC/klijent provere i sve četiri native faze797→812→797→812 sa COMMIT-om. Obnova797 je potpuno ista u sirovim metapodacima/fizičkim atributima; ponovljeni812 prolazi strogo ograničeno proveravanje četiri PostgreSQL interne verzije novih kolona. Originalni phase PASS nije potpuni pipeline PASS: izgradnja konsolidovanog SQL-a završila je BootstrapError, pa HTTP/Storage nastavak nije izvršen.
+
+Read-only inspector49234209029/job151465066966 potvrdio je originalni175478B ZIP/SHA327d166de9ea6c452e510aee54e31d7748660d69111dbabcd0d44e10ecc10014 i22 člana. Originalni dokaz faza, poslovni JSON/TAP, klijent TAP, outcome, cleanup, transport i obaveštenja sačuvani su u docs/plan/proofs/r10-agreement-content-20261214/run-49233513387/. ZIP nije ovim tekstualnim zapisom proglašen Git-arhiviranim.
+
+Generator je imao odvojeni zastareli census guard koji nije poznavao stvarno provereni812/170/160/0; povezana lista sekvenci takođe je izostavljala812 iako ostaje istih10 sekvenci. Ispravljena su samo ta dva izolovana ugovora, uz2 ciljane provere; podrazumevani hosted/LAB oblici i definicije sekvenci ostaju isti. Dodatna dijagnostika čuva statički generator kod i izvorne lokacije bez sirovog snimka. Naredni native run proverava konkretno preostali generator i HTTP/Storage putanju, uz nepromenjeni6 produktnih SQL izvora.
+
+CORE3godine i nezavršeni upload24h imaju povezane pripremljene SQL/klijent izvore, još bez objedinjene runtime kvalifikacije. Konačni vlasnički UI, hosted LAB primena i završni release nisu proglašeni završenim.
+
+
 ## Nastavak 14.12.2026 — tačan PostgreSQL OID transport u native812 proveri
 
 Native4 iz b180180bf96fb1551ced746e744c2b29af097c43, run49231483943/job151456243066: 41 Node i32 Python admission provere PASS, 10 SQL poslovnih slučajeva i3 originalne RPC/klijent projekcije PASS. Četiri faze stale su pre COMMIT; originalni SQL, 797 SAVEPOINT granica i postojeći raw dokaz nisu preinačeni. Ceo originalni log, metapodaci, dekodirana dijagnostika i iskreno ograničenje nedostajuće assertion lokacije sačuvani su u docs/plan/proofs/r10-agreement-content-20261214/run-49231483943/.
