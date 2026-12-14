@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_FIX_REVIEWED_RUNTIME_RETRY_REQUIRED",
+  "failedRun": "49216947707",
+  "failedJob": "151409475055",
+  "failedSource": "87ed46137dff526fe996f848847eb24639cbdcee",
+  "failure": {
+    "phase": "before hook",
+    "message": "DISPATCH_PUBLICATION_CLASSIFICATION_REQUIRED",
+    "businessCasesExecuted": 0,
+    "pass": 0,
+    "testFailures": 10,
+    "artifactId": "16718439330",
+    "originalLogGitBlob": "f561a089a2bd0428f647f3c5e7d2e0df3e840966"
+  },
+  "sourceChange": {
+    "path": "scripts/lab/r10-agreement-content-20261214/fixture.cjs",
+    "before": "3dbf22a803ce05cc94405e420eec74520a91feff",
+    "after": "1edf05e9074ed5eb3592bd377674beccc209cb45",
+    "reason": "The synthetic parent had only a text category; DRAFT-to-PUBLISHED correctly requires the actual V2 reviewed classification.",
+    "changes": [
+      "Prepare an explicitly synthetic rooted SERVICE and REMOTE mode",
+      "Use the actual taxonomy catalog snapshot, version and fingerprint",
+      "Prepare owner-bound signed review and accepted command fixture",
+      "Invoke actual taxonomy_commit_signed_capture_v2 and rpc_taxonomy_bind_reviewed_need_service",
+      "Assert false before binding, true after binding, and the resulting REMOTE dispatch witness"
+    ]
+  },
+  "validation": {
+    "javascriptSyntax": "PARSED",
+    "productionSqlChanged": false,
+    "behaviorAssertionsChanged": false,
+    "guardsDisabled": false,
+    "stubAdded": false,
+    "hostedCalls": 0,
+    "newRuntimeResult": null
+  },
+  "workflow": {
+    "change": "Only reviewed fixture Git blob pin",
+    "before": "100078debc2430a923f95d5687a817ad124f2519",
+    "after": "4b4b6cd5bb40c36d95cede8cdb54cc850c8e31c7"
+  }
+}

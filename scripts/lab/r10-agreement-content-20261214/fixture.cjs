@@ -50,6 +50,52 @@ async function prepare(existingDb = null) {
  // Completion/cancellation, messages/media and retention use their actual RPCs.
  await db.exec("INSERT INTO private.connection_policy_versions(policy_key,version,beneficiary_role,activation_reason,charge_mode,unit_basis,platform_cost_rsd,policy_snapshot) VALUES('REQUESTER_SELECTION_V1',1,'REQUESTER','SELECTION','PROMOTIONAL_FREE','HEADCOUNT',0,'{\"schema\":\"CONNECTION_POLICY_V1\",\"policyKey\":\"REQUESTER_SELECTION_V1\",\"version\":1,\"beneficiaryRole\":\"REQUESTER\",\"activationReason\":\"SELECTION\",\"chargeMode\":\"PROMOTIONAL_FREE\",\"unitBasis\":\"HEADCOUNT\",\"platformCostRsd\":0}');");
 
+ // Synthetic taxonomy/reference input, with the actual V2 snapshot, signed
+ // commit, Need binder and publication guards. No model/hosted call is made.
+ await db.exec("INSERT INTO private.work_taxonomy_control(singleton) VALUES(true) ON CONFLICT(singleton) DO NOTHING");
+ let catalogRoot = await value("SELECT id value FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT' AND parent_id IS NULL");
+ const catalogVersion = await value('SELECT catalog_version value FROM private.work_taxonomy_control WHERE singleton');
+ if (!catalogRoot) {
+  catalogRoot = next();
+  await db.query("INSERT INTO private.work_taxonomy_categories(id,canonical_key,label,state,source,catalog_version,node_kind) VALUES($1,private.taxonomy_normalize_v1($2),$2,'ESTABLISHED','SYSTEM',$3,'ROOT')",
+   [catalogRoot,'R53 synthetic fixture catalog',catalogVersion]);
+ }
+ const categoryId = next(), service = 'R53 synthetic remote service', handoff = { required:false };
+ await db.query("INSERT INTO private.work_taxonomy_categories(id,canonical_key,label,parent_id,state,source,catalog_version,node_kind) VALUES($1,private.taxonomy_normalize_v1($2),$2,$3,'ESTABLISHED','SYSTEM',$4,'SERVICE')",
+  [categoryId,service,catalogRoot,catalogVersion]);
+ await db.query("INSERT INTO private.work_taxonomy_category_modes(category_id,execution_scope,source_ref) VALUES($1,'REMOTE','R53_SYNTHETIC_REFERENCE')",[categoryId]);
+ async function classifyRemoteNeed(need,requester) {
+  assert.equal(await call('private.taxonomy_need_scope_admitted_v2',[need,'REMOTE']),false,'unbound fixture Need fails closed');
+  const catalog = await call('private.taxonomy_catalog_snapshot_v2');
+  const reviewId=next(), requestKey=next(), conversation=next();
+  const profileId=await value("SELECT id value FROM public.app_profiles WHERE account_id=$1 AND kind='REQUESTER'",[requester]);
+  const plans=[{schema:'CATALOG_PROPOSAL_V2',version:catalog.snapshot.version,catalogFingerprint:catalog.catalogFingerprint,
+   action:'REUSE_EXISTING',service,mode:'REMOTE',categoryId,handoff}];
+  // These are synthetic already reviewed model inputs. Actual server functions
+  // verify the JSONB digest, saved command, catalog version/fingerprint and mode.
+  const envelope={reviewId,accountId:requester,profileId,canAccept:true,classificationState:'READY',
+   classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:catalog.snapshot.version,
+   classificationCatalogFingerprint:catalog.catalogFingerprint,classificationCandidates:plans,
+   reviewedServiceModes:[{service,mode:'REMOTE'}],publicProjection:[
+    {key:'need.category',status:'CONFIRMED',value:service},
+    {key:'need.handoff',status:'CONFIRMED',value:handoff}],location:{geography:{mode:'REMOTE'}}};
+  await db.query("INSERT INTO public.need_requirement_details(need_id,handoff) VALUES($1,$2)",[need,JSON.stringify(handoff)]);
+  await db.query("INSERT INTO public.ai_conversations(id,account_id,purpose,status,fact_schema_version) VALUES($1,$2,'NEED_INTAKE','OPEN','NEED_FACT_V2')",[conversation,requester]);
+  await db.query(`INSERT INTO private.ai_task_reviews(id,account_id,conversation_id,requester_profile_id,source_hash,policy_binding,envelope,expires_at)
+   SELECT $1,$2,$3,$4,encode(extensions.digest(($5::jsonb)::text,'sha256'),'hex'),'{}'::jsonb,
+    $5::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(
+     jsonb_build_object('envelope',$5::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')),
+    clock_timestamp()+interval '1 day'`,[reviewId,requester,conversation,profileId,JSON.stringify(envelope)]);
+  await db.query("INSERT INTO private.ai_task_review_commands(review_id,account_id,client_request_id,need_id,need_revision,state) VALUES($1,$2,$3,$4,1,'ACCEPTED')",
+   [reviewId,requester,requestKey,need]);
+  const committed=await call('private.taxonomy_commit_signed_capture_v2',[requester,requestKey,'NEED_SERVICE',reviewId]);
+  assert.equal(committed.status,'COMMITTED_V2');assert.equal(committed.items[0].categoryId,categoryId);
+  const bound=await call('public.rpc_taxonomy_bind_reviewed_need_service',[requester,requestKey,reviewId,need,1]);
+  assert.equal(bound.status,'BOUND_NEED_REVISION_V2');assert.deepEqual(bound.executionScopes,['REMOTE']);
+  assert.equal(await call('private.taxonomy_need_scope_admitted_v2',[need,'REMOTE']),true,'canonical fixture REMOTE admission');
+  await db.query("UPDATE public.ai_conversations SET bound_need_id=$2,status='COMPLETED',completed_at=clock_timestamp() WHERE id=$1",[conversation,need]);
+ }
+
  async function domain(workerCount = 1, reuse = null) {
   const requester = reuse?.requester || next(), workers = reuse?.workers || Array.from({length: workerCount}, next), need = next(), sessions = reuse?.sessions || {};
   for (const account of reuse ? [] : [requester, ...workers]) {
@@ -57,7 +103,8 @@ async function prepare(existingDb = null) {
    await db.query('INSERT INTO auth.sessions(id,user_id) VALUES($1,$2)', [sessions[account], account]);
   }
   await auth(requester, 'authenticated', sessions[requester]);
-  await db.query("INSERT INTO public.needs(id,requester_account_id,requester_profile_id,title,description,category,required_slots,schedule_kind,mode,requester_price_rsd,price_basis,execution_location_mode) SELECT $1,$2,id,'R53 content fixture','Synthetic parent; actual guarded message and terminal RPCs','Fixture category',$3,'REMOTE_ANYTIME','MY_PRICE',1000,'TOTAL','REMOTE' FROM public.app_profiles WHERE account_id=$2 AND kind='REQUESTER'", [need, requester, workerCount]);
+  await db.query("INSERT INTO public.needs(id,requester_account_id,requester_profile_id,title,description,category,required_slots,schedule_kind,mode,requester_price_rsd,price_basis,execution_location_mode) SELECT $1,$2,id,'R53 content fixture','Synthetic parent; actual guarded message and terminal RPCs',$4,$3,'REMOTE_ANYTIME','MY_PRICE',1000,'TOTAL','REMOTE' FROM public.app_profiles WHERE account_id=$2 AND kind='REQUESTER'", [need, requester, workerCount, service]);
+  await classifyRemoteNeed(need,requester);
   const agreements = [];
   for (const worker of workers) {
    const response = next(), selection = next(), agreement = next();
@@ -73,9 +120,11 @@ async function prepare(existingDb = null) {
    await db.query("INSERT INTO private.connection_activations(requester_account_id,beneficiary_account_id,client_request_id,request_hash,policy_key,policy_version,policy_snapshot,activation_reason,need_id,need_revision,selection_id,agreement_id,response_id,response_version,response_content_hash,worker_account_id,worker_profile_id,units,platform_cost_rsd,state) SELECT $1,$1,$2,repeat('b',64),p.policy_key,p.version,p.policy_snapshot,'SELECTION',$3,1,$4,$5,$6,1,repeat('a',64),$7,$8,1,0,'SATISFIED' FROM private.connection_policy_versions p WHERE policy_key='REQUESTER_SELECTION_V1' AND version=1", [requester, 'r53-selection:'+selection, need, selection, agreement, response, worker, workerProfile]);
    agreements.push(agreement);
   }
-  // Guarded synthetic parent lifecycle; no publication/model/geo claim is made.
+  // Guarded synthetic parent lifecycle; the actual publication trigger must
+  // capture the canonical classification above. No model/geo execution claim.
   await db.exec("SELECT set_config('uskoci.need_lifecycle','PUBLISH',true)");
   await db.query("UPDATE public.needs SET status='PUBLISHED',published_at=statement_timestamp() WHERE id=$1", [need]);
+  assert.equal(await value("SELECT count(*)::int value FROM private.dispatch_publications_v1 WHERE need_id=$1 AND captured_revision=1 AND task_inputs#>'{scopeWitness,REMOTE,admitted}'='true'::jsonb",[need]),1,'actual dispatch publication captures the admitted REMOTE revision');
   await db.exec("SELECT set_config('uskoci.need_lifecycle','SELECT',true)");
   await db.query("UPDATE public.needs SET status='ACTIVE' WHERE id=$1", [need]);
   await db.exec('SET CONSTRAINTS ALL IMMEDIATE;SET CONSTRAINTS ALL DEFERRED;');
