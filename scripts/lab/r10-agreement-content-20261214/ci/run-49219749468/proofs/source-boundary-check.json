@@ -1,0 +1,81 @@
+{
+  "status": "AGREEMENT_SOURCE_AND_RESULTS_PASS",
+  "sourceSha": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "runtimeProofSha256": "5e42e5defd5aa622c405f069d1fa21d24a1687d6b6dc69c989179f825723adbf",
+  "sourceFiles": 38,
+  "trackedSourceChanged": false,
+  "engine": "PGlite PostgreSQL 18",
+  "before": {
+    "tables": 160,
+    "functions": 797,
+    "relations": 170
+  },
+  "after": {
+    "tables": 160,
+    "functions": 812,
+    "relations": 170
+  },
+  "rollback": {
+    "tables": 160,
+    "functions": 797,
+    "relations": 170,
+    "fullCatalogRestored": true
+  },
+  "censusScope": {
+    "schemas": [
+      "public",
+      "private",
+      "rls_private"
+    ],
+    "relationKinds": [
+      "r",
+      "p",
+      "v",
+      "m",
+      "S",
+      "f"
+    ]
+  },
+  "preimage": {
+    "nativeRunId": "49202158145",
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+    "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+  },
+  "completedSemanticCases": [
+    "source authority, ACL and exact calendar rule",
+    "private and group text photo voice content completes through existing Storage owner",
+    "shared group waits for every completed Agreement and latest anniversary",
+    "account-wide holds protect content while unrelated AI hold does not",
+    "immutable evidence protects precise assets without first100 starvation",
+    "pending Storage outcomes do not starve later enqueue or dispatch",
+    "hundred closing-peer parents cannot hide an independent eligible subject",
+    "Storage unknown outcome, stale attempt, absence and retired path fences",
+    "active peer closure blocks, confirmed CLOSED peer does not block another owner",
+    "canonical cancellation migration and writer clock do not admit a new deletion period"
+  ],
+  "originalClientProjections": {
+    "privatePage": {
+      "messages": 3,
+      "sha256": "85a9410e89ec418868987eb63f0260d9ffefc94674313f5fd86f36906e21fbf4"
+    },
+    "groupPage": {
+      "messages": 3,
+      "sha256": "a8f5aefde7a18cf723e526c41e2e91ff91ca3351c06f8686a87d9c020eb2740d"
+    },
+    "privatePeerPage": {
+      "messages": 3,
+      "sha256": "56621a5033b45688743d684986cd4406d771904e06e124daeade9cbe0e361d58"
+    },
+    "groupPeerPage": {
+      "messages": 3,
+      "sha256": "d9d83aebfa43d07bbef88bd25fefa2c5585fc9fa8167ec6ec9f9f44ec18244f4"
+    }
+  },
+  "originalRetentionStatusSha256": "c85d817d146d039e66263dfb30ecac1709a689e2294315522ba73013be56b188",
+  "sourceReady": false,
+  "nativeExecutedByThisJob": false,
+  "hostedCalls": 0,
+  "qualificationBoundary": "RELATIONAL_SQL_WITH_REAL_CLIENT_AND_EDGE_SOURCE_AT_DECLARED_TRANSPORT_SEAMS",
+  "successorNativeInstallerAndApprovedConfigQualified": false
+}

@@ -1,0 +1,17 @@
+{
+  "status": "QUALIFIED_AGREEMENT_CONTENT_OBJECTS_CREATED_NO_REF",
+  "qualificationSourceSha": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "runId": "49219749468",
+  "createdCommit": "f2d48f305b43a13e55ffeb2288da55da23d4009f",
+  "createdTree": "29fe1af0e0d87880ab78d81d3b61d65344e71746",
+  "baseTree": "500b9799e8080f4018b18e1f810da91bca9c3958",
+  "sourceArchiveManifestSha256": "c4cde0956ee661358dbf10a5aa968c11ef9206965c31ab1df92bde831e6b9e96",
+  "archivePrefix": "scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/",
+  "canonicalFiles": [],
+  "archiveMembers": 51,
+  "treeEntries": 51,
+  "uniqueBlobs": 51,
+  "refUpdated": false,
+  "hostedExecuted": false,
+  "reviewRequired": "Root verifies workflow SUCCESS and object readback before linking any ref."
+}

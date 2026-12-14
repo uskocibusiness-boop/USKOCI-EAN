@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "OBSERVED_SQL_CLIENT_EDGE_TYPESCRIPT_RUN_SUCCESS",
+  "sourceSha": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "runId": 49219749468,
+  "runAttempt": 1,
+  "jobId": 151418421232,
+  "workflowConclusion": "success",
+  "tests": {
+    "sql": 10,
+    "originalRpcClient": 3,
+    "edge": 13,
+    "retentionContract": 10,
+    "total": 36,
+    "failed": 0,
+    "skipped": 0
+  },
+  "typescript": "PASS",
+  "archiveCommit": "f2d48f305b43a13e55ffeb2288da55da23d4009f",
+  "archiveTree": "29fe1af0e0d87880ab78d81d3b61d65344e71746",
+  "parentSource": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "archiveMembers": 51,
+  "runtimeProofGitBlob": "d475137c959a11adf65a89a450400818bbd85f92",
+  "qualificationGitBlob": "6ba835d24cc0f72055d725db0ddd0d431ecb6844",
+  "archiveManifestGitBlob": "dbc419bbbe2f050b18fe4db3dec8069b5a1ad437",
+  "runtimeProofSha256": "5e42e5defd5aa622c405f069d1fa21d24a1687d6b6dc69c989179f825723adbf",
+  "census": {
+    "applicationRoutinesBefore": 797,
+    "applicationRoutinesAfter": 812,
+    "applicationRoutinesRestored": 797,
+    "applicationRelations": 170,
+    "applicationTables": 160,
+    "note": "Historical proof key functions counts all application pg_proc routines, including one procedure."
+  },
+  "originalProofBlobs": {
+    "github-run.json": "f46e2c1b023cc9de9686971f95b98918f8031122",
+    "github-jobs.json": "a1de60429138d81082fd7e4671a036778d679655",
+    "github-artifacts.json": "8ab5c2dc029dc1db65d3f0241e36a3b5afeb99fc",
+    "github-job-151418421232.log": "3903d0bfc583534fa60db1c70e440fd7c56259fd",
+    "archive-commit.json": "9dd09d287f9fccd6d1835319e0756f84d96f8e9a",
+    "object-publication-from-job-log.json": "efa0f38a52f9d4adebf3265a3dcbf822cce37116"
+  },
+  "readiness": false,
+  "hostedExecuted": false,
+  "nativeExecutedByThisJob": false,
+  "physicalStorageDeletionClaimed": false,
+  "refUpdatedByObserver": false
+}

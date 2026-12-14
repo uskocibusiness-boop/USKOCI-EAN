@@ -1,0 +1,447 @@
+﻿2026-12-14T05:29:34.0484199Z Current runner version: '2.338.2'
+2026-12-14T05:29:34.0501118Z ##[group]Runner Image Provisioner
+2026-12-14T05:29:34.0501974Z Hosted Compute Agent
+2026-12-14T05:29:34.0502380Z Version: 20261111.635
+2026-12-14T05:29:34.0502824Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T05:29:34.0503347Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T05:29:34.0503820Z Worker ID: {8a52cabd-714b-45b6-bb2b-d9635bb03bad}
+2026-12-14T05:29:34.0504341Z Region: us-west-2
+2026-12-14T05:29:34.0504711Z Cloud: AWS
+2026-12-14T05:29:34.0505065Z ##[endgroup]
+2026-12-14T05:29:34.0506092Z ##[group]Operating System
+2026-12-14T05:29:34.0506515Z Ubuntu
+2026-12-14T05:29:34.0506928Z 24.04.5
+2026-12-14T05:29:34.0507281Z LTS
+2026-12-14T05:29:34.0507625Z ##[endgroup]
+2026-12-14T05:29:34.0508023Z ##[group]Runner Image
+2026-12-14T05:29:34.0508425Z Image: ubuntu-24.04
+2026-12-14T05:29:34.0508828Z Version: 20261129.29.1
+2026-12-14T05:29:34.0509736Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T05:29:34.0511031Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T05:29:34.0511701Z ##[endgroup]
+2026-12-14T05:29:34.0512569Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T05:29:34.0514172Z Actions: read
+2026-12-14T05:29:34.0514575Z Contents: write
+2026-12-14T05:29:34.0514970Z Metadata: read
+2026-12-14T05:29:34.0515375Z ##[endgroup]
+2026-12-14T05:29:34.0516878Z Secret source: Actions
+2026-12-14T05:29:34.0517481Z Cache mode: write
+2026-12-14T05:29:34.0518064Z Prepare workflow directory
+2026-12-14T05:29:34.0775656Z Prepare all required actions
+2026-12-14T05:29:34.0825043Z Getting action download info
+2026-12-14T05:29:34.5599224Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T05:29:35.9686310Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-14T05:29:36.1279998Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T05:29:36.4089355Z Complete job name: r10-native-pg-dependency-lock
+2026-12-14T05:29:36.4702967Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:36.4704001Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:36.4705289Z [36;1mdeps_root="$RUNNER_TEMP/uskoci-native-pg-deps-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"[0m
+2026-12-14T05:29:36.4706669Z [36;1mtest ! -e "$deps_root"[0m
+2026-12-14T05:29:36.4707863Z [36;1mmkdir -p "$deps_root/proofs" "$deps_root/generated" "$deps_root/source"[0m
+2026-12-14T05:29:36.4709354Z [36;1mprintf 'R10_NATIVE_PG_ROOT=%s\n' "$deps_root" >> "$GITHUB_ENV"[0m
+2026-12-14T05:29:37.0642651Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:37.0643381Z env:
+2026-12-14T05:29:37.0643665Z   CI: true
+2026-12-14T05:29:37.0644057Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:37.0644447Z ##[endgroup]
+2026-12-14T05:29:37.0912853Z ##[group]Run actions/checkout@v4
+2026-12-14T05:29:37.0913291Z with:
+2026-12-14T05:29:37.0913603Z   persist-credentials: false
+2026-12-14T05:29:37.0913923Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:29:37.0915820Z   token: ***
+2026-12-14T05:29:37.0916069Z   ssh-strict: true
+2026-12-14T05:29:37.0916333Z   ssh-user: git
+2026-12-14T05:29:37.0916588Z   clean: true
+2026-12-14T05:29:37.0916836Z   sparse-checkout-cone-mode: true
+2026-12-14T05:29:37.0917151Z   fetch-depth: 1
+2026-12-14T05:29:37.0917401Z   fetch-tags: false
+2026-12-14T05:29:37.0917660Z   show-progress: true
+2026-12-14T05:29:37.0917939Z   lfs: false
+2026-12-14T05:29:37.0918174Z   submodules: false
+2026-12-14T05:29:37.0918477Z   set-safe-directory: true
+2026-12-14T05:29:37.0918767Z   allow-unsafe-pr-checkout: false
+2026-12-14T05:29:37.0919115Z env:
+2026-12-14T05:29:37.0919379Z   CI: true
+2026-12-14T05:29:37.0919716Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:37.0920498Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:37.0921050Z ##[endgroup]
+2026-12-14T05:29:39.2536236Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:29:39.2537364Z ##[group]Getting Git version info
+2026-12-14T05:29:39.2537707Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T05:29:39.2538227Z [command]/usr/bin/git version
+2026-12-14T05:29:39.4261739Z git version 2.56.1
+2026-12-14T05:29:39.4276262Z ##[endgroup]
+2026-12-14T05:29:39.4286607Z Temporarily overriding HOME='/home/runner/work/_temp/ecf75b2d-fc1b-49e0-8494-c4404e030c37' before making global git config changes
+2026-12-14T05:29:39.4287374Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T05:29:39.4290953Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:29:39.4337174Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T05:29:39.4339855Z ##[group]Initializing the repository
+2026-12-14T05:29:39.4342891Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:29:39.5141859Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T05:29:39.5142364Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T05:29:39.5142955Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T05:29:39.5143325Z hint: call:
+2026-12-14T05:29:39.5143578Z hint:
+2026-12-14T05:29:39.5143890Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T05:29:39.5144167Z hint:
+2026-12-14T05:29:39.5144461Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T05:29:39.5144889Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T05:29:39.5145244Z hint:
+2026-12-14T05:29:39.5145515Z hint: 	git branch -m <name>
+2026-12-14T05:29:39.5145796Z hint:
+2026-12-14T05:29:39.5146206Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T05:29:39.5147028Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T05:29:39.5156517Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:29:39.5205951Z ##[endgroup]
+2026-12-14T05:29:39.5206557Z ##[group]Disabling automatic garbage collection
+2026-12-14T05:29:39.5209490Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T05:29:39.5233606Z ##[endgroup]
+2026-12-14T05:29:39.5234194Z ##[group]Setting up auth
+2026-12-14T05:29:39.5238710Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:29:39.5265987Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:29:39.7972430Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:29:39.8003492Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:29:39.8149554Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:29:39.8173784Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:29:39.8318314Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T05:29:39.8344608Z ##[endgroup]
+2026-12-14T05:29:39.8345237Z ##[group]Fetching the repository
+2026-12-14T05:29:39.8355020Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8:refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T05:29:45.9615338Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:29:45.9616404Z  * [new ref]         cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8 -> origin/work/r10-agreement-content-20261214
+2026-12-14T05:29:45.9633595Z ##[endgroup]
+2026-12-14T05:29:45.9634524Z ##[group]Determining the checkout info
+2026-12-14T05:29:45.9635762Z ##[endgroup]
+2026-12-14T05:29:45.9636399Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T05:29:45.9697510Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T05:29:45.9734565Z ##[group]Checking out the ref
+2026-12-14T05:29:45.9738642Z [command]/usr/bin/git checkout --progress --force -B work/r10-agreement-content-20261214 refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T05:29:46.4862688Z Switched to a new branch 'work/r10-agreement-content-20261214'
+2026-12-14T05:29:46.4867413Z branch 'work/r10-agreement-content-20261214' set up to track 'origin/work/r10-agreement-content-20261214'.
+2026-12-14T05:29:46.4894929Z ##[endgroup]
+2026-12-14T05:29:46.4929357Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T05:29:46.4948831Z cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8
+2026-12-14T05:29:46.4963990Z ##[group]Removing auth
+2026-12-14T05:29:46.4970429Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:29:46.4987547Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:29:46.5144995Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:29:46.5164814Z http.https://github.com/.extraheader
+2026-12-14T05:29:46.5169479Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T05:29:46.5191966Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:29:46.5339071Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:29:46.5361242Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:29:46.5508305Z ##[endgroup]
+2026-12-14T05:29:46.5656249Z ##[group]Run actions/setup-node@v4
+2026-12-14T05:29:46.5656490Z with:
+2026-12-14T05:29:46.5656746Z   node-version: 24
+2026-12-14T05:29:46.5656982Z   always-auth: false
+2026-12-14T05:29:46.5657208Z   check-latest: false
+2026-12-14T05:29:46.5658804Z   token: ***
+2026-12-14T05:29:46.5658994Z env:
+2026-12-14T05:29:46.5659207Z   CI: true
+2026-12-14T05:29:46.5659523Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:46.5659948Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:46.5660481Z ##[endgroup]
+2026-12-14T05:29:46.8407427Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-14T05:29:46.8419049Z (node:2238) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T05:29:46.8419989Z ##[group]Environment details
+2026-12-14T05:29:46.8432605Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T05:29:50.5635011Z node: v24.22.3
+2026-12-14T05:29:50.5635367Z npm: 11.19.1
+2026-12-14T05:29:50.5635807Z yarn: 1.22.22
+2026-12-14T05:29:50.5636458Z ##[endgroup]
+2026-12-14T05:29:50.5731090Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:50.5731485Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:50.5731807Z [36;1mnode <<'NODE' 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/admission.log"[0m
+2026-12-14T05:29:50.5732308Z [36;1mconst assert = require('node:assert/strict');[0m
+2026-12-14T05:29:50.5732698Z [36;1mconst fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');[0m
+2026-12-14T05:29:50.5733194Z [36;1mconst { execFileSync } = require('node:child_process');[0m
+2026-12-14T05:29:50.5733676Z [36;1mconst repository = 'uskocibusiness-boop/USKOCI-EAN';[0m
+2026-12-14T05:29:50.5734059Z [36;1mconst marker = 'Prepare isolated native PostgreSQL dependency lock 20261214';[0m
+2026-12-14T05:29:50.5734478Z [36;1mconst ref = 'refs/heads/work/r10-agreement-content-20261214';[0m
+2026-12-14T05:29:50.5734873Z [36;1mconst event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH));[0m
+2026-12-14T05:29:50.5735314Z [36;1mconst sha = process.env.GITHUB_SHA;[0m
+2026-12-14T05:29:50.5735646Z [36;1massert.equal(process.env.GITHUB_REPOSITORY, repository);[0m
+2026-12-14T05:29:50.5736073Z [36;1massert.equal(process.env.GITHUB_REF, ref); assert.equal(process.env.GITHUB_EVENT_NAME, 'push');[0m
+2026-12-14T05:29:50.5736612Z [36;1massert.equal(event.head_commit.message, marker); assert.equal(event.head_commit.id, sha);[0m
+2026-12-14T05:29:50.5737084Z [36;1massert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sha);[0m
+2026-12-14T05:29:50.5737458Z [36;1mconst pins = {[0m
+2026-12-14T05:29:50.5737864Z [36;1m  'scripts/lab/r10-agreement-content-20261214/native-db.cjs': 'b7fe7793ad04adf3aadb50deab27a77241598a53',[0m
+2026-12-14T05:29:50.5738435Z [36;1m  'scripts/lab/r10-agreement-content-20261214/native-db/package.json': 'd3d0088b35967a788c904b6f5dfae82c9bb89ed0',[0m
+2026-12-14T05:29:50.5739088Z [36;1m  'scripts/lab/r10-agreement-content-20261214/native-db/upstream.json': '081427404dff6a262221aa0cc94a949321a2ea6a',[0m
+2026-12-14T05:29:50.5739706Z [36;1m  'scripts/lab/r10-agreement-content-20261214/native-db/prepare-lock-input.json': '11d8bcabd31eb23f31a269bfcd31979ca9e6b888',[0m
+2026-12-14T05:29:50.5740158Z [36;1m};[0m
+2026-12-14T05:29:50.5740814Z [36;1mconst hash = b => crypto.createHash('sha256').update(b).digest('hex');[0m
+2026-12-14T05:29:50.5741340Z [36;1mconst gitBlob = b => crypto.createHash('sha1').update(Buffer.from('blob ' + b.length + '\0')).update(b).digest('hex');[0m
+2026-12-14T05:29:50.5741821Z [36;1mconst root = process.env.R10_NATIVE_PG_ROOT, files = [];[0m
+2026-12-14T05:29:50.5742164Z [36;1mfunction preserve(relative, expected) {[0m
+2026-12-14T05:29:50.5742475Z [36;1m  const b = fs.readFileSync(relative);[0m
+2026-12-14T05:29:50.5742847Z [36;1m  if (expected) assert.equal(gitBlob(b), expected, 'Reviewed source changed: ' + relative);[0m
+2026-12-14T05:29:50.5743243Z [36;1m  const destination = path.join(root, 'source', relative);[0m
+2026-12-14T05:29:50.5743729Z [36;1m  fs.mkdirSync(path.dirname(destination), { recursive: true }); fs.writeFileSync(destination, b);[0m
+2026-12-14T05:29:50.5744345Z [36;1m  files.push({ path: relative, bytes: b.length, gitBlob: gitBlob(b), sha256: hash(b) });[0m
+2026-12-14T05:29:50.5744769Z [36;1m}[0m
+2026-12-14T05:29:50.5745080Z [36;1mfor (const [relative, expected] of Object.entries(pins)) preserve(relative, expected);[0m
+2026-12-14T05:29:50.5745619Z [36;1mconst workflowRef = process.env.GITHUB_WORKFLOW_REF;[0m
+2026-12-14T05:29:50.5745992Z [36;1massert.ok(workflowRef.startsWith(repository + '/'));[0m
+2026-12-14T05:29:50.5746377Z [36;1mconst workflowPath = workflowRef.slice(repository.length + 1).split('@')[0];[0m
+2026-12-14T05:29:50.5746811Z [36;1massert.match(workflowPath, /^\.github\/workflows\/[A-Za-z0-9._-]+\.ya?ml$/);[0m
+2026-12-14T05:29:50.5747204Z [36;1mpreserve(workflowPath);[0m
+2026-12-14T05:29:50.5747484Z [36;1mconst packageRoot = process.env.R10_NATIVE_PG_PACKAGE;[0m
+2026-12-14T05:29:50.5748112Z [36;1massert.equal(fs.existsSync(path.join(packageRoot, 'package-lock.json')), false, 'This first lock-generation event requires no prior lock');[0m
+2026-12-14T05:29:50.5748683Z [36;1mconst pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json')));[0m
+2026-12-14T05:29:50.5749162Z [36;1massert.equal(pkg.private, true); assert.deepEqual(pkg.dependencies, { pg: '8.23.1' });[0m
+2026-12-14T05:29:50.5749718Z [36;1mconst appFiles = ['package.json', 'package-lock.json'].map(relative => ({ path: relative, sha256: hash(fs.readFileSync(relative)) }));[0m
+2026-12-14T05:29:50.5750493Z [36;1mconst admission = { schemaVersion: 1, status: 'DEPENDENCY_SOURCE_ADMITTED', sourceSha: sha,[0m
+2026-12-14T05:29:50.5751029Z [36;1m  repository, ref, marker, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,[0m
+2026-12-14T05:29:50.5751594Z [36;1m  files, applicationDependencyFiles: appFiles, databaseAccessed: false, hostedAccessed: false };[0m
+2026-12-14T05:29:50.5752128Z [36;1mfs.writeFileSync(path.join(root, 'proofs/admission.json'), JSON.stringify(admission, null, 2) + '\n');[0m
+2026-12-14T05:29:50.5752664Z [36;1mconsole.log(JSON.stringify({ status: admission.status, sourceSha: sha, sourceFiles: files.length }));[0m
+2026-12-14T05:29:50.5753047Z [36;1mNODE[0m
+2026-12-14T05:29:50.6467260Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:50.6468122Z env:
+2026-12-14T05:29:50.6468339Z   CI: true
+2026-12-14T05:29:50.6468631Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:50.6469144Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:50.6469480Z ##[endgroup]
+2026-12-14T05:29:50.6869600Z {"status":"DEPENDENCY_SOURCE_ADMITTED","sourceSha":"cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8","sourceFiles":5}
+2026-12-14T05:29:50.6927994Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:50.6928325Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:50.6928912Z [36;1mnpm install --prefix "$R10_NATIVE_PG_PACKAGE" --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/npm-generate.log"[0m
+2026-12-14T05:29:50.6929815Z [36;1mcp "$R10_NATIVE_PG_PACKAGE/package-lock.json" "$R10_NATIVE_PG_ROOT/generated/package-lock.json"[0m
+2026-12-14T05:29:50.6956601Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:50.6956903Z env:
+2026-12-14T05:29:50.6957120Z   CI: true
+2026-12-14T05:29:50.6957461Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:50.6957892Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:50.6958229Z ##[endgroup]
+2026-12-14T05:29:52.0984995Z 
+2026-12-14T05:29:52.0985709Z up to date in 1s
+2026-12-14T05:29:52.1184674Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:52.1185030Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:52.1185579Z [36;1mnpm ci --prefix "$R10_NATIVE_PG_PACKAGE" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/npm-ci.log"[0m
+2026-12-14T05:29:52.1215013Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:52.1215367Z env:
+2026-12-14T05:29:52.1215588Z   CI: true
+2026-12-14T05:29:52.1215904Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:52.1216434Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:52.1216786Z ##[endgroup]
+2026-12-14T05:29:52.4299422Z 
+2026-12-14T05:29:52.4300555Z added 14 packages in 266ms
+2026-12-14T05:29:52.4388949Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:52.4389355Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:52.4389691Z [36;1mnode <<'NODE' 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/dependency-verify.log"[0m
+2026-12-14T05:29:52.4390076Z [36;1mconst assert = require('node:assert/strict');[0m
+2026-12-14T05:29:52.4390964Z [36;1mconst fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');[0m
+2026-12-14T05:29:52.4391442Z [36;1mconst { execFileSync } = require('node:child_process');[0m
+2026-12-14T05:29:52.4391901Z [36;1mconst root = process.env.R10_NATIVE_PG_ROOT, packageRoot = path.resolve(process.env.R10_NATIVE_PG_PACKAGE);[0m
+2026-12-14T05:29:52.4392402Z [36;1mconst hash = b => crypto.createHash('sha256').update(b).digest('hex');[0m
+2026-12-14T05:29:52.4392852Z [36;1mconst admission = JSON.parse(fs.readFileSync(path.join(root, 'proofs/admission.json')));[0m
+2026-12-14T05:29:52.4393466Z [36;1massert.equal(admission.sourceSha, process.env.GITHUB_SHA);[0m
+2026-12-14T05:29:52.4393978Z [36;1mfor (const file of admission.files) assert.equal(hash(fs.readFileSync(file.path)), file.sha256, 'Reviewed source changed');[0m
+2026-12-14T05:29:52.4394717Z [36;1mfor (const file of admission.applicationDependencyFiles) assert.equal(hash(fs.readFileSync(file.path)), file.sha256, 'Application dependency file changed');[0m
+2026-12-14T05:29:52.4395341Z [36;1mconst pkgBytes = fs.readFileSync(path.join(packageRoot, 'package.json'));[0m
+2026-12-14T05:29:52.4395781Z [36;1mconst lockBytes = fs.readFileSync(path.join(packageRoot, 'package-lock.json'));[0m
+2026-12-14T05:29:52.4396357Z [36;1massert.deepEqual(lockBytes, fs.readFileSync(path.join(root, 'generated/package-lock.json')), 'npm ci changed the original generated lock');[0m
+2026-12-14T05:29:52.4396895Z [36;1mconst pkg = JSON.parse(pkgBytes), lock = JSON.parse(lockBytes);[0m
+2026-12-14T05:29:52.4397244Z [36;1massert.equal(lock.lockfileVersion, 3);[0m
+2026-12-14T05:29:52.4397591Z [36;1massert.equal(lock.name, pkg.name); assert.equal(lock.version, pkg.version);[0m
+2026-12-14T05:29:52.4398050Z [36;1massert.deepEqual(lock.packages[''].dependencies, { pg: '8.23.1' });[0m
+2026-12-14T05:29:52.4398432Z [36;1massert.equal(lock.packages['node_modules/pg'].version, '8.23.1');[0m
+2026-12-14T05:29:52.4398753Z [36;1mconst packages = [];[0m
+2026-12-14T05:29:52.4399063Z [36;1mfor (const [location, item] of Object.entries(lock.packages)) {[0m
+2026-12-14T05:29:52.4399371Z [36;1m  if (location === '') continue;[0m
+2026-12-14T05:29:52.4399819Z [36;1m  assert.ok(location.startsWith('node_modules/') && !location.split('/').includes('..'), 'Lock package path is invalid');[0m
+2026-12-14T05:29:52.4400513Z [36;1m  assert.equal(typeof item.version, 'string'); assert.ok(item.version.length > 0);[0m
+2026-12-14T05:29:52.4400919Z [36;1m  const resolved = new URL(item.resolved);[0m
+2026-12-14T05:29:52.4401322Z [36;1m  assert.equal(resolved.protocol, 'https:'); assert.equal(resolved.hostname, 'registry.npmjs.org');[0m
+2026-12-14T05:29:52.4401769Z [36;1m  assert.equal(resolved.username, ''); assert.equal(resolved.password, '');[0m
+2026-12-14T05:29:52.4402187Z [36;1m  assert.equal(resolved.search, ''); assert.equal(resolved.hash, '');[0m
+2026-12-14T05:29:52.4402563Z [36;1m  assert.match(item.integrity, /^sha512-[A-Za-z0-9+/]+={0,2}$/);[0m
+2026-12-14T05:29:52.4403086Z [36;1m  assert.notEqual(item.hasInstallScript, true, 'The pure-JavaScript transport must not require install scripts');[0m
+2026-12-14T05:29:52.4403657Z [36;1m  packages.push({ path: location, version: item.version, resolved: item.resolved, integrity: item.integrity });[0m
+2026-12-14T05:29:52.4404035Z [36;1m}[0m
+2026-12-14T05:29:52.4404370Z [36;1mconst installed = require(path.join(packageRoot, 'node_modules/pg/package.json'));[0m
+2026-12-14T05:29:52.4404790Z [36;1mconst { Client } = require(path.join(packageRoot, 'node_modules/pg'));[0m
+2026-12-14T05:29:52.4405378Z [36;1massert.equal(installed.version, '8.23.1'); assert.equal(typeof Client, 'function');[0m
+2026-12-14T05:29:52.4405867Z [36;1mconst methods = ['connect', 'query', 'end', 'getTransactionStatus'];[0m
+2026-12-14T05:29:52.4406379Z [36;1mfor (const method of methods) assert.equal(typeof Client.prototype[method], 'function', 'Required public Client API: ' + method);[0m
+2026-12-14T05:29:52.4406940Z [36;1mconst proof = { schemaVersion: 1, status: 'GENERATED_AND_NPM_CI_VERIFIED',[0m
+2026-12-14T05:29:52.4407449Z [36;1m  sourceSha: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,[0m
+2026-12-14T05:29:52.4408113Z [36;1m  nodeVersion: process.version, npmVersion: execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim(),[0m
+2026-12-14T05:29:52.4408924Z [36;1m  pgVersion: installed.version, publicMethods: methods, packageSha256: hash(pkgBytes), packageLockSha256: hash(lockBytes),[0m
+2026-12-14T05:29:52.4409545Z [36;1m  lockedPackages: packages.sort((a,b) => a.path.localeCompare(b.path)),[0m
+2026-12-14T05:29:52.4410132Z [36;1m  databaseAccessed: false, nativeBehaviorExecuted: false, hostedAccessed: false,[0m
+2026-12-14T05:29:52.4410870Z [36;1m  applicationDependencyFilesUnchanged: true, workflowConclusion: 'NOT_ASSERTED_BEFORE_RUN_COMPLETION' };[0m
+2026-12-14T05:29:52.4411468Z [36;1mfs.writeFileSync(path.join(root, 'proofs/dependency.json'), JSON.stringify(proof, null, 2) + '\n');[0m
+2026-12-14T05:29:52.4412462Z [36;1mconsole.log(JSON.stringify({ status: proof.status, pgVersion: proof.pgVersion, nodeVersion: proof.nodeVersion,[0m
+2026-12-14T05:29:52.4413080Z [36;1m  npmVersion: proof.npmVersion, lockedPackages: packages.length, packageLockSha256: proof.packageLockSha256 }));[0m
+2026-12-14T05:29:52.4413541Z [36;1mNODE[0m
+2026-12-14T05:29:52.4443726Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:52.4444039Z env:
+2026-12-14T05:29:52.4444233Z   CI: true
+2026-12-14T05:29:52.4444548Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:52.4445015Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:52.4445344Z ##[endgroup]
+2026-12-14T05:29:52.5488246Z {"status":"GENERATED_AND_NPM_CI_VERIFIED","pgVersion":"8.23.1","nodeVersion":"v24.22.3","npmVersion":"11.19.1","lockedPackages":14,"packageLockSha256":"28cd529c536850284879ef28473907bf95ad6d084fa7278c30730a1d8345c946"}
+2026-12-14T05:29:52.5557291Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:52.5557741Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:52.5557983Z [36;1mnode <<'NODE'[0m
+2026-12-14T05:29:52.5558224Z [36;1mconst assert = require('node:assert/strict');[0m
+2026-12-14T05:29:52.5558633Z [36;1mconst fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');[0m
+2026-12-14T05:29:52.5559115Z [36;1mconst root = process.env.R10_NATIVE_PG_ROOT, source = process.env.GITHUB_SHA;[0m
+2026-12-14T05:29:52.5559512Z [36;1mconst repository = 'uskocibusiness-boop/USKOCI-EAN';[0m
+2026-12-14T05:29:52.5559914Z [36;1mconst hash = b => crypto.createHash('sha256').update(b).digest('hex');[0m
+2026-12-14T05:29:52.5560627Z [36;1mconst gitBlob = b => crypto.createHash('sha1').update(Buffer.from('blob ' + b.length + '\0')).update(b).digest('hex');[0m
+2026-12-14T05:29:52.5561263Z [36;1mconst canonical = 'scripts/lab/r10-agreement-content-20261214/native-db/package-lock.json';[0m
+2026-12-14T05:29:52.5561900Z [36;1mconst prefix = 'scripts/lab/r10-agreement-content-20261214/ci/native-deps-run-' + process.env.GITHUB_RUN_ID + '/';[0m
+2026-12-14T05:29:52.5562383Z [36;1masync function api(method, suffix, body) {[0m
+2026-12-14T05:29:52.5562735Z [36;1m  assert.ok((method === 'GET' && /^\/git\/commits\/[a-f0-9]{40}$/.test(suffix)) ||[0m
+2026-12-14T05:29:52.5563252Z [36;1m    (method === 'POST' && ['/git/blobs', '/git/trees', '/git/commits'].includes(suffix)), 'Only Git object API operations are admitted');[0m
+2026-12-14T05:29:52.5563811Z [36;1m  const response = await fetch('https://api.github.com/repos/' + repository + suffix, { method,[0m
+2026-12-14T05:29:52.5564327Z [36;1m    headers: { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json',[0m
+2026-12-14T05:29:52.5564867Z [36;1m      'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },[0m
+2026-12-14T05:29:52.5565245Z [36;1m    ...(body ? { body: JSON.stringify(body) } : {}) });[0m
+2026-12-14T05:29:52.5565649Z [36;1m  if (!response.ok) throw new Error('Git object API failed with HTTP ' + response.status);[0m
+2026-12-14T05:29:52.5566010Z [36;1m  return response.json();[0m
+2026-12-14T05:29:52.5566231Z [36;1m}[0m
+2026-12-14T05:29:52.5566514Z [36;1mfunction filesUnder(directory, relative = '') {[0m
+2026-12-14T05:29:52.5566847Z [36;1m  return fs.readdirSync(directory).sort().flatMap(name => {[0m
+2026-12-14T05:29:52.5567368Z [36;1m    const full = path.join(directory, name), item = path.posix.join(relative, name), st = fs.lstatSync(full);[0m
+2026-12-14T05:29:52.5567949Z [36;1m    assert.equal(st.isSymbolicLink(), false, 'Evidence cannot contain symlinks');[0m
+2026-12-14T05:29:52.5568336Z [36;1m    if (st.isDirectory()) return filesUnder(full, item);[0m
+2026-12-14T05:29:52.5568706Z [36;1m    assert.ok(st.isFile(), 'Evidence must contain regular files');[0m
+2026-12-14T05:29:52.5569159Z [36;1m    return [{ path: item, bytes: fs.readFileSync(full) }];[0m
+2026-12-14T05:29:52.5569459Z [36;1m  });[0m
+2026-12-14T05:29:52.5569675Z [36;1m}[0m
+2026-12-14T05:29:52.5569923Z [36;1m(async () => {[0m
+2026-12-14T05:29:52.5570759Z [36;1m  assert.equal(process.env.GITHUB_REPOSITORY, repository); assert.match(source, /^[a-f0-9]{40}$/);[0m
+2026-12-14T05:29:52.5571264Z [36;1m  const proof = JSON.parse(fs.readFileSync(path.join(root, 'proofs/dependency.json')));[0m
+2026-12-14T05:29:52.5571753Z [36;1m  assert.equal(proof.status, 'GENERATED_AND_NPM_CI_VERIFIED'); assert.equal(proof.sourceSha, source);[0m
+2026-12-14T05:29:52.5572232Z [36;1m  const lock = fs.readFileSync(path.join(root, 'generated/package-lock.json'));[0m
+2026-12-14T05:29:52.5572641Z [36;1m  assert.equal(hash(lock), proof.packageLockSha256);[0m
+2026-12-14T05:29:52.5572979Z [36;1m  const files = filesUnder(root);[0m
+2026-12-14T05:29:52.5573359Z [36;1m  const manifest = { schemaVersion: 'USKOCI_NATIVE_PG_DEPENDENCY_ARCHIVE_V1', sourceSha: source,[0m
+2026-12-14T05:29:52.5573919Z [36;1m    runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,[0m
+2026-12-14T05:29:52.5574403Z [36;1m    scope: 'ISOLATED_NPM_LOCK_AND_INSTALL_ONLY', nativeBehaviorExecuted: false, hostedAccessed: false,[0m
+2026-12-14T05:29:52.5575010Z [36;1m    canonicalFile: canonical, files: files.map(x => ({ path: x.path, bytes: x.bytes.length, sha256: hash(x.bytes), gitBlob: gitBlob(x.bytes) })) };[0m
+2026-12-14T05:29:52.5575590Z [36;1m  const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');[0m
+2026-12-14T05:29:52.5576028Z [36;1m  fs.writeFileSync(path.join(root, 'source-archive-manifest.json'), manifestBytes);[0m
+2026-12-14T05:29:52.5576471Z [36;1m  files.push({ path: 'source-archive-manifest.json', bytes: manifestBytes });[0m
+2026-12-14T05:29:52.5576859Z [36;1m  const parent = await api('GET', '/git/commits/' + source);[0m
+2026-12-14T05:29:52.5577189Z [36;1m  assert.equal(parent.sha, source);[0m
+2026-12-14T05:29:52.5577617Z [36;1m  const destinations = [{ path: canonical, bytes: lock }, ...files.map(x => ({ path: prefix + x.path, bytes: x.bytes }))];[0m
+2026-12-14T05:29:52.5578049Z [36;1m  const blobs = new Map(), treeEntries = [];[0m
+2026-12-14T05:29:52.5578362Z [36;1m  for (const item of destinations) {[0m
+2026-12-14T05:29:52.5578671Z [36;1m    const expected = gitBlob(item.bytes);[0m
+2026-12-14T05:29:52.5578952Z [36;1m    if (!blobs.has(expected)) {[0m
+2026-12-14T05:29:52.5579372Z [36;1m      const created = await api('POST', '/git/blobs', { encoding: 'base64', content: item.bytes.toString('base64') });[0m
+2026-12-14T05:29:52.5579924Z [36;1m      assert.equal(created.sha, expected, 'Created blob must match original bytes'); blobs.set(expected, created.sha);[0m
+2026-12-14T05:29:52.5580480Z [36;1m    }[0m
+2026-12-14T05:29:52.5580896Z [36;1m    treeEntries.push({ path: item.path, mode: '100644', type: 'blob', sha: expected });[0m
+2026-12-14T05:29:52.5581235Z [36;1m  }[0m
+2026-12-14T05:29:52.5581572Z [36;1m  const tree = await api('POST', '/git/trees', { base_tree: parent.tree.sha, tree: treeEntries });[0m
+2026-12-14T05:29:52.5582026Z [36;1m  const commit = await api('POST', '/git/commits', { tree: tree.sha, parents: [source],[0m
+2026-12-14T05:29:52.5582527Z [36;1m    message: 'Preserve isolated native pg dependency lock and actual npm evidence for run ' + process.env.GITHUB_RUN_ID });[0m
+2026-12-14T05:29:52.5583181Z [36;1m  assert.equal(commit.tree.sha, tree.sha); assert.equal(commit.parents.length, 1); assert.equal(commit.parents[0].sha, source);[0m
+2026-12-14T05:29:52.5583732Z [36;1m  const receipt = { schemaVersion: 1, status: 'GIT_OBJECTS_CREATED', sourceSha: source,[0m
+2026-12-14T05:29:52.5584294Z [36;1m    runId: process.env.GITHUB_RUN_ID, createdCommit: commit.sha, createdTree: tree.sha, parent: source,[0m
+2026-12-14T05:29:52.5584784Z [36;1m    canonicalFile: canonical, packageLockGitBlob: gitBlob(lock), archivePrefix: prefix,[0m
+2026-12-14T05:29:52.5585283Z [36;1m    archiveMembers: files.length, refUpdated: false, nativeBehaviorExecuted: false, hostedAccessed: false,[0m
+2026-12-14T05:29:52.5585771Z [36;1m    workflowConclusion: 'NOT_ASSERTED_BEFORE_RUN_COMPLETION',[0m
+2026-12-14T05:29:52.5586252Z [36;1m    reviewRequired: 'Root must verify completed job SUCCESS and fresh object readback before linking any ref.' };[0m
+2026-12-14T05:29:52.5586825Z [36;1m  fs.writeFileSync(path.join(root, 'object-publication-receipt.json'), JSON.stringify(receipt, null, 2) + '\n');[0m
+2026-12-14T05:29:52.5587318Z [36;1m  console.log('NATIVE_PG_DEPENDENCY_OBJECTS ' + JSON.stringify(receipt));[0m
+2026-12-14T05:29:52.5587778Z [36;1m  fs.appendFileSync(process.env.GITHUB_OUTPUT, 'commit=' + commit.sha + '\nlock_blob=' + gitBlob(lock) + '\n');[0m
+2026-12-14T05:29:52.5588296Z [36;1m})().catch(error => { console.error(error.message); process.exitCode = 1; });[0m
+2026-12-14T05:29:52.5588616Z [36;1mNODE[0m
+2026-12-14T05:29:52.5616653Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:52.5617054Z env:
+2026-12-14T05:29:52.5617263Z   CI: true
+2026-12-14T05:29:52.5617643Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:52.5618072Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:52.5620299Z   GITHUB_TOKEN: ***
+2026-12-14T05:29:52.5620545Z ##[endgroup]
+2026-12-14T05:29:59.8590718Z NATIVE_PG_DEPENDENCY_OBJECTS {"schemaVersion":1,"status":"GIT_OBJECTS_CREATED","sourceSha":"cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8","runId":"49219779810","createdCommit":"7b64bba4084b8b63067c19f6d15de5b20c267842","createdTree":"fe2584f19098399f7bd37dd7c67ff6c08517c8e3","parent":"cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8","canonicalFile":"scripts/lab/r10-agreement-content-20261214/native-db/package-lock.json","packageLockGitBlob":"8bf534fd5241ee39731d4ba2631dba826c2d307d","archivePrefix":"scripts/lab/r10-agreement-content-20261214/ci/native-deps-run-49219779810/","archiveMembers":13,"refUpdated":false,"nativeBehaviorExecuted":false,"hostedAccessed":false,"workflowConclusion":"NOT_ASSERTED_BEFORE_RUN_COMPLETION","reviewRequired":"Root must verify completed job SUCCESS and fresh object readback before linking any ref."}
+2026-12-14T05:29:59.8691668Z ##[group]Run set -euo pipefail
+2026-12-14T05:29:59.8692016Z [36;1mset -euo pipefail[0m
+2026-12-14T05:29:59.8692270Z [36;1mnode <<'NODE'[0m
+2026-12-14T05:29:59.8692626Z [36;1mconst fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');[0m
+2026-12-14T05:29:59.8693041Z [36;1mconst root = process.env.R10_NATIVE_PG_ROOT;[0m
+2026-12-14T05:29:59.8693467Z [36;1mconst sourceLock = path.join(process.env.R10_NATIVE_PG_PACKAGE, 'package-lock.json');[0m
+2026-12-14T05:29:59.8694001Z [36;1mif (fs.existsSync(sourceLock) && !fs.existsSync(path.join(root, 'generated/package-lock.json')))[0m
+2026-12-14T05:29:59.8694498Z [36;1m  fs.copyFileSync(sourceLock, path.join(root, 'generated/package-lock.json'));[0m
+2026-12-14T05:29:59.8694998Z [36;1mconst outcome = { schemaVersion: 1, sourceSha: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID,[0m
+2026-12-14T05:29:59.8695672Z [36;1m  steps: Object.fromEntries(['ADMISSION','GENERATE','INSTALL','VERIFY','OBJECTS'].map(x => [x.toLowerCase(), process.env[x + '_OUTCOME']])),[0m
+2026-12-14T05:29:59.8696328Z [36;1m  workflowConclusion: 'NOT_ASSERTED_BEFORE_RUN_COMPLETION', refUpdated: false, nativeBehaviorExecuted: false, hostedAccessed: false };[0m
+2026-12-14T05:29:59.8696984Z [36;1mfs.writeFileSync(path.join(root, 'artifact-outcome.json'), JSON.stringify(outcome, null, 2) + '\n');[0m
+2026-12-14T05:29:59.8697363Z [36;1mconst files = [];[0m
+2026-12-14T05:29:59.8697720Z [36;1mfunction walk(directory) {[0m
+2026-12-14T05:29:59.8698013Z [36;1m  for (const name of fs.readdirSync(directory).sort()) {[0m
+2026-12-14T05:29:59.8698372Z [36;1m    const full = path.join(directory, name), st = fs.lstatSync(full);[0m
+2026-12-14T05:29:59.8699016Z [36;1m    if (st.isDirectory()) walk(full);[0m
+2026-12-14T05:29:59.8699518Z [36;1m    else if (st.isFile()) { const bytes = fs.readFileSync(full); files.push({ path: path.relative(root, full).split(path.sep).join('/'),[0m
+2026-12-14T05:29:59.8700111Z [36;1m      bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex') }); }[0m
+2026-12-14T05:29:59.8701118Z [36;1m  }[0m
+2026-12-14T05:29:59.8701331Z [36;1m}[0m
+2026-12-14T05:29:59.8701567Z [36;1mwalk(root);[0m
+2026-12-14T05:29:59.8701997Z [36;1mfs.writeFileSync(path.join(root, 'artifact-manifest.json'), JSON.stringify({ schemaVersion: 1, ...outcome, files }, null, 2) + '\n');[0m
+2026-12-14T05:29:59.8702627Z [36;1mconsole.log(JSON.stringify({ scope: 'NATIVE_PG_DEPENDENCY_CAPTURE', files: files.length, steps: outcome.steps }));[0m
+2026-12-14T05:29:59.8703035Z [36;1mNODE[0m
+2026-12-14T05:29:59.8732344Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:29:59.8732646Z env:
+2026-12-14T05:29:59.8732930Z   CI: true
+2026-12-14T05:29:59.8733241Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:59.8733675Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:59.8734050Z   ADMISSION_OUTCOME: success
+2026-12-14T05:29:59.8734289Z   GENERATE_OUTCOME: success
+2026-12-14T05:29:59.8734528Z   INSTALL_OUTCOME: success
+2026-12-14T05:29:59.8734758Z   VERIFY_OUTCOME: success
+2026-12-14T05:29:59.8735037Z   OBJECTS_OUTCOME: success
+2026-12-14T05:29:59.8735263Z ##[endgroup]
+2026-12-14T05:29:59.9037103Z {"scope":"NATIVE_PG_DEPENDENCY_CAPTURE","files":15,"steps":{"admission":"success","generate":"success","install":"success","verify":"success","objects":"success"}}
+2026-12-14T05:29:59.9123471Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T05:29:59.9123744Z with:
+2026-12-14T05:29:59.9124073Z   name: uskoci-native-pg-dependency-cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8-1
+2026-12-14T05:29:59.9124524Z   path: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1/
+2026-12-14T05:29:59.9124847Z   if-no-files-found: error
+2026-12-14T05:29:59.9125095Z   include-hidden-files: true
+2026-12-14T05:29:59.9125350Z   retention-days: 30
+2026-12-14T05:29:59.9125575Z   compression-level: 6
+2026-12-14T05:29:59.9125828Z   overwrite: false
+2026-12-14T05:29:59.9126033Z env:
+2026-12-14T05:29:59.9126231Z   CI: true
+2026-12-14T05:29:59.9126539Z   R10_NATIVE_PG_PACKAGE: scripts/lab/r10-agreement-content-20261214/native-db
+2026-12-14T05:29:59.9126955Z   R10_NATIVE_PG_ROOT: /home/runner/work/_temp/uskoci-native-pg-deps-49219779810-1
+2026-12-14T05:29:59.9127318Z ##[endgroup]
+2026-12-14T05:30:00.0349617Z (node:2352) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T05:30:00.0350862Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T05:30:00.0438392Z With the provided path, there will be 16 files uploaded
+2026-12-14T05:30:00.0442134Z Artifact name is valid!
+2026-12-14T05:30:00.0442724Z Root directory input is valid!
+2026-12-14T05:30:00.4544339Z Beginning upload of artifact content to blob storage
+2026-12-14T05:30:00.4832251Z (node:2352) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T05:30:00.9749816Z Uploaded bytes 44650
+2026-12-14T05:30:01.0668823Z Finished uploading artifact content to blob storage!
+2026-12-14T05:30:01.0669927Z SHA256 digest of uploaded artifact zip is 6d6ce8c88fa23bb78964be3f873c76a589347c8924c0a76add0898fd6df03b5e
+2026-12-14T05:30:01.0670848Z Finalizing artifact upload
+2026-12-14T05:30:01.4381756Z Artifact uskoci-native-pg-dependency-cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8-1.zip successfully finalized. Artifact ID 16720965456
+2026-12-14T05:30:01.4383399Z Artifact uskoci-native-pg-dependency-cdfef431e4d0844106a4e571aa47fbe9aa2ddcd8-1 has been successfully uploaded! Final size is 44650 bytes. Artifact ID is 16720965456
+2026-12-14T05:30:01.4395546Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49219779810/artifacts/16720965456
+2026-12-14T05:30:01.4524653Z Post job cleanup.
+2026-12-14T05:30:01.5462827Z (node:2364) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T05:30:01.5463597Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T05:30:01.5626005Z Post job cleanup.
+2026-12-14T05:30:01.6303257Z [command]/usr/bin/git version
+2026-12-14T05:30:01.6337378Z git version 2.56.1
+2026-12-14T05:30:01.6367427Z Temporarily overriding HOME='/home/runner/work/_temp/81d146f9-1c91-41e2-ad5b-9bda289036ec' before making global git config changes
+2026-12-14T05:30:01.6368185Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T05:30:01.6372132Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:30:01.6400671Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:30:01.6424809Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:30:01.6593022Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:30:01.6616085Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:30:01.6798806Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:30:01.6822345Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:30:01.7117297Z Cleaning up orphan processes
+2026-12-14T05:30:01.7405433Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

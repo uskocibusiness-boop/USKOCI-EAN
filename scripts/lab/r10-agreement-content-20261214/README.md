@@ -1,5 +1,15 @@
 # R53 completed Agreement content successor
 
+## Recorded qualification — 14 December 2026
+
+The actual [Actions run 49219749468](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49219749468) completed SUCCESS for source `8519b5af052011f11a08b28c0489614a2e7adeba`. All 36 tests passed: 10 SQL business scenarios, 3 real client-service reads of the original SQL RPC responses, 13 existing Edge/maintenance scenarios, and 10 retention contract cases. The complete application TypeScript check passed. The original [qualification](ci/run-49219749468/proofs/qualification.json), [runtime proof](ci/run-49219749468/proofs/agreement-content-runtime.json), source bytes and logs are preserved as 51 original archive members in `f2d48f305b43a13e55ffeb2288da55da23d4009f`.
+
+This run used PGlite PostgreSQL 18. It proved the full application catalog transition 797 → 812 → 797 routines, with 170 relations and 160 tables unchanged; the historical JSON key `functions` counts routines, including the existing procedure. It verified the four chat-media shapes, scoped owner exports, exact fixed-row mutation authority, protected content, recovery after an unknown Storage outcome, starvation cases and a real peer closure reaching CLOSED. The source readiness flag was restored to false. The first two failed runs and their concrete fixture repairs remain in the central evidence; no production guard was relaxed to obtain this result.
+
+The separate [dependency run 49219779810](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49219779810) generated and installed the isolated `pg@8.23.1` lock with actual npm. It did not access a database or change the application dependency manifest/lock. Its original lock and 13 archive members are preserved in `7b64bba4084b8b63067c19f6d15de5b20c267842`.
+
+Still open for this successor: native PostgreSQL 17 replay, physical Storage/HTTP qualification, a newly derived clean installer and approved configuration tied to the actual 812 source/projection. Hosted LAB application and device qualification are separate. The approved 797 configuration remains a frozen predecessor and is not a configuration proof for 812. CANCELLED Agreements remain outside periodic content expiry pending the owner's policy interpretation.
+
 This is a separate successor source to the actual qualified797 native archive from run49202158145, source d093c99a04555ca22a532c7984c8885554993b80. It does not alter that immutable archive or the approved15 policy rules. The Git object pins and exact dependency list are in review-input.json. Source preparation is not a hosted deployment or runtime qualification.
 
 ## Business scope

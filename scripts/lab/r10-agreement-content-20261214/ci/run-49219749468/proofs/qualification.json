@@ -1,0 +1,68 @@
+{
+  "status": "AGREEMENT_CONTENT_SQL_CLIENT_EDGE_TYPESCRIPT_PASS_NOT_NATIVE_OR_HOSTED",
+  "scope": "PINNED_NATIVE797_SOURCE_RELATIONAL_SUCCESSOR_WITH_REAL_CLIENT_AND_EDGE_SOURCE",
+  "sourceSha": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "ref": "refs/heads/work/r10-agreement-content-20261214",
+  "runId": "49219749468",
+  "runAttempt": "1",
+  "steps": {
+    "admission": "success",
+    "dependencies": "success",
+    "sql_tests": "success",
+    "client_tests": "success",
+    "edge_tests": "success",
+    "retention_contract_tests": "success",
+    "typescript": "success",
+    "strict_check": "success"
+  },
+  "unreadableProofFiles": [],
+  "tapCounts": {
+    "sql": {
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "client": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "edge": {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "retentionContract": {
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  },
+  "runtimeProofSha256": "5e42e5defd5aa622c405f069d1fa21d24a1687d6b6dc69c989179f825723adbf",
+  "nativeEvidence": {
+    "runId": 49202158145,
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4"
+  },
+  "nativeExecutedByThisJob": false,
+  "hostedExecuted": false,
+  "permanentReadinessActivated": false,
+  "successorNativeInstallerAndApprovedConfigQualified": false,
+  "physicalStorageDeletionClaimed": false,
+  "physicalDeviceClaimed": false,
+  "gitObjectPublication": "PENDING",
+  "workflowConclusion": "NOT_ASSERTED_BEFORE_RUN_COMPLETION"
+}

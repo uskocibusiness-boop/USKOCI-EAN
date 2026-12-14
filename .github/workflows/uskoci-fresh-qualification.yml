@@ -1157,7 +1157,7 @@ jobs:
             'scripts/lab/r10-agreement-content-20261214/fixture.cjs': '3f55839efab672e1e86fbd35223ad96c7e5a3e43',
             'scripts/lab/r10-agreement-content-20261214/behavior.test.cjs': '4b3655f4d34bb91af2fcb9ebbfe3c8215756fe65',
             'scripts/lab/r10-agreement-content-20261214/review-input.json': 'fe3ca632627a7bde8d48b02f8249ff5ffdf64e41',
-            'scripts/lab/r10-agreement-content-20261214/README.md': 'f95abe2b99115a149ebacfc816c99fc44ca08f7e',
+            'scripts/lab/r10-agreement-content-20261214/README.md': 'def6d81e80ed962373f059791c6d0c0886a7a535',
             'scripts/lab/r10-agreement-content-20261214/client-projections.cjs': 'e839cc5860ac55d9477dee911d5228a36a3d8ef7',
             'scripts/lab/r10-agreement-content-20261214/export.sql': 'b1e33bc85a14aed8a3dd8cec3f5d95e68e722618',
             'scripts/need-retention-storage-edge.test.cjs': 'b3c6d4108f9b59e0968c435e1b1bd44ee91d1da0',

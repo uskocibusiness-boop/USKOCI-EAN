@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: calendar-consent successor keeps its own exact admission beside the two existing datasets
+ok 1 - calendar-consent successor keeps its own exact admission beside the two existing datasets
+  ---
+  duration_ms: 107.735555
+  type: 'test'
+  ...
+# Subtest: consent capability rejects coercion, missing rows, unsupported-class contradiction and borrowed readiness
+ok 2 - consent capability rejects coercion, missing rows, unsupported-class contradiction and borrowed readiness
+  ---
+  duration_ms: 117.837826
+  type: 'test'
+  ...
+# Subtest: successor capabilities keep separate dataset admission, including partial policy rollout
+ok 3 - successor capabilities keep separate dataset admission, including partial policy rollout
+  ---
+  duration_ms: 51.156109
+  type: 'test'
+  ...
+# Subtest: currently hosted predecessor remains readable until the reviewed SQL successor is installed
+ok 4 - currently hosted predecessor remains readable until the reviewed SQL successor is installed
+  ---
+  duration_ms: 10.84713
+  type: 'test'
+  ...
+# Subtest: a duplicated, reordered or falsely admitted dataset never becomes an enabled capability
+ok 5 - a duplicated, reordered or falsely admitted dataset never becomes an enabled capability
+  ---
+  duration_ms: 86.935454
+  type: 'test'
+  ...
+# Subtest: an enabled dataset needs the actual policy version and a null failure reason
+ok 6 - an enabled dataset needs the actual policy version and a null failure reason
+  ---
+  duration_ms: 19.465029
+  type: 'test'
+  ...
+# Subtest: a late capability reply cannot move from the first account into another account
+ok 7 - a late capability reply cannot move from the first account into another account
+  ---
+  duration_ms: 18.181387
+  type: 'test'
+  ...
+# Subtest: a late calendar-consent reply is also fenced when the same account signs in again
+ok 8 - a late calendar-consent reply is also fenced when the same account signs in again
+  ---
+  duration_ms: 8.958936
+  type: 'test'
+  ...
+# Subtest: completed Agreement retention keeps its own exact one-calendar-year scope and admission
+ok 9 - completed Agreement retention keeps its own exact one-calendar-year scope and admission
+  ---
+  duration_ms: 17.751946
+  type: 'test'
+  ...
+# Subtest: completed Agreement capability cannot claim cancelled content, another period or another media scope
+ok 10 - completed Agreement capability cannot claim cancelled content, another period or another media scope
+  ---
+  duration_ms: 141.654322
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 764.25401
