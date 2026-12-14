@@ -1,0 +1,321 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceRef": "44dbb5bfc7e20e17946a6cc437e0afb6f8b2bdc2",
+  "checkedAt": "2026-12-14T15:21:17.333Z",
+  "result": "LAB_EDGE_DEPLOY_AND_EXACT_RUNTIME_READBACK_PASS",
+  "functions": [
+    {
+      "name": "uskoci-ai-interview",
+      "preVersion": 32,
+      "version": 33,
+      "status": "ACTIVE",
+      "verify_jwt": false,
+      "ezbr_sha256": "cb0cf5702a3981583fd5e187ee00c6cb9e71c282f9e3842bf637c0f90e0e17af",
+      "changedRuntimeFiles": [
+        "supabase/functions/uskoci-ai-interview/index.ts"
+      ],
+      "runtimeFiles": [
+        {
+          "name": "supabase/functions/uskoci-ai-interview/index.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/geminiContextCache.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/aiAvailability.ts",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/needFactsV2.ts",
+          "equal": true
+        },
+        {
+          "name": "src/lib/calendarTime.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/locationReply.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/placeCorrection.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/needConversationInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/aiTestBudget.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/geminiTaskStream.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/assistantMessageStream.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/catalogTreeV2.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerRegions.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/classificationEngine.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/serviceHandoff.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerServiceModeContext.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/completeFirstPlan.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/preparedAiInput.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/placeReadiness.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/researchDeadline.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/conversationIntent.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/needConversationIntentInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/publicTextPrivacy.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/technicalResultReply.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/confirmedPinEvent.ts",
+          "equal": true
+        }
+      ],
+      "submittedDeclarationsNotInRuntime": [
+        "supabase/functions/_shared/classificationEngine.d.mts",
+        "supabase/functions/_shared/geminiContextCache.d.mts",
+        "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+        "supabase/functions/_shared/serviceHandoff.d.mts",
+        "supabase/functions/_shared/supabaseKeys.d.mts",
+        "supabase/functions/_shared/workerServiceModeContext.d.mts"
+      ]
+    },
+    {
+      "name": "uskoci-worker-interview",
+      "preVersion": 31,
+      "version": 32,
+      "status": "ACTIVE",
+      "verify_jwt": false,
+      "ezbr_sha256": "7d29ce67e0acbb7fe6b68d4f38ddadda99c3ef66fcede0d96840e5ac0060db59",
+      "changedRuntimeFiles": [
+        "supabase/functions/uskoci-worker-interview/index.ts"
+      ],
+      "runtimeFiles": [
+        {
+          "name": "supabase/functions/uskoci-worker-interview/index.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/geminiContextCache.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/aiAvailability.ts",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/workerAreas.ts",
+          "equal": true
+        },
+        {
+          "name": "src/contracts/workerRegions.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerConversationInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/aiTestBudget.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/geminiTaskStream.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/assistantMessageStream.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/catalogTreeV2.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerRegions.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/classificationEngine.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/serviceHandoff.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerServiceModeContext.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/completeFirstPlan.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/preparedAiInput.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/researchDeadline.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerAreaAdmission.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/technicalResultReply.ts",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerAreaResolver.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerLocalityBoundary.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/conversationIntent.mjs",
+          "equal": true
+        },
+        {
+          "name": "supabase/functions/_shared/workerConversationIntentInstruction.mjs",
+          "equal": true
+        }
+      ],
+      "submittedDeclarationsNotInRuntime": [
+        "supabase/functions/_shared/classificationEngine.d.mts",
+        "supabase/functions/_shared/geminiContextCache.d.mts",
+        "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+        "supabase/functions/_shared/serviceHandoff.d.mts",
+        "supabase/functions/_shared/supabaseKeys.d.mts",
+        "supabase/functions/_shared/workerServiceModeContext.d.mts"
+      ]
+    }
+  ],
+  "localQualification": {
+    "aiIntegration": {
+      "command": "node --test scripts/conversation-intent-integration.test.cjs",
+      "passed": 89,
+      "failed": 0,
+      "provider": "simulated; real Edge handler"
+    },
+    "agreementRelated": {
+      "passed": 19,
+      "failed": 0
+    },
+    "typescript": {
+      "command": "npx tsc --noEmit",
+      "exitCode": 0
+    },
+    "scopeLint": "Agreement changed source: PASS; no new full lint"
+  },
+  "limitations": [
+    "No paid Gemini/LIVE naturalness or TTFT run",
+    "No physical device or new APK",
+    "No new full regression pass",
+    "No SQL, DEV, secret or budget changes"
+  ]
+}
