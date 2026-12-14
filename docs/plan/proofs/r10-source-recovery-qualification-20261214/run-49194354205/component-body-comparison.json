@@ -1,0 +1,97 @@
+{
+  "scope": "READ_ONLY_COMPARISON_OF_INSPECTED_METADATA_TO_TRACKED_SOURCE_COMPONENTS",
+  "sourceSha": "d32aabba6b0880dd7e8bd00f880c829456319997",
+  "aiManifestSha256": "13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25",
+  "consentComponentSha256": "4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7",
+  "checked": [
+    {
+      "identity": "private.closure_erasure_program_digest_v5()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.closure_source_digest_v5()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.guard_retention_ai_child()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_ai_candidate(p_conversation_id uuid)",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_ai_source_ready()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_execution_binding()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_legal_consent_binding()",
+      "bodyPinsMatch": true,
+      "beforeOwner": null,
+      "afterOwner": "postgres",
+      "beforeAcl": null,
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_legal_consent_maintenance(p_batch integer)",
+      "bodyPinsMatch": true,
+      "beforeOwner": null,
+      "afterOwner": "postgres",
+      "beforeAcl": null,
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "private.retention_maintenance(p_batch integer)",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres}",
+      "afterAcl": "{postgres=X/postgres}"
+    },
+    {
+      "identity": "public.rpc_accept_legal_bundle(p_client_request_id text)",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "afterAcl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "identity": "public.rpc_get_retention_execution_status()",
+      "bodyPinsMatch": true,
+      "beforeOwner": "postgres",
+      "afterOwner": "postgres",
+      "beforeAcl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "afterAcl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    }
+  ],
+  "comparisonDoesNotRecoverHistoricalDeltaBytes": true
+}

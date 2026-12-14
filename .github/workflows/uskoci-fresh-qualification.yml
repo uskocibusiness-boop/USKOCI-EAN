@@ -353,7 +353,8 @@ jobs:
       github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
       github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
       github.event_name == 'push' &&
-      github.event.head_commit.message == 'Inspect isolated R10 recovery artifact 20261214'
+      (github.event.head_commit.message == 'Inspect isolated R10 recovery artifact 20261214' ||
+       github.event.head_commit.message == 'Recompose isolated R10 recovery payload 20261214')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -372,7 +373,7 @@ jobs:
           export INSPECTION_ROOT="$RUNNER_TEMP/uskoci-r10-artifact-inspection"
           mkdir -p "$INSPECTION_ROOT/proofs"
           python3 - <<'PY' 2>&1 | tee "$INSPECTION_ROOT/proofs/inspection.log"
-          import hashlib, io, json, os, re, stat, subprocess, urllib.error, urllib.parse, urllib.request, zipfile
+          import hashlib, importlib.util, io, json, os, re, stat, subprocess, sys, urllib.error, urllib.parse, urllib.request, zipfile
           from pathlib import Path, PurePosixPath
           root = Path(os.environ['INSPECTION_ROOT'])
           phase = 'EVENT_ADMISSION'
@@ -409,7 +410,8 @@ jobs:
               require(os.environ['GITHUB_EVENT_NAME'] == 'push' and event.get('deleted') is not True, 'INSPECTION_EVENT')
               require(os.environ['GITHUB_REF'] == event['ref'] == 'refs/heads/' + branch, 'INSPECTION_BRANCH')
               require(head == event['after'] == event['head_commit']['id'], 'INSPECTION_EVENT_SHA')
-              require(event['head_commit']['message'] == 'Inspect isolated R10 recovery artifact 20261214', 'INSPECTION_MARKER')
+              marker = event['head_commit']['message']
+              require(marker in ['Inspect isolated R10 recovery artifact 20261214', 'Recompose isolated R10 recovery payload 20261214'], 'INSPECTION_MARKER')
               require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == head, 'INSPECTION_CHECKOUT_SHA')
               phase = 'ORIGINAL_GITHUB_METADATA'
               run = api_json('/actions/runs/' + str(run_id), 'original-run.json')
@@ -505,6 +507,91 @@ jobs:
                   }
                   write_json('inspection.json', report)
                   print('ORIGINAL_R10_ARTIFACT_INSPECTION ' + json.dumps(report, separators=(',', ':')))
+                  if marker == 'Recompose isolated R10 recovery payload 20261214':
+                      phase = 'DIAGNOSTIC_RECOMPOSITION_INPUTS'
+                      checkout = Path.cwd().resolve()
+                      diagnostic = root / 'diagnostic-recomposition'
+                      snapshot = diagnostic / 'source'
+                      snapshot.mkdir(parents=True)
+                      require(not snapshot.resolve().is_relative_to(checkout), 'DIAGNOSTIC_MUST_BE_OUTSIDE_CHECKOUT')
+                      source_pins = {
+                          'scripts/lab/r10-retention-followup-20261213/build.py': 'bce9904628e944377c4d1e0341317c3b55e15f8b7bffd32172907ff01903f8e7',
+                          'scripts/lab/r10-retention-followup-20261213/harvest.cjs': 'fd8de3f603ed974fa9065013d4e55684238b71f0054d07e34c76263e3875da33',
+                          'scripts/lab/r10-retention-followup-20261213/catalog-projector.cjs': 'a0f3446ffe667efcc9d8923e5a76bded71ba8f1973356c50656ca060f0759ac6',
+                          'scripts/lab/ai-security-retention-20261213/manifest.json': '13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25',
+                          'scripts/lab/ai-security-retention-20261213/definitions.sql': 'b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f',
+                          'scripts/lab/legal-consent-retention-20261213/component.json': '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7',
+                          'scripts/lab/legal-consent-retention-20261213/definitions.sql': 'a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01',
+                          'scripts/lab/legal-consent-retention-20261213/runtime.sql': '5b370cdc059297ab0f212b0d377a5c7a55aefb139b8e53ffa5e7887c66714cd3',
+                          'scripts/lab/legal-consent-retention-20261213/build.py': '5821f82438517bd8668fbaa6b6743b35524a85ad25d3ce67beb9b3b6d504c06e',
+                      }
+                      notice = {
+                          'scope': 'DIAGNOSTIC_RECOMPOSITION_NOT_ADMITTED_PACKAGE',
+                          'originalStrictBuildRunId': run_id, 'originalStrictBuildResult': 'FAIL_DELTA_PIN',
+                          'historicalDeltaSha256': '67f1d4f4f9056ec79a0611469fc18f1764f7ca74b92f865a2ad6ee6b33f17161',
+                          'actualOriginalArtifactDeltaSha256': sha(delta_bytes),
+                          'historicalDeltaBytesRecovered': False,
+                          'inputSourcePins': source_pins,
+                          'admittedPackage': False, 'nativeExecuted': False, 'hostedExecuted': False,
+                          'soleSemanticOverride': 'DELTA_SHA changed in memory only for diagnostic construction; HERE and ROOT only redirect filesystem inputs',
+                      }
+                      (diagnostic / 'DIAGNOSTIC_ONLY.json').write_text(json.dumps(notice, indent=2) + '\n', encoding='utf-8')
+                      for relative, expected in source_pins.items():
+                          raw = (checkout / relative).read_bytes()
+                          require(sha(raw) == expected, 'DIAGNOSTIC_TRACKED_SOURCE_PIN')
+                          destination = snapshot / relative
+                          destination.parent.mkdir(parents=True, exist_ok=True)
+                          destination.write_bytes(raw)
+                      here = snapshot / 'scripts/lab/r10-retention-followup-20261213'
+                      (here / 'preimage.json').write_bytes(preimage_bytes)
+                      (here / 'expected-catalog-delta.json').write_bytes(delta_bytes)
+                      sys.dont_write_bytecode = True
+                      spec = importlib.util.spec_from_file_location('r10_diagnostic_exact_tracked_builder', checkout / 'scripts/lab/r10-retention-followup-20261213/build.py')
+                      builder = importlib.util.module_from_spec(spec)
+                      spec.loader.exec_module(builder)
+                      require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_ORIGINAL_DELTA_GUARD')
+                      require(builder.PREIMAGE_SHA == sha(preimage_bytes), 'DIAGNOSTIC_ORIGINAL_PREIMAGE_GUARD')
+                      original_delta_pin = builder.DELTA_SHA
+                      builder.HERE = here
+                      builder.ROOT = checkout
+                      phase = 'DIAGNOSTIC_CONSTRUCTION_WITH_EXPLICIT_MEMORY_OVERRIDE'
+                      try:
+                          builder.DELTA_SHA = sha(delta_bytes)
+                          generated_manifest = builder.build()
+                      finally:
+                          builder.DELTA_SHA = original_delta_pin
+                      require(builder.DELTA_SHA == notice['historicalDeltaSha256'], 'DIAGNOSTIC_PIN_RESTORED')
+                      for relative, expected in source_pins.items():
+                          require(sha((checkout / relative).read_bytes()) == expected, 'TRACKED_SOURCE_CHANGED')
+                      phase = 'DIAGNOSTIC_HISTORICAL_EXECUTABLE_COMPARISON'
+                      expected_outputs = {
+                          'forward.review.sql': '2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466',
+                          'rollback.sql': '76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932',
+                          'definitions.sql': '556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a',
+                      }
+                      comparisons = []
+                      for name, expected in expected_outputs.items():
+                          raw = (here / name).read_bytes()
+                          actual = sha(raw)
+                          comparisons.append({'path': name, 'bytes': len(raw), 'historicalSha256': expected, 'actualSha256': actual, 'byteIdenticalToHistoricalHash': actual == expected})
+                      inventory = []
+                      for filename in sorted(snapshot.rglob('*')):
+                          if filename.is_file():
+                              raw = filename.read_bytes()
+                              inventory.append({'path': filename.relative_to(snapshot).as_posix(), 'bytes': len(raw), 'sha256': sha(raw)})
+                      result = {
+                          **notice, 'inspectionSourceSha': head, 'originalZipSha256': zip_sha,
+                          'status': 'HISTORICAL_EXECUTABLE_BYTES_MATCH' if all(item['byteIdenticalToHistoricalHash'] for item in comparisons) else 'HISTORICAL_EXECUTABLE_BYTES_DIFFER',
+                          'comparisons': comparisons, 'generatedManifestSha256': sha((here / 'manifest.json').read_bytes()),
+                          'generatedForwardBytes': generated_manifest['forwardBytes'],
+                          'generatedApplyMigrationJsonBytes': generated_manifest['applyMigrationJsonBytes'],
+                          'trackedSourceFilesUnchanged': True,
+                          'originalMissingDeltaRecovered': False, 'OnlyLocalSealDifferenceProven': False,
+                      }
+                      write_json('diagnostic-recomposition.json', result)
+                      (diagnostic / 'inventory.json').write_text(json.dumps({'scope': notice['scope'], 'files': inventory}, indent=2) + '\n', encoding='utf-8')
+                      print('R10_DIAGNOSTIC_RECOMPOSITION ' + json.dumps(result, separators=(',', ':')))
+                      require(all(item['byteIdenticalToHistoricalHash'] for item in comparisons), 'HISTORICAL_EXECUTABLE_BYTES_DIFFER')
           except Exception as error:
               detail = str(error) if isinstance(error, ValueError) else type(error).__name__
               write_json('inspection-failure.json', {'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail, 'originalRunId': run_id, 'originalArtifactId': artifact_id})
