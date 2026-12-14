@@ -177,8 +177,9 @@ def admit_inventory_shape(shape: tuple[int, int, int, int], qualification_scope:
         # reviewed successor adds 26 routines and one retention table. Both
         # exact shapes remain local rehearsal inputs; the runner independently
         # binds the package and full post-COMMIT catalog before generation.
-        # Neither shape asserts that the current hosted LAB source has changed.
-        require(shape in ((771, 169, 159, 0), (797, 170, 160, 0), (795, 170, 160, 0), (812, 170, 160, 0)),
+        # The final850 sequential retention successor remains equally scoped.
+        # No listed candidate shape asserts a change to the hosted LAB source.
+        require(shape in ((771, 169, 159, 0), (797, 170, 160, 0), (795, 170, 160, 0), (812, 170, 160, 0), (850, 170, 160, 0)),
                 'Unreviewed isolated candidate inventory shape')
         return
     require(shape in ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1),
@@ -193,7 +194,7 @@ def admit_sequence_inventory(sequences: list[dict[str, Any]], shape: tuple[int, 
     sequence or turning it into a per-table identity. Captured values are never
     copied; only the reviewed definition and ACL are installed.
     """
-    modern = shape in ((773, 169, 159, 0), (771, 169, 159, 0), (797, 170, 160, 0), (795, 170, 160, 0), (812, 170, 160, 0))
+    modern = shape in ((773, 169, 159, 0), (771, 169, 159, 0), (797, 170, 160, 0), (795, 170, 160, 0), (812, 170, 160, 0), (850, 170, 160, 0))
     require(len(sequences) == (10 if modern else 9), "Unexpected sequence coverage")
     require(len({(s['schema'], s['name']) for s in sequences}) == len(sequences),
             "Duplicate sequence identity")

@@ -202,6 +202,9 @@ function exportCohortRequirements(successor) {
 }
 function exportCohortNames() { return [...new Set(exportCohortRequirements().map(row => `${row.schema}.${row.name}`))].sort(); }
 function admitExportPartsCohort(cohort, successor) {
+  if (successor?.scenario === 'operational-retention-candidate') {
+    return require('../../r10-operational-retention-20261214/native-rehearsal/cohort.cjs').admitOperationalCohort(cohort, successor);
+  }
   demand(Array.isArray(cohort?.functions), 'LOCAL_EXPORT_POST_WI70_CAPTURE_REQUIRED');
   const actual = new Map(cohort.functions.map(row => [signature(row), row]));
   for (const expected of exportCohortRequirements(successor)) {

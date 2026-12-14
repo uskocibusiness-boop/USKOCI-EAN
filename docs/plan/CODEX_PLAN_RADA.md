@@ -1,5 +1,16 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Native 850 i čista instalacija — izvršni kandidat, rezultat još nije potvrđen
+
+Nastavak polazi od vlasničkog checkpointa `9536348032642d4471091586a03c20f92021fde4`, koji već sadrži stvarnih 31 novih i 10 nasleđenih SQL/klijentskih provera, kompletan TypeScript i trajno obnovljenu arhivu. Svih 18 poslovnih SQL izvora ostaje neizmenjeno.
+
+Kandidat dodaje usko povezani native PostgreSQL postupak: 27 novih poslovnih scenarija i 11 originalnih klijentskih projekcija, tačan povratak 812→850→812→850, pa stvarnu instalaciju konačnog konsolidovanog SQL-a u drugi prazan, zasebno identifikovan stack. Tek na toj čistoj instalaciji proveravaju se konfiguracija, Auth, izvoz, zatvaranje naloga i stvarni Storage, uključujući šest oblika nezavršenih otpremanja. Stari skup od 10 native 812 poslovnih scenarija ne ponavlja se. Brze provere izmenjenog generatora, Python sintakse i četiri nova fizička slučaja prethode podizanju baze.
+
+Izvršni manifest `b3b8d490bdb50bea35faac9ab92b7e2818d244a9` vezuje 26 promenjenih/dodatih izvođačkih fajlova i ukupno 61 izvor. Pre početka ispravljena je jedina zastarela referenca na Applications test: koristi se već kvalifikovani `f35a305b435617f2c40f434f5ac0db888273420d`. Originalne produkcione ispravke nisu vraćane niti ponovo menjane. Hosted builder `4f5d3dc6070beda729aa716dd219727bce9df68d` pripremljen je za tačan LAB 812→850; njegovi SQL šabloni ne predstavljaju dokaz primene.
+
+U trenutku ovog čuvanja nema novog native PASS-a, čiste 850 instalacione potvrde ili hosted 850 primene. LAB ostaje 812, izvor/politika nisu aktivirani, DEV i javni PROD nisu menjani. Konačni vizuelni referentni izgled i telefonski tokovi ostaju povezani sa završnim izdanjem.
+
+
 ## Povezani R10 izvršni rezultat — SQL i klijent potvrđeni, native850 još nije izvršen
 
 Stvarni [run49247807948](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49247807948), izvor `0a83a0723752adc4d0c1d0af8ed25498b0ef026a`, izvršio je31 novi test: CORE SQL8, CORE klijent4, Applications3, oporavak otkazivanja3, operativni SQL9, V7 klijent2 i klijent nezavršenih otpremanja2. Svih31 je PASS; dodatnih10 nepromenjenih SQL testova preuzeto je kao originalni potvrđeni izlaz run49241807125. Ukupno je pokrivena41 provera. Puni TypeScript, tačnost pregledanih izvora i završna provera dokaznog skupa su PASS.
