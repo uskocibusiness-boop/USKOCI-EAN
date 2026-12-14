@@ -14,6 +14,8 @@ Ovaj presek nadređuje istorijske navode ispod o LAB812, neizvršenom850 i nedos
 
 Originalna native850/čista instalacija kvalifikacija iz run49265610276 ostaje sačuvana i nije ponavljana. Posle DDL-a Supabase security/performance/health provere završile su; postojeća upozorenja ostaju zabeležena u raw odgovoru i nisu preimenovana u čistu ukupnu ocenu. DEV, javni PROD, budžet, konačni izgled i završno izdanje nisu menjani. Konačni APK i tokovi na telefonu ostaju zasebne završne obaveze.
 
+**Nasledna odobrena konfiguracija je sada i stvarno predproverena na hosted LAB-u.** Originalni native850 `operational-configuration-generated/preflight.sql` (Git blob `8f36d231145bad8ce641bfe3f25a385bdd79f4a2`) izvršen je bez izmene u read-only transakciji u `2026-12-14T12:11:01.564737Z`. Potvrđeni su tačni izvori, pravni dokumenti i 15 referentnih klasa; stanje ostaje 0 policy/rule zapisa, svih 12 binding-a zatvoreno i sourceReady=false. [Stvarni dokaz](proofs/r10-operational-retention-20261214/approved-configuration-preflight-hosted-20261214.json). Forward nije primenjen pre aktivacije radnika: otvorio bi export binding i zato se ne smatra inertnom pripremom. Čuva se postojeći redosled sveže enabled probe → postojeći Cron/trigger → odobrena konfiguracija → hosted izvorna potvrda.
+
 ## Istorija prethodnih izvršnih preseka
 
 ## Prvi native prolaz: ispravljen jedan nedostajući deklarisani ulaz
