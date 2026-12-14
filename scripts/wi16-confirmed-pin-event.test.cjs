@@ -21,7 +21,8 @@ const budget = value => ({ ok: true, body: { getReader: () => { let done = false
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
 function harness({ state = 'READY', admitted = true, providerOk = true, providerEnabled = true, apiKey = 'fixture', rewrite = true,
-  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false, trackBudget = false, providerFailures = 0 } = {}) {
+  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false, trackBudget = false, providerFailures = 0,
+  history = [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }] } = {}) {
   const calls = [], provider = [], reservations = [], seen = new Set();
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
     const id = reservations.at(-1).p_operation_id, allowed = admitted && (!trackBudget || !seen.has(id)); seen.add(id);
@@ -34,7 +35,7 @@ function harness({ state = 'READY', admitted = true, providerOk = true, provider
       ? { ok: true, data: state === 'DONE' ? { state, assistantMessageId: '11111111-2222-4333-8444-555555555555' }
         : state === 'PREPARED' ? { state, contextHash: HASH, assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
           titleDepends: true, title: 'Selidba', descriptionDepends: true, description: 'Potrebna dva radnika.' }
-        : { state, contextHash: HASH, history: [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }],
+        : { state, contextHash: HASH, history,
           previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
           geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } }, confirmedSlots: ['start'],
           title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.' } }
@@ -69,9 +70,34 @@ test('confirmed pin is a typed result: Gemini sees the new public place and SQL 
   assert.equal(h.calls[1].args.p_description, 'Potrebna dva radnika.');
   assert.match(h.provider[0].systemInstruction.parts[0].text, /Novo naselje/);
   assert.doesNotMatch(h.provider[0].systemInstruction.parts[0].text, /Privatna 1|latitudeE6|longitudeE6/);
-  assert.equal(h.provider[0].contents.filter(item => item.role === 'user').length, 1, 'only genuine conversation history enters Gemini');
+  assert.equal(h.provider[0].contents.filter(item => item.role === 'user').length, 2, 'one historical user plus one request-local server event');
+  assert.match(h.provider[0].contents.at(-1).parts[0].text, /SERVER PIN EVENT — NOT A CHAT MESSAGE/);
+  assert.equal(h.provider[0].contents.at(-1).role, 'user', 'GenerateContent always ends in a user-typed provider turn');
   assert.equal(h.reservations.length, 1);
 });
+test('real alternating history ending in ASSISTANT appends a provider-only user event, with no private coordinates or fabricated chat write', async () => {
+  const h = harness({ history: [
+    { role: 'USER', body: 'Potreban mi je prevoz na Detelinari.' },
+    { role: 'ASSISTANT', body: 'Potvrdite mesto na mapi.' },
+  ] });
+  assert.equal((await h.run()).status, 200);
+  assert.deepEqual(h.provider[0].contents.map(row => row.role), ['user', 'model', 'user']);
+  assert.match(h.provider[0].contents.at(-1).parts[0].text, /SERVER PIN EVENT/);
+  assert.doesNotMatch(JSON.stringify(h.provider[0]), /latitudeE6|longitudeE6|privateAddress/);
+  assert.deepEqual(h.calls.map(call => call.name), [
+    'rpc_ai_confirmed_pin_context_service', 'rpc_ai_store_confirmed_pin_result_service',
+    'rpc_ai_complete_confirmed_pin_event_service',
+  ], 'no extra USER-message RPC or provider call');
+  assert.equal(h.reservations.length, 1);
+});
+
+test('zero chat history still sends a provider user event without persisting a fake user message', async () => {
+  const h = harness({ history: [] });
+  assert.equal((await h.run()).status, 200);
+  assert.deepEqual(h.provider[0].contents.map(row => row.role), ['user']);
+  assert.equal(h.reservations.length, 1);
+});
+
 test('a pin can acknowledge a new place without rewriting independent copy', async () => {
   const h = harness({ rewrite: false });
   assert.equal((await h.run()).status, 200);

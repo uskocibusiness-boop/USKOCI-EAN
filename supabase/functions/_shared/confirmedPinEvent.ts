@@ -87,7 +87,16 @@ export async function confirmedPinEvent(input: {
       + JSON.stringify({ event: 'CONFIRMED_PIN', previousPublicGeography: context.previousGeography,
         currentPublicGeography: context.geography, confirmedSlots: context.confirmedSlots,
         currentTitle: context.title, currentDescription: context.description }) }] },
-    contents: recent.map(row => ({ role: row.role === 'USER' ? 'user' : 'model', parts: [{ text: row.body.slice(0, 2000) }] })),
+    // The map pin is a new server-authoritative event, not a new chat USER message.
+    // GenerateContent rejects requests ending with a model turn. Most real Need
+    // conversations end in ASSISTANT, so history alone makes this paid call fail
+    // immediately (HTTP 400) after its budget reservation. Append a request-local
+    // synthetic *provider* user turn; never insert it into ai_messages or give it
+    // private coordinates/address. The public before/after context stays above.
+    contents: [
+      ...recent.map(row => ({ role: row.role === 'USER' ? 'user' : 'model', parts: [{ text: row.body.slice(0, 2000) }] })),
+      { role: 'user', parts: [{ text: '[USKOČI SERVER PIN EVENT — NOT A CHAT MESSAGE] A map pin was confirmed after the conversation. Respond only to the confirmed public place-change event and authorized title/description adjustment described in system instructions. Do not infer a new user request or claim that the task was published.' }] },
+    ],
     generationConfig: { maxOutputTokens: 4096, temperature: 0.2, responseMimeType: 'application/json',
       responseSchema: { type: 'OBJECT', properties: { assistantMessage: { type: 'STRING' },
         titleDependsOnPreviousPlace: { type: 'BOOLEAN' }, title: { type: 'STRING' },
