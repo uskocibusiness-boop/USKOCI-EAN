@@ -25,12 +25,42 @@ function argumentsOf(argv){
  need(new Set(Object.values(result)).size===3,'DISTINCT_PROOF_PATHS');return result;
 }
 function verifyBaseline(captured,input){
- for(const [section,expected]of Object.entries(input.frozen812.provenance.sections)){
-  const rows=captured.catalog_sections[section];need(Array.isArray(rows),'BASELINE_SECTION_PRESENT');
-  equal(rows.length,expected.row_count,'BASELINE_SECTION_COUNT');
+ // Match generate.py's eight application provenance sections, while preserving
+ // the complete raw capture for projection and every later phase comparison.
+ const APP=new Set(['public','private','rls_private']);
+ const selectors={
+  application_relations:()=>true,
+  function_inventory:r=>APP.has(r.schema),
+  constraints:r=>APP.has(r.schema),
+  indexes:r=>APP.has(r.schema),
+  policies:r=>APP.has(r.schema)||r.schema==='storage',
+  triggers:r=>APP.has(r.schema)||[...APP].some(s=>typeof r.function_signature==='string'&&r.function_signature.startsWith(s+'.')),
+  schemas:r=>APP.has(r.name),
+  default_acl:r=>r.owner==='postgres'&&APP.has(r.schema)
+ };
+ const sections=input.frozen812.provenance.sections,catalog=captured.catalog_sections;
+ equal(Object.keys(sections).sort(),Object.keys(selectors).sort(),'BASELINE_EXACT_PROVENANCE_SECTIONS');
+ need(Array.isArray(catalog.function_inventory)&&Array.isArray(catalog.default_acl),'BASELINE_PLATFORM_INVENTORY_PRESENT');
+ equal(captured.function_inventory,catalog.function_inventory,'BASELINE_FUNCTION_INVENTORY_ALIAS');
+ // The capture includes exactly these four managed helpers. Reject additions
+ // or overloads instead of silently removing every nonapplication function.
+ equal(catalog.function_inventory.filter(r=>!APP.has(r.schema)).map(r=>identity('function_inventory',r)).sort(),
+  ['auth.email()','auth.jwt()','auth.role()','auth.uid()'],'BASELINE_EXACT_MANAGED_AUTH_HELPERS');
+ need(!catalog.default_acl.some(r=>r.owner==='postgres'&&r.schema===null),'BASELINE_NO_GLOBAL_POSTGRES_DEFAULTS');
+ const keyOf=(section,row)=>section==='schemas'?row.name
+  :section==='default_acl'?`${row.owner}:${row.schema}:${row.kind}`:identity(section,row);
+ for(const [section,expected]of Object.entries(sections)){
+  const allRows=catalog[section];need(Array.isArray(allRows),'BASELINE_SECTION_PRESENT_'+section.toUpperCase());
+  const rows=allRows.filter(selectors[section]),suffix=section.toUpperCase();
+  equal(rows.length,expected.row_count,'BASELINE_SECTION_COUNT_'+suffix);
   const wanted=new Map(expected.objects.map(x=>[x.identity,x.sha256]));
-  equal(rows.length,wanted.size,'BASELINE_UNIQUE_SECTION');
-  for(const row of rows)equal(digest(row),wanted.get(identity(section,row)),'BASELINE_ALL_OBJECTS_MATCH_ARCHIVED812');
+  const actual=new Map(rows.map(row=>[keyOf(section,row),row]));
+  equal(expected.objects.length,wanted.size,'BASELINE_UNIQUE_EXPECTED_SECTION_'+suffix);
+  equal(rows.length,actual.size,'BASELINE_UNIQUE_CAPTURED_SECTION_'+suffix);
+  equal([...actual.keys()].sort(),[...wanted.keys()].sort(),'BASELINE_EXACT_OBJECT_IDENTITIES_'+suffix);
+  for(const [key,row]of actual)equal(digest(row),wanted.get(key),'BASELINE_ALL_OBJECTS_MATCH_ARCHIVED812_'+suffix);
+  const ordered=[...actual].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([,row])=>row);
+  equal(digest(ordered),expected.sha256,'BASELINE_FULL_SECTION_MATCH_ARCHIVED812_'+suffix);
  }
 }
 function assertSamePhase(a,b,code){

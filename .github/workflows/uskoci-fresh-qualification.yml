@@ -2789,7 +2789,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = '874448f7b997447f94efeeda943f648104d53fce'
+          test "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = '2fb3cff219a0539425d5013927616549c0935727'
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path,PurePosixPath

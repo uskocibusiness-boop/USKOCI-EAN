@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_BASELINE_SCOPE_CHECK_V1",
+  "status": "PURE_COMPARATOR_CHECKED_ON_ORIGINAL_READ_ONLY_CAPTURE",
+  "phaseRunGitBlob": "6b51cb75082d0eafd66269e278e06d09730744e9",
+  "phaseRunSha256": "f36a32b03d200d482f7ae9b2a7de7d8988ab2a7baabb4edab0b2fc184ba760aa",
+  "captureSha256": "8df2cf76ec51f9b89e3945f40e5222f883d53df87ea52ec4c82edac3f38cc7bd",
+  "captureOriginallyReadAt": "2026-12-14T08:58:30.764806+00:00",
+  "captureServerVersionNum": 170011,
+  "frozen812ProvenanceSha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+  "applicationSections": {
+    "application_relations": 170,
+    "constraints": 1170,
+    "default_acl": 3,
+    "function_inventory": 812,
+    "indexes": 384,
+    "policies": 88,
+    "schemas": 3,
+    "triggers": 177
+  },
+  "rawFunctionInventory": 816,
+  "applicationRoutines": 812,
+  "managedAuthHelpers": [
+    "auth.email()",
+    "auth.jwt()",
+    "auth.role()",
+    "auth.uid()"
+  ],
+  "checks": [
+    {
+      "name": "original complete readonly hosted812 capture",
+      "status": "PASS"
+    },
+    {
+      "name": "unknown application routine",
+      "status": "REJECTED_AS_REQUIRED",
+      "reason": "R10_OPERATIONAL_NATIVE_BASELINE_SECTION_COUNT_FUNCTION_INVENTORY"
+    },
+    {
+      "name": "unknown Auth hook",
+      "status": "REJECTED_AS_REQUIRED",
+      "reason": "R10_OPERATIONAL_NATIVE_BASELINE_EXACT_MANAGED_AUTH_HELPERS"
+    }
+  ],
+  "filesystemCalls": 0,
+  "networkCalls": 0,
+  "databaseCalls": 0,
+  "native850Qualified": false,
+  "rawCapturePublished": false
+}

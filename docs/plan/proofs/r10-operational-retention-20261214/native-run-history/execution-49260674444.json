@@ -1,0 +1,17 @@
+{
+  "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+  "runId": 49260674444,
+  "jobId": 151553563781,
+  "conclusion": "failure",
+  "businessStatus": "PASS",
+  "nativeCases": 27,
+  "clientProjectionTests": 11,
+  "phaseStatus": "FAILED",
+  "failedAt": "OPERATIONAL_BASELINE812",
+  "failureTransactionRolledBack": true,
+  "newSQLAppliedToLAB": false,
+  "archiveCommit": "813a11b5e92743549c9da85774c947c93673c51a",
+  "originalArtifactId": 16738691062,
+  "originalZipBytes": 792192,
+  "originalZipSha256": "6fd3e6982c9a31e5beb0207ff00c9e69b20122b9a0d1f75a66111e6fe22c2e15"
+}

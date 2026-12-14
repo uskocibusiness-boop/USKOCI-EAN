@@ -223,7 +223,7 @@
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/http-unfinished.cjs": "40df00bc1a49785d783f818f4ea4fb15ffd4c429",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.cjs": "8f0d27485b519670fbb4089f248b16a67e7fc1bb",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs": "30ea22e7ebbffa4eb76186eedfe485378a1aad1b",
-    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-run.cjs": "16ef6a39f7988d1beeb8833a27ff0c49d2df3ed9",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-run.cjs": "6b51cb75082d0eafd66269e278e06d09730744e9",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/README.md": "67dd301d8ed6c066024c62609cc93282bc407f17",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/runtime-readback.sql": "4dd0a0ae41edbc1a5e9a39e03a93972745eea903",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs": "5ced73e70ef2a0b92675c461e4426da126a6e8f5",

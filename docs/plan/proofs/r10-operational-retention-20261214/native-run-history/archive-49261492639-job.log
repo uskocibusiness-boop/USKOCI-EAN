@@ -1,0 +1,174 @@
+﻿2026-12-14T10:07:16.3709163Z Current runner version: '2.338.2'
+2026-12-14T10:07:16.3736269Z ##[group]Runner Image Provisioner
+2026-12-14T10:07:16.3737109Z Hosted Compute Agent
+2026-12-14T10:07:16.3737696Z Version: 20261111.635
+2026-12-14T10:07:16.3738330Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T10:07:16.3739043Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T10:07:16.3739666Z Worker ID: {3f488aa8-832e-4478-ab80-632af7a56dda}
+2026-12-14T10:07:16.3740395Z Region: us-east-1
+2026-12-14T10:07:16.3741040Z Cloud: AWS
+2026-12-14T10:07:16.3741602Z ##[endgroup]
+2026-12-14T10:07:16.3743128Z ##[group]Operating System
+2026-12-14T10:07:16.3743727Z Ubuntu
+2026-12-14T10:07:16.3744276Z 24.04.5
+2026-12-14T10:07:16.3744793Z LTS
+2026-12-14T10:07:16.3745853Z ##[endgroup]
+2026-12-14T10:07:16.3746422Z ##[group]Runner Image
+2026-12-14T10:07:16.3747022Z Image: ubuntu-24.04
+2026-12-14T10:07:16.3747596Z Version: 20261129.29.1
+2026-12-14T10:07:16.3748850Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T10:07:16.3750410Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T10:07:16.3751290Z ##[endgroup]
+2026-12-14T10:07:16.3752452Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T10:07:16.3754539Z Actions: read
+2026-12-14T10:07:16.3755394Z Contents: write
+2026-12-14T10:07:16.3755995Z Metadata: read
+2026-12-14T10:07:16.3756544Z ##[endgroup]
+2026-12-14T10:07:16.3758478Z Secret source: Actions
+2026-12-14T10:07:16.3759329Z Cache mode: write
+2026-12-14T10:07:16.3759989Z Prepare workflow directory
+2026-12-14T10:07:16.4079725Z Prepare all required actions
+2026-12-14T10:07:16.4151085Z Getting action download info
+2026-12-14T10:07:16.7272358Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T10:07:18.4318767Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T10:07:18.7754707Z Complete job name: r10-operational-native-archive
+2026-12-14T10:07:18.8470687Z ##[group]Run actions/checkout@v4
+2026-12-14T10:07:18.8471867Z with:
+2026-12-14T10:07:18.8472627Z   fetch-depth: 1
+2026-12-14T10:07:18.8473450Z   persist-credentials: false
+2026-12-14T10:07:18.8474363Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T10:07:18.8480788Z   token: ***
+2026-12-14T10:07:18.8481553Z   ssh-strict: true
+2026-12-14T10:07:18.8482340Z   ssh-user: git
+2026-12-14T10:07:18.8483058Z   clean: true
+2026-12-14T10:07:18.8483854Z   sparse-checkout-cone-mode: true
+2026-12-14T10:07:18.8484759Z   fetch-tags: false
+2026-12-14T10:07:18.8485740Z   show-progress: true
+2026-12-14T10:07:18.8486515Z   lfs: false
+2026-12-14T10:07:18.8487243Z   submodules: false
+2026-12-14T10:07:18.8487988Z   set-safe-directory: true
+2026-12-14T10:07:18.8488849Z   allow-unsafe-pr-checkout: false
+2026-12-14T10:07:18.8489959Z ##[endgroup]
+2026-12-14T10:07:22.1410962Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T10:07:22.1412207Z ##[group]Getting Git version info
+2026-12-14T10:07:22.1412804Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T10:07:22.1413409Z [command]/usr/bin/git version
+2026-12-14T10:07:22.4336060Z git version 2.56.1
+2026-12-14T10:07:22.4350651Z ##[endgroup]
+2026-12-14T10:07:22.4363507Z Temporarily overriding HOME='/home/runner/work/_temp/db469bc5-7503-45ae-b69d-61cf6d9b38a2' before making global git config changes
+2026-12-14T10:07:22.4364629Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T10:07:22.4368139Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T10:07:22.4861134Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T10:07:22.4864058Z ##[group]Initializing the repository
+2026-12-14T10:07:22.4868188Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T10:07:22.6058389Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T10:07:22.6059637Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T10:07:22.6060138Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T10:07:22.6060477Z hint: call:
+2026-12-14T10:07:22.6060728Z hint:
+2026-12-14T10:07:22.6061049Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T10:07:22.6061341Z hint:
+2026-12-14T10:07:22.6061626Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T10:07:22.6062051Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T10:07:22.6062424Z hint:
+2026-12-14T10:07:22.6062637Z hint: 	git branch -m <name>
+2026-12-14T10:07:22.6063032Z hint:
+2026-12-14T10:07:22.6063355Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T10:07:22.6068637Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T10:07:22.6077776Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T10:07:22.6130722Z ##[endgroup]
+2026-12-14T10:07:22.6131287Z ##[group]Disabling automatic garbage collection
+2026-12-14T10:07:22.6134494Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T10:07:22.6157560Z ##[endgroup]
+2026-12-14T10:07:22.6158052Z ##[group]Setting up auth
+2026-12-14T10:07:22.6162561Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T10:07:22.6189407Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T10:07:23.1631389Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T10:07:23.1661877Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T10:07:23.1824392Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T10:07:23.1849640Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T10:07:23.1986925Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T10:07:23.2014042Z ##[endgroup]
+2026-12-14T10:07:23.2014628Z ##[group]Fetching the repository
+2026-12-14T10:07:23.2028859Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a2388ffe40195c7dfdddb0ed7ef083705ce03ad7:refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T10:07:28.3859925Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T10:07:28.3860729Z  * [new ref]         a2388ffe40195c7dfdddb0ed7ef083705ce03ad7 -> origin/work/r10-agreement-content-20261214
+2026-12-14T10:07:28.3862924Z ##[endgroup]
+2026-12-14T10:07:28.3863555Z ##[group]Determining the checkout info
+2026-12-14T10:07:28.3865013Z ##[endgroup]
+2026-12-14T10:07:28.3870225Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T10:07:28.3943936Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T10:07:28.3968227Z ##[group]Checking out the ref
+2026-12-14T10:07:28.3971718Z [command]/usr/bin/git checkout --progress --force -B work/r10-agreement-content-20261214 refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T10:07:28.9667081Z Switched to a new branch 'work/r10-agreement-content-20261214'
+2026-12-14T10:07:28.9677803Z branch 'work/r10-agreement-content-20261214' set up to track 'origin/work/r10-agreement-content-20261214'.
+2026-12-14T10:07:28.9709020Z ##[endgroup]
+2026-12-14T10:07:28.9750184Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T10:07:28.9771852Z a2388ffe40195c7dfdddb0ed7ef083705ce03ad7
+2026-12-14T10:07:28.9779182Z ##[group]Removing auth
+2026-12-14T10:07:28.9782688Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T10:07:28.9805987Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T10:07:28.9966594Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T10:07:29.0003433Z http.https://github.com/.extraheader
+2026-12-14T10:07:29.0008945Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T10:07:29.0034475Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T10:07:29.0186837Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T10:07:29.0208020Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T10:07:29.0356196Z ##[endgroup]
+2026-12-14T10:07:29.0511978Z ##[group]Run set -euo pipefail
+2026-12-14T10:07:29.0512290Z [36;1mset -euo pipefail[0m
+2026-12-14T10:07:29.0512984Z [36;1mtest "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py')" = '331115f9de0e463d9cc9e84f2b595ddef8771f25'[0m
+2026-12-14T10:07:29.0513826Z [36;1mtest "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json')" = '9c9999f95f9a88bded2403bca08ab26cc36e87a5'[0m
+2026-12-14T10:07:29.0514760Z [36;1mpython3 -B -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py').read_text()); print('ORIGINAL_NATIVE_ARCHIVE_SOURCE_PARSED')"[0m
+2026-12-14T10:07:29.6694485Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T10:07:29.6694958Z ##[endgroup]
+2026-12-14T10:07:29.7020211Z ORIGINAL_NATIVE_ARCHIVE_SOURCE_PARSED
+2026-12-14T10:07:29.7097825Z ##[group]Run set -euo pipefail
+2026-12-14T10:07:29.7098122Z [36;1mset -euo pipefail[0m
+2026-12-14T10:07:29.7098584Z [36;1mpython3 -B scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py \[0m
+2026-12-14T10:07:29.7099176Z [36;1m  --input scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json \[0m
+2026-12-14T10:07:29.7099668Z [36;1m  --output "$RUNNER_TEMP/uskoci-operational-native-archive" \[0m
+2026-12-14T10:07:29.7100013Z [36;1m  --create-objects[0m
+2026-12-14T10:07:29.7126607Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T10:07:29.7126925Z env:
+2026-12-14T10:07:29.7128921Z   GH_PUBLISH_TOKEN: ***
+2026-12-14T10:07:29.7129184Z ##[endgroup]
+2026-12-14T10:08:14.7658847Z {"schemaVersion":"USKOCI_OPERATIONAL_NATIVE_ARCHIVE_PUBLICATION_V1","scope":"ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION","status":"ORIGINAL_NATIVE_NONPASS_ARCHIVED","refMutated":false,"businessTestsExecutedByPublisher":0,"nativeExecutedByPublisher":false,"hostedExecuted":false,"nativeQualified":false,"hostedLineage":null,"originalSourceSha":"07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0","originalSourceTree":"80f7a08cb25a105e59b30c5f4980279f0a111df3","originalRunId":49260674444,"originalJobId":151553563781,"originalArtifactId":16738691062,"originalRunConclusion":"failure","originalJobConclusion":"failure","originalQualificationStatus":null,"originalZipSha256":"6fd3e6982c9a31e5beb0207ff00c9e69b20122b9a0d1f75a66111e6fe22c2e15","originalZipBytes":792192,"originalZipMembers":104,"archiveRoot":"scripts/lab/r10-operational-retention-20261214/ci/run-49260674444","files":115,"originalLineage":{"path":"original-native-lineage.json","sha256":"c911c313dcc22f60e4548769b9cab8191fc277c802f3c40374c8ebbd967844fb","gitBlob":"87b761ce2c6f74e3b8d7ab6debc12aa10e5917bd"},"diagnosticMembers":[{"path":"proofs/operational-native-phases-failure.json","sha256":"2b6e834b80f5d9d4603b6187e6af74c298ba4b38eb0d4b10b47bd9cc7133a478","gitBlob":"3718a6c3f2ae6b98d3f2cc59360090d008d70679"}],"verificationSha256":"0233c2e2edcccc0e6197fc4c35cb3c4645d1eb50fb7c3c17a65630b0e4ad4d13","verificationGitBlob":"b6e10e23b337434ecf5293a12608f63c96e5b5c1","expectedParentSha":"07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0","objectState":"CREATED_PENDING_OWNER_REF","archiveCommitSha":"813a11b5e92743549c9da85774c947c93673c51a","archiveTreeSha":"8992786d5cbc4bb1efc346f943cf71c506e47d50"}
+2026-12-14T10:08:14.7822519Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T10:08:14.7822885Z with:
+2026-12-14T10:08:14.7823266Z   name: uskoci-operational-native-archive-a2388ffe40195c7dfdddb0ed7ef083705ce03ad7
+2026-12-14T10:08:14.7823761Z   path: /home/runner/work/_temp/uskoci-operational-native-archive/
+2026-12-14T10:08:14.7824110Z   if-no-files-found: error
+2026-12-14T10:08:14.7824358Z   include-hidden-files: true
+2026-12-14T10:08:14.7824638Z   retention-days: 7
+2026-12-14T10:08:14.7824879Z   compression-level: 6
+2026-12-14T10:08:14.7825283Z   overwrite: false
+2026-12-14T10:08:14.7825527Z ##[endgroup]
+2026-12-14T10:08:14.9045522Z (node:2242) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T10:08:14.9046282Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T10:08:14.9918581Z With the provided path, there will be 116 files uploaded
+2026-12-14T10:08:14.9922351Z Artifact name is valid!
+2026-12-14T10:08:14.9922808Z Root directory input is valid!
+2026-12-14T10:08:15.4339655Z Beginning upload of artifact content to blob storage
+2026-12-14T10:08:15.5900270Z (node:2242) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T10:08:15.6957554Z Uploaded bytes 1879618
+2026-12-14T10:08:15.7156838Z Finished uploading artifact content to blob storage!
+2026-12-14T10:08:15.7157593Z SHA256 digest of uploaded artifact zip is 86696f0461aa6d6298033970134c746d61e9dbe4a15a525060ae99bc248bae25
+2026-12-14T10:08:15.7158695Z Finalizing artifact upload
+2026-12-14T10:08:16.0528174Z Artifact uskoci-operational-native-archive-a2388ffe40195c7dfdddb0ed7ef083705ce03ad7.zip successfully finalized. Artifact ID 16737338359
+2026-12-14T10:08:16.0529427Z Artifact uskoci-operational-native-archive-a2388ffe40195c7dfdddb0ed7ef083705ce03ad7 has been successfully uploaded! Final size is 1879618 bytes. Artifact ID is 16737338359
+2026-12-14T10:08:16.0533840Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49261492639/artifacts/16737338359
+2026-12-14T10:08:16.0708979Z Post job cleanup.
+2026-12-14T10:08:16.1358512Z [command]/usr/bin/git version
+2026-12-14T10:08:16.1378054Z git version 2.56.1
+2026-12-14T10:08:16.1401755Z Temporarily overriding HOME='/home/runner/work/_temp/9bdf7e06-22d6-47dc-9493-3bcb2c1bb7a2' before making global git config changes
+2026-12-14T10:08:16.1402939Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T10:08:16.1404987Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T10:08:16.1432440Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T10:08:16.1456082Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T10:08:16.1616771Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T10:08:16.1644657Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T10:08:16.1823508Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T10:08:16.1854988Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T10:08:16.2153784Z Cleaning up orphan processes
+2026-12-14T10:08:16.2433948Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

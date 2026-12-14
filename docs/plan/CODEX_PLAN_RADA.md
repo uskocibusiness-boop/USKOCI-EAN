@@ -10233,3 +10233,12 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 - LAB i dalje ima 812 aplikativnih rutina. Operativna 812→850 migracija nije primenjena; novi native rezultat, čista instalacija i konkretan pregledani hosted izlaz obavezno prethode primeni. Politike nisu aktivirane, nova izvorna atestacija nije upisana i međufazni APK nije pokrenut.
 
 - Konkretna nova proba menja samo harness `00b7718bde53a6ff51b6eaa8177a49de6dae2360` i njegov pin u 62-izvornom manifestu `874448f7b997447f94efeeda943f648104d53fce`; workflow zadržava postojeće odvojene native/arhivske poslove. Pregled izvora nije runtime PASS; naredni stvarni rezultat biće evidentiran posebno.
+
+
+## 2026-12-14 — Native poslovna celina potvrđena; usklađen obuhvat faznog poređenja
+
+- Originalni run `49260674444` (izvor `07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0`) potvrdio je svih **27 native SQL scenarija + 11 klijentskih projekcija**, sa obnovljenih 166 rednih skupova tabela i punim početnim 797 katalogom nakon svakog paketa. To je zaseban stvarni PASS poslovne celine, dok ukupan run ostaje FAILURE.
+- Sledeća faza pre forward-a/COMMIT-a stala je na `OPERATIONAL_BASELINE812`: generičko poređenje je uključilo četiri managed Auth helpera u application-only provenance, a identiteti schema/default ACL sekcija nisu pratili generatorov ugovor. Neuspešna transakcija je stvarno vraćena.
+- `phase-run.cjs` sada koristi istih osam selektora i identiteta kao generator, zadržava sve originalne brojeve/identitete/pojedinačne i sekcijske hash-eve i odbija nepoznate aplikativne ili Auth hook objekte. Pun raw capture i sve kasnije faze/forward/replay/COMMIT provere ostaju neizmenjeni.
+- Izmenjeni izvozni `verifyBaseline` stvarno je izvršen nad već očitanim privatnim LAB812 metapodacima: svih osam sekcija PASS, 816 sirovih rutina = 812 aplikativnih + tačno četiri managed Auth helpera; ubačeni nepoznati application i Auth hook objekti oba su odbijena. Nije bilo novih DB/I/O poziva niti objavljivanja raw capture-a. Dokaz: `native-run-history/phase-scope-comparator-check.json`.
+- Originalni ZIP i svih 104 člana trećeg native run-a trajno su u `scripts/lab/r10-operational-retention-20261214/ci/run-49260674444/`; arhivski run `49261492639` je SUCCESS. Nova proba menja samo phase-run pin `6b51cb75082d0eafd66269e278e06d09730744e9` u manifestu `2fb3cff219a0539425d5013927616549c0935727` i odgovarajući workflow pin. LAB ostaje na 812 rutina dok cela native850 i clean-install kvalifikacija ne bude stvarno završena.

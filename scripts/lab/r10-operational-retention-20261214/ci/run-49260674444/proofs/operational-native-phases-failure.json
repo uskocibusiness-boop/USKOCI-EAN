@@ -1,0 +1,5 @@
+{
+  "stage": "operational-native-phases",
+  "exitCode": 1,
+  "diagnostic": "{\"status\":\"FAILED\",\"stage\":\"OPERATIONAL_BASELINE812\",\"error\":{\"code\":\"ERR_ASSERTION\",\"assertion\":\"R10_OPERATIONAL_NATIVE_BASELINE_SECTION_COUNT\",\"locations\":[\"phase-run.cjs:13:32\",\"phase-run.cjs:30:3\",\"phase-run.cjs:81:46\"]},\"committed\":false,\"phases\":1,\"physicalDifference\":null,\"physicalReplay\":null}"
+}
