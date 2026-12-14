@@ -1,0 +1,103 @@
+{
+  "kind": "USKOCI_LAB_EDGE_PIN_V43_POSTDEPLOY_AND_ANDROID_CI_VERIFICATION",
+  "isoDate": "2026-12-14",
+  "github": {
+    "verifiedExistingBranchHead": "744a01965b456f115e53a79afb68a754944f2c90",
+    "patchSha": "9b13eee0fa91c45f3ff2f6485b74ddf8d57ae017",
+    "sourcePatchedBlobSha": "5e893988469078061f05a827fde64eb64fc9ab9c",
+    "testPatchedBlobSha": "7dd89e34266e0740d30bd0bb9bc69868e2777733",
+    "tests": {
+      "pinUnit": 17,
+      "pinFailed": 0,
+      "usedPglite": true
+    },
+    "sourceQualification": {
+      "apkRunId": 49370189787,
+      "sourceSha": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+      "status": "SUCCESS",
+      "appTestsPass": 3552,
+      "appTestsFail": 0,
+      "typescript": "PASS",
+      "migrations": "PASS"
+    }
+  },
+  "edge": {
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "environment": "LAB_ONLY",
+    "function": "uskoci-ai-interview",
+    "fromVersion": 42,
+    "toVersion": 43,
+    "status": "ACTIVE",
+    "verifyJwt": false,
+    "allDeployedFiles": 32,
+    "changedFiles": 1,
+    "exactSharedSourceReadback": true,
+    "exactEntrypointReadback": true,
+    "bundleSha256": "989fa050a3a63feef8b09ef9443fbd7214c97893d49fc7d001af3dafb14669d3"
+  },
+  "rootCause": {
+    "observedEdgeHttp": [
+      {
+        "timeUtc": "18:52:07",
+        "status": 502,
+        "durationMs": 654
+      },
+      {
+        "timeUtc": "18:59:48",
+        "status": 502,
+        "durationMs": 523
+      },
+      {
+        "timeUtc": "19:36:35",
+        "status": 502,
+        "durationMs": 564
+      }
+    ],
+    "contextState": "READY",
+    "observedHistoryRoles": [
+      "USER",
+      "ASSISTANT",
+      "USER",
+      "ASSISTANT",
+      "USER",
+      "ASSISTANT"
+    ],
+    "originalTrailingProviderRole": "model",
+    "knownProviderContract": "GenerateContent does not allow a trailing model turn",
+    "providerOriginal400BodyCaptured": false,
+    "action": "Append one nonempty SERVER PIN EVENT user-typed provider turn without writing to persisted user chat or changing business facts"
+  },
+  "financeReadback": {
+    "atUtc": "2026-12-14T19:45:25.992367Z",
+    "capMicrousd": 5000000,
+    "reservedMicrousd": 1214075,
+    "settledMicrousd": 464075,
+    "openReservations": 3,
+    "trackedPendingPins": 2,
+    "storedPinResults": 0,
+    "extraPaidCallByAudit": false
+  },
+  "android": {
+    "artifactId": 16800464093,
+    "artifactName": "uskoci-lab-phone-preview-apk-661",
+    "extractedFile": "USKOCI-LAB-PHONE-PREVIEW-6eef8b58e.apk",
+    "bytes": 75289610,
+    "sha256": "8116fad2f650a34037fc9fabe60b601fa65653a9b723266929b9053bb2b65bc3",
+    "package": "rs.uskoci.preview",
+    "purpose": "TEST_ONLY",
+    "targetProjectRef": "fvyqqudqvizjrxaflhex",
+    "ota": false,
+    "embeddedJs": true,
+    "abi": "arm64-v8a",
+    "debugTemplateCertificate": true,
+    "physicalDeviceTested": false,
+    "playRelease": false
+  },
+  "boundaries": {
+    "noDevMutation": true,
+    "noPublicProdActivation": true,
+    "locationIQFullE2E": false,
+    "geminiCacheHitLive": false,
+    "livePinAfterFixTested": false
+  }
+}
