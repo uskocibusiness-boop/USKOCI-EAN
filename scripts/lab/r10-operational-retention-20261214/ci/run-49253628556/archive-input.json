@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_ARCHIVE_INPUT_V1",
+  "status": "PINNED_ACTUAL_COMPLETED_NATIVE_RESULT",
+  "scope": "ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "source": {
+    "sha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313",
+    "tree": "3fd2db1baa9ef230c5d4a99c97a15f24edb7f81a",
+    "branch": "work/r10-agreement-content-20261214",
+    "marker": "Qualify native R10 operational retention 20261214",
+    "workflowBlob": "e59d1e729aa6f9a2e0c656aced7742e4fff8e561",
+    "executionInputBlob": "b3b8d490bdb50bea35faac9ab92b7e2818d244a9"
+  },
+  "run": {
+    "id": 49253628556,
+    "attempt": 1,
+    "conclusion": "failure",
+    "jobId": 151529659136,
+    "jobConclusion": "failure"
+  },
+  "artifact": {
+    "id": 16734209952,
+    "name": "uskoci-operational-native-43fb59fa77359e7125d46a63ebfcf621d2f9c313",
+    "bytes": 610252,
+    "sha256": "c0e6c8eb38597f738a8e309b9d2e12eb819b78229ceea4724e44501e10babbe6",
+    "members": 86
+  },
+  "originalJobLogGitBlob": "f67266715428d140ac999d7aa5e194a416bfd56e"
+}

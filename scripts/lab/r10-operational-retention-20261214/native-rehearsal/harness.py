@@ -144,10 +144,52 @@ def load_module(path, name):
     return module
 
 
+def owned_public_database_identity(runner, api):
+    # CLI 3.6.0 has a public managed factory password, identical to the
+    # role/database name. Defaults.ts 940853120e7d14f01da18ae1bb10eed45863756b
+    # and Credentials.ts 391deb478520f1d8775bed3f57a0ffd2aadddcd5 define it;
+    # stack-config.ts 501554accb47173e583485413094156f212b3a20 does not
+    # pass db.password into the experimental database creation contract.
+    # Only this exact identity in this already verified owned Docker transport
+    # is public metadata. All custom passwords, API keys and full URLs remain
+    # secret; this does not change any role, credential or service connection.
+    runtime, owner = runner.runtime or {}, runner.owner or {}
+    if not (runner.scenario == SCENARIO
+            and runtime.get('schemaVersion') == owner.get('schemaVersion') == api.SCHEMA
+            and owner.get('runtime') == 'docker'
+            and runtime.get('sourceSha') == owner.get('sourceSha') == runner.source_sha
+            and runtime.get('stackId') == owner.get('stackId')
+            and isinstance(owner.get('stackId'), str) and bool(owner['stackId'])
+            and owner.get('projectRoot') == str(runner.project)
+            and owner.get('supabaseHome') == str(runner.home)):
+        return None
+    database = api.local_url(runtime.get('databaseUrl'), True)
+    if api.unquote(database.password) != 'postgres':
+        return None
+    transport = api.read_json(runner.private / 'docker-psql.json')
+    observed = api.read_json(runner.proofs / 'runtime.json')
+    if not (transport.get('schemaVersion') == api.docker_psql.SCHEMA
+            and transport.get('sourceSha') == observed.get('sourceSha') == runner.source_sha
+            and transport.get('stackId') == observed.get('stackId') == owner['stackId']
+            and transport.get('containerId') == owner.get('databaseContainerId')
+            and re.fullmatch('[a-f0-9]{64}', owner.get('databaseContainerId', '')) is not None
+            and transport.get('daemonId') == owner.get('dockerDaemonId')
+            and isinstance(owner.get('dockerDaemonId'), str) and bool(owner['dockerDaemonId'])
+            and transport.get('externalHost') == database.hostname
+            and transport.get('externalPort') == database.port
+            and transport.get('stackRoot') == str(runner.home / 'stacks' / owner['stackId'] / 'data')
+            and observed.get('runtime') == 'docker' and observed.get('cliVersion') == '3.6.0'):
+        return None
+    return 'postgres'
+
+
 def safe_public(runner, raw, api):
     text = raw.decode('utf-8')
+    public_identity = (owned_public_database_identity(runner, api)
+                       if 'postgres' in runner.secrets and 'postgres' in text else None)
     api.require(not any(secret in text for secret in runner.secrets
-                        if isinstance(secret, str) and len(secret) > 5),
+                        if isinstance(secret, str) and len(secret) > 5
+                        and secret != public_identity),
                 'FRESH_OPERATIONAL_PUBLIC_SECRET_REJECTED')
     patterns = (r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',
                 r'\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+',

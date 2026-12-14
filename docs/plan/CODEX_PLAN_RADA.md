@@ -10220,3 +10220,16 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 - **Rezultat (bez neobjašnjenog ostatka):** 5.000/5.000 zadataka završeno sa tačno jednom oznakom `DISTRIBUTION_COMPLETE` — 3.015 sa primaocima, 1.985 bez ijednog relevantnog radnika; 269.391 primalac (generisana prilika = in-app obaveštenje, 1:1), 0 duplikata; vreme od „svi dospeli“ do završetka zadatka: medijana 956 s, p95 1.818 s, najviše 1.871 s (≈31 min za ceo talas od 269 hiljada); 202 Cron pokretanja, sva uspešna. Lista zadataka drugih korisnika: 74 → 101 ms prosečno (tps 54 → 40) tokom pražnjenja.
 - **Razlika nivoa (Dopuna 10 t.13):** izmereno je pronalaženje primalaca, generisanje prilike i in-app zapis. Predaja push transportu NIJE izmerena: sintetički nalozi nemaju uređaje, pa su svi push redovi `SUPPRESSED`. Prihvatanje kod provajdera i prijem na telefonu traže stvarne uređaje (DEVICE). Laboratorijski kapacitet nije PROD kapacitet.
 - **Prethodni prolaz** (pre ispravke seed-a) imao je 234 zadatka sa zaostalom oznakom iz prekinutog prolaza; ukupni brojevi su isti, ali se ovaj prolaz koristi kao važeći.
+
+
+## 2026-12-14 — Nastavak native850: originalni rezultati i priprema nove probe
+
+- Glavna vlasnička grana ostaje na potvrđenom `9536348032642d4471091586a03c20f92021fde4`; ovaj zapis prati izolovani nastavak bez promena na DEV-u ili javnom PROD-u.
+- Originalni run `49253628556` ostaje FAILURE: nedostajao je već deklarisani source-map. Tačan ENOENT je sačuvan; dopuna fajla je potvrđena stvarnim prijemom svih izvora u sledećem run-u.
+- Originalni run `49255470845` ostaje FAILURE: njegov originalni TAP ima 10/10 PASS za unfinished-upload SQL, ali je objavljivanje JSON dokaza zaustavljeno sa `FRESH_OPERATIONAL_PUBLIC_SECRET_REJECTED`. Kompletna native850 kvalifikacija, obnova kataloga i čista instalacija time nisu potvrđene.
+- Oba originalna ZIP-a, svih 86 + 87 njihovih članova, metapodaci i zasebni arhivski dokazi trajno su u `scripts/lab/r10-operational-retention-20261214/ci/run-49253628556/` i `ci/run-49255470845/`. Arhivska izvršenja `49256352869` i `49257020619` su SUCCESS; to ne menja FAILURE originalnih proba.
+- Izvršna istorija i dokaz izvornog `sourceInputs()` nalaze se u `docs/plan/proofs/r10-operational-retention-20261214/native-run-history/`. Izvedeni kompletan prijem izvora nije dokaz izvršenja native850 poslovnih scenarija.
+- Korigovanje klasifikacije javnog fabričkog literala u isključivo potvrđenom lokalnom Docker runtime-u obrađuje potvrđeni infrastrukturni kvar. Poslovni SQL, očekivani poslovni ishodi, stvarni API ključevi, puni URL-ovi i provere prilagođenih lozinki ostaju predmet prethodnih strogih ugovora.
+- LAB i dalje ima 812 aplikativnih rutina. Operativna 812→850 migracija nije primenjena; novi native rezultat, čista instalacija i konkretan pregledani hosted izlaz obavezno prethode primeni. Politike nisu aktivirane, nova izvorna atestacija nije upisana i međufazni APK nije pokrenut.
+
+- Konkretna nova proba menja samo harness `00b7718bde53a6ff51b6eaa8177a49de6dae2360` i njegov pin u 62-izvornom manifestu `874448f7b997447f94efeeda943f648104d53fce`; workflow zadržava postojeće odvojene native/arhivske poslove. Pregled izvora nije runtime PASS; naredni stvarni rezultat biće evidentiran posebno.

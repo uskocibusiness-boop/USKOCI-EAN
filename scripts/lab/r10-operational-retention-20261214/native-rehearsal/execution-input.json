@@ -219,7 +219,7 @@
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/catalog-projector.cjs": "9e96fc517a39b8cb1b298b243564e7d07087cb51",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/cohort.cjs": "d0534a7030f793de6c0674a006734d57c43aacc1",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/derive-catalog.cjs": "b5a776a83865b6ec9ea3021daf1bf1bb43182abe",
-    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/harness.py": "0b1822941017474332ea6319852c4f1b72727466",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/harness.py": "00b7718bde53a6ff51b6eaa8177a49de6dae2360",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/http-unfinished.cjs": "40df00bc1a49785d783f818f4ea4fb15ffd4c429",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.cjs": "8f0d27485b519670fbb4089f248b16a67e7fc1bb",
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs": "30ea22e7ebbffa4eb76186eedfe485378a1aad1b",
