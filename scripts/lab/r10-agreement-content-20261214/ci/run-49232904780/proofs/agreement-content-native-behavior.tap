@@ -1,0 +1,18 @@
+✔ source authority, ACL and exact calendar rule (1231.689636ms)
+✔ private and group text photo voice content completes through existing Storage owner (1755.811728ms)
+✔ shared group waits for every completed Agreement and latest anniversary (167.55039ms)
+✔ account-wide holds protect content while unrelated AI hold does not (610.279134ms)
+✔ immutable evidence protects precise assets without first100 starvation (435.940922ms)
+✔ pending Storage outcomes do not starve later enqueue or dispatch (4719.661584ms)
+✔ hundred closing-peer parents cannot hide an independent eligible subject (4115.573538ms)
+✔ Storage unknown outcome, stale attempt, absence and retired path fences (644.51113ms)
+✔ active peer closure blocks, confirmed CLOSED peer does not block another owner (6887.37672ms)
+✔ canonical cancellation migration and writer clock do not admit a new deletion period (136.800785ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21252.418818

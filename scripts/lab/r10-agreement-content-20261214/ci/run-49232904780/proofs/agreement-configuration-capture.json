@@ -1,0 +1,9 @@
+{
+  "status": "NATIVE_812_CONFIGURATION_INPUT_CAPTURED",
+  "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+  "nativeCaptureSha256": "cc1c16dbdd6898a11e61a93da501d23abdbb04af75ede3c93aa659edc5334bc7",
+  "routines": 812,
+  "pins": 12,
+  "sourceReadiness": false,
+  "hostedCalls": 0
+}
