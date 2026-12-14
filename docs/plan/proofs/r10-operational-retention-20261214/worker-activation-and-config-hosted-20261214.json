@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "USKOCI_LAB_WORKER_ACTIVATION_AND_R10_CONFIGURATION_20261214_V1",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceCheckpoint": "d48944e84731ca75aba41c7c5e9a6b88270b8ac3",
+  "status": "WORKERS_ACTIVATED_AND_FIRST_CRON_RUN_SUCCEEDED_APPROVED_CONFIGURATION_APPLIED_SOURCE_ADMISSION_PENDING",
+  "ownerSettings": {
+    "EXPO_PUSH_TRANSPORT_ENABLED": "true",
+    "USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED": "true",
+    "workerKey": "VERIFIED_VIA_EXISTING_VAULT_AUTH_NOT_EXPORTED"
+  },
+  "probe": {
+    "queuedAt": "2026-12-14T12:50:02.433370Z",
+    "push": {
+      "requestId": 10,
+      "http": 200,
+      "kind": "READINESS_RECORDED",
+      "enabled": true,
+      "observation": "PROBE_ENABLED",
+      "observedAt": "2026-12-14T12:50:04.523566Z",
+      "responseSha256": "7a9f509bbdd8f9f2ff0b971feba9819766a90f01723a2daa7f295b70b5faf53f"
+    },
+    "export": {
+      "requestId": 11,
+      "http": 200,
+      "kind": "TICK_COMPLETED",
+      "responseSha256": "594f259e258cb34bfb65edfca01fd727a6841a2bcc0af86fe560e5ac27c25551"
+    },
+    "closure": {
+      "requestId": 12,
+      "http": 200,
+      "kind": "MAINTENANCE_CHECKED",
+      "checked": 0,
+      "verified": 0,
+      "pending": 0,
+      "closed": 0,
+      "blocked": 0,
+      "retention": {
+        "checked": 0,
+        "verified": 0,
+        "pending": 0,
+        "blocked": 0,
+        "notReady": true
+      },
+      "observedAt": "2026-12-14T12:50:25.803719Z",
+      "responseSha256": "4ecd0b72a18244d78e3f3996073b6fd9967c3a926f8d2326e0d57af1fbb7d3ef"
+    }
+  },
+  "activation": {
+    "preflight": "LAB_WORKER_ACTIVATION_PREFLIGHT_PASS",
+    "preflightAt": "2026-12-14T12:50:42.808528Z",
+    "result": "LAB_WORKER_ACTIVATION_PASS",
+    "observedAt": "2026-12-14T12:50:53.560877Z",
+    "independentReadbackAt": "2026-12-14T12:51:03.312845Z",
+    "pushTrigger": "O",
+    "jobs": [
+      {
+        "id": 3,
+        "name": "uskoci_marketplace_tick",
+        "active": true,
+        "schedule": "* * * * *"
+      },
+      {
+        "id": 4,
+        "name": "uskoci_edge_workers",
+        "active": true,
+        "schedule": "* * * * *"
+      },
+      {
+        "id": 9,
+        "name": "uskoci_dispatch_drain",
+        "active": true,
+        "schedule": "10 seconds"
+      },
+      {
+        "id": 10,
+        "name": "uskoci_cron_log_cleanup",
+        "active": true,
+        "schedule": "23 3 * * *"
+      }
+    ],
+    "firstScheduledRun": {
+      "id": 27550,
+      "status": "succeeded",
+      "start": "2026-12-14T12:51:00.098432Z",
+      "end": "2026-12-14T12:51:00.149243Z"
+    },
+    "digestsAfterTrigger": {
+      "source": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+      "erasure": "5138e7eff0a29a4700764062863a68dd96ca35da1eb551d21c1691b234fb79a0",
+      "schema": "da045a1c29a888ab255e1782f67d6ef49bbb1e6880664c530ca41c9a0e080b99",
+      "projection": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+    }
+  },
+  "configuration": {
+    "source": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/operational-configuration-generated/",
+    "preflightGitBlob": "8f36d231145bad8ce641bfe3f25a385bdd79f4a2",
+    "forwardGitBlob": "a9b47d5fe5cb8bd9b2875c2a311d03e955277c0d",
+    "preflightAt": "2026-12-14T12:51:55.439123Z",
+    "forwardAt": "2026-12-14T12:52:05.559402Z",
+    "readbackAt": "2026-12-14T12:52:15.430322Z",
+    "policyCount": 1,
+    "ruleCount": 15,
+    "classCount": 15,
+    "activePolicies": 1,
+    "bindings": {
+      "export": true,
+      "ai": true,
+      "need": true,
+      "legalConsent": true,
+      "agreementMessages": true,
+      "unfinishedUpload": true,
+      "agreementCore": true,
+      "technicalLogs": true,
+      "notificationTechnical": true,
+      "securityLogs": true,
+      "legacyClosure": false,
+      "erasure": false
+    },
+    "sourceReady": false,
+    "sourceAttestations": 0,
+    "erasureAttestations": 0,
+    "legalAcceptances": 0,
+    "processorMapSets": 0
+  },
+  "remaining": "Generate actual post-trigger configured source admission from current capture using canonical hosted-activation/build.py; refresh real three probe responses using configured reprobe if expired; independent readback and real end-to-end Auth/Storage/export/closure/push/device proofs. Preserve source readiness false until admission. Do not replay SQL850, worker activation or approved configuration blindly.",
+  "limits": {
+    "deviceDeliveryProven": false,
+    "actualAccountExportProven": false,
+    "actualAccountErasureProven": false,
+    "liveGeminiCall": false,
+    "devChanged": false,
+    "publicProdChanged": false,
+    "newCronCreated": false,
+    "finalAPK": false,
+    "rawEvidence": "This JSON is a sanitized transcription of direct tool readbacks, not the original raw tool responses."
+  }
+}
