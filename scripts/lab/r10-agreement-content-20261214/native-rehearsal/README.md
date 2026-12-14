@@ -32,8 +32,10 @@ are used.
 4. In a second persistent native Client, capture797, apply812, and admit the
    actual first native postimage against the exact reviewed object/body change
    set. Restore the real SAVEPOINT and compare all797 metadata, physical
-   attributes and four seals. Replay the same SQL, require the same812 image,
-   then COMMIT. A separate owned psql connection captures the committed result.
+   attributes and four seals. Replay the same SQL and require identical812
+   metadata and physical structure, with only the documented new-column
+   pg_attver version advances described below. Then COMMIT. A separate owned
+   psql connection captures the committed result.
 5. Generate the812 consolidated SQL/provenance from the committed capture.
    The reference seed remains byte-identical to the qualified797 seed.
    The actual812 export projection digest is recorded independently.
@@ -74,9 +76,37 @@ requires the separate four-shape real HTTP/Storage case above.
 The four structural phases are AGREEMENT_BASELINE797, AGREEMENT_FORWARD812,
 AGREEMENT_SAVEPOINT_RESTORED797 and AGREEMENT_FINAL812. They count797/812
 application routines, specifically796/811 functions plus the unchanged one
-procedure, and170 application relations. New ALTER TABLE columns intentionally
-change the physical image between797 and812; only the matching phase pairs must
-have identical physical hashes. No inverse-DROP physical restoration is claimed.
+procedure, and170 application relations. The raw797 SAVEPOINT restoration must
+match every physical attribute, including reserved versions and dropped-column
+positions. Native run49229145262 passed all10 business and3 original-RPC client
+tests, then correctly stopped before COMMIT: its forward/replay812 images differed
+only in the four pg_attver values for the newly appended columns.
+
+PostgreSQL17.12 deliberately gives a new ADD COLUMN a rollback-resistant WAL-LSN
+version stored as unsigned decimal pg_attver inside pg_attribute.attoptions.
+The exact upstream authority is commit702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85:
+[attribute versioning](https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/catalog/README.attver.md),
+[ADD COLUMN](https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/commands/tablecmds.c),
+and [version serialization](https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/access/common/reloptions.c).
+
+The bounded replay comparator permits this one reserved option to advance only
+for private.retention_jobs.agreement_id/group_id (positions22/23) and
+public.agreement_execution.cancelled_at/cancelled_at_source (positions12/13).
+Each column and physical position must be absent in797, have its reviewed name
+and built-in type on both812 images, and carry exactly one canonical nonzero
+uint64 version that strictly increases. Every original raw physical attribute
+must still match797; all other812 options, attributes, OIDs, order and dropped
+positions must remain exact. No catalog value or PostgreSQL safety mechanism is
+changed. Temporary comparison copies replace only those four reserved values
+with one marker; their canonical structural hashes must match. Both original,
+different raw physical hashes, all four actual version pairs and original
+field-level diagnostics remain in the proof and receipt. There is no claim of
+raw forwardReplayExact or inverse-DROP physical restoration.
+
+physical-replay.test.cjs exercises the observed version pairs and uint64 upper
+boundary, and rejects original-column changes, reused baseline positions,
+unrelated options, type/OID/drop-position drift and invalid or non-advancing
+versions. These focused tests do not replace the actual native SQL/HTTP run.
 
 catalog_contract.py normalizes only captured_at, transaction_read_only and
 normalized_sections. It preserves all other metadata, verifies every one of

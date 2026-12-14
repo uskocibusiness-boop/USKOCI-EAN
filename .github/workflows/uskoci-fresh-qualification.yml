@@ -106,7 +106,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node --test scripts/fresh-qualification-admission.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-export-runtime.test.cjs
+          node --test scripts/fresh-qualification-admission.test.cjs scripts/fresh-candidate-cohort.test.cjs scripts/local-http-media-runtime.test.cjs scripts/local-http-export-runtime.test.cjs scripts/lab/r10-agreement-content-20261214/native-rehearsal/physical-replay.test.cjs
           python3 -B scripts/lab/fresh-install-20261211/test_runner.py
           node --check scripts/lab/r10-agreement-content-20261214/native-db.cjs
           node --check scripts/lab/r10-agreement-content-20261214/behavior.test.cjs

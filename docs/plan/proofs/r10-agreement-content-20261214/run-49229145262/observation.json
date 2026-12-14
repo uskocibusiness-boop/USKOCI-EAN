@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "USKOCI_AGREEMENT_NATIVE_ATTVER_FAILURE_OBSERVATION_V1",
+  "sourceSha": "303136d52d53ddeadee1df84a4c0c8c7a88153d6",
+  "runId": 49229145262,
+  "jobId": 151448686609,
+  "status": "FAILURE_BEFORE_COMMIT",
+  "actualBusinessScenarios": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0
+  },
+  "actualClientProjectionScenarios": {
+    "tests": 3,
+    "pass": 3,
+    "fail": 0
+  },
+  "failure": {
+    "stage": "AGREEMENT_FINAL812",
+    "code": "ERR_ASSERTION",
+    "changedRelations": 2,
+    "changedAttributes": 4,
+    "changedField": "attoptions",
+    "onlyChangedOption": "pg_attver",
+    "rawReplayPhysicalIdentical": false
+  },
+  "upstream": {
+    "repository": "postgres/postgres",
+    "commit": "702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85",
+    "path": "src/backend/catalog/README.attver.md",
+    "blob": "fca1ab950aff1f65d841fee9b073a1843aee72c6",
+    "url": "https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/catalog/README.attver.md"
+  },
+  "artifact": {
+    "id": 16724271823,
+    "name": "uskoci-fresh-qualification-303136d52d53ddeadee1df84a4c0c8c7a88153d6",
+    "size_in_bytes": 166285,
+    "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16724271823",
+    "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16724271823/zip",
+    "expired": false,
+    "created_at": "2026-12-14T06:44:23Z",
+    "expires_at": "2026-12-21T06:44:22Z",
+    "updated_at": "2026-12-14T06:44:23Z",
+    "digest": "sha256:215787ca5f5b033b00cd17af373d92c92924cfed175e1496123dcc92315725af",
+    "workflow_run": {
+      "id": 49229145262,
+      "repository_id": 1408220883,
+      "head_repository_id": 1408220883,
+      "head_branch": "work/r10-agreement-content-20261214",
+      "head_sha": "303136d52d53ddeadee1df84a4c0c8c7a88153d6"
+    }
+  },
+  "boundaries": {
+    "zipDownloadedOrGitArchived": false,
+    "artifactMembersFromJobLog": 21,
+    "productSqlChanged": false,
+    "hostedCalls": 0,
+    "commitSucceeded": false,
+    "native812Qualified": false
+  }
+}

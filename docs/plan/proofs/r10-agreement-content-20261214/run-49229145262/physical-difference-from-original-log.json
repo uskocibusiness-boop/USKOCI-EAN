@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "USKOCI_NATIVE_PHYSICAL_DIFFERENCE_READ_FROM_JOB_LOG_V1",
+  "sourceSha": "303136d52d53ddeadee1df84a4c0c8c7a88153d6",
+  "runId": 49229145262,
+  "jobId": 151448686609,
+  "source": "Original GitHub Actions job log; decoded diagnostic payload, not a downloaded phase-proof artifact",
+  "diagnostics": [
+    {
+      "nativePhysicalDifference": {
+        "schemaVersion": "USKOCI_NATIVE_PHYSICAL_DIFFERENCE_V1",
+        "scope": "APPLICATION_PG_ATTRIBUTE_METADATA_ONLY",
+        "comparison": "same reviewed SQL replay restores812",
+        "leftPhase": "AGREEMENT_FORWARD812",
+        "rightPhase": "AGREEMENT_FINAL812",
+        "leftPhysicalSha256": "c64696418d01df275d72d9e662f908aa4d0d8aa9f6b66aec3acf151ee74a2080",
+        "rightPhysicalSha256": "beaa7b58fa79500969ff2c19da35ccf7f8d80e311b9a25bb95c8edb8795cda27",
+        "leftRelationCount": 170,
+        "rightRelationCount": 170,
+        "changedRelationCount": 2,
+        "differenceCount": 4,
+        "loggedDifferences": 4,
+        "diagnosticTruncated": false
+      }
+    },
+    {
+      "nativePhysicalField": {
+        "relation": "private.retention_jobs",
+        "attnum": 22,
+        "field": "attoptions",
+        "before": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "001192d16ddff0270a326c0218fd46302fc2861c24ba0b42c879cd4d141c358b",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "76832888",
+              "walLsnHex": "0/4946078"
+            }
+          ],
+          "otherOptionCount": 0
+        },
+        "after": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "0330458b51bdd9b6d370e5d262e4c8f7b1cea7d9fd1380e345a5ca6515331f05",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "77066288",
+              "walLsnHex": "0/497F030"
+            }
+          ],
+          "otherOptionCount": 0
+        }
+      }
+    },
+    {
+      "nativePhysicalField": {
+        "relation": "private.retention_jobs",
+        "attnum": 23,
+        "field": "attoptions",
+        "before": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "5974177ddb500972693d852a4d0ce551770aec34b8712c988c9d95212d60bce8",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "76834104",
+              "walLsnHex": "0/4946538"
+            }
+          ],
+          "otherOptionCount": 0
+        },
+        "after": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "ec71192ee2904e4723f891e6ffbfbfa7495b9445001b23c44edbff94783d64c7",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "77067496",
+              "walLsnHex": "0/497F4E8"
+            }
+          ],
+          "otherOptionCount": 0
+        }
+      }
+    },
+    {
+      "nativePhysicalField": {
+        "relation": "public.agreement_execution",
+        "attnum": 12,
+        "field": "attoptions",
+        "before": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "fd3b9a85f85b51572685d0a64473602ac469c409afa6bce0f61b121af9ade381",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "76870320",
+              "walLsnHex": "0/494F2B0"
+            }
+          ],
+          "otherOptionCount": 0
+        },
+        "after": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "8111c7c8cc45bfa15a967a7a0e6b7e10e64e21476a6a76202025eb5b0190c3d9",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "77102912",
+              "walLsnHex": "0/4987F40"
+            }
+          ],
+          "otherOptionCount": 0
+        }
+      }
+    },
+    {
+      "nativePhysicalField": {
+        "relation": "public.agreement_execution",
+        "attnum": 13,
+        "field": "attoptions",
+        "before": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "600db4e8af2139969c51a04bea4b6be98b03ce0c2678a3ae25150c512e63b58f",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "76871072",
+              "walLsnHex": "0/494F5A0"
+            }
+          ],
+          "otherOptionCount": 0
+        },
+        "after": {
+          "present": true,
+          "valueType": "array",
+          "sha256": "2699f978f3c898c14b87371edfb9984120c5e123240bc447563b72cf0b6e1d11",
+          "encoding": "JSON.stringify UTF8",
+          "optionCount": 1,
+          "reservedAttributeVersions": [
+            {
+              "option": "pg_attver",
+              "decimal": "77103688",
+              "walLsnHex": "0/4988248"
+            }
+          ],
+          "otherOptionCount": 0
+        }
+      }
+    },
+    {
+      "status": "FAILED",
+      "phases": 4,
+      "committed": false,
+      "failure": {
+        "stage": "AGREEMENT_FINAL812",
+        "code": "ERR_ASSERTION"
+      },
+      "physicalDifference": {
+        "schemaVersion": "USKOCI_NATIVE_PHYSICAL_DIFFERENCE_V1",
+        "scope": "APPLICATION_PG_ATTRIBUTE_METADATA_ONLY",
+        "comparison": "same reviewed SQL replay restores812",
+        "leftPhase": "AGREEMENT_FORWARD812",
+        "rightPhase": "AGREEMENT_FINAL812",
+        "leftPhysicalSha256": "c64696418d01df275d72d9e662f908aa4d0d8aa9f6b66aec3acf151ee74a2080",
+        "rightPhysicalSha256": "beaa7b58fa79500969ff2c19da35ccf7f8d80e311b9a25bb95c8edb8795cda27",
+        "leftRelationCount": 170,
+        "rightRelationCount": 170,
+        "changedRelationCount": 2,
+        "differenceCount": 4,
+        "loggedDifferences": 4,
+        "diagnosticTruncated": false
+      }
+    }
+  ]
+}

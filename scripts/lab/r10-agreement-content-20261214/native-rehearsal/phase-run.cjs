@@ -95,6 +95,95 @@ function physicalDifference(left,right,label) {
  };
 }
 
+const REPLAY_COLUMNS=Object.freeze([
+ Object.freeze({relation:'private.retention_jobs',column:'agreement_id',attnum:22,typeOid:2950}),
+ Object.freeze({relation:'private.retention_jobs',column:'group_id',attnum:23,typeOid:2950}),
+ Object.freeze({relation:'public.agreement_execution',column:'cancelled_at',attnum:12,typeOid:1184}),
+ Object.freeze({relation:'public.agreement_execution',column:'cancelled_at_source',attnum:13,typeOid:25}),
+]);
+const canonical=value=>{
+ if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
+ if(value!==null&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
+ assert.ok(value===null||['string','boolean','number'].includes(typeof value));
+ if(typeof value==='number')assert.ok(Number.isFinite(value));
+ return JSON.stringify(value);
+};
+const physicalHash=value=>crypto.createHash('sha256').update(canonical(value)).digest('hex');
+const clone=value=>JSON.parse(JSON.stringify(value));
+function comparePhysicalReplay(baseline,forward,replay) {
+ // PostgreSQL17.12 uses a rollback-resistant WAL LSN in this reserved option.
+ // Never rewrite catalogs, strip an old column's options, or normalize globally.
+ const maps=values=>{
+  assert.ok(Array.isArray(values));const result=new Map();
+  for(const row of values){
+   assert.equal(typeof row.relation,'string');assert.ok(!result.has(row.relation));
+   assert.ok(Array.isArray(row.attributes));assert.ok(Number.isInteger(row.relnatts));
+   assert.equal(new Set(row.attributes.map(a=>a.attnum)).size,row.attributes.length,'unique physical attribute positions');
+   result.set(row.relation,row);
+  }
+  return result;
+ };
+ const base=maps(baseline),left=maps(forward),right=maps(replay);
+ assert.deepEqual([...left.keys()],[...base.keys()],'replay retains the exact baseline relation set/order');
+ assert.deepEqual([...right.keys()],[...base.keys()],'replay retains the exact baseline relation set/order');
+ const normalizedForward=clone(forward),normalizedReplay=clone(replay),prunedForward=clone(forward);
+ const nf=maps(normalizedForward),nr=maps(normalizedReplay),pf=maps(prunedForward);
+ const version=attribute=>{
+  assert.ok(Array.isArray(attribute.attoptions)&&attribute.attoptions.every(x=>typeof x==='string'),'versioned attribute options are required');
+  const indices=attribute.attoptions.flatMap((x,i)=>x.startsWith('pg_attver=')?[i]:[]);
+  assert.equal(indices.length,1,'exactly one reserved pg_attver is required');
+  const index=indices[0],match=/^pg_attver=([1-9][0-9]{0,19})$/.exec(attribute.attoptions[index]);
+  assert.ok(match,'canonical nonzero pg_attver uint64 is required');
+  const value=BigInt(match[1]);assert.ok(value<=0xffffffffffffffffn,'pg_attver must fit uint64');
+  return {index,value,decimal:match[1],otherOptions:attribute.attoptions.filter((_,i)=>i!==index)};
+ };
+ const columns=[];
+ for(const expected of REPLAY_COLUMNS){
+  const b=base.get(expected.relation),f=left.get(expected.relation),r=right.get(expected.relation);
+  assert.ok(b&&f&&r,'reviewed parent relation exists');
+  assert.equal(f.oid,b.oid,'forward retains the original relation OID');
+  assert.equal(r.oid,b.oid,'replay retains the original relation OID');
+  assert.ok(!b.attributes.some(a=>a.attnum===expected.attnum||a.attname===expected.column),'reviewed added column and physical slot must be absent in baseline797');
+  const attrs=[f,r].map(row=>{
+   const matches=row.attributes.filter(a=>a.attnum===expected.attnum);
+   assert.equal(matches.length,1,'reviewed physical column position is required');
+   const a=matches[0];assert.equal(a.attname,expected.column);assert.equal(a.atttypid,expected.typeOid);
+   assert.equal(a.attisdropped,false,'reviewed added column must be live');return a;
+  });
+  const fv=version(attrs[0]),rv=version(attrs[1]);
+  assert.ok(rv.value>fv.value,'replay pg_attver must advance beyond the first forward version');
+  assert.deepEqual(rv.otherOptions,fv.otherOptions,'non-version attoptions must remain exact');
+  nf.get(expected.relation).attributes.find(a=>a.attnum===expected.attnum).attoptions[fv.index]='pg_attver=REPLAY_INSTANCE_VERSION';
+  nr.get(expected.relation).attributes.find(a=>a.attnum===expected.attnum).attoptions[rv.index]='pg_attver=REPLAY_INSTANCE_VERSION';
+  columns.push({...expected,forwardVersionDecimal:fv.decimal,replayVersionDecimal:rv.decimal,
+   forwardAttoptionsSha256:physicalHash(attrs[0].attoptions),replayAttoptionsSha256:physicalHash(attrs[1].attoptions),
+   otherAttoptionsSha256:physicalHash(fv.otherOptions)});
+ }
+ for(const relation of new Set(REPLAY_COLUMNS.map(c=>c.relation))){
+  const added=REPLAY_COLUMNS.filter(c=>c.relation===relation),b=base.get(relation),f=left.get(relation),r=right.get(relation);
+  assert.equal(b.relnatts,Math.min(...added.map(c=>c.attnum))-1,'four additions append to exact baseline positions');
+  for(const row of [f,r]){
+   assert.equal(row.relnatts,b.relnatts+added.length);
+   assert.equal(row.attributes.length,b.attributes.length+added.length);
+  }
+  const target=pf.get(relation);target.attributes=target.attributes.filter(a=>!added.some(c=>c.attnum===a.attnum));
+  target.relnatts=b.relnatts;
+ }
+ assert.deepEqual(prunedForward,baseline,'all original physical attributes, OIDs and dropped positions remain exact');
+ assert.deepEqual(normalizedReplay,normalizedForward,'only the four reviewed new-column pg_attver values may differ');
+ assert.equal(columns.length,4);assert.ok(!isDeepStrictEqual(replay,forward));
+ return {
+  schemaVersion:'USKOCI_NATIVE_PG17_ATTRIBUTE_VERSION_REPLAY_V1',status:'PASS',postgresVersionNum:170012,
+  upstreamCommit:'702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85',
+  normalization:'ONLY_PG_ATTVER_IN_FOUR_REVIEWED_ADDED_COLUMNS',
+  normalizedEncoding:'SHA256_CANONICAL_JSON_SORTED_KEYS_UTF8_ARRAY_ORDER_PRESERVED',
+  rawPhysicalExact:false,baselineColumnsAbsent:true,originalPhysicalAttributesExact:true,
+  allOtherPhysicalFieldsExact:true,allowedDifferenceCount:4,
+  normalizedForwardPhysicalSha256:physicalHash(normalizedForward),
+  normalizedReplayPhysicalSha256:physicalHash(normalizedReplay),columns,
+ };
+}
+
 async function main() {
  const inputFile=process.env.USKOCI_AGREEMENT_NATIVE_PHASE_INPUT;
  const input=JSON.parse(readPrivate(inputFile));
@@ -111,17 +200,26 @@ async function main() {
  outputPath(input.expectedCapturePath,work,true);outputPath(input.proofPath,work,false);
  const sourceBytes=Object.fromEntries(SQL_FILES.map(name=>[name,fs.readFileSync(path.join(packageRoot,name),'utf8')]));
  const review=JSON.parse(fs.readFileSync(path.join(packageRoot,'review-input.json'),'utf8'));
- const proof={schemaVersion:'USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_EXECUTION_V1',
+ const proof={schemaVersion:'USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_EXECUTION_V2',
    status:'FAILED',scope:'ISOLATED_NATIVE_REHEARSAL',sourceSha:input.sourceSha,
    stackId:input.stackId,phases:[],committed:false};
  let db,stage='CONNECT';
- const sameImage=(left,right,label)=>{
+ const sameImage=(left,right,label,replayBaseline=null)=>{
    assert.deepEqual(right.snapshot,left.snapshot,label+' full catalog');
    if(!isDeepStrictEqual(right.physical,left.physical))proof.physicalDifference=physicalDifference(left,right,label);
-   assert.deepEqual(right.physical,left.physical,label+' physical pg_attribute including dropped positions');
+   if(replayBaseline){
+    assert.equal(db.nativeProvenance.serverVersionNum,170012,'reviewed attribute-version contract requires the pinned PostgreSQL17.12');
+    const comparison=comparePhysicalReplay(replayBaseline.physical,left.physical,right.physical);
+    assert.notEqual(right.phase.physicalSha256,left.phase.physicalSha256,'raw versioned replay images must remain distinct');
+    proof.physicalReplay={...comparison,rawForwardPhysicalSha256:left.phase.physicalSha256,
+     rawReplayPhysicalSha256:right.phase.physicalSha256,rawPhysicalEncoding:'SHA256_POSTGRES_JSONB_TEXT_UTF8'};
+   }else{
+    assert.deepEqual(right.physical,left.physical,label+' physical pg_attribute including dropped positions');
+    assert.equal(right.phase.physicalSha256,left.phase.physicalSha256,label+' raw physical hash');
+   }
    assert.deepEqual(right.phase.seals,left.phase.seals,label+' four seals');
    assert.deepEqual(right.phase.buckets,left.phase.buckets,label+' buckets');
-   for(const field of ['metadataSha256','functionDefinitionsSha256','physicalSha256','catalogSectionSha256'])
+   for(const field of ['metadataSha256','functionDefinitionsSha256','catalogSectionSha256'])
     assert.deepEqual(right.phase[field],left.phase[field],label+' '+field);
  };
  try {
@@ -178,8 +276,8 @@ async function main() {
   proof.savepointPreimageRestored=true;
   await apply();
   const final=await image(PHASES[3]);
-  sameImage(first,final,'same reviewed SQL replay restores812');
-  proof.forwardReplayExact=true;
+  sameImage(first,final,'reviewed SQL replay preserves812 with only fresh added-column versions',before);
+  proof.forwardReplayCatalogExact=true;proof.forwardReplayPhysicalValidated=true;
   // Keep the admitted full postimage private. The parent compares it with a
   // new psql capture after this Client has committed and disconnected.
   fs.writeFileSync(input.expectedCapturePath,JSON.stringify(final.snapshot)+'\n',{flag:'wx',mode:0o600});
@@ -207,6 +305,8 @@ async function main() {
   for(const difference of visible)process.stdout.write(JSON.stringify({nativePhysicalField:difference})+'\n');
  }
  process.stdout.write(JSON.stringify({status:proof.status,phases:proof.phases.length,committed:proof.committed,
-  failure:proof.failure||null,physicalDifference:physicalSummary})+'\n');
+  failure:proof.failure||null,physicalDifference:physicalSummary,
+  physicalReplay:proof.physicalReplay||null})+'\n');
 }
-main().catch(error=>{process.stderr.write('R10_AGREEMENT_NATIVE_PHASE_SETUP_FAILED '+safeCode(error)+'\n');process.exitCode=1;});
+if(require.main===module)main().catch(error=>{process.stderr.write('R10_AGREEMENT_NATIVE_PHASE_SETUP_FAILED '+safeCode(error)+'\n');process.exitCode=1;});
+module.exports={comparePhysicalReplay,physicalHash};

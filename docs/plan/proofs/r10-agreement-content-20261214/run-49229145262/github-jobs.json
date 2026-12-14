@@ -1,0 +1,194 @@
+{
+  "jobs": [
+    {
+      "id": 151448686609,
+      "name": "fresh-docker",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Admit only the reviewed source event",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Install locked application dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Validate the exact-source local runner admission",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6
+        },
+        {
+          "name": "Validate isolated WI70 candidate input boundaries",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7
+        },
+        {
+          "name": "Validate the terminal task retention package and linked worker",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8
+        },
+        {
+          "name": "Validate final profile retirement and its exact native input",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9
+        },
+        {
+          "name": "Validate the R10 followup package and exact native adapter",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Install the qualified isolated native PostgreSQL transport",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Validate changed Agreement native admission and exact source inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12
+        },
+        {
+          "name": "Install the pinned local Supabase CLI",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Install and qualify the admitted isolated scenario",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 14
+        },
+        {
+          "name": "Qualify M02 native publication races in the owned stack",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15
+        },
+        {
+          "name": "Qualify M02 own-account R10 behavior in the owned stack",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16
+        },
+        {
+          "name": "Destroy only this job's isolated local runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Publish sanitized qualification evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 35
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 36
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 37
+        }
+      ]
+    },
+    {
+      "id": 151448688328,
+      "name": "r10-native-pg-dependency-lock",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151448688384,
+      "name": "r10-agreement-content",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151448688415,
+      "name": "r10-artifact-inspection",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151448688440,
+      "name": "r10-approved-config",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151448688554,
+      "name": "r10-native-archive",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    },
+    {
+      "id": 151448688597,
+      "name": "r10-source-recovery",
+      "status": "completed",
+      "conclusion": "skipped",
+      "run_id": 49229145262,
+      "logs_url": null,
+      "steps": null
+    }
+  ]
+}

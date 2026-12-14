@@ -77,7 +77,8 @@ PACKAGE_GIT_PINS = {
     "native-db/package-lock.json": "8bf534fd5241ee39731d4ba2631dba826c2d307d",
     "native-rehearsal/catalog_contract.py": "0d12e2e55a6a2fcf668a4b7321df922ac5144eec",
     "native-rehearsal/session-helpers.sql": "e28f097473947473800f76106a6417e5d83ef7fc",
-    "native-rehearsal/phase-run.cjs": "4a0902f0b4cd45b7e681c16cc89dc73648c7ef70",
+    "native-rehearsal/phase-run.cjs": "4dcd53c2199a53af6e0721b299c2ed683a14074e",
+    "native-rehearsal/physical-replay.test.cjs": "e0181242089877764b9bb5a667e2e0b09bc2bd3a",
     "schema.sql": "85cac9fa20f618ddcaedd16bab28be77650111d9",
     "cancellation-clock.sql": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
     "new-functions.sql": "b9a5727899517a6b0945a64ec508ddddd695dc62",
@@ -498,6 +499,75 @@ def phase_receipt(row, buckets):
     return row
 
 
+def validate_physical_replay(phase_proof, phases):
+    replay = phase_proof.get('physicalReplay', {})
+    expected = {
+        'schemaVersion': 'USKOCI_NATIVE_PG17_ATTRIBUTE_VERSION_REPLAY_V1', 'status': 'PASS',
+        'postgresVersionNum': 170012, 'upstreamCommit': '702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85',
+        'normalization': 'ONLY_PG_ATTVER_IN_FOUR_REVIEWED_ADDED_COLUMNS',
+        'normalizedEncoding': 'SHA256_CANONICAL_JSON_SORTED_KEYS_UTF8_ARRAY_ORDER_PRESERVED',
+        'rawPhysicalEncoding': 'SHA256_POSTGRES_JSONB_TEXT_UTF8',
+        'rawPhysicalExact': False, 'baselineColumnsAbsent': True, 'originalPhysicalAttributesExact': True,
+        'allOtherPhysicalFieldsExact': True, 'allowedDifferenceCount': 4}
+    require(all(replay.get(key) == value for key, value in expected.items())
+            and phase_proof.get('nativeDatabase', {}).get('serverVersionNum') == 170012,
+            'PINNED_PG17_ATTRIBUTE_VERSION_REPLAY_REQUIRED')
+    for key in ('rawForwardPhysicalSha256', 'rawReplayPhysicalSha256',
+                'normalizedForwardPhysicalSha256', 'normalizedReplayPhysicalSha256'):
+        require(re.fullmatch('[a-f0-9]{64}', replay.get(key, '')) is not None, 'PHYSICAL_REPLAY_HASH_REQUIRED')
+    require(replay['rawForwardPhysicalSha256'] == phases[1]['physicalSha256']
+            and replay['rawReplayPhysicalSha256'] == phases[3]['physicalSha256']
+            and replay['rawForwardPhysicalSha256'] != replay['rawReplayPhysicalSha256']
+            and replay['normalizedForwardPhysicalSha256'] == replay['normalizedReplayPhysicalSha256'],
+            'RAW_AND_BOUNDED_PHYSICAL_REPLAY_HASH_CONTRACT')
+    columns = replay.get('columns', [])
+    identities = [('private.retention_jobs', 'agreement_id', 22, 2950),
+                  ('private.retention_jobs', 'group_id', 23, 2950),
+                  ('public.agreement_execution', 'cancelled_at', 12, 1184),
+                  ('public.agreement_execution', 'cancelled_at_source', 13, 25)]
+    require([(x.get('relation'), x.get('column'), x.get('attnum'), x.get('typeOid')) for x in columns]
+            == identities, 'EXACT_FOUR_REVIEWED_PHYSICAL_COLUMNS_REQUIRED')
+    diagnostic = phase_proof.get('physicalDifference', {})
+    require(diagnostic.get('schemaVersion') == 'USKOCI_NATIVE_PHYSICAL_DIFFERENCE_V1'
+            and diagnostic.get('scope') == 'APPLICATION_PG_ATTRIBUTE_METADATA_ONLY'
+            and diagnostic.get('leftPhase') == PHASES[1] and diagnostic.get('rightPhase') == PHASES[3]
+            and diagnostic.get('leftPhysicalSha256') == phases[1]['physicalSha256']
+            and diagnostic.get('rightPhysicalSha256') == phases[3]['physicalSha256']
+            and diagnostic.get('leftRelationCount') == diagnostic.get('rightRelationCount') == 170
+            and diagnostic.get('changedRelationCount') == 2 and diagnostic.get('differenceCount') == 4
+            and len(diagnostic.get('differences', [])) == 4, 'EXACT_ORIGINAL_PHYSICAL_DIFFERENCE_REQUIRED')
+    for column, observed in zip(columns, diagnostic['differences']):
+        versions = []
+        for key in ('forwardVersionDecimal', 'replayVersionDecimal'):
+            value = column.get(key, '')
+            require(isinstance(value, str) and re.fullmatch('[1-9][0-9]{0,19}', value) is not None
+                    and 0 < int(value) <= 2**64 - 1, 'CANONICAL_UINT64_ATTRIBUTE_VERSION_REQUIRED')
+            versions.append(int(value))
+        require(versions[1] > versions[0], 'ATTRIBUTE_VERSION_MUST_ADVANCE')
+        require(all(re.fullmatch('[a-f0-9]{64}', column.get(key, '')) for key in
+                    ('forwardAttoptionsSha256', 'replayAttoptionsSha256', 'otherAttoptionsSha256')),
+                'ORIGINAL_ATTRIBUTE_OPTION_HASHES_REQUIRED')
+        require(observed.get('relation') == column['relation'] and observed.get('attnum') == column['attnum']
+                and observed.get('field') == 'attoptions', 'UNREVIEWED_PHYSICAL_DIFFERENCE')
+        sides = [observed.get('before', {}), observed.get('after', {})]
+        require(sides[0].get('optionCount') == sides[1].get('optionCount')
+                and type(sides[0].get('optionCount')) is int and sides[0]['optionCount'] >= 1,
+                'ATTRIBUTE_OPTION_CARDINALITY_CHANGED')
+        for side, number, decimal, hash_key in zip(sides, versions,
+                (column['forwardVersionDecimal'], column['replayVersionDecimal']),
+                ('forwardAttoptionsSha256', 'replayAttoptionsSha256')):
+            require(side.get('present') is True and side.get('valueType') == 'array'
+                    and side.get('encoding') == 'JSON.stringify UTF8'
+                    and side.get('sha256') == column[hash_key]
+                    and side.get('otherOptionCount') == side['optionCount'] - 1
+                    and side.get('reservedAttributeVersions') == [{'option': 'pg_attver', 'decimal': decimal,
+                        'walLsnHex': format(number >> 32, 'X') + '/' + format(number & 0xffffffff, 'X')}],
+                    'ORIGINAL_RESERVED_ATTRIBUTE_VERSION_DIAGNOSTIC_MISMATCH')
+        if sides[0]['otherOptionCount'] == 0:
+            require(column['otherAttoptionsSha256'] == sha(b'[]'), 'EMPTY_OTHER_ATTRIBUTE_OPTIONS_HASH_MISMATCH')
+    return replay
+
+
 def expected_states(installed):
     require(_EXPECTED is not None and normalize_capture(installed) == _EXPECTED['AGREEMENT_BASELINE797'],
             'REAL_ADMITTED_POSTIMAGE_REQUIRED')
@@ -536,19 +606,25 @@ def qualify_candidate(runner, installed, installed_manifest):
                 {'USKOCI_AGREEMENT_NATIVE_PHASE_INPUT': input_path}, namespace, db_descriptor, timeout=600)
     require(proof_path.is_file() and expected_path.is_file(), 'ORIGINAL_PHASE_EVIDENCE_REQUIRED')
     phase_proof = json.loads(proof_path.read_bytes())
-    require(phase_proof.get('status') == 'PASS' and phase_proof.get('committed') is True
+    require(phase_proof.get('schemaVersion') == 'USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_EXECUTION_V2'
+            and phase_proof.get('status') == 'PASS' and phase_proof.get('committed') is True
             and phase_proof.get('sourceSha') == runner.source_sha
             and phase_proof.get('stackId') == runner.owner['stackId']
             and phase_proof.get('savepointPreimageRestored') is True
-            and phase_proof.get('forwardReplayExact') is True
+            and 'forwardReplayExact' not in phase_proof
+            and phase_proof.get('forwardReplayCatalogExact') is True
+            and phase_proof.get('forwardReplayPhysicalValidated') is True
             and phase_proof.get('nativeDatabase', {}).get('captureSearchPath') == 'pg_catalog',
             'FOUR_PHASE_EXECUTION_NOT_PASS')
     phases = [phase_receipt(row, baseline['buckets']) for row in phase_proof.get('phases', [])]
     require(tuple(row['phase'] for row in phases) == PHASES, 'EXACT_FOUR_PHASE_SEQUENCE_REQUIRED')
     for a, b in ((0, 2), (1, 3)):
         require(all(phases[a][key] == phases[b][key] for key in
-                ('metadataSha256', 'functionDefinitionsSha256', 'physicalSha256', 'catalogSectionSha256', 'seals')),
-                'EXACT_SAVEPOINT_OR_REPLAY_MISMATCH')
+                ('metadataSha256', 'functionDefinitionsSha256', 'catalogSectionSha256', 'seals')),
+                'EXACT_LOGICAL_SAVEPOINT_OR_REPLAY_MISMATCH')
+    require(phases[0]['physicalSha256'] == phases[2]['physicalSha256'],
+            'RAW_EXACT797_SAVEPOINT_PHYSICAL_RESTORE_REQUIRED')
+    physical_replay = validate_physical_replay(phase_proof, phases)
     expected = normalize_capture(json.loads(expected_path.read_bytes()))
     sources = {name: text(ROOT / PACKAGE / name) for name in SQL_FILES}
     delta = contract().admit_forward(installed, expected, inputs['review'], sources)
@@ -569,10 +645,11 @@ def qualify_candidate(runner, installed, installed_manifest):
         'packageHashes': inputs['packageHashes'], 'qualifiedBaseline': baseline['qualification'],
         'qualified797Preimage': baseline['qualification'],
         'freshInstall': 'QUALIFIED797_ARCHIVE_INSTALL_THEN_REVIEWED812_REPLAY',
-        'phases': phases, 'reviewedDelta': delta,
-        'fourPhaseRehearsal': {'schemaVersion': 'USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_V1',
+        'phases': phases, 'reviewedDelta': delta, 'physicalReplay': physical_replay,
+        'fourPhaseRehearsal': {'schemaVersion': 'USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_V2',
             'phases': list(PHASES), 'savepointPreimageRestored': True,
-            'forwardReplayExact': True, 'committedPostimageCaptured': True},
+            'forwardReplayCatalogExact': True, 'forwardReplayPhysicalValidated': True,
+            'rawForwardReplayPhysicalExact': False, 'committedPostimageCaptured': True},
         'expectedFunctionCount': 812, 'actualFunctionCount': 812,
         'censusKind': 'APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE',
         'expectedRoutineCount': 812, 'actualRoutineCount': 812,
@@ -580,9 +657,9 @@ def qualify_candidate(runner, installed, installed_manifest):
         'finalReadback': final, 'finalStorageBuckets': phases[-1]['buckets'],
         'finalExportProjectionDigest': phases[-1]['seals']['export_projection_digest'],
         'semanticCases': len(behavior['cases']), 'semanticProof': 'agreement-content-native-behavior.json',
-        'metadataParity': 'FULL_REVIEWED_NATIVE_DELTA_THEN_EXACT_SAVEPOINT_REPLAY_AND_POST_COMMIT_CAPTURE',
+        'metadataParity': 'FULL_REVIEWED_NATIVE_DELTA_THEN_EXACT_SAVEPOINT_BOUNDED_PG17_REPLAY_AND_POST_COMMIT_CAPTURE',
         'rollback': 'REAL_SAVEPOINT_RESTORES_ALL797_CATALOG_AND_PHYSICAL_ATTRIBUTES_AND_LOCAL_SEALS',
-        'physicalRestore': 'EXACT797_SAVEPOINT_RESTORE_AND_EXACT812_FORWARD_REPLAY_NO_INVERSE_DROP_CLAIM',
+        'physicalRestore': 'RAW_EXACT797_SAVEPOINT_AND812_REPLAY_WITH_ONLY_FOUR_NEW_COLUMN_PG_ATTVER_ADVANCES',
         'functionValidation': 'ALL42_REVIEWED_BODIES_WITH_BODY_CHECKS_ON',
         'boundaries': {'hostedDeployment': False, 'labSnapshotUpdated': False,
             'readinessAdvanced': False, 'policyActivated': False, 'physicalDevice': False}}
