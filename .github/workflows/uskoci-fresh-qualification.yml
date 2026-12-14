@@ -619,3 +619,44 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
+
+
+  r10-native-archive:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/work/r10-followup-native-20261214' &&
+      github.event.head_commit.message == 'Archive qualified R10 native result 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse the reviewed objects-only archive publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/lab/r10-retention-followup-20261213/publish-native-artifact.py').read_text()); print('NATIVE_ARCHIVE_PUBLISHER_SYNTAX_OK')"
+      - name: Preserve the qualified native result as unreferenced Git objects
+        shell: bash
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-retention-followup-20261213/publish-native-artifact.py \
+            --spec scripts/lab/r10-retention-followup-20261213/native-artifact-publication.json \
+            --output "$RUNNER_TEMP/uskoci-r10-native-publication" \
+            --create-objects
+      - name: Publish the original native bytes and object creation receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-native-archive-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-native-publication/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
