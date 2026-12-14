@@ -13,6 +13,16 @@ const digest = (value: unknown): value is string => typeof value === 'string' &&
 const safeText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0
   && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
 
+// SQL permits a title/description rewrite only when prior geography exists
+// and differs. No existing public copy also means nothing can be rewritten.
+// A changed geography with existing text stays on the semantic path; do not
+// guess Serbian inflection, route meaning or whether the copy is independent.
+function pinDoesNotNeedSemanticRewrite(context: Context): boolean {
+  return context.previousGeography === null
+    || JSON.stringify(context.previousGeography) === JSON.stringify(context.geography)
+    || (context.title === null && context.description === null);
+}
+
 /** A typed server result for one confirmed pin; no USER message or coordinates enter the model history. */
 export async function confirmedPinEvent(input: {
   rpc: Rpc; supabaseUrl: string; serviceRoleKey: string; accountId: string; conversationId: string; revision: string;
@@ -56,15 +66,47 @@ export async function confirmedPinEvent(input: {
   // may reserve a fresh attempt against the current SQL context.
   if (context?.requiresExplicitRetry === true && !input.clientRequestId)
     return { status: 409, body: { code: 'PIN_EVENT_STALE' } };
-  // A durable DONE/PREPARED result above needs no provider. Only a fresh
-  // inference must depend on the current provider configuration.
-  if (!input.providerEnabled || !input.apiKey || !input.model)
-    return { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } };
   if (context?.state !== 'READY' || !digest(context.contextHash) || !Array.isArray(context.history)
     || (context.requiresExplicitRetry !== undefined && typeof context.requiresExplicitRetry !== 'boolean')
     || !Array.isArray(context.confirmedSlots) || !context.confirmedSlots.every(slot => typeof slot === 'string')
     || !context.geography || typeof context.geography !== 'object')
     return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
+  const persistPrepared = async (prepared: Prepared): Promise<{ status: number; body: Record<string, unknown> }> => {
+    // An earlier attempt may finish while an explicit retry is in flight. SQL
+    // keeps the first durable answer; recover that winner without another model call.
+    const recoverStored = async () => {
+      try {
+        const current = await input.rpc('rpc_ai_confirmed_pin_context_service', args, undefined);
+        if (current.ok && current.data?.state === 'DONE' && typeof current.data.assistantMessageId === 'string')
+          return { status: 200, body: { state: 'DONE', assistantMessageId: current.data.assistantMessageId, authoritative: true } };
+        if (current.ok && current.data?.state === 'PREPARED') return completePrepared(current.data as Prepared);
+      } catch { /* Keep the reservation and pending state for an owned retry. */ }
+      return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } };
+    };
+    let stored;
+    try { stored = await input.rpc('rpc_ai_store_confirmed_pin_result_service', { ...args,
+      p_context_hash: prepared.contextHash, p_assistant_message: prepared.assistantMessage,
+      p_title_depends: prepared.titleDepends, p_title: prepared.title,
+      p_description_depends: prepared.descriptionDepends, p_description: prepared.description }, undefined); }
+    catch { return recoverStored(); }
+    if (!stored.ok && stored.data?.message === 'PIN_EVENT_RESULT_CONFLICT') return recoverStored();
+    if (!stored.ok || !['PREPARED', 'DONE'].includes(stored.data?.state))
+      return { status: stored.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
+        body: { code: stored.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
+    if (stored.data.state === 'DONE' && typeof stored.data.assistantMessageId === 'string')
+      return { status: 200, body: { state: 'DONE', assistantMessageId: stored.data.assistantMessageId, authoritative: true } };
+    return complete(prepared);
+  };
+  // The pin and public location were already committed by the owned SQL writer.
+  // Ordinary acknowledgement must not depend on a model or reserve its budget.
+  if (pinDoesNotNeedSemanticRewrite(context)) {
+    return persistPrepared({ state: 'PREPARED', contextHash: context.contextHash,
+      assistantMessage: 'Potvrdili ste lokaciju na mapi.', titleDepends: false, title: null,
+      descriptionDepends: false, description: null });
+  }
+  // Only a possible semantic correction needs the provider and budget admission.
+  if (!input.providerEnabled || !input.apiKey || !input.model)
+    return { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } };
   // Only an explicit user retry introduces another operation. Its opaque ID is
   // retained by the client for transport recovery; earlier charges stay reserved.
   const operationId = await technicalReplyOperationId(input.conversationId,
@@ -138,30 +180,7 @@ export async function confirmedPinEvent(input: {
     const prepared: Prepared = { state: 'PREPARED', contextHash: context.contextHash,
       assistantMessage: answer.assistantMessage.trim(), titleDepends, title,
       descriptionDepends, description };
-    // An earlier attempt may finish while an explicit retry is in flight. SQL
-    // keeps the first durable answer; recover that winner without another model call.
-    const recoverStored = async () => {
-      try {
-        const current = await input.rpc('rpc_ai_confirmed_pin_context_service', args, undefined);
-        if (current.ok && current.data?.state === 'DONE' && typeof current.data.assistantMessageId === 'string')
-          return { status: 200, body: { state: 'DONE', assistantMessageId: current.data.assistantMessageId, authoritative: true } };
-        if (current.ok && current.data?.state === 'PREPARED') return completePrepared(current.data as Prepared);
-      } catch { /* Keep the reservation and pending state for an owned retry. */ }
-      return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } };
-    };
-    let stored;
-    try { stored = await input.rpc('rpc_ai_store_confirmed_pin_result_service', { ...args,
-      p_context_hash: prepared.contextHash, p_assistant_message: prepared.assistantMessage,
-      p_title_depends: prepared.titleDepends, p_title: prepared.title,
-      p_description_depends: prepared.descriptionDepends, p_description: prepared.description }, undefined); }
-    catch { return recoverStored(); }
-    if (!stored.ok && stored.data?.message === 'PIN_EVENT_RESULT_CONFLICT') return recoverStored();
-    if (!stored.ok || !['PREPARED', 'DONE'].includes(stored.data?.state))
-      return { status: stored.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
-        body: { code: stored.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
-    if (stored.data.state === 'DONE' && typeof stored.data.assistantMessageId === 'string')
-      return { status: 200, body: { state: 'DONE', assistantMessageId: stored.data.assistantMessageId, authoritative: true } };
-    return complete(prepared);
+    return persistPrepared(prepared);
   } catch { return { status: 502, body: { code: 'PIN_EVENT_PROVIDER_FAILED' } }; }
   finally { clearTimeout(timer); input.signal?.removeEventListener('abort', abort); }
 }

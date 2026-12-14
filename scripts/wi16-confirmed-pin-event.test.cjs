@@ -22,7 +22,7 @@ const budget = value => ({ ok: true, body: { getReader: () => { let done = false
 }; } } });
 function harness({ state = 'READY', admitted = true, providerOk = true, providerEnabled = true, apiKey = 'fixture', rewrite = true,
   finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false, trackBudget = false, providerFailures = 0,
-  history = [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }] } = {}) {
+  history = [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }], contextOverrides = {} } = {}) {
   const calls = [], provider = [], reservations = [], seen = new Set();
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
     const id = reservations.at(-1).p_operation_id, allowed = admitted && (!trackBudget || !seen.has(id)); seen.add(id);
@@ -38,7 +38,7 @@ function harness({ state = 'READY', admitted = true, providerOk = true, provider
         : { state, contextHash: HASH, history,
           previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
           geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } }, confirmedSlots: ['start'],
-          title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.' } }
+          title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.', ...contextOverrides } }
       : name === 'rpc_ai_store_confirmed_pin_result_service' ? { ok: true, data: { state: 'PREPARED' } }
       : completionFails ? { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } }
       : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
@@ -106,6 +106,44 @@ test('a pin can acknowledge a new place without rewriting independent copy', asy
   assert.equal(h.calls[1].args.p_description_depends, false);
   assert.equal(h.calls[1].args.p_description, null);
 });
+test('first confirmation, unchanged public geography and missing public copy use SQL only, without provider or reservation', async () => {
+  const geography = { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } };
+  for (const contextOverrides of [
+    { previousGeography: null },
+    { previousGeography: geography, geography },
+    { title: null, description: null },
+  ]) {
+    const h = harness({ contextOverrides, providerEnabled: false, apiKey: '', admitted: false });
+    assert.equal((await h.run()).status, 200);
+    assert.equal(h.provider.length, 0);
+    assert.equal(h.reservations.length, 0);
+    assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service',
+      'rpc_ai_store_confirmed_pin_result_service', 'rpc_ai_complete_confirmed_pin_event_service']);
+    assert.equal(h.calls[1].args.p_title_depends, false);
+    assert.equal(h.calls[1].args.p_title, null);
+    assert.equal(h.calls[1].args.p_description_depends, false);
+    assert.equal(h.calls[1].args.p_description, null);
+    assert.equal(h.calls[1].args.p_assistant_message, 'Potvrdili ste lokaciju na mapi.');
+    assert.equal(h.calls[1].args.p_context_hash, HASH);
+  }
+});
+test('a transport failure while writing a deterministic acknowledgement never triggers Gemini', async () => {
+  const h = harness({ contextOverrides: { previousGeography: null }, completionFails: true,
+    providerEnabled: false, admitted: false });
+  assert.deepEqual(await h.run(), { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } });
+  assert.equal(h.provider.length, 0);
+  assert.equal(h.reservations.length, 0);
+});
+test('a changed route with public copy still requires semantic qualification, never silently rewrites it', async () => {
+  const h = harness({ providerEnabled: false, contextOverrides: {
+    previousGeography: { mode: 'POINT_TO_POINT', start: { city: 'Novi Sad' }, end: { city: 'Beograd' } },
+    geography: { mode: 'POINT_TO_POINT', start: { city: 'Novi Sad' }, end: { city: 'Sremska Mitrovica' } },
+    title: 'Prevoz do Beograda', description: null,
+  } });
+  assert.deepEqual(await h.run(), { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } });
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.reservations.length, 0);
+});
 test('a saved acknowledgement replays without another paid call or another message', async () => {
   const h = harness({ state: 'DONE' });
   assert.equal((await h.run()).status, 200);
@@ -165,7 +203,8 @@ test('explicit retry admits a distinct operation; replay and a late first result
     calls.push(name);
     if (name === 'rpc_ai_confirmed_pin_context_service') return { ok: true, data: completed ?? prepared ?? {
       state: 'READY', contextHash: HASH, history: [], geography: { mode: 'STATIONARY', start: { city: 'Novi Sad' } },
-      previousGeography: null, confirmedSlots: ['start'], title: 'Selidba', description: 'Dva radnika.',
+      previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
+      confirmedSlots: ['start'], title: 'Selidba na Detelinari', description: 'Dva radnika.',
     } };
     if (name === 'rpc_ai_store_confirmed_pin_result_service') {
       if (completed) return { ok: true, data: completed };
