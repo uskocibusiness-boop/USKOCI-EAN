@@ -1,16 +1,16 @@
 {
   "projectRef": "fvyqqudqvizjrxaflhex",
-  "sourceRef": "44dbb5bfc7e20e17946a6cc437e0afb6f8b2bdc2",
-  "checkedAt": "2026-12-14T15:21:17.333Z",
+  "sourceRef": "4178259ab24bccea7f5bfe85e26750d83060a1c7",
+  "checkedAt": "2026-12-14T15:25:23.438Z",
   "result": "LAB_EDGE_DEPLOY_AND_EXACT_RUNTIME_READBACK_PASS",
   "functions": [
     {
       "name": "uskoci-ai-interview",
-      "preVersion": 32,
-      "version": 33,
+      "preVersion": 33,
+      "version": 34,
       "status": "ACTIVE",
       "verify_jwt": false,
-      "ezbr_sha256": "cb0cf5702a3981583fd5e187ee00c6cb9e71c282f9e3842bf637c0f90e0e17af",
+      "ezbr_sha256": "ee39b7711a94ee0d5c20e2e042323429be189d2410bbeb9eb77c85ad8685d00d",
       "changedRuntimeFiles": [
         "supabase/functions/uskoci-ai-interview/index.ts"
       ],
@@ -155,11 +155,11 @@
     },
     {
       "name": "uskoci-worker-interview",
-      "preVersion": 31,
-      "version": 32,
+      "preVersion": 32,
+      "version": 33,
       "status": "ACTIVE",
       "verify_jwt": false,
-      "ezbr_sha256": "7d29ce67e0acbb7fe6b68d4f38ddadda99c3ef66fcede0d96840e5ac0060db59",
+      "ezbr_sha256": "f5f2ec266831a23929c036158860458b136181185cb20e8e04cdd8ba94745d4b",
       "changedRuntimeFiles": [
         "supabase/functions/uskoci-worker-interview/index.ts"
       ],
@@ -317,5 +317,25 @@
     "No physical device or new APK",
     "No new full regression pass",
     "No SQL, DEV, secret or budget changes"
-  ]
+  ],
+  "previousQualifiedDeployment": {
+    "sourceRef": "44dbb5bfc7e20e17946a6cc437e0afb6f8b2bdc2",
+    "checkedAt": "2026-12-14T15:21:17.333Z",
+    "functions": [
+      {
+        "name": "uskoci-ai-interview",
+        "preVersion": 32,
+        "version": 33,
+        "ezbr_sha256": "cb0cf5702a3981583fd5e187ee00c6cb9e71c282f9e3842bf637c0f90e0e17af"
+      },
+      {
+        "name": "uskoci-worker-interview",
+        "preVersion": 31,
+        "version": 32,
+        "ezbr_sha256": "7d29ce67e0acbb7fe6b68d4f38ddadda99c3ef66fcede0d96840e5ac0060db59"
+      }
+    ]
+  },
+  "finalCopy": "Technical status describes only the admitted draft edit, without claiming a previously published task or active profile is inactive.",
+  "applicationNotificationQualification": "Existing mounted scenario passes RESPONSE_RECEIVED through notification listener, no Agreement mutation, candidates 1 to 2 and one pager read; actual phone delivery not executed."
 }
