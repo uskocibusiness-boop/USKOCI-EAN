@@ -73,6 +73,20 @@ test('ordinary checkpoints, forks, ref drift, stale checkout and unreviewed disp
   }
 });
 
+test('privacy850 clean install requires explicit continuation-branch dispatch and exact reviewed checkout', () => {
+  const input = push(); input.eventName = 'workflow_dispatch'; input.ref = input.event.ref = RESUME_REF;
+  input.event.inputs = { reviewed_sha: sha, scenario: 'privacy-clean-install' };
+  assert.equal(admit(input), true);
+  assert.equal(eventScenario(input.eventName, input.event, input.ref), 'privacy-clean-install');
+  for (const mutate of [x => { x.head = 'f'.repeat(40); }, x => { x.event.inputs.reviewed_sha = 'f'.repeat(40); },
+    x => { x.ref = x.event.ref = REF; }, x => { x.event.inputs.scenario += '\n'; },
+    x => { x.repository = 'fork/USKOCI-EAN'; }]) {
+    const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false);
+  }
+  input.eventName = 'push'; input.event.head_commit.message = 'privacy-clean-install';
+  assert.equal(admit(input), false);
+});
+
 test('terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario', () => {
   const input = push(); input.ref = input.event.ref = RETENTION_REF; input.event.head_commit.message = RETENTION_MARKER;
   assert.equal(admit(input), true); assert.equal(scenarioFor(RETENTION_REF), 'need-retention-candidate');
@@ -194,6 +208,7 @@ test('actual admission CLI emits one known scenario output only after successful
       ['push', AGREEMENT_MARKER, undefined, AGREEMENT_SCENARIO],
       ['push', RESUME_MARKER, undefined, 'current-lab'],
       ['workflow_dispatch', RESUME_MARKER, AGREEMENT_SCENARIO, AGREEMENT_SCENARIO],
+      ['workflow_dispatch', RESUME_MARKER, 'privacy-clean-install', 'privacy-clean-install'],
       ['workflow_dispatch', AGREEMENT_MARKER, 'branch-default', 'current-lab'],
       ['push', AGREEMENT_MARKER + '\n', undefined, null],
       ['workflow_dispatch', AGREEMENT_MARKER, AGREEMENT_SCENARIO + '\nscenario=current-lab', null],

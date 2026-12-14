@@ -17,20 +17,19 @@ function assertProductionTarget(environment) {
   }
 }
 
-// The signed direct offer has passed LAB HTTP Prepare/Save/readback and is
-// available only in the explicitly targeted LAB phone preview. DEV and the
-// unconfigured store profile must not inherit that qualification.
+// The signed offer and group PHOTO/VOICE have hosted LAB receipts. Group media
+// includes exact owner/peer bytes, outsider denial and completed Auth/Storage
+// closure: lab/group-media-qualification-20261214/hosted-execution.json.
+// This admits the LAB phone build; native recording/playback still needs a device.
 function assertCandidateContractsDisabled(environment) {
+  const labPhone = environment.EAS_BUILD_PROFILE === LAB_PROFILE
+    && environment.USKOCI_OTA_TARGET === LAB_PROFILE
+    && environment.USKOCI_LAB_PHONE_PREVIEW_BUILD === '1'
+    && environment.EXPO_PUBLIC_SUPABASE_URL === LAB_URL;
   if (environment.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2 === '1') {
-    const labPhone = environment.EAS_BUILD_PROFILE === LAB_PROFILE
-      && environment.USKOCI_OTA_TARGET === LAB_PROFILE
-      && environment.USKOCI_LAB_PHONE_PREVIEW_BUILD === '1'
-      && environment.EXPO_PUBLIC_SUPABASE_URL === LAB_URL;
     if (!labPhone) throw new Error('USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2');
   }
-  // Source and hosted media contracts are insufficient without the matching
-  // Edge/Storage privacy and R10 proof. A remote build variable cannot admit it.
-  if (environment.EXPO_PUBLIC_GROUP_MEDIA === '1') {
+  if (environment.EXPO_PUBLIC_GROUP_MEDIA === '1' && !labPhone) {
     throw new Error('USKOCI_GROUP_MEDIA_NOT_QUALIFIED:EXPO_PUBLIC_GROUP_MEDIA');
   }
 }
@@ -52,7 +51,7 @@ function assertLabBuildContract(environment) {
   for (const [key, value] of Object.entries({
     EAS_BUILD_PROFILE: LAB_PROFILE, USKOCI_OTA_TARGET: LAB_PROFILE,
     USKOCI_LAB_PHONE_PREVIEW_BUILD: '1', USKOCI_PHONE_PREVIEW_BUILD: '1', USKOCI_PUSH_PROOF_BUILD: '1',
-    EXPO_PUBLIC_USE_FAKE_SOURCE: '0', EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1',
+    EXPO_PUBLIC_USE_FAKE_SOURCE: '0', EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1', EXPO_PUBLIC_GROUP_MEDIA: '1',
   })) {
     if (environment[key] !== value) throw new Error(`USKOCI_LAB_BUILD_CONTRACT_MISMATCH:${key}`);
   }

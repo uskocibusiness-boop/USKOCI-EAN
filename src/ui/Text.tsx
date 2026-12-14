@@ -1,9 +1,9 @@
 import { Text as RNText, type TextProps } from 'react-native';
-import { withInter } from './interFont';
-import { loadInterWeb } from './loadInterWeb';
+import { withAppFont } from './appFont';
+import { loadAppFontWeb } from './loadAppFontWeb';
 import { sys } from './system/tokens';
 
-loadInterWeb();
+loadAppFontWeb();
 
 const typeScale = sys.type;
 type Variant = keyof typeof typeScale;
@@ -45,7 +45,7 @@ export function T({ variant = 'body', tone = 'ink', balance, style, ...rest }: P
   return (
     <RNText
       {...rest}
-      style={withInter([
+      style={withAppFont([
         typeScale[variant],
         { color: tones[tone] },
         balance ? { textAlign: 'left' } : null,

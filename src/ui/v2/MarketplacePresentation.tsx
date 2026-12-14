@@ -21,7 +21,7 @@ import { Surface } from '../system/Surface';
 import { brandAction, fieldBox, sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { T } from '../Text';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { ROBOT_ASSETS } from '../v3/UskociVisuals';
 import { ChoiceRow } from './offer/ChoiceRow';
 import { OwnTaskCard } from './OwnTaskCard';
@@ -341,7 +341,7 @@ const s = StyleSheet.create({
   // The sheet: the search field, the way of pricing, the checkbox; a section from the next 24 below it.
   sheetBody: { gap: layout.section },
   search: { ...fieldBox, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: 0, paddingRight: 0, backgroundColor: sys.color.wash },
-  input: withInter({ ...sys.type.body, color: sys.color.ink, flex: 1, minHeight: layout.touch, paddingVertical: sys.space.sm }),
+  input: withAppFont({ ...sys.type.body, color: sys.color.ink, flex: 1, minHeight: layout.touch, paddingVertical: sys.space.sm }),
   clear: { width: layout.touch, height: layout.touch, alignItems: 'center', justifyContent: 'center' },
   options: { gap: sys.space.xs },
 });

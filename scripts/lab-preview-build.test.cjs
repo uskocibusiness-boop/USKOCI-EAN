@@ -38,6 +38,7 @@ test('LAB phone target keeps the authentic native client and reviewed certificat
   assert.equal(candidate.environment.EXPO_PUBLIC_SUPABASE_ANON_KEY, LAB_PUBLIC_KEY);
   assert.equal(candidate.environment.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL, '1');
   assert.equal(candidate.environment.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2, '1');
+  assert.equal(candidate.environment.EXPO_PUBLIC_GROUP_MEDIA, '1');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_SUPABASE_URL, DEV_URL, 'historical DEV profile remains explicit');
   assert.doesNotThrow(() => assertLabBuildContract(environment()));
   assert.throws(() => assertDevBuildContract(environment()), /canonical DEV/);
@@ -73,6 +74,7 @@ test('LAB source refuses swapped public credentials, unknown profiles and dilute
     { USKOCI_LAB_PHONE_PREVIEW_BUILD: '0' }, { USKOCI_PUSH_PROOF_BUILD: '0' },
     { EXPO_PUBLIC_USE_FAKE_SOURCE: '1' },
     { EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '0' },
+    { EXPO_PUBLIC_GROUP_MEDIA: '0' }, { EXPO_PUBLIC_GROUP_MEDIA: undefined },
   ]) {
     const env = { ...environment(), ...change };
     assert.throws(() => assertTestBuildContract(env), /USKOCI_(LAB_|APPLICATION_CONTRACT_NOT_QUALIFIED)/);
@@ -86,9 +88,20 @@ test('LAB source refuses swapped public credentials, unknown profiles and dilute
     EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '1' }), /NOT_QUALIFIED/);
 });
 
-test('remote build variables cannot enable group media before the Edge/Storage and R10 qualification', () => {
-  for (const base of [environment(), { ...eas.build.preview.env, EAS_BUILD_PROFILE: 'preview', EAS_BUILD_PLATFORM: 'android' }]) {
-    const env = { ...base, EXPO_PUBLIC_GROUP_MEDIA: '1' };
+test('hosted group media qualification admits only the complete LAB phone profile', () => {
+  const admitted = environment();
+  assert.doesNotThrow(() => assertTestBuildContract(admitted));
+  assert.equal(resolved(admitted).status, 0);
+  const admittedHook = spawnSync(process.execPath, ['scripts/check-eas-preview.cjs'], { cwd: root,
+    env: { ...process.env, ...admitted }, encoding: 'utf8' });
+  assert.equal(admittedHook.status, 0, admittedHook.stderr);
+  for (const env of [
+    { ...eas.build.preview.env, EAS_BUILD_PROFILE: 'preview', EAS_BUILD_PLATFORM: 'android', EXPO_PUBLIC_GROUP_MEDIA: '1' },
+    { EXPO_PUBLIC_GROUP_MEDIA: '1' },
+    ...[{ EAS_BUILD_PROFILE: 'preview' }, { USKOCI_OTA_TARGET: 'preview' },
+      { USKOCI_LAB_PHONE_PREVIEW_BUILD: '0' }, { EXPO_PUBLIC_SUPABASE_URL: DEV_URL }]
+      .map(change => ({ ...admitted, EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2: '0', ...change })),
+  ]) {
     assert.throws(() => assertTestBuildContract(env), /USKOCI_GROUP_MEDIA_NOT_QUALIFIED/);
     assert.notEqual(resolved(env).status, 0);
     const preinstall = spawnSync(process.execPath, ['scripts/check-eas-preview.cjs'], { cwd: root,
@@ -96,7 +109,8 @@ test('remote build variables cannot enable group media before the Edge/Storage a
     assert.equal(preinstall.status, 1);
     assert.match(preinstall.stderr, /USKOCI_GROUP_MEDIA_NOT_QUALIFIED/);
   }
-  for (const profile of ['preview', LAB_PROFILE]) assert.notEqual(eas.build[profile].env.EXPO_PUBLIC_GROUP_MEDIA, '1');
+  for (const profile of ['preview', 'production']) assert.notEqual(eas.build[profile].env.EXPO_PUBLIC_GROUP_MEDIA, '1');
+  assert.equal(eas.build[LAB_PROFILE].env.EXPO_PUBLIC_GROUP_MEDIA, '1');
 });
 
 test('actual Expo config embeds the LAB identity with OTA off and existing Firebase bytes', () => {
@@ -111,6 +125,7 @@ test('actual Expo config embeds the LAB identity with OTA off and existing Fireb
   assert.equal(config.extra.uskociBuild.backendTarget, 'lab');
   assert.equal(config.extra.uskociBuild.updateChannel, LAB_PROFILE);
   assert.equal(config.extra.uskociBuild.backendRelease, null, 'a build cannot attest the hosted release');
+  assert.equal(config.extra.uskociBuild.groupMedia, true, 'records the admitted client capability');
   assert.equal(config.updates.enabled, false);
   assert.equal(config.updates.checkAutomatically, 'NEVER');
   assert.equal(config.updates.useEmbeddedUpdate, true);
@@ -212,6 +227,7 @@ test('actual workflow receipt reports the selected LAB backend/runtime and never
     assert.equal(receipt.backend, 'LAB'); assert.equal(receipt.backendProjectRef, 'fvyqqudqvizjrxaflhex');
     assert.equal(receipt.runtimeVersion, LAB_RUNTIME); assert.equal(receipt.package, 'rs.uskoci.preview');
     assert.equal(receipt.backendRelease, null);
+    assert.equal(receipt.groupMedia, true);
     assert.equal(receipt.replacesExistingPreview, true); assert.equal(receipt.sourceCommit, '1'.repeat(40));
     assert.equal(receipt.status, 'BUILD_OUTPUT_NOT_NATIVE_E2E');
     assert.equal(receipt.push, 'NOT_PROVEN'); assert.equal(receipt.deviceInstall, 'NOT_PERFORMED');

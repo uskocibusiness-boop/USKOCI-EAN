@@ -122,6 +122,13 @@ test('private candidate transport refuses any other CI scope and unowned or syml
       GITHUB_SHA: runtime.sourceSha, USKOCI_LOCAL_PSQL: path.join(directory, 'psql') };
     for (const changed of [{}, { ...env, GITHUB_REF: 'refs/heads/work/codex-integral-resume-20261212' }, { ...env, GITHUB_SHA: 'b'.repeat(40) }])
       assert.throws(() => readRehearsalCohort(runtime, file, changed), /REVIEWED_CI_ONLY/);
+    if (process.platform === 'win32') {
+      // The native transport runs in Linux CI. Windows chmod cannot establish
+      // its POSIX private directory contract, so it must refuse before reading
+      // any owner/transport file; deeper guards remain exercised on Linux.
+      assert.throws(() => readRehearsalCohort(runtime, file, env), /PRIVATE_DIRECTORY_REQUIRED/);
+      return;
+    }
     const owner = { ...runtime, runtime: 'docker', scenario: 'wi70-candidate', databaseContainerId: 'c'.repeat(64), dockerDaemonId: 'unit-daemon', supabaseHome: directory + '/home' };
     const transport = { schemaVersion: 'USKOCI_OWN_DOCKER_PSQL_V1', sourceSha: runtime.sourceSha, stackId: 'foreign-stack',
       containerId: owner.databaseContainerId, daemonId: owner.dockerDaemonId, supabaseHome: owner.supabaseHome, dockerHost: 'unix:///var/run/docker.sock' };

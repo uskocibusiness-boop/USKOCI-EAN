@@ -1293,14 +1293,15 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       : emptyDescriptor.kind === 'place' ? { ...emptyDescriptor, onShowAll: showAll }
         : emptyDescriptor.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
           : emptyDescriptor.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
-            : { kind: 'filtered', remote: where === 'remote', onClear: reset }
+            : { kind: 'filtered', remote: where === 'remote', onClear: reset, onEdit: () => openPanel('filters') }
             : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   // Keep the last confirmed empty picture during a map pan, just as the coordinator retains its rows.
   // Store facts only: callbacks always belong to this render and account; a first read still shows loading.
   const listState: DiscoveryListStateKind = !heldEmpty ? computedState
     : heldEmpty.kind === 'place' ? { ...heldEmpty, onShowAll: showAll }
       : heldEmpty.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
-        : heldEmpty.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes } : { kind: 'filtered', remote: where === 'remote', onClear: reset }
+        : heldEmpty.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
+          : { kind: 'filtered', remote: where === 'remote', onClear: reset, onEdit: () => openPanel('filters') }
           : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   const empty = <View style={s.empty}><DiscoveryListState state={listState} clearAllLabel={CLEAR_ALL} compact={mapShown} /></View>;
   // A time choice leaves out the tasks whose schedule names no day; the list says how many instead of hiding them silently.

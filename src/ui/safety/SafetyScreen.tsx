@@ -11,7 +11,7 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 
 import { SettingsText as T, SettingsScreen, SettingsAction, SettingsGroup } from '../settings/SettingsPresentation';
 import { Press } from '../Press';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { layout, ruleWidth } from '../system/layout';
 import { sys } from '../system/tokens';
 import { useConfirmSheet } from '../system/ConfirmSheet';
@@ -288,7 +288,7 @@ function PrivateReport(context: Context) {
     {confirmation.sheet}
   </View></SettingsGroup>;
 }
-const input = withInter({ borderWidth: ruleWidth, borderColor: sys.color.line, borderRadius: sys.radius.control, paddingVertical: sys.space.md, paddingHorizontal: sys.space.base,
+const input = withAppFont({ borderWidth: ruleWidth, borderColor: sys.color.line, borderRadius: sys.radius.control, paddingVertical: sys.space.md, paddingHorizontal: sys.space.base,
   minHeight: 52, color: sys.color.ink, fontSize: sys.type.body.fontSize });
 
 const s = StyleSheet.create({

@@ -63,7 +63,13 @@
   "newQueues": 0,
   "policyChanges": false,
   "edgeChanges": false,
-  "hostedApplied": false,
+  "hostedApplied": true,
+  "hostedApplication": {
+    "evidenceFile": "hosted-application.json",
+    "migration": "privacy_lifecycle_recovery_20261214",
+    "observedAt": "2026-12-14T14:38:43.398316+00:00",
+    "sourceCommit": "532b46c0c"
+  },
   "projectionMethod": "SELECT-only existing digest functions with five exact candidate prosrc substitutions; same hosted OIDs and metadata",
   "rollback": "Exact code/source restoration; completed external effects and ledger history remain intact"
 }

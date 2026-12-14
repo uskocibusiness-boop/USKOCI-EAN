@@ -1,5 +1,28 @@
 # Jedan konsolidovan izvor čiste instalacije
 
+**14.12.2026 — privacy naslednik je pripremljen; novi native PASS još nije izdat.**
+Postojeći workflow prihvata eksplicitni `privacy-clean-install` samo kroz
+`workflow_dispatch` na `work/codex-integral-resume-20261212`, uz tačan
+`reviewed_sha`. Taj scenario direktno uzima provereni konsolidovani850 iz
+`scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/`
+i pet tačnih definicija iz `privacy-lifecycle-recovery-20261214/definitions.sql`.
+Ne prepisuje istorijski `source/`773 niti njegove dokaze.
+
+`privacy_successor.py` proverava hash-eve arhive i oba tela svake funkcije,
+menja samo tih pet definicija u svom izolovanom stack-u i poredi ceo katalog
+sa nezavisno izvedenim očekivanim izmenama. Postojeći generator zatim stvara
+jedan završni SQL; postojeći `clean_install` ga izvršava u drugom praznom
+stack-u i ponovo poredi sve objekte. Reference i Storage bucket-i ostaju
+iz originalnog850 izvora. Hosted readiness literal, OID sealovi, politike
+aktivacije, korisnici i tajne ne prenose se. Završna baza ostaje sa zatvorenim
+readiness gate-om i nevezanim pravilima.
+
+Jedini novi native rezultat tog scenarija može biti
+`ISOLATED_PRIVACY_RECOVERY_850_CLEAN_INSTALL_PARITY_PASS`; nije ponovljena
+HTTP/Auth/M02 kvalifikacija. Stari850 HTTP dokazi i novi hosted privacy dokazi
+zadržavaju odvojeno poreklo. Offline testovi ne predstavljaju native izvršenje.
+Sledeći opis773 ostaje istorija izvornog scenarija `current-lab`.
+
 **WI70 kandidat ima zaseban native SQL/HTTP/Auth PASS.** Run `49140327354`
 na tačnom SHA `94ed81c4868635859351848aff3795fa0bfbac73` uspešno je završio
 scenario `wi70-candidate`, sa originalnim dokazima u `ci/run-49140327354/`.

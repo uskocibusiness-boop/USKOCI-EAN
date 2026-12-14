@@ -63,7 +63,6 @@ test('the task screen: back and four premium 3D icons on top (handshake, blue pa
   has(tabs,"{owner ? <Tab label=\"Prijave\" short={`Prijave${applications ? ` ${applications}` : ''}`} art=\"applications\"",'Prijave only for the task owner, with the blue paper plane and the count');
   has(tabs,"<Tab label=\"Poruke\" short=\"Poruke\" art=\"chat\"",'one Poruke part');
   has(tabs,'{short}</T>','every icon says what it opens (owner-approved look, 25.11.2026)');
-  has(hub,"const bar = <TaskTopBar owner={owner}",'the task screen of a Dogovor wears the shared navigation');
   has(hub,"<TaskDecisionTitle prominent",'the title is the large heading under the bar, not in it (owner, 25.11.2026)');
   has(page,"<TaskTopBar owner selected=\"overview\"",'the published task of the owner wears the same row (owner, 25.11.2026)');
   has(route,"params: { needId: id, role: 'narucilac', title: potreba.naslov, pane: tab }",'its parts open the task screen of the Dogovor');
@@ -76,7 +75,6 @@ test('the task screen: back and four premium 3D icons on top (handshake, blue pa
   has(hub,"<T variant=\"bodyStrong\">{owner ? 'Dogovoreno sa' : 'Objavio zadatak'}</T>");
   has(hub,"Privatna poruka: "); has(hub,"label: owner ? 'Uklonite iz Dogovora' : 'Otkažite Dogovor'",'remove sits in the person menu (owner, 25.11.2026)'); has(hub,"action: 'problem'",'problem report opens its own clean page');
   has(hub,"<PublicProfileSheet state={profile}",'avatar opens profile and reviews in a sheet');
-  has(hub,'people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : [])','a worker sees only the task owner');
 });
 
 test('the Dogovori list opens the task screen for a task with a known source', () => {

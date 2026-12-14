@@ -181,7 +181,7 @@ test('explicit retry admits a distinct operation; replay and a late first result
   assert.equal(gates.length, 2); assert.equal(reservations.length, 3, 'DONE replay does not reserve');
 });
 test('a blocked or incomplete Gemini candidate cannot write a parseable pin acknowledgement', async () => {
-  for (const options of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' },
+  for (const options of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' }, { finishReason: null },
     { blockReason: 'SAFETY' }, { blocked: true }]) {
     const h = harness(options);
     const result = await h.run();

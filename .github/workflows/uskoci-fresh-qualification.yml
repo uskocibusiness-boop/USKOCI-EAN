@@ -7,13 +7,14 @@ on:
         required: true
         type: string
       scenario:
-        description: Branch default, or the reviewed Agreement candidate on the continuation branch
+        description: Branch default, Agreement candidate, or privacy clean install on the continuation branch
         required: false
         type: choice
         default: branch-default
         options:
           - branch-default
           - agreement-content-candidate
+          - privacy-clean-install
   push:
     branches:
       - work/lab-integral-resume-20261211
@@ -74,6 +75,7 @@ jobs:
           set -euo pipefail
           node --test scripts/fresh-qualification-admission.test.cjs
           python3 -B scripts/lab/fresh-install-20261211/test_runner.py
+          python3 -B scripts/lab/fresh-install-20261211/test_privacy_successor.py
           python3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py
       - name: Validate isolated WI70 candidate input boundaries
         if: github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' || github.ref == 'refs/heads/work/retention-native-20261213'
@@ -131,7 +133,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA" --scenario "$QUALIFICATION_SCENARIO"
       - name: Qualify M02 native publication races in the owned stack
-        if: steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: steps.admission.outputs.scenario != 'privacy-clean-install' && steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
         shell: bash
         run: |
           set -euo pipefail
@@ -140,7 +142,7 @@ jobs:
             --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
             --source-sha "$GITHUB_SHA"
       - name: Qualify M02 own-account R10 behavior in the owned stack
-        if: steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
+        if: steps.admission.outputs.scenario != 'privacy-clean-install' && steps.admission.outputs.scenario != 'agreement-content-candidate' && github.ref != 'refs/heads/work/wi70-native-rehearsal-20261213' && github.ref != 'refs/heads/work/retention-native-20261213' && github.ref != 'refs/heads/work/profile-retired-native-20261213' && github.ref != 'refs/heads/work/r10-followup-native-20261214'
         shell: bash
         run: |
           set -euo pipefail

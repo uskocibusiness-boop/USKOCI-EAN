@@ -1,0 +1,750 @@
+{
+  "schema": "USKOCI_HOSTED_GROUP_MEDIA_QUALIFICATION_V1",
+  "project": "fvyqqudqvizjrxaflhex",
+  "status": "HOSTED_MEDIA_AND_OWNED_CLOSURE_PASS",
+  "privateScratchCleanup": "AUTOMATIC_APPROVAL_REVIEW_BLOCKED_LOCAL_FILE_REMOVAL_AFTER_HOSTED_CLOSURE",
+  "createdAt": "2026-12-14T14:21:20.476Z",
+  "steps": [
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "requester",
+      "status": "PASS",
+      "at": "2026-12-14T14:21:59.894Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "photo",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:00.721Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "voice",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:01.236Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "outsider",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:01.790Z"
+    },
+    {
+      "name": "groupUploadReady",
+      "actor": "photo",
+      "kind": "PHOTO",
+      "assetId": "103e289d-a0f5-425a-97cf-76132a7b4142",
+      "byteSize": 293,
+      "status": "PASS",
+      "at": "2026-12-14T14:22:04.494Z"
+    },
+    {
+      "name": "attachedOwnerPeerReadAndOutsiderDenial",
+      "kind": "PHOTO",
+      "replaySameAsset": true,
+      "status": "PASS",
+      "at": "2026-12-14T14:22:06.082Z"
+    },
+    {
+      "name": "groupUploadReady",
+      "actor": "voice",
+      "kind": "VOICE",
+      "assetId": "b52860be-18c6-4b5c-84bb-9ce3861332bb",
+      "byteSize": 4433,
+      "status": "PASS",
+      "at": "2026-12-14T14:22:06.966Z"
+    },
+    {
+      "name": "attachedOwnerPeerReadAndOutsiderDenial",
+      "kind": "VOICE",
+      "replaySameAsset": true,
+      "status": "PASS",
+      "at": "2026-12-14T14:22:08.398Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "requester",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:36.041Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "photo",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:36.501Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "voice",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:36.946Z"
+    },
+    {
+      "name": "actualPasswordSignIn",
+      "actor": "outsider",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:37.404Z"
+    },
+    {
+      "name": "ownerCancelledAgreement",
+      "actor": "photo",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:37.670Z"
+    },
+    {
+      "name": "ownerCancelledAgreement",
+      "actor": "voice",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:37.806Z"
+    },
+    {
+      "name": "ownedClosureStarted",
+      "actor": "photo",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:38.550Z"
+    },
+    {
+      "name": "ownedClosureStarted",
+      "actor": "voice",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:39.063Z"
+    },
+    {
+      "name": "ownedClosureStarted",
+      "actor": "outsider",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:39.553Z"
+    },
+    {
+      "name": "ownedClosureStarted",
+      "actor": "requester",
+      "status": "PASS",
+      "at": "2026-12-14T14:22:40.080Z"
+    },
+    {
+      "name": "closedAccountPasswordSignInDenied",
+      "actor": "requester",
+      "httpStatus": 400,
+      "status": "PASS",
+      "at": "2026-12-14T14:31:25.067Z"
+    },
+    {
+      "name": "closedAccountPasswordSignInDenied",
+      "actor": "photo",
+      "httpStatus": 400,
+      "status": "PASS",
+      "at": "2026-12-14T14:31:25.153Z"
+    },
+    {
+      "name": "closedAccountPasswordSignInDenied",
+      "actor": "voice",
+      "httpStatus": 400,
+      "status": "PASS",
+      "at": "2026-12-14T14:31:25.205Z"
+    },
+    {
+      "name": "closedAccountPasswordSignInDenied",
+      "actor": "outsider",
+      "httpStatus": 400,
+      "status": "PASS",
+      "at": "2026-12-14T14:31:25.259Z"
+    }
+  ],
+  "assets": [
+    {
+      "kind": "PHOTO",
+      "groupId": "58da5018-38d8-4b61-8440-108321d242d2",
+      "messageId": "ff29ef0f-8404-4e8b-9bc9-71d3d32ad903",
+      "assetId": "103e289d-a0f5-425a-97cf-76132a7b4142",
+      "sha256": "0372b68fe30f587ac23500574bb49c0c65bc034e1c081c4578a76a0627ea2edc",
+      "byteSize": 293
+    },
+    {
+      "kind": "VOICE",
+      "groupId": "58da5018-38d8-4b61-8440-108321d242d2",
+      "messageId": "700b7f35-2791-4848-bd8a-9345928f34d8",
+      "assetId": "b52860be-18c6-4b5c-84bb-9ce3861332bb",
+      "sha256": "3d73a7d8dd19ed1b90fd68055680503c869929e84eeb02849b6f9f938645a4b6",
+      "byteSize": 4433
+    }
+  ],
+  "closures": {
+    "photo": {
+      "accountId": "00000000-0000-4000-8000-00000000fe02",
+      "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102"
+    },
+    "voice": {
+      "accountId": "00000000-0000-4000-8000-00000000fe03",
+      "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85"
+    },
+    "outsider": {
+      "accountId": "00000000-0000-4000-8000-00000000fe04",
+      "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3"
+    },
+    "requester": {
+      "accountId": "00000000-0000-4000-8000-00000000fe01",
+      "generation": "3be4d412-42dd-49af-8715-c86212ff3142"
+    }
+  },
+  "baseline": {
+    "sessions": 2,
+    "erasureDigest": "5138e7eff0a29a4700764062863a68dd96ca35da1eb551d21c1691b234fb79a0",
+    "fixtureCollision": 0,
+    "project": "fvyqqudqvizjrxaflhex",
+    "sourceDigest": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+    "authUsers": 3,
+    "objects": 0,
+    "sourceReady": true,
+    "activeClosure": 0,
+    "closureReady": true,
+    "activeAuthUsers": 3
+  },
+  "boundaries": {
+    "realHostedAuth": true,
+    "realHostedStorage": true,
+    "physicalDevice": false,
+    "syntheticAudioContainer": true,
+    "serviceCredentialRead": false,
+    "emailSent": false,
+    "pushDeviceRegistered": false,
+    "pseudonymousAuditAndAuthTombstonesRetained": true,
+    "seedUsedPrivilegedSQL": true,
+    "storageAndAuthCleanupUsedOwnedWorker": true,
+    "nativeMicrophoneAndPlayback": "DEVICE_PENDING",
+    "pushDelivery": "DEVICE_PENDING"
+  },
+  "independentReadback": {
+    "actions": [
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "evidence": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+        "accountId": "00000000-0000-4000-8000-00000000fe01"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "evidence": "RELATIONAL_ORDINARY_CONTENT_ERASED",
+        "accountId": "00000000-0000-4000-8000-00000000fe01"
+      },
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "evidence": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+        "accountId": "00000000-0000-4000-8000-00000000fe02"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "evidence": "RELATIONAL_ORDINARY_CONTENT_ERASED",
+        "accountId": "00000000-0000-4000-8000-00000000fe02"
+      },
+      {
+        "kind": "STORAGE_DELETE",
+        "state": "VERIFIED",
+        "evidence": "STORAGE_OBJECT_ABSENT",
+        "accountId": "00000000-0000-4000-8000-00000000fe02"
+      },
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "evidence": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+        "accountId": "00000000-0000-4000-8000-00000000fe03"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "evidence": "RELATIONAL_ORDINARY_CONTENT_ERASED",
+        "accountId": "00000000-0000-4000-8000-00000000fe03"
+      },
+      {
+        "kind": "STORAGE_DELETE",
+        "state": "VERIFIED",
+        "evidence": "STORAGE_OBJECT_ABSENT",
+        "accountId": "00000000-0000-4000-8000-00000000fe03"
+      },
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "evidence": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+        "accountId": "00000000-0000-4000-8000-00000000fe04"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "evidence": "RELATIONAL_ORDINARY_CONTENT_ERASED",
+        "accountId": "00000000-0000-4000-8000-00000000fe04"
+      }
+    ],
+    "closures": [
+      {
+        "state": "CLOSED",
+        "receipt": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.542568+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "requestId": "f8069d75-6b4f-41ee-a2f2-329dc8174d43",
+          "exceptions": [],
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "closedAt": "2026-12-14T14:28:41.542568+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fe01"
+      },
+      {
+        "state": "CLOSED",
+        "receipt": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.715141+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "requestId": "9ac715c4-ea38-4294-8d5e-3680ea210faf",
+          "exceptions": [],
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "closedAt": "2026-12-14T14:28:41.715141+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fe02"
+      },
+      {
+        "state": "CLOSED",
+        "receipt": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:53.116544+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "requestId": "a112028b-3de8-4b94-8ee3-916cc45f79e6",
+          "exceptions": [],
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "closedAt": "2026-12-14T14:28:53.116544+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fe03"
+      },
+      {
+        "state": "CLOSED",
+        "receipt": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.229146+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "requestId": "f3365dde-ee9f-456f-9200-06e23741135b",
+          "exceptions": [],
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "closedAt": "2026-12-14T14:28:41.229146+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fe04"
+      }
+    ],
+    "checkedAt": "2026-12-14T14:30:46.347197+00:00",
+    "outsideUsers": 3,
+    "probeSessions": 0,
+    "storageObjects": 0,
+    "probePushDevices": 0
+  },
+  "finalSeal": {
+    "project": "fvyqqudqvizjrxaflhex",
+    "checkedAt": "2026-12-14T14:31:09.397294+00:00",
+    "sourceReady": true,
+    "closureReady": true,
+    "sourceDigest": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+    "activeClosure": 0,
+    "erasureDigest": "5138e7eff0a29a4700764062863a68dd96ca35da1eb551d21c1691b234fb79a0",
+    "probeRelationalSteps": 396,
+    "probeIdentityRows": 4
+  },
+  "seedSha256": "1bfff12189a5d84db1d858683a360eb10486e4b9c78929045422e6be3da6a56b",
+  "deployedEdges": {
+    "media": {
+      "version": 18,
+      "ezbrSha256": "90f8a6d96038d7c059f28be67c0c58fb224167742875483f207940a49058770c"
+    },
+    "closure": {
+      "version": 18,
+      "ezbrSha256": "5d9787167e598a1826f7a72e772ef61098228a65811eb10303e58d49517c580b",
+      "sourceCommit": "81bfcb7d37c917cb1f3a52f5c0fa90e6150ee5de"
+    }
+  },
+  "cleanupDispatch": {
+    "transport": "Existing net.http_post and Vault-bound server header; no credential returned to caller",
+    "scope": "Only the four recorded accountId/generation pairs",
+    "responses": [
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "8f904a3e-79d3-46d5-8cf6-ec01e1e5ddf4",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "totalSteps": 99,
+          "completedSteps": 48
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 30
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "eadce1f7-7de9-4651-9742-f27d929ee6c9",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "totalSteps": 99,
+          "completedSteps": 46
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 28
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "0fa8bfd9-6854-4f47-9022-4dbd32c39913",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "totalSteps": 99,
+          "completedSteps": 48
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 31
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "c203bde8-a499-49b4-935c-2e9bb03652ac",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "totalSteps": 99,
+          "completedSteps": 49
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 29
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "0fa8bfd9-6854-4f47-9022-4dbd32c39913",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "totalSteps": 99,
+          "completedSteps": 56
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 35
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "c203bde8-a499-49b4-935c-2e9bb03652ac",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "totalSteps": 99,
+          "completedSteps": 57
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 32
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "eadce1f7-7de9-4651-9742-f27d929ee6c9",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "totalSteps": 99,
+          "completedSteps": 54
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 34
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "8f904a3e-79d3-46d5-8cf6-ec01e1e5ddf4",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "totalSteps": 99,
+          "completedSteps": 56
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 33
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "0fa8bfd9-6854-4f47-9022-4dbd32c39913",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "totalSteps": 99,
+          "completedSteps": 64
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 37
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "c203bde8-a499-49b4-935c-2e9bb03652ac",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "totalSteps": 99,
+          "completedSteps": 65
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 38
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "eadce1f7-7de9-4651-9742-f27d929ee6c9",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "totalSteps": 99,
+          "completedSteps": 62
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 39
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "8f904a3e-79d3-46d5-8cf6-ec01e1e5ddf4",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "totalSteps": 99,
+          "completedSteps": 64
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 36
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "eadce1f7-7de9-4651-9742-f27d929ee6c9",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "totalSteps": 99,
+          "completedSteps": 70
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 43
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "c203bde8-a499-49b4-935c-2e9bb03652ac",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "totalSteps": 99,
+          "completedSteps": 73
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 42
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "8f904a3e-79d3-46d5-8cf6-ec01e1e5ddf4",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "totalSteps": 99,
+          "completedSteps": 72
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 40
+      },
+      {
+        "body": {
+          "kind": "RELATIONAL_PROGRESS",
+          "actionId": "0fa8bfd9-6854-4f47-9022-4dbd32c39913",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "totalSteps": 99,
+          "completedSteps": 72
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 41
+      },
+      {
+        "body": {
+          "kind": "STEP_VERIFIED",
+          "actionId": "b86a5875-449b-4ce5-b44b-2e0ff94faa41",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3"
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 48
+      },
+      {
+        "body": {
+          "kind": "STEP_VERIFIED",
+          "actionId": "a2d64d1c-c201-4451-a198-b431744b00a7",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142"
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 45
+      },
+      {
+        "body": {
+          "kind": "STEP_VERIFIED",
+          "actionId": "557217c4-90b8-4a94-b465-1872d5282065",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102"
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 47
+      },
+      {
+        "body": {
+          "kind": "STEP_VERIFIED",
+          "actionId": "eadce1f7-7de9-4651-9742-f27d929ee6c9",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "totalSteps": 99,
+          "completedSteps": 99
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 46
+      },
+      {
+        "body": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.229146+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe04",
+          "requestId": "f3365dde-ee9f-456f-9200-06e23741135b",
+          "exceptions": [],
+          "generation": "6a2bd719-cc83-4333-8e94-5507cefe77c3",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 51
+      },
+      {
+        "body": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.542568+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe01",
+          "requestId": "f8069d75-6b4f-41ee-a2f2-329dc8174d43",
+          "exceptions": [],
+          "generation": "3be4d412-42dd-49af-8715-c86212ff3142",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 50
+      },
+      {
+        "body": {
+          "kind": "STEP_VERIFIED",
+          "actionId": "5ee036d3-b31c-4564-b502-8f18a3ec127c",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85"
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 52
+      },
+      {
+        "body": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:41.715141+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe02",
+          "requestId": "9ac715c4-ea38-4294-8d5e-3680ea210faf",
+          "exceptions": [],
+          "generation": "53ed73cf-54a9-44bc-acc7-f13773bde102",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 49
+      },
+      {
+        "body": {
+          "state": "CLOSED",
+          "closedAt": "2026-12-14T14:28:53.116544+00:00",
+          "accountId": "00000000-0000-4000-8000-00000000fe03",
+          "requestId": "a112028b-3de8-4b94-8ee3-916cc45f79e6",
+          "exceptions": [],
+          "generation": "90d4bdef-5d64-4b69-b8c5-b3317c205a85",
+          "authOutcome": "AUTH_IDENTITY_ERASED_SUBJECT_RETAINED",
+          "mediaOutcome": "OWNED_OBJECTS_DELETED",
+          "policySha256": "31275563999da61dfc81316c7201903a697382e0ec78e312a49a3e35f217b067",
+          "authoritative": true,
+          "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+          "retainedDatasets": [],
+          "relationalOutcome": "ORDINARY_PERSONAL_CONTENT_ERASED",
+          "pseudonymousAuditRetained": true
+        },
+        "status": 200,
+        "timedOut": false,
+        "requestId": 53
+      }
+    ],
+    "reason": "Original v17 returned after one relational step. Deployed v18 completed bounded relational batches before Auth erase."
+  }
+}

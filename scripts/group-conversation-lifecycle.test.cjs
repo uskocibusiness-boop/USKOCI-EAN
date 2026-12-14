@@ -938,7 +938,7 @@ function mountedGroupPresentationReview() {
   const h=createHarness({
     'phosphor-react-native':{Users:host('Users'),PaperPlaneTilt:host('PaperPlaneTilt')},
     'react-native-safe-area-context':{SafeAreaView:host('SafeAreaView'),useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0})},
-    'src/ui/interFont.ts':{withInter:value=>value},
+    'src/ui/appFont.ts':{withAppFont:value=>value},
     'src/ui/system/ScreenChrome.tsx':{ScreenChrome:host('ScreenChrome'),ChromeIconButton:host('ChromeIconButton')},
     'src/ui/system/StateView.tsx':{StateView:host('StateView')},
     'src/ui/v2/QuietReadState.tsx':{QuietReadState:host('QuietReadState')},

@@ -6,7 +6,7 @@ import { inicijali } from '../../lib/inicijali';
 import { trenutak, type Trenutak } from '../../lib/trenutak';
 import { T } from '../Text';
 import { Avatar } from '../system/Avatar';
-import { FactArt } from '../system/FactArt';
+import { Glyph } from '../system/Glyph';
 import { StateView } from '../system/StateView';
 import { Surface } from '../system/Surface';
 import { layout } from '../system/layout';
@@ -35,7 +35,7 @@ export type ConversationInboxPresentationProps = {
   disabled?: boolean; openingDisabled?: boolean; openingKey?: string | null;
   unavailableKeys?: ReadonlySet<string>; openErrorKey?: string | null;
   onOpen: (row: ConversationInboxRow) => void; onRefresh: () => void; onLoadMore: () => void;
-  /** Only supply an already-authorized photo node, drawn at 48. The presentation never fetches photos or message media. */
+  /** Only supply an already-authorized photo node, drawn at 44. The presentation never fetches photos or message media. */
   renderAvatar?: (row: ConversationInboxRow) => ReactNode;
   /** Optional route chrome, outside the scrolling list. Does not create a bell or any data read. */
   header?: ReactNode;
@@ -154,17 +154,17 @@ type RowProps = { item: ConversationInboxRow; moment: Trenutak | null; closed: b
   onOpen: (row: ConversationInboxRow) => void };
 
 /** The face of a row, and the whole of its slot: the face stands on the edge of the screen, in line with the control and the bar above it. */
-const FACE = 56;
+const FACE = 44;
 
 /**
  * The task leads because several group conversations otherwise have the same heading ("Grupa") and one person can have several jobs.
  * Three compact lines preserve the existing density: task and time, last message, then person/group context. The entire text remains
- * in the accessible label when a visual line is clipped. A closed private conversation carries Istorija even in a mixed list where
+ * in the accessible label when a visual line is clipped. Authoritative private closure remains in the spoken label;
  * group lifecycle is unknown. A row draws no arrow: its full content area opens the conversation.
  */
 const ConversationRow = memo(function ConversationRow({ item, moment, closed, openDisabled, opening, unavailable, failed, photo, onOpen }: RowProps) {
   const { stacked } = useLayoutClass();
-  const context = item.kind === 'GROUP' ? conversationTitle(item) : `Privatno · ${conversationTitle(item)}`;
+  const context = conversationTitle(item);
   const preview = conversationPreview(item.lastMessage);
   // Private unread is explicitly unknown in V1, even if an upstream caller accidentally supplies a number.
   const unread = item.kind === 'GROUP' && item.unreadMessageCount !== null && Number.isSafeInteger(item.unreadMessageCount)
@@ -174,16 +174,15 @@ const ConversationRow = memo(function ConversationRow({ item, moment, closed, op
   const time = moment ? `${moment.dan}, ${moment.sat}` : null;
   const label = spokenFacts([item.task.title, context, closed ? `${item.kind === 'GROUP' ? 'Razgovor je završen' : 'Dogovor je zatvoren'}. Samo za čitanje` : null, preview, time,
     unread === null ? null : neprocitanih(unread), status]);
-  // Keep the counterpart visible even when the row is about the task; only authoritative closure earns Istorija.
-  // Owner, 26.11.2026: under the last message only who it is with; "Samo za čitanje" stays for the screen reader.
+  // V17 keeps only the counterpart below the preview; closure remains spoken.
   const about = opening ? 'Otvaramo razgovor…' : status ?? context;
   const aboutLine = stacked && stamp && !opening && !status ? `${stamp} · ${about}` : about;
   const off = unavailable || opening;
   // The face is the one thing of the row's slot: a photo, the person's letters, or the picture of a group. Decoration only: the row speaks.
   const face = <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={s.face}>
-    {photo ?? (item.kind === 'GROUP' ? <FactArt kind="users" size={FACE} /> : <Avatar initials={inicijali(item.counterpart?.displayName)} size={FACE} />)}
+    {photo ?? (item.kind === 'GROUP' ? <View style={s.groupFace}><Glyph name="people" size={25} tone="green" /></View> : <Avatar initials={inicijali(item.counterpart?.displayName)} size={FACE} />)}
   </View>;
-  return <TimedRow leading={face} slot={FACE} title={item.task.title} titleLines={stacked ? 2 : 1} time={stacked ? null : stamp} last disabled={off}
+  return <TimedRow leading={face} slot={FACE} title={item.task.title} titleLines={2} time={stacked ? null : stamp} last disabled={off}
     interactionDisabled={openDisabled}
     onPress={() => { if (!openDisabled) onOpen(item); }} accessibilityLabel={label}
     accessibilityHint={unavailable ? undefined : failed ? 'Pokušajte ponovo da otvorite razgovor.' : 'Otvara razgovor uz ovaj zadatak.'}>
@@ -205,6 +204,8 @@ const s = StyleSheet.create({
   conversationCard: { backgroundColor: sys.color.surface, paddingVertical: 2,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line, marginLeft: 0 },
   face: { width: FACE, height: FACE, alignItems: 'center', justifyContent: 'center' },
+  groupFace: { width: FACE, height: FACE, borderRadius: sys.radius.pill, backgroundColor: sys.color.wash,
+    alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   grow: { flex: 1, minWidth: 0 },
   // The count of a group is 20 high, the height of the line it stands in, so a group's row is as tall as any other.

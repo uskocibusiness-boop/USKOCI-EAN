@@ -175,7 +175,7 @@ test('one-sided cancellation form asks for a reason only when the server can kee
   'src/ui/system/SuccessMark.tsx':{SuccessMark:host('SuccessMark')},
   'src/ui/v2/QuietReadState.tsx':{QuietReadState:host('QuietReadState')},
   'src/ui/calendar/CalendarControls.tsx':{CivilField:host('CivilField')},
-  'src/ui/interFont.ts':{withInter:value=>value},
+  'src/ui/appFont.ts':{withAppFont:value=>value},
  });
  h.native.KeyboardAvoidingView='KeyboardAvoidingView';
  const Presentation=h.load('src/ui/agreements/AgreementActionsPresentation.tsx').AgreementActionsPresentation;

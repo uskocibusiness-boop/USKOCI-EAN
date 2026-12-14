@@ -77,13 +77,13 @@ function StartActions({ onPublish, onEarn }: { onPublish: () => void; onEarn: ()
     <Press accessibilityRole="button" accessibilityLabel="Objavi zadatak" onPress={onPublish} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
       <View style={[s.doorMain, stacked && s.doorMainStacked]}>
         <HomeLaunchArt kind="publish" size={DOOR_ART} />
-        <T variant="heading" style={s.doorTitle}>Objavi zadatak</T>
+        <T variant="heading" style={[s.doorTitle, stacked && s.doorTitleStacked]}>{stacked ? 'Objavi zadatak' : 'Objavi\nzadatak'}</T>
       </View>
     </Press>
     <Press accessibilityRole="button" accessibilityLabel="Uskoči i zaradi" onPress={onEarn} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
       <View style={[s.doorMain, stacked && s.doorMainStacked]}>
         <HomeLaunchArt kind="discover" size={DOOR_ART} />
-        <T variant="heading" style={s.doorTitle}>Uskoči i zaradi</T>
+        <T variant="heading" style={[s.doorTitle, stacked && s.doorTitleStacked]}>{stacked ? 'Uskoči i zaradi' : 'Uskoči\ni zaradi'}</T>
       </View>
     </Press>
   </View>;
@@ -131,7 +131,7 @@ export function HomePresentation(p: HomePresentationProps) {
     </Surface> : null}
     <StartActions onPublish={p.onPublish} onEarn={p.onEarn} />
 
-    {home?.agreementItems && home.agreementItems.length > 0 ? <Section title="Aktuelni dogovori"
+    {home?.agreementItems && home.agreementItems.length > 0 ? <Section title="Dogovoreno"
       action={{ label: 'Svi dogovori', onPress: p.onAgreements ?? (() => p.onRatings(null)) }}>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.carousel} style={s.carouselScroll}>
@@ -155,7 +155,7 @@ export function HomePresentation(p: HomePresentationProps) {
       </ScrollView>
     </Section> : null}
 
-    {home?.ownTaskItems && home.ownTaskItems.length > 0 ? <Section title="Vaši zadaci"
+    {home?.ownTaskItems && home.ownTaskItems.length > 0 ? <Section title="Moji zadaci"
       action={{ label: 'Svi zadaci', onPress: p.onMyTasks }}>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.carousel} style={s.carouselScroll}>
@@ -167,7 +167,7 @@ export function HomePresentation(p: HomePresentationProps) {
       </ScrollView>
     </Section> : null}
 
-    {home?.applicationItems && home.applicationItems.length > 0 ? <Section title="Vaše prijave"
+    {home?.applicationItems && home.applicationItems.length > 0 ? <Section title="Moje prijave"
       action={{ label: 'Sve prijave', onPress: p.onMyApplications }}>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.carousel} style={s.carouselScroll}>
@@ -200,7 +200,7 @@ const s = StyleSheet.create({
   door: {
     flex: 1,
     minWidth: 0,
-    minHeight: 110,
+    minHeight: 150,
     paddingVertical: sys.space.base,
     paddingHorizontal: sys.space.md,
     borderRadius: sys.radius.card,
@@ -213,13 +213,11 @@ const s = StyleSheet.create({
     shadowRadius: 10,
     elevation: 3,
   },
-  doorStacked: { flex: 0 },
-  publishDoor: { backgroundColor: '#FFFFFF' },
-  earnDoor: { backgroundColor: '#FFFFFF' },
+  doorStacked: { flex: 0, minHeight: 88 },
   doorMain: { alignItems: 'center', justifyContent: 'center', gap: sys.space.sm },
   doorMainStacked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
-  doorCopy: { flexShrink: 1, minWidth: 0, gap: sys.space.xs, alignItems: 'center' },
-  doorTitle: { color: sys.color.ink, textAlign: 'center', fontWeight: '700', fontSize: 16 },
+  doorTitle: { color: sys.color.ink, textAlign: 'center', fontWeight: '500', fontSize: 20, lineHeight: 28 },
+  doorTitleStacked: { flexShrink: 1, textAlign: 'left' },
   recovery: { gap: sys.space.sm, alignItems: 'flex-start' },
   initialLoading: { minHeight: INITIAL_READ_HEIGHT },
   carouselScroll: { marginHorizontal: -layout.gutter },

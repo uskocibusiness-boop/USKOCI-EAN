@@ -16,6 +16,7 @@ const R10_REF = 'refs/heads/work/r10-followup-native-20261214';
 const R10_MARKER = 'Qualify isolated R10 retention followup 20261214';
 const AGREEMENT_MARKER = 'Qualify isolated Agreement content 20261214';
 const AGREEMENT_SCENARIO = 'agreement-content-candidate';
+const PRIVACY_SCENARIO = 'privacy-clean-install';
 const OPERATIONAL_REF = 'refs/heads/work/r10-agreement-content-20261214';
 const OPERATIONAL_MARKER = 'Qualify native R10 operational retention 20261214';
 const OPERATIONAL_SCENARIO = 'operational-retention-candidate';
@@ -32,6 +33,7 @@ function eventScenario(eventName, event, ref) {
     ? scenarioFor(ref, event.head_commit.message) : null;
   if (eventName !== 'workflow_dispatch') return null;
   const requested = event?.inputs?.scenario;
+  if (requested === PRIVACY_SCENARIO) return ref === RESUME_REF ? PRIVACY_SCENARIO : null;
   if (requested !== undefined && !['branch-default', AGREEMENT_SCENARIO].includes(requested)) return null;
   return scenarioFor(ref, requested === AGREEMENT_SCENARIO ? AGREEMENT_MARKER : null);
 }
@@ -53,7 +55,7 @@ if (require.main === module) {
   } else {
     const scenario = eventScenario(process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_REF);
     if (!['current-lab', 'wi70-candidate', 'need-retention-candidate', 'profile-retired-candidate',
-      'r10-followup-candidate', AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO].includes(scenario)) {
+      'r10-followup-candidate', AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO, PRIVACY_SCENARIO].includes(scenario)) {
       throw new Error('FRESH_QUALIFICATION_SCENARIO_NOT_ADMITTED');
     }
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'scenario=' + scenario + '\n');

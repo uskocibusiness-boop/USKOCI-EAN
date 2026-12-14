@@ -73,3 +73,6 @@ __pycache__/
 **/__tests__/
 **/*.test.*
 **/*.spec.*
+
+# Native build does not consume historical SQL laboratories or CI archives.
+/scripts/lab/

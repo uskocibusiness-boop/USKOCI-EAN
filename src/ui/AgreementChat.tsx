@@ -19,7 +19,7 @@ import { FactArt } from './system/FactArt';
 import { floating, sys } from './system/tokens';
 import { useLayoutClass, useTextScale } from './system/textScale';
 import { T } from './Text';
-import { withInter } from './interFont';
+import { withAppFont } from './appFont';
 import { positiveInteger, uuid } from '../data/serverReceipt';
 import { SupportContextEntry } from './support/SupportContextEntry';
 import { serbianToday } from './calendar/serbianDays';
@@ -772,7 +772,7 @@ const s = StyleSheet.create({
     borderRadius: sys.radius.pill, backgroundColor: sys.conversation.iconWell, alignItems: 'center', justifyContent: 'center' },
   toolLabel: { flexShrink: 1, color: sys.color.ink },
   toolLabelDisabled: { color: sys.color.muted },
-  input: withInter({ ...sys.type.body, minWidth: 0, minHeight: COMMAND, maxHeight: 140, color: sys.color.ink,
+  input: withAppFont({ ...sys.type.body, minWidth: 0, minHeight: COMMAND, maxHeight: 140, color: sys.color.ink,
     paddingHorizontal: sys.space.md, paddingTop: sys.space.md, paddingBottom: sys.space.md, textAlignVertical: 'top' }),
   // The send is a 48 px target around a 40 px circle: the one green primary of the screen with a white glyph when a message
   // can go, a grey well with a muted glyph when it cannot (never faded), a quiet spinner while photos are being captured.

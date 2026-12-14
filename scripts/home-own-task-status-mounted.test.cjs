@@ -30,7 +30,7 @@ test('Home mixed own-task carousel names all tasks and shows each task status', 
   try {
     assert.deepEqual(nodes(tree, n => n.type === 'StatusChip').map(n => n.props.status),
       ['task.draft', 'task.published', 'task.agreed']);
-    assert.equal(nodes(tree, n => n.type === 'Section' && n.props.title === 'Vaši zadaci').length, 1,
+    assert.equal(nodes(tree, n => n.type === 'Section' && n.props.title === 'Moji zadaci').length, 1,
       'a mixed carousel must not claim every task is published');
   } finally { await unmount(tree); }
 });

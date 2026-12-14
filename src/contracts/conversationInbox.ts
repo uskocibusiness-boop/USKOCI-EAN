@@ -1,3 +1,6 @@
+export const CONVERSATION_INBOX_PAGE_SIZE = 30;
+/** Existing rpc_list_my_conversations_v1 admission; no larger server window is assumed. */
+export const CONVERSATION_INBOX_MAX_READ_SIZE = 50;
 /** One admitted conversation, never a notification event or a grouping by person. */
 export type ConversationInboxKind = 'AGREEMENT' | 'GROUP';
 export type ConversationInboxCursor = Readonly<{

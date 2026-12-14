@@ -501,7 +501,8 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const reportNoShow = () => {
     if (formCurrent()) router.push({ pathname: '/podrska/novi', params: { contextKind: 'AGREEMENT', contextId: id.toLowerCase(), contextRevision: String(dogovor.verzija), topic: 'NO_SHOW' } });
   };
-  const openTask = !dogovor.coreRetention && me && dogovor.izvor?.zadatakId ? () => {
+  const hasTask = !dogovor.coreRetention && !!me && !!dogovor.izvor?.zadatakId;
+  const openTask = hasTask ? () => {
     const needId = dogovor.izvor?.zadatakId;
     if (!needId || !formCurrent()) return;
     router.push(requester ? { pathname: '/potrebe/[id]/pregled', params: { id: needId } } : { pathname: '/prilike/[id]', params: { id: needId } });
@@ -519,7 +520,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     onProblem: standaloneChat ? () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } }); } : openProblemForm,
     onSafety: () => { if (other && formCurrent()) router.navigate({ pathname: '/bezbednost', params: { targetAccountId: other.id, agreementId: id } }); },
   };
-  const hasMenu = agreementMenuHasActions(menuInput, !!openTask);
+  const hasMenu = agreementMenuHasActions(menuInput, hasTask);
   // The same step, said at the head of Poruke only when it is mine (review r4 rd): words, never an action.
   const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, change: stepChange, ownRating: dogovor.ownRating }) : null;
   // ---- a problem: the note about one that was reported (and the three ways on, R04), or the form that reports one ----

@@ -128,14 +128,22 @@ test('named application review reads forward the exact owned abort signal on all
  const builder=kind=>({select(){return this},eq(){return this},abortSignal(value){calls.push([kind,value]);return this},
    maybeSingle(){assert.deepEqual(calls.at(-1),[kind,signal]);return Promise.resolve({data:null})}});
  const client={from:()=>builder('owned-row'),rpc:name=>builder(name)};
- new Function('module','exports','require',compiled)(mod,mod.exports,name=>{
+ const dependencies=new Map();
+ const imports=name=>{
    if(name==='./supabaseClient') return {supabaseKlijent:()=>client};
    if(name==='../store/sesija') return {sesijaSada:()=>({user:{id:id(1)},accountRevision:1})};
-   if(name==='../lib/calendarTime') return {};
-   if(name==='./serverReceipt') return {uuid:v=>typeof v==='string',positiveInteger:v=>Number.isInteger(v)&&v>0,
-     failure:()=>{throw Error('UNEXPECTED_FAILURE')},readOwnedResult:async options=>options.request(signal)};
-   throw Error('UNEXPECTED_APPLICATION_IMPORT:'+name);
- });
+   if(dependencies.has(name)) return dependencies.get(name);
+   const file={'../lib/calendarTime':'src/lib/calendarTime.ts','./serverReceipt':'src/data/serverReceipt.ts',
+     './agreementCoreRetention':'src/data/agreementCoreRetention.ts'}[name];
+   if(!file) throw Error('UNEXPECTED_APPLICATION_IMPORT:'+name);
+   const dependency={exports:{}},code=ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+   new Function('module','exports','require',code)(dependency,dependency.exports,imports);
+   // Only the transport owner is inert; real receipt/retention validators and
+   // expiry refusals stay active as new production imports are linked.
+   const exports=name==='./serverReceipt'?{...dependency.exports,readOwnedResult:async options=>options.request(signal)}:dependency.exports;
+   dependencies.set(name,exports);return exports;
+ };
+ new Function('module','exports','require',compiled)(mod,mod.exports,imports);
  const p={prijavaId:id(2),potrebaId:id(3),prijavaVerzija:2,potrebaRevizija:3,prijavaRevizija:1};
  await mod.exports.readApplicationCommandState(p);
  await mod.exports.readApplicationCommandState(p,true);
@@ -143,4 +151,10 @@ test('named application review reads forward the exact owned abort signal on all
  await mod.exports.readStaleApplicationCapacity(p);
  assert.deepEqual(calls,[['rpc_read_own_application_command_state_v1',signal],['rpc_read_own_application_command_state_v1',signal],
    ['owned-row',signal],['rpc_get_stale_response_capacity_v1',signal]]);
+ const coreRetention=imports('./agreementCoreRetention').decodeAgreementCoreRetention({schemaVersion:1,state:'MINIMIZED',
+   calendarYears:3,calendarZone:'UTC',completedAt:'2023-12-14T12:00:00Z',coveredSlots:1});
+ assert.ok(coreRetention);
+ for(const readExpired of [mod.exports.readExistingApplicationInterval,mod.exports.readStaleApplicationCapacity])
+   assert.equal((await readExpired({...p,coreRetention})).kod,'AGREEMENT_CONTENT_EXPIRED');
+ assert.equal(calls.length,4,'expired content cannot dispatch either edit read');
 });

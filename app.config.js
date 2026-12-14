@@ -119,7 +119,8 @@ module.exports = ({ config }) => {
     requestHeaders: { ...(config.updates?.requestHeaders ?? {}), 'expo-channel-name': channel } };
   if (embeddedOnly) updates.useEmbeddedUpdate = true;
   return { ...config, ...(labPreview ? { name: 'USKOČI • LAB' } : {}), android, ios, plugins, runtimeVersion, updates, extra: { ...config.extra,
-    uskociBuild: { ...buildIdentity({ root: __dirname, version: config.version }), runtimeVersion, updateChannel: channel },
+    uskociBuild: { ...buildIdentity({ root: __dirname, version: config.version }), runtimeVersion, updateChannel: channel,
+      groupMedia: process.env.EXPO_PUBLIC_GROUP_MEDIA === '1' },
   } };
 };
 

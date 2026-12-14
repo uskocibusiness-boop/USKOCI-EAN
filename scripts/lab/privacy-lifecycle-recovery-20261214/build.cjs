@@ -55,9 +55,19 @@ put('native-rehearsal.sql','-- Native PG17 delta only. One transaction, explicit
  "SELECT jsonb_build_object('phase','NATIVE_REPLAY_EXACT_POSTIMAGE_PASS','observedAt',clock_timestamp(),'backendPid',pg_backend_pid(),'serverVersion',version(),\n 'explicitRollbackPreimageVerified',true,'finalTransaction','ROLLBACK','sourceDigest',private.closure_source_digest_v5(),\n 'schemaDigest',private.closure_schema_digest_v5_139(),'erasureDigest',private.closure_erasure_program_digest_v5(),\n 'sourceReady',private.retention_ai_source_ready(),'eventErasureBound',private.closure_erasure_binding_v5() IS NOT NULL) AS proof;\nROLLBACK;\n");
 put('readback.sql','-- Read-only; exact installed postimage and authority checks. No secret values or personal rows.\nBEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n'+header+guard(true)+`SELECT jsonb_build_object('observedAt',clock_timestamp(),'sourceDigest',private.closure_source_digest_v5(),\n 'schemaDigest',private.closure_schema_digest_v5_139(),'erasureDigest',private.closure_erasure_program_digest_v5(),\n 'sourceReady',private.retention_ai_source_ready(),'eventErasureBound',private.closure_erasure_binding_v5() IS NOT NULL,\n 'exportBound',private.data_export_policy_binding() IS NOT NULL,\n 'closureExecuting',(SELECT count(*) FROM private.closure_executions_v5 WHERE state='EXECUTING'),\n 'exportTerminal',(SELECT count(*) FROM private.data_export_artifacts WHERE cleanup_deleted IS TRUE AND cleanup_next_at IS NULL),\n 'exportRetryPending',(SELECT count(*) FROM private.data_export_artifacts WHERE cleanup_deleted IS DISTINCT FROM true OR cleanup_next_at IS NOT NULL)) AS readback;\nROLLBACK;\n`);
 put('rollback-definitions.sql',definitions.map(f=>f.before.trimEnd()+';\n').join('\n'));
+let hostedApplication=null;
+if(fs.existsSync(path.join(here,'hosted-application.json'))){
+ const evidence=JSON.parse(read('hosted-application.json'));
+ const result=JSON.parse(evidence.readback.content[0].text).result;
+ const envelope=result.match(/\n(\[.*\])\n<\/untrusted-data-/s);
+ const observed=envelope&&JSON.parse(envelope[1])[0]?.readback;
+ if(evidence.projectRef!==projected.projectRef||evidence.status!=='APPLIED_AND_EXACT_READBACK_NATIVE_REHEARSAL_PASS'
+  ||!observed||observed.sourceReady!==true||['sourceDigest','schemaDigest','erasureDigest'].some(k=>observed[k]!==projected.after[k]))throw Error('HOSTED_APPLICATION_EVIDENCE_MISMATCH');
+ hostedApplication={evidenceFile:'hosted-application.json',migration:evidence.migration,observedAt:observed.observedAt,sourceCommit:evidence.sourceCommit};
+}
 put('manifest.json',JSON.stringify({package:'PRIVACY_LIFECYCLE_RECOVERY_20261214',projectRef:projected.projectRef,capturedAt:before.capturedAt,
  definitionsSha256:sha(sql),before:projected.before,after:projected.after,
  changedFunctions:changed.map(f=>({signature:f.signature,preBodyMd5:md5(body(f.before)),postBodyMd5:md5(body(f.definition)),acl:f.acl,owner:f.owner})),
- newRoutines:0,newTables:0,newTriggers:0,newQueues:0,policyChanges:false,edgeChanges:false,hostedApplied:false,
+ newRoutines:0,newTables:0,newTriggers:0,newQueues:0,policyChanges:false,edgeChanges:false,hostedApplied:hostedApplication!==null,hostedApplication,
  projectionMethod:'SELECT-only existing digest functions with five exact candidate prosrc substitutions; same hosted OIDs and metadata',
  rollback:'Exact code/source restoration; completed external effects and ledger history remain intact'},null,2)+'\n');

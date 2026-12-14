@@ -2,7 +2,7 @@ import type { Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
 import { Press } from '../../Press';
 import { T } from '../../Text';
-import { withInter } from '../../interFont';
+import { withAppFont } from '../../appFont';
 import { FactArt, type FactArtKind } from '../../system/FactArt';
 import { Glyph } from '../../system/Glyph';
 import { layout } from '../../system/layout';
@@ -93,7 +93,7 @@ const s = StyleSheet.create({
   chipTextOn: { color: sys.color.ink, fontWeight: '600' },
   // The one text field of the system, with the search glass before it and the clear button in it.
   field: { ...fieldBox, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: 0, paddingRight: sys.space.xs },
-  input: withInter({ ...sys.type.body, color: sys.color.ink, flex: 1, minWidth: 0, minHeight: 48, paddingVertical: sys.space.sm }),
+  input: withAppFont({ ...sys.type.body, color: sys.color.ink, flex: 1, minWidth: 0, minHeight: 48, paddingVertical: sys.space.sm }),
   clear: { width: 48, height: 48, borderRadius: sys.radius.pill, alignItems: 'center', justifyContent: 'center' },
   // Place rows read as a list; only the chosen row has a neutral well and a check. The row's picture and words stand at the edge of the list (the
   // section names above them), and the chosen row's well reaches 8 beyond it, so a tint never makes the words step in.

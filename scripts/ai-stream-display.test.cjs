@@ -35,7 +35,7 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
     },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'react-native-reanimated': { __esModule: true, default: { View: 'AnimatedView' }, FadeIn: enter, FadeInDown: enter, Easing: { bezier: () => ({}) } },
-    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/appFont.ts': { withAppFont: value => value },
     'src/ui/system/ConfirmSheet.tsx': { useConfirmSheet: () => ({ ask() {}, sheet: null }) },
     'src/ui/system/motion.ts': { useReducedMotion: () => reduced },
     'src/ui/system/textScale.ts': { useLayoutClass: () => ({ stacked: false }), useTextScale: () => 1.3 },

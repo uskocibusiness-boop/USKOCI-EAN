@@ -153,7 +153,17 @@ function routeHarness(domain, options = {}) {
       router: { setParams() {}, replace: unexpected('replace'), push: unexpected('push'), back() {}, canGoBack: () => true } },
     'src/store/sesija.ts': { useSesija: () => transport.session, sesijaSada: () => transport.session },
     'src/data/index.ts': { aiNeedV2Izvor: api },
-    'src/data/supabaseClient.ts': { supabaseKlijent: unexpected('supabase') },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({ rpc: (name, input) => {
+      assert.equal(name, 'rpc_get_ai_confirmed_pin_state');
+      assert.deepEqual(input, { p_conversation_id: CID });
+      return { abortSignal: async () => ({ data: { state: 'SETTLED' }, error: null }) };
+    } }) },
+    // The real pin client now imports its durable retry journal. This suite
+    // has no pin event, so native storage stays inert while its canonical
+    // read still goes through the production decoder above.
+    'src/data/appStorage.ts': { __esModule: true, default: {
+      getItem: unexpected('pinJournalRead'), setItem: unexpected('pinJournalWrite'), removeItem: unexpected('pinJournalClear'),
+    } },
     'src/data/workerAiClientService.ts': { workerAiClientService: api, WORKER_AI_READ_TRANSPORT_UNAVAILABLE: 'WORKER_AI_READ_TRANSPORT_UNAVAILABLE' },
     'src/data/aiTurnIntentJournal.ts': { aiTurnIntentJournal: journal },
     'src/data/workerAiTurnIntentJournal.ts': { workerAiTurnIntentJournal: journal },

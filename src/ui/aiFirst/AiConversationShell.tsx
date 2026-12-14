@@ -3,7 +3,7 @@ import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidin
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing as ReanimatedEasing, FadeInDown } from 'react-native-reanimated';
 import { T } from '../Text';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { Press } from '../Press';
 import { ChromeIconButton, ScreenChrome } from '../system/ScreenChrome';
 import { FactArt, type FactArtKind, type FactArtRole } from '../system/FactArt';
@@ -804,7 +804,7 @@ const s = StyleSheet.create({
   toolCircle: { width: 40, height: 40, borderRadius: sys.radius.pill, backgroundColor: sys.color.surface,
     alignItems: 'center', justifyContent: 'center' },
   target: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  input: withInter({ ...sys.type.body, flex: 1, color: sys.color.ink, minWidth: 0, minHeight: 48, maxHeight: 132,
+  input: withAppFont({ ...sys.type.body, flex: 1, color: sys.color.ink, minWidth: 0, minHeight: 48, maxHeight: 132,
     paddingHorizontal: 8, paddingTop: 10, paddingBottom: 10, textAlignVertical: 'top' }),
   inputExpanded: { paddingHorizontal: 12 },
   inputOff: { color: sys.color.muted },

@@ -76,6 +76,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/ui/agreements/AgreementStatusChip.tsx': { AgreementStatusChip: () => null },
     'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: p => React.createElement('ApplicationSwipeCard', p) },
     'src/ui/agreements/TaskTabs.tsx': { TaskTopBar: p => React.createElement('TaskTopBar', p) },
+    'src/ui/product/ProductDetails.tsx': { ProductHeader: p => React.createElement('ProductHeader', p) },
     'src/ui/agreements/MyPeriodSheet.tsx': { MyPeriodSheet: p => React.createElement('MyPeriodSheet', p), periodLine: () => 'Moj termin' },
     'src/ui/v2/detail/TaskDecision.tsx': { TaskDecisionTitle: p => React.createElement('TaskDecisionTitle', p) },
     'src/ui/system/FactRow.tsx': { FACT_ROW_ART: 26, FactRow: p => React.createElement('FactRow', p) },
@@ -98,6 +99,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const Hub = h.load('src/ui/agreements/AgreementTaskHub.tsx').AgreementTaskHub;
   const find = (tree, type) => tree.root.findAllByType(type);
   const tree = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  assert.equal(find(tree, 'TaskTopBar')[0].props.owner, true);
+  assert.equal(find(tree, 'TaskTopBar')[0].props.agreed, 2, 'live owner view shows the two current agreements');
   assert.ok(tree.root.findAll(n => n.props.children === 'Još nema ocena').length > 0,
     'a confirmed zero-review public profile keeps the same no-rating state on the Dogovor card');
   assert.ok(tree.root.findAll(n => n.props.children === '4,8').length > 0,

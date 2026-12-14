@@ -1,0 +1,33 @@
+{
+  "source": "docs/references/USKOCI_PREMIUM_V17_20261214.html",
+  "sourceSha256": "5cf87806bb7d551c2e9ae0d4b7ece025e5aecaa87181907c5062d4807f633913",
+  "embeddedFamily": "UskociComfortaa",
+  "embeddedSha256": "139a66577b3e406fe851184249b6366405238619fc1b727db905c3d63f19d63f",
+  "derivation": "fontTools varLib.instancer, fixed wght 400/500/600/700; WOFF to TTF; renamed Uskoci Sans under SIL OFL reserved-name terms. Glyph outlines unchanged. No build-time HTML parser.",
+  "files": [
+    {
+      "name": "UskociSans-Regular.ttf",
+      "weight": 400,
+      "sha256": "5e2c386be474a75422bdf50a91024672d3e3dd3648806995bf7b445f1fdef587",
+      "bytes": 111668
+    },
+    {
+      "name": "UskociSans-Medium.ttf",
+      "weight": 500,
+      "sha256": "4b7fd126e713347af52195eb7add8d84e1495bfe44ce22749b296aec68ba4fba",
+      "bytes": 111668
+    },
+    {
+      "name": "UskociSans-SemiBold.ttf",
+      "weight": 600,
+      "sha256": "6e42e66d1f564e3de6eff52455aa70cbefc7bcda8fb553907afe22731435763e",
+      "bytes": 111764
+    },
+    {
+      "name": "UskociSans-Bold.ttf",
+      "weight": 700,
+      "sha256": "bdc92a974d30732cd41883392d65443c761cbb3d1222d2ebe31212f5616f0ee7",
+      "bytes": 111552
+    }
+  ]
+}

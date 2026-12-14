@@ -78,6 +78,23 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
     await RTR.act(async () => { tree.update(React.createElement(DiscoveryPresentation, loaded)); });
     assert.equal(tree.root.findAllByType('DiscoveryPeek').length, 0, 'clearing the place closes the card');
     assert.equal(mapMounts, 1, 'closing the card keeps the same native map and its other pins');
+
+    // V17: a valid empty choice can be edited in place, including while its next read is pending.
+    const changes = [];
+    const filtered = { ...loaded, items: [], view: { ...loaded.view, query: 'krečenje', where: 'onsite', price: 'MY_PRICE', forMe: true },
+      onView: value => changes.push(value), p6Seam: { ...seam, counts: { listed: 0, mapped: 0, withoutPoint: 0, undated: 0 } } };
+    await RTR.act(async () => tree.update(React.createElement(DiscoveryPresentation, filtered)));
+    await RTR.act(async () => tree.update(React.createElement(DiscoveryPresentation, { ...filtered, refreshing: true })));
+    const emptyState = tree.root.findByType('BottomSheetFlatList').props.ListEmptyComponent.props.children.props.state;
+    assert.equal(emptyState.kind, 'filtered');
+    const beforeEditing = changes.length;
+    await RTR.act(async () => emptyState.onEdit());
+    const panel = tree.root.findByType('DiscoverySearchPanel');
+    assert.equal(panel.props.mode, 'filters');
+    assert.deepEqual(panel.props.view, filtered.view, 'editing starts from the exact applied choice and profile scope');
+    await RTR.act(async () => panel.props.onClose());
+    assert.equal(changes.length, beforeEditing, 'opening and cancelling the edit does not clear conditions or change the view');
+    assert.equal(mapMounts, 1, 'editing an empty choice retains the native map');
   } finally {
     if (tree) await RTR.act(async () => { tree.unmount(); });
   }

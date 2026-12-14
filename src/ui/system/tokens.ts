@@ -1,7 +1,7 @@
 import { colorTokens } from '../../theme/colorTokens';
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { elevation, radius, space, touch, type } from '../../theme/tokens';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { layout, ruleWidth } from './layout';
 import { motionTokens } from './motionTokens';
 
@@ -152,7 +152,7 @@ export const sheetLift = {
 export const fieldBox = { minHeight: 52, borderWidth: 1, borderColor: sys.color.lineStrong, borderRadius: sys.radius.control,
   paddingHorizontal: 14, paddingVertical: 12, backgroundColor: sys.color.surface } satisfies ViewStyle;
 /** Without `cursor`: expo's react-native-web typings widen TextStyle.cursor to `string`, which a Press (a ViewStyle) refuses; no field sets a cursor. */
-export const field: Omit<TextStyle, 'cursor'> = { ...fieldBox, ...withInter(sys.type.body), color: sys.color.ink };
+export const field: Omit<TextStyle, 'cursor'> = { ...fieldBox, ...withAppFont(sys.type.body), color: sys.color.ink };
 /** A note inside a screen or a card: a flat tint, no border, no shadow. */
 export const inset: ViewStyle = { borderRadius: sys.radius.control, padding: 14 };
 /**

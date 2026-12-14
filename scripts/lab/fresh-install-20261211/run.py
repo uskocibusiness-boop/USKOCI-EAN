@@ -42,6 +42,7 @@ OPERATIONAL_HARNESS = OPERATIONAL_PACKAGE / 'native-rehearsal/harness.py'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
 sys.path.insert(0, str(HERE))
 import docker_psql
+import privacy_successor
 
 
 class Refused(RuntimeError):
@@ -383,12 +384,13 @@ class Runner:
         require(re.fullmatch(r'[a-f0-9]{40}', source_sha) is not None, 'FRESH_EXACT_SOURCE_SHA_REQUIRED')
         self.cli = str(Path(cli).resolve())
         self.source_sha = source_sha
-        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
+        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO, privacy_successor.SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
         self.scenario = scenario
         self.capture_scope = None
         self.profile_baseline = None
         self.r10_baseline = None
         self.agreement_baseline = None
+        self.privacy_baseline = None
         self.project = self.work / 'project'
         self.private = self.work / 'private'
         self.proofs = self.work / 'proofs'
@@ -910,7 +912,7 @@ class Runner:
             write_json(self.proofs / 'mvcc-cleanup.json', {'status': 'OWN_ISOLATED_FIXTURE_REMOVED', 'sourceSha': self.source_sha})
 
     def runtime_readback_sql(self):
-        if self.scenario == OPERATIONAL_SCENARIO:
+        if self.scenario in (OPERATIONAL_SCENARIO, privacy_successor.SCENARIO):
             return source_text(OPERATIONAL_PACKAGE / 'native-rehearsal/runtime-readback.sql')
         return source_text(SOURCE / 'current-runtime-readback.sql')
 
@@ -1043,7 +1045,11 @@ class Runner:
         admission = json.loads(self.command('event-admission', ['node', str(HERE / 'admit.cjs')], timeout=30))
         require(admission.get('scenario') == self.scenario, 'FRESH_SCENARIO_EVENT_MISMATCH')
         review, manifest = reviewed_inputs()
-        if self.scenario == PROFILE_SCENARIO:
+        if self.scenario == privacy_successor.SCENARIO:
+            self.privacy_baseline = privacy_successor.qualified_baseline()
+            manifest = self.privacy_baseline['manifest']
+            write_json(self.proofs / 'qualified-850-preimage.json', self.privacy_baseline['qualification'])
+        elif self.scenario == PROFILE_SCENARIO:
             self.profile_baseline = qualified_profile_baseline()
             manifest = self.profile_baseline['manifest']
             write_json(self.proofs / 'qualified-797-preimage.json', self.profile_baseline['qualification'])
@@ -1055,7 +1061,7 @@ class Runner:
             self.agreement_baseline = qualified_agreement_baseline()
             manifest = self.agreement_baseline['manifest']
             write_json(self.proofs / 'qualified-r10-797-preimage.json', self.agreement_baseline['qualification'])
-        direct_baseline = self.agreement_baseline or self.r10_baseline or self.profile_baseline
+        direct_baseline = self.privacy_baseline or self.agreement_baseline or self.r10_baseline or self.profile_baseline
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
         self.command('checkout-source-clean', ['git', 'diff', '--quiet', 'HEAD', '--'], timeout=30)
@@ -1125,8 +1131,11 @@ class Runner:
         runtime_review = ({'labSnapshot': {'runtimeReadback': direct_baseline['runtime']}}
                           if direct_baseline else review)
         current = admit_current_runtime(self.json_query('current-runtime-readback',
-            source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), runtime_review)
+            self.runtime_readback_sql() if self.privacy_baseline else source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), runtime_review)
         write_json(self.proofs / 'current-runtime-readback.json', current)
+        if self.privacy_baseline:
+            privacy_successor.qualify(self, self.privacy_baseline, actual, sys.modules[__name__])
+            return
         if self.scenario == OPERATIONAL_SCENARIO:
             spec = importlib.util.spec_from_file_location('operational_native_rehearsal', OPERATIONAL_HARNESS)
             module = importlib.util.module_from_spec(spec)
@@ -1234,14 +1243,14 @@ def main():
     parser.add_argument('--workdir', required=True)
     parser.add_argument('--cli', required=True)
     parser.add_argument('--source-sha', required=True)
-    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO), default='current-lab')
+    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO, privacy_successor.SCENARIO), default='current-lab')
     args = parser.parse_args()
     runner = Runner(args.workdir, args.cli, args.source_sha, args.scenario)
     try:
         getattr(runner, args.command)()
         print(json.dumps({'status': 'COMPLETED', 'operation': args.command, 'sourceSha': args.source_sha}))
     except Exception as error:
-        code = str(error) if isinstance(error, (Refused, docker_psql.DockerBoundaryError)) else 'FRESH_RUNTIME_OR_RESPONSE_UNCONFIRMED'
+        code = str(error) if isinstance(error, (Refused, docker_psql.DockerBoundaryError, privacy_successor.Refused)) else 'FRESH_RUNTIME_OR_RESPONSE_UNCONFIRMED'
         write_json(runner.proofs / 'outcome.json', {'status': 'FAILED', 'operation': args.command,
                    'code': code, 'type': type(error).__name__, 'sourceSha': args.source_sha})
         print(code, file=sys.stderr)

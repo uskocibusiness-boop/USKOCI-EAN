@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 import { T } from '../Text';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { dolaziOsoba } from '../system/plural';
 import { ChromeIconButton } from '../system/ScreenChrome';
 import { useTextScale } from '../system/textScale';
@@ -46,7 +46,7 @@ export function ApplicationPeopleInput({ value, maximum, disabled, onChange, lab
 const s = StyleSheet.create({
   group: { gap: sys.space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, alignSelf: 'flex-start' },
-  input: withInter({ ...sys.type.price, width: 80, minHeight: 56, textAlign: 'center', color: sys.color.ink,
+  input: withAppFont({ ...sys.type.price, width: 80, minHeight: 56, textAlign: 'center', color: sys.color.ink,
     paddingHorizontal: sys.space.xs, borderWidth: 1, borderColor: sys.color.lineStrong, borderRadius: sys.radius.pill }),
   large: { width: 88 },
   focused: { borderColor: sys.color.green },

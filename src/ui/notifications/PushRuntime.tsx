@@ -21,13 +21,17 @@ import { useSyncRef } from '../../hooks/useSyncRef';
  */
 export function PushRuntime({ ready = false }: { ready?: boolean }) {
  const { user, accountRevision, sessionEpoch } = useSesija(); const accountId = user?.id;
- const seen = useRef(new Set<string>()), coldStarted = useRef(false), blocked = useRef(new Set<string>());
+ const seen = useRef(new Set<string>()), blocked = useRef(new Set<string>()), tapRevision = useRef(0);
+ const coldStart = useRef<'not-started' | 'done' | {
+  accountId: string; accountRevision: number; startedAtTap: number;
+  response: Promise<Notifications.NotificationResponse | null>;
+ }>('not-started');
  const foregroundAlerts = useRef(createForegroundAlertPolicy());
  const rendered = useRef({ ready, accountId, accountRevision, sessionEpoch });
  useSyncRef(rendered, { ready, accountId, accountRevision, sessionEpoch });
  useEffect(() => {
   if (!ready || !accountId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
-  let alive = true, pending = false, generation = 0, tapGeneration = 0;
+  let alive = true, pending = false, generation = 0;
   let activeTimer: ReturnType<typeof setTimeout> | undefined;
   const scope = { accountId, accountRevision };
   const identity = { ...scope, sessionEpoch };
@@ -94,7 +98,7 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    // for the other: the consumer resolves a stored intent and replaces the route, which lands on
    // top of the Inbox this push just opened. Recording the same destination makes the order stop
    // mattering — whichever of the two finishes last, both of them mean the Inbox.
-   tapGeneration += 1;
+   tapRevision.current += 1;
    const prior = messagePushIntent.snapshot();
    if (prior && ownsMessagePush(prior, identity)) pendingRoute.delivered(prior.coldRoute, prior);
    const coldRoute = cold ? pendingRoute.remember('/obavestenja') : null;
@@ -168,11 +172,21 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    foreground = state === 'active';
    if (returning) reconcile();
   });
-  if (!coldStarted.current) {
-   coldStarted.current = true; const startedAtTap = tapGeneration;
-   void Notifications.getLastNotificationResponseAsync().then(response => {
-    if (tapGeneration === startedAtTap) tap(response, true);
-   }).catch(() => undefined);
+  if (coldStart.current === 'not-started') {
+   coldStart.current = { accountId, accountRevision, startedAtTap: tapRevision.current,
+    response: Promise.resolve().then(() => Notifications.getLastNotificationResponseAsync()).catch(() => null) };
+  }
+  const startup = coldStart.current;
+  if (typeof startup === 'object') {
+   if (startup.accountId !== accountId || startup.accountRevision !== accountRevision) coldStart.current = 'done';
+   else void startup.response.then(response => {
+    // A token renewal replaces this effect, not the account's pending native
+    // response. Only the latest owned effect may consume it. A newer real tap
+    // still wins, including when it happened before that token renewal.
+    if (!owned() || coldStart.current !== startup) return;
+    coldStart.current = 'done';
+    if (tapRevision.current === startup.startedAtTap) tap(response, true);
+   });
   }
   reconcile();
   return () => {

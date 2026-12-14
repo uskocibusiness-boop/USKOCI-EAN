@@ -110,7 +110,8 @@ function harness(wireResult = found(), { offerV2 = false } = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const module = { exports: {} };
-  new Function('module', 'readApplicationSubmitResult', 'applicationCommandJournal', compiled)(module, reader.readApplicationSubmitResult, journal.applicationCommandJournal);
+  new Function('module', 'readApplicationSubmitResult', 'applicationCommandJournal', 'isApplicationContentExpired', compiled)(
+    module, reader.readApplicationSubmitResult, journal.applicationCommandJournal, reader.isApplicationContentExpired);
   // Execute the actual retry decision inside submit without instantiating a
   // React/native screen. A changed task revision must not fill an unknown unit.
   let currentPriceDeclaration, retryExpression;
@@ -135,7 +136,7 @@ function harness(wireResult = found(), { offerV2 = false } = {}) {
 test('known matching receipt retires exactly its journal using only the read RPC', async () => {
   const h = harness(), saved = record(); await h.seed(saved);
   const result = await h.recover(saved, h.account, h.current);
-  assert.deepEqual(result, { ok: true, podatak: { applicationId: responseId } });
+  assert.deepEqual(result, { ok: true, podatak: { state: 'CONFIRMED', applicationId: responseId } });
   assert.equal(h.memory.has(storageKey()), false);
   assert.deepEqual(h.calls.map(call => call.name), ['rpc_read_response_submit_result_with_scope_v2']);
   assert.equal(h.calls[0].args.p_client_request_id, saved.command.clientRequestId);

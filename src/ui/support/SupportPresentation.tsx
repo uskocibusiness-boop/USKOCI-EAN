@@ -6,7 +6,7 @@ import type { SupportChannel, SupportStatus } from '../../data/supportCaseTypes'
 import { vreme } from '../../lib/vreme';
 import { InlineNote, QuietLine } from '../privacy/InlineNote';
 import { Press } from '../Press';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { SettingsAction, SettingsScreen, SettingsText as T } from '../settings/SettingsPresentation';
 import { ScrolledBar, useScrolledUnderBar } from '../settings/ScrolledBar';
 import { FactArt, type FactArtKind } from '../system/FactArt';
@@ -341,7 +341,7 @@ export const supportStyles = StyleSheet.create({
   decision: { gap: sys.space.sm, marginTop: sys.space.md },
   decisionHead: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
   pill: { flexDirection: 'row', alignItems: 'flex-end', padding: sys.space.xs, borderRadius: sys.radius.sheet, backgroundColor: sys.color.wash },
-  pillInput: withInter({ flex: 1, minHeight: layout.touch, maxHeight: 140, paddingHorizontal: sys.space.md, paddingTop: sys.space.md, paddingBottom: sys.space.md,
+  pillInput: withAppFont({ flex: 1, minHeight: layout.touch, maxHeight: 140, paddingHorizontal: sys.space.md, paddingTop: sys.space.md, paddingBottom: sys.space.md,
     ...sys.type.body, lineHeight: 22, color: sys.color.ink }),
   sendArea: { width: layout.touch, height: layout.touch, alignItems: 'center', justifyContent: 'center' },
   send: { width: layout.slot, height: layout.slot, borderRadius: sys.radius.pill, alignItems: 'center', justifyContent: 'center' },

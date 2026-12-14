@@ -136,8 +136,9 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
     [clearingMapPlace, draft]);
   const serverKey = discoveryV1SearchPreviewKey({ ...viewOf(previewDraft), placeSearch } as SearchPreviewView, mapArea);
   const serverCurrent = p6Search.snapshot.active && p6Search.snapshot.key === serverKey;
+  const hasCount = p6Search.snapshot.count !== null && Number.isSafeInteger(p6Search.snapshot.count) && p6Search.snapshot.count >= 0;
   const effectiveReadiness = !serverCurrent || p6Search.snapshot.status === 'loading' || p6Search.snapshot.status === 'idle' ? 'loading'
-    : p6Search.snapshot.status === 'error' ? 'error' : 'ready';
+    : p6Search.snapshot.status === 'error' || !hasCount ? 'error' : 'ready';
   const counted = effectiveReadiness === 'ready';
   const count = serverCurrent ? p6Search.snapshot.count ?? 0 : 0;
   const undated = serverCurrent ? p6Search.snapshot.undated ?? 0 : 0;
@@ -269,10 +270,10 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
     : centering ? { label: 'Prikažite oblast na mapi', disabled: false }
     : effectiveReadiness === 'loading' ? { label: 'Učitavamo zadatke…', disabled: true }
     : effectiveReadiness === 'error' ? { label: 'Zadaci nisu učitani', disabled: true }
-      : count > 0 ? { label: `Prikažite ${zadataka(count)}`, disabled: false } : { label: 'Nema zadataka za ove uslove', disabled: true };
+      : { label: `Prikažite ${zadataka(count)}`, disabled: false };
   const emptyReason = minPriceInvalid ? 'Unesite ceo iznos od 1 do 2.147.483.647 RSD.'
     : unconfirmedPlace ? 'Pronađite mesto i izaberite predlog, ili obrišite unos.'
-    : !centering && counted && count === 0 ? 'Promenite filtere ili ih očistite.' : null;
+    : !centering && counted && count === 0 ? 'Nema zadataka za ovaj izbor. Možete ga primeniti ili izmeniti filtere.' : null;
   const retryPreview = !minPriceInvalid && !unconfirmedPlace && !centering && effectiveReadiness === 'error'
     ? () => p6Search.onDraft({ ...previewDraft, placeSearch }, mapArea) : undefined;
   // The foot every flow has (UI/UX pass 2026-10-08): the quiet "Obrišite" beside the one green action, which says how many tasks the list will show;

@@ -22,7 +22,7 @@ import { StatusChip } from '../system/StatusChip';
 import { Surface } from '../system/Surface';
 import { brandAction, fieldBox, sys } from '../system/tokens';
 import { T } from '../Text';
-import { withInter } from '../interFont';
+import { withAppFont } from '../appFont';
 import { MomentRise, useMomentPart } from './DogovorenoMoment';
 import { placesText, taskPlace, taskValue, valueSpoken } from './TaskFace';
 import { V2Action } from './V2Action';
@@ -439,11 +439,11 @@ const s = StyleSheet.create({
   group: { gap: sys.space.sm },
   priceBox: { ...fieldBox, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm,
     backgroundColor: sys.color.surface, paddingVertical: 0, borderColor: sys.color.lineStrong },
-  priceInput: withInter({ ...sys.type.pageTitle, fontVariant: ['tabular-nums'], flex: 1, minWidth: 0,
+  priceInput: withAppFont({ ...sys.type.pageTitle, fontVariant: ['tabular-nums'], flex: 1, minWidth: 0,
     color: sys.color.ink, paddingVertical: sys.space.md }),
   fieldFocused: { borderColor: sys.color.green },
   fieldDanger: { borderColor: sys.color.danger },
-  note: withInter({ ...fieldBox, ...sys.type.body, color: sys.color.ink, backgroundColor: sys.color.surface,
+  note: withAppFont({ ...fieldBox, ...sys.type.body, color: sys.color.ink, backgroundColor: sys.color.surface,
     minHeight: 96, textAlignVertical: 'top', padding: sys.space.base }),
   // "Etiketa odlazi": the tag's place is reserved (96 and a gap) so nothing moves when it goes; the tag is at the top of it, the small row at its foot.
   table: { height: 96 + sys.space.xl, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-start' },

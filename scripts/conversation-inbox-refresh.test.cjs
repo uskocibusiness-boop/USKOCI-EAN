@@ -35,13 +35,12 @@ test('inbox decodes private lifecycle on its own page and never infers group clo
   assert.equal(decode(page(at, [{ ...groupRow, closed: false }], false), ACCOUNT), null);
 });
 
-test('pull refresh keeps the loaded conversation chain until all pages are confirmed', async () => {
+test('pull refresh keeps the loaded conversation window until its complete read is confirmed', async () => {
   const freshTail = deferred(), calls = [];
   const oldAt = '2026-12-11T10:00:00Z', newAt = '2026-12-11T10:01:00Z';
-  const replies = [ok(page(oldAt, [row(4)], true)), ok(page(oldAt, [row(3)], false)),
-    ok(page(newAt, [row(5)], true)), freshTail.promise];
+  const replies = [ok(page(oldAt, [row(4)], true)), ok(page(oldAt, [row(3)], false)), freshTail.promise];
   const model = createHarness().load('src/data/conversationInboxModel.ts')
-    .createConversationInboxModel({ list: async cursor => {
+    .createConversationInboxModel({ pageSize: 1, list: async cursor => {
       calls.push(cursor);
       return await replies.shift();
     } }, () => true);
@@ -51,15 +50,15 @@ test('pull refresh keeps the loaded conversation chain until all pages are confi
   assert.deepEqual(model.snapshot().page.items.map(item => item.id), [id(4), id(3)]);
   const refresh = model.refresh();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(calls.length, 4, 'the pull re-reads both loaded pages');
+  assert.equal(calls.length, 3, 'the pull can re-read both loaded rows in one admitted request');
   assert.deepEqual(model.snapshot().page.items.map(item => item.id), [id(4), id(3)],
-    'a partly confirmed new chain cannot replace the visible list');
-  assert.equal(model.snapshot().stale, true);
-  assert.equal(model.canOpen(model.snapshot().page.items[0]), false);
-  freshTail.resolve(ok(page(newAt, [row(3)], false)));
+    'an unconfirmed new window cannot replace the visible list');
+  assert.equal(model.snapshot().stale, false, 'an in-flight refresh does not revoke the same visit\'s confirmed rows');
+  assert.equal(model.canOpen(model.snapshot().page.items[0]), true, 'the destination still authorizes the opened conversation');
+  freshTail.resolve(ok(page(newAt, [row(5), row(3)], false)));
   await refresh;
   assert.deepEqual(model.snapshot().page.items.map(item => item.id), [id(5), id(3)]);
-  assert.equal(model.snapshot().loadedPages, 2);
+  assert.equal(model.snapshot().page.items.length, 2);
   assert.equal(model.snapshot().stale, false);
   assert.equal(model.canOpen(model.snapshot().page.items[0]), true);
 });
@@ -67,10 +66,9 @@ test('pull refresh keeps the loaded conversation chain until all pages are confi
 test('a failed pull retains private previews but cannot open them until a complete readback', async () => {
   const at = '2026-12-11T10:00:00Z', next = '2026-12-11T10:01:00Z';
   const replies = [ok(page(at, [row(4)], true)), ok(page(at, [row(3)], false)),
-    ok(page(next, [row(5)], true)), { ok: false, kod: 'CONVERSATION_INBOX_TRANSPORT_UNAVAILABLE' },
-    ok(page(next, [row(5)], true)), ok(page(next, [row(3)], false))];
+    { ok: false, kod: 'CONVERSATION_INBOX_TRANSPORT_UNAVAILABLE' }, ok(page(next, [row(5), row(3)], false))];
   const model = createHarness().load('src/data/conversationInboxModel.ts')
-    .createConversationInboxModel({ list: async () => replies.shift() }, () => true);
+    .createConversationInboxModel({ pageSize: 1, list: async () => replies.shift() }, () => true);
   await model.start();
   await model.more();
   const retained = model.snapshot().page.items;
@@ -89,7 +87,7 @@ test('account retirement rejects a late pull result and clears the old previews'
   let current = true;
   const replies = [ok(page(at, [row(4)], false)), late.promise];
   const model = createHarness().load('src/data/conversationInboxModel.ts')
-    .createConversationInboxModel({ list: async () => await replies.shift() }, () => current);
+    .createConversationInboxModel({ pageSize: 1, list: async () => await replies.shift() }, () => current);
   await model.start();
   const refresh = model.refresh();
   current = false;
@@ -98,4 +96,34 @@ test('account retirement rejects a late pull result and clears the old previews'
   await refresh;
   assert.equal(model.snapshot().page, null);
   assert.equal(model.canOpen(row(4)), false);
+});
+
+test('queued arrivals do not block confirmed rows, but an authorization failure removes them', async () => {
+  const at = '2026-12-11T10:00:00Z', firstRefresh = deferred(), trailingRefresh = deferred();
+  const replies = [ok(page(at, [row(4)], false)), firstRefresh.promise, trailingRefresh.promise];
+  const model = createHarness().load('src/data/conversationInboxModel.ts')
+    .createConversationInboxModel({ pageSize: 1, list: async () => await replies.shift() }, () => true);
+  await model.start();
+  const old = model.snapshot().page.items[0];
+  const refreshing = model.revalidate(), queued = model.revalidate();
+  assert.equal(model.canOpen(old), true, 'the queued hint is not a business authorization change');
+  firstRefresh.resolve(ok(page(at, [row(4)], false))); await refreshing;
+  const confirmed = model.snapshot().page.items[0];
+  assert.equal(model.canOpen(old), false, 'a replaced row callback cannot navigate');
+  assert.equal(model.canOpen(confirmed), true);
+  trailingRefresh.resolve({ ok: false, kod: 'ACCOUNT_CLOSING' }); await queued;
+  assert.equal(model.snapshot().page, null);
+  assert.equal(model.canOpen(confirmed), false);
+});
+
+test('a focus return cannot reopen old rows before its authoritative revalidation', async () => {
+  const at = '2026-12-11T10:00:00Z', fresh = deferred();
+  const replies = [ok(page(at, [row(4)], false)), fresh.promise];
+  const model = createHarness().load('src/data/conversationInboxModel.ts')
+    .createConversationInboxModel({ pageSize: 1, list: async () => await replies.shift() }, () => true);
+  await model.start(); const old = model.snapshot().page.items[0];
+  model.stop(); const returning = model.start();
+  assert.equal(model.canOpen(old), false);
+  fresh.resolve(ok(page(at, [row(4)], false))); await returning;
+  assert.equal(model.canOpen(model.snapshot().page.items[0]), true);
 });

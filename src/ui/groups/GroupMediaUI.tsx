@@ -70,6 +70,8 @@ export function useGroupMedia(input:Input){
  const visible=!!runtime&&runtime.scope===scope&&input.current();
  useEffect(()=>{if(!input.writable&&runtime&&(state.phase==='recording'||state.phase==='requesting'))void runtime.controller.cancelRecording().catch(()=>{});},[input.writable,runtime,state.phase]);
  const canAdd=visible&&input.writable&&state.loaded&&state.phase==='idle'&&!picking&&state.items.length<6;
+ const nativeVoice=Platform.OS==='android'||Platform.OS==='ios';
+ const reviewDisabled=screenReader||state.phase!=='idle';
  const run=(work:(r:Runtime)=>void|Promise<void>)=>{if(runtime&&runtime===active.current&&runtime.current())void Promise.resolve(work(runtime)).catch(()=>{if(runtime===active.current&&runtime.current())setError('Prilog trenutno nije dostupan. Pokušajte ponovo.');});};
  async function pick(source:PhotoSource){
   if(!canAdd||!runtime)return;
@@ -90,10 +92,11 @@ export function useGroupMedia(input:Input){
      :item.upload?.state==='PROCESSING'?'Prilog se obrađuje. Ako potvrda ne stigne, uklonite ga i pokušajte ponovo.':'Slanje priloga još nije potvrđeno.'}</T>
    <View style={s.row}>
     {item.upload?.media?.kind==='VOICE'?<V2Action label={playback.assetId===item.upload.media.assetId&&playback.status==='playing'?'Pauzirajte snimak':'Preslušajte snimak'} compact kind="quiet" onPress={()=>preview(item)}/>:null}
-    {item.upload?.state==='READY'&&input.writable?<V2Action label="Pošaljite" compact kind="secondary" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.send(item))}/>:null}
+    {item.upload?.state==='READY'&&input.writable?<V2Action label="Pošaljite" accessibilityLabel={item.ref.kind==='VOICE'?'Pošaljite snimak':'Pošaljite fotografiju'} compact kind="secondary" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.send(item))}/>:null}
     {item.upload?.state!=='READY'?<V2Action label="Proverite isto slanje" compact kind="quiet" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.refresh())}/>:null}
     <V2Action label="Uklonite" compact kind="quiet" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.cancel(item))}/>
    </View>
+   {item.upload?.media?.kind==='VOICE'&&playback.assetId===item.upload.media.assetId&&playback.error?<T variant="note" tone="danger" accessibilityLiveRegion="polite">{playback.error.message}</T>:null}
   </View>)}
   {(state.phase==='requesting'||state.phase==='recording')?<View style={s.row}><T variant="note">{state.phase==='requesting'?'Pripremamo mikrofon…':`Snimanje · ${voiceTime(state.elapsedMs)}`}</T><V2Action label="Odustanite" compact kind="quiet" onPress={()=>run(r=>r.controller.cancelRecording())}/></View>:null}
   {picking||['uploading','sending','recovering'].includes(state.phase)?<View style={s.row}><ActivityIndicator color={sys.color.ink}/><T variant="note">{picking?'Pripremamo fotografiju…':state.phase==='sending'?'Čekamo potvrdu poruke…':'Proveravamo prilog…'}</T></View>:null}
@@ -101,10 +104,12 @@ export function useGroupMedia(input:Input){
   {!state.loaded&&state.error?<V2Action label="Proverite priloge ponovo" compact kind="quiet" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.refresh())}/>:null}
   {input.writable?<View style={s.row}>
    <Press accessibilityRole="button" accessibilityLabel="Dodajte fotografiju grupi" accessibilityState={{disabled:!canAdd}} disabled={!canAdd} onPress={()=>setSheet(true)} style={s.tool}><Glyph name="image" size={24}/></Press>
-   {(Platform.OS==='android'||Platform.OS==='ios')?<AgreementVoiceMic voice={{screenReader,review:screenReader||review,
+   {nativeVoice?<AgreementVoiceMic voice={{screenReader,review:screenReader||review,
     recording:{phase:state.phase==='requesting'||state.phase==='recording'?state.phase:'idle',canRecord:canAdd},begin:()=>runtime.controller.begin(reviewRef.current),
     release:()=>runtime.controller.release(reviewRef.current),cancel:()=>runtime.controller.cancelRecording()}}/>:null}
-   <Press accessibilityRole="checkbox" accessibilityLabel="Preslušajte snimak pre slanja" accessibilityState={{checked:screenReader||review}} onPress={()=>setReview(v=>!v)} style={s.preference}><T variant="note">{screenReader||review?'✓ ':''}Preslušajte pre slanja</T></Press>
+   {nativeVoice?<Press accessibilityRole="checkbox" accessibilityLabel="Preslušajte snimak pre slanja" accessibilityState={{checked:screenReader||review,disabled:reviewDisabled}} disabled={reviewDisabled} onPress={()=>setReview(v=>!v)} style={s.preference}>
+    <View style={[s.check,(screenReader||review)&&s.checked]}>{screenReader||review?<Glyph name="check" size={16} tone="onGreen"/>:null}</View><T variant="note" style={s.preferenceText}>Preslušajte pre slanja</T>
+   </Press>:null}
   </View>:null}
   {sheet?<PhotoAttachSheet remaining={1} multiple={false} disabledReason={canAdd?null:'Prvo sačekajte potvrdu priloga.'} limits="Jedna fotografija po poruci, do 10 MB. Fotografiju vide učesnici razgovora; uklanjamo metapodatke." onPick={source=>{void pick(source);}} onClose={()=>setSheet(false)}/>:null}
  </View>:null;
@@ -117,6 +122,6 @@ function GroupMessageMedia({message,groupId,common,voice}:{message:GroupMessage;
  return <><PhotoBubble {...common} caption={message.body||null} photos={<AuthorizedPhoto assetId={media.assetId} groupId={groupId} messageId={message.messageId} label="Fotografija u grupnom razgovoru" style={s.photo}
   open={{label:'Otvorite fotografiju',onPress:()=>setOpen(true)}}/>}/>{open?<PhotoViewer title="Fotografija u razgovoru" context={{groupId,messageId:message.messageId}} photos={[{assetId:media.assetId}]} index={0} onIndex={()=>{}} onClose={()=>setOpen(false)}/>:null}</>;
 }
-const s=StyleSheet.create({composer:{paddingHorizontal:20,gap:8},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},tool:{width:48,height:48,justifyContent:'center',alignItems:'center'},preference:{minHeight:48,justifyContent:'center'},pending:{gap:6,padding:8,borderWidth:1,borderColor:sys.color.line,borderRadius:16},preview:{width:100,height:100,borderRadius:10},photo:{width:240,height:240,borderRadius:12}});
+const s=StyleSheet.create({composer:{paddingHorizontal:20,gap:8},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},tool:{width:48,height:48,justifyContent:'center',alignItems:'center'},preference:{minHeight:48,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:8},preferenceText:{flexShrink:1},check:{width:20,height:20,flexShrink:0,borderRadius:sys.radius.check,borderWidth:1,borderColor:sys.color.lineStrong,justifyContent:'center',alignItems:'center'},checked:{backgroundColor:sys.color.green,borderColor:sys.color.green},pending:{gap:6,padding:8,borderWidth:1,borderColor:sys.color.line,borderRadius:16},preview:{width:100,height:100,borderRadius:10},photo:{width:240,height:240,borderRadius:12}});
 
 export function GroupMediaEnabled({input,children}:{input:GroupMediaInput;children:(slots:GroupMediaSlots)=>ReactNode}){const slots=useGroupMedia(input);return <>{children(slots)}</>;}

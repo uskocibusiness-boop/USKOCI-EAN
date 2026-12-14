@@ -1,4 +1,5 @@
 import type { ConversationInboxCursor, ConversationInboxItem, ConversationInboxKind, ConversationInboxPage } from '../contracts/conversationInbox';
+import { CONVERSATION_INBOX_MAX_READ_SIZE, CONVERSATION_INBOX_PAGE_SIZE } from '../contracts/conversationInbox';
 import { calendarInstant } from '../lib/calendarTime';
 import type { Ishod } from './ports';
 import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
@@ -67,13 +68,13 @@ const rowCursor = (row: ConversationInboxItem, snapshotAt: string): Conversation
   ({ snapshotAt, lastAt: row.lastMessage.createdAt, kind: row.kind, id: row.id });
 export function decodeConversationInboxPage(raw: unknown, accountId: string,
   options: Readonly<{ limit?: number; cursor?: ConversationInboxCursor | null }> = {}): ConversationInboxPage | null {
-  const value = record(raw), limit = options.limit ?? 30;
+  const value = record(raw), limit = options.limit ?? CONVERSATION_INBOX_PAGE_SIZE;
   const before = options.cursor == null ? null : decodeConversationInboxCursor(options.cursor);
   if (!value || !exact(value, ['schema', 'accountId', 'authoritative', 'asOf', 'snapshotAt', 'items', 'nextCursor'])
     || value.schema !== 'MY_CONVERSATIONS_PAGE_V1' || !id(accountId) || !sameId(value.accountId, accountId)
     || value.authoritative !== true || !instant(value.asOf) || !instant(value.snapshotAt)
     || calendarInstant(value.snapshotAt)! > calendarInstant(value.asOf)!
-    || !integer(limit, 1, 50) || (options.cursor != null && !before)
+    || !integer(limit, 1, CONVERSATION_INBOX_MAX_READ_SIZE) || (options.cursor != null && !before)
     || (before && calendarInstant(before.snapshotAt) !== calendarInstant(value.snapshotAt))
     || !Array.isArray(value.items) || value.items.length > limit) return null;
   const rows = value.items.map(item);
@@ -95,7 +96,8 @@ export function decodeConversationInboxPage(raw: unknown, accountId: string,
 }
 
 export type ConversationInboxPort = Readonly<{
-  list(cursor?: ConversationInboxCursor | null, signal?: AbortSignal): Promise<Ishod<ConversationInboxPage>>;
+  pageSize: number;
+  list(cursor?: ConversationInboxCursor | null, signal?: AbortSignal, limit?: number): Promise<Ishod<ConversationInboxPage>>;
 }>;
 export type ConversationInboxRpc = (name: string, args: Record<string, unknown>, signal?: AbortSignal) => PromiseLike<unknown>;
 const errors = {
@@ -112,21 +114,23 @@ const defaultRpc: ConversationInboxRpc = (name, args, signal) => {
 /** One account/visit scope; no event ACK, read marker, persistence or automatic replay. */
 export function createConversationInboxClientService(scope: ReceiptAccount,
   options: Readonly<{ limit?: number; isCurrent?: () => boolean; rpc?: ConversationInboxRpc }> = {}): ConversationInboxPort {
-  const account = { ...scope }, limit = options.limit ?? 30, rpc = options.rpc ?? defaultRpc, isCurrent = options.isCurrent;
+  const account = { ...scope }, pageSize = options.limit ?? CONVERSATION_INBOX_PAGE_SIZE, rpc = options.rpc ?? defaultRpc, isCurrent = options.isCurrent;
   return {
-    async list(rawCursor = null, signal) {
+    pageSize,
+    async list(rawCursor = null, signal, limit = pageSize) {
       if (signal?.aborted || (isCurrent && !isCurrent())) return cancelled();
       if (!id(account.accountId) || !integer(account.accountRevision, 0, Number.MAX_SAFE_INTEGER))
         return failure('AUTH_REQUIRED', errors.AUTH_REQUIRED);
       const cursor = rawCursor === null ? null : decodeConversationInboxCursor(rawCursor);
-      if (!integer(limit, 1, 50) || (rawCursor !== null && !cursor))
+      if (!integer(pageSize, 1, CONVERSATION_INBOX_MAX_READ_SIZE)
+        || !integer(limit, 1, CONVERSATION_INBOX_MAX_READ_SIZE) || (rawCursor !== null && !cursor))
         return failure('CONVERSATION_INBOX_INPUT_INVALID', 'Lista razgovora nije dostupna.');
-      const result = await readOwnedResult({ account, errors, fallback: 'CONVERSATION_INBOX_UNCONFIRMED',
+      const result = await readOwnedResult({ account, signal, errors, fallback: 'CONVERSATION_INBOX_UNCONFIRMED',
         invalid: 'CONVERSATION_INBOX_INVALID_RESPONSE', readTransportUnavailable: 'CONVERSATION_INBOX_TRANSPORT_UNAVAILABLE',
         decode: raw => decodeConversationInboxPage(raw, account.accountId, { limit, cursor }),
-        request: () => rpc('rpc_list_my_conversations_v1', {
+        request: requestSignal => rpc('rpc_list_my_conversations_v1', {
           p_expected_user_id: account.accountId, p_limit: limit, p_cursor: cursor,
-        }, signal),
+        }, requestSignal),
       });
       return signal?.aborted || (isCurrent && !isCurrent()) ? cancelled() : result;
     },

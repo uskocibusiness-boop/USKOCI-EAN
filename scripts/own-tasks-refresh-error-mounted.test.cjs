@@ -49,7 +49,7 @@ test('retained own-task cards show a retry notice and clear it after a successfu
     'src/ui/v2/offer/ChoiceRow.tsx': { ChoiceRow: h.host('ChoiceRow') },
     'src/ui/product/ProductDetails.tsx': { ProductHeader: h.host('ProductHeader') },
     'src/ui/product/ProductSheet.tsx': { ProductSheet: h.host('ProductSheet') },
-    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/appFont.ts': { withAppFont: value => value },
     'src/ui/v3/UskociVisuals.tsx': { ROBOT_ASSETS: {} },
   });
   const C = h.load('src/ui/v2/MarketplacePresentation.tsx').MarketplacePresentation;
@@ -89,7 +89,7 @@ test('a stale filtered set never claims it has no matching tasks', async () => {
     'src/ui/v2/offer/ChoiceRow.tsx': { ChoiceRow: h.host('ChoiceRow') },
     'src/ui/product/ProductDetails.tsx': { ProductHeader: h.host('ProductHeader') },
     'src/ui/product/ProductSheet.tsx': { ProductSheet: h.host('ProductSheet') },
-    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/appFont.ts': { withAppFont: value => value },
     'src/ui/v3/UskociVisuals.tsx': { ROBOT_ASSETS: {} },
   });
   const C = h.load('src/ui/v2/MarketplacePresentation.tsx').MarketplacePresentation;
@@ -118,7 +118,7 @@ test('an empty filtered page with more server rows offers a real next-page actio
     'src/ui/v2/offer/ChoiceRow.tsx': { ChoiceRow: h.host('ChoiceRow') },
     'src/ui/product/ProductDetails.tsx': { ProductHeader: h.host('ProductHeader') },
     'src/ui/product/ProductSheet.tsx': { ProductSheet: h.host('ProductSheet') },
-    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/appFont.ts': { withAppFont: value => value },
     'src/ui/v3/UskociVisuals.tsx': { ROBOT_ASSETS: {} },
   });
   const C = h.load('src/ui/v2/MarketplacePresentation.tsx').MarketplacePresentation;
@@ -152,7 +152,7 @@ test('stale active set keeps draft/history links without claiming there are no a
     'src/ui/v2/offer/ChoiceRow.tsx': { ChoiceRow: h.host('ChoiceRow') },
     'src/ui/product/ProductDetails.tsx': { ProductHeader: h.host('ProductHeader') },
     'src/ui/product/ProductSheet.tsx': { ProductSheet: h.host('ProductSheet') },
-    'src/ui/interFont.ts': { withInter: value => value },
+    'src/ui/appFont.ts': { withAppFont: value => value },
     'src/ui/v3/UskociVisuals.tsx': { ROBOT_ASSETS: {} },
   });
   const C = h.load('src/ui/v2/MarketplacePresentation.tsx').MarketplacePresentation;

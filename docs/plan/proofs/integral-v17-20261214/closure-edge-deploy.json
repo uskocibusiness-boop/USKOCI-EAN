@@ -1,0 +1,58 @@
+{
+  "sourceRef": "81bfcb7d37c917cb1f3a52f5c0fa90e6150ee5de",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "function": "uskoci-account-closure-worker",
+  "pre": {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"id\":\"fvyqqudqvizjrxaflhex\",\"ref\":\"fvyqqudqvizjrxaflhex\",\"organization_id\":\"ukrssymvijhrtarhuant\",\"organization_slug\":\"ukrssymvijhrtarhuant\",\"name\":\"USKOCI-PROD\",\"region\":\"eu-central-1\",\"status\":\"ACTIVE_HEALTHY\",\"database\":{\"host\":\"db.fvyqqudqvizjrxaflhex.supabase.co\",\"version\":\"17.11.0.018\",\"postgres_engine\":\"17\",\"release_channel\":\"ga\"},\"created_at\":\"2026-11-09T21:36:06.903849Z\"}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "deploy": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"a0bbe7d8-a0e6-4a5e-943a-bef08c0c2936\",\"slug\":\"uskoci-account-closure-worker\",\"name\":\"uskoci-account-closure-worker\",\"status\":\"ACTIVE\",\"version\":18,\"created_at\":1794270034408,\"updated_at\":1797258377887,\"verify_jwt\":false,\"import_map\":false,\"entrypoint_path\":\"file:///tmp/user_fn_fvyqqudqvizjrxaflhex_a0bbe7d8-a0e6-4a5e-943a-bef08c0c2936_18/source/supabase/functions/uskoci-account-closure-worker/index.ts\",\"ezbr_sha256\":\"5d9787167e598a1826f7a72e772ef61098228a65811eb10303e58d49517c580b\"}"
+      }
+    ],
+    "isError": false
+  },
+  "post": {
+    "version": 18,
+    "verify_jwt": false,
+    "ezbr_sha256": "5d9787167e598a1826f7a72e772ef61098228a65811eb10303e58d49517c580b",
+    "files": [
+      {
+        "name": "functions/uskoci-account-closure-worker/index.ts",
+        "equal": true
+      },
+      {
+        "name": "functions/_shared/data-export.ts",
+        "equal": true
+      },
+      {
+        "name": "functions/_shared/supabaseKeys.mjs",
+        "equal": true
+      },
+      {
+        "name": "functions/uskoci-account-closure-worker/closure.ts",
+        "equal": true
+      },
+      {
+        "name": "functions/uskoci-account-closure-worker/retention.ts",
+        "equal": true
+      }
+    ]
+  },
+  "tests": {
+    "count": 25,
+    "passed": 25
+  },
+  "limitation": "Hosted lifecycle result recorded separately; no DEV change."
+}

@@ -50,11 +50,10 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/inter/Inter-Regular.ttf",
-            "./assets/fonts/inter/Inter-Medium.ttf",
-            "./assets/fonts/inter/Inter-SemiBold.ttf",
-            "./assets/fonts/inter/Inter-Bold.ttf",
-            "./assets/fonts/inter/Inter-ExtraBold.ttf"
+            "./assets/fonts/uskoci-sans/UskociSans-Regular.ttf",
+            "./assets/fonts/uskoci-sans/UskociSans-Medium.ttf",
+            "./assets/fonts/uskoci-sans/UskociSans-SemiBold.ttf",
+            "./assets/fonts/uskoci-sans/UskociSans-Bold.ttf"
           ]
         }
       ]

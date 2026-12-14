@@ -18,7 +18,7 @@ async function composer(){
  h.stubs['src/ui/v2/TaskFace.tsx']={placesText:()=>({text:'Jedno mesto',spoken:'Jedno mesto'}),taskValue:()=>({}),valueSpoken:()=> 'Tražim ponude',
   taskPlace:item=>({text:item.detalji?.geografija?.acceptsRemote ? `${item.podrucjeTekst} · ili na daljinu` : item.podrucjeTekst})};
  h.stubs['src/ui/system/motion.ts']={useReducedMotion:()=>true};h.stubs['src/ui/system/haptics.ts']={tick(){}};
- h.stubs['src/ui/interFont.ts']={withInter:x=>x};
+ h.stubs['src/ui/appFont.ts']={withAppFont:x=>x};
  Object.assign(h.stubs['src/ui/system/tokens.ts'],{fieldBox:{},sheetLift:{detached:{}}});
  Object.assign(h.stubs['src/ui/system/tokens.ts'].sys.motion,{arrive:{duration:1},exit:1,dialog:{from:1,enter:1}});
  Object.assign(h.native,{Modal:'Modal',Pressable:'Pressable',KeyboardAvoidingView:'KeyboardAvoidingView',Animated:{View:'AnimatedView'},

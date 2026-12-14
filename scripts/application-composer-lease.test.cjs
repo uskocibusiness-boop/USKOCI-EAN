@@ -36,7 +36,8 @@ test('application composer retires an old account read and renders only the new 
       clear: async () => true } },
     'src/data/applicationSelectionClientService.ts': {
       applicationRefusalGuidance: () => null, boundedApplicationSelectionRead: value => value,
-      conclusiveApplicationRefusal: () => false, readApplicationSubmitResult: async () => ({ ok: false }),
+      conclusiveApplicationRefusal: () => false, isApplicationContentExpired: () => false,
+      readApplicationSubmitResult: async () => ({ ok: false }),
       readApplicationCapacity: async () => ({ ok: true, podatak: { capacity: 'PRIVATE', revision: 1 } }),
     },
     'src/data/applicationComposerDraftMemory.ts': {

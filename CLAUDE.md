@@ -1,5 +1,7 @@
 @AGENTS.md
 
+**Aktuelni nalog 14.12.2026:** važi dopuna na vrhu `docs/plan/ROOT_MASTER_KOMANDA.md`; V17 mobilni HTML je sada dostavljen i sačuvan u `docs/references/USKOCI_PREMIUM_V17_20261214.html`. Ne čekati novi vizuelni paket. Nastaviti integralnu implementaciju potvrđenih revizorskih nalaza i svih38 WI na `work/codex-integral-resume-20261212`, uz postojeće komponente, stvarne serverske ugovore i proverljive LAB/Git checkpointove. HTML ne potvrđuje upise ni poslovno stanje. DEV ostaje read-only, nema neodobrenog plaćenog AI ili javnog izdanja.
+
 **Dopuna 12.12.2026:** najnovija vlasnička odluka na vrhu `ROOT_MASTER_KOMANDA.md` i `AGENTS.md` određuje efikasan, povezan razvoj, racionalnu ali stvarnu kvalifikaciju, LAB primenu i završni APK iz čistog GitHub klona. Starija uputstva u nastavku čitati kao istoriju kada su sa njom u sukobu.
 
 **Nastavak 12.12.2026:** radna grana i okruženja su u prvom pasusu `AGENTS.md` i aktuelnom preseku `CODEX_PLAN_RADA.md`. Grana `work/codex-integral-resume-20261212` polazi od GitHub HEAD-a `f6a4c082`; LAB `fvyqqudqvizjrxaflhex` je odobren za kontrolisane primene, DEV ostaje read-only. Ranije odredbe ovog fajla o zabrani svakog push-a ili svakog rada na projektu istorijski nazvanom PROD zamenjene su kasnijim izričitim vlasničkim odlukama. Ne menjati istorijske checkpointove niti PROD koji će tek biti napravljen.

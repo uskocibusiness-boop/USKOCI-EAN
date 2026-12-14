@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, ScrollView, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { useFonts } from 'expo-font';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -171,7 +171,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
               disabled={!available} scaleTo={sys.motion.scale.button}
               onPress={() => choose('REQUESTER')} style={[styles.choice, { width: artSize }]}>
               <Image testID="entry-art-publish" source={publish} contentFit="contain" transition={0}
-                style={{ width: artSize, height: artSize }} accessible={false} onLoad={() => acknowledgeImage('publish')} />
+                style={{ width: artSize, height: artSize }} alt="" accessible={Platform.OS === 'web' ? undefined : false} onLoad={() => acknowledgeImage('publish')} />
               <T style={styles.choiceLabel}>Objavi zadatak</T>
             </Press>
           </Animated.View>
@@ -181,7 +181,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
             disabled={!available} scaleTo={sys.motion.scale.button}
             onPress={() => choose('WORKER')} style={[styles.choice, { width: artSize }]}>
             <Image testID="entry-art-discover" source={discover} contentFit="contain" transition={0}
-              style={{ width: artSize, height: artSize }} accessible={false} onLoad={() => acknowledgeImage('discover')} />
+              style={{ width: artSize, height: artSize }} alt="" accessible={Platform.OS === 'web' ? undefined : false} onLoad={() => acknowledgeImage('discover')} />
             <T style={styles.choiceLabel}>Uskoči i zaradi</T>
           </Press>
         </View>
