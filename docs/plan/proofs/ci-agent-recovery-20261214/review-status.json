@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "USKOCI_CI_AGENT_REVIEW_RECOVERY_V1",
+  "recordedAtUtc": "2026-12-14 00:25:35 UTC",
+  "baseCommit": "79ff313143562e83417889a61fd02a49d0f090b5",
+  "scope": "EVIDENCE_ONLY_NO_RUNTIME_SOURCE_CHANGES",
+  "runtimeFailure": {
+    "executorStatus": "OFFLINE/502 reported by parent",
+    "v8Result": "The exec runtime was replaced. Stored values and running cells were lost.",
+    "priorStoredValuesAvailable": false,
+    "executorFilesExistenceClaimed": false
+  },
+  "combinedR10": {
+    "status": "FINAL_REVIEW_NOT_PERFORMED",
+    "manifestReportedByAuthor": "b044a5d650d1c35df1e37b446d3e29ca29c5cd078a90d8cb2d5e42e2ca2061b7",
+    "qualificationReportedByAuthor": "064c4601073283761d5c4e953ef82595456300761be6bdac551cf732c8cf5c2b",
+    "finalManifestBuildForwardProjectorReadByReviewer": false,
+    "sourceBytesRetained": false,
+    "signoff": false,
+    "reason": "The agent completed its prior turn before the author supplied the frozen combined package. The next active task encountered a replaced executor and lost V8 store."
+  },
+  "completedReviewBeforeLoss": {
+    "aiSecurity": {
+      "status": "NARROW_SOURCE_REVIEW_PASS",
+      "manifestSha256": "13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25",
+      "definitionsSha256": "b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f",
+      "qualified795SqlSha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+      "verifiedScope": "Three exact preimage definitions compared to original native795 SQL; only classifier origin rule, 90-day safety condition and three derived trigger MD5 pins changed. Existing 30-day abandonment, business/media/hold/source guards and the false readiness boundary retained. No historical false origins reactivated.",
+      "originalTestsRead": {
+        "baseline": {
+          "pass": 3,
+          "fail": 3
+        },
+        "candidate": {
+          "pass": 6,
+          "fail": 0
+        },
+        "reviewerRerun": false
+      },
+      "historicalReviewFileHashNotRecovered": "3b01d2a1d78b5cb167082227e2b481469a5211bfe0b762274f23bb34cc003192"
+    },
+    "legalConsent": {
+      "status": "PRELIMINARY_COMPONENT_READ_ONLY_NO_FINAL_SIGNOFF",
+      "read": "Then-current runtime.sql, builder and tests. The frozen combined wrappers and complete source/ACL/metadata projector were not read.",
+      "finding": "No concrete blocker was found in the limited read. Account-scoped deletion, canonical CLOSED receipt and three-calendar-year UTC condition, current policy/source checks and hold-writer advisory lock were present.",
+      "reviewerRerun": false
+    }
+  },
+  "historicalReadonlyPreflight": {
+    "status": "COMPLETED_BEFORE_RUNTIME_LOSS",
+    "observedAtUtc": "2026-12-13T22:47:28.941277+00:00",
+    "sourceCommit": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "ownerHeadBeforeAndAfter": "efea34e250b68140171c7083b9f8639a03c6897d",
+    "preflightPins": 67,
+    "executedCalls": 2,
+    "readOnlyTransactions": true,
+    "mutation": false,
+    "originalScratchProofManifestHashNotRecovered": "b99b4b325fc7f452c7baa24396030385f73074da591fe52372c40c093b26b726",
+    "recovery": "Only complete visible tool response transcripts are separately preserved. This file does not recreate the lost 18-file scratch archive or its manifest bytes.",
+    "newDatabaseReadPerformed": false
+  },
+  "alreadyDurableNative795": {
+    "runId": 49173065999,
+    "sourceCommit": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "archivePath": "scripts/lab/fresh-install-20261211/ci/run-49173065999",
+    "presentInBaseCommit": "79ff313143562e83417889a61fd02a49d0f090b5",
+    "duplicateCreated": false
+  },
+  "excludedActions": {
+    "ownerBranchUpdated": false,
+    "hostedReadOrWritePerformedDuringRecovery": false,
+    "ciRerun": false,
+    "sourceReconstructionFromSummary": false
+  }
+}
