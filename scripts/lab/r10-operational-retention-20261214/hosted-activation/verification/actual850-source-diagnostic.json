@@ -1,0 +1,103 @@
+{
+  "scope": "READ_ONLY_CURRENT850_NOT_ADMISSION_CAPTURE",
+  "state": {
+    "bindings": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "emptyWork": {
+      "retentionJobs": 0,
+      "exportRequests": 0,
+      "storageObjects": 0,
+      "exportArtifacts": 0,
+      "closureExecutions": 0,
+      "retentionStorageActions": 0
+    },
+    "protected": {
+      "rules": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "classes": "5738e5b0edc1021fcb0075731f5a485091d83aba8276796e1fc00e5c28651a27",
+      "policies": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "processorMaps": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "legalDocuments": "502b085337942cca998e7de191547cf11e5fe6c4039f01392b0615939a36dc1b",
+      "providerInventory": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "legalAcceptanceCount": 0
+    },
+    "workerJob": {
+      "jobId": 4,
+      "active": false,
+      "command": "select private.edge_worker_tick_v5()",
+      "jobName": "uskoci_edge_workers",
+      "database": "postgres",
+      "schedule": "* * * * *",
+      "username": "postgres"
+    },
+    "observedAt": "2026-12-14T12:03:31.951531+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "sourceRows": 0,
+    "vaultNames": {
+      "baseUrl": 1,
+      "workerKey": 1
+    },
+    "erasureRows": 0,
+    "probeProofs": [
+      {
+        "fresh": false,
+        "worker": "CLOSURE",
+        "timedOut": false,
+        "requestId": 3,
+        "bodySha256": "53960f5956c75574d14a5d86de9b01fa6dc3c6a8f4adf3357a962a58d6755f04",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T11:52:29.689375+00:00",
+        "authenticatedExpectedResult": false
+      },
+      {
+        "fresh": false,
+        "worker": "EXPORT",
+        "timedOut": false,
+        "requestId": 2,
+        "bodySha256": "594f259e258cb34bfb65edfca01fd727a6841a2bcc0af86fe560e5ac27c25551",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T11:46:24.732616+00:00",
+        "authenticatedExpectedResult": true
+      },
+      {
+        "fresh": false,
+        "worker": "PUSH",
+        "timedOut": false,
+        "requestId": 1,
+        "bodySha256": "3819c35ab282cfdcae6dceb294e7fb6aca1ed0c108590766fa12ce97fdab4bb6",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T11:46:24.732616+00:00",
+        "authenticatedExpectedResult": false
+      }
+    ],
+    "pushTrigger": "D",
+    "sourceReady": false,
+    "schemaDigest": "da045a1c29a888ab255e1782f67d6ef49bbb1e6880664c530ca41c9a0e080b99",
+    "sourceDigest": "22b2e2a28f480eb113208a78d05eaa0f5efc912e189d2cc33358d09d30328e3a",
+    "engineSetting": null,
+    "erasureDigest": "51b665a480bbc45bdc15afda338961f7c7185d2f19c032f1b8ba900f9f652ede",
+    "pushReadiness": {
+      "observedAt": "2026-12-14T11:46:25.765157+00:00",
+      "observation": "PROBE_DISABLED",
+      "freshEnabled": false,
+      "lastSuccessAt": null,
+      "senderVersion": "PRE_V3_PUSH_READINESS_V1"
+    },
+    "structuralReady": true,
+    "projectionDigest": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "READ_ONLY_ACTUAL_UNATTESTED850_GUARD_VERIFICATION",
+  "status": "EXPECTED_REJECTION",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "expectedError": "HOSTED_ACTIVATION_RUNTIME_NOT_ADMITTED",
+  "serverError": {
+    "name": "HttpException",
+    "message": "Failed to run sql query: ERROR:  P0001: HOSTED_ACTIVATION_RUNTIME_NOT_ADMITTED\nCONTEXT:  PL/pgSQL function inline_code_block line 133 at RAISE\n"
+  },
+  "remoteWrites": 0,
+  "sourceActivated": false
+}

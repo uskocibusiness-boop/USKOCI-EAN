@@ -16,6 +16,10 @@ Originalna native850/čista instalacija kvalifikacija iz run49265610276 ostaje s
 
 **Nasledna odobrena konfiguracija je sada i stvarno predproverena na hosted LAB-u.** Originalni native850 `operational-configuration-generated/preflight.sql` (Git blob `8f36d231145bad8ce641bfe3f25a385bdd79f4a2`) izvršen je bez izmene u read-only transakciji u `2026-12-14T12:11:01.564737Z`. Potvrđeni su tačni izvori, pravni dokumenti i 15 referentnih klasa; stanje ostaje 0 policy/rule zapisa, svih 12 binding-a zatvoreno i sourceReady=false. [Stvarni dokaz](proofs/r10-operational-retention-20261214/approved-configuration-preflight-hosted-20261214.json). Forward nije primenjen pre aktivacije radnika: otvorio bi export binding i zato se ne smatra inertnom pripremom. Čuva se postojeći redosled sveže enabled probe → postojeći Cron/trigger → odobrena konfiguracija → hosted izvorna potvrda.
 
+**Završen je i pripremljeni nastavak aktivacije.** [Hosted850 admission alat](../../scripts/lab/r10-operational-retention-20261214/hosted-activation/README.md) proverava ceo stvarni izvor i čuva postojeće vlasničke odluke. Ispravljen je oporavak nakon isteka transportne provere: zasebna ograničena re-probe putanja ne upisuje source atestaciju. Završni readback proverava trajan audit i ugrađeni izvor, uz dozvoljen normalan rad novih poslova i bez zavisnosti od isteka HTTP cache-a. Izvor i njegovi originalni ulazi provereni su i u publikacionom checkout-u; tri stvarna read-only SQL poziva potvrdila su validnu sintaksu i ispravno odbijanje nepripremljenog runtime-a. Paket je PREPARED_NOT_EXECUTED, bez izmišljenog forward-a za nepostojeći capture.
+
+**Poslednji stvarni transportni presek12:13:01UTC** ponovo potvrđuje ispravnu autentikaciju i oba isključena deployment flaga; export ostaje uspešan prazan tick. [Stvarni odgovori4/5/6 i nastavak](proofs/r10-operational-retention-20261214/worker-enablement-readback-20261214.json) potvrđuju da Cron/trigger/policy/source nisu aktivirani. Ne ponavljati850 migraciju; nastavak ide od ove konkretne konfiguracione zavisnosti.
+
 ## Istorija prethodnih izvršnih preseka
 
 ## Prvi native prolaz: ispravljen jedan nedostajući deklarisani ulaz
