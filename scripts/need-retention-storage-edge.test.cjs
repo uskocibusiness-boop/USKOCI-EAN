@@ -234,6 +234,35 @@ test('actual maintenance starts both bounded lifecycles; failure of either leave
   }
 });
 
+test('actual maintenance drains one relational closure action while retaining its single-account receipt counters', async () => {
+  const generation = uid(6), closureAction = {
+    accountId: A, requestId: uid(7), generation, actionId: uid(8), attemptId: uid(9),
+    kind: 'RELATIONAL_REDACT', state: 'PENDING', bucket: null, objectPath: null, policySha256: POLICY,
+  };
+  let redactions = 0;
+  const h = handlerHost(async (name, args) => {
+    if (name === 'rpc_list_account_closure_work_service') return json([{ accountId: A, generation }]);
+    if (name === 'rpc_claim_retention_storage_action_service') return json({ kind: 'NONE' });
+    if (name === 'rpc_claim_account_closure_action_service') return json(closureAction);
+    assert.deepEqual(args, { p_account_id: A, p_generation: generation,
+      p_action_id: closureAction.actionId, p_attempt_id: closureAction.attemptId });
+    if (name === 'rpc_dispatch_account_closure_action_service') return json({ admitted: true, action: { ...closureAction, state: 'DISPATCHED' } });
+    assert.equal(name, 'rpc_redact_account_closure_step_service');
+    redactions++;
+    return json({ accountId: A, generation, actionId: closureAction.actionId, attemptId: closureAction.attemptId,
+      kind: 'RELATIONAL_REDACT', state: redactions === 99 ? 'VERIFIED' : 'DISPATCHED',
+      rowsChanged: 0, completedSteps: redactions, totalSteps: 99, authoritative: true });
+  });
+  const response = await h.invoke({ action: 'maintenance', maxSteps: 1 });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { kind: 'MAINTENANCE_CHECKED', checked: 1, verified: 1, pending: 0, closed: 0, blocked: 0,
+    retention: { checked: 0, verified: 0, pending: 0, blocked: 0, notReady: false } });
+  assert.equal(redactions, 99);
+  assert.equal(h.calls.filter(call => call.name === 'rpc_claim_account_closure_action_service').length, 1);
+  assert.equal(h.calls.filter(call => call.name === 'rpc_dispatch_account_closure_action_service').length, 1);
+  assert.equal(h.logs.length, 0);
+});
+
 test('actual maintenance endpoint completes all four agreement and group media shapes through exact Storage requests', async () => {
   for (const [bucket, prefix, extension] of [
     ['profile-media', 'agreement-v5', 'jpg'], ['profile-media', 'group-photo-v5', 'jpg'],

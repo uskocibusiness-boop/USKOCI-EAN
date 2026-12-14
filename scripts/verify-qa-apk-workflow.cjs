@@ -8,6 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const QA_APK_WORKFLOW = 'uskoci-qa-apk.yml';
+const NATIVE_PG_PACKAGE = 'scripts/lab/r10-agreement-content-20261214/native-db';
 
 // Workflow text without whole-line YAML comments, so that a comment cannot satisfy or trip an ordering check.
 function workflowCode(text) {
@@ -55,13 +56,73 @@ function checkQaApkWorkflow(code, fail) {
   }
 }
 
+// Only the separate pg transport may skip lifecycle scripts. Match its complete
+// existing steps, not a workflow-wide exemption: an application npm ci in the
+// same job must still run postinstall. Changed commands or context fail closed.
+function checkWorkflowInstallScripts(name, code, fail) {
+  let checked = code;
+  if (name === 'uskoci-fresh-qualification.yml' && !/^\s*working-directory\s*:/m.test(code)) {
+    const nativeCi = `npm ci --prefix ${NATIVE_PG_PACKAGE} --ignore-scripts --no-audit --no-fund`;
+    const allowed = {
+      'fresh-docker': [
+        `      - name: Install the locked native Agreement PostgreSQL transport
+        if: steps.admission.outputs.scenario == 'agreement-content-candidate'
+        run: ${nativeCi}`,
+      ],
+      'r10-operational-native': [
+        `      - name: Install the existing locked application and native driver dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          ${nativeCi}`,
+      ],
+      'r10-native-pg-dependency-lock': [
+        `      - name: Generate the lock with real npm from the exact isolated package
+        id: generate
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$R10_NATIVE_PG_PACKAGE" --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/npm-generate.log"
+          cp "$R10_NATIVE_PG_PACKAGE/package-lock.json" "$R10_NATIVE_PG_ROOT/generated/package-lock.json"`,
+        `      - name: Install and verify the generated lock with actual npm ci
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix "$R10_NATIVE_PG_PACKAGE" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org 2>&1 | tee "$R10_NATIVE_PG_ROOT/proofs/npm-ci.log"`,
+      ],
+    };
+    const jobs = [...code.matchAll(/^ {2}([\w-]+):\s*$/gm)];
+    for (let i = 0; i < jobs.length; i++) {
+      const jobName = jobs[i][1];
+      if (!Object.hasOwn(allowed, jobName)) continue;
+      const job = code.slice(jobs[i].index, i + 1 < jobs.length ? jobs[i + 1].index : code.length);
+      if (jobName === 'r10-native-pg-dependency-lock') {
+        const bindings = job.split('\n').filter(line => /\bR10_NATIVE_PG_PACKAGE\s*:/.test(line));
+        const environment = /^ {4}env:[ \t]*\n((?: {6}[^\n]*\n)*)/m.exec(job);
+        const binding = `      R10_NATIVE_PG_PACKAGE: ${NATIVE_PG_PACKAGE}`;
+        if ((job.match(/^ {4}env:/gm) || []).length !== 1 || !environment ||
+            !environment[1].split('\n').includes(binding) || bindings.length !== 1 || bindings[0] !== binding ||
+            /\bR10_NATIVE_PG_PACKAGE\s*(?:=|<<)/.test(job)) continue;
+      }
+      for (const step of stepBlocks(job)) {
+        if (allowed[jobName].includes(step.text.trimEnd())) {
+          checked = checked.replace(step.text, step.text.replaceAll('--ignore-scripts', ''));
+        }
+      }
+    }
+  }
+  if (/ignore[-_]scripts/i.test(checked)) {
+    fail('WORKFLOW_IGNORE_SCRIPTS', `${name} disables install scripts outside the reviewed isolated PostgreSQL package; application postinstall must run.`);
+  }
+}
+
 // Install scripts must run: postinstall generates the entry reference assets the app bundles.
 function checkRepo(root, fail) {
   const dir = path.join(root, '.github', 'workflows');
   for (const name of fs.readdirSync(dir).filter(name => /\.ya?ml$/.test(name))) {
-    if (/ignore[-_]scripts/i.test(workflowCode(fs.readFileSync(path.join(dir, name), 'utf8')))) {
-      fail('WORKFLOW_IGNORE_SCRIPTS', `${name} installs with scripts disabled, which would skip postinstall.`);
-    }
+    checkWorkflowInstallScripts(name, workflowCode(fs.readFileSync(path.join(dir, name), 'utf8')), fail);
   }
   const npmrc = path.join(root, '.npmrc');
   if (fs.existsSync(npmrc) && fs.readFileSync(npmrc, 'utf8').split(/\r?\n/).some(line => !/^\s*[#;]/.test(line) && /ignore[-_]scripts/i.test(line))) {
@@ -72,7 +133,7 @@ function checkRepo(root, fail) {
   checkQaApkWorkflow(workflowCode(fs.readFileSync(path.join(dir, QA_APK_WORKFLOW), 'utf8')), fail);
 }
 
-module.exports = { workflowCode, checkQaApkWorkflow };
+module.exports = { workflowCode, checkQaApkWorkflow, checkWorkflowInstallScripts };
 
 if (require.main === module) {
   const problems = [];

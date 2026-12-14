@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AsyncStorage from '../../../data/appStorage';
 import { placeKey } from '../../../data/marketplaceView';
-import { recentSearchesKey } from '../../../data/recentSearchesKey';
+import { readRecentSearches, updateRecentSearches } from '../../../data/recentSearchesKey';
 import { foldPlace } from './popularCities';
 
 /**
@@ -14,8 +14,6 @@ export type RecentSearch = { query: string; place: string | null };
 export const RECENT_MAX = 5;
 /** A word or a place longer than this was never typed to be found again. */
 const TEXT_MAX = 60;
-// The local sign-out forgets this same key (authClientService.signOutLocal).
-const storageKey = recentSearchesKey;
 const placeOf = (value: string | null | undefined) => typeof value === 'string' && value.trim() ? value.trim().slice(0, TEXT_MAX) : null;
 const same = (a: RecentSearch, b: RecentSearch) => foldPlace(a.query) === foldPlace(b.query) && (a.place ? placeKey(a.place) : '') === (b.place ? placeKey(b.place) : '');
 
@@ -65,7 +63,7 @@ export function useRecentSearches(scopeKey: string, enabled: boolean): { items: 
     if (!enabled || loaded.current === scopeKey) return;
     let alive = true;
     try {
-      Promise.resolve(AsyncStorage.getItem(storageKey(account))).then(raw => {
+      readRecentSearches(account, AsyncStorage).then(raw => {
         if (!alive || !mounted.current || liveScope.current !== scopeKey) return;
         const stored = parseRecent(raw);
         // A search made while the list was still being read stays on top of it.
@@ -81,7 +79,15 @@ export function useRecentSearches(scopeKey: string, enabled: boolean): { items: 
     if (!mounted.current || liveScope.current !== scopeKey) return;
     const list = rememberRecent(current.current.scopeKey === scopeKey ? current.current.items : [], next);
     current.current = { scopeKey, items: list }; setSnapshot(current.current);
-    try { Promise.resolve(AsyncStorage.setItem(storageKey(account), JSON.stringify(list))).catch(() => undefined); } catch { /* the list stays on screen for this visit */ }
+    // Merge against disk inside the shared account queue, including when the
+    // initial read is still in flight. Its receipt can fill this visit's older
+    // history but cannot replace a newer optimistic search or another session.
+    void updateRecentSearches(account, AsyncStorage, raw => JSON.stringify(rememberRecent(parseRecent(raw), next)))
+      .then(raw => {
+        if (!mounted.current || liveScope.current !== scopeKey) return;
+        const merged = current.current.items.reduceRight<RecentSearch[]>((all, entry) => rememberRecent(all, entry), parseRecent(raw));
+        current.current = { scopeKey, items: merged }; setSnapshot(current.current);
+      }, () => undefined);
   }, [scopeKey, account]);
   return { items: snapshot.scopeKey === scopeKey ? snapshot.items : [], remember };
 }

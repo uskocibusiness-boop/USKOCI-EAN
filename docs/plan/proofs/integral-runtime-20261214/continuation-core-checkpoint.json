@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "USKOCI_CONTINUATION_CORE_CHECKPOINT_V1",
+  "observedAt": "2026-12-14T13:53:32.057327+00:00",
+  "baseCommit": "9ef779ec03257f9a62fc6c64e1e8b42990975bfb",
+  "project": "fvyqqudqvizjrxaflhex",
+  "status": "SOURCE_AND_TARGETED_LOCAL_CHECKS_PASSED_HOSTED_CLOSURE_DEPLOYMENT_PENDING",
+  "changes": {
+    "apkGuard": "Exact reviewed isolated PostgreSQL install steps permitted; application postinstall remains mandatory.",
+    "recentSearches": "Per-account ordered disk operations and pre-Auth logout erasure boundary prevent lost hydration history and cross-session deletion/restoration.",
+    "closureWorker": "Same already-admitted idempotent relational-redaction action drained within128 RPC /5s and existing request deadline, preserving transaction100-row bound and unknown-outcome stop.",
+    "serbianCopy": "Professional plural form in blocked closure instruction."
+  },
+  "verification": [
+    {
+      "command": "node scripts/verify-qa-apk-workflow.cjs",
+      "status": "PASS"
+    },
+    {
+      "command": "python -B scripts/qa-gradle-bootstrap.test.py ActualWorkflowGuard DependencyInstallScriptGuard",
+      "status": "PASS",
+      "tests": 15
+    },
+    {
+      "command": "node --test scripts/recent-search-persistence.test.cjs scripts/agreement-outbox-lifecycle.test.cjs scripts/group-conversation-lifecycle.test.cjs scripts/voice-native-lifecycle.test.cjs",
+      "status": "PASS",
+      "tests": 81,
+      "raw": "recent-auth-regression.log",
+      "seconds": 13.178
+    },
+    {
+      "command": "node --test --test-name-pattern='recent searches reject' scripts/ux-navigation-copy.test.cjs",
+      "status": "PASS",
+      "tests": 1
+    },
+    {
+      "command": "node --test scripts/group-media-closure.test.cjs scripts/need-retention-storage-edge.test.cjs",
+      "status": "PASS",
+      "tests": 25,
+      "seconds": 1.33
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "status": "PASS"
+    }
+  ],
+  "boundaries": {
+    "newFullCI": false,
+    "newAPK": false,
+    "hostedPositiveUserFlow": false,
+    "device": false,
+    "massCapacity": false,
+    "sourcePolicyMigrationRepeated": false,
+    "DEVChanged": false,
+    "publicPRODChanged": false,
+    "paidProviderCall": false
+  },
+  "files": {
+    "scripts/verify-qa-apk-workflow.cjs": "e60257dc25360fe91eb6fe13692ea32c05d436750fd3482eb6913ee51d2b7579",
+    "scripts/qa-gradle-bootstrap.test.py": "0f57003cba4770810870b9dac43ec05d30a143491ff31fbcc0fd478abd1b9cf7",
+    "supabase/functions/uskoci-account-closure-worker/closure.ts": "657975988a95d8d4613a913839fbd9ecefdc4742d1aa2beccc0855eb22a3ab95",
+    "scripts/group-media-closure.test.cjs": "ab0643ae00ce8137b16ade6822e86aff28416d375f895a5b5c76b4fac0069749",
+    "scripts/need-retention-storage-edge.test.cjs": "3a1de21f578491f03147bf17b6336ecb3a339b1148c3618a41586f45e2adcab8",
+    "src/data/recentSearchesKey.ts": "292cbe96e57dd8f6602bd062f5af4b75f201169f303dfa2e156d7ddd6fb167d2",
+    "src/data/authClientService.ts": "9279cd2116232297a2d6e85cdf59a18841a8b1412066a2aef7f86ec7933ba88e",
+    "src/ui/v2/discovery/recentSearches.ts": "3af519b8f35ee16c50cdce9bb4504e6f978b1fee52abf849337eb16200208654",
+    "scripts/recent-search-persistence.test.cjs": "3a06912583b9e3a18437a055f6513a3b9cc127cbff60242646d5dda70800a0d3",
+    "src/data/closureExecutionClientService.ts": "3540455cf37d55135e0cf79392905e696fed10152eb789b5d051dfff459c828f"
+  }
+}

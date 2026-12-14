@@ -95,14 +95,25 @@ export async function executeClosureStep(t:ClosureTransport,accountId:string,gen
  }
  if(a.state==='PENDING')throw failure();
  if(a.kind==='RELATIONAL_REDACT'){
-  // This single SQL transaction is idempotent after an unknown response. It is
-  // not a second Storage/Auth dispatch and never accepts caller SQL or a table.
-  const r=row(await t.rpc('rpc_redact_account_closure_step_service',keys(a),true));assertLive(t.signal);
-  if(!r||!only(r,['accountId','generation','actionId','attemptId','kind','state','rowsChanged','completedSteps','totalSteps','authoritative'])
-   ||r.accountId!==accountId||r.generation!==generation||r.actionId!==a.actionId||r.attemptId!==a.attemptId||r.kind!=='RELATIONAL_REDACT'
-   ||!['DISPATCHED','VERIFIED'].includes(String(r.state))||!whole(r.rowsChanged,100)||!whole(r.completedSteps)||!whole(r.totalSteps)||r.totalSteps<1||r.completedSteps>r.totalSteps
-   ||(r.state==='VERIFIED')!==(r.completedSteps===r.totalSteps)||r.authoritative!==true)throw failure();
-  return {accountId,generation,kind:r.state==='VERIFIED'?'STEP_VERIFIED':'RELATIONAL_PROGRESS',actionId:a.actionId,completedSteps:r.completedSteps,totalSteps:r.totalSteps};
+  // Each SQL transaction advances at most one relation / 100 rows. Drain that
+  // same idempotent action briefly so empty relations do not each wait for the
+  // next minute's tick. Never claim another action or retry an unknown RPC here.
+  // Eight maintenance accounts each get at most 5 s of new work inside the
+  // existing 55 s request deadline; the last in-flight RPC shares its abort.
+  const started=Date.now();let previousCompleted:number|null=null,previousTotal:number|null=null;
+  for(let step=0;step<128;step++){
+   assertLive(t.signal);
+   const r=row(await t.rpc('rpc_redact_account_closure_step_service',keys(a),true));assertLive(t.signal);
+   if(!r||!only(r,['accountId','generation','actionId','attemptId','kind','state','rowsChanged','completedSteps','totalSteps','authoritative'])
+    ||r.accountId!==accountId||r.generation!==generation||r.actionId!==a.actionId||r.attemptId!==a.attemptId||r.kind!=='RELATIONAL_REDACT'
+    ||!['DISPATCHED','VERIFIED'].includes(String(r.state))||!whole(r.rowsChanged,100)||!whole(r.completedSteps)||!whole(r.totalSteps)||r.totalSteps<1||r.completedSteps>r.totalSteps
+    ||(r.state==='VERIFIED')!==(r.completedSteps===r.totalSteps)||r.authoritative!==true
+    ||(previousTotal!==null&&r.totalSteps!==previousTotal)||(previousCompleted!==null&&r.completedSteps<previousCompleted))throw failure();
+   const result={accountId,generation,kind:r.state==='VERIFIED'?'STEP_VERIFIED':'RELATIONAL_PROGRESS',actionId:a.actionId,completedSteps:r.completedSteps,totalSteps:r.totalSteps};
+   if(r.state==='VERIFIED'||step===127||Date.now()-started>=5000||(r.rowsChanged===0&&r.completedSteps===previousCompleted))return result;
+   previousCompleted=r.completedSteps;previousTotal=r.totalSteps;
+  }
+  throw failure(); // The final bounded iteration always returns its validated progress.
  }
  if(!await verify(a,t))return {accountId,generation,kind:'PENDING',code:'CLOSURE_OUTCOME_UNKNOWN'};
  assertLive(t.signal);

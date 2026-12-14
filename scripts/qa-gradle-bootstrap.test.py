@@ -18,6 +18,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / '.github/workflows/uskoci-qa-apk.yml').read_text()
+FRESH_WORKFLOW = (ROOT / '.github/workflows/uskoci-fresh-qualification.yml').read_text()
+NATIVE_PG_PACKAGE = 'scripts/lab/r10-agreement-content-20261214/native-db'
 PREPARE = 'Prepare pinned Gradle distribution with bounded retry'
 BUILD = 'Build standalone installable release JS bundle and APK'
 UPLOAD = 'Upload installable APK and bounded receipt'
@@ -222,7 +224,12 @@ loaded.paths = Module._nodeModulePaths(path.dirname(filename));
 loaded._compile(fs.readFileSync(filename, 'utf8'), filename);
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const problems = [];
-loaded.exports.checkQaApkWorkflow(loaded.exports.workflowCode(input), (code, message) => problems.push({code, message}));
+const fail = (code, message) => problems.push({code, message});
+if (typeof input === 'string') {
+  loaded.exports.checkQaApkWorkflow(loaded.exports.workflowCode(input), fail);
+} else {
+  loaded.exports.checkWorkflowInstallScripts(input.name, loaded.exports.workflowCode(input.workflow), fail);
+}
 process.stdout.write(JSON.stringify(problems));
 '''
 
@@ -262,6 +269,80 @@ class ActualWorkflowGuard(unittest.TestCase):
 
     def test_conditional_apk_upload_is_not_hidden_by_source_uploads(self):
         self.assertIn('WORKFLOW_STEP_CONDITIONAL', guard(conditional(WORKFLOW, UPLOAD)))
+
+
+class DependencyInstallScriptGuard(unittest.TestCase):
+    def check(self, text, name='uskoci-fresh-qualification.yml'):
+        return guard({'name': name, 'workflow': text})
+
+    def refused(self, text, name='uskoci-fresh-qualification.yml'):
+        self.assertIn('WORKFLOW_IGNORE_SCRIPTS', self.check(text, name))
+
+    def test_actual_application_and_separate_native_installs_are_accepted(self):
+        self.assertEqual(self.check(FRESH_WORKFLOW), [])
+        self.assertEqual(self.check(WORKFLOW, 'uskoci-qa-apk.yml'), [])
+
+    def test_application_install_cannot_disable_scripts_in_either_workflow(self):
+        for name, text in (('uskoci-fresh-qualification.yml', FRESH_WORKFLOW),
+                           ('uskoci-qa-apk.yml', WORKFLOW)):
+            with self.subTest(name=name):
+                changed = re.sub(r'(\brun: npm ci|^          npm ci)$', r'\1 --ignore-scripts', text, flags=re.M)
+                self.assertNotEqual(changed, text)
+                self.refused(changed, name)
+
+    def test_application_install_in_native_step_cannot_disable_scripts(self):
+        changed = FRESH_WORKFLOW.replace('          npm ci\n', '          npm ci --ignore-scripts\n')
+        self.assertNotEqual(changed, FRESH_WORKFLOW)
+        self.refused(changed)
+
+    def test_native_literal_prefix_cannot_be_retargeted_or_chained(self):
+        command = f'npm ci --prefix {NATIVE_PG_PACKAGE} --ignore-scripts --no-audit --no-fund'
+        for replacement in (command.replace(NATIVE_PG_PACKAGE, '.'),
+                            command + ' && npm ci --ignore-scripts',
+                            command + ' --prefix .'):
+            with self.subTest(replacement=replacement):
+                self.refused(FRESH_WORKFLOW.replace(command, replacement))
+
+    def test_native_alias_requires_the_exact_unique_job_binding(self):
+        binding = f'      R10_NATIVE_PG_PACKAGE: {NATIVE_PG_PACKAGE}'
+        for replacement in ('      R10_NATIVE_PG_PACKAGE: .', '',
+                            binding + '\n      R10_NATIVE_PG_PACKAGE: .'):
+            with self.subTest(replacement=replacement):
+                self.refused(FRESH_WORKFLOW.replace(binding, replacement))
+
+    def test_native_alias_must_belong_to_the_job_environment(self):
+        environment = f"    env:\n      CI: 'true'\n      R10_NATIVE_PG_PACKAGE: {NATIVE_PG_PACKAGE}\n"
+        for replacement in (environment.replace('    env:', '    outputs:'),
+                            environment + '    env: {}\n'):
+            with self.subTest(replacement=replacement):
+                changed = FRESH_WORKFLOW.replace(environment, replacement)
+                self.assertNotEqual(changed, FRESH_WORKFLOW)
+                self.refused(changed)
+
+    def test_native_alias_cannot_be_overridden_in_step_or_shell(self):
+        name = 'Install and verify the generated lock with actual npm ci'
+        start, end = step_span(FRESH_WORKFLOW, name)
+        step = FRESH_WORKFLOW[start:end]
+        for changed in (step.replace('        run: |', '        env:\n          R10_NATIVE_PG_PACKAGE: .\n        run: |'),
+                        step.replace('          set -euo pipefail', '          set -euo pipefail\n          export R10_NATIVE_PG_PACKAGE=.'),
+                        step.replace('          set -euo pipefail', '          set -euo pipefail\n          cd ..')):
+            with self.subTest(step=changed):
+                self.refused(FRESH_WORKFLOW[:start] + changed + FRESH_WORKFLOW[end:])
+
+    def test_native_alias_cannot_be_reassigned_through_runner_environment(self):
+        changed = FRESH_WORKFLOW.replace('          deps_root=',
+                                        '          echo "R10_NATIVE_PG_PACKAGE=." >> "$GITHUB_ENV"\n          deps_root=')
+        self.assertNotEqual(changed, FRESH_WORKFLOW)
+        self.refused(changed)
+
+    def test_native_exemption_does_not_escape_its_workflow_job_or_directory(self):
+        self.refused(FRESH_WORKFLOW, 'another-workflow.yml')
+        self.refused(FRESH_WORKFLOW.replace('  r10-native-pg-dependency-lock:', '  another-job:'))
+        self.refused(FRESH_WORKFLOW.replace('jobs:\n', 'defaults:\n  run:\n    working-directory: ..\njobs:\n'))
+
+    def test_environment_switch_still_fails_but_whole_line_comments_do_not(self):
+        self.refused(FRESH_WORKFLOW.replace("      CI: 'true'", "      CI: 'true'\n      NPM_CONFIG_IGNORE_SCRIPTS: 'true'", 1))
+        self.assertEqual(self.check(FRESH_WORKFLOW + '\n# npm ci --ignore-scripts\n'), [])
 
 
 if __name__ == '__main__':

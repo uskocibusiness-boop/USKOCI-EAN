@@ -1,5 +1,16 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Aktuelni povezani nastavak — sesije, APK provera i ograničeni closure napredak, 14.12.2026.
+
+Preuzet je stvarni udaljeni HEAD `9ef779ec03257f9a62fc6c64e1e8b42990975bfb` u zaseban checkout; prethodne radne kopije i njihovi nezavršeni zahvati nisu menjani. Neuspeh `49130748786` već je istorijski otklonjen. Poslednja puna native850 kvalifikacija ostaje run `49265610276` na `28de5f7e014b040c8394ec2122f59aa588273bd2`; kasnije SKIPPED i archive-only izvršavanje nisu novi poslovni PASS. LAB850/source/event-erasure i postojeći worker/Cron ostaju aktivni; potvrđeno je da istekla integralna migracija ne čeka ponovno izvršenje.
+
+U ovom koherentnom zahvatu otklonjena je stvarna blokada APK predprovere: instalacija zasebnog zaključanog PostgreSQL transporta sada ima usko dozvoljene tačne korake, dok aplikacioni `postinstall` ostaje obavezan. Istorija pretrage više ne gubi prethodne unose tokom učitavanja, ne oživljava posle odjave niti biva obrisana zakašnjelom odjavom prethodne sesije istog naloga. Brisanje naloga može u jednom ograničenom pozivu napredovati kroz više već odobrenih relacija, umesto da za svaku praznu relaciju čeka novi minut; nema novog workera, dodatne Auth/Storage komande ili neograničene transakcije. Sačuvane su tačne prethodno započete QA/closure ispravke iz postojeće radne kopije.
+
+Stvarno izvršene povezane lokalne provere: QA15, sesije/istorija/outbox/grupe/glas81, postojeća zaštita pretrage1 i closure/retention25, sve PASS; TypeScript PASS. [Dokaz i otisci izmenjenih izvora](proofs/integral-runtime-20261214/continuation-core-checkpoint.json). Ovo nije nova puna CI, hosted izvršenje ili telefonski dokaz. Deployment promenjenog closure izvora i pozitivan hosted Auth→foto/glas→izvoz→brisanje tok tek slede. Priprema tog toka čuva postojeća3 LAB naloga, koristi stvarni GoTrue i fizički Storage i ostaje bez plaćenog AI poziva. Izmene Dogovora/javnog profila i potvrđeni prikaz početka bez kraja usaglašavaju se kao naredni povezani skup.
+
+Otvorena jedina finansijska odluka ostaje ranije tačno pripremljen prenos12,202784USD iz nerezervisanog DEV limita u LAB uz isti ukupni100USD i izričiti uski izuzetak od DEV read-only. Bez odgovora nema DEV upisa niti plaćenog Gemini testa. Konačan vlasnički vizuelni paket nije u ovom nastavku dostavljen; javni PROD, fizički uređaji i konačno izdanje ostaju posebne stvarne obaveze, bez proizvoljnog procenta dovršenosti.
+
+
 ## Aktuelni izvršni presek — stvarni hosted source/event-erasure admission završen, 14.12.2026.
 
 Nastavak je preuzeo i bajtno proverio ceo Git tree `c21c5effde3de749df6cec1e2f7cc622b41d0548` sa owner HEAD-a `d3e80b72a7e999986ce52aace99a09c7990fccfd`, bez izmene prethodnih radnih kopija. Istorijski neuspeh `49130748786` je već ispravljen u `49133361544`; poslednji HEAD workflow je SKIPPED po namernoj milestone kapiji. Nije ponavljana SQL850 migracija, prethodna worker aktivacija, objava politike ili izvorna native850 kvalifikacija.

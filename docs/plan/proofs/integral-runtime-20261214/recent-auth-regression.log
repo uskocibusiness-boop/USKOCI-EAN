@@ -1,0 +1,188 @@
+✔ private outbox: late logout cannot erase new same-account text or voice drafts (1079.826197ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ private outbox: current authoritative CLOSED purges text/voice, retires mounted writers and rejects a late send receipt (511.908453ms)
+✔ private outbox: failed Auth leaves old and queued new edits usable without erasure (263.091868ms)
+✔ private outbox: logout waits for an admitted storage write and preserves other accounts and group identities (345.344011ms)
+✔ private upload journal: photos already-writing identity is removed after logout and never restored by that old call (315.680247ms)
+✔ private upload journal: voice already-writing identity is removed after logout and never restored by that old call (213.205705ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ private outbox: unrelated, stale, offline or nonauthoritative closing reads cannot erase local payloads (1207.740898ms)
+✔ private outbox: disk erasure failure retires old writers, reports incomplete closure and does not undo successful logout (395.984763ms)
+✔ private outbox: cold recovery and delayed receipt preserve a newer identical draft without automatically resending (197.872434ms)
+✔ private outbox: ordinary text and voice send/retry remain isolated, and acknowledged cache pruning does not deadlock (229.379372ms)
+✔ private outbox: an unresolved ordinary message retry preserves its command identity and newest draft (182.471293ms)
+✔ F-348: clearing the last photos identity removes the key; an old empty envelope still reads as empty (205.100137ms)
+✔ F-348: clearing the last voice identity removes the key; an old empty envelope still reads as empty (173.917626ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: repeated active event retains the current conversation and typed draft without extra reads (873.766257ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: token renewal replaces the Realtime listener without reloading the conversation or draft (310.329994ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: an unsent draft survives a cold screen remount without sending or creating a command (227.836592ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: invalid text never captures a journal; the editable draft and valid Serbian/emoji text are preserved (211.64137ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: repeated active during journal persistence does not cancel the admitted send (182.074995ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: repeated active while send response is pending preserves one command and its original text (216.995262ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: real background retires late responses and reconciles the same journal on return without resending (271.760047ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: real background and in-app Back preserve only the same unsent draft (164.516225ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: warm return retains the exact pending text after an unknown send without automatic resubmission (323.366263ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: pending text restores only for the authenticated account and matching command, including a fresh account incarnation (706.081678ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: leaving during journal persistence retains text and admits no delayed old-owner write (148.073361ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: returning before a journal write becomes visible waits for its identity instead of admitting a fresh command (104.488562ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: delayed confirmed cleanup cannot erase a replacement owner's next command (155.020483ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: failed delayed storage releases recovery without a send or lost draft (155.08473ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: a delayed journal of account A never blocks or supplies text to account B (107.98774ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: explicit saved-message retry keeps a newer draft and cannot change the original payload (162.130749ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: confirming the old command preserves a different newer draft without reusing its identity (140.428596ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: a newer draft survives a confirmed old journal cleanup failure and gets a new identity only after retirement (128.445783ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: confirmed recovery isolates accounts while allowing the same account to restore its durable newer draft (255.631444ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: account or group changes never restore a foreign draft or admit a captured action (122.600604ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: opening in background performs no reads before one actual foreground transition (128.619806ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: cold restart preserves both original pending payload and the newer SENDING edit (244.163279ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: input waits for durable capture, then an identically retyped newer revision survives the old ACK (218.219926ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: a new identical draft revision survives readback of an older unknown send (118.223495ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: crash after capture but before command journal reconstructs only the original identity (230.976644ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: ACK disk failure retains the journal across cold restart and never converts confirmed text into a new send (228.587926ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: delayed ACK write keeps its command and cannot erase a newer edit made during reconciliation (146.750541ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: confirmed marker forbids retry when a leftover journal has no current server readback (245.400471ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: local save retry preserves editable text and makes cold recovery possible without any send (708.928011ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: account switch fences late writes and callbacks without letting another account see the text (355.242016ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: explicit logout waits for admitted writes, erases only its draft namespace and cannot be rewritten by old callbacks (236.510032ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: a late old logout cannot erase or retire a newer login of the same account (217.945366ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: rejected Auth logout cancels the reserved erasure and releases ordinary save operations (194.979996ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: corrupt or foreign records and confirmed-command mismatches fail closed without deleting their evidence (1296.96753ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: offline context never exposes stored text, and unknown readback never automatically resends it (442.918173ms)
+✔ group durable draft: late disk read preserves a newer local edit and a stale instance cannot overwrite a later durable revision (133.262902ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: authoritative CLOSED retires mounted writers before disk erasure and preserves another account (225.179106ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: stale CLOSED after A to B to A cannot retire the new incarnation before React effects catch up (147.286688ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group durable draft: only current authoritative CLOSED erases text, and an erasure failure gives the available logout action (923.578682ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: actual composer separates local typing, stored-message retry and receipt recovery (140.690433ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: closed-account draft cleanup error offers the stated formal sign-out action (83.875072ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group: repeated visibility acknowledges a message once and failed ACK remains retryable (136.309024ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group WI-38: an Agreement reread hint pulls the group tail; recovery read is 60 s and both stop on blur (258.572481ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group WI-38: a hint during the recovery tail read is not delayed until the next poll (115.8525ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ group WI-38: a message hint during read acknowledgement is read after ACK, not at the next 60 s recovery (127.788569ms)
+✔ group WI-38: a message hint during manual refresh reads the new tail after refresh (92.793415ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a search entered during initial disk read retains older searches after remount (753.965255ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ logout removes an already admitted delayed search write after it settles (331.105215ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ late logout preserves new same-account searches and refuses old A-to-B-to-A callbacks (295.720517ms)
+✔ refused Auth logout releases queued searches without erasing existing history (347.153412ms)
+✔ voice logout: late old cleanup preserves same-account new session files and recording (1127.603012ms)
+✔ voice logout: late old cleanup preserves different account files and recording (467.757158ms)
+✔ voice logout: pre-Auth reservation holds new same-account work until old content is erased (356.487345ms)
+✔ voice logout: pre-Auth reservation holds new foreign-account work until old content is erased (431.080136ms)
+✔ voice logout: Auth failure cancels reservation without stopping old audio or deleting content (286.656496ms)
+✔ voice logout: new session during old native prepare waits for late SDK output and cleanup (247.580397ms)
+✔ voice logout: new session during old native stop waits for late SDK output and cleanup (243.712462ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ voice logout: captured player is released and a new player survives later logout cleanup (208.132833ms)
+✔ voice erasure: pre-boundary queued work cannot revive after confirmation; cancellation preserves it (380.860451ms)
+✔ voice logout: failed native release preserves the active file and denies new audio work without undoing Auth logout (240.386036ms)
+✔ voice erasure: failed disk purge can retry and never removes foreign SDK cache leaves (224.427727ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ voice CLOSED: authoritative current closure erases cache and retires mounted native writers (284.330136ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ voice CLOSED: stale account incarnation, foreign receipt and unconfirmed closure cannot purge (1139.800582ms)
+✔ voice CLOSED: disk failure reports incomplete local erasure and never claims removed bytes (257.861178ms)
+✔ voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes (197.57529ms)
+✔ F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works (207.142011ms)
+✔ F-352: a transient native release failure holds the fence, then a retry releases and audio resumes (200.32662ms)
+✔ F-356: voice read and remove touch only plain files inside the voice directory (257.114239ms)
+ℹ tests 81
+ℹ suites 0
+ℹ pass 81
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13178.836965

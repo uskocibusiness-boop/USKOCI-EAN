@@ -55,3 +55,65 @@ test('a group voice scoped-evidence refusal prevents every Storage request',asyn
  await assert.rejects(executeClosureStep(t,A,G),/CLOSURE_SCOPED_EXCEPTION/);
  assert.equal(calls.filter(c=>c.path).length,0);
 });
+
+function relationalTransport(progress,{state='PENDING'}={}){
+ const a={...action('group-voice-v5'),kind:'RELATIONAL_REDACT',state,bucket:null,objectPath:null};
+ const controller=new AbortController(),calls=[];let redactions=0;
+ const t={signal:controller.signal,rpc:async(name,args,service)=>{
+  calls.push({name,args});assert.equal(service,true);
+  if(name==='rpc_claim_account_closure_action_service'){
+   assert.deepEqual(args,{p_account_id:A,p_generation:G});return a;
+  }
+  assert.deepEqual(args,{p_account_id:A,p_generation:G,p_action_id:a.actionId,p_attempt_id:a.attemptId});
+  if(name==='rpc_dispatch_account_closure_action_service')return{admitted:true,action:{...a,state:'DISPATCHED'}};
+  assert.equal(name,'rpc_redact_account_closure_step_service');
+  const value=await progress(++redactions,controller);
+  return{accountId:A,generation:G,actionId:a.actionId,attemptId:a.attemptId,kind:a.kind,state:'DISPATCHED',
+   rowsChanged:0,completedSteps:redactions,totalSteps:99,authoritative:true,...value};
+ },request:async()=>{assert.fail('Relational drain cannot dispatch Storage or Auth');}};
+ return{t,calls,controller,count:()=>redactions};
+}
+test('one admitted relational action drains 99 empty relations without another claim, dispatch or Auth/Storage call',async()=>{
+ const h=relationalTransport(step=>({state:step===99?'VERIFIED':'DISPATCHED'}));
+ assert.deepEqual(await executeClosureStep(h.t,A,G),{accountId:A,generation:G,kind:'STEP_VERIFIED',actionId:id(4),completedSteps:99,totalSteps:99});
+ assert.equal(h.count(),99);
+ assert.equal(h.calls.filter(call=>call.name==='rpc_claim_account_closure_action_service').length,1);
+ assert.equal(h.calls.filter(call=>call.name==='rpc_dispatch_account_closure_action_service').length,1);
+});
+test('relational drain continues actual row batches even when the completed-relation count is unchanged',async()=>{
+ const h=relationalTransport(step=>step<3?{rowsChanged:100,completedSteps:0,totalSteps:1}
+  :{rowsChanged:1,completedSteps:1,totalSteps:1,state:'VERIFIED'},{state:'DISPATCHED'});
+ assert.equal((await executeClosureStep(h.t,A,G)).kind,'STEP_VERIFIED');assert.equal(h.count(),3);
+ assert.equal(h.calls.some(call=>call.name==='rpc_dispatch_account_closure_action_service'),false);
+});
+test('unchanged authoritative relational progress yields without spinning or claiming completion',async()=>{
+ const h=relationalTransport(()=>({completedSteps:20}));
+ assert.deepEqual(await executeClosureStep(h.t,A,G),{accountId:A,generation:G,kind:'RELATIONAL_PROGRESS',actionId:id(4),completedSteps:20,totalSteps:99});
+ assert.equal(h.count(),2);
+});
+test('relational drain stops at its count bound even when every call makes row progress',async()=>{
+ const h=relationalTransport(()=>({rowsChanged:100,completedSteps:0}));
+ assert.equal((await executeClosureStep(h.t,A,G)).kind,'RELATIONAL_PROGRESS');assert.equal(h.count(),128);
+});
+test('relational time budget yields the latest receipt and leaves continuation to a later invocation',async context=>{
+ context.mock.timers.enable({apis:['Date'],now:0});
+ const h=relationalTransport(()=>{context.mock.timers.tick(2600);return{};});
+ const result=await executeClosureStep(h.t,A,G);
+ assert.equal(result.kind,'RELATIONAL_PROGRESS');assert.equal(result.completedSteps,2);assert.equal(h.count(),2);
+});
+test('relational RPC failure or abort is not retried inside the same invocation',async()=>{
+ for(const mode of ['failure','abort']){
+  const h=relationalTransport((step,controller)=>{
+   if(step===2){if(mode==='failure')throw Error('lost RPC response');controller.abort();}return{};
+  });
+  await assert.rejects(executeClosureStep(h.t,A,G),mode==='failure'?/lost RPC response/:/CLOSURE_OUTCOME_UNKNOWN/);
+  assert.equal(h.count(),2);
+ }
+});
+test('changed generation, attempt or progress identity stops the relational drain immediately',async()=>{
+ for(const change of [{generation:id(9)},{actionId:id(9)},{attemptId:id(9)},{totalSteps:98},{completedSteps:0},
+  {rowsChanged:101},{authoritative:false},{state:'VERIFIED'}]){
+  const h=relationalTransport(step=>step===2?change:{});
+  await assert.rejects(executeClosureStep(h.t,A,G),/CLOSURE_RESPONSE_INVALID/);assert.equal(h.count(),2);
+ }
+});
