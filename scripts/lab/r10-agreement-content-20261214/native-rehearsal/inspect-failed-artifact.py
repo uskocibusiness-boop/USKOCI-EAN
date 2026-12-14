@@ -5,10 +5,10 @@ from pathlib import Path, PurePosixPath
 REPO = 'uskocibusiness-boop/USKOCI-EAN'
 BRANCH = 'work/r10-agreement-content-20261214'
 MARKER = 'Inspect native R10 agreement failure 20261214'
-SOURCE = 'df4b62f98966fdd80a1e87f6a64d87756d663f28'
-RUN, JOB, ARTIFACT = 49233513387, 151462785379, 16725497915
-SIZE = 175478
-ZIP_SHA = '327d166de9ea6c452e510aee54e31d7748660d69111dbabcd0d44e10ecc10014'
+SOURCE = 'ba24de7a6581e795a3b26fe73c61c6664a641939'
+RUN, JOB, ARTIFACT = 49235425944, 151469028267, 16726289124
+SIZE = 176191
+ZIP_SHA = 'c9240de92e5ae5cc8e05a253ba867cb30265aab95003d6159bf760736391fdc7'
 
 def require(value, code):
     if not value:
@@ -82,13 +82,15 @@ def main():
                 'agreement-content-native-behavior.json', 'outcome.json', 'cleanup.json',
                 'database-transport.json', 'agreement-native-phases.json',
                 'agreement-native-four-phase-failure.json', 'agreement-native-semantic-summary.json',
-                'agreement-native-client-projections.tap'}
+                'agreement-native-client-projections.tap', 'candidate-cohort-admission-failure.json', 'candidate-cohort-admission.json',
+                'candidate-cohort-admission.log', 'candidate-post-commit-parity.json',
+                'candidate-sql-rehearsal.json'}
     inventory, outputs = [], []
     with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
         infos = zipped.infolist()
         require(len({item.filename for item in infos}) == len(infos), 'DUPLICATE_PATH')
         files = [item for item in infos if not item.is_dir()]
-        require(len(files) == 22 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
+        require(len(files) == 23 and sum(item.file_size for item in files) < 30000000, 'ORIGINAL_SIZE_BOUNDARY')
         for item in infos:
             name = item.filename
             p = PurePosixPath(name)
