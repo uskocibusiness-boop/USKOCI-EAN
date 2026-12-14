@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "USKOCI_AI90D_OFFLINE_SOURCE_RECOVERY_V1",
+  "status": "SOURCE_TEST_ORIGINAL_RED_GREEN_AND_DOCUMENTATION_RECOVERED_EXECUTOR_OFFLINE",
+  "baseCommit": "79ff313143562e83417889a61fd02a49d0f090b5",
+  "recoveryBranch": "work/recovery-ai90d-source-20261214",
+  "cause": "Executor unavailable (HTTP502); previous transient filesystem and V8 stores unavailable.",
+  "method": "Native795 input re-read from the preserved GitHub commit and hash verified. Original tool-input source reconstructed and checked against SHA256 recorded before executor loss.",
+  "files": [
+    {
+      "path": "preimage.json",
+      "sha256": "2de15b695abb08aedf7606661c0cde8f7d642e08bde2621f93f71194fcd82bb6",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "definitions.sql",
+      "sha256": "b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "rollback-definitions.sql",
+      "sha256": "492c076042cbcacdb789f1fe00492cb932907231ccec3715a74a273688564ab8",
+      "evidence": "MATCHES_ORIGINAL_MANIFEST_FILE_SHA256"
+    },
+    {
+      "path": "build.py",
+      "sha256": "c7f006d174cf280137dfd70cfa1ca018e98aceb7041b4d3e6b1d7ed759149e5c",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "runtime.test.cjs",
+      "sha256": "6ae03f80b7d58242ffd83bab9f7dc4ceca43670bca1fc1acadde4552719f1a70",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "proofs/baseline-attempt-01.tap",
+      "sha256": "4372f12180a95fe418a8d8bd761091f4f294617232d554f971e5d80c3dfdb49a",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "proofs/baseline-attempt-01.json",
+      "sha256": "e94a77dc26a433a0641bf1b73ec87394f2f1c2f05ca1e647b84c325dca53fcd9",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "proofs/candidate-attempt-01.tap",
+      "sha256": "433f7177755f49d442ffdeeebf61f11091b48e976fe8acd051b93902fd9f6f52",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "proofs/candidate-attempt-01.json",
+      "sha256": "0f4219797753711acf1b928aeba8b23c664d5e77a6faf3f5ed260d39c0dc2eb8",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "README.md",
+      "sha256": "8017895f5b2c2e47ada6a83a0fff1d198d030c81278acbd1e574d0b32f4a6b73",
+      "evidence": "RESTORED_FROM_COMPLETE_ORIGINAL_TOOL_INPUT; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH"
+    },
+    {
+      "path": "coverage.md",
+      "sha256": "f5bcd5510767a6b52ecdb5358aebf76aeba7a6152b9fa684a6669946fd7767a8",
+      "evidence": "RESTORED_FROM_COMPLETE_ORIGINAL_TOOL_INPUT; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH"
+    },
+    {
+      "path": "proofs/parser.json",
+      "sha256": "32cdd45197abde98e80fcc4bcf89c1dcdfc75bbef9d51c4421f00888be866640",
+      "evidence": "DETERMINISTIC_RECONSTRUCTION_FROM_COMPLETE_ORIGINAL_PROOF_GENERATOR_INPUT_AND_RECORDED_PASS; NO_SEPARATELY_RECORDED_PRELOSS_FILE_HASH; NOT_RERUN"
+    }
+  ],
+  "qualification": "Original RED3PASS/3FAIL and GREEN6PASS/0FAIL logs and their observation JSON were restored from tool inputs/outputs and matched their recorded pre-loss SHA256. They are original historical evidence, not a rerun. No local or native test was executed during offline recovery.",
+  "missingAtThisCheckpoint": [
+    "qualification.json"
+  ],
+  "hostedChanges": false,
+  "ownerBranchChanged": false,
+  "notRecoveredOriginalQualificationSha256": "c1937a20ab6d2c5af066cbebc3cdc5540b316fc763fcec541a1ce7ada0110997",
+  "missingReason": "The original qualification wrapper includes a nondeterministic recordedAtUTC value absent from retained tool output. Its known old SHA is preserved only as a missing-artifact identifier; the wrapper is not recreated."
+}

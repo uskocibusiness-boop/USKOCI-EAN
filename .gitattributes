@@ -167,3 +167,8 @@ docs/plan/proofs/runtime-recovery-continuity-20261213/** -text -whitespace
 
 # Immutable native795 Actions archive.
 scripts/lab/fresh-install-20261211/ci/run-49173065999/** -text -whitespace
+
+# Preserve recovered R10 source, exact SQL function bytes and original logs.
+scripts/lab/ai-security-retention-20261213/** -text -whitespace
+scripts/lab/legal-consent-retention-20261213/** -text -whitespace
+scripts/lab/r10-retention-followup-20261213/** -text -whitespace

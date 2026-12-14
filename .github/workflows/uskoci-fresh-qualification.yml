@@ -13,6 +13,7 @@ on:
       - work/wi70-native-rehearsal-20261213
       - work/retention-native-20261213
       - work/profile-retired-native-20261213
+      - work/r10-recovery-qualification-20261214
 permissions:
   contents: read
 concurrency:
@@ -130,6 +131,219 @@ jobs:
         with:
           name: uskoci-fresh-qualification-${{ github.sha }}
           path: ${{ runner.temp }}/uskoci-fresh-qualification/proofs/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+
+  r10-source-recovery:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Recover isolated R10 source package 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+    steps:
+      - name: Initialize the recovery artifact location
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'RECOVERY_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-source-recovery" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit the exact isolated recovery source
+        id: admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RECOVERY_ROOT/proofs"
+          node <<'NODE' 2>&1 | tee "$RECOVERY_ROOT/proofs/admission.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const repository = 'uskocibusiness-boop/USKOCI-EAN';
+          const ref = 'refs/heads/work/r10-recovery-qualification-20261214';
+          const marker = 'Recover isolated R10 source package 20261214';
+          const sha = process.env.GITHUB_SHA;
+          assert.equal(process.env.GITHUB_REPOSITORY, repository);
+          assert.equal(event.repository.full_name, repository);
+          assert.equal(process.env.GITHUB_EVENT_NAME, 'push');
+          assert.equal(process.env.GITHUB_REF, ref);
+          assert.equal(event.ref, ref);
+          assert.notEqual(event.deleted, true);
+          assert.match(sha, /^[0-9a-f]{40}$/);
+          assert.equal(event.after, sha);
+          assert.equal(event.head_commit.id, sha);
+          assert.equal(event.head_commit.message, marker);
+          assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sha);
+          for (const key of ['USKOCI_CONSENT_795_ARCHIVE', 'USKOCI_CONSENT_BASELINE']) {
+            assert.equal(process.env[key], undefined, 'recovery must use canonical tracked input: ' + key);
+          }
+          const admission = {
+            status: 'EXACT_SOURCE_RECOVERY_EVENT_ADMITTED',
+            scope: 'LOCAL_SOURCE_REGENERATION_AND_PGLITE_ONLY',
+            repository, ref, sourceSha: sha, event: 'push', marker,
+            runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            nativeExecuted: false, hostedExecuted: false
+          };
+          fs.writeFileSync(path.join(process.env.RECOVERY_ROOT, 'proofs/admission.json'), JSON.stringify(admission, null, 2) + '\n');
+          console.log(JSON.stringify(admission));
+          NODE
+      - name: Install the locked local dependencies
+        id: dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee "$RECOVERY_ROOT/proofs/npm-ci.log"
+      - name: Record the actual locked runtime and timezone
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$RECOVERY_ROOT/proofs/runtime-versions.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { execFileSync } = require('node:child_process');
+          const { PGlite } = require('@electric-sql/pglite');
+          (async () => {
+            const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+            const locked = lock.packages['node_modules/@electric-sql/pglite'];
+            const installed = JSON.parse(fs.readFileSync('node_modules/@electric-sql/pglite/package.json', 'utf8'));
+            assert.equal(locked.version, '0.5.8');
+            assert.equal(installed.version, locked.version);
+            assert.equal(locked.integrity, 'sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q==');
+            assert.equal(process.versions.node.split('.')[0], '24');
+            const db = new PGlite();
+            try {
+              const { rows } = await db.query("SELECT version() AS postgres, current_setting('server_version_num') AS server_version_num, current_setting('TimeZone') AS timezone");
+              const result = {
+                scope: 'LOCKED_PGLITE_RUNTIME_PROBE_NOT_HARVEST_SESSION',
+                sourceSha: process.env.GITHUB_SHA,
+                node: process.version, npm: execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim(),
+                python: execFileSync('python3', ['--version'], { encoding: 'utf8' }).trim(),
+                pglite: installed.version, integrity: locked.integrity,
+                processTimezone: process.env.TZ || null,
+                intlTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                database: rows[0]
+              };
+              fs.writeFileSync(path.join(process.env.RECOVERY_ROOT, 'proofs/runtime-versions.json'), JSON.stringify(result, null, 2) + '\n');
+              console.log(JSON.stringify(result));
+            } finally { await db.close(); }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Regenerate the strict combined source package
+        id: regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/ai-security-retention-20261213/build.py --check 2>&1 | tee "$RECOVERY_ROOT/proofs/ai-source-check.log"
+          python3 -B scripts/lab/legal-consent-retention-20261213/build.py 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-build.log"
+          python3 - <<'PY' 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-exact-output.log"
+          import hashlib, json
+          from pathlib import Path
+          folder = Path('scripts/lab/legal-consent-retention-20261213')
+          expected = {
+              'component.json': '4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7',
+              'definitions.sql': 'a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01',
+          }
+          actual = {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in expected}
+          if actual != expected:
+              raise SystemExit('CONSENT_REGENERATION_MISMATCH ' + json.dumps(actual, sort_keys=True))
+          print(json.dumps({'status': 'EXACT_CONSENT_COMPONENT_REPRODUCED', 'sha256': actual}, sort_keys=True))
+          PY
+          node scripts/lab/r10-retention-followup-20261213/harvest.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/catalog-harvest.log"
+          python3 -B scripts/lab/r10-retention-followup-20261213/build.py 2>&1 | tee "$RECOVERY_ROOT/proofs/combined-build.log"
+      - name: Qualify only the recovered source and linked client
+        id: targeted_tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_AI_SECURITY_MODE=CANDIDATE USKOCI_AI_SECURITY_PROOF="$RECOVERY_ROOT/proofs/ai-runtime.json" node --test scripts/lab/ai-security-retention-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/ai-runtime.tap"
+          USKOCI_CONSENT_COMBINED=1 USKOCI_CONSENT_PROOF="$RECOVERY_ROOT/proofs/consent-runtime.json" node --test scripts/lab/legal-consent-retention-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/consent-runtime.tap"
+          USKOCI_R10_PACKAGE_PROOF="$RECOVERY_ROOT/proofs/package-runtime.json" node --test scripts/lab/r10-retention-followup-20261213/runtime.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/package-runtime.tap"
+          python3 -B scripts/lab/r10-retention-followup-20261213/test_source.py 2>&1 | tee "$RECOVERY_ROOT/proofs/source-admission.log"
+          node --test scripts/need-retention-client.test.cjs 2>&1 | tee "$RECOVERY_ROOT/proofs/client-runtime.tap"
+          node node_modules/typescript/bin/tsc --noEmit 2>&1 | tee "$RECOVERY_ROOT/proofs/typescript.log"
+      - name: Preserve the actual recovery outcome and partial generated files
+        if: always()
+        shell: bash
+        env:
+          ADMISSION_OUTCOME: ${{ steps.admission.outcome }}
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          VERSIONS_OUTCOME: ${{ steps.versions.outcome }}
+          REGENERATION_OUTCOME: ${{ steps.regeneration.outcome }}
+          TARGETED_TESTS_OUTCOME: ${{ steps.targeted_tests.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path(os.environ['RECOVERY_ROOT'])
+          (root / 'proofs').mkdir(parents=True, exist_ok=True)
+          packages = {
+              'ai-security-retention-20261213': ['manifest.json', 'definitions.sql', 'rollback-definitions.sql'],
+              'legal-consent-retention-20261213': ['component.json', 'definitions.sql'],
+              'r10-retention-followup-20261213': ['preimage.json', 'expected-catalog-delta.json', 'definitions.sql', 'preflight.sql', 'forward.review.sql', 'rollback.sql', 'readback.sql', 'manifest.json'],
+          }
+          missing = []
+          for package, names in packages.items():
+              destination = root / 'generated' / package
+              destination.mkdir(parents=True, exist_ok=True)
+              for name in names:
+                  source = Path('scripts/lab') / package / name
+                  if source.is_file():
+                      shutil.copyfile(source, destination / name)
+                  else:
+                      missing.append(package + '/' + name)
+          outcomes = {
+              name: os.environ.get(name.upper() + '_OUTCOME', '')
+              for name in ['admission', 'dependencies', 'versions', 'regeneration', 'targeted_tests']
+          }
+          commands_passed = all(value == 'success' for value in outcomes.values())
+          passed = commands_passed and not missing
+          qualification = {
+              'status': 'SOURCE_RECOVERY_RELATIONAL_PASS_NOT_NATIVE_OR_HOSTED' if passed else 'SOURCE_RECOVERY_FAILED',
+              'scope': 'NEW_GITHUB_ACTIONS_SOURCE_REGENERATION_AND_PGLITE_QUALIFICATION',
+              'sourceSha': os.environ.get('GITHUB_SHA'),
+              'repository': os.environ.get('GITHUB_REPOSITORY'),
+              'ref': os.environ.get('GITHUB_REF'),
+              'runId': os.environ.get('GITHUB_RUN_ID'),
+              'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
+              'recordedAtUtc': datetime.now(timezone.utc).isoformat(),
+              'steps': outcomes, 'missingGeneratedFiles': missing,
+              'nativeExecuted': False, 'hostedExecuted': False, 'readinessActivated': False,
+              'historicalNativeBaselineRun': 49173065999,
+              'historicalResultsReusedAsNewPass': False,
+          }
+          (root / 'proofs/qualification.json').write_text(json.dumps(qualification, indent=2) + '\n', encoding='utf-8')
+          files = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name != 'artifact-manifest.json':
+                  data = filename.read_bytes()
+                  files.append({'path': filename.relative_to(root).as_posix(), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+          manifest = {'scope': 'SOURCE_RECOVERY_ARTIFACT_INVENTORY', 'sourceSha': os.environ.get('GITHUB_SHA'), 'files': files}
+          (root / 'artifact-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps({'status': qualification['status'], 'files': len(files), 'missingGeneratedFiles': missing}, sort_keys=True))
+          if commands_passed and missing:
+              raise SystemExit('Recovery commands completed but required output files are missing')
+          PY
+      - name: Publish the source recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-source-recovery-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-source-recovery/
           if-no-files-found: error
           retention-days: 7
           compression-level: 6

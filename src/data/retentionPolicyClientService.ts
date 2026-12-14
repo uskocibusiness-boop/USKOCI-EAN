@@ -54,16 +54,18 @@ function policyStatus(value: unknown): RetentionPolicyStatus | null {
 
 function executionStatus(value: unknown): RetentionExecutionStatus | null {
   const row = record(value);
-  if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2')
+  if (!row || (row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1' && row.engineVersion !== 'O10_RETENTION_V2' && row.engineVersion !== 'R10_RETENTION_V3')
     || typeof row.executionAdmitted !== 'boolean' || !Array.isArray(row.datasets)
     || !(row.policyVersion === null || text(row.policyVersion, 1, 80))) return null;
-  const successor = row.engineVersion === 'O10_RETENTION_V2';
-  if (row.datasets.length !== (successor ? 2 : 1)
+  const successor = row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1';
+  const datasetCount = row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
+  if (row.datasets.length !== datasetCount
     || row.storageCleanup !== (successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE')) return null;
   const unsupported = classes(row.unsupportedDataClasses);
-  if (!unsupported || unsupported.includes('AI_VOLATILE') || (successor && unsupported.includes('NEED_PUBLIC'))) return null;
+  if (!unsupported || unsupported.includes('AI_VOLATILE') || (successor && unsupported.includes('NEED_PUBLIC'))
+    || (datasetCount === 3 && unsupported.includes('LEGAL_CONSENT'))) return null;
   const datasets: RetentionDatasetStatus[] = [];
-  const expected = [['AI_ABANDONED_UNBOUND', 'AI_VOLATILE'], ['NEED_TERMINAL_UNAGREED', 'NEED_PUBLIC']] as const;
+  const expected = [['AI_ABANDONED_UNBOUND', 'AI_VOLATILE'], ['NEED_TERMINAL_UNAGREED', 'NEED_PUBLIC'], ['LEGAL_CONSENT_CLOSED', 'LEGAL_CONSENT']] as const;
   for (let i = 0; i < row.datasets.length; i++) {
     const item = record(row.datasets[i]);
     if (!item || item.dataset !== expected[i][0] || item.dataClass !== expected[i][1]

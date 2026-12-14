@@ -24,8 +24,8 @@ export type RetentionPolicyStatus =
   | { ready: true; policyVersion: string; effectiveAt: string; rules: RetentionRule[] };
 
 export type RetentionDatasetStatus = {
-  dataset: 'AI_ABANDONED_UNBOUND' | 'NEED_TERMINAL_UNAGREED';
-  dataClass: 'AI_VOLATILE' | 'NEED_PUBLIC';
+  dataset: 'AI_ABANDONED_UNBOUND' | 'NEED_TERMINAL_UNAGREED' | 'LEGAL_CONSENT_CLOSED';
+  dataClass: 'AI_VOLATILE' | 'NEED_PUBLIC' | 'LEGAL_CONSENT';
   action: 'DELETE';
   ready: boolean;
   reason: null | 'POLICY_NOT_READY' | 'SOURCE_NOT_READY';
@@ -34,7 +34,7 @@ export type RetentionDatasetStatus = {
 /** Dataset-specific admission. A published policy, executable source and the
  * outcome of one person's deletion are separate facts. */
 export type RetentionExecutionStatus = {
-  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2';
+  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2' | 'R10_RETENTION_V3';
   executionAdmitted: boolean;
   policyVersion: string | null;
   datasets: RetentionDatasetStatus[];
