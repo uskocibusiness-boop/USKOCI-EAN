@@ -260,6 +260,8 @@ export type ApplicationTaskFacts = {
 
 /** RU-5 / P0C-03 — Worker-facing own Application lifecycle DTO. */
 export type MojaPrijavaProjekcija = {
+  /** Server-confirmed minimization of the completed collaboration's details. */
+  coreRetention?: AgreementCoreRetention;
   /** Immutable alternative chosen on the submitted version; absent on legacy rows. */
   nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Paged read only (EX-04 S2); absent from the whole-list read, which keeps its older wording of place and time. */
@@ -275,7 +277,7 @@ export type MojaPrijavaProjekcija = {
   terminZauzet?: boolean;
   naslov: string;
   opis: string;
-  cena: Novac;
+  cena: Novac | null;
   /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
   osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   pokrivaMesta: number;
@@ -365,7 +367,18 @@ export type PredlogIzmeneSazetak = {
   izmene: { polje: 'Cena' | 'Termin' | 'Posao'; sada: string; predlog: string }[];
 };
 
+export type AgreementCoreRetention = {
+  schemaVersion: 1;
+  state: 'MINIMIZED';
+  calendarYears: 3;
+  calendarZone: 'UTC';
+  completedAt: string;
+  coveredSlots: number;
+};
+
 export type DogovorProjekcija = {
+  /** Confirmed physical minimization; retained identities do not restore expired details. */
+  coreRetention?: AgreementCoreRetention;
   id: string;
   /** Prihvaćena verzija je autoritativna. */
   verzija: number;

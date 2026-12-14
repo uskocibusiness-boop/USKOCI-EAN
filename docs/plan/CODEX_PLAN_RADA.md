@@ -1,5 +1,16 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Nastavak 14.12.2026 — preuzet stvarni noviji native812 PASS; povezan unfinished827 i CORE844 izvor
+
+Ne ponavlja se prethodno završena kvalifikacija. GitHub API potvrdio je owner run49232904780/source deb8939ea8dd3b775572206c6c7ed0efa90854b5 = SUCCESS, sa istih šest Agreement812 SQL izvora i istim Edge retention izvorom. Originalni46-member artefakt preuzima se odvojeno; ovde se ne izjednačava njegov dokaz sa drugim native branch ugovorom. Naš raniji run49235425944 je prošao 10SQL+3client, četiri faze/COMMIT i potpuno post-commit katalog poređenje, pa stao na zastarelom V1 cohort consumer-u. Taj neuspeh ostaje evidentiran; nema potrebe za novim native7 duplikatom posle potvrđenog owner uspeha.
+
+Standardna LAB migracija terminal_task_retention_integral_20261213 zaista je primenjena kao20261214072539. Sveže read-only čitanje14.12.07:43:14Z sa istim censusom public/private/rls_private potvrđuje797 rutina,170 relacija,160 tabela, source e7c20b1d0998e07477a0402e7becb82e888f85fd07a7a21ceb387ce64a394513 i erasure5c6b1dfbba39e8ea7898c9895cc3fbd8fac65d543cb81848908d56fe4d6fc778. retention_ai_source_ready=false. Ovaj apply se ne ponavlja; nije hosted812 aktivacija.
+
+Pripremljen je jedan povezan izvor unfinished827 + AGREEMENT_CORE844 + stvarni klijent:24h PROCESSING/STAGED upload životni ciklus, potvrđena Storage odsutnost,3UTC-godišnja minimizacija samo COMPLETED saradnje, originalni Application/Agreement/Group DTO, terminalni oporavak komandi i strogi V6 status. Kod je sačuvan u47-pins manifestu scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json. Status pri ovom checkpoint-u je SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED, bez izmišljanja PASS-a. Planirano je jedno smisleno izvršenje27scenarija+TypeScript, sa originalnim odgovorima i rollback844→827→812→797.
+
+Detalji: scripts/lab/r10-lifecycle-finish-20261214/README.md. DEV, javni PROD, plaćeni AI, budžet, konačni UI i objavljivanje nisu menjani ovim izvorom.
+
+
 ## Nastavak 14.12.2026 — native812 četiri faze i COMMIT prolaze; završava se konsolidovani generator
 
 Stvarni run49233513387/job151462785379 iz df4b62f98966fdd80a1e87f6a64d87756d663f28 potvrdio je 10 SQL +3 originalne RPC/klijent provere i sve četiri native faze797→812→797→812 sa COMMIT-om. Obnova797 je potpuno ista u sirovim metapodacima/fizičkim atributima; ponovljeni812 prolazi strogo ograničeno proveravanje četiri PostgreSQL interne verzije novih kolona. Originalni phase PASS nije potpuni pipeline PASS: izgradnja konsolidovanog SQL-a završila je BootstrapError, pa HTTP/Storage nastavak nije izvršen.

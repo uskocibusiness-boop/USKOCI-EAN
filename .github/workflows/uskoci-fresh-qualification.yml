@@ -17,6 +17,7 @@ on:
       - work/r10-approved-config-20261214
       - work/r10-agreement-content-20261214
       - work/r10-recovery-qualification-20261214
+      - work/r10-lifecycle-finish-20261214
 permissions:
   contents: read
 concurrency:
@@ -1873,3 +1874,582 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
+  r10-lifecycle-finish:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.ref == 'refs/heads/work/r10-lifecycle-finish-20261214' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Qualify connected R10 lifecycle 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      CI: 'true'
+      R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+      R10_NATIVE_RUN_ID: '49202158145'
+      R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+    steps:
+      - name: Initialize the connected lifecycle qualification artifact location
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/uskoci-r10-lifecycle-finish/proofs"
+          printf 'R10_LIFECYCLE_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-lifecycle-finish" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit the exact connected event and preserve all reviewed source bytes
+        id: admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/admission.log"
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { execFileSync } = require('node:child_process');
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const repository = 'uskocibusiness-boop/USKOCI-EAN';
+          const ref = 'refs/heads/work/r10-lifecycle-finish-20261214';
+          const marker = 'Qualify connected R10 lifecycle 20261214';
+          const baseSha = 'ba24de7a6581e795a3b26fe73c61c6664a641939';
+          const sourceSha = process.env.GITHUB_SHA;
+          const manifestPath = 'scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json';
+          const manifestBlob = 'a77fbc00b47ac2e0f5b61d7eba106645bcf8514e';
+          assert.equal(process.env.GITHUB_REPOSITORY, repository);
+          assert.equal(event.repository.full_name, repository);
+          assert.equal(process.env.GITHUB_EVENT_NAME, 'push');
+          assert.equal(process.env.GITHUB_REF, ref);
+          assert.equal(event.ref, ref);assert.notEqual(event.deleted, true);
+          assert.match(sourceSha, /^[0-9a-f]{40}$/);
+          assert.equal(event.after, sourceSha);assert.equal(event.head_commit.id, sourceSha);
+          assert.equal(event.head_commit.message, marker);
+          assert.equal(execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim(), sourceSha);
+          assert.equal(process.env.R10_NATIVE_SOURCE_SHA, 'd093c99a04555ca22a532c7984c8885554993b80');
+          assert.equal(process.env.R10_NATIVE_RUN_ID, '49202158145');
+          assert.equal(process.env.R10_NATIVE_ARCHIVE_COMMIT, 'df43e3ffa22c92ba0532f414dbff457f9c9497a4');
+          for(const key of ['USKOCI_CONSENT_795_ARCHIVE','USKOCI_CONSENT_BASELINE','USKOCI_RETENTION_BASELINE_ROOT',
+           'USKOCI_AGREEMENT_NATIVE_DB_DESCRIPTOR','USKOCI_AGREEMENT_CONTENT_PROOF','USKOCI_AGREEMENT_PROJECTIONS_PROOF',
+           'USKOCI_UNFINISHED_UPLOAD_PROOF','USKOCI_UNFINISHED_UPLOAD_PROJECTIONS_PROOF',
+           'USKOCI_AGREEMENT_CORE_PROOF','USKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF']){
+           assert.equal(process.env[key],undefined,'canonical tracked source and job-owned proof required: '+key);
+          }
+          const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+          const gitBlob = bytes => crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+          const checked = new Map();
+          function inspect(relative,expected){
+           assert.ok(typeof relative==='string'&&!path.posix.isAbsolute(relative)&&relative.split('/').every(p=>p&&p!=='.'&&p!=='..'),'safe source path');
+           assert.equal(fs.lstatSync(relative).isFile(),true,'regular tracked source required: '+relative);
+           const bytes=fs.readFileSync(relative),blob=gitBlob(bytes);
+           if(expected!==undefined)assert.equal(blob,expected,'reviewed source blob: '+relative);
+           assert.equal(execFileSync('git',['rev-parse',sourceSha+':'+relative],{encoding:'utf8'}).trim(),blob,'tracked exact source: '+relative);
+           const old=checked.get(relative);
+           if(old)assert.deepEqual(bytes,old.bytes,'source changed during admission');
+           checked.set(relative,{bytes,gitBlob:blob,sha256:sha256(bytes)});
+           return bytes;
+          }
+          const manifestBytes=inspect(manifestPath,manifestBlob),manifest=JSON.parse(manifestBytes);
+          assert.equal(manifest.schemaVersion,1);
+          assert.equal(manifest.status,'SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED');
+          assert.equal(manifest.branch,ref.slice('refs/heads/'.length));
+          assert.equal(manifest.baseSha,baseSha);assert.equal(manifest.marker,marker);
+          assert.equal(manifest.scope,'DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844');
+          assert.equal(manifest.typeScriptRequired,true);assert.equal(manifest.hostedCalls,0);assert.equal(manifest.nativeQualification,false);
+          assert.deepEqual(manifest.expectedTests,{unfinishedSql:10,unfinishedOriginalRpc:2,coreSql:8,coreOriginalRpc:4,applicationOriginalRpc:3,total:27});
+          assert.equal(manifest.files.length,47);
+          assert.equal(new Set(manifest.files.map(f=>f.path)).size,47);
+          for(const input of manifest.files){assert.match(input.gitBlob,/^[a-f0-9]{40}$/);inspect(input.path,input.gitBlob);}
+          const package827='scripts/lab/r10-unfinished-upload-20261214/';
+          const package844='scripts/lab/r10-agreement-core-20261214/';
+          const review827=JSON.parse(checked.get(package827+'review-input.json').bytes);
+          const review844=JSON.parse(checked.get(package844+'review-input.json').bytes);
+          assert.equal(review827.schemaVersion,'USKOCI_UNFINISHED_UPLOAD_SUCCESSOR_V1');
+          assert.equal(review844.schemaVersion,'USKOCI_AGREEMENT_CORE_SUCCESSOR_V1');
+          assert.equal(review827.preimage.kind,'DECLARED_FROZEN_812_REPLAY');
+          assert.equal(review844.preimage.kind,'REVIEWED_UNFINISHED_827_REPLAY');
+          assert.deepEqual(review844.preimage.ancestor812,review827.preimage);
+          assert.deepEqual(review844.preimage.sqlGitBlobs,review827.sqlGitBlobs);
+          assert.equal(review844.preimage.reviewInputGitBlob,checked.get(package827+'review-input.json').gitBlob);
+          assert.equal(review844.preimage.fixtureGitBlob,checked.get(package827+'fixture.cjs').gitBlob);
+          assert.equal(review827.runtimeProof.scenarios,10);assert.equal(review844.runtimeProof.scenarios,8);
+          assert.equal(review827.postimage.applicationRoutines,827);assert.equal(review844.postimage.applicationRoutines,844);
+          assert.equal(review827.adapter.retentionSeconds,86400);assert.equal(review827.adapter.scope,'PROCESSING_STAGED_ONLY');
+          assert.equal(review844.adapter.calendarYears,3);assert.equal(review844.adapter.calendarZone,'UTC');
+          assert.equal(review844.adapter.trigger,'CANONICAL_COMPLETED_AGREEMENT');
+          assert.equal(review844.clock.cancelledAdmitted,false);
+          for(const review of [review827,review844]){
+           assert.deepEqual(review.executionOrder.slice().sort(),Object.keys(review.sqlGitBlobs).sort());
+           for(const [file,blob] of Object.entries(review.sqlGitBlobs))inspect(review.packagePath+'/'+file,blob);
+           assert.equal(review.authority.existingClassCount,15);
+           inspect(review.authority.policyInputPath,review.authority.policyInputGitBlob);
+          }
+          assert.deepEqual(manifest.clientComposition.prepared827V5SourcePins,review827.clientGitBlobs);
+          const frozen=review827.preimage,folder=frozen.packagePath+'/';
+          for(const [name,blob] of Object.entries(frozen.sqlGitBlobs))inspect(folder+name,blob);
+          inspect(folder+'review-input.json',frozen.reviewInputGitBlob);
+          inspect(folder+'fixture.cjs',frozen.fixtureGitBlob);
+          inspect(folder+'native-db.cjs',frozen.nativeAdapterGitBlob);
+          const nativeEvidence = {
+           sourceSha:'d093c99a04555ca22a532c7984c8885554993b80',runId:'49202158145',
+           archiveCommit:'df43e3ffa22c92ba0532f414dbff457f9c9497a4',
+           sqlSha256:'f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',
+           provenanceSha256:'f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703',
+          };
+          assert.deepEqual(frozen.qualified797,nativeEvidence);
+          assert.deepEqual(review844.preimage.qualified797,nativeEvidence);
+          const archive='scripts/lab/fresh-install-20261211/ci/run-49202158145/';
+          const nativePins={
+           'proofs/isolated-candidate-application.sql':nativeEvidence.sqlSha256,
+           'proofs/candidate-object-provenance.json':nativeEvidence.provenanceSha256,
+          };
+          for(const [relative,expected] of Object.entries(nativePins))assert.equal(sha256(inspect(archive+relative)),expected,'qualified797 archived bytes');
+          const nativeQualification=JSON.parse(inspect(archive+'proofs/qualification.json','3916173746d36b63112a75e10d5a4d2f22dda633'));
+          const nativeRun=JSON.parse(inspect(archive+'github-run.json','61a058d1f21f7a8ae49df73e74ba58e2725146c8'));
+          inspect(archive+'proofs/candidate-buckets.json','dd93752c4202ba5c2e6dd518ea76c34481ffe330');
+          assert.equal(nativeQualification.status,'ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS');
+          assert.equal(nativeQualification.scope,'ISOLATED_NATIVE_REHEARSAL');
+          assert.equal(nativeQualification.sourceSha,nativeEvidence.sourceSha);
+          assert.equal(nativeQualification.sourceSqlSha256,nativeEvidence.sqlSha256);
+          assert.equal(nativeRun.id,Number(nativeEvidence.runId));assert.equal(nativeRun.head_sha,nativeEvidence.sourceSha);
+          assert.equal(nativeRun.status,'completed');assert.equal(nativeRun.conclusion,'success');
+          const supportGitBlobs={
+           "package.json": "21c529678bbecbb0996b4f9cba7748a1d937b8e3",
+           "package-lock.json": "0385aecd55cf4f421b756e88292c762e39ca8b95",
+           "scripts/ux-component-harness.cjs": "250a4b2456b507af51ef922a0dee19f8febc4748",
+           "scripts/conversation-intent-integration.test.cjs": "389d11311e71ec689d9ae5879eb0f8921ce9f240",
+           "src/data/serverReceipt.ts": "168ae1a38ecd7f24159d3d299abf314450e2508c",
+           "src/data/ownApplicationsPage.ts": "8241367da0c9d9018aa7a3b20568d8073164be28",
+           "src/data/mediaClientService.ts": "42f49e62d7d2352bb6898a9e705f7f867da441f0",
+           "src/data/agreementPhotoClientService.ts": "cdd327f06463f48a114b1b3c0403a7c2b81393f7",
+           "src/data/agreementVoiceClientService.ts": "67356cbe95c1b1e82d64f0c6e4bad577a3e5e170",
+           "src/data/groupMediaService.ts": "2b137361207df0342706bb6e2e0dd578514b98ef",
+           "src/ui/agreements/agreementActionsModel.ts": "cca8bf35dba24bd6a17c5196ac36965f15394eec",
+           "scripts/lab/legal-consent-retention-20261213/fixture.cjs": "529d47b372b12335c3ccd2cfd4312cb0e68f9d69",
+           "scripts/lab/need-retention-20261213/fixtures/database.cjs": "4b42a0a6e0661e31fcf0c36acd756689b6a4dcb4",
+           "scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs": "cf08cf1c747a9664db2172b942d5b187f017adda",
+           "scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs": "00aa10b94d6468d4120fb5893baffa0bfedb8375",
+           "scripts/lab/need-retention-20261213/fixtures/policy.sql": "c94529265e63d288b28561dca6873d561eb5932b",
+           "scripts/lab/need-retention-20261213/fixtures/scenario-setup.sql": "948441e64d39ba86221f7bea495209e6af5229d8",
+           "scripts/bootstrap/capture-metadata.sql": "59031c4aa140de8382238fe5e7ee8f72fa1799dc"
+          };
+          for(const [relative,expected] of Object.entries(supportGitBlobs))inspect(relative,expected);
+          inspect('.github/workflows/uskoci-fresh-qualification.yml');
+          const files=[];
+          for(const [relative,entry] of checked){
+           const target=path.join(process.env.R10_LIFECYCLE_ROOT,'source',relative);
+           fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,entry.bytes);
+           files.push({path:relative,bytes:entry.bytes.length,sha256:entry.sha256,gitBlob:entry.gitBlob});
+          }
+          const admission={
+           status:'EXACT_R10_LIFECYCLE_EVENT_ADMITTED',repository,ref,sourceSha,declaredBaseSha:baseSha,event:'push',marker,
+           runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+           reviewedManifest:{path:manifestPath,gitBlob:manifestBlob,sha256:sha256(manifestBytes),sourceFiles:manifest.files.length},
+           nativeEvidence:{...nativeEvidence,archive},expectedTests:manifest.expectedTests,
+           composition:'EXACT_797_METADATA_FROZEN_812_AND_REVIEWED_827_844_WITH_ONE_FINAL_V6_CLIENT',
+           files,nativeExecutedByThisJob:false,hostedExecuted:false,physicalStorageDeletionClaimed:false,
+          };
+          fs.writeFileSync(path.join(process.env.R10_LIFECYCLE_ROOT,'proofs/admission.json'),JSON.stringify(admission,null,2)+'\n');
+          console.log(JSON.stringify({status:admission.status,sourceSha,inputs:files.length,reviewedManifest:admission.reviewedManifest,nativeEvidence:admission.nativeEvidence}));
+          
+          NODE
+      - name: Install the existing locked test and TypeScript dependencies
+        id: dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/npm-ci.log"
+      - name: Execute the ten unfinished-upload SQL cases on the exact frozen812 replay
+        id: unfinished_sql
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_UNFINISHED_UPLOAD_PROOF="$R10_LIFECYCLE_ROOT/proofs/unfinished-upload-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-unfinished-upload-20261214/behavior.test.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/unfinished-upload-runtime.tap"
+      - name: Decode the original V5 status and six upload receipts in the final V6 client
+        id: unfinished_client
+        if: ${{ !cancelled() && steps.unfinished_sql.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_UNFINISHED_UPLOAD_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/unfinished-upload-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/unfinished-client-projections.tap"
+      - name: Execute the eight Agreement CORE SQL cases on the exact reviewed827 replay
+        id: core_sql
+        if: ${{ !cancelled() && steps.admission.outcome == 'success' && steps.dependencies.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_AGREEMENT_CORE_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/behavior.test.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.tap"
+      - name: Decode the original CORE Agreement groups and V6 status and recover expired changes
+        id: core_client
+        if: ${{ !cancelled() && steps.core_sql.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/client-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/core-client-projections.tap"
+      - name: Decode original active and retained Applications and verify exact expired journal recovery
+        id: application_client
+        if: ${{ !cancelled() && steps.core_sql.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          USKOCI_AGREEMENT_CORE_PROJECTIONS_PROOF="$R10_LIFECYCLE_ROOT/proofs/agreement-core-runtime.json" \
+            node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/application-projections.cjs 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/application-client-projections.tap"
+      - name: Check the complete application and Edge TypeScript source
+        id: typescript
+        if: ${{ !cancelled() && steps.admission.outcome == 'success' && steps.dependencies.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node node_modules/typescript/bin/tsc --noEmit --pretty false 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/typescript.log"
+      - name: Admit both original runtime proofs and unchanged tested source
+        id: strict_check
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE' 2>&1 | tee "$R10_LIFECYCLE_ROOT/proofs/source-boundary-check.log"
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const crypto=require('node:crypto');
+          const {execFileSync}=require('node:child_process');
+          const root=process.env.R10_LIFECYCLE_ROOT;
+          const read=name=>JSON.parse(fs.readFileSync(path.join(root,'proofs',name)));
+          const sha256=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+          const admission=read('admission.json');
+          assert.equal(admission.status,'EXACT_R10_LIFECYCLE_EVENT_ADMITTED');
+          assert.equal(admission.sourceSha,process.env.GITHUB_SHA);
+          assert.equal(execFileSync('git',['status','--porcelain=v1','--untracked-files=no'],{encoding:'utf8'}).trim(),'','tested tracked sources must remain unchanged');
+          for(const input of admission.files){
+           const bytes=fs.readFileSync(input.path);
+           assert.equal(bytes.length,input.bytes,input.path);assert.equal(sha256(bytes),input.sha256,input.path);
+           assert.deepEqual(bytes,fs.readFileSync(path.join(root,'source',input.path)),'original admitted source bytes: '+input.path);
+          }
+          const censusScope={schemas:['public','private','rls_private'],relationKinds:['r','p','v','m','S','f'],routineKind:'APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE'};
+          function census(value,routines,label,restored=false){
+           assert.ok(value&&typeof value==='object',label);
+           assert.equal(value.functions,routines,label+' application routines including one procedure');
+           assert.equal(value.relations,170,label+' full application relations');
+           assert.equal(value.tables,160,label+' actual tables');
+           if(restored)assert.equal(value.fullCatalogRestored,true,label+' exact full metadata restoration');
+          }
+          function runtime(filename,reviewFile,from,to,caseCount){
+           const bytes=fs.readFileSync(path.join(root,'proofs',filename)),value=JSON.parse(bytes);
+           const review=JSON.parse(fs.readFileSync(reviewFile));
+           assert.equal(value.schemaVersion,1);assert.equal(value.status,'PASS');
+           assert.equal(value.sourceSha,process.env.GITHUB_SHA);
+           assert.equal(value.engine,'PGlite PostgreSQL 18');
+           assert.equal(value.nativeExecuted,false);assert.equal(value.hostedCalls,0);assert.equal(value.noHostedCalls,true);
+           assert.equal(value.finalSourceReady,false);
+           assert.deepEqual(value.preimage,review.preimage);assert.deepEqual(value.censusScope,censusScope);
+           assert.ok(Array.isArray(value.seams)&&value.seams.length>0);
+           assert.equal(value.cases.length,caseCount);assert.equal(new Set(value.cases.map(c=>c.name)).size,caseCount);
+           assert.ok(value.cases.every(c=>typeof c.name==='string'&&c.name.length>0&&c.status==='PASS'));
+           census(value.before,from,filename+' preimage');census(value.after,to,filename+' successor');
+           census(value.rollback,from,filename+' restored preimage',true);
+           return {value,bytes,sha256:sha256(bytes)};
+          }
+          const unfinished=runtime('unfinished-upload-runtime.json','scripts/lab/r10-unfinished-upload-20261214/review-input.json',812,827,10);
+          const core=runtime('agreement-core-runtime.json','scripts/lab/r10-agreement-core-20261214/review-input.json',827,844,8);
+          census(unfinished.value.ancestorRollback,797,'unfinished original qualified797 ancestor',true);
+          assert.equal(core.value.ancestorRollback.finalSourceReady,false);
+          census(core.value.ancestorRollback.rollback,812,'core frozen812 ancestor',true);
+          census(core.value.ancestorRollback.ancestorRollback,797,'core original qualified797 ancestor',true);
+          const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const originalDatasets=['AI_ABANDONED_UNBOUND','NEED_TERMINAL_UNAGREED','LEGAL_CONSENT_CLOSED','AGREEMENT_MESSAGES','MEDIA_UPLOAD_UNFINISHED'];
+          function statusProjections(projections,version,coreEnabled){
+           assert.match(projections.retentionReaderAccountId,uuid);
+           assert.equal(projections.enabledScope,'ROLLBACK_ONLY_EXACT_SOURCE_AND_SYNTHETIC_POLICY_FIXTURE');
+           for(const [key,ready] of [['retentionStatusDisabled',false],['retentionStatusEnabled',true]]){
+            const original=projections[key];
+            assert.equal(original.engineVersion,version);assert.equal(original.executionAdmitted,ready);
+            assert.deepEqual(original.datasets.map(d=>d.dataset),coreEnabled?[...originalDatasets,'AGREEMENT_CORE']:originalDatasets);
+            assert.ok(original.datasets.every(d=>d.ready===ready));
+            assert.equal(original.datasets[4].retentionSeconds,86400);
+            assert.equal(original.datasets[4].scope,'PROCESSING_STAGED_ONLY');
+            assert.equal(original.datasets[3].calendarYears,1);assert.equal(original.datasets[3].calendarZone,'UTC');
+            assert.equal(original.storageCleanup,'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA');
+            if(coreEnabled){
+             assert.equal(original.datasets[5].action,'MINIMIZE_COMPLETED_PRESERVE_RECEIPTS');
+             assert.equal(original.datasets[5].scope,'PROVEN_COMPLETED_ONLY');
+             assert.equal(original.datasets[5].calendarYears,3);assert.equal(original.datasets[5].calendarZone,'UTC');
+            }
+           }
+           assert.ok(Array.isArray(projections.ownExports)&&projections.ownExports.length>=2,'both original owner-filtered exports');
+          }
+          const uploadProjections=unfinished.value.clientProjections,coreProjections=core.value.clientProjections;
+          statusProjections(uploadProjections,'R10_RETENTION_V5',false);
+          statusProjections(coreProjections,'R10_RETENTION_V6',true);
+          assert.ok(Array.isArray(uploadProjections.uploads)&&uploadProjections.uploads.length>=6,'original retired upload READ responses');
+          for(const entry of uploadProjections.uploads){assert.match(entry.accountId,uuid);assert.ok(entry.read&&entry.claim);}
+          const apps=coreProjections.applications,agreements=coreProjections.agreements;
+          assert.match(apps.accountId,uuid);assert.ok(apps.activePage&&apps.activeCommand&&apps.page&&apps.command&&apps.submitCommand);
+          assert.deepEqual(apps.submitExpiredError,{message:'AGREEMENT_CONTENT_EXPIRED',code:'55000'});
+          assert.deepEqual(apps.readReplayExpiredError,{message:'AGREEMENT_CONTENT_EXPIRED',code:'55000'});
+          assert.match(agreements.accountId,uuid);
+          assert.ok(agreements.workspaceBefore&&agreements.workspace&&agreements.page&&agreements.groupsMixed&&agreements.groupsAllCore);
+          assert.match(agreements.groupsAllCoreAccountId,uuid);
+          assert.notEqual(agreements.groupsAllCoreAccountId,agreements.accountId,'all-core projection keeps its actual separate actor');
+          const projectionDigest=original=>sha256(JSON.stringify(original));
+          const proof={
+           status:'R10_LIFECYCLE_SOURCE_AND_RESULTS_PASS',sourceSha:process.env.GITHUB_SHA,
+           reviewedManifest:admission.reviewedManifest,sourceFiles:admission.files.length,trackedSourceChanged:false,
+           nativeEvidence:admission.nativeEvidence,censusScope,
+           unfinished:{runtimeProofSha256:unfinished.sha256,before:unfinished.value.before,after:unfinished.value.after,
+            rollback:unfinished.value.rollback,ancestorRollback:unfinished.value.ancestorRollback,
+            completedCases:unfinished.value.cases.map(c=>c.name),originalClientProjectionsSha256:projectionDigest(uploadProjections)},
+           core:{runtimeProofSha256:core.sha256,before:core.value.before,after:core.value.after,
+            rollback:core.value.rollback,ancestorRollback:core.value.ancestorRollback,
+            completedCases:core.value.cases.map(c=>c.name),originalClientProjectionsSha256:projectionDigest(coreProjections)},
+           sourceReady:false,nativeExecutedByThisJob:false,hostedCalls:0,physicalStorageDeletionClaimed:false,
+           qualificationBoundary:'PINNED_RELATIONAL_REPLAY_WITH_ORIGINAL_RPC_CLIENT_DECODERS_AND_REAL_COMMAND_RECOVERY',
+           unfinished827AndCore844NativeQualifiedByThisJob:false,
+          };
+          fs.writeFileSync(path.join(root,'proofs/source-boundary-check.json'),JSON.stringify(proof,null,2)+'\n');
+          console.log(JSON.stringify(proof));
+          
+          NODE
+      - name: Preserve actual outcomes and both original linked SQL proof files
+        id: preserve
+        if: always()
+        shell: bash
+        env:
+          ADMISSION_OUTCOME: ${{ steps.admission.outcome }}
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          UNFINISHED_SQL_OUTCOME: ${{ steps.unfinished_sql.outcome }}
+          UNFINISHED_CLIENT_OUTCOME: ${{ steps.unfinished_client.outcome }}
+          CORE_SQL_OUTCOME: ${{ steps.core_sql.outcome }}
+          CORE_CLIENT_OUTCOME: ${{ steps.core_client.outcome }}
+          APPLICATION_CLIENT_OUTCOME: ${{ steps.application_client.outcome }}
+          TYPESCRIPT_OUTCOME: ${{ steps.typescript.outcome }}
+          STRICT_CHECK_OUTCOME: ${{ steps.strict_check.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+          root = Path(os.environ['R10_LIFECYCLE_ROOT'])
+          proofs = root / 'proofs'
+          proofs.mkdir(parents=True, exist_ok=True)
+          step_names = ['admission','dependencies','unfinished_sql','unfinished_client','core_sql','core_client','application_client','typescript','strict_check']
+          outcomes = {name: os.environ.get(name.upper() + '_OUTCOME', '') for name in step_names}
+          complete = all(value == 'success' for value in outcomes.values())
+          unreadable = []
+          def read_json(name):
+              try:
+                  return json.loads((proofs / name).read_bytes())
+              except (OSError, ValueError):
+                  unreadable.append(name)
+                  return None
+          unfinished = read_json('unfinished-upload-runtime.json')
+          core = read_json('agreement-core-runtime.json')
+          boundary = read_json('source-boundary-check.json')
+          tap_files = {
+              'unfinishedSql': 'unfinished-upload-runtime.tap',
+              'unfinishedOriginalRpc': 'unfinished-client-projections.tap',
+              'coreSql': 'agreement-core-runtime.tap',
+              'coreOriginalRpc': 'core-client-projections.tap',
+              'applicationOriginalRpc': 'application-client-projections.tap',
+          }
+          expected = {'unfinishedSql':10,'unfinishedOriginalRpc':2,'coreSql':8,'coreOriginalRpc':4,'applicationOriginalRpc':3}
+          tap_counts = {}
+          for name, filename in tap_files.items():
+              text = (proofs / filename).read_text() if (proofs / filename).is_file() else ''
+              tap_counts[name] = {key: int(values[-1]) for key in ['tests','pass','fail','cancelled','skipped','todo']
+                  if (values := re.findall(r'^# ' + key + r' (\d+)$', text, re.M))}
+          tap_pass = all(
+              counts.get('tests') == expected[name] and counts.get('pass') == expected[name]
+              and all(counts.get(key) == 0 for key in ['fail','cancelled','skipped','todo'])
+              for name, counts in tap_counts.items()
+          )
+          runtime_pass = all(bool(proof and proof.get('status') == 'PASS' and proof.get('sourceSha') == os.environ['GITHUB_SHA'])
+              for proof in [unfinished, core])
+          boundary_pass = bool(boundary and boundary.get('status') == 'R10_LIFECYCLE_SOURCE_AND_RESULTS_PASS'
+              and boundary.get('sourceSha') == os.environ['GITHUB_SHA'])
+          passed = complete and not unreadable and runtime_pass and boundary_pass and tap_pass
+          def file_hash(filename):
+              file = proofs / filename
+              return hashlib.sha256(file.read_bytes()).hexdigest() if file.is_file() else None
+          qualification = {
+              'status': 'R10_LIFECYCLE_SQL_CLIENT_TYPESCRIPT_PASS_NOT_NATIVE_OR_HOSTED' if passed
+                else 'R10_LIFECYCLE_FAILED_OR_INCOMPLETE',
+              'scope': 'QUALIFIED797_THEN_FROZEN812_UNFINISHED827_CORE844_RELATIONAL_SUCCESSORS',
+              'sourceSha': os.environ.get('GITHUB_SHA'), 'repository': os.environ.get('GITHUB_REPOSITORY'),
+              'ref': os.environ.get('GITHUB_REF'), 'runId': os.environ.get('GITHUB_RUN_ID'),
+              'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'), 'steps': outcomes,
+              'unreadableProofFiles': unreadable, 'tapCounts': tap_counts, 'expectedTests': {**expected, 'total':27},
+              'actualTests': sum(counts.get('tests',0) for counts in tap_counts.values()),
+              'runtimeProofSha256': {'unfinished827': file_hash('unfinished-upload-runtime.json'), 'core844':file_hash('agreement-core-runtime.json')},
+              'nativeEvidence': {'runId':int(os.environ['R10_NATIVE_RUN_ID']),'sourceSha':os.environ['R10_NATIVE_SOURCE_SHA'],
+                'archiveCommit':os.environ['R10_NATIVE_ARCHIVE_COMMIT']},
+              'nativeExecutedByThisJob':False,'hostedExecuted':False,'permanentReadinessActivated':False,
+              'unfinished827AndCore844NativeQualifiedByThisJob':False,
+              'physicalStorageDeletionClaimed':False,'physicalDeviceClaimed':False,
+              'clientAuthority':'ONE_FINAL_REVIEWED_V6_SOURCE_CONSUMES_ORIGINAL_V5_AND_V6_RPC_PROOFS',
+              'gitObjectPublication':'PENDING' if passed else 'NOT_ADMITTED',
+              'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',
+          }
+          (proofs / 'qualification.json').write_text(json.dumps(qualification,indent=2)+'\n')
+          inventory = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name not in ['source-archive-manifest.json','artifact-manifest.json']:
+                  data = filename.read_bytes()
+                  inventory.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+          manifest = {
+              'schemaVersion':'USKOCI_R10_LIFECYCLE_SOURCE_ARCHIVE_V1',
+              'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),
+              'qualified':passed,'files':inventory,
+              'boundary':'REVIEWED_SOURCES_FROZEN_REPLAY_ORIGINAL_RPC_PROOFS_AND_LOGS_BEFORE_OBJECT_PUBLICATION_NO_REF_WRITE',
+          }
+          (root / 'source-archive-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+              output.write('qualified='+('true' if passed else 'false')+'\n')
+          print(json.dumps({'status':qualification['status'],'tapCounts':tap_counts,'actualTests':qualification['actualTests'],
+              'files':len(inventory),'unreadableProofFiles':unreadable},sort_keys=True))
+          if complete and not passed:
+              raise SystemExit('Qualification commands finished but original proof admission failed')
+          
+          PY
+      - name: Preserve qualified outputs as Git objects without moving any ref
+        id: objects
+        if: success() && steps.preserve.outputs.qualified == 'true'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, json, os, re, urllib.error, urllib.request
+          from pathlib import Path
+          root = Path(os.environ['R10_LIFECYCLE_ROOT'])
+          repository = 'uskocibusiness-boop/USKOCI-EAN'
+          source = os.environ['GITHUB_SHA']
+          token = os.environ['GITHUB_TOKEN']
+          phase = 'VERIFY_COMPLETE_ARCHIVE'
+          def require(condition, code):
+              if not condition:
+                  raise ValueError(code)
+          def api(method, suffix, value=None):
+              require(method == 'GET' or (method == 'POST' and suffix in ('/git/blobs','/git/trees','/git/commits')), 'REF_OR_OTHER_MUTATION_REFUSED')
+              request = urllib.request.Request('https://api.github.com/repos/' + repository + suffix,
+                data=json.dumps(value,separators=(',',':')).encode() if value is not None else None, method=method,
+                headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json',
+                  'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
+              try:
+                  with urllib.request.urlopen(request,timeout=60) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  raise ValueError('GITHUB_API_HTTP_' + str(error.code)) from None
+          try:
+              require(os.environ['GITHUB_REPOSITORY'] == repository, 'REPOSITORY_REQUIRED')
+              manifest_bytes = (root / 'source-archive-manifest.json').read_bytes()
+              manifest = json.loads(manifest_bytes)
+              require(manifest['qualified'] is True and manifest['sourceSha'] == source, 'QUALIFIED_SOURCE_REQUIRED')
+              qualification = json.loads((root / 'proofs/qualification.json').read_bytes())
+              require(qualification['status'] == 'R10_LIFECYCLE_SQL_CLIENT_TYPESCRIPT_PASS_NOT_NATIVE_OR_HOSTED'
+                and qualification['sourceSha'] == source
+                and all(value == 'success' for value in qualification['steps'].values()), 'ACTUAL_CHECKS_PASS_REQUIRED')
+              files = {}
+              for item in manifest['files']:
+                  relative = item['path']
+                  require(relative not in files and not Path(relative).is_absolute()
+                    and all(part not in ('','..','.') for part in relative.split('/')), 'ARCHIVE_PATH_REQUIRED')
+                  data = (root / relative).read_bytes()
+                  require(len(data) == item['bytes'] and hashlib.sha256(data).hexdigest() == item['sha256'], 'ARCHIVE_BYTE_HASH')
+                  require(not re.search(rb'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|sb_secret_[A-Za-z0-9_-]{12,}|sbp_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,})', data), 'POTENTIAL_SECRET_PATTERN')
+                  files[relative] = data
+              require({f.relative_to(root).as_posix() for f in root.rglob('*') if f.is_file()}
+                == set(files) | {'source-archive-manifest.json'}, 'COMPLETE_ARCHIVE_REQUIRED')
+              files['source-archive-manifest.json'] = manifest_bytes
+              phase = 'READ_QUALIFICATION_SOURCE_PARENT'
+              parent = api('GET', '/git/commits/' + source)
+              require(parent['sha'] == source, 'QUALIFICATION_SOURCE_PARENT_CHANGED')
+              archive_prefix = 'scripts/lab/r10-lifecycle-finish-20261214/ci/run-' + os.environ['GITHUB_RUN_ID'] + '/'
+              destinations = {archive_prefix + name: data for name, data in files.items()}
+              phase = 'CREATE_CONTENT_BLOBS'
+              blobs = {}
+              entries = []
+              for relative, data in sorted(destinations.items()):
+                  key = hashlib.sha256(data).hexdigest()
+                  if key not in blobs:
+                      created = api('POST','/git/blobs',{'encoding':'base64','content':base64.b64encode(data).decode()})
+                      expected = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+                      require(created['sha'] == expected, 'GIT_BLOB_IDENTITY')
+                      blobs[key] = created['sha']
+                  entries.append({'path':relative,'mode':'100644','type':'blob','sha':blobs[key]})
+              phase = 'CREATE_REVIEWABLE_TREE'
+              tree = api('POST','/git/trees',{'base_tree':parent['tree']['sha'],'tree':entries})
+              phase = 'CREATE_UNREFERENCED_COMMIT'
+              commit = api('POST','/git/commits',{'message':'Preserve qualified connected R10 lifecycle source 20261214',
+                'parents':[source],'tree':tree['sha']})
+              require(commit['tree']['sha'] == tree['sha'] and [item['sha'] for item in commit['parents']] == [source],
+                'CREATED_COMMIT_PARENT_TREE')
+              receipt = {'status':'QUALIFIED_R10_LIFECYCLE_OBJECTS_CREATED_NO_REF',
+                'qualificationSourceSha':source,'runId':os.environ['GITHUB_RUN_ID'],
+                'createdCommit':commit['sha'],'createdTree':tree['sha'],'baseTree':parent['tree']['sha'],
+                'sourceArchiveManifestSha256':hashlib.sha256(manifest_bytes).hexdigest(),
+                'archivePrefix':archive_prefix,'canonicalFiles':[],
+                'archiveMembers':len(files),'treeEntries':len(entries),'uniqueBlobs':len(blobs),
+                'refUpdated':False,'hostedExecuted':False,
+                'reviewRequired':'Root verifies workflow SUCCESS and object readback before linking any ref.'}
+              (root / 'object-publication-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+              print('R10_LIFECYCLE_OBJECT_PUBLICATION '+json.dumps(receipt,separators=(',',':')))
+          except Exception as error:
+              detail = str(error) if isinstance(error,ValueError) else type(error).__name__
+              failure = {'status':'R10_LIFECYCLE_OBJECT_PUBLICATION_FAILED','phase':phase,'error':detail,
+                'qualificationSourceSha':source,'refUpdated':False,'hostedExecuted':False}
+              (root / 'object-publication-failure.json').write_text(json.dumps(failure,indent=2)+'\n')
+              print(json.dumps(failure))
+              raise SystemExit(1)
+          PY
+      - name: Record the final artifact inventory without asserting unfinished run status
+        if: always()
+        shell: bash
+        env:
+          PRESERVE_OUTCOME: ${{ steps.preserve.outcome }}
+          OBJECTS_OUTCOME: ${{ steps.objects.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ['R10_LIFECYCLE_ROOT'])
+          root.mkdir(parents=True,exist_ok=True)
+          final = {'scope':'R10_LIFECYCLE_ARTIFACT_CAPTURE',
+            'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),
+            'preservationOutcome':os.environ.get('PRESERVE_OUTCOME'),
+            'objectPublicationOutcome':os.environ.get('OBJECTS_OUTCOME'),
+            'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',
+            'refUpdated':False,'hostedExecuted':False}
+          (root / 'artifact-outcome.json').write_text(json.dumps(final,indent=2)+'\n')
+          files = []
+          for filename in sorted(root.rglob('*')):
+              if filename.is_file() and filename.name != 'artifact-manifest.json':
+                  data = filename.read_bytes()
+                  files.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),
+                    'sha256':hashlib.sha256(data).hexdigest()})
+          manifest = {'scope':'R10_LIFECYCLE_COMPLETE_ARTIFACT_INVENTORY',
+            'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),'files':files}
+          (root / 'artifact-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('R10_LIFECYCLE_FINAL_ARTIFACT '+json.dumps({'sourceSha':manifest['sourceSha'],'files':len(files),
+            'objectPublicationOutcome':final['objectPublicationOutcome']}))
+          PY
+      - name: Publish the actual connected lifecycle sources and original qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-lifecycle-finish-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-lifecycle-finish/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+          compression-level: 6

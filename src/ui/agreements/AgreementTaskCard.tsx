@@ -16,7 +16,7 @@ import { usePressLift } from '../system/usePressLift';
 import { applicationPriceBasisText } from '../../lib/novac';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import type { AgreementTaskGroup } from './agreementListModel';
-import { agreementOutcomeText, agreementTaskSummary, isLiveAgreement, type AgreementTaskPerson } from './agreementTaskModel';
+import { agreementOutcomeText, agreementTaskSummary, fillText, isLiveAgreement, isRetainedAgreement, type AgreementTaskPerson } from './agreementTaskModel';
 
 const OVERLAP = 12, MAX_FACES = 3;
 
@@ -29,7 +29,7 @@ function Face({ person, size }: { person: { profileId: string | null; initials: 
 function Faces({ people }: { people: readonly AgreementTaskPerson[] }) {
   const shown = people.slice(0, MAX_FACES);
   return <View style={s.faces}>
-    {shown.map((person, index) => <View key={person.agreementId + person.accountId} style={index ? s.overlap : undefined}><Face person={person} size={32} /></View>)}
+    {shown.map((person, index) => <View key={person.agreementId + person.accountId} style={index ? s.overlap : undefined}><Face person={isRetainedAgreement(person.agreement) ? { ...person, profileId: null } : person} size={32} /></View>)}
     {people.length > MAX_FACES ? <T variant="bodyStrong" tone="muted" style={s.dots}>···</T> : null}
   </View>;
 }
@@ -47,28 +47,35 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
 }) {
   const { style: lift, give, settle } = usePressLift();
   const task = agreementTaskSummary(group);
-  const first = group.items[0];
   const outcome = agreementOutcomeText(group);
   const attention = stale ? null : task.attention;
   const owner = task.myRole === 'narucilac';
   const fraction = owner && task.total ? `${task.filled}/${task.total}` : null;
   // F-264: the drawn price comes from the same collaboration the spoken price does (a live one first), never a cancelled newer row.
-  const priced = task.people[0]?.agreement ?? first;
-  const amount = priced.cena.prikaz, basis = amount ? applicationPriceBasisText(priced.osnovaCene) : null;
+  const priced = task.termsAgreement;
+  const amount = priced?.cena.prikaz, basis = amount && priced ? applicationPriceBasisText(priced.osnovaCene) : null;
   const priceSame = task.priceCommon;
-  const left = owner ? { profileId: task.me?.profilId ?? null, initials: task.me?.inicijali ?? '', name: task.me?.ime || 'Vi', line: 'Vaš zadatak' }
-    : { profileId: task.owner?.profileId ?? null, initials: task.owner?.initials ?? '', name: task.owner?.name ?? 'Naručilac', line: 'Objavio zadatak' };
+  const left = owner ? { profileId: task.termsRetained ? null : task.me?.profilId ?? null, initials: task.me?.inicijali ?? '', name: task.me?.ime || 'Vi', line: 'Vaš zadatak' }
+    : { profileId: task.termsRetained ? null : task.owner?.profileId ?? null, initials: task.owner?.initials ?? '', name: task.owner?.name ?? 'Naručilac', line: 'Objavio zadatak' };
   const chosen = task.people.filter(p => isLiveAgreement(p.agreement));
-  const rateItem = attention?.kind === 'rate' && onRate ? group.items.find(item => item.stanje === 'COMPLETED' && item.ocenaMoguca) : undefined;
-  const spoken = [task.title, task.priceText, task.placeText, task.whenText, owner ? 'Vaš zadatak' : `Objavio: ${left.name}`,
-    fraction ? `popunjeno ${fraction}` : null, owner && chosen.length ? `Dogovoreno sa: ${chosen.map(p => p.name).join(', ')}` : null,
-    outcome, attention ? attention.title : null].filter(Boolean).join(', ');
+  const rateItem = attention?.kind === 'rate' && onRate ? group.items.find(item => !isRetainedAgreement(item) && item.stanje === 'COMPLETED' && item.ocenaMoguca) : undefined;
+  const retainedNote = task.retainedCount && !task.termsRetained ? 'Osnovna evidencija ranijih saradnji je sačuvana.' : null;
+  const spoken = [task.title, task.termsRetained ? 'Sačuvana evidencija završene saradnje' : null,
+    task.priceText, task.placeText, task.whenText, owner ? 'Vaš zadatak' : `Objavio: ${left.name}`,
+    task.termsRetained ? fillText(task) : fraction ? `popunjeno ${fraction}` : null,
+    owner && chosen.length ? `Dogovoreno sa: ${chosen.map(p => p.name).join(', ')}` : null,
+    retainedNote, outcome, attention ? attention.title : null].filter(Boolean).join(', ');
   return <Appear index={index} animate={animate}><Animated.View style={lift}>
     <Surface kind="record">
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite Dogovor: ${task.title}`} accessibilityValue={{ text: spoken }}
         onPress={() => onOpen(group)} onPressIn={give} onPressOut={settle} scaleTo={1} style={s.body}>
         <T variant="cardTitle" numberOfLines={2} style={s.title}>{task.title}</T>
         <View style={s.facts}>
+          {task.termsRetained ? <>
+            <T variant="note" tone="muted">Uslovi su uklonjeni nakon tri godine. Osnovna evidencija saradnje je sačuvana.</T>
+            <FactRow art="calendar" value={task.whenText} />
+            <FactRow art="users" value={fillText(task)} />
+          </> : <>
           <View style={s.valueWithArt}>
             <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
             <View style={s.valueCopy}>
@@ -78,7 +85,9 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
           </View>
           <FactRow art={task.remote ? 'remote' : 'pin'} value={task.placeText} />
           <FactRow art="calendar" value={task.whenText} />
+          </>}
         </View>
+        {retainedNote ? <T variant="note" tone="muted">{retainedNote}</T> : null}
         {outcome ? <T testID="agreement-outcome" variant="note" tone="muted">{outcome}</T> : null}
         {attention && !rateItem ? <View style={s.attention}><View style={s.dot} />
           <T variant="note" style={s.attentionText} numberOfLines={2}>{attention.title}</T></View> : null}
@@ -91,7 +100,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
             </View>
           </View>
           <View style={s.right}>
-            {owner ? <Faces people={chosen} /> : <Face person={{ profileId: task.me?.profilId ?? null, initials: task.me?.inicijali ?? '' }} size={32} />}
+            {owner ? <Faces people={chosen} /> : <Face person={{ profileId: task.termsRetained ? null : task.me?.profilId ?? null, initials: task.me?.inicijali ?? '' }} size={32} />}
             {fraction ? <View style={s.capacity}>
               <Image source={require('../../../assets/illustrations/natural-v1/users.webp')} style={s.capacityIcon} contentFit="contain" />
               <T variant="note" style={s.capacityFraction}>{fraction}</T>

@@ -2,7 +2,7 @@ import type { ReceiptAccount } from '../../data/serverReceipt';
 import { agreementChangeService, knownAgreementChangeRefusal, type AgreementChangeSnapshot } from '../../data/agreementClientService';
 import { journalFor, normalizeAgreementCommand, parseJournal, permits, type AgreementActionCommand, type AgreementActionJournal } from './agreementActionsModel';
 
-export type AgreementActionsState = { phase: 'LOADING' | 'READY' | 'SENDING' | 'UNKNOWN' | 'CONFIRMED' | 'REJECTED' | 'ERROR';
+export type AgreementActionsState = { phase: 'LOADING' | 'READY' | 'SENDING' | 'UNKNOWN' | 'CONFIRMED' | 'REJECTED' | 'RETAINED' | 'ERROR';
   snapshot: AgreementChangeSnapshot | null; journal: AgreementActionJournal | null; error: string | null;
   message: string | null; canRetry: boolean; needsReentry: boolean };
 const unknown = 'Ne znamo da li je radnja uspela. Osvežite Dogovor pre nego što pokušate ponovo.';
@@ -71,6 +71,12 @@ export class AgreementActionsController {
         }
       }
     }
+    if (!resolved && fresh.podatak.coreRetention) {
+      this.command = null;
+      this.update({ phase: 'RETAINED', error: null, canRetry: false, needsReentry: false,
+        message: 'Dogovor je završen, a detalji su uklonjeni po isteku roka čuvanja. Ovu raniju radnju više nije moguće ponoviti.' });
+      return;
+    }
     if (resolved) this.update({ phase: resolved, error: null, canRetry: false, needsReentry: false,
       message: resolved === 'REJECTED' ? 'Dogovor ili predlog je u međuvremenu drugačije završen. Pogledajte sačuvano stanje.'
         : journal.kind === 'CANCEL' ? 'Dogovor je otkazan.' : journal.kind === 'PROPOSE' ? 'Predlog izmene je sačuvan.'
@@ -82,7 +88,7 @@ export class AgreementActionsController {
   submit = (input: AgreementActionCommand) => this.run(async () => {
     const command = JSON.parse(JSON.stringify(normalizeAgreementCommand(input))) as AgreementActionCommand;
     const journal = journalFor(command), previous = this.state.journal;
-    if (!this.state.snapshot) return;
+    if (!this.state.snapshot || this.state.snapshot.coreRetention) return;
     if (previous) {
       if (this.state.phase !== 'UNKNOWN' || !this.state.canRetry) return;
       if (JSON.stringify(previous) !== JSON.stringify(journal)) {
@@ -103,7 +109,7 @@ export class AgreementActionsController {
   });
   retry = () => this.command ? this.submit(this.command) : Promise.resolve();
   acknowledge = () => this.run(async () => {
-    if (!['CONFIRMED','REJECTED'].includes(this.state.phase)) return;
+    if (!['CONFIRMED','REJECTED','RETAINED'].includes(this.state.phase)) return;
     await this.deps.storage.removeItem(this.key); if (!this.current()) return;
     this.command = null;
     const fresh = await this.service.read(this.deps.agreementId, this.deps.account); if (!this.current()) return;

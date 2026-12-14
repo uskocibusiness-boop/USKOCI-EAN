@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED",
+  "branch": "work/r10-lifecycle-finish-20261214",
+  "baseSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "marker": "Qualify connected R10 lifecycle 20261214",
+  "scope": "DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844",
+  "files": [
+    {
+      "path": "src/ui/agreements/AgreementActionsController.ts",
+      "gitBlob": "d0ab4db1bff90bafaefa70c1de410a3a6c53f4a0"
+    },
+    {
+      "path": "src/ui/agreements/AgreementActionsScreen.tsx",
+      "gitBlob": "b2e5d65e1f468164ce96167386d3b67f3c885d11"
+    },
+    {
+      "path": "src/ui/agreements/AgreementActionsPresentation.tsx",
+      "gitBlob": "3be057e4f5750526061b79d5e0e71db8d9d1fbee"
+    },
+    {
+      "path": "src/app/dogovor/[id].tsx",
+      "gitBlob": "3b612c5bf3f9c4c2d3e5a1d7e6a2fc028875b156"
+    },
+    {
+      "path": "src/contracts/projections.ts",
+      "gitBlob": "b36c0975ac2d9caad5721e227fbbd349f03f9789"
+    },
+    {
+      "path": "src/ui/v2/AgreementPresentation.tsx",
+      "gitBlob": "5e181a98a7175c19b1dc8fa073ef32aa8caf1486"
+    },
+    {
+      "path": "src/data/agreementClientService.ts",
+      "gitBlob": "2b7c59dc5de67d0a3fc36a088b0e73b18b707eee"
+    },
+    {
+      "path": "src/data/agreementCoreRetention.ts",
+      "gitBlob": "cab333a46281b1ffa7cf7c59bbcc4fb48825accc"
+    },
+    {
+      "path": "src/contracts/retentionPolicy.ts",
+      "gitBlob": "91213ceb1de52c0a97441f6738e3438c06e6473c"
+    },
+    {
+      "path": "src/data/retentionPolicyClientService.ts",
+      "gitBlob": "611de6491b631a6145dedfe5ef65c1c473112805"
+    },
+    {
+      "path": "src/ui/privacy/PrivacyPresentation.tsx",
+      "gitBlob": "fc9d9a4ce45098601e6a92b3c3b3ee3183fa7a7e"
+    },
+    {
+      "path": "src/data/applicationClientService.ts",
+      "gitBlob": "8ff610e40a4ac3ed6bad214ad991eff2dbd40db8"
+    },
+    {
+      "path": "src/data/myApplicationsClientService.ts",
+      "gitBlob": "a2e9d98ea1c3c7acf0dc580c14ecdea577cd1990"
+    },
+    {
+      "path": "src/ui/v2/PrijavaCard.tsx",
+      "gitBlob": "f3e0c4f378401cc2426249d7de58a746b0b8fc85"
+    },
+    {
+      "path": "src/ui/v2/ApplicationFace.tsx",
+      "gitBlob": "fc8874c1baaf6d310602335b8083dfb80e1a6b0a"
+    },
+    {
+      "path": "src/ui/v2/MyApplicationsPresentation.tsx",
+      "gitBlob": "f98a2f3e0aa5d440946646a6884b3cf3a3b40734"
+    },
+    {
+      "path": "src/app/(app)/moje-prijave.tsx",
+      "gitBlob": "01cf99564b1de6734a610e9b0d48d27285377e73"
+    },
+    {
+      "path": "src/data/applicationSelectionClientService.ts",
+      "gitBlob": "51a2b918c0d66eeee8540a086b596e57fe68f175"
+    },
+    {
+      "path": "src/app/(app)/prilike/[id]/prijava.tsx",
+      "gitBlob": "d90a9c7bcce272b83ac17ee4c3278e6a44c8d427"
+    },
+    {
+      "path": "src/ui/agreements/agreementTaskModel.ts",
+      "gitBlob": "69ff3e1bcd6628a9109ea67ba821a4e120aaad62"
+    },
+    {
+      "path": "src/ui/agreements/AgreementTaskCard.tsx",
+      "gitBlob": "dc0d7f78aed6b4a482b4e6db7fc3a3290ee70381"
+    },
+    {
+      "path": "src/ui/agreements/AgreementTaskHub.tsx",
+      "gitBlob": "a82015a284c5a836289b5c62064f6985de1ba10a"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+      "gitBlob": "0c8b18786436cf1370da482367314d93a37a13a9"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/schema.sql",
+      "gitBlob": "a77ae6d5bc4ee3d73134543a1bdb8b87e9e3eb5f"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/new-functions.sql",
+      "gitBlob": "5249f52c52ecc5c3cfbcbe3d3a2bb8603ca44571"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql",
+      "gitBlob": "1ee327aa506ebdf10d57d696517edcb756f99ddc"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/integrations.sql",
+      "gitBlob": "05347cff0db72b79d445328025fe89aef8d1e432"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/export.sql",
+      "gitBlob": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/grants.sql",
+      "gitBlob": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/fixture.cjs",
+      "gitBlob": "73afc3cd6fd1f8c78d17a0e7f2112c5c6a06364f"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/behavior.test.cjs",
+      "gitBlob": "4beca28f47ac461dc45f9bd1f9189b8df2d6e11a"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/review-input.json",
+      "gitBlob": "ad8bb3b8b47facb8c1b11d630f3b9c3eedc79287"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/README.md",
+      "gitBlob": "1096507a92d66e472120a5b84929ecac5a6b1886"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs",
+      "gitBlob": "259dad38861308120bcc447f5b89fe773b8ac17b"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/schema.sql",
+      "gitBlob": "b614d526757db5e774b278317f36a12d4e537d79"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/new-functions.sql",
+      "gitBlob": "2928bde54adaceb68739cf8c2600a7c25b680b4e"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/guards.sql",
+      "gitBlob": "019d69c094b6307c18a686b74deb9e1e3802b1a0"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/read-rpcs.sql",
+      "gitBlob": "b4ff53e072154e0a20fe1619dd52b003c4abb590"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/integrations.sql",
+      "gitBlob": "86b502e89799133a88b831ca5119c5eed75091cc"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/export.sql",
+      "gitBlob": "da9eddd56831064323cd4f3763ce52654deacfe2"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/grants.sql",
+      "gitBlob": "4fa43344cf8cd8904b675e3d62418e70acbadc8a"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
+      "gitBlob": "b771ed07d36555357ee01ad1341e158ec36a13e0"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
+      "gitBlob": "5e2753e8d456254719f81a784026a6b538e3e743"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
+      "gitBlob": "4cd65bdef615f3e7a03f4ae82cebab3afb85c449"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/README.md",
+      "gitBlob": "a71a8636e0400315c985c26a8dc70d07709ae3a0"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
+      "gitBlob": "19e30356f4e5b15cadf159ccfdff5e50a2a855a6"
+    },
+    {
+      "path": "tsconfig.json",
+      "gitBlob": "66f81f9048793547549ba14d6cd8d2e8e1ba49eb"
+    }
+  ],
+  "expectedTests": {
+    "unfinishedSql": 10,
+    "unfinishedOriginalRpc": 2,
+    "coreSql": 8,
+    "coreOriginalRpc": 4,
+    "applicationOriginalRpc": 3,
+    "total": 27
+  },
+  "typeScriptRequired": true,
+  "hostedCalls": 0,
+  "nativeQualification": false,
+  "clientComposition": {
+    "prepared827V5SourcePins": {
+      "src/contracts/retentionPolicy.ts": "3f08f9f8dc64cb31f693214c166650daf168338f",
+      "src/data/retentionPolicyClientService.ts": "697e8b3001eed576903f0c30aa2cbbc814265209",
+      "src/ui/privacy/PrivacyPresentation.tsx": "23864cbd71ff569634ef6fb859f9b4c6f865d4c1",
+      "client-projections.cjs": "259dad38861308120bcc447f5b89fe773b8ac17b"
+    },
+    "connectedClientAuthority": "This manifest's V6 sources consume original V5 and V6 responses in the same connected run. The frozen827 proposal's prepared V5 client pins are historical source inputs, not this run's executable client.",
+    "tests": "27 declared original SQL/client tests; no runtime result claimed until actual workflow completion."
+  }
+}

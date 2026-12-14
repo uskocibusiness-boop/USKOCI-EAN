@@ -61,7 +61,8 @@ const REASON: Partial<Record<StanjeMojePrijave, NonNullable<PrijavaModel['reason
  * positive number with its written form is not an amount, and the card says so in words ("Cena nije navedena").
  */
 export type ApplicationValue = PrijavaPrice;
-export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osnovaCene'>): ApplicationValue {
+export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osnovaCene' | 'coreRetention'>): ApplicationValue {
+  if (row.coreRetention) return { kind: 'expired' };
   const amount = row.cena?.prikaz?.trim();
   const number = row.cena?.iznos;
   if (!amount || typeof number !== 'number' || !Number.isFinite(number) || number <= 0) return { kind: 'unpriced' };
@@ -78,9 +79,11 @@ export function workerPrijava(row: MojaPrijavaProjekcija, fresh = false): Prijav
     ? { text: 'Termin zauzet · imate drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
   const priceReason: PrijavaModel['reason'] = row.osnovicaZaProveru
     ? { text: 'Proverite cenu i način obračuna prijave.', tone: 'warn' } : null;
-  return { status: STATUS[row.stanje], reason: calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
+  const retentionReason: PrijavaModel['reason'] = row.coreRetention
+    ? { text: 'Uslovi su uklonjeni nakon tri godine. Evidencija završene saradnje je sačuvana.', tone: 'muted' } : null;
+  return { status: STATUS[row.stanje], reason: retentionReason ?? calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
     term: row.vremeTekst, ...(row.nacinIzvrsenja ? {executionLabel:row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'} : {}), price: applicationValue(row), people: osoba(row.pokrivaMesta), message: note || null,
-    quiet: row.stanje === 'WITHDRAWN' || row.stanje === 'CLOSED', ...(fresh ? { detail: 'upravo' } : {}) };
+    quiet: row.stanje === 'WITHDRAWN' || row.stanje === 'CLOSED' || !!row.coreRetention, ...(fresh && !row.coreRetention ? { detail: 'upravo' } : {}) };
 }
 
 /** The one action the foot holds, from the state alone. `null`: the state allows none, or it is already open. */

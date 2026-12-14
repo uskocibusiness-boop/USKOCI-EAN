@@ -37,15 +37,28 @@ export type RetentionDatasetStatus = {
   scope: 'PROVEN_COMPLETED_ONLY';
   calendarYears: 1;
   calendarZone: 'UTC';
+} | {
+  dataset: 'MEDIA_UPLOAD_UNFINISHED';
+  dataClass: 'MEDIA_OBJECTS';
+  action: 'DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT';
+  scope: 'PROCESSING_STAGED_ONLY';
+  retentionSeconds: 86400;
+} | {
+  dataset: 'AGREEMENT_CORE';
+  dataClass: 'AGREEMENT_CORE';
+  action: 'MINIMIZE_COMPLETED_PRESERVE_RECEIPTS';
+  scope: 'PROVEN_COMPLETED_ONLY';
+  calendarYears: 3;
+  calendarZone: 'UTC';
 });
 
 /** Dataset-specific admission. A published policy, executable source and the
  * outcome of one person's deletion are separate facts. */
 export type RetentionExecutionStatus = {
-  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2' | 'R10_RETENTION_V3' | 'R10_RETENTION_V4';
+  engineVersion: 'P3_AI_ABANDONED_UNBOUND_V1' | 'O10_RETENTION_V2' | 'R10_RETENTION_V3' | 'R10_RETENTION_V4' | 'R10_RETENTION_V5' | 'R10_RETENTION_V6';
   executionAdmitted: boolean;
   policyVersion: string | null;
   datasets: RetentionDatasetStatus[];
   unsupportedDataClasses: string[];
-  storageCleanup: 'NOT_APPLICABLE' | 'TASK_OWNED_MEDIA_ONLY' | 'TASK_AND_COMPLETED_AGREEMENT_MEDIA';
+  storageCleanup: 'NOT_APPLICABLE' | 'TASK_OWNED_MEDIA_ONLY' | 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' | 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA';
 };

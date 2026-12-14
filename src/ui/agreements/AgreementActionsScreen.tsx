@@ -38,7 +38,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const reviewBase = useRef(state.snapshot), reviewDraft = useRef<Form | null>(null), submitting = useRef(false);
   const openFormFromState = useCallback((kind: Form['kind'], sourceState: AgreementActionsState, reentry = false) => {
     const termsSnapshot = sourceState.snapshot;
-    if (!termsSnapshot || sourceState.phase === 'LOADING' || sourceState.phase === 'SENDING'
+    if (!termsSnapshot || termsSnapshot.coreRetention || sourceState.phase === 'LOADING' || sourceState.phase === 'SENDING'
       || submitting.current || formRef.current || reviewRef.current) return;
     if (reentry ? !sourceState.journal || !sourceState.canRetry || sourceState.journal.kind !== kind
       : sourceState.phase !== 'READY' || !(kind === 'PROPOSE' ? termsSnapshot.actions.canProposeChange && termsSnapshot.terms : termsSnapshot.actions.canCancel)) return;
@@ -81,6 +81,13 @@ export function AgreementActionsScreen({ agreementId, start }: {
       if (!current()) return;
       const nextState = controller.snapshot();
       setState(nextState);
+      if (nextState.snapshot?.coreRetention) {
+        // The authoritative retained read closes any stale unsent editor. A
+        // dispatched command keeps its opaque journal until explicit recovery.
+        formRef.current = null; reviewRef.current = null; reviewDraft.current = null;
+        setForm(null); setReview(null); setError(null); clearAgreementUnsentDraft(draftScope);
+        arrived.current = true; return;
+      }
       // The controller's READY notification owns the arriving form. It is already
       // fenced to this focus/account and avoids a second render after READY.
       if (arrived.current || nextState.phase !== 'READY' || !nextState.snapshot || formRef.current || reviewRef.current) return;

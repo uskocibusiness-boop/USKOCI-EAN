@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_PREPARED_AND_REVIEWED_NOT_RUNTIME_QUALIFICATION",
+  "workflow": {
+    "path": ".github/workflows/uskoci-fresh-qualification.yml",
+    "gitBlob": "b0b46dcad62fc0503d392ce3285a1eb919763951",
+    "baseCommit": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+    "baseGitBlob": "7f6becb52f0c21382381b08e7d2cde5c86a20522",
+    "onlyChanges": [
+      "One new push branch work/r10-lifecycle-finish-20261214",
+      "One new job r10-lifecycle-finish"
+    ],
+    "previousWorkflowExactlyRestoredByRemovingOnlyTheseAdditions": true
+  },
+  "manifest": {
+    "path": "scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json",
+    "gitBlob": "a77fbc00b47ac2e0f5b61d7eba106645bcf8514e",
+    "entries": 47,
+    "allFrozen827And844SqlPinsAgree": true,
+    "coreAncestor812EqualsUnfinishedPreimage": true,
+    "preparedV5PinsRemainHistoricalAndFinalV6IsExecutableClient": true
+  },
+  "job": {
+    "repository": "uskocibusiness-boop/USKOCI-EAN",
+    "event": "push",
+    "ref": "refs/heads/work/r10-lifecycle-finish-20261214",
+    "marker": "Qualify connected R10 lifecycle 20261214",
+    "expectedTests": {
+      "unfinishedSql": 10,
+      "unfinishedOriginalRpc": 2,
+      "coreSql": 8,
+      "coreOriginalRpc": 4,
+      "applicationOriginalRpc": 3,
+      "total": 27
+    },
+    "typeScript": "node node_modules/typescript/bin/tsc --noEmit --pretty false",
+    "commandGroups": 5,
+    "explicitTapReporterForEveryGroup": true,
+    "clientStepsRequireCorrespondingSuccessfulSqlStep": true,
+    "independentCoreAndTypeScriptMayExposeTheirOwnFailureAfterUnfinishedFailure": true,
+    "sourceInputsPreserved": 82,
+    "sourceInputs": [
+      ".github/workflows/uskoci-fresh-qualification.yml",
+      "package-lock.json",
+      "package.json",
+      "scripts/bootstrap/capture-metadata.sql",
+      "scripts/conversation-intent-integration.test.cjs",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-object-provenance.json",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-application.sql",
+      "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/qualification.json",
+      "scripts/lab/legal-consent-retention-20261213/fixture.cjs",
+      "scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs",
+      "scripts/lab/need-retention-20261213/fixtures/database.cjs",
+      "scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs",
+      "scripts/lab/need-retention-20261213/fixtures/policy.sql",
+      "scripts/lab/need-retention-20261213/fixtures/scenario-setup.sql",
+      "scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql",
+      "scripts/lab/r10-agreement-content-20261214/export.sql",
+      "scripts/lab/r10-agreement-content-20261214/fixture.cjs",
+      "scripts/lab/r10-agreement-content-20261214/grants.sql",
+      "scripts/lab/r10-agreement-content-20261214/integrations.sql",
+      "scripts/lab/r10-agreement-content-20261214/native-db.cjs",
+      "scripts/lab/r10-agreement-content-20261214/new-functions.sql",
+      "scripts/lab/r10-agreement-content-20261214/review-input.json",
+      "scripts/lab/r10-agreement-content-20261214/schema.sql",
+      "scripts/lab/r10-agreement-core-20261214/README.md",
+      "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+      "scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
+      "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
+      "scripts/lab/r10-agreement-core-20261214/export.sql",
+      "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
+      "scripts/lab/r10-agreement-core-20261214/grants.sql",
+      "scripts/lab/r10-agreement-core-20261214/guards.sql",
+      "scripts/lab/r10-agreement-core-20261214/integrations.sql",
+      "scripts/lab/r10-agreement-core-20261214/new-functions.sql",
+      "scripts/lab/r10-agreement-core-20261214/read-rpcs.sql",
+      "scripts/lab/r10-agreement-core-20261214/review-input.json",
+      "scripts/lab/r10-agreement-core-20261214/schema.sql",
+      "scripts/lab/r10-approved-config-20261213/approved-policy-input.json",
+      "scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json",
+      "scripts/lab/r10-unfinished-upload-20261214/README.md",
+      "scripts/lab/r10-unfinished-upload-20261214/behavior.test.cjs",
+      "scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs",
+      "scripts/lab/r10-unfinished-upload-20261214/export.sql",
+      "scripts/lab/r10-unfinished-upload-20261214/fixture.cjs",
+      "scripts/lab/r10-unfinished-upload-20261214/grants.sql",
+      "scripts/lab/r10-unfinished-upload-20261214/integrations.sql",
+      "scripts/lab/r10-unfinished-upload-20261214/new-functions.sql",
+      "scripts/lab/r10-unfinished-upload-20261214/review-input.json",
+      "scripts/lab/r10-unfinished-upload-20261214/schema.sql",
+      "scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql",
+      "scripts/ux-component-harness.cjs",
+      "src/app/(app)/moje-prijave.tsx",
+      "src/app/(app)/prilike/[id]/prijava.tsx",
+      "src/app/dogovor/[id].tsx",
+      "src/contracts/projections.ts",
+      "src/contracts/retentionPolicy.ts",
+      "src/data/agreementClientService.ts",
+      "src/data/agreementCoreRetention.ts",
+      "src/data/agreementPhotoClientService.ts",
+      "src/data/agreementVoiceClientService.ts",
+      "src/data/applicationClientService.ts",
+      "src/data/applicationSelectionClientService.ts",
+      "src/data/groupMediaService.ts",
+      "src/data/mediaClientService.ts",
+      "src/data/myApplicationsClientService.ts",
+      "src/data/ownApplicationsPage.ts",
+      "src/data/retentionPolicyClientService.ts",
+      "src/data/serverReceipt.ts",
+      "src/ui/agreements/AgreementActionsController.ts",
+      "src/ui/agreements/AgreementActionsPresentation.tsx",
+      "src/ui/agreements/AgreementActionsScreen.tsx",
+      "src/ui/agreements/AgreementTaskCard.tsx",
+      "src/ui/agreements/AgreementTaskHub.tsx",
+      "src/ui/agreements/agreementActionsModel.ts",
+      "src/ui/agreements/agreementTaskModel.ts",
+      "src/ui/privacy/PrivacyPresentation.tsx",
+      "src/ui/v2/AgreementPresentation.tsx",
+      "src/ui/v2/ApplicationFace.tsx",
+      "src/ui/v2/MyApplicationsPresentation.tsx",
+      "src/ui/v2/PrijavaCard.tsx",
+      "tsconfig.json"
+    ],
+    "beforeAfterRollback": {
+      "unfinished": [
+        812,
+        827,
+        812,
+        797
+      ],
+      "core": [
+        827,
+        844,
+        827,
+        812,
+        797
+      ],
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "countMeaning": "APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE"
+    },
+    "originalProofFiles": [
+      "unfinished-upload-runtime.json",
+      "agreement-core-runtime.json"
+    ],
+    "sourceAdmissionRemainsClosedAfterEachSuite": true,
+    "fullTrackedSourceUnchangedGate": true,
+    "nativeExecuted": false,
+    "hostedCalls": 0,
+    "physicalStorageDeletionClaimed": false,
+    "financialOrProviderChange": false
+  },
+  "outputs": {
+    "failure": "Original TAP, JSON proof, complete step outcomes and logs always uploaded; no failed runtime rewritten as PASS.",
+    "success": "Exact original sources and proofs admitted only after all27 tests, TypeScript, and source gates. Git blob/tree/commit creation only; no ref mutation.",
+    "archivePrefix": "scripts/lab/r10-lifecycle-finish-20261214/ci/run-<ACTUAL_RUN_ID>/",
+    "artifact": "uskoci-r10-lifecycle-finish-<ACTUAL_SOURCE_SHA>",
+    "workflowSuccessClaim": "Not asserted before actual run completion; root must verify the actual completed workflow and object readback."
+  },
+  "sourceComparison": {
+    "base": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+    "owner": "b5e59d16f581026c4ac237dac4c4c3b495272a4d",
+    "detailRouteConfirmed": "src/app/dogovor/[id].tsx",
+    "detailPreimage": "6a0017cb0a44642f5edfb08d719d38502017c0e9",
+    "existingClientFilesSameOnBothBases": true,
+    "intentionalDifference": "tsconfig.json on owner already equals reviewed66f81f9; manifest applies it to older ba24 base.",
+    "newHelperAbsentOnBoth": "src/data/agreementCoreRetention.ts",
+    "files": [
+      {
+        "path": "src/ui/agreements/AgreementActionsController.ts",
+        "prepared": "d0ab4db1bff90bafaefa70c1de410a3a6c53f4a0",
+        "base": "3c22bcc6c36cbd5db886151ed6923f4dcf6cda15",
+        "owner": "3c22bcc6c36cbd5db886151ed6923f4dcf6cda15"
+      },
+      {
+        "path": "src/ui/agreements/AgreementActionsScreen.tsx",
+        "prepared": "b2e5d65e1f468164ce96167386d3b67f3c885d11",
+        "base": "e00f4f9681372b642d29e4b69585237d384f2961",
+        "owner": "e00f4f9681372b642d29e4b69585237d384f2961"
+      },
+      {
+        "path": "src/ui/agreements/AgreementActionsPresentation.tsx",
+        "prepared": "3be057e4f5750526061b79d5e0e71db8d9d1fbee",
+        "base": "7fbe381ab47c02bc976ee800e1c5c59856ca8d1d",
+        "owner": "7fbe381ab47c02bc976ee800e1c5c59856ca8d1d"
+      },
+      {
+        "path": "src/app/dogovor/[id].tsx",
+        "prepared": "3b612c5bf3f9c4c2d3e5a1d7e6a2fc028875b156",
+        "base": "6a0017cb0a44642f5edfb08d719d38502017c0e9",
+        "owner": "6a0017cb0a44642f5edfb08d719d38502017c0e9"
+      },
+      {
+        "path": "src/contracts/projections.ts",
+        "prepared": "b36c0975ac2d9caad5721e227fbbd349f03f9789",
+        "base": "69653ca341430ea5302ecb6296aa6e6071ba6d5e",
+        "owner": "69653ca341430ea5302ecb6296aa6e6071ba6d5e"
+      },
+      {
+        "path": "src/ui/v2/AgreementPresentation.tsx",
+        "prepared": "5e181a98a7175c19b1dc8fa073ef32aa8caf1486",
+        "base": "e35a6759ffe2313869167aaca21c5fb3cdd77fd1",
+        "owner": "e35a6759ffe2313869167aaca21c5fb3cdd77fd1"
+      },
+      {
+        "path": "src/data/agreementClientService.ts",
+        "prepared": "2b7c59dc5de67d0a3fc36a088b0e73b18b707eee",
+        "base": "2fcdaa542b1d513d87c9c04ab901bc1c005cb2dd",
+        "owner": "2fcdaa542b1d513d87c9c04ab901bc1c005cb2dd"
+      },
+      {
+        "path": "src/data/agreementCoreRetention.ts",
+        "prepared": "cab333a46281b1ffa7cf7c59bbcc4fb48825accc",
+        "base": null,
+        "owner": null
+      },
+      {
+        "path": "src/contracts/retentionPolicy.ts",
+        "prepared": "91213ceb1de52c0a97441f6738e3438c06e6473c",
+        "base": "a3f4d9169296742475e5641830211a90d4363d48",
+        "owner": "a3f4d9169296742475e5641830211a90d4363d48"
+      },
+      {
+        "path": "src/data/retentionPolicyClientService.ts",
+        "prepared": "611de6491b631a6145dedfe5ef65c1c473112805",
+        "base": "05806c11569dff69cce87357abfaf80b5dcfff31",
+        "owner": "05806c11569dff69cce87357abfaf80b5dcfff31"
+      },
+      {
+        "path": "src/ui/privacy/PrivacyPresentation.tsx",
+        "prepared": "fc9d9a4ce45098601e6a92b3c3b3ee3183fa7a7e",
+        "base": "43010a91bf49589b18622341e2807c85e58bf1bf",
+        "owner": "43010a91bf49589b18622341e2807c85e58bf1bf"
+      },
+      {
+        "path": "src/data/applicationClientService.ts",
+        "prepared": "8ff610e40a4ac3ed6bad214ad991eff2dbd40db8",
+        "base": "1f4e742d20b8c856de7e914ba49d5c457997ce7e",
+        "owner": "1f4e742d20b8c856de7e914ba49d5c457997ce7e"
+      },
+      {
+        "path": "src/data/myApplicationsClientService.ts",
+        "prepared": "a2e9d98ea1c3c7acf0dc580c14ecdea577cd1990",
+        "base": "c04983b41aa1323c90357ee2424cd46bf0e8a99e",
+        "owner": "c04983b41aa1323c90357ee2424cd46bf0e8a99e"
+      },
+      {
+        "path": "src/ui/v2/PrijavaCard.tsx",
+        "prepared": "f3e0c4f378401cc2426249d7de58a746b0b8fc85",
+        "base": "02713539764f938d1981e405469c472d4dbce42b",
+        "owner": "02713539764f938d1981e405469c472d4dbce42b"
+      },
+      {
+        "path": "src/ui/v2/ApplicationFace.tsx",
+        "prepared": "fc8874c1baaf6d310602335b8083dfb80e1a6b0a",
+        "base": "2321041eba4bf80896d48521f664db3c55bbfcbf",
+        "owner": "2321041eba4bf80896d48521f664db3c55bbfcbf"
+      },
+      {
+        "path": "src/ui/v2/MyApplicationsPresentation.tsx",
+        "prepared": "f98a2f3e0aa5d440946646a6884b3cf3a3b40734",
+        "base": "2017f0ddd9b6586137e4e0ec8df2f47f9c21f075",
+        "owner": "2017f0ddd9b6586137e4e0ec8df2f47f9c21f075"
+      },
+      {
+        "path": "src/app/(app)/moje-prijave.tsx",
+        "prepared": "01cf99564b1de6734a610e9b0d48d27285377e73",
+        "base": "c7c2bed4d372ebcfc613072926678822cae47f84",
+        "owner": "c7c2bed4d372ebcfc613072926678822cae47f84"
+      },
+      {
+        "path": "src/data/applicationSelectionClientService.ts",
+        "prepared": "51a2b918c0d66eeee8540a086b596e57fe68f175",
+        "base": "d6d7dbd08f10978e8661c380da5d6c7b1eda5f26",
+        "owner": "d6d7dbd08f10978e8661c380da5d6c7b1eda5f26"
+      },
+      {
+        "path": "src/app/(app)/prilike/[id]/prijava.tsx",
+        "prepared": "d90a9c7bcce272b83ac17ee4c3278e6a44c8d427",
+        "base": "eb4a285190178a7acf1ea01b22c0615e784bd862",
+        "owner": "eb4a285190178a7acf1ea01b22c0615e784bd862"
+      },
+      {
+        "path": "src/ui/agreements/agreementTaskModel.ts",
+        "prepared": "69ff3e1bcd6628a9109ea67ba821a4e120aaad62",
+        "base": "3a84963c5394fa2976adc1f3c5f9debf34509f9a",
+        "owner": "3a84963c5394fa2976adc1f3c5f9debf34509f9a"
+      },
+      {
+        "path": "src/ui/agreements/AgreementTaskCard.tsx",
+        "prepared": "dc0d7f78aed6b4a482b4e6db7fc3a3290ee70381",
+        "base": "0230b5ee46743f9e07fd583c6ffbea73eeefe61a",
+        "owner": "0230b5ee46743f9e07fd583c6ffbea73eeefe61a"
+      },
+      {
+        "path": "src/ui/agreements/AgreementTaskHub.tsx",
+        "prepared": "a82015a284c5a836289b5c62064f6985de1ba10a",
+        "base": "5a56e769180a7a1b798cef8467b245798c31ca41",
+        "owner": "5a56e769180a7a1b798cef8467b245798c31ca41"
+      },
+      {
+        "path": "tsconfig.json",
+        "prepared": "66f81f9048793547549ba14d6cd8d2e8e1ba49eb",
+        "base": "426d124537cbf61a543c0dccd3a8af709bf20f01",
+        "owner": "66f81f9048793547549ba14d6cd8d2e8e1ba49eb"
+      }
+    ]
+  },
+  "reviewMethod": {
+    "nodeSnippets": "Parsed with new Function; not executed.",
+    "yaml": "Existing workflow body retained exactly; new job assembled with consistent block indentation. No runtime parser/Actions execution claimed.",
+    "python": "Existing objects-only publisher/final artifact inventory reused with explicit naming substitutions; preservation collector reviewed against five real TAP groups.",
+    "terminal": "Known unavailable; no retry performed."
+  },
+  "mutationsPerformed": [
+    "Unreferenced Git workflow blob",
+    "Unreferenced Git source-review blob"
+  ],
+  "refsChanged": false,
+  "ciTriggered": false,
+  "hostedExecuted": false,
+  "knownRuntimeLimit": "Neither827 nor844 has a runtime PASS from this source-preparation task; first real CI may reveal a fixture or product failure that must be preserved and corrected."
+}

@@ -1,8 +1,9 @@
-import type { MojaPrijavaProjekcija } from '../contracts/projections';
+import type { AgreementCoreRetention, MojaPrijavaProjekcija } from '../contracts/projections';
 import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
 import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
+import { decodeAgreementCoreRetention } from './agreementCoreRetention';
 
 export type ApplicationEditPricing = {
   rezimCene: 'MY_PRICE' | 'OFFERS'; osnovaCene?: 'TOTAL' | 'PER_PERSON' | 'HOURLY';
@@ -11,9 +12,10 @@ export type ApplicationEditPricing = {
 export type ExistingApplicationInterval = { start: string | null; end: string | null; pricing: ApplicationEditPricing };
 export type ApplicationCommandState = {
   applicationId: string; needId: string; version: number; submittedNeedRevision: number;
-  status: string; priceRsd: number; priceBasis?: 'TOTAL' | 'HOURLY'; coveredSlots: number; scopeNote: string;
+  status: string; priceRsd: number | null; priceBasis?: 'TOTAL' | 'HOURLY'; coveredSlots: number; scopeNote: string;
   proposedStartAt: string | null; proposedEndAt: string | null;
   executionScope?: 'ON_SITE' | 'REMOTE';
+  agreementId?: string; coreRetention?: AgreementCoreRetention;
 };
 const persistedStatuses = new Set(['SUBMITTED', 'DELIVERED', 'VIEWED', 'SHORTLISTED', 'SELECTED',
   'NOT_SELECTED', 'WITHDRAWN', 'EXPIRED', 'STALE', 'STALE_REVIEW_REQUIRED']);
@@ -38,9 +40,19 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
       if (!row || !sameId(row.id, p.prijavaId) || !sameId(row.need_id, p.potrebaId) || row.worker_account_id !== accountId ||
           !positiveInteger(row.current_version) || row.current_version < p.prijavaVerzija ||
           !positiveInteger(row.submitted_against_need_revision) || typeof row.status !== 'string' || !persistedStatuses.has(row.status) ||
-          row.price_basis != null && row.price_basis !== 'TOTAL' && row.price_basis !== 'HOURLY' ||
-          !positiveInteger(row.price_rsd) || !positiveInteger(row.covered_slots) || row.covered_slots > 50 ||
+          !positiveInteger(row.covered_slots) || row.covered_slots > 50 ||
           row.scope_note !== null && typeof row.scope_note !== 'string') return null;
+      if (Object.hasOwn(row, 'coreRetention')) {
+        const coreRetention = decodeAgreementCoreRetention(row.coreRetention);
+        if (!coreRetention || row.status !== 'SELECTED' || !uuid(row.agreement_id)
+          || row.covered_slots !== coreRetention.coveredSlots || row.price_rsd !== null || row.price_basis !== null
+          || row.scope_note !== '' || row.proposed_start_at !== null || row.proposed_end_at !== null || row.execution_scope !== null) return null;
+        return { applicationId: row.id, needId: row.need_id, version: row.current_version,
+          submittedNeedRevision: row.submitted_against_need_revision, status: row.status, priceRsd: null,
+          coveredSlots: row.covered_slots, scopeNote: '', proposedStartAt: null, proposedEndAt: null,
+          agreementId: row.agreement_id, coreRetention };
+      }
+      if (row.price_basis != null && row.price_basis !== 'TOTAL' && row.price_basis !== 'HOURLY' || !positiveInteger(row.price_rsd)) return null;
       if (row.execution_scope !== null && row.execution_scope !== 'ON_SITE' && row.execution_scope !== 'REMOTE') return null;
       const start = row.proposed_start_at, end = row.proposed_end_at;
       if (start !== null || end !== null) {
@@ -60,6 +72,8 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
  * interval instead of interpreting the list's formatted Need time as an offer.
  * Existing response/Need SELECT policies remain the authority. */
 export function readExistingApplicationInterval(p: MojaPrijavaProjekcija) {
+  if (p.coreRetention) return Promise.resolve(failure('AGREEMENT_CONTENT_EXPIRED',
+    'Uslovi završene saradnje su uklonjeni nakon tri godine. Evidencija je sačuvana u Vašim Dogovorima.'));
   const owner = sesijaSada(), accountId = owner.user?.id;
   if (!accountId || !uuid(p.prijavaId) || !uuid(p.potrebaId) || !positiveInteger(p.prijavaVerzija) ||
       !positiveInteger(p.potrebaRevizija) || !positiveInteger(p.prijavaRevizija)) {
@@ -98,6 +112,8 @@ export function readExistingApplicationInterval(p: MojaPrijavaProjekcija) {
 
 export type StaleApplicationCapacity = { categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number; matchingExecutionScopes?: readonly ('ON_SITE'|'REMOTE')[] };
 export function readStaleApplicationCapacity(p: MojaPrijavaProjekcija) {
+  if (p.coreRetention) return Promise.resolve(failure('AGREEMENT_CONTENT_EXPIRED',
+    'Uslovi završene saradnje su uklonjeni nakon tri godine. Evidencija je sačuvana u Vašim Dogovorima.'));
   const owner=sesijaSada(), accountId=owner.user?.id;
   if (!accountId || !uuid(p.prijavaId) || !positiveInteger(p.prijavaVerzija) || !positiveInteger(p.potrebaRevizija))
     return Promise.resolve(failure('APPLICATION_CAPACITY_UNAVAILABLE','Osvežite prijavu.'));

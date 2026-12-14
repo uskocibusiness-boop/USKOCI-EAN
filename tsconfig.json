@@ -18,7 +18,8 @@
   },
   "exclude": [
     "node_modules", "babel.config.js", "metro.config.js", "jest.config.js", "android", "ios",
-    "artifacts", "scripts/lab/edge_disabled", "scripts/lab/fresh-install-20261211/local-config-probe"
+    "artifacts", "scripts/lab/edge_disabled", "scripts/lab/fresh-install-20261211/local-config-probe",
+    "scripts/lab/*/ci/run-*/source"
   ],
   "include": [
     "**/*.ts",

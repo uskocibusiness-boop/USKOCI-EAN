@@ -72,7 +72,7 @@ async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccoun
     // Agreement it describes: a read that fails leaves the rating on offer.
     // These optional reads depend on the workspace, but not on each other. Starting both together keeps the
     // Dogovor responsive when a completed agreement also has a reported problem.
-    const reviewRead = data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)
+    const reviewRead = !data.coreRetention && data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)
       ? bounded(() => reviewCommentsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null)
       : null;
     const problemRead = data.problemOtvoren
@@ -80,7 +80,7 @@ async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccoun
       : null;
     const [review, result] = await Promise.all([reviewRead, problemRead]);
     if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-    const ownRating: OwnRating = reviewRead === null ? 'NOT_APPLICABLE'
+    const ownRating: OwnRating = data.coreRetention ? 'CLOSED' : reviewRead === null ? 'NOT_APPLICABLE'
       : !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
     if (data.problemOtvoren) {
       if (result?.ok && result.podatak.state === 'AVAILABLE') {
@@ -501,7 +501,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const reportNoShow = () => {
     if (formCurrent()) router.push({ pathname: '/podrska/novi', params: { contextKind: 'AGREEMENT', contextId: id.toLowerCase(), contextRevision: String(dogovor.verzija), topic: 'NO_SHOW' } });
   };
-  const openTask = me && dogovor.izvor?.zadatakId ? () => {
+  const openTask = !dogovor.coreRetention && me && dogovor.izvor?.zadatakId ? () => {
     const needId = dogovor.izvor?.zadatakId;
     if (!needId || !formCurrent()) return;
     router.push(requester ? { pathname: '/potrebe/[id]/pregled', params: { id: needId } } : { pathname: '/prilike/[id]', params: { id: needId } });
@@ -519,7 +519,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     onProblem: standaloneChat ? () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } }); } : openProblemForm,
     onSafety: () => { if (other && formCurrent()) router.navigate({ pathname: '/bezbednost', params: { targetAccountId: other.id, agreementId: id } }); },
   };
-  const hasMenu = agreementMenuHasActions(menuInput, !!me && !!dogovor.izvor?.zadatakId);
+  const hasMenu = agreementMenuHasActions(menuInput, !!openTask);
   // The same step, said at the head of Poruke only when it is mine (review r4 rd): words, never an action.
   const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, change: stepChange, ownRating: dogovor.ownRating }) : null;
   // ---- a problem: the note about one that was reported (and the three ways on, R04), or the form that reports one ----
@@ -597,7 +597,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
           voiceScope: { accountId, accountRevision, agreementId: id, version: dogovor.verzija, isCurrent: chatCurrent },
           support: { canAct: formCurrent, navigate: action => { if (formCurrent()) { formFocus.current = null; action(); } } } }} /> : <View style={s.flowWait}>
         {/* The old per-person overview is gone (owner, 25.11.2026): the Dogovor lives on its task's screen, and this page hands over to it. */}
-        <ActivityIndicator color={sys.color.green} /><T variant="note" tone="muted">Otvaramo zadatak…</T>
+        <ActivityIndicator color={sys.color.green} /><T variant="note" tone="muted">{dogovor.coreRetention ? 'Otvaramo sačuvani Dogovor…' : 'Otvaramo zadatak…'}</T>
       </View>}
     </KeyboardAvoidingView>
     {/* This screen covers the navigator that hosts the outcome bar, so it carries its own host, above its footer. Only the

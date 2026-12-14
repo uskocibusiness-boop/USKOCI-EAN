@@ -16,8 +16,9 @@ import { MoneyLine } from './offer/RecordParts';
 export type PrijavaStatus = Extract<StatusKey, `application.${string}`>;
 
 /** What stands in the price row: the total and what it covers, or the quiet words for a price that was not stored. */
-export type PrijavaPrice = { kind: 'amount'; amount: string; basis: string } | { kind: 'unpriced' };
+export type PrijavaPrice = { kind: 'amount'; amount: string; basis: string } | { kind: 'unpriced' } | { kind: 'expired' };
 export const PRICE_NOT_STORED = 'Cena nije navedena';
+export const PRICE_EXPIRED = 'Cena uklonjena po isteku roka';
 
 export type PrijavaModel = {
   status: PrijavaStatus;
@@ -42,7 +43,8 @@ export type PrijavaModel = {
 export const prijavaStatusWord = (status: PrijavaStatus) => STATUS_CHIPS[status].word;
 
 /** The price as it is heard. */
-export const prijavaPriceSpoken = (price: PrijavaPrice) => price.kind === 'amount' ? `${price.amount} ${price.basis}` : PRICE_NOT_STORED;
+export const prijavaPriceSpoken = (price: PrijavaPrice) => price.kind === 'amount' ? `${price.amount} ${price.basis}`
+  : price.kind === 'expired' ? PRICE_EXPIRED : PRICE_NOT_STORED;
 
 /**
  * Everything the card shows, as one sentence after its command name, in the order it is drawn. Empty parts are left out. The
@@ -62,7 +64,7 @@ export function prijavaSpoken(model: PrijavaModel, options: { message?: string |
 export function PrijavaPriceText({ price, large, people }: { price: PrijavaPrice; large: boolean; people?: string }) {
   return price.kind === 'amount'
     ? <MoneyLine amount={price.amount} basis={price.basis} notes={[people]} stacked={large} />
-    : <MoneyLine word={PRICE_NOT_STORED} notes={[people]} stacked={large} />;
+    : <MoneyLine word={price.kind === 'expired' ? PRICE_EXPIRED : PRICE_NOT_STORED} notes={[people]} stacked={large} />;
 }
 
 /**
