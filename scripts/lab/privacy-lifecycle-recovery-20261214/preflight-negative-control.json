@@ -1,0 +1,17 @@
+{
+  "kind": "READ_ONLY_PREFLIGHT_NEGATIVE_CONTROL",
+  "alteration": "Replace only expected rpc_claim_account_closure_action_service body MD5 with 32 zeroes; actual DB unchanged.",
+  "expected": "PRIVACY_RECOVERY_PREIMAGE_DRIFT",
+  "actual": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":{\"name\":\"HttpException\",\"message\":\"Failed to run sql query: ERROR:  P0001: PRIVACY_RECOVERY_PREIMAGE_DRIFT\\nCONTEXT:  PL/pgSQL function inline_code_block line 18 at RAISE\\n\"}}"
+      }
+    ],
+    "structuredContent": {
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  }
+}

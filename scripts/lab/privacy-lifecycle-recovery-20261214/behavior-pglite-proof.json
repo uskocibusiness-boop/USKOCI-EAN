@@ -1,0 +1,29 @@
+{
+  "engine": "PGlite existing 850 fixture",
+  "nativePostgres": false,
+  "behavior": {
+    "kind": "PRIVACY_NATIVE_SQL_BEHAVIOR_PASS",
+    "scope": "native SQL with declared managed Auth/Storage metadata seams; no HTTP or parallel connection claim",
+    "checks": [
+      "actual Auth action honors lease, rotates only same subject/generation and rejects stale dispatch",
+      "cleanup terminal replay, no repeated audit and stale-token rejection",
+      "erased Auth subject is reconciled without retry; actual closure completes CLOSED",
+      "late producer rejected; unknown cleanup retains bounded retry clock",
+      "legacy successful polling receives one final terminal pass",
+      "live canonical export producer admitted under actual Storage trigger"
+    ]
+  },
+  "restoration": {
+    "finalSourceReady": false,
+    "rollback": {"tables":160,"functions":844,"relations":170,"fullCatalogRestored":true},
+    "ancestorRollback": {
+      "finalSourceReady":false,
+      "rollback":{"tables":160,"functions":827,"relations":170,"fullCatalogRestored":true},
+      "ancestorRollback": {
+        "finalSourceReady":false,
+        "rollback":{"tables":160,"functions":812,"relations":170,"fullCatalogRestored":true},
+        "ancestorRollback":{"tables":160,"functions":797,"relations":170,"fullCatalogRestored":true}
+      }
+    }
+  }
+}
