@@ -40,6 +40,28 @@ function receipt(ai = false, need = false) {
       { dataset: 'NEED_TERMINAL_UNAGREED', dataClass: 'NEED_PUBLIC', action: 'DELETE', ready: need, reason: need ? null : 'POLICY_NOT_READY' },
     ], unsupportedDataClasses: ['AGREEMENT_CORE', 'NEED_SENSITIVE'], storageCleanup: 'TASK_OWNED_MEDIA_ONLY' };
 }
+function consentReceipt(ready = false) {
+  const wire = receipt();wire.engineVersion = 'R10_RETENTION_V3';wire.executionAdmitted = ready;
+  wire.datasets.push({ dataset: 'LEGAL_CONSENT_CLOSED', dataClass: 'LEGAL_CONSENT', action: 'DELETE', ready,
+    reason: ready ? null : 'POLICY_NOT_READY' });
+  return wire;
+}
+test('calendar-consent successor keeps its own exact admission beside the two existing datasets', async () => {
+  for (const enabled of [false, true]) {
+    const wire = consentReceipt(enabled), result = await harness(wire).service.readExecutionStatus();
+    assert.equal(result.ok, true);assert.deepEqual(result.podatak, wire);
+  }
+});
+test('consent capability rejects coercion, missing rows, unsupported-class contradiction and borrowed readiness', async () => {
+  for (const mutate of [r => r.datasets.pop(), r => r.datasets[2].dataset = ['LEGAL_CONSENT_CLOSED'],
+    r => r.datasets[2].dataClass = 'NEED_PUBLIC', r => r.datasets[2].ready = ['true'],
+    r => r.datasets[2].ready = true, r => r.unsupportedDataClasses.push('LEGAL_CONSENT'),
+    r => r.engineVersion = 'O10_RETENTION_V2']) {
+    const wire = consentReceipt();mutate(wire);
+    const result = await harness(wire).service.readExecutionStatus();
+    assert.equal(result.ok, false);assert.equal(result.kod, 'RETENTION_EXECUTION_INVALID_RESPONSE');
+  }
+});
 test('successor capabilities keep separate dataset admission, including partial policy rollout', async () => {
   for (const [ai, need] of [[false, false], [true, false], [true, true]]) {
     const wire = receipt(ai, need), h = harness(wire), result = await h.service.readExecutionStatus();
@@ -76,4 +98,9 @@ test('a late capability reply cannot move from the first account into another ac
   const h = harness(receipt(true, true), session => { session.user.id = later; session.accountRevision++; });
   const result = await h.service.readExecutionStatus();
   assert.equal(result.ok, false); assert.equal(result.kod, 'AUTH_ACCOUNT_CHANGED');
+});
+test('a late calendar-consent reply is also fenced when the same account signs in again', async () => {
+  const h = harness(consentReceipt(true), session => { session.accountRevision++; });
+  const result = await h.service.readExecutionStatus();
+  assert.equal(result.ok, false);assert.equal(result.kod, 'AUTH_ACCOUNT_CHANGED');
 });
