@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED",
   "branch": "work/r10-lifecycle-finish-20261214",
-  "baseSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "baseSha": "04250309fdd9b7b042d4f17e056a13465c463d66",
   "marker": "Qualify connected R10 lifecycle 20261214",
   "scope": "DECLARED_FROZEN_812_THEN_UNFINISHED_827_THEN_CORE_844",
   "files": [
@@ -80,7 +80,7 @@
     },
     {
       "path": "src/app/(app)/prilike/[id]/prijava.tsx",
-      "gitBlob": "d90a9c7bcce272b83ac17ee4c3278e6a44c8d427"
+      "gitBlob": "335a75255d08383b22f9c9c7b2bcc6d02da6f45b"
     },
     {
       "path": "src/ui/agreements/agreementTaskModel.ts",
@@ -124,19 +124,19 @@
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/fixture.cjs",
-      "gitBlob": "73afc3cd6fd1f8c78d17a0e7f2112c5c6a06364f"
+      "gitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f"
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/behavior.test.cjs",
-      "gitBlob": "4beca28f47ac461dc45f9bd1f9189b8df2d6e11a"
+      "gitBlob": "3e5f34151b462fc9372b9de5f23680735f709412"
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/review-input.json",
-      "gitBlob": "ad8bb3b8b47facb8c1b11d630f3b9c3eedc79287"
+      "gitBlob": "df30f134f04c2273258880d47687ac7c54256f88"
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/README.md",
-      "gitBlob": "1096507a92d66e472120a5b84929ecac5a6b1886"
+      "gitBlob": "22ff104449737bc2461b9f4ab8e84ce2622020c3"
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs",
@@ -160,7 +160,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/integrations.sql",
-      "gitBlob": "86b502e89799133a88b831ca5119c5eed75091cc"
+      "gitBlob": "cdc62a2a73cbc61608339a35d6aa01cc8901165d"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/export.sql",
@@ -172,7 +172,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
-      "gitBlob": "b771ed07d36555357ee01ad1341e158ec36a13e0"
+      "gitBlob": "9ec8f85c8cd20c5c4e7080c63dd72c209bc3328a"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
@@ -180,11 +180,11 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
-      "gitBlob": "4cd65bdef615f3e7a03f4ae82cebab3afb85c449"
+      "gitBlob": "5e63fb91c5cdc2b00088fcfdb26d10c46444589c"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/README.md",
-      "gitBlob": "a71a8636e0400315c985c26a8dc70d07709ae3a0"
+      "gitBlob": "dfecba2dbb00cfe800a95ee7f0bb41a14196609b"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",

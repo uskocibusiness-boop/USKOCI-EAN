@@ -148,12 +148,16 @@ async function prepare(existingDb=null){
    ...(d.agreements.length>1?{groupsMixed:groups,groupsMixedRequest:groupsRequest}:{}),changeCommand:c,changeReplayError,changeReadback};
   return {applications:projections.applications,agreements:projections.agreements};
  }
- async function restore(){
-  await call('pg_temp.o10_restore_source');const finalSourceReady=await call('private.retention_ai_source_ready');assert.equal(finalSourceReady,false);
+ async function restore({sourceAlreadyRestored=false}={}){
+  assert.equal(typeof sourceAlreadyRestored,'boolean','explicit nested source lifecycle');
+  if(sourceAlreadyRestored){
+   assert.equal(await value('SELECT count(*)::integer value FROM pg_temp.o10_fixture_source'),0,'nested caller already consumed its exact source admission');
+  }else await call('pg_temp.o10_restore_source');
+  const finalSourceReady=await call('private.retention_ai_source_ready');assert.equal(finalSourceReady,false);
   await db.exec('ROLLBACK TO SAVEPOINT before_agreement_core');
   assert.deepEqual(normalize(await capture(db)),normalize(baseline827),'exact reviewed827 catalog restored');
   const rollback=await f.counts();assert.equal(rollback.functions,827);assert.equal(rollback.relations,170);
-  const ancestorRollback=await f.restore();
+  const ancestorRollback=await f.restore({sourceAlreadyRestored:true});
   return {finalSourceReady,rollback:{...rollback,fullCatalogRestored:true},ancestorRollback};
  }
  return {...f,base:f,review,before,after,baseline827,projections,setContract,candidate,claim,execute,again,drainAudiences,error,snapshot,

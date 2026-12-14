@@ -1,5 +1,0 @@
-{
-  "stage": "agreement-native-four-phase",
-  "exitCode": 1,
-  "diagnostic": "{\"status\":\"FAILED\",\"phases\":4,\"committed\":false,\"failure\":{\"stage\":\"AGREEMENT_FINAL812\",\"code\":\"ERR_ASSERTION\"}}"
-}

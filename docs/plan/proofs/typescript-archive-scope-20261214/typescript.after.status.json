@@ -1,0 +1,10 @@
+{
+  "command": [
+    "npx",
+    "--no-install",
+    "tsc",
+    "--noEmit"
+  ],
+  "exitCode": 0,
+  "outputBytes": 150
+}

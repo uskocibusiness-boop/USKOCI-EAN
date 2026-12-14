@@ -1,6 +1,6 @@
 {
   "schemaVersion": "USKOCI_AGREEMENT_CORE_SUCCESSOR_V1",
-  "status": "SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED",
+  "status": "SOURCE_REVISED_AFTER_FAILED_PREFLIGHT_NOT_RUNTIME_QUALIFIED",
   "packagePath": "scripts/lab/r10-agreement-core-20261214",
   "preimage": {
     "kind": "REVIEWED_UNFINISHED_827_REPLAY",
@@ -18,9 +18,9 @@
       "export.sql": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd",
       "grants.sql": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327"
     },
-    "reviewInputGitBlob": "ad8bb3b8b47facb8c1b11d630f3b9c3eedc79287",
-    "fixtureGitBlob": "73afc3cd6fd1f8c78d17a0e7f2112c5c6a06364f",
-    "nativeAdapterGitBlob": "d02efc2488d24cf0300adb1942847bf266de00ae",
+    "reviewInputGitBlob": "df30f134f04c2273258880d47687ac7c54256f88",
+    "fixtureGitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f",
+    "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
     "nativeQualification": null,
     "qualified797": {
       "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
@@ -46,11 +46,57 @@
         "grants.sql": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b"
       },
       "reviewInputGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
-      "fixtureGitBlob": "cf071dfae385f7dc36d5be01f4a906ff44bfb892",
-      "nativeAdapterGitBlob": "d02efc2488d24cf0300adb1942847bf266de00ae",
-      "nativeQualification": null,
-      "nativeCaptureSha256": null,
-      "nativeProjectionSha256": null,
+      "fixtureGitBlob": "65f4e8beaf251149c1b3abf335d681e9dcc39ef4",
+      "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+      "nativeQualification": {
+        "status": "ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS",
+        "scope": "ISOLATED_NATIVE_REHEARSAL",
+        "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+        "sourceTree": "c3417f9f6026c6e75d476c96134d81277fcde562",
+        "runId": 49232904780,
+        "jobId": 151460819280,
+        "conclusion": "success",
+        "artifact": {
+          "id": 16725559833,
+          "bytes": 1089791,
+          "sha256": "97f822d94d759656b4542a44b83781c3f0e624a8c26e1181eb5b8e0ab87e7a9b",
+          "originalMembers": 46
+        },
+        "archiveCommit": "7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1",
+        "archiveTree": "99588e94db0f2614e0fa9c82206797bf3a87ba50",
+        "archiveRoot": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780",
+        "archiveStatus": "ORIGINAL_SUCCESSFUL_RUN_ARCHIVED_NOT_REQUALIFIED",
+        "qualificationProof": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json",
+          "gitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4"
+        },
+        "applicationSql": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql",
+          "gitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+          "sha256": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+          "bytes": 3136842
+        },
+        "applicationProvenance": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json",
+          "gitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+          "sha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+          "captureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1"
+        },
+        "configurationSourceContract": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/agreement-configuration-source-contract.json",
+          "gitBlob": "2c442f04486b158e0e0590dfd0c2f3cff383338f",
+          "sha256": "eb95823b345bde8b74a658b9847bcc968ac156dca1729d53aa1ca553c186e5aa",
+          "nativeCaptureSha256": "cc1c16dbdd6898a11e61a93da501d23abdbb04af75ede3c93aa659edc5334bc7",
+          "projectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+          "rawCaptureArchived": false
+        },
+        "physicalReplayContract": "ORIGINAL_OWNER_IMPLEMENTATION_ONLY_NOT_A_REINTERPRETED_V2_CLAIM",
+        "runtimeSourceReadyAfterHttp": false,
+        "runtimeSourceReadyAfterAuth": false,
+        "hostedDeployment": false
+      },
+      "nativeCaptureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1",
+      "nativeProjectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
       "qualified797": {
         "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
         "runId": "49202158145",
@@ -128,7 +174,7 @@
     "new-functions.sql": "2928bde54adaceb68739cf8c2600a7c25b680b4e",
     "guards.sql": "019d69c094b6307c18a686b74deb9e1e3802b1a0",
     "read-rpcs.sql": "b4ff53e072154e0a20fe1619dd52b003c4abb590",
-    "integrations.sql": "86b502e89799133a88b831ca5119c5eed75091cc",
+    "integrations.sql": "cdc62a2a73cbc61608339a35d6aa01cc8901165d",
     "export.sql": "da9eddd56831064323cd4f3763ce52654deacfe2",
     "grants.sql": "4fa43344cf8cd8904b675e3d62418e70acbadc8a"
   },
@@ -171,7 +217,8 @@
     "private.data_export_dataset_catalog()",
     "private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)",
     "private.closure_source_digest_v5()",
-    "private.closure_erasure_program_digest_v5()"
+    "private.closure_erasure_program_digest_v5()",
+    "private.retention_ai_source_ready()"
   ],
   "postimage": {
     "applicationRoutines": 844,
@@ -184,9 +231,20 @@
     "newSchedulers": 0,
     "newWorkers": 0,
     "newFunctions": 17,
-    "changedRoutines": 20,
+    "changedRoutines": 21,
     "sourceDigestRequiredSignatures": 305,
-    "retentionAiSourceReadyDefinitionChanged": false
+    "retentionAiSourceReadyDefinitionChanged": true,
+    "retentionAiSourceReadyAdmission": {
+      "scope": "EXACT_THREE_EXISTING_TRIGGER_BODY_PINS_ONLY",
+      "triggerFunction": "private.closure_guard_owned_write()",
+      "previousBodyMd5": "f13117fd601dcb82de423b78f25acb4f",
+      "reviewedBodyMd5": "b16762632a542275c96ca8153b27c7ce",
+      "triggerCount": 3,
+      "structuralAclAndEventChecksUnchanged": true,
+      "finalClosedSourceDigestLiteralUnchanged": true,
+      "readinessActivated": false,
+      "digestCycleExclusionUnchanged": true
+    }
   },
   "constraints": {
     "subject": "Same existing retention_jobs; canonical requester owns one CORE Agreement receipt, distinct from AGREEMENT_MESSAGES by account/dataset/agreement unique key.",
@@ -215,7 +273,13 @@
     ],
     "rollback": "exact844->827, then exact812 and qualified797 ancestor catalogs, outer transaction rollback",
     "hostedCalls": 0,
-    "physicalStorageClaim": false
+    "physicalStorageClaim": false,
+    "nestedSourceRestore": {
+      "mode": "EXPLICIT_SOURCE_ALREADY_RESTORED",
+      "requires": "false readiness and zero temporary source admission rows; full catalog equality at every ancestor boundary",
+      "defaultRestoreUnchanged": true,
+      "swallowedStrictErrors": false
+    }
   },
   "clientWorkOwnership": {
     "agreementShared": "root",
@@ -224,9 +288,22 @@
     "positiveOutputs": "Only original executed RPC and participant-RLS results; client tests must not fabricate a positive response."
   },
   "limitations": [
-    "Source prepared without runtime execution; results must come from the exact CI source.",
-    "No native812/827/844 capture, source commit, export digest or PASS is invented.",
+    "First connected execution failed before all CORE scenarios at exact readiness admission; the revised source and explicit nested rollback lifecycle still require execution.",
+    "The immutable native812 predecessor is backed by original archived qualification; no827/844 native capture, export digest or PASS is inferred from it.",
     "No hosted LAB/DEV/PROD mutation, paid provider, budget increase, physical Storage deletion or public release.",
     "Shared Need content and evidence/reputation records keep their separately justified purposes; no cascade Agreement deletion."
+  ],
+  "qualificationAttempts": [
+    {
+      "runId": 49238313303,
+      "jobId": 151478444294,
+      "status": "FAILED_BEFORE_CORE_SCENARIOS",
+      "phase": "PREPARE_EXACT_SOURCE_ADMISSION",
+      "error": "O10_FIXTURE_ASSERT: all real structural readiness guards and local exact seal",
+      "cause": "Reviewed CORE closure trigger changed but three existing readiness body pins still described its797 body.",
+      "repair": "Production exact-pin successor; no fixture/structural guard bypass.",
+      "sourceCommit": "e860e149dc5cce24c166ebd56519938fcb93940b",
+      "originalJobLogGitBlob": "f9a5d3eec9dc3fbec2be9053de047dd82eae7e59"
+    }
   ]
 }

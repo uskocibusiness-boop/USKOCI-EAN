@@ -18,65 +18,72 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const acl = value => value === null ? null : value.slice(1, -1).split(',').sort();
 const signature = row => `${row.schema}.${row.name}(${row.identity_arguments.split(',').filter(Boolean).map(arg => arg.trim().split(' ').slice(1).join(' ')).join(',')})`;
 
-
-function reviewedFunctionBodies(source, onlyNames = null) {
-  const starts=[...source.matchAll(/^CREATE\s+OR\s+REPLACE\s+FUNCTION\s+("?[\w]+"?)\.("?[\w]+"?)\s*\(/gm)];
-  const result=new Map();
-  for(let index=0;index<starts.length;index++){
-    const row=starts[index],end=starts[index+1]?.index??source.length,statement=source.slice(row.index,end);
-    const name=row[1].replaceAll('"','')+'.'+row[2].replaceAll('"','');
-    if(onlyNames&&!onlyNames.has(name))continue;
-    const opening=/\bAS\s+(\$[A-Za-z0-9_]*\$)/.exec(statement);
-    demand(opening,'LOCAL_EXPORT_REVIEWED_BODY_REQUIRED');
-    const begin=opening.index+opening[0].length,finish=statement.indexOf(opening[1],begin);
-    demand(finish>=begin,'LOCAL_EXPORT_REVIEWED_BODY_UNCLOSED');
-    demand(!result.has(name),'LOCAL_EXPORT_REVIEWED_BODY_AMBIGUOUS');
-    result.set(name,statement.slice(begin,finish));
-  }
-  return result;
-}
-
 function exportCohortRequirements(successor) {
-  if(successor?.scenario==='r10-agreement-content-candidate'){
-    demand(['manifestSha256','r10ManifestSha256','profileManifestSha256','retentionManifestSha256'].every(key=>HASH.test(successor[key]))
-      && JSON.stringify(Object.keys(successor).sort())===JSON.stringify([
-        'manifestSha256','profileManifestSha256','r10ManifestSha256','retentionManifestSha256','scenario']),
-      'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_INVALID');
-    const rows=exportCohortRequirements({scenario:'r10-followup-candidate',manifestSha256:successor.r10ManifestSha256,
-      profileManifestSha256:successor.profileManifestSha256,retentionManifestSha256:successor.retentionManifestSha256});
-    const directory=path.join(ROOT,'scripts/lab/r10-agreement-content-20261214');
-    const raw=fs.readFileSync(path.join(directory,'review-input.json')),review=JSON.parse(raw);
-    const gitBlob=bytes=>crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
-    demand(sha(raw)===successor.manifestSha256 && gitBlob(raw)==='fe3ca632627a7bde8d48b02f8249ff5ffdf64e41'
-      && review.preimage.archivePath==='scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs'
-      && review.preimage.sqlSha256==='f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',
-      'LOCAL_EXPORT_AGREEMENT_REVIEW_CHANGED');
-    const original=fs.readFileSync(path.join(ROOT,review.preimage.archivePath,'isolated-candidate-application.sql'));
-    demand(sha(original)===review.preimage.sqlSha256,'LOCAL_EXPORT_AGREEMENT_PREIMAGE_CHANGED');
-    const before=reviewedFunctionBodies(original.toString('utf8'),new Set(['private.closure_erasure_program_digest_v5',
-      'private.closure_source_digest_v5','private.data_export_dataset_catalog','private.data_export_snapshot'])),after=new Map();
-    for(const [name,pin] of Object.entries(review.sqlGitBlobs)){
-      demand(path.basename(name)===name,'LOCAL_EXPORT_AGREEMENT_SQL_PATH_INVALID');
-      const bytes=fs.readFileSync(path.join(directory,name));
-      demand(gitBlob(bytes)===pin,'LOCAL_EXPORT_AGREEMENT_SQL_CHANGED');
-      for(const [name,body] of reviewedFunctionBodies(bytes.toString('utf8'))){
-        demand(!after.has(name),'LOCAL_EXPORT_AGREEMENT_BODY_AMBIGUOUS');after.set(name,body);
+  if (successor?.scenario === 'agreement-content-candidate') {
+    demand(JSON.stringify(Object.keys(successor).sort()) === JSON.stringify([
+      'deltaSha256', 'manifestSha256', 'profileManifestSha256', 'r10ManifestSha256', 'retentionManifestSha256', 'scenario'])
+      && ['deltaSha256', 'manifestSha256', 'profileManifestSha256', 'r10ManifestSha256', 'retentionManifestSha256']
+        .every(key => HASH.test(successor[key])), 'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_INVALID');
+    // Preserve every existing WI70 -> O10 -> SQL004 -> R10 requirement before
+    // advancing only the exact reviewed797 ->812 source delta. Include all11
+    // R10 and all42 agreement routines, including unchanged R10 prerequisites.
+    const rows = exportCohortRequirements({ scenario: 'r10-followup-candidate',
+      manifestSha256: successor.r10ManifestSha256, profileManifestSha256: successor.profileManifestSha256,
+      retentionManifestSha256: successor.retentionManifestSha256 });
+    const directory = path.join(ROOT, 'scripts/lab/r10-agreement-content-20261214/native-rehearsal');
+    const { sourceInputs, REVIEW_SHA } = require(path.join(directory, 'source-inputs.cjs'));
+    const { validateDelta, digest, canonical } = require(path.join(directory, 'catalog-projector.cjs'));
+    const input = sourceInputs(), bytes = fs.readFileSync(path.join(directory, 'expected-catalog-delta.json'));
+    demand(successor.manifestSha256 === REVIEW_SHA
+      && successor.deltaSha256 === '202e31aa699bbf062b64757e3c68838e6732e2a9644a8dec554c2d1200752783'
+      && sha(bytes) === successor.deltaSha256, 'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_SOURCE_MISMATCH');
+    const delta = JSON.parse(bytes); validateDelta(delta, input.review);
+    demand(JSON.stringify(delta.sourceSha256) === JSON.stringify(Object.fromEntries(
+      Object.entries(input.sources).map(([name, value]) => [name, value.sha256]))),
+    'LOCAL_EXPORT_AGREEMENT_SQL_SOURCE_MISMATCH');
+    const fromMetadata = row => ({ schema: row.schema, name: row.name, signature: signature(row),
+      body_md5: row.body_md5, owner: row.owner, acl: row.acl, settings: row.settings,
+      security_definer: row.security_definer, fullMetadataSha256: digest(row) });
+    const sameContract = (actual, expected) => actual.signature === expected.signature
+      && actual.body_md5 === expected.body_md5 && actual.owner === expected.owner
+      && JSON.stringify(acl(actual.acl)) === JSON.stringify(acl(expected.acl))
+      && canonical(actual.settings) === canonical(expected.settings)
+      && actual.security_definer === expected.security_definer;
+    const r10Bytes = fs.readFileSync(path.join(ROOT, 'scripts/lab/r10-retention-followup-20261213/expected-catalog-delta.json'));
+    demand(sha(r10Bytes) === 'fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c',
+      'LOCAL_EXPORT_AGREEMENT_R10_PREIMAGE_CHANGED');
+    const r10 = JSON.parse(r10Bytes);
+    demand(r10.functions.length === 11, 'LOCAL_EXPORT_AGREEMENT_R10_FOOTPRINT_MISMATCH');
+    const nativePins = new Map(input.provenance.sections.function_inventory.objects.map(row => [row.identity, row.sha256]));
+    for (const change of r10.functions) {
+      const next = fromMetadata(change.after);
+      demand(nativePins.get(change.identity) === next.fullMetadataSha256, 'LOCAL_EXPORT_AGREEMENT_R10_NATIVE_METADATA_MISMATCH');
+      const at = rows.findIndex(row => row.signature === next.signature);
+      if (at < 0) rows.push(next);
+      else { demand(sameContract(rows[at], next), 'LOCAL_EXPORT_AGREEMENT_R10_CONTRACT_MISMATCH'); rows[at] = next; }
+    }
+    demand(rows.length === 37, 'LOCAL_EXPORT_AGREEMENT_R10_UNION_MISMATCH');
+    const intersections = [];
+    for (const change of delta.functions) {
+      const next = fromMetadata(change.after), at = rows.findIndex(row => row.signature === next.signature);
+      if (change.before) demand(nativePins.get(change.identity) === digest(change.before),
+        'LOCAL_EXPORT_AGREEMENT_EXACT_NATIVE_PREIMAGE_REQUIRED');
+      else demand(!nativePins.has(change.identity), 'LOCAL_EXPORT_AGREEMENT_NEW_ROUTINE_ALREADY_PRESENT');
+      if (at < 0) rows.push(next);
+      else {
+        demand(change.before && sameContract(rows[at], fromMetadata(change.before)),
+          'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_PREIMAGE_MISMATCH');
+        intersections.push(next.signature); rows[at] = next;
       }
     }
-    const names=rows.filter(row=>review.modifiedFunctions.includes(row.schema+'.'+row.name))
-      .map(row=>row.schema+'.'+row.name).sort();
-    demand(JSON.stringify(names)===JSON.stringify(['private.closure_erasure_program_digest_v5',
-      'private.closure_source_digest_v5','private.data_export_dataset_catalog','private.data_export_snapshot']),
-      'LOCAL_EXPORT_AGREEMENT_FOUR_BODY_INTERSECTION_REQUIRED');
-    for(const row of rows){
-      const name=row.schema+'.'+row.name;
-      if(!names.includes(name))continue;
-      demand(before.has(name)&&after.has(name)&&md5(before.get(name))===row.body_md5,
-        'LOCAL_EXPORT_AGREEMENT_EXACT_PREIMAGE_REQUIRED');
-      row.body_md5=md5(after.get(name));
-    }
-    demand(rows.length===29,'LOCAL_EXPORT_AGREEMENT_COHORT_CHANGED');
-    return rows;
+    demand(JSON.stringify(intersections.sort()) === JSON.stringify([
+      'private.closure_erasure_program_digest_v5()', 'private.closure_source_digest_v5()',
+      'private.data_export_dataset_catalog()', 'private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)',
+      'private.retention_execution_binding()', 'private.retention_maintenance(integer)',
+      'public.rpc_get_retention_execution_status()',
+    ]) && rows.length === 72 && new Set(rows.map(row => row.signature)).size === rows.length,
+    'LOCAL_EXPORT_AGREEMENT_SUCCESSOR_FOOTPRINT_MISMATCH');
+    return rows.sort((a, b) => a.signature.localeCompare(b.signature));
   }
   if (successor?.scenario === 'r10-followup-candidate') {
     demand(HASH.test(successor.manifestSha256) && HASH.test(successor.profileManifestSha256)
@@ -203,6 +210,10 @@ function admitExportPartsCohort(cohort, successor) {
       && JSON.stringify(acl(found.acl)) === JSON.stringify(acl(expected.acl))
       && JSON.stringify(found.settings) === JSON.stringify(expected.settings)
       && found.security_definer === expected.security_definer, 'LOCAL_EXPORT_POST_WI70_CAPTURE_REQUIRED');
+    if (expected.fullMetadataSha256) {
+      const { digest } = require('../../r10-agreement-content-20261214/native-rehearsal/catalog-projector.cjs');
+      demand(digest(found) === expected.fullMetadataSha256, 'LOCAL_EXPORT_AGREEMENT_FULL_METADATA_REQUIRED');
+    }
   }
   return cohort;
 }

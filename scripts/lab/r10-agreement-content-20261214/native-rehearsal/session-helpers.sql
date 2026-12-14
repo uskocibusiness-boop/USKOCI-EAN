@@ -1,112 +1,97 @@
--- Temporary evidence helpers for one owned PG17 session only.
--- No application authority, permanent policy or source attestation is created.
-
-DO $local_target_before_temp_objects$ BEGIN
- IF current_setting('check_function_bodies')<>'on' THEN
- RAISE EXCEPTION 'WI70_NATIVE_FUNCTION_BODY_CHECKS_REQUIRED'; END IF;
- IF current_database()<>'postgres' OR current_user<>'postgres' OR session_user<>'postgres'
- OR current_setting('server_version_num')::integer/10000<>17
- OR inet_server_addr()::text NOT IN ('127.0.0.1','127.0.0.1/32','::1','::1/128')
- OR inet_server_addr() IS NULL OR inet_server_port()<>5432
- OR to_regclass('uskoci_lab.environment_marker') IS NOT NULL
- OR to_regnamespace('uskoci_lab') IS NOT NULL THEN
- RAISE EXCEPTION 'WI70_NATIVE_HOSTED_TARGET_REFUSED'; END IF;
- IF (SELECT rolsuper FROM pg_roles WHERE rolname='postgres') IS DISTINCT FROM false
- OR NOT EXISTS(SELECT 1 FROM pg_settings s JOIN pg_roles r ON r.rolname=s.setting
- WHERE s.name='supautils.privileged_role' AND s.setting='supabase_privileged_role'
- AND s.context='sighup' AND pg_has_role(current_user,r.oid,'USAGE')) THEN
- RAISE EXCEPTION 'WI70_NATIVE_PLATFORM_AUTHORITY_CHANGED'; END IF;
-END $local_target_before_temp_objects$;
-
-
-CREATE FUNCTION pg_temp.wi70_target() RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $target$
-BEGIN
- IF current_database()<>'postgres' OR current_user<>'postgres' OR session_user<>'postgres'
- OR current_setting('server_version_num')::integer/10000<>17
- OR inet_server_addr()::text NOT IN ('127.0.0.1','127.0.0.1/32','::1','::1/128')
- OR inet_server_addr() IS NULL OR inet_server_port()<>5432
- OR to_regclass('uskoci_lab.environment_marker') IS NOT NULL
- OR to_regnamespace('uskoci_lab') IS NOT NULL THEN
- RAISE EXCEPTION 'WI70_NATIVE_HOSTED_TARGET_REFUSED'; END IF;
- IF (SELECT rolsuper FROM pg_roles WHERE rolname='postgres') IS DISTINCT FROM false
- OR NOT EXISTS(SELECT 1 FROM pg_settings s JOIN pg_roles r ON r.rolname=s.setting
- WHERE s.name='supautils.privileged_role' AND s.setting='supabase_privileged_role'
- AND s.context='sighup' AND pg_has_role(current_user,r.oid,'USAGE')) THEN
- RAISE EXCEPTION 'WI70_NATIVE_PLATFORM_AUTHORITY_CHANGED'; END IF;
- IF private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL
- OR private.data_export_policy_binding() IS NOT NULL OR private.retention_execution_binding() IS NOT NULL
- OR private.retention_ai_source_ready() IS DISTINCT FROM false
- OR EXISTS(SELECT 1 FROM private.closure_source_v5)
- OR EXISTS(SELECT 1 FROM private.closure_erasure_source_v5)
- OR EXISTS(SELECT 1 FROM private.closure_executions_v5 WHERE binding IS NOT NULL)
- OR EXISTS(SELECT 1 FROM private.account_closure_requests WHERE state IN ('READY','EXECUTING','FAILED')) THEN
- RAISE EXCEPTION 'WI70_NATIVE_R10_GATES_NOT_CLOSED'; END IF;
- -- This rehearsal precedes every behavior fixture on a new owned stack.
- -- Refuse accidental reuse; never delete data merely to make rollback pass.
- IF EXISTS(SELECT 1 FROM auth.users) OR EXISTS(SELECT 1 FROM storage.objects)
- OR EXISTS(SELECT 1 FROM private.data_export_artifacts)
- OR EXISTS(SELECT 1 FROM public.data_export_requests)
- OR EXISTS(SELECT 1 FROM cron.job) THEN
- RAISE EXCEPTION 'WI70_NATIVE_EMPTY_OWNED_LIFECYCLE_REQUIRED'; END IF;
-END $target$;
-
-CREATE FUNCTION pg_temp.wi70_snapshot() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $capture$
- SELECT value-ARRAY[__NORMALIZE_FIELDS__] FROM (
-__CAPTURE_QUERY__
- ) source(value)
-$capture$;
-
-CREATE FUNCTION pg_temp.wi70_buckets() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $buckets$
- SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'public',public,
- 'fileSizeLimit',file_size_limit,'allowedMimeTypes',allowed_mime_types) ORDER BY id) FROM storage.buckets
-$buckets$;
-
-
-CREATE FUNCTION pg_temp.wi70_seal() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $seals$
- SELECT jsonb_build_object('schema_digest',private.closure_schema_digest_v5_139(),
- 'erasure_digest',private.closure_erasure_program_digest_v5(),'source_digest',private.closure_source_digest_v5())
-$seals$;
-
-
+-- Temporary native evidence only. No application source or reference fixture.
 CREATE FUNCTION pg_temp.agreement_physical() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $physical$
- SELECT coalesce(jsonb_agg(jsonb_build_object(
- 'relation',c.oid::regclass::text,'oid',c.oid,'relnatts',c.relnatts,
+ SELECT coalesce(jsonb_agg(jsonb_build_object('relation',c.oid::regclass::text,'relnatts',c.relnatts,
  'attributes',(SELECT jsonb_agg(to_jsonb(a) ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=c.oid))
  ORDER BY c.oid::regclass::text),'[]'::jsonb)
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname IN('public','private','rls_private') AND c.relkind IN('r','p','v','m','S','f')
+ WHERE n.nspname IN('public','private','rls_private') AND c.relkind IN('r','p','v','m')
 $physical$;
 
-CREATE FUNCTION pg_temp.agreement_seals() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $seal$
+-- PostgreSQL17.12 gives each ADD COLUMN a new WAL-LSN pg_attver, including
+-- after SAVEPOINT rollback (upstream bcbcbd5a23c6740a55d024a5e24c003fc1f2891a).
+-- Keep the complete raw image above. Only the four declared new columns may
+-- replace this internal token in the separate forward/replay comparison image.
+CREATE FUNCTION pg_temp.agreement_replay_physical(p_image jsonb) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog AS $replay_physical$
+DECLARE result jsonb:=p_image; versions jsonb:='{}'; r record; a record;
+ identity text; options jsonb; token text; version numeric;
+BEGIN
+ IF current_setting('composite_type_mismatch',true) IS DISTINCT FROM 'error' THEN
+  RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_COMPOSITE_SAFETY_REQUIRED'; END IF;
+ FOR r IN SELECT value,ordinality FROM jsonb_array_elements(p_image) WITH ORDINALITY LOOP
+  FOR a IN SELECT value,ordinality FROM jsonb_array_elements(r.value->'attributes') WITH ORDINALITY LOOP
+   identity:=(r.value->>'relation')||'.'||(a.value->>'attname');
+   IF identity=ANY(ARRAY['private.retention_jobs.agreement_id','private.retention_jobs.group_id',
+      'public.agreement_execution.cancelled_at','public.agreement_execution.cancelled_at_source']) THEN
+    options:=a.value->'attoptions';
+    IF jsonb_typeof(options) IS DISTINCT FROM 'array' OR jsonb_array_length(options)<>1
+      OR (a.value->>'attisdropped')::boolean OR (a.value->>'attnum')::integer<=0
+      OR versions ? identity THEN
+     RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_NEW_COLUMN_OPTIONS_INVALID'; END IF;
+    token:=options->>0;
+    -- reloptions.c attoptions_set_version stores the WAL LSN with %llu,
+    -- not pg_lsn's slash notation. Preserve the exact decimal engine token.
+    IF token IS NULL OR token !~ '^pg_attver=[1-9][0-9]{0,19}$' THEN
+     RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_INVALID'; END IF;
+    version:=substring(token FROM 11)::numeric;
+    IF version<=0 OR version>18446744073709551615 THEN
+     RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_RANGE'; END IF;
+    versions:=versions||jsonb_build_object(identity,substring(token FROM 11));
+    result:=jsonb_set(result,ARRAY[(r.ordinality-1)::text,'attributes',(a.ordinality-1)::text,'attoptions'],
+      '["pg_attver=DECLARED_NEW_COLUMN_VERSION"]'::jsonb,false);
+   END IF;
+  END LOOP;
+ END LOOP;
+ RETURN jsonb_build_object('physical',result,'versions',versions);
+END $replay_physical$;
+
+CREATE FUNCTION pg_temp.agreement_seal() RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $seal$
  SELECT pg_temp.wi70_seal()||jsonb_build_object('export_projection_digest',private.data_export_projection_sha_v5())
 $seal$;
 
 CREATE FUNCTION pg_temp.agreement_phase(p_phase text) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $phase$
-DECLARE snapshot jsonb; seals jsonb; physical jsonb; expected_count integer;
+DECLARE expected_stage text; snapshot jsonb; seals jsonb; expected jsonb; physical jsonb; replay jsonb;
 BEGIN
- expected_count:=CASE p_phase WHEN 'AGREEMENT_BASELINE797' THEN 797
- WHEN 'AGREEMENT_FORWARD812' THEN 812 WHEN 'AGREEMENT_SAVEPOINT_RESTORED797' THEN 797
- WHEN 'AGREEMENT_FINAL812' THEN 812 END;
- IF expected_count IS NULL OR current_setting('check_function_bodies')<>'on' THEN
- RAISE EXCEPTION 'R10_AGREEMENT_NATIVE_PHASE_OR_BODY_CHECKS_INVALID'; END IF;
- PERFORM pg_temp.wi70_target();
- snapshot:=pg_temp.wi70_snapshot(); seals:=pg_temp.agreement_seals(); physical:=pg_temp.agreement_physical();
- IF (SELECT count(*) FROM jsonb_object_keys(seals))<>4
- OR EXISTS(SELECT 1 FROM jsonb_each_text(seals) x WHERE value IS NULL OR value !~ '^[a-f0-9]{64}$')
- OR (SELECT count(*) FROM jsonb_array_elements(snapshot->'catalog_sections'->'function_inventory') f
- WHERE f->>'schema' IN('public','private','rls_private'))<>expected_count
- OR jsonb_array_length(snapshot->'catalog_sections'->'application_relations')<>170
- OR jsonb_array_length(physical)<>170 THEN
- RAISE EXCEPTION 'R10_AGREEMENT_NATIVE_PHASE_CENSUS_OR_SEALS_INVALID'; END IF;
+ expected_stage:=CASE p_phase WHEN 'AGREEMENT_BASELINE' THEN 'AGREEMENT_BASELINE'
+ WHEN 'AGREEMENT_SAVEPOINT_RESTORED' THEN 'AGREEMENT_BASELINE'
+ WHEN 'AGREEMENT_FORWARD' THEN 'AGREEMENT_AFTER' WHEN 'AGREEMENT_FINAL' THEN 'AGREEMENT_AFTER' END;
+ IF expected_stage IS NULL OR current_setting('check_function_bodies')<>'on' THEN
+ RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_PHASE_OR_BODY_CHECKS_INVALID'; END IF;
+ PERFORM pg_temp.wi70_assert_metadata(expected_stage);
+ SELECT seal INTO expected FROM pg_temp.wi70_seals WHERE stage=expected_stage;
+ seals:=pg_temp.agreement_seal();
+ IF expected IS NULL OR expected IS DISTINCT FROM seals
+ OR (SELECT count(*) FROM jsonb_object_keys(seals))<>4
+ OR EXISTS(SELECT 1 FROM jsonb_each_text(seals) x WHERE value IS NULL OR value !~ '^[a-f0-9]{64}$') THEN
+ RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_EXACT_SEAL_MISMATCH'; END IF;
+ snapshot:=pg_temp.wi70_snapshot(); physical:=pg_temp.agreement_physical();
+ replay:=pg_temp.agreement_replay_physical(physical);
+ IF expected_stage='AGREEMENT_BASELINE'
+ AND physical IS DISTINCT FROM (SELECT value FROM pg_temp.agreement_physical_before) THEN
+ RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_PHYSICAL_SAVEPOINT_RESTORE_MISMATCH'; END IF;
  RETURN jsonb_build_object('phase',p_phase,'scope','ISOLATED_NATIVE_REHEARSAL',
  'checkFunctionBodies',current_setting('check_function_bodies'),
- 'applicationRoutines',expected_count,'applicationFunctions',expected_count-1,'applicationProcedures',1,
- 'applicationRelations',170,
+ 'applicationFunctions',(SELECT count(*) FROM jsonb_array_elements(snapshot->'catalog_sections'->'function_inventory') f
+ WHERE f->>'schema' IN('public','private','rls_private')),
+ 'applicationRelations',jsonb_array_length(snapshot->'catalog_sections'->'application_relations'),
+ 'applicationTables',(SELECT count(*) FROM jsonb_array_elements(snapshot->'catalog_sections'->'application_relations') r WHERE r->>'kind' IN('r','p')),
  'metadataSha256',encode(sha256(convert_to(snapshot::text,'UTF8')),'hex'),
  'functionDefinitionsSha256',encode(sha256(convert_to((snapshot->'function_definitions')::text,'UTF8')),'hex'),
  'physicalSha256',encode(sha256(convert_to(physical::text,'UTF8')),'hex'),
- 'catalogSectionSha256',(SELECT jsonb_object_agg(key,encode(sha256(convert_to(value::text,'UTF8')),'hex'))
- FROM jsonb_each(snapshot->'catalog_sections')),
+ 'physicalReplaySha256',encode(sha256(convert_to((replay->'physical')::text,'UTF8')),'hex'),
+ 'newColumnVersions',replay->'versions',
+ 'attributeVersionEncoding','UNSIGNED_DECIMAL_WAL_LSN',
+ 'compositeTypeMismatch',current_setting('composite_type_mismatch'),
+ 'physicalLayoutSha256',(SELECT encode(sha256(convert_to(jsonb_agg(
+   jsonb_build_array(r->>'relation',r->'relnatts') ORDER BY r->>'relation')::text,'UTF8')),'hex')
+   FROM jsonb_array_elements(physical) r),
+ 'physicalFieldsSha256',(SELECT jsonb_object_agg(field,field_sha ORDER BY field) FROM (
+   SELECT p.key field,encode(sha256(convert_to(jsonb_agg(
+     jsonb_build_array(r->>'relation',(a->>'attnum')::integer,p.value)
+     ORDER BY r->>'relation',(a->>'attnum')::integer)::text,'UTF8')),'hex') field_sha
+   FROM jsonb_array_elements(physical) r
+   CROSS JOIN LATERAL jsonb_array_elements(r->'attributes') a
+   CROSS JOIN LATERAL jsonb_each(a) p GROUP BY p.key) field_hashes),
  'seals',seals,'readiness',private.retention_ai_source_ready(),
  'bindingsUnbound',private.closure_binding_v5() IS NULL AND private.closure_erasure_binding_v5() IS NULL
  AND private.data_export_policy_binding() IS NULL AND private.retention_execution_binding() IS NULL,

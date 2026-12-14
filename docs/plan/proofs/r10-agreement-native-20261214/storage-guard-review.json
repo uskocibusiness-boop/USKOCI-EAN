@@ -1,0 +1,493 @@
+{
+  "schemaVersion": "USKOCI_STORAGE_PROVIDER_CONTEXT_READONLY_REVIEW_V1",
+  "date": "2026-12-14",
+  "reviewScope": "READ_ONLY_NATIVE_FAILURE_AND_OFFICIAL_PROVIDER_SOURCE",
+  "decision": "Bounded native metadata fixture provider context is justified; preserve both managed plain-delete rejection and application predispatch immutability rejection.",
+  "retrieval": {
+    "primaryCodeTool": "mcp__codex_apps__github_fetch_file",
+    "prMetadataTool": "mcp__codex_apps__github_fetch",
+    "linkId": "link_6ac5e4ff1a988191be8223a5d79fd0d7",
+    "note": "Public pinned GitHub source fetched with the read-only GitHub connector. Web raw/blob open returned InternalError; this is not browser-derived code.",
+    "exampleArgs": {
+      "link_id": "link_6ac5e4ff1a988191be8223a5d79fd0d7",
+      "repository_full_name": "supabase/storage",
+      "ref": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+      "path": "migrations/tenant/0055-prevent-direct-deletes.sql"
+    }
+  },
+  "upstreamPullRequest": {
+    "number": 817,
+    "merged": true,
+    "merged_at": "2026-01-28T09:22:27Z",
+    "merge_commit_sha": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+    "head": "c6ff8c2fe265f96a526e9b7f4903f1ffdbce4031",
+    "html_url": "https://github.com/supabase/storage/pull/817"
+  },
+  "primarySources": [
+    {
+      "repository": "supabase/storage",
+      "ref": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+      "path": "migrations/tenant/0055-prevent-direct-deletes.sql",
+      "url": "https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/migrations/tenant/0055-prevent-direct-deletes.sql",
+      "gitBlobSha1": "15119ffe63c55a398482ade2bd0bd28091003ef6",
+      "retrievedLineRange": null,
+      "content": "-- Create a function that prevents direct deletes unless storage.allow_delete_query is set\nCREATE OR REPLACE FUNCTION storage.protect_delete()\nRETURNS TRIGGER\nLANGUAGE plpgsql\nAS $$\nBEGIN\n    -- Check if storage.allow_delete_query is set to 'true'\n    IF COALESCE(current_setting('storage.allow_delete_query', true), 'false') != 'true' THEN\n        RAISE EXCEPTION 'Direct deletion from storage tables is not allowed. Use the Storage API instead.'\n            USING HINT = 'This prevents accidental data loss from orphaned objects.',\n                  ERRCODE = '42501';\n    END IF;\n    RETURN NULL;\nEND;\n$$;\n\nDROP TRIGGER IF EXISTS protect_buckets_delete ON storage.buckets;\nCREATE TRIGGER protect_buckets_delete\n    BEFORE DELETE ON storage.buckets\n    FOR EACH STATEMENT\n    EXECUTE FUNCTION storage.protect_delete();\n\nDROP TRIGGER IF EXISTS protect_objects_delete ON storage.objects;\nCREATE TRIGGER protect_objects_delete\n    BEFORE DELETE ON storage.objects\n    FOR EACH STATEMENT\n    EXECUTE FUNCTION storage.protect_delete();\n",
+      "fetchedContentSha256": "ec334dd0d3533b6ea53de3ed5fef2160fedb786a4555881d8f7bf6b84ee4d30d",
+      "fullContentGitBlobVerified": true
+    },
+    {
+      "repository": "supabase/storage",
+      "ref": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+      "path": "src/internal/database/connection.ts",
+      "url": "https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/src/internal/database/connection.ts",
+      "gitBlobSha1": "98abdc9b683c6214a2034d66f9bf967a5d6f4bb1",
+      "retrievedLineRange": {
+        "start": 113,
+        "end": 156
+      },
+      "content": "      return this.transaction(instance)\n    }\n  }\n\n  asSuperUser() {\n    return new TenantConnection(this.pool, {\n      ...this.options,\n      user: this.options.superUser,\n    })\n  }\n\n  async setScope(tnx: Knex) {\n    const headers = JSON.stringify(this.options.headers || {})\n    await tnx.raw(\n      `\n        SELECT\n          set_config('role', ?, true),\n          set_config('request.jwt.claim.role', ?, true),\n          set_config('request.jwt', ?, true),\n          set_config('request.jwt.claim.sub', ?, true),\n          set_config('request.jwt.claims', ?, true),\n          set_config('request.headers', ?, true),\n          set_config('request.method', ?, true),\n          set_config('request.path', ?, true),\n          set_config('storage.operation', ?, true),\n          set_config('storage.allow_delete_query', 'true', true);\n    `,\n      [\n        this.role,\n        this.role,\n        this.options.user.jwt || '',\n        this.options.user.payload.sub || '',\n        JSON.stringify(this.options.user.payload),\n        headers,\n        this.options.method || '',\n        this.options.path || '',\n        this.options.operation?.() || '',\n      ]\n    )\n  }\n}",
+      "fetchedContentSha256": "a0773c5d52f73cbe3b953522a5df229d65f882d74371721740157f13861f10ea"
+    },
+    {
+      "repository": "supabase/storage",
+      "ref": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+      "path": "src/test/utils/storage.ts",
+      "url": "https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/src/test/utils/storage.ts",
+      "gitBlobSha1": "ad291d351c123cb701f729a627512fa1dc09e9c0",
+      "retrievedLineRange": {
+        "start": 12,
+        "end": 39
+      },
+      "content": "// import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3'\n// import { isS3Error } from '@internal/errors'\n\nconst { tenantId, storageBackendType, storageS3Bucket } = getConfig()\n\n/**\n * Helper function to execute raw database operations in tests with storage.allow_delete_query set\n * This is needed because raw queries bypass the normal connection scope setting\n */\nexport async function withDeleteEnabled<T>(db: Knex, fn: (db: Knex) => Promise<T>): Promise<T> {\n  // Wrap in a transaction to ensure set_config applies to all operations\n  const tnx = await db.transaction()\n  try {\n    await tnx.raw(`SELECT set_config('storage.allow_delete_query', 'true', true)`)\n    const result = await fn(tnx)\n    await tnx.commit()\n    return result\n  } catch (e) {\n    await tnx.rollback()\n    throw e\n  }\n}\n\nexport function useStorage() {\n  let connection: TenantConnection\n  let storage: Storage\n  let adapter: StorageBackendAdapter\n  let database: Database",
+      "fetchedContentSha256": "58d833a9d25ce9e7411e9ca2bdf3dac8f09ac917cce09951b9d393cc6c690437"
+    },
+    {
+      "repository": "supabase/storage",
+      "ref": "bea22428d93e82b58260f6abf50ad7ee406ff881",
+      "path": "src/test/database-protection.test.ts",
+      "url": "https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/src/test/database-protection.test.ts",
+      "gitBlobSha1": "adc805ffaf319d7c44cd4e7750d4cde395c5f914",
+      "retrievedLineRange": null,
+      "content": "'use strict'\n\nimport { useStorage, withDeleteEnabled } from './utils/storage'\nimport { DatabaseError } from 'pg'\n\ndescribe('Database Protection Triggers', () => {\n  const tHelper = useStorage()\n  const testBucketName = `test-db-protection-${Date.now()}`\n\n  beforeAll(async () => {\n    await tHelper.database.createBucket({\n      id: testBucketName,\n      name: testBucketName,\n    })\n  })\n\n  afterAll(async () => {\n    await tHelper.database.connection.dispose()\n  })\n\n  describe('Direct DELETE protection (migration 0050)', () => {\n    it('should prevent direct DELETE on storage.buckets without storage.allow_delete_query', async () => {\n      const db = tHelper.database.connection.pool.acquire()\n      const testBucket = `temp-bucket-${Date.now()}`\n\n      // Create a test bucket\n      await db.raw('INSERT INTO storage.buckets (id, name) VALUES (?, ?)', [testBucket, testBucket])\n\n      // Attempt to delete without setting storage.allow_delete_query\n      try {\n        await db.raw('DELETE FROM storage.buckets WHERE id = ?', [testBucket])\n        fail('Expected DELETE to be blocked by trigger')\n      } catch (error) {\n        const dbError = error as DatabaseError\n        expect(dbError.code).toBe('42501') // PostgreSQL error code for insufficient privilege\n        expect(dbError.message).toContain('Direct deletion from storage tables is not allowed')\n      }\n\n      // Verify bucket still exists\n      const result = await db.raw('SELECT id FROM storage.buckets WHERE id = ?', [testBucket])\n      expect(result.rows).toHaveLength(1)\n\n      // Cleanup: delete with proper config\n      await withDeleteEnabled(db, async (db) => {\n        await db.raw('DELETE FROM storage.buckets WHERE id = ?', [testBucket])\n      })\n    })\n\n    it('should prevent direct DELETE on storage.objects without storage.allow_delete_query', async () => {\n      const db = tHelper.database.connection.pool.acquire()\n      const testObjectName = `test-object-${Date.now()}.txt`\n\n      // Create a test object\n      await db.raw(\n        'INSERT INTO storage.objects (bucket_id, name, owner, version) VALUES (?, ?, ?, ?)',\n        [testBucketName, testObjectName, null, '1']\n      )\n\n      // Attempt to delete without setting storage.allow_delete_query\n      try {\n        await db.raw('DELETE FROM storage.objects WHERE bucket_id = ? AND name = ?', [\n          testBucketName,\n          testObjectName,\n        ])\n        fail('Expected DELETE to be blocked by trigger')\n      } catch (error) {\n        const dbError = error as DatabaseError\n        expect(dbError.code).toBe('42501')\n        expect(dbError.message).toContain('Direct deletion from storage tables is not allowed')\n      }\n\n      // Verify object still exists\n      const result = await db.raw(\n        'SELECT name FROM storage.objects WHERE bucket_id = ? AND name = ?',\n        [testBucketName, testObjectName]\n      )\n      expect(result.rows).toHaveLength(1)\n\n      // Cleanup: delete with proper config\n      await withDeleteEnabled(db, async (db) => {\n        await db.raw('DELETE FROM storage.objects WHERE bucket_id = ? AND name = ?', [\n          testBucketName,\n          testObjectName,\n        ])\n      })\n    })\n\n    it('should allow DELETE on storage.buckets when storage.allow_delete_query is set', async () => {\n      const db = tHelper.database.connection.pool.acquire()\n      const testBucket = `temp-bucket-allow-${Date.now()}`\n\n      await withDeleteEnabled(db, async (db) => {\n        // Create a test bucket\n        await db.raw('INSERT INTO storage.buckets (id, name) VALUES (?, ?)', [\n          testBucket,\n          testBucket,\n        ])\n\n        // Delete with proper config should succeed\n        await db.raw('DELETE FROM storage.buckets WHERE id = ?', [testBucket])\n\n        // Verify bucket is deleted\n        const result = await db.raw('SELECT id FROM storage.buckets WHERE id = ?', [testBucket])\n        expect(result.rows).toHaveLength(0)\n      })\n    })\n\n    it('should allow DELETE on storage.objects when storage.allow_delete_query is set', async () => {\n      const db = tHelper.database.connection.pool.acquire()\n      const testObjectName = `test-object-allow-${Date.now()}.txt`\n\n      await withDeleteEnabled(db, async (db) => {\n        // Create a test object\n        await db.raw(\n          'INSERT INTO storage.objects (bucket_id, name, owner, version) VALUES (?, ?, ?, ?)',\n          [testBucketName, testObjectName, null, '1']\n        )\n\n        // Delete with proper config should succeed\n        await db.raw('DELETE FROM storage.objects WHERE bucket_id = ? AND name = ?', [\n          testBucketName,\n          testObjectName,\n        ])\n\n        // Verify object is deleted\n        const result = await db.raw(\n          'SELECT name FROM storage.objects WHERE bucket_id = ? AND name = ?',\n          [testBucketName, testObjectName]\n        )\n        expect(result.rows).toHaveLength(0)\n      })\n    })\n  })\n})\n",
+      "fetchedContentSha256": "e3b0dbaee4c2a5f5d1c57432ab4b4e851715f8ce6c877614757dfcd8a720797d",
+      "fullContentGitBlobVerified": true
+    }
+  ],
+  "sourceDesign": {
+    "guardFunction": "storage.protect_delete",
+    "trigger": "protect_objects_delete",
+    "relation": "storage.objects",
+    "timing": "BEFORE",
+    "level": "STATEMENT",
+    "event": "DELETE",
+    "enabledContextSetting": "storage.allow_delete_query",
+    "enabledContextValue": "true",
+    "providerSetter": "set_config('storage.allow_delete_query', 'true', true)",
+    "deniedSqlstate": "42501",
+    "functionOwner": "Not assigned by the migration; actual installed owner must be read from native pg_proc/pg_roles.",
+    "securityDefinerDeclared": false,
+    "apiContextOwner": "Supabase Storage connection scope",
+    "officialFixtureHelper": "withDeleteEnabled",
+    "pinnedMigrationFunctionBody": "\nBEGIN\n    -- Check if storage.allow_delete_query is set to 'true'\n    IF COALESCE(current_setting('storage.allow_delete_query', true), 'false') != 'true' THEN\n        RAISE EXCEPTION 'Direct deletion from storage tables is not allowed. Use the Storage API instead.'\n            USING HINT = 'This prevents accidental data loss from orphaned objects.',\n                  ERRCODE = '42501';\n    END IF;\n    RETURN NULL;\nEND;\n",
+    "pinnedMigrationFunctionBodyMd5": "998d324ea2b1abc49351e8c2367b5796",
+    "pinnedMigrationFunctionBodySha256": "8c757b3898456c92b28f30e15cdeadb43ff4522c0b9f0526100da3a34b174236",
+    "nativeBodyComparisonNotYetExecuted": true
+  },
+  "actualFailedRun": {
+    "runId": "49228113530",
+    "sourceSha": "862ba568949be56273c78f9eb2a9b805dabde955",
+    "status": "FAILED",
+    "engine": "PostgreSQL 17 (native)",
+    "proofRoot": "/workspace/scratch/93b425cdb783/native-runs/run-49228113530/proofs",
+    "proofFileCount": 17,
+    "nativeProvenance": {
+      "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+      "driver": "pg",
+      "driverVersion": "8.23.1",
+      "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+      "engine": "PostgreSQL 17 (native)",
+      "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+      "serverVersionNum": 170012,
+      "sourceSha": "862ba568949be56273c78f9eb2a9b805dabde955",
+      "stackId": "b1ba99c815b755db2e9052bb363a10556f49fbdf95b5173fd302eaf1f8cdc7c2",
+      "containerId": "72a1cb1108986d76d52442c62b8fa4bbf3ec2707ac7177ce23b815b40e2ef78b",
+      "daemonId": "84697b20-fa95-4f5f-ac5e-8256fac49dc2",
+      "networkNamespace": "net:[4026532891]",
+      "database": "postgres",
+      "role": "postgres",
+      "roleIsSuperuser": false,
+      "serverAddress": "127.0.0.1/32",
+      "serverPort": 5432,
+      "backendPid": 369,
+      "clientBackendPid": 369,
+      "postmasterStartedAtText": "2026-12-14 06:35:38.505183+00",
+      "singlePersistentClient": true
+    },
+    "cases": [
+      {
+        "name": "source authority, ACL and exact calendar rule",
+        "status": "PASS",
+        "leapDayCalendarUTC": true,
+        "nonDuePreserved": true,
+        "privateHelpersDenied": 15,
+        "policyAndSourceDriftDenied": true
+      },
+      {
+        "name": "private and group text photo voice content completes through existing Storage owner",
+        "status": "FAILED",
+        "code": "42501"
+      },
+      {
+        "name": "shared group waits for every completed Agreement and latest anniversary",
+        "status": "PASS",
+        "activeSharedPurposePreserved": true,
+        "latestCompletedCalendarClock": true
+      },
+      {
+        "name": "account-wide holds protect content while unrelated AI hold does not",
+        "status": "FAILED",
+        "code": "42501"
+      },
+      {
+        "name": "immutable evidence protects precise assets without first100 starvation",
+        "status": "PASS",
+        "protectedAssets": 101,
+        "independentLaterAssetDeleted": true,
+        "evidenceRowsPreserved": true
+      },
+      {
+        "name": "pending Storage outcomes do not starve later enqueue or dispatch",
+        "status": "PASS",
+        "pendingEarlierActions": 102,
+        "secondBatchEnqueued": true,
+        "laterIndependentStorageClaimed": true
+      },
+      {
+        "name": "hundred closing-peer parents cannot hide an independent eligible subject",
+        "status": "PASS",
+        "closingPeerParents": 100,
+        "laterIndependentParentClaimed": true
+      },
+      {
+        "name": "Storage unknown outcome, stale attempt, absence and retired path fences",
+        "status": "FAILED",
+        "code": "ERR_ASSERTION"
+      },
+      {
+        "name": "active peer closure blocks, confirmed CLOSED peer does not block another owner",
+        "status": "PASS",
+        "historicalScopeExceptions": [
+          "HISTORY_ATTRIBUTION_REVIEW_REQUIRED"
+        ],
+        "unknownHistoricalScopePreserved": true,
+        "actualPeerClosureFinalized": true,
+        "executingPeerBlocked": true,
+        "closedPeerDoesNotRetainOtherOwnerContent": true
+      },
+      {
+        "name": "canonical cancellation migration and writer clock do not admit a new deletion period",
+        "status": "PASS",
+        "exactEventBackfill": true,
+        "exactMutualReceiptBackfill": true,
+        "unknownClockRetainedNull": true,
+        "serverClockImmutable": true,
+        "cancelledPeriodicRuleNotAdmitted": true,
+        "actualCanonicalAndUnknownClockExports": 4
+      }
+    ],
+    "passCount": 7,
+    "failCount": 3,
+    "before": {
+      "tables": 160,
+      "functions": 797,
+      "relations": 170
+    },
+    "after": {
+      "tables": 160,
+      "functions": 812,
+      "relations": 170
+    },
+    "rollback": {
+      "tables": 160,
+      "functions": 797,
+      "relations": 170,
+      "fullCatalogRestored": true
+    },
+    "sourceReady": false,
+    "hostedCalls": 0,
+    "seams": [
+      "Owned PostgreSQL 17 through one persistent pg.Client; no PGlite platform substitution",
+      "Synthetic guarded parent/selection records; actual completion/cancellation/message/media/retention RPCs",
+      "Historical tests change only canonical completion timestamps after actual completion",
+      "Storage object metadata deletion exercises actual SQL guards; no HTTP or binary-storage claim",
+      "Explicit managed Auth metadata outcome after actual closure dispatch; no GoTrue claim",
+      "Temporary exact source seal in rollback-only fixture; production readiness restored false"
+    ],
+    "failureDiagnostic": {
+      "stage": "agreement-content-native-behavior",
+      "exitCode": 1,
+      "diagnostic": "    constraint: undefined,\n    file: 'pl_exec.c',\n    line: '3913',\n    routine: 'exec_stmt_raise'\n  }\n\ntest at scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:78:2\n✖ Storage unknown outcome, stale attempt, absence and retired path fences (266.940169ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /IMMUTABLE/. Input:\n  \n  'error: Direct deletion from storage tables is not allowed. Use the Storage API instead.'\n  \n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Object.reject (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/fixture.cjs:194:9)\n      at async /home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:238:2\n      at async TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:82:17)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: error: Direct deletion from storage tables is not allowed. Use the Storage API instead.\n        at /home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/native-db/node_modules/pg/lib/client.js:694:17\n        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n        at async Object.query (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/native-db.cjs:138:24)\n        at async waitForActual (node:assert:646:5)\n        at async strict.rejects (node:assert:769:25)\n        at async Object.reject (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/fixture.cjs:194:9)\n        at async /home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:238:2\n        at async TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:82:17)\n        at async Test.run (node:internal/test_runner/test:1409:7)\n        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),\n    expected: /IMMUTABLE/,\n    operator: 'rejects',\n    diff: 'simple'\n  }"
+    },
+    "managedGuardDefinitionIncludedInRetainedProof": false,
+    "storageApiVersionIdentified": false,
+    "limitation": "Matching observed error identifies the managed direct-delete guard behavior, but does not prove an exact upstream Storage binary version or managed function owner. Capture actual native metadata in the repair run."
+  },
+  "originalZip": {
+    "path": "/workspace/scratch/93b425cdb783/native-runs/run-49228113530/original.zip",
+    "sizeBytes": 157307,
+    "sha256": "dceebc1a6e5ad40b9d2511afab9a33d8fa3928978105ba7e7ce069fd5675340f",
+    "memberCount": 17,
+    "entries": [
+      {
+        "path": "agreement-content-native-behavior-failure.json",
+        "sizeBytes": 2481,
+        "isDirectory": false,
+        "sha256": "1072a97a2448b055e3c591d695b00445d363c5fbf25c78487e0f071e7f4f0be2"
+      },
+      {
+        "path": "application-parity.json",
+        "sizeBytes": 314,
+        "isDirectory": false,
+        "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+      },
+      {
+        "path": "agreement-content-native-behavior.json",
+        "sizeBytes": 6489,
+        "isDirectory": false,
+        "sha256": "39eaf97e32b6dbae2b5bef75d085f11ed11c5a655bea3a890c3d191799b584e6"
+      },
+      {
+        "path": "buckets.json",
+        "sizeBytes": 721,
+        "isDirectory": false,
+        "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+      },
+      {
+        "path": "cleanup.json",
+        "sizeBytes": 187,
+        "isDirectory": false,
+        "sha256": "a5052419fada93e84d9f035dd3734ebc1888b627c3b17151925cc1de5d7700f9"
+      },
+      {
+        "path": "current-runtime-readback.json",
+        "sizeBytes": 853,
+        "isDirectory": false,
+        "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6"
+      },
+      {
+        "path": "database-container-readback.json",
+        "sizeBytes": 3462,
+        "isDirectory": false,
+        "sha256": "bda35d4c550a51d03af7b0da0a0f1be80ba702b554a6fd4090e5ef5037376fa9"
+      },
+      {
+        "path": "database-transport.json",
+        "sizeBytes": 1056,
+        "isDirectory": false,
+        "sha256": "31b4cceea303aa7e31e074931da34d07fc5be1b565673200877b41f47932f6e0"
+      },
+      {
+        "path": "edge-source-copy.json",
+        "sizeBytes": 7730,
+        "isDirectory": false,
+        "sha256": "f2af9b5b5bf607d92eebcfaa3fb3cfbe9b5d054c7590c1fb45b1425361120094"
+      },
+      {
+        "path": "empty-vault-version-preparation.json",
+        "sizeBytes": 452,
+        "isDirectory": false,
+        "sha256": "c11fb105d071e189d1836828c6a24bf3f00eacfad97849abf8b3a63c2848c533"
+      },
+      {
+        "path": "installed-object-provenance.json",
+        "sizeBytes": 564087,
+        "isDirectory": false,
+        "sha256": "7aaf1e188e005912fe168c72ad886b4d954a951784c769d44f1ff6be29978d1b"
+      },
+      {
+        "path": "outcome.json",
+        "sizeBytes": 193,
+        "isDirectory": false,
+        "sha256": "1b4373a5b0ad837858b80c22951eca798862b568dd9973d6807379f1aee18d7b"
+      },
+      {
+        "path": "platform-admitted.json",
+        "sizeBytes": 3147,
+        "isDirectory": false,
+        "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+      },
+      {
+        "path": "platform-before.json",
+        "sizeBytes": 2872,
+        "isDirectory": false,
+        "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+      },
+      {
+        "path": "qualified-r10-797-preimage.json",
+        "sizeBytes": 752,
+        "isDirectory": false,
+        "sha256": "a0bd8fb78d8df682c0b21d262177c2b56f97ba1f9eab42520ebb4550fa1c2fe3"
+      },
+      {
+        "path": "reference-seed-0.json",
+        "sizeBytes": 1378,
+        "isDirectory": false,
+        "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+      },
+      {
+        "path": "runtime.json",
+        "sizeBytes": 504,
+        "isDirectory": false,
+        "sha256": "2568f7ad013d497c2dd807f88f176e28261d94e90fb004d1776cafe5e3cffab3"
+      }
+    ]
+  },
+  "retainedProofInventory": [
+    {
+      "path": "agreement-content-native-behavior-failure.json",
+      "sizeBytes": 2481,
+      "sha256": "1072a97a2448b055e3c591d695b00445d363c5fbf25c78487e0f071e7f4f0be2",
+      "topLevelStatus": null,
+      "schemaVersion": null
+    },
+    {
+      "path": "agreement-content-native-behavior.json",
+      "sizeBytes": 6489,
+      "sha256": "39eaf97e32b6dbae2b5bef75d085f11ed11c5a655bea3a890c3d191799b584e6",
+      "topLevelStatus": "FAILED",
+      "schemaVersion": 1
+    },
+    {
+      "path": "application-parity.json",
+      "sizeBytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+      "topLevelStatus": "PASS",
+      "schemaVersion": null
+    },
+    {
+      "path": "buckets.json",
+      "sizeBytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a",
+      "topLevelStatus": "PASS",
+      "schemaVersion": null
+    },
+    {
+      "path": "cleanup.json",
+      "sizeBytes": 187,
+      "sha256": "a5052419fada93e84d9f035dd3734ebc1888b627c3b17151925cc1de5d7700f9",
+      "topLevelStatus": "OWN_ISOLATED_STACK_DESTROYED",
+      "schemaVersion": null
+    },
+    {
+      "path": "current-runtime-readback.json",
+      "sizeBytes": 853,
+      "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6",
+      "topLevelStatus": "FRESH_CURRENT_SCHEMA_READBACK",
+      "schemaVersion": null
+    },
+    {
+      "path": "database-container-readback.json",
+      "sizeBytes": 3462,
+      "sha256": "bda35d4c550a51d03af7b0da0a0f1be80ba702b554a6fd4090e5ef5037376fa9",
+      "topLevelStatus": null,
+      "schemaVersion": null
+    },
+    {
+      "path": "database-transport.json",
+      "sizeBytes": 1056,
+      "sha256": "31b4cceea303aa7e31e074931da34d07fc5be1b565673200877b41f47932f6e0",
+      "topLevelStatus": "OWN_STACK_TCP_TRANSPORT_CONFIRMED",
+      "schemaVersion": null
+    },
+    {
+      "path": "edge-source-copy.json",
+      "sizeBytes": 7730,
+      "sha256": "f2af9b5b5bf607d92eebcfaa3fb3cfbe9b5d054c7590c1fb45b1425361120094",
+      "topLevelStatus": "EXACT_SOURCE_COPY_FOR_LOCAL_RUNTIME",
+      "schemaVersion": null
+    },
+    {
+      "path": "empty-vault-version-preparation.json",
+      "sizeBytes": 452,
+      "sha256": "c11fb105d071e189d1836828c6a24bf3f00eacfad97849abf8b3a63c2848c533",
+      "topLevelStatus": "OWN_EMPTY_LOCAL_VAULT_031_PREPARED",
+      "schemaVersion": null
+    },
+    {
+      "path": "installed-object-provenance.json",
+      "sizeBytes": 564087,
+      "sha256": "7aaf1e188e005912fe168c72ad886b4d954a951784c769d44f1ff6be29978d1b",
+      "topLevelStatus": "GENERATED_NOT_EXECUTED",
+      "schemaVersion": null
+    },
+    {
+      "path": "outcome.json",
+      "sizeBytes": 193,
+      "sha256": "1b4373a5b0ad837858b80c22951eca798862b568dd9973d6807379f1aee18d7b",
+      "topLevelStatus": "FAILED",
+      "schemaVersion": null
+    },
+    {
+      "path": "platform-admitted.json",
+      "sizeBytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e",
+      "topLevelStatus": null,
+      "schemaVersion": null
+    },
+    {
+      "path": "platform-before.json",
+      "sizeBytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93",
+      "topLevelStatus": null,
+      "schemaVersion": null
+    },
+    {
+      "path": "qualified-r10-797-preimage.json",
+      "sizeBytes": 752,
+      "sha256": "a0bd8fb78d8df682c0b21d262177c2b56f97ba1f9eab42520ebb4550fa1c2fe3",
+      "topLevelStatus": "ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS",
+      "schemaVersion": null
+    },
+    {
+      "path": "reference-seed-0.json",
+      "sizeBytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736",
+      "topLevelStatus": "FRESH_REFERENCE_PARITY_PASS",
+      "schemaVersion": null
+    },
+    {
+      "path": "runtime.json",
+      "sizeBytes": 504,
+      "sha256": "2568f7ad013d497c2dd807f88f176e28261d94e90fb004d1776cafe5e3cffab3",
+      "topLevelStatus": null,
+      "schemaVersion": "USKOCI_ISOLATED_LOCAL_RUNTIME_V1"
+    }
+  ],
+  "recommendation": {
+    "repositoryProductionCodeChange": false,
+    "rootOwnsFixtureRepair": true,
+    "scope": "Only uncommitted fixed-path Storage metadata fixture operation on owned native connection",
+    "requiredControls": [
+      "Ordinary DELETE denied with managed SQLSTATE42501 and object preserved",
+      "Provider-context DELETE before dispatch denied by existing APP IMMUTABLE guard with SQLSTATE55000",
+      "Existing exact-action dispatch/attempt/path/policy/source/hold/evidence checks unchanged",
+      "Positive metadata delete only after actual dispatch admission",
+      "Provider flag disabled after helper success and failure",
+      "Original nonsuperuser role unchanged",
+      "No session-global setting, ALTERROLE/DATABASE, disabled trigger, elevated role, or production function edit",
+      "Existing private mutation, forged app GUC, stale attempt, present-object, late-reference and retired-path negatives preserved",
+      "Outer transaction rollback and full application catalog comparison preserved",
+      "Independent actual Storage HTTP/binary qualification remains required"
+    ],
+    "savepoint": "Read previous disabled setting; SAVEPOINT; set transaction-local flag; fixed parameterized DELETE. On success restore previous disabled value before RELEASE. On exception ROLLBACK TO and RELEASE before rethrow, without reset SQL in aborted state.",
+    "nullCustomGucCaveat": "Missing custom setting can become empty string after first local assignment/rollback; compare disabled semantics, not NULL identity.",
+    "agentsAssessment": "Compatible with AGENTS section5 preservation of authorization and section6 negative-check requirement only when both boundaries remain independently demonstrated. Broadening the expected error, changing production guards, or claiming HTTP proof would not be compatible.",
+    "recommendedNativeEvidence": "Observed managed guard body hash/owner/trigger definition+enabled state and context restoration, separately labelled from application catalog."
+  },
+  "changesDuringReview": {
+    "repositoryEdits": false,
+    "remoteMutations": false,
+    "qualificationResultAltered": false,
+    "scratchReportsOnly": true
+  }
+}

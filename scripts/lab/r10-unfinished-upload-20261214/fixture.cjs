@@ -180,8 +180,11 @@ async function prepare(existingDb = null) {
    groupId:item.grouped?item.parent:null,kind:item.kind,read,claim};
   projections.uploads.push(entry);return entry;
  }
- async function restore(){
-  await call('pg_temp.o10_restore_source');
+ async function restore({sourceAlreadyRestored=false}={}){
+  assert.equal(typeof sourceAlreadyRestored,'boolean','explicit nested source lifecycle');
+  if(sourceAlreadyRestored){
+   assert.equal(await value('SELECT count(*)::integer value FROM pg_temp.o10_fixture_source'),0,'nested caller already consumed its exact source admission');
+  }else await call('pg_temp.o10_restore_source');
   const finalSourceReady=await call('private.retention_ai_source_ready');assert.equal(finalSourceReady,false);
   await db.exec('ROLLBACK TO SAVEPOINT before_unfinished_upload');
   assert.deepEqual(normalize(await capture(db)),normalize(baseline812),'exact812 catalog restored including new columns/indexes/triggers/routines/ACL');

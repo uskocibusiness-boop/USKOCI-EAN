@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "USKOCI_LAB_STANDARD_MIGRATION_CONFIRMATION_20261214_V1",
+  "attempt": {
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "sourceSha": "fc272ad02c1ee546f56665a7b9c2097729db843e",
+    "querySha256": "92dd9f21ac7e6da919c65c0fd6b68101fe905f8a902209211b0034d9d439d9fb",
+    "queryBytes": 803448,
+    "migrationName": "terminal_task_retention_integral_20261213"
+  },
+  "originalToolResponse": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":\"expired\",\"message\":\"This confirmation expired after 10 minutes. Call `apply_migration` again to get a new confirmation.\"}"
+      }
+    ],
+    "structuredContent": {
+      "status": "expired",
+      "message": "This confirmation expired after 10 minutes. Call `apply_migration` again to get a new confirmation.",
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  },
+  "executionStatus": "NOT_APPLIED_AS_OBSERVED",
+  "approvalStatus": "CONFIRMATION_EXPIRED_NOT_AUTOREVIEW_REJECTION",
+  "structuralPreimage": {
+    "capturedAt": "2026-12-14T05:58:58.650912Z",
+    "bytes": 6276496,
+    "sha256": "60f04151fd5b824234487b0b4ec43a28040affed9e92c21cddddf46f6b357c08",
+    "rawCapturePublished": false
+  },
+  "readback": "post-expiry-0612Z.json",
+  "preflight": "preflight-0556Z.json",
+  "boundaries": {
+    "alternativeDdlChannelUsed": false,
+    "automaticRetry": false,
+    "devMutation": false,
+    "publicProductionMutation": false,
+    "paidAiCalls": 0
+  }
+}

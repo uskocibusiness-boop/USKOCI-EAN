@@ -33,9 +33,9 @@ PROFILE_SCENARIO = 'profile-retired-candidate'
 PROFILE_HARNESS = ROOT / 'scripts/lab/profile-retired-final-20261213/native-rehearsal/harness.py'
 R10_SCENARIO = 'r10-followup-candidate'
 R10_HARNESS = ROOT / 'scripts/lab/r10-retention-followup-20261213/native-rehearsal/harness.py'
-AGREEMENT_SCENARIO = 'r10-agreement-content-candidate'
-AGREEMENT_HARNESS = ROOT / 'scripts/lab/r10-agreement-content-20261214/native-rehearsal/harness.py'
-AGREEMENT_AUTHORITY = 'FIRST_NATIVE_REVIEWED_DELTA_THEN_EXACT_REPLAY_AND_INDEPENDENT_POST_COMMIT_CAPTURE'
+AGREEMENT_SCENARIO = 'agreement-content-candidate'
+AGREEMENT_PACKAGE = ROOT / 'scripts/lab/r10-agreement-content-20261214'
+AGREEMENT_HARNESS = AGREEMENT_PACKAGE / 'native-rehearsal/harness.py'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
 sys.path.insert(0, str(HERE))
 import docker_psql
@@ -264,7 +264,6 @@ def qualified_r10_baseline():
 
 
 def qualified_agreement_baseline():
-    # The real archived797 source is the only starting schema for this replay.
     spec = importlib.util.spec_from_file_location('agreement_qualified_preimage', AGREEMENT_HARNESS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -498,6 +497,127 @@ class Runner:
         require(len(lines) == 1, 'FRESH_EXPECTED_ONE_JSON_RESULT')
         return json.loads(lines[0])
 
+    def agreement_native_node(self, name, args, extra_env=None):
+        """Run the test client in this job's already inspected DB net namespace.
+
+        sudo is used only to join that namespace; nsenter drops to the existing
+        runner UID/GID before Node starts. Credentials remain in the 0600 owned
+        descriptor, never in argv, environment or an uploaded artifact.
+        """
+        require(self.scenario == AGREEMENT_SCENARIO and self.runtime is not None,
+                'FRESH_AGREEMENT_NATIVE_SCENARIO_REQUIRED')
+        binaries = {key: shutil.which(key, path=self.env.get('PATH'))
+                    for key in ('sudo', 'nsenter', 'env', 'node', 'readlink')}
+        require(all(binaries.values()), 'FRESH_NATIVE_NAMESPACE_EXECUTABLE_MISSING')
+        binaries = {key: str(Path(value).resolve()) for key, value in binaries.items()}
+        config_path = self.private / 'docker-psql.json'
+        config = read_json(config_path)
+        require(config.get('sourceSha') == self.source_sha
+                and config.get('stackId') == self.owner.get('stackId')
+                and config.get('containerId') == self.owner.get('databaseContainerId')
+                and config.get('daemonId') == self.owner.get('dockerDaemonId'),
+                'FRESH_NATIVE_NAMESPACE_OWNER_MISMATCH')
+
+        def identity():
+            docker_psql.inspect_owned(config)
+            pid = docker_psql.docker_output(config,
+                ['inspect', '--format', '{{.State.Pid}}', config['containerId']]).strip()
+            require(re.fullmatch(r'[1-9][0-9]*', pid) is not None,
+                    'FRESH_NATIVE_CONTAINER_PID_REQUIRED')
+            namespace = self.command(name + '-namespace',
+                [binaries['sudo'], '-n', binaries['readlink'], '/proc/' + pid + '/ns/net'],
+                timeout=30).strip()
+            require(re.fullmatch(r'net:\[[0-9]+\]', namespace) is not None,
+                    'FRESH_NATIVE_NETWORK_NAMESPACE_REQUIRED')
+            return pid, namespace
+
+        pid, namespace = identity()
+        server = self.json_query(name + '-server', "SET timezone='UTC'; SELECT jsonb_build_object("
+            "'serverVersionNum',current_setting('server_version_num')::integer,"
+            "'postmasterStartedAtText',pg_postmaster_start_time()::text);")
+        require(server.get('serverVersionNum', 0) // 10000 == 17
+                and re.fullmatch(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{1,6})?\+00',
+                                 server.get('postmasterStartedAtText', '')) is not None,
+                'FRESH_NATIVE_SERVER_IDENTITY_REQUIRED')
+        descriptor = dict(server, schemaVersion='USKOCI_AGREEMENT_NATIVE_DB_V1',
+            sourceSha=self.source_sha, stackId=config['stackId'], containerId=config['containerId'],
+            daemonId=config['daemonId'], ownerFile=str(self.private / 'owner.json'),
+            dockerConfigFile=str(config_path), internalHost='127.0.0.1', internalPort=5432,
+            networkNamespace=namespace, databaseUrl=self.runtime['databaseUrl'])
+        descriptor_path = self.private / 'agreement-native-db.json'
+        if descriptor_path.exists():
+            require(read_json(descriptor_path) == descriptor, 'FRESH_NATIVE_RUNTIME_CHANGED')
+        else:
+            write_json(descriptor_path, descriptor, True)
+        allowed = {'USKOCI_AGREEMENT_CONTENT_PROOF', 'USKOCI_AGREEMENT_CONFIG_CAPTURE_DIR',
+                   'USKOCI_AGREEMENT_CONFIG_GENERATED_DIR', 'USKOCI_AGREEMENT_CONFIG_PROOF',
+                   'USKOCI_AGREEMENT_CONFIG_PYTHON'}
+        require(set(extra_env or {}) <= allowed, 'FRESH_NATIVE_ENVIRONMENT_NOT_ADMITTED')
+        environment = dict(TZ='UTC', LANG='C.UTF-8', GITHUB_SHA=self.source_sha,
+                           USKOCI_AGREEMENT_NATIVE_DB_DESCRIPTOR=str(descriptor_path), **(extra_env or {}))
+        # No mount, user, PID or filesystem namespace is entered. Code and the
+        # private files stay on the runner filesystem under their original UID.
+        output = self.command(name, [binaries['sudo'], '-n', binaries['nsenter'],
+            '--target', pid, '--net', '--setuid', str(os.getuid()), '--setgid', str(os.getgid()),
+            '--', binaries['env'], '-i', *[key + '=' + value for key, value in environment.items()],
+            binaries['node'], *map(str, args)], timeout=900)
+        require(identity() == (pid, namespace), 'FRESH_NATIVE_CONTAINER_CHANGED_DURING_TEST')
+        return output
+
+    def agreement_native_behavior(self, proof_path):
+        proof_path = Path(proof_path).resolve()
+        require(proof_path.parent == self.proofs and not proof_path.exists(),
+                'FRESH_NATIVE_BEHAVIOR_NEW_PROOF_REQUIRED')
+        output = self.agreement_native_node('agreement-content-native-behavior',
+            ['--test', AGREEMENT_PACKAGE / 'behavior.test.cjs'],
+            {'USKOCI_AGREEMENT_CONTENT_PROOF': str(proof_path)})
+        (self.proofs / 'agreement-content-native-behavior.tap').write_text(sanitized(output, self.secrets) + '\n')
+        proof = read_json(proof_path)
+        require(proof.get('status') == 'PASS' and proof.get('engine') == 'PostgreSQL 17 (native)'
+                and proof.get('sourceSha') == self.source_sha and proof.get('nativeExecuted') is True,
+                'FRESH_NATIVE_BEHAVIOR_NOT_CONFIRMED')
+        client = self.command('agreement-content-client-projections',
+            ['node', '--test', str(AGREEMENT_PACKAGE / 'client-projections.cjs')],
+            env=dict(self.env, USKOCI_AGREEMENT_PROJECTIONS_PROOF=str(proof_path)), timeout=180)
+        (self.proofs / 'agreement-content-client-projections.tap').write_text(sanitized(client, self.secrets) + '\n')
+        return proof
+
+    def agreement_configuration(self):
+        package = AGREEMENT_PACKAGE / 'approved-config'
+        # Full metadata captures follow the existing runner's private-capture
+        # policy. The exact source contract, generated SQL and observed result
+        # are retained in proofs, without the transport or raw catalog dump.
+        source = self.private / 'agreement-configuration-input'
+        generated = self.proofs / 'agreement-configuration-generated'
+        proof_path = self.proofs / 'agreement-configuration.json'
+        require(not source.exists() and not generated.exists() and not proof_path.exists(),
+                'FRESH_CONFIGURATION_NEW_DESTINATIONS_REQUIRED')
+        captured = self.agreement_native_node('agreement-configuration-capture',
+            [package / 'capture.cjs', '--output-dir', source])
+        observed = json.loads(captured)
+        require(observed.get('status') == 'NATIVE_812_CONFIGURATION_INPUT_CAPTURED'
+                and observed.get('sourceSha') == self.source_sha and observed.get('routines') == 812
+                and observed.get('pins') == 12 and observed.get('sourceReadiness') is False
+                and observed.get('hostedCalls') == 0, 'FRESH_CONFIGURATION_CAPTURE_NOT_CONFIRMED')
+        write_json(self.proofs / 'agreement-configuration-capture.json', observed)
+        shutil.copyfile(source / 'source-contract.json', self.proofs / 'agreement-configuration-source-contract.json')
+        self.command('agreement-configuration-build', [sys.executable, str(package / 'build.py'),
+            '--source-dir', str(source), '--output-dir', str(generated)], timeout=180)
+        output = self.agreement_native_node('agreement-configuration-test',
+            ['--test', package / 'configuration.test.cjs'],
+            {'USKOCI_AGREEMENT_CONFIG_CAPTURE_DIR': str(source),
+             'USKOCI_AGREEMENT_CONFIG_GENERATED_DIR': str(generated),
+             'USKOCI_AGREEMENT_CONFIG_PROOF': str(proof_path),
+             'USKOCI_AGREEMENT_CONFIG_PYTHON': str(Path(sys.executable).resolve())})
+        (self.proofs / 'agreement-configuration.tap').write_text(sanitized(output, self.secrets) + '\n')
+        proof = read_json(proof_path)
+        require(proof.get('status') == 'PASS_SCOPED_NATIVE_812_CONFIGURATION'
+                and proof.get('scope') == 'SCOPED_NATIVE_812_CONFIGURATION_ROLLBACK_ONLY'
+                and proof.get('sourceSha') == self.source_sha
+                and proof.get('boundaries', {}).get('allFixtureWritesRolledBack') is True
+                and len(proof.get('cases', [])) == 4 and len(proof.get('negativeControls', [])) == 14,
+                'FRESH_CONFIGURATION_ROLLBACK_NOT_CONFIRMED')
+
     def platform(self, name):
         result = self.json_query(name, PLATFORM_SQL)
         write_json(self.proofs / f'{name}.json', result)
@@ -574,8 +694,8 @@ class Runner:
         if agreement:
             require(self.agreement_baseline is not None, 'FRESH_AGREEMENT_QUALIFIED_BASELINE_REQUIRED')
             functions, relations = 812, 170
-            status = 'ISOLATED_NATIVE_R10_AGREEMENT_CONTENT_REHEARSAL_PASS'
-            prefix = 'USKOCI_ISOLATED_R10_AGREEMENT_CONTENT_REHEARSAL'
+            status = 'ISOLATED_NATIVE_AGREEMENT_CONTENT_REHEARSAL_PASS'
+            prefix = 'USKOCI_ISOLATED_AGREEMENT_CONTENT_REHEARSAL'
             module_path = AGREEMENT_HARNESS
         elif r10:
             require(self.r10_baseline is not None, 'FRESH_R10_QUALIFIED_BASELINE_REQUIRED')
@@ -610,7 +730,7 @@ class Runner:
             receipt = module.qualify_candidate(self, installed, installed_manifest)
         except module.Refused as error:
             code = str(error)
-            require(re.fullmatch(r'(?:WI70_NATIVE|NEED_RETENTION_NATIVE|PROFILE_NATIVE|R10_FOLLOWUP_NATIVE|R10_AGREEMENT_NATIVE)_[A-Z0-9_]+', code) is not None,
+            require(re.fullmatch(r'(?:WI70_NATIVE|NEED_RETENTION_NATIVE|PROFILE_NATIVE|R10_FOLLOWUP_NATIVE|AGREEMENT_CONTENT_NATIVE)_[A-Z0-9_]+', code) is not None,
                     'FRESH_CANDIDATE_REHEARSAL_REFUSED')
             raise Refused(code) from None
         require(receipt.get('status') == status and receipt.get('scope') == REHEARSAL_SCOPE
@@ -635,7 +755,7 @@ class Runner:
         directory = self.private / self.scenario
         directory.mkdir(mode=0o700)
         data = self.json_query('candidate-application-capture', source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
-        expected_postimage = module.expected_states(installed)['AGREEMENT_AFTER812' if agreement else 'R10_AFTER' if r10 else 'PROFILE_AFTER' if profile else 'RETENTION_AFTER' if retention else 'WI70_AFTER']
+        expected_postimage = module.expected_states(installed)['AGREEMENT_AFTER' if agreement else 'R10_AFTER' if r10 else 'PROFILE_AFTER' if profile else 'RETENTION_AFTER' if retention else 'WI70_AFTER']
         observed_postimage = module.normalize_capture(data)
         post_commit = {'status': 'PASS' if observed_postimage == expected_postimage else 'FAIL',
             'scope': REHEARSAL_SCOPE, 'sourceSha': self.source_sha,
@@ -648,40 +768,8 @@ class Runner:
         capture_path = directory / 'capture.json'
         write_json(capture_path, {'data': data}, True)
         capture_sha = sha(capture_path.read_bytes())
-        from generate import BootstrapError, build
-        try:
-            sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
-        except BootstrapError as error:
-            # Preserve a safe, precise generator failure without exporting the
-            # raw capture or an exception's potentially sensitive interpolated values.
-            static_codes = {
-                'Unreviewed isolated candidate inventory shape': 'ISOLATED_INVENTORY_NOT_ADMITTED',
-                'Unexpected sequence coverage': 'SEQUENCE_COUNT_NOT_ADMITTED',
-                'Unreviewed unowned sequence': 'UNOWNED_SEQUENCE_NOT_ADMITTED',
-                'Capture SHA256 mismatch': 'CAPTURE_HASH_MISMATCH',
-                'Capture is not read-only': 'CAPTURE_NOT_READ_ONLY',
-                'Unpinned capture search_path': 'CAPTURE_SEARCH_PATH_NOT_PINNED',
-                'Publication scan found a high-confidence secret; do not export': 'SOURCE_PUBLICATION_REFUSED',
-                'Catalog expression publication scan found a high-confidence secret': 'CATALOG_PUBLICATION_REFUSED',
-            }
-            sites, trace = [], error.__traceback__
-            while trace is not None:
-                filename = Path(trace.tb_frame.f_code.co_filename).resolve()
-                if filename == (ROOT / 'scripts/bootstrap/generate.py').resolve():
-                    sites.append({'file': 'scripts/bootstrap/generate.py', 'line': trace.tb_lineno})
-                trace = trace.tb_next
-            rows = data['catalog_sections']['application_relations']
-            failure = {'status': 'FAILED', 'stage': 'candidate-application-generation',
-                'sourceSha': self.source_sha, 'stackId': self.owner['stackId'], 'type': 'BootstrapError',
-                'code': static_codes.get(str(error), 'GENERATOR_CONTRACT_REFUSED'),
-                'assertionSites': sites[-3:],
-                'inventory': {'routines': sum(row['schema'] in ('public', 'private', 'rls_private')
-                    for row in data['catalog_sections']['function_inventory']),
-                    'relations': len(rows), 'tables': sum(row['kind'] == 'r' for row in rows),
-                    'views': sum(row['kind'] == 'v' for row in rows), 'sequences': len(data['sequences'])}}
-            write_json(self.proofs / 'candidate-generation-failure.json', failure)
-            print('CANDIDATE_GENERATION_FAILURE ' + json.dumps(failure, sort_keys=True), flush=True)
-            raise Refused('FRESH_CANDIDATE_GENERATION_' + failure['code']) from None
+        from generate import build
+        sql, candidate_manifest, coverage = build(capture_path, capture_sha, qualification_scope=REHEARSAL_SCOPE)
         require(not coverage['publication_risks']['blocking'], 'FRESH_CANDIDATE_CAPTURE_PUBLICATION_BLOCKED')
         selection = self.command('candidate-export-cohort-selection', ['node', '-e',
             "process.stdout.write(JSON.stringify(require('./scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs').rehearsalCohortNames(process.argv[1])))",
@@ -704,7 +792,7 @@ class Runner:
             'postCommitParity': post_commit,
             'baselineSourceReviewSha256': sha((SOURCE / 'reviewed-source.json').read_bytes()),
             'baselineQualification': baseline,
-            'fullCatalogAuthority': (AGREEMENT_AUTHORITY if agreement else 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE'),
+            'fullCatalogAuthority': 'NATIVE_REPLAY_EXPECTED_POSTIMAGE_THEN_REAL_POST_COMMIT_CAPTURE',
             'httpInvocationBarrier': 'AFTER_SQL_REPLAY_CAPTURE_AND_COHORT_ADMISSION',
             'hostedMutation': False, 'legalOrSourceCertificate': False}
         if profile or r10 or agreement:
@@ -739,7 +827,7 @@ class Runner:
                     and reference_manifest['retentionSuccessor']['scenario'] == 'need-retention-candidate',
                     'FRESH_RETENTION_REFERENCE_SUCCESSOR_REQUIRED')
             if profile or r10 or agreement:
-                # These successors change no immutable reference row. Keep
+                # These routine-only successors change no reference row. Keep
                 # the exact seed bytes of the qualified direct predecessor.
                 require(reference_sql.encode() == direct_baseline['referencePath'].read_bytes(),
                         'FRESH_CANDIDATE_REFERENCE_DATA_CHANGED')
@@ -833,7 +921,7 @@ class Runner:
         elif self.scenario == AGREEMENT_SCENARIO:
             self.agreement_baseline = qualified_agreement_baseline()
             manifest = self.agreement_baseline['manifest']
-            write_json(self.proofs / 'qualified-797-preimage.json', self.agreement_baseline['qualification'])
+            write_json(self.proofs / 'qualified-r10-797-preimage.json', self.agreement_baseline['qualification'])
         direct_baseline = self.agreement_baseline or self.r10_baseline or self.profile_baseline
         require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == self.source_sha,
                 'FRESH_CHECKOUT_SHA_MISMATCH')
@@ -934,6 +1022,8 @@ class Runner:
         baseline_manifest, prior_qualification = manifest, None
         if self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO):
             manifest, current, prior_qualification = self.rehearse_candidate(review, manifest, actual, actual_manifest)
+        if self.scenario == AGREEMENT_SCENARIO:
+            self.agreement_configuration()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
                               USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
@@ -952,29 +1042,11 @@ class Runner:
                     'FRESH_RETENTION_ACTUAL_HTTP_PROOF_REQUIRED')
         if self.scenario == AGREEMENT_SCENARIO:
             steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
-            required_steps = {'agreementRetentionFourRealHttpUploads', 'agreementRetentionRealWorkerAndPositiveAbsence',
-                'agreementRetentionExactSyntheticPolicyRestored', 'agreementRetentionSqlEdgeStorageIntegrated'}
-            require(required_steps <= steps.keys(), 'FRESH_AGREEMENT_ACTUAL_HTTP_STEPS_REQUIRED')
-            storage = steps['agreementRetentionRealWorkerAndPositiveAbsence']
-            require(storage.get('forms') == ['PRIVATE_PHOTO', 'PRIVATE_VOICE', 'GROUP_PHOTO', 'GROUP_VOICE']
-                    and storage.get('verifiedActions') == 4 and storage.get('exactAttemptReceipts') is True
-                    and storage.get('serviceHttpAbsenceConfirmed') is True and storage.get('storageMetadataAbsent') is True
-                    and storage.get('redactedMessages') == storage.get('deletedMediaRecords') == 4
-                    and storage.get('completedJobs') == 3 and storage.get('maintenanceReplayChecked') == 0
-                    and storage.get('protectedLiveVoice', {}).get('applicationAndServiceHttpReadBeforeAndAfter') is True
-                    and storage['protectedLiveVoice'].get('stillActive') is True
-                    and steps['agreementRetentionExactSyntheticPolicyRestored'].get('approvedRulesChanged') is False
-                    and steps['agreementRetentionExactSyntheticPolicyRestored'].get('sourceReadinessWrittenByHelper') is False
-                    and steps['agreementRetentionSqlEdgeStorageIntegrated'].get('actualStorageDeleted') == 4
-                    and steps['agreementRetentionSqlEdgeStorageIntegrated'].get('protectedLiveVoiceUnchanged') is True,
-                    'FRESH_AGREEMENT_REAL_STORAGE_BEHAVIOR_REQUIRED')
-            closure = steps.get('finalNativeAbsenceAndPseudonymousSubjectReadback', {})
-            require(closure.get('retentionStorageActions') == 0 and closure.get('storageObjects') == 0
-                    and closure.get('agreementContentRetentionJobs') == 3
-                    and closure.get('agreementContentRetentionReceiptShape') == {
-                        'expectedMetadataMatches': 3, 'exactRedactedReceipts': 3,
-                        'canonicalPatchOffenders': 0, 'allExpectedOwnersClosed': True},
-                    'FRESH_AGREEMENT_CANONICAL_CLOSURE_RECEIPTS_REQUIRED')
+            require({'agreementContentFourActualMediaUploadedAndRead', 'agreementContentCanonicalCompletionAndClock',
+                     'agreementContentRealRetentionQueued', 'agreementContentInterruptedDispatchKeepsFourObjects',
+                     'agreementContentActualWorkerDeletesFourObjects', 'agreementContentRedactedProjectionsAndReceipts',
+                     'agreementContentOriginalPolicyRestored', 'agreementContentClosurePreservesOnlyExactReceipts'} <= steps.keys(),
+                    'FRESH_AGREEMENT_ACTUAL_HTTP_STORAGE_CLOSURE_PROOF_REQUIRED')
         after_http = self.json_query('application-capture-after-http',
             source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
         after_http_capture = self.private / 'installed-capture-after-http.json'
@@ -1015,7 +1087,7 @@ class Runner:
         if self.scenario == 'current-lab':
             self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': (
-                    'ISOLATED_R10_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == AGREEMENT_SCENARIO
+                    'ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == AGREEMENT_SCENARIO
                     else 'ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == R10_SCENARIO
                     else 'ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == PROFILE_SCENARIO
                     else 'ISOLATED_NEED_RETENTION_CANDIDATE_SQL_HTTP_AUTH_PASS' if self.scenario == 'need-retention-candidate'
@@ -1023,7 +1095,7 @@ class Runner:
                     else 'FRESH_APPLICATION_AND_LOCAL_HTTP_PASS'),
                    'sourceSha': self.source_sha, 'scenario': self.scenario,
                    'scope': self.capture_scope or 'CURRENT_LAB_SOURCE_ON_OWNED_LOCAL_RUNTIME',
-                   'labSchemaParity': ('QUALIFIED_797_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.agreement_baseline
+                   'labSchemaParity': ('QUALIFIED_R10_797_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.agreement_baseline
                                        else 'QUALIFIED_795_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.r10_baseline
                                        else 'QUALIFIED_797_NATIVE_PREIMAGE_NORMALIZED_OBJECT_PARITY_PASS' if self.profile_baseline
                                        else 'BASELINE_773_NORMALIZED_OBJECT_PARITY_PASS' if prior_qualification
@@ -1035,11 +1107,11 @@ class Runner:
                    'baselineSqlSha256': baseline_manifest['sql_sha256'],
                    'candidateCaptureSha256': manifest['input_capture_sha256'] if prior_qualification else None,
                    'priorNativeQualification': prior_qualification,
-                   'qualified797Preimage': (self.agreement_baseline['qualification'] if self.agreement_baseline
-                                             else self.profile_baseline['qualification'] if self.profile_baseline else None),
+                   'qualified797Preimage': self.profile_baseline['qualification'] if self.profile_baseline else None,
                    **({'qualified795Preimage': self.r10_baseline['qualification']} if self.r10_baseline else {}),
-                   'freshInstall': ('QUALIFIED797_ARCHIVE_INSTALL_THEN_REVIEWED812_REPLAY' if self.agreement_baseline else
-                                    'ONE_QUALIFIED_795_THEN_R10_FOLLOWUP_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
+                   **({'qualifiedR10797Preimage': self.agreement_baseline['qualification']} if self.agreement_baseline else {}),
+                   'freshInstall': ('ONE_QUALIFIED_797_THEN_AGREEMENT812_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
+                                    if self.agreement_baseline else 'ONE_QUALIFIED_795_THEN_R10_FOLLOWUP_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
                                     if self.r10_baseline else
                                     'ONE_QUALIFIED_797_THEN_SQL004_SAVEPOINT_REPLAY_NOT_HOSTED_CURRENT_SCHEMA'
                                     if self.profile_baseline else

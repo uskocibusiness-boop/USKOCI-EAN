@@ -1,0 +1,10 @@
+{
+  "command": [
+    "npx",
+    "--no-install",
+    "tsc",
+    "--noEmit"
+  ],
+  "exitCode": 2,
+  "diagnosticLines": 31
+}

@@ -36,19 +36,24 @@ async function recoverSavedApplication(record: ApplicationCommandRecord, account
   // local journal retirement. Refreshing it must not resubmit or reread terms.
   const result = knownExpired ?? await readApplicationSubmitResult(record.command, account);
   if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
-  if (!result.ok && !isApplicationContentExpired(result)) return result;
-  if (result.ok && result.podatak.state === 'NOT_FOUND') return { ok: true, podatak: null };
-  if (result.ok && result.podatak.state === 'CONFIRMED' && record.applicationPriceBasis !== undefined &&
-      record.applicationPriceBasis !== result.podatak.receipt.osnovaCene) {
-    return { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Način obračuna cene se ne poklapa sa sačuvanom prijavom. Proverite svoje prijave.' };
+  let recovered: RecoveredApplication;
+  if (result.ok) {
+    if (result.podatak.state === 'NOT_FOUND') return { ok: true, podatak: null };
+    const receipt = result.podatak.receipt;
+    if (record.applicationPriceBasis !== undefined && record.applicationPriceBasis !== receipt.osnovaCene) {
+      return { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Način obračuna cene se ne poklapa sa sačuvanom prijavom. Proverite svoje prijave.' };
+    }
+    recovered = { state: 'CONFIRMED', applicationId: receipt.prijavaId };
+  } else {
+    if (!isApplicationContentExpired(result)) return result;
+    recovered = { state: 'CONTENT_EXPIRED' };
   }
   try {
     const retired = await applicationCommandJournal.clear(account.accountId, record.needId, record.command.clientRequestId, current);
     if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
     if (!retired) return { ok: false, kod: 'APPLICATION_JOURNAL_RETIRE_FAILED', poruka: NOT_RETIRED_ON_DEVICE };
   } catch { return { ok: false, kod: 'APPLICATION_JOURNAL_RETIRE_FAILED', poruka: NOT_RETIRED_ON_DEVICE }; }
-  if (!result.ok) return { ok: true, podatak: { state: 'CONTENT_EXPIRED' } };
-  return { ok: true, podatak: { state: 'CONFIRMED', applicationId: result.podatak.receipt.prijavaId } };
+  return { ok: true, podatak: recovered };
 }
 /** A NEW offer follows the task's own term. Older unconfirmed journals are never rewritten:
  * those exact commands bypass this draft normalizer and keep their original key/terms. */

@@ -1,0 +1,32 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementMessageHistoryService.ts(1,39): error TS2307: Cannot find module '../contracts/projections' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementMessageHistoryService.ts(2,23): error TS2307: Cannot find module '../lib/vreme' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementMessageHistoryService.ts(3,28): error TS2307: Cannot find module '../store/sesija' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementMessageHistoryService.ts(5,28): error TS2307: Cannot find module './ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementMessageHistoryService.ts(7,33): error TS2307: Cannot find module './supabaseClient' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementPhotoClientService.ts(1,28): error TS2307: Cannot find module './ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementPhotoClientService.ts(2,28): error TS2307: Cannot find module '../store/sesija' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/agreementPhotoClientService.ts(3,33): error TS2307: Cannot find module './supabaseClient' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/groupMediaService.ts(1,28): error TS2307: Cannot find module './ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/groupMediaService.ts(2,33): error TS2307: Cannot find module './supabaseClient' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/groupMediaService.ts(4,33): error TS2307: Cannot find module './voiceBinaryRead' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/retentionPolicyClientService.ts(2,28): error TS2307: Cannot find module './ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/serverReceipt.ts(1,28): error TS2307: Cannot find module './ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/serverReceipt.ts(2,33): error TS2307: Cannot find module '../lib/calendarTime' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/serverReceipt.ts(3,28): error TS2307: Cannot find module '../store/sesija' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/data/serverReceipt.ts(4,33): error TS2307: Cannot find module './supabaseClient' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/agreements/agreementActionsModel.ts(1,36): error TS2307: Cannot find module '../../data/ports' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/agreements/agreementActionsModel.ts(2,71): error TS2307: Cannot find module '../../data/agreementClientService' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/agreements/agreementActionsModel.ts(3,33): error TS2307: Cannot find module '../../lib/calendarTime' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/agreements/agreementActionsModel.ts(86,43): error TS7006: Parameter 'proposal' implicitly has an 'any' type.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(4,63): error TS2307: Cannot find module '../settings/SettingsPresentation' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(5,28): error TS2307: Cannot find module '../system/Disclosure' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(6,28): error TS2307: Cannot find module '../system/InfoButton' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(7,25): error TS2307: Cannot find module '../system/ListRow' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(8,27): error TS2307: Cannot find module '../system/layout' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(9,21): error TS2307: Cannot find module '../system/tokens' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(10,26): error TS2307: Cannot find module '../v2/V2Action' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(11,31): error TS2307: Cannot find module '../profile/hubStates' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(12,28): error TS2307: Cannot find module './InlineNote' or its corresponding type declarations.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/src/ui/privacy/PrivacyPresentation.tsx(113,53): error TS7006: Parameter 'next' implicitly has an 'any' type.
+scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source/supabase/functions/_shared/data-export.ts(2,118): error TS2307: Cannot find module './supabaseKeys.mjs' or its corresponding type declarations.

@@ -4,9 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { prepare, MARKER, CONTRACT, next } = require('./fixture.cjs');
-const { prepareWithDatabase } = require('./native-db.cjs');
+const { prepareWithDatabase, DESCRIPTOR_ENV } = require('./native-db.cjs');
 const { capture } = require('../need-retention-20261213/fixtures/derive-catalog.cjs');
 const normalize = input => { const v=JSON.parse(JSON.stringify(input));for(const key of ['captured_at','transaction_read_only','normalized_sections'])delete v[key];return v; };
+const nativeRequested = process.env[DESCRIPTOR_ENV] !== undefined;
 const names = [
  'source authority, ACL and exact calendar rule',
  'private and group text photo voice content completes through existing Storage owner',
@@ -24,32 +25,30 @@ const proof = {
  preimage:{nativeRunId:'49202158145',sourceSha:'d093c99a04555ca22a532c7984c8885554993b80',
  sqlSha256:'f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',
  provenanceSha256:'f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703'},
- engine:'PGlite PostgreSQL 18',
- seams:['Existing declared managed Auth/Storage/PostGIS relational fixture','Synthetic guarded parent/selection records; actual completion/cancellation/message/media/retention RPCs',
+ engine:nativeRequested?null:'PGlite PostgreSQL 18',
+ seams:[nativeRequested?'Native database requested; ownership and engine remain unverified until connection succeeds':'Existing declared managed Auth/Storage/PostGIS relational fixture','Synthetic guarded parent/selection records; actual completion/cancellation/message/media/retention RPCs',
  'Historical tests change only canonical completion timestamps after actual completion','Storage object metadata deletion exercises actual SQL guards; no HTTP or binary-storage claim',
  'Explicit managed Auth metadata outcome after actual closure dispatch; no GoTrue claim','Temporary exact source seal in rollback-only fixture; production readiness restored false'],
  censusScope:{schemas:['public','private','rls_private'],relationKinds:['r','p','v','m','S','f']},
- nativeExecuted:false,hostedCalls:0,noHostedCalls:true,cases:[],clientProjections:{},
+ nativeRequested,nativeExecuted:false,nativeProvenance:null,hostedCalls:0,noHostedCalls:true,cases:[],clientProjections:{},
 };
 let f;
 before(async()=>{
- f=await prepareWithDatabase(prepare, provenance=>{
-  proof.engine=provenance.engine;proof.nativeExecuted=true;proof.nativeDatabase=provenance;
-  proof.seams[0]='Owned isolated PostgreSQL 17 Auth/Storage/PostGIS catalog; synthetic relational inputs remain declared below';
+ f=await prepareWithDatabase(prepare,provenance=>{
+  // This callback follows the real pg.Client connection and identity query.
+  // Keep that observed provenance even if the later fixture preparation fails.
+  proof.engine=provenance.engine;proof.sourceSha=provenance.sourceSha;
+  proof.nativeExecuted=true;proof.nativeProvenance=provenance;
+  proof.seams[0]='Owned PostgreSQL 17 through one persistent pg.Client; no PGlite platform substitution';
  });
  proof.before=f.before;proof.after=f.after;
- if(f.nativeStorageMetadataContext){
-  proof.nativeStorageMetadataContext=f.nativeStorageMetadataContext;
-  proof.seams[3]='Pinned Storage v1.106.5 transaction-local metadata deletion context; original platform/app guards remain active, no HTTP or binary-storage claim';
- }
+ proof.storageMetadataFixture=f.storageMetadataFixture;
+ if(nativeRequested) proof.seams[3]='Rollback-only SQL metadata fixture uses the official transaction-local Storage API DELETE context; managed and application triggers remain enabled. Actual HTTP/binary Storage is qualified separately.';
 });
 after(async()=>{
- let restored=false;
+ let restored=false,closed=false;
  try {
   if(f){
-   if(f.nativeStorageMetadataContext){
-    assert.equal(f.nativeStorageMetadataContext.scopeRestorations,f.nativeStorageMetadataContext.contextEntries,'every native metadata context restored');
-   }
    await f.call('pg_temp.o10_restore_source');
    proof.sourceReady=await f.call('private.retention_ai_source_ready');assert.equal(proof.sourceReady,false);
    await f.actor(f.legacyEvent,f.legacyEvent.requester);
@@ -65,20 +64,28 @@ after(async()=>{
    await f.db.exec('ROLLBACK');restored=true;
   }
  } finally {
-  if(f)await f.db.close();
-  proof.status=restored&&proof.cases.length===names.length&&proof.cases.every(x=>x.status==='PASS')?'PASS':'FAILED';
-  if(process.env.USKOCI_AGREEMENT_CONTENT_PROOF){
-   fs.mkdirSync(path.dirname(process.env.USKOCI_AGREEMENT_CONTENT_PROOF),{recursive:true});
-   fs.writeFileSync(process.env.USKOCI_AGREEMENT_CONTENT_PROOF,JSON.stringify(proof,null,2)+'\n');
+  try {
+   if(f){await f.db.close();closed=true;}
+  } finally {
+   // A failed close must still leave a failed proof, not skip its publication.
+   proof.status=restored&&closed&&proof.cases.length===names.length&&proof.cases.every(x=>x.status==='PASS')?'PASS':'FAILED';
+   if(process.env.USKOCI_AGREEMENT_CONTENT_PROOF){
+    fs.mkdirSync(path.dirname(process.env.USKOCI_AGREEMENT_CONTENT_PROOF),{recursive:true});
+    fs.writeFileSync(process.env.USKOCI_AGREEMENT_CONTENT_PROOF,JSON.stringify(proof,null,2)+'\n');
+   }
   }
  }
 });
 function scenario(index,run){
  test(names[index],async()=>{
-  await f.db.exec('SAVEPOINT behavior_case');
-  try {const details=await run();proof.cases.push({name:names[index],status:'PASS',...details});}
+  try {
+   await f.db.exec('SAVEPOINT behavior_case');
+   let details;
+   try {details=await run();}
+   finally{await f.db.exec('ROLLBACK TO SAVEPOINT behavior_case;RELEASE SAVEPOINT behavior_case;');}
+   proof.cases.push({name:names[index],status:'PASS',...details});
+  }
   catch(error){proof.cases.push({name:names[index],status:'FAILED',code:error.code||error.name});throw error;}
-  finally{await f.db.exec('ROLLBACK TO SAVEPOINT behavior_case;RELEASE SAVEPOINT behavior_case;');}
  });
 }
 async function setContract(nextContract){
@@ -230,13 +237,12 @@ scenario(7,async()=>{
  const d=await f.domain(),m=await f.mediaMessage(d,'PHOTO');await f.complete(d);
  const j=await f.claim(d.workers[0]);await f.execute(j);await f.auth(null,'service_role');
  let a=await f.call('public.rpc_claim_retention_storage_action_service');
- let nativePlatformDeleteDenied=null;
- if(f.nativeStorageMetadataContext){
+ if(f.storageMetadataFixture.nativeProviderContext) {
   await f.reject(()=>f.db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[a.bucket,a.objectPath]),
-   error=>error.code==='42501'&&error.message==='Direct deletion from storage tables is not allowed. Use the Storage API instead.');
-  nativePlatformDeleteDenied=true;
+   {code:'42501',message:/Direct deletion from storage tables is not allowed/});
  }
- await f.reject(()=>f.deleteStorageMetadata(a.bucket,a.objectPath),/IMMUTABLE/);
+ await f.reject(()=>f.deleteStorageMetadata(a.bucket,a.objectPath),
+  f.storageMetadataFixture.nativeProviderContext?{code:'55000',message:/IMMUTABLE/}:/IMMUTABLE/);
  await f.reject(async()=>{await f.db.exec("SET LOCAL ROLE service_role");await f.call('private.retention_agreement_apply_row',[j.jobId,'private.agreement_photo_uploads_v5',m.assetId]);},/permission denied/);
  await f.reject(async()=>{await f.db.exec("SELECT set_config('uskoci.retention_mutation','authorized',true)");await f.db.query('DELETE FROM private.agreement_photo_uploads_v5 WHERE id=$1',[m.assetId]);},/IMMUTABLE/);
  assert.equal((await f.call('public.rpc_dispatch_retention_storage_action_service',[a.jobId,a.actionId,a.attemptId])).admitted,true);
@@ -257,7 +263,8 @@ scenario(7,async()=>{
  assert.deepEqual(await f.call('public.rpc_complete_retention_storage_action_service',[a.jobId,a.actionId,a.attemptId,'STORAGE_OBJECT_ABSENT']),verified);
  await f.reject(()=>f.db.query("INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES($1,$2,$3,'{\"size\":80,\"mimetype\":\"image/jpeg\"}')",[a.bucket,a.objectPath,d.workers[0]]),/RETIRED|IMMUTABLE/);
  const again=await f.claim(d.workers[0]);assert.equal((await f.execute(again)).status,'SUCCEEDED');
- return {nakedStorageDeleteDenied:true,nativePlatformDeleteDenied,privateMutationDenied:true,forgedGucDenied:true,lostOutcomeRetriedWithNewAttempt:true,
+ return {nakedStorageDeleteDenied:true,managedStorageApiGateDenied:f.storageMetadataFixture.nativeProviderContext?true:null,
+ providerContextApplicationGuardDenied:true,privateMutationDenied:true,forgedGucDenied:true,lostOutcomeRetriedWithNewAttempt:true,
  presentObjectNotAbsence:true,lateReferenceDenied:true,retiredPathCannotReappear:true,verifiedReplayStable:true};
 });
 scenario(8,async()=>{

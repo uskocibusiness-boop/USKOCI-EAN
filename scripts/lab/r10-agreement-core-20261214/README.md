@@ -1,8 +1,14 @@
 # AGREEMENT_CORE — postojeći rok od 3 kalendarske godine
 
-Status: izvor pripremljen za povezanu kvalifikaciju; u trenutku čuvanja nije izvršen i nema tvrdnje o runtime PASS-u.
+Status: prvi povezani run 49238313303 završio je FAIL pre svih osam CORE scenarija, na stvarnom strukturnom uslovu spremnosti. Izvor je precizno ispravljen; nova kvalifikacija još nije izvršena i nema tvrdnje o CORE runtime PASS-u.
 
-Paket se primenjuje posle tačno pregledanog unfinished-upload izvora sa 827 rutina. Deklariše 17 novih i 20 promenjenih rutina, ukupno 844, uz istih 170 relacija i 160 tabela. Ne menja zamrznuti Agreement812 paket niti prethodno odobrenih 15 pravila.
+Paket se primenjuje posle tačno pregledanog unfinished-upload izvora sa 827 rutina. Njegov prethodnik od 812 rutina sada je vezan za stvarni uspešni native run 49232904780 iz izvora deb8939ea8dd3b775572206c6c7ed0efa90854b5. Originalni 46-člani artifact, generisani SQL, puna provenance i konfiguracioni source contract sačuvani su u commit-u 7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1. Koristi se upravo kvalifikovani owner fixture/transport; isti šestofajlni SQL replay nad 797 ostaje proverljiv. Arhiviranje nije novo izvršenje, a uspeh prethodnika nije tvrdnja o CORE ili unfinished runtime uspehu. Deklariše 17 novih i 21 promenjenu rutinu, ukupno 844, uz istih 170 relacija i 160 tabela. Ne menja zamrznuti Agreement812 paket niti prethodno odobrenih 15 pravila.
+
+## Precizna korekcija prvog preflight-a
+
+CORE proširuje postojeći closure_guard_owned_write za potvrđenu minimizaciju. Prvobitni paket nije osvežio tri stroga body MD5 pina tog trigger-a unutar retention_ai_source_ready, pa je postojeći o10_enable_source ispravno odbio pripremu. Sada produkcioni integracioni izvor menja samo te tri očekivane vrednosti sa f13117fd601dcb82de423b78f25acb4f na b16762632a542275c96ca8153b27c7ce, iz tačnog pregledanog CORE tela. Sve strukturne, ACL i trigger-event provere, kao i stari zatvoreni završni source-digest literal, ostaju identični. Nema oslabljenog fixture-a, trajne aktivacije ili izmene zamrznutog812/827 izvora. Broj 305 potrebnih source potpisa ostaje isti; readiness funkcija ostaje izvan svog digest ciklusa, po postojećem ugovoru.
+
+U istom pregledu pronađen je zaseban ugnježdeni rollback problem: CORE već vrati zatvoreni 827 izvor, pa nasledni restore ne sme drugi put da potroši isti privremeni admission zapis. Eksplicitni sourceAlreadyRestored parametar dopušten je samo uz false readiness i praznu backup tabelu. Podrazumevani restore ostaje isti; nema hvatanja ili skrivanja STRICT greške. Pune katalog provere na svakoj granici 844 → 827 → 812 → 797 ostaju obavezne.
 
 ## Izvršno ponašanje
 

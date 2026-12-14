@@ -1,7 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { admit, scenarioFor, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_REF, AGREEMENT_MARKER } = require('./lab/fresh-install-20261211/admit.cjs');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -128,28 +130,92 @@ test('R10 followup requires its own exact branch, source and marker while prior 
   input.event.inputs.reviewed_sha = 'f'.repeat(40); assert.equal(admit(input), false);
 });
 
-test('Agreement native proof requires its exact push marker and cannot start from scoped or dependency markers', () => {
-  const input = push(); input.ref = input.event.ref = AGREEMENT_REF; input.event.head_commit.message = AGREEMENT_MARKER;
+test('Agreement812 uses only its exact marker on the continuation branch without changing branch default', () => {
+  const input = push(); input.ref = input.event.ref = RESUME_REF;
+  input.event.head_commit.message = AGREEMENT_MARKER;
   assert.equal(admit(input), true);
-  assert.equal(scenarioFor(AGREEMENT_REF), 'r10-agreement-content-candidate');
-  for (const marker of [
-    'Qualify R10 agreement content retention 20261214',
-    'Prepare isolated native PostgreSQL dependency lock 20261214',
-    R10_MARKER, AGREEMENT_MARKER + '\n', 'Checkpoint Agreement content',
-  ]) {
+  assert.equal(eventScenario('push', input.event, RESUME_REF), AGREEMENT_SCENARIO);
+  assert.equal(scenarioFor(RESUME_REF), 'current-lab');
+  assert.equal(scenarioFor(RESUME_REF, RESUME_MARKER), 'current-lab');
+  assert.equal(scenarioFor(RESUME_REF, AGREEMENT_MARKER), AGREEMENT_SCENARIO);
+  for (const ref of [REF, CANDIDATE_REF, RETENTION_REF, PROFILE_REF, R10_REF,
+    'refs/heads/work/r10-agreement-content-20261214', 'refs/heads/main']) {
+    const invalid = structuredClone(input); invalid.ref = invalid.event.ref = ref;
+    assert.equal(admit(invalid), false); assert.equal(eventScenario('push', invalid.event, ref), null);
+  }
+  for (const marker of [AGREEMENT_MARKER + '\n', AGREEMENT_MARKER + '\r\n', AGREEMENT_MARKER + ' ',
+    ' ' + AGREEMENT_MARKER, AGREEMENT_MARKER.toLowerCase(), 'Checkpoint Agreement content', null, [AGREEMENT_MARKER]]) {
     const invalid = structuredClone(input); invalid.event.head_commit.message = marker;
+    assert.equal(admit(invalid), false); assert.equal(eventScenario('push', invalid.event, RESUME_REF), null);
+  }
+  for (const mutate of [x => { x.head = 'f'.repeat(40); }, x => { x.event.after = 'f'.repeat(40); },
+    x => { x.event.head_commit.id = 'f'.repeat(40); }, x => { x.event.ref = R10_REF; },
+    x => { x.event.deleted = true; }, x => { x.event.repository.full_name = 'fork/USKOCI-EAN'; }]) {
+    const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false);
+  }
+  input.event.inputs = { scenario: 'branch-default' };
+  assert.equal(eventScenario('push', input.event, RESUME_REF), AGREEMENT_SCENARIO, 'dispatch input cannot override a push marker');
+});
+
+test('dispatch explicitly selects Agreement812 only with the reviewed SHA and rejects malformed or unknown choices', () => {
+  const input = push(); input.eventName = 'workflow_dispatch'; input.ref = input.event.ref = RESUME_REF;
+  input.event.inputs = { reviewed_sha: sha, scenario: AGREEMENT_SCENARIO };
+  assert.equal(admit(input), true); assert.equal(eventScenario(input.eventName, input.event, input.ref), AGREEMENT_SCENARIO);
+  for (const requested of ['', null, false, 0, [], {}, 'agreement-content-candidate\n', 'agreement-content', 'current-lab']) {
+    const invalid = structuredClone(input); invalid.event.inputs.scenario = requested;
+    assert.equal(admit(invalid), false); assert.equal(eventScenario(input.eventName, invalid.event, invalid.ref), null);
+  }
+  for (const ref of [REF, CANDIDATE_REF, RETENTION_REF, PROFILE_REF, R10_REF]) {
+    const invalid = structuredClone(input); invalid.ref = invalid.event.ref = ref;
     assert.equal(admit(invalid), false);
   }
-  for (const mutate of [
-    x => { x.ref = x.event.ref = R10_REF; },
-    x => { x.event.ref = PROFILE_REF; },
-    x => { x.head = 'f'.repeat(40); },
-    x => { x.event.after = 'f'.repeat(40); },
-    x => { x.event.head_commit.id = 'f'.repeat(40); },
-    x => { x.event.deleted = true; },
-    x => { x.repository = 'other/USKOCI-EAN'; },
-    x => { x.event.repository.full_name = 'other/USKOCI-EAN'; },
-    x => { x.eventName = 'pull_request'; },
-    x => { x.eventName = 'workflow_dispatch'; x.event.inputs = { reviewed_sha: sha }; },
-  ]) { const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false); }
+  for (const mutate of [x => { delete x.event.inputs.reviewed_sha; }, x => { x.event.inputs.reviewed_sha = 'f'.repeat(40); },
+    x => { x.head = 'f'.repeat(40); }, x => { x.repository = 'fork/USKOCI-EAN'; }]) {
+    const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false);
+  }
+  for (const [ref, expected] of [[REF, 'current-lab'], [RESUME_REF, 'current-lab'], [CANDIDATE_REF, 'wi70-candidate'],
+    [RETENTION_REF, 'need-retention-candidate'], [PROFILE_REF, 'profile-retired-candidate'], [R10_REF, 'r10-followup-candidate']]) {
+    for (const explicit of [false, true]) {
+      const original = structuredClone(input); original.ref = original.event.ref = ref;
+      original.event.inputs = { reviewed_sha: sha, ...(explicit ? { scenario: 'branch-default' } : {}) };
+      assert.equal(admit(original), true);
+      assert.equal(eventScenario('workflow_dispatch', original.event, ref), expected);
+    }
+  }
+  for (const event of ['pull_request', 'repository_dispatch', '']) assert.equal(eventScenario(event, input.event, RESUME_REF), null);
+});
+
+test('actual admission CLI emits one known scenario output only after successful event and checkout admission', () => {
+  const root = path.resolve(__dirname, '..');
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'uskoci-admission-event-'));
+  try {
+    for (const [eventName, marker, requested, expected] of [
+      ['push', AGREEMENT_MARKER, undefined, AGREEMENT_SCENARIO],
+      ['push', RESUME_MARKER, undefined, 'current-lab'],
+      ['workflow_dispatch', RESUME_MARKER, AGREEMENT_SCENARIO, AGREEMENT_SCENARIO],
+      ['workflow_dispatch', AGREEMENT_MARKER, 'branch-default', 'current-lab'],
+      ['push', AGREEMENT_MARKER + '\n', undefined, null],
+      ['workflow_dispatch', AGREEMENT_MARKER, AGREEMENT_SCENARIO + '\nscenario=current-lab', null],
+    ]) {
+      const eventPath = path.join(directory, 'event.json'), outputPath = path.join(directory, 'output');
+      fs.writeFileSync(eventPath, JSON.stringify({ repository: { full_name: REPOSITORY }, ref: RESUME_REF,
+        after: head, deleted: false, head_commit: { id: head, message: marker },
+        inputs: { reviewed_sha: head, ...(requested === undefined ? {} : { scenario: requested }) } }));
+      fs.writeFileSync(outputPath, '');
+      const result = spawnSync(process.execPath, ['scripts/lab/fresh-install-20261211/admit.cjs'], {
+        cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_EVENT_PATH: eventPath,
+          GITHUB_OUTPUT: outputPath, GITHUB_EVENT_NAME: eventName, GITHUB_REPOSITORY: REPOSITORY,
+          GITHUB_REF: RESUME_REF, GITHUB_SHA: head },
+      });
+      if (expected === null) {
+        assert.equal(result.status, 1); assert.match(result.stderr, /FRESH_QUALIFICATION_EVENT_NOT_ADMITTED/);
+        assert.equal(fs.readFileSync(outputPath, 'utf8'), '', 'rejected event cannot set a downstream scenario');
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        assert.deepEqual(JSON.parse(result.stdout), { status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head, scenario: expected });
+        assert.equal(fs.readFileSync(outputPath, 'utf8'), 'scenario=' + expected + '\n');
+      }
+    }
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

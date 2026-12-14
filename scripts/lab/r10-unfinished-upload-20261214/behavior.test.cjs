@@ -184,12 +184,30 @@ scenario(3,async()=>{
 });
 scenario(4,async()=>{
  const d=await f.solo(),owner=d.workers[0],task=await f.upload(d,'TASK'),avatar=await f.upload(d,'AVATAR');
- await hold(owner,task.parent,'upload-task-hold',true,0);
+ const originalTask=await f.row(task);
+ const scopedHold=await hold(owner,task.parent,'upload-task-hold',true,0);
+ assert.equal(scopedHold.active,true);assert.equal(scopedHold.revision,1);
  assert.equal(await f.call('private.retention_upload_blocker',[await f.candidate(task)]),'HELD');
  assert.equal((await f.retire(avatar)).result.status,'SUCCEEDED','unrelated TASK hold does not retain AVATAR');
- await hold(owner,null,'upload-account-hold',true,0);assert.equal((await f.claim(owner)).kind,'NONE');
- await hold(owner,null,'upload-account-hold',false,1);await hold(owner,task.parent,'upload-task-hold',false,1);
- assert.equal((await f.retire(task)).result.status,'SUCCEEDED');
+ const accountHold=await hold(owner,null,'upload-account-hold',true,0);
+ assert.equal(accountHold.active,true);assert.equal(accountHold.revision,1);assert.equal((await f.claim(owner)).kind,'NONE');
+ const accountReleased=await hold(owner,null,'upload-account-hold',false,1);
+ const scopedReleased=await hold(owner,task.parent,'upload-task-hold',false,1);
+ for(const released of [accountReleased,scopedReleased]){assert.equal(released.active,false);assert.equal(released.revision,2);}
+ // The actual hold trigger captured two independently immutable evidence refs.
+ // Releasing a hold does not erase those source receipts or authorize their asset.
+ const captured=await f.value("SELECT coalesce(jsonb_agg(jsonb_build_object('sourceId',source_id,'sourceVersion',source_version) ORDER BY source_id),'[]'::jsonb) value FROM private.media_evidence_refs_v5 WHERE account_id=$1 AND asset_id=$2 AND source_kind='RETENTION_HOLD'",[owner,task.assetId]);
+ assert.deepEqual(captured,[scopedHold.holdId,accountHold.holdId].sort().map(sourceId=>({sourceId,sourceVersion:1})));
+ assert.equal(await f.value('SELECT count(*)::int value FROM private.retention_holds WHERE account_id=$1 AND active',[owner]),0);
+ assert.equal(await f.call('private.retention_upload_blocker',[await f.candidate(task)]),'HELD');
+ assert.equal((await f.claim(owner)).kind,'NONE');assert.deepEqual(await f.row(task),originalTask);
+ // A new admitted upload in the same released conversation has no captured
+ // evidence; the exact old row remains protected while its scope works again.
+ const releasedTask=await f.upload(d,'TASK',{conversationId:task.parent});
+ assert.equal(await f.value('SELECT count(*)::int value FROM private.media_evidence_refs_v5 WHERE asset_id=$1',[releasedTask.assetId]),0);
+ assert.equal(await f.call('private.retention_upload_blocker',[await f.candidate(releasedTask)]),null);
+ assert.equal((await f.retire(releasedTask)).result.status,'SUCCEEDED');
+ assert.deepEqual(await f.row(task),originalTask);
  const evidence=await f.upload(d,'TASK',{state:'STAGED'});
  await f.db.query("INSERT INTO private.media_evidence_refs_v5(asset_id,account_id,source_kind,source_id,source_version) VALUES($1,$2,'SUPPORT_CASE',$3,1)",[evidence.assetId,owner,next()]);
  assert.equal(await f.call('private.retention_upload_blocker',[await f.candidate(evidence)]),'HELD');
@@ -203,6 +221,7 @@ scenario(4,async()=>{
  await f.verifyStorage(shared);const retry=await f.claimFor(shared);assert.equal((await f.execute(retry)).status,'SUCCEEDED');
  assert.equal((await f.row(evidence)).state,'STAGED');
  return {accountHold:true,preciseConversationHold:true,unrelatedUploadContinued:true,
+  releasedHoldEvidenceRefs:captured.length,originalHeldTaskPreserved:true,releasedConversationAcceptsIndependentUpload:true,
   evidencePreserved:true,sharedFactPreserved:true,lateSharedReferenceDenied:true,alreadyAbsentPathStillVerified:true};
 });
 scenario(5,async()=>{
@@ -272,16 +291,22 @@ scenario(8,async()=>{
   for(const item of items)assert.equal(await f.call('private.retention_upload_blocker',[await f.candidate(item)]),'SOURCE_CHANGED');
  });
  assert.equal(closed.state,'CLOSED');
- const reads=[];
+ const reads=[],jobs=[];
+ // New eligible uploads precede delayed retries. Retire both exact subjects
+ // through the real owner before verifying either asynchronous Storage action.
  for(const item of items){
-  const retired=await f.retire(item);assert.equal(retired.result.status,'WAITING');
+  const retired=await f.retire(item);assert.equal(retired.result.status,'WAITING');jobs.push(retired.job);
   const read=await f.producer(item,'READ');assertFailed(item,read);
   await f.reject(()=>f.producer(item,'CLAIM'),/MEDIA_NOT_EDITABLE|GROUP_READ_ONLY|ACCOUNT_CLOSING/);
-  await f.auth(null,'service_role');await f.verifyStorage(item);
-  const j=await f.claimFor(item);assert.equal((await f.execute(j)).status,'SUCCEEDED');
   reads.push({shape:item.shape,accountId:item.owner,read});
  }
+ for(const [index,item] of items.entries()){
+  await f.auth(null,'service_role');await f.verifyStorage(item);
+  const j=await f.claimFor(item);assert.equal(j.jobId,jobs[index].jobId,'resume the same exact asset job');
+  assert.equal((await f.execute(j)).status,'SUCCEEDED');
+ }
  return {actualPeerClosureFinalized:true,persistedActivePeerProtected:true,closedPeerDoesNotRetainOtherOwner:true,
+  bothSubjectsRetiredBeforeRecovery:true,exactExistingJobsResumed:true,
   terminalParentWritingGuardsPreserved:true,terminalReads:reads};
 });
 scenario(9,async()=>{
