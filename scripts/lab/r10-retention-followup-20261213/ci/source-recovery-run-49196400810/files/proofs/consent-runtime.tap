@@ -1,0 +1,15 @@
+✔ actual closed account acceptance expires through existing maintenance after three calendar years (17206.992429ms)
+✔ a closed account cannot create a new acceptance while a genuine earlier request remains replayable (12425.156627ms)
+✔ calendar anniversary, leap-day normalization and session timezone do not collapse into1095days (12871.912111ms)
+✔ actual account hold preserves only its owner and release permits the same maintenance owner (24684.355512ms)
+✔ only final consistent canonical closure clocks authorize deletion; malformed rows do not hide unrelated work (25161.921916ms)
+✔ interrupted transaction restores actual deletions and audit; bounded retry and repeat report real counts (16013.663499ms)
+✔ strict current policy and exactsource admission cannot be replaced by a shorter period or changed function (13232.281524ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 121806.895596

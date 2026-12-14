@@ -1,0 +1,16 @@
+{
+  "scope": "LOCKED_PGLITE_RUNTIME_PROBE_NOT_HARVEST_SESSION",
+  "sourceSha": "911f41716734bebd176a2da20745b58333dea6c4",
+  "node": "v24.22.3",
+  "npm": "11.19.1",
+  "python": "Python 3.12.3",
+  "pglite": "0.5.8",
+  "integrity": "sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q==",
+  "processTimezone": null,
+  "intlTimezone": "UTC",
+  "database": {
+    "postgres": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+    "server_version_num": "180003",
+    "timezone": "Etc/GMT0"
+  }
+}

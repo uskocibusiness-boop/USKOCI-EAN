@@ -1,0 +1,23 @@
+{
+  "status": "SOURCE_RECOVERY_RELATIONAL_PASS_NOT_NATIVE_OR_HOSTED",
+  "scope": "NEW_GITHUB_ACTIONS_SOURCE_REGENERATION_AND_PGLITE_QUALIFICATION",
+  "sourceSha": "911f41716734bebd176a2da20745b58333dea6c4",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "ref": "refs/heads/work/r10-recovery-qualification-20261214",
+  "runId": "49196400810",
+  "runAttempt": "1",
+  "recordedAtUtc": "2026-12-14T02:12:10.502003+00:00",
+  "steps": {
+    "admission": "success",
+    "dependencies": "success",
+    "versions": "success",
+    "regeneration": "success",
+    "targeted_tests": "success"
+  },
+  "missingGeneratedFiles": [],
+  "nativeExecuted": false,
+  "hostedExecuted": false,
+  "readinessActivated": false,
+  "historicalNativeBaselineRun": 49173065999,
+  "historicalResultsReusedAsNewPass": false
+}

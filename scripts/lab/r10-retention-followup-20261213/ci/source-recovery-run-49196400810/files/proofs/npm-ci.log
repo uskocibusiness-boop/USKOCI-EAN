@@ -1,0 +1,7 @@
+
+> uskoci-app@1.0.0 postinstall
+> node ./scripts/sync-entry-reference-assets.cjs
+
+[entry-assets] 3 preserved resources verified; no HTML build input.
+
+added 683 packages in 20s

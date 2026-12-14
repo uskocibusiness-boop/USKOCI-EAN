@@ -1,0 +1,63 @@
+{
+  "mode": "CANDIDATE",
+  "scope": "LOCAL_PGLITE_RELATIONAL_REGRESSION_NOT_NATIVE_OR_HOSTED",
+  "sourceCommit": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+  "nativeRun": "49173065999",
+  "nativeSqlSha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+  "observed": [
+    {
+      "name": "sourceAdmission",
+      "mode": "CANDIDATE",
+      "applicationFunctions": 795,
+      "nativeSqlSha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+      "originalBodiesExact": true,
+      "changedSignatures": [
+        "private.guard_retention_ai_child()",
+        "private.retention_ai_candidate(uuid)",
+        "private.retention_ai_source_ready()"
+      ],
+      "sourceReadiness": false
+    },
+    {
+      "name": "ordinaryPositiveControl",
+      "actualExecutor": true,
+      "deletedMessages": 1,
+      "replay": true
+    },
+    {
+      "name": "agedREVIEW",
+      "retainedOrigin": true,
+      "claimKind": "CLAIMED",
+      "messageAgeDays": 91,
+      "observedAbandonmentAgeDays": 31
+    },
+    {
+      "name": "agedBLOCK",
+      "retainedOrigin": true,
+      "claimKind": "CLAIMED",
+      "messageAgeDays": 91,
+      "observedAbandonmentAgeDays": 31
+    },
+    {
+      "name": "periodAndAccountScope",
+      "under90Retained": true,
+      "under30Retained": true,
+      "unheldEligibleSiblingDeleted": true,
+      "otherAccountAndProfilesUnchanged": true
+    },
+    {
+      "name": "holdRecovery",
+      "scopedHold": true,
+      "afterClaimHoldRechecked": true,
+      "blockedReceiptReplay": true,
+      "actualRecoveryClaim": true,
+      "staleAttemptDenied": true
+    },
+    {
+      "name": "durableAndSourceGuards",
+      "realCancelledMediaExcluded": true,
+      "historicalFalseNeverReactivated": true,
+      "lateMutationDenied": true
+    }
+  ]
+}

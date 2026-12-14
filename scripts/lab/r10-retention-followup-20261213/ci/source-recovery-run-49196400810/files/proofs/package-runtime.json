@@ -1,0 +1,42 @@
+{
+  "scope": "PGLITE_FULL_CATALOG_AND_ROUTINE_ROUNDTRIP_NOT_NATIVE_OR_HOSTED",
+  "manifestSha256": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a",
+  "nativePreimage": {
+    "runId": 49173065999,
+    "sourceSha": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "archive": "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs",
+    "applicationSha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+    "provenanceSha256": "081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d",
+    "qualificationSha256": "50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7"
+  },
+  "seams": [
+    "Existing managed Auth/Storage/PostGIS fixture",
+    "Exact PG17 version guard adapted to PG18 in memory only"
+  ],
+  "cases": [
+    {
+      "case": "fullRoundtrip",
+      "functionCounts": [
+        795,
+        797,
+        795,
+        795,
+        797,
+        795
+      ],
+      "fullMetadata": true,
+      "exactRollbackDefinitionsAndAcl": true,
+      "actualPostCommit": true,
+      "sourceReady": false,
+      "allFourBindingsNull": true
+    },
+    {
+      "case": "negativeAdmission",
+      "rejected": 5
+    },
+    {
+      "case": "projectorNegative",
+      "rejected": 5
+    }
+  ]
+}
