@@ -1,0 +1,176 @@
+{
+  "artifact": {
+    "id": 16800464093,
+    "name": "uskoci-lab-phone-preview-apk-661",
+    "zipBytes": 39421325,
+    "zipSha256": "58f7eb8f2b7243080f05ba31683a4db40363374a191dc22d3c75ad95c2ca8e36"
+  },
+  "evidenceForm": "Recovery summary of verified delivery; original run/jobs/artifacts/build/native/signature receipts recovered byte-for-byte",
+  "status": "BUILD_AND_ARTIFACT_VERIFIED_DELIVERED; DEVICE_NOT_RUN",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "branch": "work/codex-integral-resume-20261212",
+  "sourceCommit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+  "build": {
+    "runId": 49370189787,
+    "runNumber": 661,
+    "jobId": 151940609554,
+    "job": "qa-apk",
+    "status": "completed",
+    "conclusion": "success",
+    "completedAt": "2026-12-14T19:45:53Z",
+    "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49370189787"
+  },
+  "apk": {
+    "status": "BUILD_OUTPUT_NOT_NATIVE_E2E",
+    "sourceCommit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+    "filename": "USKOCI-LAB-PHONE-PREVIEW-6eef8b58e.apk",
+    "bytes": 75289610,
+    "sha256": "8116fad2f650a34037fc9fabe60b601fa65653a9b723266929b9053bb2b65bc3",
+    "package": "rs.uskoci.preview",
+    "signing": "EXPO_TEMPLATE_ANDROID_DEBUG_KEY",
+    "backend": "LAB",
+    "backendProjectRef": "fvyqqudqvizjrxaflhex",
+    "backendRelease": null,
+    "runtimeVersion": "uskoci-v2-lab-r1",
+    "groupMedia": true,
+    "abis": [
+      "arm64-v8a"
+    ],
+    "embeddedBundle": true,
+    "otaEnabled": false,
+    "firebaseConfigured": true,
+    "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+    "dexFiles": 2,
+    "bundledAudioSha256": {
+      "uskoci_confirm_v1.wav": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1",
+      "uskoci_message_v1.wav": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed",
+      "uskoci_opportunity_v1.wav": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+    },
+    "bundledAudioResources": {
+      "uskoci_confirm_v1.wav": {
+        "logicalName": "raw/uskoci_confirm_v1",
+        "resourceId": "0x7f100003",
+        "apkPath": "res/F2.wav",
+        "bytes": 20330,
+        "sha256": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1"
+      },
+      "uskoci_message_v1.wav": {
+        "logicalName": "raw/uskoci_message_v1",
+        "resourceId": "0x7f100004",
+        "apkPath": "res/ES.wav",
+        "bytes": 10628,
+        "sha256": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed"
+      },
+      "uskoci_opportunity_v1.wav": {
+        "logicalName": "raw/uskoci_opportunity_v1",
+        "resourceId": "0x7f100005",
+        "apkPath": "res/fp.wav",
+        "bytes": 18566,
+        "sha256": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+      }
+    },
+    "audioResourceTableVerification": {
+      "aapt2": {
+        "version": "Android Asset Packaging Tool (aapt) 2.20-15087165",
+        "sha256": "0f1c0e560f99db510a76ebc99ad5c3e68438f62e8e8617018a716ca4a589a699"
+      },
+      "resourceDump": {
+        "bytes": 2215962,
+        "sha256": "36a7e98849d93db56e76c2e012ba3fdb4402e4ae47a071a47c0bfb7fb9b20209"
+      }
+    },
+    "customSoundActivation": "NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED",
+    "configOverrides": {
+      "name": "USKOČI • LAB",
+      "androidPackage": "rs.uskoci.preview"
+    },
+    "push": "NOT_PROVEN",
+    "deviceInstall": "NOT_PERFORMED",
+    "replacesExistingPreview": true,
+    "candidateTarget": "lab-phone-preview",
+    "installationBoundary": "Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data.",
+    "deliveryFilename": "USKOCI-LAB-661-6eef8b5.apk",
+    "versionName": "1.0.0",
+    "versionCode": 36,
+    "minSdk": 24,
+    "targetSdk": 36,
+    "compileSdk": 37
+  },
+  "sourceQualification": {
+    "tests": 3552,
+    "pass": 3552,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "typescript": "PASS",
+    "migrationIntegrity": "PASS",
+    "localLint": {
+      "errors": 0,
+      "warnings": 139,
+      "scope": "same executable mobile source"
+    },
+    "proof": "source-qualification.json"
+  },
+  "staticInspection": {
+    "status": "STATIC_LOAD_AND_ZIP_ALIGNMENT_PASS",
+    "summary": "static-inspection-summary.json",
+    "fullOriginalProofRecoveryPending": true
+  },
+  "delivery": {
+    "persistentlySaved": true,
+    "filename": "USKOCI-LAB-661-6eef8b5.apk",
+    "byteIdentityWithOriginalApk": true
+  },
+  "server": {
+    "confirmedPinSourceCommit": "9b13eee0fa91c45f3ff2f6485b74ddf8d57ae017",
+    "observedNeedVersion": 43,
+    "bundleSha256": "989fa050a3a63feef8b09ef9443fbd7214c97893d49fc7d001af3dafb14669d3",
+    "runtimeFilesMatched": 32,
+    "helperSha256": "183e2ae66ce8fd4caa0388357d1fd0c118635920e09adb0eebbbfa052e8562ca",
+    "mobileRebuildRequiredForServerOnlyPatch": false,
+    "localPinTargeted": {
+      "tests": 13,
+      "pass": 13,
+      "durationMs": 4077,
+      "fullTapRecoveryPending": true,
+      "tapSha256": "4064e00ecbc3d4b45193784bd205deb9d34af0670e877b7d5a60d05f0fe05db9",
+      "testFileSha256": "c3bbaf5dd92ee28543c0df9ad9f96bdbf08a5473783ca594912cd76b052fe9a2"
+    },
+    "workerObservedVersion": 40,
+    "workerPackageIdenticalToQualifiedV33": true,
+    "workerBundleSha256": "f5f2ec266831a23929c036158860458b136181185cb20e8e04cdd8ba94745d4b",
+    "latestObservedNeedVersion": 47,
+    "latestObservedWorkerVersion": 44,
+    "latestObservationAt": "2026-12-14T20:22:33.181817+00:00",
+    "versionCounterChangeHasIdenticalPackageDigests": true,
+    "hostedPinReadback": {
+      "path": "../../../../../scripts/lab/gemini-live-20261214/pin-v43-qualified/hosted-readback-20261214.json",
+      "canonicalDone": 3,
+      "matchedProviderUsage": 3,
+      "readyPending": 2,
+      "prepared": 0,
+      "duplicateFinals": 0,
+      "donePreviousOrdinaryMessageWasAssistant": 0,
+      "liveAlternatingAssistantEndingHistoryQualified": false,
+      "ourNewIsolatedProbeStarted": false
+    }
+  },
+  "readiness": {
+    "controlledLabInstall": "READY_FOR_OWNER_TEST",
+    "completeUserJourney": "NOT_YET_QUALIFIED",
+    "formalClosedTesting": "NOT_READY",
+    "cleanNativeInstaller": "QUALIFIED_SEPARATE_CONFIG_APPROVAL_REQUIRED",
+    "androidStoreSubmission": "NOT_READY",
+    "iosSubmission": "NOT_READY",
+    "publicPublication": "NOT_AUTHORIZED"
+  },
+  "evidenceRecovery": "executor-outage-recovery.json",
+  "boundaries": [
+    "APK is a LAB preview with Expo template debug signing, not production AAB",
+    "No Samsung S23/HONOR installation or native user-flow proof",
+    "Static 16 KB layout is not a 16 KB runtime proof",
+    "Full V17 visual equivalence and FPS are not proven",
+    "No public production activation or store publication"
+  ]
+}

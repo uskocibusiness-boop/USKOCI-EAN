@@ -1,10 +1,11 @@
 {
-  "artifact": "USKOCI_LAB_GEMINI_GLOBAL_LEDGER_READBACK_20261214_V1",
+  "artifact": "USKOCI_LAB_GEMINI_GLOBAL_LEDGER_READBACK_20261214_V3",
   "source": {
     "repository": "uskocibusiness-boop/USKOCI-EAN",
     "branch": "work/codex-integral-resume-20261212",
-    "observedRemoteCommit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
-    "runtimeIdenticalTo": "bab26d652105ad5404dee85d316eb4702a8acd41"
+    "observedRemoteCommit": "d62f3c640b4fe9f1b49dee0875f3ba2f0f60ca4f",
+    "mobileRuntimeCommit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+    "serverPinCorrectionCommit": "9b13eee0fa91c45f3ff2f6485b74ddf8d57ae017"
   },
   "ownerApproval": {
     "ceilingUsd": 5,
@@ -12,50 +13,36 @@
   },
   "observation": {
     "scope": "GLOBAL_APPROVED_LAB_LEDGER_READ_ONLY",
+    "capturedAt": "2026-12-14T20:22:33.181817+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
     "usage": {
-      "calls": 8,
-      "totalTokens": 315613,
-      "outputTokens": 3221,
-      "promptTokens": 312392,
-      "firstRecordedAt": "2026-12-14T18:50:43.437833+00:00",
-      "latestRecordedAt": "2026-12-14T19:04:39.844137+00:00"
+      "calls": 37,
+      "promptTokens": 1139854,
+      "outputTokens": 12967,
+      "totalTokens": 1152821,
+      "latestRecordedAt": "2026-12-14T20:20:13.785284+00:00"
     },
     "budget": {
       "enabled": true,
       "ceilingMicrousd": 5000000,
-      "priceValidUntil": "2027-01-01T00:00:00+00:00",
-      "committedMicrousd": 746376,
-      "remainingMicrousd": 4253624,
+      "committedMicrousd": 1873391,
+      "remainingMicrousd": 3126609,
       "reservationCapEnforced": true
     },
-    "capturedAt": "2026-12-14T19:32:33.603591+00:00",
-    "projectRef": "fvyqqudqvizjrxaflhex",
     "reservations": {
-      "count": 10,
-      "openCount": 2,
-      "accountCount": 1,
-      "settledCount": 8,
-      "firstCreatedAt": "2026-12-14T18:50:39.802838+00:00",
-      "latestCreatedAt": "2026-12-14T19:04:26.643126+00:00",
-      "settledMicrousd": 246376,
-      "openMaximumMicrousd": 500000
+      "count": 55,
+      "openCount": 4,
+      "settledCount": 51,
+      "settledMicrousd": 923391,
+      "openMaximumMicrousd": 950000
     },
-    "usageByModel": [
-      {
-        "calls": 8,
-        "model": "gemini-3.8-flash",
-        "totalTokens": 315613,
-        "outputTokens": 3221,
-        "promptTokens": 312392
-      }
-    ],
     "budgetMatchesLedger": true
   },
   "interpretation": {
-    "settledUsd": "0.246376",
-    "openMaximumUsd": "0.500000",
-    "committedUsd": "0.746376",
-    "remainingUncommittedUsd": "4.253624",
+    "settledUsd": "0.923391",
+    "openMaximumUsd": "0.950000",
+    "committedUsd": "1.873391",
+    "remainingUncommittedUsd": "3.126609",
     "budgetColumnMeaning": "reserved_microusd includes settled usage and maximum exposure of open reservations; it is not an additional independent spent amount"
   },
   "boundaries": {
@@ -68,6 +55,95 @@
     "conversationSemanticsVerified": false,
     "physicalDeviceVerified": false
   },
-  "historicalContext": "ledger-final.json is the valid earlier 2026-12-14T17:35:29.063388Z observation of zero usage after the first synthetic test attempts. It is preserved unchanged. This later global LAB observation includes subsequent execution by a separate development flow and must not be attributed to those initial attempts.",
-  "readbackSql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\nSELECT jsonb_build_object(\n 'capturedAt',clock_timestamp(),\n 'projectRef','fvyqqudqvizjrxaflhex',\n 'scope','GLOBAL_APPROVED_LAB_LEDGER_READ_ONLY',\n 'budget',(SELECT jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'committedMicrousd',reserved_microusd,'remainingMicrousd',ceiling_microusd-reserved_microusd,'reservationCapEnforced',reservation_cap_enforced,'priceValidUntil',price_valid_until) FROM private.ai_test_budget_v5 WHERE singleton),\n 'reservations',(SELECT jsonb_build_object('count',count(*),'settledCount',count(*) FILTER (WHERE settled_microusd IS NOT NULL),'openCount',count(*) FILTER (WHERE settled_microusd IS NULL),'settledMicrousd',coalesce(sum(settled_microusd),0),'openMaximumMicrousd',coalesce(sum(max_cost_microusd) FILTER (WHERE settled_microusd IS NULL),0),'accountCount',count(DISTINCT account_id),'firstCreatedAt',min(created_at),'latestCreatedAt',max(created_at)) FROM private.ai_test_reservations_v5),\n 'usage',(SELECT jsonb_build_object('calls',count(*),'promptTokens',coalesce(sum(prompt_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'totalTokens',coalesce(sum(total_tokens),0),'firstRecordedAt',min(recorded_at),'latestRecordedAt',max(recorded_at)) FROM private.ai_test_usage_v5),\n 'usageByModel',(SELECT coalesce(jsonb_agg(m),'[]'::jsonb) FROM (SELECT model,count(*) AS calls,sum(prompt_tokens) AS \"promptTokens\",sum(output_tokens) AS \"outputTokens\",sum(total_tokens) AS \"totalTokens\" FROM private.ai_test_usage_v5 GROUP BY model ORDER BY model) m),\n 'budgetMatchesLedger',(SELECT reserved_microusd=(SELECT coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0) FROM private.ai_test_reservations_v5) FROM private.ai_test_budget_v5 WHERE singleton)\n) AS evidence;\nCOMMIT;"
+  "historicalContext": "ledger-final.json is the valid earlier 2026-12-14T17:35:29.063388Z observation of zero usage after the first synthetic test attempts. It is preserved unchanged. This later global LAB observation includes subsequent execution by a separate development flow and must not be attributed to those initial attempts. The current observation is a later read-only aggregate; provider calls made by the separate active development flow are not attributed to this readback or to the original closed synthetic accounts. The local executor is offline and no new qualified pin probe was started by this continuation after the outage.",
+  "priorReadbacks": [
+    {
+      "scope": "GLOBAL_APPROVED_LAB_LEDGER_READ_ONLY",
+      "usage": {
+        "calls": 8,
+        "totalTokens": 315613,
+        "outputTokens": 3221,
+        "promptTokens": 312392,
+        "firstRecordedAt": "2026-12-14T18:50:43.437833+00:00",
+        "latestRecordedAt": "2026-12-14T19:04:39.844137+00:00"
+      },
+      "budget": {
+        "enabled": true,
+        "ceilingMicrousd": 5000000,
+        "priceValidUntil": "2027-01-01T00:00:00+00:00",
+        "committedMicrousd": 746376,
+        "remainingMicrousd": 4253624,
+        "reservationCapEnforced": true
+      },
+      "capturedAt": "2026-12-14T19:32:33.603591+00:00",
+      "projectRef": "fvyqqudqvizjrxaflhex",
+      "reservations": {
+        "count": 10,
+        "openCount": 2,
+        "accountCount": 1,
+        "settledCount": 8,
+        "firstCreatedAt": "2026-12-14T18:50:39.802838+00:00",
+        "latestCreatedAt": "2026-12-14T19:04:26.643126+00:00",
+        "settledMicrousd": 246376,
+        "openMaximumMicrousd": 500000
+      },
+      "usageByModel": [
+        {
+          "calls": 8,
+          "model": "gemini-3.8-flash",
+          "totalTokens": 315613,
+          "outputTokens": 3221,
+          "promptTokens": 312392
+        }
+      ],
+      "budgetMatchesLedger": true
+    },
+    {
+      "scope": "GLOBAL_APPROVED_LAB_LEDGER_READ_ONLY",
+      "usage": {
+        "calls": 31,
+        "totalTokens": 954057,
+        "outputTokens": 11089,
+        "promptTokens": 942968,
+        "firstRecordedAt": "2026-12-14T18:50:43.437833+00:00",
+        "latestRecordedAt": "2026-12-14T20:15:33.44246+00:00"
+      },
+      "budget": {
+        "enabled": true,
+        "ceilingMicrousd": 5000000,
+        "priceValidUntil": "2027-01-01T00:00:00+00:00",
+        "committedMicrousd": 1712324,
+        "remainingMicrousd": 3287676,
+        "reservationCapEnforced": true
+      },
+      "capturedAt": "2026-12-14T20:18:48.534894+00:00",
+      "projectRef": "fvyqqudqvizjrxaflhex",
+      "reservations": {
+        "count": 44,
+        "openCount": 4,
+        "accountCount": 1,
+        "settledCount": 40,
+        "firstCreatedAt": "2026-12-14T18:50:39.802838+00:00",
+        "latestCreatedAt": "2026-12-14T20:15:15.652966+00:00",
+        "settledMicrousd": 762324,
+        "openMaximumMicrousd": 950000
+      },
+      "usageByModel": [
+        {
+          "calls": 31,
+          "model": "gemini-3.8-flash",
+          "totalTokens": 954057,
+          "outputTokens": 11089,
+          "promptTokens": 942968
+        }
+      ],
+      "budgetMatchesLedger": true
+    }
+  ],
+  "readbackSource": {
+    "path": "pin-v43-qualified/hosted-readback-20261214.json",
+    "gitBlobSha": "df8f19b01285928175950aeaa6343a87e34fe1ec",
+    "method": "Full sanitised SQL and raw canonical/ledger observation in linked proof. usage.rows normalized to usage.calls only in this summary."
+  },
+  "historicalReadbackSql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\nSELECT jsonb_build_object(\n 'capturedAt',clock_timestamp(),\n 'projectRef','fvyqqudqvizjrxaflhex',\n 'scope','GLOBAL_APPROVED_LAB_LEDGER_READ_ONLY',\n 'budget',(SELECT jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'committedMicrousd',reserved_microusd,'remainingMicrousd',ceiling_microusd-reserved_microusd,'reservationCapEnforced',reservation_cap_enforced,'priceValidUntil',price_valid_until) FROM private.ai_test_budget_v5 WHERE singleton),\n 'reservations',(SELECT jsonb_build_object('count',count(*),'settledCount',count(*) FILTER (WHERE settled_microusd IS NOT NULL),'openCount',count(*) FILTER (WHERE settled_microusd IS NULL),'settledMicrousd',coalesce(sum(settled_microusd),0),'openMaximumMicrousd',coalesce(sum(max_cost_microusd) FILTER (WHERE settled_microusd IS NULL),0),'accountCount',count(DISTINCT account_id),'firstCreatedAt',min(created_at),'latestCreatedAt',max(created_at)) FROM private.ai_test_reservations_v5),\n 'usage',(SELECT jsonb_build_object('calls',count(*),'promptTokens',coalesce(sum(prompt_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'totalTokens',coalesce(sum(total_tokens),0),'firstRecordedAt',min(recorded_at),'latestRecordedAt',max(recorded_at)) FROM private.ai_test_usage_v5),\n 'usageByModel',(SELECT coalesce(jsonb_agg(m),'[]'::jsonb) FROM (SELECT model,count(*) AS calls,sum(prompt_tokens) AS \"promptTokens\",sum(output_tokens) AS \"outputTokens\",sum(total_tokens) AS \"totalTokens\" FROM private.ai_test_usage_v5 GROUP BY model ORDER BY model) m),\n 'budgetMatchesLedger',(SELECT reserved_microusd=(SELECT coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0) FROM private.ai_test_reservations_v5) FROM private.ai_test_budget_v5 WHERE singleton)\n) AS evidence;\nCOMMIT;"
 }

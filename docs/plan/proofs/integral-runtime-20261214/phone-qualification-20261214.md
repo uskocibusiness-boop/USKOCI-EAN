@@ -1,28 +1,28 @@
 # USKOČI — praktična LAB provera na S23 i HONOR
 
-**Pripremljeno 14.12.2026. Fizičko izvršavanje: `NOT_RUN`.** Ovo je kontrolna lista uz LAB APK. Pokrenut je build `49370189787` iz izvora `6eef8b58e300bccce768dce2004e7d0f199eee3e`; dostava i provera konačnog binarnog artefakta još su `PENDING`. Izvršni kod tog checkpointa jednak je `bab26d652105ad5404dee85d316eb4702a8acd41`. Ova lista sama ne potvrđuje uspešan build niti telefonski PASS.
+**APK661 je stvarno izgrađen, proveren i isporučen 14.12.2026. Fizičko izvršavanje: `NOT_RUN`.** Build `49370189787` SUCCESS iz izvora `6eef8b58e300bccce768dce2004e7d0f199eee3e`; izvršni mobilni kod jednak je `bab26d652105ad5404dee85d316eb4702a8acd41`. [Isporuka i granice dokaza](apk-run-49370189787/delivery-proof.json) odvojene su od telefonskog PASS-a. Kasniji potvrđeni-pin server patch9b13eee ne zahteva novi APK.
 
 ## Pre početka
 
-Agent dostavlja provereni APK i popunjava podatke ispod. Vlasnik koristi aplikaciju; SQL, terminal, servisni readback i potvrdu potrošnje obavlja agent.
+Agent je dostavio provereni APK `USKOCI-LAB-661-6eef8b5.apk` i popunio podatke ispod. Vlasnik koristi aplikaciju; SQL, terminal, servisni readback i potvrdu potrošnje obavlja agent.
 
 | Podatak za APK koji se testira | Potvrđeni rezultat |
 | --- | --- |
-| Preuzimanje / build run / tačan commit | Preuzimanje PENDING; [build 49370189787](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49370189787); `6eef8b58e300bccce768dce2004e7d0f199eee3e` |
-| Veličina / SHA-256 / verzija | PENDING |
-| Paket / sertifikat potpisa | PENDING; očekivani LAB phone-preview paket je `rs.uskoci.preview` |
-| Stvarni backend | PENDING provera artefakta; dozvoljeni LAB je `fvyqqudqvizjrxaflhex` |
-| OTA / grupni mediji / push konfiguracija | PENDING provera artefakta i ponašanja |
-| Raniji APK za upgrade: commit / paket / potpis | PENDING; agent poredi raspoložive dokaze |
+| Preuzimanje / build run / tačan commit | APK `USKOCI-LAB-661-6eef8b5.apk` stvarno dostavljen; [build49370189787](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49370189787) SUCCESS; `6eef8b58e300bccce768dce2004e7d0f199eee3e` |
+| Veličina / SHA-256 / verzija |75.289.610B; `8116fad2f650a34037fc9fabe60b601fa65653a9b723266929b9053bb2b65bc3`;1.0.0/code36;ARM64;min24/target36/compile37 |
+| Paket / sertifikat potpisa | `rs.uskoci.preview`; Expo template Android debug; SHA256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` |
+| Stvarni backend | LAB `fvyqqudqvizjrxaflhex`, potvrđen i u ugrađenoj konfiguraciji; runtime `uskoci-v2-lab-r1` |
+| OTA / grupni mediji / push konfiguracija | OTA off; ugrađeni bundle; groupMedia=true; Firebase preview konfigurisan. Stvarna push isporuka NOT_RUN. |
+| Raniji APK za upgrade: commit / paket / potpis | Samo isti paket/sertifikat i dozvoljena verzija. Bez potvrde potpisa ranije instalacije upgrade ostaje uslovan; ne deinstalirati niti brisati podatke radi zaobilaženja Android greške. |
 | S23 / HONOR: Android i verzija sistemskog interfejsa | Upisati iz „O telefonu“, bez IMEI ili serijskog broja |
 
 **Uloge:** A na S23 objavljuje zadatak; B na HONOR-u pruža uslugu. Oba koriste odobrene testne emaile sa dostupnim sandučetom. Treći testni nalog **C** potreban je samo za drugog izvršioca; koristi HONOR posle B-ove odjave. Ne treba treći telefon. Lozinke i kodovi se ne šalju u razgovoru.
 
 **T1:** jedan stvarni zadatak „LAB PROBA — pomoć pri nošenju kutija“, za dve osobe, sa jasnom cenom/osnovicom, budućim terminom i odobrenom testnom lokacijom. B/C treba da imaju odgovarajuću V2 uslugu i područje; svako se prijavljuje za **jednu osobu**, da ostanu dva odvojena mesta za probu izbora. Koristiti bezazlene fotografije i tekst, bez privatnih podataka drugih ljudi.
 
-**Gemini — zajednički plafon 5 USD:** svi raniji i telefonski LAB pozivi, oba razgovora i svi nalozi dele isto odobrenje. [Novije očitanje evidencije](../../../../scripts/lab/gemini-live-20261214/ledger-current-20261214.json), **14.12.2026. u 20:32:33 po Beogradu (19:32:33 UTC)**, beleži 8 provider poziva, **0,246376 USD obračunato**, najviše **0,500000 USD otvorenih rezervacija** i **4,253624 USD još neraspoređenog limita**. Ovo su serverski podaci o upotrebi i rezervacijama, ne nezavisna potvrda računa provajdera. Agent proverava svež ostatak pre AI sesije. Nema dopune, resetovanja ili novog limita po uređaju. Na grešku konfiguracije/limita prekinuti AI pokušaje.
+**Gemini — zajednički plafon 5 USD:** svi raniji i telefonski LAB pozivi, oba razgovora i svi nalozi dele isto odobrenje. [Vremenski označena aktuelna evidencija](../../../../scripts/lab/gemini-live-20261214/ledger-current-20261214.json) razlikuje stvarno obračunatu potrošnju, najveće izlaganje otvorenih rezervacija i ostatak. Drugi razvojni tok je aktivan, zato agent proverava svež ostatak neposredno pre AI sesije. Nema dopune, resetovanja ili novog limita po uređaju. Na grešku konfiguracije/limita prekinuti AI pokušaje. Ovo su serverski podaci, ne nezavisni Google račun ili dokaz cache-storage troška.
 
-Raniji `AI_PROVIDER_NOT_CONFIGURED` i nulta potrošnja iz `ledger-final.json` pripadaju ranijoj probi; nisu dokaz sadašnje blokade konfiguracije. Noviji pozivi još ne kvalifikuju semantiku oba razgovora, potvrdu pina ili telefonski tok. **AI koraci ostaju USLOVNI** dok agent ne potvrdi raspoloživ budžet i spremnost odgovarajućih servisa za tu probu; glas/fotografije imaju dodatne servisne preduslove. Za nezavisne tokove agent proverava postojeće legitimne LAB zadatke/profile; bez potrebnih stvarnih podataka korak ostaje BLOKIRAN. Ključ pripada bezbednoj serverskoj konfiguraciji.
+Raniji `AI_PROVIDER_NOT_CONFIGURED` i nulta potrošnja iz `ledger-final.json` pripadaju ranijoj probi; nisu dokaz sadašnje blokade konfiguracije. Noviji pozivi i zasebno evidentirani kanonski pin završeci ne predstavljaju kompletnu kvalifikaciju semantike oba razgovora ili telefonskog toka. **AI koraci ostaju USLOVNI** dok agent ne potvrdi raspoloživ budžet i spremnost odgovarajućih servisa za tu probu; glas/fotografije imaju dodatne servisne preduslove. Za nezavisne tokove agent proverava postojeće legitimne LAB zadatke/profile; bez potrebnih stvarnih podataka korak ostaje BLOKIRAN. Ključ pripada bezbednoj serverskoj konfiguraciji.
 
 **Google je USLOVAN:** [Auth readback od 14.12.2026. u 16:11 UTC](lab-configuration-readback-20261214.json) beleži isključen provider; agent proverava sadašnje stanje. Konfiguracija emaila, geografije, govora ili push-a sama ne predstavlja uspešnu funkcionalnu probu.
 

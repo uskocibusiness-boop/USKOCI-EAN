@@ -1,0 +1,240 @@
+{
+  "artifact": "USKOCI_APK661_EXECUTOR_OUTAGE_RECOVERY_20261214",
+  "status": "ORIGINAL_EXECUTABLE_WORK_ALREADY_REMOTE; FINAL_EVIDENCE_RECOVERED_WHERE_BYTES_AVAILABLE",
+  "remoteBase": "d62f3c640b4fe9f1b49dee0875f3ba2f0f60ca4f",
+  "localOnlyCheckpoint": {
+    "commit": "b5fffad5687589fafdb7c60a2579a47673c0f5e7",
+    "tree": "e3dabbb5e580631eb86cab5cb48a3a179ada7f15",
+    "parent": "d62f3c640b4fe9f1b49dee0875f3ba2f0f60ca4f",
+    "repositoryDirectory": "/workspace/scratch/92f74e578ec6/USKOCI-FINAL-20261214",
+    "containsExecutableProductChanges": false,
+    "published": false,
+    "manifest": [
+      {
+        "path": "docs/plan/CODEX_PLAN_RADA.md",
+        "status": "M",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a5accf2e6a1fac8221f0dc97def6cf51b69a5eb3",
+        "size": 2604906
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/AndroidManifest-tree.txt",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f425c4aedb3914df308896354f23cb97f316ccf2",
+        "size": 29263
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/SHA256SUMS.txt",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f34a1362bd1fe75f095dd183fb46782db9a51a8b",
+        "size": 105
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/apk-badging.txt",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "311dd13455dad9868c179b16b9b208dc689ef135",
+        "size": 8376
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/artifacts.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0448c15d2611d27e0683de3eb8e4e62c79571dc5",
+        "size": 3551
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/build-receipt.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "528b872583bb7b2ecde5af76332e6c3ab3e930ea",
+        "size": 2655
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/delivery-proof.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "1aaad2fe0ad1de9dec4349b93af48d81776ce193",
+        "size": 6760
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/inspect_apk.py",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "95d8f6d394d720e340807abf8bd986407e3a38de",
+        "size": 17217
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/jobs.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "83847b891609cca94bb8815206606e46757d8867",
+        "size": 9500
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/native-receipt.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "d7d49ee11a3d2ad546604ee224eeccec86ee5323",
+        "size": 1777
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/run.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "4721eff27a2ec4f88343910c77d9864b5d7a3176",
+        "size": 14881
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/signature.txt",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "2564ea730a7195ada4e606b2f803cb532b960f76",
+        "size": 1061
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/static-inspection.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "eff55c8df03ef95294189345c2a6c5333d4111a8",
+        "size": 69936
+      },
+      {
+        "path": "docs/plan/proofs/integral-runtime-20261214/phone-qualification-20261214.md",
+        "status": "M",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "df209724325d1418caf9107e0efafaaf11d6fba4",
+        "size": 15956
+      },
+      {
+        "path": "scripts/lab/confirmed-pin-recovery-20261214/post-9b13eee-qualification-20261214.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "2a5d04df83bcdd663e0f4262af00243c17bc8814",
+        "size": 8584
+      },
+      {
+        "path": "scripts/lab/confirmed-pin-recovery-20261214/post-9b13eee-targeted-20261214.tap",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "e1972d99c13c441b662ab76a6de556fcfe2f60f3",
+        "size": 1602
+      },
+      {
+        "path": "scripts/lab/gemini-live-20261214/ledger-current-20261214.json",
+        "status": "M",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "064af4727309183cb1285bb16c8ca8bcc3a751f4",
+        "size": 5807
+      },
+      {
+        "path": "scripts/lab/gemini-live-20261214/pin-pending-readback-20261214.json",
+        "status": "A",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "dd6e26715202d06bf4860e32bb2d56f7adf871cf",
+        "size": 6502
+      }
+    ]
+  },
+  "exactRecoveredBlobs": [
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/run.json",
+      "sha": "4721eff27a2ec4f88343910c77d9864b5d7a3176",
+      "expected": "4721eff27a2ec4f88343910c77d9864b5d7a3176",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/jobs.json",
+      "sha": "83847b891609cca94bb8815206606e46757d8867",
+      "expected": "83847b891609cca94bb8815206606e46757d8867",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/artifacts.json",
+      "sha": "0448c15d2611d27e0683de3eb8e4e62c79571dc5",
+      "expected": "0448c15d2611d27e0683de3eb8e4e62c79571dc5",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/SHA256SUMS.txt",
+      "sha": "f34a1362bd1fe75f095dd183fb46782db9a51a8b",
+      "expected": "f34a1362bd1fe75f095dd183fb46782db9a51a8b",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/native-receipt.json",
+      "sha": "d7d49ee11a3d2ad546604ee224eeccec86ee5323",
+      "expected": "d7d49ee11a3d2ad546604ee224eeccec86ee5323",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/build-receipt.json",
+      "sha": "528b872583bb7b2ecde5af76332e6c3ab3e930ea",
+      "expected": "528b872583bb7b2ecde5af76332e6c3ab3e930ea",
+      "exact": true
+    },
+    {
+      "path": "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/signature.txt",
+      "sha": "2564ea730a7195ada4e606b2f803cb532b960f76",
+      "expected": "2564ea730a7195ada4e606b2f803cb532b960f76",
+      "exact": true
+    }
+  ],
+  "outage": {
+    "status": "OFFLINE",
+    "lastProbe": "pwd",
+    "error": "failed to query exec-server capabilities; failed to connect to exec-server websocket; HTTP error: 502 Bad Gateway",
+    "newSyntheticActorCreatedAfterOutage": false,
+    "newPaidProbeStartedAfterOutage": false,
+    "gitHubAndSupabaseReadWriteConnectorsAvailable": true
+  },
+  "reconstructedFromRetainedVerifiedObservations": [
+    "delivery-proof.json",
+    "static-inspection-summary.json",
+    "CODEX_PLAN_RADA.md current registry updates",
+    "phone-qualification-20261214.md APK delivery metadata",
+    "pin-v43-qualified/README.md minimal execution continuation"
+  ],
+  "unrecoveredOriginalBytes": [
+    "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/AndroidManifest-tree.txt",
+    "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/apk-badging.txt",
+    "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/inspect_apk.py",
+    "docs/plan/proofs/integral-runtime-20261214/apk-run-49370189787/static-inspection.json",
+    "scripts/lab/confirmed-pin-recovery-20261214/post-9b13eee-qualification-20261214.json",
+    "scripts/lab/confirmed-pin-recovery-20261214/post-9b13eee-targeted-20261214.tap",
+    "scripts/lab/gemini-live-20261214/pin-pending-readback-20261214.json"
+  ],
+  "continuation": "When the same executor returns, preserve local checkpoint b5fffad; compare its evidence with this remote recovery checkpoint and import missing original proof files only. Do not blindly cherry-pick its older central plan or overwrite newer remote evidence. AndroidManifest/apk-badging inputs can alternatively be recovered from original Actions artifact 16800464093. Do not rerun the successful build, native installer or paid probes solely to recreate documentation.",
+  "userDelivery": {
+    "filename": "USKOCI-LAB-661-6eef8b5.apk",
+    "bytes": 75289610,
+    "sha256": "8116fad2f650a34037fc9fabe60b601fa65653a9b723266929b9053bb2b65bc3",
+    "savedPersistently": true
+  },
+  "boundaries": {
+    "notClaimingLocalRemoteHeadEquality": true,
+    "noForcePush": true,
+    "noDevMutation": true,
+    "noPublicProductionActivation": true
+  }
+}

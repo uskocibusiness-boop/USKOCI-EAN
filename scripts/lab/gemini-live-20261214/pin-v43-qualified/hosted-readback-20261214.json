@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "title": "Need confirmed-pin hosted aggregate readback after the qualified provider-history correction",
+  "intendedRepositoryPath": "scripts/lab/gemini-live-20261214/pin-v43-qualified/hosted-readback-20261214.json",
+  "observation": {
+    "pins": {
+      "states": {
+        "DONE": 3,
+        "READY": 2
+      },
+      "pending": 2,
+      "pinKeys": 5,
+      "preparedRows": 0,
+      "readerBodyMd5": "d08db53bfe8ba6896df45b3921a739fa",
+      "assistantFinals": 3,
+      "needFactV2PinKeys": 5,
+      "completedTimeRange": {
+        "last": "2026-12-14T20:19:46.067639+00:00",
+        "first": "2026-12-14T20:05:51.16982+00:00"
+      },
+      "duplicateFinalCases": 0,
+      "doneFinalsAfterNeed43": 3,
+      "doneBaseOperationUsageMatched": 3,
+      "doneBaseOperationProviderUsage": {
+        "rows": 3,
+        "models": [
+          "gemini-3.8-flash"
+        ],
+        "usageLast": "2026-12-14T20:19:45.989407+00:00",
+        "usageFirst": "2026-12-14T20:05:51.087096+00:00",
+        "totalTokens": 2095,
+        "outputTokens": 154,
+        "promptTokens": 1941,
+        "settledMicrousd": 2034
+      },
+      "readyBaseOperationUsageMatched": 0,
+      "doneBaseOperationReservationMatched": 3,
+      "doneConversationsCreatedAfterNeed43": 3,
+      "doneExactlyOneFinalNoPendingOrPrepared": 3,
+      "donePreviousOrdinaryMessageWasAssistant": 0
+    },
+    "scope": "LAB aggregate pin state and deterministic base-operation usage; no identities, message content, addresses, or credentials returned",
+    "usage": {
+      "rows": 37,
+      "totalTokens": 1152821,
+      "outputTokens": 12967,
+      "promptTokens": 1139854,
+      "latestRecordedAt": "2026-12-14T20:20:13.785284+00:00"
+    },
+    "budget": {
+      "enabled": true,
+      "ceilingMicrousd": 5000000,
+      "committedMicrousd": 1873391,
+      "remainingMicrousd": 3126609,
+      "reservationCapEnforced": true
+    },
+    "readOnly": true,
+    "capturedAt": "2026-12-14T20:22:33.181817+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "sourceReady": true,
+    "reservations": {
+      "count": 55,
+      "openCount": 4,
+      "settledCount": 51,
+      "settledMicrousd": 923391,
+      "openMaximumMicrousd": 950000
+    },
+    "budgetMatchesLedger": true
+  },
+  "activeEdgeMetadata": [
+    {
+      "name": "uskoci-ai-interview",
+      "reportedVersion": 47,
+      "status": "ACTIVE",
+      "bundleSha256": "989fa050a3a63feef8b09ef9443fbd7214c97893d49fc7d001af3dafb14669d3",
+      "updatedAt": "2026-12-14T19:42:29.085Z",
+      "matchesPreviouslyQualifiedBundle": true,
+      "previouslyQualifiedVersion": 43
+    },
+    {
+      "name": "uskoci-worker-interview",
+      "reportedVersion": 44,
+      "status": "ACTIVE",
+      "bundleSha256": "f5f2ec266831a23929c036158860458b136181185cb20e8e04cdd8ba94745d4b",
+      "updatedAt": "2026-12-14T15:25:06.147Z",
+      "matchesPreviouslyQualifiedBundle": true,
+      "previouslyQualifiedVersion": 33
+    }
+  ],
+  "originalTwoScenariosEarlierObservation": {
+    "capturedAt": "2026-12-14T20:19:34.651158+00:00",
+    "pending": 2,
+    "expected": 2,
+    "matchedRows": 2,
+    "savedResults": 0,
+    "finalPinMessages": 0,
+    "unresolvedOrMissing": 2,
+    "conversationsPresent": 2,
+    "doneByCanonicalMessage": 0,
+    "duplicateFinalMessages": 0
+  },
+  "method": {
+    "sqlTransaction": "REPEATABLE READ READ ONLY",
+    "canonicalReader": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)",
+    "providerUsageCorrelation": "Exact base pin operation ID, derived with the existing technicalReplyOperationId SHA-256 and UUID bit adjustments from conversationId:CONFIRMED_PIN:locationRevision:REPLY; matched to the same account in reservations and usage. Explicit-retry operation IDs are not inferred.",
+    "independentCallsByThisReview": {
+      "providerCalls": 0,
+      "actorsCreated": 0,
+      "labWrites": 0,
+      "deployments": 0
+    },
+    "query": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='10s';\nWITH pin_keys AS (\n SELECT conversation_id,location_revision FROM private.ai_confirmed_pin_pending\n UNION\n SELECT conversation_id,pin_event_revision FROM public.ai_messages WHERE pin_event_revision IS NOT NULL\n), base AS (\n SELECT k.conversation_id,k.location_revision,c.account_id,c.created_at AS conversation_created_at,\n public.rpc_ai_confirmed_pin_context_service(c.account_id,c.id,k.location_revision)->>'state' AS state,\n EXISTS(SELECT 1 FROM private.ai_confirmed_pin_pending p WHERE p.conversation_id=k.conversation_id AND p.location_revision=k.location_revision) AS pending,\n EXISTS(SELECT 1 FROM private.ai_confirmed_pin_results r WHERE r.conversation_id=k.conversation_id AND r.location_revision=k.location_revision) AS prepared,\n (SELECT count(*) FROM public.ai_messages m WHERE m.conversation_id=k.conversation_id AND m.pin_event_revision=k.location_revision AND m.role='ASSISTANT') AS final_count,\n (SELECT min(m.created_at) FROM public.ai_messages m WHERE m.conversation_id=k.conversation_id AND m.pin_event_revision=k.location_revision AND m.role='ASSISTANT') AS final_at,\n sha256(convert_to(k.conversation_id::text||':CONFIRMED_PIN:'||k.location_revision||':REPLY','UTF8')) AS digest\n FROM pin_keys k JOIN public.ai_conversations c ON c.id=k.conversation_id\n WHERE c.purpose='NEED_INTAKE' AND c.fact_schema_version='NEED_FACT_V2'\n), operations AS (\n SELECT b.*,substr(encode(set_byte(set_byte(digest,6,(get_byte(digest,6)&15)|64),8,(get_byte(digest,8)&63)|128),'hex'),1,32)::uuid AS operation_id,\n (SELECT m.role FROM public.ai_messages m WHERE m.conversation_id=b.conversation_id AND m.pin_event_revision IS NULL AND m.created_at<b.final_at ORDER BY m.created_at DESC LIMIT 1) AS previous_role\n FROM base b\n), joined AS (\n SELECT p.*,u.operation_id IS NOT NULL AS usage_matched,u.model,u.prompt_tokens,u.output_tokens,u.total_tokens,u.recorded_at,\n r.operation_id IS NOT NULL AS reservation_matched,r.settled_microusd,r.max_cost_microusd,r.settlement_basis\n FROM operations p\n LEFT JOIN private.ai_test_usage_v5 u ON u.operation_id=p.operation_id AND u.account_id=p.account_id\n LEFT JOIN private.ai_test_reservations_v5 r ON r.operation_id=p.operation_id AND r.account_id=p.account_id\n)\nSELECT jsonb_build_object(\n 'capturedAt',clock_timestamp(),'readOnly',true,'projectRef','fvyqqudqvizjrxaflhex',\n 'scope','LAB aggregate pin state and deterministic base-operation usage; no identities, message content, addresses, or credentials returned',\n 'pins',jsonb_build_object(\n  'pinKeys',(SELECT count(*) FROM pin_keys),\n  'needFactV2PinKeys',(SELECT count(*) FROM joined),\n  'states',(SELECT jsonb_object_agg(state,n) FROM(SELECT state,count(*) n FROM joined GROUP BY state)s),\n  'pending',(SELECT count(*) FROM joined WHERE pending),\n  'preparedRows',(SELECT count(*) FROM joined WHERE prepared),\n  'assistantFinals',(SELECT coalesce(sum(final_count),0) FROM joined),\n  'doneExactlyOneFinalNoPendingOrPrepared',(SELECT count(*) FROM joined WHERE state='DONE' AND final_count=1 AND NOT pending AND NOT prepared),\n  'duplicateFinalCases',(SELECT count(*) FROM joined WHERE final_count>1),\n  'doneConversationsCreatedAfterNeed43',(SELECT count(*) FROM joined WHERE state='DONE' AND conversation_created_at>'2026-12-14T19:42:29.085Z'::timestamptz),\n  'doneFinalsAfterNeed43',(SELECT count(*) FROM joined WHERE state='DONE' AND final_at>'2026-12-14T19:42:29.085Z'::timestamptz),\n  'completedTimeRange',(SELECT jsonb_build_object('first',min(final_at),'last',max(final_at)) FROM joined WHERE state='DONE'),\n  'donePreviousOrdinaryMessageWasAssistant',(SELECT count(*) FROM joined WHERE state='DONE' AND previous_role='ASSISTANT'),\n  'doneBaseOperationReservationMatched',(SELECT count(*) FROM joined WHERE state='DONE' AND reservation_matched),\n  'doneBaseOperationUsageMatched',(SELECT count(*) FROM joined WHERE state='DONE' AND usage_matched),\n  'doneBaseOperationProviderUsage',(SELECT jsonb_build_object('rows',count(*),'models',jsonb_agg(DISTINCT model),'promptTokens',coalesce(sum(prompt_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'totalTokens',coalesce(sum(total_tokens),0),'settledMicrousd',coalesce(sum(settled_microusd),0),'usageFirst',min(recorded_at),'usageLast',max(recorded_at)) FROM joined WHERE state='DONE' AND usage_matched),\n  'readyBaseOperationUsageMatched',(SELECT count(*) FROM joined WHERE state='READY' AND usage_matched),\n  'readerBodyMd5',(SELECT md5(prosrc) FROM pg_proc WHERE oid='public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)'::regprocedure)\n ),\n 'budget',(SELECT jsonb_build_object('enabled',enabled,'ceilingMicrousd',ceiling_microusd,'committedMicrousd',reserved_microusd,'remainingMicrousd',ceiling_microusd-reserved_microusd,'reservationCapEnforced',reservation_cap_enforced) FROM private.ai_test_budget_v5 WHERE singleton),\n 'reservations',(SELECT jsonb_build_object('count',count(*),'settledCount',count(*) FILTER(WHERE settled_microusd IS NOT NULL),'openCount',count(*) FILTER(WHERE settled_microusd IS NULL),'settledMicrousd',coalesce(sum(settled_microusd),0),'openMaximumMicrousd',coalesce(sum(max_cost_microusd) FILTER(WHERE settled_microusd IS NULL),0)) FROM private.ai_test_reservations_v5),\n 'usage',(SELECT jsonb_build_object('rows',count(*),'promptTokens',coalesce(sum(prompt_tokens),0),'outputTokens',coalesce(sum(output_tokens),0),'totalTokens',coalesce(sum(total_tokens),0),'latestRecordedAt',max(recorded_at)) FROM private.ai_test_usage_v5),\n 'budgetMatchesLedger',(SELECT reserved_microusd=(SELECT coalesce(sum(coalesce(settled_microusd,max_cost_microusd)),0) FROM private.ai_test_reservations_v5) FROM private.ai_test_budget_v5 WHERE singleton),\n 'sourceReady',private.retention_ai_source_ready()\n) AS evidence;\nCOMMIT;"
+  },
+  "findings": {
+    "successfulCanonicalDonePinsWithMatchingProviderUsage": 3,
+    "successfulPinsHaveOneFinalAssistantAndNoPendingOrPrepared": true,
+    "newDoneScenariosAfterQualifiedNeed43Source": true,
+    "originalTwoPendingScenariosNotRecoveredInEarlierSnapshot": true,
+    "currentPendingReady": 2,
+    "duplicateFinalCases": 0
+  },
+  "limits": [
+    "This is an independent read-only observation of outcomes produced by another development flow; this review did not execute the three provider calls.",
+    "The new isolated normal-message-then-pin probe proposed by this review was not started because the local executor became unavailable. No new fixture, credentials, reservation, or paid call was created by this review.",
+    "The aggregate found zero DONE cases whose immediately preceding ordinary non-pin message was ASSISTANT. It therefore does not establish a live test of real alternating history ending in ASSISTANT; the 13/13 targeted code tests separately cover that case.",
+    "No request/response payload, scenario text, actor identity, address, credential, physical-device UI, LocationIQ, or whole Gemini conversation qualification is included.",
+    "The three matched usage rows are the server provider-usage ledger, not an independent Google billing export.",
+    "Version labels advanced, but active Need47 and Worker44 bundle digests equal the earlier qualified Need43 and Worker33 digests. No duplicate deployment or complete bundle re-fetch was performed.",
+    "Budget and states are timestamped snapshots of an environment in active use; they must not be represented as indefinitely current."
+  ]
+}
