@@ -1,0 +1,252 @@
+{
+  "status": "EXACT_R10_AGREEMENT_EVENT_ADMITTED",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "ref": "refs/heads/work/r10-agreement-content-20261214",
+  "sourceSha": "8519b5af052011f11a08b28c0489614a2e7adeba",
+  "event": "push",
+  "marker": "Qualify R10 agreement content retention 20261214",
+  "runId": "49219749468",
+  "runAttempt": "1",
+  "nativeEvidence": {
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "runId": 49202158145,
+    "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+    "archive": "scripts/lab/fresh-install-20261211/ci/run-49202158145/",
+    "pins": {
+      "proofs/isolated-candidate-application.sql": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+      "proofs/candidate-object-provenance.json": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+    }
+  },
+  "files": [
+    {
+      "path": ".github/workflows/uskoci-fresh-qualification.yml",
+      "bytes": 124354,
+      "sha256": "d85d3a4e1892226ffdeaa75800f9b57f6391eb9fd12b6adfcf26911aa855b361",
+      "gitBlob": "945a964cff8653b88c63fe17b73796cdc20b8e4c"
+    },
+    {
+      "path": "package.json",
+      "bytes": 2477,
+      "sha256": "45b067fc3fcb15c0a9982847db80e2635861c685e745a8f669b862d178b1a64d",
+      "gitBlob": "21c529678bbecbb0996b4f9cba7748a1d937b8e3"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 355144,
+      "sha256": "3310e6c47f7603076465551900222a9c071c1041fa823a0d1fa895c87365e8ec",
+      "gitBlob": "0385aecd55cf4f421b756e88292c762e39ca8b95"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 617,
+      "sha256": "9f6bd31c928119ad3379c1a29e77dd97e297e2ae6cdd40769e847a707e0e6593",
+      "gitBlob": "426d124537cbf61a543c0dccd3a8af709bf20f01"
+    },
+    {
+      "path": "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json",
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+      "gitBlob": "dd93752c4202ba5c2e6dd518ea76c34481ffe330"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/schema.sql",
+      "bytes": 2192,
+      "sha256": "4b0569bdd8185dc5d28953cf084314fcb1ab19d832870bd9cb5cb85e4ebac847",
+      "gitBlob": "85cac9fa20f618ddcaedd16bab28be77650111d9"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/new-functions.sql",
+      "bytes": 32922,
+      "sha256": "7cae82cf1a7438bdbd1149a7528d133f224c11dc385d2f4bf9517d8cc7807ae6",
+      "gitBlob": "b9a5727899517a6b0945a64ec508ddddd695dc62"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/integrations.sql",
+      "bytes": 93617,
+      "sha256": "70faf72034d73feb6c977051ff0f1969367e19ef23b194068a241773fa9b0ee0",
+      "gitBlob": "5432233e89999ff90148ea493746a778d620906d"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/grants.sql",
+      "bytes": 3240,
+      "sha256": "65ce15c0d06b1c0afed28d145111103d4b6debb46cbefcae59dd7dacc226e8f5",
+      "gitBlob": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql",
+      "bytes": 4568,
+      "sha256": "0785e0cfd7b053d721f313b5dd69a994a2d1afd595d4da0e552cfd39efe0c6d0",
+      "gitBlob": "22916b842f7d941b264a0dfa24e30e9cecce6b72"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/export.sql",
+      "bytes": 41574,
+      "sha256": "a16c292da87467fb956ed4d862aae485d983af751c9cd71eb31d661031d1bf3d",
+      "gitBlob": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/fixture.cjs",
+      "bytes": 27124,
+      "sha256": "05f090b9a624ccb9225d7908a656ffebd722fc11589d67b679d9f7676edd8eba",
+      "gitBlob": "3f55839efab672e1e86fbd35223ad96c7e5a3e43"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/behavior.test.cjs",
+      "bytes": 25046,
+      "sha256": "e8708b4a5ef643b05b97590a76552bfeebb33d946f2311fa615d92f44e7b87d2",
+      "gitBlob": "4b3655f4d34bb91af2fcb9ebbfe3c8215756fe65"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/client-projections.cjs",
+      "bytes": 6406,
+      "sha256": "ae696a90e2aaff8dca1ee8d22723eee7ea40c93d0003e378e925204f686b1a8e",
+      "gitBlob": "e839cc5860ac55d9477dee911d5228a36a3d8ef7"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/review-input.json",
+      "bytes": 5141,
+      "sha256": "7832db9dacf55f85a59d7619a10b6b68723a8c81d466451725b49701b9d2aeca",
+      "gitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/README.md",
+      "bytes": 6176,
+      "sha256": "7523e4b78131e0b7c3067088a3bdb014263ee9f0719f90a402504614bf2d56d1",
+      "gitBlob": "f95abe2b99115a149ebacfc816c99fc44ca08f7e"
+    },
+    {
+      "path": "scripts/need-retention-storage-edge.test.cjs",
+      "bytes": 18926,
+      "sha256": "362a951491e228e40545ed9ba3eeff21d1281b6c2090e2602e5c175c4042ee14",
+      "gitBlob": "b3c6d4108f9b59e0968c435e1b1bd44ee91d1da0"
+    },
+    {
+      "path": "scripts/ux-component-harness.cjs",
+      "bytes": 5422,
+      "sha256": "71ef19da8624d6a7659e6dc55d3e49ca5d35ecef203ab58bf8d28dd50a148c66",
+      "gitBlob": "250a4b2456b507af51ef922a0dee19f8febc4748"
+    },
+    {
+      "path": "scripts/conversation-intent-integration.test.cjs",
+      "bytes": 114376,
+      "sha256": "0755188ddebbf3f4bb7971554bbbe8f1e9fe272717cb4cf13ab0ac5bde82ffd4",
+      "gitBlob": "389d11311e71ec689d9ae5879eb0f8921ce9f240"
+    },
+    {
+      "path": "supabase/functions/uskoci-account-closure-worker/retention.ts",
+      "bytes": 5964,
+      "sha256": "e50a1839002b57742e306d400d1c6795b4b031390c85577887c1f2b3ab0464f9",
+      "gitBlob": "b018022a7ccaa0ccca3eaaba4b644bd7c4a60890"
+    },
+    {
+      "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+      "bytes": 2945,
+      "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade",
+      "gitBlob": "6f02f381b39580ab4bf6322a3a475e772e76a066"
+    },
+    {
+      "path": "supabase/functions/uskoci-account-closure-worker/closure.ts",
+      "bytes": 10070,
+      "sha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
+      "gitBlob": "e5c110cc78a9d41ccee821d6bbc9da5876a73df0"
+    },
+    {
+      "path": "supabase/functions/_shared/data-export.ts",
+      "bytes": 12030,
+      "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+      "gitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac"
+    },
+    {
+      "path": "src/data/agreementMessageHistoryService.ts",
+      "bytes": 16499,
+      "sha256": "e29bf5d00fd7c99849afb40bfe8d173b1cc016d8b3e6e5d6223f102c29d636df",
+      "gitBlob": "30f3c3a071ef3d4242148c3d045151f928b1082c"
+    },
+    {
+      "path": "src/data/agreementPhotoClientService.ts",
+      "bytes": 9539,
+      "sha256": "25f130ecd17eb84bb06ca4a7150093e563e860967d025badc37f363b1937a8f1",
+      "gitBlob": "cdd327f06463f48a114b1b3c0403a7c2b81393f7"
+    },
+    {
+      "path": "src/data/groupConversationService.ts",
+      "bytes": 11392,
+      "sha256": "6eedc02205b038c4fa7efeb4ff8c90eb36cb9672bc9a78553097a634847e81b9",
+      "gitBlob": "ac77414b9f26cd286ede8aeff541d4298199663b"
+    },
+    {
+      "path": "src/data/groupMediaService.ts",
+      "bytes": 9143,
+      "sha256": "4966562a0e15e3382535d975fabbf31cb22f202fc5467b04b69abad9351a2ddb",
+      "gitBlob": "2b137361207df0342706bb6e2e0dd578514b98ef"
+    },
+    {
+      "path": "src/data/serverReceipt.ts",
+      "bytes": 6624,
+      "sha256": "4a30984f4380cae901a7241ea83c20b43ec7a32bac0daab80cfb09b767042738",
+      "gitBlob": "168ae1a38ecd7f24159d3d299abf314450e2508c"
+    },
+    {
+      "path": "src/ui/agreements/agreementActionsModel.ts",
+      "bytes": 8194,
+      "sha256": "aa2dbabb06d989a8f579594257f030c49c1a3af70a9a2a4d01a5078a6ca87406",
+      "gitBlob": "cca8bf35dba24bd6a17c5196ac36965f15394eec"
+    },
+    {
+      "path": "src/contracts/retentionPolicy.ts",
+      "bytes": 1836,
+      "sha256": "9e0852bf9ea50a77ac2e4db18b3c33dc42cc4ab68d472bdd2533c832cf182476",
+      "gitBlob": "a3f4d9169296742475e5641830211a90d4363d48"
+    },
+    {
+      "path": "src/data/retentionPolicyClientService.ts",
+      "bytes": 7207,
+      "sha256": "e1c7d28ca6af7f41a16a4097b9f8ab6b29adf3989046081a205dafce919c8117",
+      "gitBlob": "05806c11569dff69cce87357abfaf80b5dcfff31"
+    },
+    {
+      "path": "src/ui/privacy/PrivacyPresentation.tsx",
+      "bytes": 13515,
+      "sha256": "1180946cd77f8b467b5db9b4639c076d31be4b23c62025a1caac55cc79976180",
+      "gitBlob": "43010a91bf49589b18622341e2807c85e58bf1bf"
+    },
+    {
+      "path": "scripts/need-retention-client.test.cjs",
+      "bytes": 8357,
+      "sha256": "9f7ef4624538dcb0276c037c34c38cff4159b89d6b3d2ab092993a19fa7fc3ed",
+      "gitBlob": "2ce3d706a77fd2f3c230870b9f35f08506dc2dc9"
+    },
+    {
+      "path": "scripts/lab/legal-consent-retention-20261213/fixture.cjs",
+      "bytes": 11156,
+      "sha256": "b147da0faeb83206ca603230fff8cc4eb1229e5924f3e7494070dcc0d147a9c3",
+      "gitBlob": "529d47b372b12335c3ccd2cfd4312cb0e68f9d69"
+    },
+    {
+      "path": "scripts/lab/need-retention-20261213/fixtures/database.cjs",
+      "bytes": 14973,
+      "sha256": "d4d84c2e7ce777eaec37309aaf346dae5013e82d96fc75378a0e318fc240ae4d",
+      "gitBlob": "4b42a0a6e0661e31fcf0c36acd756689b6a4dcb4"
+    },
+    {
+      "path": "scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs",
+      "bytes": 9396,
+      "sha256": "a5e3342fb05b173fd668bb696fdb6fd3d85e9f340973965627e5fcd1da9c9d9b",
+      "gitBlob": "cf08cf1c747a9664db2172b942d5b187f017adda"
+    },
+    {
+      "path": "scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs",
+      "bytes": 11851,
+      "sha256": "8e9aca51559cc6cf3d7885ba6c1e8ff2650c5e898e003f01eee438021d04464d",
+      "gitBlob": "00aa10b94d6468d4120fb5893baffa0bfedb8375"
+    },
+    {
+      "path": "scripts/bootstrap/capture-metadata.sql",
+      "bytes": 20638,
+      "sha256": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b",
+      "gitBlob": "59031c4aa140de8382238fe5e7ee8f72fa1799dc"
+    }
+  ],
+  "nativeExecutedByThisJob": false,
+  "hostedExecuted": false
+}
