@@ -73,7 +73,7 @@ async function setContract(nextContract){
 async function unlinkedPhotos(d,count,{protectedAssets=false}={}){
  const ids=Array.from({length:count},next),owner=d.workers[0];
  await f.actor(d,owner,'service_role');
- await f.db.query("INSERT INTO private.agreement_photo_uploads_v5(id,account_id,agreement_id,agreement_version,client_request_id,state,input_sha256,input_bytes,input_type,admitted_at,sanitized_sha256,storage_path,width,height,byte_size,dispatch_state,dispatch_outcome) SELECT v,$1,$2,1,v,'READY',repeat('a',64),80,'image/jpeg',clock_timestamp(),repeat('b',64),$1::text||'/agreement-v5/'||v::text||'/'||repeat('b',64)||'.jpg',20,20,80,'SETTLED','STORED' FROM unnest($3::uuid[])v",[owner,d.agreements[0],ids]);
+ await f.db.query("INSERT INTO private.agreement_photo_uploads_v5(id,account_id,agreement_id,agreement_version,client_request_id,state,input_sha256,input_bytes,input_type,admitted_at,sanitized_sha256,storage_path,width,height,byte_size,dispatch_state,dispatch_outcome) SELECT v,$1::uuid,$2::uuid,1,v,'READY',repeat('a',64),80,'image/jpeg',clock_timestamp(),repeat('b',64),($1::uuid)::text||'/agreement-v5/'||v::text||'/'||repeat('b',64)||'.jpg',20,20,80,'SETTLED','STORED' FROM unnest($3::uuid[])v",[owner,d.agreements[0],ids]);
  await f.db.query("INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) SELECT 'profile-media',storage_path,account_id::text,'{\"size\":80,\"mimetype\":\"image/jpeg\"}' FROM private.agreement_photo_uploads_v5 WHERE id=ANY($1::uuid[])",[ids]);
  if(protectedAssets)await f.db.query("INSERT INTO private.media_evidence_refs_v5(asset_id,account_id,source_kind,source_id,source_version) SELECT v,$1,'SUPPORT_CASE',$2,1 FROM unnest($3::uuid[])v",[owner,next(),ids]);
  return ids;
@@ -242,12 +242,25 @@ scenario(7,async()=>{
 });
 scenario(8,async()=>{
  const d=await f.domain(2);await f.textMessage(d,true);await f.complete(d,0);await f.complete(d,1);
+ // Reproduce the failed fixture's historical missing scope key. The actual
+ // closure must preserve unknown attribution. Roll this branch back before
+ // the canonical empty-scope CLOSED path below; no production guard is changed.
+ let historicalScopeExceptions;
+ await f.db.exec('SAVEPOINT historical_scope_fixture');
+ try {
+  await f.actor(d,d.workers[1]);
+  await f.db.query("UPDATE public.agreement_versions SET terms=terms-'scope_note',content_hash=encode(extensions.digest((terms-'scope_note')::text,'sha256'),'hex') WHERE agreement_id=$1 AND version=1",[d.agreements[1]]);
+  await f.startClosure(d,d.workers[1]);
+  historicalScopeExceptions=await f.call('private.closure_erasure_exceptions_v5',[d.workers[1]]);
+  assert.deepEqual(historicalScopeExceptions,['HISTORY_ATTRIBUTION_REVIEW_REQUIRED']);
+  assert.equal(await f.value("SELECT count(*)::int value FROM private.closure_scope_sources_v5 s JOIN public.agreement_versions v ON v.agreement_id=s.agreement_id AND v.version::text=s.source_id WHERE s.account_id=$1 AND s.source_kind='VERSION' AND s.scope_author IS NULL AND NOT(v.terms?'scope_note')",[d.workers[1]]),1);
+ }finally{await f.db.exec('ROLLBACK TO SAVEPOINT historical_scope_fixture;RELEASE SAVEPOINT historical_scope_fixture;');}
  const receipt=await f.closeExisting(d,d.workers[1],async()=>{
   assert.equal((await f.claim(d.workers[0])).kind,'NONE','persisted EXECUTING peer blocks between closure steps');
  });
  assert.equal(receipt.state,'CLOSED');
  const j=await f.claim(d.workers[0]);assert.equal(j.kind,'CLAIMED');assert.equal((await f.execute(j)).status,'SUCCEEDED');
- return {actualPeerClosureFinalized:true,executingPeerBlocked:true,closedPeerDoesNotRetainOtherOwnerContent:true};
+ return {historicalScopeExceptions,unknownHistoricalScopePreserved:true,actualPeerClosureFinalized:true,executingPeerBlocked:true,closedPeerDoesNotRetainOtherOwnerContent:true};
 });
 scenario(9,async()=>{
  for(const [d,expected]of [[f.legacyEvent,'MATCHED_EVENT'],[f.legacyMutual,'MATCHED_MUTUAL_RECEIPT'],[f.legacyUnknown,null]]){

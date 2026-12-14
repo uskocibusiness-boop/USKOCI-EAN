@@ -1,0 +1,642 @@
+﻿2026-12-14T05:18:20.5259253Z Current runner version: '2.338.2'
+2026-12-14T05:18:20.5294246Z ##[group]Runner Image Provisioner
+2026-12-14T05:18:20.5295781Z Hosted Compute Agent
+2026-12-14T05:18:20.5296945Z Version: 20261111.635
+2026-12-14T05:18:20.5298181Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T05:18:20.5299818Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T05:18:20.5301144Z Worker ID: {56c561da-cf81-489f-8f15-9b7907514c2d}
+2026-12-14T05:18:20.5302639Z Region: eastus2
+2026-12-14T05:18:20.5303739Z Cloud: Azure
+2026-12-14T05:18:20.5304812Z ##[endgroup]
+2026-12-14T05:18:20.5307693Z ##[group]Operating System
+2026-12-14T05:18:20.5309028Z Ubuntu
+2026-12-14T05:18:20.5310055Z 24.04.5
+2026-12-14T05:18:20.5310904Z LTS
+2026-12-14T05:18:20.5311977Z ##[endgroup]
+2026-12-14T05:18:20.5312947Z ##[group]Runner Image
+2026-12-14T05:18:20.5313982Z Image: ubuntu-24.04
+2026-12-14T05:18:20.5315129Z Version: 20261129.29.1
+2026-12-14T05:18:20.5317325Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T05:18:20.5320699Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T05:18:20.5322671Z ##[endgroup]
+2026-12-14T05:18:20.5324669Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T05:18:20.5327866Z Actions: read
+2026-12-14T05:18:20.5329093Z Contents: write
+2026-12-14T05:18:20.5330037Z Metadata: read
+2026-12-14T05:18:20.5331040Z ##[endgroup]
+2026-12-14T05:18:20.5334482Z Secret source: Actions
+2026-12-14T05:18:20.5336229Z Cache mode: write
+2026-12-14T05:18:20.5337401Z Prepare workflow directory
+2026-12-14T05:18:20.5909200Z Prepare all required actions
+2026-12-14T05:18:20.6014002Z Getting action download info
+2026-12-14T05:18:20.9525275Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T05:18:21.0841121Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-14T05:18:21.1692443Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T05:18:21.4077588Z Complete job name: r10-agreement-content
+2026-12-14T05:18:21.5070396Z ##[group]Run set -euo pipefail
+2026-12-14T05:18:21.5071581Z [36;1mset -euo pipefail[0m
+2026-12-14T05:18:21.5072964Z [36;1mmkdir -p "$RUNNER_TEMP/uskoci-r10-agreement-content/proofs"[0m
+2026-12-14T05:18:21.5075136Z [36;1mprintf 'R10_AGREEMENT_ROOT=%s\n' "$RUNNER_TEMP/uskoci-r10-agreement-content" >> "$GITHUB_ENV"[0m
+2026-12-14T05:18:21.5123997Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:18:21.5125609Z env:
+2026-12-14T05:18:21.5126370Z   CI: true
+2026-12-14T05:18:21.5127426Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:21.5128968Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:21.5130309Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:21.5131729Z ##[endgroup]
+2026-12-14T05:18:21.5703869Z ##[group]Run actions/checkout@v4
+2026-12-14T05:18:21.5704998Z with:
+2026-12-14T05:18:21.5705869Z   persist-credentials: false
+2026-12-14T05:18:21.5706953Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:18:21.5715555Z   token: ***
+2026-12-14T05:18:21.5716370Z   ssh-strict: true
+2026-12-14T05:18:21.5717183Z   ssh-user: git
+2026-12-14T05:18:21.5717961Z   clean: true
+2026-12-14T05:18:21.5719114Z   sparse-checkout-cone-mode: true
+2026-12-14T05:18:21.5720134Z   fetch-depth: 1
+2026-12-14T05:18:21.5720931Z   fetch-tags: false
+2026-12-14T05:18:21.5721774Z   show-progress: true
+2026-12-14T05:18:21.5722619Z   lfs: false
+2026-12-14T05:18:21.5723390Z   submodules: false
+2026-12-14T05:18:21.5724232Z   set-safe-directory: true
+2026-12-14T05:18:21.5725188Z   allow-unsafe-pr-checkout: false
+2026-12-14T05:18:21.5726181Z env:
+2026-12-14T05:18:21.5726923Z   CI: true
+2026-12-14T05:18:21.5727964Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:21.5729638Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:21.5730923Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:21.5732939Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:18:21.5734376Z ##[endgroup]
+2026-12-14T05:18:21.8584280Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:18:21.8588721Z ##[group]Getting Git version info
+2026-12-14T05:18:21.8590939Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T05:18:21.8594403Z [command]/usr/bin/git version
+2026-12-14T05:18:21.8595939Z git version 2.56.1
+2026-12-14T05:18:21.8600908Z ##[endgroup]
+2026-12-14T05:18:21.8609300Z Temporarily overriding HOME='/home/runner/work/_temp/dcb6a8bb-f265-4e94-a4b3-ca7c25cf8790' before making global git config changes
+2026-12-14T05:18:21.8613976Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T05:18:21.8618242Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:18:21.8644777Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T05:18:21.8650409Z ##[group]Initializing the repository
+2026-12-14T05:18:21.8655086Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:18:21.8779877Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T05:18:21.8782120Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T05:18:21.8784027Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T05:18:21.8786129Z hint: call:
+2026-12-14T05:18:21.8787532Z hint:
+2026-12-14T05:18:21.8789800Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T05:18:21.8792022Z hint:
+2026-12-14T05:18:21.8793958Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T05:18:21.8797159Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T05:18:21.8800013Z hint:
+2026-12-14T05:18:21.8801395Z hint: 	git branch -m <name>
+2026-12-14T05:18:21.8803101Z hint:
+2026-12-14T05:18:21.8805133Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T05:18:21.8809497Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T05:18:21.8820706Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:18:21.8893069Z ##[endgroup]
+2026-12-14T05:18:21.8896378Z ##[group]Disabling automatic garbage collection
+2026-12-14T05:18:21.8900309Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T05:18:21.8929631Z ##[endgroup]
+2026-12-14T05:18:21.8931150Z ##[group]Setting up auth
+2026-12-14T05:18:21.8956981Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:18:21.9005031Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:18:21.9441876Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:18:21.9496470Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:18:21.9745750Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:18:21.9791488Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:18:22.0033862Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T05:18:22.0084096Z ##[endgroup]
+2026-12-14T05:18:22.0097052Z ##[group]Fetching the repository
+2026-12-14T05:18:22.0100721Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f:refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T05:18:26.0270617Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T05:18:26.0271550Z  * [new ref]         a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f -> origin/work/r10-agreement-content-20261214
+2026-12-14T05:18:26.0282939Z ##[endgroup]
+2026-12-14T05:18:26.0283801Z ##[group]Determining the checkout info
+2026-12-14T05:18:26.0284830Z ##[endgroup]
+2026-12-14T05:18:26.0286541Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T05:18:26.0360872Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T05:18:26.0404724Z ##[group]Checking out the ref
+2026-12-14T05:18:26.0409009Z [command]/usr/bin/git checkout --progress --force -B work/r10-agreement-content-20261214 refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T05:18:26.7251878Z Switched to a new branch 'work/r10-agreement-content-20261214'
+2026-12-14T05:18:26.7258100Z branch 'work/r10-agreement-content-20261214' set up to track 'origin/work/r10-agreement-content-20261214'.
+2026-12-14T05:18:26.7314074Z ##[endgroup]
+2026-12-14T05:18:26.7373825Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T05:18:26.7410028Z a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f
+2026-12-14T05:18:26.7427695Z ##[group]Removing auth
+2026-12-14T05:18:26.7428805Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:18:26.7477338Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:18:26.7748080Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:18:26.7786514Z http.https://github.com/.extraheader
+2026-12-14T05:18:26.7797034Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T05:18:26.7841360Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:18:26.8089005Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:18:26.8129670Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:18:26.8372361Z ##[endgroup]
+2026-12-14T05:18:26.8582315Z ##[group]Run actions/setup-node@v4
+2026-12-14T05:18:26.8582636Z with:
+2026-12-14T05:18:26.8582834Z   node-version: 24
+2026-12-14T05:18:26.8583042Z   cache: npm
+2026-12-14T05:18:26.8583234Z   always-auth: false
+2026-12-14T05:18:26.8583475Z   check-latest: false
+2026-12-14T05:18:26.8585708Z   token: ***
+2026-12-14T05:18:26.8585904Z env:
+2026-12-14T05:18:26.8586077Z   CI: true
+2026-12-14T05:18:26.8586338Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:26.8586682Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:26.8587034Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:26.8587494Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:18:26.8587863Z ##[endgroup]
+2026-12-14T05:18:27.0084027Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-14T05:18:27.0088262Z (node:2431) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T05:18:27.0089337Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T05:18:27.0091989Z ##[group]Environment details
+2026-12-14T05:18:27.4719800Z node: v24.22.3
+2026-12-14T05:18:27.4720225Z npm: 11.19.1
+2026-12-14T05:18:27.4720526Z yarn: 1.22.22
+2026-12-14T05:18:27.4721171Z ##[endgroup]
+2026-12-14T05:18:27.4743279Z [command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+2026-12-14T05:18:27.5880708Z /home/runner/.npm
+2026-12-14T05:18:27.6792482Z npm cache is not found
+2026-12-14T05:18:27.6934701Z ##[group]Run set -euo pipefail
+2026-12-14T05:18:27.6935137Z [36;1mset -euo pipefail[0m
+2026-12-14T05:18:27.6935493Z [36;1mnode <<'NODE' 2>&1 | tee "$R10_AGREEMENT_ROOT/proofs/admission.log"[0m
+2026-12-14T05:18:27.6935931Z [36;1mconst assert = require('node:assert/strict');[0m
+2026-12-14T05:18:27.6936263Z [36;1mconst fs = require('node:fs');[0m
+2026-12-14T05:18:27.6936556Z [36;1mconst path = require('node:path');[0m
+2026-12-14T05:18:27.6936871Z [36;1mconst crypto = require('node:crypto');[0m
+2026-12-14T05:18:27.6937234Z [36;1mconst { execFileSync } = require('node:child_process');[0m
+2026-12-14T05:18:27.6937727Z [36;1mconst event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));[0m
+2026-12-14T05:18:27.6938235Z [36;1mconst repository = 'uskocibusiness-boop/USKOCI-EAN';[0m
+2026-12-14T05:18:27.6938981Z [36;1mconst ref = 'refs/heads/work/r10-agreement-content-20261214';[0m
+2026-12-14T05:18:27.6939487Z [36;1mconst marker = 'Qualify R10 agreement content retention 20261214';[0m
+2026-12-14T05:18:27.6939917Z [36;1mconst sourceSha = process.env.GITHUB_SHA;[0m
+2026-12-14T05:18:27.6940303Z [36;1massert.equal(process.env.GITHUB_REPOSITORY, repository);[0m
+2026-12-14T05:18:27.6940728Z [36;1massert.equal(event.repository.full_name, repository);[0m
+2026-12-14T05:18:27.6941270Z [36;1massert.equal(process.env.GITHUB_EVENT_NAME, 'push');assert.equal(process.env.GITHUB_REF, ref);[0m
+2026-12-14T05:18:27.6941861Z [36;1massert.equal(event.ref, ref);assert.notEqual(event.deleted, true);[0m
+2026-12-14T05:18:27.6942269Z [36;1massert.match(sourceSha, /^[0-9a-f]{40}$/);[0m
+2026-12-14T05:18:27.6942722Z [36;1massert.equal(event.after, sourceSha);assert.equal(event.head_commit.id, sourceSha);[0m
+2026-12-14T05:18:27.6943210Z [36;1massert.equal(event.head_commit.message, marker);[0m
+2026-12-14T05:18:27.6943717Z [36;1massert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceSha);[0m
+2026-12-14T05:18:27.6944370Z [36;1massert.equal(process.env.R10_NATIVE_SOURCE_SHA, 'd093c99a04555ca22a532c7984c8885554993b80');[0m
+2026-12-14T05:18:27.6944923Z [36;1massert.equal(process.env.R10_NATIVE_RUN_ID, '49202158145');[0m
+2026-12-14T05:18:27.6945483Z [36;1massert.equal(process.env.R10_NATIVE_ARCHIVE_COMMIT, 'df43e3ffa22c92ba0532f414dbff457f9c9497a4');[0m
+2026-12-14T05:18:27.6946187Z [36;1mfor (const key of ['USKOCI_CONSENT_795_ARCHIVE','USKOCI_CONSENT_BASELINE','USKOCI_RETENTION_BASELINE_ROOT',[0m
+2026-12-14T05:18:27.6946816Z [36;1m  'USKOCI_AGREEMENT_CONTENT_PROOF','USKOCI_AGREEMENT_PROJECTIONS_PROOF']) {[0m
+2026-12-14T05:18:27.6947449Z [36;1m  assert.equal(process.env[key], undefined, 'canonical tracked source and job-owned proof required: ' + key);[0m
+2026-12-14T05:18:27.6947960Z [36;1m}[0m
+2026-12-14T05:18:27.6948293Z [36;1mconst sha256 = value => crypto.createHash('sha256').update(value).digest('hex');[0m
+2026-12-14T05:18:27.6949297Z [36;1mconst archive = 'scripts/lab/fresh-install-20261211/ci/run-49202158145/';[0m
+2026-12-14T05:18:27.6949717Z [36;1mconst nativePins = {[0m
+2026-12-14T05:18:27.6950256Z [36;1m  'proofs/isolated-candidate-application.sql': 'f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe',[0m
+2026-12-14T05:18:27.6951085Z [36;1m  'proofs/candidate-object-provenance.json': 'f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703',[0m
+2026-12-14T05:18:27.6951619Z [36;1m};[0m
+2026-12-14T05:18:27.6951914Z [36;1mfor (const [relative, expected] of Object.entries(nativePins)) {[0m
+2026-12-14T05:18:27.6952529Z [36;1m  assert.equal(sha256(fs.readFileSync(archive + relative)), expected, 'native797 archived bytes: ' + relative);[0m
+2026-12-14T05:18:27.6953028Z [36;1m}[0m
+2026-12-14T05:18:27.6953424Z [36;1mconst nativeQualification = JSON.parse(fs.readFileSync(archive + 'proofs/qualification.json'));[0m
+2026-12-14T05:18:27.6954034Z [36;1mconst nativeRun = JSON.parse(fs.readFileSync(archive + 'github-run.json'));[0m
+2026-12-14T05:18:27.6954918Z [36;1massert.equal(nativeQualification.status, 'ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS');[0m
+2026-12-14T05:18:27.6955672Z [36;1massert.equal(nativeQualification.scope, 'ISOLATED_NATIVE_REHEARSAL');[0m
+2026-12-14T05:18:27.6956230Z [36;1massert.equal(nativeQualification.sourceSha, process.env.R10_NATIVE_SOURCE_SHA);[0m
+2026-12-14T05:18:27.6956948Z [36;1massert.equal(nativeQualification.sourceSqlSha256, nativePins['proofs/isolated-candidate-application.sql']);[0m
+2026-12-14T05:18:27.6957614Z [36;1massert.equal(nativeRun.id, Number(process.env.R10_NATIVE_RUN_ID));[0m
+2026-12-14T05:18:27.6958106Z [36;1massert.equal(nativeRun.head_sha, process.env.R10_NATIVE_SOURCE_SHA);[0m
+2026-12-14T05:18:27.6958940Z [36;1massert.equal(nativeRun.status, 'completed');assert.equal(nativeRun.conclusion, 'success');[0m
+2026-12-14T05:18:27.6959513Z [36;1mconst folder = 'scripts/lab/r10-agreement-content-20261214/';[0m
+2026-12-14T05:18:27.6959882Z [36;1mconst reviewedGitBlobs = {[0m
+2026-12-14T05:18:27.6960384Z [36;1m  'scripts/lab/r10-agreement-content-20261214/schema.sql': '85cac9fa20f618ddcaedd16bab28be77650111d9',[0m
+2026-12-14T05:18:27.6961173Z [36;1m  'scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql': '22916b842f7d941b264a0dfa24e30e9cecce6b72',[0m
+2026-12-14T05:18:27.6961965Z [36;1m  'scripts/lab/r10-agreement-content-20261214/new-functions.sql': 'b9a5727899517a6b0945a64ec508ddddd695dc62',[0m
+2026-12-14T05:18:27.6962721Z [36;1m  'scripts/lab/r10-agreement-content-20261214/integrations.sql': '5432233e89999ff90148ea493746a778d620906d',[0m
+2026-12-14T05:18:27.6963458Z [36;1m  'scripts/lab/r10-agreement-content-20261214/grants.sql': 'd4a5b2e2cdb7ca538fe029bbe02907156badd56b',[0m
+2026-12-14T05:18:27.6964183Z [36;1m  'scripts/lab/r10-agreement-content-20261214/fixture.cjs': '1edf05e9074ed5eb3592bd377674beccc209cb45',[0m
+2026-12-14T05:18:27.6964939Z [36;1m  'scripts/lab/r10-agreement-content-20261214/behavior.test.cjs': '9a9c7ec83f73e4f9bd86eea29d4664665d705d24',[0m
+2026-12-14T05:18:27.6965724Z [36;1m  'scripts/lab/r10-agreement-content-20261214/review-input.json': 'fe3ca632627a7bde8d48b02f8249ff5ffdf64e41',[0m
+2026-12-14T05:18:27.6966474Z [36;1m  'scripts/lab/r10-agreement-content-20261214/README.md': 'f95abe2b99115a149ebacfc816c99fc44ca08f7e',[0m
+2026-12-14T05:18:27.6967246Z [36;1m  'scripts/lab/r10-agreement-content-20261214/client-projections.cjs': 'e839cc5860ac55d9477dee911d5228a36a3d8ef7',[0m
+2026-12-14T05:18:27.6968018Z [36;1m  'scripts/lab/r10-agreement-content-20261214/export.sql': 'b1e33bc85a14aed8a3dd8cec3f5d95e68e722618',[0m
+2026-12-14T05:18:27.6969024Z [36;1m  'scripts/need-retention-storage-edge.test.cjs': 'b3c6d4108f9b59e0968c435e1b1bd44ee91d1da0',[0m
+2026-12-14T05:18:27.6969783Z [36;1m  'supabase/functions/uskoci-account-closure-worker/retention.ts': 'b018022a7ccaa0ccca3eaaba4b644bd7c4a60890',[0m
+2026-12-14T05:18:27.6970471Z [36;1m  'src/contracts/retentionPolicy.ts': 'a3f4d9169296742475e5641830211a90d4363d48',[0m
+2026-12-14T05:18:27.6971080Z [36;1m  'src/data/retentionPolicyClientService.ts': '05806c11569dff69cce87357abfaf80b5dcfff31',[0m
+2026-12-14T05:18:27.6971792Z [36;1m  'src/ui/privacy/PrivacyPresentation.tsx': '43010a91bf49589b18622341e2807c85e58bf1bf',[0m
+2026-12-14T05:18:27.6972446Z [36;1m  'scripts/need-retention-client.test.cjs': '2ce3d706a77fd2f3c230870b9f35f08506dc2dc9',[0m
+2026-12-14T05:18:27.6972888Z [36;1m};[0m
+2026-12-14T05:18:27.6973376Z [36;1mconst inputs = ['.github/workflows/uskoci-fresh-qualification.yml','package.json','package-lock.json','tsconfig.json',[0m
+2026-12-14T05:18:27.6974132Z [36;1m  ...['schema.sql','new-functions.sql','integrations.sql','grants.sql','cancellation-clock.sql',[0m
+2026-12-14T05:18:27.6974941Z [36;1m    'export.sql','fixture.cjs','behavior.test.cjs','client-projections.cjs','review-input.json','README.md'].map(name => folder + name),[0m
+2026-12-14T05:18:27.6975739Z [36;1m  'scripts/need-retention-storage-edge.test.cjs','scripts/ux-component-harness.cjs',[0m
+2026-12-14T05:18:27.6976447Z [36;1m  'scripts/conversation-intent-integration.test.cjs',[0m
+2026-12-14T05:18:27.6977022Z [36;1m  'supabase/functions/uskoci-account-closure-worker/retention.ts',[0m
+2026-12-14T05:18:27.6977503Z [36;1m  'supabase/functions/uskoci-account-closure-worker/index.ts',[0m
+2026-12-14T05:18:27.6977969Z [36;1m  'supabase/functions/uskoci-account-closure-worker/closure.ts',[0m
+2026-12-14T05:18:27.6978386Z [36;1m  'supabase/functions/_shared/data-export.ts',[0m
+2026-12-14T05:18:27.6979178Z [36;1m  'src/data/agreementMessageHistoryService.ts','src/data/agreementPhotoClientService.ts',[0m
+2026-12-14T05:18:27.6979893Z [36;1m  'src/data/groupConversationService.ts','src/data/groupMediaService.ts','src/data/serverReceipt.ts',[0m
+2026-12-14T05:18:27.6980451Z [36;1m  'src/ui/agreements/agreementActionsModel.ts',[0m
+2026-12-14T05:18:27.6980934Z [36;1m  'src/contracts/retentionPolicy.ts','src/data/retentionPolicyClientService.ts',[0m
+2026-12-14T05:18:27.6981558Z [36;1m  'src/ui/privacy/PrivacyPresentation.tsx','scripts/need-retention-client.test.cjs',[0m
+2026-12-14T05:18:27.6982106Z [36;1m  'scripts/lab/legal-consent-retention-20261213/fixture.cjs',[0m
+2026-12-14T05:18:27.6982553Z [36;1m  'scripts/lab/need-retention-20261213/fixtures/database.cjs',[0m
+2026-12-14T05:18:27.6983020Z [36;1m  'scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs',[0m
+2026-12-14T05:18:27.6983527Z [36;1m  'scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs',[0m
+2026-12-14T05:18:27.6983967Z [36;1m  'scripts/bootstrap/capture-metadata.sql'];[0m
+2026-12-14T05:18:27.6984329Z [36;1massert.equal(new Set(inputs).size, inputs.length);[0m
+2026-12-14T05:18:27.6984652Z [36;1mconst files = [];[0m
+2026-12-14T05:18:27.6984898Z [36;1mfor (const relative of inputs) {[0m
+2026-12-14T05:18:27.6985340Z [36;1m  assert.equal(fs.lstatSync(relative).isFile(), true, 'regular tracked input required');[0m
+2026-12-14T05:18:27.6985822Z [36;1m  const bytes = fs.readFileSync(relative);[0m
+2026-12-14T05:18:27.6986378Z [36;1m  const blob = crypto.createHash('sha1').update(Buffer.from('blob ' + bytes.length + '\0')).update(bytes).digest('hex');[0m
+2026-12-14T05:18:27.6987234Z [36;1m  if (reviewedGitBlobs[relative]) assert.equal(blob, reviewedGitBlobs[relative], 'reviewed source blob required: ' + relative);[0m
+2026-12-14T05:18:27.6988053Z [36;1m  assert.equal(execFileSync('git', ['rev-parse', sourceSha + ':' + relative], { encoding: 'utf8' }).trim(), blob);[0m
+2026-12-14T05:18:27.6988943Z [36;1m  const target = path.join(process.env.R10_AGREEMENT_ROOT, 'source', relative);[0m
+2026-12-14T05:18:27.6989539Z [36;1m  fs.mkdirSync(path.dirname(target), { recursive: true });fs.writeFileSync(target, bytes);[0m
+2026-12-14T05:18:27.6990159Z [36;1m  files.push({ path: relative, bytes: bytes.length, sha256: sha256(bytes), gitBlob: blob });[0m
+2026-12-14T05:18:27.6990593Z [36;1m}[0m
+2026-12-14T05:18:27.6990979Z [36;1mconst admission = { status: 'EXACT_R10_AGREEMENT_EVENT_ADMITTED', repository, ref, sourceSha,[0m
+2026-12-14T05:18:27.6991659Z [36;1m  event: 'push', marker, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,[0m
+2026-12-14T05:18:27.6992402Z [36;1m  nativeEvidence: { sourceSha: process.env.R10_NATIVE_SOURCE_SHA, runId: Number(process.env.R10_NATIVE_RUN_ID),[0m
+2026-12-14T05:18:27.6993099Z [36;1m    archiveCommit: process.env.R10_NATIVE_ARCHIVE_COMMIT, archive, pins: nativePins },[0m
+2026-12-14T05:18:27.6993647Z [36;1m  files, nativeExecutedByThisJob: false, hostedExecuted: false };[0m
+2026-12-14T05:18:27.6994344Z [36;1mfs.writeFileSync(path.join(process.env.R10_AGREEMENT_ROOT, 'proofs/admission.json'), JSON.stringify(admission, null, 2) + '\n');[0m
+2026-12-14T05:18:27.6995283Z [36;1mconsole.log(JSON.stringify({ status: admission.status, sourceSha, inputs: files.length, nativeEvidence: admission.nativeEvidence }));[0m
+2026-12-14T05:18:27.6995880Z [36;1mNODE[0m
+2026-12-14T05:18:27.7049394Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:18:27.7049750Z env:
+2026-12-14T05:18:27.7049937Z   CI: true
+2026-12-14T05:18:27.7050477Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:27.7050838Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:27.7051169Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:27.7051638Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:18:27.7052014Z ##[endgroup]
+2026-12-14T05:18:27.8706370Z {"status":"EXACT_R10_AGREEMENT_EVENT_ADMITTED","sourceSha":"a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f","inputs":37,"nativeEvidence":{"sourceSha":"d093c99a04555ca22a532c7984c8885554993b80","runId":49202158145,"archiveCommit":"df43e3ffa22c92ba0532f414dbff457f9c9497a4","archive":"scripts/lab/fresh-install-20261211/ci/run-49202158145/","pins":{"proofs/isolated-candidate-application.sql":"f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe","proofs/candidate-object-provenance.json":"f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"}}}
+2026-12-14T05:18:27.8799054Z ##[group]Run set -euo pipefail
+2026-12-14T05:18:27.8799427Z [36;1mset -euo pipefail[0m
+2026-12-14T05:18:27.8799820Z [36;1mnpm ci --no-audit --no-fund 2>&1 | tee "$R10_AGREEMENT_ROOT/proofs/npm-ci.log"[0m
+2026-12-14T05:18:27.8844982Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:18:27.8845319Z env:
+2026-12-14T05:18:27.8845495Z   CI: true
+2026-12-14T05:18:27.8845753Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:27.8846098Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:27.8846425Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:27.8846896Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:18:27.8847276Z ##[endgroup]
+2026-12-14T05:18:50.8924012Z 
+2026-12-14T05:18:50.8924790Z > uskoci-app@1.0.0 postinstall
+2026-12-14T05:18:50.8925629Z > node ./scripts/sync-entry-reference-assets.cjs
+2026-12-14T05:18:50.8926093Z 
+2026-12-14T05:18:50.9452270Z [entry-assets] 3 preserved resources verified; no HTML build input.
+2026-12-14T05:18:51.0160642Z 
+2026-12-14T05:18:51.0161213Z added 683 packages in 23s
+2026-12-14T05:18:51.1165066Z ##[group]Run set -euo pipefail
+2026-12-14T05:18:51.1165532Z [36;1mset -euo pipefail[0m
+2026-12-14T05:18:51.1166233Z [36;1mUSKOCI_AGREEMENT_CONTENT_PROOF="$R10_AGREEMENT_ROOT/proofs/agreement-content-runtime.json" \[0m
+2026-12-14T05:18:51.1167753Z [36;1m  node --test --test-reporter=tap scripts/lab/r10-agreement-content-20261214/behavior.test.cjs 2>&1 | tee "$R10_AGREEMENT_ROOT/proofs/agreement-content-runtime.tap"[0m
+2026-12-14T05:18:51.1213422Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:18:51.1213759Z env:
+2026-12-14T05:18:51.1213940Z   CI: true
+2026-12-14T05:18:51.1214199Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:18:51.1214535Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:18:51.1214860Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:18:51.1215339Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:18:51.1215706Z ##[endgroup]
+2026-12-14T05:18:51.1750914Z TAP version 13
+2026-12-14T05:19:18.1815119Z # Subtest: source authority, ACL and exact calendar rule
+2026-12-14T05:19:18.1818387Z ok 1 - source authority, ACL and exact calendar rule
+2026-12-14T05:19:18.1825005Z   ---
+2026-12-14T05:19:18.1825578Z   duration_ms: 6786.453305
+2026-12-14T05:19:18.1826153Z   type: 'test'
+2026-12-14T05:19:18.1826928Z   ...
+2026-12-14T05:19:18.1842331Z # Subtest: private and group text photo voice content completes through existing Storage owner
+2026-12-14T05:19:18.1860147Z not ok 2 - private and group text photo voice content completes through existing Storage owner
+2026-12-14T05:19:18.1860864Z   ---
+2026-12-14T05:19:18.1861324Z   duration_ms: 84.543222
+2026-12-14T05:19:18.1861827Z   type: 'test'
+2026-12-14T05:19:18.1862792Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.1864111Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.1875431Z   error: 'insert or update on table "objects" violates foreign key constraint "objects_bucket_id_fkey"'
+2026-12-14T05:19:18.1876257Z   code: '23503'
+2026-12-14T05:19:18.1876772Z   name: 'error'
+2026-12-14T05:19:18.1877380Z   stack: |-
+2026-12-14T05:19:18.1878279Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T05:19:18.1880005Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T05:19:18.1881424Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T05:19:18.1882859Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T05:19:18.1884158Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T05:19:18.1885117Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T05:19:18.1885775Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T05:19:18.1886435Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T05:19:18.1887055Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T05:19:18.1887663Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T05:19:18.1888147Z   ...
+2026-12-14T05:19:18.1889059Z # Subtest: shared group waits for every completed Agreement and latest anniversary
+2026-12-14T05:19:18.1890131Z ok 3 - shared group waits for every completed Agreement and latest anniversary
+2026-12-14T05:19:18.1890777Z   ---
+2026-12-14T05:19:18.1891097Z   duration_ms: 318.338422
+2026-12-14T05:19:18.1891472Z   type: 'test'
+2026-12-14T05:19:18.1891790Z   ...
+2026-12-14T05:19:18.1892467Z # Subtest: account-wide holds protect content while unrelated AI hold does not
+2026-12-14T05:19:18.1893520Z not ok 4 - account-wide holds protect content while unrelated AI hold does not
+2026-12-14T05:19:18.1894161Z   ---
+2026-12-14T05:19:18.1894469Z   duration_ms: 55.075522
+2026-12-14T05:19:18.1895211Z   type: 'test'
+2026-12-14T05:19:18.1896179Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.1897178Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.1898050Z   error: 'insert or update on table "objects" violates foreign key constraint "objects_bucket_id_fkey"'
+2026-12-14T05:19:18.1929400Z   code: '23503'
+2026-12-14T05:19:18.1929759Z   name: 'error'
+2026-12-14T05:19:18.1930063Z   stack: |-
+2026-12-14T05:19:18.1930831Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T05:19:18.1932075Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T05:19:18.1933330Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T05:19:18.1934620Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T05:19:18.1935805Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T05:19:18.1936649Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T05:19:18.1937228Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T05:19:18.1937808Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T05:19:18.1938371Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T05:19:18.1939140Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T05:19:18.1939615Z   ...
+2026-12-14T05:19:18.1940334Z # Subtest: immutable evidence protects precise assets without first100 starvation
+2026-12-14T05:19:18.1941359Z not ok 5 - immutable evidence protects precise assets without first100 starvation
+2026-12-14T05:19:18.1941990Z   ---
+2026-12-14T05:19:18.1942588Z   duration_ms: 40.45667
+2026-12-14T05:19:18.1942946Z   type: 'test'
+2026-12-14T05:19:18.1943835Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.1944766Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.1945318Z   error: 'inconsistent types deduced for parameter $1'
+2026-12-14T05:19:18.1945817Z   code: '42P08'
+2026-12-14T05:19:18.1946126Z   name: 'error'
+2026-12-14T05:19:18.1946432Z   stack: |-
+2026-12-14T05:19:18.1947186Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T05:19:18.1948405Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T05:19:18.1949876Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T05:19:18.1951152Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T05:19:18.1952417Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T05:19:18.1953297Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T05:19:18.1953890Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T05:19:18.1954475Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T05:19:18.1955042Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T05:19:18.1955619Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T05:19:18.1956076Z   ...
+2026-12-14T05:19:18.1956712Z # Subtest: pending Storage outcomes do not starve later enqueue or dispatch
+2026-12-14T05:19:18.1957643Z not ok 6 - pending Storage outcomes do not starve later enqueue or dispatch
+2026-12-14T05:19:18.1989192Z   ---
+2026-12-14T05:19:18.1989887Z   duration_ms: 39.092879
+2026-12-14T05:19:18.1990356Z   type: 'test'
+2026-12-14T05:19:18.1991245Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.1992186Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.1992568Z   error: 'inconsistent types deduced for parameter $1'
+2026-12-14T05:19:18.1992893Z   code: '42P08'
+2026-12-14T05:19:18.1993220Z   name: 'error'
+2026-12-14T05:19:18.1993422Z   stack: |-
+2026-12-14T05:19:18.1993911Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T05:19:18.1994699Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T05:19:18.1995496Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T05:19:18.1996262Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T05:19:18.1996983Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T05:19:18.1997525Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T05:19:18.1997898Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T05:19:18.1998261Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T05:19:18.1998974Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T05:19:18.1999556Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T05:19:18.2000040Z   ...
+2026-12-14T05:19:18.2000776Z # Subtest: hundred closing-peer parents cannot hide an independent eligible subject
+2026-12-14T05:19:18.2001644Z ok 7 - hundred closing-peer parents cannot hide an independent eligible subject
+2026-12-14T05:19:18.2002042Z   ---
+2026-12-14T05:19:18.2002246Z   duration_ms: 4570.462707
+2026-12-14T05:19:18.2002481Z   type: 'test'
+2026-12-14T05:19:18.2002672Z   ...
+2026-12-14T05:19:18.2003086Z # Subtest: Storage unknown outcome, stale attempt, absence and retired path fences
+2026-12-14T05:19:18.2003705Z not ok 8 - Storage unknown outcome, stale attempt, absence and retired path fences
+2026-12-14T05:19:18.2004451Z   ---
+2026-12-14T05:19:18.2004783Z   duration_ms: 47.631726
+2026-12-14T05:19:18.2005018Z   type: 'test'
+2026-12-14T05:19:18.2005563Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.2006567Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.2007387Z   error: 'insert or update on table "objects" violates foreign key constraint "objects_bucket_id_fkey"'
+2026-12-14T05:19:18.2008063Z   code: '23503'
+2026-12-14T05:19:18.2008259Z   name: 'error'
+2026-12-14T05:19:18.2008636Z   stack: |-
+2026-12-14T05:19:18.2009144Z     Ie.la (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:22506)
+2026-12-14T05:19:18.2009913Z     Ie.Qa (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:19876)
+2026-12-14T05:19:18.2010675Z     Ie.parse (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:4:18520)
+2026-12-14T05:19:18.2011440Z     _e.Ia (/home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1788)
+2026-12-14T05:19:18.2012155Z     /home/runner/work/USKOCI-EAN/USKOCI-EAN/node_modules/@electric-sql/pglite/dist/index.cjs:15:1161
+2026-12-14T05:19:18.2012704Z     wasm://wasm/0267bb86:wasm-function[10930]:0x5a5ccf
+2026-12-14T05:19:18.2013075Z     wasm://wasm/0267bb86:wasm-function[3585]:0x27eaeb
+2026-12-14T05:19:18.2013428Z     wasm://wasm/0267bb86:wasm-function[3627]:0x2869d1
+2026-12-14T05:19:18.2013812Z     wasm://wasm/0267bb86:wasm-function[3637]:0x286c2d
+2026-12-14T05:19:18.2014157Z     wasm://wasm/0267bb86:wasm-function[9914]:0x54fd4d
+2026-12-14T05:19:18.2014434Z   ...
+2026-12-14T05:19:18.2014876Z # Subtest: active peer closure blocks, confirmed CLOSED peer does not block another owner
+2026-12-14T05:19:18.2015571Z not ok 9 - active peer closure blocks, confirmed CLOSED peer does not block another owner
+2026-12-14T05:19:18.2015998Z   ---
+2026-12-14T05:19:18.2016192Z   duration_ms: 13837.797515
+2026-12-14T05:19:18.2016600Z   type: 'test'
+2026-12-14T05:19:18.2017156Z   location: '/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:63:2'
+2026-12-14T05:19:18.2017736Z   failureType: 'testCodeFailure'
+2026-12-14T05:19:18.2017981Z   error: |-
+2026-12-14T05:19:18.2018230Z     Expected values to be strictly equal:
+2026-12-14T05:19:18.2018725Z     + actual - expected
+2026-12-14T05:19:18.2018950Z     
+2026-12-14T05:19:18.2019141Z     + 'EXCEPTIONS_PENDING'
+2026-12-14T05:19:18.2019383Z     - 'AUTH_IDENTITY_ERASE'
+2026-12-14T05:19:18.2019602Z     
+2026-12-14T05:19:18.2019785Z   code: 'ERR_ASSERTION'
+2026-12-14T05:19:18.2020012Z   name: 'AssertionError'
+2026-12-14T05:19:18.2020273Z   expected: 'AUTH_IDENTITY_ERASE'
+2026-12-14T05:19:18.2020558Z   actual: 'EXCEPTIONS_PENDING'
+2026-12-14T05:19:18.2020807Z   operator: 'strictEqual'
+2026-12-14T05:19:18.2021028Z   stack: |-
+2026-12-14T05:19:18.2021617Z     Object.closeExisting (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/fixture.cjs:215:116)
+2026-12-14T05:19:18.2022530Z     async /home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:245:16
+2026-12-14T05:19:18.2023535Z     async TestContext.<anonymous> (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/r10-agreement-content-20261214/behavior.test.cjs:65:22)
+2026-12-14T05:19:18.2024231Z     async Test.run (node:internal/test_runner/test:1409:7)
+2026-12-14T05:19:18.2024706Z     async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+2026-12-14T05:19:18.2025085Z   ...
+2026-12-14T05:19:18.2025581Z # Subtest: canonical cancellation migration and writer clock do not admit a new deletion period
+2026-12-14T05:19:18.2026293Z ok 10 - canonical cancellation migration and writer clock do not admit a new deletion period
+2026-12-14T05:19:18.2026719Z   ---
+2026-12-14T05:19:18.2026905Z   duration_ms: 273.912466
+2026-12-14T05:19:18.2027277Z   type: 'test'
+2026-12-14T05:19:18.2027466Z   ...
+2026-12-14T05:19:18.2917793Z 1..10
+2026-12-14T05:19:18.2918062Z # tests 10
+2026-12-14T05:19:18.2919402Z # suites 0
+2026-12-14T05:19:18.2919734Z # pass 4
+2026-12-14T05:19:18.2919923Z # fail 6
+2026-12-14T05:19:18.2920955Z # cancelled 0
+2026-12-14T05:19:18.2921273Z # skipped 0
+2026-12-14T05:19:18.2921463Z # todo 0
+2026-12-14T05:19:18.2921681Z # duration_ms 27130.270669
+2026-12-14T05:19:18.2999096Z ##[error]Process completed with exit code 1.
+2026-12-14T05:19:18.3075670Z ##[group]Run set -euo pipefail
+2026-12-14T05:19:18.3076052Z [36;1mset -euo pipefail[0m
+2026-12-14T05:19:18.3076294Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T05:19:18.3076537Z [36;1mimport hashlib, json, os, re[0m
+2026-12-14T05:19:18.3076807Z [36;1mfrom pathlib import Path[0m
+2026-12-14T05:19:18.3077104Z [36;1mroot = Path(os.environ['R10_AGREEMENT_ROOT'])[0m
+2026-12-14T05:19:18.3077429Z [36;1mproofs = root / 'proofs'[0m
+2026-12-14T05:19:18.3077718Z [36;1mproofs.mkdir(parents=True, exist_ok=True)[0m
+2026-12-14T05:19:18.3078154Z [36;1moutcomes = {name: os.environ.get(name.upper() + '_OUTCOME', '') for name in[0m
+2026-12-14T05:19:18.3079078Z [36;1m  ['admission','dependencies','sql_tests','client_tests','edge_tests','retention_contract_tests','typescript','strict_check']}[0m
+2026-12-14T05:19:18.3079740Z [36;1mcomplete = all(value == 'success' for value in outcomes.values())[0m
+2026-12-14T05:19:18.3080117Z [36;1munreadable = [][0m
+2026-12-14T05:19:18.3080373Z [36;1mdef read_json(name):[0m
+2026-12-14T05:19:18.3080598Z [36;1m    try:[0m
+2026-12-14T05:19:18.3080854Z [36;1m        return json.loads((proofs / name).read_bytes())[0m
+2026-12-14T05:19:18.3081191Z [36;1m    except (OSError, ValueError):[0m
+2026-12-14T05:19:18.3081473Z [36;1m        unreadable.append(name)[0m
+2026-12-14T05:19:18.3081739Z [36;1m        return None[0m
+2026-12-14T05:19:18.3082047Z [36;1mruntime = read_json('agreement-content-runtime.json')[0m
+2026-12-14T05:19:18.3082461Z [36;1mboundary = read_json('source-boundary-check.json')[0m
+2026-12-14T05:19:18.3082783Z [36;1mtap_counts = {}[0m
+2026-12-14T05:19:18.3083483Z [36;1mfor name, filename in [('sql','agreement-content-runtime.tap'),('client','client-projections.tap'),('edge','retention-edge.tap'),('retentionContract','retention-contract.tap')]:[0m
+2026-12-14T05:19:18.3084353Z [36;1m    text = (proofs / filename).read_text() if (proofs / filename).is_file() else ''[0m
+2026-12-14T05:19:18.3084968Z [36;1m    tap_counts[name] = {key: int(values[-1]) for key in ['tests','pass','fail','cancelled','skipped','todo'][0m
+2026-12-14T05:19:18.3085529Z [36;1m      if (values := re.findall(r'^# ' + key + r' (\d+)$', text, re.M))}[0m
+2026-12-14T05:19:18.3086048Z [36;1mtap_pass = all(counts.get('tests', 0) > 0 and counts.get('tests') == counts.get('pass')[0m
+2026-12-14T05:19:18.3086700Z [36;1m  and all(counts.get(key) == 0 for key in ['fail','cancelled','skipped','todo']) for counts in tap_counts.values())[0m
+2026-12-14T05:19:18.3087507Z [36;1mexact_test_groups = tap_counts['sql'].get('tests') == 10 and tap_counts['client'].get('tests') == 3 and tap_counts['edge'].get('tests') == 13 \[0m
+2026-12-14T05:19:18.3088149Z [36;1m  and tap_counts['retentionContract'].get('tests') == 10[0m
+2026-12-14T05:19:18.3088785Z [36;1mruntime_pass = bool(runtime and runtime.get('status') == 'PASS')[0m
+2026-12-14T05:19:18.3089353Z [36;1mboundary_pass = bool(boundary and boundary.get('status') == 'AGREEMENT_SOURCE_AND_RESULTS_PASS'[0m
+2026-12-14T05:19:18.3089914Z [36;1m  and boundary.get('sourceSha') == os.environ['GITHUB_SHA'])[0m
+2026-12-14T05:19:18.3090505Z [36;1mpassed = complete and not unreadable and runtime_pass and boundary_pass and tap_pass and exact_test_groups[0m
+2026-12-14T05:19:18.3091010Z [36;1mqualification = {[0m
+2026-12-14T05:19:18.3091441Z [36;1m  'status': 'AGREEMENT_CONTENT_SQL_CLIENT_EDGE_TYPESCRIPT_PASS_NOT_NATIVE_OR_HOSTED' if passed[0m
+2026-12-14T05:19:18.3091949Z [36;1m    else 'AGREEMENT_CONTENT_FAILED_OR_INCOMPLETE',[0m
+2026-12-14T05:19:18.3092661Z [36;1m  'scope': 'PINNED_NATIVE797_SOURCE_RELATIONAL_SUCCESSOR_WITH_REAL_CLIENT_AND_EDGE_SOURCE',[0m
+2026-12-14T05:19:18.3093304Z [36;1m  'sourceSha': os.environ.get('GITHUB_SHA'), 'repository': os.environ.get('GITHUB_REPOSITORY'),[0m
+2026-12-14T05:19:18.3093887Z [36;1m  'ref': os.environ.get('GITHUB_REF'), 'runId': os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T05:19:18.3094402Z [36;1m  'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'), 'steps': outcomes,[0m
+2026-12-14T05:19:18.3095024Z [36;1m  'unreadableProofFiles': unreadable, 'tapCounts': tap_counts,[0m
+2026-12-14T05:19:18.3095642Z [36;1m  'runtimeProofSha256': hashlib.sha256((proofs / 'agreement-content-runtime.json').read_bytes()).hexdigest()[0m
+2026-12-14T05:19:18.3096274Z [36;1m    if (proofs / 'agreement-content-runtime.json').is_file() else None,[0m
+2026-12-14T05:19:18.3096892Z [36;1m  'nativeEvidence': {'runId': int(os.environ['R10_NATIVE_RUN_ID']), 'sourceSha': os.environ['R10_NATIVE_SOURCE_SHA'],[0m
+2026-12-14T05:19:18.3097495Z [36;1m    'archiveCommit': os.environ['R10_NATIVE_ARCHIVE_COMMIT']},[0m
+2026-12-14T05:19:18.3098056Z [36;1m  'nativeExecutedByThisJob': False, 'hostedExecuted': False, 'permanentReadinessActivated': False,[0m
+2026-12-14T05:19:18.3098885Z [36;1m  'successorNativeInstallerAndApprovedConfigQualified': False,[0m
+2026-12-14T05:19:18.3099415Z [36;1m  'physicalStorageDeletionClaimed': False, 'physicalDeviceClaimed': False,[0m
+2026-12-14T05:19:18.3099951Z [36;1m  'gitObjectPublication': 'PENDING' if passed else 'NOT_ADMITTED',[0m
+2026-12-14T05:19:18.3100412Z [36;1m  'workflowConclusion': 'NOT_ASSERTED_BEFORE_RUN_COMPLETION',[0m
+2026-12-14T05:19:18.3100752Z [36;1m}[0m
+2026-12-14T05:19:18.3101104Z [36;1m(proofs / 'qualification.json').write_text(json.dumps(qualification,indent=2)+'\n')[0m
+2026-12-14T05:19:18.3101527Z [36;1minventory = [][0m
+2026-12-14T05:19:18.3101777Z [36;1mfor filename in sorted(root.rglob('*')):[0m
+2026-12-14T05:19:18.3102302Z [36;1m    if filename.is_file() and filename.name not in ['source-archive-manifest.json','artifact-manifest.json']:[0m
+2026-12-14T05:19:18.3102832Z [36;1m        data = filename.read_bytes()[0m
+2026-12-14T05:19:18.3103420Z [36;1m        inventory.append({'path': filename.relative_to(root).as_posix(), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})[0m
+2026-12-14T05:19:18.3104155Z [36;1mmanifest = {'schemaVersion': 'USKOCI_R10_AGREEMENT_CONTENT_SOURCE_ARCHIVE_V1',[0m
+2026-12-14T05:19:18.3104737Z [36;1m  'sourceSha': os.environ.get('GITHUB_SHA'), 'runId': os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T05:19:18.3105197Z [36;1m  'qualified': passed, 'files': inventory,[0m
+2026-12-14T05:19:18.3105711Z [36;1m  'boundary': 'SCOPED_TESTED_SOURCES_ORIGINAL_RPC_PROOF_AND_LOGS_BEFORE_OBJECT_PUBLICATION_NO_REF_WRITE'}[0m
+2026-12-14T05:19:18.3106376Z [36;1m(root / 'source-archive-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')[0m
+2026-12-14T05:19:18.3106886Z [36;1mwith open(os.environ['GITHUB_OUTPUT'], 'a') as output:[0m
+2026-12-14T05:19:18.3107326Z [36;1m    output.write('qualified=' + ('true' if passed else 'false') + '\n')[0m
+2026-12-14T05:19:18.3107920Z [36;1mprint(json.dumps({'status':qualification['status'],'tapCounts':tap_counts,'files':len(inventory),[0m
+2026-12-14T05:19:18.3108635Z [36;1m  'unreadableProofFiles':unreadable},sort_keys=True))[0m
+2026-12-14T05:19:18.3109017Z [36;1mif complete and not passed:[0m
+2026-12-14T05:19:18.3109482Z [36;1m    raise SystemExit('Qualification commands finished but original proof admission failed')[0m
+2026-12-14T05:19:18.3109934Z [36;1mPY[0m
+2026-12-14T05:19:18.3151504Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:19:18.3151841Z env:
+2026-12-14T05:19:18.3152027Z   CI: true
+2026-12-14T05:19:18.3152287Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:19:18.3152625Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:19:18.3152962Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:19:18.3153584Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:19:18.3153964Z   ADMISSION_OUTCOME: success
+2026-12-14T05:19:18.3154204Z   DEPENDENCIES_OUTCOME: success
+2026-12-14T05:19:18.3154444Z   SQL_TESTS_OUTCOME: failure
+2026-12-14T05:19:18.3154675Z   CLIENT_TESTS_OUTCOME: skipped
+2026-12-14T05:19:18.3154912Z   EDGE_TESTS_OUTCOME: skipped
+2026-12-14T05:19:18.3155164Z   RETENTION_CONTRACT_TESTS_OUTCOME: skipped
+2026-12-14T05:19:18.3155571Z   TYPESCRIPT_OUTCOME: skipped
+2026-12-14T05:19:18.3155813Z   STRICT_CHECK_OUTCOME: skipped
+2026-12-14T05:19:18.3156035Z ##[endgroup]
+2026-12-14T05:19:18.3551300Z {"files": 43, "status": "AGREEMENT_CONTENT_FAILED_OR_INCOMPLETE", "tapCounts": {"client": {}, "edge": {}, "retentionContract": {}, "sql": {"cancelled": 0, "fail": 6, "pass": 4, "skipped": 0, "tests": 10, "todo": 0}}, "unreadableProofFiles": ["source-boundary-check.json"]}
+2026-12-14T05:19:18.3646107Z ##[group]Run set -euo pipefail
+2026-12-14T05:19:18.3646468Z [36;1mset -euo pipefail[0m
+2026-12-14T05:19:18.3646711Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T05:19:18.3646968Z [36;1mimport hashlib, json, os[0m
+2026-12-14T05:19:18.3647228Z [36;1mfrom pathlib import Path[0m
+2026-12-14T05:19:18.3647523Z [36;1mroot = Path(os.environ['R10_AGREEMENT_ROOT'])[0m
+2026-12-14T05:19:18.3647875Z [36;1mroot.mkdir(parents=True,exist_ok=True)[0m
+2026-12-14T05:19:18.3648237Z [36;1mfinal = {'scope':'AGREEMENT_CONTENT_ARTIFACT_CAPTURE',[0m
+2026-12-14T05:19:18.3649179Z [36;1m  'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),[0m
+2026-12-14T05:19:18.3649705Z [36;1m  'preservationOutcome':os.environ.get('PRESERVE_OUTCOME'),[0m
+2026-12-14T05:19:18.3650180Z [36;1m  'objectPublicationOutcome':os.environ.get('OBJECTS_OUTCOME'),[0m
+2026-12-14T05:19:18.3650652Z [36;1m  'workflowConclusion':'NOT_ASSERTED_BEFORE_RUN_COMPLETION',[0m
+2026-12-14T05:19:18.3651066Z [36;1m  'refUpdated':False,'hostedExecuted':False}[0m
+2026-12-14T05:19:18.3651511Z [36;1m(root / 'artifact-outcome.json').write_text(json.dumps(final,indent=2)+'\n')[0m
+2026-12-14T05:19:18.3651907Z [36;1mfiles = [][0m
+2026-12-14T05:19:18.3652143Z [36;1mfor filename in sorted(root.rglob('*')):[0m
+2026-12-14T05:19:18.3652547Z [36;1m    if filename.is_file() and filename.name != 'artifact-manifest.json':[0m
+2026-12-14T05:19:18.3652944Z [36;1m        data = filename.read_bytes()[0m
+2026-12-14T05:19:18.3653370Z [36;1m        files.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),[0m
+2026-12-14T05:19:18.3653825Z [36;1m          'sha256':hashlib.sha256(data).hexdigest()})[0m
+2026-12-14T05:19:18.3654240Z [36;1mmanifest = {'scope':'R10_AGREEMENT_CONTENT_COMPLETE_ARTIFACT_INVENTORY',[0m
+2026-12-14T05:19:18.3654805Z [36;1m  'sourceSha':os.environ.get('GITHUB_SHA'),'runId':os.environ.get('GITHUB_RUN_ID'),'files':files}[0m
+2026-12-14T05:19:18.3655402Z [36;1m(root / 'artifact-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')[0m
+2026-12-14T05:19:18.3656042Z [36;1mprint('R10_AGREEMENT_FINAL_ARTIFACT '+json.dumps({'sourceSha':manifest['sourceSha'],'files':len(files),[0m
+2026-12-14T05:19:18.3656646Z [36;1m  'objectPublicationOutcome':final['objectPublicationOutcome']}))[0m
+2026-12-14T05:19:18.3657014Z [36;1mPY[0m
+2026-12-14T05:19:18.3697281Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T05:19:18.3697624Z env:
+2026-12-14T05:19:18.3697801Z   CI: true
+2026-12-14T05:19:18.3698066Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:19:18.3698409Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:19:18.3698977Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:19:18.3699434Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:19:18.3699811Z   PRESERVE_OUTCOME: success
+2026-12-14T05:19:18.3700040Z   OBJECTS_OUTCOME: skipped
+2026-12-14T05:19:18.3700265Z ##[endgroup]
+2026-12-14T05:19:18.4080632Z R10_AGREEMENT_FINAL_ARTIFACT {"sourceSha": "a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f", "files": 45, "objectPublicationOutcome": "skipped"}
+2026-12-14T05:19:18.4200894Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T05:19:18.4201195Z with:
+2026-12-14T05:19:18.4201542Z   name: uskoci-r10-agreement-content-a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f
+2026-12-14T05:19:18.4202045Z   path: /home/runner/work/_temp/uskoci-r10-agreement-content/
+2026-12-14T05:19:18.4202387Z   if-no-files-found: error
+2026-12-14T05:19:18.4202623Z   include-hidden-files: true
+2026-12-14T05:19:18.4202853Z   retention-days: 7
+2026-12-14T05:19:18.4203056Z   compression-level: 6
+2026-12-14T05:19:18.4203271Z   overwrite: false
+2026-12-14T05:19:18.4203462Z env:
+2026-12-14T05:19:18.4203631Z   CI: true
+2026-12-14T05:19:18.4203883Z   R10_NATIVE_SOURCE_SHA: d093c99a04555ca22a532c7984c8885554993b80
+2026-12-14T05:19:18.4204223Z   R10_NATIVE_RUN_ID: 49202158145
+2026-12-14T05:19:18.4204547Z   R10_NATIVE_ARCHIVE_COMMIT: df43e3ffa22c92ba0532f414dbff457f9c9497a4
+2026-12-14T05:19:18.4205023Z   R10_AGREEMENT_ROOT: /home/runner/work/_temp/uskoci-r10-agreement-content
+2026-12-14T05:19:18.4205412Z ##[endgroup]
+2026-12-14T05:19:18.5955728Z (node:2587) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T05:19:18.5957077Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T05:19:18.6154303Z With the provided path, there will be 46 files uploaded
+2026-12-14T05:19:18.6161725Z Artifact name is valid!
+2026-12-14T05:19:18.6162284Z Root directory input is valid!
+2026-12-14T05:19:18.8247117Z Beginning upload of artifact content to blob storage
+2026-12-14T05:19:18.9277253Z (node:2587) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T05:19:18.9747206Z Uploaded bytes 277791
+2026-12-14T05:19:18.9947013Z Finished uploading artifact content to blob storage!
+2026-12-14T05:19:18.9948361Z SHA256 digest of uploaded artifact zip is 3c022921b34e8f644975bd248ea043e185a2e3ade20b02c4807bbeda8e51eb69
+2026-12-14T05:19:18.9950459Z Finalizing artifact upload
+2026-12-14T05:19:19.3152901Z Artifact uskoci-r10-agreement-content-a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f.zip successfully finalized. Artifact ID 16720250492
+2026-12-14T05:19:19.3154909Z Artifact uskoci-r10-agreement-content-a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f has been successfully uploaded! Final size is 277791 bytes. Artifact ID is 16720250492
+2026-12-14T05:19:19.3160176Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49218380331/artifacts/16720250492
+2026-12-14T05:19:19.3383194Z Post job cleanup.
+2026-12-14T05:19:19.4282526Z [command]/usr/bin/git version
+2026-12-14T05:19:19.4326875Z git version 2.56.1
+2026-12-14T05:19:19.4372411Z Temporarily overriding HOME='/home/runner/work/_temp/cac3b0dd-d73c-4a69-b4a9-d4a35dec0400' before making global git config changes
+2026-12-14T05:19:19.4374144Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T05:19:19.4379773Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T05:19:19.4422763Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T05:19:19.4463702Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T05:19:19.4745421Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T05:19:19.4800638Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T05:19:19.5096926Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T05:19:19.5169322Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T05:19:19.5653074Z Cleaning up orphan processes
+2026-12-14T05:19:19.6047386Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

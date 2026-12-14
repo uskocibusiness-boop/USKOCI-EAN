@@ -1,0 +1,13 @@
+{
+  "name": "uskoci-native-postgres-test-transport",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated PostgreSQL transport for owned native qualification only",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

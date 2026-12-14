@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "status": "SOURCE_REVIEWED_RUNTIME_PENDING",
+  "failedRunId": 49218380331,
+  "failedSourceSha": "a6dd3e2dd83bd2d159d7e6755e50a1b0c5a02b4f",
+  "originalResult": {
+    "tests": 10,
+    "pass": 4,
+    "fail": 6,
+    "skipped": 0
+  },
+  "reviewedGitBlobs": {
+    "fixture.cjs": "3f55839efab672e1e86fbd35223ad96c7e5a3e43",
+    "behavior.test.cjs": "4b3655f4d34bb91af2fcb9ebbfe3c8215756fe65",
+    "native797/candidate-buckets.json": "dd93752c4202ba5c2e6dd518ea76c34481ffe330"
+  },
+  "repairs": [
+    {
+      "failure": "objects_bucket_id_fkey",
+      "change": "Reuse the exact two qualified native797 chat bucket configurations in the PGlite fixture, validate the complete relevant configuration; existing native database is read-only here."
+    },
+    {
+      "failure": "inconsistent types deduced for parameter $1",
+      "change": "Explicit uuid parameter casts and uuid-to-text path conversion in unlinkedPhotos fixture."
+    },
+    {
+      "failure": "EXCEPTIONS_PENDING",
+      "cause": "Synthetic Agreement terms omitted scope_note. Actual rpc_select_response copies canonical marketplace_response_versions.scope_note.",
+      "change": "Use the canonical empty scope_note; within the same scenario reproduce actual HISTORY_ATTRIBUTION_REVIEW_REQUIRED for missing historical attribution and roll it back before the unchanged positive CLOSED path."
+    },
+    {
+      "failure": "Native fixture reference conflict anticipated from actual seed",
+      "change": "ON CONFLICT DO NOTHING plus exact connection policy and snapshot assertion; no existing data overwritten."
+    }
+  ],
+  "unchanged": {
+    "productionSqlFiles": 6,
+    "scenarioCount": 10,
+    "positiveClosureAssertions": true,
+    "authorizationAndHistoricalAttributionGuards": true
+  },
+  "workflow": {
+    "sourceInputCount": 38,
+    "reviewedBlobPinCount": 18,
+    "independentSteps": [
+      "edge_tests",
+      "retention_contract_tests",
+      "typescript"
+    ],
+    "independentCondition": "!cancelled() && admission success && dependencies success",
+    "originalRpcClientRequiresSqlSuccess": true,
+    "qualifiedArchiveStillRequiresEveryStepSuccess": true,
+    "nativeDependencyPreparationSeparateExactMarker": true
+  },
+  "review": {
+    "rootReadOriginalFailureLog": true,
+    "rootReadQualifiedBucketJson": true,
+    "rootReadCanonicalSelectionScopeNote": true,
+    "rootReadBothChangedSources": true,
+    "cjsSyntaxParsed": true
+  },
+  "boundaries": {
+    "runtimeResultNotAsserted": true,
+    "nativeExecuted": false,
+    "hostedAccessed": false,
+    "devChanged": false
+  }
+}

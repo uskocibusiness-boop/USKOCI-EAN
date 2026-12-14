@@ -27,6 +27,9 @@ async function prepare(existingDb = null) {
  const nativeSql = fs.readFileSync(path.join(archive, 'isolated-candidate-application.sql'));
  const nativeProvenance = fs.readFileSync(path.join(archive, 'candidate-object-provenance.json'));
  const nativeQualification = fs.readFileSync(path.join(archive, 'qualification.json'));
+ const nativeBuckets = fs.readFileSync(path.join(archive, 'candidate-buckets.json'));
+ assert.equal(gitBlob(nativeBuckets),'dd93752c4202ba5c2e6dd518ea76c34481ffe330','qualified797 bucket reference');
+ const bucketReference=JSON.parse(nativeBuckets);assert.equal(bucketReference.status,'PASS');
  assert.equal(hash(nativeSql), review.preimage.sqlSha256);
  assert.equal(hash(nativeProvenance), review.preimage.provenanceSha256);
  assert.equal(gitBlob(nativeQualification), review.preimage.qualificationGitBlob);
@@ -46,9 +49,22 @@ async function prepare(existingDb = null) {
  await db.exec(fs.readFileSync(path.join(__dirname, '../need-retention-20261213/fixtures/policy.sql'), 'utf8'));
  await db.exec(fs.readFileSync(path.join(__dirname, '../need-retention-20261213/fixtures/scenario-setup.sql'), 'utf8'));
  const h = helpers(db), { value, call, auth } = h;
+ // The PGlite platform creates only the Storage schema. Reuse the exact two
+ // chat bucket configurations proved by the native797 artifact. Native callers
+ // must already have these through Storage API provisioning; never overwrite.
+ for(const id of ['profile-media','agreement-voice']){
+  const bucket=bucketReference.buckets.find(b=>b.id===id);assert.ok(bucket,id+' canonical bucket reference');
+  if(!existingDb)await db.query("INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING",
+   [bucket.id,bucket.name,bucket.public,bucket.fileSizeLimit,bucket.allowedMimeTypes]);
+  const actual=await value("SELECT jsonb_build_object('id',id,'name',name,'public',public,'fileSizeLimit',file_size_limit,'allowedMimeTypes',allowed_mime_types) value FROM storage.buckets WHERE id=$1",[id]);
+  assert.deepEqual(actual,bucket,id+' exact native797 configuration');
+ }
  // Synthetic relational domain preparation, using real constraints/triggers.
  // Completion/cancellation, messages/media and retention use their actual RPCs.
- await db.exec("INSERT INTO private.connection_policy_versions(policy_key,version,beneficiary_role,activation_reason,charge_mode,unit_basis,platform_cost_rsd,policy_snapshot) VALUES('REQUESTER_SELECTION_V1',1,'REQUESTER','SELECTION','PROMOTIONAL_FREE','HEADCOUNT',0,'{\"schema\":\"CONNECTION_POLICY_V1\",\"policyKey\":\"REQUESTER_SELECTION_V1\",\"version\":1,\"beneficiaryRole\":\"REQUESTER\",\"activationReason\":\"SELECTION\",\"chargeMode\":\"PROMOTIONAL_FREE\",\"unitBasis\":\"HEADCOUNT\",\"platformCostRsd\":0}');");
+ await db.exec("INSERT INTO private.connection_policy_versions(policy_key,version,beneficiary_role,activation_reason,charge_mode,unit_basis,platform_cost_rsd,policy_snapshot) VALUES('REQUESTER_SELECTION_V1',1,'REQUESTER','SELECTION','PROMOTIONAL_FREE','HEADCOUNT',0,'{\"schema\":\"CONNECTION_POLICY_V1\",\"policyKey\":\"REQUESTER_SELECTION_V1\",\"version\":1,\"beneficiaryRole\":\"REQUESTER\",\"activationReason\":\"SELECTION\",\"chargeMode\":\"PROMOTIONAL_FREE\",\"unitBasis\":\"HEADCOUNT\",\"platformCostRsd\":0}') ON CONFLICT(policy_key,version) DO NOTHING;");
+ const connectionPolicy=await value("SELECT jsonb_build_object('beneficiaryRole',beneficiary_role,'activationReason',activation_reason,'chargeMode',charge_mode,'unitBasis',unit_basis,'platformCostRsd',platform_cost_rsd,'policy',policy_snapshot) value FROM private.connection_policy_versions WHERE policy_key='REQUESTER_SELECTION_V1' AND version=1");
+ assert.deepEqual(connectionPolicy,{beneficiaryRole:'REQUESTER',activationReason:'SELECTION',chargeMode:'PROMOTIONAL_FREE',unitBasis:'HEADCOUNT',platformCostRsd:0,
+  policy:{schema:'CONNECTION_POLICY_V1',policyKey:'REQUESTER_SELECTION_V1',version:1,beneficiaryRole:'REQUESTER',activationReason:'SELECTION',chargeMode:'PROMOTIONAL_FREE',unitBasis:'HEADCOUNT',platformCostRsd:0}});
 
  // Synthetic taxonomy/reference input, with the actual V2 snapshot, signed
  // commit, Need binder and publication guards. No model/hosted call is made.
@@ -114,7 +130,8 @@ async function prepare(existingDb = null) {
    await db.query("INSERT INTO public.marketplace_response_versions(response_id,version,need_revision,price_rsd,covered_slots,content_hash,price_basis) VALUES($1,1,1,1000,1,repeat('a',64),'TOTAL')", [response]);
    await db.query("INSERT INTO public.need_selections(id,need_id,need_revision,selected_by_account_id,client_request_id,covered_slots,response_id,worker_account_id,worker_profile_id,selection_mode) VALUES($1,$2,1,$3,$4,1,$5,$6,$7,'REQUESTER_SELECTS')", [selection, need, requester, 'r53-selection:'+selection, response, worker, workerProfile]);
    await db.query("INSERT INTO public.agreements(id,need_id,selection_id,selected_response_id,requester_account_id,requester_profile_id,worker_account_id,worker_profile_id,current_version,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'CONFIRMED')", [agreement, need, selection, response, requester, reqProfile, worker, workerProfile]);
-   const terms = { price_rsd:1000, priceBasis:'TOTAL', currency:'RSD', covered_slots:1, required_slots:workerCount, executionScope:'REMOTE' };
+   // Canonical rpc_select_response always copies the NOT NULL response scope_note.
+   const terms = { price_rsd:1000, priceBasis:'TOTAL', currency:'RSD', covered_slots:1, required_slots:workerCount, executionScope:'REMOTE', scope_note:'' };
    await db.query("INSERT INTO public.agreement_versions(agreement_id,version,status,terms,content_hash,created_by_account_id) VALUES($1,1,'CONFIRMED',$2,encode(extensions.digest(($2::jsonb)::text,'sha256'),'hex'),$3)", [agreement, JSON.stringify(terms), requester]);
    await db.query("INSERT INTO public.agreement_execution(agreement_id,agreement_version,mode,state) VALUES($1,1,'REMOTE','CONFIRMED')", [agreement]);
    await db.query("INSERT INTO private.connection_activations(requester_account_id,beneficiary_account_id,client_request_id,request_hash,policy_key,policy_version,policy_snapshot,activation_reason,need_id,need_revision,selection_id,agreement_id,response_id,response_version,response_content_hash,worker_account_id,worker_profile_id,units,platform_cost_rsd,state) SELECT $1,$1,$2,repeat('b',64),p.policy_key,p.version,p.policy_snapshot,'SELECTION',$3,1,$4,$5,$6,1,repeat('a',64),$7,$8,1,0,'SATISFIED' FROM private.connection_policy_versions p WHERE policy_key='REQUESTER_SELECTION_V1' AND version=1", [requester, 'r53-selection:'+selection, need, selection, agreement, response, worker, workerProfile]);
@@ -212,7 +229,7 @@ async function prepare(existingDb = null) {
   assert.equal(action.kind,'RELATIONAL_REDACT');
   assert.equal((await call('public.rpc_dispatch_account_closure_action_service',[account,started.generation,action.actionId,action.attemptId])).admitted,true);
   let r,steps=0;do{assert.ok(++steps<=160);r=await call('public.rpc_redact_account_closure_step_service',[account,started.generation,action.actionId,action.attemptId]);}while(r.state!=='VERIFIED');
-  const identity=await call('public.rpc_claim_account_closure_action_service',[account,started.generation]);assert.equal(identity.kind,'AUTH_IDENTITY_ERASE');
+  const identity=await call('public.rpc_claim_account_closure_action_service',[account,started.generation]);assert.equal(identity.kind,'AUTH_IDENTITY_ERASE',JSON.stringify(identity));
   await call('public.rpc_dispatch_account_closure_action_service',[account,started.generation,identity.actionId,identity.attemptId]);
   // Explicit existing managed Auth metadata seam, not GoTrue qualification.
   await db.query("UPDATE auth.users SET deleted_at=clock_timestamp(),email=NULL,phone=NULL,raw_user_meta_data='{}',raw_app_meta_data='{}' WHERE id=$1",[account]);
