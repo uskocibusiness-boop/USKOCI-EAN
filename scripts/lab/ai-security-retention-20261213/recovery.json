@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "USKOCI_AI90D_OFFLINE_SOURCE_RECOVERY_V1",
+  "status": "EXACT_SOURCE_RECOVERED_EXECUTOR_OFFLINE",
+  "baseCommit": "79ff313143562e83417889a61fd02a49d0f090b5",
+  "recoveryBranch": "work/recovery-ai90d-source-20261214",
+  "cause": "Executor unavailable (HTTP502); previous transient filesystem and V8 stores unavailable.",
+  "method": "Native795 input re-read from the preserved GitHub commit and hash verified. Original tool-input source reconstructed and checked against SHA256 recorded before executor loss.",
+  "files": [
+    {
+      "path": "preimage.json",
+      "sha256": "2de15b695abb08aedf7606661c0cde8f7d642e08bde2621f93f71194fcd82bb6",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "definitions.sql",
+      "sha256": "b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "rollback-definitions.sql",
+      "sha256": "492c076042cbcacdb789f1fe00492cb932907231ccec3715a74a273688564ab8",
+      "evidence": "Exact deterministic output of recovered original builder and byte-verified original preimage; also covered by recovered original manifest hash"
+    },
+    {
+      "path": "build.py",
+      "sha256": "c7f006d174cf280137dfd70cfa1ca018e98aceb7041b4d3e6b1d7ed759149e5c",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25",
+      "evidence": "MATCHES_RECORDED_PRE_LOSS_SHA256"
+    }
+  ],
+  "qualification": "No local or native tests were rerun during this offline recovery. Original logs and qualification are not fabricated; subsequent recovery may add only byte-verified originals.",
+  "missingAtThisCheckpoint": [
+    "runtime.test.cjs",
+    "README.md",
+    "coverage.md",
+    "proofs/*",
+    "qualification.json"
+  ],
+  "hostedChanges": false,
+  "ownerBranchChanged": false
+}
