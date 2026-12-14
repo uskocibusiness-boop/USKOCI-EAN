@@ -1,5 +1,12 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## AI nastavak — 14.12.2026. — izlazna šema, obrada i konsolidacija promptova (SOURCE)
+
+**SOURCE dca06eefaa57b4230fce0b19f72d856d9e5d6299** (parent aeec0005ae44c481a85ae94aae6fe57cd8ba5821, tree 187e1bb1d7369bf07439a8f1731c525610217797): 5 izvršnih i 6 testnih fajlova. Worker serviceChanges sada zahteva action/service, replacement samo za REPLACE; stari prazan string za ADD/REMOVE ostaje validan. Stroga provera vlasničke liste, nepoznatih polja, duplikata, stvarne zamene, zasebnog bio izbora i safety/domain granica ostaje. Uklonjene dodatne plaćene NEED_CHECK_REPLY, WORKER_AREA_REPLY i WORKER_MODE_REPLY prose-only putanje; koristi se postojeći rezultat provere, bez slabljenja prijema činjenica, SQL potvrda, revizije ili Save/Publish. Izuzetne korektivne NEED_INTENT_REPLY/WORKER_INTENT_REPLY putanje za eksplicitno označenu neizvršenu radnju ostaju. Konsolidovane ponovljene instrukcije u NEED/WORKER builderima, ispravljen zastareo handoff tekst, stručna pitanja prema stvarnom obimu zadatka i području rada. P1 sačuvan u parent checkpointu; ovo je međukorak P2, nije završena P3 ili praktično poređenje.
+
+**Dokaz:** 22/22 izolovane V8 provere tačnog Git izvora conversationIntent.mjs (blob 9e95a01732a3e260e179ba5b439d37d5a8b2181b) i workerRegions.mjs (blob ca1150cb990aafb8c8765d0de3472287e66643e7), bez provider poziva. Provereni ADD/REMOVE bez replacement i sa starim praznim poljem, REPLACE, REUSE, nevažeće promene, konflikt, nezavisni bio/ime, finish/domain/safety. Nije puni Node/Deno runner niti TypeScript kvalifikacija. Push CI 49407981115 i 49407981386 SKIPPED. LAB/DEV nisu menjani; 0 novih plaćenih Gemini poziva; nema APK-a. Dalje kvalifikovati kompletne izvršne tokove, preostale izlazne oznake prema stvarnim potrošačima, P1/P2/P3 i tek potom usvojiti optimizaciju na LAB-u.
+
+
 ## AI nastavak — 14.12.2026. — konsolidacija instrukcija i uklanjanje prose-only kataloškog poziva (SOURCE)
 
 Preuzet potvrđeni HEAD da7f86aa801da77bb9a7f94b640ef86300e86777 i postojeća ROOT/AGENTS/CLAUDE uputstva. LAB read-only: `work_taxonomy_control.auto_registration_enabled=false`; nijedna trenutna private/public funkcija/procedura ne referencira naziv polja u telu. V2 validate/apply/commit i snapshot rutine imaju zasebne ugovore; polje se ne uključuje. Ovo nije potpuna analiza zavisnosti izvan SQL rutina niti dozvola za uklanjanje kolone. DEV nije pristupan.
