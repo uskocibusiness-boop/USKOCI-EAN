@@ -1,0 +1,86 @@
+{
+  "status": "REVIEWED_FOR_ROOT_OWNED_LAB_DEPLOY",
+  "sourceSha": "b5e59d16f581026c4ac237dac4c4c3b495272a4d",
+  "sourceTree": "72a44e5033671fdf7a022de3228a5f358d5f06a8",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "qualifiedSourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+  "qualificationRunId": 49232904780,
+  "payloadNames": [
+    "uskoci-account-closure-worker",
+    "uskoci-data-export-download",
+    "uskoci-data-export-worker"
+  ],
+  "payloads": [
+    {
+      "name": "uskoci-account-closure-worker",
+      "path": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-account-closure-worker.json",
+      "payloadSha256": "79b207911d8e82528f0cc7e6a4089f596e18ca032c1eafead88cd3c817decd3c",
+      "bundleSha256": "a860a3164977b89d3526b3870f4d17bd01ab0b8c06da5b3e7b67bd35b7c6d7a0",
+      "verify_jwt": false
+    },
+    {
+      "name": "uskoci-data-export-download",
+      "path": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-data-export-download.json",
+      "payloadSha256": "c392045aea8f666ac4be2ec7268da8fc37354ed8ab9744bedf4e08ab0824063d",
+      "bundleSha256": "becba39c16b0cdb1c684422a9813fb0a9383a7f508eeb2c4c6c4fcf96e0fc73a",
+      "verify_jwt": true
+    },
+    {
+      "name": "uskoci-data-export-worker",
+      "path": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-data-export-worker.json",
+      "payloadSha256": "5b40262c1b6e8014501355120edf6c9d10444c1286beea2e3ce00ac685ea3a54",
+      "bundleSha256": "5d9ad0aa22b33e6fecdfb1ba356e208c3533e4eddecdc130981cbab50ba0bed1",
+      "verify_jwt": false
+    }
+  ],
+  "sourceQualificationParity": "PASS",
+  "importCompleteness": {
+    "existingBuilderCompleted": true,
+    "externalImports": [],
+    "declarationOnlyFile": "supabase/functions/_shared/supabaseKeys.d.mts",
+    "targetedTests": {
+      "command": "node --test scripts/lab-edge-runtime-bundle.test.cjs",
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "exitCode": 0
+    }
+  },
+  "hostedRpcSurface": {
+    "all19ReferencedRpcsPresent": true,
+    "captureTime": "2026-12-14T07:35:50.997584+00:00",
+    "authorization": "all service calls have service_role EXECUTE; only existing user status/authorize/confirm calls also have authenticated EXECUTE; no anon EXECUTE"
+  },
+  "authChanges": {
+    "platformVerifyJwtUnchanged": true,
+    "supabaseKeysRuntimeByteIdenticalToEachDeployedPreimage": true,
+    "newEnvironmentVariables": [],
+    "closureEnableFlagUnchanged": "USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED=true"
+  },
+  "sideEffects": {
+    "newProviderIntegrations": [],
+    "newCronOrSchedules": false,
+    "coldStartIO": false,
+    "deploymentActivatesPolicyOrSourceBinding": false,
+    "automaticNewBehavior": "An admitted existing maintenance invocation also processes retention actions; SQL policy/source/hold/dispatch conditions remain authoritative. All requests use the configured Supabase base only."
+  },
+  "compatibility": {
+    "hosted797": "Multipart export SQL and exact retention claim/dispatch/complete RPC surface are already present. Current SQL emits task-owned media only; broader decoder path support does not grant SQL authority for Agreement media.",
+    "native812": "All selected payload files match original edge-source-copy.json in the successful native812 source deb893/run49232904780. No source change after qualification in selected payloads."
+  },
+  "deploymentSequence": [
+    "uskoci-account-closure-worker",
+    "uskoci-data-export-download",
+    "uskoci-data-export-worker"
+  ],
+  "sequenceReason": "Install multipart-capable cleanup/retention consumer and download consumer before activating the multipart producer; preserve closed policy/source admission and existing scheduler state during the transfer.",
+  "postflight": "Root separately reads all returned executable files, checks expected hashes and unchanged verify_jwt, and tests unauthenticated denial. No scheduled/provider call or policy activation is part of payload publication.",
+  "limits": {
+    "actualDeployPerformedByThisReview": false,
+    "hostedPositiveAuthStorageFlowExecutedByThisReview": false,
+    "environmentValuesRead": false,
+    "cronOrVaultChanged": false,
+    "newNativeQualificationRun": false
+  }
+}

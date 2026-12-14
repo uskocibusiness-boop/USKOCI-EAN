@@ -1,0 +1,97 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceSha": "b5e59d16f581026c4ac237dac4c4c3b495272a4d",
+  "qualifiedNativeRun": 49232904780,
+  "functions": [
+    {
+      "name": "uskoci-account-closure-worker",
+      "status": "BYTE_IDENTICAL_EXECUTABLE_READBACK_PASS",
+      "version": 14,
+      "verify_jwt": false,
+      "ezbrSha256": "d6de77a5e1b6667a0af38f8964a10433c85cf4edb485a8c80db9a8bac8811398",
+      "files": [
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "bytes": 12030,
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "bytes": 4452,
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+        },
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/closure.ts",
+          "bytes": 10070,
+          "sha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd"
+        },
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+          "bytes": 2945,
+          "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade"
+        },
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/retention.ts",
+          "bytes": 5964,
+          "sha256": "e50a1839002b57742e306d400d1c6795b4b031390c85577887c1f2b3ab0464f9"
+        }
+      ]
+    },
+    {
+      "name": "uskoci-data-export-download",
+      "status": "BYTE_IDENTICAL_EXECUTABLE_READBACK_PASS",
+      "version": 13,
+      "verify_jwt": true,
+      "ezbrSha256": "b2929fee1969a87175da32928bb73f2e2f4636549e708f141d504444ce538618",
+      "files": [
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "bytes": 12030,
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "bytes": 4452,
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+        },
+        {
+          "path": "supabase/functions/uskoci-data-export-download/index.ts",
+          "bytes": 5342,
+          "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb"
+        }
+      ]
+    },
+    {
+      "name": "uskoci-data-export-worker",
+      "status": "BYTE_IDENTICAL_EXECUTABLE_READBACK_PASS",
+      "version": 14,
+      "verify_jwt": false,
+      "ezbrSha256": "4705385b9ed64668ea4b579b304a007cb8b6844f66bf1642f3991c6034267363",
+      "files": [
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "bytes": 12030,
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff"
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "bytes": 4452,
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+        },
+        {
+          "path": "supabase/functions/uskoci-data-export-worker/index.ts",
+          "bytes": 12434,
+          "sha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1"
+        },
+        {
+          "path": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
+          "bytes": 980,
+          "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67"
+        }
+      ]
+    }
+  ],
+  "declarationOmissionOnly": "supabase/functions/_shared/supabaseKeys.d.mts",
+  "deviceProof": false,
+  "positiveHostedFlow": false
+}

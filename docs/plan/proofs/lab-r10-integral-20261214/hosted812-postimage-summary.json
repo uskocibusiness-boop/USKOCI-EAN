@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "USKOCI_HOSTED_AGREEMENT812_CAPTURE_V1",
+  "status": "FULL_HOSTED812_NATIVE_OBJECT_PARITY_AND_EXPECTED_POSTIMAGE_PASS",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "captureAt": "2026-12-14T08:07:22.895028+00:00",
+  "readOnly": true,
+  "captureSourceSha256": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b",
+  "privateCapture": {
+    "filename": "hosted-agreement-812-metadata.json",
+    "bytes": 6271595,
+    "sha256": "2b5ec63111df50ba457039378918844d28ee92bd73344be5039d7a00472185de",
+    "rawIncluded": false
+  },
+  "actual": {
+    "routines": 812,
+    "functions": 811,
+    "procedures": 1,
+    "relations": 170,
+    "tables": 160,
+    "serverVersionNum": 170011
+  },
+  "nativeObjectParity": {
+    "runId": 49232904780,
+    "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+    "status": "PASS",
+    "sections": {
+      "application_relations": 170,
+      "function_inventory": 812,
+      "constraints": 1170,
+      "indexes": 384,
+      "policies": 88,
+      "triggers": 177,
+      "schemas": 3,
+      "default_acl": 3
+    },
+    "definitionsValidated": true,
+    "sequenceViewEventTriggerAndPreRequestParity": true
+  },
+  "reviewedHostedPostimage": {
+    "status": "PASS",
+    "sectionCount": 11,
+    "forwardSha256": "3a77a6b63b87d9fd2483392f727884e6ff3f54aeb7ae1a83889fb710d99bb3af"
+  },
+  "ledger": {
+    "migration": "r10_agreement_content_20261214",
+    "version": "20261214075536",
+    "exactRows": 1,
+    "readbackStatus": "AGREEMENT_HOSTED_812_READBACK_PASS",
+    "provenance": "ROOT_REPORTED_SEPARATE_SUCCESSFUL_APPLY_AND_INDEPENDENT_READBACK",
+    "queriedByThisCapture": false
+  },
+  "rootReportedSeparateRuntimeReadback": {
+    "schemaDigest": "92a719af9e217df9b282e1bae95cfa843df13476392349dd3148cf366c86ecff",
+    "sourceDigest": "b0423586280ea6bf306cef6f0203af679d594c11690d022751d37ae984d000bf",
+    "erasureDigest": "ee436e43fa0d2c414f417d34488c28b316fa9d22478e8b48068fb8eec9b9a403",
+    "exportProjectionDigest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+    "sourceReady": false,
+    "bindingsUnbound": true,
+    "policyActivated": false
+  },
+  "scope": {
+    "remoteSqlCalls": 1,
+    "applicationOrAuthRowsRead": false,
+    "newRuntimeTests": false,
+    "ddlOrMigration": false,
+    "trackedRepositoryFilesChanged": false,
+    "hostedHttpOrPhysicalDeviceProof": false
+  }
+}

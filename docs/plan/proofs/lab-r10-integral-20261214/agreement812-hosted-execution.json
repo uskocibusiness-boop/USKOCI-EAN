@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "USKOCI_LAB_AGREEMENT812_HOSTED_EXECUTION_V1",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "qualifiedNativeSource": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+  "qualifiedNativeRunId": 49232904780,
+  "localSourceCommitBeforeRemoteReconciliation": "a21ba24975775ee9e5fec574dd9cb20c4257fa90",
+  "migration": {
+    "name": "r10_agreement_content_20261214",
+    "version": "20261214075536",
+    "applyChannel": "Supabase apply_migration",
+    "appliedExactlyOnce": true
+  },
+  "forward": {
+    "path": "scripts/lab/r10-agreement-content-20261214/hosted-upgrade/forward.review.sql",
+    "bytes": 229512,
+    "sha256": "3a77a6b63b87d9fd2483392f727884e6ff3f54aeb7ae1a83889fb710d99bb3af",
+    "qualifiedBusinessSqlFiles": 6,
+    "businessSourceBytesUnchanged": true
+  },
+  "preflight": [
+    {
+      "?column?": {
+        "status": "AGREEMENT_HOSTED_797_PREFLIGHT_PASS",
+        "sourceReady": false,
+        "schemaDigest": "c3f3a277af0984e0827f9fea156d5928864d38376f76bad4dcd9c560f00aead5",
+        "sourceDigest": "d36cd1d3d48485d1fc021967a92d044c8d9b27acaa5319a1ff6e32a09064bfba",
+        "erasureDigest": "fded929f92e967a30f569038cc77a79df7cd7d2d831543b8b7a69ee780df56f0",
+        "bindingsUnbound": true,
+        "exportProjectionDigest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      }
+    }
+  ],
+  "application": {
+    "success": true
+  },
+  "independentReadback": [
+    {
+      "agreement_hosted_readback": {
+        "status": "AGREEMENT_HOSTED_812_READBACK_PASS",
+        "routines": 812,
+        "relations": 170,
+        "nativeRunId": 49232904780,
+        "sourceReady": false,
+        "schemaDigest": "92a719af9e217df9b282e1bae95cfa843df13476392349dd3148cf366c86ecff",
+        "sourceDigest": "b0423586280ea6bf306cef6f0203af679d594c11690d022751d37ae984d000bf",
+        "erasureDigest": "ee436e43fa0d2c414f417d34488c28b316fa9d22478e8b48068fb8eec9b9a403",
+        "bindingsUnbound": true,
+        "policyActivated": false,
+        "exportProjectionDigest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+      }
+    }
+  ],
+  "validation": {
+    "allHostedMetadataAndSourceSectionsMatched": true,
+    "allExistingRawPhysicalAttributesPreserved": true,
+    "onlyFourDeclaredColumnsAdded": true,
+    "exactMigrationLedgerEntries": 1,
+    "localDigestsMeasuredAfterCommit": true,
+    "nativeOidDependentSealsCopied": false
+  },
+  "boundaries": {
+    "sourceReadinessActivated": false,
+    "policyActivated": false,
+    "bindingsActivated": false,
+    "devMutation": false,
+    "publicProductionMutation": false,
+    "cronChanged": false,
+    "secretsChanged": false,
+    "paidAiCalls": 0,
+    "positiveHostedAuthStorage": false,
+    "physicalDevice": false
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "sourceSha": "b5e59d16f581026c4ac237dac4c4c3b495272a4d",
+  "sourceTree": "72a44e5033671fdf7a022de3228a5f358d5f06a8",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "scope": "LOCAL_STATIC_PREDEPLOY_COMPARISON",
+  "functions": [
+    {
+      "name": "uskoci-data-export-worker",
+      "beforeVersion": 13,
+      "beforeEzbrSha256": "b7f1f3938fed16e2378a5936852bda0c301aaef4376af56514f4749bd779aca6",
+      "beforeVerifyJwt": false,
+      "afterVerifyJwt": false,
+      "beforeFiles": 4,
+      "payloadFiles": 5,
+      "payloadPath": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-data-export-worker.json",
+      "files": [
+        {
+          "name": "supabase/functions/_shared/data-export.ts",
+          "status": "CHANGED",
+          "beforeBytes": 10788,
+          "afterBytes": 12030,
+          "beforeSha256": "981c6dc12767efc45b5d6f6d302d00acc1fc126dbfe953d56c22b118f77fbf41",
+          "afterSha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "status": "ADDED",
+          "beforeBytes": null,
+          "afterBytes": 427,
+          "beforeSha256": null,
+          "afterSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "declarationOnly": true
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.mjs",
+          "status": "UNCHANGED",
+          "beforeBytes": 4452,
+          "afterBytes": 4452,
+          "beforeSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "afterSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-data-export-worker/index.ts",
+          "status": "CHANGED",
+          "beforeBytes": 8379,
+          "afterBytes": 12434,
+          "beforeSha256": "e8f400e24253b890dfe77bda9f1be210e1704eb7217670812c029374dde42f81",
+          "afterSha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
+          "status": "UNCHANGED",
+          "beforeBytes": 980,
+          "afterBytes": 980,
+          "beforeSha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67",
+          "afterSha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67",
+          "declarationOnly": false
+        }
+      ]
+    },
+    {
+      "name": "uskoci-data-export-download",
+      "beforeVersion": 12,
+      "beforeEzbrSha256": "dd4a68f9537a4c9edc68136ab886e16d525c0ed7f55165c358bbe6e17ea81f8f",
+      "beforeVerifyJwt": true,
+      "afterVerifyJwt": true,
+      "beforeFiles": 3,
+      "payloadFiles": 4,
+      "payloadPath": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-data-export-download.json",
+      "files": [
+        {
+          "name": "supabase/functions/_shared/data-export.ts",
+          "status": "CHANGED",
+          "beforeBytes": 10788,
+          "afterBytes": 12030,
+          "beforeSha256": "981c6dc12767efc45b5d6f6d302d00acc1fc126dbfe953d56c22b118f77fbf41",
+          "afterSha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "status": "ADDED",
+          "beforeBytes": null,
+          "afterBytes": 427,
+          "beforeSha256": null,
+          "afterSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "declarationOnly": true
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.mjs",
+          "status": "UNCHANGED",
+          "beforeBytes": 4452,
+          "afterBytes": 4452,
+          "beforeSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "afterSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-data-export-download/index.ts",
+          "status": "CHANGED",
+          "beforeBytes": 4573,
+          "afterBytes": 5342,
+          "beforeSha256": "c12ef1ddadde14964cfbb74950b14530e8aaa9a467550c2b1b8fb94dfe25abc0",
+          "afterSha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
+          "declarationOnly": false
+        }
+      ]
+    },
+    {
+      "name": "uskoci-account-closure-worker",
+      "beforeVersion": 13,
+      "beforeEzbrSha256": "8de0295e7437bfdf2f7f86fe5a9d832292a3328ad61aefd92d2ae3dfd0e9a796",
+      "beforeVerifyJwt": false,
+      "afterVerifyJwt": false,
+      "beforeFiles": 4,
+      "payloadFiles": 6,
+      "payloadPath": "/workspace/scratch/136588a62a0b/evidence/edge-runtime-b5e59/uskoci-account-closure-worker.json",
+      "files": [
+        {
+          "name": "supabase/functions/_shared/data-export.ts",
+          "status": "CHANGED",
+          "beforeBytes": 10788,
+          "afterBytes": 12030,
+          "beforeSha256": "981c6dc12767efc45b5d6f6d302d00acc1fc126dbfe953d56c22b118f77fbf41",
+          "afterSha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.d.mts",
+          "status": "ADDED",
+          "beforeBytes": null,
+          "afterBytes": 427,
+          "beforeSha256": null,
+          "afterSha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a",
+          "declarationOnly": true
+        },
+        {
+          "name": "supabase/functions/_shared/supabaseKeys.mjs",
+          "status": "UNCHANGED",
+          "beforeBytes": 4452,
+          "afterBytes": 4452,
+          "beforeSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "afterSha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-account-closure-worker/closure.ts",
+          "status": "CHANGED",
+          "beforeBytes": 10044,
+          "afterBytes": 10070,
+          "beforeSha256": "e8c6e49c6d2f74891feb4e678b2fd74b39c56207018edaf0c73d911fe6a0c93e",
+          "afterSha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-account-closure-worker/index.ts",
+          "status": "CHANGED",
+          "beforeBytes": 2206,
+          "afterBytes": 2945,
+          "beforeSha256": "0f87d3abbb09ecd29720da54e023b3d327bf13cce4f688fde3731e06013bc36b",
+          "afterSha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade",
+          "declarationOnly": false
+        },
+        {
+          "name": "supabase/functions/uskoci-account-closure-worker/retention.ts",
+          "status": "ADDED",
+          "beforeBytes": null,
+          "afterBytes": 5964,
+          "beforeSha256": null,
+          "afterSha256": "e50a1839002b57742e306d400d1c6795b4b031390c85577887c1f2b3ab0464f9",
+          "declarationOnly": false
+        }
+      ]
+    }
+  ]
+}
