@@ -1,0 +1,64 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "status": "CONFIRMED_PROVIDER_RUNTIME_CONFIGURATION_BLOCK",
+  "observed": {
+    "realPasswordAuth": true,
+    "needOwnedConversationOpen": true,
+    "workerOwnedConversationOpen": true,
+    "needTurnClaimedThenFailed": true,
+    "workerTurnClaimedThenFailed": true,
+    "needProviderDispatched": false,
+    "workerProviderDispatched": false,
+    "budgetEnabled": true,
+    "budgetCeilingMicrousd": 5000000,
+    "budgetReservedMicrousd": 0,
+    "reservationRows": 0,
+    "usageRows": 0,
+    "sourceReady": true,
+    "needPublications": 0,
+    "syntheticPushRegistrations": 0
+  },
+  "sourceConditions": {
+    "file": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+    "projectMatch": "USKOCI_TAXONOMY_ALLOWED_PROJECT_REF is exactly 20 lowercase alphanumeric characters; SUPABASE_URL is HTTPS with that exact .supabase.co host, no credentials, port, query, fragment or non-root path.",
+    "runtimeAdmission": "(USKOCI_TAXONOMY_ROLLOUT_SCOPE === DEV and USKOCI_GEMINI_PAID_TEST_ENABLED === true) OR (scope === PROD and USKOCI_GEMINI_PRODUCTION_ENABLED === true), with exact project match.",
+    "providerSelection": "AI_PROVIDER === gemini AND GEMINI_MODEL === gemini-3.8-flash AND nonempty GEMINI_API_KEY.",
+    "singlePassTaxonomy": "Runtime admission AND USKOCI_TAXONOMY_DUAL_GEMINI === true AND selected Supabase publishable key.",
+    "preparedInput": "Optional existing USKOCI_AI_PREPARED_INPUT_ENABLED gate; not changed for qualification.",
+    "budget": "The existing server RPC independently authorizes the eligible account, checks the enabled singleton, price validity, reservation cap and idempotent operation identity before provider I/O.",
+    "noHardcodedDevRefInRuntimeHelper": true
+  },
+  "explicitRecoveryDiagnostic": {
+    "purpose": "NEED",
+    "sameClientRequestId": true,
+    "ownedRetryAllowedCheckedBeforeRequest": true,
+    "providerDispatchedCheckedFalseBeforeAndAfter": true,
+    "accept": "application/json",
+    "httpStatus": 503,
+    "code": "AI_PROVIDER_NOT_CONFIGURED",
+    "message": "AI obrada još nije aktivirana na serveru.",
+    "firstByteMs": 1049,
+    "completeMs": 1049,
+    "workerRetryRefusedByOwnedContract": true,
+    "workerRequestNotRepeated": true
+  },
+  "historicalConfigurationOnly": {
+    "source": "docs/plan/CODEX_PLAN_RADA.md, section Produkcioni raspored pripremljen, isključen — 10.11.2026, 00:44 UTC",
+    "AI_PROVIDER": "gemini",
+    "GEMINI_MODEL": "gemini-3.8-flash",
+    "USKOCI_TAXONOMY_ROLLOUT_SCOPE": "PROD",
+    "USKOCI_TAXONOMY_ALLOWED_PROJECT_REF": "fvyqqudqvizjrxaflhex",
+    "USKOCI_TAXONOMY_DUAL_GEMINI": "true",
+    "USKOCI_GEMINI_PRODUCTION_ENABLED": "false",
+    "geminiKeyPreviouslyTransferred": false,
+    "notEvidenceOfCurrentValues": true
+  },
+  "limitations": [
+    "The explicit same-request Need retry confirms its provider/runtime configuration branch. That branch combines model/provider selection, key presence and project/scope enablement; the response does not disclose which value is currently missing or false.",
+    "Need returned HTTP 200 SSE accepted then safe_error AI_TURN_NOT_CONFIRMED; its internal JSON cause is intentionally not exposed by the stream contract.",
+    "Worker returned HTTP 503; the initial Node observer lost its JSON body when the mobile transport closed the error response. This measurement defect is retained in live-execution.json. Only the observer was corrected for future calls.",
+    "Server-side configuration has not been modified and no secret value has been read, printed or stored in this proof.",
+    "One explicit same-request Need retry was authorized solely to capture the non-stream configuration error. Worker retryAllowed=false was respected. Configuration readback precedes any further provider scenario.",
+    "No Gemini quality, token, cost or first-word success claim can be made from these two refused attempts."
+  ]
+}

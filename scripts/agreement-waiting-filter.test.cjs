@@ -11,10 +11,9 @@ test('the active list draws no "Čeka Vas" heading; waiting items stay on top in
   assert.doesNotMatch(src, /group\.key === 'waiting' \? stale/);
 });
 
-test('"Čeka Vas" is the filter chip and covers every action that waits for me', () => {
-  // The rendered filter is the "Čeka Vas" capsule (WI-60: the older chip JSX was never rendered and was removed).
-  assert.match(src, /\{ key: 'waiting', label: 'Čeka Vas', selected: section === 'active' && confirmationOnly,\s*onPress: \(\) => \{ props\.onSection\('active'\); props\.onConfirmationOnly\(!\(section === 'active' && confirmationOnly\)\); \} \}/);
-  assert.match(src, /<DiscoveryChipRow chips=\{capsules\}/);
+test('"Čeka Vas" preserves the existing active-only authority and does not invent a second section', () => {
+  // V17 moves choices into the draft panel; mounted tests cover Apply and dismissal. The authoritative active-only filter is unchanged.
+  assert.match(src, /const filtering = section === 'active' && confirmationOnly/);
   assert.match(src, /!filtering \|\| task\.items\.some\(item => agreementAttention\(item\) !== null\)/);
-  assert.doesNotMatch(src, /Čeka Vašu potvrdu/);
+  assert.match(src, /help="Dogovori koji čekaju Vašu potvrdu\."/);
 });

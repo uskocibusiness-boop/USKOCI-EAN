@@ -27,9 +27,13 @@ test('UX06 completed-only history does not match a cancelled sibling name',()=>{
 });
 async function setup(patch={}){
  const mocks=createHarness();mocks.native.Keyboard={dismiss:()=>{}};
+ mocks.native.Modal=mocks.host('Modal');mocks.native.Pressable=mocks.host('Pressable');
  mocks.native.FlatList=p=>React.createElement('FlatList',p,p.data.length?p.data.map((item,index)=>React.createElement(React.Fragment,{key:item.id},p.renderItem({item,index}))):p.ListEmptyComponent,p.ListFooterComponent);
  for(const [file,exportName]of [['src/ui/system/ScreenChrome.tsx','ChromeIconButton'],['src/ui/system/StateView.tsx','StateView'],['src/ui/agreements/AgreementTaskCard.tsx','AgreementTaskCard'],['src/ui/v2/discovery/DiscoveryChipRow.tsx','DiscoveryChipRow'],['src/ui/v2/discovery/DateRangeGrid.tsx','DateRangeGrid'],['src/ui/agreements/GroupHeader.tsx','GroupHeader'],['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/v2/discovery/SearchParts.tsx','SearchField'],['src/ui/system/Skeleton.tsx','SkeletonList']])mocks.stubs[file]={[exportName]:mocks.host(exportName)};
  mocks.stubs['src/ui/system/ScreenChrome.tsx'].ScreenChrome=mocks.host('ScreenChrome');
+ mocks.stubs['src/ui/product/ProductSheet.tsx']={ProductSheet:p=>React.createElement('ProductSheet',p,p.children(()=>{}),p.footer?.(()=>{}))};
+ mocks.stubs['src/ui/system/Disclosure.tsx']={Disclosure:p=>React.createElement('Disclosure',p,p.expanded?p.children:null)};
+ mocks.stubs['src/ui/settings/SettingsPresentation.tsx']={SettingsSwitchRow:mocks.host('SettingsSwitchRow')};
  mocks.stubs['react-native-safe-area-context']={SafeAreaView:mocks.host('SafeAreaView')};
  const C=mocks.load('src/ui/v2/AgreementCollectionPresentation.tsx').AgreementCollectionPresentation;
  const calls=[];const props={items:[row('a'),row('b',{naslov:'Montaža',ucesnici:[row('a').ucesnici[0],{ime:'Ana',viSte:false,uloga:'uskocer'}]})],section:'active',confirmationOnly:false,loading:false,error:false,now:new Date('2026-11-07T18:00:00Z'),
@@ -39,8 +43,86 @@ async function setup(patch={}){
 const data=r=>nodes(r,n=>n.type==='FlatList')[0].props.data.filter(x=>x.kind==='item');
 const input=r=>nodes(r,n=>n.type==='SearchField')[0];
 const enter=async(r,q)=>RTR.act(async()=>input(r).props.onChangeText(q));
-// Owner's Dogovori screen (22.11.2026): the search field is always there (search by task name), and Završeni is a capsule.
-const capsule=(r,key)=>nodes(r,n=>n.type==='DiscoveryChipRow')[0].props.chips.find(c=>c.key===key);
+const lifecycle=r=>nodes(r,n=>n.type==='Segmented'&&n.props.options.some(o=>o.key==='active'))[0];
+const panel=r=>nodes(r,n=>n.type==='ProductSheet')[0];
+const applied=r=>nodes(r,n=>n.type==='DiscoveryChipRow').flatMap(n=>n.props.chips);
+const openFilters=async r=>press(nodes(r,n=>n.type==='ChromeIconButton'&&n.props.label.startsWith('Filteri'))[0]);
+const openPeriod=async r=>RTR.act(async()=>nodes(r,n=>n.type==='Disclosure'&&n.props.label==='Period')[0].props.onToggle(true));
+test('V17 Agreement filter choices stay local until Apply; dismissal restores the applied choices',async()=>{
+ const changes=[];const h=await setup({onRoleFilter:value=>changes.push(['role',value]),onHistoryFilter:value=>changes.push(['outcome',value])});
+ try{
+  await enter(h.r,'Ana');await openFilters(h.r);
+  await press(target(h.r,'Uskačem'));
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='SettingsSwitchRow')[0].props.onChange(true));
+  await openPeriod(h.r);
+  const grid=()=>nodes(h.r,n=>n.type==='DateRangeGrid')[0];
+  assert.equal(grid().props.allowPast,true,'history uses the same picker without forbidding past dates');
+  await RTR.act(async()=>grid().props.onDay('2026-10-01'));
+  assert.deepEqual(changes,[]);assert.deepEqual(h.calls,[]);
+  assert.deepEqual(data(h.r).map(x=>x.task.items[0].id),['b'],'draft choices do not narrow the live list');
+  await RTR.act(async()=>panel(h.r).props.onClose());
+  assert.deepEqual(applied(h.r),[]);assert.equal(input(h.r).props.value,'Ana');
+  await openFilters(h.r);assert.equal(target(h.r,'Sve uloge').props.accessibilityState.checked,true);
+  assert.equal(nodes(h.r,n=>n.type==='SettingsSwitchRow')[0].props.value,false);
+  assert.equal(nodes(h.r,n=>n.type==='Disclosure')[0].props.hint,'Bilo kada');
+  await press(target(h.r,'Moji zadaci'));
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='SettingsSwitchRow')[0].props.onChange(true));
+  await openPeriod(h.r);await RTR.act(async()=>grid().props.onDay('2026-11-09'));
+  await press(target(h.r,'Primenite'));
+  assert.deepEqual(changes,[['role','narucilac']]);assert.deepEqual(h.calls,[['confirmation',true]]);
+  assert.equal(panel(h.r),undefined);assert.equal(input(h.r).props.value,'Ana');
+  assert.equal(applied(h.r).some(x=>x.key==='period'),true);
+  await h.update({roleFilter:'narucilac',confirmationOnly:true});await openFilters(h.r);
+  await press(target(h.r,'Obrišite izbor'));
+  assert.deepEqual(changes,[['role','narucilac']],'clear changes only the local draft');
+  assert.deepEqual(h.calls,[['confirmation',true]]);
+  await RTR.act(async()=>panel(h.r).props.onClose());await openFilters(h.r);
+  assert.equal(target(h.r,'Moji zadaci').props.accessibilityState.checked,true);
+  assert.equal(nodes(h.r,n=>n.type==='SettingsSwitchRow')[0].props.value,true);
+  assert.equal(nodes(h.r,n=>n.type==='Disclosure')[0].props.hint,'9. 11. 2026.');
+  await press(target(h.r,'Obrišite izbor'));await press(target(h.r,'Primenite'));
+  assert.deepEqual(changes,[['role','narucilac'],['role','all']]);
+  assert.deepEqual(h.calls,[['confirmation',true],['confirmation',false]]);
+ }finally{await h.stop();}
+});
+test('V17 history outcome applies explicitly and a date filter does not claim all pages were searched',async()=>{
+ const changes=[];const h=await setup({section:'history',items:[row('b',{stanje:'COMPLETED'})],onHistoryFilter:value=>changes.push(value),
+  pagination:{hasMore:true,loadingMore:false,moreError:false,loadedGroups:1,counts:null,onMore:()=>changes.push('more')}});
+ try{
+  await openFilters(h.r);assert.equal(nodes(h.r,n=>n.type==='SettingsSwitchRow').length,0,'waiting is an active-only server filter');
+  const outcome=()=>nodes(h.r,n=>n.type==='Segmented'&&n.props.options.some(x=>x.key==='cancelled'))[0];
+  await RTR.act(async()=>outcome().props.onChange('cancelled'));assert.deepEqual(changes,[]);
+  await RTR.act(async()=>panel(h.r).props.onClose());await openFilters(h.r);assert.equal(outcome().props.value,'all');
+  await RTR.act(async()=>outcome().props.onChange('completed'));await openPeriod(h.r);
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='DateRangeGrid')[0].props.onDay('2026-10-01'));
+  await press(target(h.r,'Primenite'));assert.deepEqual(changes,['completed']);
+  assert.ok(target(h.r,'Nema Dogovora u ovom periodu među učitanim saradnjama'));
+  await press(target(h.r,'Učitajte još saradnji'));assert.deepEqual(changes,['completed','more']);
+  await h.update({refreshError:true});assert.ok(target(h.r,'Rezultati za ovaj period nisu potvrđeni'));
+  assert.equal(nodes(h.r,n=>n.props.title==='Nema Dogovora u ovom periodu među učitanim saradnjama').length,0);
+ }finally{await h.stop();}
+});
+test('V17 Agreement date selection allows past months while Discovery keeps its existing future-only boundary',async()=>{
+ const h=createHarness(),chosen=[];
+ h.stubs['phosphor-react-native']={CaretLeft:h.host('CaretLeft'),CaretRight:h.host('CaretRight')};
+ h.stubs['src/ui/system/ScreenChrome.tsx']={ChromeIconButton:h.host('ChromeIconButton')};
+ const C=h.load('src/ui/v2/discovery/DateRangeGrid.tsx').DateRangeGrid;
+ const props={today:'2026-12-14',from:'2026-11-09',to:null,now:new Date('2026-12-14T12:00:00Z'),onDay:day=>chosen.push(day)};
+ const discovery=await mount(C,props);
+ try{
+  assert.equal(target(discovery,'Prethodni mesec').props.disabled,true);
+  const past=nodes(discovery,n=>n.type==='Press'&&n.props.accessibilityLabel.includes('prošao dan'));
+  assert.equal(past.length,13);assert.ok(past.every(n=>n.props.disabled));
+ }finally{await unmount(discovery);}
+ const history=await mount(C,{...props,allowPast:true});
+ try{
+  assert.equal(target(history,'Prethodni mesec').props.disabled,false);
+  const selected=nodes(history,n=>n.type==='Press'&&n.props.accessibilityState.selected)[0];
+  assert.equal(selected.props.disabled,false);await press(selected);assert.deepEqual(chosen,['2026-11-09']);
+  await press(target(history,'Prethodni mesec'));
+  assert.ok(nodes(history,n=>n.type==='T').some(n=>n.children.includes('Oktobar 2026')));
+ }finally{await unmount(history);}
+});
 test('UX06 the always-visible search narrows groups and the exact original record opens',async()=>{
  const h=await setup();assert.ok(input(h.r));await enter(h.r,'Ana');assert.equal(data(h.r).length,1);assert.equal(data(h.r)[0].task.items[0].id,'b');
  const card=nodes(h.r,n=>n.type==='AgreementTaskCard')[0];await RTR.act(async()=>card.props.onOpen(card.props.group));assert.deepEqual(h.calls,[['open','b']]);await h.stop();
@@ -69,18 +151,55 @@ test('UX06 clearing the search restores the list and normal scroll survives sear
  await enter(h.r,'Ana');assert.equal(nodes(h.r,n=>n.type==='FlatList')[0].props.contentOffset.y,0);
  await enter(h.r,'');assert.equal(data(h.r).length,2);assert.equal(nodes(h.r,n=>n.type==='FlatList')[0].props.contentOffset.y,420);await h.stop();
 });
-test('Dogovori capsules: Aktivni, Moji zadaci, Uskačem, Čeka Vas and Završeni; Završeni opens the finished section',async()=>{
+test('V17 Dogovori separates lifecycle from applied filters and changing lifecycle clears the active-only waiting filter',async()=>{
  const h=await setup({confirmationOnly:true});
- assert.deepEqual(nodes(h.r,n=>n.type==='DiscoveryChipRow')[0].props.chips.map(c=>c.label),['Aktivni','Moji zadaci','Uskačem','Čeka Vas','Završeni']);
- assert.equal(capsule(h.r,'waiting').selected,true);
- await RTR.act(async()=>capsule(h.r,'history').onPress());assert.deepEqual(h.calls,[['section','history'],['confirmation',false]]);await h.stop();
+ assert.deepEqual(lifecycle(h.r).props.options.map(c=>c.label),['Aktivni','Prethodni']);
+ assert.deepEqual(applied(h.r).map(c=>c.label),['Čeka Vas']);
+ await RTR.act(async()=>lifecycle(h.r).props.onChange('history'));assert.deepEqual(h.calls,[['section','history'],['confirmation',false]]);await h.stop();
 });
-test('Dogovori history: back returns to the active list; the capsule is there in every read state',async()=>{
- const h=await setup({items:[],section:'history'});assert.equal(capsule(h.r,'history').selected,true);
+test('Dogovori history: back and lifecycle remain reachable in every read state',async()=>{
+ const h=await setup({items:[],section:'history'});assert.equal(lifecycle(h.r).props.value,'history');
  const back=nodes(h.r,n=>n.type==='ChromeIconButton'&&n.props.label==='Nazad na aktivne Dogovore')[0];await RTR.act(async()=>back.props.onPress());
  assert.deepEqual(h.calls.at(-1),['section','active']);
- for(const state of [{loading:true,error:false},{loading:false,error:true},{refreshError:true}]){await h.update(state);assert.ok(capsule(h.r,'history'));}
+ for(const state of [{loading:true,error:false},{loading:false,error:true},{refreshError:true}]){await h.update(state);assert.equal(lifecycle(h.r).props.value,'history');}
  await h.stop();
+});
+
+test('V17 Dogovori render the authorized root header, reveal its search on demand and retain filters/history back',async()=>{
+ const calls=[];
+ const header=React.createElement('ScreenHeader',{title:'Dogovori'},
+  React.createElement('HeaderCalendar',{onPress:()=>calls.push('calendar')}),
+  React.createElement('AccountEntry',{accountId:'current-account'}));
+ const search={open:false,query:'',onChange:value=>calls.push(['query',value]),onToggle:()=>calls.push('toggle')};
+ const h=await setup({header,search});
+ try{
+  assert.equal(nodes(h.r,n=>n.type==='ScreenHeader').length,1,'the injected live header is mounted once');
+  assert.equal(nodes(h.r,n=>n.type==='AccountEntry')[0].props.accountId,'current-account');
+  assert.equal(input(h.r),undefined,'root search stays closed until its authorized control opens it');
+  assert.equal(nodes(h.r,n=>n.props.label==='Nazad na Početnu').length,0,'a root tab has no duplicate detail Back');
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='HeaderCalendar')[0].props.onPress());
+  assert.deepEqual(calls,['calendar']);
+  await h.update({search:{...search,open:true}});
+  assert.ok(input(h.r));await enter(h.r,'Ana');assert.deepEqual(calls.at(-1),['query','Ana']);
+  await h.update({search:{...search,open:true,query:'Ana'}});
+  assert.deepEqual(data(h.r).map(item=>item.task.items[0].id),['b']);
+  await press(target(h.r,'Filteri'));
+  assert.ok(panel(h.r));await openPeriod(h.r);
+  assert.equal(nodes(h.r,n=>n.type==='DateRangeGrid').length,1,'period is reachable in the shared filter panel');
+  await RTR.act(async()=>panel(h.r).props.onClose());
+  assert.equal(nodes(h.r,n=>n.type==='DateRangeGrid').length,0);
+  assert.equal(input(h.r).props.value,'Ana','closing filters preserves the current search');
+  await h.update({section:'history',search});
+  assert.equal(input(h.r),undefined);
+  await press(target(h.r,'Nazad na aktivne Dogovore'));
+  assert.deepEqual(h.calls.at(-1),['section','active']);
+  for(const patch of [{loading:true,error:false},{loading:false,error:true},{error:false,refreshError:true}]){
+   await h.update(patch);
+   assert.equal(nodes(h.r,n=>n.type==='ScreenHeader').length,1);
+   assert.ok(target(h.r,'Filteri'));
+   assert.ok(target(h.r,'Nazad na aktivne Dogovore'));
+  }
+ }finally{await h.stop();}
 });
 
 const {agreementMenuActions, MENU_WAIT_REASON}=h.load('src/ui/agreements/agreementMenu.ts');

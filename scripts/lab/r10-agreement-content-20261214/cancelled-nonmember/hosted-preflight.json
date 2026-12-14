@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "mode": "READ_ONLY",
+  "labMutations": 0,
+  "kind": "GROUP_NONMEMBER_PREFLIGHT_PASS",
+  "observedAt": "2026-12-14T17:24:50.37394+00:00",
+  "sourceReady": true,
+  "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff"
+}

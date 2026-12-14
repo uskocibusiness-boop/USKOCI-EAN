@@ -36,6 +36,44 @@ test('UX02 missing-profile refusal remains an error, never a fake empty success'
 test('UX02 visible capsule offers both explicit scopes with the formal description',async()=>{const C=h.load('src/ui/v2/discovery/DiscoveryChipRow.tsx').DiscoveryChipRow;const calls=[];let r=await mount(C,{scope:'all',onScope:s=>calls.push(s),chips:[]});await press(target(r,'Za mene'));assert.deepEqual(calls,['forMe']);await RTR.act(async()=>r.update(React.createElement(C,{scope:'forMe',onScope:s=>calls.push(s),chips:[]})));await press(target(r,'Za mene'));assert.deepEqual(calls,['forMe','all']);assert.match(target(r,'Za mene').props.accessibilityHint,/Vašem/);await unmount(r);});
 test('UX02 matching capsule is present in the active Discovery contract',async()=>{const C=h.load('src/ui/v2/discovery/DiscoveryChipRow.tsx').DiscoveryChipRow,r=await mount(C,{scope:'all',onScope:()=>{},chips:[]});assert.equal(nodes(r,n=>n.props.testID==='chip-for-me').length,1);await unmount(r);});
 test('a generic chip rail without a profile-scope action does not show a dead capsule',async()=>{const C=h.load('src/ui/v2/discovery/DiscoveryChipRow.tsx').DiscoveryChipRow,r=await mount(C,{chips:[]});assert.equal(nodes(r,n=>n.props.testID==='chip-for-me').length,0);await unmount(r);});
+test('V17 map and globe controls expose independent checked state with original artwork and callable actions',async()=>{
+ for(const stacked of [false,true]){
+  const h=createHarness({'src/ui/system/textScale.ts':{useLayoutClass:()=>({stacked})}}),calls=[];
+  const C=h.load('src/ui/v2/discovery/DiscoveryChipRow.tsx').DiscoveryModeRow;
+  const chips=[{key:'where:onsite',label:'Na lokaciji',selected:true,onPress:()=>calls.push('onsite')},
+   {key:'where:remote',label:'Na daljinu',selected:true,onPress:()=>calls.push('remote')}];
+  const r=await mount(C,{chips});
+  try{
+   assert.deepEqual(nodes(r,n=>n.type==='FactArt').map(n=>[n.props.kind,n.props.size,n.props.cut]),[['map',32,'art'],['remote',28,'art']]);
+   for(const label of ['Na lokaciji','Na daljinu']){assert.equal(target(r,label).props.accessibilityState.selected,true);await press(target(r,label));}
+   assert.deepEqual(calls,['onsite','remote']);
+   assert.ok(nodes(r,n=>n.type==='T').every(n=>n.props.numberOfLines==null),'labels may wrap at large text sizes');
+   await RTR.act(async()=>r.update(React.createElement(C,{chips:[chips[0],{...chips[1],selected:false}]})));
+   assert.equal(target(r,'Na lokaciji').props.accessibilityState.selected,true);assert.equal(target(r,'Na daljinu').props.accessibilityState.selected,false);
+  }finally{await unmount(r);}
+ }
+});
+test('V17 map toolbar keeps scopes, search/filter entry and active-context clearing in the measured map chrome',async()=>{
+ const h=createHarness(),calls=[];h.stubs['src/ui/system/tokens.ts'].sys.space.md=12;
+ h.stubs['react-native-reanimated'].__esModule=true;
+ h.stubs['src/ui/system/ScreenChrome.tsx']={ChromeIconButton:h.host('ChromeIconButton')};
+ const C=h.load('src/ui/v2/discovery/DiscoverySearchBar.tsx').DiscoverySearchBar;
+ const r=await mount(C,{where:'Novi Sad · časovi',modes:React.createElement('Scopes'),chips:React.createElement('QuickCriteria'),below:React.createElement('Notice'),
+  onBack:()=>calls.push('back'),onClearWhere:()=>calls.push('clear'),filters:{count:2,onPress:()=>calls.push('filters')},
+  onLayout:bottom=>calls.push(['layout',bottom]),onSearchLayout:bottom=>calls.push(['search-layout',bottom])});
+ try{
+  assert.equal(nodes(r,n=>n.type==='Scopes').length,1);assert.equal(nodes(r,n=>n.type==='QuickCriteria').length,1);
+  const row=nodes(r,n=>n.props.testID==='discovery-search-row')[0];
+  const stack=nodes(r,n=>n.props.testID==='discovery-search-stack')[0];
+  assert.equal(row.findAllByType('Scopes').length,1);assert.equal(row.findAllByType('QuickCriteria').length,0);
+  assert.equal(stack.findAllByType('Notice').length,0,'notices remain outside the measured chrome');
+  await RTR.act(async()=>{row.props.onLayout({nativeEvent:{layout:{y:0,height:130.2}}});stack.props.onLayout({nativeEvent:{layout:{y:0,height:184.2}}});});
+  assert.deepEqual(calls,[['search-layout',143],['layout',197]]);
+  await press(nodes(r,n=>n.props.testID==='filters-button')[0]);await press(target(r,'Uklonite pretragu ili mesto'));await press(target(r,'Nazad'));
+  assert.deepEqual(calls.slice(2),['filters','clear','back']);
+  assert.equal(nodes(r,n=>n.props.testID==='discovery-search-context')[0].props.numberOfLines,undefined,'context wraps instead of disappearing at a fixed line limit');
+ }finally{await unmount(r);}
+});
 test('UX02 empty ForMe state has distinct show-all and work-profile exits',async()=>{const m=createHarness();m.stubs['src/ui/system/StateView.tsx']={StateView:m.host('StateView')};m.stubs['src/ui/v2/QuietReadState.tsx']={QuietReadState:m.host('QuietReadState')};m.stubs['src/ui/system/Skeleton.tsx']={SkeletonList:m.host('SkeletonList')};const C=m.load('src/ui/v2/discovery/DiscoveryListState.tsx').DiscoveryListState;let all=0,profile=0;const r=await mount(C,{state:{kind:'forMe',onShowAll:()=>all++,onWorkProfile:()=>profile++},clearAllLabel:'Očistite'});const state=nodes(r,n=>n.type==='StateView')[0];assert.equal(state.props.primary.label,'Prikažite sve zadatke');assert.equal(state.props.quiet.label,'Otvorite radni profil');state.props.primary.onPress();state.props.quiet.onPress();assert.deepEqual([all,profile],[1,1]);await unmount(r);});
 test('Zadaci: when the default "Na lokaciji" is the only condition, the empty state shows remote work too instead of a no-op reset',async()=>{const m=createHarness();m.stubs['src/ui/system/StateView.tsx']={StateView:m.host('StateView')};m.stubs['src/ui/v2/QuietReadState.tsx']={QuietReadState:m.host('QuietReadState')};m.stubs['src/ui/system/Skeleton.tsx']={SkeletonList:m.host('SkeletonList')};const C=m.load('src/ui/v2/discovery/DiscoveryListState.tsx').DiscoveryListState;let both=0;const r=await mount(C,{state:{kind:'filtered',onsite:true,onClear:()=>both++},clearAllLabel:'Poništite filtere'});const state=nodes(r,n=>n.type==='StateView')[0];assert.equal(state.props.title,'Nema zadataka na lokaciji');assert.equal(state.props.primary.label,'Prikažite i zadatke na daljinu');state.props.primary.onPress();assert.equal(both,1);await unmount(r);
  const src=fs.readFileSync(path.join(ROOT,'src/ui/v2/DiscoveryPresentation.tsx'),'utf8');assert.match(src,/const onlyOnsite = view\.where === 'onsite' && conditionCount === 1;/);assert.match(src,/const showBothModes = \(\) => toggle\(\{ where: 'any' \}\);/);});

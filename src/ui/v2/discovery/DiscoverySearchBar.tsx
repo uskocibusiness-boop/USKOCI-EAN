@@ -14,13 +14,13 @@ import { capsuleCollapse, chromeJoin } from './discoveryChrome';
 export const BAR_TOP = sys.space.md;
 /** Any back or context-clear action remains a separate 48 dp target. */
 
-/** Filteri is the primary map control; search is available from its panel.
+/** V17 scopes lead the map toolbar; the adjacent control opens existing search and filters.
  * Notices remain outside that measurement so permission/error feedback never moves the sheet stops.
  */
-export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLayout, onSearchLayout, motion, chips, below }: {
-  /** Active search/area, in one line; null when nothing is. */ where: string | null;
+export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLayout, onSearchLayout, motion, modes, chips, below }: {
+  /** Active search/area; wraps when needed. Null when nothing is applied. */ where: string | null;
   onBack?: () => void;
-  /** Optional direct reset for the active place/query, shown inside the primary filter surface. */
+  /** Optional direct reset for the active place/query, beside its context. */
   onClearWhere?: () => void;
   /** The primary map control and its active condition count. */
   filters?: { count: number; onPress: () => void };
@@ -28,8 +28,10 @@ export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLay
   onLayout: (bottom: number) => void;
   onSearchLayout?: (bottom: number) => void;
   motion?: { sheetTop: SharedValue<number>; offset: SharedValue<number>; compactTop: number; capsules: number; hidden: boolean };
-  /** The row of capsules under Filteri. Omitted while a selected pin's card owns the map; otherwise part of the measured edge. */
+  /** Quick criteria under the scopes. Omitted while a selected pin's card owns the map; otherwise part of the measured edge. */
   chips?: ReactNode;
+  /** Original map/globe scope controls; quick criteria remain below them. */
+  modes: ReactNode;
   /** Floats over the map under the capsules: a notice. Not part of the measured edge. */
   below?: ReactNode;
 }) {
@@ -53,28 +55,28 @@ export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLay
       style={[s.backing, { height: motion.compactTop + motion.capsules }, backing]} /> : null}
     <View pointerEvents="box-none" style={s.bar}>
     <View testID="discovery-search-stack" pointerEvents="box-none" style={s.stack} onLayout={measure}>
-      <View testID="discovery-search-row" pointerEvents="box-none" style={s.row}
+      <View testID="discovery-search-row" pointerEvents="box-none" style={s.searchStack}
         onLayout={event => onSearchLayout?.(Math.ceil(BAR_TOP + event.nativeEvent.layout.y + event.nativeEvent.layout.height))}>
-        {onBack ? <Surface kind="float" style={s.roundControl}><ChromeIconButton label="Nazad" glyph="back" quiet onPress={onBack} /></Surface> : null}
-        <Surface kind="float" style={s.searchSurface}>
-          <View style={s.controls}>
-            {filters ? <Press testID="filters-button" accessibilityRole="button" accessibilityLabel={filtersSpoken(filters.count)}
-              accessibilityValue={where ? { text: where } : undefined} accessibilityHint={FILTERS_HINT}
-              accessibilityState={{ selected: filters.count > 0 }} scaleTo={sys.motion.scale.row} onPress={filters.onPress}
-              hitSlop={0} style={s.searchButton}>
+        <View style={s.row} pointerEvents="box-none">
+          {onBack ? <Surface kind="float" style={s.roundControl}><ChromeIconButton label="Nazad" glyph="back" quiet onPress={onBack} /></Surface> : null}
+          <View style={s.modesSlot}>{modes}</View>
+          {filters ? <Surface kind="float" style={s.roundControl}>
+            <Press testID="filters-button" accessibilityRole="button" accessibilityLabel={`Pretraga i ${filtersSpoken(filters.count).toLocaleLowerCase('sr-Latn-RS')}`}
+              accessibilityHint={FILTERS_HINT} accessibilityState={{ selected: filters.count > 0 }}
+              scaleTo={sys.motion.scale.button} onPress={filters.onPress} hitSlop={0} style={s.filterButton}>
               <Glyph name="filters" size={24} tone="ink" />
-              <View style={s.searchCopy}>
-                <T variant="bodyStrong" style={s.searchLabel}>Filteri</T>
-                {where ? <T testID="discovery-search-context" variant="meta" tone="muted" numberOfLines={1}>{where}</T> : null}
-              </View>
               {filters.count > 0 ? <View testID="filters-count" pointerEvents="none" importantForAccessibility="no-hide-descendants"
                 accessibilityElementsHidden style={s.badge}><T variant="label" style={s.badgeText}>{filters.count}</T></View> : null}
-            </Press> : null}
-            {where && onClearWhere ? <Press testID="clear-where" accessibilityRole="button" accessibilityLabel="Uklonite pretragu ili mesto" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onClearWhere} style={s.clear}>
-              <Glyph name="close" size={16} tone="muted" />
-            </Press> : null}
-          </View>
-        </Surface>
+            </Press>
+          </Surface> : null}
+        </View>
+        {where ? <View style={s.contextLine}>
+          <Surface kind="float" style={s.contextSurface}>
+            <T testID="discovery-search-context" variant="meta" tone="muted" style={s.contextWords}>{where}</T>
+            {onClearWhere ? <Press testID="clear-where" accessibilityRole="button" accessibilityLabel="Uklonite pretragu ili mesto"
+              scaleTo={sys.motion.scale.row} hitSlop={0} onPress={onClearWhere} style={s.clear}><Glyph name="close" size={16} tone="muted" /></Press> : null}
+          </Surface>
+        </View> : null}
       </View>
       {chips ? <View testID="discovery-chips-clip" collapsable={false} style={s.chipsClip}
         pointerEvents={motion?.hidden ? 'none' : 'box-none'} accessibilityElementsHidden={!!motion?.hidden}
@@ -133,16 +135,17 @@ const s = StyleSheet.create({
   // The header and quick filters share the established measured gap.
   stack: { gap: sys.space.sm },
   row: { paddingHorizontal: sys.space.base, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
-  searchSurface: { flex: 1, minWidth: 0, borderRadius: sys.radius.card },
+  searchStack: { gap: sys.space.sm },
+  modesSlot: { flex: 1, minWidth: 0 },
   roundControl: { borderRadius: sys.radius.pill, flexShrink: 0 },
-  controls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: sys.space.xs, minHeight: 56 },
-  searchButton: { flex: 1, minWidth: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm,
-    paddingHorizontal: sys.space.sm, paddingVertical: sys.space.sm, borderRadius: sys.radius.control },
-  searchLabel: { flexShrink: 1, color: sys.color.ink },
-  searchCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  filterButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  contextLine: { paddingHorizontal: sys.space.base },
+  contextSurface: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingLeft: sys.space.md,
+    borderRadius: sys.radius.control },
+  contextWords: { flex: 1, minWidth: 0, paddingVertical: sys.space.sm },
   clear: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  badge: { minWidth: 20, height: 20, paddingHorizontal: sys.space.xs, borderRadius: sys.radius.pill,
-    backgroundColor: sys.color.ink, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, minHeight: 20, paddingHorizontal: sys.space.xs,
+    borderRadius: sys.radius.pill, backgroundColor: sys.color.ink, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: sys.color.onDark, fontWeight: '700', fontVariant: ['tabular-nums'] },
   noticeSlot: { marginHorizontal: sys.space.base },
   notice: { paddingHorizontal: sys.space.md, paddingVertical: sys.space.xs, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: sys.space.sm },

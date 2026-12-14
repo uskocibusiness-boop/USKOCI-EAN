@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import type { WorkerCalendarEvent } from '../../contracts/workerCalendar';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { zonaTelefona } from '../../lib/vreme';
@@ -8,26 +8,25 @@ import { DetailTopBar } from '../system/DetailTopBar';
 import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
 import { ListRow } from '../system/ListRow';
-import { useReducedMotion } from '../system/motion';
 import { Screen } from '../system/Screen';
 import { Segmented } from '../system/Segmented';
 import { StateView } from '../system/StateView';
 import { useLayoutClass } from '../system/textScale';
 import { sys } from '../system/tokens';
+import { plural } from '../system/plural';
+import { ROLE_TONES } from './roleTone';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import { AgendaRow, type EntryFace } from './AgendaRow';
 import { agendaCoverage, type AgendaAgreement } from './agenda';
 import { CALENDAR_VIEWS, dayLabel, daySpoken, dayDots, periodTitle, stepDay, type CalendarView } from './calendarViews';
-import { DayView } from './DayView';
 import { LooseBar, LooseSheet } from './LooseTerms';
 import { MonthView } from './MonthView';
 import { monthGrid } from './months';
 import { LegendButton, PeriodHeader, TodayButton } from './PeriodControls';
 import { EMPTY_DAY, buildPlanner, entriesByDay, overlapNotes, type PlannerEntry } from './planner';
 import { inWindow, plannerWindow, type PlannerWindow } from './serbianDays';
-import { WeekDays } from './WeekDays';
 import { WeekStrip, type StripDay } from './WeekStrip';
 import { useWeekSwipe } from './weekSwipe';
 import { weekDates } from './calendarPresentation';
@@ -39,27 +38,11 @@ const NO_EVENTS: readonly WorkerCalendarEvent[] = [];
 const VIEW_OPTIONS = CALENDAR_VIEWS.map(({ key, label }) => ({ key, label }));
 const LOADING = <QuietReadState art="calendar" title="Učitavamo raspored…" body="Proveravamo dogovorene termine za izabrani period." />;
 
-/**
- * Raspored as a calendar (owner, 8 Oct 2026: "prikaz kalendara ... da ima pregled celog meseca, nedelje, dana"): the DOGOVORI of both
- * sides in three views, and nothing else (my tasks are in "Moji zadaci", my applications in "Moje prijave"; a schedule says WHEN something is
- * agreed). The switch "Mesec · Nedelja · Dan" is the first thing under the bar (the month is where it opens), then, when there are any, the
- * bar "N Dogovora bez termina" (the Dogovori that are agreed but stand on no day; it opens the way to "Predloži termin"), then the period
- * with its two arrows, and under it the view:
- *
- *  - MESEC: the grid of the month with up to two dots a day in the colour of the side of each Dogovor, today ringed, the chosen day a green
- *    disc, and under it the list of the chosen day. A swipe changes the month.
- *  - NEDELJA: the strip of seven days with their dots, and the seven days one under another, each with its Dogovori or "Slobodno". A swipe
- *    changes the week.
- *  - DAN: the day on its hours, 07:00 to 22:00 (moving outwards to a Dogovor that stands outside them), each Dogovor a block from its
- *    start to its end, and on today the red line where "sada" is. A swipe changes the day.
- *
- * Under every view: "Prethodne saradnje". A view: it has no primary command.
- *
- * Everything is Serbian time (`planner.ts`, `serbianDays.ts`). A read that failed is said, never drawn as an empty day, and a day the
- * schedule was not read for is a plain number, never an empty one. The frame is the system's `Screen`; the switch, the bar and the period
- * stand still while the view under them scrolls. Presentation only: the route owns the reads and every command.
+/** V17: the week strip and the chosen day's readable agenda share the existing planner.
+ * Month and day selection remain available; no overlapping absolute blocks or second schedule reader.
+ * Unknown/failed reads remain distinct from a known empty day. The route owns dates, data and navigation.
  */
-export function AgendaScreen({ selected, today, schedule, list, readWindow, refreshing, retrying = false, initialView = 'month',
+export function AgendaScreen({ selected, today, schedule, list, readWindow, refreshing, retrying = false, initialView = 'week',
   onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now,
   periodsFailed = false }: {
   selected: string; today: string; schedule: AgendaSchedule; list: AgendaList;
@@ -67,7 +50,7 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
   readWindow?: PlannerWindow;
   /** A pull re-reads every source while what is on screen stays. */ refreshing: boolean;
   /** The schedule is being read again after an error. */ retrying?: boolean;
-  /** The view the screen opens on (the month, unless a gallery asks for another). */ initialView?: CalendarView;
+  /** The view the screen opens on (the approved week overview by default). */ initialView?: CalendarView;
   onSelect: (day: string) => void; onBack: () => void; onRefresh: () => void;
   /** Read everything again after the schedule failed. */ onRetry: () => void;
   /** Read the Dogovori again after they failed (the schedule did not). */ onRetryList: () => void;
@@ -88,12 +71,11 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
   // At 320 dp or a large text size (the layout class says it, and a gallery can ask for it) the bar has no room for "Danas" beside the legend:
   // it stands under the period instead.
   const narrow = width < 360 || stacked;
-  const reduced = useReducedMotion();
   const [view, setView] = useState<CalendarView>(initialView);
   const [loosePanel, setLoosePanel] = useState(false);
 
-  // On the day view of today the screen asks the clock again every minute, so the line of "sada" is where the minute says.
-  const live = now === undefined && view === 'day' && selected === today;
+  // Current status of today's actual agreements follows the minute; this does not read the server.
+  const live = now === undefined && selected === today;
   const [, tick] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     if (!live) return;
@@ -127,9 +109,8 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
   const byDay = useMemo(() => ready ? entriesByDay(planner.placed, shown.filter(day => inWindow(day, reach))) : null, [ready, planner, shown, reach]);
   const chosenKnown = !!byDay && inWindow(selected, reach);
   const dayEntries = useMemo<readonly PlannerEntry[]>(() => byDay?.[selected] ?? [], [byDay, selected]);
-  const weekEntries = view === 'week' && byDay ? days.reduce((count, day) => count + (byDay[day]?.length ?? 0), 0) : 0;
   // What the view's own entries are, to say "empty" only when every read it depends on has settled.
-  const nothing = view === 'week' ? weekEntries === 0 : dayEntries.length === 0;
+  const nothing = dayEntries.length === 0;
   const loose = ready ? planner.loose : [];
 
   // Pressing the bar of the Dogovori without a term: the form that proposes one when there is just that one and it may ask; the list otherwise.
@@ -140,22 +121,8 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
   const pull = usePullRefresh(onRefresh, refreshing);
   const step = (direction: -1 | 1) => onSelect(stepDay(view, selected, direction));
 
-  // The page: one scroll under the controls. A view begins at its top, except the day, which begins at the hour that matters.
   const scroller = useRef<ScrollViewInstance>(null);
-  // Where each part of the view begins within the page, as the system laid it out: read when it is needed (a press, the hour the day begins at),
-  // never drawn, so they are held and not state.
-  const bodyTop = useRef(0), weekTop = useRef(0);
-  const dayTops = useRef<Record<string, number>>({});
-  const scrollTo = (y: number, animated = false) => scroller.current?.scrollTo({ y: Math.max(0, y), animated });
-  useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [view]);
-  // Plain layout handlers (WI-40): a factory called with a ref during render is opaque to the compiler.
-  const placeBody = (event: LayoutChangeEvent) => { bodyTop.current = event.nativeEvent.layout.y; };
-  const placeWeek = (event: LayoutChangeEvent) => { weekTop.current = event.nativeEvent.layout.y; };
-  const chooseInWeek = (day: string) => {
-    onSelect(day);
-    const y = dayTops.current[day];
-    if (y !== undefined) scrollTo(bodyTop.current + weekTop.current + y - sys.space.sm, !reduced);
-  };
+  useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [view, selected]);
 
   const row = (entry: PlannerEntry, day: string, overlap: string | null): ReactNode =>
     <AgendaRow key={entry.key} entry={entry} day={day} onOpen={item => onOpen(item.id)} overlap={overlap} zoneNote={zoneNote} photo={photo} />;
@@ -182,46 +149,40 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
     return { day, dots: entries ? dayDots(entries) : null, spoken: daySpoken(day, entries ?? [], { today, now: clock }) };
   }), [days, byDay, today, clock]);
 
-  let body: ReactNode;
-  if (view === 'month') {
-    const entries = chosenKnown ? dayEntries : [];
-    const overlaps = overlapNotes(entries);
-    body = <View {...swipe}>
-      <MonthView month={month} selected={selected} today={today} now={clock} byDay={byDay} onSelect={onSelect} />
-      <View style={s.dayList}>
-        <T variant="heading" accessibilityRole="header">{dayLabel(selected, today, clock)}</T>
-        {stateOf ?? (entries.length ? <View style={s.cards}>{notice}{entries.map(entry => row(entry, selected, overlaps.get(entry.key) ?? null))}</View>
-          : notice ?? <T variant="note" tone="muted">{EMPTY_DAY}</T>)}
-      </View>
-    </View>;
-  } else if (view === 'week') {
-    body = <View {...swipe} onLayout={placeBody} style={s.stack}>
-      <WeekStrip days={stripDays} selected={selected} today={today} onSelect={chooseInWeek} />
-      {stateOf ?? <View onLayout={placeWeek} style={s.stack}>
-        {notice}
-        <WeekDays days={days} today={today} now={clock} byDay={byDay ?? {}} partial={partial} row={row} onDayLayout={(day, y) => { dayTops.current[day] = y; }} />
-      </View>}
-    </View>;
-  } else {
-    body = <View style={s.stack}>
-      {stateOf ?? notice}
-      {stateOf ? null : <View {...swipe} onLayout={placeBody}>
-        {dayEntries.length === 0 && !partial ? <T variant="note" tone="muted" style={s.emptyDay}>{EMPTY_DAY}</T> : null}
-        <DayView day={selected} entries={dayEntries} now={clock} zoneNote={zoneNote} overlaps={overlapNotes(dayEntries)} photo={photo}
-          onOpen={entry => onOpen(entry.id)} row={row} onFocus={y => scrollTo(bodyTop.current + y)} />
-      </View>}
-    </View>;
-  }
+  const overlaps = useMemo(() => overlapNotes(dayEntries), [dayEntries]);
+  const incomplete = partial || periodsMissing || dogovoriPending;
+  const agenda = <View testID="selected-day-agenda" style={s.dayList}>
+    <View style={s.agendaHeading}>
+      <T variant="heading" accessibilityRole="header" style={s.dayTitle}>{dayLabel(selected, today, clock)}</T>
+      {!stateOf && !incomplete ? <T variant="meta" tone="muted">{plural(dayEntries.length, 'saradnja', 'saradnje', 'saradnji')}</T> : null}
+    </View>
+    {stateOf ?? <>
+      {notice}
+      {dayEntries.length ? <View style={s.cards}>{dayEntries.map(entry => row(entry, selected, overlaps.get(entry.key) ?? null))}</View>
+        : !incomplete ? <T variant="note" tone="muted">{EMPTY_DAY}</T> : null}
+    </>}
+  </View>;
+  const legend = view === 'day' ? null : <View style={s.roleLegend} accessibilityLabel="Uloge u rasporedu">
+    {([['requester', 'Moji zadaci'], ['worker', 'Uskačem']] as const).map(([role, label]) => <View key={role} style={s.roleKey}>
+      <View style={[s.roleDot, { backgroundColor: ROLE_TONES[role].front }]} /><T variant="meta" tone="muted">{label}</T>
+    </View>)}
+  </View>;
+  const body = <View {...swipe} style={s.stack}>
+    {view === 'month' ? <MonthView month={month} selected={selected} today={today} now={clock} byDay={byDay} onSelect={onSelect} />
+      : view === 'week' ? <WeekStrip days={stripDays} selected={selected} today={today} onSelect={onSelect} /> : null}
+    {legend}
+    {agenda}
+    {loose.length ? <LooseBar count={loose.length} hint={soleProposal ? 'Otvara predlog termina' : 'Otvara spisak'} onPress={openLoose} /> : null}
+  </View>;
 
   const here = selected === today;
   const goToday = <TodayButton here={here} onPress={() => onSelect(today)} />;
   return <>
     <Screen kind="detail" scroll={false} contentStyle={s.screenBody}
-      header={<DetailTopBar title="Raspored" onBack={onBack} right={<View style={s.controls}>{narrow ? null : goToday}<LegendButton /></View>} />}>
+      header={<DetailTopBar title="Moj raspored" onBack={onBack} right={<View style={s.controls}>{narrow ? null : goToday}<LegendButton /></View>} />}>
       <View style={s.page}>
         <View style={s.fixed}>
           <Segmented appearance="underline" equal options={VIEW_OPTIONS} value={view} onChange={setView} />
-          {loose.length ? <LooseBar count={loose.length} hint={soleProposal ? 'Otvara predlog termina' : 'Otvara spisak'} onPress={openLoose} /> : null}
           <PeriodHeader view={view} title={periodTitle(view, selected, today, clock)} zoneNote={zoneNote} below={narrow ? <View style={s.todayLine}>{goToday}</View> : undefined}
             onPrevious={() => step(-1)} onNext={() => step(1)} onRefresh={onRefresh} />
         </View>
@@ -249,9 +210,13 @@ const s = StyleSheet.create({
   // "Danas" under the period at a large text size: its own line, as wide as its word.
   todayLine: { flexDirection: 'row' },
   stack: { gap: layout.group },
-  dayList: { gap: layout.group, marginTop: layout.section },
-  cards: { gap: layout.group },
-  emptyDay: { marginBottom: layout.group },
+  dayList: { gap: layout.group },
+  agendaHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: sys.space.sm },
+  dayTitle: { flexShrink: 1, minWidth: 0 },
+  roleLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.lg },
+  roleKey: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
+  roleDot: { width: 7, height: 7, borderRadius: 4 },
+  cards: { gap: sys.space.md },
   partial: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: sys.space.sm },
   partialLines: { flexShrink: 1, gap: sys.space.xs },
   foot: { marginTop: sys.space.sm },

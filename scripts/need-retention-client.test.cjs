@@ -136,3 +136,58 @@ test('completed Agreement capability cannot claim cancelled content, another per
     assert.equal(result.ok, false); assert.equal(result.kod, 'RETENTION_EXECUTION_INVALID_RESPONSE');
   }
 });
+
+function operationalReceipt(cancelled = false, ready = false) {
+  const wire = agreementReceipt(ready);
+  wire.engineVersion = 'R10_RETENTION_V7';
+  wire.storageCleanup = cancelled ? 'TASK_TERMINAL_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA'
+    : 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA';
+  if (cancelled) wire.datasets[3].scope = 'PROVEN_COMPLETED_OR_CANCELLED';
+  wire.datasets.push(
+    { dataset: 'MEDIA_UPLOAD_UNFINISHED', dataClass: 'MEDIA_OBJECTS', action: 'DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT',
+      scope: 'PROCESSING_STAGED_ONLY', retentionSeconds: 86400, ready: false, reason: 'SOURCE_NOT_READY' },
+    { dataset: 'AGREEMENT_CORE', dataClass: 'AGREEMENT_CORE', action: 'MINIMIZE_COMPLETED_PRESERVE_RECEIPTS',
+      scope: 'PROVEN_COMPLETED_ONLY', calendarYears: 3, calendarZone: 'UTC', ready: false, reason: 'SOURCE_NOT_READY' },
+    { dataset: 'TECHNICAL_LOGS_30D', dataClass: 'AUDIT_SECURITY_LOGS', action: 'DELETE_SETTLED_OPERATIONS',
+      scope: 'SETTLED_EXPORT_RETENTION_EVENTS_ONLY', retentionSeconds: 2592000, ready: false, reason: 'SOURCE_NOT_READY' },
+    { dataset: 'NOTIFICATION_TECHNICAL_30D', dataClass: 'NOTIFICATION_DELIVERY', action: 'MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY',
+      scope: 'PUSH_ONLY_TERMINAL_TRANSPORT', retentionSeconds: 2592000, ready: false, reason: 'SOURCE_NOT_READY' },
+    { dataset: 'SECURITY_LOGS_90D', dataClass: 'AUDIT_SECURITY_LOGS', action: 'DELETE_ACCESS_LOGS_PRESERVE_CASES',
+      scope: 'OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY', retentionSeconds: 7776000, ready: false, reason: 'SOURCE_NOT_READY' });
+  wire.unsupportedDataClasses = ['NEED_SENSITIVE'];
+  return wire;
+}
+
+test('the approved cancellation scope and the existing operational receipt are independently readable', async () => {
+  for (const cancelled of [false, true]) for (const ready of [false, true]) {
+    const wire = operationalReceipt(cancelled, ready), result = await harness(wire).service.readExecutionStatus();
+    assert.equal(result.ok, true); assert.deepEqual(result.podatak, wire);
+    assert.equal(result.podatak.datasets[5].scope, 'PROVEN_COMPLETED_ONLY');
+    assert.equal(result.podatak.datasets[5].calendarYears, 3);
+  }
+});
+
+test('cancellation requires its exact paired capability and cannot broaden core retention or its clock', async () => {
+  for (const mutate of [
+    r => r.storageCleanup = 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA',
+    r => r.datasets[3].scope = 'PROVEN_COMPLETED_ONLY',
+    r => r.datasets[3].calendarYears = 3,
+    r => r.datasets[3].calendarZone = 'Europe/Belgrade',
+    r => r.datasets[5].scope = 'PROVEN_COMPLETED_OR_CANCELLED',
+    r => r.engineVersion = 'R10_RETENTION_V6',
+    r => r.executionAdmitted = true,
+  ]) {
+    const wire = operationalReceipt(true); mutate(wire);
+    const result = await harness(wire).service.readExecutionStatus();
+    assert.equal(result.ok, false); assert.equal(result.kod, 'RETENTION_EXECUTION_INVALID_RESPONSE');
+  }
+  const predecessor = agreementReceipt();
+  predecessor.datasets[3].scope = 'PROVEN_COMPLETED_OR_CANCELLED';
+  assert.equal((await harness(predecessor).service.readExecutionStatus()).ok, false);
+});
+
+test('a late cancellation capability cannot cross a renewed account session', async () => {
+  const result = await harness(operationalReceipt(true, true), session => { session.accountRevision++; })
+    .service.readExecutionStatus();
+  assert.equal(result.ok, false); assert.equal(result.kod, 'AUTH_ACCOUNT_CHANGED');
+});

@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "ownerText": "Odobravam do 5 USD za LAB Gemini testove",
+    "date": "2026-12-14",
+    "globalLabCeilingMicrousd": 5000000,
+    "keepRemainingForOwnerLabTests": true,
+    "devWrite": false
+  },
+  "preflight": {
+    "budgetRows": 0,
+    "reservations": 0,
+    "usage": 0,
+    "admittedTestAccounts": 0,
+    "eligibleConfirmedAccounts": 3,
+    "existingSessions": 2,
+    "systemIdentifier": "7703760980994770283",
+    "markerProject": "fvyqqudqvizjrxaflhex",
+    "eligibility": "Existing confirmed non-anonymous non-closing accounts; ai_test_accounts_v5 is audit admission, not an active whitelist."
+  },
+  "applied": [
+    {
+      "captured_at": "2026-12-14 17:18:34.686089+00",
+      "budget": {
+        "enabled": true,
+        "singleton": true,
+        "ceiling_microusd": 5000000,
+        "price_valid_until": "2027-01-01T00:00:00+00:00",
+        "reserved_microusd": 0,
+        "reservation_cap_enforced": true
+      }
+    }
+  ],
+  "seed": [
+    {
+      "proof": {
+        "kind": "GEMINI_SYNTHETIC_ACTORS_CREATED",
+        "accounts": 2,
+        "eligible": 2
+      }
+    }
+  ]
+}

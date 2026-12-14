@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Keyboard, Modal, Platform, Pressable, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import { FlatList, Keyboard, Platform, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { V2Action } from './V2Action';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DogovorProjekcija } from '../../contracts/projections';
@@ -13,6 +13,10 @@ import { ChromeIconButton } from '../system/ScreenChrome';
 import { StateView } from '../system/StateView';
 import { SkeletonList } from '../system/Skeleton';
 import { Surface } from '../system/Surface';
+import { Segmented } from '../system/Segmented';
+import { Disclosure } from '../system/Disclosure';
+import { ProductSheet } from '../product/ProductSheet';
+import { SettingsSwitchRow } from '../settings/SettingsPresentation';
 import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { SearchField } from './discovery/SearchParts';
@@ -26,6 +30,15 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** The root and its previous-collaborations view share the same owned list and filters. */
 export type AgreementCollectionSection = 'active' | 'history';
+type AgreementDateRange = { from: string; to: string | null };
+type FilterDraft = { role: AgreementRoleFilter; confirmationOnly: boolean; outcome: HistoryFilter; range: AgreementDateRange | null };
+const SECTIONS = [{ key: 'active' as const, label: 'Aktivni' }, { key: 'history' as const, label: 'Prethodni' }];
+const ROLES = [
+  ['all', 'Sve uloge', 'Vaši zadaci i zadaci na kojima uskačete'],
+  ['narucilac', 'Moji zadaci', 'Kada drugi pomažu Vama'],
+  ['uskocer', 'Uskačem', 'Kada Vi obavljate zadatak'],
+] as const;
+const OUTCOMES = [{ key: 'all' as const, label: 'Sve' }, { key: 'completed' as const, label: 'Završeni' }, { key: 'cancelled' as const, label: 'Otkazani' }];
 type Props = {
   pagination?: { hasMore: boolean; loadingMore: boolean; moreError: boolean; loadedGroups: number;
     counts: OwnAgreementCounts | null; onMore: () => void };
@@ -48,7 +61,7 @@ type Props = {
    * Without them the empty list can only lead to Početna, which is all a list drawn by itself can do.
    */
   onTasks?: () => void; onPublish?: () => void;
-  /** The root bar. The screen draws `ScreenHeader` (profile · mark · bell); the design gallery hands in a still one. */
+  /** The authorized root bar, including its search/calendar actions and account menu. Galleries may hand in a still one. */
   header?: ReactNode;
   /** Istorija shows "Sve · Završeni · Otkazani". The route may keep the choice through the foreground gate; without it the list keeps its own. */
   historyFilter?: HistoryFilter; onHistoryFilter?: (value: HistoryFilter) => void;
@@ -121,11 +134,25 @@ export function AgreementCollectionPresentation(props: Props) {
   const setHistoryFilter = props.onHistoryFilter ?? setOwnHistoryFilter;
   const [ownRoleFilter, setOwnRoleFilter] = useState<AgreementRoleFilter>('all');
   // Date filter (from - to): the accepted start of a Dogovor, in Serbian time.
-  const [dateRange, setDateRange] = useState<{ from: string; to: string | null } | null>(null);
-  const [pendingRange, setPendingRange] = useState<{ from: string; to: string | null } | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<AgreementDateRange | null>(null);
+  const [filterDraft, setFilterDraft] = useState<FilterDraft | null>(null);
+  const [periodOpen, setPeriodOpen] = useState(false);
   const roleFilter = props.roleFilter ?? ownRoleFilter;
   const setRoleFilter = props.onRoleFilter ?? setOwnRoleFilter;
+  const openFilters = () => {
+    Keyboard.dismiss();
+    setPeriodOpen(!!dateRange);
+    setFilterDraft({ role: roleFilter, confirmationOnly: filtering, outcome: historyFilter, range: dateRange });
+  };
+  const closeFilters = () => setFilterDraft(null);
+  const applyFilters = () => {
+    if (!filterDraft) return;
+    if (filterDraft.role !== roleFilter) setRoleFilter(filterDraft.role);
+    if (filterDraft.confirmationOnly !== filtering) props.onConfirmationOnly(section === 'active' && filterDraft.confirmationOnly);
+    if (filterDraft.outcome !== historyFilter) setHistoryFilter(filterDraft.outcome);
+    setDateRange(filterDraft.range);
+    closeFilters();
+  };
   const roleItems = useMemo(() => filterAgreementRole(items, roleFilter), [items, roleFilter]);
   const counts = props.pagination?.counts;
   const now = minuteOf(props.now);
@@ -199,6 +226,11 @@ export function AgreementCollectionPresentation(props: Props) {
         : query ? <StateView compact art="agreements" title={stale || props.refreshing ? 'Rezultati pretrage nisu potvrđeni' : 'Nema rezultata u ovom pregledu'}
           body={stale || props.refreshing ? 'Pretraga obuhvata samo poslednje učitane podatke. Osvežite Dogovore.' : 'Pokušajte sa drugim naslovom, imenom saradnika ili prikazanim mestom. Izabrana uloga i ishod ostaju važeći.'}
           primary={stale || props.refreshing ? { label: 'Osvežite Dogovore', onPress: props.onRefresh } : { label: 'Obrišite pretragu', onPress: () => search.onChange('') }} />
+        : dateRange ? <StateView compact art="agreements" title={stale || props.refreshing ? 'Rezultati za ovaj period nisu potvrđeni'
+          : props.pagination?.hasMore ? 'Nema Dogovora u ovom periodu među učitanim saradnjama' : 'Nema Dogovora u izabranom periodu'}
+          body={stale || props.refreshing ? 'Prikaz obuhvata poslednje učitane podatke. Osvežite Dogovore.'
+            : props.pagination?.hasMore ? 'Učitajte još saradnji ili izmenite period.' : 'Izmenite period ili uklonite filter.'}
+          primary={stale || props.refreshing ? { label: 'Osvežite Dogovore', onPress: props.onRefresh } : { label: 'Izmenite filtere', onPress: openFilters }} />
         : emptyRole ? <StateView compact art="agreements" title="Nema Dogovora u ovoj ulozi" primary={{ label: 'Prikažite sve uloge', onPress: clearRole }} />
         : (counts?.hasAny ?? items.length > 0) ? <StateView compact art="agreements"
           title={filtering ? 'Nijedan Dogovor ne čeka Vašu potvrdu' : section === 'active' ? 'Nema aktivnih Dogovora'
@@ -210,53 +242,74 @@ export function AgreementCollectionPresentation(props: Props) {
             body={section === 'history' ? 'Ovde će biti završeni i otkazani Dogovori.' : 'Dogovor nastaje kada izaberete prijavu ili druga strana prihvati Vašu prijavu.'}
             primary={first} quiet={second} />}
   </View>;
-  // Owner's Dogovori screen (22.11.2026): back, a search by task name, a filter button; below, quick capsules as on the map.
-  const capsules: QuickChip[] = [
-    { key: 'active', label: 'Aktivni', selected: section === 'active' && roleFilter === 'all' && !filtering,
-      onPress: () => { props.onSection('active'); setRoleFilter('all'); props.onConfirmationOnly(false); } },
-    { key: 'mine', label: 'Moji zadaci', selected: section === 'active' && roleFilter === 'narucilac',
-      onPress: () => { props.onSection('active'); setRoleFilter(roleFilter === 'narucilac' ? 'all' : 'narucilac'); props.onConfirmationOnly(false); } },
-    { key: 'worker', label: 'Uskačem', selected: section === 'active' && roleFilter === 'uskocer',
-      onPress: () => { props.onSection('active'); setRoleFilter(roleFilter === 'uskocer' ? 'all' : 'uskocer'); props.onConfirmationOnly(false); } },
-    { key: 'waiting', label: 'Čeka Vas', selected: section === 'active' && confirmationOnly,
-      onPress: () => { props.onSection('active'); props.onConfirmationOnly(!(section === 'active' && confirmationOnly)); } },
-    { key: 'history', label: 'Završeni', selected: section === 'history',
-      onPress: () => { props.onSection(section === 'history' ? 'active' : 'history'); props.onConfirmationOnly(false); } },
+  // Lifecycle is independent of the existing role/confirmation/date filters. The panel edits a local draft only.
+  const applied: QuickChip[] = [
+    ...(roleFilter !== 'all' ? [{ key: 'role', label: roleFilter === 'narucilac' ? 'Moji zadaci' : 'Uskačem', selected: true, removable: true,
+      onPress: () => setRoleFilter('all') }] : []),
+    ...(filtering ? [{ key: 'waiting', label: 'Čeka Vas', selected: true, removable: true, onPress: () => props.onConfirmationOnly(false) }] : []),
+    ...(section === 'history' && historyFilter !== 'all' ? [{ key: 'outcome', label: historyFilter === 'completed' ? 'Završeni' : 'Otkazani', selected: true, removable: true,
+      onPress: () => setHistoryFilter('all') }] : []),
+    ...(dateRange ? [{ key: 'period', label: dayLabel(dateRange.from) + (dateRange.to && dateRange.to !== dateRange.from ? ` – ${dayLabel(dateRange.to)}` : ''),
+      selected: true, removable: true, onPress: () => setDateRange(null) }] : []),
   ];
-  const dateLabel = dateRange ? `${dayLabel(dateRange.from)} – ${dayLabel(dateRange.to ?? dateRange.from)}` : null;
-  return <SafeAreaView edges={['top']} style={s.screen}>
-    <View style={s.topBar}>
-      <ChromeIconButton glyph="back" label={section === 'history' ? 'Nazad na aktivne Dogovore' : 'Nazad na Početnu'}
-        onPress={() => { if (section === 'history') { props.onSection('active'); return; } props.onHome?.(); }} />
+  const hasRootHeader = props.header != null;
+  const back = <ChromeIconButton glyph="back" label={section === 'history' ? 'Nazad na aktivne Dogovore' : 'Nazad na Početnu'}
+    onPress={() => { if (section === 'history') { props.onSection('active'); return; } props.onHome?.(); }} />;
+  const filters = <ChromeIconButton glyph="filters" label={applied.length ? `Filteri, primenjeno ${applied.length}` : 'Filteri'}
+    active={applied.length > 0} onPress={openFilters} />;
+  const choices = <Segmented appearance="underline" equal options={SECTIONS} value={section}
+    onChange={value => { props.onSection(value); props.onConfirmationOnly(false); }} />;
+  return <SafeAreaView edges={['top', 'left', 'right']} style={s.screen}>
+    {props.header}
+    {/* The route already owns the root search toggle. A retained query stays visible; isolated galleries keep their standalone search. */}
+    {!hasRootHeader || search.open || query ? <View style={s.topBar}>
+      {!hasRootHeader ? back : null}
       <View style={s.searchGrow}>
-        <SearchField testID="agreement-search-input" label="Pretraga Dogovora po nazivu zadatka" placeholder="Naziv zadatka" clearLabel="Obrišite pretragu"
+        <SearchField testID="agreement-search-input" label="Pretraga Dogovora po zadatku ili osobi" placeholder="Zadatak ili osoba" clearLabel="Obrišite pretragu"
           value={search.query} onChangeText={value => { if (!search.open) search.onToggle(); search.onChange(value); }}
-          maxLength={AGREEMENT_SEARCH_MAX_LENGTH} returnKeyType="search" onSubmit={() => Keyboard.dismiss()} />
+          autoFocus={hasRootHeader && search.open} maxLength={AGREEMENT_SEARCH_MAX_LENGTH} returnKeyType="search" onSubmit={() => Keyboard.dismiss()} />
       </View>
-      <ChromeIconButton glyph="filters" label={dateLabel ? `Filteri, datum ${dateLabel}` : 'Filteri'} active={!!dateRange} onPress={() => setFiltersOpen(true)} />
-    </View>
-    <DiscoveryChipRow chips={capsules} testID="agreement-capsules" />
-    {dateLabel ? <View style={s.activeFilter}>
-      <T variant="meta" tone="muted">Datum: {dateLabel}</T>
-      <Press accessibilityRole="button" accessibilityLabel="Uklonite filter datuma" onPress={() => setDateRange(null)} style={s.clearFilter}>
-        <Glyph name="close" size={16} tone="muted" />
-      </Press>
+      {!hasRootHeader ? filters : null}
     </View> : null}
+    {hasRootHeader ? <View style={s.filterBar}>
+      {section === 'history' ? back : null}
+      <View style={s.searchGrow}>{choices}</View>
+      {filters}
+    </View> : choices}
+    {applied.length ? <DiscoveryChipRow chips={applied} testID="agreement-applied-filters" /> : null}
     {query && props.refreshing && !loading && !error ? <T variant="note" tone="muted" style={s.searchNote} accessibilityLiveRegion="polite">Osvežavamo rezultate. Pretraga trenutno obuhvata poslednje učitane podatke.</T> : null}
-    {filtersOpen ? <Modal visible transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Zatvorite filtere" style={s.scrim} onPress={() => setFiltersOpen(false)} />
-      <View style={s.sheet}>
-        <T variant="title" accessibilityRole="header">Filteri</T>
-        <T variant="note" tone="muted">Izaberite datum od – do. Prikazuju se Dogovori sa terminom u tom periodu.</T>
-        <DateRangeGrid today={todayDay} now={new Date(now)} from={pendingRange?.from ?? null} to={pendingRange?.to ?? null}
-          onDay={day => setPendingRange(current => !current || current.to || day < current.from ? { from: day, to: null } : { from: current.from, to: day })} />
-        <View style={s.sheetActions}>
-          <V2Action tone="neutral" kind="quiet" label="Poništite" onPress={() => { setPendingRange(null); setDateRange(null); setFiltersOpen(false); }} />
-          <V2Action tone="neutral" label="Primenite" disabled={!pendingRange} onPress={() => { setDateRange(pendingRange); setFiltersOpen(false); }} />
+    {filterDraft ? <ProductSheet title="Filteri Dogovora" placement="bottom" onClose={closeFilters}
+      footer={() => <View style={s.sheetActions}>
+        <View style={s.sheetAction}><V2Action tone="neutral" kind="quiet" label="Obrišite izbor"
+          onPress={() => setFilterDraft({ role: 'all', confirmationOnly: false, outcome: 'all', range: null })} /></View>
+        <View style={s.sheetAction}><V2Action tone="neutral" label="Primenite" onPress={applyFilters} /></View>
+      </View>}>
+      {() => <View style={s.filterSections}>
+        <View style={s.filterSection} accessibilityRole="radiogroup" accessibilityLabel="Vaša uloga">
+          <T variant="bodyStrong" accessibilityRole="header">Vaša uloga</T>
+          {ROLES.map(([key, label, help]) => <Press key={key} accessibilityRole="radio" accessibilityLabel={label}
+            accessibilityHint={help} accessibilityState={{ checked: filterDraft.role === key }}
+            onPress={() => setFilterDraft(current => current && ({ ...current, role: key }))} style={s.filterOption}>
+            <View style={[s.radio, filterDraft.role === key && s.radioOn]}>{filterDraft.role === key ? <View style={s.radioDot} /> : null}</View>
+            <View style={s.filterCopy}><T variant="bodyStrong">{label}</T><T variant="note" tone="muted">{help}</T></View>
+          </Press>)}
         </View>
-        {props.onCalendar ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Raspored" onPress={() => { setFiltersOpen(false); props.onCalendar?.(); }} style={s.calendarLink}><Glyph name="calendar" size={20} tone="green" /><T variant="note" tone="green">Otvorite Raspored</T></Press> : null}
-      </View>
-    </Modal> : null}
+        {section === 'active' ? <SettingsSwitchRow label="Čeka Vas" help="Dogovori koji čekaju Vašu potvrdu." last
+          value={filterDraft.confirmationOnly} onChange={value => setFilterDraft(current => current && ({ ...current, confirmationOnly: value }))} />
+          : <View style={s.filterSection}><T variant="bodyStrong" accessibilityRole="header">Ishod saradnje</T>
+            <Segmented options={OUTCOMES} value={filterDraft.outcome} onChange={value => setFilterDraft(current => current && ({ ...current, outcome: value }))} /></View>}
+        <Disclosure label="Period" hint={filterDraft.range ? dayLabel(filterDraft.range.from) + (filterDraft.range.to ? ` – ${dayLabel(filterDraft.range.to)}` : '') : 'Bilo kada'}
+          expanded={periodOpen} onToggle={setPeriodOpen} divider>
+          <T variant="note" tone="muted">Dogovori čiji dogovoreni početak pripada izabranom periodu.</T>
+          <DateRangeGrid today={todayDay} now={new Date(now)} allowPast from={filterDraft.range?.from ?? null} to={filterDraft.range?.to ?? null}
+            onDay={day => setFilterDraft(current => current && ({ ...current, range: !current.range || current.range.to || day < current.range.from
+              ? { from: day, to: null } : { from: current.range.from, to: day } }))} />
+          <T variant="note" tone="muted">{filterDraft.range && !filterDraft.range.to ? 'Za jedan dan primenite izbor. Za period izaberite još jedan dan.' : 'Izaberite početak i kraj perioda.'}</T>
+          {filterDraft.range ? <V2Action tone="neutral" kind="quiet" label="Obrišite datume"
+            onPress={() => setFilterDraft(current => current && ({ ...current, range: null }))} /> : null}
+        </Disclosure>
+      </View>}
+    </ProductSheet> : null}
     {props.refreshError && !loading && !error ? <View style={s.refreshNotice} accessibilityLiveRegion="polite">
       <Surface kind="note" tone="warn">
         <T variant="note">Nismo uspeli da osvežimo Dogovore. Prikazano je poslednje učitano stanje.</T>
@@ -276,7 +329,7 @@ export function AgreementCollectionPresentation(props: Props) {
       ListFooterComponent={settledRead ? <View>
         {props.pagination?.hasMore ? <View style={s.more}>
           {props.pagination.moreError ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Nismo učitali naredne saradnje. Prethodno učitane su sačuvane.</T> : null}
-          {counts ? <T variant="meta" tone="muted">Prikazano {props.pagination.loadedGroups} od {counts.matching} zadataka.</T> : null}
+          {counts ? <T variant="meta" tone="muted">Učitano {props.pagination.loadedGroups} od {counts.matching} zadataka.</T> : null}
           <Press accessibilityRole="button" accessibilityLabel={props.pagination.moreError ? 'Pokušajte ponovo da učitate saradnje' : 'Učitajte još saradnji'}
             accessibilityState={{ disabled: !!props.pagination.loadingMore || !!props.refreshing || stale, busy: props.pagination.loadingMore }}
             disabled={!!props.pagination.loadingMore || !!props.refreshing || stale} onPress={props.pagination.onMore} style={s.moreAction}>
@@ -296,40 +349,27 @@ export function AgreementCollectionPresentation(props: Props) {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: sys.color.ground },
   // Local rhythm keeps all controls visible while bringing the first task closer; touch targets retain their full height.
-  search: { gap: sys.space.sm, paddingVertical: sys.space.sm },
-  sectionTabs: { paddingBottom: sys.space.xs },
-  controls: { paddingHorizontal: layout.gutter, paddingTop: sys.space.xs },
   refreshNotice: { paddingHorizontal: layout.gutter, paddingTop: sys.space.sm },
   refreshAction: { minHeight: layout.touch, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
   historyLink: { minHeight: layout.touch, marginTop: layout.group, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   more: { paddingTop: layout.group, gap: sys.space.sm },
   moreAction: { minHeight: layout.touch, justifyContent: 'center', alignItems: 'center' },
-  // Keep the label beside the first line when large text wraps the outcome choices on a narrow screen.
-  filterRow: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.sm, minHeight: layout.touch, paddingTop: sys.space.xs },
-  filterNameSlot: { minHeight: layout.touch, justifyContent: 'center', flexShrink: 0 },
-  filterName: { fontWeight: '600' },
-  outcomeRow: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: sys.space.xs },
-  outcomeChoice: { minHeight: layout.touch, paddingHorizontal: sys.space.xs, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  outcomeChoiceOn: { borderBottomColor: sys.color.green },
-  outcomeText: { color: sys.color.muted, fontWeight: '600' },
-  outcomeTextOn: { color: sys.color.green },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, minHeight: layout.touch, paddingHorizontal: sys.space.base, borderRadius: sys.radius.pill, borderWidth: 1, borderColor: sys.color.line, backgroundColor: sys.color.surface },
-  chipOn: { borderColor: sys.color.green, backgroundColor: sys.color.surface },
-  chipText: { color: sys.color.ink, fontWeight: '600' }, chipTextOn: { color: sys.color.green },
-  attentionLink: { minHeight: layout.touch, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   attentionText: { flex: 1, color: sys.color.ink, fontWeight: '600' },
   list: { paddingHorizontal: layout.gutter, paddingTop: sys.space.sm, paddingBottom: layout.zone, flexGrow: 1 },
   empty: { flex: 1 },
   separator: { height: layout.group },
   headingSeparator: { height: sys.space.sm },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingHorizontal: sys.space.sm, paddingTop: sys.space.xs },
+  filterBar: { flexDirection: 'row', alignItems: 'center', paddingRight: sys.space.sm },
   searchGrow: { flex: 1, minWidth: 0 },
-  activeFilter: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingHorizontal: layout.gutter },
-  clearFilter: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   searchNote: { paddingHorizontal: layout.gutter },
-  scrim: { flex: 1, backgroundColor: 'rgba(10, 31, 20, 0.32)' },
-  sheet: { backgroundColor: sys.color.surface, borderTopLeftRadius: sys.radius.sheet, borderTopRightRadius: sys.radius.sheet,
-    padding: layout.gutter, gap: sys.space.md, paddingBottom: sys.space.xl * 2 },
-  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: sys.space.sm },
-  calendarLink: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, minHeight: 44 },
+  filterSections: { gap: sys.space.lg },
+  filterSection: { gap: sys.space.sm },
+  filterOption: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: 64, paddingVertical: sys.space.sm },
+  filterCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: sys.color.lineStrong, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: sys.color.green },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: sys.color.green },
+  sheetActions: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
+  sheetAction: { flexGrow: 1, flexBasis: 130, minWidth: 0 },
 });

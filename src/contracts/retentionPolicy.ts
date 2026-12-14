@@ -34,7 +34,7 @@ export type RetentionDatasetStatus = {
   dataset: 'AGREEMENT_MESSAGES';
   dataClass: 'AGREEMENT_MESSAGES';
   action: 'REDACT_CONTENT_AND_DELETE_MEDIA';
-  scope: 'PROVEN_COMPLETED_ONLY';
+  scope: 'PROVEN_COMPLETED_ONLY' | 'PROVEN_COMPLETED_OR_CANCELLED';
   calendarYears: 1;
   calendarZone: 'UTC';
 } | {
@@ -78,5 +78,5 @@ export type RetentionExecutionStatus = {
   policyVersion: string | null;
   datasets: RetentionDatasetStatus[];
   unsupportedDataClasses: string[];
-  storageCleanup: 'NOT_APPLICABLE' | 'TASK_OWNED_MEDIA_ONLY' | 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' | 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA';
+  storageCleanup: 'NOT_APPLICABLE' | 'TASK_OWNED_MEDIA_ONLY' | 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' | 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA' | 'TASK_TERMINAL_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA';
 };

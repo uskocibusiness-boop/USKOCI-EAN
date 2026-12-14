@@ -1,0 +1,19 @@
+{
+  "usage": [],
+  "budget": {
+    "enabled": true,
+    "singleton": true,
+    "ceiling_microusd": 5000000,
+    "price_valid_until": "2027-01-01T00:00:00+00:00",
+    "remainingMicrousd": 5000000,
+    "reserved_microusd": 0,
+    "reservation_cap_enforced": true
+  },
+  "capturedAt": "2026-12-14T17:23:01.076216+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "reservations": [],
+  "otherAccounts": 0,
+  "syntheticNeeds": 0,
+  "budgetMatchesLedger": true,
+  "syntheticPushDevices": 0
+}

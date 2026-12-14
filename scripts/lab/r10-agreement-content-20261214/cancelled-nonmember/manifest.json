@@ -1,0 +1,299 @@
+{
+  "package": "R10_OWNER_APPROVED_CANCELLED_CONTENT_20261214",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "capturedAt": "2026-12-14T17:07:55.73815+00:00",
+  "definitionsSha256": "35ccb4db28f8856a7d1a1351a666ded47492bef88041fcd3fde68df4b45433d6",
+  "before": {
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff",
+    "erasureDigest": "95ae94dd7b107d52eacc7d4ecdd14a45d827da12356717dc11465d10dc29c2c9"
+  },
+  "after": {
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "399fdb2034bddcc8fd14deed079ae49f0883f71985ade933b3c3d203639676d8",
+    "erasureDigest": "4da1e082a5a46c3a34f090cae537d405ff267c34a57ab50124dec08c4cb1625d"
+  },
+  "changedFunctions": [
+    {
+      "signature": "private.retention_agreement_binding()",
+      "preBodyMd5": "89094033bdf1ac91c414cbec5d578759",
+      "postBodyMd5": "7ac9ffc5418c6a73dcd6a78511141dc9",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ]
+    },
+    {
+      "signature": "private.retention_agreement_candidate(uuid,uuid,uuid)",
+      "preBodyMd5": "26a37a40dccc23dba31901cde247c4b1",
+      "postBodyMd5": "f1c1c89021cfd096d40786f4554d5689",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ]
+    },
+    {
+      "signature": "private.retention_agreement_lock(uuid,uuid,uuid)",
+      "preBodyMd5": "aedbfaac85a5a84945528171f1bc73ae",
+      "postBodyMd5": "62e6a1c6a10935a23644bad6a44baa14",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.claim_agreement_retention_job(uuid)",
+      "preBodyMd5": "2f4a1d8d958cf0119dcffd79972f3a46",
+      "postBodyMd5": "3c53282c5bf7f705afa1623f6615f5e6",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ]
+    },
+    {
+      "signature": "private.retention_agreement_maintenance(integer)",
+      "preBodyMd5": "a096b34dc8a521663cc64d282c6e4f15",
+      "postBodyMd5": "6b111ba90b5c1aad3f54823ab5c9d568",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.retention_maintenance(integer)",
+      "preBodyMd5": "8f05b53fa10c895b09a6f042595ecba9",
+      "postBodyMd5": "16e82433c304fefb7afdd2b0d48ad215",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ]
+    },
+    {
+      "signature": "public.rpc_get_retention_execution_status()",
+      "preBodyMd5": "1246736b7ea3fdc8f6c069b4db095401",
+      "postBodyMd5": "27107895e09e04fd84ba1816d9ca0e3f",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ]
+    },
+    {
+      "signature": "public.rpc_close_remaining_search(uuid,integer,text,text)",
+      "preBodyMd5": "39fa830132d714a1cc61d3bba73d5cec",
+      "postBodyMd5": "cfe0a9c9b04fccfe26c222caa8eee7d5",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "private.retention_ai_source_ready()",
+      "preBodyMd5": "9dc731e6181f56d836143a73335b2314",
+      "postBodyMd5": "701c5f27347c24166a3e0529851e0e02",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ]
+    }
+  ],
+  "unchangedFunctions": [
+    {
+      "bodyMd5": "f65ad5a98b153cef560b3a1530b6af50",
+      "signature": "private.group_member_v5(private.group_conversations_v5,uuid)"
+    },
+    {
+      "bodyMd5": "ca84184529c3d660314881cde479d7b3",
+      "signature": "private.group_sync_agreement_v5(agreements)"
+    },
+    {
+      "bodyMd5": "4435aff69630445195c4bf7fd8020e11",
+      "signature": "private.retention_agreement_asset_blocker(private.retention_jobs,text,jsonb,boolean)"
+    },
+    {
+      "bodyMd5": "dde60d5860f1c3b576b094af6c9189f6",
+      "signature": "private.retention_agreement_held(jsonb)"
+    },
+    {
+      "bodyMd5": "6fcd295b13fdb7fed3fa7abba7ebe351",
+      "signature": "private.retention_agreement_storage_authorized(private.retention_jobs,private.retention_storage_actions)"
+    },
+    {
+      "bodyMd5": "893e489ead362a1e0d884112bdfe8c53",
+      "signature": "private.agreement_execution_cancelled_clock_v1()"
+    }
+  ],
+  "newRoutines": 0,
+  "newTables": 0,
+  "newTriggers": 0,
+  "newQueues": 0,
+  "policyChanges": true,
+  "previousBinding": {
+    "sha256": "7f74f3f936b60377cc93454b0f1793556a74d2720f42d478430ed2cde393a683",
+    "dataset": "AGREEMENT_MESSAGES",
+    "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+    "calendarZone": "UTC",
+    "calendarYears": 1,
+    "policyVersion": "R53-O10-LAB-20261213-c8"
+  },
+  "ownerApprovedPolicy": {
+    "id": "6b5a9c22-6121-5e14-a93c-20261214c901",
+    "version": "R53-O10-LAB-20261214-c9",
+    "counselReference": "Owner O-09 (2026-12-05) and O-10; recovered owner R53 source continuity (2026-12-13). No independent new counsel, processor or runtime attestation is asserted. Owner 2026-12-14: one calendar year after canonical cancellation, existing disputes/holds unchanged. LAB only; no new independent counsel or public Privacy1.1 publication is attested.",
+    "ownerDecision": "Odobravam jednu godinu od otkazivanja, uz postojeća pravila za sporove",
+    "labOnly": true,
+    "publicPrivacy11Published": false,
+    "independentCounselAttested": false,
+    "previousPolicyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+    "adapter": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_AGREEMENT_MESSAGES_TERMINAL_V2",
+      "dataset": "AGREEMENT_MESSAGES",
+      "dataClass": "AGREEMENT_MESSAGES",
+      "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+      "trigger": "CANONICAL_COMPLETED_OR_CANCELLED_AGREEMENT",
+      "calendarYears": 1,
+      "calendarZone": "UTC"
+    },
+    "rules": [
+      {
+        "purpose": "Pružanje naloga i bezbednog pristupa usluzi.",
+        "data_class": "ACCOUNT_IDENTITY",
+        "exception_rule": "Samo konkretna zakonska obaveza ili pravni zahtev, ograničen sadržaj, pristup i trajanje, uz preispitivanje potrebe.",
+        "deletion_trigger": "Zatvaranje naloga ili prestanak konkretne svrhe; zajednički zapisi se obrađuju uz prava drugih lica.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+        "retention_period_text": "Dok je nalog aktivan i podaci potrebni za tu svrhu; pri zatvaranju stvarno uklanjanje nepotrebnih ličnih podataka uz konkretne opravdane izuzetke."
+      },
+      {
+        "purpose": "Izvršenje saradnje i dokaz preuzetih obaveza.",
+        "data_class": "AGREEMENT_CORE",
+        "exception_rule": "Konkretna zakonska obaveza ili pravni zahtev samo za neophodne podatke i opravdano trajanje, uz ograničen pristup.",
+        "deletion_trigger": "Završetak Dogovora i istek roka; nepotrebni lični podaci pri zatvaranju naloga uklanjaju se uz prava drugih učesnika.",
+        "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3.",
+        "retention_period_text": "Tokom saradnje; osnovni podaci o završenom Dogovoru 3 kalendarske godine od završetka."
+      },
+      {
+        "purpose": "Dogovaranje i izvršenje konkretne saradnje.",
+        "data_class": "AGREEMENT_MESSAGES",
+        "exception_rule": "Konkretno neophodan dokaz pod ograničenim pristupom i uz preispitivanje opravdane potrebe.",
+        "deletion_trigger": "Istek roka od završetka ili kanonskog otkazivanja; nepotreban lični sadržaj pri zatvaranju naloga uklanja se uz prava drugih učesnika.",
+        "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3. Vlasnička dopuna 2026-12-14: jedna godina od otkazivanja, uz postojeća pravila za sporove.",
+        "retention_period_text": "Poruke, fotografije i glasovne poruke u Dogovoru 1 kalendarsku godinu od završetka ili kanonski potvrđenog otkazivanja. U grupi od poslednjeg takvog prestanka saradnje stvarnih učesnika razgovora."
+      },
+      {
+        "purpose": "Pouzdanost saradnje i zajednička reputacija naloga.",
+        "data_class": "AGREEMENT_REVIEWS",
+        "exception_rule": "Prava drugih učesnika i konkretna zakonska obaveza ili pravni zahtev samo u neophodnom obimu.",
+        "deletion_trigger": "Prestanak opravdane svrhe ili procena sadržaja pri zatvaranju naloga.",
+        "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3.",
+        "retention_period_text": "Dok postoji opravdana svrha za reputaciju i zajedničke zapise, uz procenu prilikom brisanja naloga; nema izmišljenog jedinstvenog numeričkog roka."
+      },
+      {
+        "purpose": "Priprema i potvrđivanje korisnikovog zadatka ili sposobnosti.",
+        "data_class": "AI_VOLATILE",
+        "exception_rule": "Postojeći konkretni account/conversation hold, samo neophodan sadržaj i opravdano trajanje; shared razgovor ne briše se kao task-only.",
+        "deletion_trigger": "Utvrđena neaktivnost plus 30 dana; za task-only preciznu lokaciju prestanak svrhe.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10.",
+        "retention_period_text": "Nezavršeni AI razgovori i nacrti 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka. Vezane task-only kopije slede task svrhu; ovaj izvršivi adapter pokriva samo napuštene nevezane razgovore."
+      },
+      {
+        "purpose": "Pouzdanost usluge, bezbednost i konkretna obrada prijava.",
+        "data_class": "AUDIT_SECURITY_LOGS",
+        "exception_rule": "Samo konkretna zakonska obaveza ili pravni zahtev uz ograničenje sadržaja, pristupa i trajanja.",
+        "deletion_trigger": "Istek odgovarajućeg podtipnog roka ili prestanak potrebe; nema blanket 90-dnevnog pravila za sve relacije klase.",
+        "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §3.",
+        "retention_period_text": "Tehnički zapisi 30 dana; bezbednosni zapisi 90 dana. Obični upiti podrške samo dok su potrebni; opravdani dokazi do 3 godine od relevantnog završetka uz procenu potrebe. Zakonska evidencija reklamacija najmanje 2 godine od podnošenja samo kada je obavezna."
+      },
+      {
+        "purpose": "Pouzdan oporavak korisničkih radnji, idempotentnost i dokaz njihovog ishoda.",
+        "data_class": "COMMAND_LEDGERS",
+        "exception_rule": "Samo konkretan potreban dokaz ili ograničeni anti-replay identitet; lični sadržaj ne zadržava se zbog tehničke kompatibilnosti.",
+        "deletion_trigger": "Istek odgovarajućeg roka; uklanjanje ličnog payload-a pri brisanju naloga ili task-only sadržaja prema njegovoj svrsi.",
+        "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3; O-10.",
+        "retention_period_text": "Tehnički zapisi 30 dana; task-only sadržaj sledi 30-dnevni rok zadatka bez Dogovora, a precizna lokacija prestanak svrhe. Nužan redigovan identitet komande procenjuje se prema preostaloj legitimnoj svrsi."
+      },
+      {
+        "purpose": "Dokaz verzije i trenutka korisnikovog prihvatanja Uslova.",
+        "data_class": "LEGAL_CONSENT",
+        "exception_rule": "Konkretna zakonska obaveza ili pravni zahtev u neophodnom obimu. Konfiguracija ne stvara prihvatanje umesto korisnika.",
+        "deletion_trigger": "Zatvaranje naloga i istek roka evidencije.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §3.",
+        "retention_period_text": "Evidencija prihvatanja Uslova 3 kalendarske godine od zatvaranja naloga."
+      },
+      {
+        "purpose": "Prikaz profila, priprema zadatka i komunikacija u saradnji.",
+        "data_class": "MEDIA_OBJECTS",
+        "exception_rule": "Dokazane zajedničke reference i konkretan hold štite samo potreban sadržaj, uz ograničen pristup i preispitivanje.",
+        "deletion_trigger": "Prestanak konkretne svrhe ili istek podtipnog roka uz stvarno brisanje Storage objekta.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3. Vlasnička dopuna 2026-12-14: jedna godina od otkazivanja, uz postojeća pravila za sporove.",
+        "retention_period_text": "Nezavršeni upload 24 sata; Dogovor fotografije i glas 1 kalendarsku godinu od završetka ili kanonski potvrđenog otkazivanja; profil dok je potreban; task-only datoteke slede odobrenu svrhu i rok zadatka. Pripremljene export kopije najviše 7 dana."
+      },
+      {
+        "purpose": "Objava, pronalaženje saradnika i izvršenje korisničke namere.",
+        "data_class": "NEED_PUBLIC",
+        "exception_rule": "Istorijski Dogovor, konkretan account/conversation hold, potrebna prijava ili dokazana shared referenca štite samo odgovarajući sadržaj.",
+        "deletion_trigger": "Serverski terminalni trenutak plus 30 dana; task-only precizna lokacija odmah pri prestanku svrhe.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10.",
+        "retention_period_text": "Nacrti i istekli zadaci bez Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Izvršivi O-10 adapter: 30 dana od serverskog terminalnog prelaza CANCELLED/EXPIRED, bez ijednog sadašnjeg ili istorijskog Dogovora."
+      },
+      {
+        "purpose": "Konkretna saradnja uz ograničen pristup ovlašćenim učesnicima.",
+        "data_class": "NEED_SENSITIVE",
+        "exception_rule": "Samo konkretna potrebna pravna ili bezbednosna evidencija; ne produžavati lokaciju blanket 30-dnevnim rokom.",
+        "deletion_trigger": "Prestanak konkretne svrhe za lokaciju; za ostali sadržaj odgovarajući task rok.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+        "retention_period_text": "Precizna lokacija samo dok je neophodna za konkretnu saradnju ili drugu opravdanu svrhu. Ostale isključive task kopije slede odobreni rok odgovarajućeg zadatka."
+      },
+      {
+        "purpose": "Dostava događaja relevantnih za korisnikove zadatke i Dogovore.",
+        "data_class": "NOTIFICATION_DELIVERY",
+        "exception_rule": "Konkretan hold primaoca ili potreban bezbednosni dokaz u ograničenom obimu; shared događaji procenjuju se prema svrsi.",
+        "deletion_trigger": "Istek odgovarajućeg roka ili opoziv/istek/prestanak potrebe za uređajem.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+        "retention_period_text": "Tehnički delivery zapisi 30 dana; isključivi task sadržaj prema roku zadatka. Identifikatori uređaja do opoziva, isteka ili kada više nisu potrebni."
+      },
+      {
+        "purpose": "Razjašnjenje konkretnog zadatka pre Dogovora.",
+        "data_class": "PRESELECTION_QA",
+        "exception_rule": "Konkretan account/conversation hold ili potrebna prijava; ne briše se sadržaj drugog zadatka.",
+        "deletion_trigger": "Odgovarajući terminalni trenutak bez Dogovora i istek 30 dana; task-only lokacija pri prestanku svrhe.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+        "retention_period_text": "Pitanja koja nisu dovela do Dogovora 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka."
+      },
+      {
+        "purpose": "Predstavljanje korisnika i njegovih potvrđenih sposobnosti.",
+        "data_class": "PROFILE_DATA",
+        "exception_rule": "Prava drugih učesnika i konkretna potrebna evidencija samo u opravdanom obimu.",
+        "deletion_trigger": "Korisnikovo uklanjanje, prestanak svrhe ili zatvaranje naloga.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+        "retention_period_text": "Dok je nalog aktivan i podaci potrebni za tu svrhu; procena i uklanjanje nepotrebnih ličnih podataka pri zatvaranju naloga."
+      },
+      {
+        "purpose": "Pronalaženje saradnika i potvrda nastanka Dogovora.",
+        "data_class": "RESPONSES_SELECTION",
+        "exception_rule": "Istorijski Dogovor i konkretan hold stvarnog vlasnika prijave štite odgovarajući sadržaj, ne celu nepovezanu bazu.",
+        "deletion_trigger": "Terminalni tok bez Dogovora i istek odgovarajućih 30 dana.",
+        "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+        "retention_period_text": "Prijave koje nisu dovele do Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Sadržaj vezan za nastali Dogovor prati njegovu legitimnu svrhu i rok."
+      }
+    ]
+  },
+  "cancelledActualMembersRequireCanonicalClock": true,
+  "edgeChanges": [],
+  "hostedApplied": false,
+  "projectionMethod": "SELECT-only existing digest functions with eight exact candidate prosrc substitutions; same hosted OIDs and metadata",
+  "rollback": "Exact code/source and c8 active-policy restoration; c9 history is retained, cleanup already completed is not undone"
+}

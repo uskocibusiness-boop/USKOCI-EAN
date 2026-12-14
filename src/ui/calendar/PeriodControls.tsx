@@ -9,11 +9,10 @@ import { sys } from '../system/tokens';
 import { stepLabels, type CalendarView } from './calendarViews';
 
 /**
- * The period a view is of, and the two arrows that step it (owner's sketch, 8 Oct 2026): "Oktobar 2026", "5–11. okt", "Subota, 10. okt"
- * on the left, the arrows at the end of the line (48 dp each, no circle; they are named by the period they step by). The name is a
+ * The period title sits between its previous/next controls (48 dp each), as in V17. The name is a
  * heading and a polite live region, so a screen reader hears the period change; it also carries the one named action that reads the
- * planner again (an action on a ScrollView is never offered by TalkBack or VoiceOver, so the heading carries it). Under a phone that is not
- * in Serbian time it says so in one quiet line. `below` is where "Danas" goes when the bar has no room for it.
+ * planner again (an action on a ScrollView is never offered by TalkBack or VoiceOver, so the heading carries it).
+ * `below` is where "Danas" goes when the bar has no room for it.
  */
 export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext, onRefresh }: {
   view: CalendarView; title: string; zoneNote: boolean; below?: ReactNode;
@@ -22,15 +21,13 @@ export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext,
   const labels = stepLabels(view);
   return <View testID="period-header" style={s.header}>
     <View style={s.row}>
+      <ChromeIconButton quiet label={labels.previous} glyph="caret-left" onPress={onPrevious} />
       <View style={s.copy}>
-        <T variant="heading" accessibilityRole="header" accessibilityLiveRegion="polite" accessibilityActions={[{ name: 'refresh', label: 'Osvežite raspored' }]}
+        <T variant="heading" accessibilityRole="header" style={s.periodTitle} accessibilityLiveRegion="polite" accessibilityActions={[{ name: 'refresh', label: 'Osvežite raspored' }]}
           onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') onRefresh(); }}>{title}</T>
         {/* Owner, 26.11.2026: Serbian time is never spelled out. */}
       </View>
-      <View style={s.arrows}>
-        <ChromeIconButton quiet label={labels.previous} glyph="caret-left" onPress={onPrevious} />
-        <ChromeIconButton quiet label={labels.next} glyph="caret-right" onPress={onNext} />
-      </View>
+      <ChromeIconButton quiet label={labels.next} glyph="caret-right" onPress={onNext} />
     </View>
     {below}
   </View>;
@@ -52,8 +49,7 @@ export function TodayButton({ here, onPress }: { here: boolean; onPress: () => v
 /** What the dots and the colours mean, one short line each (the screen itself carries no explanation). */
 export function legendLines(): string[] {
   return ['Zelena tačka: Dogovor u kome uskačete.', 'Koralna tačka: Dogovor za Vaš zadatak.',
-    'Crvena linija u prikazu dana: trenutno vreme.',
-    'Narandžasta tačka u prikazu dana: nešto čeka na Vas.'];
+    'Narandžasta oznaka: nešto čeka na Vas ili se termini preklapaju.'];
 }
 export function LegendButton() {
   // The mark is 20 dp and its touch reaches to 48 round it: the box keeps that touch from lying over "Danas" beside it.
@@ -64,7 +60,7 @@ const s = StyleSheet.create({
   header: { gap: sys.space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   copy: { flex: 1, minWidth: 0, gap: sys.space.xs },
-  arrows: { flexDirection: 'row' },
+  periodTitle: { textAlign: 'center' },
   legend: { width: layout.touch, height: layout.touch, alignItems: 'center', justifyContent: 'center' },
   todayTouch: { minHeight: layout.touch, justifyContent: 'center' },
   todayPill: { minHeight: 36, justifyContent: 'center', paddingHorizontal: sys.space.base, borderRadius: sys.radius.pill, borderWidth: ruleWidth,

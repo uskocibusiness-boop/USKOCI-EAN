@@ -2,6 +2,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Press } from '../../Press';
 import { T } from '../../Text';
 import { Glyph } from '../../system/Glyph';
+import { FactArt } from '../../system/FactArt';
+import { useLayoutClass } from '../../system/textScale';
 import { sys } from '../../system/tokens';
 
 /**
@@ -16,33 +18,37 @@ export type ScopeKey = 'all' | 'forMe';
 // O-05: one name, "Za mene", everywhere (Početna's section and this capsule).
 export const FOR_ME = 'Za mene';
 
-/**
- * The one row of capsules over the map, under the primary Filteri control (UX plan 2.13 and section P; the owner's phone of 7 and 8 Oct
- * 2026; the approved plan, U1: "Za mene · Danas · Ovaj vikend · Na daljinu · Sa iznosom", each only where the search really has it): the capsules that float
- * over the map, each raised off the tiles. It stands there at every height of the list and never moves into it: the list's own top line says only how
- * many tasks there are and in what order. It scrolls sideways, so a capsule cut by the edge says there is more.
- *
- * - "Na lokaciji" and "Na daljinu" lead when available. "Za mene" follows when the owner supplies its scope action. It used to be a two-part switch beside "Svi zadaci", which said "Svi zadaci"
- *   a second time under the pill and pushed the capsules off the screen.
- * - The rest are the quick choices the search really has and the tasks can back (the screen decides which), each writing into the same
- *   state as the filters, so there are never two sources of truth. What is on and has no capsule of its own stands here too, with its own ✕, so no
- *   condition filters the list unseen. "Moja lokacija" is not here: it is not a filter, it only moves the camera, so it stands above the list.
- * - The full filters are opened by the primary control above this row (`DiscoverySearchBar`).
+/** V17's original map/globe subjects control the two independent work scopes.
+ * The same `any`/`onsite`/`remote` authority supplies their checked state and callbacks.
+ */
+export function DiscoveryModeRow({ chips }: { chips: readonly QuickChip[] }) {
+  const { stacked } = useLayoutClass();
+  return <View testID="discovery-work-modes" accessibilityLabel="Načini rada, možete uključiti oba" style={s.modes}>
+    {chips.map(chip => <Press key={chip.key} accessibilityRole="button" accessibilityLabel={chip.label}
+      accessibilityHint={chip.hint} accessibilityState={{ selected: chip.selected }} hitSlop={0}
+      scaleTo={sys.motion.scale.button} onPress={chip.onPress} style={[s.mode, stacked && s.modeStacked, chip.selected && s.modeOn]}>
+      <View style={s.modeArt} pointerEvents="none" accessible={false}>
+        <FactArt kind={chip.key === 'where:onsite' ? 'map' : 'remote'} size={chip.key === 'where:onsite' ? 32 : 28} cut="art" />
+        {chip.selected ? <View style={s.modeCheck}><Glyph name="check" size={10} tone="onGreen" /></View> : null}
+      </View>
+      <T variant="meta" style={[s.modeText, stacked && s.modeTextStacked]}>{chip.label}</T>
+    </Press>)}
+  </View>;
+}
+
+/** Shared quick criteria remain in their own measured rail below the map/globe scope controls.
+ * This same rail also renders applied filters elsewhere; it owns no business state.
  */
 export function DiscoveryChipRow({ scope = 'all', onScope, chips, testID = 'discovery-chips' }: {
   scope?: ScopeKey; onScope?: (scope: ScopeKey) => void;
   chips: readonly QuickChip[];
   testID?: string;
 }) {
-  const remote = chips.find(chip => chip.key === 'where:remote');
-  const onsite = chips.find(chip => chip.key === 'where:onsite' && !chip.removable);
   return <ScrollView testID={testID} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
     accessibilityLabel="Brzi filteri" style={s.rail} contentContainerStyle={s.chips}>
-    {onsite ? <Capsule key={onsite.key} label={onsite.label} selected={onsite.selected} hint={onsite.hint} onPress={onsite.onPress} /> : null}
-    {remote ? <Capsule key={remote.key} label={remote.label} selected={remote.selected} removable={remote.removable} hint={remote.hint} onPress={remote.onPress} /> : null}
     {onScope ? <Capsule testID="chip-for-me" label={FOR_ME} selected={scope === 'forMe'} hint="Zadaci koji odgovaraju Vašem radnom profilu."
       onPress={() => onScope(scope === 'forMe' ? 'all' : 'forMe')} /> : null}
-    {chips.filter(chip => chip.key !== remote?.key && chip.key !== onsite?.key).map(chip => <Capsule key={chip.key} label={chip.label} selected={chip.selected} removable={chip.removable} hint={chip.hint} onPress={chip.onPress} />)}
+    {chips.map(chip => <Capsule key={chip.key} label={chip.label} selected={chip.selected} removable={chip.removable} hint={chip.hint} onPress={chip.onPress} />)}
   </ScrollView>;
 }
 
@@ -61,6 +67,18 @@ function Capsule({ label, selected, removable = false, hint, testID, onPress }: 
 }
 
 const s = StyleSheet.create({
+  modes: { flexDirection: 'row', gap: sys.space.sm, flex: 1, minWidth: 0 },
+  mode: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingHorizontal: sys.space.sm, paddingVertical: sys.space.sm, borderRadius: sys.radius.pill,
+    borderWidth: 1, borderColor: sys.color.line, backgroundColor: sys.color.surface,
+    shadowColor: sys.color.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  modeStacked: { flexDirection: 'column', borderRadius: sys.radius.control },
+  modeOn: { borderColor: sys.color.green, backgroundColor: sys.color.surface },
+  modeArt: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  modeCheck: { position: 'absolute', right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 1.5,
+    borderColor: sys.color.surface, backgroundColor: sys.color.green, alignItems: 'center', justifyContent: 'center' },
+  modeText: { flexShrink: 1, minWidth: 0, color: sys.color.ink, fontWeight: '600' },
+  modeTextStacked: { textAlign: 'center' },
   rail: { flexGrow: 0, alignSelf: 'stretch' },
   chips: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingHorizontal: sys.space.base },
   touch: { minHeight: sys.touch.min, minWidth: sys.touch.min, justifyContent: 'center' },

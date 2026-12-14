@@ -95,7 +95,9 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
   const conversationAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AI_ABANDONED_UNBOUND' && item.ready);
   const taskAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'NEED_TERMINAL_UNAGREED' && item.ready);
   const consentAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'LEGAL_CONSENT_CLOSED' && item.ready);
-  const agreementAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_MESSAGES' && item.ready);
+  const agreementCapability = execution.data?.datasets.find(item => item.dataset === 'AGREEMENT_MESSAGES');
+  const agreementAdmitted = admitted && agreementCapability?.ready;
+  const includesCancelled = agreementCapability?.scope === 'PROVEN_COMPLETED_OR_CANCELLED';
   const coreAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_CORE' && item.ready);
   const uploadsAdmitted = admitted && execution.data?.datasets.some(item => item.dataset === 'MEDIA_UPLOAD_UNFINISHED' && item.ready);
   if (policy.loading) return <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo rokove čuvanja…</T>;
@@ -147,11 +149,13 @@ function RetentionBody({ policy, execution, admitted, expandedRule, onToggle, on
           : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View> : null}
     {execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_MESSAGES') ? <View style={s.deletion}>
-      <T variant="bodyStrong">Poruke u završenim Dogovorima</T>
+      <T variant="bodyStrong">{includesCancelled ? 'Poruke u završenim i otkazanim Dogovorima' : 'Poruke u završenim Dogovorima'}</T>
       {execution.loading ? <T variant="copy" tone="muted">Proveravamo dostupnost…</T>
         : executionFailed || (execution.data.executionAdmitted && !admitted)
           ? <InlineNote tone={executionFailed ? 'danger' : 'neutral'} art={null} alert>Dostupnost automatskog brisanja nije potvrđena.</InlineNote>
-          : agreementAdmitted ? <T variant="copy" tone="muted">Tekst poruka, fotografije i glas u porukama uklanjaju se po isteku godine dana od potvrđenog završetka Dogovora, uz objavljena pravila i izuzetke. Grupni sadržaj obrađuje se kada su završeni svi povezani Dogovori i zatvoren zadatak. Ovaj status nije potvrda pojedinačnog brisanja.</T>
+          : agreementAdmitted ? <T variant="copy" tone="muted">{includesCancelled
+            ? 'Tekst poruka, fotografije i glas uklanjaju se po isteku jedne kalendarske godine od potvrđenog završetka ili otkazivanja Dogovora. Za zajednički grupni razgovor rok teče od poslednjeg završetka ili otkazivanja saradnje njegovih učesnika, kada je zadatak zatvoren. Primenjuju se objavljena pravila i izuzeci za sporove. Ovaj status nije potvrda pojedinačnog brisanja.'
+            : 'Tekst poruka, fotografije i glas u porukama uklanjaju se po isteku godine dana od potvrđenog završetka Dogovora, uz objavljena pravila i izuzetke. Grupni sadržaj obrađuje se kada su završeni svi povezani Dogovori i zatvoren zadatak. Ovaj status nije potvrda pojedinačnog brisanja.'}</T>
             : <T variant="copy" tone="muted">Trenutno nije dostupno.</T>}
     </View> : null}
     {execution.data?.datasets.some(item => item.dataset === 'AGREEMENT_CORE') ? <View style={s.deletion}>

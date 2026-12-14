@@ -607,6 +607,8 @@ test('R11 the work profile keeps its setup introduction and shows no tip card',a
 
 test('R11 Dogovori show no tip card in any state',async()=>{
  const h=createHarness();h.native.Keyboard={dismiss:()=>{}};
+ h.stubs['src/ui/product/ProductSheet.tsx']={ProductSheet:h.host('ProductSheet')};
+ h.stubs['src/ui/system/Disclosure.tsx']={Disclosure:h.host('Disclosure')};
  h.native.FlatList=p=>React.createElement('FlatList',p,p.ListHeaderComponent);
  h.stubs['react-native-safe-area-context']={SafeAreaView:h.host('SafeAreaView')};
  h.stubs['src/ui/system/ScreenChrome.tsx']={ChromeIconButton:h.host('ChromeIconButton'),ScreenChrome:h.host('ScreenChrome')};

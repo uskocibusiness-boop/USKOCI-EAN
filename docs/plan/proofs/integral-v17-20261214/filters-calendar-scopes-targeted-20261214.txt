@@ -1,0 +1,304 @@
+✔ the active list draws no "Čeka Vas" heading; waiting items stay on top in server order (1.101617ms)
+✔ "Čeka Vas" preserves the existing active-only authority and does not invent a second section (0.371753ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 valid zero-result filters apply the same choice once, without resetting query, scope or camera (1234.309932ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ zero-result search can apply from the keyboard and keeps its query (868.42157ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a stale or unknown count is never displayed or applied as an authoritative zero (415.345416ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ invalid price and unconfirmed place still block an otherwise valid empty choice (478.547013ms)
+✔ filtered empty state offers editing first and retains the distinct clear action (5.217945ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 schedule opens on the week and reads only the selected day; Month and Day preserve the same date/navigation (1005.388783ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 selected-day agenda never declares unknown, failed or incomplete reads empty (441.253823ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 agenda row retains accepted price, start-only time and exact open action in normal and large-text layouts (551.139272ms)
+✔ FA-097: my own marked time on my own task says "Vaš zadatak", a schedule event stays "Uskačete" (295.06951ms)
+✔ FA-097: a marked time of a closed Dogovor is not a confirmed term; of an unknown one it names no side (323.945847ms)
+✔ FA-071: the route reads the marked times again on retry and tells the screen when they failed (0.418722ms)
+✔ personal period commands use the original account and exact server receipt (43.527081ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ personal period sheet sends one command, retains the owner and ignores a retired result (279.070787ms)
+✔ R09 page client makes one RPC, preserves accepted terms and never drains another page (1072.791454ms)
+✔ R09 reproduces the retained legacy all-history path and its 2000-row refusal (585.903133ms)
+✔ R09 existing agreement reader forwards focused ACTIVE and HISTORY scopes (345.576664ms)
+✔ R09 page rejects foreign account (369.509089ms)
+✔ R09 page rejects foreign group (299.365044ms)
+✔ R09 page rejects role mismatch (169.489425ms)
+✔ R09 page rejects missing rating state (163.166482ms)
+✔ R09 page rejects duplicate row (131.761046ms)
+✔ R09 page rejects duplicate group (124.165128ms)
+✔ R09 page rejects invalid accepted amount basis (130.385372ms)
+✔ R09 page rejects invalid people (97.115005ms)
+✔ R09 page rejects invalid instant (118.5286ms)
+✔ R09 page rejects contradictory count (112.61374ms)
+✔ R09 page rejects nonprogressing empty page (116.281625ms)
+✔ R09 page rejects wrong view (114.640591ms)
+✔ R09 page rejects active state in history (111.271324ms)
+✔ R09 page rejects missing groups (114.04748ms)
+✔ R09 page rejects missing scope binding (227.689696ms)
+✔ R09 page rejects future ordering timestamp (137.577222ms)
+✔ R09 next page refuses the old boundary, changed view clock and foreign scope (114.921463ms)
+✔ R09 foreign-account and A to B to A responses retire the original page (285.024483ms)
+✔ R09 abort during Auth prevents later RPC and cannot resurrect a retired page (121.368387ms)
+✔ R09 one 15-second deadline aborts a stalled page without an automatic retry (115.839693ms)
+✔ R09 permission, network and missing-schema errors do not silently fall back to a whole-history read (328.710841ms)
+✔ R09 real pager reads 20 of 2501 groups first and manual paging has no 2000-row refusal (3.703145ms)
+✔ R09 concurrent load-more coalesces, failed page keeps cards and retry uses the same cursor (0.594952ms)
+✔ R09 refresh retires an old append; duplicate groups cannot reappear (0.465399ms)
+✔ R09 refresh failure keeps the prior data explicitly stale (0.293896ms)
+✔ R09 foreground/account retirement discards an outstanding page and forgets private cards (0.376608ms)
+✔ R09 a slow old search cannot overwrite the current view counts (0.437248ms)
+✔ WI-39 pager aborts a pending network read when the screen loses focus (0.246565ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ WI-39 search pager retains only the eight most recent query scopes (0.554612ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 mounted root fetches one active page; history opens only on explicit navigation (240.063986ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 pagination leaves task capacity to its detail reader (157.119297ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 a cold profile history entry reads history first and consumes its route parameter (128.879539ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 a fresh profile history entry resets its choices and Android Back closes search before leaving history (114.925228ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 mounted search debounces only the final view and never completes all pages (435.98436ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 mounted background gate retires private rows and stale load-more callbacks (128.285945ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 mounted list keeps cards after next-page failure and retries explicitly (95.314926ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 task cards open the exact owned group (95.950295ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R09 stale refresh disables later pages but preserves the last cards and refresh recovery (112.42524ms)
+✔ R09 server counts preserve the role panel and distinguish no active work from no agreements (116.55734ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 searches task title, other person and rendered coarse place (6.078825ms)
+✔ UX06 Serbian Latin/Cyrillic and accents normalize consistently (12.9659ms)
+✔ UX06 own name, IDs, phone, messages, exact address and coordinates are never indexed (0.685378ms)
+✔ UX06 REMOTE matches its displayed mode, not obsolete physical label (0.396359ms)
+✔ UX06 empty query is identity and terms must all match the same authorized record (0.279005ms)
+✔ UX06 group search retains siblings and cannot move a cancelled sibling into history (0.51111ms)
+✔ UX06 completed-only history does not match a cancelled sibling name (0.347807ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 Agreement filter choices stay local until Apply; dismissal restores the applied choices (846.750878ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+Functions are not valid as a React child. This may happen if you return CaretLeft instead of <CaretLeft /> from render. Or maybe you meant to call this function rather than return it.
+  <ChromeIconButton>{CaretLeft}</ChromeIconButton>
+✔ V17 history outcome applies explicitly and a date filter does not claim all pages were searched (342.91294ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 Agreement date selection allows past months while Discovery keeps its existing future-only boundary (122.606281ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 the always-visible search narrows groups and the exact original record opens (253.887164ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 clear preserves role and outcome choices while restoring groups (173.069821ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 no match offers clear, not a claim of no collaborations (201.496469ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 refreshError does not declare complete no-results (160.939863ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 refreshing does not declare complete no-results (110.515981ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 error/loading hide search results and preserve recovery (100.416812ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 history uses separate query and does not leak active results (153.60455ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX06 clearing the search restores the list and normal scroll survives search (122.719058ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 Dogovori separates lifecycle from applied filters and changing lifecycle clears the active-only waiting filter (75.456906ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Dogovori history: back and lifecycle remain reachable in every read state (79.711128ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 Dogovori render the authorized root header, reveal its search on demand and retain filters/history back (91.69532ms)
+✔ Agreement menu uses professional actions for both roles and preserves each original command (0.451862ms)
+✔ Agreement menu keeps unauthorized, terminal, problem and pending-command boundaries (0.118046ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Agreement completion worker preserves accepted facts and confirms only after explicit action (37.597979ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Agreement completion owner preserves accepted facts and confirms only after explicit action (36.89169ms)
+✔ Agreement completion never invents a price or basis when accepted metadata is absent (72.203595ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX02 preview and production carry one P6 Zadaci reader without a build gate (6.509144ms)
+✔ UX02 ForMe changes the single list/map filter, not location or price units (0.54463ms)
+✔ UX02 disabling ForMe omits its optional wire key instead of fabricating membership (0.155841ms)
+✔ UX02 remote search removes physical scope and map area without inventing a pin (0.273607ms)
+✔ UX02 price basis and people survive the public card adapter (38.80272ms)
+✔ UX02 PAGE and MAP share the same accepted ForMe anchor and filter (2.625963ms)
+✔ UX02 toggling membership starts a new traversal and cannot reuse its old cursor (0.946908ms)
+✔ UX02 late ForMe response cannot replace the newly selected all-task traversal (0.37019ms)
+✔ UX02 a session revoked during read cannot commit page state (0.210983ms)
+✔ UX02 missing-profile refusal remains an error, never a fake empty success (0.633932ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX02 visible capsule offers both explicit scopes with the formal description (84.333949ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX02 matching capsule is present in the active Discovery contract (2.499795ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a generic chip rail without a profile-scope action does not show a dead capsule (3.235228ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 map and globe controls expose independent checked state with original artwork and callable actions (94.035738ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 map toolbar keeps scopes, search/filter entry and active-context clearing in the measured map chrome (298.826139ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX02 empty ForMe state has distinct show-all and work-profile exits (8.13524ms)
+✔ Zadaci: when the default "Na lokaciji" is the only condition, the empty state shows remote work too instead of a no-op reset (16.533572ms)
+✔ P6 PAGE traverses 5,001 public items through 101 bounded 50-item requests without legacy cap (868.3445ms)
+✔ mixed tasks are one identity in either work filter, with their physical point retained (24.816594ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ account hub uses saved V2 services and work areas in its mixed-mode Worker subtitle (1024.868299ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar menu has five ordered destinations and one final logout for empty and populated accounts (494.028508ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar logout remains available after an identity read failure and keeps the existing warning (208.97212ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar logout requires one confirmation, blocks competing taps and sends captured ownership once (295.120185ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar logout retires confirmation on blur or account change and fences retained callbacks (429.047242ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar logout checks current session even before an account-change render (138.756253ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar logout shows a retryable error only for the owning visit (382.190085ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ avatar menu recovers after logout fails while the same visit is inactive or backgrounded (179.212555ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 settings has five destinations and leaves logout to the avatar menu (9.156589ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ personal data reads saved CITY, RADIUS and COUNTRY work areas ahead of legacy city without writing (156.734247ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ personal data does not present the old city as confirmed work territory (114.326409ms)
+✔ Worker summary uses only confirmed work territory for arrival (9.717313ms)
+✔ Worker summary never infers confirmed modes from saved area or absent legacy city (11.22974ms)
+✔ Worker summary treats a saved empty V2 service list as authoritative (9.326101ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ work profile reads once after real foreground return, not on duplicate active signals (43.191742ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed Worker modes do not reload on duplicate active signals (6.018775ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ saved Worker with signed CITY area enters existing conversation without writing (35.181136ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ saved Worker COUNTRY and RADIUS areas open the same conversation entry (61.084386ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed REMOTE-only Worker needs no invented city to enter conversation (38.173074ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ unknown or on-site modes without a valid area do not fabricate area readiness (310.566111ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ old city and radius cannot mark work territory ready; missing skill is not activation readiness (98.34975ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ read-only Worker profile has no manual editor and retains suspension, account and background guards (118.046744ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ UX05 old archive address replaces navigation with existing previous collaborations only (3.078265ms)
+✔ UX05 planner links directly to the existing history context, not generic archive (0.409638ms)
+✔ UX05 planner shows previous collaborations and no retired availability entry (0.203913ms)
+✔ UX07 numeric filter describes stated price without changing the MY_PRICE business value (8.097745ms)
+✔ V17 work-profile entry remains in the profile and the retired Home setup prompt stays removed (10.661715ms)
+✔ UX08 reviewed auth, application and support commands use formal address (54.078814ms)
+✔ WI52 notification settings use formal, truthful recovery wording (12.848355ms)
+✔ owner applicant instruction: person count is supplied by the applicant, not an invented team (5.990764ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 first visit offers the six existing contexts with two accessible nonblocking choices (31.511604ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 Razumem persists the current guide version across a new app module, without suppressing later revisions (42.293487ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 Ne prikazuj ponovo survives future guide revisions while an APK downgrade keeps an acknowledged guide hidden (44.554388ms)
+✔ R11 damaged, incomplete and unrelated stored values never fabricate a permanent dismissal (13.890424ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 the older APK Home receipt remains authoritative and does not hide another screen guide (17.078924ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 a slow unread receipt does not flash a guide that was previously suppressed (16.305523ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 legacy Home suppression still wins when the new receipt read fails or hangs (28.06462ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 a timed-out device read omits the guide for this visit instead of shifting an already open list (15.555189ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 a late pending read cannot resurrect a guide acknowledged from another mounted occurrence (18.504341ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 timed-out and retired topic receipts cannot flash old guidance or change the new topic (28.43982ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 failed device storage holds the explicit choice for this run, including an account remount, without claiming a durable save (113.964116ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 failed storage reads stay quiet without falsely persisting seen state and can recover on another visit (42.098638ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 simultaneous taps make one preference write and every mounted occurrence observes it (15.044235ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 a known local guide preserves its visibility on list remount without repeated device reads (20.183206ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 manual Kako radi reads the same six bundled guides offline and never clears any choice (16.113139ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 account subgroup opens the existing personal-data and account-access routes (6.947511ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 the real manual route fences stale and repeated Back and retains its Settings fallback (67.936544ms)
+✔ R11 manual help is a hidden detail destination and cannot become a fifth tab (0.676142ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 Poruke show no tip card in any state (38.497997ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 the work profile keeps its setup introduction and shows no tip card (11.02437ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ R11 Dogovori show no tip card in any state (151.207864ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ tab layout keeps one animation value and ignores obsolete native label measurements (28.86586ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ agreement moment retains one native animation value across rerenders and stops retired animation (9.011349ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ recent searches reject retired scope callbacks and late reads after account switch or unmount (75.890159ms)
+✔ worker profile exposes only active AI correction topics (0.632677ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ AI history list rejects overlapping pages and retired row presses, aborts only the departing pane (39.744885ms)
+✔ AI closed transcript duplicate older taps are single-flight and blur discards the pending page (16.114382ms)
+✔ SDK 58: screens reached by navigation are never hidden tabs (a focused hidden tab redirects to Početna) (0.460252ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a failed list refresh keeps the mounted native map and its pins (2401.002289ms)
+✔ WI-40 compiler: target files compile with no bailout (29992.499087ms)
+✔ WI-40 compiler: the probe still detects a render-phase ref read (negative control) (2.786051ms)
+ℹ tests 163
+ℹ suites 0
+ℹ pass 163
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30501.994527

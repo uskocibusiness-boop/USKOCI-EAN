@@ -1,0 +1,1304 @@
+{
+  "rules": [
+    {
+      "id": "c70ba4dc-b856-4f8f-869d-6a1f66e3dff3",
+      "purpose": "Pružanje naloga i bezbednog pristupa usluzi.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "ACCOUNT_IDENTITY",
+      "exception_rule": "Samo konkretna zakonska obaveza ili pravni zahtev, ograničen sadržaj, pristup i trajanje, uz preispitivanje potrebe.",
+      "deletion_trigger": "Zatvaranje naloga ili prestanak konkretne svrhe; zajednički zapisi se obrađuju uz prava drugih lica.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Dok je nalog aktivan i podaci potrebni za tu svrhu; pri zatvaranju stvarno uklanjanje nepotrebnih ličnih podataka uz konkretne opravdane izuzetke."
+    },
+    {
+      "id": "f6bd3dfa-17dc-4ec2-ba59-6d0b0c36189b",
+      "purpose": "Izvršenje saradnje i dokaz preuzetih obaveza.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "AGREEMENT_CORE",
+      "exception_rule": "Konkretna zakonska obaveza ili pravni zahtev samo za neophodne podatke i opravdano trajanje, uz ograničen pristup.",
+      "deletion_trigger": "Završetak Dogovora i istek roka; nepotrebni lični podaci pri zatvaranju naloga uklanjaju se uz prava drugih učesnika.",
+      "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Tokom saradnje; osnovni podaci o završenom Dogovoru 3 kalendarske godine od završetka."
+    },
+    {
+      "id": "a290500a-1243-4366-8765-0323985261d5",
+      "purpose": "Dogovaranje i izvršenje konkretne saradnje.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "AGREEMENT_MESSAGES",
+      "exception_rule": "Konkretno neophodan dokaz pod ograničenim pristupom i uz preispitivanje opravdane potrebe.",
+      "deletion_trigger": "Istek roka nakon završetka; nepotreban lični sadržaj uklanja se pri zatvaranju naloga uz prava drugih učesnika.",
+      "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Poruke, fotografije i glasovne poruke u Dogovoru 1 kalendarsku godinu od završetka."
+    },
+    {
+      "id": "88dce4a0-e928-4d66-accd-7bf8d131386a",
+      "purpose": "Pouzdanost saradnje i zajednička reputacija naloga.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "AGREEMENT_REVIEWS",
+      "exception_rule": "Prava drugih učesnika i konkretna zakonska obaveza ili pravni zahtev samo u neophodnom obimu.",
+      "deletion_trigger": "Prestanak opravdane svrhe ili procena sadržaja pri zatvaranju naloga.",
+      "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Dok postoji opravdana svrha za reputaciju i zajedničke zapise, uz procenu prilikom brisanja naloga; nema izmišljenog jedinstvenog numeričkog roka."
+    },
+    {
+      "id": "4b3e8b00-55e7-4b5a-90c0-8d479749e63e",
+      "purpose": "Priprema i potvrđivanje korisnikovog zadatka ili sposobnosti.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "AI_VOLATILE",
+      "exception_rule": "Postojeći konkretni account/conversation hold, samo neophodan sadržaj i opravdano trajanje; shared razgovor ne briše se kao task-only.",
+      "deletion_trigger": "Utvrđena neaktivnost plus 30 dana; za task-only preciznu lokaciju prestanak svrhe.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10.",
+      "retention_period_text": "Nezavršeni AI razgovori i nacrti 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka. Vezane task-only kopije slede task svrhu; ovaj izvršivi adapter pokriva samo napuštene nevezane razgovore."
+    },
+    {
+      "id": "af0de7cd-f454-439c-b231-0726889148b9",
+      "purpose": "Pouzdanost usluge, bezbednost i konkretna obrada prijava.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "AUDIT_SECURITY_LOGS",
+      "exception_rule": "Samo konkretna zakonska obaveza ili pravni zahtev uz ograničenje sadržaja, pristupa i trajanja.",
+      "deletion_trigger": "Istek odgovarajućeg podtipnog roka ili prestanak potrebe; nema blanket 90-dnevnog pravila za sve relacije klase.",
+      "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §3.",
+      "retention_period_text": "Tehnički zapisi 30 dana; bezbednosni zapisi 90 dana. Obični upiti podrške samo dok su potrebni; opravdani dokazi do 3 godine od relevantnog završetka uz procenu potrebe. Zakonska evidencija reklamacija najmanje 2 godine od podnošenja samo kada je obavezna."
+    },
+    {
+      "id": "08414f33-c888-44a9-bbb1-815cd22985ef",
+      "purpose": "Pouzdan oporavak korisničkih radnji, idempotentnost i dokaz njihovog ishoda.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "COMMAND_LEDGERS",
+      "exception_rule": "Samo konkretan potreban dokaz ili ograničeni anti-replay identitet; lični sadržaj ne zadržava se zbog tehničke kompatibilnosti.",
+      "deletion_trigger": "Istek odgovarajućeg roka; uklanjanje ličnog payload-a pri brisanju naloga ili task-only sadržaja prema njegovoj svrsi.",
+      "legal_basis_reference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3; O-10.",
+      "retention_period_text": "Tehnički zapisi 30 dana; task-only sadržaj sledi 30-dnevni rok zadatka bez Dogovora, a precizna lokacija prestanak svrhe. Nužan redigovan identitet komande procenjuje se prema preostaloj legitimnoj svrsi."
+    },
+    {
+      "id": "dff85676-8354-402b-89ff-56eb48522446",
+      "purpose": "Dokaz verzije i trenutka korisnikovog prihvatanja Uslova.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "LEGAL_CONSENT",
+      "exception_rule": "Konkretna zakonska obaveza ili pravni zahtev u neophodnom obimu. Konfiguracija ne stvara prihvatanje umesto korisnika.",
+      "deletion_trigger": "Zatvaranje naloga i istek roka evidencije.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §3.",
+      "retention_period_text": "Evidencija prihvatanja Uslova 3 kalendarske godine od zatvaranja naloga."
+    },
+    {
+      "id": "9de053bc-115a-4087-863a-b45a51f2e0ad",
+      "purpose": "Prikaz profila, priprema zadatka i komunikacija u saradnji.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "MEDIA_OBJECTS",
+      "exception_rule": "Dokazane zajedničke reference i konkretan hold štite samo potreban sadržaj, uz ograničen pristup i preispitivanje.",
+      "deletion_trigger": "Prestanak konkretne svrhe ili istek podtipnog roka uz stvarno brisanje Storage objekta.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Nezavršeni upload 24 sata; Dogovor fotografije i glas 1 godinu od završetka; profil dok je potreban; task-only datoteke slede odobrenu svrhu i rok zadatka. Pripremljene export kopije najviše 7 dana."
+    },
+    {
+      "id": "d06943fe-8b3a-49a9-923c-8bc270c7e367",
+      "purpose": "Objava, pronalaženje saradnika i izvršenje korisničke namere.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "NEED_PUBLIC",
+      "exception_rule": "Istorijski Dogovor, konkretan account/conversation hold, potrebna prijava ili dokazana shared referenca štite samo odgovarajući sadržaj.",
+      "deletion_trigger": "Serverski terminalni trenutak plus 30 dana; task-only precizna lokacija odmah pri prestanku svrhe.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10.",
+      "retention_period_text": "Nacrti i istekli zadaci bez Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Izvršivi O-10 adapter: 30 dana od serverskog terminalnog prelaza CANCELLED/EXPIRED, bez ijednog sadašnjeg ili istorijskog Dogovora."
+    },
+    {
+      "id": "7f8943ef-cc13-4fae-b76d-b3b3c7f563f4",
+      "purpose": "Konkretna saradnja uz ograničen pristup ovlašćenim učesnicima.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "NEED_SENSITIVE",
+      "exception_rule": "Samo konkretna potrebna pravna ili bezbednosna evidencija; ne produžavati lokaciju blanket 30-dnevnim rokom.",
+      "deletion_trigger": "Prestanak konkretne svrhe za lokaciju; za ostali sadržaj odgovarajući task rok.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+      "retention_period_text": "Precizna lokacija samo dok je neophodna za konkretnu saradnju ili drugu opravdanu svrhu. Ostale isključive task kopije slede odobreni rok odgovarajućeg zadatka."
+    },
+    {
+      "id": "1e3a8ddd-4fdd-4c79-89ef-cd692103be0f",
+      "purpose": "Dostava događaja relevantnih za korisnikove zadatke i Dogovore.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "NOTIFICATION_DELIVERY",
+      "exception_rule": "Konkretan hold primaoca ili potreban bezbednosni dokaz u ograničenom obimu; shared događaji procenjuju se prema svrsi.",
+      "deletion_trigger": "Istek odgovarajućeg roka ili opoziv/istek/prestanak potrebe za uređajem.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Tehnički delivery zapisi 30 dana; isključivi task sadržaj prema roku zadatka. Identifikatori uređaja do opoziva, isteka ili kada više nisu potrebni."
+    },
+    {
+      "id": "cd2a5b1c-85df-45af-988a-c2873b0d6a38",
+      "purpose": "Razjašnjenje konkretnog zadatka pre Dogovora.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "PRESELECTION_QA",
+      "exception_rule": "Konkretan account/conversation hold ili potrebna prijava; ne briše se sadržaj drugog zadatka.",
+      "deletion_trigger": "Odgovarajući terminalni trenutak bez Dogovora i istek 30 dana; task-only lokacija pri prestanku svrhe.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+      "retention_period_text": "Pitanja koja nisu dovela do Dogovora 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka."
+    },
+    {
+      "id": "abb3957a-cd1b-4305-bb4c-9a43b58707b3",
+      "purpose": "Predstavljanje korisnika i njegovih potvrđenih sposobnosti.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "PROFILE_DATA",
+      "exception_rule": "Prava drugih učesnika i konkretna potrebna evidencija samo u opravdanom obimu.",
+      "deletion_trigger": "Korisnikovo uklanjanje, prestanak svrhe ili zatvaranje naloga.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3.",
+      "retention_period_text": "Dok je nalog aktivan i podaci potrebni za tu svrhu; procena i uklanjanje nepotrebnih ličnih podataka pri zatvaranju naloga."
+    },
+    {
+      "id": "7311c21a-13db-4688-b67e-8d154f2c0aec",
+      "purpose": "Pronalaženje saradnika i potvrda nastanka Dogovora.",
+      "policy_id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+      "created_at": "2026-12-14T12:52:04.80797+00:00",
+      "data_class": "RESPONSES_SELECTION",
+      "exception_rule": "Istorijski Dogovor i konkretan hold stvarnog vlasnika prijave štite odgovarajući sadržaj, ne celu nepovezanu bazu.",
+      "deletion_trigger": "Terminalni tok bez Dogovora i istek odgovarajućih 30 dana.",
+      "legal_basis_reference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10.",
+      "retention_period_text": "Prijave koje nisu dovele do Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Sadržaj vezan za nastali Dogovor prati njegovu legitimnu svrhu i rok."
+    }
+  ],
+  "policy": {
+    "id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+    "retired_at": null,
+    "effective_at": "2026-12-14T12:52:04.80797+00:00",
+    "published_at": "2026-12-14T12:52:04.80797+00:00",
+    "policy_version": "R53-O10-LAB-20261213-c8",
+    "export_delivery": {
+      "datasets": [
+        {
+          "key": "account",
+          "mode": "INCLUDE",
+          "fields": [
+            "activeMode",
+            "city",
+            "createdAt",
+            "email",
+            "fullName",
+            "id",
+            "phone"
+          ]
+        },
+        {
+          "key": "agreements",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "currentVersion",
+            "id",
+            "needId",
+            "status",
+            "cancelledAt",
+            "coreRetention"
+          ]
+        },
+        {
+          "key": "aiMessages",
+          "mode": "INCLUDE",
+          "fields": [
+            "content",
+            "conversationId",
+            "createdAt",
+            "id",
+            "pinEventRevision",
+            "role"
+          ]
+        },
+        {
+          "key": "aiPinPending",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "locationRevision",
+            "changedAt"
+          ]
+        },
+        {
+          "key": "aiPinResults",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "locationRevision",
+            "assistantMessage",
+            "title",
+            "description",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "calendar",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "endsAt",
+            "startsAt",
+            "state"
+          ]
+        },
+        {
+          "key": "closureActions",
+          "mode": "INCLUDE",
+          "fields": [
+            "dispatchedAt",
+            "evidence",
+            "kind",
+            "state",
+            "verifiedAt"
+          ]
+        },
+        {
+          "key": "closureExecution",
+          "mode": "INCLUDE",
+          "fields": [
+            "closedAt",
+            "requestId",
+            "requestedAt",
+            "state"
+          ]
+        },
+        {
+          "key": "closureRequests",
+          "mode": "INCLUDE",
+          "fields": [
+            "closedAt",
+            "id",
+            "preparedAt",
+            "requestedAt",
+            "revision",
+            "state"
+          ]
+        },
+        {
+          "key": "consent",
+          "mode": "INCLUDE",
+          "fields": [
+            "acceptedAt",
+            "id",
+            "privacySha256",
+            "privacyVersion",
+            "termsSha256",
+            "termsVersion"
+          ]
+        },
+        {
+          "key": "dispatchMatchingFacts",
+          "mode": "INCLUDE",
+          "fields": [
+            "revision",
+            "sourceKind",
+            "entityKey",
+            "recordedAt",
+            "deleted",
+            "payload"
+          ]
+        },
+        {
+          "key": "dispatchOwnMemberships",
+          "mode": "INCLUDE",
+          "fields": [
+            "needId",
+            "needRevision",
+            "recordedAt",
+            "checkedAt",
+            "outcome",
+            "reasonCodes"
+          ]
+        },
+        {
+          "key": "dispatchOwnPublications",
+          "mode": "INCLUDE",
+          "fields": [
+            "needId",
+            "needRevision",
+            "publishedAt",
+            "audienceCompletedAt",
+            "distributionCompletedAt",
+            "stoppedAt",
+            "memberCount"
+          ]
+        },
+        {
+          "key": "exportRequests",
+          "mode": "INCLUDE",
+          "fields": [
+            "completedAt",
+            "id",
+            "kind",
+            "requestedAt",
+            "status"
+          ]
+        },
+        {
+          "key": "mediaMetadata",
+          "mode": "INCLUDE",
+          "fields": [
+            "bytesIncluded",
+            "createdAt",
+            "name"
+          ]
+        },
+        {
+          "key": "needPrivate",
+          "mode": "INCLUDE",
+          "fields": [
+            "accessNotes",
+            "exactAddress",
+            "latitude",
+            "longitude",
+            "needId",
+            "resolvedPoints"
+          ]
+        },
+        {
+          "key": "needRequirements",
+          "mode": "INCLUDE",
+          "fields": [
+            "needId",
+            "criticalConditions",
+            "handoff"
+          ]
+        },
+        {
+          "key": "needs",
+          "mode": "INCLUDE",
+          "fields": [
+            "countryCode",
+            "description",
+            "endsAt",
+            "executionMode",
+            "id",
+            "requiredSlots",
+            "revision",
+            "startsAt",
+            "status",
+            "timezone",
+            "title"
+          ]
+        },
+        {
+          "key": "notifications",
+          "mode": "INCLUDE",
+          "fields": [
+            "body",
+            "channel",
+            "createdAt",
+            "id",
+            "readAt",
+            "role",
+            "state",
+            "title"
+          ]
+        },
+        {
+          "key": "ownAcceptedTaskMedia",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "agreementVersion",
+            "needId",
+            "needRevision",
+            "state",
+            "assets",
+            "capturedAt",
+            "bytesIncluded"
+          ]
+        },
+        {
+          "key": "ownAgreementMessages",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "body",
+            "createdAt",
+            "id",
+            "agreementVersion",
+            "assetIds",
+            "voiceAssetId"
+          ]
+        },
+        {
+          "key": "ownAgreementPersonalPeriods",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "startsAt",
+            "endsAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "key": "ownAgreementPhotos",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "agreementId",
+            "agreementVersion",
+            "messageId",
+            "state",
+            "width",
+            "height",
+            "byteSize",
+            "createdAt",
+            "cancelledAt",
+            "bytesIncluded"
+          ]
+        },
+        {
+          "key": "ownAgreementReviews",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "createdAt",
+            "id",
+            "rating",
+            "tags",
+            "comment"
+          ]
+        },
+        {
+          "key": "ownAgreementVoice",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "agreementId",
+            "agreementVersion",
+            "messageId",
+            "state",
+            "durationMs",
+            "byteSize",
+            "createdAt",
+            "cancelledAt",
+            "bytesIncluded"
+          ]
+        },
+        {
+          "key": "ownAnswers",
+          "mode": "INCLUDE",
+          "fields": [
+            "answer",
+            "createdAt",
+            "id",
+            "questionId",
+            "version"
+          ]
+        },
+        {
+          "key": "ownApplicationCapacitySnapshots",
+          "mode": "INCLUDE",
+          "fields": [
+            "responseId",
+            "responseVersion",
+            "capacity",
+            "declarationRevision",
+            "createdAt",
+            "categoryId"
+          ]
+        },
+        {
+          "key": "ownAudit",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "entityId",
+            "entityType",
+            "eventType",
+            "id"
+          ]
+        },
+        {
+          "key": "ownBlocks",
+          "mode": "INCLUDE",
+          "fields": [
+            "active",
+            "revision",
+            "targetAccountId",
+            "updatedAt"
+          ]
+        },
+        {
+          "key": "ownClassificationHints",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "draftRevision",
+            "service",
+            "mode",
+            "ambiguityPrompt",
+            "reason",
+            "createdAt",
+            "consumedAt"
+          ]
+        },
+        {
+          "key": "ownedMediaAssets",
+          "mode": "INCLUDE",
+          "fields": [
+            "byteSize",
+            "bytesIncluded",
+            "conversationId",
+            "createdAt",
+            "height",
+            "id",
+            "profileId",
+            "scope",
+            "selected",
+            "state",
+            "width"
+          ]
+        },
+        {
+          "key": "ownErasureSteps",
+          "mode": "INCLUDE",
+          "fields": [
+            "generation",
+            "ordinal",
+            "state",
+            "rowsChanged",
+            "verifiedAt"
+          ]
+        },
+        {
+          "key": "ownGroupMedia",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "groupId",
+            "messageId",
+            "kind",
+            "state",
+            "width",
+            "height",
+            "durationMs",
+            "byteSize",
+            "createdAt",
+            "cancelledAt",
+            "bytesIncluded"
+          ]
+        },
+        {
+          "key": "ownGroupMemberships",
+          "mode": "INCLUDE",
+          "fields": [
+            "groupId",
+            "agreementId",
+            "joinedAt",
+            "endedAt"
+          ]
+        },
+        {
+          "key": "ownGroupMessages",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "groupId",
+            "body",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownLocationCommands",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "agreementVersion",
+            "kind",
+            "state",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownLocationMigrationPreimage",
+          "mode": "INCLUDE",
+          "fields": [
+            "needId",
+            "capturedAt",
+            "confirmedAt",
+            "points"
+          ]
+        },
+        {
+          "key": "ownLocationSnapshots",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "agreementVersion",
+            "latitude",
+            "longitude",
+            "accuracyMeters",
+            "capturedAt",
+            "sharedAt"
+          ]
+        },
+        {
+          "key": "ownProviderCapacityDeclarations",
+          "mode": "INCLUDE",
+          "fields": [
+            "revision",
+            "capacity",
+            "declaredAt",
+            "categoryId",
+            "declarationScope"
+          ]
+        },
+        {
+          "key": "ownQuestions",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "id",
+            "needId",
+            "question",
+            "status"
+          ]
+        },
+        {
+          "key": "ownResponseDeclines",
+          "mode": "INCLUDE",
+          "fields": [
+            "responseId",
+            "responseVersion",
+            "status",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownRetentionCursor",
+          "mode": "INCLUDE",
+          "fields": [
+            "abandonedAt",
+            "conversationId"
+          ]
+        },
+        {
+          "key": "ownRetentionJobs",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "needId",
+            "conversationId",
+            "agreementId",
+            "groupId",
+            "mediaAssetId",
+            "dataset",
+            "phase",
+            "status",
+            "dueAt",
+            "lastCode",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "key": "ownRetentionStorageActions",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "jobId",
+            "assetId",
+            "state",
+            "createdAt",
+            "firstDispatchedAt",
+            "verifiedAt"
+          ]
+        },
+        {
+          "key": "ownSafetyReports",
+          "mode": "INCLUDE",
+          "fields": [
+            "agreementId",
+            "category",
+            "createdAt",
+            "id",
+            "narrative",
+            "needId",
+            "reason",
+            "status"
+          ]
+        },
+        {
+          "key": "ownSupportAppeals",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "caseId",
+            "decisionId",
+            "status",
+            "decisionResultId",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownSupportCases",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "caseNumber",
+            "channel",
+            "topic",
+            "title",
+            "desiredOutcome",
+            "context",
+            "status",
+            "revision",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "key": "ownSupportCommands",
+          "mode": "INCLUDE",
+          "fields": [
+            "kind",
+            "state",
+            "caseId",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownSupportDecisions",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "caseId",
+            "caseRevision",
+            "outcome",
+            "reasonCode",
+            "explanation",
+            "effect",
+            "evidenceIds",
+            "priorDecisionId",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownSupportEvents",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "caseId",
+            "sequence",
+            "kind",
+            "authorRole",
+            "body",
+            "decisionId",
+            "appealId",
+            "createdAt"
+          ]
+        },
+        {
+          "key": "ownSupportEvidence",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "caseId",
+            "eventId",
+            "reference",
+            "createdAt",
+            "bytesIncluded"
+          ]
+        },
+        {
+          "key": "ownSupportReadMarkers",
+          "mode": "INCLUDE",
+          "fields": [
+            "caseId",
+            "sequence",
+            "updatedAt"
+          ]
+        },
+        {
+          "key": "ownTaskPreEvaluations",
+          "mode": "INCLUDE",
+          "fields": [
+            "reviewId",
+            "state",
+            "outcome",
+            "createdAt",
+            "settledAt"
+          ]
+        },
+        {
+          "key": "profiles",
+          "mode": "INCLUDE",
+          "fields": [
+            "bio",
+            "city",
+            "displayName",
+            "headline",
+            "id",
+            "kind",
+            "operatingCountryCode",
+            "skills",
+            "status",
+            "dispatchEligibleSince",
+            "dispatchClockSource"
+          ]
+        },
+        {
+          "key": "qaClassifications",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "id",
+            "materiality",
+            "needId",
+            "needRevision",
+            "outcome",
+            "questionId",
+            "state",
+            "type"
+          ]
+        },
+        {
+          "key": "qaCommands",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "questionId",
+            "status",
+            "type"
+          ]
+        },
+        {
+          "key": "responses",
+          "mode": "INCLUDE",
+          "fields": [
+            "coveredSlots",
+            "createdAt",
+            "id",
+            "kind",
+            "message",
+            "needId",
+            "needRevision",
+            "priceRsd",
+            "scopeNote",
+            "status",
+            "coreRetention"
+          ]
+        },
+        {
+          "key": "taskAiFacts",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "facts",
+            "id"
+          ]
+        },
+        {
+          "key": "taskAiReviews",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "createdAt",
+            "draftId",
+            "draftRevision",
+            "id",
+            "privateFacts",
+            "publicFacts",
+            "responseDeadline"
+          ]
+        },
+        {
+          "key": "taskAiTurns",
+          "mode": "INCLUDE",
+          "fields": [
+            "cancelledAt",
+            "conversationId",
+            "createdAt",
+            "id",
+            "preparedAt",
+            "preparedInput",
+            "state"
+          ]
+        },
+        {
+          "key": "taskReviewCommands",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "needId",
+            "needRevision",
+            "reviewId",
+            "state"
+          ]
+        },
+        {
+          "key": "taxonomyAdmissions",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "request_key",
+            "purpose",
+            "source_review_id",
+            "plan",
+            "status",
+            "result",
+            "approved_at",
+            "committed_at",
+            "created_at"
+          ]
+        },
+        {
+          "key": "taxonomyCapabilities",
+          "mode": "INCLUDE",
+          "fields": [
+            "category_id",
+            "confirmed_at",
+            "allow_related_offers",
+            "excluded",
+            "origin",
+            "updated_at"
+          ]
+        },
+        {
+          "key": "taxonomyRelatedConsent",
+          "mode": "INCLUDE",
+          "fields": [
+            "source_category_id",
+            "target_category_id",
+            "explicitly_confirmed_at",
+            "relationship_version"
+          ]
+        },
+        {
+          "key": "taxonomyReviewedBatches",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "request_key",
+            "purpose",
+            "source_review_id",
+            "plans",
+            "catalog_version",
+            "result",
+            "committed_at"
+          ]
+        },
+        {
+          "key": "taxonomyServiceModes",
+          "mode": "INCLUDE",
+          "fields": [
+            "category_id",
+            "execution_scope",
+            "source_review_id",
+            "source_request_key",
+            "confirmed_at",
+            "active",
+            "handoff"
+          ]
+        },
+        {
+          "key": "taxonomyTaskBindings",
+          "mode": "INCLUDE",
+          "fields": [
+            "request_key",
+            "source_review_id",
+            "need_id",
+            "need_revision",
+            "category_id",
+            "catalog_version",
+            "result",
+            "bound_at"
+          ]
+        },
+        {
+          "key": "taxonomyTaskSkills",
+          "mode": "INCLUDE",
+          "fields": [
+            "need_id",
+            "need_revision",
+            "category_id"
+          ]
+        },
+        {
+          "key": "taxonomyTaskSnapshots",
+          "mode": "INCLUDE",
+          "fields": [
+            "need_id",
+            "need_revision",
+            "category_id",
+            "catalog_version",
+            "reviewed_by_requester",
+            "source",
+            "classification_state",
+            "original_category",
+            "created_at"
+          ]
+        },
+        {
+          "key": "taxonomyTurnProposals",
+          "mode": "INCLUDE",
+          "fields": [
+            "id",
+            "purpose",
+            "conversation_id",
+            "client_request_id",
+            "turn_id",
+            "proposals",
+            "catalog_version",
+            "catalog_resolution",
+            "created_at"
+          ]
+        },
+        {
+          "key": "taxonomyWorkerBindings",
+          "mode": "INCLUDE",
+          "fields": [
+            "request_key",
+            "source_review_id",
+            "profile_id",
+            "catalog_version",
+            "result",
+            "bound_at"
+          ]
+        },
+        {
+          "key": "testAdmission",
+          "mode": "INCLUDE",
+          "fields": [
+            "admittedAt",
+            "retiredAt"
+          ]
+        },
+        {
+          "key": "testAllocations",
+          "mode": "INCLUDE",
+          "fields": [
+            "allocatedMaximumMicrousd",
+            "createdAt",
+            "kind",
+            "measuredAudioBytes",
+            "measuredProviderCharge",
+            "measuredTranscriptChars",
+            "model",
+            "outputTokens",
+            "promptTokens",
+            "settledAt",
+            "settledMicrousd",
+            "settlementBasis",
+            "totalTokens",
+            "usageRecordedAt"
+          ]
+        },
+        {
+          "key": "workerAiDrafts",
+          "mode": "INCLUDE",
+          "fields": [
+            "conversationId",
+            "createdAt",
+            "profile",
+            "profileId",
+            "revision",
+            "safety",
+            "providerCapacities"
+          ]
+        },
+        {
+          "key": "workerAiReviews",
+          "mode": "INCLUDE",
+          "fields": [
+            "activate",
+            "conversationId",
+            "createdAt",
+            "id",
+            "profile",
+            "revision",
+            "providerCapacities"
+          ]
+        },
+        {
+          "key": "workerAiSaves",
+          "mode": "INCLUDE",
+          "fields": [
+            "createdAt",
+            "reviewId"
+          ]
+        },
+        {
+          "key": "workerAiTurns",
+          "mode": "INCLUDE",
+          "fields": [
+            "cancelledAt",
+            "conversationId",
+            "createdAt",
+            "id",
+            "preparedAt",
+            "preparedInput",
+            "state"
+          ]
+        },
+        {
+          "key": "workerModeConsent",
+          "mode": "INCLUDE",
+          "fields": [
+            "worker_profile_id",
+            "modes",
+            "consent_source",
+            "confirmed_at",
+            "updated_at"
+          ]
+        }
+      ],
+      "cleanupMode": "DELETE_EXPORT_COPY",
+      "contentSha256": "ec069d3eeb275895cc16ea3036bcabc640401615f0e726ee47377dd1d6de1741",
+      "schemaVersion": "USKOCI_EXPORT_DELIVERY_V2",
+      "projectionSha256": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01",
+      "privacyDocumentId": "a05495fe-659b-54c8-86a8-f1907c2798c3",
+      "projectionVersion": "OWN_ACCOUNT_V5_20",
+      "snapshotCleanupMode": "DELETE_TEMP_SNAPSHOT",
+      "privacyContentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+      "artifactLifetimeSeconds": 604800,
+      "downloadLifetimeSeconds": 300,
+      "snapshotLifetimeSeconds": 604800
+    },
+    "counsel_reference": "Owner O-09 (2026-12-05) and O-10; recovered owner R53 source continuity (2026-12-13). No independent new counsel, processor or runtime attestation is asserted.",
+    "retention_execution": {
+      "action": "DELETE",
+      "dataset": "AI_ABANDONED_UNBOUND",
+      "trigger": "OBSERVED_ABANDONMENT",
+      "dataClass": "AI_VOLATILE",
+      "legalConsent": {
+        "action": "DELETE",
+        "dataset": "LEGAL_CONSENT_CLOSED",
+        "trigger": "CONFIRMED_ACCOUNT_CLOSED",
+        "dataClass": "LEGAL_CONSENT",
+        "calendarZone": "UTC",
+        "calendarYears": 3,
+        "schemaVersion": 1,
+        "adapterVersion": "R53_LEGAL_CONSENT_CLOSED_V1"
+      },
+      "needTerminal": {
+        "action": "DELETE",
+        "dataset": "NEED_TERMINAL_UNAGREED",
+        "subject": "NEVER_AGREED",
+        "trigger": "SERVER_TERMINAL_TRANSITION",
+        "dataClass": "NEED_PUBLIC",
+        "schemaVersion": 1,
+        "adapterVersion": "O10_NEED_TERMINAL_UNAGREED_V1",
+        "retentionSeconds": 2592000,
+        "preciseLocationAction": "PURPOSE_END"
+      },
+      "securityLogs": {
+        "scope": "OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY",
+        "action": "DELETE_ACCESS_LOGS_PRESERVE_CASES",
+        "dataset": "SECURITY_LOGS_90D",
+        "trigger": "SERVER_EVENT_CREATED_AT",
+        "dataClass": "AUDIT_SECURITY_LOGS",
+        "schemaVersion": 1,
+        "adapterVersion": "R53_SECURITY_ACCESS_LOGS_V1",
+        "retentionSeconds": 7776000
+      },
+      "agreementCore": {
+        "action": "MINIMIZE_COMPLETED_PRESERVE_RECEIPTS",
+        "dataset": "AGREEMENT_CORE",
+        "trigger": "CANONICAL_COMPLETED_AGREEMENT",
+        "dataClass": "AGREEMENT_CORE",
+        "calendarZone": "UTC",
+        "calendarYears": 3,
+        "schemaVersion": 1,
+        "adapterVersion": "R53_AGREEMENT_CORE_COMPLETED_V1"
+      },
+      "contentSha256": "a3e130aaadb7a5de3134c639e62d6ffd0beea3fafd53aa97b0124af0e68b9548",
+      "schemaVersion": 1,
+      "technicalLogs": {
+        "scope": "SETTLED_EXPORT_RETENTION_EVENTS_ONLY",
+        "action": "DELETE_SETTLED_OPERATIONS",
+        "dataset": "TECHNICAL_LOGS_30D",
+        "trigger": "SERVER_EVENT_CREATED_AT",
+        "dataClass": "AUDIT_SECURITY_LOGS",
+        "schemaVersion": 1,
+        "adapterVersion": "R53_TECHNICAL_LOGS_V1",
+        "retentionSeconds": 2592000
+      },
+      "adapterVersion": "P3_AI_ABANDONED_UNBOUND_V1",
+      "retentionSeconds": 2592000,
+      "unfinishedUpload": {
+        "scope": "PROCESSING_STAGED_ONLY",
+        "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+        "dataset": "MEDIA_UPLOAD_UNFINISHED",
+        "trigger": "SERVER_UPLOAD_ADMISSION",
+        "dataClass": "MEDIA_OBJECTS",
+        "schemaVersion": 1,
+        "adapterVersion": "R53_UNFINISHED_UPLOAD_V1",
+        "retentionSeconds": 86400
+      },
+      "agreementMessages": {
+        "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+        "dataset": "AGREEMENT_MESSAGES",
+        "trigger": "CANONICAL_COMPLETED_AGREEMENT",
+        "dataClass": "AGREEMENT_MESSAGES",
+        "calendarZone": "UTC",
+        "calendarYears": 1,
+        "schemaVersion": 1,
+        "adapterVersion": "R53_AGREEMENT_MESSAGES_COMPLETED_V1"
+      },
+      "privacyDocumentId": "a05495fe-659b-54c8-86a8-f1907c2798c3",
+      "privacyContentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+      "notificationTechnical": {
+        "scope": "PUSH_ONLY_TERMINAL_TRANSPORT",
+        "action": "MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY",
+        "dataset": "NOTIFICATION_TECHNICAL_30D",
+        "trigger": "SERVER_EVENT_CREATED_AT",
+        "dataClass": "NOTIFICATION_DELIVERY",
+        "schemaVersion": 1,
+        "adapterVersion": "R53_NOTIFICATION_TECHNICAL_V1",
+        "retentionSeconds": 2592000
+      }
+    },
+    "account_closure_execution": null
+  },
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ],
+      "bodyMd5": "2f4a1d8d958cf0119dcffd79972f3a46",
+      "signature": "private.claim_agreement_retention_job(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.claim_agreement_retention_job(p_account_id uuid DEFAULT NULL::uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\n SET \"TimeZone\" TO 'UTC'\nAS $function$\nDECLARE b jsonb;candidate record;v jsonb;j private.retention_jobs;token uuid;now_at timestamptz;\nBEGIN\n LOCK TABLE private.retention_policy_sets,private.retention_policy_rules,private.retention_data_classes,private.legal_document_versions IN SHARE MODE;\n b:=private.retention_agreement_binding();\n IF b IS NULL THEN RETURN jsonb_build_object('kind','NOT_READY','code','POLICY_NOT_READY');END IF;\n IF NOT coalesce(private.retention_ai_source_ready(),false) THEN RETURN jsonb_build_object('kind','NOT_READY','code','SOURCE_NOT_READY');END IF;\n -- The cursor may skip any number of busy/closing parents. A pre-lock\n -- LIMIT would repeatedly hide a later independent eligible subject.\n FOR candidate IN\n  WITH owners AS (\n   -- Candidate discovery starts from canonical completed parents, not a scan\n   -- of all message bodies.365 days is only an indexable lower bound;\n   -- the exact UTC calendar anniversary below is the deletion authority.\n   SELECT a.id agreement_id,NULL::uuid group_id,unnest(ARRAY[a.requester_account_id,a.worker_account_id]) account_id\n    FROM public.agreement_execution x JOIN public.agreements a ON a.id=x.agreement_id\n    WHERE a.status='COMPLETED' AND x.state='COMPLETED' AND x.agreement_version=a.current_version\n     AND x.completed_at IS NOT NULL AND x.completed_at<=statement_timestamp()-interval '365 days'\n   UNION SELECT NULL::uuid,g.id,g.requester_account_id FROM private.group_conversations_v5 g\n    JOIN public.needs n ON n.id=g.need_id WHERE n.status IN('COMPLETED','CANCELLED','EXPIRED','ARCHIVED')\n   UNION SELECT NULL::uuid,g.id,m.account_id FROM private.group_conversations_v5 g\n    JOIN public.needs n ON n.id=g.need_id JOIN private.group_memberships_v5 m ON m.group_id=g.id\n    WHERE n.status IN('COMPLETED','CANCELLED','EXPIRED','ARCHIVED'))\n  SELECT o.*,coalesce(j0.next_attempt_at,'-infinity'::timestamptz) retry_at\n   FROM owners o LEFT JOIN private.retention_jobs j0 ON j0.dataset='AGREEMENT_MESSAGES' AND j0.account_id=o.account_id\n    AND j0.agreement_id IS NOT DISTINCT FROM o.agreement_id AND j0.group_id IS NOT DISTINCT FROM o.group_id\n   WHERE (p_account_id IS NULL OR o.account_id=p_account_id) AND NOT private.closure_account_restricted(o.account_id)\n    AND (j0.id IS NULL OR (j0.status<>'SUCCEEDED' AND coalesce(j0.next_attempt_at,'-infinity'::timestamptz)<=clock_timestamp()\n     AND (j0.status<>'CLAIMED' OR j0.lease_until<=clock_timestamp())))\n    AND (EXISTS(SELECT 1 FROM public.agreement_messages m WHERE m.agreement_id=o.agreement_id AND m.sender_account_id=o.account_id)\n     OR EXISTS(SELECT 1 FROM private.agreement_photo_uploads_v5 m WHERE m.agreement_id=o.agreement_id AND m.account_id=o.account_id)\n     OR EXISTS(SELECT 1 FROM private.agreement_voice_uploads_v1 m WHERE m.agreement_id=o.agreement_id AND m.account_id=o.account_id)\n     OR EXISTS(SELECT 1 FROM private.group_messages_v5 m WHERE m.group_id=o.group_id AND m.sender_account_id=o.account_id)\n     OR EXISTS(SELECT 1 FROM private.group_media_uploads_v5 m WHERE m.group_id=o.group_id AND m.account_id=o.account_id))\n    AND private.retention_agreement_candidate(o.agreement_id,o.group_id,o.account_id)->'due'='true'::jsonb\n   ORDER BY retry_at,o.account_id,o.agreement_id,o.group_id\n LOOP\n  IF NOT private.retention_agreement_lock(candidate.agreement_id,candidate.group_id,candidate.account_id) THEN CONTINUE;END IF;\n  v:=private.retention_agreement_candidate(candidate.agreement_id,candidate.group_id,candidate.account_id);\n  IF v IS NULL OR v->'due' IS DISTINCT FROM 'true'::jsonb THEN CONTINUE;END IF;\n  SELECT * INTO j FROM private.retention_jobs WHERE dataset='AGREEMENT_MESSAGES' AND account_id=candidate.account_id\n   AND agreement_id IS NOT DISTINCT FROM candidate.agreement_id AND group_id IS NOT DISTINCT FROM candidate.group_id FOR UPDATE;\n  now_at:=clock_timestamp();\n  IF FOUND AND (j.status='SUCCEEDED' OR j.next_attempt_at>now_at OR (j.status='CLAIMED' AND j.lease_until>now_at)) THEN CONTINUE;END IF;\n  token:=gen_random_uuid();\n  IF j.id IS NULL THEN\n   INSERT INTO private.retention_jobs(account_id,agreement_id,group_id,dataset,phase,status,attempt_id,attempt_number,lease_until,\n    policy_id,policy_sha256,source_sha256,source_scope,due_at)\n   VALUES(candidate.account_id,candidate.agreement_id,candidate.group_id,'AGREEMENT_MESSAGES','RETENTION_END','CLAIMED',token,1,\n    now_at+interval '120 seconds',(b->>'policyId')::uuid,b->>'sha256',v->>'sha256',v,(v->>'dueAt')::timestamptz) RETURNING * INTO j;\n  ELSE\n   UPDATE private.retention_jobs SET status='CLAIMED',attempt_id=token,attempt_number=attempt_number+1,\n    lease_until=now_at+interval '120 seconds',policy_id=(b->>'policyId')::uuid,policy_sha256=b->>'sha256',\n    source_sha256=v->>'sha256',source_scope=v,due_at=(v->>'dueAt')::timestamptz,\n    next_attempt_at=NULL,last_code=NULL,result=NULL,mutation_certificate=NULL,updated_at=now_at WHERE id=j.id RETURNING * INTO j;\n  END IF;\n  RETURN jsonb_build_object('kind','CLAIMED','jobId',j.id,'attemptId',j.attempt_id,'leaseExpiresAt',j.lease_until,\n   'dataset',j.dataset,'phase',j.phase,'policyVersion',b->>'policyVersion');\n END LOOP;\n RETURN jsonb_build_object('kind','NONE');\nEND $function$\n",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog",
+        "TimeZone=UTC"
+      ],
+      "bodyMd5": "89094033bdf1ac91c414cbec5d578759",
+      "signature": "private.retention_agreement_binding()",
+      "definition": "CREATE OR REPLACE FUNCTION private.retention_agreement_binding()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\n SET \"TimeZone\" TO 'UTC'\nAS $function$\nDECLARE b jsonb;m jsonb;\nBEGIN\n b:=private.retention_execution_binding();IF b IS NULL THEN RETURN NULL;END IF;\n SELECT retention_execution->'agreementMessages' INTO m FROM private.retention_policy_sets WHERE id=(b->>'policyId')::uuid;\n IF m IS DISTINCT FROM '{\"schemaVersion\":1,\"adapterVersion\":\"R53_AGREEMENT_MESSAGES_COMPLETED_V1\",\"dataset\":\"AGREEMENT_MESSAGES\",\"dataClass\":\"AGREEMENT_MESSAGES\",\"action\":\"REDACT_CONTENT_AND_DELETE_MEDIA\",\"trigger\":\"CANONICAL_COMPLETED_AGREEMENT\",\"calendarYears\":1,\"calendarZone\":\"UTC\"}'::jsonb\n OR NOT EXISTS(SELECT 1 FROM private.retention_data_classes WHERE code='AGREEMENT_MESSAGES' AND active AND required)\n OR NOT EXISTS(SELECT 1 FROM private.retention_policy_rules WHERE policy_id=(b->>'policyId')::uuid AND data_class='AGREEMENT_MESSAGES')\n THEN RETURN NULL;END IF;\n RETURN (b-'retentionSeconds')||jsonb_build_object('dataset','AGREEMENT_MESSAGES','calendarYears',1,'calendarZone','UTC');\nEND $function$\n",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "bodyMd5": "a096b34dc8a521663cc64d282c6e4f15",
+      "signature": "private.retention_agreement_maintenance(integer)",
+      "definition": "CREATE OR REPLACE FUNCTION private.retention_agreement_maintenance(p_batch integer DEFAULT 25)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE j jsonb;r jsonb;i integer;finished integer:=0;deferred integer:=0;messages integer:=0;media integer:=0;\nBEGIN\n FOR i IN 1..greatest(1,least(coalesce(p_batch,25),25)) LOOP\n  j:=private.claim_agreement_retention_job();IF j->>'kind'<>'CLAIMED' THEN EXIT;END IF;\n  r:=private.execute_agreement_retention_job((j->>'jobId')::uuid,(j->>'attemptId')::uuid);\n  messages:=messages+coalesce((r->>'redactedMessages')::integer,0);media:=media+coalesce((r->>'deletedMediaRecords')::integer,0);\n  IF r->>'status'='SUCCEEDED' THEN finished:=finished+1;ELSE deferred:=deferred+1;END IF;\n END LOOP;\n RETURN jsonb_build_object('completedJobs',finished,'deferred',deferred,'redactedMessages',messages,'deletedMediaRecords',media,\n  'state',coalesce(nullif(j->>'kind','CLAIMED'),'BATCH_COMPLETED'),'code',j->>'code','scope','PROVEN_COMPLETED_ONLY');\nEND $function$\n",
+      "securityDefiner": true
+    }
+  ],
+  "capturedAt": "2026-12-14T17:15:31.230732+00:00",
+  "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff",
+  "cancellationClock": {
+    "bodyMd5": "893e489ead362a1e0d884112bdfe8c53",
+    "signature": "private.agreement_execution_cancelled_clock_v1()"
+  },
+  "activeRetentionJobs": 0,
+  "unsettledStorageActions": 0
+}

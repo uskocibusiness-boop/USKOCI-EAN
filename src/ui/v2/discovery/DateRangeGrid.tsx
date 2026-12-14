@@ -41,15 +41,17 @@ export const dotSize = (cellWidth: number) => Math.max(0, Math.min(DOT_MAX, Math
  * name is a polite live region, so a screen reader hears the month change. Nothing here decides a result: the caller
  * owns the range and says how many tasks it leaves.
  */
-export function DateRangeGrid({ today, from, to, now, onDay }: {
+export function DateRangeGrid({ today, from, to, now, onDay, allowPast = false }: {
   /** Today's civil date in Serbian time. */ today: string;
   /** Where the range starts: the pending first tap, or the chosen range's first day. */ from: string | null;
   /** Where it ends; null while only its start is chosen. */ to: string | null;
   /** "Now", for the year rule of the spoken day names. */ now: Date;
+  /** Historical Agreement filters may select earlier dates. Discovery keeps its future-only default. */
+  allowPast?: boolean;
   onDay: (day: string) => void;
 }) {
   const first = monthOf(today), last = addMonths(first, MONTHS_AHEAD);
-  const [month, setMonth] = useState(() => { const start = from ? monthOf(from) : first; return start < first ? first : start > last ? last : start; });
+  const [month, setMonth] = useState(() => { const start = from ? monthOf(from) : first; return !allowPast && start < first ? first : start > last ? last : start; });
   // Until the grid is laid out, its circles keep the largest size; the first layout says how wide a day really is.
   const [dot, setDot] = useState(DOT_MAX);
   const measure = (event: LayoutChangeEvent) => {
@@ -64,7 +66,7 @@ export function DateRangeGrid({ today, from, to, now, onDay }: {
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
   return <View testID="search-date-grid" onLayout={measure}>
     <View style={s.head}>
-      <ChromeIconButton label="Prethodni mesec" icon={CaretLeft} quiet disabled={month <= first} onPress={() => setMonth(addMonths(month, -1))} />
+      <ChromeIconButton label="Prethodni mesec" icon={CaretLeft} quiet disabled={!allowPast && month <= first} onPress={() => setMonth(addMonths(month, -1))} />
       <T variant="bodyStrong" accessibilityRole="header" accessibilityLiveRegion="polite" style={s.month}>{monthTitle(month)}</T>
       <ChromeIconButton label="Sledeći mesec" icon={CaretRight} quiet disabled={month >= last} onPress={() => setMonth(addMonths(month, 1))} />
     </View>
@@ -74,13 +76,13 @@ export function DateRangeGrid({ today, from, to, now, onDay }: {
     </View>
     {weeks.map(week => <View key={week.find(Boolean) ?? 'x'} style={s.week}>
       {week.map((day, index) => day === null ? <View key={`blank-${index}`} style={s.cell} />
-        : <Day key={day} day={day} today={today} from={from} to={to} now={now} dot={dot} onDay={onDay} />)}
+        : <Day key={day} day={day} today={today} from={from} to={to} now={now} dot={dot} onDay={onDay} allowPast={allowPast} />)}
     </View>)}
   </View>;
 }
 
-function Day({ day, today, from, to, now, dot, onDay }: {
-  day: string; today: string; from: string | null; to: string | null; now: Date; dot: number; onDay: (day: string) => void;
+function Day({ day, today, from, to, now, dot, onDay, allowPast }: {
+  day: string; today: string; from: string | null; to: string | null; now: Date; dot: number; onDay: (day: string) => void; allowPast: boolean;
 }) {
   const past = day < today;
   const start = day === from, end = !!to && day === to;
@@ -92,7 +94,7 @@ function Day({ day, today, from, to, now, dot, onDay }: {
   // radius; the circle stays inside the same full-height touch cell and the range band still joins at its centre.
   const round = { width: dot, height: dot, borderRadius: dot / 2 };
   return <Press accessibilityRole="button" accessibilityLabel={`${dayHeading(day, now)}${day === today ? ', danas' : ''}${past ? ', prošao dan' : ''}`}
-    accessibilityState={{ disabled: past, selected: chosen }} disabled={past} scaleTo={1} hitSlop={0}
+    accessibilityState={{ disabled: past && !allowPast, selected: chosen }} disabled={past && !allowPast} scaleTo={1} hitSlop={0}
     onPress={() => onDay(day)} style={s.cell}>
     {band ? <View testID="range-band" style={[s.band, { top: (CELL - dot) / 2, height: dot }, band]} /> : null}
     <View testID={start || end ? 'range-end' : undefined} style={[s.dot, round, (start || end) && s.dotChosen]}>

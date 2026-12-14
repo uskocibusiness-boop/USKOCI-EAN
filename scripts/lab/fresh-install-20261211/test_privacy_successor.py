@@ -57,22 +57,39 @@ class PrivacySuccessorTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'MANAGED_REALTIME_'):
                 privacy.verify_inbox_readback(before, invalid)
 
-    def test_exact_archived850_and_only_seven_business_definitions(self):
+    def test_exact_archived850_and_only_fifteen_business_definitions(self):
         baseline = privacy.qualified_baseline()
         self.assertEqual(baseline['manifest']['sections']['function_inventory']['row_count'], 850)
         self.assertEqual(set(baseline['definitions']), set(privacy.BODY_PINS))
-        self.assertEqual(len(baseline['definitions']), 7)
+        self.assertEqual(len(baseline['definitions']), 15)
+        self.assertEqual(baseline['qualification']['r10DefinitionsSha256'], privacy.R10_DEFINITIONS_SHA)
         self.assertNotIn('private.retention_ai_source_ready', baseline['definitions'])
         self.assertNotIn('public.rpc_ai_complete_confirmed_pin_event_service', baseline['definitions'])
         self.assertFalse(baseline['runtime']['retentionAiSourceReady'])
         self.assertTrue(baseline['runtime']['bindingsUnbound'])
+        # The fresh input is the executable package, not the LAB publication or
+        # its readiness/source bindings. No hosted policy identifier is copied.
+        loaded = []
+        original = Path.read_bytes
+        def observe(path):
+            loaded.append(path.as_posix())
+            return original(path)
+        with patch.object(Path, 'read_bytes', observe):
+            replacements = privacy.definitions()
+        self.assertEqual([p for p in loaded if privacy.R10_PACKAGE in p],
+                         [(privacy.ROOT / privacy.R10_PACKAGE / 'definitions.sql').as_posix()])
+        for hosted in ('6b5a9c22-6121-5e14-a93c-20261214c901',
+                       'aead87c3-0d8b-50c4-9463-bdcefcaca314', 'fvyqqudqvizjrxaflhex'):
+            self.assertNotIn(hosted, '\n'.join(replacements.values()))
 
     def test_modified_archived_source_or_reviewed_definitions_are_rejected(self):
         original = Path.read_bytes
-        for suffix in ('isolated-candidate-application.sql', 'clean-install-parity.json', 'definitions.sql'):
+        for suffix in ('isolated-candidate-application.sql', 'clean-install-parity.json',
+                       privacy.PACKAGE + '/definitions.sql', privacy.PIN_PACKAGE + '/definitions.sql',
+                       privacy.R10_PACKAGE + '/definitions.sql'):
             def changed(path, suffix=suffix):
                 raw = original(path)
-                return raw + b' ' if path.name == suffix else raw
+                return raw + b' ' if path.as_posix().endswith(suffix) else raw
             with self.subTest(suffix=suffix), patch.object(Path, 'read_bytes', changed):
                 with self.assertRaisesRegex(RuntimeError, 'ARCHIVED_SOURCE_CHANGED|DEFINITIONS_HASH_MISMATCH'):
                     privacy.qualified_baseline()

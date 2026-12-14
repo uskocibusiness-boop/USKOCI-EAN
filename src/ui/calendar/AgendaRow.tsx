@@ -5,7 +5,8 @@ import { BEZ_IZNOSA } from '../../lib/novac';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Avatar } from '../system/Avatar';
-import { layout, ruleWidth } from '../system/layout';
+import { layout } from '../system/layout';
+import { Glyph } from '../system/Glyph';
 import { Surface } from '../system/Surface';
 import { useLayoutClass } from '../system/textScale';
 import { sys } from '../system/tokens';
@@ -27,7 +28,7 @@ export function entryFace(entry: PlannerEntry, photo?: EntryFace): ReactNode {
   return entry.personProfileId && photo ? photo(entry.personProfileId, standIn) : standIn;
 }
 
-/** The side of a Dogovor in words, with its colour: a dot and "Uskačeš" or "Tvoj zadatak". Never colour alone. */
+/** The side of a Dogovor in words and a coloured dot. Never colour alone. */
 export function RoleLabel({ entry, muted = false }: { entry: PlannerEntry; muted?: boolean }) {
   if (!entry.role) return null;
   const tone = ROLE_TONES[roleKind(entry)];
@@ -37,14 +38,9 @@ export function RoleLabel({ entry, muted = false }: { entry: PlannerEntry; muted
   </View>;
 }
 
-/**
- * One Dogovor of mine in the planner (owner's sketch of 8 Oct 2026; composition spec 4.10). A `record` - it is touched, so it is a card
- * with the shadow and nothing inside it is a card - that gives under the finger as one object, with an edge in the colour of my side
- * of it. The first line is the time in Serbian time ("09:00–11:00", or "od 14:00" when only one bound is stored) and, at the end of
- * it, whose side it is in words and colour ("Uskačeš", "Tvoj zadatak"); then the title with the agreed amount beside it (or under it
- * on a narrow screen); then the other person's face and name with the place. A state is drawn only when it says something ("U toku",
- * "Čeka potvrdu", "Završen"): "Dogovoren" is what everything on a schedule is. The orange lines are what waits for you and "Preklapa se
- * sa …". A missing amount is a word, never "0 RSD"; an amount that is not known here is not drawn at all. A finished thing is quiet.
+/** One authoritative collaboration in V17's selected-day agenda.
+ * Time and role lead; title, counterpart, place and the accepted amount follow.
+ * Narrow/large-text layouts stack naturally. Overlap is explained as text, never overlapping UI.
  */
 export function AgendaRow({ entry, day, onOpen, overlap = null, zoneNote = false, photo }: {
   entry: PlannerEntry; day: string; onOpen: (entry: PlannerEntry) => void;
@@ -54,13 +50,11 @@ export function AgendaRow({ entry, day, onOpen, overlap = null, zoneNote = false
   zoneNote?: boolean;
   photo?: EntryFace;
 }) {
-  const large = useLayoutClass().cls === 'large';
+  const { stacked, cls } = useLayoutClass();
+  const large = cls === 'large';
   const { width } = useWindowDimensions();
   const { style: lift, give, settle } = usePressLift();
-  // The screen's gutters and the card's padding and edge reduce the space for title + amount. Keep the original 360 dp two-column
-  // allowance inside the card, not across the whole phone.
-  const contentWidth = width - layout.gutter * 2 - (layout.card + ruleWidth) * 2 - sys.space.sm;
-  const beside = contentWidth >= 360 && !large;
+  const beside = width >= 360 && !stacked;
   const done = entry.done;
   const tone = ROLE_TONES[roleKind(entry)];
   const time = entryTime(entry, day);
@@ -75,24 +69,25 @@ export function AgendaRow({ entry, day, onOpen, overlap = null, zoneNote = false
       {/* The edge of the card is a bar in the colour of my side of it, inside the card's own padding. */}
       <View testID="role-edge" pointerEvents="none" style={[s.edge, { backgroundColor: tone.front }]} />
       <Press testID="agenda-card" accessibilityRole="button" accessibilityLabel={entryOpens(entry)} accessibilityValue={{ text: entrySpoken(entry, { day, zoneNote, overlap }) }} scaleTo={1} onPressIn={give} onPressOut={settle} onPress={() => onOpen(entry)} style={s.body}>
-        <View style={s.head}>
-          {time ? <T variant="note" style={[s.time, { color: done ? sys.color.muted : sys.color.ink }]}>{time}</T> : null}
-          <RoleLabel entry={entry} muted={done} />
+        <View style={beside ? s.row : s.stacked}>
+          <View style={beside ? s.timeColumn : s.head}>
+            {time ? <T variant="note" style={[s.time, { color: done ? sys.color.muted : sys.color.ink }]}>{time}</T> : null}
+            <RoleLabel entry={entry} muted={done} />
+          </View>
+          <View style={[s.details, !beside && s.detailsStack]}>
+            <T variant="cardTitleCompact" numberOfLines={large ? 3 : 2} style={{ color: done ? sys.color.muted : sys.color.ink }}>{entryTitle(entry)}</T>
+            {where ? <View style={s.who}>
+              {face ? <View style={s.face}>{face}</View> : null}
+              <T variant="note" style={[s.whoText, { color: done ? sys.color.muted : sys.color.fact }]}>{where}</T>
+            </View> : null}
+            {value}
+            {saysSomething(entry) ? <PlannerChip status={entry.status} /> : null}
+            {notes.map(line => <View key={line} style={s.note}>
+              <View style={s.noteDot} /><T variant="note" style={s.noteText}>{line}</T>
+            </View>)}
+          </View>
+          {beside ? <Glyph name="caret-right" size={18} tone="muted" /> : null}
         </View>
-        <View style={beside ? s.titleRow : s.titleColumn}>
-          <T variant="cardTitleCompact" numberOfLines={large ? 3 : 2}
-            style={[{ color: done ? sys.color.muted : sys.color.ink }, beside && s.title]}>{entryTitle(entry)}</T>
-          {value}
-        </View>
-        {where ? <View style={s.who}>
-          {face ? <View style={s.face}>{face}</View> : null}
-          <T variant="note" style={[s.whoText, { color: done ? sys.color.muted : sys.color.fact }]}>{where}</T>
-        </View> : null}
-        {saysSomething(entry) ? <PlannerChip status={entry.status} /> : null}
-        {notes.map(line => <View key={line} style={s.note}>
-          <View style={s.noteDot} />
-          <T variant="note" style={s.noteText}>{line}</T>
-        </View>)}
       </Press>
     </Surface>
   </Animated.View>;
@@ -108,9 +103,11 @@ const s = StyleSheet.create({
   role: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   roleDot: { width: 8, height: 8, borderRadius: sys.radius.pill },
   roleWord: { fontWeight: '600' },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
-  titleColumn: { gap: sys.space.xs },
-  title: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
+  stacked: { gap: sys.space.sm },
+  timeColumn: { width: 92, gap: sys.space.xs, alignSelf: 'stretch', justifyContent: 'flex-start' },
+  details: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  detailsStack: { flex: 0, width: '100%' },
   who: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, marginTop: sys.space.xs },
   face: { width: FACE, height: FACE, borderRadius: sys.radius.pill, overflow: 'hidden' },
   whoText: { flex: 1, minWidth: 0 },

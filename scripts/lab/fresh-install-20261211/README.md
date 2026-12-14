@@ -10,6 +10,19 @@ Nepromenjeni reference SQL i bucket specifikacija koriste postojeću 850
 arhivu. Oba stack-a su uklonjena. Ovo je native SQL i RLS dokaz; ne dodaje
 novu HTTP/provider, produkcionu ili fizičku kvalifikaciju.
 
+**Naknadni R10 naslednik, 14.12.2026 — pripremljen za novu kvalifikaciju.**
+Isti `privacy-clean-install` sada uključuje još osam postojećih tela iz
+`r10-agreement-content-20261214/cancelled-nonmember/definitions.sql`, SHA-256
+`35ccb4db28f8856a7d1a1351a666ded47492bef88041fcd3fde68df4b45433d6`.
+Time se zatvaraju odobreni rok otkazanog sadržaja, opseg stvarnih članova grupe
+i potvrđeni redosled zatvaranja potrage. Ukupno je **15 promenjenih postojećih
+tela (5 privacy + 2 pin + 8 R10)**, uz nepromenjenih **850 rutina, 170 relacija
+i 160 tabela**. Prethodni run `49336974895` ostaje dokaz za sedam ranijih tela;
+ne predstavlja native dokaz ovog proširenog izvora. Nova native instalacija
+mora biti izvršena na njegovom tačnom narednom checkpointu. Lokalne postojeće
+Python provere ovog nastavka prošle su: successor 8/8, runner 32/32 i generator
+19/19. One potvrđuju ulaze i granice izvođenja; ne zamenjuju native instalaciju.
+
 Postojeći workflow prihvata eksplicitni `privacy-clean-install` kroz
 `workflow_dispatch` na `work/codex-integral-resume-20261212`, uz tačan
 `reviewed_sha`, ili kroz tačan commit marker
@@ -20,18 +33,21 @@ odobrenoj kvalifikaciji kada povezani GitHub alat nema dispatch mogućnost.
 Ne menja istorijski podrazumevani773 scenario. Taj scenario direktno uzima provereni konsolidovani850 iz
 `scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/`
 i pet tačnih definicija iz `privacy-lifecycle-recovery-20261214/definitions.sql`,
-dva potvrđena AI04 tela iz `confirmed-pin-recovery-20261214/definitions.sql`
-i postojeću privatnu Realtime inbox politiku iz `inbox-realtime-20261214/`.
+dva potvrđena AI04 tela iz `confirmed-pin-recovery-20261214/definitions.sql`,
+osam odobrenih R10 tela iz navedenog trećeg paketa i postojeću privatnu
+Realtime inbox politiku iz `inbox-realtime-20261214/`.
 Ne prepisuje istorijski `source/`773 niti njegove dokaze.
 
 `privacy_successor.py` proverava hash-eve arhive i oba tela svake funkcije,
-menja samo tih sedam definicija u svom izolovanom stack-u i poredi ceo katalog
+menja samo tih 15 definicija u svom izolovanom stack-u i poredi ceo katalog
 sa nezavisno izvedenim očekivanim izmenama. Postojeći generator zatim stvara
 jedan završni SQL; postojeći `clean_install` ga izvršava u drugom praznom
 stack-u i ponovo poredi sve objekte. Reference i Storage bucket-i ostaju
 iz originalnog850 izvora. Hosted readiness literal, OID sealovi, politike
 aktivacije, korisnici i tajne ne prenose se. Završna baza ostaje sa zatvorenim
-readiness gate-om i nevezanim pravilima.
+readiness gate-om i nevezanim pravilima. LAB c9 policy ID, njegova publikacija,
+stari prihvaćeni pravni dokumenti i buduća javna Privacy 1.1 nisu instalacioni
+ulazi; njihov odobreni operativni postupak ostaje zaseban.
 
 Managed šema `realtime` namerno nije deo aplikacionog kataloga. Zato isti
 pregledani `forward.sql` čini poseban, jednoznačan instalacioni ulaz

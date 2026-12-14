@@ -16,9 +16,9 @@ import { serbianClock, serbianDayOf } from './serbianDays';
  */
 
 export type CalendarView = 'month' | 'week' | 'day';
-/** The switch, in the order it is drawn; the month is the first and the one the screen opens on. */
+/** V17 opens on the week; month and day remain explicit views of the same planner. */
 export const CALENDAR_VIEWS: readonly { key: CalendarView; label: string }[] = [
-  { key: 'month', label: 'Mesec' }, { key: 'week', label: 'Nedelja' }, { key: 'day', label: 'Dan' },
+  { key: 'week', label: 'Nedelja' }, { key: 'month', label: 'Mesec' }, { key: 'day', label: 'Dan' },
 ];
 
 /* ------------------------------------------------------------------------------------------------------------------ */

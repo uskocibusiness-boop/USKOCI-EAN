@@ -37,8 +37,10 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
     'src/ui/v2/discovery/DiscoveryListSheet.tsx': { DiscoveryListSheet: host('DiscoveryListSheet'), SNAP: { peek: 0, half: 1, full: 2 } },
     'src/ui/v2/discovery/DiscoveryPeek.tsx': { DiscoveryPeek: host('DiscoveryPeek') },
     'src/ui/v2/discovery/DiscoveryListState.tsx': { DiscoveryListState: host('DiscoveryListState') },
-    'src/ui/v2/discovery/DiscoverySearchBar.tsx': { BAR_TOP: 12, DiscoverySearchBar: host('DiscoverySearchBar'), ForMeNotice: host('ForMeNotice'), NearbyNotice: host('NearbyNotice') },
-    'src/ui/v2/discovery/DiscoveryChipRow.tsx': { DiscoveryChipRow: host('DiscoveryChipRow') },
+    'src/ui/v2/discovery/DiscoverySearchBar.tsx': { BAR_TOP: 12,
+      DiscoverySearchBar: props => React.createElement('DiscoverySearchBar', props, props.modes, props.chips, props.children),
+      ForMeNotice: host('ForMeNotice'), NearbyNotice: host('NearbyNotice') },
+    'src/ui/v2/discovery/DiscoveryChipRow.tsx': { DiscoveryChipRow: host('DiscoveryChipRow'), DiscoveryModeRow: host('DiscoveryModeRow') },
     'src/ui/v2/discovery/DiscoverySearchPanel.tsx': { DiscoverySearchPanel: host('DiscoverySearchPanel') },
     'src/ui/v2/discovery/useNearbyMap.ts': { useNearbyMap: () => ({ busy: false, me: null, target: null, consume() {}, find: async () => {} }) },
     'src/ui/v2/discovery/recentSearches.ts': { useRecentSearches: () => ({ searches: [], add() {} }) },
@@ -79,6 +81,35 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
     assert.equal(tree.root.findAllByType('DiscoveryPeek').length, 0, 'clearing the place closes the card');
     assert.equal(mapMounts, 1, 'closing the card keeps the same native map and its other pins');
 
+    // V17: each mode capsule toggles its membership in the existing union.
+    // The last enabled mode stays on; neither click invents a second reader or a location.
+    for (const where of ['any', 'onsite', 'remote', undefined]) {
+      for (const clicked of ['onsite', 'remote']) {
+        const changes = [];
+        const scope = { ...loaded, view: { ...loaded.view, where, query: 'čas', forMe: true, price: 'MY_PRICE' },
+          onView: value => changes.push(value) };
+        await RTR.act(async () => tree.update(React.createElement(DiscoveryPresentation, scope)));
+        const chips = tree.root.findByType('DiscoveryModeRow').props.chips;
+        const onsite = chips.find(chip => chip.key === 'where:onsite');
+        const remote = chips.find(chip => chip.key === 'where:remote');
+        assert.equal(onsite.selected, where !== 'remote', `onsite membership in ${where ?? 'legacy any'}`);
+        assert.equal(remote.selected, where !== 'onsite', `remote membership in ${where ?? 'legacy any'}`);
+        const before = changes.length, beforeTapMounts = mapMounts;
+        await RTR.act(async () => (clicked === 'onsite' ? onsite : remote).onPress());
+        if (where === clicked) {
+          assert.equal(changes.length, before, 'the last enabled mode stays selected without another read intent');
+        } else {
+          const next = changes.at(-1), both = where == null || where === 'any';
+          assert.equal(next.where, both ? clicked === 'onsite' ? 'remote' : 'onsite' : 'any');
+          assert.equal(next.query, 'čas');assert.equal(next.forMe, true);assert.equal(next.price, 'MY_PRICE');
+          assert.equal(next.selectedId, null);assert.equal(next.selectedPlace, null);
+        }
+        assert.equal(mapMounts, beforeTapMounts, 'a capsule emits only a view choice; it does not mount a second map');
+      }
+    }
+    // The existing REMOTE presentation omits the map; returning to a physical scope mounts it normally.
+    const mapMountsAfterScopes = mapMounts;
+
     // V17: a valid empty choice can be edited in place, including while its next read is pending.
     const changes = [];
     const filtered = { ...loaded, items: [], view: { ...loaded.view, query: 'krečenje', where: 'onsite', price: 'MY_PRICE', forMe: true },
@@ -94,7 +125,7 @@ test('a failed list refresh keeps the mounted native map and its pins', async ()
     assert.deepEqual(panel.props.view, filtered.view, 'editing starts from the exact applied choice and profile scope');
     await RTR.act(async () => panel.props.onClose());
     assert.equal(changes.length, beforeEditing, 'opening and cancelling the edit does not clear conditions or change the view');
-    assert.equal(mapMounts, 1, 'editing an empty choice retains the native map');
+    assert.equal(mapMounts, mapMountsAfterScopes, 'editing an empty choice retains the native map');
   } finally {
     if (tree) await RTR.act(async () => { tree.unmount(); });
   }

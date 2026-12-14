@@ -15,6 +15,98 @@ const dogovor = (id, side, stanje) => ({ id, verzija: 1, stanje, naslov: 'Selidb
   cena: { prikaz: '' }, ucesnici: [{ viSte: true, uloga: side, ime: 'Ja' }, { viSte: false, uloga: side === 'narucilac' ? 'uskocer' : 'narucilac', ime: 'Ana' }] });
 const items = (events, agreements) => agenda().agendaItems({ events, agreements, from: '2026-12-07', to: '2026-12-14' });
 
+async function scheduleHarness(patch={}){
+ const {React,RTR,mount,unmount}=require('./ux-component-harness.cjs');
+ const h=createHarness(),calls=[];h.native.useWindowDimensions=()=>({width:320,height:568,fontScale:1.5});
+ h.stubs['src/ui/system/textScale.ts']={useLayoutClass:()=>({stacked:true,cls:'large'})};
+ h.stubs['src/ui/calendar/weekSwipe.ts']={useWeekSwipe:()=>({})};
+ h.stubs['src/ui/calendar/roleTone.ts']={ROLE_TONES:{requester:{front:'coral'},worker:{front:'green'}}};
+ for(const [file,names] of [
+  ['src/ui/system/DetailTopBar.tsx',['DetailTopBar']],['src/ui/calendar/AgendaRow.tsx',['AgendaRow']],
+  ['src/ui/calendar/MonthView.tsx',['MonthView']],['src/ui/calendar/WeekStrip.tsx',['WeekStrip']],
+  ['src/ui/calendar/PeriodControls.tsx',['LegendButton','PeriodHeader','TodayButton']],
+  ['src/ui/calendar/LooseTerms.tsx',['LooseBar','LooseSheet']],['src/ui/system/StateView.tsx',['StateView']],
+  ['src/ui/v2/QuietReadState.tsx',['QuietReadState']]])h.stubs[file]=Object.fromEntries(names.map(name=>[name,h.host(name)]));
+ const C=h.load('src/ui/calendar/AgendaScreen.tsx').AgendaScreen;
+ const props={selected:'2026-12-10',today:'2026-12-10',phoneZone:'Europe/Belgrade',now:new Date('2026-12-10T08:00:00Z'),refreshing:false,
+  schedule:{state:'ready',events:[]},list:{state:'ready',agreements:[]},onSelect:day=>calls.push(['select',day]),
+  onBack:()=>calls.push(['back']),onRefresh:()=>calls.push(['refresh']),onRetry:()=>calls.push(['retry']),onRetryList:()=>calls.push(['retry-list']),
+  onOpen:id=>calls.push(['open',id]),onPreviousAgreements:()=>calls.push(['previous']),...patch};
+ const r=await mount(C,props);
+ return {r,calls,props,update:async patch=>{Object.assign(props,patch);await RTR.act(async()=>r.update(React.createElement(C,props)));},stop:()=>unmount(r)};
+}
+
+test('V17 schedule opens on the week and reads only the selected day; Month and Day preserve the same date/navigation',async()=>{
+ const {RTR,nodes,target,press}=require('./ux-component-harness.cjs');
+ const dates=['2026-12-10','2026-12-10','2026-12-11'];
+ const events=dates.map((day,i)=>({...ev('a'+i,false),startsAt:day+'T10:00:00Z',endsAt:day+'T12:00:00Z'}));
+ const agreements=events.map(e=>({...dogovor(e.agreementId,'uskocer','CONFIRMED'),tacanTermin:{pocetak:e.startsAt,kraj:e.endsAt},prihvacenPocetak:e.startsAt}));
+ const h=await scheduleHarness({schedule:{state:'ready',events},list:{state:'ready',agreements}});
+ const rows=()=>nodes(h.r,n=>n.type==='AgendaRow');const segment=()=>nodes(h.r,n=>n.type==='Segmented')[0];
+ try{
+  assert.equal(nodes(h.r,n=>n.type==='DetailTopBar')[0].props.title,'Moj raspored');
+  assert.equal(segment().props.value,'week');assert.deepEqual(segment().props.options.map(x=>x.key),['week','month','day']);
+  const strip=nodes(h.r,n=>n.type==='WeekStrip')[0];assert.equal(strip.props.days.length,7);assert.equal(strip.props.selected,'2026-12-10');
+  assert.deepEqual(rows().map(n=>n.props.entry.id),['a0','a1']);
+  assert.ok(rows().every(n=>n.props.overlap),'simultaneous actual times are readable as separate rows with existing overlap information');
+  assert.equal(nodes(h.r,n=>n.type==='DayView'||n.type==='WeekDays').length,0,'there is one selected-day agenda, not overlapping time blocks');
+  await RTR.act(async()=>rows()[1].props.onOpen(rows()[1].props.entry));assert.deepEqual(h.calls.at(-1),['open','a1']);
+  await RTR.act(async()=>strip.props.onSelect('2026-12-11'));assert.deepEqual(h.calls.at(-1),['select','2026-12-11']);
+  await h.update({selected:'2026-12-11'});assert.deepEqual(rows().map(n=>n.props.entry.id),['a2']);
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='PeriodHeader')[0].props.onNext());assert.deepEqual(h.calls.at(-1),['select','2026-12-18']);
+  await RTR.act(async()=>segment().props.onChange('month'));
+  const month=nodes(h.r,n=>n.type==='MonthView')[0];assert.equal(month.props.month,'2026-12');assert.equal(month.props.selected,'2026-12-11');
+  await RTR.act(async()=>month.props.onSelect('2026-12-10'));assert.deepEqual(h.calls.at(-1),['select','2026-12-10']);
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='PeriodHeader')[0].props.onNext());assert.deepEqual(h.calls.at(-1),['select','2027-01-11']);
+  await RTR.act(async()=>segment().props.onChange('day'));assert.equal(nodes(h.r,n=>n.type==='MonthView'||n.type==='WeekStrip').length,0);
+  assert.deepEqual(rows().map(n=>n.props.entry.id),['a2']);
+  await RTR.act(async()=>nodes(h.r,n=>n.type==='PeriodHeader')[0].props.onPrevious());assert.deepEqual(h.calls.at(-1),['select','2026-12-10']);
+  // At a narrow/large-font layout Today belongs under the period, not alongside the title.
+  const below=nodes(h.r,n=>n.type==='PeriodHeader')[0].props.below;
+  assert.ok(below);await RTR.act(async()=>below.props.children.props.onPress());assert.deepEqual(h.calls.at(-1),['select','2026-12-10']);
+  await press(target(h.r,'Prethodne saradnje'));assert.deepEqual(h.calls.at(-1),['previous']);
+ }finally{await h.stop();}
+});
+
+test('V17 selected-day agenda never declares unknown, failed or incomplete reads empty',async()=>{
+ const {RTR,nodes,target}=require('./ux-component-harness.cjs');
+ const h=await scheduleHarness({list:{state:'loading'}});
+ const empty=()=>nodes(h.r,n=>n.type==='T').some(n=>n.children.includes('Ništa nije zakazano za ovaj dan.'));
+ try{
+  assert.equal(nodes(h.r,n=>n.type==='QuietReadState').length,1);assert.equal(empty(),false);
+  await h.update({list:{state:'error'}});assert.equal(empty(),false);
+  await RTR.act(async()=>target(h.r,'Pokušajte ponovo').props.onPress());assert.deepEqual(h.calls.at(-1),['retry-list']);
+  await h.update({list:{state:'ready',agreements:[]},periodsFailed:true});assert.equal(empty(),false);
+  assert.ok(nodes(h.r,n=>n.type==='T').some(n=>n.children.includes('Vaša označena vremena trenutno nisu učitana.')));
+  await h.update({periodsFailed:false,schedule:{state:'error',message:'Prekinuta veza'}});
+  assert.equal(empty(),false);await RTR.act(async()=>target(h.r,'Raspored nije učitan.').props.primary.onPress());assert.deepEqual(h.calls.at(-1),['retry']);
+  await h.update({schedule:{state:'ready',events:[]}});assert.equal(empty(),true,'only a complete known day may say it is empty');
+  await h.update({schedule:{state:'ready',events:[]},selected:'2027-01-11',readWindow:{from:'2026-11-29T23:00:00Z',to:'2027-01-03T23:00:00Z'}});
+  assert.equal(nodes(h.r,n=>n.type==='QuietReadState').length,1);assert.equal(empty(),false);
+ }finally{await h.stop();}
+});
+test('V17 agenda row retains accepted price, start-only time and exact open action in normal and large-text layouts',async()=>{
+ const {RTR,mount,nodes,press,unmount}=require('./ux-component-harness.cjs');
+ for(const [width,stacked] of [[390,false],[320,true]]){
+  const h=createHarness(),opened=[];h.native.useWindowDimensions=()=>({width,height:568,fontScale:stacked?1.5:1});
+  h.stubs['react-native-reanimated'].__esModule=true;
+  h.stubs['src/ui/system/textScale.ts']={useLayoutClass:()=>({stacked,cls:stacked?'large':'standard'})};
+  h.stubs['src/ui/calendar/roleTone.ts']={ROLE_TONES:{requester:{front:'coral',edge:'coral'},worker:{front:'green',edge:'green'}}};
+  h.stubs['src/ui/calendar/PlannerChip.tsx']={PlannerChip:h.host('PlannerChip')};
+  const C=h.load('src/ui/calendar/AgendaRow.tsx').AgendaRow;
+  const agreement={...dogovor('a','uskocer','CONFIRMED'),tacanTermin:null,prihvacenPocetak:'2026-12-10T10:00:00Z',cena:{prikaz:'3.500 RSD'}};
+  const entry=h.load('src/ui/calendar/planner.ts').startOnlyDogovorEntry(agreement,new Date('2026-12-10T09:00:00Z'));
+  const r=await mount(C,{entry,day:'2026-12-10',onOpen:item=>opened.push(item)});
+  try{
+   const text=nodes(r,n=>n.type==='T').flatMap(n=>n.children.filter(x=>typeof x==='string'));
+   assert.ok(text.some(x=>x.includes('3.500 RSD')));assert.ok(text.some(x=>x.includes('od 11:00')));
+   assert.equal(entry.endsAt,null);assert.equal(nodes(r,n=>n.type==='Avatar')[0].props.size,32);
+   assert.equal(nodes(r,n=>n.type==='Glyph'&&n.props.name==='caret-right').length,stacked?0:1);
+   await press(nodes(r,n=>n.props.testID==='agenda-card')[0]);assert.deepEqual(opened,[entry]);
+  }finally{await unmount(r);}
+ }
+});
+
 test('FA-097: my own marked time on my own task says "Vaš zadatak", a schedule event stays "Uskačete"', () => {
   const [own] = items([ev('a1', true)], [dogovor('a1', 'narucilac', 'CONFIRMED')]);
   assert.equal(own.role, 'Vaš zadatak');

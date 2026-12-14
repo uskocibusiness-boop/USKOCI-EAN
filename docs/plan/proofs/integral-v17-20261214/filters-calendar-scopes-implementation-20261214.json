@@ -1,0 +1,108 @@
+{
+  "kind": "V17 approved agreements filters, selected-day calendar and map scopes implementation",
+  "recorded_at_utc": "2026-12-14T17:31:25.880654+00:00",
+  "worktree_base_commit": "909012e3bead0c2ab6a5034558b47f2309ee6c68",
+  "reference": {
+    "file": "docs/references/USKOCI_PREMIUM_V17_20261214.html",
+    "sha256": "5cf87806bb7d551c2e9ae0d4b7ece025e5aecaa87181907c5062d4807f633913",
+    "mapped_states": [
+      "tasks",
+      "agreements",
+      "agreement-filters",
+      "calendar",
+      "private-time"
+    ]
+  },
+  "changes": {
+    "agreements": "Aktivni/Prethodni lifecycle stays on the list; one existing ProductSheet holds draft role, active-only confirmation, history outcome and optional period. Close/back/backdrop discard draft; Apply invokes existing callbacks. Applied chips can clear one choice. Authoritative root header/search/history Back retained.",
+    "date_filter": "Existing accepted-start narrowing of loaded pages only; no SQL or new server filter. Earlier dates are enabled only for Agreement history. Discovery retains future-only default. Partial/stale reads never claim complete period search; pagination is retained.",
+    "calendar": "Week opens by default; original Month and Day remain. Each view shows one readable list for the selected day from existing buildPlanner/readers. Actual overlapping agreements are distinct rows with existing overlap notes. Accepted prices, roles, start-only facts, private periods, retry and previous-collaborations entry remain.",
+    "map": "Original map/globe art leads the measured toolbar, adjacent search/filter control; criteria remain below. Existing any/onsite/remote membership authority and selected-pin/map recovery remain. No reader, polling, geography or field added.",
+    "retired_ui": [
+      "src/ui/calendar/DayView.tsx",
+      "src/ui/calendar/DayBlock.tsx",
+      "src/ui/calendar/WeekDays.tsx"
+    ]
+  },
+  "existing_original_art": [
+    {
+      "file": "assets/illustrations/natural-v1/map.webp",
+      "sha256": "b12c9d434ada1beea2038014e50e73abf621b81e53c7028f466de8f4d27bf372"
+    },
+    {
+      "file": "assets/illustrations/natural-v1/remote.webp",
+      "sha256": "097d7c8167411749f153eb144cb76e6d3110dc1e78929c028864b6cdb68a65d6"
+    }
+  ],
+  "qualification": {
+    "targeted": {
+      "command": "node --test scripts/ux-agreement-search.test.cjs scripts/r09-agreement-groups-client.test.cjs scripts/agreement-waiting-filter.test.cjs scripts/ux-discovery-for-me.test.cjs scripts/wi40-discovery-list-error-map-retention.test.cjs scripts/fa097-calendar-own-period.test.cjs scripts/ux-navigation-copy.test.cjs scripts/discovery-zero-result-filter.test.cjs scripts/wi40-react-compiler-coverage.test.cjs",
+      "tests": 163,
+      "passed": 163,
+      "failed": 0,
+      "exit_code": 0,
+      "log": "filters-calendar-scopes-targeted-20261214.txt",
+      "log_sha256": "ce82ef899e7a29f2c45981e3d98e16a33d33f32a978f20ee7722d538fb368a1e"
+    },
+    "typescript": {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exit_code": 0,
+      "output": "empty"
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "output": "empty"
+    },
+    "behavior": [
+      "filter draft discard/apply/reset",
+      "existing active-only server confirmation semantics",
+      "past historical dates and unchanged Discovery date boundary",
+      "week/month/day date selection and navigation",
+      "actual overlapping rows with exact identity",
+      "accepted amount and start-only time at normal/stacked layout boundary",
+      "loading/error/unknown/partial state remains explicit",
+      "original map/globe controls and large-text wrapping boundary",
+      "measured toolbar scopes/criteria/context/notice separation",
+      "8 any/onsite/remote/default membership cases, map retention and empty-filter recovery",
+      "React Compiler hot-screen gate and negative control"
+    ],
+    "scope": "Production React/TypeScript mounted with inert native/transport boundaries and existing pure authority checks. Not hosted, browser, emulator, pixel, FPS, or physical-device qualification."
+  },
+  "source_sha256": {
+    "src/ui/v2/AgreementCollectionPresentation.tsx": "6db3dd926e9078f2723631f08de4a517558f92e96bd5bb024b471aa7b86e5790",
+    "src/ui/v2/discovery/DateRangeGrid.tsx": "cbd8d485eefb41a1c44751d52b3f3b2b17dcf804997c96ec395293b8fa941ce1",
+    "src/ui/calendar/AgendaScreen.tsx": "472c664f798d87875822aebb08f3dd020ac15981dc77ee460d5c53f21510d617",
+    "src/ui/calendar/AgendaRow.tsx": "b29856d1c61893b3405686d204b97899183bc73d989ab4b90c356d2014a5b96a",
+    "src/ui/calendar/PeriodControls.tsx": "59f54ef98dbbb82de278a2e87cc02a6777945aa2c09a4d70e8a6354387e8fb4f",
+    "src/ui/calendar/calendarViews.ts": "6a24662ede190c9dd3d27485bd60f8b562bfc7c1c2843e17d4b3a2d10d678e96",
+    "src/ui/v2/DiscoveryPresentation.tsx": "a318f9ff7d5f068eb914fb59d028bc1c5abe263e68ba2e41b8720558ef559fab",
+    "src/ui/v2/discovery/DiscoveryChipRow.tsx": "9be6e57317ef0fe9f5df3722536273752531bfe385287f03540b7816265751c1",
+    "src/ui/v2/discovery/DiscoverySearchBar.tsx": "7f6df528c60596af9b85e20b2003b541fa2ae74982c20f0e8f2eed1b432317ae",
+    "scripts/ux-agreement-search.test.cjs": "81fe5d8c0f9395fc3dd7fec8358cd03f0f7da5f3591ae5ed1769ca51decf3d4d",
+    "scripts/r09-agreement-groups-client.test.cjs": "a3e3e5c1cef89ee919876f25d22053811f489251da4fb21f895f435e83b1742a",
+    "scripts/agreement-waiting-filter.test.cjs": "c005f1e8b1f79dbcf50a18d4996f11c7e30792872509c5ffe2922f6b34b24262",
+    "scripts/ux-discovery-for-me.test.cjs": "8fe16f1d546ba0fdec7d0112d5e6e6ebca109787501c78429a1531b68fd5db97",
+    "scripts/wi40-discovery-list-error-map-retention.test.cjs": "ea4efddb74413e68d8632e00fb59a1f5d7097c0e311a4ece1b50f21302954e11",
+    "scripts/fa097-calendar-own-period.test.cjs": "adb7ca0836c61daa2d2dbe551a2496f952dfdf1a838b4a21b7eb99a79616965e",
+    "scripts/ux-navigation-copy.test.cjs": "821c572c6ecf13db175ff11dcb294ea5c86213ff92d49977eaa838afccf02840"
+  },
+  "test_file_sha256": {
+    "scripts/ux-agreement-search.test.cjs": "81fe5d8c0f9395fc3dd7fec8358cd03f0f7da5f3591ae5ed1769ca51decf3d4d",
+    "scripts/r09-agreement-groups-client.test.cjs": "a3e3e5c1cef89ee919876f25d22053811f489251da4fb21f895f435e83b1742a",
+    "scripts/agreement-waiting-filter.test.cjs": "c005f1e8b1f79dbcf50a18d4996f11c7e30792872509c5ffe2922f6b34b24262",
+    "scripts/ux-discovery-for-me.test.cjs": "8fe16f1d546ba0fdec7d0112d5e6e6ebca109787501c78429a1531b68fd5db97",
+    "scripts/wi40-discovery-list-error-map-retention.test.cjs": "ea4efddb74413e68d8632e00fb59a1f5d7097c0e311a4ece1b50f21302954e11",
+    "scripts/fa097-calendar-own-period.test.cjs": "adb7ca0836c61daa2d2dbe551a2496f952dfdf1a838b4a21b7eb99a79616965e",
+    "scripts/ux-navigation-copy.test.cjs": "821c572c6ecf13db175ff11dcb294ea5c86213ff92d49977eaa838afccf02840",
+    "scripts/discovery-zero-result-filter.test.cjs": "0ead4bb1d43d36aadad1824b6a8289bd2a816ce853c16bf307c78d7336adaf09",
+    "scripts/wi40-react-compiler-coverage.test.cjs": "3c0e8184d1a77fd73529afce2cd086fadecbf3beba8691eb84886fe95a1ed431"
+  },
+  "limits": [
+    "No new hosted operation or paid provider call performed.",
+    "No browser/emulator/device visual evidence available.",
+    "Complete V17 parity of all 92 states is not asserted.",
+    "Existing header-scope-implementation-20261214.json remains unchanged and describes its earlier exact source.",
+    "No route, reader, SQL, Root/Auth/Worker implementation was edited by this layer."
+  ]
+}

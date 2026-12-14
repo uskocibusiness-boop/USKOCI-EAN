@@ -64,7 +64,11 @@ function executionStatus(value: unknown): RetentionExecutionStatus | null {
   const agreement = unfinishedUploads || row.engineVersion === 'R10_RETENTION_V4';
   const successor = row.engineVersion !== 'P3_AI_ABANDONED_UNBOUND_V1';
   const datasetCount = operational ? 9 : core ? 6 : unfinishedUploads ? 5 : agreement ? 4 : row.engineVersion === 'R10_RETENTION_V3' ? 3 : successor ? 2 : 1;
-  const storageCleanup = unfinishedUploads ? 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA'
+  // The approved cancellation successor retains the existing engine. Require
+  // its paired storage/dataset capability; an old receipt never borrows it.
+  const terminalAgreements = operational && row.storageCleanup === 'TASK_TERMINAL_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA';
+  const storageCleanup = terminalAgreements ? 'TASK_TERMINAL_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA'
+    : unfinishedUploads ? 'TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA'
     : agreement ? 'TASK_AND_COMPLETED_AGREEMENT_MEDIA' : successor ? 'TASK_OWNED_MEDIA_ONLY' : 'NOT_APPLICABLE';
   if (row.datasets.length !== datasetCount || row.storageCleanup !== storageCleanup) return null;
   const unsupported = classes(row.unsupportedDataClasses);
@@ -110,13 +114,12 @@ function executionStatus(value: unknown): RetentionExecutionStatus | null {
         action: 'DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT', scope: 'PROCESSING_STAGED_ONLY', retentionSeconds: 86400,
         ready: item.ready, reason: item.reason as RetentionDatasetStatus['reason'] });
     } else if (i === 3) {
-      // This capability authorizes only the exact completed-Agreement scope.
-      // A cancelled Agreement or a different period cannot borrow its label.
+      const scope = terminalAgreements ? 'PROVEN_COMPLETED_OR_CANCELLED' : 'PROVEN_COMPLETED_ONLY';
       if (Object.keys(item).length !== 8 || item.dataset !== 'AGREEMENT_MESSAGES' || item.dataClass !== 'AGREEMENT_MESSAGES'
-        || item.action !== 'REDACT_CONTENT_AND_DELETE_MEDIA' || item.scope !== 'PROVEN_COMPLETED_ONLY'
+        || item.action !== 'REDACT_CONTENT_AND_DELETE_MEDIA' || item.scope !== scope
         || item.calendarYears !== 1 || item.calendarZone !== 'UTC') return null;
       datasets.push({ dataset: 'AGREEMENT_MESSAGES', dataClass: 'AGREEMENT_MESSAGES', action: 'REDACT_CONTENT_AND_DELETE_MEDIA',
-        scope: 'PROVEN_COMPLETED_ONLY', calendarYears: 1, calendarZone: 'UTC', ready: item.ready,
+        scope, calendarYears: 1, calendarZone: 'UTC', ready: item.ready,
         reason: item.reason as RetentionDatasetStatus['reason'] });
     } else {
       if (item.dataset !== expected[i][0] || item.dataClass !== expected[i][1] || item.action !== 'DELETE') return null;

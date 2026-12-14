@@ -1,0 +1,33 @@
+{
+  "status": "FINAL_LINKED_SOURCE_LOCAL_GATES_PASS",
+  "baseCommit": "909012e3bead0c2ab6a5034558b47f2309ee6c68",
+  "date": "2026-12-14",
+  "typescript": {
+    "command": "npx tsc --noEmit",
+    "exitCode": 0
+  },
+  "lint": {
+    "command": "npm run lint",
+    "exitCode": 0,
+    "errors": 0,
+    "warnings": 139,
+    "sha256": "da5e1e1521bea602c4e8ca1d7637f9d4d2015332e1014b8eae2b1c3342d52462"
+  },
+  "linkedScopes": {
+    "v17MountedAndCompiler": 163,
+    "r10Client": 13,
+    "r10Sql": 11,
+    "installerPython": 59
+  },
+  "sourceSha256": {
+    "src/contracts/retentionPolicy.ts": "1b6a7373104960f970e716535cb613becb9e92a094db74424bdb11000dc62b63",
+    "src/data/retentionPolicyClientService.ts": "a6f5f138c59c09b924acbe30917f97c3052017651d094907c32d2f1054b5d912",
+    "src/ui/privacy/PrivacyPresentation.tsx": "95c255714e2d5059606755bd9d2a7710ed9ccfb8892a32cf7949cd9b43265959",
+    "scripts/need-retention-client.test.cjs": "7c3c50e26ae63ff874d9bdd8f887d0f72a873c72a1cfb221185111c166cab6a1",
+    "scripts/lab/fresh-install-20261211/privacy_successor.py": "7e774f81b395588262a8af06547556b08622b0514ed33f1d0636ce4d8c9a428a"
+  },
+  "fullApplicationRegression": "PENDING_EXISTING_APK_WORKFLOW",
+  "native15Body": "PENDING_EXISTING_PRIVACY_CLEAN_INSTALL",
+  "physicalDevice": false,
+  "visualParityClaim": false
+}

@@ -1,4 +1,4 @@
-"""Reviewed privacy/pin replacements and the managed inbox policy on qualified850.
+"""Reviewed privacy/pin/R10 replacements and the managed inbox policy on qualified850.
 
 The hosted readiness literal and OID seals are deliberately not fresh-install
 inputs. This scenario establishes full catalog/clean-install parity only;
@@ -19,6 +19,7 @@ SCOPE = 'ISOLATED_NATIVE_REHEARSAL'
 ARCHIVE = 'scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs'
 PACKAGE = 'scripts/lab/privacy-lifecycle-recovery-20261214'
 PIN_PACKAGE = 'scripts/lab/confirmed-pin-recovery-20261214'
+R10_PACKAGE = 'scripts/lab/r10-agreement-content-20261214/cancelled-nonmember'
 INBOX_PACKAGE = 'scripts/lab/inbox-realtime-20261214'
 INBOX_PINS = {
     'forward.sql': '16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b',
@@ -28,6 +29,7 @@ INBOX_PINS = {
 SOURCE = '28de5f7e014b040c8394ec2122f59aa588273bd2'
 DEFINITIONS_SHA = '8f153746014b024573ccb7785a4a1c0b6852cdaa8b974ea97ad4543ced783e43'
 PIN_DEFINITIONS_SHA = '9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1'
+R10_DEFINITIONS_SHA = '35ccb4db28f8856a7d1a1351a666ded47492bef88041fcd3fde68df4b45433d6'
 PINS = {
     'isolated-candidate-application.sql': '72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d',
     'candidate-object-provenance.json': '6ca119504f862cd8629c991a06240d57f47baee4530162003455ec652bc5d3c7',
@@ -49,6 +51,14 @@ BODY_PINS = {
     'private.edge_worker_tick_v5': ('0780a64a254d680ec1ecdfa1d4f5ed21', 'f0e6b081ddc8a224f37eb34a7661ca1e'),
     'public.rpc_ai_confirmed_pin_context_service': ('46101124fb8000dfb38c2e0199f15d4f', 'd08db53bfe8ba6896df45b3921a739fa'),
     'public.rpc_ai_store_confirmed_pin_result_service': ('b3f2f286555ff7790352fabb27659a33', '5affffc8942cb11de1d5a4e85800089a'),
+    'private.retention_agreement_binding': ('89094033bdf1ac91c414cbec5d578759', '7ac9ffc5418c6a73dcd6a78511141dc9'),
+    'private.retention_agreement_candidate': ('26a37a40dccc23dba31901cde247c4b1', 'f1c1c89021cfd096d40786f4554d5689'),
+    'private.retention_agreement_lock': ('aedbfaac85a5a84945528171f1bc73ae', '62e6a1c6a10935a23644bad6a44baa14'),
+    'private.claim_agreement_retention_job': ('2f4a1d8d958cf0119dcffd79972f3a46', '3c53282c5bf7f705afa1623f6615f5e6'),
+    'private.retention_agreement_maintenance': ('a096b34dc8a521663cc64d282c6e4f15', '6b111ba90b5c1aad3f54823ab5c9d568'),
+    'private.retention_maintenance': ('8f05b53fa10c895b09a6f042595ecba9', '16e82433c304fefb7afdd2b0d48ad215'),
+    'public.rpc_get_retention_execution_status': ('1246736b7ea3fdc8f6c069b4db095401', '27107895e09e04fd84ba1816d9ca0e3f'),
+    'public.rpc_close_remaining_search': ('39fa830132d714a1cc61d3bba73d5cec', 'cfe0a9c9b04fccfe26c222caa8eee7d5'),
 }
 
 
@@ -77,7 +87,8 @@ def body(definition):
 
 def definitions(root=ROOT):
     result = {}
-    for package, digest, count in ((PACKAGE, DEFINITIONS_SHA, 5), (PIN_PACKAGE, PIN_DEFINITIONS_SHA, 2)):
+    for package, digest, count in ((PACKAGE, DEFINITIONS_SHA, 5), (PIN_PACKAGE, PIN_DEFINITIONS_SHA, 2),
+                                  (R10_PACKAGE, R10_DEFINITIONS_SHA, 8)):
         raw = (Path(root) / package / 'definitions.sql').read_bytes()
         require(sha(raw) == digest, 'DEFINITIONS_HASH_MISMATCH')
         matches = list(re.finditer(r'CREATE OR REPLACE FUNCTION ([\w.]+)\([\s\S]*?\$function\$;', raw.decode('utf-8')))
@@ -85,7 +96,7 @@ def definitions(root=ROOT):
         require(len(matches) == len(package_result) == count and not (set(result) & set(package_result)),
                 'EXACT_REVIEWED_DEFINITION_PACKAGE_REQUIRED')
         result.update(package_result)
-    require(len(result) == 7 and set(result) == set(BODY_PINS), 'EXACT_SEVEN_DEFINITIONS_REQUIRED')
+    require(len(result) == 15 and set(result) == set(BODY_PINS), 'EXACT_FIFTEEN_DEFINITIONS_REQUIRED')
     require(all(md5(body(definition)) == BODY_PINS[name][1] for name, definition in result.items()),
             'REVIEWED_POSTIMAGE_REQUIRED')
     return result
@@ -175,12 +186,12 @@ def qualified_baseline(root=ROOT):
         'qualification': {'runId': 49265610276, 'sourceSha': SOURCE, 'status': qualification['status'],
             'sourceSqlSha256': manifest['sql_sha256'], 'captureSha256': manifest['input_capture_sha256'],
             'archivePins': PINS, 'definitionsSha256': DEFINITIONS_SHA,
-            'pinDefinitionsSha256': PIN_DEFINITIONS_SHA,
-            'sourcePurpose': 'QUALIFIED_NATIVE850_PLUS_FIVE_PRIVACY_AND_TWO_PIN_DEFINITIONS_NOT_HOSTED_OID_SEALS'}}
+            'pinDefinitionsSha256': PIN_DEFINITIONS_SHA, 'r10DefinitionsSha256': R10_DEFINITIONS_SHA,
+            'sourcePurpose': 'QUALIFIED_NATIVE850_PLUS_FIVE_PRIVACY_TWO_PIN_EIGHT_R10_DEFINITIONS_NOT_HOSTED_OID_SEALS'}}
 
 
 def expected_capture(before, replacements):
-    """Derive only the reviewed seven bodies; metadata/ACLs/other objects stay exact."""
+    """Derive only the reviewed fifteen bodies; metadata/ACLs/other objects stay exact."""
     expected = deepcopy(before)
     for rows in (expected['function_inventory'], expected['catalog_sections']['function_inventory']):
         found = set()
@@ -192,7 +203,7 @@ def expected_capture(before, replacements):
             found.add(name)
             definition = replacements[name]
             row.update(body_md5=md5(body(definition)), body_chars=len(body(definition)), pinned_definition_md5=md5(definition))
-        require(found == set(replacements), 'NATIVE_SEVEN_ROUTINES_REQUIRED')
+        require(found == set(replacements), 'NATIVE_FIFTEEN_ROUTINES_REQUIRED')
     found = set()
     for row in expected['function_definitions']:
         name = row['schema'] + '.' + row['name']
@@ -200,7 +211,7 @@ def expected_capture(before, replacements):
             require(name not in found and md5(body(row['definition'])) == BODY_PINS[name][0], 'NATIVE_DEFINITION_PREIMAGE_MISMATCH')
             found.add(name)
             row['definition'] = replacements[name]
-    require(found == set(replacements), 'NATIVE_SEVEN_DEFINITIONS_REQUIRED')
+    require(found == set(replacements), 'NATIVE_FIFTEEN_DEFINITIONS_REQUIRED')
     return expected
 
 
@@ -226,7 +237,7 @@ def qualify(runner, baseline, before, api):
     runner.capture_scope = SCOPE
     # Separate transactions preserve the preimage capture; any extra catalog
     # change is rejected before this source can reach the second clean stack.
-    runner.database('privacy-and-pin-seven-definitions', 'BEGIN;\n' + '\n'.join(
+    runner.database('privacy-pin-and-r10-fifteen-definitions', 'BEGIN;\n' + '\n'.join(
         definition.rstrip('\n') + ';' for definition in baseline['definitions'].values()) + '\nCOMMIT;', bootstrap=True)
     after = runner.json_query('privacy-postimage-capture', api.source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
     comparison = verify_postimage(before, after, baseline['definitions'])
@@ -267,7 +278,7 @@ def qualify(runner, baseline, before, api):
         'status': 'ISOLATED_PRIVACY_RECOVERY_850_CLEAN_INSTALL_PARITY_PASS', 'sourceSha': runner.source_sha,
         'scenario': SCENARIO, 'scope': SCOPE, 'qualified850Preimage': baseline['qualification'],
         'definitionsSha256': DEFINITIONS_SHA, 'pinDefinitionsSha256': PIN_DEFINITIONS_SHA,
-        'changedFunctions': 7, 'sourceSqlSha256': manifest['sql_sha256'],
+        'r10DefinitionsSha256': R10_DEFINITIONS_SHA, 'changedFunctions': 15, 'sourceSqlSha256': manifest['sql_sha256'],
         'captureSha256': capture_sha, 'cleanCaptureSha256': clean['clean']['captureSha256'],
         'applicationRoutines': 850, 'applicationRelations': 170, 'applicationTables': 160,
         'freshInstall': 'ONE_CONSOLIDATED_SCHEMA_ON_DISTINCT_EMPTY_STACK', 'fullCatalogParity': comparison,

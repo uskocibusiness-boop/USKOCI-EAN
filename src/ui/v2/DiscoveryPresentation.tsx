@@ -33,7 +33,7 @@ import { DiscoveryListSheet, SNAP } from './discovery/DiscoveryListSheet';
 import { DiscoveryPeek } from './discovery/DiscoveryPeek';
 import { DiscoveryListState, type DiscoveryListStateKind } from './discovery/DiscoveryListState';
 import { BAR_TOP, DiscoverySearchBar, ForMeNotice, NearbyNotice } from './discovery/DiscoverySearchBar';
-import { DiscoveryChipRow, type QuickChip, type ScopeKey } from './discovery/DiscoveryChipRow';
+import { DiscoveryChipRow, DiscoveryModeRow, type QuickChip, type ScopeKey } from './discovery/DiscoveryChipRow';
 import { CONTROL_SIZE, fullSheetTop } from './discovery/mapClearBand';
 import { capsuleCollapse, chromeJoin } from './discovery/discoveryChrome';
 import { useCoverValue, useRidingStyle } from './discovery/mapControls';
@@ -905,6 +905,13 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const toggle = (patch: Partial<MarketplaceView>) => { userIntent?.();
     if (patch.where === 'remote') { setAppliedMapPlace(null); pendingMapPlace.current = null; }
     change({ ...patch, selectedId: null, selectedPlace: null }); };
+  // V17's two capsules are independent members of the existing scope union. Keep at least one enabled.
+  // Reading the latest choice also keeps two rapid taps from writing an obsolete rendered scope.
+  const toggleWorkMode = (mode: 'onsite' | 'remote') => {
+    const current = latestView.current.where ?? 'any';
+    if (current === mode) return;
+    toggle({ where: current === 'any' ? mode === 'onsite' ? 'remote' : 'onsite' : 'any' });
+  };
   // The scope is the route's when it owns one; otherwise it is the view's own `forMe`, which the server reader sends as the filter's one optional key.
   const chooseScope = (next: ScopeKey) => { if (props.onScope) props.onScope(next); else toggle({ forMe: next === 'forMe' }); };
   const currentWhen = dateRange(view.dates) ? 'any' : view.when ?? 'any';
@@ -922,16 +929,17 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       hint: 'Uklonite najmanju fiksnu cenu.', onPress: () => toggle({ minBudgetRsd: null }) }] : []),
     ...(atLeast(freePlaces) > 1 ? [{ key: 'places', label: placesWords(freePlaces), selected: true, removable: true, hint: taken, onPress: () => toggle({ places: 1 }) }] : []),
   ];
+  const modeChips: QuickChip[] = [
+    // Both on means the canonical `any` filter; mixed tasks keep one identity. These choices never set an application's execution mode.
+    { key: 'where:onsite', label: 'Na lokaciji', selected: view.where !== 'remote',
+      hint: view.where === 'onsite' ? 'Bar jedan način rada ostaje uključen.' : undefined, onPress: () => toggleWorkMode('onsite') },
+    { key: 'where:remote', label: said(WHERE, 'remote'), selected: view.where !== 'onsite',
+      hint: view.where === 'remote' ? 'Bar jedan način rada ostaje uključen.' : undefined, onPress: () => toggleWorkMode('remote') },
+  ];
   const chips: QuickChip[] = [
     // "Nisu na mapi" is first while it is on: it is the choice that changes what the list is about, and the one thing a tap takes away at once.
     ...(offMap ? [{ key: 'offMap', label: OFF_MAP_CHIP, selected: true, removable: true, hint: taken, onPress: () => setOffMap(false) }] : []),
     ...alsoOn,
-    // "Na daljinu" comes first of the quick capsules (the owner, 8 Oct 2026: remote tasks must be marked and easy to reach): the tasks the map
-    // cannot show are one tap away and visible without scrolling the row at his phone's width. Then Danas, Ovaj vikend, Sa iznosom, each only
-    // where the tasks can back it. Remote work has no stale map scope.
-    { key: 'where:onsite', label: 'Na lokaciji', selected: view.where === 'onsite', onPress: () => toggle({ where: 'onsite' }) },
-    { key: 'where:remote', label: said(WHERE, 'remote'), selected: view.where === 'remote',
-      onPress: () => toggle({ where: view.where === 'remote' ? 'onsite' : 'remote' }) },
     ...QUICK_WHEN.filter(key => timed || currentWhen === key).map(key => ({ key: `when:${key}`, label: said(WHEN, key), selected: currentWhen === key,
       onPress: () => toggle({ when: currentWhen === key ? 'any' : key as WhenFilter, dates: null }) })),
     ...(view.price === 'MY_PRICE' || priceSaid('MY_PRICE') ? [{ key: 'price:MY_PRICE', label: said(PRICE, 'MY_PRICE'), selected: view.price === 'MY_PRICE',
@@ -1484,7 +1492,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         </CellLayoutContext.Provider>
         </DiscoveryScrollReadiness>
       </DiscoveryListSheet>
-      <DiscoverySearchBar where={searchedWords}
+      <DiscoverySearchBar where={searchedWords} modes={<DiscoveryModeRow chips={modeChips} />}
         // With the list lowered there is no tab bar: the arrow leaves the map for the previous screen (owner, 26.11.2026).
         onBack={bar ? sheetIndex === SNAP.peek && !cardShown ? props.onBack : undefined : props.onBack}
         onClearWhere={searchedWords ? clearSearch : undefined}
