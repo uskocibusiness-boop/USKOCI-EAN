@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import type { Pokrivenost, StanjePotrebe } from '../../../contracts/projections';
 import { isOwnedNeed, type MarketplaceItem } from '../../../data/marketplaceView';
@@ -16,6 +15,7 @@ import { CardStatus, CardStatusLine, REQUIREMENT_ART, VALUE_WORDS, capacityWords
   type TaskCardRelation, type TaskRequirement, type TaskValue } from '../TaskFace';
 import { useTaskAge } from './taskAge';
 import { distanceOf, useDistanceFrom } from './taskDistance';
+import { recordAmount, recordTitle } from '../offer/RecordParts';
 
 /** Shared task facts for map, list and detail variants. Composition and density may
  * differ by role while title, price/offers, public place, schedule, slots and actor
@@ -88,8 +88,10 @@ export function useTaskRecord(item: MarketplaceItem, relation?: TaskCardRelation
   const age = useTaskAge(item.id);
   const audience = ownerView ? 'owner' : 'worker';
   const capacity = capacityWords(item.pokrivenost, audience);
+  const knownPlaces = Number.isSafeInteger(item.pokrivenost.ukupno) && item.pokrivenost.ukupno > 0
+    && Number.isSafeInteger(item.pokrivenost.popunjeno) && item.pokrivenost.popunjeno >= 0 && item.pokrivenost.popunjeno <= item.pokrivenost.ukupno;
   const spoken = taskSpoken({ status: status?.text, value, budget: true, place: distance ? `${place.text}, ${distance}` : place.text, schedule, requirement,
-    places: capacity?.spoken ?? null,
+    places: capacity?.spoken ?? (knownPlaces ? `Popunjeno ${item.pokrivenost.popunjeno} od ${item.pokrivenost.ukupno} mesta` : null),
     person: person ? personSpoken(person.name, person.rating, person.count) : null,
     next: age ? `Objavljeno: ${age.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${age.slice(1)}` : null });
   const personPending = !person && !('stanje' in item) && 'narucilacProfilId' in item && !!item.narucilacProfilId;
@@ -112,7 +114,7 @@ function ValueRow({ model }: { model: TaskRecordModel; mapPreview?: boolean }) {
   return <View style={s.valueWithArt}>
     <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
     <View style={s.valueCopy}>
-      <T variant="priceRow" style={s.amount}>{value.amount}</T>
+      <T variant="priceRow" style={[recordAmount, s.amount]}>{value.amount}</T>
       {value.basis ? <T variant="note" tone="muted">{value.basis}</T> : null}
     </View>
   </View>;
@@ -150,10 +152,12 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
   const stackedValue = stacked || (!!model.mark && model.audience === 'worker');
   const head = !!model.head;
   const first = clearOfClose ? s.clearOfClose : undefined;
-  const placesFraction = model.places && model.places.ukupno > 1 ? `${model.places.popunjeno}/${model.places.ukupno}` : null;
+  const knownPlaces = model.places && Number.isSafeInteger(model.places.ukupno) && model.places.ukupno > 0
+    && Number.isSafeInteger(model.places.popunjeno) && model.places.popunjeno >= 0 && model.places.popunjeno <= model.places.ukupno;
+  const placesFraction = knownPlaces ? `${model.places.popunjeno}/${model.places.ukupno}` : null;
   return <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.body, mapPreview && s.mapBody]}>
     {head ? <View style={first}><CardStatus status={model.head} /></View> : null}
-    <View style={head ? undefined : first}><T variant="cardTitle" style={s.title}>{model.title}</T></View>
+    <View style={head ? undefined : first}><T variant="cardTitle" style={recordTitle}>{model.title}</T></View>
     <View style={s.facts}>
       {/* Only the short ownership mark shares this row; application states follow the complete value. */}
       <View testID="task-face-value" style={[s.valueLine, stackedValue && s.valueLineStacked]}>
@@ -170,8 +174,8 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
     {/* Publisher at the bottom and the places on the right. F-111: the places are the task's own fact, drawn whether the name has
         arrived, is still on its way or is not known, so they neither hide nor appear late with the name. */}
     {model.person || model.personPending || placesFraction ? <View testID={model.person || !model.personPending ? 'task-face-foot' : 'task-face-foot-pending'}
-      style={[s.foot, mapPreview && s.mapFoot]}>
-      <View style={s.personArea}>
+      style={[s.foot, mapPreview && s.mapFoot, stacked && s.footStacked]}>
+      <View style={[s.personArea, stacked && s.personAreaStacked]}>
         {model.person ? <Person model={model} portrait={portrait} mapPreview={mapPreview} />
           : model.personPending ? <View style={s.person}>
             <View style={[s.face, s.pendingFace]} />
@@ -179,7 +183,7 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
           </View> : null}
       </View>
       {placesFraction ? <View testID="task-face-places" style={s.capacityBadge}>
-        <Image source={require('../../../../assets/illustrations/natural-v1/users.webp')} style={s.capacityIcon} contentFit="contain" />
+        <FactArt kind="users" size={24} cut="art" />
         <T variant="note" style={s.capacityFraction}>{placesFraction}</T>
       </View> : null}
     </View> : null}
@@ -193,32 +197,32 @@ const s = StyleSheet.create({
   // Between the parts of a face: 12. Inside the facts group: 4, matching OwnTaskCard and DraftCard.
   body: { gap: sys.space.md },
   mapBody: { gap: sys.space.sm },
-  facts: { gap: sys.space.xs },
+  facts: { gap: 7 },
   // The ownership mark can share the value row; longer relation states have a separate line.
   valueLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: sys.space.md },
   valueLineStacked: { flexDirection: 'column', alignItems: 'stretch', rowGap: sys.space.xs },
   valueMain: { flex: 1, minWidth: 0 },
   mark: { flexShrink: 1, maxWidth: '46%', minHeight: FACT_ROW_ART, justifyContent: 'center' },
   markStacked: { maxWidth: '100%', minHeight: 0, alignSelf: 'flex-start' },
-  title: { color: sys.color.ink, fontSize: 17, lineHeight: 22 },
   // The first row keeps one chrome control (the pin card's close) clear on the right, and is as high as it.
   // The close is 48 tall and stands 8 in from the card's edge, the face 16: so the first row is as high as what is left of it, 40.
   clearOfClose: { marginRight: layout.touch, minHeight: layout.touch - sys.space.sm },
   valueArt: { width: FACT_ROW_ART, height: FACT_ROW_ART },
-  valueWithArt: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: FACT_ROW_ART },
-  offerRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: FACT_ROW_ART },
+  valueWithArt: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: FACT_ROW_ART },
+  offerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: FACT_ROW_ART },
   valueCopy: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: sys.space.sm },
   amount: { color: sys.color.money, flexShrink: 1 },
-  foot: { alignSelf: 'stretch', paddingTop: sys.space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  foot: { alignSelf: 'stretch', paddingTop: sys.space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  footStacked: { flexDirection: 'column', alignItems: 'stretch' },
   mapFoot: { paddingTop: sys.space.sm, justifyContent: 'space-between' },
   personArea: { flex: 1, minWidth: 0 },
+  personAreaStacked: { flex: 0, width: '100%' },
   capacityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  capacityIcon: { width: 24, height: 24 },
-  capacityFraction: { fontWeight: '800', color: sys.color.ink, fontSize: 16 },
+  capacityFraction: { fontWeight: '600', color: sys.color.ink, fontSize: 14 },
   person: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   face: { width: 40, height: 40, borderRadius: sys.radius.pill, overflow: 'hidden', flexShrink: 0 },
   personText: { flex: 1, minWidth: 0 },

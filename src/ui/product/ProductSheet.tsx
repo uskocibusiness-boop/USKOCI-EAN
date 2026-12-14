@@ -42,7 +42,7 @@ export type ProductSheetProps = {
   dismissible?: boolean;
   closeButton?: boolean;
   /** `bottom`: a menu that rises from the bottom edge with a grab bar, closed by the backdrop or Back (owner, 26.11.2026). */
-  placement?: 'center' | 'bottom';
+  placement?: 'center' | 'bottom' | 'top-end';
 };
 
 /** Calls a render prop as its own component, so the sheet's render never invokes a function that reads refs (WI-40). */
@@ -56,6 +56,7 @@ function Slot({ render, dismiss }: { render: (dismiss: () => void) => ReactNode;
 export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropHint = SHEET_BACKDROP_HINT, reduced: callerReduced,
   onClose, children, contentKey, footer, dirty = false, dismissible = true, closeButton: closeAsked = true, placement = 'center' }: ProductSheetProps) {
   const bottom = placement === 'bottom';
+  const menu = placement === 'top-end';
   const closeButton = closeAsked && !bottom;
   const systemReduced = useSystemReducedMotion();
   const reduced = callerReduced ?? systemReduced;
@@ -111,9 +112,10 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
         accessibilityHint={backdropSays ?? closeLabel} disabled={!dismissible} />
       <KeyboardAvoidingView testID="product-modal-viewport" pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[s.viewport, bottom ? s.viewportBottom : { paddingTop: insets.top + sys.space.base, paddingBottom: insets.bottom + sys.space.base,
-          paddingLeft: insets.left + sys.space.base, paddingRight: insets.right + sys.space.base }, bottom && { paddingTop: insets.top + sys.space.base }]}>
+          paddingLeft: insets.left + sys.space.base, paddingRight: insets.right + sys.space.base }, bottom && { paddingTop: insets.top + sys.space.base },
+          menu && { justifyContent: 'flex-start', alignItems: 'flex-end', paddingTop: insets.top + 72 }]}>
         <Animated.View testID="product-modal-card" accessibilityViewIsModal accessibilityLabel={title ?? label}
-          style={[s.card, bottom && [s.cardBottom, { paddingBottom: insets.bottom + sys.space.sm }], animated]}>
+          style={[s.card, bottom && [s.cardBottom, { paddingBottom: insets.bottom + sys.space.sm }], menu && s.cardMenu, animated]}>
           {bottom ? <View style={s.grabRow}><View style={s.grab} /></View> : null}
           {title || closeButton ? <View testID="product-sheet-heading" style={s.heading}>
             {title ? <T accessibilityRole="header" variant="title" style={s.title}>{title}</T>
@@ -144,6 +146,7 @@ const s = StyleSheet.create({
     backgroundColor: sys.color.surface, overflow: 'hidden', ...sheetLift.detached },
   viewportBottom: { justifyContent: 'flex-end' },
   cardBottom: { maxWidth: undefined, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  cardMenu: { maxWidth: 340, borderRadius: 24 },
   grabRow: { alignItems: 'center', paddingTop: sys.space.sm, paddingBottom: sys.space.xs },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: sys.color.lineStrong },
   heading: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: sys.space.base, paddingBottom: sys.space.sm },

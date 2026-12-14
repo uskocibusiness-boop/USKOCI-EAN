@@ -125,7 +125,7 @@ test('failed provider call can recover the same pin through an explicit retry wi
 });
 
 test('explicit retry admits a distinct operation; replay and a late first result remain idempotent', async () => {
-  const seen = new Set(), reservations = [], calls = [], gates = [];
+  const seen = new Set(), reservations = [], calls = [], gates = [], arrivals = [];
   let prepared = null, completed = null, writes = 0;
   const load = loadWith({ fetch: async (_url, init) => {
     const request = JSON.parse(init.body), id = request.p_operation_id;
@@ -154,16 +154,26 @@ test('explicit retry admits a distinct operation; replay and a late first result
     completed = { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' };
     return { ok: true, data: completed };
   };
-  const fetcher = () => new Promise(resolve => gates.push(text => resolve({ ok: true, json: async () => ({
-    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ assistantMessage: text,
-      titleDependsOnPreviousPlace: false, title: '', descriptionDependsOnPreviousPlace: false, description: '' }) }] } }],
-  }) })));
+  const fetcher = () => new Promise(resolve => {
+    gates.push(text => resolve({ ok: true, json: async () => ({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ assistantMessage: text,
+        titleDependsOnPreviousPlace: false, title: '', descriptionDependsOnPreviousPlace: false, description: '' }) }] } }],
+    }) }));
+    for (const arrival of arrivals) if (gates.length >= arrival.count) arrival.resolve();
+  });
   const run = clientRequestId => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid',
     serviceRoleKey: 'sb_secret_fixture', accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
     conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff', revision: REVISION,
     apiKey: 'fixture', model: 'gemini-3.8-flash', providerEnabled: true, clientRequestId });
-  const until = async count => { for (let n = 0; n < 100 && gates.length < count; n++) await new Promise(setImmediate);
-    assert.equal(gates.length, count); };
+  // Wait on the actual mocked provider entry. An iteration count can expire
+  // while WebCrypto is still scheduled when other test files run concurrently.
+  const until = async count => {
+    if (gates.length < count) await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('provider entry did not arrive')), 5000);
+      arrivals.push({ count, resolve: () => { clearTimeout(timer); resolve(); } });
+    });
+    assert.equal(gates.length, count);
+  };
   const initial = run(); await until(1);
   const retryId = 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa';
   const retry = run(retryId); await until(2);

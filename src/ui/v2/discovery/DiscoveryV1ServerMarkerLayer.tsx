@@ -25,36 +25,29 @@ export const SERVER_PRICE_SOURCE_ID = 'p6-prices';
 export const SERVER_SELECTED_SOURCE_ID = 'p6-selected';
 const EMPTY_SELECTED_SOURCE = '{"type":"FeatureCollection","features":[]}';
 
-/** The capsule sprites (scripts/design/generate_p6_pins.py), 4 px per dp. The map registers them with its other pin images. */
+/** Original owner V17 artwork. Task sprites and the cluster raster are 3 px per dp; provenance is beside the assets. */
 export const DISCOVERY_V1_PIN_IMAGES = {
-  'p6-pin-task': require('../../../../assets/discovery/p6-pin-task.png'),
-  'p6-pin-task-chosen': require('../../../../assets/discovery/p6-pin-task-chosen.png'),
-  'p6-pin-count-1': require('../../../../assets/discovery/p6-pin-count-1.png'),
-  'p6-pin-count-1-chosen': require('../../../../assets/discovery/p6-pin-count-1-chosen.png'),
-  'p6-pin-count-2': require('../../../../assets/discovery/p6-pin-count-2.png'),
-  'p6-pin-count-2-chosen': require('../../../../assets/discovery/p6-pin-count-2-chosen.png'),
-  'p6-pin-count-3': require('../../../../assets/discovery/p6-pin-count-3.png'),
-  'p6-pin-count-3-chosen': require('../../../../assets/discovery/p6-pin-count-3-chosen.png'),
-  'p6-pin-count-4': require('../../../../assets/discovery/p6-pin-count-4.png'),
-  'p6-pin-count-4-chosen': require('../../../../assets/discovery/p6-pin-count-4-chosen.png'),
+  'v17-task': require('../../../../assets/discovery/v17/task.png'),
+  'v17-task-selected': require('../../../../assets/discovery/v17/task-selected.png'),
+  'v17-cluster': require('../../../../assets/discovery/v17/cluster.png'),
+  'v17-location': require('../../../../assets/discovery/v17/location.png'),
 } as const;
-/** The sprites are drawn at 4 px per dp. */
-export const PIN_ICON_SIZE = 1 / 4;
-/** The chosen capsule is 6 % larger (AGENTS §3.6.7, as PricePill's SELECTED_SCALE). */
-export const PIN_CHOSEN_SCALE = 1.06;
-const COUNT_SIZE = 14;
-/** Owner-approved look (25.11.2026): the count sits in the middle of its green bubble; a task is a pin whose tip marks the point. */
+/** 120 × 168 and 138 × 192 originals become 40 × 56 and 46 × 64 dp. Selection is already larger in the artwork. */
+export const PIN_ICON_SIZE = 1 / 3;
+/** Keep four-character 999+ counts legible inside the same cluster ring. */
+const COUNT_SIZE: ['case', ['>=', ['length', ['get', string]], number], number, ['>=', ['length', ['get', string]], number], number, number]
+  = ['case', ['>=', ['length', ['get', 'label']], 4], 13, ['>=', ['length', ['get', 'label']], 3], 15, 17];
+/** A task's tip marks its public point; the cluster count sits in the center of its ring. */
 const COUNT_OFFSET: [number, number] = [0, 0];
 const ANCHOR: ['case', ['==', ['get', string], string], 'bottom', 'center'] = ['case', ['==', ['get', 'kind'], 'TASK'], 'bottom', 'center'];
-// The count's font is a literal list: MLRNStyleValue reads a string-first array as an expression, also for text-font. A place (several tasks
-// on one public point) says its count in ink, as PricePill's count does; an area says it in green, as the clusters of the map always have.
-// The halo in the same colour gives the regular face the weight of PricePill's 600.
+// MLRNStyleValue reads a string-first array as an expression, also for text-font.
+// The same-color halo gives the native regular font the visual weight of the V17 cluster count.
 
 const PIN_LAYOUT = { 'symbol-sort-key': ['get', 'order'], 'icon-image': ['get', 'image'], 'icon-size': PIN_ICON_SIZE, 'icon-anchor': ANCHOR,
   'icon-offset': ['get', 'iconOffset'], 'icon-allow-overlap': true, 'icon-ignore-placement': false,
   'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE, 'text-offset': COUNT_OFFSET,
   'text-allow-overlap': true, 'text-ignore-placement': true } satisfies LayerProps['layout'];
-const PIN_PAINT = { 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 } satisfies LayerProps['paint'];
+const PIN_PAINT = { 'text-color': '#246FB4', 'text-halo-color': '#246FB4', 'text-halo-width': 0.4 } satisfies LayerProps['paint'];
 
 /**
  * The server's MAP buckets as native map layers: one GeoJSON point per bucket, drawn on the GL surface. A bucket is at most 256 points, and a
@@ -62,10 +55,9 @@ const PIN_PAINT = { 'text-color': sys.color.onGreen, 'text-halo-color': sys.colo
  * snapshot again on every change, and on the emulator none was ever drawn. A layer has no such dependency, survives a style swap (the source
  * is added to the new style), and needs no accessibility node of its own: the list beside the map stays the readable path to every task.
  *
- * Every bucket is the PricePill capsule (AGENTS §3.6.7): white, a hairline edge and the USKOČI mark; a task is the mark alone (the bucket
- * carries no price), a place or an area adds its count. Each capsule is one symbol, its count drawn with it, and `order` stacks them (areas,
- * then places, then single tasks; north under south), so where capsules overlap one is drawn whole over the other. The chosen bucket leaves
- * that layer for its own layer on top: the same capsule 6 % larger, with the orange edge and halo and its count in orange.
+ * V17 changes the artwork, not the bounded public MAP contract. Tasks use the blue dimensional pin; places and areas use the count ring.
+ * `order` stacks areas, places, then single tasks, north under south. Selection leaves the bulk layer for its existing single-feature layer;
+ * the original larger orange-edged task image marks it without replacing the bulk source or changing its public location.
  * Only a selected TASK with an ID-matched EXACT_PUBLIC answer gains a separate price line below that capsule.
  */
 export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarkerLayer(props: DiscoveryV1ServerMarkerLayerProps) {
@@ -100,7 +92,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   })), ...spread.map((pin, index) => ({
     // The shared public point itself; only the drawn icon moves. icon-offset is multiplied by icon-size, so dp are given in sprite pixels.
     type: 'Feature', geometry: { type: 'Point', coordinates: [pin.marker.point.lng, pin.marker.point.lat] },
-    properties: { key: pin.marker.key, kind: 'TASK', count: 1, label: '', image: 'p6-pin-task', chosenImage: 'p6-pin-task-chosen',
+    properties: { key: pin.marker.key, kind: 'TASK', count: 1, label: '', image: 'v17-task', chosenImage: 'v17-task-selected',
       order: orderedSpecs.length + index, spreadTask: true, iconOffset: [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE],
       // The chosen task's price line follows its pin (text-offset is in ems of the 14 dp price text).
       textOffset: [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] },
@@ -126,7 +118,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     const iconOffset = pin ? [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE] : [0, 0];
     const textOffset = pin ? [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] : [0, 0.4];
     return JSON.stringify({ type: 'Feature', geometry: { type: 'Point', coordinates: [marker.point.lng, marker.point.lat] },
-      properties: { kind: marker.kind, chosenImage: spec?.pin.chosenImage ?? 'p6-pin-task-chosen', label: spec?.pin.count ?? '',
+      properties: { kind: marker.kind, chosenImage: spec?.pin.chosenImage ?? 'v17-task-selected', label: spec?.pin.count ?? '',
         iconOffset, ...(selectedPrice ? { selectedPrice, textOffset } : {}) } });
   }, [byKey, chosen, selectedPrice, specs, spread]);
   const pressBucket: ComponentProps<typeof GeoJSONSource>['onPress'] = event => {
@@ -156,11 +148,11 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
     onPress={event => { event.stopPropagation(); const marker = byKey.get(chosen); if (marker) props.onSelect(marker); }}>
     <Layer id="p6-chosen" type="symbol"
-      layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
+      layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
-        'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE * PIN_CHOSEN_SCALE, 'text-offset': COUNT_OFFSET,
+        'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE, 'text-offset': COUNT_OFFSET,
         'text-allow-overlap': true, 'text-ignore-placement': true }}
-      paint={{ 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 }} />
+      paint={PIN_PAINT} />
     <Layer id="p6-selected-price" type="symbol" filter={['has', 'selectedPrice']}
       layout={{ 'text-field': ['get', 'selectedPrice'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 14,
         'text-anchor': 'top', 'text-offset': ['get', 'textOffset'], 'text-max-width': 18, 'text-justify': 'center',

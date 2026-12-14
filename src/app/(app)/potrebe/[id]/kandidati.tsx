@@ -10,6 +10,7 @@ import { ownProfileClientService } from '../../../../data/ownProfileClientServic
 import { workTrustClientService } from '../../../../data/workTrustClientService';
 import type { CandidatesPageRequest } from '../../../../data/candidatesPage';
 import { useCandidatesPager } from '../../../../hooks/useCandidatesPager';
+import { useAgreementIncomingRefresh } from '../../../../hooks/useAgreementIncomingRefresh';
 import { useFocusedResource } from '../../../../hooks/useFocusedResource';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
 import { inicijali } from '../../../../lib/inicijali';
@@ -221,6 +222,17 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
     finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
   }, [id, izvor, currentAccount, resume, pager, accountId, accountRevision, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
+  const refreshEditor = editor.refresh;
+  const refreshIncoming = useCallback(async () => {
+    if (!currentAccount() || !lease.current.active || !lease.current.focused || lease.current.pending?.inFlight
+      || lease.current.resetting) return;
+    lease.current.hardReload = true;
+    await refreshEditor();
+  }, [currentAccount, refreshEditor]);
+  useAgreementIncomingRefresh({ accountId: accountId ?? '', accountRevision, agreementId: null, source: izvor,
+    // A command owns its immutable choice until it settles. Rejoining then
+    // catches up through the existing canonical read, never another selection.
+    enabled: !!id && !!accountId && !editor.busy && !session.resetting, refresh: refreshIncoming });
   // The applications on screen come from the pager for this task.
   const shownRows = paged.rows;
   const pending = session.pending;

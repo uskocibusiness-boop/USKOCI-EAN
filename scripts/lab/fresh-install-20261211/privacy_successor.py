@@ -1,4 +1,4 @@
-"""Five reviewed replacements on the qualified850 source, using the existing installer.
+"""Reviewed privacy/pin replacements and the managed inbox policy on qualified850.
 
 The hosted readiness literal and OID seals are deliberately not fresh-install
 inputs. This scenario establishes full catalog/clean-install parity only;
@@ -18,8 +18,16 @@ SCENARIO = 'privacy-clean-install'
 SCOPE = 'ISOLATED_NATIVE_REHEARSAL'
 ARCHIVE = 'scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs'
 PACKAGE = 'scripts/lab/privacy-lifecycle-recovery-20261214'
+PIN_PACKAGE = 'scripts/lab/confirmed-pin-recovery-20261214'
+INBOX_PACKAGE = 'scripts/lab/inbox-realtime-20261214'
+INBOX_PINS = {
+    'forward.sql': '16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b',
+    'qualification.sql': 'e30635c40e712ebe2baa2b735b250e878c1dcf379ca3bf1fc8358793778569d8',
+    'readback.sql': '97d643d687caae8dbac23e758f45f94e20d07a3b49bd0806301402ee491e7d8a',
+}
 SOURCE = '28de5f7e014b040c8394ec2122f59aa588273bd2'
 DEFINITIONS_SHA = '8f153746014b024573ccb7785a4a1c0b6852cdaa8b974ea97ad4543ced783e43'
+PIN_DEFINITIONS_SHA = '9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1'
 PINS = {
     'isolated-candidate-application.sql': '72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d',
     'candidate-object-provenance.json': '6ca119504f862cd8629c991a06240d57f47baee4530162003455ec652bc5d3c7',
@@ -39,6 +47,8 @@ BODY_PINS = {
     'public.rpc_claim_data_export_cleanup': ('89b9b8d1565a30e5fb8ea287f8ddce3c', '26ee6bdfb4b36dcc83e6014e9f56eed3'),
     'public.rpc_complete_data_export_cleanup': ('90c59e434ce06d03399f2543053046e1', '03583307239776379d18bff31489daa6'),
     'private.edge_worker_tick_v5': ('0780a64a254d680ec1ecdfa1d4f5ed21', 'f0e6b081ddc8a224f37eb34a7661ca1e'),
+    'public.rpc_ai_confirmed_pin_context_service': ('46101124fb8000dfb38c2e0199f15d4f', 'd08db53bfe8ba6896df45b3921a739fa'),
+    'public.rpc_ai_store_confirmed_pin_result_service': ('b3f2f286555ff7790352fabb27659a33', '5affffc8942cb11de1d5a4e85800089a'),
 }
 
 
@@ -66,14 +76,62 @@ def body(definition):
 
 
 def definitions(root=ROOT):
-    raw = (Path(root) / PACKAGE / 'definitions.sql').read_bytes()
-    require(sha(raw) == DEFINITIONS_SHA, 'DEFINITIONS_HASH_MISMATCH')
-    matches = list(re.finditer(r'CREATE OR REPLACE FUNCTION ([\w.]+)\([\s\S]*?\$function\$;', raw.decode('utf-8')))
-    result = {m.group(1): m.group(0)[:-1] + '\n' for m in matches}
-    require(len(matches) == len(result) == 5 and set(result) == set(BODY_PINS), 'EXACT_FIVE_DEFINITIONS_REQUIRED')
+    result = {}
+    for package, digest, count in ((PACKAGE, DEFINITIONS_SHA, 5), (PIN_PACKAGE, PIN_DEFINITIONS_SHA, 2)):
+        raw = (Path(root) / package / 'definitions.sql').read_bytes()
+        require(sha(raw) == digest, 'DEFINITIONS_HASH_MISMATCH')
+        matches = list(re.finditer(r'CREATE OR REPLACE FUNCTION ([\w.]+)\([\s\S]*?\$function\$;', raw.decode('utf-8')))
+        package_result = {m.group(1): m.group(0)[:-1] + '\n' for m in matches}
+        require(len(matches) == len(package_result) == count and not (set(result) & set(package_result)),
+                'EXACT_REVIEWED_DEFINITION_PACKAGE_REQUIRED')
+        result.update(package_result)
+    require(len(result) == 7 and set(result) == set(BODY_PINS), 'EXACT_SEVEN_DEFINITIONS_REQUIRED')
     require(all(md5(body(definition)) == BODY_PINS[name][1] for name, definition in result.items()),
             'REVIEWED_POSTIMAGE_REQUIRED')
     return result
+
+
+def inbox_sources(root=ROOT):
+    result = {}
+    for name, digest in INBOX_PINS.items():
+        raw = (Path(root) / INBOX_PACKAGE / name).read_bytes()
+        require(sha(raw) == digest, 'MANAGED_REALTIME_SOURCE_CHANGED_' + name)
+        result[name] = raw.decode('utf-8')
+    return result
+
+
+def verify_inbox_readback(before, after):
+    require(after.get('expectedPolicyPresent') is True and after.get('rls') is True
+            and after.get('authenticatedSelect') is True
+            and len(after.get('policies', [])) == 1, 'MANAGED_REALTIME_POLICY_REQUIRED')
+    policy = after['policies'][0]
+    require(policy.get('policyname') == 'inbox_signal_read_v1'
+            and policy.get('cmd') == 'SELECT' and policy.get('roles') == ['authenticated']
+            and policy.get('permissive') == 'PERMISSIVE' and policy.get('with_check') is None,
+            'MANAGED_REALTIME_POLICY_SCOPE_CHANGED')
+    require(before.get('seals') == after.get('seals') and after['seals']['ready'] is False
+            and before.get('producers') == after.get('producers')
+            and before.get('triggers') == after.get('triggers'), 'MANAGED_REALTIME_APPLICATION_CHANGED')
+    return policy
+
+
+def qualify_inbox(runner, baseline, phase, api):
+    """Use actual native RLS, separately from application-only catalog capture."""
+    require(phase in ('derivation', 'clean'), 'MANAGED_REALTIME_PHASE_INVALID')
+    prefix = 'privacy-inbox-' + phase
+    sources = baseline['inboxSources']
+    before = runner.json_query(prefix + '-before', sources['readback.sql'], bootstrap=True)
+    runner.database(prefix + '-install', 'BEGIN;\n' + sources['forward.sql'] + '\nCOMMIT;', bootstrap=True)
+    runner.database(prefix + '-permissions', 'BEGIN;\n' + sources['qualification.sql'] + '\nROLLBACK;', bootstrap=True)
+    after = runner.json_query(prefix + '-after', sources['readback.sql'], bootstrap=True)
+    policy = verify_inbox_readback(before, after)
+    proof = {'status': 'MANAGED_REALTIME_INBOX_NATIVE_RLS_PASS', 'sourceSha': runner.source_sha,
+             'stackId': runner.owner['stackId'], 'phase': phase, 'sourcePins': INBOX_PINS,
+             'policy': policy, 'readback': after, 'applicationSealsUnchanged': True,
+             'permissionChecks': ['own account allowed', 'other account denied', 'other topic denied', 'anonymous denied'],
+             'qualificationRowsRolledBack': True, 'websocketDeliveryTested': False}
+    api.write_json(runner.proofs / (prefix + '.json'), proof)
+    return proof
 
 
 def qualified_baseline(root=ROOT):
@@ -113,15 +171,16 @@ def qualified_baseline(root=ROOT):
     return {'manifest': manifest, 'coverage': coverage,
         'sqlPath': paths['isolated-candidate-application.sql'], 'referencePath': paths['isolated-candidate-reference.sql'],
         'referenceManifest': reference, 'buckets': buckets['buckets'], 'runtime': runtime,
-        'definitions': replacements,
+        'definitions': replacements, 'inboxSources': inbox_sources(root),
         'qualification': {'runId': 49265610276, 'sourceSha': SOURCE, 'status': qualification['status'],
             'sourceSqlSha256': manifest['sql_sha256'], 'captureSha256': manifest['input_capture_sha256'],
             'archivePins': PINS, 'definitionsSha256': DEFINITIONS_SHA,
-            'sourcePurpose': 'QUALIFIED_NATIVE850_PLUS_FIVE_PRIVACY_DEFINITIONS_NOT_HOSTED_OID_SEALS'}}
+            'pinDefinitionsSha256': PIN_DEFINITIONS_SHA,
+            'sourcePurpose': 'QUALIFIED_NATIVE850_PLUS_FIVE_PRIVACY_AND_TWO_PIN_DEFINITIONS_NOT_HOSTED_OID_SEALS'}}
 
 
 def expected_capture(before, replacements):
-    """Derive only the reviewed five bodies; metadata/ACLs/other objects stay exact."""
+    """Derive only the reviewed seven bodies; metadata/ACLs/other objects stay exact."""
     expected = deepcopy(before)
     for rows in (expected['function_inventory'], expected['catalog_sections']['function_inventory']):
         found = set()
@@ -133,7 +192,7 @@ def expected_capture(before, replacements):
             found.add(name)
             definition = replacements[name]
             row.update(body_md5=md5(body(definition)), body_chars=len(body(definition)), pinned_definition_md5=md5(definition))
-        require(found == set(replacements), 'NATIVE_FIVE_ROUTINES_REQUIRED')
+        require(found == set(replacements), 'NATIVE_SEVEN_ROUTINES_REQUIRED')
     found = set()
     for row in expected['function_definitions']:
         name = row['schema'] + '.' + row['name']
@@ -141,7 +200,7 @@ def expected_capture(before, replacements):
             require(name not in found and md5(body(row['definition'])) == BODY_PINS[name][0], 'NATIVE_DEFINITION_PREIMAGE_MISMATCH')
             found.add(name)
             row['definition'] = replacements[name]
-    require(found == set(replacements), 'NATIVE_FIVE_DEFINITIONS_REQUIRED')
+    require(found == set(replacements), 'NATIVE_SEVEN_DEFINITIONS_REQUIRED')
     return expected
 
 
@@ -158,7 +217,7 @@ def verify_postimage(before, after, replacements):
     actual = normalized(after)
     require(expected == actual, 'FULL_CATALOG_POSTIMAGE_MISMATCH')
     return {'status': 'PASS', 'expectedSha256': sha(json.dumps(expected, sort_keys=True).encode()),
-            'actualSha256': sha(json.dumps(actual, sort_keys=True).encode()), 'changedFunctions': 5,
+            'actualSha256': sha(json.dumps(actual, sort_keys=True).encode()), 'changedFunctions': len(replacements),
             'readinessDefinitionChanged': False, 'otherCatalogObjectsChanged': False}
 
 
@@ -167,7 +226,7 @@ def qualify(runner, baseline, before, api):
     runner.capture_scope = SCOPE
     # Separate transactions preserve the preimage capture; any extra catalog
     # change is rejected before this source can reach the second clean stack.
-    runner.database('privacy-five-definitions', 'BEGIN;\n' + '\n'.join(
+    runner.database('privacy-and-pin-seven-definitions', 'BEGIN;\n' + '\n'.join(
         definition.rstrip('\n') + ';' for definition in baseline['definitions'].values()) + '\nCOMMIT;', bootstrap=True)
     after = runner.json_query('privacy-postimage-capture', api.source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
     comparison = verify_postimage(before, after, baseline['definitions'])
@@ -189,19 +248,36 @@ def qualify(runner, baseline, before, api):
     api.require(current['retentionAiSourceReady'] is False and current['bindingsUnbound'] is True,
                 'FRESH_PRIVACY_SOURCE_MUST_REMAIN_CLOSED')
     api.write_json(runner.proofs / 'candidate-current-runtime-readback.json', current)
+    derivation_inbox = qualify_inbox(runner, baseline, 'derivation', api)
+    # realtime is a managed platform schema. Its one required application policy
+    # remains a named installer input rather than silently extending the
+    # application-only catalog or changing the already qualified generator.
+    (runner.proofs / 'managed-realtime-inbox.sql').write_text(
+        baseline['inboxSources']['forward.sql'], encoding='utf-8', newline='\n')
     spec = importlib.util.spec_from_file_location('privacy_existing_clean_install', api.OPERATIONAL_HARNESS)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     clean, _, _, clean_current, _ = module.clean_install(runner, manifest, current, capture_sha,
         reference_sql, baseline['referenceManifest'], baseline['buckets'], api)
+    clean_inbox = qualify_inbox(runner, baseline, 'clean', api)
+    require(derivation_inbox['stackId'] != clean_inbox['stackId']
+            and derivation_inbox['policy'] == clean_inbox['policy'], 'MANAGED_REALTIME_CLEAN_PARITY_REQUIRED')
     api.write_json(runner.proofs / 'qualification.json', {
         'status': 'ISOLATED_PRIVACY_RECOVERY_850_CLEAN_INSTALL_PARITY_PASS', 'sourceSha': runner.source_sha,
         'scenario': SCENARIO, 'scope': SCOPE, 'qualified850Preimage': baseline['qualification'],
-        'definitionsSha256': DEFINITIONS_SHA, 'changedFunctions': 5, 'sourceSqlSha256': manifest['sql_sha256'],
+        'definitionsSha256': DEFINITIONS_SHA, 'pinDefinitionsSha256': PIN_DEFINITIONS_SHA,
+        'changedFunctions': 7, 'sourceSqlSha256': manifest['sql_sha256'],
         'captureSha256': capture_sha, 'cleanCaptureSha256': clean['clean']['captureSha256'],
         'applicationRoutines': 850, 'applicationRelations': 170, 'applicationTables': 160,
         'freshInstall': 'ONE_CONSOLIDATED_SCHEMA_ON_DISTINCT_EMPTY_STACK', 'fullCatalogParity': comparison,
+        'managedRealtimePolicy': {'sourcePins': INBOX_PINS, 'derivation': derivation_inbox,
+                                  'clean': clean_inbox, 'fullPolicyParity': True},
+        'installerInputs': {'applicationSql': 'isolated-candidate-application.sql',
+                            'managedRealtimeSql': 'managed-realtime-inbox.sql',
+                            'referenceSql': 'isolated-candidate-reference.sql',
+                            'storageBuckets': 'candidate-buckets.json',
+                            'policyOrder': 'after application SQL and before opening source readiness'},
         'runtimeReadback': clean_current, 'referenceChanges': False, 'hostedReadinessCopied': False,
         'limits': {'hostedDeployment': False, 'httpBehaviorReexecuted': False, 'physicalDevice': False,
                    'externalProviders': False, 'legalPolicyCertified': False}})

@@ -28,7 +28,7 @@ function extract(file, names, dependencies = {}) {
   new Function('module', 'exports', ...Object.keys(dependencies), js)(module, module.exports, ...Object.values(dependencies));
   return module.exports;
 }
-const money = extract('src/lib/novac.ts', ['LOCALE', 'iznos', 'novac', 'applicationPriceBasisText']);
+const money = extract('src/lib/novac.ts', ['LOCALE', 'iznos', 'novac', 'applicationPriceBasisText', 'compactApplicationPrice']);
 const { publicRatingText } = extract('src/lib/publicRatingText.ts', ['publicRatingText']);
 const { fixedApplicationPrice } = extract('src/data/needDetailPresentation.ts', ['fixedApplicationPrice']);
 const { candidateValue, candidateStatus } = extract('src/ui/v2/CandidateFace.tsx', ['candidateValue', 'candidateStatus', 'CANDIDATE_REASON'], money);
@@ -56,12 +56,29 @@ test('hourly rate never assumes a duration and refuses overfill', () => {
   assert.equal(fixedApplicationPrice(task(1200, 'HOURLY', 5), 0), null);
   assert.equal(fixedApplicationPrice({ rezimCene: 'OFFERS' }, 2), null);
 });
-test('both application cards retain 1200 RSD per person per hour for two people', () => {
+test('V17 compact application cards show the hourly amount for their two people without changing stored per-person terms', () => {
   const row = candidate('a', 1200, 'HOURLY', 2);
   for (const display of [candidateValue(row), applicationValue(row)]) {
-    assert.equal(display.amount, '1.200 RSD');
-    assert.equal(display.basis, '/sat po osobi');
+    assert.equal(display.amount, '2.400 RSD');
+    assert.equal(display.basis, '/sat');
   }
+  assert.equal(row.cena.iznos, 1200);
+  assert.equal(row.osnovaCene, 'HOURLY');
+  assert.equal(row.pokrivaMesta, 2);
+});
+test('compact pricing preserves TOTAL, unknown units/counts, currency and expired application prices', () => {
+  const total = candidate('total', 7000, 'TOTAL', 2);
+  assert.deepEqual(candidateValue(total), { kind: 'amount', amount: '7.000 RSD', basis: 'ukupno' });
+  const hourly = candidate('hourly', 3500, 'HOURLY', 2);
+  assert.deepEqual(applicationValue(hourly), { kind: 'amount', amount: '7.000 RSD', basis: '/sat' });
+  assert.equal(applicationValue({ ...hourly, coreRetention: { coveredSlots: 2 } }).kind, 'expired');
+  for (const people of [undefined, null, 0, -1, 1.5]) {
+    assert.deepEqual(money.compactApplicationPrice(hourly.cena, 'HOURLY', people), { amount: '3.500 RSD', basis: '/sat po osobi' });
+  }
+  assert.deepEqual(money.compactApplicationPrice(hourly.cena, null, 2), { amount: '3.500 RSD', basis: 'način obračuna nije potvrđen' });
+  assert.deepEqual(candidateValue(candidate('eur', 35, 'HOURLY', 2, 'EUR')), { kind: 'amount', amount: '70 €', basis: '/sat' });
+  assert.equal(money.compactApplicationPrice({ iznos: 0, valuta: 'RSD', prikaz: '0 RSD' }, 'TOTAL', 1), null);
+  assert.equal(money.compactApplicationPrice({ iznos: Number.MAX_SAFE_INTEGER, valuta: 'RSD', prikaz: 'Sačuvani iznos' }, 'HOURLY', 2).amount, 'Sačuvani iznos');
 });
 test('hourly 1000 for one ranks below 1200 for two; no division by people', () => {
   const a = candidate('a', 1200, 'HOURLY', 2), b = candidate('b', 1000, 'HOURLY', 1);

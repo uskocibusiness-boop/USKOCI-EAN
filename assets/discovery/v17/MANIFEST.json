@@ -1,0 +1,56 @@
+{
+  "source": "docs/references/USKOCI_PREMIUM_V17_20261214.html",
+  "sourceSha256": "5cf87806bb7d551c2e9ae0d4b7ece025e5aecaa87181907c5062d4807f633913",
+  "files": [
+    {
+      "assetKey": "pinPremium",
+      "path": "assets/discovery/v17/task.png",
+      "bytes": 23778,
+      "sha256": "c8c207f11ceedb05ad30eac49fcd806302f1208c004b34cf2cc1cb963834117f",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "assetKey": "pinPremiumSelected",
+      "path": "assets/discovery/v17/task-selected.png",
+      "bytes": 31193,
+      "sha256": "819b7d57819bee05b00154b8a12b3b7173fcd93ddf80e13d29a28b9d9f40aaed",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "assetKey": "locationPremium",
+      "path": "assets/discovery/v17/location.png",
+      "bytes": 5021,
+      "sha256": "7d404d4a31ce980e5656d94bb5ebd379899a4cc03f23cb3ab76d2d44668295d9",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "assetKey": "clusterPremium",
+      "path": "assets/discovery/v17/cluster.svg",
+      "bytes": 259,
+      "sha256": "8d363246efc188ff125e677471f5ccc1ec690a8c290421c18ca82d38bd72244d",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "assetKey": "peoplePremium",
+      "path": "assets/illustrations/v17/people.webp",
+      "bytes": 12832,
+      "sha256": "82926518221a2d1525c4e80a49d5d6e25ba1eafb3bd6559f3b820c5f73e7f32c",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "assetKey": "peoplePremiumSmall",
+      "path": "assets/illustrations/v17/people-small.webp",
+      "bytes": 3910,
+      "sha256": "2d60188a0916f875568edbf1bd9b3a74cd30e03d1bd43584f3a323e60018c85f",
+      "extraction": "original bytes; no resize or redrawing"
+    },
+    {
+      "path": "assets/discovery/v17/cluster.png",
+      "bytes": 4529,
+      "sha256": "0f1169ddeedd1fffb9cf836193185db4e5bb4bde123a1cc0787491af0fa31de9",
+      "derivedFrom": "assets/discovery/v17/cluster.svg",
+      "operation": "SVG rasterized to 132 × 132 pixels for MapLibre (44 dp at 3×)",
+      "renderer": "sharp 0.35.6"
+    }
+  ]
+}

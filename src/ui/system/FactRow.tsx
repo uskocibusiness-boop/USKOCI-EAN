@@ -34,7 +34,7 @@ export function FactRow({ art, label, value, note, size = 'card', testID }: Fact
   const detail = size === 'detail';
   const line = (detail ? sys.type.body : sys.type.note).lineHeight;
   const spoken = `${label ? `${label}: ` : ''}${value}${note ? `, ${note}` : ''}`;
-  return <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={spoken} style={s.row}>
+  return <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={spoken} style={[s.row, !detail && s.cardRow]}>
     <View style={s.art}><FactArt kind={art} size={ART} /></View>
     {/* The first line is centred on the picture: the leading is a few dp shorter than the 28 of the picture. */}
     <View style={[s.copy, label ? s.labeled : { paddingTop: Math.max(0, (ART - line) / 2) }]}>
@@ -47,6 +47,7 @@ export function FactRow({ art, label, value, note, size = 'card', testID }: Fact
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md, minHeight: ART },
+  cardRow: { gap: 10 },
   art: { width: ART, height: ART },
   copy: { flex: 1, minWidth: 0 },
   labeled: { gap: sys.space.xs },

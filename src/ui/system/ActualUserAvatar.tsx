@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ownProfileClientService } from '../../data/ownProfileClientService';
+import { ownProfileClientService, type OwnProfileIdentity } from '../../data/ownProfileClientService';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
 import { inicijali } from '../../lib/inicijali';
 import { sesijaSada, useSesija } from '../../store/sesija';
@@ -21,7 +21,9 @@ function rememberIdentity(scope: string, read: unknown): unknown {
 function forgetIdentity() { lastIdentity = null; }
 
 /** Own, current-account identity only. Reads never block the header or change its navigation authority. */
-export function ActualUserAvatar({ onPress }: { onPress: () => void }) {
+export function ActualUserAvatar({ onPress, label = 'Moj profil', expanded }: {
+  onPress: (identity: OwnProfileIdentity | null) => void; label?: string; expanded?: boolean;
+}) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const read = useCallback(async (signal: AbortSignal) => {
@@ -45,8 +47,8 @@ export function ActualUserAvatar({ onPress }: { onPress: () => void }) {
   const remembered = rememberIdentity(scope, known && !resource.loading && !resource.error ? known : null) as typeof known;
   const identity = resource.error ? null : (!resource.loading ? known : null) ?? remembered;
   const fallback = <Avatar initials={inicijali(identity?.ime)} size={ROOT_AVATAR_SIZE} />;
-  return <Press accessibilityRole="button" accessibilityLabel="Moj profil"
-    accessibilityValue={identity?.ime ? { text: identity.ime } : undefined} onPress={onPress} hitSlop={0} style={s.target}>
+  return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }}
+    accessibilityValue={identity?.ime ? { text: identity.ime } : undefined} onPress={() => onPress(identity)} hitSlop={0} style={s.target}>
     <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={s.portraitWrapper}>
       <View style={s.portrait}>
         {/* The person's own photograph: remembered in memory while the app stays in front (ownPhotoCache), so coming back to a tab

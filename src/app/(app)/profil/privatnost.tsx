@@ -50,9 +50,9 @@ function OwnedPrivacy() {
   const refresh = () => { if (!current() || policy.loading || execution.loading || policy.refreshing || execution.refreshing) return;
     void policy.refresh(); void execution.refresh(); };
   // The screen is read again by pulling it; the spinner is the pull's own (`usePullRefresh`), never a read that started by itself.
-  return <SettingsScreen title="Privatnost i podaci"
+  return <SettingsScreen title="Privatnost i bezbednost"
     refresh={{ onRefresh: refresh, busy: policy.loading || execution.loading || !!policy.refreshing || !!execution.refreshing }}
-    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil'))}>
+    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil/podesavanja'))}>
     <PrivacyBody policy={policy} execution={execution} admitted={admitted} expandedRule={expandedRule}
       onToggle={(key, next) => { if (current()) setExpandedRule(next ? key : null); }} onRefresh={refresh}
       retentionOpen={retentionOpen} onToggleRetention={next => { if (current()) setRetentionOpen(next); }}

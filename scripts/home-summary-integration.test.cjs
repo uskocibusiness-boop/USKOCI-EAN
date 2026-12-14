@@ -129,7 +129,7 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
   });
   h.native.AppState = { currentState: 'active', addEventListener: (_, fn) => { states.add(fn); return { remove: () => states.delete(fn) }; } };
   for (const [file, name] of [['src/ui/home/HomePresentation.tsx', 'HomePresentation'], ['src/ui/home/IntakeResume.tsx', 'IntakeResume'],
-    ['src/ui/media/ContextPhotos.tsx', 'ProfilePhoto'], ['src/ui/system/ActualUserAvatar.tsx', 'ActualUserAvatar']]) h.stubs[file] = { [name]: h.host(name) };
+    ['src/ui/media/ContextPhotos.tsx', 'ProfilePhoto'], ['src/ui/profile/ProfileMenuEntry.tsx', 'ProfileMenuEntry']]) h.stubs[file] = { [name]: h.host(name) };
   const C = h.load('src/app/(app)/index.tsx').default, r = await mount(C, {});
   const props = () => nodes(r, n => n.type === 'HomePresentation')[0].props;
   return { r, C, h, calls, props, states, source, session, navigation, fail: () => { failSummary = true; },

@@ -21,7 +21,7 @@ const BRAND_MAX = 232;
  * Copy follows the current Product/UX formal-address canon and the owner's official slogan.
  * Presentation only: the route owns the navigation.
  */
-export function AboutView({ onBack, onRules, onPrivacy }: { onBack: () => void; onRules: () => void; onPrivacy: () => void }) {
+export function AboutView({ onBack, onRules, onPrivacy, onHowItWorks }: { onBack: () => void; onRules: () => void; onPrivacy: () => void; onHowItWorks: () => void }) {
   const [brandWidth, setBrandWidth] = useState(BRAND_MAX);
   return <SettingsScreen title="O aplikaciji" onBack={onBack}>
     <View style={s.brand}>
@@ -39,7 +39,8 @@ export function AboutView({ onBack, onRules, onPrivacy }: { onBack: () => void; 
       </View>
       <T variant="note" tone="muted" style={s.ai}>Asistent pomaže da sastavite zadatak. Vi pregledate i potvrđujete.</T>
     </SettingsGroup>
-    <SettingsGroup title="Pravila i privatnost">
+    <SettingsGroup title="O aplikaciji">
+      <SettingsRow label="Kako radi" icon={<FactArt kind="info" size={32} />} onPress={onHowItWorks} />
       <SettingsRow label="Pravila i saglasnosti" icon={<FactArt kind="document" size={32} />} onPress={onRules} />
       <SettingsRow label="Privatnost i podaci" icon={<FactArt kind="eye" size={32} />} last onPress={onPrivacy} />
     </SettingsGroup>

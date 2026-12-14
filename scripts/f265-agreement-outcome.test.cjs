@@ -45,6 +45,24 @@ test('F-265: a history card shows the word, an active card does not', async () =
   assert.doesNotMatch(await shown(group('CONFIRMED', 'CANCELLED')), /agreement-outcome/);
 });
 
+test('V17 cancelled-only history keeps its actual counterparties instead of an empty active-state message', async () => {
+  const { Card } = load();
+  const r = await mount(Card, { group: group('CANCELLED'), index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(r.toJSON()); await unmount(r);
+  assert.match(text, /Marko0/);
+  assert.doesNotMatch(text, /Nema aktivnih Dogovora/);
+});
+
+test('V17 retained history does not revive counterparty profile art or identity in the card foot', async () => {
+  const { Card } = load();
+  const retained = group('COMPLETED');
+  retained.items[0].coreRetention = { coveredSlots: 1 };
+  const r = await mount(Card, { group: retained, index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(r.toJSON()); await unmount(r);
+  assert.doesNotMatch(text, /Marko0|ProfilePhoto/);
+  assert.match(text, /Osnovna evidencija saradnje je sačuvana/);
+});
+
 // F-264 / F-266: the newest row of a task may be a cancelled Dogovor while the worker was chosen again (an allowed reselection).
 const reselected = () => {
   const cancelled = { ...item('old', 'CANCELLED'), cena: { prikaz: '9.000 RSD' }, vremeTekst: 'Juče 10:00',

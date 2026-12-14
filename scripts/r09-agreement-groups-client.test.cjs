@@ -196,7 +196,7 @@ async function routeHarness(initialParams={},options={}){
  });
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{states.add(fn);return{remove:()=>states.delete(fn)};}};
  h.native.BackHandler={addEventListener:(_,fn)=>{back.add(fn);return{remove:()=>back.delete(fn)};}};h.native.Keyboard={dismiss:()=>{}};
- h.stubs['src/ui/system/ActualUserAvatar.tsx']={ActualUserAvatar:h.host('ActualUserAvatar')};
+ h.stubs['src/ui/profile/ProfileMenuEntry.tsx']={ProfileMenuEntry:h.host('ProfileMenuEntry')};
  h.stubs['src/ui/system/ScreenChrome.tsx']={ChromeIconButton:h.host('ChromeIconButton')};
  h.stubs['src/ui/v2/AgreementCollectionPresentation.tsx']={AgreementCollectionPresentation:h.host('AgreementCollectionPresentation')};
  const C=h.load('src/app/(app)/dogovori.tsx').default,r=await mount(C,{});

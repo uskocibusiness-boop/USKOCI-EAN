@@ -21,7 +21,7 @@ test('paged own-task route carries a failed retained refresh to its presentation
       loading: false, refreshing: false, error: false, refreshError: true, hasMore: false, loadingMore: false, moreError: false,
       refresh() {}, loadMore() {} }) },
     'src/ui/system/ScreenHeader.tsx': { ScreenHeader: h.host('ScreenHeader') },
-    'src/ui/system/ActualUserAvatar.tsx': { ActualUserAvatar: h.host('ActualUserAvatar') },
+    'src/ui/profile/ProfileMenuEntry.tsx': { ProfileMenuEntry: h.host('ProfileMenuEntry') },
   });
   h.stubs['src/ui/v2/MarketplacePresentation.tsx'] = { MarketplacePresentation: h.host('MarketplacePresentation') };
   const C = h.load('src/app/(app)/potrebe.tsx').default;

@@ -236,6 +236,7 @@ export default function TabLayout() {
     <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke }} />
     <Tabs.Screen name="profil" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/podesavanja" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/nalog" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="ai-istorija/index" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="ai-istorija/[conversationId]" options={{ ...OFF_BAR, ...FULL }} />
     <Tabs.Screen name="profil/radnik" options={{ ...OFF_BAR, ...FULL }} />

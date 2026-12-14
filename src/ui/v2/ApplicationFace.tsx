@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { MojaPrijavaProjekcija, StanjeMojePrijave } from '../../contracts/projections';
 import { readableTitle } from '../../data/needDetailPresentation';
-import { applicationPriceBasisText } from '../../lib/novac';
+import { compactApplicationPrice } from '../../lib/novac';
 import { layout } from '../system/layout';
 import { osoba } from '../system/plural';
 import { Surface } from '../system/Surface';
@@ -61,12 +61,10 @@ const REASON: Partial<Record<StanjeMojePrijave, NonNullable<PrijavaModel['reason
  * positive number with its written form is not an amount, and the card says so in words ("Cena nije navedena").
  */
 export type ApplicationValue = PrijavaPrice;
-export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osnovaCene' | 'coreRetention'>): ApplicationValue {
+export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osnovaCene' | 'coreRetention'> & Partial<Pick<MojaPrijavaProjekcija, 'pokrivaMesta'>>): ApplicationValue {
   if (row.coreRetention) return { kind: 'expired' };
-  const amount = row.cena?.prikaz?.trim();
-  const number = row.cena?.iznos;
-  if (!amount || typeof number !== 'number' || !Number.isFinite(number) || number <= 0) return { kind: 'unpriced' };
-  return { kind: 'amount', amount, basis: applicationPriceBasisText(row.osnovaCene) };
+  const value = compactApplicationPrice(row.cena, row.osnovaCene, row.pokrivaMesta);
+  return value ? { kind: 'amount', ...value } : { kind: 'unpriced' };
 }
 
 /**
@@ -82,7 +80,9 @@ export function workerPrijava(row: MojaPrijavaProjekcija, fresh = false): Prijav
   const retentionReason: PrijavaModel['reason'] = row.coreRetention
     ? { text: 'Uslovi su uklonjeni nakon tri godine. Evidencija završene saradnje je sačuvana.', tone: 'muted' } : null;
   return { status: STATUS[row.stanje], reason: retentionReason ?? calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
-    term: row.vremeTekst, ...(row.nacinIzvrsenja ? {executionLabel:row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'} : {}), price: applicationValue(row), people: osoba(row.pokrivaMesta), message: note || null,
+    term: row.vremeTekst, ...(row.nacinIzvrsenja ? {executionLabel:row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'} : {}),
+    ...(!row.coreRetention && row.nacinIzvrsenja !== 'REMOTE' && row.podrucjeTekst?.trim() ? { place: row.podrucjeTekst.trim() } : {}),
+    price: applicationValue(row), people: osoba(row.pokrivaMesta), message: note || null,
     quiet: row.stanje === 'WITHDRAWN' || row.stanje === 'CLOSED' || !!row.coreRetention, ...(fresh && !row.coreRetention ? { detail: 'upravo' } : {}) };
 }
 

@@ -1,6 +1,5 @@
 'use strict';
-// WI-52 / FA-005 (owner, 05.12.2026: „da“): on my own published task with nobody chosen, "0/6 popunjeno" (Dopuna 6: one occupancy word) stays beside the sentence;
-// only a single place ("0/1") is left out, as decided on 26.11.2026.
+// WI-52 / FA-005, superseded visually by V17: actual filled/required places remain independent of application counts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHarness, mount, unmount } = require('./ux-component-harness.cjs');
@@ -27,8 +26,8 @@ const need = places => ({ id: 'n1', naslov: 'Selidba', stanje: 'OBJAVLJENA', pok
 const shown = async (C, places) => { const r = await mount(C, { item: need(places), onOpen() {} });
   const text = JSON.stringify(r.toJSON()); await unmount(r); return text; };
 
-test('FA-005: 0/6 stays beside "Još nema prijava"; 0/1 is still left out', async () => {
+test('FA-005 / V17: the occupancy mark stays beside application information, including a one-place task', async () => {
   const C = card('Još nema prijava');
-  assert.match(await shown(C, 6), /0\/6 popunjeno/);
-  assert.doesNotMatch(await shown(C, 1), /0\/1 popunjeno/);
+  assert.match(await shown(C, 6), /0\/6/);
+  assert.match(await shown(C, 1), /0\/1/);
 });

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
+import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
 import { AppState } from 'react-native';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
@@ -142,7 +142,7 @@ function Home() {
   // My own tasks and my applications are reached from here, as two front doors; "Moje aktivnosti" is no longer a
   // destination (2026-09-23). Every press keeps the focus, account and foreground guards above.
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  return <HomePresentation active={focused} header={<ScreenHeader title="Početna" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} home={shownHome} loading={loading || (!!home && !revealed)} refreshing={refreshing}
+  return <HomePresentation active={focused} header={<ScreenHeader title="Početna" onSettings={() => navigate(() => router.navigate('/profil/podesavanja'))} onProfile={onProfile} profileEntry={<ProfileMenuEntry />} />} home={shownHome} loading={loading || (!!home && !revealed)} refreshing={refreshing}
     error={!home && !loading && needsResource.error && applicationsResource.error && agreementsResource.error}
     workProfileRead={{ loading: workerResource.loading, refreshing: workerResource.refreshing, error: workerResource.error,
       stale: !!workerResource.refreshError, onRetry: refreshWorker }}

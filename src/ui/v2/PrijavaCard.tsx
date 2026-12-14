@@ -5,7 +5,7 @@ import { FactArt } from '../system/FactArt';
 import { STATUS_CHIPS, StatusChip, type StatusKey } from '../system/StatusChip';
 import { sys } from '../system/tokens';
 import { T } from '../Text';
-import { MoneyLine } from './offer/RecordParts';
+import { MoneyLine, recordTitle } from './offer/RecordParts';
 
 /** Worker application content: task, term, offer, people and message.
  * CandidateFace owns the requester's composition. Both use the price and status parts below.
@@ -28,6 +28,8 @@ export type PrijavaModel = {
   /** The term, written once by the app's one time format. */
   term: string;
   executionLabel?: string;
+  /** Public area already returned by the application reader; remote offers never gain an invented address. */
+  place?: string;
   price: PrijavaPrice;
   /** "1 osoba", "2 osobe". */
   people: string;
@@ -53,7 +55,7 @@ export const prijavaPriceSpoken = (price: PrijavaPrice) => price.kind === 'amoun
  */
 export function prijavaSpoken(model: PrijavaModel, options: { message?: string | null; messageLabel?: string } = {}): string {
   const message = options.message === undefined ? model.message : options.message;
-  return [model.detail ? `${prijavaStatusWord(model.status)}, ${model.detail}` : prijavaStatusWord(model.status), model.reason?.text.replace(/\.$/, ''), model.term, model.executionLabel, `ponuda ${prijavaPriceSpoken(model.price)}`, model.people,
+  return [model.detail ? `${prijavaStatusWord(model.status)}, ${model.detail}` : prijavaStatusWord(model.status), model.reason?.text.replace(/\.$/, ''), model.term, model.place, model.executionLabel, `ponuda ${prijavaPriceSpoken(model.price)}`, model.people,
     message ? `${options.messageLabel ?? 'poruka'}: ${message}` : null].filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join(', ');
 }
 
@@ -94,11 +96,11 @@ export const PrijavaCard = memo(function PrijavaCard({ model, large, noteLines =
   const money = <PrijavaPriceText price={model.price} large={large} people={model.people} />;
   return <>
     {/* Owner, 26.11.2026: the title leads, as on every other card; the state closes the card instead of standing on top of it. */}
-    <View style={s.head}><T variant="heading" style={[s.title, s.task]}>{who.title}</T></View>
+    <View style={s.head}><T variant="cardTitle" style={[recordTitle, s.task]}>{who.title}</T></View>
     {/* The coins beside the price, as on every other card of the app (owner, 25.11.2026: one card style). */}
     <View style={s.moneyRow}><FactArt kind="money" size={FACT_ROW_ART} /><View style={s.moneyText}>{money}</View></View>
+    {model.place || model.executionLabel ? <FactRow art={model.executionLabel === 'Na daljinu' ? 'remote' : 'pin'} value={model.place ?? model.executionLabel!} /> : null}
     <FactRow art="calendar" value={model.term} />
-    {model.executionLabel ? <T variant="note" tone="muted">{model.executionLabel}</T> : null}
     {model.message ? <T variant="note" tone="muted" numberOfLines={noteLines || undefined}>{model.message}</T> : null}
     <PrijavaState status={model.status} reason={model.reason} detail={model.detail} silent />
   </>;
@@ -110,8 +112,7 @@ const s = StyleSheet.create({
   reason: { color: sys.color.muted, flexShrink: 1 },
   reasonWarn: { color: sys.color.warn },
   head: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
-  moneyRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
+  moneyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   moneyText: { flex: 1, minWidth: 0 },
   task: { flex: 1, minWidth: 0 },
-  title: { color: sys.color.ink },
 });

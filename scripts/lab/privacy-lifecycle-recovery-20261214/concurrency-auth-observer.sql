@@ -2,6 +2,21 @@
 -- reused backend, wrong action or changed token FAILS; sequential calls cannot pass.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
+-- Synchronize the two independent requests before timing the real claim.
+-- This bounded barrier cannot make a serialized Management transport pass:
+-- the actual claim still requires the same other backend's live marker.
+SET LOCAL statement_timeout='6s';
+DO $barrier$
+DECLARE marker bigint:=hashtextextended('uskoci:privacy-recovery:auth-row-held:__ACCOUNT_UUID__',0)&9223372036854775807;
+ until_at timestamptz:=clock_timestamp()+interval '5 seconds';
+BEGIN
+ LOOP
+  EXIT WHEN EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock'
+   AND pid<>pg_backend_pid() AND classid=(marker>>32)::oid AND objid=(marker&4294967295)::oid AND objsubid=1);
+  IF clock_timestamp()>=until_at THEN RAISE EXCEPTION 'PRIVACY_AUTH_RACE_NO_CONCURRENT_HOLDER';END IF;
+  PERFORM pg_sleep(0.05);
+ END LOOP;
+END $barrier$;
 SET LOCAL statement_timeout='2s';
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 DO $probe$

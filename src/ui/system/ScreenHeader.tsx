@@ -28,26 +28,29 @@ export function HeaderIconButton({ label, hint, active = false, onPress, caption
  * The default section name is spoken with the mark; showTitle opts into a visible title.
  */
 type ScreenHeaderProps = { title: string; onProfile: () => void; right?: ReactNode;
+  onSettings?: () => void;
   /** Data-owning routes inject the current-account identity; galleries never import its service. */
   profileEntry?: ReactNode;
   /** A visible section title instead of the brand mark. Only opt-in callers omit their duplicate content heading. */
   showTitle?: boolean;
 };
 
-export function ScreenHeader({ title, onProfile, right, profileEntry, showTitle = false }: ScreenHeaderProps) {
-  if (showTitle) return <TitledRootHeader title={title} onProfile={onProfile} right={right} profileEntry={profileEntry} />;
-  return <ScreenChrome variant="root" title={title} onProfile={onProfile} right={right} bell={<InboxBell />} profileEntry={profileEntry} />;
+export function ScreenHeader({ title, onProfile, onSettings, right, profileEntry, showTitle = false }: ScreenHeaderProps) {
+  if (showTitle) return <TitledRootHeader title={title} onProfile={onProfile} onSettings={onSettings} right={right} profileEntry={profileEntry} />;
+  return <ScreenChrome variant="root" title={title} onProfile={onProfile} right={right} bell={<InboxBell />} profileEntry={profileEntry}
+    settings={onSettings ? <ChromeIconButton glyph="settings" label="Podešavanja" onPress={onSettings} /> : undefined} />;
 }
 
 /** One in-flow title. Large text/narrow windows put it below the controls, with no clipping or font cap.
  * The profile and bell retain the same host positions when the layout class changes; the bell never remounts for layout. */
-function TitledRootHeader({ title, onProfile, right, profileEntry }: ScreenHeaderProps) {
+function TitledRootHeader({ title, onProfile, onSettings, right, profileEntry }: ScreenHeaderProps) {
   const { stacked } = useLayoutClass();
-  const heading = <T variant="title" accessibilityRole="header" numberOfLines={1} style={s.title}>{title}</T>;
+  const heading = <T variant="title" accessibilityRole="header" numberOfLines={2} style={s.title}>{title}</T>;
   return <View style={s.header}>
     <View style={s.row}>
       {!stacked ? <View style={s.copy}>{heading}</View> : null}
-      <View style={s.actions}>{right}<InboxBell />{profileEntry ?? <ChromeIconButton glyph="profile" label="Moj profil" onPress={onProfile} />}</View>
+      <View style={s.actions}>{right}<InboxBell />{onSettings ? <ChromeIconButton glyph="settings" label="Podešavanja" onPress={onSettings} /> : null}
+        {profileEntry ?? <ChromeIconButton glyph="profile" label="Moj profil" onPress={onProfile} />}</View>
     </View>
     {stacked ? <View style={s.stackedTitle}>{heading}</View> : null}
   </View>;
@@ -55,10 +58,10 @@ function TitledRootHeader({ title, onProfile, right, profileEntry }: ScreenHeade
 
 const s = StyleSheet.create({
   header: { paddingHorizontal: chrome.paddingHorizontal, paddingVertical: chrome.paddingVertical },
-  row: { minHeight: chrome.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sys.space.xs },
-  copy: { flexShrink: 0 },
+  row: { minHeight: chrome.control, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: sys.space.xs },
+  copy: { flexShrink: 1, minWidth: 84 },
   title: { color: sys.color.ink, fontSize: 24, lineHeight: 28 },
   // The same 8 between the bell and the face as the root bar on Početna (owner, 26.11.2026).
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: sys.space.sm, flexShrink: 0 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: sys.space.sm, maxWidth: '100%', marginLeft: 'auto' },
   stackedTitle: { paddingTop: sys.space.sm },
 });

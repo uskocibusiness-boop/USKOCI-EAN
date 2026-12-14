@@ -31,11 +31,39 @@ def fixture():
 
 
 class PrivacySuccessorTests(unittest.TestCase):
-    def test_exact_archived850_and_only_five_business_definitions(self):
+    def test_managed_realtime_input_is_exact_and_unreviewed_policy_sql_is_rejected(self):
+        sources = privacy.inbox_sources()
+        self.assertEqual(set(sources), set(privacy.INBOX_PINS))
+        original = Path.read_bytes
+        def changed(path):
+            raw = original(path)
+            return raw + b' ' if path.as_posix().endswith(privacy.INBOX_PACKAGE + '/forward.sql') else raw
+        with patch.object(Path, 'read_bytes', changed), self.assertRaisesRegex(RuntimeError, 'MANAGED_REALTIME_SOURCE_CHANGED'):
+            privacy.inbox_sources()
+
+    def test_managed_realtime_qualification_rejects_extra_policy_or_changed_application_seal(self):
+        before = {'seals': {'source': 'same', 'schema': 'same', 'erasure': 'same', 'ready': False},
+                  'producers': [{'name': 'same producer'}], 'triggers': [{'name': 'same trigger'}]}
+        after = dict(deepcopy(before), expectedPolicyPresent=True, rls=True, authenticatedSelect=True,
+                     policies=[{'policyname': 'inbox_signal_read_v1', 'cmd': 'SELECT', 'roles': ['authenticated'],
+                                'permissive': 'PERMISSIVE', 'with_check': None}])
+        self.assertEqual(privacy.verify_inbox_readback(before, after), after['policies'][0])
+        for mutation in (lambda x: x['policies'].append({'policyname': 'unreviewed'}),
+                         lambda x: x['seals'].update(ready=True),
+                         lambda x: x['seals'].update(source='changed'),
+                         lambda x: x['policies'][0].update(roles=['anon'])):
+            invalid = deepcopy(after)
+            mutation(invalid)
+            with self.assertRaisesRegex(RuntimeError, 'MANAGED_REALTIME_'):
+                privacy.verify_inbox_readback(before, invalid)
+
+    def test_exact_archived850_and_only_seven_business_definitions(self):
         baseline = privacy.qualified_baseline()
         self.assertEqual(baseline['manifest']['sections']['function_inventory']['row_count'], 850)
         self.assertEqual(set(baseline['definitions']), set(privacy.BODY_PINS))
+        self.assertEqual(len(baseline['definitions']), 7)
         self.assertNotIn('private.retention_ai_source_ready', baseline['definitions'])
+        self.assertNotIn('public.rpc_ai_complete_confirmed_pin_event_service', baseline['definitions'])
         self.assertFalse(baseline['runtime']['retentionAiSourceReady'])
         self.assertTrue(baseline['runtime']['bindingsUnbound'])
 

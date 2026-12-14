@@ -49,6 +49,21 @@ export function applicationPriceBasisText(basis: 'TOTAL' | 'HOURLY' | null | und
     : basis === 'TOTAL' ? 'ukupno' : 'način obračuna nije potvrđen';
 }
 
+/** A single submitted/accepted offer, never a task budget or a sum across different agreements.
+ * HOURLY is stored per person, so its compact row can show the hourly amount for exactly the people in that offer.
+ * TOTAL already covers those people. Unknown units/counts stay unconverted; expired prices are handled by the caller.
+ */
+export function compactApplicationPrice(price: { iznos: number; valuta: string; prikaz: string } | null | undefined,
+  basis: 'TOTAL' | 'HOURLY' | null | undefined, people?: number | null): { amount: string; basis: string } | null {
+  const amount = price?.prikaz?.trim();
+  if (!price || !amount || !Number.isFinite(price.iznos) || price.iznos <= 0) return null;
+  if (basis === 'HOURLY' && price.valuta?.trim() && Number.isSafeInteger(price.iznos) && Number.isSafeInteger(people) && (people as number) > 1) {
+    const hourly = price.iznos * (people as number);
+    if (Number.isSafeInteger(hourly)) return { amount: novac(hourly, price.valuta), basis: '/sat' };
+  }
+  return { amount, basis: applicationPriceBasisText(basis) };
+}
+
 /** One price format everywhere (owner 22.11.2026): "1.200 RSD/sat po osobi", "5.000 RSD ukupno". */
 export function cenaSaOsnovom(prikaz: string, basis: 'TOTAL' | 'HOURLY' | null | undefined): string {
   const text = applicationPriceBasisText(basis);

@@ -46,9 +46,9 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/store/sesija.ts': { sesijaSada: () => ({ ...snapshot, sessionEpoch: snapshot.sessionEpoch ?? 1, session: { user: snapshot.user } }),
       useSesija: () => ({ ...React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot), sessionEpoch: snapshot.sessionEpoch ?? 1 }) },
     'src/data/supabaseClient.ts': { supabaseKlijent: () => ({
-      channel(topic) {
-        const channel = { topic, removed: false, changes: [],
-          on(kind, filter, callback) { if (kind !== 'system') this.changes.push({ filter, callback }); return this; },
+      channel(topic, options) {
+        const channel = { topic, options, removed: false, changes: [],
+          on(kind, filter, callback) { if (kind !== 'system') this.changes.push({ kind, filter, callback }); return this; },
           subscribe(callback) { this.join = callback; return this; } };
         channels.push(channel); return channel;
       }, removeChannel(channel) { channel.removed = true; },
@@ -138,7 +138,10 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,
     'a remote cancellation must retire the obsolete completion action without leaving the task');
   assert.equal(agreementReads, beforeHint + 1, 'one hint reuses the canonical task reader once');
-  assert.equal(channels.filter(item => !item.removed).length, 1, 'one account channel, not one channel per task participant');
+  assert.equal(channels.filter(item => !item.removed && !item.topic.startsWith('inbox:')).length, 1,
+    'one agreement account channel, not one channel per task participant');
+  assert.equal(channels.filter(item => !item.removed && item.topic === `inbox:${A}`).length, 1,
+    'the existing private activity channel also covers new applications');
   await RTR.act(async () => oldIncomingComplete());
   assert.deepEqual(navigation, [], 'a retained completion callback cannot act on the superseded task snapshot');
   const addPeriod = tree.root.findAll(n => n.props.accessibilityLabel === 'Dodajte u raspored')[0];
@@ -272,20 +275,41 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     const beforeIncomingCandidates = candidateReads;
     const sameAgreements = items;
     assert.equal(received.size, 1, 'one owned foreground notification listener');
+    const activity = channels.find(item => !item.removed && item.topic === `inbox:${A}`);
+    assert.ok(activity, 'applications subscribe to the existing account activity channel');
+    assert.equal(activity.options.config.private, true, 'the activity channel keeps server RLS authorization');
+    const broadcast = activity.changes.find(change => change.kind === 'broadcast' && change.filter.event === 'changed');
+    assert.ok(broadcast);
+    await RTR.act(async () => {
+      broadcast.callback({ payload: {} });
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    assert.equal(items, sameAgreements, 'a new application needs no agreement mutation');
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 2,
+      'an already open applications pane refreshes without a delivered push');
+    assert.equal(candidateReads, beforeIncomingCandidates + 1,
+      'the activity hint only reuses the existing candidates pager');
+    // A later push and the durable activity signal share the same coalescer.
+    candidates = [candidate(70), candidate(72), candidate(73)];
+    const beforePushCandidates = candidateReads;
     const applicationNotification = { request: { identifier: 'application-without-agreement-change', trigger: { type: 'push' },
       content: { title: 'Nova prijava', body: 'Stigla je nova prijava na Vaš zadatak.',
         data: { kind: 'INBOX', eventType: 'RESPONSE_RECEIVED', eventId: id(93) } } } };
     await RTR.act(async () => {
       for (const callback of received) callback(applicationNotification);
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise(resolve => setTimeout(resolve, 2050));
     });
     assert.equal(items, sameAgreements, 'a new application refreshes without an agreement mutation or realtime hint');
-    assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 2);
-    assert.equal(candidateReads, beforeIncomingCandidates + 1, 'the active applications pane refreshes through its existing pager');
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 3);
+    assert.equal(candidateReads, beforePushCandidates + 1, 'the active applications pane refreshes through its existing pager');
     await RTR.act(async () => find(ownerApps, 'ApplicationSwipeCard')[0].props.onDecline());
     assert.equal(find(ownerApps, 'ApplicationSwipeCard')[0].props.busy, true);
     candidates = [candidate(71)];
     await RTR.act(async () => { snapshot = { user: { id: B }, accountRevision: 3 }; for (const listener of listeners) listener(); });
+    const afterAccountCandidates = candidateReads;
+    await RTR.act(async () => broadcast.callback({ payload: {} }));
+    assert.equal(activity.removed, true, 'an activity channel is retired with the old account');
+    assert.equal(candidateReads, afterAccountCandidates, 'a retained old-account hint cannot refresh the replacement account');
     const next = find(ownerApps, 'ApplicationSwipeCard')[0];
     assert.equal(next.props.candidate.prijavaId, id(71));
     assert.equal(next.props.busy, false, 'old-account command cannot hold the new account busy');

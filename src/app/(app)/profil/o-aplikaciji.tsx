@@ -15,6 +15,7 @@ export default function AboutUskoci() {
   }, []));
   const navigate = (action: () => void) => { if (!token || focus.current !== token || navigating.current) return;
     navigating.current = true; action(); };
-  return <AboutView onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil'))}
+  return <AboutView onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil/podesavanja'))}
+    onHowItWorks={() => navigate(() => router.push('/profil/kako-radi'))}
     onRules={() => navigate(() => router.push('/profil/pravna'))} onPrivacy={() => navigate(() => router.push('/profil/privatnost'))} />;
 }

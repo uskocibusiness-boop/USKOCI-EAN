@@ -23,10 +23,10 @@ import { attemptSync } from '../../lib/settle';
 type Owner = { key: string; active: boolean; epoch: number; surfaceId: number; ready: boolean; retained: boolean };
 type LoadTraceEvent = 'map-mounted' | 'deadline' | 'native-error' | 'map-loaded' | 'frame-fully' | 'retired';
 /**
- * Half the height of a P6 capsule as drawn when chosen (42 dp at 1.06), with a little air: a chosen pin is "seen" only when all of it is
+ * Full height of the bottom-anchored selected V17 pin, with a little air: a chosen pin is "seen" only when all of it is
  * clear of the search tools above and of the card or sheet below.
  */
-const PIN_HALF = 26;
+const PIN_TOP_CLEARANCE = 72;
 /**
  * The list follows the map (Discovery V47): this long after a move of the person's own has settled, and only if the map
  * then stays still, the visible bounds become the list's area. A pan in several strokes asks once, for where it ended.
@@ -90,9 +90,9 @@ function initialCameraBounds(bounds: PublicBounds | null): PublicBounds | null {
 
 /** The native SDK otherwise clips an over-padded fit to about one pixel. Keep a useful window at large text. */
 function boundedFitPadding(frame: { width: number; height: number }, toolsBottom: number, fitBottom: number) {
-  // What is fitted keeps clear of the tools over the top of the map (the pill and its capsules) by the half of a pin; the map's sources and
+  // The task pin is bottom-anchored: leave its full selected height (64 dp) plus 8 dp clear of the controls above; the map's sources and
   // "moja lokacija" stand above the list at the bottom and are part of `fitBottom`.
-  const top = PIN_HALF + toolsBottom, bottom = 24 + fitBottom;
+  const top = PIN_TOP_CLEARANCE + toolsBottom, bottom = 24 + fitBottom;
   const verticalBudget = Math.max(0, frame.height - Math.min(96, frame.height / 2));
   const verticalScale = Math.min(1, verticalBudget / Math.max(1, top + bottom));
   const side = Math.floor(Math.min(50, Math.max(0, (frame.width - Math.min(96, frame.width / 2)) / 2)));
@@ -526,9 +526,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       <Images images={DISCOVERY_V1_PIN_IMAGES} />
       {/* The person's own dot (after "moja lokacija"): under the pins, so a pin is always the thing that can be touched. */}
       {meSource ? <GeoJSONSource id="me" data={meSource}>
-        <Layer id="me-halo" type="circle" paint={{ 'circle-radius': 22, 'circle-color': sys.color.artRole.location.front, 'circle-opacity': 0.18 }} />
-        <Layer id="me-ring" type="circle" paint={{ 'circle-radius': 10, 'circle-color': sys.color.surface }} />
-        <Layer id="me-dot" type="circle" paint={{ 'circle-radius': 7, 'circle-color': sys.color.artRole.location.front }} />
+        <Layer id="me-dot" type="symbol" layout={{ 'icon-image': 'v17-location', 'icon-size': 42 / 96, 'icon-anchor': 'center',
+          'icon-allow-overlap': true, 'icon-ignore-placement': true }} />
       </GeoJSONSource> : null}
       {/* The server buckets are native layers, not view annotations: a bitmap of a React view needs its child laid out inside MapLibre's
           offscreen container, and none was ever drawn on the emulator (queued annotations lost their size, later ones snapshot blank). */}

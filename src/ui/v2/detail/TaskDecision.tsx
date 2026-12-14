@@ -15,6 +15,7 @@ import { plural } from '../../system/plural';
 import { Section } from '../../system/Section';
 import { sys } from '../../system/tokens';
 import { VALUE_WORDS, taskValue } from '../TaskFace';
+import { recordAmount } from '../offer/RecordParts';
 
 /**
  * Shared task-detail content: names, truthful budget terms, requirements, public identity and privacy.
@@ -53,7 +54,7 @@ export function TaskDecisionValue({ need, size = 'detail', offersInfo }: { need:
   return <View accessible accessibilityRole="text" accessibilityLabel={`Budžet ${value.amount}${basis ? ` ${basis}` : ''}`} style={s.valueRow}>
     <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
     <View style={size === 'card' ? s.valueCopyCard : s.valueCopy}>
-      <T variant={size === 'card' ? 'priceRow' : 'priceSmall'} style={s.amount}>{value.amount}</T>
+      <T variant={size === 'card' ? 'priceRow' : 'priceSmall'} style={[s.amount, size === 'card' && recordAmount]}>{value.amount}</T>
       {basis ? <T variant="note" tone="muted">{basis}</T> : null}
     </View>
   </View>;

@@ -15,7 +15,7 @@ const place=(count,point=P)=>({kind:'PLACE',key:`place:${point.lat},${point.lng}
 test('two tasks on one point stand left and right, each keeping its own task',()=>{
   const pins=spread([place(2)],[item(2),item(1)]);
   assert.deepEqual(pins.map(p=>p.marker.taskId),[id(1),id(2)]);
-  assert.deepEqual(pins.map(p=>p.offset),[[-24,0],[24,0]]);
+  assert.deepEqual(pins.map(p=>p.offset),[[-64,0],[64,0]]);
   for(const p of pins){
     assert.equal(p.placeKey,'place:45.25,19.84');
     assert.deepEqual(p.marker,{kind:'TASK',key:`task:${p.marker.taskId}`,point:P,taskId:p.marker.taskId,taskCount:1});
@@ -26,10 +26,21 @@ test('the layout is stable: list order and repeated reads give the same offsets'
   const a=spread([place(4)],[item(1),item(2),item(3),item(4)]);
   const b=spread([place(4)],[item(4),item(2),item(3),item(1)]);
   assert.deepEqual(a,b);
-  assert.deepEqual(a.map(p=>p.offset),[[0,-24],[24,0],[0,24],[-24,0]]);
+  assert.deepEqual(a.map(p=>p.offset),[[0,-64],[64,0],[0,64],[-64,0]]);
   // Distinct, all on the same radius, none on the shared point itself.
   assert.equal(new Set(a.map(p=>p.offset.join())).size,4);
   for(const p of a)assert.ok(Math.abs(Math.hypot(...p.offset)-m.DISCOVERY_V1_SPREAD_RADIUS)<0.2);
+});
+
+test('V17 task artwork has room for six neighbours including the larger selected pin',()=>{
+  const pins=spread([place(6)],[1,2,3,4,5,6].map(n=>item(n)));
+  for(let i=0;i<pins.length;i++)for(let j=0;j<pins.length;j++)if(i!==j){
+    const [x,y]=pins[i].offset,[otherX,otherY]=pins[j].offset;
+    // One selected 46 × 64 bottom-anchored sprite and one ordinary 40 × 56 sprite.
+    const overlapX=Math.min(x+23,otherX+20)-Math.max(x-23,otherX-20);
+    const overlapY=Math.min(y,otherY)-Math.max(y-64,otherY-56);
+    assert.ok(overlapX<=0||overlapY<=0,`${i}/${j} remain distinct`);
+  }
 });
 
 test('a place is spread only when all its tasks are known, at most six, and never twice',()=>{

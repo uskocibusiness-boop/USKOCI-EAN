@@ -1,6 +1,6 @@
 import { candidateRatingValue } from '../../data/candidateRating';
 import { memo, type ReactNode } from 'react';
-import { applicationPriceBasisText } from '../../lib/novac';
+import { compactApplicationPrice } from '../../lib/novac';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { KandidatProjekcija } from '../../contracts/projections';
@@ -9,7 +9,7 @@ import { calendarInstant } from '../../lib/calendarTime';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { Avatar, type AvatarSize } from '../system/Avatar';
 import { FactArt } from '../system/FactArt';
-import { FactRow } from '../system/FactRow';
+import { FACT_ROW_ART, FactRow } from '../system/FactRow';
 import { Glyph } from '../system/Glyph';
 import { layout } from '../system/layout';
 import { osoba } from '../system/plural';
@@ -49,7 +49,8 @@ export function candidateValue(k: Pick<KandidatProjekcija, 'cena' | 'pokrivaMest
   if (!shown || !/\d/.test(shown) || !Number.isSafeInteger(k.cena.iznos) || k.cena.iznos <= 0) return { kind: 'unpriced' };
   // An amount never loses its currency: a figure written without one gets the offer's own.
   const amount = /[A-Za-z€]/.test(shown) ? shown : `${shown} ${k.cena.valuta || 'RSD'}`;
-  return { kind: 'amount', amount, basis: applicationPriceBasisText(k.osnovaCene) };
+  const value = compactApplicationPrice({ ...k.cena, prikaz: amount }, k.osnovaCene, k.pokrivaMesta);
+  return value ? { kind: 'amount', ...value } : { kind: 'unpriced' };
 }
 
 /** An amount as it is written, in its figure and its currency ("4.500 RSD" → "4.500", "RSD"): the figure carries the card's right side, the currency is a quiet word. */
@@ -172,16 +173,6 @@ export function CandidateTrustLine({ candidate, lines = 2 }: { candidate: Pick<K
 }
 const NBSP = ' ';
 
-/** The total of the offer, on the card's right: the figure large and the currency with what it buys under it, or the quiet words of an amount nobody stored. */
-function OfferedTotal({ value, stacked }: { value: CandidateValue; stacked: boolean }) {
-  if (value.kind !== 'amount') return <T variant="note" tone="muted" style={stacked ? undefined : s.unpriced}>{UNPRICED}</T>;
-  const [figure, currency] = splitAmount(value.amount);
-  return <View style={stacked ? s.totalStacked : s.total}>
-    <T variant="priceSmall" style={s.figure}>{figure}</T>
-    <T variant="meta" tone="muted" style={stacked ? undefined : s.currency}>{`${currency} ${value.basis}`.trim()}</T>
-  </View>;
-}
-
 /** The one mark of a card: a dot and a few words, green for a measured advantage, grey for a plain fact and warm for what blocks a choice. */
 export type CandidateMarkTone = 'green' | 'muted' | 'warn';
 function CandidateMark({ text, tone }: { text: string; tone: CandidateMarkTone }) {
@@ -214,7 +205,6 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
   const stacked = large || narrow;
   const mark: { text: string; tone: CandidateMarkTone } | null = reason ? { text: reason.text, tone: reason.tone }
     : measure && k.stanje === 'SELECTABLE' && k.mozeIzabrati === true ? { text: measure, tone: 'green' } : null;
-  const total = <OfferedTotal value={value} stacked={stacked} />;
   // The one thing to do with an offer that can be chosen now; any other offer (changed, full, closed, chosen, withdrawn) has none.
   const choosable = k.stanje === 'SELECTABLE' && k.mozeIzabrati;
   return <Animated.View style={lift.style}>
@@ -228,14 +218,14 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
             <T variant="bodyStrong" style={s.name}>{k.ime}</T>
             <CandidateTrustLine candidate={k} />
             {candidateCapacityLabel(k) ? <T variant="note" tone="muted">{candidateCapacityLabel(k)}</T> : null}
-            {stacked ? total : null}
           </View>
-          {stacked ? null : total}
         </View>
-        <View>
+        <View style={s.moneyRow}><FactArt kind="money" size={FACT_ROW_ART} />
+          <View style={s.identity}><PrijavaPriceText price={value} large={stacked} people={osoba(k.pokrivaMesta)} /></View>
+        </View>
+        <View style={s.facts}>
+          {candidateExecutionLabel(k) ? <FactRow art={k.nacinIzvrsenja === 'REMOTE' ? 'remote' : 'pin'} value={candidateExecutionLabel(k)!} /> : null}
           <FactRow art="calendar" value={candidateTerm(k, timezone, fallbackTime)} />
-          <FactRow art="users" value={osoba(k.pokrivaMesta)} />
-          {candidateExecutionLabel(k) ? <T variant="note">Način rada: {candidateExecutionLabel(k)}</T> : null}
         </View>
         {mark || message ? <View style={s.words}>
           {mark ? <CandidateMark text={mark.text} tone={mark.tone} /> : null}
@@ -325,16 +315,13 @@ export function CandidatePerson({ candidate: k, photo, onPress, disabled = false
 }
 
 const s = StyleSheet.create({
+  moneyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  facts: { gap: 7 },
   chosen: { borderColor: sys.color.green },
   identity: { flex: 1, minWidth: 0, gap: sys.space.xs },
-  // The person and the offer in one row: the face, the name over the rating, and the total at the end (it keeps its width, the name gives).
+  // Identity keeps the full row; the compact offer has its own shared money row below it.
   head: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
   name: { color: sys.color.ink },
-  total: { alignItems: 'flex-end', flexShrink: 0, maxWidth: '40%' },
-  totalStacked: { alignItems: 'flex-start' },
-  figure: { color: sys.color.money },
-  currency: { textAlign: 'right' },
-  unpriced: { textAlign: 'right', maxWidth: 110, flexShrink: 0 },
   // The mark and the message are two lines of one thought, 4 apart.
   words: { gap: sys.space.xs },
   mark: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },

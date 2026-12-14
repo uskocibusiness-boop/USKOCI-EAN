@@ -36,8 +36,8 @@ export function discoveryV1PinPrice(marker: DiscoveryV1MapMarker, item: Marketpl
   return pinLabel(item).text;
 }
 
-/** The sprite of a capsule: the mark alone for one task, the mark and room for 1 to 4 characters of count for several. */
-export type DiscoveryV1PinImage = 'p6-pin-task' | 'p6-pin-count-1' | 'p6-pin-count-2' | 'p6-pin-count-3' | 'p6-pin-count-4';
+/** Original V17 task pin or a count in the V17 cluster ring. The public bucket is unchanged. */
+export type DiscoveryV1PinImage = 'v17-task' | 'v17-cluster';
 
 export type DiscoveryV1ServerMarkerSpec = {
   id: string;
@@ -46,8 +46,8 @@ export type DiscoveryV1ServerMarkerSpec = {
   label: string;
   content: { text: string; tone: 'count'; spoken: string };
   selected: boolean;
-  /** What the capsule shows: its sprite and the count drawn on it ('' for one task, whose capsule is its mark). */
-  pin: { image: DiscoveryV1PinImage; chosenImage: `${DiscoveryV1PinImage}-chosen`; count: string };
+  /** Task selection has its own original artwork; a cluster keeps its count ring. */
+  pin: { image: DiscoveryV1PinImage; chosenImage: 'v17-task-selected' | 'v17-cluster'; count: string };
   /**
    * Draw order (MapLibre `symbol-sort-key`, higher drawn over lower): areas under places under single tasks, and within each kind the
    * northern capsule under the southern one, as a map stacks things that overlap. Unique per bucket, so one capsule's count is never drawn
@@ -64,8 +64,7 @@ const labelFor = (marker: DiscoveryV1MapMarker) => marker.kind === 'TASK'
 /** The count a capsule says: exact up to 999, then "999+" (more than 999, never an invented number). */
 export const discoveryV1PinCount = (marker: DiscoveryV1MapMarker) =>
   marker.kind === 'TASK' ? '' : marker.taskCount > 999 ? '999+' : String(marker.taskCount);
-const imageFor = (count: string): DiscoveryV1PinImage => count === '' ? 'p6-pin-task'
-  : `p6-pin-count-${Math.min(4, Math.max(1, count.length)) as 1 | 2 | 3 | 4}`;
+const imageFor = (count: string): DiscoveryV1PinImage => count === '' ? 'v17-task' : 'v17-cluster';
 const KIND_ORDER = { CLUSTER: 0, PLACE: 1, TASK: 2 } as const;
 
 export function discoveryV1ServerMarkerSpecs(markers: readonly DiscoveryV1MapMarker[], selectedKey: string | null)
@@ -83,7 +82,7 @@ export function discoveryV1ServerMarkerSpecs(markers: readonly DiscoveryV1MapMar
     const label = labelFor(marker), count = discoveryV1PinCount(marker), image = imageFor(count);
     return { id: 'p6:' + marker.key, marker, point: { ...marker.point }, label,
       content: { text: zadataka(marker.taskCount), tone: 'count', spoken: label }, selected: selectedKey === marker.key,
-      pin: { image, chosenImage: `${image}-chosen`, count }, order: order.get(marker.key)! };
+      pin: { image, chosenImage: image === 'v17-task' ? 'v17-task-selected' : 'v17-cluster', count }, order: order.get(marker.key)! };
   });
 }
 
@@ -94,8 +93,8 @@ export function discoveryV1ServerMarkerSpecs(markers: readonly DiscoveryV1MapMar
  */
 export const DISCOVERY_V1_SPREAD_ZOOM = 15;
 export const DISCOVERY_V1_SPREAD_MAX = 6;
-/** Distance of each pin from the shared point, in dp: a pin is about 28 dp wide, so neighbours do not cover each other. */
-export const DISCOVERY_V1_SPREAD_RADIUS = 24;
+/** V17 pins are 40 × 56 dp (46 × 64 selected). This radius also clears the vertical neighbours of a six-pin spread. Only artwork moves. */
+export const DISCOVERY_V1_SPREAD_RADIUS = 64;
 
 export type DiscoveryV1SpreadPin = {
   placeKey: string;

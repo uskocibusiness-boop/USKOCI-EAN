@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
+import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
 import { AppState } from 'react-native';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
@@ -77,7 +77,7 @@ function OwnedCollection() {
   // Moji zadaci is the whole of this presentation since Zadaci became its own map-and-sheet screen (owner step 4,
   // 2026-09-24): there is no discovery mode to switch off and no map scope to hand down.
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  return <MarketplacePresentation header={<ScreenHeader title="Moji zadaci" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} items={owned.items} loading={owned.loading} refreshing={owned.refreshing} error={owned.error} refreshError={owned.refreshError}
+  return <MarketplacePresentation header={<ScreenHeader title="Moji zadaci" onProfile={onProfile} profileEntry={<ProfileMenuEntry />} />} items={owned.items} loading={owned.loading} refreshing={owned.refreshing} error={owned.error} refreshError={owned.refreshError}
     view={view} paging={owned.paging}
     onView={next => { if (current()) setView(next); }} onRefresh={() => { if (current()) owned.refresh(); }} onOpen={open}
     onApplications={applications}

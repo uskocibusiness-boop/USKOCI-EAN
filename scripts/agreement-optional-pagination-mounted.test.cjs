@@ -37,7 +37,7 @@ test('Dogovori page, append and refresh use only the owned group read; task deta
     } } },
     'src/ui/v2/AgreementCollectionPresentation.tsx': { AgreementCollectionPresentation: props => React.createElement('AgreementList', props) },
     'src/ui/system/ScreenChrome.tsx': { ChromeIconButton: 'ChromeIconButton' },
-    'src/ui/system/ActualUserAvatar.tsx': { ActualUserAvatar: 'ActualUserAvatar' },
+    'src/ui/profile/ProfileMenuEntry.tsx': { ProfileMenuEntry: 'ProfileMenuEntry' },
   });
   h.native.AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
   h.native.BackHandler = { addEventListener: () => ({ remove() {} }) };

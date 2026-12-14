@@ -36,7 +36,7 @@ test('account hub uses saved V2 services and work areas in its mixed-mode Worker
 
 function closeNoop(){}
 
-// Actual profile route, presentation and confirmation flow; account reads and Auth
+// Actual avatar menu, presentation and confirmation flow; account reads and Auth
 // are synthetic. This verifies admission and command ownership, not native layout.
 async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{}}={}){
  const session={user:{id:'owner',email:'owner@example.test'},accountRevision:1},calls=[],routes=[],effects=new Set();
@@ -46,7 +46,7 @@ async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{
  const source={mojRadnikProfil:async()=>profile};
  const h=createHarness({
   'expo-router':{router:{navigate:path=>routes.push(path),push:path=>routes.push(path),canGoBack:()=>false,replace:path=>routes.push(path)},
-   useFocusEffect:fn=>React.useEffect(()=>{const cleanup=fn();effects.add(cleanup);return()=>{effects.delete(cleanup);cleanup?.();};},[fn])},
+   usePathname:()=>'/'+(empty?'potrebe':''),useFocusEffect:fn=>React.useEffect(()=>{const cleanup=fn();effects.add(cleanup);return()=>{effects.delete(cleanup);cleanup?.();};},[fn])},
   'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
   'src/store/uloga.ts':{useIzvor:()=>source},
   'src/data/ownProfileClientService.ts':{ownProfileClientService:{read:async()=>{if(readFailure)throw Error('OFFLINE');return identity;}}},
@@ -65,7 +65,9 @@ async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{
   ['src/ui/system/Avatar.tsx',['Avatar','FaceEdge']],['src/ui/product/ProductSheet.tsx',['ProductSheet']],
   ['src/ui/settings/SettingsPresentation.tsx',['SettingsAction']],
  ])h.stubs[file]=Object.fromEntries(names.map(name=>[name,h.host(name)]));
- const C=h.load('src/app/(app)/profil.tsx').default,r=await mount(C,{});
+ h.stubs['src/ui/product/ProductSheet.tsx']={ProductSheet:({children,onClose})=>{const closed=React.useRef(false);return React.createElement('MenuSheet',{onClose:()=>{if(!closed.current){closed.current=true;onClose();}}},children(()=>{if(!closed.current){closed.current=true;onClose();}}));}};
+ const C=h.load('src/ui/profile/ProfileMenuEntry.tsx').ProfileMenuEntry,r=await mount(C,{});
+ await press(target(r,'Otvorite meni profila'));
  return{r,h,C,session,calls,routes,blur:()=>RTR.act(async()=>{for(const cleanup of [...effects])cleanup?.();}),
   redraw:()=>RTR.act(async()=>r.update(React.createElement(C,{}))),stop:()=>unmount(r)};
 }
@@ -73,31 +75,31 @@ const confirmButton=r=>nodes(r,n=>n.props.testID==='confirm-sheet-confirm')[0];
 const cancelButton=r=>nodes(r,n=>n.props.testID==='confirm-sheet-cancel')[0];
 const visibleText=r=>nodes(r,n=>n.type==='T').flatMap(n=>n.children.filter(child=>typeof child==='string')).join(' ');
 
-test('profile has one ordered activity menu and one final logout for empty and populated accounts',async()=>{
+test('avatar menu has five ordered destinations and one final logout for empty and populated accounts',async()=>{
  for(const empty of [false,true]){
   const x=await accountMenuRoute({empty});
   const labels=nodes(x.r,n=>n.props.onPress&&n.props.accessibilityLabel).map(n=>n.props.accessibilityLabel);
-  assert.deepEqual(labels.slice(-6),['Radni profil','Moji zadaci','Moje prijave','Moj raspored','Podešavanja','Odjavite se']);
+  assert.deepEqual(labels.slice(-6),['Moj profil','Radni profil','Moji zadaci','Moje prijave','Moj raspored','Odjavite se']);
   assert.equal(labels.filter(label=>label==='Pomoć i podrška').length,0);
   assert.equal(nodes(x.r,n=>n.props.accessibilityLabel==='Odjavite se').length,1);
   assert.ok(target(x.r,'Odjavite se').props.style.minHeight>=48);
-  assert.deepEqual(nodes(x.r,n=>n.type==='Section').map(n=>n.props.title),['Moje aktivnosti','Nalog']);
+  assert.equal(nodes(x.r,n=>n.type==='MenuSheet').length,1);
   assert.deepEqual(x.calls,[]);await x.stop();
  }
 });
 
-test('profile logout remains available after an identity read failure and keeps the existing warning',async()=>{
+test('avatar logout remains available after an identity read failure and keeps the existing warning',async()=>{
  const x=await accountMenuRoute({readFailure:true});await press(target(x.r,'Odjavite se'));
  assert.ok(visibleText(x.r).includes('neposlate poruke u Dogovorima i lokalni glasovni snimci'));
  assert.equal(confirmButton(x.r).props.accessibilityLabel,'Odjavite se');
  assert.equal(cancelButton(x.r).props.accessibilityLabel,'Ostanite prijavljeni');assert.deepEqual(x.calls,[]);
  await press(cancelButton(x.r));assert.equal(confirmButton(x.r),undefined);assert.deepEqual(x.calls,[]);
- await press(target(x.r,'Podešavanja'));assert.deepEqual(x.routes,['/profil/podesavanja']);await x.stop();
+ await press(target(x.r,'Otvorite meni profila'));await press(target(x.r,'Moj profil'));assert.deepEqual(x.routes,['/profil']);await x.stop();
 });
 
-test('profile logout requires one confirmation, blocks competing taps and sends captured ownership once',async()=>{
+test('avatar logout requires one confirmation, blocks competing taps and sends captured ownership once',async()=>{
  const pending=deferred(),x=await accountMenuRoute({logout:()=>pending.promise});
- const ask=target(x.r,'Odjavite se').props.onPress,open=target(x.r,'Podešavanja').props.onPress;
+ const ask=target(x.r,'Odjavite se').props.onPress,open=target(x.r,'Moj profil').props.onPress;
  await RTR.act(async()=>{ask();ask();open();});assert.deepEqual(x.calls,[]);assert.deepEqual(x.routes,[]);
  const confirm=confirmButton(x.r).props.onPress;
  await RTR.act(async()=>{confirm();confirm();ask();open();});
@@ -106,7 +108,7 @@ test('profile logout requires one confirmation, blocks competing taps and sends 
  await RTR.act(async()=>pending.resolve());assert.equal(confirmButton(x.r),undefined);await x.stop();
 });
 
-test('profile logout retires confirmation on blur or account change and fences retained callbacks',async()=>{
+test('avatar logout retires confirmation on blur or account change and fences retained callbacks',async()=>{
  for(const invalidate of [x=>x.blur(),async x=>{x.session.user={id:'other'};x.session.accountRevision++;await x.redraw();}]){
   const x=await accountMenuRoute(),ask=target(x.r,'Odjavite se').props.onPress;
   await press(target(x.r,'Odjavite se'));const confirm=confirmButton(x.r).props.onPress;
@@ -115,16 +117,16 @@ test('profile logout retires confirmation on blur or account change and fences r
  }
 });
 
-test('profile logout checks current session even before an account-change render',async()=>{
+test('avatar logout checks current session even before an account-change render',async()=>{
  const x=await accountMenuRoute();await press(target(x.r,'Odjavite se'));
  x.session.accountRevision++;await press(confirmButton(x.r));assert.deepEqual(x.calls,[]);await x.stop();
 });
 
-test('profile logout shows a retryable error only for the owning visit',async()=>{
+test('avatar logout shows a retryable error only for the owning visit',async()=>{
  const x=await accountMenuRoute({logout:async()=>{throw Error('OFFLINE');}});
  await press(target(x.r,'Odjavite se'));await press(confirmButton(x.r));
  assert.ok(visibleText(x.r).includes('Odjava nije uspela. Pokušajte ponovo.'));
- assert.equal(target(x.r,'Odjavite se').props.disabled,false);
+ assert.ok(!target(x.r,'Odjavite se').props.disabled);
  await press(target(x.r,'Odjavite se'));await press(confirmButton(x.r));assert.equal(x.calls.length,2);await x.stop();
  for(const invalidate of [x=>x.blur(),async x=>{x.session.user={id:'other'};x.session.accountRevision++;await x.redraw();}]){
   const pending=deferred(),late=await accountMenuRoute({logout:()=>pending.promise});
@@ -134,13 +136,13 @@ test('profile logout shows a retryable error only for the owning visit',async()=
  }
 });
 
-test('settings retains each destination once and leaves logout to the profile',async()=>{
+test('V17 settings has five destinations and leaves logout to the avatar menu',async()=>{
  const h=createHarness(),C=h.load('src/ui/settings/AccountSettingsPresentation.tsx').AccountSettings,calls=[];
  const r=await mount(C,{busy:false,words:{support:'Jedan zahtev'},open:path=>calls.push(path),onBack:()=>{}});
  const targets=nodes(r,n=>n.type==='Press'&&n.props.onPress);
  for(const node of targets)await press(node);
- assert.equal(calls.length,10);assert.equal(new Set(calls).size,calls.length);
- assert.equal(calls.filter(path=>path==='/podrska').length,1);assert.ok(calls.includes('/profil/prijava-greske'));
+ assert.equal(calls.length,5);assert.equal(new Set(calls).size,calls.length);
+ assert.equal(calls.filter(path=>path==='/podrska').length,1);assert.ok(calls.includes('/profil/nalog'));assert.ok(!calls.includes('/ai-istorija'));
  assert.equal(nodes(r,n=>n.props.accessibilityLabel==='Odjavite se').length,0);await unmount(r);
 });
 
@@ -349,7 +351,7 @@ test('UX05 old archive address replaces navigation with existing previous collab
 test('UX05 planner links directly to the existing history context, not generic archive',()=>{const code=read('src/app/(app)/raspored.tsx');assert.match(code,/onPreviousAgreements=\{\(\) => router\.navigate\(\{ pathname: '\/dogovori', params: \{ odeljak: 'istorija' \} \}\)\}/);assert.doesNotMatch(code,/['"]\/arhiva['"]/);});
 test('UX05 planner shows previous collaborations and no retired availability entry',()=>{const source=read('src/ui/calendar/AgendaScreen.tsx');assert.match(source,/title="Prethodne saradnje"/);assert.match(source,/onPress=\{onPreviousAgreements\}/);assert.doesNotMatch(source,/onAvailability|Moja dostupnost|onArchive|title="Arhiva"/);});
 test('UX07 numeric filter describes stated price without changing the MY_PRICE business value',()=>{const code=read('src/ui/v2/discovery/DiscoverySearchPanel.tsx');assert.match(code,/Sa navedenom cenom/);assert.match(code,/Najmanja navedena cena u dinarima/);assert.match(code,/MY_PRICE/);assert.doesNotMatch(literals('src/ui/v2/discovery/DiscoverySearchPanel.tsx'),/Fiksna cena|Najmanja fiksna cena/);});
-test('UX08 the two work-profile entrances name the same broad service profile',()=>{assert.match(literals('src/ui/home/HomePresentation.tsx'),/Podesite radni profil/);assert.match(literals('src/ui/profile/ProfileHubPresentation.tsx'),/Radni profil/);for(const p of ['src/ui/home/HomePresentation.tsx','src/ui/profile/ProfileHubPresentation.tsx','src/ui/workerProfile/WorkerProfilePresentation.tsx'])assert.doesNotMatch(literals(p),/profil majstora|[Pp]rofil za uskakanje/);});
+test('V17 work-profile entry remains in the profile and the retired Home setup prompt stays removed',()=>{assert.doesNotMatch(literals('src/ui/home/HomePresentation.tsx'),/Podesite radni profil/);assert.match(literals('src/ui/profile/ProfileHubPresentation.tsx'),/Radni profil/);for(const p of ['src/ui/home/HomePresentation.tsx','src/ui/profile/ProfileHubPresentation.tsx','src/ui/workerProfile/WorkerProfilePresentation.tsx'])assert.doesNotMatch(literals(p),/profil majstora|[Pp]rofil za uskakanje/);});
 test('UX08 reviewed auth, application and support commands use formal address',()=>{const paths=['src/app/auth.tsx','src/ui/v2/ApplicationComposerPresentation.tsx',...fs.readdirSync(path.join(ROOT,'src/ui/support')).filter(p=>p.endsWith('.tsx')).map(p=>'src/ui/support/'+p)];for(const p of paths){const text=literals(p);assert.doesNotMatch(text,/Poslali smo ti kod|Ako te izaberu|a ti još nemaš|zahtev povežeš|Tvoji Dogovori/);assert.doesNotMatch(text,/(?:^|\n)(?:Pošalji|Sačuvaj|Pokušaj ponovo|Proveri|Unesi|Otvori|Nastavi|Izaberi)(?:\s|\n|$)/);}});
 test('WI52 notification settings use formal, truthful recovery wording',()=>{
  const words=literals('src/ui/notifications/PushPreferences.tsx');
@@ -531,11 +533,11 @@ test('R11 manual Kako radi reads the same six bundled guides offline and never c
  assert.deepEqual([x.reads.length,x.writes.length],[0,0]);await unmount(r);
 });
 
-test('R11 settings opens the single manual guide through its existing navigation callback',async()=>{
+test('V17 account subgroup opens the existing personal-data and account-access routes',async()=>{
  const h=createHarness(),C=h.load('src/ui/settings/AccountSettingsPresentation.tsx').AccountSettings,calls=[];
- const props={busy:false,logoutError:false,words:{},open:path=>calls.push(path),onBack:()=>{},onLogout:()=>{}};
- const r=await mount(C,props);await press(target(r,'Kako radi'));assert.deepEqual(calls,['/profil/kako-radi']);
- await RTR.act(async()=>r.update(React.createElement(C,{...props,busy:true})));assert.equal(target(r,'Kako radi').props.disabled,true);await unmount(r);
+ const props={busy:false,section:'account',open:path=>calls.push(path),onBack:()=>{}};
+ const r=await mount(C,props);await press(target(r,'Lični podaci'));await press(target(r,'Pristup nalogu'));assert.deepEqual(calls,['/profil/podaci','/profil/lozinka']);
+ await RTR.act(async()=>r.update(React.createElement(C,{...props,busy:true})));assert.equal(target(r,'Lični podaci').props.disabled,true);await unmount(r);
 });
 
 test('R11 the real manual route fences stale and repeated Back and retains its Settings fallback',async()=>{

@@ -31,8 +31,13 @@ test('F-111: the places are drawn with a known name, while the name is on its wa
     await unmount(r);
   }
   const single = await mount(C, { model: { ...base, places: { popunjeno: 0, ukupno: 1 } } });
-  assert.equal(has(single, 'task-face-places'), false, 'one place says nothing, as before');
+  assert.equal(has(single, 'task-face-places'), true, 'V17 shows the actual one-place occupancy too');
   await unmount(single);
+  for (const places of [{popunjeno:0,ukupno:0},{popunjeno:4,ukupno:3},{popunjeno:-1,ukupno:3},{popunjeno:null,ukupno:3}]) {
+    const unknown=await mount(C,{model:{...base,places}});
+    assert.equal(has(unknown,'task-face-places'),false,'unknown or invalid occupancy is never a made-up fraction');
+    await unmount(unknown);
+  }
 });
 
 test('F-114: an important condition is drawn, not only spoken', async () => {

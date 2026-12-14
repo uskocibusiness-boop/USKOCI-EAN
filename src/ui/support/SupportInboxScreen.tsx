@@ -6,6 +6,8 @@ import { SettingsAction, SettingsGroup, SettingsIntro, SettingsRow } from '../se
 import { Segmented } from '../system/Segmented';
 import { StateView } from '../system/StateView';
 import { sys } from '../system/tokens';
+import { FactArt } from '../system/FactArt';
+import { T } from '../Text';
 import type { SupportState } from './SupportController';
 import { SupportCaseRow, SupportFrame, SupportLoading, SupportNote, SupportPrivacy, supportLabel, supportStyles, supportTime } from './SupportPresentation';
 import { SupportFaq } from './SupportFaq';
@@ -68,14 +70,19 @@ function SupportInboxVisit({ model, mode, onMode }: {
   const reload = () => { if (current()) void controller?.load(); };
   const messageTone = supportMessageTone(state);
   const newReason = busy ? 'Učitavamo zahteve…' : !capabilities?.canCreate ? NEW_UNAVAILABLE : state.pending ? 'Najpre proverite prethodno slanje.' : null;
-  return <SupportFrame title={mode === 'OWN' ? 'Podrška' : mode === 'SAFETY' ? 'Bezbednosni zahtevi' : 'Zahtevi'}
-    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil'))}
+  return <SupportFrame title={mode === 'OWN' ? 'Pomoć i podrška' : mode === 'SAFETY' ? 'Bezbednosni zahtevi' : 'Zahtevi'}
+    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil/podesavanja'))}
     // A failed list read has its own green retry in the error state; the footer's green action waits for the list, so the
     // screen never shows two primaries (round 5 review). When the account cannot start a request, or one waits to be
     // checked, the action stays and is grey with the reason beside it.
     refresh={{ onRefresh: () => { if (!busy) reload(); }, busy }}
     footer={mode === 'OWN' && capabilities && state.phase !== 'ERROR' ?
-      <SettingsAction label="Novi zahtev" disabled={newReason !== null} reason={newReason} onPress={() => navigate(() => router.push('/podrska/novi'))} /> : undefined}>
+      <SettingsAction label="Pišite podršci" disabled={newReason !== null} reason={newReason} onPress={() => navigate(() => router.push('/podrska/novi'))} /> : undefined}>
+    {mode === 'OWN' ? <View style={s.intro}>
+      <FactArt kind="support" size={52} />
+      <T variant="pageTitle" accessibilityRole="header">Kako možemo da pomognemo?</T>
+      <T variant="note" tone="muted">Pronađite odgovor ili nam pišite.</T>
+    </View> : null}
     {mode !== 'OWN' && inbox?.operatorAvailable && onMode ? <Segmented appearance="underline" value={mode === 'SAFETY' ? 'SAFETY' : 'OPERATOR'}
       options={[{ key: 'OPERATOR', label: 'Svi zahtevi' }, { key: 'SAFETY', label: 'Bezbednosni zahtevi' }]}
       onChange={next => { if (current() && !busy) onMode(next); }} /> : null}
@@ -109,13 +116,11 @@ function SupportInboxVisit({ model, mode, onMode }: {
       <SettingsRow label="Otvorite sve zahteve" detail="Pristup odobren ovom nalogu." disabled={locked} last
         onPress={() => navigate(() => router.push('/podrska/operator'))} />
     </SettingsGroup> : null}
-    {mode === 'OWN' ? <SettingsGroup title="Bezbednost i podaci">
-      <SettingsRow compact label="Blokirane osobe" disabled={locked}
-        onPress={() => navigate(() => router.push('/profil/blokirani'))} />
-      <SettingsRow compact label="Privatnost i podaci" disabled={locked} last
-        onPress={() => navigate(() => router.push('/profil/privatnost'))} />
+    {mode === 'OWN' ? <SettingsGroup>
+      <SettingsRow compact label="Prijavite grešku" detail="Nešto u aplikaciji ne radi kako očekujete." disabled={locked} last
+        icon={<FactArt kind="alert" size={28} />} onPress={() => navigate(() => router.push('/profil/prijava-greske'))} />
     </SettingsGroup> : null}
   </SupportFrame>;
 }
 
-const s = StyleSheet.create({ privacy: { gap: sys.space.sm } });
+const s = StyleSheet.create({ privacy: { gap: sys.space.sm }, intro: { gap: sys.space.md, paddingVertical: sys.space.sm } });

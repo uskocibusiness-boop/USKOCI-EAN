@@ -5,7 +5,8 @@ import { scrubPublicText } from './publicTextPrivacy.mjs';
 
 type Rpc = (name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout?: number) => Promise<{ ok: boolean; data: any }>;
 type Context = { state: 'READY'; contextHash: string; history: { role: string; body: string }[];
-  geography: unknown; previousGeography: unknown; confirmedSlots: string[]; title: string | null; description: string | null };
+  geography: unknown; previousGeography: unknown; confirmedSlots: string[]; title: string | null; description: string | null;
+  requiresExplicitRetry?: boolean };
 type Prepared = { state: 'PREPARED'; contextHash: string; assistantMessage: string;
   titleDepends: boolean; title: string | null; descriptionDepends: boolean; description: string | null };
 const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
@@ -49,11 +50,18 @@ export async function confirmedPinEvent(input: {
   };
   if (read.data?.state === 'PREPARED') return completePrepared(read.data as Prepared);
   const context = read.data as Context;
+  // An ordinary turn on this or another device can make an uncommitted answer
+  // obsolete without changing the confirmed pin. Reading must neither discard
+  // that result nor spend on a replacement: only the existing owned retry ID
+  // may reserve a fresh attempt against the current SQL context.
+  if (context?.requiresExplicitRetry === true && !input.clientRequestId)
+    return { status: 409, body: { code: 'PIN_EVENT_STALE' } };
   // A durable DONE/PREPARED result above needs no provider. Only a fresh
   // inference must depend on the current provider configuration.
   if (!input.providerEnabled || !input.apiKey || !input.model)
     return { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } };
   if (context?.state !== 'READY' || !digest(context.contextHash) || !Array.isArray(context.history)
+    || (context.requiresExplicitRetry !== undefined && typeof context.requiresExplicitRetry !== 'boolean')
     || !Array.isArray(context.confirmedSlots) || !context.confirmedSlots.every(slot => typeof slot === 'string')
     || !context.geography || typeof context.geography !== 'object')
     return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };

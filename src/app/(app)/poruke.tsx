@@ -7,7 +7,7 @@ import { useConversationInbox } from '../../hooks/useConversationInbox';
 import { useSesija, sesijaSada } from '../../store/sesija';
 import { ConversationInboxPresentation } from '../../ui/messages/ConversationInboxPresentation';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
+import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
 import { sys } from '../../ui/system/tokens';
 import { useSyncRef } from '../../hooks/useSyncRef';
 
@@ -45,6 +45,6 @@ function ConversationInbox() {
       onRefresh={() => { if (active()) void model.refresh(); }} onLoadMore={() => { if (active()) void model.more(); }}
       onAgreements={() => navigate(() => router.push('/dogovori'))}
       // The visible section title is owned by this fixed header, not repeated in the scrolling list.
-      titleInHeader header={<ScreenHeader title="Poruke" showTitle onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} />
+      titleInHeader header={<ScreenHeader title="Poruke" showTitle onProfile={onProfile} profileEntry={<ProfileMenuEntry />} />} />
   </SafeAreaView>;
 }

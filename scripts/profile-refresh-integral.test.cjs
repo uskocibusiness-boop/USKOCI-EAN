@@ -205,6 +205,7 @@ test('public profile presents an accessible skeleton then retained public facts 
   const h = createHarness({ 'src/ui/reviews/ReviewCommentsSection.tsx': { ReviewCommentsSection: () => null } });
   h.stubs['src/ui/product/ProductSheet.tsx'] = { ProductSheet: props => React.createElement('ProductSheet', props, props.children()) };
   h.stubs['src/ui/system/Avatar.tsx'] = { Avatar: h.host('Avatar'), FaceEdge: h.host('FaceEdge') };
+  h.stubs['src/ui/system/ScreenChrome.tsx'] = { ChromeIconButton: h.host('ChromeIconButton') };
   h.stubs['src/ui/system/FactRow.tsx'] = { FactRow: h.host('FactRow') };
   h.stubs['src/ui/system/StateView.tsx'] = { StateView: h.host('StateView') };
   const C = h.load('src/ui/system/PublicProfileSheet.tsx').PublicProfileSheet;
@@ -234,6 +235,7 @@ test('public profile presents an accessible skeleton then retained public facts 
 test('profile presentation keeps identity and work detail while rendering their independent refresh actions', async () => {
   const h = createHarness({ 'src/ui/system/Arrive.tsx': { useBreath: () => 1 } });
   h.stubs['src/ui/system/Avatar.tsx'] = { Avatar: h.host('Avatar'), FaceEdge: h.host('FaceEdge') };
+  h.stubs['src/ui/system/ScreenChrome.tsx'] = { ChromeIconButton: h.host('ChromeIconButton') };
   h.stubs['src/ui/settings/SettingsPresentation.tsx'].SettingsAction = h.host('SettingsAction');
   const C = h.load('src/ui/profile/ProfileHubPresentation.tsx').ProfileHub;
   let identityRetries = 0, capabilityRetries = 0;

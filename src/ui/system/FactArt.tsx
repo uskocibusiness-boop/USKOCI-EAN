@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { sys } from './tokens';
-import { MATERIAL_SUBJECTS } from './materialSubjects';
+import { MATERIAL_SUBJECTS, SMALL_MATERIAL_SUBJECTS } from './materialSubjects';
 
 /**
  * Decorative fact illustrations; adjacent text carries their meaning. Phosphor
@@ -306,8 +306,10 @@ function FactArtBase({ kind, size = 20, tone, role, cut = 'auto', muted = false 
   const drawnCut = factCutFor(size, cut);
   const artRole = muted || tone ? undefined : role ?? (drawnCut === 'art' ? ART_ROLE[kind] : undefined);
   // Explicit warning/confirmed/AI role colors have meaning and must not disappear into an image.
-  const subject = (drawnCut === 'art' || cut === 'art') && size >= 20 && !muted && !tone
-    && role !== 'waiting' && role !== 'confirmed' && role !== 'ai' ? MATERIAL_SUBJECTS[kind] : undefined;
+  const v17Subject = (kind === 'pin' || kind === 'users') && cut !== 'mark';
+  const subject = (drawnCut === 'art' || cut === 'art' || v17Subject) && size >= 20 && !muted && !tone
+    && role !== 'waiting' && role !== 'confirmed' && role !== 'ai'
+    ? (size <= 32 ? SMALL_MATERIAL_SUBJECTS[kind] : undefined) ?? MATERIAL_SUBJECTS[kind] : undefined;
   if (subject !== undefined) return <View aria-hidden accessible={false} accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
     <Image source={subject} style={{ width: size, height: size }} accessible={false}

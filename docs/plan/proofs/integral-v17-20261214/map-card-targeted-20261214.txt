@@ -1,0 +1,116 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ pin focus after an initial fit refreshes MAP even if the first native fit never settled (240.203328ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ unrelated map chrome updates leave server pins untouched while taps use the current handler (251.553217ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ closing a first-visit pin restores the settled map while the route has not published its viewport yet (237.772672ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ map price uses the same explicit basis as the task card (10.544096ms)
+✔ a task waiting for offers says Ponude (0.133468ms)
+✔ no price without the same task, the same point or a valid amount (0.171275ms)
+✔ FA-056: a price per person and a whole-job price stay distinguishable (0.19518ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a PAGE price change updates only price text, not the native bucket source; selected exact price stays current (137.184707ms)
+✔ the same MAP buckets in a different response order keep identical native pin and price sources (85.427001ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a chosen P6 bucket leaves every ordinary pin layer without replacing bulk geometry (170.488517ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ F-265: the outcome word of a closed task (195.018937ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ F-265: a history card shows the word, an active card does not (105.087275ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 cancelled-only history keeps its actual counterparties instead of an empty active-state message (58.325871ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ V17 retained history does not revive counterparty profile art or identity in the card foot (84.617228ms)
+✔ F-266: the task owner a worker sees is bound to the live Dogovor, not the newest cancelled one (86.090401ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ F-264: the drawn price is the price of the same live Dogovor the spoken line names (95.180636ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a Dogovor without a confirmed amount does not invent an agreed-price mode (66.532439ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a task card with one missing amount says so instead of borrowing the other Dogovor price (100.802544ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a task card with total and hourly agreements does not call their different prices per-person prices (44.258456ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ only the task owner sees task-wide occupancy; a worker cannot infer other accepted people (99.996051ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ FA-005 / V17: the occupancy mark stays beside application information, including a one-place task (230.296671ms)
+✔ FA-077: no hidden art gates the pin (0.630607ms)
+✔ FA-077: an image failure never fails the map (0.175861ms)
+✔ FA-077: drag readiness is the visible pin art, reported by ModernMapPin (0.127639ms)
+✔ FA-077: the instruction speaks with Vi (0.069784ms)
+✔ geo privacy SQL stays explicitly source-only and fail-closed (1.133534ms)
+✔ every patch pins the read-only DEV preimage metadata and the proven postimage (0.419093ms)
+✔ rollback reference preimages are byte-exact DEV definitions (0.641743ms)
+✔ all guarded candidate and rollback blocks parse as PostgreSQL 17 PL/pgSQL (2428.823135ms)
+✔ the four small patches apply and roll back exactly on PG17 from the verbatim DEV preimages (882.9212ms)
+✔ sanitizer removes house numbers and keeps public place names (995.922947ms)
+✔ need_geography trigger sanitizes every writer before the row is stored (829.875831ms)
+✔ backfill rewrites existing public labels and the binding copy without deletes, idempotently (954.519081ms)
+✔ public grid displaces at most ~200 m and is never finer than ~100 m (SQL and client agree) (976.035176ms)
+✔ client coarse paths use the shared ~200 m grid instead of 2-decimal rounding (1.6828ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ disabling the point editor restores a confirmed pin, retains form text, and retires geocoder results (270.094263ms)
+✔ two tasks on one point stand left and right, each keeping its own task (1.07721ms)
+✔ the layout is stable: list order and repeated reads give the same offsets (0.398021ms)
+✔ V17 task artwork has room for six neighbours including the larger selected pin (0.30917ms)
+✔ a place is spread only when all its tasks are known, at most six, and never twice (0.235049ms)
+✔ no private field and no moved coordinate reaches a spread pin (0.290351ms)
+✔ the map layer draws spread pins only from the spread zoom on, and a press selects the real task (0.254959ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ pin selection changes only source data and keeps the native selected layer mounted (22.390525ms)
+✔ HOURLY fixed application preserves the unit with partial coverage (1.069299ms)
+✔ HOURLY fixed application preserves the unit with partial coverage (0.12089ms)
+✔ TOTAL fixed application preserves the unit with partial coverage (0.099117ms)
+✔ PER_PERSON fixed application preserves the unit with partial coverage (0.058277ms)
+✔ hourly rate never assumes a duration and refuses overfill (0.137043ms)
+✔ V17 compact application cards show the hourly amount for their two people without changing stored per-person terms (0.335979ms)
+✔ compact pricing preserves TOTAL, unknown units/counts, currency and expired application prices (1.008518ms)
+✔ hourly 1000 for one ranks below 1200 for two; no division by people (0.635123ms)
+✔ TOTAL comparison uses price for the people in the application (0.229731ms)
+✔ missing basis null is shown explicitly and cannot become a total (0.391371ms)
+✔ missing basis undefined is shown explicitly and cannot become a total (0.090034ms)
+✔ unlike or unknown units do not claim a cheapest offer (TOTAL/RSD) (0.119838ms)
+✔ unlike or unknown units do not claim a cheapest offer (null/RSD) (0.056964ms)
+✔ unlike or unknown units do not claim a cheapest offer (HOURLY/EUR) (0.075642ms)
+✔ partial list and nonselectable candidates cannot claim cheapest (0.096043ms)
+✔ candidate decoder preserves explicit hourly price and people (0.445432ms)
+✔ candidate public rating keeps the same precision as the public profile (0.333967ms)
+✔ candidate projection excludes retired permanent inventory evidence (0.109873ms)
+✔ candidate decoder never grants selection without an authoritative unit (0.069363ms)
+✔ candidate decoder rejects other currencies and unsupported units (0.396429ms)
+✔ saved-command reconciliation requires the exact frozen basis, amount and headcount (0.272144ms)
+✔ missing server basis cannot settle a pending TOTAL command (0.072638ms)
+✔ candidate cannot be selected with an unreviewed price, stale submitted revision or insufficient remaining slots (0.245365ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ F-111: the places are drawn with a known name, while the name is on its way, and with no name (286.402393ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ F-114: an important condition is drawn, not only spoken (126.907719ms)
+✔ application declaration is exact and is preserved by durable journal and readback (1.022409ms)
+✔ composer asks only for missing authoritative declaration, no selection by default (0.321969ms)
+✔ profile-derived capacity is never converted into implicit application consent (180.525359ms)
+✔ mixed execution draft is tied to server options and exact need revision (10.518238ms)
+✔ mixed stale review uses explicit scope across owned read, command and snapshot (1.107846ms)
+✔ owner reads immutable execution choice and blocks invalid mixed selections (0.644618ms)
+✔ remote agreement projections do not inherit physical task location and change cannot erase scope (0.463999ms)
+✔ mixed reconfirmation requires receipt and immutable own version scope (0.458622ms)
+✔ owned application list and exact location preserve the accepted alternative (0.550448ms)
+✔ named application review reads forward the exact owned abort signal on all four paths (60.513696ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 78
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8400.293226

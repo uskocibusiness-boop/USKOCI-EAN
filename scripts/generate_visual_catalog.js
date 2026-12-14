@@ -322,40 +322,28 @@ const ITEMS_DOORS = [
 
 const ITEMS_DISCOVERY = [
   {
-    name: 'p6-pin-task.png (Zadatak Pin)',
-    file: 'assets/discovery/p6-pin-task.png',
+    name: 'V17 — pin zadatka',
+    file: 'assets/discovery/v17/task.png',
     role: 'Oznaka pojedinačnog zadatka na mapi',
-    desc: 'Smaragdni kapljičasti pin sa reljefnim simbolom čekića i posla.'
+    desc: 'Originalni plavi V17 pin, prikazan u 40 × 56 dp; javna lokacija zadatka ostaje nepromenjena.'
   },
   {
-    name: 'p6-pin-task-chosen.png (Izabrani Zadatak Pin)',
-    file: 'assets/discovery/p6-pin-task-chosen.png',
+    name: 'V17 — izabrani pin zadatka',
+    file: 'assets/discovery/v17/task-selected.png',
     role: 'Pin zadatka kada korisnik klikne na njega na mapi',
-    desc: 'Uvećani smaragdni pin sa aktivnim belim prstenom i senkom.'
+    desc: 'Originalni veći plavi pin sa narandžastim obodom; 46 × 64 dp.'
   },
   {
-    name: 'p6-pin-count-1.png (Kandidat Pin 1)',
-    file: 'assets/discovery/p6-pin-count-1.png',
-    role: 'Pin na mapi sa 1 dostupnim kandidatom',
-    desc: 'Smaragdni pin sa kružnom oznakom broja 1.'
+    name: 'V17 — grupa zadataka',
+    file: 'assets/discovery/v17/cluster.png',
+    role: 'Broj javnih zadataka na istom mestu ili u oblasti',
+    desc: 'Originalni V17 prsten rasterizovan za MapLibre; broj dolazi iz serverskog MAP odgovora i ne predstavlja broj kandidata.'
   },
   {
-    name: 'p6-pin-count-2.png (Kandidat Pin 2)',
-    file: 'assets/discovery/p6-pin-count-2.png',
-    role: 'Pin na mapi sa 2 kandidata',
-    desc: 'Smaragdni pin sa kružnom oznakom broja 2.'
-  },
-  {
-    name: 'p6-pin-count-3.png (Kandidat Pin 3)',
-    file: 'assets/discovery/p6-pin-count-3.png',
-    role: 'Pin na mapi sa 3 kandidata',
-    desc: 'Smaragdni pin sa kružnom oznakom broja 3.'
-  },
-  {
-    name: 'p6-pin-count-4.png (Kandidat Pin 4+)',
-    file: 'assets/discovery/p6-pin-count-4.png',
-    role: 'Pin na mapi sa 4 ili više kandidata',
-    desc: 'Smaragdni pin sa oznakom 4+ za grupe radnika.'
+    name: 'V17 — moja lokacija',
+    file: 'assets/discovery/v17/location.png',
+    role: 'Lokacija koju je korisnik zatražio za svoj prikaz mape',
+    desc: 'Originalni plavi koncentrični marker. Ne predstavlja radno područje ni lokaciju drugih korisnika.'
   },
   {
     name: 'uskoci-cluster-material.png (Klaster poslova)',

@@ -1,0 +1,42 @@
+{
+  "schema": "USKOCI_V17_ACCOUNT_NAVIGATION_LOCAL_V1",
+  "date": "2026-12-14",
+  "baseCommit": "2aba8aba983397e81f960cd586f9f94712675121",
+  "workspace": "USKOCI-FINAL-20261214",
+  "checks": [
+    {
+      "command": "node --test scripts/ux-navigation-copy.test.cjs scripts/profile-refresh-integral.test.cjs",
+      "tests": 65,
+      "pass": 65,
+      "fail": 0
+    },
+    {
+      "command": "node --test --test-reporter=dot scripts/r09-agreement-groups-client.test.cjs scripts/agreement-optional-pagination-mounted.test.cjs scripts/own-tasks-refresh-error-mounted.test.cjs scripts/home-summary-integration.test.cjs",
+      "tests": 64,
+      "pass": 64,
+      "fail": 0
+    },
+    {
+      "command": "npx tsc --noEmit",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run lint:ci",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 139
+    }
+  ],
+  "preserved": {
+    "rootAvatarPx": 48,
+    "profilePortraitPx": 88,
+    "tabs": 4,
+    "authService": "authClientService.signOutLocal"
+  },
+  "limits": [
+    "No new full regression yet.",
+    "No physical Android/iOS or visual browser claim.",
+    "No AI/SQL data or legal/business contract added.",
+    "Interrupted workspace and legitimate newer Git checkpoint preserved."
+  ]
+}

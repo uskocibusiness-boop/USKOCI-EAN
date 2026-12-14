@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent, type TextStyle } from 'react-native';
 import { Press } from '../../Press';
 import { T } from '../../Text';
 import { Glyph } from '../../system/Glyph';
@@ -39,7 +39,7 @@ export function MoneyLine({ amount, word, basis, notes = [], stacked = false, te
 }) {
   const tail = notes.filter((note): note is string => !!note);
   const value = <>
-    {amount ? <T variant="priceRow" style={s.amount}>{amount}</T> : word ? <T variant="note" tone="muted" style={s.note}>{word}</T> : null}
+    {amount ? <T variant="priceRow" style={[recordAmount, s.amount]}>{amount}</T> : word ? <T variant="note" tone="muted" style={s.note}>{word}</T> : null}
     {amount && basis ? <T variant="note" tone="muted" style={s.note}>{basis}</T> : null}
   </>;
   const spoken = (note: string) => <T key={note} variant="note" tone="muted" style={s.note}>{note}</T>;
@@ -91,6 +91,9 @@ export function RecordFoot({ label, tone, caret: givenCaret, disabled = false, a
 export const recordBody = { padding: layout.card, gap: sys.space.md } as const;
 /** The `Surface record` of a card that has a body and a foot as two targets: the body and the foot pad themselves. */
 export const recordFlush = { padding: 0 } as const;
+/** V17 hierarchy shared by the real task, application and agreement variants. Font family remains owned by T/appFont. */
+export const recordTitle = { fontSize: 18, lineHeight: 24, fontWeight: '600', color: sys.color.ink } satisfies TextStyle;
+export const recordAmount = { fontSize: 18, lineHeight: 24, fontWeight: '700', color: sys.color.money } satisfies TextStyle;
 
 const s = StyleSheet.create({
   // The parts wrap as wholes, 4 apart (a dot and its part read as one phrase), and 4 under each other when the line breaks.
@@ -99,7 +102,7 @@ const s = StyleSheet.create({
   moneyStacked: { flexDirection: 'column', flexWrap: 'wrap', alignItems: 'flex-start', rowGap: sys.space.xs },
   part: { flexDirection: 'row', alignItems: 'baseline', columnGap: sys.space.xs, flexShrink: 1, maxWidth: '100%' },
   // The amount and what it buys: 8 apart, as they always were.
-  value: { flexDirection: 'row', alignItems: 'baseline', columnGap: sys.space.sm, flexShrink: 1, minWidth: 0 },
+  value: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: sys.space.sm, flexShrink: 1, minWidth: 0 },
   amount: { color: sys.color.money, flexShrink: 1, maxWidth: '100%', textAlign: 'left' },
   note: { flexShrink: 1 },
   rule: { height: ruleWidth, backgroundColor: sys.color.line },

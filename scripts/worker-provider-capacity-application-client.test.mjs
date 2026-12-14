@@ -116,7 +116,8 @@ test('owned application list and exact location preserve the accepted alternativ
  assert.ok(sql.includes("first_version.terms->>'executionScope'='ON_SITE' AND current_version.terms->>'executionScope'='ON_SITE'"));
  assert.ok(client.includes('APPLICATION_EXECUTION_SCOPE_INVALID'));
  assert.ok(face.includes("row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'"));
- assert.ok(card.includes('model.term, model.executionLabel'));
+ assert.ok(card.includes('model.term, model.place, model.executionLabel'));
+ assert.ok(face.includes("row.nacinIzvrsenja !== 'REMOTE' && row.podrucjeTekst?.trim()"));
 });
 
 

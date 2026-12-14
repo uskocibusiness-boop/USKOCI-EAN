@@ -1,0 +1,448 @@
+{
+  "schema": "USKOCI_PRIVACY_AUTONOMOUS_CLOSURE_RECOVERY_V1",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceCommit": "2aba8aba983397e81f960cd586f9f94712675121",
+  "status": "EXISTING_CRON_AUTONOMOUS_CLOSURE_PASS",
+  "autonomousSubject": "00000000-0000-4000-8000-00000000fd04",
+  "autonomousGeneration": "e070ce49-7541-4bc0-b6a9-1dc7af2f0b0e",
+  "recoveredFrom": "Interrupted 14 December continuation; same existing fixture, no new closure was started during readback.",
+  "startedBy": "Actual password sign-in followed by rpc_prepare_account_closure, rpc_review_account_closure_execution and rpc_start_account_closure_execution in the prior conversation.",
+  "scopeNotes": [
+    "fd04 follows the existing minutely uskoci_edge_workers job with no manual relational advancement or worker invocation recorded in its prepared driver.",
+    "fd03 was a separate deliberately staged Auth recovery subject; its accelerated relational preparation is not claimed as autonomous.",
+    "The readback combines actual current execution/action/step records, original Cron runs and eight actual HTTP maintenance responses.",
+    "The 16:01 worker invocation reports blocked=1; subsequent scheduled invocations progress and finish without a new scheduler or worker.",
+    "One managed auth.identities tombstone row remains per subject, with identity_data erased. Zero identities is not claimed.",
+    "This empty-account qualification does not repeat the earlier real-media/export deletion evidence or claim physical-device coverage.",
+    "No provider-key contents, password, hash, token or private Auth fields are published."
+  ],
+  "passwordSignInDenial": {
+    "observedAt": "2026-12-14T16:12:14.900Z",
+    "endpoint": "/auth/v1/token?grant_type=password",
+    "results": [
+      {
+        "accountId": "00000000-0000-4000-8000-00000000fd03",
+        "actor": "auth",
+        "httpStatus": 400,
+        "errorCode": "invalid_credentials",
+        "tokenReturned": false,
+        "denied": true
+      },
+      {
+        "accountId": "00000000-0000-4000-8000-00000000fd04",
+        "actor": "export",
+        "httpStatus": 400,
+        "errorCode": "invalid_credentials",
+        "tokenReturned": false,
+        "denied": true
+      }
+    ]
+  },
+  "readback": {
+    "actions": [
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "actionId": "8f8a7846-fe45-4323-b71a-1b641f01bb85",
+        "accountId": "00000000-0000-4000-8000-00000000fd03",
+        "attemptId": "673fc1d5-738d-4821-a0fa-c104178a402d",
+        "generation": "873d6c4e-0821-4372-92bc-764c77ff38c6",
+        "verifiedAt": "2026-12-14T16:03:08.466962+00:00",
+        "dispatchedAt": "2026-12-14T16:03:08.067717+00:00"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "actionId": "fd083634-0be5-4bdd-acb5-bcdb1182c0cf",
+        "accountId": "00000000-0000-4000-8000-00000000fd03",
+        "attemptId": "f79f108b-7069-489b-a717-2815fce8afbd",
+        "generation": "873d6c4e-0821-4372-92bc-764c77ff38c6",
+        "verifiedAt": "2026-12-14T16:01:11.968572+00:00",
+        "dispatchedAt": "2026-12-14T16:00:56.940754+00:00"
+      },
+      {
+        "kind": "AUTH_IDENTITY_ERASE",
+        "state": "VERIFIED",
+        "actionId": "cb05e503-d383-43f1-b2be-a1d236398db5",
+        "accountId": "00000000-0000-4000-8000-00000000fd04",
+        "attemptId": "2c5c2eb3-b81b-4770-a7bf-0dd5d30a20b4",
+        "generation": "e070ce49-7541-4bc0-b6a9-1dc7af2f0b0e",
+        "verifiedAt": "2026-12-14T16:06:03.162591+00:00",
+        "dispatchedAt": "2026-12-14T16:06:02.651827+00:00"
+      },
+      {
+        "kind": "RELATIONAL_REDACT",
+        "state": "VERIFIED",
+        "actionId": "a2ed0137-83d8-4fd0-b25c-650ebfa73159",
+        "accountId": "00000000-0000-4000-8000-00000000fd04",
+        "attemptId": "fbf462c2-f20e-46af-b1ba-63b3325d1e0b",
+        "generation": "e070ce49-7541-4bc0-b6a9-1dc7af2f0b0e",
+        "verifiedAt": "2026-12-14T16:05:05.167462+00:00",
+        "dispatchedAt": "2026-12-14T16:00:05.309636+00:00"
+      }
+    ],
+    "cronRuns": [
+      {
+        "runid": 29049,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T15:59:00.644375+00:00",
+        "start_time": "2026-12-14T15:59:00.103261+00:00"
+      },
+      {
+        "runid": 29057,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:00:01.689206+00:00",
+        "start_time": "2026-12-14T16:00:00.099714+00:00"
+      },
+      {
+        "runid": 29065,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:01:01.098275+00:00",
+        "start_time": "2026-12-14T16:01:00.356054+00:00"
+      },
+      {
+        "runid": 29073,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:02:01.963025+00:00",
+        "start_time": "2026-12-14T16:02:00.456708+00:00"
+      },
+      {
+        "runid": 29081,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:03:00.955264+00:00",
+        "start_time": "2026-12-14T16:03:00.07719+00:00"
+      },
+      {
+        "runid": 29089,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:04:00.897844+00:00",
+        "start_time": "2026-12-14T16:04:00.106544+00:00"
+      },
+      {
+        "runid": 29097,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:05:01.138608+00:00",
+        "start_time": "2026-12-14T16:05:00.196325+00:00"
+      },
+      {
+        "runid": 29105,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:06:00.840556+00:00",
+        "start_time": "2026-12-14T16:06:00.103494+00:00"
+      },
+      {
+        "runid": 29113,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:07:00.791928+00:00",
+        "start_time": "2026-12-14T16:07:00.112175+00:00"
+      }
+    ],
+    "subjects": [
+      {
+        "id": "00000000-0000-4000-8000-00000000fd03",
+        "sessions": 0,
+        "deletedAt": "2026-12-14T16:03:08.280246+00:00",
+        "identityRows": 1,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000fd04",
+        "sessions": 0,
+        "deletedAt": "2026-12-14T16:06:02.928871+00:00",
+        "identityRows": 1,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true
+      }
+    ],
+    "executions": [
+      {
+        "state": "CLOSED",
+        "closedAt": "2026-12-14T16:04:07.820575+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fd03",
+        "generation": "873d6c4e-0821-4372-92bc-764c77ff38c6",
+        "requestedAt": "2026-12-14T16:00:56.622272+00:00",
+        "lastCheckedAt": "2026-12-14T16:04:07.634489+00:00"
+      },
+      {
+        "state": "CLOSED",
+        "closedAt": "2026-12-14T16:07:02.45633+00:00",
+        "accountId": "00000000-0000-4000-8000-00000000fd04",
+        "generation": "e070ce49-7541-4bc0-b6a9-1dc7af2f0b0e",
+        "requestedAt": "2026-12-14T15:59:37.199911+00:00",
+        "lastCheckedAt": "2026-12-14T16:07:02.236426+00:00"
+      }
+    ],
+    "observedAt": "2026-12-14T16:14:25.574407+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "environment": [
+      {
+        "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+        "projectRef": "fvyqqudqvizjrxaflhex"
+      }
+    ],
+    "sourceReady": true,
+    "ownedObjects": 0,
+    "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c",
+    "redactionSteps": [
+      {
+        "total": 99,
+        "verified": 99,
+        "account_id": "00000000-0000-4000-8000-00000000fd03",
+        "generation": "873d6c4e-0821-4372-92bc-764c77ff38c6",
+        "affected_rows": 8,
+        "last_verified_at": "2026-12-14T16:01:11.968201+00:00",
+        "first_verified_at": "2026-12-14T16:00:57.084957+00:00"
+      },
+      {
+        "total": 99,
+        "verified": 99,
+        "account_id": "00000000-0000-4000-8000-00000000fd04",
+        "generation": "e070ce49-7541-4bc0-b6a9-1dc7af2f0b0e",
+        "affected_rows": 8,
+        "last_verified_at": "2026-12-14T16:05:05.167043+00:00",
+        "first_verified_at": "2026-12-14T16:00:05.569579+00:00"
+      }
+    ],
+    "workerResponses": [
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 1,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:00:01.718843+00:00",
+        "requestId": 68,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 1,
+          "checked": 0,
+          "pending": 0,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:01:01.100041+00:00",
+        "requestId": 69,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 2,
+          "pending": 2,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:02:01.965524+00:00",
+        "requestId": 70,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 2,
+          "pending": 1,
+          "verified": 1,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:03:00.957136+00:00",
+        "requestId": 71,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 1,
+          "blocked": 0,
+          "checked": 2,
+          "pending": 1,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:04:00.898906+00:00",
+        "requestId": 72,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 0,
+          "verified": 1,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:05:01.139765+00:00",
+        "requestId": 73,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 0,
+          "verified": 1,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:06:00.842987+00:00",
+        "requestId": 74,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 1,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 0,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:07:00.794698+00:00",
+        "requestId": 75,
+        "httpStatus": 200
+      }
+    ],
+    "existingWorkerJob": [
+      {
+        "name": "uskoci_edge_workers",
+        "jobId": 4,
+        "active": true,
+        "schedule": "* * * * *"
+      }
+    ],
+    "autonomousStepBatches": [
+      {
+        "steps": 23,
+        "minute": "2026-12-14T16:00:00+00:00",
+        "last_ordinal": 23,
+        "first_ordinal": 1
+      },
+      {
+        "steps": 21,
+        "minute": "2026-12-14T16:02:00+00:00",
+        "last_ordinal": 44,
+        "first_ordinal": 24
+      },
+      {
+        "steps": 25,
+        "minute": "2026-12-14T16:03:00+00:00",
+        "last_ordinal": 69,
+        "first_ordinal": 45
+      },
+      {
+        "steps": 27,
+        "minute": "2026-12-14T16:04:00+00:00",
+        "last_ordinal": 96,
+        "first_ordinal": 70
+      },
+      {
+        "steps": 3,
+        "minute": "2026-12-14T16:05:00+00:00",
+        "last_ordinal": 99,
+        "first_ordinal": 97
+      }
+    ]
+  },
+  "boundaries": {
+    "hostedDatabaseReadback": true,
+    "realPasswordAuthDenial": true,
+    "existingCronAndWorkerObserved": true,
+    "autonomousSubjectRelationalAcceleration": false,
+    "newFixtureDuringRecovery": false,
+    "hostedDdlChanged": false,
+    "authBusyRowOverlap": false,
+    "physicalDevice": false,
+    "paidProviderCalls": false
+  }
+}

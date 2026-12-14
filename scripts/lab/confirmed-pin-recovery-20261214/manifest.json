@@ -1,0 +1,55 @@
+{
+  "package": "CONFIRMED_PIN_CONTEXT_RECOVERY_20261214",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "capturedAt": "2026-12-14T16:29:23.707881+00:00",
+  "definitionsSha256": "9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1",
+  "before": {
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c",
+    "erasureDigest": "92ca0a2108749be5597fa044003fa5f93b8fe784bbbc0015dda527121fc74e61"
+  },
+  "after": {
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff",
+    "erasureDigest": "95ae94dd7b107d52eacc7d4ecdd14a45d827da12356717dc11465d10dc29c2c9"
+  },
+  "changedFunctions": [
+    {
+      "signature": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)",
+      "preBodyMd5": "46101124fb8000dfb38c2e0199f15d4f",
+      "postBodyMd5": "d08db53bfe8ba6896df45b3921a739fa",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "owner": "postgres"
+    },
+    {
+      "signature": "public.rpc_ai_store_confirmed_pin_result_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+      "preBodyMd5": "b3f2f286555ff7790352fabb27659a33",
+      "postBodyMd5": "5affffc8942cb11de1d5a4e85800089a",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "owner": "postgres"
+    },
+    {
+      "signature": "private.retention_ai_source_ready()",
+      "preBodyMd5": "5e1883719e94a82faca31ea232384d4d",
+      "postBodyMd5": "9dc731e6181f56d836143a73335b2314",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres"
+    }
+  ],
+  "unchangedComplete": {
+    "bodyMd5": "a1d33612f97b51e3b1cf32d4ad39c57a",
+    "signature": "rpc_ai_complete_confirmed_pin_event_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+    "definitionMd5": "100c19e137e5d5a269c04d174fd92207"
+  },
+  "newRoutines": 0,
+  "newTables": 0,
+  "newTriggers": 0,
+  "newQueues": 0,
+  "policyChanges": false,
+  "edgeChanges": [
+    "supabase/functions/_shared/confirmedPinEvent.ts"
+  ],
+  "hostedApplied": false,
+  "projectionMethod": "SELECT-only existing digest functions with two exact candidate prosrc substitutions; same hosted OIDs and metadata",
+  "rollback": "Exact code/source restoration; prior completed messages, facts and provider reservations remain intact"
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
+import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
 import { ChromeIconButton } from '../../ui/system/ScreenChrome';
 import { AppState, BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -160,7 +160,7 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     navigate(() => router.navigate({ pathname: '/dogovor/zadatak', params: { needId, role, title: first.naslov, id: first.id } }));
   };
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  return <AgreementCollectionPresentation header={<ScreenHeader title="Dogovori" showTitle onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />}
+  return <AgreementCollectionPresentation header={<ScreenHeader title="Dogovori" showTitle onProfile={onProfile} profileEntry={<ProfileMenuEntry />}
     right={<>{search.open || search.query || !resource.loading && !resource.error && !!resource.data?.length ? <ChromeIconButton glyph="search"
       label={search.open ? 'Zatvorite pretragu Dogovora' : 'Pretražite Dogovore'} active={search.open}
       onPress={() => { if (current()) { if (search.open) Keyboard.dismiss(); onSearch(search.open ? { query: '', open: false } : { ...search, open: true }); } }} /> : null}<ChromeIconButton glyph="calendar" label="Raspored" onPress={() => navigate(() => router.navigate('/raspored'))} /></>} />} items={resource.data ?? []} loading={resource.loading} refreshing={resource.refreshing} refreshError={resource.refreshError} error={!!resource.error}

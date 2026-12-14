@@ -106,6 +106,7 @@ type RootChrome = {
    * screens whose suites isolate the data layer, and the bell reads the inbox.
    */
   bell: ReactNode;
+  settings?: ReactNode;
 };
 type DetailChrome = {
   variant: 'detail';
@@ -143,6 +144,7 @@ export function ScreenChrome(props: ScreenChromeProps) {
     <View style={s.side}>
       {props.right}
       {props.bell}
+      {props.settings}
       {props.profileEntry ?? <ChromeIconButton label="Moj profil" glyph="profile" onPress={props.onProfile} />}
     </View>
   </View>;

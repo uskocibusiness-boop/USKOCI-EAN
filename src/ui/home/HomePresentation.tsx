@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { FactArt } from '../system/FactArt';
 import type { HomeSnapshot, HomeTarget } from '../../data/homeSnapshot';
 import { ScreenHeader } from '../system/ScreenHeader';
 import { Press } from '../Press';
-import { ListRow } from '../system/ListRow';
 import { Screen } from '../system/Screen';
 import { Section } from '../system/Section';
 import { Surface } from '../system/Surface';
@@ -23,7 +21,7 @@ import { usePullRefresh } from '../system/usePullRefresh';
 import { HomeLaunchArt } from './HomeLaunchArt';
 import { HowItWorks } from './HowItWorks';
 
-/** Two main actions, the carousels and the account's work-profile entry.
+/** Two main actions and the account's task, application and agreement carousels.
  * "Čeka Vas" was removed by the owner (2026-11-20); failures retain explicit recovery. One account owns both roles.
  */
 export type HomePresentationProps = {
@@ -114,8 +112,6 @@ export function HomePresentation(p: HomePresentationProps) {
   const widthFor = (count: number) => count === 1 ? { width: Math.round(screenWidth - 2 * layout.gutter) } : cardWidth;
   // A row that was already here when the screen opened has nothing to tell you by sliding in; only a genuinely new one moves,
   // and each list remembers what it has already shown. The first rows after the initial read are news and arrive once (B1).
-  const profile = home?.workerProfile?.kind === 'known' ? home.workerProfile.value : null;
-  const setupProfile = !!profile && (profile.state === 'NONE' || profile.state === 'DRAFT');
   const recovery = p.stale ? 'stale' as const : home?.partial && !p.loading ? 'partial' as const
     : p.error && !home ? 'failed' as const : null;
   // The pull spinner is for a pull. "Osvežite pregled" has a spinner of its own, and no read the route starts by itself may raise the white
@@ -183,9 +179,6 @@ export function HomePresentation(p: HomePresentationProps) {
 
     {p.loading && !home ? null : <View style={s.mineGroup}>
       <WorkProfileReadState state={p.workProfileRead} />
-      {/* R20: until the work profile exists, one row says what it is for and opens its conversation. */}
-      {setupProfile ? <ListRow leading={<FactArt kind="users" size={32} />} title="Podesite radni profil" subtitle="Dobijate zadatke koji Vam odgovaraju."
-        onPress={() => p.onOpen({ kind: 'WORKER_PROFILE' })} accessibilityLabel="Podesite radni profil. Dobijate zadatke koji Vam odgovaraju." /> : null}
     </View>}
     {p.loading && !home ? <HomeInitialLoading /> : null}
     {home?.firstRun ? <HowItWorks stacked={stacked} /> : null}

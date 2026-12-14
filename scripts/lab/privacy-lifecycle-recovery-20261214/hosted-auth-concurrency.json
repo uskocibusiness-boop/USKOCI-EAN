@@ -1,0 +1,250 @@
+{
+  "status": "HOSTED_AUTH_BUSY_ROW_AND_SCHEDULED_RECOVERY_PASS",
+  "project": "fvyqqudqvizjrxaflhex",
+  "environment": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "sourceCommitAtPreparation": "2aba8aba983397e81f960cd586f9f94712675121",
+  "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c",
+  "sourceChanged": false,
+  "preparation": {
+    "kind": "AUTH_IDENTITY_ERASE",
+    "state": "DISPATCHED",
+    "bucket": null,
+    "actionId": "c427196d-7243-4941-a5f3-fefde19b4a30",
+    "accountId": "00000000-0000-4000-8000-00000000fd05",
+    "attemptId": "2ed4b476-f3b5-4601-8828-e3a2c57896f1",
+    "requestId": "dccd1d97-32c0-4802-bb98-2a41d9cf9898",
+    "generation": "7a90ef92-f434-4d6a-bea0-fd9af2494b37",
+    "objectPath": null,
+    "policySha256": "cf0ca2b9cea9530f02eb87825693b1c992758e8c1afb56a34047a14a20b1d460",
+    "liveAuthSubject": true,
+    "relationalSteps": 99,
+    "deleteIntentionallyNotSent": true
+  },
+  "transportPrecheck": {
+    "status": "BLOCKED_NO_OVERLAP",
+    "holderPid": 872315,
+    "holderFinishedAt": "2026-12-14T16:10:40.256062+00:00",
+    "observerError": "TRANSPORT_NO_CONCURRENT_HOLDER",
+    "meaning": "Concurrent Management SQL submissions were serialized; this read-only precheck is not an Auth lock-race result."
+  },
+  "scheduled": {
+    "kind": "OWNED_AUTH_CONCURRENCY_JOB_SCHEDULED",
+    "jobId": 13,
+    "scheduledAt": "2026-12-14T16:20:17.771864+00:00"
+  },
+  "observedOverlap": {
+    "kind": "AUTH_BUSY_ROW_SKIPPED_WITHOUT_ROTATION",
+    "state": "DISPATCHED",
+    "elapsedMs": 407.514,
+    "holderPid": 873248,
+    "observerPid": 873230,
+    "sameAttempt": true
+  },
+  "cleanup": {
+    "kind": "OWNED_AUTH_CONCURRENCY_JOB_REMOVED",
+    "jobId": 13,
+    "observedAt": "2026-12-14T16:20:21.026241+00:00",
+    "remainingJobs": 0,
+    "existingWorkerActive": true
+  },
+  "finalReadback": {
+    "jobRows": 0,
+    "jobRuns": [
+      {
+        "pid": 873248,
+        "jobId": 13,
+        "runId": 29221,
+        "result": "job canceled",
+        "status": "failed",
+        "endedAt": "2026-12-14T16:20:21.788492+00:00",
+        "startedAt": "2026-12-14T16:20:19.773921+00:00"
+      }
+    ],
+    "cronRuns": [
+      {
+        "runid": 29217,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:20:00.858854+00:00",
+        "start_time": "2026-12-14T16:20:00.073406+00:00"
+      },
+      {
+        "runid": 29226,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:21:00.830634+00:00",
+        "start_time": "2026-12-14T16:21:00.110033+00:00"
+      },
+      {
+        "runid": 29234,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:22:00.84686+00:00",
+        "start_time": "2026-12-14T16:22:00.159013+00:00"
+      },
+      {
+        "runid": 29242,
+        "status": "succeeded",
+        "jobname": "uskoci_edge_workers",
+        "end_time": "2026-12-14T16:23:00.666528+00:00",
+        "start_time": "2026-12-14T16:23:00.044295+00:00"
+      }
+    ],
+    "execution": {
+      "state": "CLOSED",
+      "closedAt": "2026-12-14T16:22:02.518728+00:00",
+      "generation": "7a90ef92-f434-4d6a-bea0-fd9af2494b37",
+      "requestedAt": "2026-12-14T16:19:23.146734+00:00",
+      "lastCheckedAt": "2026-12-14T16:22:02.278725+00:00"
+    },
+    "authAction": {
+      "state": "VERIFIED",
+      "attemptId": "8d628dc1-358b-4729-b24b-1a190c1d5b62",
+      "verifiedAt": "2026-12-14T16:21:03.392248+00:00",
+      "dispatchedAt": "2026-12-14T16:21:02.833949+00:00"
+    },
+    "observedAt": "2026-12-14T16:24:29.70463+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "authSubject": {
+      "sessions": 0,
+      "deletedAt": "2026-12-14T16:21:03.138078+00:00",
+      "metadataEmpty": true,
+      "passwordEmpty": true,
+      "identityPayloadErased": true
+    },
+    "sourceReady": true,
+    "ownedObjects": 0,
+    "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c",
+    "redactionSteps": {
+      "total": 99,
+      "verified": 99
+    },
+    "workerResponses": [
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 1,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:20:00.866222+00:00",
+        "requestId": 76,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 0,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 0,
+          "verified": 1,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:21:00.837791+00:00",
+        "requestId": 77,
+        "httpStatus": 200
+      },
+      {
+        "error": null,
+        "result": {
+          "kind": "MAINTENANCE_CHECKED",
+          "closed": 1,
+          "blocked": 0,
+          "checked": 1,
+          "pending": 0,
+          "verified": 0,
+          "retention": {
+            "blocked": 0,
+            "checked": 0,
+            "pending": 0,
+            "notReady": false,
+            "verified": 0
+          }
+        },
+        "timedOut": false,
+        "createdAt": "2026-12-14T16:22:00.84792+00:00",
+        "requestId": 78,
+        "httpStatus": 200
+      }
+    ],
+    "remainingNamedJobs": [
+      {
+        "name": "uskoci_edge_workers",
+        "active": true,
+        "schedule": "* * * * *"
+      }
+    ]
+  },
+  "closedPasswordAuthentication": {
+    "kind": "CLOSED_PASSWORD_AUTH_DENIED",
+    "accountId": "00000000-0000-4000-8000-00000000fd05",
+    "httpStatus": 400,
+    "errorCode": "invalid_credentials",
+    "tokenReturned": false,
+    "observedAt": "2026-12-14T16:24:35.902Z"
+  },
+  "assertions": {
+    "realSeparatePostgresBackends": true,
+    "holderMarkerObservedBeforeAndAfterClaim": true,
+    "claimTimedOut": false,
+    "originalDispatchedAttemptPreserved": true,
+    "claimTransactionRolledBack": true,
+    "temporaryJobRemoved": true,
+    "existingWorkerConfigurationUnchanged": true,
+    "sameGenerationRecoveredByExistingScheduler": true,
+    "authIdentityActuallyErased": true,
+    "normalSchedulerReachedClosed": true,
+    "followupPasswordSignInRejected": true
+  },
+  "boundaries": {
+    "probeAttempts": 1,
+    "requestedHolderSeconds": 8,
+    "holderCompletedEightSeconds": false,
+    "holderEndedBy": "pg_cron canceled the self-unscheduled one-shot job after the observer had proved real overlap. Its recorded run status is failed/job canceled and is retained in finalReadback.",
+    "overlapActuallyProvedMilliseconds": 407.514,
+    "syntheticSubjectOnly": "00000000-0000-4000-8000-00000000fd05",
+    "relationalPreparation": "The existing hosted-auth-stage.sql advanced the 99 relational steps to prepare this separate concurrency subject. It is not the autonomous closure proof; fd04 has its own evidence.",
+    "recovery": "After the busy-row probe no manual worker or completion RPC advanced fd05; the existing minutely worker performed Auth recovery and closure.",
+    "temporaryCronOnly": "Job 13 was the owned one-shot holder; no existing job, permanent function or table was created or changed.",
+    "physicalDevice": false,
+    "paidProviderCalls": 0,
+    "newProductionActivation": false,
+    "credentials": "Generated credentials and bcrypt seed stayed in a private directory outside Git; no secret is included."
+  },
+  "sources": [
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-hosted.cjs",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/hosted-auth-stage.sql",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-schedule.sql",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-holder.sql",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-observer.sql",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-cleanup.sql"
+  ],
+  "sourceSha256": {
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-hosted.cjs": "08150564bc6a59962f014ee2a152b7352edcf56c5f03810648b5cd921f46f7ef",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/hosted-auth-stage.sql": "4e9b71ab1b378f2864013ad16fa700e76fb81b5adba6c9e9c1e95c4b82b7016f",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-schedule.sql": "e06ff1c8b7a2c792f584959cf3a257c6abbf6a2b18cf36c4e853d763b70f3419",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-holder.sql": "dbfa9e025628852e9638554d00a1b9bec6546067a38b0c85d2976ed92ae0e213",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-observer.sql": "afba7192f894e4d5de62b948c7aadd1dca031bc5278ab679616ead3c5506754c",
+    "scripts/lab/privacy-lifecycle-recovery-20261214/concurrency-auth-cleanup.sql": "c98bd428b836c69c61b41c117c8df6ca4dc1d61590036cc7b19a51c4624976cf"
+  }
+}

@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { createAgreementIncomingRefresh, subscribeAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
 import { subscribeAgreementInvalidations, subscribeInboxAgreementInvalidations } from '../data/agreementInvalidationService';
+import { subscribeInboxSignal } from '../data/inboxSignalService';
 import type { Izvor } from '../data/ports';
 import { sesijaSada, useSesija } from '../store/sesija';
 import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
@@ -17,7 +18,7 @@ const loadNotifications = () => import('expo-notifications');
 
 export function useAgreementIncomingRefresh({ accountId, accountRevision, agreementId, enabled, source, refresh }: {
   accountId: string; accountRevision: number;
-  /** A task hub can gain another agreement; null uses one existing RLS-scoped account channel. */
+  /** Task/candidate screens also listen for applications that do not yet have an agreement. */
   agreementId: string | null; enabled: boolean;
   source: Pick<Izvor, 'poreklo'>; refresh: () => Promise<void>;
 }): void {
@@ -25,15 +26,17 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
   const rendered = useRef({ accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
   useSyncRef(rendered, { accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
   useFocusEffect(useCallback(() => {
-    if (!enabled || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
+    if (!enabled) return;
     let alive = true, foreground = AppState.currentState === 'active';
     let stopIncoming: (() => void) | undefined;
     let stopInvalidations: (() => void) | undefined;
+    let stopActivity: (() => void) | undefined;
     let coordinator: ReturnType<typeof createAgreementIncomingRefresh> | undefined;
     const stop = () => {
       coordinator?.stop(); coordinator = undefined;
       stopIncoming?.(); stopIncoming = undefined;
       stopInvalidations?.(); stopInvalidations = undefined;
+      stopActivity?.(); stopActivity = undefined;
     };
     const current = () => {
       const owner = rendered.current, session = sesijaSada();
@@ -48,13 +51,19 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
       coordinator = createAgreementIncomingRefresh({ refresh, isCurrent: current });
       const onHint = coordinator.hint;
       const subscribed = attemptSync(() => {
-        stopIncoming = subscribeAgreementIncomingRefresh({
-          load: loadNotifications, identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
-        });
+        if (Platform.OS === 'ios' || Platform.OS === 'android') {
+          stopIncoming = subscribeAgreementIncomingRefresh({
+            load: loadNotifications, identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
+          });
+        }
         if (source.poreklo === 'supabase' && current()) {
           const scope = { accountId, accountRevision, sessionEpoch, refresh, isCurrent: current, onHint };
           stopInvalidations = agreementId === null ? subscribeInboxAgreementInvalidations(scope)
             : subscribeAgreementInvalidations({ ...scope, agreementId });
+          // The existing private account broadcast is emitted before delivery
+          // preferences are applied. An application can therefore refresh the
+          // same canonical read even with push/in-app notifications disabled.
+          if (agreementId === null) stopActivity = subscribeInboxSignal(scope);
         }
       });
       if (!subscribed) stop();

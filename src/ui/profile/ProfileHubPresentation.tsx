@@ -6,9 +6,10 @@ import { SettingsAction } from '../settings/SettingsPresentation';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { ruleWidth } from '../system/layout';
-import { profileLift, sys } from '../system/tokens';
+import { sys } from '../system/tokens';
 import { Avatar, FaceEdge } from '../system/Avatar';
 import { Glyph } from '../system/Glyph';
+import { ChromeIconButton } from '../system/ScreenChrome';
 import { Screen } from '../system/Screen';
 import { Section } from '../system/Section';
 import { Surface } from '../system/Surface';
@@ -26,7 +27,7 @@ const BADGE = 24;
 
 /** Every place the hub opens. The route turns a choice into navigation behind its own single-flight guard. */
 export type ProfileHubPath = '/profil/radnik' | '/profil/podaci' | '/profil/obavestenja' | '/profil/privatnost' | '/profil/blokirani'
-  | '/profil/podesavanja' | '/potrebe' | '/moje-prijave' | '/raspored' | '/profil/izvoz' | '/profil/pravna' | '/profil/svojstvo' | '/podrska' | '/profil/o-aplikaciji' | '/profil/kako-radi' | '/profil/lozinka' | '/profil/prijava-greske' | '/ai-istorija';
+  | '/profil/podesavanja' | '/profil/nalog' | '/potrebe' | '/moje-prijave' | '/raspored' | '/profil/izvoz' | '/profil/pravna' | '/profil/svojstvo' | '/podrska' | '/profil/o-aplikaciji' | '/profil/kako-radi' | '/profil/lozinka' | '/profil/prijava-greske' | '/ai-istorija';
 
 /** Who the person is, as the route read it: still reading, not readable, or read. */
 export type ProfileHubIdentity =
@@ -38,11 +39,11 @@ export type ProfileHubIdentity =
       /** The photo screen can be opened (a profile exists and the read settled). */ photoReady: boolean; openPhoto: () => void;
       /** The rating, the first of the figures under the name (a cell of their row), or nothing. */ reputation: ReactNode };
 
-/** Identity, activity and the account's logout. Other account controls live in settings.
+/** Identity, activity and saved conversations. Account controls live in their V17 destinations.
  * The route owns reads, navigation admission and public-profile privacy; this view only arranges them.
  */
 export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttention = false, capabilityError = false, capabilityRefreshError = false, onRetryCapability,
-  workSummary, stats, busy, open, onBack, email, logoutError, onLogout,
+  workSummary, stats, busy, open, onBack,
   onViewPublic, sheet }: {
   identity: ProfileHubIdentity;
   /** What the work profile says about itself in one line (state, skills, area); left out while it reads, and when its state is not known. */
@@ -58,7 +59,6 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
   /** The second figure: how many Dogovori were finished (it opens them). */ workSummary?: ReactNode;
   /** The third figure: how reliably the person comes as agreed. */ stats?: ReactNode;
   busy: boolean;
-  email?: string | null; logoutError: boolean; onLogout: () => void;
   open: (path: ProfileHubPath) => void; onBack: () => void;
   /** Opens the public profile as other people read it. Left out (no profile to open yet): the row is not drawn. */ onViewPublic?: () => void;
   /** What stands over the screen once it is open (the public profile sheet). */ sheet?: ReactNode;
@@ -67,7 +67,8 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
   const breath = useBreath();
   const Host = Animated?.View ?? View;
   return <Screen kind="detail" background="wash" contentStyle={s.content}
-    header={<AccountHeader title="Moj profil" onBack={onBack} disabled={busy} />}>
+    header={<AccountHeader title="Moj profil" onBack={onBack} disabled={busy}
+      right={<ChromeIconButton glyph="edit" label="Uredite lične podatke" disabled={busy} onPress={go('/profil/podaci')} />} />}>
     {/* Separate hosts keep loading semantics out of the ready/error identity after a native transition. */}
     {identity.state === 'loading' ? <Host key="loading" testID="profile-identity"
       accessibilityLabel="Učitavamo profil…" accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={[s.identity, s.reading, { opacity: breath }]}>
@@ -82,24 +83,28 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       <View style={s.retry}><SettingsAction label="Pokušajte ponovo" kind="secondary" onPress={identity.retry} /></View>
     </View> : <View key="ready" testID="profile-identity" accessible={false}
       accessibilityRole="none" accessibilityLabel="" accessibilityState={{ busy: false }} style={s.identity}>
-      {/* The photo itself opens the photo screen; the small camera badge says so without a second control. */}
+      <View style={s.identityTop}>
+      {/* Preserve the approved portrait size; the compact layout moves the name beside it. */}
       <Press accessibilityRole="button" accessibilityLabel="Fotografija profila" accessibilityHint="Otvara izbor fotografije profila."
         disabled={!identity.photoReady || busy} accessibilityState={{ disabled: !identity.photoReady || busy }} onPress={identity.openPhoto} scaleTo={sys.motion.scale.row} style={s.face}>
         <FaceEdge>{identity.photo}</FaceEdge>
         {identity.photoReady ? <View style={s.badge}><Glyph name="camera" size={16} /></View> : null}
       </Press>
-      {identity.name ? <T variant="pageTitle" accessibilityRole="header" style={[s.center, s.name]}>{identity.name}</T>
+      <View style={s.identityCopy}>
+      {identity.name ? <T variant="pageTitle" accessibilityRole="header" style={s.name}>{identity.name}</T>
         // A name that is not there is a plain line, not a second 28 px title: it must not read as the thing the screen is about.
-        : <T variant="title" tone="muted" accessibilityRole="header" style={s.center}>Ime još nije uneto</T>}
+        : <T variant="title" tone="muted" accessibilityRole="header">Ime još nije uneto</T>}
       {identity.place ? <View style={s.identityDetails}>
         <View style={s.city}><FactArt kind="pin" size={16} />
           <T tone="muted" style={[s.shrink, s.detail]}>{identity.place}</T></View>
       </View> : null}
+      </View>
+      </View>
       {/* These are live, independently read figures; no Figma demonstration ratings enter the app. */}
       {identity.reputation || workSummary || stats ? <View style={s.figures}>
         <FigureRow testID="profile-figures">{identity.reputation}{workSummary}{stats}</FigureRow>
       </View> : null}
-      {onViewPublic ? <V2Action label="Pogledajte javni profil" tone="neutral" disabled={busy} onPress={onViewPublic}
+      {onViewPublic ? <V2Action label="Pogledajte javni profil" kind="quiet" compact tone="neutral" disabled={busy} onPress={onViewPublic}
         style={s.publicButton} labelStyle={s.linkTitle} /> : null}
       {identity.refreshing ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Osvežavamo profil…</T>
         : identity.refreshError ? <View style={s.refreshNotice}>
@@ -113,30 +118,21 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       refreshError={capabilityRefreshError} onRetry={capabilityError ? onRetryCapability : undefined} />
     <Section title="Moje aktivnosti">
       <View style={s.activityLinks}>
-        <ProfileLink icon="tasks" label="Moji zadaci" subtitle="Vaše objave i izbor ko uskače" disabled={busy} onPress={go('/potrebe')} />
-        <ProfileLink icon="applications" label="Moje prijave" subtitle="Pogledajte status i odgovore" disabled={busy} onPress={go('/moje-prijave')} />
-        <ProfileLink icon="calendar" label="Moj raspored" subtitle="Dogovori i Vaši termini" disabled={busy} onPress={go('/raspored')} />
+        <ProfileLink icon="tasks" label="Moji zadaci" compact disabled={busy} onPress={go('/potrebe')} />
+        <ProfileLink icon="applications" label="Moje prijave" compact disabled={busy} onPress={go('/moje-prijave')} />
+        <ProfileLink icon="calendar" label="Moj raspored" compact disabled={busy} onPress={go('/raspored')} />
       </View>
     </Section>
-    <Section title="Nalog">
-      <ProfileLink icon="info" label="Podešavanja" subtitle="Nalog, privatnost, obaveštenja i podrška" settings disabled={busy} onPress={go('/profil/podesavanja')} />
+    <Section title="Sačuvano">
+      <ProfileLink icon="chat" label="AI razgovori" subtitle="Nastavite započeto ili pročitajte ranije razgovore" compact disabled={busy} onPress={go('/ai-istorija')} />
     </Section>
-    <View style={s.exit}>
-      {logoutError ? <T tone="danger" accessibilityRole="alert" style={s.detail}>Odjava nije uspela. Pokušajte ponovo.</T> : null}
-      <Press accessibilityRole="button" accessibilityLabel="Odjavite se" accessibilityHint="Otvara potvrdu odjave."
-        accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onLogout} style={s.logout}>
-        <Glyph name="logout" size={20} tone={busy ? 'muted' : 'ink'} />
-        <T style={s.linkTitle} tone={busy ? 'muted' : 'ink'}>{busy ? 'Sačekajte…' : 'Odjavite se'}</T>
-      </Press>
-      {email ? <T style={[s.detail, s.center]} tone="muted">{email}</T> : null}
-    </View>
     {sheet}
   </Screen>;
 }
 
 /** Figma profile destination cards, with the route retaining navigation admission. */
-function ProfileLink({ icon, label, subtitle, detail, attention, settings, disabled, onPress, onRetry, refreshError }: {
-  icon: FactArtKind; label: string; subtitle: string; detail?: string; attention?: boolean; settings?: boolean; disabled: boolean; onPress: () => void;
+function ProfileLink({ icon, label, subtitle, detail, attention, compact = false, disabled, onPress, onRetry, refreshError }: {
+  icon: FactArtKind; label: string; subtitle?: string; detail?: string; attention?: boolean; compact?: boolean; disabled: boolean; onPress: () => void;
   onRetry?: () => void;
   refreshError?: boolean;
 }) {
@@ -146,11 +142,11 @@ function ProfileLink({ icon, label, subtitle, detail, attention, settings, disab
     </View>
     <View style={s.linkCopy}>
       <T tone={disabled ? 'muted' : 'ink'} style={s.linkTitle}>{label}</T>
-      <T tone="muted" style={s.detail}>{detail || subtitle}</T>
+      {detail || subtitle ? <T tone="muted" style={s.detail}>{detail || subtitle}</T> : null}
       {refreshError ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Osvežavanje nije uspelo.</T> : null}
     </View>
     {attention ? <View style={s.attention} /> : null}
-    {onRetry ? null : <Glyph name={settings ? 'settings' : 'caret-right'} size={20} tone={disabled ? 'muted' : 'ink'} />}
+    {onRetry ? null : <Glyph name="caret-right" size={20} tone={disabled ? 'muted' : 'ink'} />}
   </>;
   if (onRetry) return <Surface kind="record" variant="elevated" style={s.link}>
     <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={[subtitle, detail].filter(Boolean).join('. ')}
@@ -163,7 +159,7 @@ function ProfileLink({ icon, label, subtitle, detail, attention, settings, disab
       <Glyph name="refresh" size={20} tone={disabled ? 'muted' : 'ink'} />
     </Press>
   </Surface>;
-  return <Surface kind="record" variant="elevated" style={s.link} disabled={disabled} onPress={onPress}
+  return <Surface kind="record" variant={compact ? 'flat' : 'outlined'} style={[s.link, compact && s.compactLink]} disabled={disabled} onPress={onPress}
     accessibilityLabel={label} accessibilityHint={[subtitle, detail].filter(Boolean).join('. ')}>
     {content}
   </Surface>;
@@ -171,16 +167,16 @@ function ProfileLink({ icon, label, subtitle, detail, attention, settings, disab
 
 const s = StyleSheet.create({
   content: { gap: 20 },
-  activityLinks: { gap: 12 },
-  exit: { gap: 8, alignItems: 'stretch' },
-  logout: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: sys.color.surface,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  identity: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: 20, alignItems: 'center', gap: 16 },
-  name: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: 0, maxWidth: '100%' },
-  identityDetails: { gap: 4, alignItems: 'center', maxWidth: '100%' },
+  activityLinks: { gap: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: sys.color.surface },
+  identity: { backgroundColor: sys.color.surface, borderRadius: 24, padding: 16, alignItems: 'stretch', gap: 16 },
+  identityTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16 },
+  identityCopy: { flex: 1, minWidth: 116, gap: 8 },
+  name: { fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: 0, maxWidth: '100%' },
+  identityDetails: { gap: 4, alignItems: 'flex-start', maxWidth: '100%' },
   figures: { alignSelf: 'stretch' },
-  publicButton: { ...profileLift, alignSelf: 'stretch', minHeight: 54, borderWidth: 0, borderRadius: 16, padding: 16 },
-  link: { ...profileLift, borderWidth: 0, borderRadius: 20, padding: 16, minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  publicButton: { alignSelf: 'stretch', minHeight: 48, borderWidth: 0 },
+  link: { borderRadius: 20, padding: 16, minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  compactLink: { paddingVertical: 8, borderRadius: 16, minHeight: 56 },
   linkIconWell: { width: 44, height: 44, borderRadius: 14, backgroundColor: sys.color.wash, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   linkCopy: { flex: 1, gap: 4 },
   linkPrimary: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },

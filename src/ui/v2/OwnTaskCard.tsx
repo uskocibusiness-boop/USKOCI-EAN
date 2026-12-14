@@ -1,20 +1,21 @@
 import { memo } from 'react';
-import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import { needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { ownTaskStanding } from '../../data/ownTaskStanding';
 import { FactRow } from '../system/FactRow';
+import { FactArt } from '../system/FactArt';
 import { osoba } from '../system/plural';
 import { STATUS_CHIPS, StatusChip } from '../system/StatusChip';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
 import { usePressLift } from '../system/usePressLift';
+import { useLayoutClass } from '../system/textScale';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { TaskDecisionValue } from './detail/TaskDecision';
-import { RecordFoot, recordBody, recordFlush } from './offer/RecordParts';
+import { RecordFoot, recordBody, recordFlush, recordTitle } from './offer/RecordParts';
 import { taskPlace, taskSpoken, taskValue } from './TaskFace';
 
 /**
@@ -49,6 +50,7 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   sectionSays?: boolean;
 }) {
   const title = readableTitle(item.naslov);
+  const { stacked } = useLayoutClass();
   const standing = ownTaskStanding(item);
   const chip = standing.chip;
   // The agreed group does not say that a fixed work window is already in progress.
@@ -66,10 +68,9 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   const knownCapacity = Number.isSafeInteger(ukupno) && ukupno > 0 && Number.isSafeInteger(popunjeno) && popunjeno >= 0 && popunjeno <= ukupno;
   const people = item.stanje === 'NACRT'
     ? ukupno > 1 ? `Treba ${osoba(ukupno)}` : null
-    : knownCapacity ? `${popunjeno}/${ukupno} popunjeno` : 'Popunjenost nije dostupna';
-  // "Još nema prijava" already says nobody is chosen; "0/1 izabrano" beside it said it twice (owner, 26.11.2026). With more than one
-  // place the count still tells how many people the task needs, so "0/6 izabrano" stays (owner, 05.12.2026, FA-005).
-  const shownPeople = knownCapacity && popunjeno === 0 && ukupno === 1 && sentence && item.stanje !== 'NACRT' ? null : people;
+    : knownCapacity ? `${popunjeno}/${ukupno}` : 'Popunjenost nije dostupna';
+  // V17's occupancy mark is separate from the number of applications and always uses actual filled/required places.
+  const shownPeople = people;
   const spokenPeople = item.stanje === 'NACRT' ? people
     : knownCapacity ? `Popunjeno ${popunjeno} od ${ukupno} mesta` : people;
   const spoken = taskSpoken({ status: chipWords, value, budget: true, place: place.text, schedule, requirement: null,
@@ -81,23 +82,23 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak ${title}`} accessibilityValue={{ text: spoken }}
         accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
-        <View pointerEvents="none">
+        <View pointerEvents="none" style={s.body}>
           {drawnChip ? <View style={s.top}>
             {/* The card is heard once, as one sentence (`taskSpoken`); its chip is not a stop of its own. */}
             <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <StatusChip status={drawnChip.status} detail={drawnChip.detail} /></View>
           </View> : null}
-          <T variant="heading" numberOfLines={2}>{title}</T>
+          <T variant="cardTitle" style={recordTitle}>{title}</T>
           <View style={s.facts}>
             <TaskDecisionValue need={item} size="card" />
             <FactRow art={place.remote ? 'remote' : 'pin'} value={place.text} />
             <FactRow art="calendar" value={schedule} />
           </View>
           {/* One line under the facts: what is next on the left, who is chosen on the right, never drawn over each other. */}
-          {sentence || shownPeople ? <View style={s.bottomRow}>
-            {sentence ? <T variant="note" tone="muted" style={s.grow}>{sentence}</T> : <View style={s.grow} />}
+          {sentence || shownPeople ? <View style={[s.bottomRow, stacked && s.bottomStacked]}>
+            {sentence ? <T variant="note" tone="muted" style={!stacked && s.grow}>{sentence}</T> : !stacked ? <View style={s.grow} /> : null}
             {shownPeople ? <View style={s.capacity}>
-              <Image source={require('../../../assets/illustrations/natural-v1/users_clay_3d.png')} style={s.capacityIcon} contentFit="contain" />
+              <FactArt kind="users" size={24} cut="art" />
               <T variant="note" style={s.capacityFraction}>{shownPeople}</T>
             </View> : null}
           </View> : null}
@@ -111,12 +112,14 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
 export const OwnTaskCard = memo(OwnTaskCardBase);
 
 const s = StyleSheet.create({
+  body: { gap: sys.space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sys.space.sm },
   grow: { flex: 1 },
   // The facts stand 4 apart, as in the card of the Zadaci family: the rows are one group.
-  facts: { gap: sys.space.xs },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, marginTop: sys.space.xs },
+  facts: { gap: 7 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: sys.space.md,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line },
+  bottomStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   capacity: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  capacityIcon: { width: 22, height: 22 },
-  capacityFraction: { fontWeight: '700', color: sys.color.ink, fontSize: 13 },
+  capacityFraction: { fontWeight: '600', color: sys.color.ink, fontSize: 14, flexShrink: 1 },
 });

@@ -1,0 +1,67 @@
+{
+  "kind": "read-only hosted LAB preflight",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceHead": "2aba8aba983397e81f960cd586f9f94712675121",
+  "date": "2026-12-14",
+  "readback": "scripts/lab/inbox-realtime-20261214/readback.sql",
+  "scope": "Catalog and existing authoritative producer/seal state. No socket delivery or physical-device assertion.",
+  "evidence": {
+    "rls": true,
+    "seals": {
+      "ready": true,
+      "schema": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+      "source": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c",
+      "erasure": "92ca0a2108749be5597fa044003fa5f93b8fe784bbbc0015dda527121fc74e61"
+    },
+    "policies": [],
+    "triggers": [
+      {
+        "name": "pre_v3_application_event",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER pre_v3_application_event AFTER INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.pre_v3_application_event()"
+      },
+      {
+        "name": "user_activity_events_inbox_signal_v1",
+        "enabled": "O",
+        "definition": "CREATE TRIGGER user_activity_events_inbox_signal_v1 AFTER INSERT ON public.user_activity_events FOR EACH ROW EXECUTE FUNCTION private.inbox_signal_v1()"
+      }
+    ],
+    "producers": [
+      {
+        "acl": "{postgres=X/postgres}",
+        "name": "emit_event",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp"
+        ],
+        "bodyMd5": "09ecc15bf4593855d853963dd4e7dfda",
+        "definitionMd5": "bb525106caa7797ee867e39fa81582b4",
+        "securityDefiner": true
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "name": "inbox_signal_v1",
+        "owner": "postgres",
+        "config": [
+          "search_path=\"\""
+        ],
+        "bodyMd5": "6d79ecdb309ed4e2b98df69f363e75e1",
+        "definitionMd5": "70d135bf019dd2664433635bfde591b8",
+        "securityDefiner": true
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "name": "pre_v3_application_event",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "bodyMd5": "5596f35f5e6dffecd09969beebb48924",
+        "definitionMd5": "b84d61e65316280d8b53eea6511bf126",
+        "securityDefiner": true
+      }
+    ],
+    "authenticatedSelect": true,
+    "expectedPolicyPresent": false
+  }
+}

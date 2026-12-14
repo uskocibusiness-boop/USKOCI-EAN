@@ -10,17 +10,29 @@ forkovi, drugi ref i izmenjen marker ostaju odbijeni. Ovaj uski ulaz služi
 odobrenoj kvalifikaciji kada povezani GitHub alat nema dispatch mogućnost.
 Ne menja istorijski podrazumevani773 scenario. Taj scenario direktno uzima provereni konsolidovani850 iz
 `scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/`
-i pet tačnih definicija iz `privacy-lifecycle-recovery-20261214/definitions.sql`.
+i pet tačnih definicija iz `privacy-lifecycle-recovery-20261214/definitions.sql`,
+dva potvrđena AI04 tela iz `confirmed-pin-recovery-20261214/definitions.sql`
+i postojeću privatnu Realtime inbox politiku iz `inbox-realtime-20261214/`.
 Ne prepisuje istorijski `source/`773 niti njegove dokaze.
 
 `privacy_successor.py` proverava hash-eve arhive i oba tela svake funkcije,
-menja samo tih pet definicija u svom izolovanom stack-u i poredi ceo katalog
+menja samo tih sedam definicija u svom izolovanom stack-u i poredi ceo katalog
 sa nezavisno izvedenim očekivanim izmenama. Postojeći generator zatim stvara
 jedan završni SQL; postojeći `clean_install` ga izvršava u drugom praznom
 stack-u i ponovo poredi sve objekte. Reference i Storage bucket-i ostaju
 iz originalnog850 izvora. Hosted readiness literal, OID sealovi, politike
 aktivacije, korisnici i tajne ne prenose se. Završna baza ostaje sa zatvorenim
 readiness gate-om i nevezanim pravilima.
+
+Managed šema `realtime` namerno nije deo aplikacionog kataloga. Zato isti
+pregledani `forward.sql` čini poseban, jednoznačan instalacioni ulaz
+`managed-realtime-inbox.sql`, posle aplikacionog SQL-a i pre otvaranja readiness
+gate-a. Na oba različita native stack-a stvarna RLS provera mora dozvoliti
+isključivo kanal prijavljenog naloga, a odbiti drugi nalog, drugi topic i anon
+ulaz. Probni redovi se vraćaju rollback-om. Dokazi
+`privacy-inbox-derivation.json` i `privacy-inbox-clean.json` moraju potvrditi
+identičnu jednu politiku, nepromenjene producere, triggere i sva tri aplikaciona
+pečata. Ova provera sama ne predstavlja WebSocket isporuku na telefonu.
 
 Jedini novi native rezultat tog scenarija može biti
 `ISOLATED_PRIVACY_RECOVERY_850_CLEAN_INSTALL_PARITY_PASS`; nije ponovljena

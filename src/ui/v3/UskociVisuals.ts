@@ -16,10 +16,10 @@ export const MAP_PIN_SPECS: Record<MapPinId, MapPinSpec> = {
   'map-task-selected': {
     id: 'map-task-selected',
     label: 'Pin — izabran zadatak',
-    source: require('../../../assets/v3/maps/map-task-selected.png'),
-    anchor: { x: 0.486613, y: 0.988636 },
-    widthDp: 36,
-    heightDp: 47.25,
+    source: require('../../../assets/discovery/v17/task-selected.png'),
+    anchor: { x: 0.5, y: 1 },
+    widthDp: 46,
+    heightDp: 64,
   },
   'map-route-start': {
     id: 'map-route-start',
