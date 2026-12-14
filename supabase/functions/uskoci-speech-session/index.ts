@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
   // Owner-approved controlled short probes with an internal reservation budget.
   // An operator verifies actual spend after each probe; this is not a provider billing guarantee.
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !providerKey || !aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name))
-    || Deno.env.get('USKOCI_SPEECH_CONTROLLED_TEST_ENABLED') !== 'true') {
+    || (Deno.env.get('USKOCI_TAXONOMY_ROLLOUT_SCOPE') === 'DEV' && Deno.env.get('USKOCI_SPEECH_CONTROLLED_TEST_ENABLED') !== 'true')) {
     return deny(503, 'SPEECH_NOT_READY');
   }
   try {
