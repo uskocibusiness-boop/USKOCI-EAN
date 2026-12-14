@@ -1,0 +1,28 @@
+{
+  "status": "NATIVE_AGREEMENT_RUN_FAILED_DIAGNOSTIC_PENDING",
+  "sourceCommit": "ed3b41e6907da2c2f7308111eefabad19cdc8b2b",
+  "runId": 49224770146,
+  "jobId": 151434427242,
+  "workflowId": 450437101,
+  "conclusion": "failure",
+  "failedStage": "FRESH_STAGE_FAILED_AGREEMENT_CONTENT_NATIVE_BEHAVIOR",
+  "sourcePreflight": {
+    "nodeTestsPassed": 37,
+    "pythonTestsPassed": 32,
+    "reviewedSourceFiles": 56
+  },
+  "cleanup": "success",
+  "artifact": {
+    "id": 16723090456,
+    "size": 158611,
+    "sha256": "c9231fed377ef6363d26a04d181422de29fd03f56426fd428e77d7eb962e8dfa",
+    "membersReportedByUpload": 18
+  },
+  "boundaries": {
+    "nativeBusinessPass": false,
+    "physicalStorageAgreementRetentionPass": false,
+    "hostedCalls": 0,
+    "reasonKnown": false
+  },
+  "nextAction": "Read only the original failed artifact; do not change SQL or tests by inference."
+}

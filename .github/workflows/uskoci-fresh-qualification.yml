@@ -408,10 +408,12 @@ jobs:
   r10-artifact-inspection:
     if: >-
       github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
-      github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
       github.event_name == 'push' &&
-      (github.event.head_commit.message == 'Inspect isolated R10 recovery artifact 20261214' ||
-       github.event.head_commit.message == 'Recompose isolated R10 recovery payload 20261214')
+      ((github.ref == 'refs/heads/work/r10-recovery-qualification-20261214' &&
+        (github.event.head_commit.message == 'Inspect isolated R10 recovery artifact 20261214' ||
+         github.event.head_commit.message == 'Recompose isolated R10 recovery payload 20261214')) ||
+       (github.ref == 'refs/heads/work/r10-agreement-content-20261214' &&
+        github.event.head_commit.message == 'Inspect native R10 agreement failure 20261214'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -422,6 +424,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Inspect only the pinned original failed artifact
+        if: github.ref == 'refs/heads/work/r10-recovery-qualification-20261214'
         shell: bash
         env:
           GH_READ_TOKEN: ${{ github.token }}
@@ -655,6 +658,13 @@ jobs:
               print(json.dumps({'status': 'ORIGINAL_ARTIFACT_INSPECTION_FAILED', 'phase': phase, 'error': detail}))
               raise SystemExit(1)
           PY
+      - name: Read only the original failed Agreement native qualification
+        if: github.ref == 'refs/heads/work/r10-agreement-content-20261214'
+        shell: bash
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+          INSPECTION_ROOT: ${{ runner.temp }}/uskoci-r10-artifact-inspection
+        run: python3 -B scripts/lab/r10-agreement-content-20261214/native-rehearsal/inspect-failed-artifact.py
       - name: Publish the original bytes and inspection evidence
         if: always()
         uses: actions/upload-artifact@v4
