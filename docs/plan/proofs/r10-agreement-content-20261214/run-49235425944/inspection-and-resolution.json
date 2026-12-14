@@ -1,0 +1,132 @@
+{
+  "status": "ORIGINAL_NATIVE_FAILURE_INSPECTED_NOT_REQUALIFIED",
+  "sourceSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "runId": 49235425944,
+  "jobId": 151469028267,
+  "artifactId": 16726289124,
+  "zipBytes": 176191,
+  "zipSha256": "c9240de92e5ae5cc8e05a253ba867cb30265aab95003d6159bf760736391fdc7",
+  "members": [
+    {
+      "path": "agreement-content-native-behavior.json",
+      "bytes": 14251,
+      "sha256": "df070bc9c137ef24a0ad48d9d8a7a6e8a3b81b3bc2494f3c51ebcab5b69cf215"
+    },
+    {
+      "path": "agreement-content-native-behavior.tap",
+      "bytes": 2270,
+      "sha256": "8c29b97bafb7d8ed01793fa8b93aec291f2f1843c60e3ed118edbbfe691766fc"
+    },
+    {
+      "path": "agreement-native-client-projections.tap",
+      "bytes": 937,
+      "sha256": "6668c172dce6a1311bbd6ff244b59eaecf77a48262f4239234ddc0726d6b03f6"
+    },
+    {
+      "path": "agreement-native-phases.json",
+      "bytes": 26471,
+      "sha256": "ee47b6ddd8ee25df9d29dcfd2ea9bb4c86d1b5d6b65bb4b9268f08ee972986e3"
+    },
+    {
+      "path": "agreement-native-semantic-summary.json",
+      "bytes": 1611,
+      "sha256": "ec1a990009f678e6ce3c0d5f8232959653f8bf6d58b834ccfcb0b40c1a9f2065"
+    },
+    {
+      "path": "application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "candidate-cohort-admission-failure.json",
+      "bytes": 1140,
+      "sha256": "57051a5d1b0721cfa9313819632fe31dee64dd8477a315989c9931d277117bf8"
+    },
+    {
+      "path": "candidate-post-commit-parity.json",
+      "bytes": 402,
+      "sha256": "ca87776fc7c46699b32de789439c976c6202cb2f535982934cda773ccae93a3e"
+    },
+    {
+      "path": "candidate-sql-rehearsal.json",
+      "bytes": 35097,
+      "sha256": "268932cbc644edc2998227a4346df312c42dd0a0bb7fd8db2c89f1257b5d4c95"
+    },
+    {
+      "path": "cleanup.json",
+      "bytes": 187,
+      "sha256": "71249cd47e0433b85f06689300773869a28144a18c2f70e3e4fe523e221cd84d"
+    },
+    {
+      "path": "current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6"
+    },
+    {
+      "path": "database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "1d09e3875c587f1866de9b37b08282fb210c68f0e21653d676f56d0a85cbda9f"
+    },
+    {
+      "path": "database-transport.json",
+      "bytes": 1056,
+      "sha256": "5481dc1c61cab363369b02b5a3ac0f2ebe0f53c58bff940b430ffe19fa296ebf"
+    },
+    {
+      "path": "edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "d69a4e984a53fc948c9a44e3af7916c0e8e0a933bcd7808474e80f4d46930009"
+    },
+    {
+      "path": "empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "326cdc583f11b929d9230212fc270a5d6ed0cebcd9da4bd67d2e21ddef0bb18d"
+    },
+    {
+      "path": "installed-object-provenance.json",
+      "bytes": 564087,
+      "sha256": "4252d623fa0fd46c67058ed8d7ac464d9d46d25057801b7fc703af2590be5f69"
+    },
+    {
+      "path": "outcome.json",
+      "bytes": 186,
+      "sha256": "21d910718663146de9524fd69414327af7de706a8c273ae567b4d79a952e7eaa"
+    },
+    {
+      "path": "platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "qualified-797-preimage.json",
+      "bytes": 812,
+      "sha256": "496d49ec06a4d8fab9b5d20cd55948f6178e4b480c5f59e4ac8d80b0495b4492"
+    },
+    {
+      "path": "reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "runtime.json",
+      "bytes": 504,
+      "sha256": "7ddab447b76cc1391150c77691c19ea417debb7168cd7f8f9e09ab01191703da"
+    }
+  ],
+  "cleanup": "SUCCESS",
+  "hostedCalls": 0,
+  "nativeRerun": false,
+  "resolution": "Original native6 SQL, raw797 rollback, bounded812 replay, COMMIT and full independent post-commit catalog parity passed. The old V1 cohort consumer blocked the following HTTP step. Do not label this run fully qualified. Newer owner run49232904780 independently succeeded using the same six product SQL files; archive and reuse that result instead of repeating native7.",
+  "inspectionRunId": 49236678309,
+  "inspectionJobId": 151473117552
+}

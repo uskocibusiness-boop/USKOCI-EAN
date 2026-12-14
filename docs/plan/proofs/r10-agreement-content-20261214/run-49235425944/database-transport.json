@@ -1,0 +1,18 @@
+{
+  "containerId": "ebe05f80c47f8a2359e663897e32a506d89eb590164f4baff21c33cba11f9070",
+  "instanceId": "ddba01d4-6bc6-4512-8fdf-e5d8ab5433e0",
+  "stackId": "73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c",
+  "stackRoot": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c/data",
+  "image": "ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:91a2ea93b6b5788a7b98877f991b5d144eb562d2c45229b8a58bf0c8220d5eb9",
+  "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+  "storageBackend": "docker",
+  "storageNamespace": "instance-73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c-ddba01d4-6bc6-4512-8fdf-e5d8ab5433e0",
+  "databaseTransport": "DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432",
+  "databaseRole": "postgres",
+  "managedSettingsOverridden": false,
+  "status": "OWN_STACK_TCP_TRANSPORT_CONFIRMED",
+  "sourceSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "cliRuntime": "docker",
+  "externalHost": "127.0.0.1",
+  "externalPort": 22524
+}

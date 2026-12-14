@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "sourceSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "stackId": "73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c",
+  "business": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "originalRpcClient": {
+    "tests": 3,
+    "pass": 3,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "businessProofSha256": "df070bc9c137ef24a0ad48d9d8a7a6e8a3b81b3bc2494f3c51ebcab5b69cf215",
+  "sameTenBusinessScenarios": true,
+  "businessExpectationsUnchanged": true,
+  "nativeStorageMetadataContext": {
+    "schemaVersion": "USKOCI_NATIVE_STORAGE_METADATA_CONTEXT_V1",
+    "storageVersion": "1.106.5",
+    "upstreamCommit": "790c44ae050de273bd01a28822396d19e7cbb79b",
+    "guardMigrationGitBlob": "15119ffe63c55a398482ade2bd0bd28091003ef6",
+    "backendScopeGitBlob": "11f148240973279ba79970dee5e54f7fcb7b7374",
+    "guardDefinitionSha256": "60b634ed07bf3c08749b31168c62d598f2a9d10f8cef4ee8251bde93909cd30b",
+    "triggerDefinitionSha256": "b6dfbee7d5d339f311f34633772872a6474e88b17450da06310aadad83531d9a",
+    "originalGuardVerified": true,
+    "originalTriggerEnabled": true,
+    "setting": "storage.allow_delete_query",
+    "admittedValue": "true",
+    "transactionLocal": true,
+    "savepointBounded": true,
+    "roleChanged": false,
+    "triggersDisabled": false,
+    "metadataOnly": true,
+    "physicalStorageClaim": false,
+    "unsetAndEmptyBothDeny": true,
+    "contextEntries": 7,
+    "completedDeletes": 6,
+    "rejectedDeletes": 1,
+    "scopeRestorations": 7
+  },
+  "hostedCalls": 0
+}

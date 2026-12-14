@@ -1,0 +1,628 @@
+{
+  "status": "ISOLATED_NATIVE_R10_AGREEMENT_CONTENT_REHEARSAL_PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "scenario": "r10-agreement-content-candidate",
+  "sourceSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+  "ownedDatabase": {
+    "containerId": "ebe05f80c47f8a2359e663897e32a506d89eb590164f4baff21c33cba11f9070",
+    "instanceId": "ddba01d4-6bc6-4512-8fdf-e5d8ab5433e0",
+    "stackId": "73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c",
+    "stackRoot": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c/data",
+    "image": "ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:91a2ea93b6b5788a7b98877f991b5d144eb562d2c45229b8a58bf0c8220d5eb9",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "storageBackend": "docker",
+    "storageNamespace": "instance-73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c-ddba01d4-6bc6-4512-8fdf-e5d8ab5433e0",
+    "databaseTransport": "DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432",
+    "databaseRole": "postgres",
+    "managedSettingsOverridden": false
+  },
+  "nativeTransport": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+    "driver": "pg",
+    "driverVersion": "8.23.1",
+    "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+    "engine": "PostgreSQL 17 (native)",
+    "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "serverVersionNum": 170012,
+    "sourceSha": "ba24de7a6581e795a3b26fe73c61c6664a641939",
+    "stackId": "73d79e552048999cec900af45329d47ee150d2fe2d17bf5cb3acaa6e55769a0c",
+    "containerId": "ebe05f80c47f8a2359e663897e32a506d89eb590164f4baff21c33cba11f9070",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "networkNamespace": "net:[4026532401]",
+    "database": "postgres",
+    "role": "postgres",
+    "roleIsSuperuser": false,
+    "captureSearchPath": "pg_catalog",
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5432,
+    "backendPid": 379,
+    "clientBackendPid": 379,
+    "postmasterStartedAtText": "2026-12-14 07:29:01.822569+00",
+    "singlePersistentClient": true
+  },
+  "packageHashes": {
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-object-provenance.json": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-generation-coverage.json": "d01e28f7b75c7c38604116203610ad96fb504d773058df165626b2b80006d770",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-reference-manifest.json": "c311b62e8994b8942e9276ed9b8193973abdb832ae6eb6cf9256b5d475be28fa",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-post-commit-parity.json": "2a6dfb2ad88016ac053412213294b75612e969dc6ae067d7341d943e63741105",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-sql-rehearsal.json": "64b2641e78f3d4897f85a14dfc967c38c1e3558f2729665d4229ca14526a5ce5",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/qualification.json": "84dffbca15f9937626ced3cfa15d7dfd5d5026e9708ddb1b807a6db2cc2cfed1",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-current-runtime-readback.json": "b405ecfc79dfa7c33c8f0c5f62c4503411dec56576451f423fa54aeba88a63f6",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/application-parity-after-http.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/application-parity-after-auth.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-cohort-lineage.json": "273b24087148a82554e4d6874a927f6af4ffd99e6681cb4da47eda0e0c999847",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-application.sql": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/isolated-candidate-reference.sql": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670",
+    "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/candidate-buckets.json": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+    "scripts/lab/r10-agreement-content-20261214/review-input.json": "7832db9dacf55f85a59d7619a10b6b68723a8c81d466451725b49701b9d2aeca",
+    "scripts/lab/r10-agreement-content-20261214/fixture.cjs": "7de8be3f69781fdd05a1a2cad307ebf528309bd301a85536344a50df12bbb5f7",
+    "scripts/lab/r10-agreement-content-20261214/behavior.test.cjs": "601fcc08e2e4f5baa26a87e93e9f3741408e3cc2307a91eac47436ac4a1385f5",
+    "scripts/lab/r10-agreement-content-20261214/client-projections.cjs": "ae696a90e2aaff8dca1ee8d22723eee7ea40c93d0003e378e925204f686b1a8e",
+    "scripts/lab/r10-agreement-content-20261214/native-db.cjs": "c399a2e3d19023a397b7ae20541eb4e01d25947548a1de711383aeb4aa95c672",
+    "scripts/lab/r10-agreement-content-20261214/native-db/package.json": "54da75ea6bd786716d44d9160bf5be53c62556753ed8808bd3db08472f680117",
+    "scripts/lab/r10-agreement-content-20261214/native-db/package-lock.json": "28cd529c536850284879ef28473907bf95ad6d084fa7278c30730a1d8345c946",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/catalog_contract.py": "93fcef218b9dc9329678807a1e355505897affa9794eb46e98c88182ff8c1e6b",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/session-helpers.sql": "02c58dfa75f08b80867736c829484baf5b741f9d77c71332c5594c2f82a9ba5f",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/phase-run.cjs": "238980d91369f787a2a70bcd9f4e9ecc112af8926c9cb94bdd8e0f1ae014c416",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/physical-replay.test.cjs": "139cc4457e58bd1988a296ec2e7b42fd4d15aaee0d9b3b4c1f15fd8cc88cda7d",
+    "scripts/lab/r10-agreement-content-20261214/schema.sql": "4b0569bdd8185dc5d28953cf084314fcb1ab19d832870bd9cb5cb85e4ebac847",
+    "scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql": "0785e0cfd7b053d721f313b5dd69a994a2d1afd595d4da0e552cfd39efe0c6d0",
+    "scripts/lab/r10-agreement-content-20261214/new-functions.sql": "7cae82cf1a7438bdbd1149a7528d133f224c11dc385d2f4bf9517d8cc7807ae6",
+    "scripts/lab/r10-agreement-content-20261214/integrations.sql": "70faf72034d73feb6c977051ff0f1969367e19ef23b194068a241773fa9b0ee0",
+    "scripts/lab/r10-agreement-content-20261214/grants.sql": "65ce15c0d06b1c0afed28d145111103d4b6debb46cbefcae59dd7dacc226e8f5",
+    "scripts/lab/r10-agreement-content-20261214/export.sql": "a16c292da87467fb956ed4d862aae485d983af751c9cd71eb31d661031d1bf3d",
+    "scripts/bootstrap/generate.py": "607fc6535979b39ced8260ce40bc99dec4498adb1c3878cd958b0c2c65a38ebb",
+    "scripts/bootstrap/test_generate.py": "a6f9a37066eb5c07ba75c391357c50f6de75740df3745754ee3d0eb7d6c4db62",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/proofs/qualification.json": "e733e585a21d41e8fe3abb1d314d743bb5150406b668cab9f642ccc18c817286",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/proofs/agreement-content-runtime.json": "5e42e5defd5aa622c405f069d1fa21d24a1687d6b6dc69c989179f825723adbf",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49219749468/source-archive-manifest.json": "c4cde0956ee661358dbf10a5aa968c11ef9206965c31ab1df92bde831e6b9e96",
+    "supabase/functions/uskoci-account-closure-worker/retention.ts": "e50a1839002b57742e306d400d1c6795b4b031390c85577887c1f2b3ab0464f9",
+    "scripts/need-retention-storage-edge.test.cjs": "362a951491e228e40545ed9ba3eeff21d1281b6c2090e2602e5c175c4042ee14",
+    "src/contracts/retentionPolicy.ts": "9e0852bf9ea50a77ac2e4db18b3c33dc42cc4ab68d472bdd2533c832cf182476",
+    "src/data/retentionPolicyClientService.ts": "e1c7d28ca6af7f41a16a4097b9f8ab6b29adf3989046081a205dafce919c8117",
+    "scripts/need-retention-client.test.cjs": "9f7ef4624538dcb0276c037c34c38cff4159b89d6b3d2ab092993a19fa7fc3ed",
+    "scripts/bootstrap/capture-metadata.sql": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b",
+    "scripts/lab/need-retention-20261213/manifest.json": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+    "scripts/lab/profile-retired-final-20261213/manifest.json": "920c15c243fad6cc28c61ecb5e54687888516730093ae57b9049a8df3b9aebcb",
+    "scripts/lab/r10-retention-followup-20261213/manifest.json": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a",
+    "scripts/lab/export-parts-20261213/native-rehearsal/harness.py": "00f59720030dc53c1b43d5e990d0bfcbb75fe69e26982fffb4075743c9a1388f",
+    "scripts/lab/export-parts-20261213/native-rehearsal/session-helpers.sql": "5e9a5164f94d307e6035cd38343907748606c7b3e048c12859f8a119a9531169",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/harness.py": "f883c6d6ae2ca4a9303752d316d3acef3bffede428ac75951b1e630e6825400a",
+    "scripts/lab/r10-agreement-content-20261214/native-rehearsal/local-http-agreement-retention.cjs": "ae030c76284409141589e01dac2d2be1f47a44376a372afaa616c44101a21fd7",
+    "scripts/lab/fresh-install-20261211/run.py": "ae681c7ad0a539fa9e014073f03b7cf171043e0157f63bcbaf382a0bdffac549",
+    "scripts/lab/fresh-install-20261211/docker_psql.py": "8a7d77fd1c02e788c49b420fb6663be83bba65f20dd48c9f269d403f877e2052",
+    "scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs": "3be260f1300e011f93f0bf197787f5edb7a360daa11404330687e588a0c62272",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs": "ea800e496b226520f1623484ca60d9b82102e5802e4c3dbc35cb87f31db536d6",
+    "scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs": "488a0fc16f9aea72edb29a9b4445b8489ad86b206140438082ad709d41975079",
+    "scripts/lab/need-retention-20261213/fixtures/derive-catalog.cjs": "a5e3342fb05b173fd668bb696fdb6fd3d85e9f340973965627e5fcd1da9c9d9b",
+    "scripts/lab/need-retention-20261213/fixtures/database.cjs": "d4d84c2e7ce777eaec37309aaf346dae5013e82d96fc75378a0e318fc240ae4d",
+    "scripts/lab/need-retention-20261213/fixtures/catalog-projector.cjs": "8e9aca51559cc6cf3d7885ba6c1e8ff2650c5e898e003f01eee438021d04464d",
+    "scripts/lab/need-retention-20261213/fixtures/policy.sql": "3088acdffa9a4370860fff1778b6730615eec9d24f75fa3c4f78f25be9552f8a",
+    "scripts/lab/need-retention-20261213/fixtures/scenario-setup.sql": "21a7bb117ddd4a55ae88148dd3bcdebbc58d56f756d9c02ee5fc4af48c3fa28a",
+    "scripts/lab/legal-consent-retention-20261213/fixture.cjs": "b147da0faeb83206ca603230fff8cc4eb1229e5924f3e7494070dcc0d147a9c3"
+  },
+  "qualifiedBaseline": {
+    "runId": 49202158145,
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "qualificationSha256": "84dffbca15f9937626ced3cfa15d7dfd5d5026e9708ddb1b807a6db2cc2cfed1",
+    "qualificationPath": "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/qualification.json",
+    "captureSha256": "8782c66c1dea571a97f70f2f103157cb1c9afffb8f27d1bcd7ad590db2dfc5e7",
+    "sourceSqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+    "manifestSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703",
+    "status": "ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "applicationRoutines": 797,
+    "applicationFunctions": 796,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "sourcePurpose": "QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB"
+  },
+  "qualified797Preimage": {
+    "runId": 49202158145,
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "qualificationSha256": "84dffbca15f9937626ced3cfa15d7dfd5d5026e9708ddb1b807a6db2cc2cfed1",
+    "qualificationPath": "scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs/qualification.json",
+    "captureSha256": "8782c66c1dea571a97f70f2f103157cb1c9afffb8f27d1bcd7ad590db2dfc5e7",
+    "sourceSqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+    "manifestSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703",
+    "status": "ISOLATED_R10_FOLLOWUP_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "applicationRoutines": 797,
+    "applicationFunctions": 796,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "sourcePurpose": "QUALIFIED_NATIVE_797_PREIMAGE_NOT_CURRENT_HOSTED_LAB"
+  },
+  "freshInstall": "QUALIFIED797_ARCHIVE_INSTALL_THEN_REVIEWED812_REPLAY",
+  "phases": [
+    {
+      "phase": "AGREEMENT_BASELINE797",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "seals": {
+        "schema_digest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+        "source_digest": "a9d1409574f950512f2c85a255af8f4513dc268f296bb27e6f03db7850a85e75",
+        "erasure_digest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "metadataSha256": "180a0f272111ea541bdf9fcd57ac3735a34b0c82195bd45475f3d9b5b5b98d11",
+      "physicalSha256": "b9ee94bcb3b185b731c8d72293c8939ad07511cf9da9ea76f758c5a447df4c04",
+      "bindingsUnbound": true,
+      "applicationRoutines": 797,
+      "checkFunctionBodies": "on",
+      "applicationFunctions": 796,
+      "applicationRelations": 170,
+      "catalogSectionSha256": {
+        "indexes": "46bc2329a958bc2574a0f933223f4aac037011f917382e3725fcaf882c0a6980",
+        "schemas": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9",
+        "policies": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5",
+        "triggers": "bd57a830e81cb25f8caa196601a070163e4ff5ae098bb6cb06992323fadde5ed",
+        "constraints": "e32fcc445ba301ab941cf09755631b4fcfe48caea07e3824f43db79d4ce3fc36",
+        "default_acl": "610ea6cb286d9a1b61e12216bef76e5dea0202746f5e88334da4dbb4d81e6c59",
+        "memberships": "c3f84abe3799732bd49ba65583fd7ce459e87d54de4b81fe5e5ab95ad3f2a2dc",
+        "function_inventory": "0046dffb9e0a8f22cf1f00cbbe575437026de684d00be131ff577beea1277af9",
+        "safe_role_settings": "db977d3b91cc77826fed54780765015753f647906d6f953a79b28e5b71196aa7",
+        "application_relations": "7c4e105715d91bcf5ecf9aa461ac7c90b18ba08d75494ea1d7964a7514bfb684",
+        "managed_relation_contract": "128b00de64e33228647f337817002077401f71d1c545638c0845ffe286354a54"
+      },
+      "applicationProcedures": 1,
+      "functionDefinitionsSha256": "0494a4304ff0745bc5a9034eb6401b0632538c3870822a4e43b3e2b76ed3de90"
+    },
+    {
+      "phase": "AGREEMENT_FORWARD812",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "seals": {
+        "schema_digest": "505a1c70ef9301762dfbff4ad68096e6b89ea6c12b72327c65d20206e27799c3",
+        "source_digest": "b35dc5c0c13a56eb884433eefe4f7ec0511d54497c3ffb7139faba4a58e0f551",
+        "erasure_digest": "951a545bce8b116eb503fee816b6142fc25ce71e3592a1e472c97f7f2bfb43ab",
+        "export_projection_digest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "metadataSha256": "9218a9d29586d676e9bf32fac076f36c7cc11b243a170a2baa2330e518e28d1f",
+      "physicalSha256": "e937f29ad5d2574cab5fdd803b84fdeb31fd55dc211c5e7190ee71524dbc8ea7",
+      "bindingsUnbound": true,
+      "applicationRoutines": 812,
+      "checkFunctionBodies": "on",
+      "applicationFunctions": 811,
+      "applicationRelations": 170,
+      "catalogSectionSha256": {
+        "indexes": "d76209ceb13a0d643e50647e012c2e2771af3994fbc6815619237cfc5797059c",
+        "schemas": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9",
+        "policies": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5",
+        "triggers": "df7ad830f78331d6d9167a80e1277a2ad0d7f3276b064b1fe8b7e741ad91acb2",
+        "constraints": "c48f04ffbd9153a52328cca4a5736c8f3f5d7bf474bbd3e4a1229624fe0b201d",
+        "default_acl": "610ea6cb286d9a1b61e12216bef76e5dea0202746f5e88334da4dbb4d81e6c59",
+        "memberships": "c3f84abe3799732bd49ba65583fd7ce459e87d54de4b81fe5e5ab95ad3f2a2dc",
+        "function_inventory": "e1271451130bcb8e555ca6d573e73c0352671df2e2415b88e4d7745ae614a77a",
+        "safe_role_settings": "db977d3b91cc77826fed54780765015753f647906d6f953a79b28e5b71196aa7",
+        "application_relations": "af7c35cf5afea13d03a2b7c9f85f28afbcab57f2b3260c81a1cb68d1edd638d0",
+        "managed_relation_contract": "128b00de64e33228647f337817002077401f71d1c545638c0845ffe286354a54"
+      },
+      "applicationProcedures": 1,
+      "functionDefinitionsSha256": "c068313e86ad24c93558873fda15ef9d83753810c7f571e535b118881bcc7bd2"
+    },
+    {
+      "phase": "AGREEMENT_SAVEPOINT_RESTORED797",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "seals": {
+        "schema_digest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+        "source_digest": "a9d1409574f950512f2c85a255af8f4513dc268f296bb27e6f03db7850a85e75",
+        "erasure_digest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "metadataSha256": "180a0f272111ea541bdf9fcd57ac3735a34b0c82195bd45475f3d9b5b5b98d11",
+      "physicalSha256": "b9ee94bcb3b185b731c8d72293c8939ad07511cf9da9ea76f758c5a447df4c04",
+      "bindingsUnbound": true,
+      "applicationRoutines": 797,
+      "checkFunctionBodies": "on",
+      "applicationFunctions": 796,
+      "applicationRelations": 170,
+      "catalogSectionSha256": {
+        "indexes": "46bc2329a958bc2574a0f933223f4aac037011f917382e3725fcaf882c0a6980",
+        "schemas": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9",
+        "policies": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5",
+        "triggers": "bd57a830e81cb25f8caa196601a070163e4ff5ae098bb6cb06992323fadde5ed",
+        "constraints": "e32fcc445ba301ab941cf09755631b4fcfe48caea07e3824f43db79d4ce3fc36",
+        "default_acl": "610ea6cb286d9a1b61e12216bef76e5dea0202746f5e88334da4dbb4d81e6c59",
+        "memberships": "c3f84abe3799732bd49ba65583fd7ce459e87d54de4b81fe5e5ab95ad3f2a2dc",
+        "function_inventory": "0046dffb9e0a8f22cf1f00cbbe575437026de684d00be131ff577beea1277af9",
+        "safe_role_settings": "db977d3b91cc77826fed54780765015753f647906d6f953a79b28e5b71196aa7",
+        "application_relations": "7c4e105715d91bcf5ecf9aa461ac7c90b18ba08d75494ea1d7964a7514bfb684",
+        "managed_relation_contract": "128b00de64e33228647f337817002077401f71d1c545638c0845ffe286354a54"
+      },
+      "applicationProcedures": 1,
+      "functionDefinitionsSha256": "0494a4304ff0745bc5a9034eb6401b0632538c3870822a4e43b3e2b76ed3de90"
+    },
+    {
+      "phase": "AGREEMENT_FINAL812",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "seals": {
+        "schema_digest": "505a1c70ef9301762dfbff4ad68096e6b89ea6c12b72327c65d20206e27799c3",
+        "source_digest": "b35dc5c0c13a56eb884433eefe4f7ec0511d54497c3ffb7139faba4a58e0f551",
+        "erasure_digest": "951a545bce8b116eb503fee816b6142fc25ce71e3592a1e472c97f7f2bfb43ab",
+        "export_projection_digest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "metadataSha256": "9218a9d29586d676e9bf32fac076f36c7cc11b243a170a2baa2330e518e28d1f",
+      "physicalSha256": "631d2c4dc721b3b0ef816e51b5badfec39e0d19219b88cdebea5422e6dfe3347",
+      "bindingsUnbound": true,
+      "applicationRoutines": 812,
+      "checkFunctionBodies": "on",
+      "applicationFunctions": 811,
+      "applicationRelations": 170,
+      "catalogSectionSha256": {
+        "indexes": "d76209ceb13a0d643e50647e012c2e2771af3994fbc6815619237cfc5797059c",
+        "schemas": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9",
+        "policies": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5",
+        "triggers": "df7ad830f78331d6d9167a80e1277a2ad0d7f3276b064b1fe8b7e741ad91acb2",
+        "constraints": "c48f04ffbd9153a52328cca4a5736c8f3f5d7bf474bbd3e4a1229624fe0b201d",
+        "default_acl": "610ea6cb286d9a1b61e12216bef76e5dea0202746f5e88334da4dbb4d81e6c59",
+        "memberships": "c3f84abe3799732bd49ba65583fd7ce459e87d54de4b81fe5e5ab95ad3f2a2dc",
+        "function_inventory": "e1271451130bcb8e555ca6d573e73c0352671df2e2415b88e4d7745ae614a77a",
+        "safe_role_settings": "db977d3b91cc77826fed54780765015753f647906d6f953a79b28e5b71196aa7",
+        "application_relations": "af7c35cf5afea13d03a2b7c9f85f28afbcab57f2b3260c81a1cb68d1edd638d0",
+        "managed_relation_contract": "128b00de64e33228647f337817002077401f71d1c545638c0845ffe286354a54"
+      },
+      "applicationProcedures": 1,
+      "functionDefinitionsSha256": "c068313e86ad24c93558873fda15ef9d83753810c7f571e535b118881bcc7bd2"
+    }
+  ],
+  "reviewedDelta": {
+    "status": "FIRST_NATIVE_POSTIMAGE_ADMITTED_AGAINST_EXACT_REVIEWED_OBJECT_AND_BODY_SET",
+    "beforeSha256": "a8391963c11a0e9c0174a64c719f7c7c64416f9b6e816bd5c802f99981a3851f",
+    "afterSha256": "9326ea46d1bb02de23fb897df01873581801484e313e92cb5cdfcdac96c16f1e",
+    "applicationRoutinesBefore": 797,
+    "applicationRoutinesAfter": 812,
+    "applicationFunctionsBefore": 796,
+    "applicationFunctionsAfter": 811,
+    "applicationProceduresBefore": 1,
+    "applicationProceduresAfter": 1,
+    "applicationRelations": 170,
+    "unchangedApplicationRoutines": 770,
+    "unchangedApplicationFunctions": 769,
+    "unchangedApplicationProcedures": 1,
+    "sourceBodiesVerified": 42,
+    "changedFunctions": [
+      "private.agreement_cancellation_facts_v1(p_agreement_id uuid)",
+      "private.agreement_photo_asset_guard_v5()",
+      "private.agreement_photo_message_guard_v5()",
+      "private.agreement_photo_storage_guard_v5()",
+      "private.agreement_voice_asset_guard_v1()",
+      "private.agreement_voice_message_guard_v1()",
+      "private.agreement_voice_storage_guard_v1()",
+      "private.closure_erasure_program_digest_v5()",
+      "private.closure_source_digest_v5()",
+      "private.data_export_dataset_catalog()",
+      "private.data_export_snapshot(p_account_id uuid, p_receipt_id uuid, p_binding jsonb, p_cutoff timestamp with time zone)",
+      "private.edge_worker_tick_v5(p_at timestamp with time zone)",
+      "private.execute_retention_job(p_job_id uuid, p_attempt_id uuid)",
+      "private.group_media_link_guard_v5()",
+      "private.group_media_message_guard_v5()",
+      "private.group_media_storage_guard_v5()",
+      "private.retention_assert_media_path_available(p_path text)",
+      "private.retention_execution_binding()",
+      "private.retention_maintenance(p_batch integer)",
+      "private.retention_storage_authorized(j private.retention_jobs, a private.retention_storage_actions)",
+      "private.retention_storage_path_retired(p_path text)",
+      "private.retention_storage_write_fence()",
+      "private.support_capture_media_v5(cid uuid, ver integer, snapshot jsonb)",
+      "public.rpc_claim_retention_storage_action_service()",
+      "public.rpc_complete_retention_storage_action_service(p_job_id uuid, p_action_id uuid, p_attempt_id uuid, p_evidence text)",
+      "public.rpc_dispatch_retention_storage_action_service(p_job_id uuid, p_action_id uuid, p_attempt_id uuid)",
+      "public.rpc_get_retention_execution_status()"
+    ],
+    "addedFunctions": [
+      "private.agreement_execution_cancelled_clock_v1()",
+      "private.claim_agreement_retention_job(p_account_id uuid)",
+      "private.execute_agreement_retention_job(p_job_id uuid, p_attempt_id uuid)",
+      "private.retention_agreement_apply_row(jid uuid, rel regclass, row_id uuid)",
+      "private.retention_agreement_asset_blocker(j private.retention_jobs, r text, d jsonb, p_delete boolean)",
+      "private.retention_agreement_assets(j private.retention_jobs)",
+      "private.retention_agreement_binding()",
+      "private.retention_agreement_candidate(p_agreement_id uuid, p_group_id uuid, p_account_id uuid)",
+      "private.retention_agreement_held(v jsonb)",
+      "private.retention_agreement_lock(p_agreement_id uuid, p_group_id uuid, p_account_id uuid)",
+      "private.retention_agreement_maintenance(p_batch integer)",
+      "private.retention_agreement_mutation_allowed(rel oid, op text, before_row jsonb, after_row jsonb)",
+      "private.retention_agreement_storage_authorized(j private.retention_jobs, a private.retention_storage_actions)",
+      "private.retention_agreement_storage_delete_allowed(p_bucket text, p_path text, p_asset_id uuid)",
+      "private.retention_agreement_storage_lock_asset(j private.retention_jobs, a private.retention_storage_actions)"
+    ],
+    "changedRelations": [
+      "private.retention_jobs",
+      "public.agreement_execution"
+    ],
+    "changedConstraints": [
+      "private.retention_jobs.retention_jobs_attempt_number_check",
+      "private.retention_jobs.retention_jobs_dataset_check",
+      "private.retention_jobs.retention_jobs_mutation_certificate_check",
+      "private.retention_jobs.retention_jobs_subject_check",
+      "private.retention_storage_actions.retention_storage_actions_bucket_check"
+    ],
+    "addedConstraints": [
+      "private.retention_jobs.retention_jobs_account_agreement_key",
+      "private.retention_jobs.retention_jobs_account_group_key",
+      "public.agreement_execution.agreement_execution_cancelled_clock_check"
+    ],
+    "addedIndexes": [
+      "private.retention_jobs.retention_jobs_account_agreement_key",
+      "private.retention_jobs.retention_jobs_account_group_key",
+      "public.agreement_execution.agreement_execution_retention_completed_idx"
+    ],
+    "addedTriggers": [
+      "public.agreement_execution.agreement_execution_cancelled_clock_v1"
+    ],
+    "unchangedOutsideDeclaredCatalogAndDefinitionChanges": true,
+    "authority": "REVIEWED_SQL_BYTES_AND_FULL_NATIVE_DELTA_NOT_A_PRECOMPUTED_PGLITE_POSTIMAGE"
+  },
+  "physicalReplay": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_ATTRIBUTE_VERSION_REPLAY_V1",
+    "status": "PASS",
+    "postgresVersionNum": 170012,
+    "upstreamCommit": "702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85",
+    "normalization": "ONLY_PG_ATTVER_IN_FOUR_REVIEWED_ADDED_COLUMNS",
+    "normalizedEncoding": "SHA256_CANONICAL_JSON_SORTED_KEYS_UTF8_ARRAY_ORDER_PRESERVED",
+    "rawPhysicalExact": false,
+    "baselineColumnsAbsent": true,
+    "originalPhysicalAttributesExact": true,
+    "allOtherPhysicalFieldsExact": true,
+    "allowedDifferenceCount": 4,
+    "normalizedForwardPhysicalSha256": "614f369972d09866b72327c6f2b98b06466720c5e1c4e114463cb328160d956d",
+    "normalizedReplayPhysicalSha256": "614f369972d09866b72327c6f2b98b06466720c5e1c4e114463cb328160d956d",
+    "columns": [
+      {
+        "relation": "private.retention_jobs",
+        "column": "agreement_id",
+        "attnum": 22,
+        "typeOid": 2950,
+        "forwardVersionDecimal": "76854752",
+        "replayVersionDecimal": "77088176",
+        "forwardAttoptionsSha256": "7f9abbcdf750c188c41c493bdcf19575d42e4185d0bc7559a191424f3123485e",
+        "replayAttoptionsSha256": "6eeb5b46b653964dbe53329b41028e6b45a3882b0f4872600a35d327fafa4843",
+        "otherAttoptionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "relation": "private.retention_jobs",
+        "column": "group_id",
+        "attnum": 23,
+        "typeOid": 2950,
+        "forwardVersionDecimal": "76855968",
+        "replayVersionDecimal": "77089384",
+        "forwardAttoptionsSha256": "5f1181aceca1d85d4e1e59c056548cdea3cb66264cfc2936dd327c83b9942514",
+        "replayAttoptionsSha256": "4c1c878cbe338c450c7420fa46e774c0308a1c1b7b9160fdea1858ebf922d39a",
+        "otherAttoptionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "relation": "public.agreement_execution",
+        "column": "cancelled_at",
+        "attnum": 12,
+        "typeOid": 1184,
+        "forwardVersionDecimal": "76892208",
+        "replayVersionDecimal": "77124800",
+        "forwardAttoptionsSha256": "5b19ecf06e8db1c8332755188b66e6a091a2b90c80d289f6a9ae83fee04fbb61",
+        "replayAttoptionsSha256": "c93e42a1ee042f859b9ff7eb99a0f4e96130b70c8448c60d2f06319ab4328635",
+        "otherAttoptionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "relation": "public.agreement_execution",
+        "column": "cancelled_at_source",
+        "attnum": 13,
+        "typeOid": 25,
+        "forwardVersionDecimal": "76892960",
+        "replayVersionDecimal": "77125552",
+        "forwardAttoptionsSha256": "f993c8f68e6c44165731659e2c10d681f6aa4fa20def03b12ba48fde3b4ba650",
+        "replayAttoptionsSha256": "3d2482a4d261df855744eb11b8071a21e4630d680f234c5906d01dca6bc60db1",
+        "otherAttoptionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    ],
+    "rawForwardPhysicalSha256": "e937f29ad5d2574cab5fdd803b84fdeb31fd55dc211c5e7190ee71524dbc8ea7",
+    "rawReplayPhysicalSha256": "631d2c4dc721b3b0ef816e51b5badfec39e0d19219b88cdebea5422e6dfe3347",
+    "rawPhysicalEncoding": "SHA256_POSTGRES_JSONB_TEXT_UTF8"
+  },
+  "fourPhaseRehearsal": {
+    "schemaVersion": "USKOCI_AGREEMENT_NATIVE_FOUR_PHASE_V2",
+    "phases": [
+      "AGREEMENT_BASELINE797",
+      "AGREEMENT_FORWARD812",
+      "AGREEMENT_SAVEPOINT_RESTORED797",
+      "AGREEMENT_FINAL812"
+    ],
+    "savepointPreimageRestored": true,
+    "forwardReplayCatalogExact": true,
+    "forwardReplayPhysicalValidated": true,
+    "rawForwardReplayPhysicalExact": false,
+    "committedPostimageCaptured": true
+  },
+  "expectedFunctionCount": 812,
+  "actualFunctionCount": 812,
+  "censusKind": "APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE",
+  "expectedRoutineCount": 812,
+  "actualRoutineCount": 812,
+  "applicationFunctions": 811,
+  "applicationProcedures": 1,
+  "expectedRelationCount": 170,
+  "finalReadback": {
+    "status": "FRESH_CURRENT_SCHEMA_READBACK",
+    "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+    "schemaDigest": "505a1c70ef9301762dfbff4ad68096e6b89ea6c12b72327c65d20206e27799c3",
+    "sourceDigest": "b35dc5c0c13a56eb884433eefe4f7ec0511d54497c3ffb7139faba4a58e0f551",
+    "erasureDigest": "951a545bce8b116eb503fee816b6142fc25ce71e3592a1e472c97f7f2bfb43ab",
+    "outboxRetired": true,
+    "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+    "bindingsUnbound": true,
+    "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+    "availabilityRetired": true,
+    "m02PrivateRelations": 3,
+    "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+    "globalFactOrderUnowned": true,
+    "retentionAiSourceReady": false
+  },
+  "finalStorageBuckets": [
+    {
+      "id": "agreement-voice",
+      "name": "agreement-voice",
+      "public": false,
+      "fileSizeLimit": 4194304,
+      "allowedMimeTypes": [
+        "audio/mp4"
+      ]
+    },
+    {
+      "id": "data-export-artifacts",
+      "name": "data-export-artifacts",
+      "public": false,
+      "fileSizeLimit": 8388608,
+      "allowedMimeTypes": [
+        "application/octet-stream"
+      ]
+    },
+    {
+      "id": "profile-media",
+      "name": "profile-media",
+      "public": false,
+      "fileSizeLimit": 5242880,
+      "allowedMimeTypes": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    }
+  ],
+  "finalExportProjectionDigest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+  "semanticCases": 10,
+  "semanticProof": "agreement-content-native-behavior.json",
+  "metadataParity": "FULL_REVIEWED_NATIVE_DELTA_THEN_EXACT_SAVEPOINT_BOUNDED_PG17_REPLAY_AND_POST_COMMIT_CAPTURE",
+  "rollback": "REAL_SAVEPOINT_RESTORES_ALL797_CATALOG_AND_PHYSICAL_ATTRIBUTES_AND_LOCAL_SEALS",
+  "physicalRestore": "RAW_EXACT797_SAVEPOINT_AND812_REPLAY_WITH_ONLY_FOUR_NEW_COLUMN_PG_ATTVER_ADVANCES",
+  "functionValidation": "ALL42_REVIEWED_BODIES_WITH_BODY_CHECKS_ON",
+  "boundaries": {
+    "hostedDeployment": false,
+    "labSnapshotUpdated": false,
+    "readinessAdvanced": false,
+    "policyActivated": false,
+    "physicalDevice": false
+  }
+}

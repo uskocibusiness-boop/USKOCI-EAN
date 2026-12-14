@@ -1873,3 +1873,32 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
+
+  r10-owner-native-archive:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/work/r10-agreement-content-20261214' && github.event.head_commit.message == 'Archive qualified owner Agreement result 20261214' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Archive the original successful owner run as unreferenced Git objects
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/lab/r10-agreement-content-20261214/native-rehearsal/archive-owner-result.py \
+            --output "$RUNNER_TEMP/uskoci-owner-native-archive" \
+            --create-objects
+      - name: Preserve original archive and publication outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-owner-native-archive-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-owner-native-archive/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false

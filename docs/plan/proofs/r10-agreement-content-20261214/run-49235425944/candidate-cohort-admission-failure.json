@@ -1,0 +1,5 @@
+{
+  "stage": "candidate-cohort-admission",
+  "exitCode": 1,
+  "diagnostic": "/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs:12\nconst demand = (condition, code) => { if (!condition) throw new Error(code); };\n                                                      ^\n\nError: LOCAL_AGREEMENT_PHASE_OR_SOURCE_RECEIPT_MISMATCH\n    at demand (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs:12:61)\n    at validateRehearsalDocuments (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs:330:5)\n    at Object.readRehearsalCohort (/home/runner/work/USKOCI-EAN/USKOCI-EAN/scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs:383:17)\n    at [eval]:1:221\n    at runScriptInThisContext (node:internal/vm:219:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30)\n    at evalTypeScript (node:internal/process/execution:295:3)\n\nNode.js v24.22.3"
+}
