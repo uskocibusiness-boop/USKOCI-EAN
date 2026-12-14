@@ -88,7 +88,7 @@ async function prepare(existingDb=null){
   const scope='Original private scope for approved three-year minimization';
   await f.actor(d,d.requester);
   await db.query("UPDATE public.agreement_versions SET terms=terms||jsonb_build_object('scope_note',$2::text) WHERE agreement_id=$1 AND version=1",[aid,scope]);
-  const changeCommand={p_agreement_id:aid,p_expected_version:1,p_patch:{scope_note:'Historical proposed private change'},p_reason:'Historical private explanation',p_client_request_id:'core-change:'+next()};
+  const changeCommand={p_agreement_id:aid,p_expected_version:1,p_patch:{scope_note:'Historical proposed private change'},p_reason:'Historical private explanation',p_client_request_id:next()};
   const proposalId=await call('public.rpc_propose_agreement_change_v2',[aid,1,JSON.stringify(changeCommand.p_patch),changeCommand.p_reason,changeCommand.p_client_request_id]);
   await f.actor(d,d.workers[0]);await call('public.rpc_respond_agreement_change',[proposalId,false]);
   await f.complete(d,0,null);

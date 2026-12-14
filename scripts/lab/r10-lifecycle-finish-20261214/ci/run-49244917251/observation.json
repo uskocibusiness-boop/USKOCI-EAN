@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "status": "ACTUAL_RUN_FAILED_PARTIAL_RESULTS_PRESERVED",
+  "sourceSha": "979873e39c843ef999131676d553203c452ba574",
+  "sourceTree": "b056456742ce63de7ff78e58d568150c94045271",
+  "runId": 49244917251,
+  "jobId": 151500300106,
+  "workflowGitBlob": "83b15fe68b42b3027c00420ab27b9394825c8ac7",
+  "manifestGitBlob": "45b6248881430b105bde9fe00930587626d46fc2",
+  "originalEvidence": {
+    "fullJobLog": "b440bce42c25631277c951903b12c27377b55e01",
+    "jobs": "c5bb7c09fd133dfe4607e17b6a59a4c84b75b19c",
+    "run": "5fb9a8c1ddeb928dedb11775722c9901515ff986",
+    "artifactMetadata": "40145bf094512378e97a274b0762bce00895fd7c",
+    "artifact": {
+      "id": 16730697674,
+      "name": "uskoci-r10-lifecycle-finish-979873e39c843ef999131676d553203c452ba574",
+      "size_in_bytes": 1384037,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16730697674",
+      "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16730697674/zip",
+      "expired": false,
+      "created_at": "2026-12-14T08:34:21Z",
+      "expires_at": "2026-12-21T08:34:20Z",
+      "updated_at": "2026-12-14T08:34:21Z",
+      "digest": "sha256:acc97e77516166a1653f1aebaf2f2c21a8d4a38664465b8864efd5248ed35fde",
+      "workflow_run": {
+        "id": 49244917251,
+        "repository_id": 1408220883,
+        "head_repository_id": 1408220883,
+        "head_branch": "work/r10-lifecycle-finish-20261214",
+        "head_sha": "979873e39c843ef999131676d553203c452ba574"
+      }
+    }
+  },
+  "actualOriginalSummary": {
+    "actualTests": 29,
+    "coveredTests": 39,
+    "files": 116,
+    "inheritedTests": 10,
+    "status": "R10_LIFECYCLE_FAILED_OR_INCOMPLETE",
+    "tapCounts": {
+      "applicationOriginalRpc": {
+        "cancelled": 0,
+        "fail": 2,
+        "pass": 1,
+        "skipped": 0,
+        "tests": 3,
+        "todo": 0
+      },
+      "cancellationRecovery": {
+        "cancelled": 0,
+        "fail": 0,
+        "pass": 3,
+        "skipped": 0,
+        "tests": 3,
+        "todo": 0
+      },
+      "coreOriginalRpc": {
+        "cancelled": 0,
+        "fail": 2,
+        "pass": 2,
+        "skipped": 0,
+        "tests": 4,
+        "todo": 0
+      },
+      "coreSql": {
+        "cancelled": 0,
+        "fail": 0,
+        "pass": 8,
+        "skipped": 0,
+        "tests": 8,
+        "todo": 0
+      },
+      "operationalOriginalRpc": {},
+      "operationalSql": {
+        "cancelled": 0,
+        "fail": 2,
+        "pass": 7,
+        "skipped": 0,
+        "tests": 9,
+        "todo": 0
+      },
+      "unfinishedOriginalRpc": {
+        "cancelled": 0,
+        "fail": 0,
+        "pass": 2,
+        "skipped": 0,
+        "tests": 2,
+        "todo": 0
+      },
+      "unfinishedSql": {
+        "cancelled": 0,
+        "fail": 0,
+        "pass": 10,
+        "skipped": 0,
+        "tests": 10,
+        "todo": 0
+      }
+    },
+    "unreadableProofFiles": [
+      "source-boundary-check.json"
+    ]
+  },
+  "inheritance": {
+    "status": "ORIGINAL_UNFINISHED827_SQL_PASS_INHERITED",
+    "originalSourceSha": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee",
+    "runId": 49241807125,
+    "artifactId": 16730050807,
+    "verifiedInputs": 33,
+    "inheritedSqlTests": 10,
+    "executedSqlTests": 0
+  },
+  "typescript": "SUCCESS",
+  "failures": {
+    "agreementClient": [
+      {
+        "case": 2,
+        "line": 85,
+        "message": "Retained page needId is null; expected original subject UUID.",
+        "callerLine": 125
+      },
+      {
+        "case": 3,
+        "line": 208,
+        "expected": "CONFIRMED",
+        "actual": "ERROR"
+      }
+    ],
+    "applicationsClient": [
+      {
+        "case": 2,
+        "message": "appStorage_1.default.getItem is not a function"
+      },
+      {
+        "case": 3,
+        "message": "appStorage_1.default.getItem is not a function"
+      }
+    ],
+    "operationalSql": [
+      {
+        "case": 3,
+        "sqlstate": "42P08",
+        "message": "inconsistent types deduced for parameter $1"
+      },
+      {
+        "case": 6,
+        "line": 186,
+        "expected": "PUSH_DEVICE_CHANGED",
+        "actual": "PUSH_TARGET_UNAVAILABLE"
+      }
+    ]
+  },
+  "preparedCorrection": {
+    "path": "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+    "preimageGitBlob": "0c8b18786436cf1370da482367314d93a37a13a9",
+    "successorGitBlob": "f35a305b435617f2c40f434f5ac0db888273420d",
+    "cause": "The device-storage ES default export was represented by a CommonJS stub without its ES-module identity. The actual journal default import received the wrong module shape.",
+    "change": "Add __esModule:true to the existing appStorage stub; keep the exact same storage object and methods.",
+    "productionChanged": false,
+    "assertionsChanged": false,
+    "scenarioCount": 3,
+    "syntaxParsed": true,
+    "runtimeExecuted": false,
+    "sourceEvidence": {
+      "journalGitBlob": "70b78637a0bccfe603f6aadda670003277056b4d",
+      "storageGitBlob": "e062bec80e8a7dfe6a4ce1e0b8d447bf312a4966",
+      "packageGitBlob": "21c529678bbecbb0996b4f9cba7748a1d937b8e3",
+      "typescriptDeclared": "~6.0.3"
+    }
+  },
+  "limits": [
+    "No overall qualification PASS or archive commit publication occurred.",
+    "Operational V7 client2 tests were skipped after SQL failure;29 new tests ran, not31.",
+    "Inherited10 SQL tests were copied and validated, not re-executed.",
+    "CORE SQL8, cancellation3, unfinished client2 and full TypeScript genuinely passed. Agreement/Application failures do not erase those original results.",
+    "No source change or test-only correction is called runtime-qualified before a later exact run."
+  ]
+}

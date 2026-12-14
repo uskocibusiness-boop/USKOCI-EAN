@@ -88,7 +88,8 @@ function harness(respond, options = {}) {
   const stubs = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
-    'src/data/appStorage.ts': { default: storage },
+    // Preserve the real ES-module default export across CommonJS interop.
+    'src/data/appStorage.ts': { __esModule: true, default: storage },
   };
   const cache = new Map();
   function compile(source, filename) {

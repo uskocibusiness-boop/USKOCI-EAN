@@ -1,6 +1,6 @@
 # R10 operational retention: approved 30-day / 90-day subtypes
 
-This successor implements three narrow capabilities already present in the approved R53/O-09/O-10 rules. It follows the reviewed CORE844 source and declares 850 application routines (849 functions and one existing procedure), 170 relations including sequences, and 160 tables. The implementation and its nine SQL scenarios are prepared source; this file does not claim a successful execution.
+This successor implements three narrow capabilities already present in the approved R53/O-09/O-10 rules. It follows the reviewed CORE844 source and declares 850 application routines (849 functions and one existing procedure), 170 relations including sequences, and 160 tables. Actual connected run49244917251 passed seven of the nine operational SQL scenarios. Two concrete fixture inputs were corrected after preserving that original failure; this file does not claim that the corrected source has passed.
 
 ## Exact scope
 
@@ -32,11 +32,15 @@ Active account holds and closure work, pending export artifacts/downloads/cleanu
 
 Apply schema.sql, new-functions.sql, guards.sql, integrations.sql and grants.sql in that order. There are six new private-only functions and eight changed definitions. The explicit closure source signature set grows from305 to312, adding the six new helpers and the already-existing opportunity admission function. No production policy binding, legal acceptance or final source seal is activated.
 
-The prepared fixture inherits corrected CORE integrations cdc62a2a73cbc61608339a35d6aa01cc8901165d, fixture60129d12a2098f7534f290eb42f8bab244c293ca and reviewd345a1f76ae204af73076342fd6365060cbbd1eb. The CORE schema is e87f17e4a6ec839abf50eada6088a5e46c1846ac; its scoped ROWS_REMAIN constraint and fixture UUID typing corrections do not change source305. The underlying812 source and immutable archive come from actual owner run49232904780. Reviewed827/844 runtime evidence must be admitted separately.
+The prepared fixture inherits corrected CORE integrations cdc62a2a73cbc61608339a35d6aa01cc8901165d, fixtureee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea and reviewadb5a2501a0bb7be73bca54b12c0ab65e4bed3dd. The CORE schema is e87f17e4a6ec839abf50eada6088a5e46c1846ac; its scoped ROWS_REMAIN constraint and fixture UUID typing corrections do not change source305. The underlying812 source and immutable archive come from actual owner run49232904780. The connected run recorded CORE SQL8 PASS and inherited the exact previously successful827 SQL10 bytes; its other failures are not reclassified as a complete PASS.
 
 prepare(existingDb=null) uses the existing qualified797 → frozen812 → reviewed827 → reviewed844 chain. It does not execute the historical812 behavior suite. An existing native database must satisfy that chain's qualified797 input contract. The native runner may then verify the actual owner812 preimage and independently commit/capture the complete850 installation; this fixture alone makes no such claim.
 
 Temporary admission uses the original o10_enable_source/o10_restore_source helpers. The closed readiness body is compared with the corrected CORE definition. After a full850→844 catalog comparison, CORE.restore({sourceAlreadyRestored:true}) requires false readiness and an empty source backup before continuing the exact827→812→797 ancestor restoration. No trigger, privilege or structural check is disabled.
+
+## Recorded fixture correction
+
+Run49244917251/job151500300106/source979873e39c843ef999131676d553203c452ba574 recorded the original7 PASS/2 FAIL result. Its original job log is Git blobb440bce42c25631277c951903b12c27377b55e01. The export-artifact fixture now fixes parameter types as UUID before rendering them into a text object path. The opportunity fixture previously inherited the deliberate DRAFT Worker created by Auth, so the genuine target guard correctly rejected it before the device assertion. It now opens the original owned Worker session, supplies a declared synthetic reviewed V2 profile envelope with the genuine JSONB digest and live catalog, and calls original private.complete_worker_profile_v1. ACTIVE and the server FIRST_ACTIVATION clock are observed only after that guarded call. No direct status write, trigger replacement, manual activation GUC, model call, SQL product change or change to the nine business scenario bodies is used.
 
 ## Targeted execution
 

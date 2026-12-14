@@ -78,12 +78,15 @@ function transport({ workspace = p.workspace, page = p.page, groups = p.groups,
   return { ...h, calls, session };
 }
 
-function assertRetained(row) {
+function assertRetained(row, original = p.workspace) {
+  assert.ok(original && original.id === p.agreementId, 'Use the exact original document from this read surface');
   assert.equal(row.id, p.agreementId);
   assert.equal(row.stanje, 'COMPLETED');
   assert.deepEqual(row.coreRetention, p.workspace.coreRetention);
-  assert.equal(row.izvor.zadatakId, p.needId);
-  assert.equal(row.izvor.prijavaId, p.workspace.applicationId);
+  // The compact legacy page intentionally omits source IDs; workspace and
+  // grouped reads supply them. Never invent a field absent from that RPC.
+  assert.equal(row.izvor.zadatakId, original.needId ?? null);
+  assert.equal(row.izvor.prijavaId, original.applicationId ?? null);
   assert.equal(row.cena.prikaz, '');
   assert.equal(row.osnovaCene, null);
   assert.equal(row.prihvacenObim ?? null, null);
@@ -97,6 +100,8 @@ function assertRetained(row) {
 }
 
 test('original Agreement workspace keeps basic identity after actual minimization and refuses contradictory retained content', async () => {
+  assert.equal(p.workspace.needId, p.needId, 'Workspace retains the original task identity');
+  assert.ok(p.workspace.applicationId, 'Workspace retains the original selected application');
   const before = transport({ workspace: p.workspaceBefore });
   const activeProjection = await before.load('src/data/agreementClientService.ts').agreementClientService.dogovor(p.agreementId);
   assert.equal(activeProjection.coreRetention, undefined);
@@ -122,11 +127,12 @@ test('original Agreement workspace keeps basic identity after actual minimizatio
 test('original paged and grouped Agreement reads preserve history and never borrow retired terms for the group summary', async () => {
   const h = transport(), service = h.load('src/data/agreementClientService.ts').agreementClientService;
   const rows = await service.mojiDogovori({ scope: p.pageRequest.scope });
-  assertRetained(rows.find(item => item.id === p.agreementId));
+  assertRetained(rows.find(item => item.id === p.agreementId), p.page.items.find(item => item.id === p.agreementId));
   const page = await service.mojiDogovoriStrana(p.groupsRequest);
   const target = page.items.find(group => group.items.some(item => item.id === p.agreementId));
   assert.ok(target, 'Original group identity must remain readable');
-  assertRetained(target.items.find(item => item.id === p.agreementId));
+  assertRetained(target.items.find(item => item.id === p.agreementId),
+    p.groups.groups.flatMap(group => group.items).find(item => item.id === p.agreementId));
   const { agreementTaskSummary } = h.load('src/ui/agreements/agreementTaskModel.ts');
   const summary = agreementTaskSummary(target);
   assert.ok(summary.retainedCount > 0);
@@ -197,6 +203,8 @@ test('expired replay remains distinct from refusal and the original command iden
   assert.deepEqual(snapshot.podatak.proposals, []);
   const model = h.load('src/ui/agreements/agreementActionsModel.ts');
   const journal = model.journalFor(model.normalizeAgreementCommand(command));
+  assert.deepEqual(model.parseJournal(JSON.stringify(journal), p.agreementId), journal,
+    'The original SQL command must satisfy the same UUID journal contract as the application');
   const writes = [];
   const storage = { getItem: async () => JSON.stringify(journal), setItem: async () => assert.fail('No new journal write'),
     removeItem: async key => writes.push(key) };

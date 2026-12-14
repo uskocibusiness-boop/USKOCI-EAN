@@ -1883,7 +1883,7 @@ jobs:
           const baseSha = '04250309fdd9b7b042d4f17e056a13465c463d66';
           const sourceSha = process.env.GITHUB_SHA;
           const manifestPath = 'scripts/lab/r10-lifecycle-finish-20261214/reviewed-sources.json';
-          const manifestBlob = '45b6248881430b105bde9fe00930587626d46fc2';
+          const manifestBlob = '7c6e24eb5dae6032243207f76d54a98e4d9a2282';
           assert.equal(process.env.GITHUB_REPOSITORY, repository);
           assert.equal(event.repository.full_name, repository);
           assert.equal(process.env.GITHUB_EVENT_NAME, 'push');

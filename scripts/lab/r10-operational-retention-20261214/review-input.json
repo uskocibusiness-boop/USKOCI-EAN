@@ -19,8 +19,8 @@
       "export.sql": "da9eddd56831064323cd4f3763ce52654deacfe2",
       "grants.sql": "4fa43344cf8cd8904b675e3d62418e70acbadc8a"
     },
-    "fixtureGitBlob": "60129d12a2098f7534f290eb42f8bab244c293ca",
-    "reviewInputGitBlob": "d345a1f76ae204af73076342fd6365060cbbd1eb",
+    "fixtureGitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea",
+    "reviewInputGitBlob": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd",
     "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
     "runtimeQualification": null,
     "ancestor827": {
@@ -127,7 +127,7 @@
         }
       }
     },
-    "sourceRevisionReason": "Exact CORE last_code ROWS_REMAIN constraint and fixture UUID snapshot parameter typing; no CORE body or source305 change.",
+    "sourceRevisionReason": "CORE SQL8 passed in actual connected run49244917251. The successor fixture now uses the original UUID Agreement proposal request key; its exact client-projection admission is corrected without changing any CORE SQL body.",
     "recordedAttempts": [
       {
         "runId": 49238313303,
@@ -138,6 +138,13 @@
         "runId": 49241807125,
         "status": "FAILED_CORE_SCENARIOS",
         "sourceCommit": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee"
+      },
+      {
+        "runId": 49244917251,
+        "jobId": 151500300106,
+        "sourceCommit": "979873e39c843ef999131676d553203c452ba574",
+        "status": "CORE_SQL_8_PASS_CLIENT_FIXTURE_CONFORMANCE_PENDING",
+        "originalJobLogGitBlob": "b440bce42c25631277c951903b12c27377b55e01"
       }
     ]
   },
@@ -414,7 +421,7 @@
     "scenarios": 9,
     "engineDefault": "PGlite PostgreSQL 18",
     "nativeEntry": "The explicit owner native adapter supplies the same async database interface and records actual native provenance; no native PASS is implied before execution.",
-    "fixtureGitBlob": "289753acfc18091b9bb2853df27cea31b45d5d72",
+    "fixtureGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
     "behaviorGitBlob": "cd9424e20f5b22a9871b1e5c4483f23a5e4b4f25",
     "client": {
       "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
@@ -432,13 +439,63 @@
     "sourceRestore": "Original o10_restore_source plus exact corrected CORE closed prosrc; after full844 catalog equality, explicit CORE restore({sourceAlreadyRestored:true}) requires zero admission backup rows and false readiness.",
     "hostedCalls": 0,
     "providerCalls": 0,
-    "physicalStorageClaim": false
+    "physicalStorageClaim": false,
+    "opportunityFixture": {
+      "profileFacts": "Synthetic already-reviewed skill input under all original profile and taxonomy triggers.",
+      "activation": "Original rpc_open_worker_ai creates the owned session; synthetic review preserves its candidate/base hash/revision and the actual V2 catalog capture. Original complete_worker_profile_v1 verifies the JSONB digest, live catalog, session and ownership before activation.",
+      "witnesses": [
+        "WORKER begins DRAFT",
+        "ACTIVE only after original server writer",
+        "FIRST_ACTIVATION clock written by original trigger",
+        "profile mutation context restored",
+        "actual Need revision drives opportunity/event/dedupe"
+      ],
+      "providerCalls": 0,
+      "profileStatusDirectUpdate": false,
+      "guardReplacement": false
+    }
   },
   "limitations": [
-    "Prepared source only. No850 SQL, Node test, native PostgreSQL, HTTP/Auth, TypeScript or configuration qualification is claimed by this file.",
-    "The actual owner812 qualification and archive are inherited evidence for that exact predecessor. Reviewed827 and844 and this850 package need their own recorded execution; future capture/source/projection hashes remain absent.",
+    "The first actual scoped execution passed7of9 SQL scenarios and failed two fixture inputs. Those inputs are corrected in source; no complete850 SQL/Node/native/HTTP/Auth/configuration qualification is claimed until the corrected source executes.",
+    "The actual owner812 qualification and archive remain evidence for that exact predecessor. CORE SQL8 and inherited827 SQL10 were observed in run49244917251; the corrected connected client/850 fixture source still needs its own successful run. Future native850 capture/source/projection hashes remain absent.",
     "The shared fixture chain currently starts with qualified797, applies frozen812 and then827/844 before this successor. It does not rerun the historical812 behavior suite.",
     "The historical artifact/push provider outcomes are explicitly relational fixtures; no physical Storage or provider delivery claim.",
     "No existing approved rule, policy row, acceptance or final source seal is activated by installing this package. No hosted DEV/LAB/PROD write, paid service, budget increase or release is performed here."
+  ],
+  "qualificationAttempts": [
+    {
+      "runId": 49244917251,
+      "jobId": 151500300106,
+      "sourceCommit": "979873e39c843ef999131676d553203c452ba574",
+      "status": "FAILED_OPERATIONAL_FIXTURE_CASES",
+      "scenariosPassed": 7,
+      "scenariosFailed": 2,
+      "originalJobLogGitBlob": "b440bce42c25631277c951903b12c27377b55e01",
+      "artifact": {
+        "id": 16730697674,
+        "bytes": 1384037,
+        "sha256": "acc97e77516166a1653f1aebaf2f2c21a8d4a38664465b8864efd5248ed35fde"
+      },
+      "corrections": [
+        {
+          "scenario": 2,
+          "code": "42P08",
+          "cause": "The synthetic export artifact INSERT reused UUID target parameters directly as text in the object path.",
+          "repair": "Type all UUID parameters explicitly and convert uuid to text only after that type is fixed; text and boolean payloads also have explicit types."
+        },
+        {
+          "scenario": 5,
+          "expected": "PUSH_DEVICE_CHANGED",
+          "actual": "PUSH_TARGET_UNAVAILABLE",
+          "cause": "Auth bootstrap intentionally creates a DRAFT Worker, while the unchanged opportunity admission requires ACTIVE before its device checks.",
+          "repair": "Prepare a synthetic reviewed owned Worker session and call the original guarded activation function. Preserve every original target/device/session/deadline/replay assertion."
+        }
+      ],
+      "previousFixtureGitBlob": "289753acfc18091b9bb2853df27cea31b45d5d72",
+      "correctedFixtureGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
+      "productionSqlChanged": false,
+      "scenarioBodiesChanged": false,
+      "successfulRuntimeClaimed": false
+    }
   ]
 }

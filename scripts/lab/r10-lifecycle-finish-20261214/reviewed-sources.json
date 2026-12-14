@@ -96,7 +96,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
-      "gitBlob": "0c8b18786436cf1370da482367314d93a37a13a9"
+      "gitBlob": "f35a305b435617f2c40f434f5ac0db888273420d"
     },
     {
       "path": "scripts/lab/r10-unfinished-upload-20261214/schema.sql",
@@ -172,7 +172,7 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
-      "gitBlob": "60129d12a2098f7534f290eb42f8bab244c293ca"
+      "gitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
@@ -180,15 +180,15 @@
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
-      "gitBlob": "d345a1f76ae204af73076342fd6365060cbbd1eb"
+      "gitBlob": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/README.md",
-      "gitBlob": "befc185834c3511b81584ba91c85b6bc4bfd044f"
+      "gitBlob": "8671f3b48d4e1e9a26c7d97639f55f85989b17f6"
     },
     {
       "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
-      "gitBlob": "19e30356f4e5b15cadf159ccfdff5e50a2a855a6"
+      "gitBlob": "f7f90c17d8e1b6c59d28ae4c23677446173d9df8"
     },
     {
       "path": "tsconfig.json",
@@ -216,7 +216,7 @@
     },
     {
       "path": "scripts/lab/r10-operational-retention-20261214/fixture.cjs",
-      "gitBlob": "289753acfc18091b9bb2853df27cea31b45d5d72"
+      "gitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2"
     },
     {
       "path": "scripts/lab/r10-operational-retention-20261214/behavior.test.cjs",
@@ -224,11 +224,11 @@
     },
     {
       "path": "scripts/lab/r10-operational-retention-20261214/review-input.json",
-      "gitBlob": "4b18de1ab91d0f187bd82e2246f3d84593bf785e"
+      "gitBlob": "93ea72935e0c07c070b8ee5f29ecb0bf3cc77592"
     },
     {
       "path": "scripts/lab/r10-operational-retention-20261214/README.md",
-      "gitBlob": "efad2dd32808fd902a708294ad3f93cd35e5c744"
+      "gitBlob": "445e85d6850a5df677aca1df93d49dbe518d9ab1"
     },
     {
       "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
@@ -284,5 +284,14 @@
     "coreService": "2b7c59dc5de67d0a3fc36a088b0e73b18b707eee",
     "combinedService": "d4ff737d8f22adbf554549545d0bbefd83c7eb67",
     "method": "Exact non-overlapping four-line owner refusal mapping patch; invertible byte-preserving merge of both source changes."
+  },
+  "fixtureCorrectionAttempt": {
+    "previousRunId": 49244917251,
+    "previousSource": "979873e39c843ef999131676d553203c452ba574",
+    "originalLogGitBlob": "b440bce42c25631277c951903b12c27377b55e01",
+    "coreSqlPass": 8,
+    "operationalSqlPass": 7,
+    "productionSourcesChanged": false,
+    "positiveSqlOutputsReconstructed": false
   }
 }

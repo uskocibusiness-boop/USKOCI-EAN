@@ -1,5 +1,13 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Poslednji povezani rezultat i tačne ispravke probnih ulaza
+
+Stvarni run `49244917251` potvrdio je CORE SQL8/8, klijent otpremanja2/2, oporavak otkazivanja3/3 i TypeScript. Ukupan rezultat ostaje FAILED:29 novih izvršenja,23 PASS i6 FAIL, uz10 originalnih nasleđenih SQL provera; operativne2 klijentske provere nisu izvršene zbog SQL pada.
+
+Šest padova vezano je za konkretne probne ulaze i transportne zamene. Kompaktna Agreement lista ne emituje identifikatore izvornog zadatka/prijave, pa se sada proverava njen originalni dokument umesto workspace očekivanja. Proposal koristi stvarni UUID ugovor lokalnog journal-a. Application storage stub sada pravilno predstavlja postojeći ES default export. Export artifact SQL ima eksplicitne UUID/text tipove. Probni WORKER se aktivira kroz originalni guarded writer pre opportunity device provere, uz sintetički pregled i stvarni katalog/digest; nema direktnog menjanja statusa ili isključivanja zaštite.
+
+Svih24 produkciona SQL izvora i aplikacioni/Edge kod ostaju neizmenjeni u ovoj korekciji. Manifest `7c6e24eb5dae6032243207f76d54a98e4d9a2282` i dalje ima58 izvora i isti konkretni kvalifikacioni obim31 novog +10 nasleđenih provera. Novo izvršenje tek sledi; nijedan prethodni FAILED rezultat nije preimenovan u PASS.
+
 ## Povezani nastavak — aktuelni owner LAB812 i završavanje naslednika850
 
 Preuzet je noviji owner checkpoint `d430c31b726d96493c737b7043b5b0cc5698c5a4`. Sve njegove izvršne SQL/Edge potvrde i četiri klijentska koda odbijenog otkazivanja očuvani su. Nezavisno read-only očitavanje u08:24:19Z potvrdilo je812 rutina,170 relacija i160 tabela; standardne797 i812 migracije se ne ponavljaju.

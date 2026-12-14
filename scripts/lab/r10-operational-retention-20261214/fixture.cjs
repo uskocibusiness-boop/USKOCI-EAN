@@ -138,8 +138,37 @@ async function prepare(existingDb=null){
  }
  async function artifact(receipt,account,options={}){
   const id=next(),body='{}';
-  await db.query("INSERT INTO private.data_export_artifacts(id,receipt_id,account_id,attempt_number,policy_id,policy_sha256,policy_binding,snapshot_text,byte_length,sha256,md5,object_path,lease_until,artifact_expires_at,snapshot_expires_at,cleanup_not_before,cleanup_deleted,part_sha256) SELECT $1,$2,$3,1,p.id,repeat('1',64),'{}'::jsonb,$4,octet_length($4),encode(extensions.digest($4,'sha256'),'hex'),md5($4),$3::text||'/'||$2::text||'/'||$1::text||'.json',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',$5,ARRAY[encode(extensions.digest($4,'sha256'),'hex')] FROM private.retention_policy_sets p WHERE retired_at IS NULL",[id,receipt,account,body,options.deleted??false]);
+  await db.query("INSERT INTO private.data_export_artifacts(id,receipt_id,account_id,attempt_number,policy_id,policy_sha256,policy_binding,snapshot_text,byte_length,sha256,md5,object_path,lease_until,artifact_expires_at,snapshot_expires_at,cleanup_not_before,cleanup_deleted,part_sha256) SELECT $1::uuid,$2::uuid,$3::uuid,1,p.id,repeat('1',64),'{}'::jsonb,$4::text,octet_length($4::text),encode(extensions.digest($4::text,'sha256'),'hex'),md5($4::text),$3::uuid::text||'/'||$2::uuid::text||'/'||$1::uuid::text||'.json',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',$5::boolean,ARRAY[encode(extensions.digest($4::text,'sha256'),'hex')] FROM private.retention_policy_sets p WHERE retired_at IS NULL",[id,receipt,account,body,options.deleted??false]);
   return id;
+ }
+ async function activateOpportunityWorker(d,account){
+  await f.actor(d,account);
+  const need=await value("SELECT jsonb_build_object('service',category,'categoryId',category_id,'revision',revision) value FROM public.needs WHERE id=$1::uuid",[d.need]);
+  assert.equal(need.revision,1,'the revision-two negative case starts from the actual revision-one Need');
+  const profile=await value("SELECT jsonb_build_object('id',id,'status',profile_status) value FROM public.app_profiles WHERE account_id=$1::uuid AND kind='WORKER'",[account]);
+  assert.equal(profile.status,'DRAFT','Auth bootstrap creates a draft Worker, not an admitted push target');
+  // Synthetic already-reviewed profile facts, under every original trigger.
+  // Activation itself is performed only by the original guarded server writer.
+  await db.query("UPDATE public.app_profiles SET skills=ARRAY[$2::text] WHERE id=$1::uuid",[profile.id,need.service]);
+  await call('public.rpc_open_worker_ai',[next()]);
+  const session=await value("SELECT to_jsonb(s) value FROM private.worker_ai_sessions s JOIN public.ai_conversations c ON c.id=s.conversation_id WHERE s.account_id=$1::uuid AND c.status='OPEN' ORDER BY s.created_at DESC LIMIT 1",[account]);
+  assert.equal(session.profile_id,profile.id);assert.equal(session.safety,'ALLOW');
+  const catalog=await call('private.taxonomy_catalog_snapshot_v2'),reviewId=next();
+  const envelope={reviewId,accountId:account,profileId:profile.id,conversationId:session.conversation_id,
+   revision:session.revision,profile:session.candidate,activate:true,canAccept:true,
+   classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',
+   classificationCatalogVersion:catalog.snapshot.version,classificationCatalogFingerprint:catalog.catalogFingerprint,
+   classificationCandidates:[{schema:'CATALOG_PROPOSAL_V2',version:catalog.snapshot.version,
+    catalogFingerprint:catalog.catalogFingerprint,action:'REUSE_EXISTING',service:need.service,mode:'REMOTE',categoryId:need.categoryId}],
+   reviewedServiceModes:[{service:need.service,mode:'REMOTE'}]};
+  const digest=await value("INSERT INTO private.worker_ai_reviews(id,account_id,conversation_id,revision,base_hash,envelope,expires_at) SELECT $1::uuid,$2::uuid,$3::uuid,$4::integer,$5::text,$6::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($6::jsonb||jsonb_build_object('baseHash',$5::text))::text,'sha256'),'hex')),clock_timestamp()+interval '1 day' RETURNING envelope->>'displayedContentDigest' value",
+   [reviewId,account,session.conversation_id,session.revision,session.base_hash,JSON.stringify(envelope)]);
+  const previousToken=await value("SELECT coalesce(current_setting('uskoci.profile_mutation',true),'') value");
+  await call('private.complete_worker_profile_v1',[profile.id,reviewId,digest]);
+  assert.equal(await value("SELECT profile_status value FROM public.app_profiles WHERE id=$1::uuid",[profile.id]),'ACTIVE');
+  assert.equal(await value("SELECT worker_dispatch_clock_source='FIRST_ACTIVATION' AND worker_dispatch_eligible_since IS NOT NULL value FROM public.app_profiles WHERE id=$1::uuid",[profile.id]),true,'original activation trigger owns the first eligible clock');
+  assert.equal(await value("SELECT coalesce(current_setting('uskoci.profile_mutation',true),'') value"),previousToken,'original writer restores its own mutation context');
+  return need.revision;
  }
  async function pushContext(d,{opportunity=false}={}){
   const account=d.workers[0],role='WORKER';
@@ -148,18 +177,19 @@ async function prepare(existingDb=null){
    assert.equal(await value('SELECT status value FROM public.needs WHERE id=$1',[d.need]),'SELECTION');
   }
   await f.actor(d,account);
+  const needRevision=opportunity?await activateOpportunityWorker(d,account):1;
   await db.query("INSERT INTO public.notification_preferences(user_id,role_context,in_app_enabled,push_enabled,opportunities_enabled,dogovor_enabled,quiet_hours_enabled) VALUES($1,'WORKER',true,true,true,true,false) ON CONFLICT(user_id,role_context) DO UPDATE SET in_app_enabled=true,push_enabled=true,opportunities_enabled=true,dogovor_enabled=true,quiet_hours_enabled=false",[account]);
   const device=await call('public.rpc_set_push_device_owned',[account,'ExpoPushToken[operational_'+next().replaceAll('-','')+']','ANDROID',true,0]);
   assert.equal(device.sessionBound,true);
   const clocks=await value("SELECT jsonb_build_object('expires',clock_timestamp()+interval '1 hour','receipt',clock_timestamp()+interval '2 hours') value");
   const eventType=opportunity?'OPPORTUNITY_AVAILABLE':'MESSAGE_RECEIVED';
   const entityType=opportunity?'NEED':'AGREEMENT',entity=opportunity?d.need:d.agreements[0];
-  const dedupe=opportunity?'opp:'+d.need+':1:'+account:'operational-message:'+next();
+  const dedupe=opportunity?'opp:'+d.need+':'+needRevision+':'+account:'operational-message:'+next();
   if(opportunity){
-   await db.query("INSERT INTO public.opportunity_deliveries(worker_account_id,worker_profile_id,need_id,need_revision,match_score,score_components,reason_codes,status,expires_at) SELECT $1,p.id,$2,1,100,'{}'::jsonb,ARRAY[]::text[],'READY',$3 FROM public.app_profiles p WHERE p.account_id=$1 AND p.kind='WORKER' ON CONFLICT DO NOTHING",[account,d.need,clocks.receipt]);
-   assert.equal(await value("SELECT count(*)::int value FROM public.opportunity_deliveries WHERE worker_account_id=$1 AND need_id=$2 AND need_revision=1 AND status IN('READY','SEEN','RESPONDED') AND expires_at>clock_timestamp()",[account,d.need]),1);
+   await db.query("INSERT INTO public.opportunity_deliveries(worker_account_id,worker_profile_id,need_id,need_revision,match_score,score_components,reason_codes,status,expires_at) SELECT $1::uuid,p.id,$2::uuid,$4::integer,100,'{}'::jsonb,ARRAY[]::text[],'READY',$3::timestamptz FROM public.app_profiles p WHERE p.account_id=$1 AND p.kind='WORKER' ON CONFLICT DO NOTHING",[account,d.need,clocks.receipt,needRevision]);
+   assert.equal(await value("SELECT count(*)::int value FROM public.opportunity_deliveries WHERE worker_account_id=$1 AND need_id=$2 AND need_revision=$3::integer AND status IN('READY','SEEN','RESPONDED') AND expires_at>clock_timestamp()",[account,d.need,needRevision]),1);
   }
-  const event=await call('private.emit_event',[account,role,eventType,entityType,entity,1,'Operational notification','Synthetic technical delivery body',dedupe,'NORMAL',JSON.stringify({fixture:'operational-retention'}),clocks.receipt]);
+  const event=await call('private.emit_event',[account,role,eventType,entityType,entity,needRevision,'Operational notification','Synthetic technical delivery body',dedupe,'NORMAL',JSON.stringify({fixture:'operational-retention'}),clocks.receipt]);
   assert.match(event,/^[a-f0-9-]{36}$/);
   const deliveries=(await db.query('SELECT id,channel FROM public.notification_deliveries WHERE event_id=$1 ORDER BY channel',[event])).rows;
   const delivery=deliveries.find(x=>x.channel==='PUSH').id,inApp=deliveries.find(x=>x.channel==='IN_APP').id;

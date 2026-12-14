@@ -48,3 +48,7 @@ Primer:
     USKOCI_AGREEMENT_CORE_PROOF=/tmp/agreement-core.json node --test --test-reporter=tap scripts/lab/r10-agreement-core-20261214/behavior.test.cjs
 
 Ovaj paket ne poziva hosted servise, ne aktivira produkciju ili trajni source seal i ne tvrdi fizičko brisanje Storage bajtova. Budući konsolidovani izvor, export digest i konfiguracija vezuju se tek za stvarne rezultate kvalifikacije.
+
+## Treći stvarni scoped prolaz i tačni klijentski ulazi
+
+Run `49244917251` potvrdio je svih 8 CORE SQL scenarija i TypeScript. Dve Agreement klijentske provere otkrile su nesaglasne testne pretpostavke: kompaktni postojeći RPC nema `needId`/`applicationId`, a test je koristio očekivanja workspace-a; probni proposal ključ imao je tekstualni prefiks, dok stvarni lokalni Agreement journal zahteva UUID. Poređenje sada koristi originalni dokument svake RPC površine, a fixture prosleđuje stvarni UUID još pri prvom SQL upisu. Pozitivni SQL izlazi se ne menjaju niti rekonstruišu. Posebni Application ključ ostaje tekstualan prema njegovom sopstvenom ugovoru. Produkcioni SQL, mapper i journal nisu menjani radi ovih testnih pretpostavki. Novi klijentski PASS tek treba dokazati.

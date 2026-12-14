@@ -334,6 +334,37 @@
           "repair": "Admit ROWS_REMAIN only for AGREEMENT_CORE; every previous code remains admitted."
         }
       ]
+    },
+    {
+      "runId": 49244917251,
+      "jobId": 151500300106,
+      "sourceCommit": "979873e39c843ef999131676d553203c452ba574",
+      "status": "CORE_SQL_8_PASS_CLIENT_FIXTURE_CONFORMANCE_PENDING",
+      "observed": {
+        "coreSqlPass": 8,
+        "coreClientPass": 2,
+        "coreClientFail": 2,
+        "applicationClientPass": 1,
+        "applicationClientFail": 2,
+        "typeScript": "SUCCESS"
+      },
+      "corrections": [
+        {
+          "path": "fixture.cjs",
+          "previousGitBlob": "60129d12a2098f7534f290eb42f8bab244c293ca",
+          "gitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea",
+          "reason": "Use an original UUID proposal request key before calling the real SQL producer; the production Agreement journal requires UUID. The separate text Application request key remains unchanged."
+        },
+        {
+          "path": "client-projections.cjs",
+          "previousGitBlob": "19e30356f4e5b15cadf159ccfdff5e50a2a855a6",
+          "gitBlob": "f7f90c17d8e1b6c59d28ae4c23677446173d9df8",
+          "reason": "Compare identity fields with the exact original document of each RPC. The legacy compact page omits source IDs; workspace and grouped reads preserve them. Verify the original journal contract before controller recovery."
+        }
+      ],
+      "productionSqlChanged": false,
+      "originalPositiveRepliesReconstructed": false,
+      "successfulRuntimeClaimed": false
     }
   ]
 }

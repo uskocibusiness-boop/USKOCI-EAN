@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "status": "FIXTURE_CONFORMANCE_REPAIRED_AWAITING_REAL_RUN",
+  "previous": {
+    "runId": 49244917251,
+    "jobId": 151500300106,
+    "sourceSha": "979873e39c843ef999131676d553203c452ba574",
+    "overall": "failure",
+    "actuallyExecuted": 29,
+    "pass": 23,
+    "fail": 6,
+    "inherited": 10,
+    "covered": 39,
+    "skippedOperationalClient": 2,
+    "typeScript": "SUCCESS"
+  },
+  "originalEvidence": {
+    "jobLog": "b440bce42c25631277c951903b12c27377b55e01",
+    "jobs": "c5bb7c09fd133dfe4607e17b6a59a4c84b75b19c",
+    "run": "5fb9a8c1ddeb928dedb11775722c9901515ff986",
+    "artifactMetadata": "40145bf094512378e97a274b0762bce00895fd7c",
+    "observation": "170f898229375f65dd7583945924ce989329efeb"
+  },
+  "artifact": {
+    "id": 16730697674,
+    "bytes": 1384037,
+    "sha256": "acc97e77516166a1653f1aebaf2f2c21a8d4a38664465b8864efd5248ed35fde"
+  },
+  "correctedInputs": [
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8671f3b48d4e1e9a26c7d97639f55f85989b17f6"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f7f90c17d8e1b6c59d28ae4c23677446173d9df8"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f35a305b435617f2c40f434f5ac0db888273420d"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/fixture.cjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/review-input.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "93ea72935e0c07c070b8ee5f29ecb0bf3cc77592"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "445e85d6850a5df677aca1df93d49dbe518d9ab1"
+    }
+  ],
+  "productionSourcesChanged": false,
+  "causes": [
+    "The compact original Agreement page omits source identifiers; its projection must be checked against that exact original document, while workspace/group IDs remain required where provided.",
+    "The original Agreement device journal requires a UUID proposal request identity; the fixture now uses that identity in the real initial SQL call.",
+    "The Application storage stub lacked its ES-module default-export identity; the actual production module and all journal assertions are unchanged.",
+    "The export artifact fixture reused untyped SQL parameters as UUID and text; the declared UUID conversions now match both original column types and object-path rendering.",
+    "The Auth-created Worker was DRAFT, so the real opportunity target guard correctly rejected it before device validation. The fixture now activates through the original guarded profile completion with a declared synthetic reviewed envelope and original catalog/digest checks."
+  ],
+  "unchanged": [
+    "All24 product SQL source files",
+    "All application/Edge production code",
+    "Operational9 scenario assertions",
+    "CORE8 SQL scenario assertions",
+    "Original827 inherited source/proof contract",
+    "Financial budget and hosted configuration"
+  ],
+  "manifest": "7c6e24eb5dae6032243207f76d54a98e4d9a2282",
+  "workflow": "1c9193977e4dbdbbd5ce9545eb459d0324315779",
+  "expected": {
+    "unfinishedSql": 10,
+    "unfinishedOriginalRpc": 2,
+    "coreSql": 8,
+    "coreOriginalRpc": 4,
+    "applicationOriginalRpc": 3,
+    "operationalSql": 9,
+    "operationalOriginalRpc": 2,
+    "inherited": 10,
+    "executed": 31,
+    "total": 41,
+    "cancellationRecovery": 3
+  }
+}
