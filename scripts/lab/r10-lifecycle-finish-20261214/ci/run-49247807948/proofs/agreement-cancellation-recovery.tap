@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: cancellation refused after work is reported done can be acknowledged and the current actions reopened
+ok 1 - cancellation refused after work is reported done can be acknowledged and the current actions reopened
+  ---
+  duration_ms: 300.674737
+  type: 'test'
+  ...
+# Subtest: current cancellation execution and input refusals do not become an uncertain write
+ok 2 - current cancellation execution and input refusals do not become an uncertain write
+  ---
+  duration_ms: 407.845099
+  type: 'test'
+  ...
+# Subtest: lost replies, unfamiliar errors and malformed acknowledgments remain unknown across reopening
+ok 3 - lost replies, unfamiliar errors and malformed acknowledgments remain unknown across reopening
+  ---
+  duration_ms: 337.567047
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1255.694901

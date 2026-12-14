@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: original Agreement workspace keeps basic identity after actual minimization and refuses contradictory retained content
+ok 1 - original Agreement workspace keeps basic identity after actual minimization and refuses contradictory retained content
+  ---
+  duration_ms: 871.746954
+  type: 'test'
+  ...
+# Subtest: original paged and grouped Agreement reads preserve history and never borrow retired terms for the group summary
+ok 2 - original paged and grouped Agreement reads preserve history and never borrow retired terms for the group summary
+  ---
+  duration_ms: 299.153453
+  type: 'test'
+  ...
+# Subtest: expired replay remains distinct from refusal and the original command identity recovers without resubmission
+ok 3 - expired replay remains distinct from refusal and the original command identity recovers without resubmission
+  ---
+  duration_ms: 330.689802
+  type: 'test'
+  ...
+# Subtest: original V6 retention capability admits only completed three-year core content
+ok 4 - original V6 retention capability admits only completed three-year core content
+  ---
+  duration_ms: 46.878884
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1763.42735
