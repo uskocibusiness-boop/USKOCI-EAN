@@ -4,26 +4,26 @@
   "scope": "ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION",
   "repository": "uskocibusiness-boop/USKOCI-EAN",
   "source": {
-    "sha": "1a975ccf6d06b5fb32b13ef66b689796bcf4978f",
-    "tree": "fa7129e2192f160c248e873f3d4ba652e5a0104f",
+    "sha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+    "tree": "80f7a08cb25a105e59b30c5f4980279f0a111df3",
     "branch": "work/r10-agreement-content-20261214",
     "marker": "Qualify native R10 operational retention 20261214",
-    "workflowBlob": "575157326007ef28880ad4ecf1f6c09b845b5797",
-    "executionInputBlob": "ab95d188f0c03caef2da6c07db4a20104c17ec49"
+    "workflowBlob": "baeb4254f179856a8b7effec90a1fe02f1388fae",
+    "executionInputBlob": "874448f7b997447f94efeeda943f648104d53fce"
   },
   "run": {
-    "id": 49255470845,
+    "id": 49260674444,
     "attempt": 1,
     "conclusion": "failure",
-    "jobId": 151535878394,
+    "jobId": 151553563781,
     "jobConclusion": "failure"
   },
   "artifact": {
-    "id": 16736085974,
-    "name": "uskoci-operational-native-1a975ccf6d06b5fb32b13ef66b689796bcf4978f",
-    "bytes": 628064,
-    "sha256": "1dae959e05aefc88f77f22ff5bcbf8ac3615f6e77b749def9502e6ba45f9217b",
-    "members": 87
+    "id": 16738691062,
+    "name": "uskoci-operational-native-07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+    "bytes": 792192,
+    "sha256": "6fd3e6982c9a31e5beb0207ff00c9e69b20122b9a0d1f75a66111e6fe22c2e15",
+    "members": 104
   },
-  "originalJobLogGitBlob": "30415ae7b97efee445e4e73d0c2e39dd50964c41"
+  "originalJobLogGitBlob": "af85d5adc9e55b2bb5ab3e2b9a161a34527f73fa"
 }
