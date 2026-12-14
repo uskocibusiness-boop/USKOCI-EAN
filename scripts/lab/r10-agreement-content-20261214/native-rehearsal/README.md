@@ -108,6 +108,25 @@ boundary, and rejects original-column changes, reused baseline positions,
 unrelated options, type/OID/drop-position drift and invalid or non-advancing
 versions. These focused tests do not replace the actual native SQL/HTTP run.
 
+Native run49231483943 passed41 Node and32 Python preflight checks, then all10
+business and3 original-RPC client cases. It still stopped before COMMIT with
+the same four reserved-version differences and no physicalReplay receipt.
+The original failure recorded ERR_ASSERTION without the exact assertion site.
+Source review found a deterministic comparator type error: native
+to_jsonb(pg_attribute) represents oid fields as JSON strings, while the
+comparator and its synthetic fixture expected numeric atttypid values.
+PostgreSQL17.12's
+[type categorizer](https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/utils/adt/jsonfuncs.c)
+classifies oid as JSONTYPE_OTHER, and the
+[JSONB encoder](https://github.com/postgres/postgres/blob/702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85/src/backend/utils/adt/jsonb.c)
+serializes that category as a string. The corrected comparator requires the
+exact strings "2950", "1184" and "25". The four existing tests now model this
+wire format and reject numeric type substitutions. No raw value, capture hash,
+normalization boundary or business SQL changes. Failures additionally expose
+a static assertion identifier and this file's numeric source location, without
+printing Node's potentially large actual/expected catalog dump. These changes
+remain source-reviewed until the next actual run; no812 PASS is inferred.
+
 catalog_contract.py normalizes only captured_at, transaction_read_only and
 normalized_sections. It preserves all other metadata, verifies every one of
 the42 reviewed function bodies and exact function authority/settings, and rejects

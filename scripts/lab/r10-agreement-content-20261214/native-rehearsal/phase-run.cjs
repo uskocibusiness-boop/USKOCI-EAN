@@ -118,41 +118,44 @@ function comparePhysicalReplay(baseline,forward,replay) {
   for(const row of values){
    assert.equal(typeof row.relation,'string');assert.ok(!result.has(row.relation));
    assert.ok(Array.isArray(row.attributes));assert.ok(Number.isInteger(row.relnatts));
-   assert.equal(new Set(row.attributes.map(a=>a.attnum)).size,row.attributes.length,'unique physical attribute positions');
+   assert.equal(new Set(row.attributes.map(a=>a.attnum)).size,row.attributes.length,'R10_NATIVE_PHYSICAL_ATTRIBUTE_POSITIONS_UNIQUE');
    result.set(row.relation,row);
   }
   return result;
  };
  const base=maps(baseline),left=maps(forward),right=maps(replay);
- assert.deepEqual([...left.keys()],[...base.keys()],'replay retains the exact baseline relation set/order');
- assert.deepEqual([...right.keys()],[...base.keys()],'replay retains the exact baseline relation set/order');
+ assert.deepEqual([...left.keys()],[...base.keys()],'R10_NATIVE_PHYSICAL_RELATION_SET_ORDER_EXACT');
+ assert.deepEqual([...right.keys()],[...base.keys()],'R10_NATIVE_PHYSICAL_RELATION_SET_ORDER_EXACT');
  const normalizedForward=clone(forward),normalizedReplay=clone(replay),prunedForward=clone(forward);
  const nf=maps(normalizedForward),nr=maps(normalizedReplay),pf=maps(prunedForward);
  const version=attribute=>{
-  assert.ok(Array.isArray(attribute.attoptions)&&attribute.attoptions.every(x=>typeof x==='string'),'versioned attribute options are required');
+  assert.ok(Array.isArray(attribute.attoptions)&&attribute.attoptions.every(x=>typeof x==='string'),'R10_NATIVE_PHYSICAL_VERSION_OPTIONS_ARRAY');
   const indices=attribute.attoptions.flatMap((x,i)=>x.startsWith('pg_attver=')?[i]:[]);
-  assert.equal(indices.length,1,'exactly one reserved pg_attver is required');
+  assert.equal(indices.length,1,'R10_NATIVE_PHYSICAL_VERSION_SINGLE');
   const index=indices[0],match=/^pg_attver=([1-9][0-9]{0,19})$/.exec(attribute.attoptions[index]);
-  assert.ok(match,'canonical nonzero pg_attver uint64 is required');
-  const value=BigInt(match[1]);assert.ok(value<=0xffffffffffffffffn,'pg_attver must fit uint64');
+  assert.ok(match,'R10_NATIVE_PHYSICAL_VERSION_CANONICAL');
+  const value=BigInt(match[1]);assert.ok(value<=0xffffffffffffffffn,'R10_NATIVE_PHYSICAL_VERSION_UINT64');
   return {index,value,decimal:match[1],otherOptions:attribute.attoptions.filter((_,i)=>i!==index)};
  };
  const columns=[];
  for(const expected of REPLAY_COLUMNS){
   const b=base.get(expected.relation),f=left.get(expected.relation),r=right.get(expected.relation);
-  assert.ok(b&&f&&r,'reviewed parent relation exists');
-  assert.equal(f.oid,b.oid,'forward retains the original relation OID');
-  assert.equal(r.oid,b.oid,'replay retains the original relation OID');
-  assert.ok(!b.attributes.some(a=>a.attnum===expected.attnum||a.attname===expected.column),'reviewed added column and physical slot must be absent in baseline797');
+  assert.ok(b&&f&&r,'R10_NATIVE_ADDED_COLUMN_PARENT_EXISTS');
+  assert.equal(f.oid,b.oid,'R10_NATIVE_FORWARD_PARENT_OID_EXACT');
+  assert.equal(r.oid,b.oid,'R10_NATIVE_REPLAY_PARENT_OID_EXACT');
+  assert.ok(!b.attributes.some(a=>a.attnum===expected.attnum||a.attname===expected.column),'R10_NATIVE_ADDED_COLUMN_BASELINE_ABSENT');
   const attrs=[f,r].map(row=>{
    const matches=row.attributes.filter(a=>a.attnum===expected.attnum);
-   assert.equal(matches.length,1,'reviewed physical column position is required');
-   const a=matches[0];assert.equal(a.attname,expected.column);assert.equal(a.atttypid,expected.typeOid);
-   assert.equal(a.attisdropped,false,'reviewed added column must be live');return a;
+   assert.equal(matches.length,1,'R10_NATIVE_ADDED_COLUMN_POSITION');
+   const a=matches[0];assert.equal(a.attname,expected.column,'R10_NATIVE_ADDED_COLUMN_NAME');
+   // Native to_jsonb(pg_attribute) uses JSON strings for PostgreSQL oid values.
+   // Keep that original wire type exact; do not coerce or rewrite the capture.
+   assert.equal(a.atttypid,String(expected.typeOid),'R10_NATIVE_ADDED_COLUMN_TYPE_OID_STRING');
+   assert.equal(a.attisdropped,false,'R10_NATIVE_ADDED_COLUMN_LIVE');return a;
   });
   const fv=version(attrs[0]),rv=version(attrs[1]);
-  assert.ok(rv.value>fv.value,'replay pg_attver must advance beyond the first forward version');
-  assert.deepEqual(rv.otherOptions,fv.otherOptions,'non-version attoptions must remain exact');
+  assert.ok(rv.value>fv.value,'R10_NATIVE_PHYSICAL_VERSION_ADVANCES');
+  assert.deepEqual(rv.otherOptions,fv.otherOptions,'R10_NATIVE_PHYSICAL_OTHER_OPTIONS_EXACT');
   nf.get(expected.relation).attributes.find(a=>a.attnum===expected.attnum).attoptions[fv.index]='pg_attver=REPLAY_INSTANCE_VERSION';
   nr.get(expected.relation).attributes.find(a=>a.attnum===expected.attnum).attoptions[rv.index]='pg_attver=REPLAY_INSTANCE_VERSION';
   columns.push({...expected,forwardVersionDecimal:fv.decimal,replayVersionDecimal:rv.decimal,
@@ -161,16 +164,16 @@ function comparePhysicalReplay(baseline,forward,replay) {
  }
  for(const relation of new Set(REPLAY_COLUMNS.map(c=>c.relation))){
   const added=REPLAY_COLUMNS.filter(c=>c.relation===relation),b=base.get(relation),f=left.get(relation),r=right.get(relation);
-  assert.equal(b.relnatts,Math.min(...added.map(c=>c.attnum))-1,'four additions append to exact baseline positions');
+  assert.equal(b.relnatts,Math.min(...added.map(c=>c.attnum))-1,'R10_NATIVE_ADDED_COLUMNS_APPEND');
   for(const row of [f,r]){
-   assert.equal(row.relnatts,b.relnatts+added.length);
-   assert.equal(row.attributes.length,b.attributes.length+added.length);
+   assert.equal(row.relnatts,b.relnatts+added.length,'R10_NATIVE_ADDED_COLUMNS_RELNATTS');
+   assert.equal(row.attributes.length,b.attributes.length+added.length,'R10_NATIVE_ADDED_COLUMNS_ATTRIBUTE_COUNT');
   }
   const target=pf.get(relation);target.attributes=target.attributes.filter(a=>!added.some(c=>c.attnum===a.attnum));
   target.relnatts=b.relnatts;
  }
- assert.deepEqual(prunedForward,baseline,'all original physical attributes, OIDs and dropped positions remain exact');
- assert.deepEqual(normalizedReplay,normalizedForward,'only the four reviewed new-column pg_attver values may differ');
+ assert.deepEqual(prunedForward,baseline,'R10_NATIVE_ORIGINAL_PHYSICAL_ATTRIBUTES_EXACT');
+ assert.deepEqual(normalizedReplay,normalizedForward,'R10_NATIVE_BOUNDED_PHYSICAL_REPLAY_EXACT');
  assert.equal(columns.length,4);assert.ok(!isDeepStrictEqual(replay,forward));
  return {
   schemaVersion:'USKOCI_NATIVE_PG17_ATTRIBUTE_VERSION_REPLAY_V1',status:'PASS',postgresVersionNum:170012,
@@ -208,9 +211,9 @@ async function main() {
    assert.deepEqual(right.snapshot,left.snapshot,label+' full catalog');
    if(!isDeepStrictEqual(right.physical,left.physical))proof.physicalDifference=physicalDifference(left,right,label);
    if(replayBaseline){
-    assert.equal(db.nativeProvenance.serverVersionNum,170012,'reviewed attribute-version contract requires the pinned PostgreSQL17.12');
+    assert.equal(db.nativeProvenance.serverVersionNum,170012,'R10_NATIVE_PINNED_POSTGRES_17_12');
     const comparison=comparePhysicalReplay(replayBaseline.physical,left.physical,right.physical);
-    assert.notEqual(right.phase.physicalSha256,left.phase.physicalSha256,'raw versioned replay images must remain distinct');
+    assert.notEqual(right.phase.physicalSha256,left.phase.physicalSha256,'R10_NATIVE_RAW_PHYSICAL_REPLAY_DISTINCT');
     proof.physicalReplay={...comparison,rawForwardPhysicalSha256:left.phase.physicalSha256,
      rawReplayPhysicalSha256:right.phase.physicalSha256,rawPhysicalEncoding:'SHA256_POSTGRES_JSONB_TEXT_UTF8'};
    }else{
@@ -289,6 +292,14 @@ async function main() {
    inverseDropDdlClaimed:false,independentPostCommitCapture:'REQUIRED_BY_PARENT_NOT_CLAIMED_HERE'};
  } catch(error) {
   proof.failure={stage,code:safeCode(error)};
+  if(error.code==='ERR_ASSERTION'){
+   // Print only a static assertion identifier and this file's numeric source
+   // location. Never expose Node's full actual/expected catalog dump.
+   const code=/^R10_NATIVE_[A-Z0-9_]+(?:\n|$)/.exec(String(error.message||''));
+   const site=/\/native-rehearsal\/phase-run\.cjs:(\d+):(\d+)/.exec(String(error.stack||''));
+   proof.failure.assertion=code?code[0].trim():'R10_NATIVE_ASSERTION';
+   if(site)proof.failure.assertionSite={file:'native-rehearsal/phase-run.cjs',line:Number(site[1]),column:Number(site[2])};
+  }
   process.exitCode=1;
  } finally {
   if(db)await db.close().catch(error=>{proof.status='FAILED';proof.closeError=safeCode(error);process.exitCode=1;});

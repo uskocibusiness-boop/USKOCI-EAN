@@ -12,9 +12,11 @@ const added=[
  ['public.agreement_execution','cancelled_at_source',13,25,'76871072','77103688'],
 ];
 function input(){
- const relation=(name,oid,count)=>({relation:name,oid,relnatts:count,
-  attributes:Array.from({length:count},(_,i)=>({attrelid:oid,attname:i===7?'........pg.dropped.8........':'old_'+(i+1),
-   attnum:i+1,atttypid:i===7?0:23,attlen:4,attcacheoff:-1,attnotnull:false,attisdropped:i===7,
+ // pg_attribute's oid fields are JSON strings in native PostgreSQL17.12.
+ // jsonfuncs.c/jsonb.c at702b3dc8 classify oid as JSONTYPE_OTHER, not NUMERIC.
+ const relation=(name,oid,count)=>({relation:name,oid:String(oid),relnatts:count,
+  attributes:Array.from({length:count},(_,i)=>({attrelid:String(oid),attname:i===7?'........pg.dropped.8........':'old_'+(i+1),
+   attnum:i+1,atttypid:i===7?'0':'23',attlen:4,attcacheoff:-1,attnotnull:false,attisdropped:i===7,
    attoptions:['pg_attver='+String(1000+i)],attacl:null,attfdwoptions:null,attmissingval:null}))});
  const baseline=[relation('private.retention_jobs',41001,21),relation('public.agreement_execution',41002,11),
   relation('public.untouched',41003,2)];
@@ -22,7 +24,7 @@ function input(){
  for(const [name,column,attnum,typeOid,fv,rv]of added){
   for(const [rows,version]of [[forward,fv],[replay,rv]]){
    const parent=rows.find(r=>r.relation===name);
-   parent.attributes.push({attrelid:parent.oid,attname:column,attnum,atttypid:typeOid,attlen:typeOid===25?-1:typeOid===1184?8:16,
+   parent.attributes.push({attrelid:parent.oid,attname:column,attnum,atttypid:String(typeOid),attlen:typeOid===25?-1:typeOid===1184?8:16,
     attcacheoff:-1,attnotnull:false,attisdropped:false,attoptions:['pg_attver='+version],
     attacl:null,attfdwoptions:null,attmissingval:null});
    parent.relnatts++;
@@ -61,9 +63,10 @@ test('never normalizes an original column or reuses a baseline physical position
 test('rejects every other option, type, position, relation OID and dropped-column change',()=>{
  const changes=[
   ['another attribute option',v=>{first(v).attoptions.push('n_distinct=2');}],
-  ['attribute type',v=>{first(v).atttypid=25;}],
+  ['attribute type',v=>{first(v).atttypid='25';}],
+  ['incorrect numeric oid wire type',v=>{first(v).atttypid=2950;}],
   ['attribute position',v=>{first(v).attnum=24;}],
-  ['relation OID',v=>{v.replay[0].oid++;}],
+  ['relation OID',v=>{v.replay[0].oid=String(BigInt(v.replay[0].oid)+1n);}],
   ['dropped column position',v=>{v.replay[0].attributes[7].attnum=99;}],
   ['unrelated old attribute',v=>{v.replay[2].attributes[0].attnotnull=true;}],
  ];
