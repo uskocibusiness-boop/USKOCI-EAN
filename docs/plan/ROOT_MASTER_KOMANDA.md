@@ -1,5 +1,13 @@
 # USKOČI — ROOT MASTER: jedinstveni važeći izvršni nalog za konačno završavanje proizvoda
 
+## Najnoviji vlasnički smer AI razgovora — 14.12.2026. (nastavak)
+
+Vlasnik je precizirao da Gemini vodi prirodan razgovor, razume i predlaže sve nezavisne jasne činjenice iz poruke, a ne ponaša se kao formular niti tera korisnika da ponavlja ono što je već rekao. Pita konkretno samo za stvarnu nejasnoću ili nedostajuću poslovnu činjenicu. Objava je korisnička akcija u aplikaciji, a ne funkcija Geminija; ovu granicu navesti jasno, bez stalnog ponavljanja. Tehnička neuspešna klasifikacija nije sama po sebi pitanje za korisnika; nerešeni rezultat interno dovršiti pre objave/aktivacije, bez veštačke dodatne poruke. Jedno pitanje nije cilj samo po sebi: operativno povezati stvarno potrebna pitanja kada je to prirodno, zadržati primarni questionKey dok je postojeći ugovor na snazi. Bez ponovnog klasifikovanja nepromenjene kompetencije kada aktuelni binding dopušta REUSE. Zadržati kompletan V2, matching i distribuciju stvarno relevantnim korisnicima.
+
+Potvrda pina: LocationIQ i SQL daju stvaran autoritativni rezultat, kartica i razgovor odmah odražavaju rezultat; ne zahtevati dodatni modelski poziv samo zbog potvrde. Gemini dobija ažurirano stanje pri sledećoj redovnoj poruci. Ako je semantička ispravka starog javnog teksta zaista potrebna, rešiti je bez ostavljanja protivrečne lokacije pre pregleda/objave. Privatnost, sve tačke ruta i revizioni/idempotentni ugovori ostaju. Normalizovati nedvosmislene tehničke oblike; ne odbacivati nezavisne ispravne činjenice zbog druge greške. Ne izmišljati potvrdu niti oslabiti autorizaciju, finansijsku zaštitu ili moderaciju.
+
+Redosled vlasnika: kompletna revizija i konsolidacija postojećih instrukcija/ugovora; kompaktno predstavljanje istog V2 stabla; praktično A/B/C poređenje Gemini GenerateContent i Interactions uz stvarna merenja; implementacija najbolje varijante, automatski cache, streaming, pin i kompletna funkcionalna kvalifikacija. Bez novog V3, paralelnog mastera, promene budžeta, DEV upisa ili javnog izdanja. Ovo je odluka o ciljanom ponašanju, ne dokaz da je svaka navedena promena već implementirana.
+
 ## Najnovije izričite odluke vlasnika — 14.12.2026.
 
 U nastavku ovog ciklusa vlasnik je neposredno potvrdio:
