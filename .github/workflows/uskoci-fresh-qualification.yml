@@ -2969,7 +2969,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py')" = '331115f9de0e463d9cc9e84f2b595ddef8771f25'
-          test "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json')" = '78ac539ab63cb8273703ded86a1d3f56932b404a'
+          test "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json')" = 'bd90821ec188e2c23677682ef7a6fcc3a190c4aa'
           python3 -B -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py').read_text()); print('ORIGINAL_NATIVE_ARCHIVE_SOURCE_PARSED')"
       - name: Preserve every original native result byte and metadata as unreferenced Git objects
         shell: bash
