@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-14",
+  "baseCommit": "bda824aef45507efc639ddc86cbd7cea708d1ad9",
+  "level": "LOCAL_PASS and actual Expo web visual inspection, not DEVICE_PASS",
+  "checks": {
+    "signupLegalPreview": {
+      "passed": 8,
+      "failed": 0
+    },
+    "groupMediaLayout": {
+      "passed": 7,
+      "failed": 0
+    },
+    "typescript": "PASS",
+    "fullLint": {
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 139
+    },
+    "fullRegressionDuringDevelopment": {
+      "tests": 3503,
+      "passed": 3482,
+      "failed": 21,
+      "durationMs": 1402559.5387,
+      "scope": "Diagnostic run during edits. All identified failures subsequently received targeted fixes/checks; no claim of final full regression PASS."
+    }
+  },
+  "sourceGitBlobs": {
+    "src/app/auth.tsx": "504b2f530fbdc59194e239720edf7748df382d9b",
+    "src/ui/auth/AuthFormStep.tsx": "d7da96d8c6d8aefe4402ee1eae3d19a5626d96e0",
+    "src/ui/auth/AuthFlowFrame.tsx": "70a80313dd72a0f88454d7cacdd6c7985300a717",
+    "src/ui/groups/GroupConversationPresentation.tsx": "b9f149cf4ef03737a661dba6d54b1211af6647ec",
+    "src/ui/groups/GroupConversationScreen.tsx": "0a06a3770d0e1fa887e116da061fc36e3ff1a6b4",
+    "src/ui/groups/GroupMediaEntry.tsx": "c6946b84d7793449602bb58b2020eaab404b098c",
+    "src/ui/groups/GroupMediaUI.tsx": "dd8d32dc3727b66a08da5f0b570857b2bbe67a32",
+    "scripts/signup-legal-preview.test.cjs": "1a9bee965822086f580e782b999bef0b6c258072",
+    "scripts/group-media-controls.test.cjs": "195a7253f8c64dbcc81b2518812eb2105a621a26",
+    "scripts/group-media-build-entry.test.cjs": "c904ceb9d714e79c78cf97db99cfcfa4ee234898",
+    "scripts/group-conversation-lifecycle.test.cjs": "5d2f871f9e62f08c45b6e5b41a9b72a37aab1961"
+  },
+  "screenshots": [
+    {
+      "file": "login-web-390x844.png",
+      "sha256": "441e8bf740bc181d64e8a24eba72419935bc8de3daea16497d9e2a5d251ae181"
+    },
+    {
+      "file": "signup-web-320x568-after.png",
+      "sha256": "55abd76550e6af3c94f57e27e7647da6cde4c27d6debfa45bb6a6a2f1d22d3c5"
+    },
+    {
+      "file": "signup-web-320x568-before.png",
+      "sha256": "610a91d1d9d05fdcfb30e15b01b06cba60347d7990584ecea4148b474963220e"
+    },
+    {
+      "file": "signup-web-320x568-scrolled.png",
+      "sha256": "78c7e585f1e49fcfb2eafb734de3a1c597822fd5f5712d0379c87d789d328b1b"
+    },
+    {
+      "file": "signup-web-390x844-after.png",
+      "sha256": "da8cd1f9ed2187831861dcf5648db2edce62c2a7c371e2616b762c00a3347fd5"
+    },
+    {
+      "file": "signup-web-390x844.png",
+      "sha256": "904d439bf7831722099518459051c6ce22d66154114f75a398bc6d046b23c134"
+    },
+    {
+      "file": "welcome-web-390x844.png",
+      "sha256": "25e7f12faf6fdb4c6b6e3196dadfaceba50bf9b54b50f0783217d7a35d3e4940"
+    }
+  ],
+  "visualChecks": [
+    "Actual Expo app via web at 320x568 and 390x844; no synthetic replacement UI",
+    "Before small-screen signup had fixed age/legal footer covering both fields",
+    "After both inputs are visible and legal/unchecked adult declaration reachable by scrolling",
+    "No real signup, paid Gemini request or device claim"
+  ],
+  "remaining": [
+    "139 lint warnings",
+    "Final immutable full regression/CI not rerun",
+    "Privacy successor native fresh-install",
+    "Auth busy-row overlap test",
+    "Remaining V17 screen integration",
+    "Physical keyboard/group media/push and both AI conversations",
+    "New APK deferred by owner"
+  ]
+}

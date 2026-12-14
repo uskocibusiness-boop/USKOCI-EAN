@@ -37,7 +37,8 @@ async function fixture(screenReader) {
   h.stubs['src/ui/media/AgreementVoiceControls.tsx'] = { AgreementVoiceMic: h.host('AgreementVoiceMic'), voiceTime: () => '0:04' };
   h.stubs['src/ui/messages/MessageBubbles.tsx'] = { PhotoBubble: h.host('PhotoBubble'), VoiceBubble: h.host('VoiceBubble') };
   const C = h.load('src/ui/groups/GroupMediaUI.tsx').GroupMediaEnabled;
-  const props = () => ({ input, children: slots => slots.composer });
+  const props = () => ({ input, children: slots => React.createElement(React.Fragment, null,
+    React.createElement('RecoverySlot', null, slots.recovery), React.createElement('ComposerSlot', null, slots.composer)) });
   const tree = await mount(C, props());
   return { tree, calls, input, item, update: async () => RTR.act(async () => tree.update(React.createElement(C, props()))),
     async dispose() { await unmount(tree); if (previous === undefined) delete process.env.EXPO_PUBLIC_GROUP_MEDIA; else process.env.EXPO_PUBLIC_GROUP_MEDIA = previous; } };
@@ -46,6 +47,9 @@ async function fixture(screenReader) {
 test('a saved group recording exposes playback failure, retry and its exact send action', async () => {
   const f = await fixture(false);
   try {
+    assert.equal(f.tree.root.findByType('RecoverySlot').findAll(n => n.type === 'V2Action' && n.props.accessibilityLabel === 'Pošaljite snimak').length, 1);
+    assert.equal(f.tree.root.findByType('ComposerSlot').findAll(n => n.type === 'V2Action').length, 0,
+      'prepared attachment actions do not occupy the fixed keyboard composer');
     assert.equal(nodes(f.tree, n => n.type === 'T' && n.props.accessibilityLiveRegion === 'polite' &&
       React.Children.toArray(n.props.children).includes('Snimak trenutno nije dostupan. Pokušajte ponovo.')).length, 1);
     await press(target(f.tree, 'Preslušajte snimak'));
@@ -68,6 +72,7 @@ test('screen reader review is truthful and cannot be switched to automatic sendi
     assert.equal(choice.props.accessibilityState.disabled, true);
     assert.equal(choice.props.disabled, true);
     const mic = nodes(f.tree, n => n.type === 'AgreementVoiceMic')[0];
+    assert.equal(f.tree.root.findByType('ComposerSlot').findAll(n => n.type === 'AgreementVoiceMic').length, 1);
     assert.equal(mic.props.voice.review, true);
     assert.equal(mic.props.voice.screenReader, true);
     assert.deepEqual(f.calls, []);

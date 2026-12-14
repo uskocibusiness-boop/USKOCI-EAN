@@ -410,6 +410,7 @@ export default function AuthScreen() {
         phoneOpen={methods.phoneOtp} intent={selectedIntent} onIntentChange={next => { void izaberiNameru(next, undefined, true); }}
         values={{ ime, prezime, email, lozinka }} onValue={onValue}
         errors={fieldErrors} failure={greska} failureAction={failureAction} notice={poruka} confirmEmail={methods.emailConfirmationRequired}
+        adultDeclared={adultDeclared} adultError={adultError} onAdultDeclaration={toggleAdult}
         signupReturn={signupReturn?.accountRevision === session.accountRevision && rezim === 'LOGIN' ? signupReturn.kind : null}
         onResendConfirmation={() => void ponoviPotvrduEmaila()}
         busy={radi} check={check} onRetryCheck={() => void availability.retry()}
@@ -419,8 +420,7 @@ export default function AuthScreen() {
         onSubmit={() => void emailAkcija()} inputRefs={inputRefs} />;
       // Each mode follows its own availability flag: sign-up stays usable even if password sign-in is closed.
       // An unavailable sign-in command remains visible with a reason above it.
-      footer = emailAvailable ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} onSwitchWay={switchWay} signUpOpen={methods.emailSignup}
-        adultDeclared={adultDeclared} adultError={adultError} onAdultDeclaration={toggleAdult} />
+      footer = emailAvailable ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} onSwitchWay={switchWay} signUpOpen={methods.emailSignup} />
         : <PrimaryButton title={authCopy.signIn} onPress={() => undefined} disabled />;
       footerReason = emailAvailable ? undefined : EMAIL_OFF;
     }
@@ -432,9 +432,9 @@ export default function AuthScreen() {
       {poruka ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{poruka}</T> : null}
       {!methods.google ? <T variant="note" tone="muted">Google prijava trenutno nije dostupna.</T> : null}
       <SignupLegalPreview busy={radi} />
+      <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} />
     </>;
     footer = <>
-      <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} />
       <PrimaryButton title="Nastavite preko Google naloga" onPress={() => void googleAkcija()} busy={radi} disabled={!methods.google} />
     </>;
   } else if (faza === 'PHONE' || faza === 'OTP') {
@@ -442,10 +442,10 @@ export default function AuthScreen() {
       content = <PhoneUnavailableStep />;
       footer = toSignIn;
     } else if (faza === 'PHONE') {
-      content = <PhoneStep signUp={rezim === 'SIGNUP'} phone={telefon} onChange={value => commands.changeForm(() => setTelefon(value))}
-        editable={!radi} error={null} failure={greska} onSubmit={() => void posaljiTelefon()} />;
-      footer = <>{rezim === 'SIGNUP' ? <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} /> : null}
-        <PrimaryButton title="Pošaljite kod" onPress={() => void posaljiTelefon()} busy={radi} /></>;
+      content = <><PhoneStep signUp={rezim === 'SIGNUP'} phone={telefon} onChange={value => commands.changeForm(() => setTelefon(value))}
+        editable={!radi} error={null} failure={greska} onSubmit={() => void posaljiTelefon()} />
+        {rezim === 'SIGNUP' ? <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} /> : null}</>;
+      footer = <PrimaryButton title="Pošaljite kod" onPress={() => void posaljiTelefon()} busy={radi} />;
     } else {
       content = <OtpStep code={otp} onChange={value => commands.changeForm(() => setOtp(value))} editable={!radi} error={null}
         notice={poruka} failure={greska} busy={radi} onSubmit={() => void potvrdiOtp()} onResend={() => void posaljiTelefon()}

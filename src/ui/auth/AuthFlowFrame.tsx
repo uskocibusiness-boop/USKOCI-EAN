@@ -55,7 +55,7 @@ export function AuthFlowFrame({ onBack, backDisabled = false, title, scrollRef, 
 /**
  * The system `FlowFooter` (the one foot of every flow: a hairline above it, the gutter across, `md` over and under, `sm`
  * between two lines) in the width of the form's column, with the system's bottom edge under it while no keyboard covers that
- * edge. Its one green command is the first thing in it; a quiet line (the legal sentence) stands under it.
+ * edge. Only the primary command and an optional compact way switch stay pinned.
  */
 function AuthFooter({ children, reason }: { children: ReactNode; reason?: string }) {
   const insets = useSafeAreaInsets();

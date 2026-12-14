@@ -85,7 +85,9 @@ export function useGroupMedia(input:Input){
  const toggleVoice=(message:ThreadMessage)=>{const media=message.glas;if(!media||!input.groupId)return Promise.resolve();if(!runtime||!runtime.current())return Promise.resolve();return runtime.playback.toggle({groupId:input.groupId,assetId:media.assetId,messageId:message.id,durationMs:media.trajanjeMs});};
  const attachment=(message:GroupMessage,common:GroupAttachmentBubbleProps)=>message.media&&input.groupId?<GroupMessageMedia message={message} groupId={input.groupId} common={common} voice={{playback:visible?playback:EMPTY_PLAYBACK,toggle:toggleVoice}}/>:null;
  const preview=(item:GroupMediaPending)=>{const media=item.upload?.media;if(media?.kind==='VOICE'&&input.groupId)run(r=>r.playback.toggle({groupId:input.groupId!,assetId:media.assetId,durationMs:media.durationMs}));};
- const composer=visible?<View style={s.composer}>
+ // Prepared attachments can exceed the keyboard viewport. The conversation
+ // renders their exact recovery controls in its existing scroll, before writing.
+ const recovery=visible&&(state.items.length>0||state.error||error)?<View style={s.recovery}>
   {state.items.map(item=><View key={item.ref.clientRequestId} style={s.pending}>
    {item.upload?.media?.kind==='PHOTO'?<AuthorizedPhoto assetId={item.upload.media.assetId} groupId={input.groupId!} label="Pripremljena fotografija" style={s.preview}/>:null}
    <T variant="note">{item.upload?.state==='READY'?item.ref.kind==='VOICE'?`Sačuvan snimak · ${voiceTime(item.upload.media?.kind==='VOICE'?item.upload.media.durationMs:0)}`:'Pripremljena fotografija'
@@ -98,10 +100,12 @@ export function useGroupMedia(input:Input){
    </View>
    {item.upload?.media?.kind==='VOICE'&&playback.assetId===item.upload.media.assetId&&playback.error?<T variant="note" tone="danger" accessibilityLiveRegion="polite">{playback.error.message}</T>:null}
   </View>)}
-  {(state.phase==='requesting'||state.phase==='recording')?<View style={s.row}><T variant="note">{state.phase==='requesting'?'Pripremamo mikrofon…':`Snimanje · ${voiceTime(state.elapsedMs)}`}</T><V2Action label="Odustanite" compact kind="quiet" onPress={()=>run(r=>r.controller.cancelRecording())}/></View>:null}
-  {picking||['uploading','sending','recovering'].includes(state.phase)?<View style={s.row}><ActivityIndicator color={sys.color.ink}/><T variant="note">{picking?'Pripremamo fotografiju…':state.phase==='sending'?'Čekamo potvrdu poruke…':'Proveravamo prilog…'}</T></View>:null}
   {state.error||error?<T variant="note" tone="danger" accessibilityLiveRegion="polite">{state.error??error}</T>:null}
   {!state.loaded&&state.error?<V2Action label="Proverite priloge ponovo" compact kind="quiet" disabled={state.phase!=='idle'} onPress={()=>run(r=>r.controller.refresh())}/>:null}
+ </View>:null;
+ const composer=visible?<View style={s.composer}>
+  {(state.phase==='requesting'||state.phase==='recording')?<View style={s.row}><T variant="note">{state.phase==='requesting'?'Pripremamo mikrofon…':`Snimanje · ${voiceTime(state.elapsedMs)}`}</T><V2Action label="Odustanite" compact kind="quiet" onPress={()=>run(r=>r.controller.cancelRecording())}/></View>:null}
+  {picking||['uploading','sending','recovering'].includes(state.phase)?<View style={s.row}><ActivityIndicator color={sys.color.ink}/><T variant="note">{picking?'Pripremamo fotografiju…':state.phase==='sending'?'Čekamo potvrdu poruke…':'Proveravamo prilog…'}</T></View>:null}
   {input.writable?<View style={s.row}>
    <Press accessibilityRole="button" accessibilityLabel="Dodajte fotografiju grupi" accessibilityState={{disabled:!canAdd}} disabled={!canAdd} onPress={()=>setSheet(true)} style={s.tool}><Glyph name="image" size={24}/></Press>
    {nativeVoice?<AgreementVoiceMic voice={{screenReader,review:screenReader||review,
@@ -113,7 +117,7 @@ export function useGroupMedia(input:Input){
   </View>:null}
   {sheet?<PhotoAttachSheet remaining={1} multiple={false} disabledReason={canAdd?null:'Prvo sačekajte potvrdu priloga.'} limits="Jedna fotografija po poruci, do 10 MB. Fotografiju vide učesnici razgovora; uklanjamo metapodatke." onPick={source=>{void pick(source);}} onClose={()=>setSheet(false)}/>:null}
  </View>:null;
- return{attachment,composer};
+ return{attachment,recovery,composer};
 }
 function GroupMessageMedia({message,groupId,common,voice}:{message:GroupMessage;groupId:string;common:GroupAttachmentBubbleProps;voice:Pick<ComponentProps<typeof VoiceBubble>['voice'],'playback'|'toggle'>}){
  const[open,setOpen]=useState(false),media=message.media;if(!media)return null;
@@ -122,6 +126,6 @@ function GroupMessageMedia({message,groupId,common,voice}:{message:GroupMessage;
  return <><PhotoBubble {...common} caption={message.body||null} photos={<AuthorizedPhoto assetId={media.assetId} groupId={groupId} messageId={message.messageId} label="Fotografija u grupnom razgovoru" style={s.photo}
   open={{label:'Otvorite fotografiju',onPress:()=>setOpen(true)}}/>}/>{open?<PhotoViewer title="Fotografija u razgovoru" context={{groupId,messageId:message.messageId}} photos={[{assetId:media.assetId}]} index={0} onIndex={()=>{}} onClose={()=>setOpen(false)}/>:null}</>;
 }
-const s=StyleSheet.create({composer:{paddingHorizontal:20,gap:8},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},tool:{width:48,height:48,justifyContent:'center',alignItems:'center'},preference:{minHeight:48,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:8},preferenceText:{flexShrink:1},check:{width:20,height:20,flexShrink:0,borderRadius:sys.radius.check,borderWidth:1,borderColor:sys.color.lineStrong,justifyContent:'center',alignItems:'center'},checked:{backgroundColor:sys.color.green,borderColor:sys.color.green},pending:{gap:6,padding:8,borderWidth:1,borderColor:sys.color.line,borderRadius:16},preview:{width:100,height:100,borderRadius:10},photo:{width:240,height:240,borderRadius:12}});
+const s=StyleSheet.create({recovery:{gap:8,paddingTop:8},composer:{paddingHorizontal:20,gap:8,flexShrink:0},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},tool:{width:48,height:48,justifyContent:'center',alignItems:'center'},preference:{minHeight:48,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:8},preferenceText:{flexShrink:1},check:{width:20,height:20,flexShrink:0,borderRadius:sys.radius.check,borderWidth:1,borderColor:sys.color.lineStrong,justifyContent:'center',alignItems:'center'},checked:{backgroundColor:sys.color.green,borderColor:sys.color.green},pending:{gap:6,padding:8,borderWidth:1,borderColor:sys.color.line,borderRadius:16},preview:{width:100,height:100,borderRadius:10},photo:{width:240,height:240,borderRadius:12}});
 
 export function GroupMediaEnabled({input,children}:{input:GroupMediaInput;children:(slots:GroupMediaSlots)=>ReactNode}){const slots=useGroupMedia(input);return <>{children(slots)}</>;}

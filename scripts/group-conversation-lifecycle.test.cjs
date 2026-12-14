@@ -953,7 +953,7 @@ function mountedGroupPresentationReview() {
     })},
     'src/ui/auth/AuthControls.tsx':{PrimaryButton:host('PrimaryButton')},
   });
-  h.native.FlatList=host('FlatList');h.native.KeyboardAvoidingView=host('KeyboardAvoidingView');
+  h.native.FlatList=props=>React.createElement('FlatList',props,props.ListFooterComponent);h.native.KeyboardAvoidingView=host('KeyboardAvoidingView');
   const Group=h.load('src/ui/groups/GroupConversationPresentation.tsx').GroupConversationPresentation;
   const Closing=h.load('src/ui/auth/AccountClosingState.tsx').AccountClosingScreen;
   const account='00000000-0000-4000-8000-000000000001',agreement='00000000-0000-4000-8000-000000000003',groupId='00000000-0000-4000-8000-000000000004';
@@ -1012,6 +1012,40 @@ test('group: actual composer separates local typing, stored-message retry and re
       if (item.save) assert.equal(native(node => node.props.accessibilityRole === 'alert').length, 1);
     } finally { await RTR.act(async () => tree.unmount()); }
   }
+});
+
+test('group: pending-media recovery scrolls while the draft and recording controls stay outside history', async () => {
+  const { Group, state, defaultProps } = mountedGroupPresentationReview();
+  const calls = [], mediaRecovery = React.createElement('PendingMedia', null,
+    ...Array.from({ length: 6 }, (_, index) => React.createElement('RecoveryAction', {
+      key: index, onPress: () => calls.push(index), accessibilityLabel: `Proverite prilog ${index + 1}`,
+    })));
+  let tree;
+  const props = { ...defaultProps, draft: 'Sačuvani unos.', draftEditable: true, mediaRecovery,
+    mediaComposer: React.createElement('RecordingControls'), onDraft: value => calls.push(value) };
+  await RTR.act(async () => { tree = RTR.create(React.createElement(Group, props)); });
+  try {
+    const history = tree.root.findByType('FlatList'), input = tree.root.findByType('TextInput');
+    assert.equal(history.props.keyboardShouldPersistTaps, 'handled', 'recovery taps remain available with the keyboard up');
+    assert.equal(history.findAllByType('RecoveryAction').length, 6);
+    assert.equal(history.findAllByType('TextInput').length, 0);
+    assert.equal(history.findAllByType('RecordingControls').length, 0);
+    await RTR.act(async () => history.findAllByType('RecoveryAction')[5].props.onPress());
+    assert.deepEqual(calls, [5]);
+    await RTR.act(async () => tree.update(React.createElement(Group, { ...props,
+      state: { ...state, phase: 'SENDING' }, draft: 'Naredna poruka.', mediaRecovery: null,
+    })));
+    assert.equal(tree.root.findByType('TextInput'), input, 'pending-media changes do not remount the native draft');
+    assert.equal(input.props.value, 'Naredna poruka.'); assert.equal(input.props.editable, true);
+    await RTR.act(async () => input.props.onChangeText('Još noviji unos.'));
+    assert.deepEqual(calls, [5, 'Još noviji unos.']);
+    await RTR.act(async () => tree.update(React.createElement(Group, { ...props, mediaComposer: null,
+      state: { ...state, context: { ...state.context, group: { ...state.context.group, canSend: false, terminal: true } } },
+    })));
+    assert.equal(tree.root.findAllByType('TextInput').length, 0);
+    assert.equal(tree.root.findByType('FlatList').findAllByType('RecoveryAction').length, 6,
+      'terminal conversations retain owned cleanup without restoring a new-message composer');
+  } finally { await RTR.act(async () => tree.unmount()); }
 });
 
 test('group: closed-account draft cleanup error offers the stated formal sign-out action', async () => {

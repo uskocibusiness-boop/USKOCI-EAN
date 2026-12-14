@@ -44,6 +44,9 @@ export type AuthFormStepProps = {
   onResendConfirmation?: () => void;
   /** The server wants the email confirmed before the first sign-in; said under the form that makes an account. */
   confirmEmail: boolean;
+  adultDeclared: boolean;
+  onAdultDeclaration: () => void;
+  adultError: boolean;
   busy: boolean;
   check: AuthCheck;
   onRetryCheck: () => void;
@@ -104,6 +107,11 @@ export function AuthFormStep(p: AuthFormStepProps) {
       {p.way === 'LOGIN' ? <LinkAction title={authCopy.forgot} align="end" disabled={p.busy} onPress={p.onForgot} /> : null}
     </View> : null}
 
+    {signingUp && p.emailOpen ? <View style={s.group}>
+      <SignupLegalPreview busy={p.busy} />
+      <AdultDeclaration checked={p.adultDeclared} onPress={p.onAdultDeclaration} disabled={p.busy} error={p.adultError} />
+    </View> : null}
+
     {!p.emailOpen && p.failure ? <T variant="note" tone="danger" accessibilityRole="alert">{p.failure}</T> : null}
     <SocialAuthButtons disabled={p.busy} onGoogle={p.onGoogle} />
 
@@ -145,8 +153,8 @@ const s = StyleSheet.create({
 });
 
 /**
- * The foot of the first step: the ONE green command, named for the way the person is on, and under it, while an account is being
- * made, the one honest sentence about the legal documents. Underneath, a clean way to switch between sign-in and sign-up.
+ * Only the primary command and a compact way switch remain pinned. Age and
+ * legal review belong to the scrolling form so short windows retain input room.
  */
 export function AuthFormFooter({
   way,
@@ -154,23 +162,15 @@ export function AuthFormFooter({
   onSubmit,
   onSwitchWay,
   signUpOpen = true,
-  adultDeclared = false,
-  onAdultDeclaration,
-  adultError = false,
 }: {
   way: AuthWay;
   busy: boolean;
   onSubmit: () => void;
   onSwitchWay?: (way: AuthWay) => void;
   signUpOpen?: boolean;
-  adultDeclared?: boolean;
-  onAdultDeclaration?: () => void;
-  adultError?: boolean;
 }) {
   return <>
-    {way === 'SIGNUP' && onAdultDeclaration ? <AdultDeclaration checked={adultDeclared} onPress={onAdultDeclaration} disabled={busy} error={adultError} /> : null}
     <PrimaryButton title={way === 'SIGNUP' ? authCopy.signUp : authCopy.signIn} onPress={onSubmit} busy={busy} />
-    {way === 'SIGNUP' ? <SignupLegalPreview busy={busy} /> : null}
     {onSwitchWay && (way === 'SIGNUP' || signUpOpen) ? (
       <View style={s.switchWay}>
         <T variant="note" tone="muted">
@@ -188,7 +188,7 @@ export function AuthFormFooter({
 
 /** An explicit age statement; legal document review and acceptance remain separate. */
 export function AdultDeclaration({ checked, onPress, disabled, error }: { checked: boolean; onPress: () => void; disabled: boolean; error: boolean }) {
-  return <View>
+  const declaration = <View>
     <Press testID="adult-self-declaration" accessibilityRole="checkbox" accessibilityLabel="Potvrđujem da imam najmanje 18 godina"
       accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={s.adultRow}>
       <View style={[s.adultBox, checked && s.adultBoxChecked]}><T variant="note">{checked ? '✓' : ''}</T></View>
@@ -196,6 +196,7 @@ export function AdultDeclaration({ checked, onPress, disabled, error }: { checke
     </Press>
     {error ? <T variant="note" tone="danger" accessibilityRole="alert">Potvrdite da imate najmanje 18 godina.</T> : null}
   </View>;
+  return error ? <RevealWhenShown testID="adult-declaration-error">{declaration}</RevealWhenShown> : declaration;
 }
 
 /** Anonymous review only. Actual acceptance remains an account-owned server command. */

@@ -54,6 +54,9 @@ export type GroupConversationPresentationProps = {
   /** The support entry under a message, drawn by the screen (it opens support); the gallery leaves it out. */
   support?: (message: GroupMessage) => ReactNode;
   attachment?: (message:GroupMessage, common:GroupAttachmentBubbleProps)=>ReactNode;
+  /** Pending attachments and exact recovery actions share the thread's scroll. */
+  mediaRecovery?:ReactNode;
+  /** Recording/cancel and add-media controls stay beside the text composer. */
   mediaComposer?:ReactNode;
 };
 
@@ -191,7 +194,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {state.context?.group && p.onPrivate && !p.embedded ? <View style={s.gutter}><ConversationChannels context={state.context} selected="group" disabled={!ready}
         onGroup={() => undefined} onPrivate={p.onPrivate} onMore={p.onManagementNext} onPickerVisibilityChange={picker} /></View> : null}
-      <FlatList ref={readingList} key={p.listKey} data={state.messages} keyExtractor={item => item.messageId} contentContainerStyle={[s.content, centred ? s.listCentred : s.listBottom]} keyboardShouldPersistTaps="handled"
+      <FlatList ref={readingList} key={p.listKey} data={state.messages} keyExtractor={item => item.messageId} style={s.history} contentContainerStyle={[s.content, centred ? s.listCentred : s.listBottom]} keyboardShouldPersistTaps="handled"
         onViewableItemsChanged={reading.onVisible} viewabilityConfig={nativeViewability}
         maintainVisibleContentPosition={GROUP_READING_POSITION} scrollEventThrottle={32}
         accessibilityActions={[{ name: 'scrollBackward', label: 'Starije poruke' }, { name: 'scrollForward', label: 'Novije poruke' }]}
@@ -202,6 +205,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
         onScroll={reading.onScroll} onScrollBeginDrag={reading.onScrollBeginDrag} onScrollEndDrag={reading.onScrollEndDrag}
         onMomentumScrollBegin={reading.onMomentumScrollBegin} onMomentumScrollEnd={reading.onMomentumScrollEnd} refreshing={pull.refreshing} onRefresh={pull.onRefresh}
         ListHeaderComponent={header}
+        ListFooterComponent={p.mediaRecovery ? <View style={s.gutter}>{p.mediaRecovery}</View> : undefined}
         renderItem={({ item, index }) => {
           const entry = thread[index];
           if (!entry) return null;
@@ -270,7 +274,8 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: sys.color.ground },
+  screen: { flex: 1, minHeight: 0, backgroundColor: sys.color.ground },
+  history: { flex: 1, minHeight: 0 },
   // Poruke's list: the bubbles on 16, and the content grows so a short thread can sit on the composer.
   content: { paddingHorizontal: sys.space.base, paddingTop: sys.space.sm, paddingBottom: sys.space.md, gap: 0, flexGrow: 1 },
   listBottom: { justifyContent: 'flex-end' },

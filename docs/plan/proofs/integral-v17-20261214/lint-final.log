@@ -1,0 +1,286 @@
+
+> uskoci-app@1.0.0 lint
+> node ./scripts/lint-ci.cjs
+
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\dogovori.tsx
+  113:6  warning  React Hook useCallback has an unnecessary dependency: 'source'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\nova.tsx
+  143:6   warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  300:6   warning  React Hook useCallback has an unnecessary dependency: 'openRequestId'. Either exclude it or remove the dependency array                     react-hooks/exhaustive-deps
+  338:36  warning  React Hook useMemo has an unnecessary dependency: 'editor.data'. Either exclude it or remove the dependency array                           react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\poruke.tsx
+  26:6  warning  React Hook useCallback has an unnecessary dependency: 'model'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\potrebe\[id]\kandidati.tsx
+  222:6  warning  React Hook useCallback has an unnecessary dependency: 'resume'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\potrebe\[id]\pregled.tsx
+   53:40  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', 'id', and 'izvor'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+   91:6   warning  React Hook useCallback has an unnecessary dependency: 'identity'. Either exclude it or remove the dependency array                                      react-hooks/exhaustive-deps
+  131:6   warning  React Hook useCallback has an unnecessary dependency: 'lifecycle'. Either exclude it or remove the dependency array                                     react-hooks/exhaustive-deps
+  220:6   warning  React Hook useEffect has a missing dependency: 'potreba'. Either include it or remove the dependency array                                              react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\pregled-zadatka.tsx
+  123:70  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', and 'conversationId'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  140:6   warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array                 react-hooks/exhaustive-deps
+  258:36  warning  React Hook useMemo has unnecessary dependencies: 'intakeReturn', 'locationEditor', and 'snapshot'. Either exclude them or remove the dependency array      react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\prilike\[id].tsx
+  59:39  warning  React Hook useMemo has an unnecessary dependency: 'load'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\profil\fotografija.tsx
+  74:6  warning  React Hook useCallback has unnecessary dependencies: 'owns' and 'profileId'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\profil\izvoz.tsx
+  26:40  warning  React Hook useMemo has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  52:6   warning  React Hook useCallback has an unnecessary dependency: 'identity'. Either exclude it or remove the dependency array                      react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\profil\privatnost.tsx
+  28:6  warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\profil\radnik.tsx
+   65:55  warning  The ref value 'lifecycle.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'lifecycle.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+   93:6   warning  React Hook useEffect has a missing dependency: 'editor'. Either include it or remove the dependency array                                                                                                                                                          react-hooks/exhaustive-deps
+  151:6   warning  React Hook useEffect has missing dependencies: 'current' and 'openConversation'. Either include them or remove the dependency array                                                                                                                                react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\(app)\profil\razgovor.tsx
+  115:7  warning  React Hook useCallback has an unnecessary dependency: 'activationRequest'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\dogovor\[id].tsx
+  185:6    warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array                                                                                                                                       react-hooks/exhaustive-deps
+  214:113  warning  The ref value 'resumeGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'resumeGeneration.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+  227:6    warning  React Hook useEffect has a missing dependency: 'workspace'. Either include it or remove the dependency array                                                                                                                                                                     react-hooks/exhaustive-deps
+  335:6    warning  React Hook useCallback has a missing dependency: 'setTab'. Either include it or remove the dependency array                                                                                                                                                                      react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\app\obavestenja.tsx
+  48:5  warning  React Hook useCallback has an unnecessary dependency: 'model'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\agreementOutbox.ts
+  4:1  warning  Import in body of module; reorder to top  import/first
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\aiTaskReviewClientService.ts
+   5:105  warning  'C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\contracts\needFactsV2.ts' imported multiple times  import/no-duplicates
+  15:1    warning  Import in body of module; reorder to top                                                                                                                  import/first
+  15:35   warning  'C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\contracts\needFactsV2.ts' imported multiple times  import/no-duplicates
+  16:1    warning  Import in body of module; reorder to top                                                                                                                  import/first
+  17:1    warning  Import in body of module; reorder to top                                                                                                                  import/first
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\authClientService.ts
+  143:21  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  151:28  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\discoveryV1Contract.ts
+   51:69  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+  238:16  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\ownTasksPage.ts
+  6:1  warning  Import in body of module; reorder to top  import/first
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\safetyClientService.ts
+  13:61  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\data\supabaseIzvor.ts
+  111:47  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\features\voiceMessages\nativeAudioAdapters.ts
+  11:38  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\features\voiceMessages\voiceMessageComposer.ts
+  97:52  warning  Array type using 'Array<T>' is forbidden. Use 'T[]' instead  @typescript-eslint/array-type
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\features\voice\nativeSpeechAdapter.ts
+  37:22  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useAgreementPhotos.ts
+  90:6  warning  React Hook useCallback has an unnecessary dependency: 'identity'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useAuthFormCommand.ts
+  17:54  warning  The ref value 'lifetime.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'lifetime.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useDiscoveryWorkArea.ts
+  20:48  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', and 'source'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useMessagePushIngress.ts
+  71:6  warning  React Hook useCallback has an unnecessary dependency: 'attempt'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useOwnedEditor.ts
+  17:40  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', and 'read'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useUnsavedProfileBack.ts
+  49:6  warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\hooks\useWorkerExecutionModes.ts
+  53:6  warning  React Hook useCallback has an unnecessary dependency: 'profileRead'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\lib\idempotencija.ts
+  1:1  warning  Unexpected Unicode BOM (Byte Order Mark)  unicode-bom
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\AgreementChat.tsx
+  310:6  warning  React Hook useEffect has missing dependencies: 'reportDisplayed' and 'restoreReading'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\AgreementPrivateLocation.tsx
+  129:6  warning  React Hook useEffect has a missing dependency: 'editor'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\agreements\AgreementActionsScreen.tsx
+  109:6  warning  React Hook useCallback has an unnecessary dependency: 'epoch'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\agreements\MutualCancelSection.tsx
+  81:60  warning  The ref value 'readGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'readGeneration.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\aiFirst\AiConversationShell.tsx
+  156:6   warning  React Hook useEffect has missing dependencies: 'p.correction' and 'p.voice'. Either include them or remove the dependency array                 react-hooks/exhaustive-deps
+  232:6   warning  React Hook useLayoutEffect has a missing dependency: 'p.revealInteractiveContext'. Either include it or remove the dependency array             react-hooks/exhaustive-deps
+  232:51  warning  React Hook useLayoutEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked  react-hooks/exhaustive-deps
+  232:79  warning  React Hook useLayoutEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\aiHistory\AiHistoryListScreen.tsx
+   96:15  warning  The ref value 'request.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'request.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+  102:6   warning  React Hook useEffect has a missing dependency: 'page'. Either include it or remove the dependency array                                                                                                                                                        react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\aiHistory\AiHistoryTranscriptScreen.tsx
+  71:15  warning  The ref value 'request.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'request.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+  77:6   warning  React Hook useEffect has a missing dependency: 'state'. Either include it or remove the dependency array                                                                                                                                                       react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\auth\AccountClosingState.tsx
+  49:46  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  50:40  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  65:34  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  67:53  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  68:47  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  69:27  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  78:51  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+  97:37  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\auth\keyboardReveal.ts
+  115:27  warning  The ref value 'ticket.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'ticket.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\closure\ClosureDialog.tsx
+  140:6  warning  React Hook useCallback has unnecessary dependencies: 'accountId' and 'accountRevision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\entry\EntryWelcome.tsx
+  88:6  warning  React Hook useEffect has a missing dependency: 'pulseAnim'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\groups\GroupConversationScreen.tsx
+  55:4  warning  React Hook useCallback has unnecessary dependencies: 'epoch', 'initialTarget.groupId', 'initialTarget.messageId', and 'initialTarget.sequence'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\groups\useGroupContext.ts
+  38:6  warning  React Hook useCallback has an unnecessary dependency: 'epoch'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\groups\useGroupReading.ts
+   85:82  warning  The ref value 'visibilityEpoch.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'visibilityEpoch.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+   86:6   warning  React Hook useEffect has a missing dependency: 'dwell'. Either include it or remove the dependency array                                                                                                                                                                       react-hooks/exhaustive-deps
+   91:6   warning  React Hook useLayoutEffect has missing dependencies: 'dwell', 'follow', and 'invalidateVisibility'. Either include them or remove the dependency array                                                                                                                         react-hooks/exhaustive-deps
+  107:6   warning  React Hook useLayoutEffect has missing dependencies: 'follow', 'input.initialTargetId', and 'placeTarget'. Either include them or remove the dependency array                                                                                                                  react-hooks/exhaustive-deps
+  121:6   warning  React Hook useMemo has a missing dependency: 'dwell'. Either include it or remove the dependency array                                                                                                                                                                         react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\home\IntakeResume.tsx
+  70:6  warning  React Hook useCallback has unnecessary dependencies: 'accountRevision' and 'user.id'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\ConversationPointAsk.tsx
+   77:70  warning  React Hook useMemo has an unnecessary dependency: 'props.conversationId'. Either exclude it or remove the dependency array                                                                                                                                                             react-hooks/exhaustive-deps
+  115:44  warning  React Hook useMemo has unnecessary dependencies: 'editing', 'editorEpoch', 'focusVisit', 'pendingSlot', 'points', 'props.disabled', 'selected', and 'state'. Either exclude them or remove the dependency array                                                                        react-hooks/exhaustive-deps
+  314:79  warning  The ref value 'closeRequestChanged.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'closeRequestChanged.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\LocationMapPreview.tsx
+  33:40  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', 'geometry', 'props.coarse', 'props.route', and 'props.scopeKey'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\LocationOverviewMap.tsx
+   76:6   warning  React Hook useEffect has missing dependencies: 'bounds', 'current', 'fail', 'first', 'groups.length', and 'zoom'. Either include them or remove the dependency array                      react-hooks/exhaustive-deps
+  146:40  warning  React Hook useMemo has a missing dependency: 'parsed'. Either include it or remove the dependency array                                                                                   react-hooks/exhaustive-deps
+  148:40  warning  React Hook useMemo has unnecessary dependencies: 'accountId', 'accountRevision', 'geometryKey', 'props.coarse', and 'props.scopeKey'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\LocationPointEditor.tsx
+  420:57  warning  React Hook useMemo has unnecessary dependencies: 'address', 'candidatePage', 'lookup', 'notes', 'origin', 'position', 'scopeKey', and 'searchText'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  421:56  warning  React Hook useMemo has unnecessary dependencies: 'address', 'notes', 'origin', 'position', and 'scopeKey'. Either exclude them or remove the dependency array                                           react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\ResolvedPinMap.tsx
+   91:37  warning  React Hook useMemo has unnecessary dependencies: 'coarse', 'disabled', 'position.latitude', and 'position.longitude'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  141:6   warning  React Hook useEffect has missing dependencies: 'detailZoom', 'hintBounds', 'owns', 'pin', and 'singleHint'. Either include them or remove the dependency array            react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\location\placeText.ts
+  14:1  warning  Import in body of module; reorder to top  import/first
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\media\AuthorizedPhoto.tsx
+   8:1  warning  Import in body of module; reorder to top  import/first
+   9:1  warning  Import in body of module; reorder to top  import/first
+  10:1  warning  Import in body of module; reorder to top  import/first
+  11:1  warning  Import in body of module; reorder to top  import/first
+  12:1  warning  Import in body of module; reorder to top  import/first
+  14:1  warning  Import in body of module; reorder to top  import/first
+  15:1  warning  Import in body of module; reorder to top  import/first
+  16:1  warning  Import in body of module; reorder to top  import/first
+  17:1  warning  Import in body of module; reorder to top  import/first
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\media\useTaskPhotoUploads.ts
+  161:6  warning  React Hook useCallback has unnecessary dependencies: 'conversationId' and 'key'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\needs\NeedLifecycleActions.tsx
+  135:6   warning  React Hook useCallback has unnecessary dependencies: 'accountId', 'accountRevision', and 'reload'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  137:88  warning  React Hook useEffect has a missing dependency: 'p'. Either include it or remove the dependency array                                                   react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\profile\DisplayNameForm.tsx
+  31:55  warning  React Hook useEffect has a missing dependency: 'p'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\qa\TaskQaScreen.tsx
+  144:5  warning  React Hook useCallback has an unnecessary dependency: 'accountRevision'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\qa\useTaskQaInline.ts
+  60:6  warning  React Hook useCallback has an unnecessary dependency: 'revision'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\reviews\useGivenRatings.ts
+  96:24  warning  The ref value 'run.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'run.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\safety\SafetyScreen.tsx
+  60:6  warning  React Hook useCallback has unnecessary dependencies: 'accountId', 'accountRevision', 'p.agreementId', 'p.needId', and 'p.targetAccountId'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\support\SupportContextEntry.tsx
+  38:36  warning  React Hook useMemo has unnecessary dependencies: 'disabled', 'previewText', 'reference.id', 'reference.kind', and 'reference.revision'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  53:6   warning  React Hook useCallback has unnecessary dependencies: 'accountId', 'accountRevision', and 'view'. Either exclude them or remove the dependency array                                         react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\support\SupportDetailScreen.tsx
+  149:41  warning  React Hook useMemo has unnecessary dependencies: 'actionsDisabled', 'key', and 'replyText'. Either exclude them or remove the dependency array                                         react-hooks/exhaustive-deps
+  293:41  warning  React Hook useMemo has unnecessary dependencies: 'action', 'body', 'disabled', 'evidenceIds', 'outcome', 'reason', and 'targetId'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\support\SupportNewScreen.tsx
+  104:9   warning  The 'current' function makes the dependencies of useEffect Hook (at line 154) change on every render. To fix this, wrap the definition of 'current' in its own useCallback() Hook        react-hooks/exhaustive-deps
+  126:41  warning  React Hook useMemo has unnecessary dependencies: 'body', 'context', 'desired', 'disabled', 'selectedEvidence', 'title', and 'topic'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\support\useSupportController.ts
+  54:6  warning  React Hook useCallback has an unnecessary dependency: 'epoch'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\system\PeekSheet.tsx
+  52:40  warning  React Hook useMemo has an unnecessary dependency: 'contentKey'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\system\PublicProfileSheet.tsx
+  87:8  warning  A `require()` style import is forbidden  @typescript-eslint/no-require-imports
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\v2\DiscoveryMap.tsx
+  205:6   warning  React Hook useCallback has a missing dependency: 'props'. Either include it or remove the dependency array. However, 'props' will change when *any* prop changes, so the preferred fix is to destructure the 'props' object outside of the useCallback call and refer to those specific props inside useCallback                             react-hooks/exhaustive-deps
+  238:6   warning  React Hook useEffect has missing dependencies: 'cancelArea', 'props', and 'traceLoad'. Either include them or remove the dependency array. However, 'props' will change when *any* prop changes, so the preferred fix is to destructure the 'props' object outside of the useEffect call and refer to those specific props inside useEffect  react-hooks/exhaustive-deps
+  320:6   warning  React Hook useEffect has missing dependencies: 'cancelArea', 'moveCamera', 'owns', 'props.centerNearby', 'props.fitTo', 'props.viewport', 'resetSheetCamera', 'serverMap.markers', and 'serverMap.selectedMarker'. Either include them or remove the dependency array                                                                        react-hooks/exhaustive-deps
+  322:59  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+  396:6   warning  React Hook useEffect has missing dependencies: 'cancelArea', 'owns', and 'props'. Either include them or remove the dependency array. However, 'props' will change when *any* prop changes, so the preferred fix is to destructure the 'props' object outside of the useEffect call and refer to those specific props inside useEffect       react-hooks/exhaustive-deps
+  397:63  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\v2\DiscoveryPresentation.tsx
+   547:6   warning  React Hook useEffect has a missing dependency: 'setSheetIndex'. Either include it or remove the dependency array                                                        react-hooks/exhaustive-deps
+   665:76  warning  React Hook useMemo has unnecessary dependencies: 'focused' and 'props.scopeKey'. Either exclude them or remove the dependency array                                     react-hooks/exhaustive-deps
+   706:34  warning  Array type using 'ReadonlyArray<T>' is forbidden. Use 'readonly T[]' instead                                                                                            @typescript-eslint/array-type
+   862:6   warning  React Hook useEffect has a missing dependency: 'view'. Either include it or remove the dependency array                                                                 react-hooks/exhaustive-deps
+   967:5   warning  React Hook useMemo has unnecessary dependencies: 'nativeMountKey', 'rowGeometrySignature', and 'rowMountSignature'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+  1092:6   warning  React Hook useCallback has an unnecessary dependency: 'extent'. Either exclude it or remove the dependency array                                                        react-hooks/exhaustive-deps
+  1191:6   warning  React Hook useEffect has missing dependencies: 'coverageOwner.sequence', 'error', and 'loading'. Either include them or remove the dependency array                     react-hooks/exhaustive-deps
+
+C:\Users\user\Documents\Codex\2026-11-01\usko-i-glavna-komanda-za-nastavak\USKOCI-REVIEW-20261214\src\ui\v2\discovery\DiscoveryV1Screen.tsx
+  103:37  warning  React Hook useMemo has unnecessary dependencies: 'coordinator' and 'props.activity'. Either exclude them or remove the dependency array                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+  251:24  warning  The ref value 'searchGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'searchGeneration.current' to a variable inside the effect, and use that variable in the cleanup function                                                                                                            react-hooks/exhaustive-deps
+  251:43  warning  The ref value 'touches.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'touches.current' to a variable inside the effect, and use that variable in the cleanup function                                                                                                                              react-hooks/exhaustive-deps
+  254:53  warning  The ref value 'errorRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'errorRef.current' to a variable inside the effect, and use that variable in the cleanup function                                                                                                                            react-hooks/exhaustive-deps
+  262:25  warning  The ref value 'activityRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'activityRef.current' to a variable inside the effect, and use that variable in the cleanup function                                                                                                                      react-hooks/exhaustive-deps
+  265:6   warning  React Hook useEffect has missing dependencies: 'currentNow', 'kept?.ageMs', 'live', 'optionalCommit.call', 'props', and 'warmStart'. Either include them or remove the dependency array. However, 'props' will change when *any* prop changes, so the preferred fix is to destructure the 'props' object outside of the useEffect call and refer to those specific props inside useEffect  react-hooks/exhaustive-deps
+
+✖ 139 problems (0 errors, 139 warnings)
+  0 errors and 25 warnings potentially fixable with the `--fix` option.

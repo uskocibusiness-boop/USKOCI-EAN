@@ -1,0 +1,143 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceRef": "bda824aef45507efc639ddc86cbd7cea708d1ad9",
+  "name": "uskoci-ai-interview",
+  "preVersion": 31,
+  "version": 32,
+  "preimageChangedFiles": [
+    "supabase/functions/_shared/confirmedPinEvent.ts"
+  ],
+  "verify_jwt": false,
+  "ezbr_sha256": "9a440955144b61b617dc24d4595699dda2f7fb110706aa5d46b76d43e4aa12b0",
+  "files": [
+    {
+      "name": "supabase/functions/uskoci-ai-interview/index.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/aiPhaseTiming.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/geminiContextCache.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/supabaseKeys.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+      "equal": true
+    },
+    {
+      "name": "src/contracts/aiAvailability.ts",
+      "equal": true
+    },
+    {
+      "name": "src/contracts/needFactsV2.ts",
+      "equal": true
+    },
+    {
+      "name": "src/lib/calendarTime.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/locationReply.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/placeCorrection.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/needConversationInstruction.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/aiTestBudget.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/geminiTaskStream.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/assistantMessageStream.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/catalogTreeV2.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/workerRegions.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/classificationEngine.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/serviceHandoff.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/workerServiceModeContext.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/completeFirstPlan.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/preparedAiInput.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+      "equal": true
+    },
+    {
+      "name": "src/contracts/placeReadiness.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/researchDeadline.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/conversationIntent.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/needConversationIntentInstruction.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/publicTextPrivacy.mjs",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/technicalResultReply.ts",
+      "equal": true
+    },
+    {
+      "name": "supabase/functions/_shared/confirmedPinEvent.ts",
+      "equal": true
+    }
+  ],
+  "scope": "Strict STOP completion on confirmed pin helper. Full committed runtime bundle byte readback; existing request authorization unchanged. No paid Gemini call, no DEV mutation."
+}
