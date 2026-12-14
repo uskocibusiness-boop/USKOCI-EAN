@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_ARCHIVE_VERIFICATION_V1",
+  "scope": "ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION",
+  "status": "ORIGINAL_NATIVE_ARTIFACT_VERIFIED",
+  "sourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "sourceTree": "3adeda42f9036f437c6d1a9ba2d782e051825395",
+  "sourceWorkflowBlob": "281840f5b5bf599a0e0130f69d2edb530652eb0b",
+  "runId": 49265610276,
+  "jobId": 151570428699,
+  "artifactId": 16740352329,
+  "originalRunConclusion": "success",
+  "originalJobConclusion": "success",
+  "originalQualificationStatus": "ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS",
+  "nativeQualified": true,
+  "artifact": {
+    "bytes": 2061147,
+    "sha256": "9e58c132f55604d81644be2c17e7718f920daf79b5d62b3fb440e645c028e0e4",
+    "members": 144
+  },
+  "originalLineage": {
+    "path": "hosted-native-lineage.json",
+    "sha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+    "gitBlob": "4726887878b7f8042b0197786aa305eed27079cb"
+  },
+  "hostedLineage": {
+    "path": "hosted-native-lineage.json",
+    "sha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+    "gitBlob": "4726887878b7f8042b0197786aa305eed27079cb"
+  },
+  "originalArtifactManifest": {
+    "path": "artifact-manifest.json",
+    "bytes": 26828,
+    "sha256": "959b4dc19f45dcdc618229dd60400a34421d543f598bbd03c07af6cfd42510a2"
+  },
+  "originalSourceArchiveManifest": {
+    "path": "source-archive-manifest.json",
+    "bytes": 16793,
+    "sha256": "2fe84210c11da27021abf6a3d2379961bb7cd55c065f7b3a1019a25641da1284"
+  },
+  "originalQualification": {
+    "path": "qualification.json",
+    "bytes": 12651,
+    "sha256": "4e772dac61dbd040421992d36104cb8aeb994e3a64d6b9bf8def279f1f87c5c7"
+  },
+  "sourceFiles": 64,
+  "archiveExecution": {
+    "sourceSha": "0d4e751ec174f83ee405cac9466eb4113872b90c",
+    "runId": 49267252959,
+    "runAttempt": 1,
+    "job": "r10-operational-native-archive"
+  },
+  "verification": {
+    "originalGitHubMetadata": true,
+    "exactPinnedZip": true,
+    "everyMemberCrcRead": true,
+    "exactOriginalArtifactManifest": true,
+    "exactSourceArchiveManifest": true,
+    "sourceGitTreePins": true,
+    "noMemberRewritten": true,
+    "noQualificationRerun": true,
+    "gitObjectWritesOnly": true
+  },
+  "originalMetadata": [
+    {
+      "path": "metadata/github-artifact.json",
+      "bytes": 786,
+      "sha256": "374776d3b0bf6bfd99df3018ed610a16a6c4c3d6b5829bf4b454ad71d4b9e054"
+    },
+    {
+      "path": "metadata/github-jobs.json",
+      "bytes": 13453,
+      "sha256": "172b82f006e10f5d9193e53cbafc68c1ac9b50826825cdb27d1d018970a81926"
+    },
+    {
+      "path": "metadata/github-run.json",
+      "bytes": 13557,
+      "sha256": "fc5ff5bf04246037ba1221a9754e31789ee5a9e0839fab3e228a60842cd27409"
+    },
+    {
+      "path": "metadata/original-job.log",
+      "bytes": 44034,
+      "sha256": "508af994a1a90aae3eb34851382da3e20e0ced5d27ad6e1fa406a43918dbdaf9"
+    },
+    {
+      "path": "metadata/source-commit.json",
+      "bytes": 1499,
+      "sha256": "f2c0d1a082fc1709b9660227c084fbe1c49b1e0c9f8ad4223843c50888c13793"
+    },
+    {
+      "path": "metadata/source-tree.json",
+      "bytes": 1917579,
+      "sha256": "3ff7e4fd0f4b04523cc7f5758b6e15bf69d63ce3726c0f08844b87f500a8975e"
+    }
+  ],
+  "qualificationScope": "Original run conclusion and original qualification receipt, not a new semantic qualification.",
+  "limits": [
+    "A failed original run remains failed and creates no hosted admission input.",
+    "The publisher does not execute source, SQL, tests, provider calls or hosted operations.",
+    "The original ZIP and all original member bytes remain unchanged."
+  ]
+}

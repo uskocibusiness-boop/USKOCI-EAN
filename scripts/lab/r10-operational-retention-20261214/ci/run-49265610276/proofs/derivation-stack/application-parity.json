@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "compared": [
+    "sections",
+    "sequence_options_sha256",
+    "captured_view_definition_sha256",
+    "application_event_triggers_sha256",
+    "pre_request"
+  ],
+  "differences": [],
+  "scope": "EXACT_APPLICATION_OBJECTS_AND_APPLICATION_AUTH_STORAGE_HOOKS_NOT_HOSTED_OPERATIONAL_ROLES"
+}
