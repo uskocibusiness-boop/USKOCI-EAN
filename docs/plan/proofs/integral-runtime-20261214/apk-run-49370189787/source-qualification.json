@@ -1,0 +1,93 @@
+{
+  "schema": "USKOCI_EXACT_SOURCE_CI_QUALIFICATION_V1",
+  "sourceCommit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+  "runtimeEquivalentTo": "bab26d652105ad5404dee85d316eb4702a8acd41",
+  "runId": 49370189787,
+  "jobId": 151940609554,
+  "runUrl": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49370189787",
+  "sourceChecksArtifact": {
+    "id": 16800466954,
+    "zipSizeBytes": 130775,
+    "zipSha256": "933f1b6a6e0cc38f7540a91833a16114ba81a7b1e5ff3c4f48c6732a36627aed"
+  },
+  "steps": [
+    {
+      "name": "Run application regression",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12,
+      "started_at": "2026-12-14T19:16:09Z",
+      "completed_at": "2026-12-14T19:28:02Z"
+    },
+    {
+      "name": "Check TypeScript independently",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13,
+      "started_at": "2026-12-14T19:28:02Z",
+      "completed_at": "2026-12-14T19:28:14Z"
+    },
+    {
+      "name": "Check migration integrity independently",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 14,
+      "started_at": "2026-12-14T19:28:14Z",
+      "completed_at": "2026-12-14T19:28:14Z"
+    },
+    {
+      "name": "Verify complete regression evidence",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15,
+      "started_at": "2026-12-14T19:28:14Z",
+      "completed_at": "2026-12-14T19:28:14Z"
+    },
+    {
+      "name": "Upload source check results",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 16,
+      "started_at": "2026-12-14T19:28:14Z",
+      "completed_at": "2026-12-14T19:28:15Z"
+    }
+  ],
+  "boundaries": {
+    "provesApkBuild": false,
+    "provesVisualParity": false,
+    "provesPhysicalDevice": false,
+    "provesLiveProviderSemantics": false
+  },
+  "files": {
+    "tests.tap": {
+      "sha256": "4973b83c56e1c499c3cfefe3e568356220ef263ded43d2bf5d8e18a6e208c1b6",
+      "sizeBytes": 433479
+    },
+    "typescript.txt": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sizeBytes": 0
+    },
+    "migration-integrity.txt": {
+      "sha256": "ae5a1680df88e8da0e925d857ff895565586a9668a54c490a6661e81b851f0d1",
+      "sizeBytes": 811
+    },
+    "bootstrap-generator.txt": {
+      "sha256": "94f7f87d6f8cbcd4fa58cd7f08e000039b850c645cbced8f3f2e36e5212b20d7",
+      "sizeBytes": 118
+    },
+    "bootstrap-seed.tap": {
+      "sha256": "1fe3d25bc18c8156702a5407ccc07f5db7c2def1ad71774a5da20799fadb6bc0",
+      "sizeBytes": 208
+    }
+  },
+  "regression": {
+    "tests": 3552,
+    "suites": 4,
+    "pass": 3552,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMs": 712638.03036
+  }
+}

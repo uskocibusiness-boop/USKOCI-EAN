@@ -25,7 +25,12 @@ SELECT jsonb_build_object(
     'identityRows',(SELECT count(*) FROM auth.identities i WHERE i.user_id=s.id),
     'identityPayloadErased',NOT EXISTS(SELECT 1 FROM auth.identities i WHERE i.user_id=s.id AND coalesce(i.identity_data,'{}'::jsonb)<>'{}'::jsonb)
   ) ORDER BY s.id) FROM subjects s LEFT JOIN auth.users u ON u.id=s.id),
-  'aiContent',jsonb_build_object('needConversations',(SELECT count(*) FROM public.ai_conversations a JOIN subjects s ON s.id=a.account_id),'needTurns',(SELECT count(*) FROM private.ai_need_turn_commands a JOIN subjects s ON s.id=a.account_id),'workerSessions',(SELECT count(*) FROM private.worker_ai_sessions a JOIN subjects s ON s.id=a.account_id),'workerTurns',(SELECT count(*) FROM private.worker_ai_turns a JOIN subjects s ON s.id=a.account_id)),
+  'retainedAiMetadataRows',jsonb_build_object('conversations',(SELECT count(*) FROM public.ai_conversations a JOIN subjects s ON s.id=a.account_id),'needTurns',(SELECT count(*) FROM private.ai_need_turn_commands a JOIN subjects s ON s.id=a.account_id),'workerSessions',(SELECT count(*) FROM private.worker_ai_sessions a JOIN subjects s ON s.id=a.account_id),'workerTurns',(SELECT count(*) FROM private.worker_ai_turns a JOIN subjects s ON s.id=a.account_id)),
+  'aiPayloadRedaction',jsonb_build_object(
+    'messageRows',(SELECT count(*) FROM public.ai_messages a JOIN subjects s ON s.id=a.account_id),
+    'workerCandidatesErased',NOT EXISTS(SELECT 1 FROM private.worker_ai_sessions a JOIN subjects s ON s.id=a.account_id WHERE a.candidate IS DISTINCT FROM '{"erasedBy":"AF-D22"}'::jsonb OR a.provider_capacity_draft IS DISTINCT FROM '[]'::jsonb),
+    'needPreparedInputsErased',NOT EXISTS(SELECT 1 FROM private.ai_need_turn_commands a JOIN subjects s ON s.id=a.account_id WHERE a.prepared_input IS NOT NULL),
+    'workerPreparedInputsErased',NOT EXISTS(SELECT 1 FROM private.worker_ai_turns a JOIN subjects s ON s.id=a.account_id WHERE a.prepared_input IS NOT NULL)),
   'cronRuns',(SELECT jsonb_agg(jsonb_build_object('runId',d.runid,'jobName',j.jobname,'status',d.status,
     'startedAt',d.start_time,'endedAt',d.end_time) ORDER BY d.start_time)
     FROM cron.job_run_details d JOIN cron.job j ON j.jobid=d.jobid

@@ -1,0 +1,157 @@
+{
+  "actions": [
+    {
+      "kind": "AUTH_IDENTITY_ERASE",
+      "state": "VERIFIED",
+      "accountId": "00000000-0000-4000-8000-00000000fa61",
+      "verifiedAt": "2026-12-14T17:34:02.81603+00:00",
+      "dispatchedAt": "2026-12-14T17:34:02.466608+00:00"
+    },
+    {
+      "kind": "RELATIONAL_REDACT",
+      "state": "VERIFIED",
+      "accountId": "00000000-0000-4000-8000-00000000fa61",
+      "verifiedAt": "2026-12-14T17:33:02.755518+00:00",
+      "dispatchedAt": "2026-12-14T17:29:02.452294+00:00"
+    },
+    {
+      "kind": "AUTH_IDENTITY_ERASE",
+      "state": "VERIFIED",
+      "accountId": "00000000-0000-4000-8000-00000000fa62",
+      "verifiedAt": "2026-12-14T17:33:03.685518+00:00",
+      "dispatchedAt": "2026-12-14T17:33:03.218709+00:00"
+    },
+    {
+      "kind": "RELATIONAL_REDACT",
+      "state": "VERIFIED",
+      "accountId": "00000000-0000-4000-8000-00000000fa62",
+      "verifiedAt": "2026-12-14T17:32:11.670468+00:00",
+      "dispatchedAt": "2026-12-14T17:29:07.90571+00:00"
+    }
+  ],
+  "cronRuns": [
+    {
+      "runId": 29768,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:29:00.782699+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:29:00.103808+00:00"
+    },
+    {
+      "runId": 29776,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:30:01.054343+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:30:00.081288+00:00"
+    },
+    {
+      "runId": 29784,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:31:01.735033+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:31:00.177884+00:00"
+    },
+    {
+      "runId": 29792,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:32:00.995551+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:32:00.147394+00:00"
+    },
+    {
+      "runId": 29800,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:33:00.743353+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:33:00.127916+00:00"
+    },
+    {
+      "runId": 29808,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:34:00.837344+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:34:00.117993+00:00"
+    },
+    {
+      "runId": 29816,
+      "status": "succeeded",
+      "endedAt": "2026-12-14T17:35:00.946232+00:00",
+      "jobName": "uskoci_edge_workers",
+      "startedAt": "2026-12-14T17:35:00.151714+00:00"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "00000000-0000-4000-8000-00000000fa61",
+      "sessions": 0,
+      "deletedAt": "2026-12-14T17:34:02.643304+00:00",
+      "identityRows": 1,
+      "authRowExists": true,
+      "metadataEmpty": true,
+      "passwordEmpty": true,
+      "identityPayloadErased": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000fa62",
+      "sessions": 0,
+      "deletedAt": "2026-12-14T17:33:03.49874+00:00",
+      "identityRows": 1,
+      "authRowExists": true,
+      "metadataEmpty": true,
+      "passwordEmpty": true,
+      "identityPayloadErased": true
+    }
+  ],
+  "executions": [
+    {
+      "state": "CLOSED",
+      "closedAt": "2026-12-14T17:35:03.339614+00:00",
+      "accountId": "00000000-0000-4000-8000-00000000fa61",
+      "generation": "457a6e49-8fdc-4ebd-9c70-ba88b17afd96",
+      "requestedAt": "2026-12-14T17:28:23.9379+00:00",
+      "lastCheckedAt": "2026-12-14T17:35:03.113889+00:00"
+    },
+    {
+      "state": "CLOSED",
+      "closedAt": "2026-12-14T17:34:03.223273+00:00",
+      "accountId": "00000000-0000-4000-8000-00000000fa62",
+      "generation": "1c846eba-adb2-4c57-ac1c-098544739601",
+      "requestedAt": "2026-12-14T17:28:24.566735+00:00",
+      "lastCheckedAt": "2026-12-14T17:34:03.008606+00:00"
+    }
+  ],
+  "observedAt": "2026-12-14T17:35:20.196491+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceReady": true,
+  "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff",
+  "redactionSteps": [
+    {
+      "total": 99,
+      "verified": 99,
+      "account_id": "00000000-0000-4000-8000-00000000fa61",
+      "generation": "457a6e49-8fdc-4ebd-9c70-ba88b17afd96",
+      "last_verified_at": "2026-12-14T17:33:02.755251+00:00",
+      "first_verified_at": "2026-12-14T17:29:02.68209+00:00"
+    },
+    {
+      "total": 99,
+      "verified": 99,
+      "account_id": "00000000-0000-4000-8000-00000000fa62",
+      "generation": "1c846eba-adb2-4c57-ac1c-098544739601",
+      "last_verified_at": "2026-12-14T17:32:11.670189+00:00",
+      "first_verified_at": "2026-12-14T17:29:08.149398+00:00"
+    }
+  ],
+  "aiPayloadRedaction": {
+    "messageRows": 0,
+    "workerCandidatesErased": true,
+    "needPreparedInputsErased": true,
+    "workerPreparedInputsErased": true
+  },
+  "retainedAiMetadataRows": {
+    "needTurns": 1,
+    "workerTurns": 1,
+    "conversations": 2,
+    "workerSessions": 1
+  }
+}

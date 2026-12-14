@@ -1,6 +1,6 @@
 {
   "project": "fvyqqudqvizjrxaflhex",
-  "status": "LIVE_QUALIFICATION_CLOSURES_STARTED",
+  "status": "QUALIFICATION_BLOCKED_PROVIDER_CONFIGURATION_ACTORS_CLOSED",
   "approval": {
     "date": "2026-12-14",
     "ownerText": "Odobravam do 5 USD za LAB Gemini testove",
@@ -229,12 +229,22 @@
     "NEED": {
       "accountId": "00000000-0000-4000-8000-00000000fa61",
       "generation": "457a6e49-8fdc-4ebd-9c70-ba88b17afd96",
-      "startedAt": "2026-12-14T17:28:24.025Z"
+      "startedAt": "2026-12-14T17:28:24.025Z",
+      "passwordSignInDenied": true,
+      "state": "CLOSED",
+      "closedAt": "2026-12-14T17:35:03.339614+00:00",
+      "verifiedRedactionSteps": 99,
+      "totalRedactionSteps": 99
     },
     "WORKER": {
       "accountId": "00000000-0000-4000-8000-00000000fa62",
       "generation": "1c846eba-adb2-4c57-ac1c-098544739601",
-      "startedAt": "2026-12-14T17:28:24.613Z"
+      "startedAt": "2026-12-14T17:28:24.613Z",
+      "passwordSignInDenied": true,
+      "state": "CLOSED",
+      "closedAt": "2026-12-14T17:34:03.223273+00:00",
+      "verifiedRedactionSteps": 99,
+      "totalRedactionSteps": 99
     }
   },
   "runtime": {
@@ -311,5 +321,21 @@
         "providerDispatched": false
       }
     }
-  ]
+  ],
+  "conclusion": {
+    "mainHttpAttempts": 2,
+    "explicitSameRequestDiagnostics": 1,
+    "successfulProviderConversations": 0,
+    "recordedProviderDispatches": 0,
+    "applicationLedgerCostMicrousd": 0,
+    "remainingMicrousd": 5000000,
+    "budgetEnabled": true,
+    "providerInvoiceChecked": false,
+    "configurationCode": "AI_PROVIDER_NOT_CONFIGURED",
+    "closedSyntheticAccounts": 2,
+    "privacyReadback": "closure-final.json",
+    "financialReadback": "ledger-final.json",
+    "paidSemanticScenariosCompleted": false,
+    "physicalUiLatencyMeasured": false
+  }
 }

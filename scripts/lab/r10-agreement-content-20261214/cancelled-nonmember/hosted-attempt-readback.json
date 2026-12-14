@@ -1,0 +1,172 @@
+{
+  "artifact": "USKOCI_R10_INTERRUPTED_TRANSPORT_AND_INDEPENDENT_READBACK_V1",
+  "sourceCommit": "bab26d652105ad5404dee85d316eb4702a8acd41",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "rehearsalStatus": "TRANSPORT_LOST_NOT_CLAIMED_PASS",
+  "afterLostTransport": {
+    "policies": [
+      {
+        "id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+        "retired": false,
+        "version": "R53-O10-LAB-20261213-c8"
+      }
+    ],
+    "migrations": null,
+    "observedAt": "2026-12-14T18:38:08.036643+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "sourceReady": true,
+    "activeOwnDDL": 0,
+    "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff"
+  },
+  "preApply": {
+    "kind": "GROUP_NONMEMBER_PREFLIGHT_PASS",
+    "observedAt": "2026-12-14T18:39:52.438871+00:00",
+    "sourceReady": true,
+    "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff"
+  },
+  "ownForwardCall": {
+    "status": "ABORTED_NO_SUCCESS_RESPONSE",
+    "durationSeconds": 2782.4,
+    "appliedByThisCallProven": false,
+    "repeatedAfterAbort": false
+  },
+  "successorEvidence": {
+    "commit": "6eef8b58e300bccce768dce2004e7d0f199eee3e",
+    "path": "hosted-application-20261214.json",
+    "reportedAtomicApplyAt": "2026-12-14T19:12:33.52232Z",
+    "note": "The legitimate successor records a separately executed native rehearsal and atomic forward. This artifact independently confirms the resulting state; it does not turn the interrupted tool call into a successful receipt."
+  },
+  "afterAbort": {
+    "policies": [
+      {
+        "id": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+        "retired": true,
+        "version": "R53-O10-LAB-20261213-c8"
+      },
+      {
+        "id": "6b5a9c22-6121-5e14-a93c-20261214c901",
+        "retired": false,
+        "version": "R53-O10-LAB-20261214-c9"
+      }
+    ],
+    "migrations": null,
+    "observedAt": "2026-12-14T19:27:07.309644+00:00",
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "sourceReady": true,
+    "activeOwnDDL": 0,
+    "sourceDigest": "399fdb2034bddcc8fd14deed079ae49f0883f71985ade933b3c3d203639676d8"
+  },
+  "strictPostimage": {
+    "observedAt": "2026-12-14T19:27:37.255713+00:00",
+    "exportBound": true,
+    "sourceReady": true,
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "399fdb2034bddcc8fd14deed079ae49f0883f71985ade933b3c3d203639676d8",
+    "erasureDigest": "4da1e082a5a46c3a34f090cae537d405ff267c34a57ab50124dec08c4cb1625d",
+    "agreementBinding": {
+      "sha256": "25c40ae800d34ca4b6c1b3b049b6823f94d7e3fc43f02ed92564b8ef047bd70e",
+      "dataset": "AGREEMENT_MESSAGES",
+      "policyId": "6b5a9c22-6121-5e14-a93c-20261214c901",
+      "calendarZone": "UTC",
+      "calendarYears": 1,
+      "policyVersion": "R53-O10-LAB-20261214-c9"
+    },
+    "changedFunctions": [
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "701c5f27347c24166a3e0529851e0e02",
+        "settings": [
+          "search_path=pg_catalog"
+        ],
+        "signature": "private.retention_ai_source_ready()"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "16e82433c304fefb7afdd2b0d48ad215",
+        "settings": [
+          "search_path=pg_catalog",
+          "TimeZone=UTC"
+        ],
+        "signature": "private.retention_maintenance(integer)"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "cfe0a9c9b04fccfe26c222caa8eee7d5",
+        "settings": [
+          "search_path=pg_catalog"
+        ],
+        "signature": "public.rpc_close_remaining_search(uuid,integer,text,text)"
+      },
+      {
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "27107895e09e04fd84ba1816d9ca0e3f",
+        "settings": [
+          "search_path=pg_catalog",
+          "TimeZone=UTC"
+        ],
+        "signature": "public.rpc_get_retention_execution_status()"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "7ac9ffc5418c6a73dcd6a78511141dc9",
+        "settings": [
+          "search_path=pg_catalog",
+          "TimeZone=UTC"
+        ],
+        "signature": "private.retention_agreement_binding()"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "f1c1c89021cfd096d40786f4554d5689",
+        "settings": [
+          "search_path=pg_catalog",
+          "TimeZone=UTC"
+        ],
+        "signature": "private.retention_agreement_candidate(uuid,uuid,uuid)"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "62e6a1c6a10935a23644bad6a44baa14",
+        "settings": [
+          "search_path=pg_catalog"
+        ],
+        "signature": "private.retention_agreement_lock(uuid,uuid,uuid)"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "3c53282c5bf7f705afa1623f6615f5e6",
+        "settings": [
+          "search_path=pg_catalog",
+          "TimeZone=UTC"
+        ],
+        "signature": "private.claim_agreement_retention_job(uuid)"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "6b111ba90b5c1aad3f54823ab5c9d568",
+        "settings": [
+          "search_path=pg_catalog"
+        ],
+        "signature": "private.retention_agreement_maintenance(integer)"
+      }
+    ],
+    "eventErasureBound": true
+  },
+  "nativeCleanInstallRun": 49349761978,
+  "nativeCleanInstallConclusion": "success",
+  "applicationStatus": "APPLIED_STATE_INDEPENDENTLY_CONFIRMED",
+  "boundaries": [
+    "No repeated deployment or migration after observing the expected postimage.",
+    "No migration ledger entry was invented; the r10_cancelled_content name-filter read returned null.",
+    "No claim of physical media erasure or phone qualification."
+  ]
+}

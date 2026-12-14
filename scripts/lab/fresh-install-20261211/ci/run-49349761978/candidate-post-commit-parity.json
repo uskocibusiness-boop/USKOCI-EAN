@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "expectedSha256": "a58a873751d53c9bb4ca7e0b79d8cfebede94f34f6dae8a6c20dbced54350190",
+  "actualSha256": "a58a873751d53c9bb4ca7e0b79d8cfebede94f34f6dae8a6c20dbced54350190",
+  "changedFunctions": 15,
+  "readinessDefinitionChanged": false,
+  "otherCatalogObjectsChanged": false,
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "bab26d652105ad5404dee85d316eb4702a8acd41"
+}

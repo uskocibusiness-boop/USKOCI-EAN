@@ -1,0 +1,228 @@
+{
+  "schema": "USKOCI_PRIVACY_CLEAN_INSTALL_QUALIFIED_V1",
+  "status": "NATIVE_SQL_AND_FULL_OBJECT_PARITY_PASS",
+  "sourceSha": "bab26d652105ad5404dee85d316eb4702a8acd41",
+  "runId": 49349761978,
+  "jobId": 151867460031,
+  "runUrl": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49349761978",
+  "artifact": {
+    "id": 16789915594,
+    "sha256": "b281974aadc471c65eece16a28129ed908fe9f52c247a3a06161aebb97de3f72",
+    "sizeBytes": 1319677,
+    "expiresAt": "2026-12-21T17:38:15Z",
+    "requiredFilesIncludedInThisCheckpoint": true
+  },
+  "files": {
+    "isolated-candidate-application.sql": {
+      "sha256": "ed2e136cfd110f52991aae0a421b661a123518e97e7b3e5b0205f98e4ca70b5d",
+      "sizeBytes": 3271161
+    },
+    "qualification.json": {
+      "sha256": "3a58325051655ce5e8c1219573e514ea496633495152798c2021b54c57e73c5a",
+      "sizeBytes": 13010
+    },
+    "clean-install-parity.json": {
+      "sha256": "5110bb0a30ce5890ef77b29699ea1dee5a5ad0aa970abf2cfc07724f9a0a69d5",
+      "sizeBytes": 4014
+    },
+    "candidate-post-commit-parity.json": {
+      "sha256": "279aa9f5c25818da4d17a213c839df66f56bb6ec3eb27c1fe6e30ed06c791d5e",
+      "sizeBytes": 400
+    },
+    "cleanup.json": {
+      "sha256": "646d0e7252593a4c7b6ba6cd14b0d968e726023b575f774df30f061555f6b263",
+      "sizeBytes": 187
+    },
+    "derivation-stack-cleanup.json": {
+      "sha256": "77588cc2ba854b8225e22dcf97d67d3fb8577e1b6b94bf91238309191e1467db",
+      "sizeBytes": 187
+    }
+  },
+  "installerInputs": {
+    "applicationSql": {
+      "path": "scripts/lab/fresh-install-20261211/ci/run-49349761978/isolated-candidate-application.sql",
+      "sha256": "ed2e136cfd110f52991aae0a421b661a123518e97e7b3e5b0205f98e4ca70b5d"
+    },
+    "managedRealtimeSql": {
+      "path": "scripts/lab/inbox-realtime-20261214/forward.sql",
+      "sha256": "16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b"
+    },
+    "referenceSql": {
+      "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/isolated-candidate-reference.sql",
+      "sha256": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670"
+    },
+    "storageBuckets": {
+      "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/candidate-buckets.json",
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    }
+  },
+  "reviewedDefinitionPackages": [
+    {
+      "path": "scripts/lab/privacy-lifecycle-recovery-20261214/definitions.sql",
+      "sha256": "8f153746014b024573ccb7785a4a1c0b6852cdaa8b974ea97ad4543ced783e43",
+      "changedFunctions": 5
+    },
+    {
+      "path": "scripts/lab/confirmed-pin-recovery-20261214/definitions.sql",
+      "sha256": "9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1",
+      "changedFunctions": 2
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/cancelled-nonmember/definitions.sql",
+      "sha256": "35ccb4db28f8856a7d1a1351a666ded47492bef88041fcd3fde68df4b45433d6",
+      "changedFunctions": 8
+    }
+  ],
+  "independentArtifactVerification": {
+    "status": "PASS",
+    "changedFunctions": 15,
+    "qualifiedRoutineBodies": {
+      "public.rpc_claim_account_closure_action_service": {
+        "preimageBodyMd5": "6eaede9bed7eea0ddfbbdb1962230c39",
+        "qualifiedBodyMd5": "fd94f7333ef141b081c5530dd511f415"
+      },
+      "private.retention_storage_write_fence": {
+        "preimageBodyMd5": "e09c67883663d18497c56c7c785225c7",
+        "qualifiedBodyMd5": "e6855ad18d1cc4cfc415ebd83a6b8cc2"
+      },
+      "public.rpc_claim_data_export_cleanup": {
+        "preimageBodyMd5": "89b9b8d1565a30e5fb8ea287f8ddce3c",
+        "qualifiedBodyMd5": "26ee6bdfb4b36dcc83e6014e9f56eed3"
+      },
+      "public.rpc_complete_data_export_cleanup": {
+        "preimageBodyMd5": "90c59e434ce06d03399f2543053046e1",
+        "qualifiedBodyMd5": "03583307239776379d18bff31489daa6"
+      },
+      "private.edge_worker_tick_v5": {
+        "preimageBodyMd5": "0780a64a254d680ec1ecdfa1d4f5ed21",
+        "qualifiedBodyMd5": "f0e6b081ddc8a224f37eb34a7661ca1e"
+      },
+      "public.rpc_ai_confirmed_pin_context_service": {
+        "preimageBodyMd5": "46101124fb8000dfb38c2e0199f15d4f",
+        "qualifiedBodyMd5": "d08db53bfe8ba6896df45b3921a739fa"
+      },
+      "public.rpc_ai_store_confirmed_pin_result_service": {
+        "preimageBodyMd5": "b3f2f286555ff7790352fabb27659a33",
+        "qualifiedBodyMd5": "5affffc8942cb11de1d5a4e85800089a"
+      },
+      "private.retention_agreement_binding": {
+        "preimageBodyMd5": "89094033bdf1ac91c414cbec5d578759",
+        "qualifiedBodyMd5": "7ac9ffc5418c6a73dcd6a78511141dc9"
+      },
+      "private.retention_agreement_candidate": {
+        "preimageBodyMd5": "26a37a40dccc23dba31901cde247c4b1",
+        "qualifiedBodyMd5": "f1c1c89021cfd096d40786f4554d5689"
+      },
+      "private.retention_agreement_lock": {
+        "preimageBodyMd5": "aedbfaac85a5a84945528171f1bc73ae",
+        "qualifiedBodyMd5": "62e6a1c6a10935a23644bad6a44baa14"
+      },
+      "private.claim_agreement_retention_job": {
+        "preimageBodyMd5": "2f4a1d8d958cf0119dcffd79972f3a46",
+        "qualifiedBodyMd5": "3c53282c5bf7f705afa1623f6615f5e6"
+      },
+      "private.retention_agreement_maintenance": {
+        "preimageBodyMd5": "a096b34dc8a521663cc64d282c6e4f15",
+        "qualifiedBodyMd5": "6b111ba90b5c1aad3f54823ab5c9d568"
+      },
+      "private.retention_maintenance": {
+        "preimageBodyMd5": "8f05b53fa10c895b09a6f042595ecba9",
+        "qualifiedBodyMd5": "16e82433c304fefb7afdd2b0d48ad215"
+      },
+      "public.rpc_get_retention_execution_status": {
+        "preimageBodyMd5": "1246736b7ea3fdc8f6c069b4db095401",
+        "qualifiedBodyMd5": "27107895e09e04fd84ba1816d9ca0e3f"
+      },
+      "public.rpc_close_remaining_search": {
+        "preimageBodyMd5": "39fa830132d714a1cc61d3bba73d5cec",
+        "qualifiedBodyMd5": "cfe0a9c9b04fccfe26c222caa8eee7d5"
+      }
+    },
+    "fullCatalogPostimageSha256": "a58a873751d53c9bb4ca7e0b79d8cfebede94f34f6dae8a6c20dbced54350190",
+    "catalogSections": {
+      "application_relations": {
+        "rowCount": 170,
+        "sha256": "acaeadcc60cd20b045b6fedcde8d97016948cada4b5f913c867dace4670c3f99"
+      },
+      "function_inventory": {
+        "rowCount": 850,
+        "sha256": "6ea28099e597cfc03a36c0e62243ef98763ffe6af4e5ce24a3cc7e89773cfc01"
+      },
+      "constraints": {
+        "rowCount": 1171,
+        "sha256": "7ca888949628dd62ef80f75f7d7add6925109dd9f0ba9f70f87c8ee61422ec0d"
+      },
+      "indexes": {
+        "rowCount": 394,
+        "sha256": "243ebda0a7e51a90a4766cf6fe4e144be2090d54108f85c9f6419d08275f3a73"
+      },
+      "policies": {
+        "rowCount": 88,
+        "sha256": "faf419fc4d4f34df9c93ca535864d8f8b5b6da7c5309dc1c77f592d8d9817dfb"
+      },
+      "triggers": {
+        "rowCount": 194,
+        "sha256": "2d16fa617bf0c9c49a64579be2dd6f37609f7cc92ae5127f0f332e983deb2524"
+      },
+      "schemas": {
+        "rowCount": 3,
+        "sha256": "eaf78d83706135a0d4f5363a0767d58f437f55bd375772953769ac7e21138e55"
+      },
+      "default_acl": {
+        "rowCount": 3,
+        "sha256": "73ad6dde31b0ea26702f9b2c6a72c78545f030a1989b6e99e6b63b337c200134"
+      }
+    },
+    "candidateProvenanceSha256": "fc14d2beb67ed4f8265562e91a425e8375ecd782fb5de09805773d48006a5e01",
+    "cleanProvenanceSha256": "ebaa5b24d83bdc76fb182fe2496cf25e4e637340c754d9ab6ab38b91e2e590f6",
+    "generationCoverageSha256": "8f0af4845a89fbb7597313fb2aa07ee7d26fdbc6869c46f3edd0d4f554d347f3",
+    "fullObjectParity": {
+      "status": "PASS",
+      "compared": [
+        "sections",
+        "sequence_options_sha256",
+        "captured_view_definition_sha256",
+        "application_event_triggers_sha256",
+        "pre_request"
+      ],
+      "differences": [],
+      "scope": "EXACT_APPLICATION_OBJECTS_AND_APPLICATION_AUTH_STORAGE_HOOKS_NOT_HOSTED_OPERATIONAL_ROLES"
+    },
+    "managedRealtimeRlsBothStacks": true,
+    "bothOwnStacksDestroyed": true,
+    "readinessDefinitionUnchanged": true,
+    "cleanSourceReady": false,
+    "cleanBindingsUnbound": true,
+    "referenceAndBucketBytesUnchanged": true
+  },
+  "order": [
+    "existing admitted Supabase platform bootstrap",
+    "applicationSql",
+    "managedRealtimeSql",
+    "referenceSql and storageBuckets through existing fresh runner",
+    "existing per-project bindings, source/erasure seals and approved configuration after inspection"
+  ],
+  "runner": "scripts/lab/fresh-install-20261211/run.py",
+  "scenario": "privacy-clean-install",
+  "limits": {
+    "hostedProductionActivated": false,
+    "hostedDeploymentProvedByThisRun": false,
+    "hostedSecretsIncluded": false,
+    "testUserDataIncluded": false,
+    "externalProvidersQualifiedByThisRun": false,
+    "httpBehaviorReexecuted": false,
+    "physicalDeviceQualified": false,
+    "appleAuthCandidateIncluded": false,
+    "hostedPolicyRowsIncluded": false,
+    "legalPolicyPublicationProvedByThisRun": false
+  },
+  "notes": [
+    "Original selected artifact files are preserved byte-for-byte. The single application SQL contains the qualified native850 catalog with exactly five privacy, two pin and eight R10 routine replacements.",
+    "The second distinct empty native stack executed only the final application SQL and existing unchanged reference/bucket inputs; no historical SQL chain was applied there.",
+    "Full catalog parity includes functions, relations, constraints, indexes, policies, triggers, schemas, default ACL, sequence options, view/event trigger definitions and the application pre-request hook. Managed inbox RLS is separately qualified on both stacks.",
+    "Both owned disposable stacks were destroyed. Runtime source readiness remains false and bindings unbound. Project-specific OIDs/seals and approved configuration must be established separately.",
+    "Native regeneration from the second capture has capture-dependent SQL metadata; executed SQL identity is recorded in clean-install-parity.json, while canonical catalog sections match exactly.",
+    "Existing native850 reference SQL and bucket bytes are linked in place rather than duplicated. No LAB c8/c9 policy identity or LAB project identifier is embedded in the final application SQL.",
+    "This evidence does not prove a hosted R10 apply/rehearsal, legal publication, external provider behavior or a physical device flow. Those have separate authorities and evidence."
+  ]
+}
