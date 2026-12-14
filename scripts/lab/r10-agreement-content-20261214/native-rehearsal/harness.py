@@ -407,6 +407,16 @@ def qualify_semantics(runner, installed):
             and proof.get('sourceReady') is False
             and tuple(case.get('name') for case in proof.get('cases', [])) == SEMANTIC_CASES
             and all(case.get('status') == 'PASS' for case in proof['cases']), 'EXACT_TEN_NATIVE_CASES_REQUIRED')
+    storage = proof.get('storageMetadataFixture', {})
+    require(storage.get('nativeProviderContext') is True and storage.get('physicalStorageExecuted') is False
+            and storage.get('transactionLocalOnly') is True
+            and storage.get('providerContextCalls', 0) > 0
+            and storage.get('providerContextCalls') == storage.get('contextRestorations')
+            and storage.get('observedManagedGuard', {}).get('enabledObjectGuards') == 1
+            and storage['observedManagedGuard'].get('providerFlagPresent') is True
+            and proof['cases'][7].get('managedStorageApiGateDenied') is True
+            and proof['cases'][7].get('providerContextApplicationGuardDenied') is True,
+            'NATIVE_STORAGE_PROVIDER_SEAM_AND_BOTH_GUARDS_REQUIRED')
     status = proof.get('retentionStatus', {})
     require(status.get('engineVersion') == 'R10_RETENTION_V4' and status.get('executionAdmitted') is False
             and len(status.get('datasets', [])) == 4

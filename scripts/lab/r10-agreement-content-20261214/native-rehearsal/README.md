@@ -1,5 +1,27 @@
 # Agreement content native rehearsal
 
+## First actual native execution and Storage fixture repair
+
+Run [49228113530](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49228113530),
+source `862ba568949be56273c78f9eb2a9b805dabde955`, remains FAILED. Its original
+ZIP and all17 unchanged members are preserved under `../ci/run-49228113530`.
+It connected to actual PostgreSQL17.12 as the non-superuser role, passed seven
+business scenarios, and restored the full797 catalog after the812 transaction.
+Three scenarios hit the managed Storage API-only DELETE guard in their
+explicit metadata-only provider fixture. Cleanup succeeded; HTTP was not run.
+
+The fixture now reproduces the exact transaction-local provider context used
+by [Storage setScope](https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/src/internal/database/connection.ts)
+and the official [withDeleteEnabled test helper](https://github.com/supabase/storage/blob/bea22428d93e82b58260f6abf50ad7ee406ff881/src/test/utils/storage.ts).
+It observes the installed enabled `storage.protect_delete()` guard, then
+separately proves ordinary direct DELETE fails with42501 and provider-context
+DELETE before application dispatch fails with55000/IMMUTABLE. Positive metadata
+deletions follow the actual application dispatch. A nested savepoint restores
+the provider flag on both success and rejection; no trigger, role, application
+definition or global setting is changed. The proof explicitly labels this as a
+rollback-only SQL metadata seam. Actual binary Storage/HTTP remains a required
+later stage, and this repair itself is not recorded as native PASS.
+
 This harness continues the existing owned Supabase PostgreSQL 17 runner from
 the actual native797 qualification at run `49202158145`, source
 `d093c99a04555ca22a532c7984c8885554993b80`. It does not install or qualify a

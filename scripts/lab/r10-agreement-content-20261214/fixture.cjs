@@ -50,6 +50,19 @@ async function prepare(existingDb = null) {
  await db.exec(fs.readFileSync(path.join(__dirname, '../need-retention-20261213/fixtures/policy.sql'), 'utf8'));
  await db.exec(fs.readFileSync(path.join(__dirname, '../need-retention-20261213/fixtures/scenario-setup.sql'), 'utf8'));
  const h = helpers(db), { value, call, auth } = h;
+ const storageMetadataFixture = { nativeProviderContext: Boolean(existingDb?.nativeProvenance),
+  physicalStorageExecuted: false, transactionLocalOnly: true, providerContextCalls: 0, contextRestorations: 0 };
+ if (storageMetadataFixture.nativeProviderContext) {
+  const guard = await value(`SELECT jsonb_build_object('function','storage.protect_delete()',
+   'bodyMd5',md5(p.prosrc),'owner',pg_get_userbyid(p.proowner),
+   'enabledObjectGuards',(SELECT count(*) FROM pg_trigger t WHERE t.tgrelid='storage.objects'::regclass
+    AND t.tgfoid=p.oid AND t.tgenabled='O' AND (t.tgtype::integer & 8)=8),
+   'providerFlagPresent',position('storage.allow_delete_query' IN p.prosrc)>0) value
+   FROM pg_proc p WHERE p.oid=to_regprocedure('storage.protect_delete()')`);
+  assert.ok(guard && guard.enabledObjectGuards===1 && guard.providerFlagPresent===true,
+   'actual native Storage API-only DELETE guard must be installed and enabled');
+  storageMetadataFixture.observedManagedGuard=guard;
+ }
  // The PGlite platform creates only the Storage schema. Reuse the exact two
  // chat bucket configurations proved by the native797 artifact. Native callers
  // must already have these through Storage API provisioning; never overwrite.
@@ -200,6 +213,36 @@ async function prepare(existingDb = null) {
   await db.query("UPDATE private.retention_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE id=$1",[job.jobId]);
   return claim(owner);
  }
+ async function deleteStorageMetadata(bucket, objectPath) {
+  if (!storageMetadataFixture.nativeProviderContext) {
+   return db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[bucket,objectPath]);
+  }
+  // Supabase Storage setScope() and its official withDeleteEnabled test helper
+  // use this exact transaction-local provider flag (upstream bea22428d93e82b5).
+  // This rollback-only SQL seam reproduces that provider context; all native
+  // managed/application triggers and the non-superuser role remain unchanged.
+  // The later HTTP lifecycle separately proves actual binary Storage deletion.
+  const before = await value("SELECT coalesce(current_setting('storage.allow_delete_query',true),'') value");
+  assert.notEqual(before,'true','provider DELETE context must not leak between operations');
+  await db.exec('SAVEPOINT storage_provider_metadata_delete');
+  try {
+   await db.exec("SELECT set_config('storage.allow_delete_query','true',true)");
+   storageMetadataFixture.providerContextCalls++;
+   const result = await db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[bucket,objectPath]);
+   await db.query("SELECT set_config('storage.allow_delete_query',$1,true)",[before]);
+   assert.equal(await value("SELECT coalesce(current_setting('storage.allow_delete_query',true),'') value"),before);
+   await db.exec('RELEASE SAVEPOINT storage_provider_metadata_delete');
+   storageMetadataFixture.contextRestorations++;
+   return result;
+  } catch(error) {
+   // A failed DELETE aborts this subtransaction. Restore the savepoint first;
+   // issuing reset SQL in an aborted transaction would mask the original error.
+   await db.exec('ROLLBACK TO SAVEPOINT storage_provider_metadata_delete;RELEASE SAVEPOINT storage_provider_metadata_delete;');
+   assert.equal(await value("SELECT coalesce(current_setting('storage.allow_delete_query',true),'') value"),before);
+   storageMetadataFixture.contextRestorations++;
+   throw error;
+  }
+ }
  async function drainStorage() {
   await auth(null,'service_role');const actions=[];
   for(let i=0;i<20;i++){
@@ -209,7 +252,7 @@ async function prepare(existingDb = null) {
    assert.equal(sent.admitted,true);
    // Metadata-only managed Storage seam: actual SQL delete triggers execute.
    await db.exec("SELECT set_config('request.jwt.claims','{}',true)");
-   await db.query('DELETE FROM storage.objects WHERE bucket_id=$1 AND name=$2',[action.bucket,action.objectPath]);
+   await deleteStorageMetadata(action.bucket,action.objectPath);
    await auth(null,'service_role');
    const done=await call('public.rpc_complete_retention_storage_action_service',[action.jobId,action.actionId,action.attemptId,'STORAGE_OBJECT_ABSENT']);
    assert.equal(done.state,'VERIFIED');actions.push(done);
@@ -273,6 +316,7 @@ async function prepare(existingDb = null) {
   assert.equal(typeof text,'string');return JSON.parse(text);
  }
  return {db,review,baseline,before,after,legacyEvent,legacyUnknown,legacyMutual,helpers:h,value,call,auth,domain,actor,complete,
-  textMessage,mediaMessage,reject,claim,execute,again,drainStorage,startClosure,closeExisting,exportSnapshot,counts:()=>counts(db)};
+  textMessage,mediaMessage,reject,claim,execute,again,deleteStorageMetadata,storageMetadataFixture,
+  drainStorage,startClosure,closeExisting,exportSnapshot,counts:()=>counts(db)};
 }
 module.exports={prepare,MARKER,CONTRACT,next,id,hash,gitBlob,counts};
