@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "USKOCI_R10_NATIVE_STRUCTURAL_SOURCE_REVIEW_V1",
+  "status": "SOURCE_REVIEW_NO_STRUCTURAL_BLOCKER",
+  "reviewedRunnerCommit": "3cfc04243bd6569c9e47d42308608aee3295c3a3",
+  "reviewedAdapter": {
+    "harnessBlob": "0c2745aaee7b59994c087f4d8cca335a44856f5f",
+    "sessionHelpersBlob": "0f5a75af953ca6f680e7172fca98723b7212550e"
+  },
+  "scope": [
+    "12 immutable qualified795 archive pins, input lineage, installed capture rebuild and all manifest parity sections",
+    "Exact reviewed 9 changed plus 2 added full metadata projection, original transaction target transformation only",
+    "5 structural phases, source rollback, exact savepoint restoration, complete pg_attribute equality and local seals",
+    "Owned Docker transport, loopback PG17, absent hosted marker, initial unbound source/readiness and empty lifecycle gates",
+    "Post-COMMIT and post-behavior full normalized capture comparison, final three runtime seals, runner API and receipt binding"
+  ],
+  "knownRequiredFinalChange": null,
+  "notReviewedYet": [
+    "native-rehearsal/behavior.sql (authoring)",
+    "native structural and semantic execution"
+  ],
+  "limits": {
+    "testsExecuted": false,
+    "nativeExecuted": false,
+    "hostedCalls": false,
+    "sourceMutated": false,
+    "refMutated": false
+  },
+  "reviewer": "/root/lab_state",
+  "parentDraftReviewBlob": "1c33ec5f4b8690b6e97339834ab415b479e7dfa5",
+  "finalDelta": {
+    "from": "0631684aa59ebb8b1a768d03f4e6eb5f162443e3",
+    "exactOnlyChange": "Outer BEGIN; replaced with BEGIN ISOLATION LEVEL READ COMMITTED;"
+  }
+}
