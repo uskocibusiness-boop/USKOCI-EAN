@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "USKOCI_LAB_INTEGRAL_MIGRATION_APPLIED_READBACK_20261214_V1",
+  "status": "LAB_APPLIED_READBACK_VERIFIED",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "sourceCommit": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+  "migration": {
+    "name": "terminal_task_retention_integral_20261213",
+    "version": "20261214072539",
+    "source": "scripts/lab/terminal-retention-integral-20261213/forward.review.sql",
+    "gitBlob": "bd5663d8f4373fc783c466d1b955997de4150259",
+    "bytes": 803448,
+    "manifestSha256": "92dd9f21ac7e6da919c65c0fd6b68101fe905f8a902209211b0034d9d439d9fb",
+    "standardApplyResponse": {
+      "success": true
+    },
+    "migrationHistoryCount": 110
+  },
+  "preflight": {
+    "source": "scripts/lab/terminal-retention-integral-20261213/preflight.sql",
+    "gitBlob": "fa6dc44dbc63469354825342d736778d24bce29e",
+    "phase": "PREFLIGHT_773_READ_ONLY",
+    "schemaDigest": "2ebabe721cbb92bf9ea7a57985d9a45574b73c60e9c176495df894dbb76cd01c",
+    "sourceDigest": "91171275dc809a537dd2446bfdbd2ab4682bf9ec73b9797ba973f056642aca84",
+    "erasureDigest": "bc738509b0c85c9c933acb085ce8f22c25e163ee625c06291e4701b33c222445",
+    "bindingsUnbound": true,
+    "checkFunctionBodies": "on",
+    "expectedRoutineCount": 773,
+    "expectedRelationCount": 169,
+    "retentionAiSourceReady": false
+  },
+  "independentReadback": {
+    "source": "scripts/lab/terminal-retention-integral-20261213/readback.sql",
+    "gitBlob": "1795b39ddb71b0e6aab2ee1f1502d09c78a9f313",
+    "status": "INTEGRAL_SUBSUMED_OBJECTS_AND_LEDGER_VERIFIED",
+    "ledger": {
+      "name": "terminal_task_retention_integral_20261213",
+      "version": "20261214072539"
+    },
+    "subsumedPackages": [
+      "SQL006",
+      "WI70",
+      "O10"
+    ],
+    "separateHistoricalLedgerRowsRequired": false
+  },
+  "postApplyReadback": {
+    "observedAt": "2026-12-14T07:26:09.758514+00:00",
+    "routines": 797,
+    "relations": 170,
+    "ledger": 1,
+    "retentionStorage": "private.retention_storage_actions",
+    "ready": false,
+    "bindingsUnbound": true,
+    "schemaDigest": "e68198c41441622031988c71453b14387bd582d3a91064a224d55ce8024b44f7",
+    "sourceDigest": "e7c20b1d0998e07477a0402e7becb82e888f85fd07a7a21ceb387ce64a394513",
+    "erasureDigest": "5c6b1dfbba39e8ea7898c9895cc3fbd8fac65d543cb81848908d56fe4d6fc778"
+  },
+  "boundaries": {
+    "devMutation": false,
+    "publicProductionMutation": false,
+    "paidAiCalls": 0,
+    "budgetChanged": false,
+    "readinessActivated": false,
+    "edgeDeploymentPerformed": false,
+    "apkBuilt": false,
+    "latestIsolatedQualificationRun": 49232904780,
+    "latestIsolatedQualificationSource": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+    "latestIsolatedQualificationArtifact": 16725559833,
+    "artifactFullContentsReviewed": false
+  },
+  "next": "Capture hosted 797 full current metadata and reconcile exact R10 followup/Agreement812 qualification artifacts; do not reapply this integral migration. Separate hosted migrations, Edge and client runtime qualification remain distinct."
+}
