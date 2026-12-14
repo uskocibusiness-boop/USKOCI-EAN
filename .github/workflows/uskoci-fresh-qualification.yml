@@ -2567,7 +2567,7 @@ jobs:
           (proofs / 'qualification.json').write_text(json.dumps(qualification,indent=2)+'\n')
           inventory = []
           for filename in sorted(root.rglob('*')):
-              if filename.is_file() and filename.name not in ['source-archive-manifest.json','artifact-manifest.json']:
+              if filename.is_file() and filename.relative_to(root).as_posix() not in ['source-archive-manifest.json','artifact-manifest.json']:
                   data = filename.read_bytes()
                   inventory.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
           manifest = {
@@ -2702,7 +2702,7 @@ jobs:
           (root / 'artifact-outcome.json').write_text(json.dumps(final,indent=2)+'\n')
           files = []
           for filename in sorted(root.rglob('*')):
-              if filename.is_file() and filename.name != 'artifact-manifest.json':
+              if filename.is_file() and filename.relative_to(root).as_posix() != 'artifact-manifest.json':
                   data = filename.read_bytes()
                   files.append({'path':filename.relative_to(root).as_posix(),'bytes':len(data),
                     'sha256':hashlib.sha256(data).hexdigest()})
@@ -2722,3 +2722,40 @@ jobs:
           include-hidden-files: true
           retention-days: 7
           compression-level: 6
+
+  r10-lifecycle-archive:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/work/r10-lifecycle-finish-20261214' &&
+      github.event.head_commit.message == 'Archive qualified R10 lifecycle result 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Preserve the original successful lifecycle checks and original publisher failure
+        shell: bash
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git hash-object -- 'scripts/lab/r10-lifecycle-finish-20261214/archive-qualified-result.py')" = '21b515bd823bb6c76aa6010488dabc8c9d1ba335'
+          python3 'scripts/lab/r10-lifecycle-finish-20261214/archive-qualified-result.py' \
+            --output "$RUNNER_TEMP/uskoci-r10-lifecycle-archive" \
+            --create-objects
+      - name: Preserve all original ZIP members and the recovery publication outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-r10-lifecycle-archive-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-r10-lifecycle-archive/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+          include-hidden-files: true

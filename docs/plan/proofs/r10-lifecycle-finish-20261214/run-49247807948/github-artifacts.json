@@ -1,0 +1,23 @@
+{
+  "artifacts": [
+    {
+      "id": 16732960278,
+      "name": "uskoci-r10-lifecycle-finish-0a83a0723752adc4d0c1d0af8ed25498b0ef026a",
+      "size_in_bytes": 1400037,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16732960278",
+      "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16732960278/zip",
+      "expired": false,
+      "created_at": "2026-12-14T08:51:17Z",
+      "expires_at": "2026-12-21T08:51:16Z",
+      "updated_at": "2026-12-14T08:51:17Z",
+      "digest": "sha256:3b1a1bac2e83250228f609d220840f34919dc7a840a93b642cf4de45b3cce5f3",
+      "workflow_run": {
+        "id": 49247807948,
+        "repository_id": 1408220883,
+        "head_repository_id": 1408220883,
+        "head_branch": "work/r10-lifecycle-finish-20261214",
+        "head_sha": "0a83a0723752adc4d0c1d0af8ed25498b0ef026a"
+      }
+    }
+  ]
+}

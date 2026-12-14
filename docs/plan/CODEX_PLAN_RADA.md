@@ -1,5 +1,18 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Povezani R10 izvršni rezultat — SQL i klijent potvrđeni, native850 još nije izvršen
+
+Stvarni [run49247807948](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49247807948), izvor `0a83a0723752adc4d0c1d0af8ed25498b0ef026a`, izvršio je31 novi test: CORE SQL8, CORE klijent4, Applications3, oporavak otkazivanja3, operativni SQL9, V7 klijent2 i klijent nezavršenih otpremanja2. Svih31 je PASS; dodatnih10 nepromenjenih SQL testova preuzeto je kao originalni potvrđeni izlaz run49241807125. Ukupno je pokrivena41 provera. Puni TypeScript, tačnost pregledanih izvora i završna provera dokaznog skupa su PASS.
+
+Originalni ukupni CI ostaje FAILURE: stroga provera potpunosti Git arhive odbila je popis koji je zbog poređenja samo imena fajla izostavio dva originalna ugnježdena manifesta. Poslovni rezultat se ne ponavlja radi te infrastrukturne greške; ZIP16732960278 je uspešno sačuvan (1400037B, SHA2563b1a1bac2e83250228f609d220840f34919dc7a840a93b642cf4de45b3cce5f3). Originalni log, koraci, ishod i nalaz ostaju trajno sačuvani. Popravka izuzima isključivo tačne korenske putanje, uz očuvanje oba originalna ugnježdena manifesta i strogog proverača potpunosti.
+
+Nezavisni read-only LAB capture08:58:30Z potvrđuje punu saglasnost trenutno ugrađenih812 rutina i170 relacija sa originalnim native812 dokazom: svih812 definicija,1170 ograničenja,384 indeksa,88 politika,177 trigger-a,šeme/ACL,sekvence,view/event ugovori i pre-request. Raw capture ostaje privatan; dokaz čuva samo vreme, otiske i poređenje. Nije ponovljena nijedna već izvršena LAB migracija.
+
+Sledeći neizvršeni korak je native812→850 kvalifikacija18 povezanih SQL izvora i stvarna instalacija konačnog konsolidovanog SQL-a u drugu praznu bazu. To je preduslov za odgovarajuću LAB primenu;41 scoped prolaz nije proglašen native, hosted ili telefonskim dokazom. Stvarni workerski ključ/raspored, živi AI u odobrenom budžetu, konačna vizuelna referenca i telefonski tokovi ostaju zasebne otvorene zavisnosti.
+
+## Istorija neposrednog povezanog nastavka
+
+
 ## Poslednji povezani rezultat i tačne ispravke probnih ulaza
 
 Stvarni run `49244917251` potvrdio je CORE SQL8/8, klijent otpremanja2/2, oporavak otkazivanja3/3 i TypeScript. Ukupan rezultat ostaje FAILED:29 novih izvršenja,23 PASS i6 FAIL, uz10 originalnih nasleđenih SQL provera; operativne2 klijentske provere nisu izvršene zbog SQL pada.
