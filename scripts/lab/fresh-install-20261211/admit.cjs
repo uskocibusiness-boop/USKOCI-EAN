@@ -17,6 +17,7 @@ const R10_MARKER = 'Qualify isolated R10 retention followup 20261214';
 const AGREEMENT_MARKER = 'Qualify isolated Agreement content 20261214';
 const AGREEMENT_SCENARIO = 'agreement-content-candidate';
 const PRIVACY_SCENARIO = 'privacy-clean-install';
+const PRIVACY_MARKER = 'Qualify isolated privacy clean install 20261214';
 const OPERATIONAL_REF = 'refs/heads/work/r10-agreement-content-20261214';
 const OPERATIONAL_MARKER = 'Qualify native R10 operational retention 20261214';
 const OPERATIONAL_SCENARIO = 'operational-retention-candidate';
@@ -24,6 +25,7 @@ const MARKERS = new Map([[REF, MARKER], [RESUME_REF, RESUME_MARKER], [CANDIDATE_
 function scenarioFor(ref, marker = null) {
   if (ref === OPERATIONAL_REF) return marker === OPERATIONAL_MARKER ? OPERATIONAL_SCENARIO : null;
   if (!MARKERS.has(ref)) return null;
+  if (ref === RESUME_REF && marker === PRIVACY_MARKER) return PRIVACY_SCENARIO;
   if (ref === RESUME_REF && marker === AGREEMENT_MARKER) return AGREEMENT_SCENARIO;
   if (marker !== null && marker !== MARKERS.get(ref)) return null;
   return ref === R10_REF ? 'r10-followup-candidate' : ref === PROFILE_REF ? 'profile-retired-candidate' : ref === RETENTION_REF ? 'need-retention-candidate' : ref === CANDIDATE_REF ? 'wi70-candidate' : 'current-lab';
@@ -62,4 +64,4 @@ if (require.main === module) {
     console.log(JSON.stringify({ status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head, scenario }));
   }
 }
-module.exports = { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO, OPERATIONAL_REF, OPERATIONAL_MARKER, OPERATIONAL_SCENARIO };
+module.exports = { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO, PRIVACY_MARKER, PRIVACY_SCENARIO, OPERATIONAL_REF, OPERATIONAL_MARKER, OPERATIONAL_SCENARIO };

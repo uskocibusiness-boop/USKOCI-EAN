@@ -1,9 +1,14 @@
 # Jedan konsolidovan izvor čiste instalacije
 
 **14.12.2026 — privacy naslednik je pripremljen; novi native PASS još nije izdat.**
-Postojeći workflow prihvata eksplicitni `privacy-clean-install` samo kroz
+Postojeći workflow prihvata eksplicitni `privacy-clean-install` kroz
 `workflow_dispatch` na `work/codex-integral-resume-20261212`, uz tačan
-`reviewed_sha`. Taj scenario direktno uzima provereni konsolidovani850 iz
+`reviewed_sha`, ili kroz tačan commit marker
+`Qualify isolated privacy clean install 20261214` na istoj grani. Push ulaz
+zahteva identičan event after/head SHA i checkout HEAD; obični checkpointi,
+forkovi, drugi ref i izmenjen marker ostaju odbijeni. Ovaj uski ulaz služi
+odobrenoj kvalifikaciji kada povezani GitHub alat nema dispatch mogućnost.
+Ne menja istorijski podrazumevani773 scenario. Taj scenario direktno uzima provereni konsolidovani850 iz
 `scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/`
 i pet tačnih definicija iz `privacy-lifecycle-recovery-20261214/definitions.sql`.
 Ne prepisuje istorijski `source/`773 niti njegove dokaze.

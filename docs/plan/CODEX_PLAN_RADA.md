@@ -1,5 +1,13 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Nastavak konačne V17 implementacije i kvalifikacije — 14.12.2026.
+
+Preuzet je čist klon iste grane sa neposredno potvrđenog udaljenog `b5ab6773661cf183271c799b030bf2b733cffbfc`; prethodne lokalne kopije nisu menjane. V17 SHA-256 odgovara originalu. GitHub čitanje/pisanje, lokalni Node/npm i LAB Supabase pristup su dostupni; fizički uređaj, Android SDK/Docker i prijavljeni browser/gh nisu dostupni u ovom executor-u. Tačne aplikacione zavisnosti instalirane su sa `npm ci`, bez promene lock-a. LAB readback potvrđuje Need34/Worker33/closure18, 369 ESTABLISHED V2 čvorova i392 moda; isti paketi nisu ponovo prenošeni. `private.ai_test_budget_v5` je prazan; nema plaćenog poziva ili DEV izmene. Javni Auth settings potvrđuje email prijavu sa potvrdom, Google=false i Apple=false.
+
+**WI-12/37/70 — konačna prazna instalacija:** pregledana uska dopuna postojećeg fresh workflow-a i `admit.cjs` prihvata jedino marker `Qualify isolated privacy clean install 20261214` na ovoj grani, sa jednakim checkout/event/head SHA. Koristi postojeći `privacy-clean-install`850 naslednik; ne ponavlja773 i ne menja hosted bazu.13/13 admission i6/6 privacy-successor provera PASS; puni native rezultat tek treba dobiti. Marker omogućava već odobreni CI kada konektor nema dispatch, bez novog instalacionog sistema ili otvorenog okidanja na svaki push.
+
+Povezana implementacija menija/profila/Podešavanja, V17 kartica/pinova i push-nezavisnog čitanja kandidata je u radu. Kontrolisani novi closure fixture prati postojeći Cron bez ručnog ubrzavanja. Rezultati će ažurirati postojeće redove38WI; nijedna od ovih započetih provera nije unapred proglašena PASS, a trenutni izvor nije predstavljen kao već izgrađen APK.
+
 ## Neposredni nastavak i očuvanje rezultata podagenata — 14.12.2026.
 
 Polazni sačuvani lokalni/udaljeni checkpoint ovog zahvata je `40a30dfc23839ca5611716e80b73a1b35e5a3e7c`, grana `work/codex-integral-resume-20261212`, aktivni klon `USKOCI-REVIEW-20261214`. Svi prethodni V17, SQL, rollback/replay, installer i hosted dokazi već su u toj istoriji. Nema novog plana niti APK-a. Sledeće dve potvrđene greške sada imaju povezanu izvršnu ispravku:

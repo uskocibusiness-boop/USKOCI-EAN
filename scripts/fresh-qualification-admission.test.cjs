@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO, OPERATIONAL_REF, OPERATIONAL_MARKER, OPERATIONAL_SCENARIO } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO, PRIVACY_MARKER, PRIVACY_SCENARIO, OPERATIONAL_REF, OPERATIONAL_MARKER, OPERATIONAL_SCENARIO } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -85,6 +85,32 @@ test('privacy850 clean install requires explicit continuation-branch dispatch an
   }
   input.eventName = 'push'; input.event.head_commit.message = 'privacy-clean-install';
   assert.equal(admit(input), false);
+});
+
+test('privacy850 push uses its exact continuation marker and cannot select a historical installer', () => {
+  const input = push(); input.ref = input.event.ref = RESUME_REF;
+  input.event.head_commit.message = PRIVACY_MARKER;
+  assert.equal(admit(input), true);
+  assert.equal(eventScenario('push', input.event, RESUME_REF), PRIVACY_SCENARIO);
+  assert.equal(scenarioFor(RESUME_REF), 'current-lab', 'the historical branch default is unchanged');
+  for (const ref of [REF, CANDIDATE_REF, RETENTION_REF, PROFILE_REF, R10_REF, OPERATIONAL_REF, 'refs/heads/main']) {
+    const invalid = structuredClone(input); invalid.ref = invalid.event.ref = ref;
+    assert.equal(admit(invalid), false); assert.equal(eventScenario('push', invalid.event, ref), null);
+  }
+  for (const marker of [PRIVACY_MARKER + '\n', PRIVACY_MARKER + '\r\n', PRIVACY_MARKER + ' ',
+    ' ' + PRIVACY_MARKER, PRIVACY_MARKER.toLowerCase(), PRIVACY_SCENARIO, null, [PRIVACY_MARKER]]) {
+    const invalid = structuredClone(input); invalid.event.head_commit.message = marker;
+    assert.equal(admit(invalid), false); assert.equal(eventScenario('push', invalid.event, RESUME_REF), null);
+  }
+  for (const mutate of [x => { x.head = 'f'.repeat(40); }, x => { x.event.after = 'f'.repeat(40); },
+    x => { x.event.head_commit.id = 'f'.repeat(40); }, x => { x.event.ref = REF; },
+    x => { x.event.deleted = true; }, x => { x.event.repository.full_name = 'fork/USKOCI-EAN'; },
+    x => { x.repository = 'fork/USKOCI-EAN'; }, x => { x.eventName = 'pull_request'; }]) {
+    const invalid = structuredClone(input); mutate(invalid); assert.equal(admit(invalid), false);
+  }
+  input.event.inputs = { scenario: 'branch-default' };
+  assert.equal(eventScenario('push', input.event, RESUME_REF), PRIVACY_SCENARIO,
+    'a dispatch input cannot turn the exact privacy marker into current-lab773');
 });
 
 test('terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario', () => {
@@ -206,6 +232,7 @@ test('actual admission CLI emits one known scenario output only after successful
   try {
     for (const [eventName, marker, requested, expected] of [
       ['push', AGREEMENT_MARKER, undefined, AGREEMENT_SCENARIO],
+      ['push', PRIVACY_MARKER, undefined, PRIVACY_SCENARIO],
       ['push', RESUME_MARKER, undefined, 'current-lab'],
       ['workflow_dispatch', RESUME_MARKER, AGREEMENT_SCENARIO, AGREEMENT_SCENARIO],
       ['workflow_dispatch', RESUME_MARKER, 'privacy-clean-install', 'privacy-clean-install'],

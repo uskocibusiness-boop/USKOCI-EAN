@@ -39,7 +39,7 @@ jobs:
       ((github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261211')) ||
        (github.ref == 'refs/heads/work/codex-integral-resume-20261212' &&
-        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212' || github.event.head_commit.message == 'Qualify isolated Agreement content 20261214')) ||
+        (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated current LAB schema 20261212' || github.event.head_commit.message == 'Qualify isolated Agreement content 20261214' || github.event.head_commit.message == 'Qualify isolated privacy clean install 20261214')) ||
        (github.ref == 'refs/heads/work/wi70-native-rehearsal-20261213' &&
         (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Qualify isolated WI70 export candidate 20261213')) ||
        (github.ref == 'refs/heads/work/retention-native-20261213' &&
