@@ -1,5 +1,15 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## AI revizija instrukcija — 14.12.2026. — prvi stvarni SOURCE checkpoint
+
+Preuzet HEAD `ca4a97a443caae1341dd69590c067826e91ebcea`. Vlasnik je naložio prirodno prepoznavanje svih nezavisnih činjenica iz poruke, bez formulara, stalnih upozorenja o objavi i dodatnog Gemini poziva samo zbog potvrde pina. Dopuna postojećeg ROOT-a čuva odluke. Objava, Save, V2, matching i kompletna distribucija ostaju autoritativni postojeći tokovi.
+
+**Izmenjen izvor `4e11c6d3c999ce2daca95cf55438608f0a3bc57c`:** zajedničko ponašanje, odvojene NEED/WORKER instrukcije i namere, V2 stabilna instrukcija, oba prompt sklopa. Povezana potrebna pitanja dozvoljena, questionKey i postojeći izlazni ugovor očuvani. Pri važećem request-local binding-u bez ponavljanja nepromenjene klasifikacije; kod nerazrešenog/zastarelog identiteta traži se stvarna odluka. Sačuvana saglasnost za biografiju, svojstvo, privatnost, pravila uloga i ograničenja postojećih poslovnih mogućnosti. Duplirani Worker bio prompt konsolidovan; nema izmene SQL, Edge parsera, modela, kataloga, matching-a, dispatch-a ili klijenta. Novi regresioni izvor `scripts/ai-conversation-instruction-consolidation.test.cjs`.
+
+**Dokaz i granice:** 25/25 fokusiranih provera nad stvarno generisanim tekstovima pet čistih prompt funkcija, V2 funkcijom bez kataloškog payload-a i tačnim izvornim anchorima, izvršeno u izolovanom JS okruženju pre kreiranja Git objekta. Ovo nije kompletan Node/npm CI, TypeScript ili živi Gemini dokaz. Novi Node regresioni fajl je sačuvan, puna izvršna provera tek sledi; ne pripisivati PASS iz APK661 novom izvoru. LAB Need48/Worker44 ostaju bez ovog novog prompt deploya; DEV, budžet, tajne i korisnički podaci nisu menjani.
+
+**Preostalo u istoj AI/WI-16/20/24/30/31 celini:** pregled svih još aktivnih tehničkih guardova i SQL/klijentskih zavisnosti; odvojiti tehničke greške od stvarne nejasnoće, parcijalno prihvatanje nezavisnih činjenica, lokacijska potvrda uz druge činjenice, uklanjanje rutinskog pin poziva i korektivnih poziva, prirodan bezbedan streaming, pojednostavljen tipizirani izlaz, kompaktni V2 i stvarni CountTokens/A/B/C benchmark, globalni cache/TTL i obračun, stvarna objava/Save/matching/dispatch i objedinjena kvalifikacija. Ne proglašavati WI zatvorenim. Nastaviti sa ovog commita, ne ponavljati već sačuvani prompt zahvat.
+
 ## AI integralni nastavak — 14.12.2026. — SOURCE + ciljane provere + LAB Edge readback
 
 Preuzet stvarni remote HEAD `4ca319e0f46ec83a6d721c3ca62173e2a17b4644`, bez vraćanja APK661 ili R10 c9. LAB `fvyqqudqvizjrxaflhex` jedini izvršni cilj. DEV `leqcwgzvjsxugfgzdmth` samo list/read.

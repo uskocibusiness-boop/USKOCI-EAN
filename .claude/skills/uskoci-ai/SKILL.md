@@ -6,8 +6,8 @@ description: Use when changing the USKOČI AI interviews (NEED task posting and 
 # USKOČI AI intervju
 
 ## Pravila vlasnika
-- Jedan Gemini poziv po korisničkoj poruci, postojeći model (`gemini-3.8-flash`). **Nema drugog modela, klasifikatora ni dodatnih AI poziva.**
-- AI ne izmišlja cenu, adresu, vreme, vozilo, alat, broj ljudi ni sposobnost. Prihvata ispravku i čuva je. Postavlja jedno stvarno potrebno pitanje.
+- Jedan Gemini poziv po korisničkoj poruci, postojeći model (`gemini-3.8-flash`). **Nema paralelnog klasifikatora ni rutinskih dodatnih AI poziva.** Potvrda pina je autoritativan serverski događaj; poseban modelski poziv samo kada je stvarno potreban za bezbednu semantičku ispravku.
+- AI ne izmišlja cenu, adresu, vreme, vozilo, alat, broj ljudi ni sposobnost. Prihvata ispravku i čuva je. Postavlja samo stvarno potrebna pitanja; prirodno povezana pitanja mogu biti zajedno, bez formulara.
 - Korisnik ne bira tehničke kategorije; server sam validira taksonomiju.
 - Predlog AI-ja nije objava: objava/aktivacija tek posle izričite potvrde korisnika i serverske provere (revizija, idempotentnost, vlasništvo).
 - Cena: valuta, jedinica (HOURLY = po osobi po satu, TOTAL, PER_PERSON, OFFERS) i broj ljudi se ne menjaju bez potvrde. REMOTE bez adrese. Prevoz A→B čuva obe tačke. Podrazumevana država RS.
