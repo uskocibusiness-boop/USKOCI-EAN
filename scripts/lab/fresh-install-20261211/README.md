@@ -1,6 +1,15 @@
 # Jedan konsolidovan izvor čiste instalacije
 
-**14.12.2026 — privacy naslednik je pripremljen; novi native PASS još nije izdat.**
+**14.12.2026 — privacy naslednik ima novi native clean-install/parity PASS.**
+Run `49336974895`, source `3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8`,
+izvršio je sedam tačnih izmena postojećih tela, celokupno poređenje kataloga
+i čistu instalaciju u drugom zasebnom stack-u. Konačni SQL i izvorni
+qualification/parity dokazi sačuvani su u `ci/run-49336974895/`;
+`manifest.json` jednoznačno navodi sve instalacione ulaze i njihove hash-eve.
+Nepromenjeni reference SQL i bucket specifikacija koriste postojeću 850
+arhivu. Oba stack-a su uklonjena. Ovo je native SQL i RLS dokaz; ne dodaje
+novu HTTP/provider, produkcionu ili fizičku kvalifikaciju.
+
 Postojeći workflow prihvata eksplicitni `privacy-clean-install` kroz
 `workflow_dispatch` na `work/codex-integral-resume-20261212`, uz tačan
 `reviewed_sha`, ili kroz tačan commit marker

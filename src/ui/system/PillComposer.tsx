@@ -69,9 +69,9 @@ const s = StyleSheet.create({
   // 12 (the area) + 8 = the page's 20 px gutter. On the line, not on a wrapper around `above`: an empty fragment in a
   // wrapper would still take the area's gap and push every caller's capsule 8 px down when there is no line.
   note: { paddingHorizontal: sys.space.sm },
-  pill: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, padding: sys.space.xs, borderRadius: sys.radius.sheet,
-    backgroundColor: sys.color.wash },
-  input: withAppFont({ flex: 1, minHeight: COMMAND, maxHeight: 140, ...sys.type.body, lineHeight: 22, color: sys.color.ink,
+  pill: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: sys.space.sm, paddingVertical: sys.space.xs, borderRadius: sys.radius.sheet,
+    borderWidth: 1, borderColor: sys.conversation.edge, backgroundColor: sys.conversation.surface, ...sys.elevation.soft },
+  input: withAppFont({ flex: 1, minWidth: 0, minHeight: COMMAND, maxHeight: 140, ...sys.type.body, lineHeight: 22, color: sys.color.ink,
     paddingHorizontal: sys.space.xs, paddingTop: 13, paddingBottom: 13, textAlignVertical: 'top' }),
   inputAlone: { paddingHorizontal: 14 },
   sendArea: { width: COMMAND, height: COMMAND, alignItems: 'center', justifyContent: 'center' },

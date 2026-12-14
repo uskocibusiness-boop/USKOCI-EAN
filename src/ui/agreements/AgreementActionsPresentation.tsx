@@ -1,7 +1,6 @@
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { ArrowClockwise } from 'phosphor-react-native';
 import type { AgreementChangeSnapshot, AgreementChangeTerms } from '../../data/agreementClientService';
 import { needScheduleText } from '../../data/needDetailPresentation';
@@ -13,11 +12,13 @@ import { Press } from '../Press';
 import { T } from '../Text';
 import { withAppFont } from '../appFont';
 import { FactArt, type FactArtKind } from '../system/FactArt';
+import { Disclosure } from '../system/Disclosure';
 import { FlowFooter } from '../system/FlowFooter';
+import { Screen } from '../system/Screen';
 import { ChromeIconButton, ScreenChrome } from '../system/ScreenChrome';
 import { StateView } from '../system/StateView';
 import { SuccessMark } from '../system/SuccessMark';
-import { brandAction, CHIP_CHOSEN_INSET, chipChosen, field, fieldBox, inset, sys } from '../system/tokens';
+import { brandAction, field, fieldBox, inset, sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import type { AgreementActionsState } from './AgreementActionsController';
@@ -120,6 +121,15 @@ export type AgreementActionsPresentationProps = {
 /** New change proposals are closed (owner, 25.11.2026). */
 const PROPOSALS_OPEN = false;
 
+/** Identity already supplied by this agreement read; retained history never revives it. */
+function CollaborationContext({ snapshot }: { snapshot: AgreementChangeSnapshot | null }) {
+  if (!snapshot || snapshot.coreRetention || !snapshot.title && !snapshot.counterpartName) return null;
+  return <View style={s.section}>
+    {snapshot.title ? <T variant="heading" accessibilityRole="header">{snapshot.title}</T> : null}
+    {snapshot.counterpartName ? <Fact art="person" label="Sa kim" value={snapshot.counterpartName} /> : null}
+  </View>;
+}
+
 export function AgreementActionsPresentation(p: AgreementActionsPresentationProps) {
   const busy = p.phase === 'LOADING' || p.phase === 'SENDING', sending = p.phase === 'SENDING', snapshot = p.snapshot;
   const { form, review } = p;
@@ -127,7 +137,8 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
   if (form) {
     chrome = <ScreenChrome variant="flow" onClose={p.onCloseForm} closeLabel="Odustanite od unosa" disabled={busy}
       title={form.reentry ? 'Ponovno slanje' : form.kind === 'CANCEL' ? 'Otkazivanje Dogovora' : 'Predlog izmene'} step="Korak 1 od 2" />;
-    body = <Form form={form} base={snapshot?.terms ?? null} busy={busy} onEdit={p.onEdit} reasonRequired={p.cancelReasonRequired} />;
+    body = <View style={s.stack}><CollaborationContext snapshot={snapshot} />
+      <Form form={form} base={snapshot?.terms ?? null} busy={busy} onEdit={p.onEdit} reasonRequired={p.cancelReasonRequired} /></View>;
     // The step's one decision, pinned under the scroll; what stopped it is said right under the button it stopped. A cancellation
     // needs its reason: until one is chosen the decision is grey, with the reason why (plan 2.3), not a press that answers with an error.
     const reasonMissing = form.kind === 'CANCEL' && p.cancelReasonRequired && !form.reason.trim();
@@ -192,11 +203,9 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
     }
   }
 
-  return <SafeAreaView edges={['top', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-    {chrome}
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>{body}</ScrollView>
-    {footer ? <FlowFooter>{footer}</FlowFooter> : null}
-  </KeyboardAvoidingView></SafeAreaView>;
+  return <Screen kind="flow" header={chrome} footer={footer ? <FlowFooter>{footer}</FlowFooter> : undefined}>
+    {body}
+  </Screen>;
 }
 
 function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }: { snapshot: AgreementChangeSnapshot; accountId: string; error: string | null; busy: boolean;
@@ -212,10 +221,10 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
   // One primary decision: the other side's proposal, when one waits for my answer; otherwise proposing a change.
   const answerWaits = actions.canRespondChange && snapshot.proposals.some(proposal => proposal.proposedBy !== accountId);
   return <View style={s.stack}>
+    <CollaborationContext snapshot={snapshot} />
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
     {busy ? <T variant="meta" tone="muted" accessibilityLiveRegion="polite">Proveravamo važeće uslove…</T> : null}
-    {/* Pending proposals lead with the next decision. Each fact already states what it replaces; the full current
-        record stays open below, so moving it does not hide terms or suggest the proposal is already accepted. */}
+    {/* Pending proposals lead with the next decision. The complete current record remains available below. */}
     {snapshot.proposals.map(proposal => {
       const mine = proposal.proposedBy === accountId;
       // Every command here opens its review step, so it says the deed ("Prihvatite izmenu"), not "look at accepting".
@@ -231,9 +240,10 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
         {actions.canWithdrawChange && mine ? <V2Action tone="neutral" label="Povucite predlog" kind="quiet" disabled={busy} onPress={() => onPrepare({ kind: 'WITHDRAW', proposal })} /> : null}
       </View>;
     })}
-    <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T><Terms terms={snapshot.terms} /></View>
+    {snapshot.proposals.length ? <Disclosure label="Važeći uslovi"><Terms terms={snapshot.terms} /></Disclosure>
+      : <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T><Terms terms={snapshot.terms} /></View>}
     {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
-    {actions.canProposeChange && snapshot.terms || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
+    {PROPOSALS_OPEN && actions.canProposeChange && snapshot.terms || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
       {/* Owner, 25.11.2026: once agreed, the price and the term are not renegotiated here (the time is arranged in Poruke and each
           person marks their own period); a proposal already waiting can still be answered above. */}
       {PROPOSALS_OPEN && actions.canProposeChange && snapshot.terms ? <V2Action tone="neutral" label="Predložite izmenu" style={answerWaits ? undefined : brandAction}
@@ -258,10 +268,11 @@ function baseFields(base: AgreementChangeTerms | null, zone: string) {
 export const CANCEL_REASONS = ['Promenio se termin', 'Zadatak više nije potreban', 'Rešeno je drugačije', 'Ne mogu da ispoštujem dogovor',
   'Druga strana se ne javlja'] as const;
 
-/** One reason, a pill: a chosen one wears the system's chosen-chip edge and a green word. At least 44 high. */
-function ReasonChip({ label, on, disabled, onPress }: { label: string; on: boolean; disabled: boolean; onPress: () => void }) {
-  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress} style={[s.reason, on && s.reasonOn]}>
-    <T variant="meta" style={[s.reasonText, on && s.reasonTextOn]}>{label}</T>
+/** Full-width radio rows keep every reason readable at enlarged text sizes. */
+function ReasonOption({ label, on, disabled, onPress }: { label: string; on: boolean; disabled: boolean; onPress: () => void }) {
+  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress} hitSlop={0} style={[s.reason, on && s.reasonOn]}>
+    <View accessible={false} style={[s.radio, on && s.radioOn]}>{on ? <View style={s.radioDot} /> : null}</View>
+    <T variant="body" style={[s.reasonText, on && s.reasonTextOn]}>{label}</T>
   </Press>;
 }
 
@@ -277,7 +288,7 @@ function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementAct
     setScopeEditor({ token: form.token, open: hasScope });
   }
   const showScope = hasScope || (scopeEditor.token === form.token && scopeEditor.open);
-  // A cancellation's reason is chosen from chips, and "Drugo" opens the field for the person's own words. A re-entered request
+  // A cancellation's reason is chosen from rows, and "Drugo" opens the field for the person's own words. A re-entered request
   // (the journal asks for the very same text again) keeps the plain field: its words must match the first attempt exactly.
   const choosing = form.kind === 'CANCEL' && !form.reentry;
   const [freeText, setFreeText] = useState({ token: form.token, open: false });
@@ -325,9 +336,9 @@ function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementAct
     {choosing && reasonRequired ? <View style={s.field}>
       <T variant="meta">Razlog otkazivanja Dogovora</T>
       <View accessibilityRole="radiogroup" style={s.reasons}>
-        {CANCEL_REASONS.map(reason => <ReasonChip key={reason} label={reason} on={chosen === reason} disabled={busy}
+        {CANCEL_REASONS.map(reason => <ReasonOption key={reason} label={reason} on={chosen === reason} disabled={busy}
           onPress={() => { setFreeText({ token: form.token, open: false }); onEdit({ reason }); }} />)}
-        <ReasonChip label="Drugo" on={writing} disabled={busy}
+        <ReasonOption label="Drugo" on={writing} disabled={busy}
           onPress={() => { setFreeText({ token: form.token, open: true }); if (chosen) onEdit({ reason: '' }); }} />
       </View>
       {writing ? <TextInput accessibilityLabel="Razlog otkazivanja Dogovora" value={form.reason} onChangeText={reason => onEdit({ reason })}
@@ -342,6 +353,8 @@ function Review({ review, proposed, base, snapshot, reasonRequired }: { review: 
   const reason = review.kind === 'PROPOSE' ? review.value.razlog : review.kind === 'CANCEL' ? review.reason : review.proposal.reason;
   const cancelContext = review.kind === 'CANCEL' && snapshot?.agreementId === review.agreementId
     && snapshot.agreementVersion === review.version ? snapshot : null;
+  const contextId = review.kind === 'PROPOSE' ? review.value.dogovorId
+    : review.kind === 'CANCEL' ? review.agreementId : review.proposal.agreementId;
   return <View style={s.stack}>
     {review.kind === 'CANCEL'
       // The three sentences are the cancellation's binding words; they stay exactly as written.
@@ -357,6 +370,7 @@ function Review({ review, proposed, base, snapshot, reasonRequired }: { review: 
           : 'Zbog blokade ili zatvaranja naloga razlog se ne šalje niti čuva.'}</T>
       </>
       : <>
+        <CollaborationContext snapshot={snapshot?.agreementId === contextId ? snapshot : null} />
         <Terms terms={proposed} base={base} />
         <T variant="copy">{review.kind === 'PROPOSE' ? 'Uslovi se menjaju tek kada druga strana prihvati predlog.' : review.kind === 'WITHDRAW' ? 'Povlačite svoj predlog. Važeći uslovi ostaju.' : review.accept ? 'Prihvatanjem odmah počinju da važe prikazani novi uslovi. Raspored se ponovo proverava.' : 'Odbijate ovaj predlog. Važeći uslovi ostaju.'}</T>
       </>}
@@ -365,8 +379,6 @@ function Review({ review, proposed, base, snapshot, reasonRequired }: { review: 
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: sys.color.ground },
-  content: { paddingHorizontal: sys.space.lg, paddingTop: sys.space.sm, paddingBottom: sys.space.xxl },
   stack: { gap: sys.space.base },
   section: { gap: sys.space.md },
   // Sections part by a hairline and air, never by a box around a box.
@@ -384,12 +396,14 @@ const s = StyleSheet.create({
   doneCopy: { gap: sys.space.sm },
   scopeEntry: { alignSelf: 'flex-start', marginLeft: -sys.space.base },
   field: { gap: sys.space.xs },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm, paddingVertical: sys.space.xs },
-  // A free chip has a 1 px edge; a chosen one has the system's 2 px green edge and takes 1 px off its side padding, so its words stay put.
-  reason: { minHeight: sys.touch.min, justifyContent: 'center', paddingHorizontal: 14, borderRadius: sys.radius.pill, borderWidth: 1,
+  reasons: { gap: sys.space.sm, paddingVertical: sys.space.xs },
+  reason: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: sys.space.md, borderRadius: sys.radius.control, borderWidth: 1,
     borderColor: sys.color.lineStrong, backgroundColor: sys.color.surface },
-  reasonOn: { ...chipChosen, paddingHorizontal: 14 - CHIP_CHOSEN_INSET },
-  reasonText: { color: sys.color.ink, fontWeight: '600' }, reasonTextOn: { color: sys.color.green },
+  reasonOn: { borderColor: sys.color.green, backgroundColor: sys.color.greenSoft },
+  reasonText: { flex: 1, minWidth: 0, color: sys.color.ink }, reasonTextOn: { color: sys.color.green },
+  radio: { width: 22, height: 22, flexShrink: 0, borderRadius: sys.radius.pill, borderWidth: 2, borderColor: sys.color.lineStrong, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: sys.color.green },
+  radioDot: { width: 10, height: 10, borderRadius: sys.radius.pill, backgroundColor: sys.color.green },
   input: { ...field },
   multiline: { minHeight: 100, textAlignVertical: 'top' },
   // The price row is the field box itself; the number's input is borderless inside it and RSD closes the row.

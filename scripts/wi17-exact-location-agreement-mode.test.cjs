@@ -23,8 +23,10 @@ const R = '11111111-1111-4111-8111-111111111111', W = '22222222-2222-4222-8222-2
 const POINT = { mode: 'STATIONARY', start: { label: 'približno' } };
 const RESOLVED = { value: { points: [{ slot: 'start' }] } };
 
-async function database({ applyCandidate, applyGuard = false }) {
+async function database({ applyCandidate, applyGuard = false }, t) {
   const db = new PGlite();
+  // Retire each WASM database even on a failed assertion; a full suite runs several SQL files concurrently.
+  t.after(() => db.close());
   await db.exec(`
     create schema private; create schema auth;
     do $$ begin
@@ -110,8 +112,8 @@ test('candidate is prepared only: one transaction, no data DML, preflight first'
   assert.doesNotMatch(candidate, /fvyqqudqvizjrxaflhex|GRANT\s+EXECUTE/i);
 });
 
-test('N-14 defect reproduced on the DEV preimage: a REMOTE Dogovor on a non-REMOTE task gets the address', async () => {
-  const db = await database({ applyCandidate: false });
+test('N-14 defect reproduced on the DEV preimage: a REMOTE Dogovor on a non-REMOTE task gets the address', async t => {
+  const db = await database({ applyCandidate: false }, t);
   const agreement = await confirm(db, { needMode: 'STATIONARY', agreementMode: 'REMOTE' });
   assert.equal(await grants(db, agreement), 1, 'preimage grants by task mode');
   const r = await reveal(db, W, agreement);
@@ -119,8 +121,8 @@ test('N-14 defect reproduced on the DEV preimage: a REMOTE Dogovor on a non-REMO
   assert.equal(r.rows[0].r.exactAddress, 'Privatna 1');
 });
 
-test('after the candidate: ON_SITE with complete location is granted at confirmation and revealed to the worker only', async () => {
-  const db = await database({ applyCandidate: true });
+test('after the candidate: ON_SITE with complete location is granted at confirmation and revealed to the worker only', async t => {
+  const db = await database({ applyCandidate: true }, t);
   const agreement = await confirm(db, {});
   assert.equal(await grants(db, agreement), 1);
   const worker = await reveal(db, W, agreement);
@@ -129,8 +131,8 @@ test('after the candidate: ON_SITE with complete location is granted at confirma
   assert.match((await reveal(db, X, agreement)).message, /NOT_PARTY/);
 });
 
-test('after the candidate: REMOTE Dogovor (also on a mixed task) never grants or reveals', async () => {
-  const db = await database({ applyCandidate: true });
+test('after the candidate: REMOTE Dogovor (also on a mixed task) never grants or reveals', async t => {
+  const db = await database({ applyCandidate: true }, t);
   const mixed = await confirm(db, { needMode: 'STATIONARY', agreementMode: 'REMOTE' });
   assert.equal(await grants(db, mixed), 0);
   assert.match((await setGrant(db, R, mixed, true)).message, /EXACT_LOCATION_NOT_APPLICABLE/);
@@ -143,15 +145,15 @@ test('after the candidate: REMOTE Dogovor (also on a mixed task) never grants or
   assert.equal(await grants(db, remote), 0);
 });
 
-test('after the candidate: an ON_SITE Dogovor with an incomplete location gets no grant and reveals no invented address', async () => {
-  const db = await database({ applyCandidate: true });
+test('after the candidate: an ON_SITE Dogovor with an incomplete location gets no grant and reveals no invented address', async t => {
+  const db = await database({ applyCandidate: true }, t);
   const agreement = await confirm(db, { complete: false });
   assert.equal(await grants(db, agreement), 0);
   assert.match((await reveal(db, W, agreement)).message, /NO_ACTIVE_GRANT/);
 });
 
-test('after the candidate: AWAITING_REQUESTER keeps access; cancelled Dogovor refuses it', async () => {
-  const db = await database({ applyCandidate: true });
+test('after the candidate: AWAITING_REQUESTER keeps access; cancelled Dogovor refuses it', async t => {
+  const db = await database({ applyCandidate: true }, t);
   const agreement = await confirm(db, {});
   await db.query(`update public.agreement_execution set state='AWAITING_REQUESTER' where agreement_id=$1`, [agreement]);
   assert.equal((await reveal(db, W, agreement)).ok, true);
@@ -159,8 +161,8 @@ test('after the candidate: AWAITING_REQUESTER keeps access; cancelled Dogovor re
   assert.match((await reveal(db, W, agreement)).message, /AGREEMENT_NOT_ACTIVE/);
 });
 
-test('rollback restores the previous trigger arrangement and keeps the REMOTE refusals', async () => {
-  const db = await database({ applyCandidate: true });
+test('rollback restores the previous trigger arrangement and keeps the REMOTE refusals', async t => {
+  const db = await database({ applyCandidate: true }, t);
   await db.exec(rollback.replace(/DO \$wi17_rollback_preflight\$[\s\S]*?END \$wi17_rollback_preflight\$;/, ''));
   const triggers = (await db.query(`select tgname from pg_trigger where not tgisinternal order by 1`)).rows.map(r => r.tgname);
   assert.deepEqual(triggers, ['trg_auto_grant_exact_location_on_agreement']);
@@ -168,8 +170,8 @@ test('rollback restores the previous trigger arrangement and keeps the REMOTE re
   assert.match((await reveal(db, W, mixed)).message, /EXACT_LOCATION_NOT_APPLICABLE/);
 });
 
-test('WI-17 continuation changes only the existing grant owner and has an exact rollback', async () => {
-  const db = await database({ applyCandidate: true, applyGuard: true });
+test('WI-17 continuation changes only the existing grant owner and has an exact rollback', async t => {
+  const db = await database({ applyCandidate: true, applyGuard: true }, t);
   const post = (await db.query(`select md5(pg_get_functiondef('private.auto_grant_exact_location_on_execution_v1()'::regprocedure)) h`)).rows[0].h;
   assert.equal(post, '98443583eb64fec1779503bdebbc066d');
   assert.ok(selectionGuard.includes("'633440d265bd332c91c1c531a8a7a68e'"));
@@ -181,8 +183,8 @@ test('WI-17 continuation changes only the existing grant owner and has an exact 
   assert.equal(restored, '633440d265bd332c91c1c531a8a7a68e');
 });
 
-test('WI-17 continuation atomically refuses incomplete physical selection without inventing an address', async () => {
-  const db = await database({ applyCandidate: true, applyGuard: true });
+test('WI-17 continuation atomically refuses incomplete physical selection without inventing an address', async t => {
+  const db = await database({ applyCandidate: true, applyGuard: true }, t);
   const refused = await confirmAtomic(db, { complete: false });
   assert.equal(refused.ok, false);
   assert.match(refused.error.message, /LOCATION_INCOMPLETE/);
@@ -195,8 +197,8 @@ test('WI-17 continuation atomically refuses incomplete physical selection withou
   assert.equal(await grants(db, accepted.agreement), 1);
 });
 
-test('WI-17 continuation permits REMOTE but refuses physical execution of a REMOTE-only task', async () => {
-  const db = await database({ applyCandidate: true, applyGuard: true });
+test('WI-17 continuation permits REMOTE but refuses physical execution of a REMOTE-only task', async t => {
+  const db = await database({ applyCandidate: true, applyGuard: true }, t);
   const remote = await confirmAtomic(db, { needMode: 'REMOTE', agreementMode: 'REMOTE' });
   assert.equal(remote.ok, true);
   assert.equal(await grants(db, remote.agreement), 0);

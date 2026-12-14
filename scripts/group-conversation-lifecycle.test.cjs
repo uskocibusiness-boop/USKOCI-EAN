@@ -954,6 +954,10 @@ function mountedGroupPresentationReview() {
     'src/ui/auth/AuthControls.tsx':{PrimaryButton:host('PrimaryButton')},
   });
   h.native.FlatList=props=>React.createElement('FlatList',props,props.ListFooterComponent);h.native.KeyboardAvoidingView=host('KeyboardAvoidingView');
+  // The mounted real composer shares the application's conversation surface and shadow tokens.
+  // Keep native rendering inert without replacing the production component or its send/recovery behavior.
+  h.stubs['src/ui/system/tokens.ts'].sys.conversation=h.load('src/theme/colorTokens.ts').colorTokens.conversation;
+  h.stubs['src/ui/system/tokens.ts'].sys.elevation=h.load('src/theme/tokens.ts').elevation;
   const Group=h.load('src/ui/groups/GroupConversationPresentation.tsx').GroupConversationPresentation;
   const Closing=h.load('src/ui/auth/AccountClosingState.tsx').AccountClosingScreen;
   const account='00000000-0000-4000-8000-000000000001',agreement='00000000-0000-4000-8000-000000000003',groupId='00000000-0000-4000-8000-000000000004';

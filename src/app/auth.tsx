@@ -19,7 +19,9 @@ import {
 import { publicSupportMailto } from '../ui/auth/supportContact';
 
 import { authClientService } from '../data/authClientService';
-import { signInWithGoogle } from '../data/googleAuthClientService';
+import { signInWithApple, signInWithGoogle } from '../data/googleAuthClientService';
+import { APPLE_AUTH_RELEASE_READY } from '../data/authProviderReadiness';
+import type { SocialAuthProvider } from '../data/googleAuthReturn';
 import { PROVIDER_UNAVAILABLE_COPY, RATE_LIMITED_COPY, isRestrictedAccountFailure } from '../data/authFailureClasses';
 import type { AuthAvailability } from '../contracts/authAvailability';
 import { useAuthAvailability } from '../hooks/useAuthAvailability';
@@ -33,7 +35,7 @@ import { completeSignupConfirmation } from '../data/signupConfirmationClientServ
 import type { SignupReturnKind } from '../data/signupConfirmationReturn';
 
 type Rezim = 'LOGIN' | 'SIGNUP';
-type Faza = 'EMAIL' | 'GOOGLE' | 'PHONE' | 'OTP' | 'RECOVERY' | 'SIGNUP_NEXT_STEP' | 'RECOVERY_SENT' | 'RESTRICTED';
+type Faza = 'EMAIL' | 'GOOGLE' | 'APPLE' | 'PHONE' | 'OTP' | 'RECOVERY' | 'SIGNUP_NEXT_STEP' | 'RECOVERY_SENT' | 'RESTRICTED';
 /** Said above the grey command when the server has email sign-in switched off. */
 const EMAIL_OFF = 'Prijava emailom trenutno nije dostupna.';
 /** What a failure offers as its next step: to sign in (an account may exist already) or to send the confirmation again. */
@@ -303,15 +305,16 @@ export default function AuthScreen() {
     }, error => prijaviGresku(error, rezim === 'SIGNUP' ? 'signup' : 'signin'));
   }
 
-  async function googleAkcija() {
-    if (confirmingId.current || !availability.current()?.google) return;
+  async function socialAkcija(provider: SocialAuthProvider) {
+    if (confirmingId.current || !availability.current()?.[provider]
+      || (provider === 'apple' && !APPLE_AUTH_RELEASE_READY)) return;
     if (!adultDeclared) { setAdultError(true); return; }
     const focusRevision = entryScope.current.revision;
     const current = () => entryScope.current.focused && entryScope.current.revision === focusRevision;
     await commands.run(async () => {
       clearFeedback();
-      return signInWithGoogle(adultDeclared, current);
-    }, result => { if (result === 'CANCELLED') setPoruka('Google prijava je otkazana. Možete pokušati ponovo.'); },
+      return (provider === 'google' ? signInWithGoogle : signInWithApple)(adultDeclared, current);
+    }, result => { if (result === 'CANCELLED') setPoruka(`${provider === 'google' ? 'Google' : 'Apple'} prijava je otkazana. Možete pokušati ponovo.`); },
     error => prijaviGresku(error));
   }
 
@@ -417,6 +420,7 @@ export default function AuthScreen() {
         onForgot={() => commands.changeForm(() => { setSignupReturn(null); setFaza('RECOVERY'); setLozinka(''); clearFeedback(); })}
         onPhone={() => commands.changeForm(() => { setSignupReturn(null); setFaza('PHONE'); clearFeedback(); })}
         onGoogle={methods.google ? () => { commands.changeForm(() => { setSignupReturn(null); setFaza('GOOGLE'); clearFeedback(); }); } : undefined}
+        onApple={APPLE_AUTH_RELEASE_READY && methods.apple ? () => { commands.changeForm(() => { setSignupReturn(null); setFaza('APPLE'); clearFeedback(); }); } : undefined}
         onSubmit={() => void emailAkcija()} inputRefs={inputRefs} />;
       // Each mode follows its own availability flag: sign-up stays usable even if password sign-in is closed.
       // An unavailable sign-in command remains visible with a reason above it.
@@ -424,18 +428,21 @@ export default function AuthScreen() {
         : <PrimaryButton title={authCopy.signIn} onPress={() => undefined} disabled />;
       footerReason = emailAvailable ? undefined : EMAIL_OFF;
     }
-  } else if (faza === 'GOOGLE') {
+  } else if (faza === 'GOOGLE' || faza === 'APPLE') {
+    const provider = faza === 'GOOGLE' ? 'google' : 'apple';
+    const name = provider === 'google' ? 'Google' : 'Apple';
+    const available = methods[provider] && (provider !== 'apple' || APPLE_AUTH_RELEASE_READY);
     content = <>
-      <AuthIntro title="Prijava preko Google naloga" />
-      <T variant="copy" tone="muted">Izaberite svoj Google nalog. Ako prvi put koristite USKOČI, otvorićemo Vaš nalog.</T>
+      <AuthIntro title={`Prijava preko ${name} naloga`} />
+      <T variant="copy" tone="muted">Izaberite svoj {name} nalog. Ako prvi put koristite USKOČI, otvorićemo Vaš nalog.</T>
       {greska ? <T variant="note" tone="danger" accessibilityRole="alert">{greska}</T> : null}
       {poruka ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{poruka}</T> : null}
-      {!methods.google ? <T variant="note" tone="muted">Google prijava trenutno nije dostupna.</T> : null}
+      {!available ? <T variant="note" tone="muted">{name} prijava trenutno nije dostupna.</T> : null}
       <SignupLegalPreview busy={radi} />
       <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} />
     </>;
     footer = <>
-      <PrimaryButton title="Nastavite preko Google naloga" onPress={() => void googleAkcija()} busy={radi} disabled={!methods.google} />
+      <PrimaryButton title={`Nastavite preko ${name} naloga`} onPress={() => void socialAkcija(provider)} busy={radi} disabled={!available} />
     </>;
   } else if (faza === 'PHONE' || faza === 'OTP') {
     if (!methods.phoneOtp) {

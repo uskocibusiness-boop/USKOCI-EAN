@@ -11,6 +11,7 @@ import { ru4Production, type Ru4RazresiPrijavuInput } from '../../data/ru4Produc
 import { positiveInteger, sameId } from '../../data/serverReceipt';
 import { fixedApplicationPrice, readableTitle } from '../../data/needDetailPresentation';
 import { useOwnApplicationsPager } from '../../hooks/useOwnApplicationsPager';
+import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviZahtevId } from '../../lib/idempotencija';
 import { calendarInstant } from '../../lib/calendarTime';
@@ -204,6 +205,17 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
   // Resume retires the hook's old owner and reads before showing actions.
   }, [accountCurrent, retireReview, clearReview, resume, pager, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
+  const refreshEditor = editor.refresh;
+  const refreshIncoming = useCallback(async () => {
+    if (!accountCurrent() || !lease.current.focused || !lease.current.active || lease.current.pending?.inFlight) return;
+    // Reuse the command-aware read; keep the visible page and unsaved offer.
+    // A changed server revision retires its old review without replacing the draft.
+    lease.current.hardReload = true;
+    await refreshEditor();
+  }, [accountCurrent, refreshEditor]);
+  useAgreementIncomingRefresh({ accountId: accountId ?? '', accountRevision, agreementId: null,
+    enabled: !!accountId && izvor.poreklo === 'supabase' && !editor.busy && !session.pending?.inFlight,
+    source: izvor, refresh: refreshIncoming });
   const shownRows = paged.rows;
   // A named row opens once its owned read arrives. An already edited offer stays visible
   // until the person chooses whether to open a different named application.

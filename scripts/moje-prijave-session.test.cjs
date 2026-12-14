@@ -27,6 +27,7 @@ async function harness() {
     'src/store/sesija.ts': { sesijaSada: () => account, useSesija: () => React.useSyncExternalStore(
       fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn); }, () => account, () => account) },
     'src/store/uloga.ts': { useIzvor: () => source },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({}) },
     'expo-router': { useRouter: () => ({ navigate: value => navigation.push(value), push: value => navigation.push(value),
       replace: value => navigation.push(value), back: () => navigation.push('back'), canGoBack: () => false }),
       useLocalSearchParams: () => React.useSyncExternalStore(

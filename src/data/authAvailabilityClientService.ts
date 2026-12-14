@@ -1,6 +1,7 @@
 import { configuredRecoveryRedirect } from './passwordRecoveryLink';
 import { readPublicSupabaseConfig } from './publicSupabaseConfig';
 import { Platform } from 'react-native';
+import { APPLE_AUTH_RELEASE_READY } from './authProviderReadiness';
 import type { AuthAvailability, AuthAvailabilityPort } from '../contracts/authAvailability';
 
 function projectSettings(raw: unknown): AuthAvailability {
@@ -13,12 +14,13 @@ function projectSettings(raw: unknown): AuthAvailability {
     typeof settings.disable_signup !== 'boolean' || typeof settings.mailer_autoconfirm !== 'boolean') {
     throw new Error('AUTH_SETTINGS_INVALID');
   }
-  // Google now has a native PKCE/admission client. Apple remains unavailable.
+  // Apple stays unavailable until admission and provider-token erasure are qualified.
   return {
     emailPassword: providers.email,
     emailSignup: providers.email && !settings.disable_signup,
     phoneOtp: providers.phone,
     google: Platform.OS !== 'web' && providers.google === true,
+    apple: APPLE_AUTH_RELEASE_READY && Platform.OS !== 'web' && providers.apple === true,
     emailConfirmationRequired: !settings.mailer_autoconfirm,
     passwordRecovery: providers.email && configuredRecoveryRedirect() !== null,
   };

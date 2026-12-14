@@ -5,6 +5,8 @@ export type AuthAvailability = {
   phoneOtp: boolean;
   /** Offered only when the native client and the server's Google provider are available. */
   google?: boolean;
+  /** Requires the qualified Apple account lifecycle as well as provider configuration. */
+  apple?: boolean;
   emailConfirmationRequired: boolean;
   // Intersects implemented recovery with an explicitly configured deployment redirect.
   passwordRecovery: boolean;

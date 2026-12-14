@@ -6,6 +6,7 @@ import { AppState, BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { useOwnAgreementGroupsPager } from '../../hooks/useOwnAgreementGroupsPager';
+import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
 import { ownAgreementView, ownAgreementScope, type OwnAgreementPageRequest } from '../../data/ownAgreementGroupsPage';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
@@ -121,6 +122,9 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
   const view = useMemo(() => ownAgreementView({ section, role: roleFilter, outcome: historyFilter,
     confirmationOnly, query: search.query }), [section, roleFilter, historyFilter, confirmationOnly, search.query]);
   const { state: pages, pager, inView } = useOwnAgreementGroupsPager(load, view);
+  const refreshIncoming = useCallback(async () => { await pager.refresh(); }, [pager]);
+  useAgreementIncomingRefresh({ accountId: user?.id ?? '', accountRevision, agreementId: null,
+    enabled: !!user?.id && source.poreklo === 'supabase', source, refresh: refreshIncoming });
   const data = useMemo(() => inView ? pages.items.flatMap(group => group.items) : null, [inView, pages.items]);
   // Only the displayed view loads. A failed later page keeps the prior cards;
   // a failed refresh keeps them explicitly stale. Detail reads remain authoritative.

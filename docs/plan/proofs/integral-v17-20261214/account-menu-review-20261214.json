@@ -1,0 +1,59 @@
+{
+  "scope": "Independent mounted/source review of AccountMenu, ProfileMenuEntry, ScreenChrome and ScreenHeader",
+  "date": "2026-12-14",
+  "baseCommit": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+  "confirmedDefect": {
+    "scenario": "Confirm logout, leave the app inactive/background while Auth is pending, let logout reject, return to the same still-focused account visit and try opening the avatar menu.",
+    "before": "The rejection returned at the foreground/ownership guard before clearing captured scope.busy. The avatar remained inert until the focused visit changed.",
+    "reproduction": {
+      "command": "node --test --test-name-pattern='avatar menu recovers after logout fails' scripts/ux-navigation-copy.test.cjs",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "assertion": "Expected one reopened MenuSheet; actual count was zero."
+    },
+    "fix": "Release only the captured visit busy flag before checking whether its result may affect the current foreground UI. Account/visit ownership still gates any error or restored menu.",
+    "implementation": "src/ui/profile/ProfileMenuEntry.tsx"
+  },
+  "qualification": {
+    "command": "node --test scripts/ux-navigation-copy.test.cjs scripts/profile-refresh-integral.test.cjs",
+    "tests": 66,
+    "pass": 66,
+    "fail": 0,
+    "durationMs": 3893.019185,
+    "coverage": "Actual avatar entry/menu and confirmation controller execute against synthetic Auth/profile/native primitives. The new case executes inactive and background transitions, checks no offscreen error or restored menu, then verifies reopening and an existing destination without a second Auth call. Existing duplicate tap, account/revision, blur, failed identity read and retry cases remain.",
+    "diffCheck": "PASS",
+    "backendDeployment": "none",
+    "visualBrowser": "not executed",
+    "emulator": "not executed",
+    "physicalDevice": "not executed"
+  },
+  "review": [
+    {
+      "area": "320 dp root header",
+      "finding": "With 20 dp gutters the 112 dp brand, 48 dp bell, 48 dp settings, 56 dp avatar target, two 8 dp internal gaps and 12 dp outer gap require 292 dp versus 280 dp available. Existing flex wrapping therefore uses two rows. This retains the 48 dp avatar and 56 dp target; it is source-derived geometry, not rendered visual proof. Root accepted this responsive fallback."
+    },
+    {
+      "area": "Enlarged text",
+      "finding": "TitledRootHeader uses the established layout class to put its title below controls. AccountMenu identity/entry text can shrink and wrap and ProductSheet bounds its body in a ScrollView. No new fixed-height text row or font cap was introduced by the recovery fix. Native rendering is still required to qualify actual typography and keyboard/safe-area behavior."
+    },
+    {
+      "area": "Account ownership",
+      "finding": "Menu visibility checks the current account and revision; command admission also reads the live session before navigation or logout. Captured pending results cannot show another account identity or error. Existing mounted cases execute these boundaries."
+    },
+    {
+      "area": "Back/outside close",
+      "finding": "AccountMenu delegates both to existing ProductSheet requestClose/Modal.onRequestClose; close executes without a selected action, while a selected menu action runs once after dismissal. The account tests stub the sheet and establish command ownership, not Android native Back delivery."
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "src/ui/profile/ProfileMenuEntry.tsx",
+      "sha256": "ea7465453b1447a47ed0b26c89675f9a8b405bf960ab89161a3b4b1875abb877"
+    },
+    {
+      "path": "scripts/ux-navigation-copy.test.cjs",
+      "sha256": "c5f1535be883a1e2aa6d2f5ea320fd5ef075a040a8135529d4d295526e33acf8"
+    }
+  ]
+}

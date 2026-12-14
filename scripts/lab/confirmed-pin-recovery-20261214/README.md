@@ -6,6 +6,19 @@ bodies are retained in `rollback-definitions.sql`. No new table, function
 signature, trigger, worker, provider call in the normal flow, or business
 authority is introduced.
 
+## Actual LAB application — 2026-12-14
+
+Source3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8 was persisted before the
+standard migration calls. Native forward/restore/replay ended in ROLLBACK;
+a separate preflight confirmed the exact restored preimage. The final guarded
+forward was then applied once and read back with sourceReady/export/eventErasure
+still true. Need v35 has32/32runtime files equal to that Git source; Worker was
+not redeployed. See `hosted-application.json` for exact hashes, ledger and limits.
+The existing clean installer also passed run49336974895 on the same source.
+Do not replay the already-applied forward against LAB. The generated manifest
+retains its prepared-source description; this execution receipt is the actual
+application record. No paid Gemini or physical-device result is claimed.
+
 ## Reproduced failure
 
 A confirmed pin had a durable PREPARED result whose final completion had failed.

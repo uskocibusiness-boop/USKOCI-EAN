@@ -1,0 +1,41 @@
+{
+  "schema": "USKOCI_APPLE_ADMISSION_CANDIDATE_PREIMAGE_V1",
+  "project": "fvyqqudqvizjrxaflhex",
+  "observedAt": "2026-12-14",
+  "readOnly": true,
+  "functions": [
+    {
+      "signature": "private.initialize_auth_account_v1(uuid,boolean)",
+      "definition": "CREATE OR REPLACE FUNCTION private.initialize_auth_account_v1(p_account_id uuid, p_adult_self_attested boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE u auth.users; profile_name text; profile_city text; profile_phone text; initial_mode text;\nBEGIN\n IF p_adult_self_attested IS DISTINCT FROM true THEN\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514'; END IF;\n SELECT * INTO u FROM auth.users WHERE id=p_account_id FOR UPDATE;\n IF NOT FOUND OR coalesce(u.is_anonymous,false) OR u.deleted_at IS NOT NULL\n  OR (u.banned_until IS NOT NULL AND u.banned_until>statement_timestamp()) THEN\n  RAISE EXCEPTION 'AUTH_ACCOUNT_UNAVAILABLE' USING ERRCODE='42501'; END IF;\n IF EXISTS(SELECT 1 FROM public.app_accounts WHERE id=u.id) THEN RETURN false; END IF;\n profile_name:=coalesce(nullif(btrim(u.raw_user_meta_data->>'full_name'),''),'USKOČI korisnik');\n profile_city:=coalesce(nullif(btrim(u.raw_user_meta_data->>'city'),''),'');\n profile_phone:=coalesce(nullif(btrim(u.phone),''),nullif(btrim(u.raw_user_meta_data->>'phone'),''),'');\n initial_mode:=CASE WHEN u.raw_user_meta_data->>'mode'='worker' THEN 'worker' ELSE 'requester' END;\n INSERT INTO public.app_accounts(id,email,full_name,city,phone,active_mode,onboarding_complete)\n VALUES(u.id,coalesce(u.email,''),profile_name,profile_city,profile_phone,initial_mode,false);\n INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,radius_km)\n VALUES(u.id,'REQUESTER',profile_name,profile_city,'','',10),\n       (u.id,'WORKER',profile_name,profile_city,'','',15);\n -- The user statement is not verified birth date or versioned legal acceptance.\n -- Metadata never creates a Worker skill/capability or activates a service.\n PERFORM private.audit_marketplace(u.id,'AGE_18_SELF_ATTESTED_V1','SYSTEM',u.id,1,\n  jsonb_build_object('minimumAge',18,'declaration','SELF_ATTESTED_V1'));\n RETURN true;\nEND;\n$function$\n",
+      "body_md5": "6db7362eb6a263db4e00f8499f557036",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "signature": "handle_uskoci_auth_user_created()",
+      "definition": "CREATE OR REPLACE FUNCTION public.handle_uskoci_auth_user_created()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n IF NEW.raw_user_meta_data->'adult_self_attested_v1'='true'::jsonb THEN\n  PERFORM private.initialize_auth_account_v1(NEW.id,true);\n ELSIF NEW.raw_app_meta_data->>'provider'='google' AND NOT coalesce(NEW.is_anonymous,false) THEN\n  -- raw_app_meta_data is set by Auth, not the client-controlled user metadata.\n  -- Google does not forward our checkbox. Await the own authenticated admission RPC.\n  RETURN NEW;\n ELSE\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEND;\n$function$\n",
+      "body_md5": "4dcfb5da439b1373d7d1d254c601c7d0",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "signature": "rpc_complete_google_registration_v1(uuid,boolean)",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_complete_google_registration_v1(p_expected_account_id uuid, p_adult_self_attested boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE uid uuid:=auth.uid(); u auth.users; created boolean;\nBEGIN\n IF uid IS NULL OR p_expected_account_id IS DISTINCT FROM uid THEN\n  RAISE EXCEPTION 'AUTH_CONTEXT_CHANGED' USING ERRCODE='28000'; END IF;\n IF p_adult_self_attested IS DISTINCT FROM true THEN\n  RAISE EXCEPTION 'AGE_18_DECLARATION_REQUIRED' USING ERRCODE='23514'; END IF;\n SELECT * INTO u FROM auth.users WHERE id=uid FOR UPDATE;\n IF NOT FOUND OR u.email_confirmed_at IS NULL OR coalesce(u.is_anonymous,false)\n  OR u.deleted_at IS NOT NULL OR (u.banned_until IS NOT NULL AND u.banned_until>statement_timestamp())\n  OR NOT (coalesce(u.raw_app_meta_data->>'provider'='google',false)\n   OR coalesce(u.raw_app_meta_data->'providers' ? 'google',false)) THEN\n  RAISE EXCEPTION 'GOOGLE_IDENTITY_REQUIRED' USING ERRCODE='42501'; END IF;\n IF private.closure_account_restricted(uid) THEN\n  RAISE EXCEPTION 'ACCOUNT_CLOSING' USING ERRCODE='42501'; END IF;\n created:=private.initialize_auth_account_v1(uid,true);\n RETURN jsonb_build_object('schema','GOOGLE_ACCOUNT_ADMISSION_V1','accountId',uid,'ready',true,'created',created);\nEND;\n$function$\n",
+      "body_md5": "244d0c605a6a965f5ff7d4874bf1d29e",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ]
+    }
+  ]
+}

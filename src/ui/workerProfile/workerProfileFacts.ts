@@ -25,13 +25,13 @@ export type ProfileEffect = { key: 'notifications' | 'public' | 'forMe'; title: 
  * Only effects that exist today:
  * - notifications about NEW tasks relevant to confirmed services (owner, Dopuna 10 t.10: a profile change never sends
  *   notifications about tasks published before it; those are in "Zadaci · Za mene");
- * - the public profile, which shows the name, "O meni" and the city of the work profile to whoever opens it.
+ * - the public profile, which shows the permitted identity, biography and aggregate reputation, never the city.
  * "Zadaci · Za mene" uses that same confirmed profile.
  */
 export function profileEffects(): ProfileEffect[] {
   return [
     { key: 'notifications', title: 'Obaveštenja', detail: 'Novi zadaci koji Vam odgovaraju', art: 'bell', opens: 'notifications' },
-    { key: 'public', title: 'Javni profil', detail: 'Ime, „O meni“ i grad vide osobe koje otvore Vaš profil', art: 'eye' },
+    { key: 'public', title: 'Javni profil', detail: 'Fotografija, ime, „O meni“, ocene i broj završenih Dogovora', art: 'eye' },
     { key: 'forMe', title: 'Zadaci · Za mene', detail: 'Lista prema Vašim uslugama i području rada', art: 'tasks' },
   ];
 }

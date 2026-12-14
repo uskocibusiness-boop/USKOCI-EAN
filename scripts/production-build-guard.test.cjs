@@ -47,6 +47,7 @@ test('actual isolated QA config retains its identity, embedded source and no Fir
   const result = resolveConfig({ ...preview, USKOCI_PUSH_PROOF_BUILD: '0', EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL: '0' },
     'rs.uskoci.preview.qa', `
       assert.equal(resolved.android.package,'rs.uskoci.preview.qa');
+      assert.equal(resolved.ios.bundleIdentifier,'rs.uskoci.preview');
       assert.equal(resolved.updates.enabled,false);
       assert.equal(resolved.updates.checkAutomatically,'NEVER');
       assert.equal(resolved.updates.useEmbeddedUpdate,true);
@@ -118,10 +119,13 @@ test('future admitted production selects its Firebase file without preview enrol
   const resolved = sandbox.module.exports({ config: require('../app.json').expo });
   assert.equal(admissions, 1);
   assert.equal(resolved.android.package, 'rs.uskoci');
+  assert.equal(resolved.ios.bundleIdentifier, 'rs.uskoci');
   assert.equal(resolved.android.googleServicesFile, './config/firebase/google-services.production.json');
   assert.equal(resolved.plugins.includes('./plugins/withFirebaseEnrollmentDisabled.js'), false);
   assert.equal(resolved.updates.requestHeaders['expo-channel-name'], 'production');
   assert.equal(resolved.runtimeVersion, 'uskoci-v1-production-r1');
+  assert.equal(sandbox.module.exports.iosReleaseIdentity.bundleIdentifier, 'rs.uskoci');
+  assert.equal(resolved.ios.usesAppleSignIn, undefined, 'bundle preparation must not activate unqualified Apple capability');
 });
 
 test('a source endpoint, matching Firebase client or old override cannot confer release readiness', () => {

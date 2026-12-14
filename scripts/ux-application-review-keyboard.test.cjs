@@ -16,12 +16,13 @@ async function composer(){
  h.stubs['src/ui/v2/ApplicationPeopleInput.tsx']={ApplicationPeopleInput:h.host('ApplicationPeopleInput'),applicationPeopleCount:v=>Number(v)};
  h.stubs['src/ui/v2/DogovorenoMoment.tsx']={MomentRise:h.host('MomentRise'),useMomentPart:()=>({interpolate:()=>0})};
  h.stubs['src/ui/v2/TaskFace.tsx']={placesText:()=>({text:'Jedno mesto',spoken:'Jedno mesto'}),taskValue:()=>({}),valueSpoken:()=> 'Tražim ponude',
-  taskPlace:item=>({text:item.detalji?.geografija?.acceptsRemote ? `${item.podrucjeTekst} · ili na daljinu` : item.podrucjeTekst})};
+  taskPlace:h.load('src/ui/v2/taskPlace.ts').taskPlace};
  h.stubs['src/ui/system/motion.ts']={useReducedMotion:()=>true};h.stubs['src/ui/system/haptics.ts']={tick(){}};
  h.stubs['src/ui/appFont.ts']={withAppFont:x=>x};
  Object.assign(h.stubs['src/ui/system/tokens.ts'],{fieldBox:{},sheetLift:{detached:{}}});
  Object.assign(h.stubs['src/ui/system/tokens.ts'].sys.motion,{arrive:{duration:1},exit:1,dialog:{from:1,enter:1}});
- Object.assign(h.native,{Modal:'Modal',Pressable:'Pressable',KeyboardAvoidingView:'KeyboardAvoidingView',Animated:{View:'AnimatedView'},
+ h.stubs['phosphor-react-native']={CaretDown:h.host('CaretDown')};
+ Object.assign(h.native,{Modal:'Modal',Pressable:'Pressable',KeyboardAvoidingView:'KeyboardAvoidingView',Animated:{View:'AnimatedView',Value:class{setValue(){}interpolate(){return 0;}}},
   Keyboard:{isVisible:()=>visible,dismiss:()=>{dismisses++},addListener:(name,fn)=>{listeners.set(name,fn);return{remove:()=>listeners.delete(name)}}}});
  h.native.ScrollView=React.forwardRef((p,ref)=>{React.useImperativeHandle(ref,()=>({scrollTo:value=>scrolls.push(value)}),[]);return React.createElement('NativeScrollView',p,p.children)});
  h.stubs['react-native-gesture-handler']={GestureHandlerRootView:'GestureHandlerRootView'};
@@ -55,6 +56,23 @@ test('one step: nothing is sent while the form cannot be sent',async()=>{
  }finally{await h.stop()}
 });
 
+test('optional message folding preserves the draft, closes its keyboard and keeps a cleared editor available',async()=>{
+ const h=await composer();try{
+  const input=()=>nodes(h.r,n=>n.type==='TextInput'&&n.props.accessibilityLabel==='Poruka uz prijavu')[0];
+  const toggle=()=>nodes(h.r,n=>n.type==='Press'&&n.props.accessibilityLabel==='Poruka')[0];
+  assert.equal(input().props.value,h.props.draft.note,'restored text starts visible');
+  await RTR.act(async()=>input().props.onChangeText(''));await h.redraw({});
+  assert.ok(input(),'clearing text must not unmount the focused editor');
+  await RTR.act(async()=>{input().props.onFocus();input().props.onChangeText('Sačuvana poruka.');});await h.redraw({});
+  await h.keyboard(true);
+  await RTR.act(async()=>toggle().props.onPress());
+  assert.equal(input(),undefined);assert.equal(h.dismisses,1);assert.equal(h.props.draft.note,'Sačuvana poruka.');
+  await RTR.act(async()=>toggle().props.onPress());assert.equal(input().props.value,'Sačuvana poruka.');
+  await RTR.act(async()=>toggle().props.onPress());
+  await h.action('Pošaljite prijavu');assert.deepEqual(h.calls,['submit']);assert.equal(h.props.draft.note,'Sačuvana poruka.');
+ }finally{await h.stop()}
+});
+
 
 test('mixed scope absent or stale: existing composer cannot submit before a current available choice',async()=>{
  const h=await composer();try{
@@ -77,10 +95,19 @@ test('mixed scope absent or stale: existing composer cannot submit before a curr
 
 test('mixed task header shows the remote option next to its public physical place',async()=>{
  const h=await composer();try{
-  await h.redraw({opportunity:{...h.props.opportunity,podrucjeTekst:'Novi Sad',detalji:{geografija:{mode:'STATIONARY',acceptsRemote:true}}}});
+  await h.redraw({opportunity:{...h.props.opportunity,podrucjeTekst:'Novi Sad',detalji:{rezimLokacije:'STATIONARY',geografija:{mode:'STATIONARY',acceptsRemote:true}}}});
   const place=nodes(h.r,n=>n.type==='FactRow'&&n.props.art==='pin')[0];
   assert.equal(place?.props.value,'Novi Sad · ili na daljinu');
   assert.match(nodes(h.r,n=>n.type==='View'&&String(n.props.accessibilityLabel||'').includes('Čas engleskog'))[0]?.props.accessibilityLabel||'',/Novi Sad · ili na daljinu/);
+ }finally{await h.stop()}
+});
+
+test('REMOTE application context uses its real remote fact without a physical location',async()=>{
+ const h=await composer();try{
+  await h.redraw({opportunity:{...h.props.opportunity,podrucjeTekst:'Novi Sad',detalji:{rezimLokacije:'REMOTE'}}});
+  const place=nodes(h.r,n=>n.type==='FactRow'&&n.props.art==='remote')[0];
+  assert.equal(place?.props.value,'Na daljinu');
+  assert.equal(nodes(h.r,n=>n.type==='FactRow'&&n.props.art==='pin').length,0);
  }finally{await h.stop()}
 });
 

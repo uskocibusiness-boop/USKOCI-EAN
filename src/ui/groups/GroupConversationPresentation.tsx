@@ -296,7 +296,7 @@ const s = StyleSheet.create({
   managed: { gap: sys.space.xs },
   // The bubbles are the Dogovor conversation's (../messages/bubbleShape): one shape, runs with one tail. A day or a pause is a quiet word.
   day: { alignSelf: 'center', marginTop: sys.space.base, marginBottom: sys.space.sm, letterSpacing: 0, fontVariant: ['tabular-nums'] },
-  support: { maxWidth: '78%', marginTop: sys.space.xs },
+  support: { maxWidth: '86%', marginTop: sys.space.xs },
   supportMine: { alignSelf: 'flex-end' }, supportTheirs: { alignSelf: 'flex-start' },
   closed: { textAlign: 'center', paddingHorizontal: sys.space.base, paddingVertical: sys.space.md },
 });

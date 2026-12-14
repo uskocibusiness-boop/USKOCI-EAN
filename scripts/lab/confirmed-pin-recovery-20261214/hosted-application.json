@@ -1,0 +1,258 @@
+{
+  "result": "LAB_CONFIRMED_PIN_CONTEXT_RECOVERY_APPLIED_AND_EXACT_READBACK_PASS",
+  "sourceCommit": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "preflight": {
+    "kind": "PIN_RECOVERY_PREFLIGHT_PASS",
+    "observedAt": "2026-12-14T16:48:50.183888+00:00",
+    "sourceReady": true,
+    "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c"
+  },
+  "nativeRehearsal": {
+    "source": "native-rehearsal.sql",
+    "sha256": "c66367932130a5b81b76c82d8c87e71cfcd5d3f39896a58238f85d7152bc41f6",
+    "phases": [
+      "guarded exact forward",
+      "exact restoration",
+      "exact replay",
+      "final ROLLBACK"
+    ],
+    "toolResult": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    },
+    "note": "The migration tool returns success without SELECT rows; every phase contains SQL assertions. A separate read-only call confirmed the complete original preimage after the final ROLLBACK.",
+    "restoredReadback": {
+      "kind": "PIN_RECOVERY_PREFLIGHT_PASS",
+      "observedAt": "2026-12-14T16:49:20.228354+00:00",
+      "sourceReady": true,
+      "sourceDigest": "c57112bcd1c5bee9185b0bebebfcd0abd5b4f23ee6089f16e68e289dd642c41c"
+    }
+  },
+  "application": {
+    "source": "forward.sql",
+    "sha256": "1babb6de9fd389115c449d8eb44bc405dbc622f2ed7212fd079c0576b61434dc",
+    "toolResult": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    }
+  },
+  "readback": {
+    "observedAt": "2026-12-14T16:49:29.929974+00:00",
+    "exportBound": true,
+    "pendingPins": 0,
+    "sourceReady": true,
+    "preparedPins": 0,
+    "schemaDigest": "4b8d9d58b4c9fbae11479db74fe3c6bfb6831378d155b69ac76bbbd49137d4ab",
+    "sourceDigest": "10d4cdf4d9fe28ebcc70df45b4425887874f15ff8f507cb7edbe4be9415486ff",
+    "erasureDigest": "95ae94dd7b107d52eacc7d4ecdd14a45d827da12356717dc11465d10dc29c2c9",
+    "completeBodyMd5": "a1d33612f97b51e3b1cf32d4ad39c57a",
+    "changedFunctions": [
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "9dc731e6181f56d836143a73335b2314",
+        "signature": "private.retention_ai_source_ready()"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "5affffc8942cb11de1d5a4e85800089a",
+        "signature": "public.rpc_ai_store_confirmed_pin_result_service(uuid,uuid,text,text,text,boolean,text,boolean,text)"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "bodyMd5": "d08db53bfe8ba6896df45b3921a739fa",
+        "signature": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)"
+      }
+    ],
+    "eventErasureBound": true
+  },
+  "ledger": [
+    {
+      "version": "20261214163754",
+      "name": "inbox_realtime_account_policy_20261214"
+    },
+    {
+      "version": "20261214164905",
+      "name": "confirmed_pin_context_recovery_rehearsal_20261214"
+    },
+    {
+      "version": "20261214164921",
+      "name": "confirmed_pin_context_recovery_20261214"
+    }
+  ],
+  "edge": {
+    "name": "uskoci-ai-interview",
+    "preVersion": 34,
+    "version": 35,
+    "status": "ACTIVE",
+    "verify_jwt": false,
+    "beforeEzbrSha256": "ee39b7711a94ee0d5c20e2e042323429be189d2410bbeb9eb77c85ad8685d00d",
+    "afterEzbrSha256": "5440ab018a429e0299f93412e595db637c6d74631a0143a829eb5a4cfb2811a7",
+    "sourceBundleSha256": "87e98d3f512b18a676a2329dff0b2c92b8a56cae5c1f79f187679fa525d29355",
+    "changedRuntimeFiles": [
+      "supabase/functions/_shared/confirmedPinEvent.ts"
+    ],
+    "runtimeFiles": [
+      {
+        "name": "supabase/functions/uskoci-ai-interview/index.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/aiPhaseTiming.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/geminiContextCache.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/supabaseKeys.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+        "equal": true
+      },
+      {
+        "name": "src/contracts/aiAvailability.ts",
+        "equal": true
+      },
+      {
+        "name": "src/contracts/needFactsV2.ts",
+        "equal": true
+      },
+      {
+        "name": "src/lib/calendarTime.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/locationReply.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/placeCorrection.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/needConversationInstruction.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/aiTestBudget.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/geminiTaskStream.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/assistantMessageStream.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/catalogTreeV2.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/workerRegions.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/classificationEngine.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/serviceHandoff.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/workerServiceModeContext.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/completeFirstPlan.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/preparedAiInput.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+        "equal": true
+      },
+      {
+        "name": "src/contracts/placeReadiness.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/researchDeadline.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/conversationIntent.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/needConversationIntentInstruction.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/publicTextPrivacy.mjs",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/technicalResultReply.ts",
+        "equal": true
+      },
+      {
+        "name": "supabase/functions/_shared/confirmedPinEvent.ts",
+        "equal": true
+      }
+    ],
+    "workerRedeployed": false,
+    "submittedDeclarationsNotInRuntime": [
+      "supabase/functions/_shared/classificationEngine.d.mts",
+      "supabase/functions/_shared/geminiContextCache.d.mts",
+      "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+      "supabase/functions/_shared/serviceHandoff.d.mts",
+      "supabase/functions/_shared/supabaseKeys.d.mts",
+      "supabase/functions/_shared/workerServiceModeContext.d.mts"
+    ]
+  },
+  "limits": [
+    "No paid Gemini call",
+    "No physical-device pin conversation",
+    "No DEV mutation",
+    "Public PROD not activated"
+  ],
+  "noNewTablesOrRoutineSignatures": true,
+  "completionUnchanged": true
+}

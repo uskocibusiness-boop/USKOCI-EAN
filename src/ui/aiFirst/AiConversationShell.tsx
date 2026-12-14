@@ -625,9 +625,10 @@ export function AiConversationShell(p: AiConversationShellProps) {
           </View>
           {voiceMode ? <Press testID="ai-input-mode" accessibilityRole="button" accessibilityLabel="Pređite na tastaturu"
             accessibilityHint={modeBlocked ? modeReason : hasText ? 'Neposlata poruka je sačuvana.' : 'Napišite poruku umesto govora.'}
-            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} style={s.target}
+            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} style={[s.target, s.keyboardTarget]}
             onPress={() => chooseInput('keyboard', true)}>
             <Glyph name="keyboard" size={26} tone={modeBlocked ? 'muted' : 'ink'} />
+            <T variant="meta" tone={modeBlocked ? 'muted' : 'ink'}>Pišite</T>
           </Press> : null}
         </View>
         {voiceMode && voiceIdle && hasText ? <T testID="ai-retained-draft" variant="note" tone="muted" style={s.voicePrompt}>
@@ -755,12 +756,11 @@ const s = StyleSheet.create({
   // One question at a time (`questionFocus`): the latest question in the larger speech of voice mode, what came before it quieter.
   question: { ...sys.type.speechLarge, color: sys.color.ink },
   earlier: { ...sys.type.copy, color: sys.color.muted },
-  // Own words have an elegant, soft sage capsule with deep green ink text (never harsh black).
+  // Original V17 AI treatment: a quiet sage surface and green text, without a raised bubble.
   person: { alignSelf: 'flex-end', maxWidth: '88%', marginLeft: 28, paddingVertical: 12, paddingHorizontal: 18,
-    borderRadius: 20, borderBottomRightRadius: 6, backgroundColor: sys.conversation.userSoft,
-    borderWidth: 1, borderColor: sys.conversation.userSoftEdge,
-    shadowColor: sys.conversation.userSoftShadow, shadowOffset: { width: 0, height: 1.5 }, shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
-  personText: { ...sys.type.body, color: sys.conversation.userSoftInk, fontWeight: '500' },
+    borderRadius: 22, borderBottomRightRadius: 6, backgroundColor: sys.conversation.userSoft,
+    borderWidth: 1, borderColor: sys.conversation.userSoftEdge },
+  personText: { ...sys.type.body, color: sys.conversation.userSoftInk, fontWeight: '400' },
   /** Sent, not yet confirmed by a read: present and readable, visibly not yet part of the record. */
   sending: { opacity: 0.9, backgroundColor: sys.conversation.userSoftSending, borderColor: sys.conversation.userSoftSendingEdge },
   // One line of the answer's type (`speech`, 26), so the dots sit where the first line of the answer will.
@@ -793,7 +793,7 @@ const s = StyleSheet.create({
   gestureChoice: { minHeight: sys.touch.min, justifyContent: 'center', alignSelf: 'flex-start' },
   // One ordinary horizontal pill; only a wrapped draft or limited reading space moves tools below.
   pill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6,
-    borderRadius: sys.radius.sheet, borderWidth: 1, borderColor: sys.color.line, backgroundColor: sys.conversation.surface,
+    borderRadius: sys.radius.sheet, borderWidth: 1, borderColor: sys.conversation.edge, backgroundColor: sys.conversation.surface,
     ...sys.elevation.soft },
   pillFocused: { borderColor: sys.color.ink },
   pillExpanded: { paddingBottom: 64 },
@@ -804,6 +804,7 @@ const s = StyleSheet.create({
   toolCircle: { width: 40, height: 40, borderRadius: sys.radius.pill, backgroundColor: sys.color.surface,
     alignItems: 'center', justifyContent: 'center' },
   target: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  keyboardTarget: { width: undefined, height: undefined, minWidth: 48, minHeight: 64, paddingHorizontal: 4, gap: 2 },
   input: withAppFont({ ...sys.type.body, flex: 1, color: sys.color.ink, minWidth: 0, minHeight: 48, maxHeight: 132,
     paddingHorizontal: 8, paddingTop: 10, paddingBottom: 10, textAlignVertical: 'top' }),
   inputExpanded: { paddingHorizontal: 12 },

@@ -45,8 +45,8 @@ const relationStatus = (relation: TaskRelation): { text: string; quiet: boolean 
 export type { TaskFitContext };
 
 /**
- * Public work brief: task identity, grouped terms, description and real media, followed by the
- * publisher, questions and approximate place. The measured title transfers to the chrome on scroll.
+ * Public work brief: real media, task identity, grouped terms and publisher, followed by the
+ * description, approximate place and questions. The measured title transfers to the chrome on scroll.
  * The account's relation determines one footer action. Applying opens the existing application flow;
  * the presentation never sends an application or grants access. The route owns reads and guards.
  */
@@ -134,24 +134,21 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
         {error && canRetry ? <V2Action label="Pokušajte ponovo" kind="quiet" onPress={retry} disabled={busy} style={s.refresh} /> : null}
       </Surface> : null}
       {need ? <>
+        {ready && !stale ? photos : null}
         <View style={s.hero} onLayout={scrollTitle.onHeroLayout}>
           {status ? <View style={s.status}><CardStatus status={status} /></View> : null}
           <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
         </View>
         <TaskDetailSummary need={need} audience="worker" place={taskPlace(need).text} remote={remote} />
-        {ready && fit?.overlapTitle ? <View style={s.fit}>
-          <FactRow size="detail" art="alert" value={`Preklapa se sa Vašim Dogovorom ${fit.overlapTitle}`} />
-        </View> : null}
-        {need.opis ? <Section title="O zadatku"><DetailDescription text={need.opis} /></Section> : null}
-        {ready && !stale ? photos : null}
-        <TaskDecisionRequirements rows={needRequirementRows(need)} />
         <TaskDecisionPublisher name={need.narucilacIme || 'Ime trenutno nije dostupno'} rating={need.narucilacOcena} count={need.narucilacBrojOcena}
           initials={inicijali(need.narucilacIme)} photo={publicPhoto?.(need.narucilacProfilId, 56)} onPress={onRequesterProfile} disabled={busy}
           // The profile sheet announces its own reporting errors; avoid announcing the same error behind it.
           error={safety?.error && !requesterProfile ? safety.error : null} />
-        {/* What was asked about the work, and what its owner answered, is read with the work (owner, 2026-10-07: it was a
-            link at the very end, and nobody who read the task saw it). The route builds the section: it owns the reads. */}
-        {ready && !stale && qa ? qa : null}
+        {ready && fit?.overlapTitle ? <View style={s.fit}>
+          <FactRow size="detail" art="alert" value={`Preklapa se sa Vašim Dogovorom ${fit.overlapTitle}`} />
+        </View> : null}
+        {need.opis ? <Section title="O zadatku"><DetailDescription text={need.opis} /></Section> : null}
+        <TaskDecisionRequirements rows={needRequirementRows(need)} />
         {/* The place is one section: the approximate pin, what is private, and the stops of a route. It used
             to be said three times — a fact, a map and a "Mesto izvršenja" row that opened into the same words. */}
         {!remote && (map || route.length) ? <Section title="Mesto">
@@ -160,6 +157,8 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
             {route.length ? <DetailRoute rows={route} /> : null}
           </View>
         </Section> : null}
+        {/* The questions remain visible in the task itself. The route owns their reader and permissions. */}
+        {ready && !stale && qa ? qa : null}
       </> : null}
     </Screen>
     {menu.sheet}

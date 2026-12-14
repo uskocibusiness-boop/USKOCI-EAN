@@ -61,8 +61,10 @@ export function ProfileMenuEntry() {
         if (question.current !== scope || scope.busy || !owns(scope)) return;
         question.current = null; setBusy(scope, true);
         const result = await attempt(() => authClientService.signOutLocal({ accountId: scope.accountId, accountRevision: scope.revision }));
-        if (!owns(scope)) return;
+        // Release this captured visit even when the app paused while Auth settled.
+        // A late result still cannot reopen a menu or report an error for another visit/account.
         setBusy(scope, false);
+        if (!owns(scope)) return;
         if (result.threw) { setError('Odjava nije uspela. Pokušajte ponovo.'); setMenu(shown); }
       },
     });

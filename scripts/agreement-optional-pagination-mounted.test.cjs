@@ -23,6 +23,7 @@ test('Dogovori page, append and refresh use only the owned group read; task deta
       useFocusEffect: callback => React.useEffect(callback, [callback]) },
     'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
     'src/store/uloga.ts': { useIzvor: () => source, izvorSada: () => source },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({}) },
     'src/data/ownAgreementGroupsPage.ts': { ownAgreementView: value => value, ownAgreementScope: () => 'active' },
     'src/hooks/useOwnAgreementGroupsPager.ts': { useOwnAgreementGroupsPager: load => ({
       state: { items: groups, loading: false, refreshing: false, error: null, refreshError: null,

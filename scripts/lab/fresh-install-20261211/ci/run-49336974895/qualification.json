@@ -1,0 +1,295 @@
+{
+  "status": "ISOLATED_PRIVACY_RECOVERY_850_CLEAN_INSTALL_PARITY_PASS",
+  "sourceSha": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+  "scenario": "privacy-clean-install",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "qualified850Preimage": {
+    "runId": 49265610276,
+    "sourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+    "status": "ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS",
+    "sourceSqlSha256": "72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d",
+    "captureSha256": "f31efc23da40109bac16309a5164d7b2b4c740efb5e46e59694ca73b2aed3f8d",
+    "archivePins": {
+      "isolated-candidate-application.sql": "72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d",
+      "candidate-object-provenance.json": "6ca119504f862cd8629c991a06240d57f47baee4530162003455ec652bc5d3c7",
+      "candidate-generation-coverage.json": "0bde7c3124e229813d5d096df72ddf7104c1ef4ca2417765d4dc5a7c05fc4f0f",
+      "qualification.json": "4e772dac61dbd040421992d36104cb8aeb994e3a64d6b9bf8def279f1f87c5c7",
+      "clean-install-parity.json": "7cce9c3e0488939c4ea379bc79b1e2a352a67a25dd96870c49a770e59a78363b",
+      "isolated-candidate-reference.sql": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670",
+      "candidate-reference-manifest.json": "b6a20f4dfa0943373e6cd521adcbbc1e8c0dc7489f379d6f176c83fadd835ca4",
+      "candidate-buckets.json": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+      "candidate-current-runtime-readback.json": "d380b070dc5a4b7aad641d1dfd4bcc7d9c5039a2dceed88b3f50a1bb23cd31fd",
+      "cleanup.json": "03431de355e031d6190919609bf2bdc47c34aa87c10d3eb82111fe9524b5c08f",
+      "derivation-stack-cleanup.json": "6fcf29e785710269e99bf4079a7b979cb73b581c6b81ea3b287cbfc69255cb8f"
+    },
+    "definitionsSha256": "8f153746014b024573ccb7785a4a1c0b6852cdaa8b974ea97ad4543ced783e43",
+    "pinDefinitionsSha256": "9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1",
+    "sourcePurpose": "QUALIFIED_NATIVE850_PLUS_FIVE_PRIVACY_AND_TWO_PIN_DEFINITIONS_NOT_HOSTED_OID_SEALS"
+  },
+  "definitionsSha256": "8f153746014b024573ccb7785a4a1c0b6852cdaa8b974ea97ad4543ced783e43",
+  "pinDefinitionsSha256": "9fb25b58ab8c29777d3bb522b4b4aa050496b1323a22a633a842e0ad8c2181b1",
+  "changedFunctions": 7,
+  "sourceSqlSha256": "620d0b5ec55cf958bf836b698dbb85d3651c1f2bae11ef4ee8c0ebe473a5e45b",
+  "captureSha256": "9f1624b5b694c45a75a1f3f54b882d59054479ce19913c6e8cef3f6d2872f548",
+  "cleanCaptureSha256": "3538bd92a31ba640d2f2ca8bd99f1df31235fba9bbed9751a0a51abb19d8d21a",
+  "applicationRoutines": 850,
+  "applicationRelations": 170,
+  "applicationTables": 160,
+  "freshInstall": "ONE_CONSOLIDATED_SCHEMA_ON_DISTINCT_EMPTY_STACK",
+  "fullCatalogParity": {
+    "status": "PASS",
+    "expectedSha256": "27d20d9b85a8530987669127c8fa0c96ba50c0c7a80d82bffe6cb61f4fafb72f",
+    "actualSha256": "27d20d9b85a8530987669127c8fa0c96ba50c0c7a80d82bffe6cb61f4fafb72f",
+    "changedFunctions": 7,
+    "readinessDefinitionChanged": false,
+    "otherCatalogObjectsChanged": false
+  },
+  "managedRealtimePolicy": {
+    "sourcePins": {
+      "forward.sql": "16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b",
+      "qualification.sql": "e30635c40e712ebe2baa2b735b250e878c1dcf379ca3bf1fc8358793778569d8",
+      "readback.sql": "97d643d687caae8dbac23e758f45f94e20d07a3b49bd0806301402ee491e7d8a"
+    },
+    "derivation": {
+      "status": "MANAGED_REALTIME_INBOX_NATIVE_RLS_PASS",
+      "sourceSha": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+      "stackId": "03db9d17b38e34cbd6b0254f5d15ab2c73439077e05f2c36c4b4e07cba7663fc",
+      "phase": "derivation",
+      "sourcePins": {
+        "forward.sql": "16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b",
+        "qualification.sql": "e30635c40e712ebe2baa2b735b250e878c1dcf379ca3bf1fc8358793778569d8",
+        "readback.sql": "97d643d687caae8dbac23e758f45f94e20d07a3b49bd0806301402ee491e7d8a"
+      },
+      "policy": {
+        "cmd": "SELECT",
+        "qual": "((extension = 'broadcast'::text) AND (( SELECT realtime.topic() AS topic) = ('inbox:'::text || (( SELECT auth.uid() AS uid))::text)))",
+        "roles": [
+          "authenticated"
+        ],
+        "tablename": "messages",
+        "permissive": "PERMISSIVE",
+        "policyname": "inbox_signal_read_v1",
+        "schemaname": "realtime",
+        "with_check": null
+      },
+      "readback": {
+        "rls": true,
+        "seals": {
+          "ready": false,
+          "schema": "8080f13bf066b1b3b6e7395d51efce8e9a80c789145a59d689e55b3e1ef950dc",
+          "source": "5ffd2c253e52556835e83db8a156b6080acf80b45754dcb4b62d47200c35f804",
+          "erasure": "f6bcb33702ec19d519d4a392e42906bc40a83a12f3fae3362ea1ee94321f833d"
+        },
+        "policies": [
+          {
+            "cmd": "SELECT",
+            "qual": "((extension = 'broadcast'::text) AND (( SELECT realtime.topic() AS topic) = ('inbox:'::text || (( SELECT auth.uid() AS uid))::text)))",
+            "roles": [
+              "authenticated"
+            ],
+            "tablename": "messages",
+            "permissive": "PERMISSIVE",
+            "policyname": "inbox_signal_read_v1",
+            "schemaname": "realtime",
+            "with_check": null
+          }
+        ],
+        "triggers": [
+          {
+            "name": "pre_v3_application_event",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER pre_v3_application_event AFTER INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.pre_v3_application_event()"
+          },
+          {
+            "name": "user_activity_events_inbox_signal_v1",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER user_activity_events_inbox_signal_v1 AFTER INSERT ON public.user_activity_events FOR EACH ROW EXECUTE FUNCTION private.inbox_signal_v1()"
+          }
+        ],
+        "producers": [
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "emit_event",
+            "owner": "postgres",
+            "config": [
+              "search_path=public, pg_temp"
+            ],
+            "bodyMd5": "09ecc15bf4593855d853963dd4e7dfda",
+            "definitionMd5": "bb525106caa7797ee867e39fa81582b4",
+            "securityDefiner": true
+          },
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "inbox_signal_v1",
+            "owner": "postgres",
+            "config": [
+              "search_path=\"\""
+            ],
+            "bodyMd5": "6d79ecdb309ed4e2b98df69f363e75e1",
+            "definitionMd5": "70d135bf019dd2664433635bfde591b8",
+            "securityDefiner": true
+          },
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "pre_v3_application_event",
+            "owner": "postgres",
+            "config": [
+              "search_path=pg_catalog"
+            ],
+            "bodyMd5": "5596f35f5e6dffecd09969beebb48924",
+            "definitionMd5": "b84d61e65316280d8b53eea6511bf126",
+            "securityDefiner": true
+          }
+        ],
+        "authenticatedSelect": true,
+        "expectedPolicyPresent": true
+      },
+      "applicationSealsUnchanged": true,
+      "permissionChecks": [
+        "own account allowed",
+        "other account denied",
+        "other topic denied",
+        "anonymous denied"
+      ],
+      "qualificationRowsRolledBack": true,
+      "websocketDeliveryTested": false
+    },
+    "clean": {
+      "status": "MANAGED_REALTIME_INBOX_NATIVE_RLS_PASS",
+      "sourceSha": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+      "stackId": "14a512fecf28ffac4015338212b3ec2a01d326716b07939cedbe3d5c70118f12",
+      "phase": "clean",
+      "sourcePins": {
+        "forward.sql": "16078f8dbdebfbbabea28ac84734f41645e52b8fe9dd4d3c1b15ba4ceb6a2b7b",
+        "qualification.sql": "e30635c40e712ebe2baa2b735b250e878c1dcf379ca3bf1fc8358793778569d8",
+        "readback.sql": "97d643d687caae8dbac23e758f45f94e20d07a3b49bd0806301402ee491e7d8a"
+      },
+      "policy": {
+        "cmd": "SELECT",
+        "qual": "((extension = 'broadcast'::text) AND (( SELECT realtime.topic() AS topic) = ('inbox:'::text || (( SELECT auth.uid() AS uid))::text)))",
+        "roles": [
+          "authenticated"
+        ],
+        "tablename": "messages",
+        "permissive": "PERMISSIVE",
+        "policyname": "inbox_signal_read_v1",
+        "schemaname": "realtime",
+        "with_check": null
+      },
+      "readback": {
+        "rls": true,
+        "seals": {
+          "ready": false,
+          "schema": "8080f13bf066b1b3b6e7395d51efce8e9a80c789145a59d689e55b3e1ef950dc",
+          "source": "5ffd2c253e52556835e83db8a156b6080acf80b45754dcb4b62d47200c35f804",
+          "erasure": "f6bcb33702ec19d519d4a392e42906bc40a83a12f3fae3362ea1ee94321f833d"
+        },
+        "policies": [
+          {
+            "cmd": "SELECT",
+            "qual": "((extension = 'broadcast'::text) AND (( SELECT realtime.topic() AS topic) = ('inbox:'::text || (( SELECT auth.uid() AS uid))::text)))",
+            "roles": [
+              "authenticated"
+            ],
+            "tablename": "messages",
+            "permissive": "PERMISSIVE",
+            "policyname": "inbox_signal_read_v1",
+            "schemaname": "realtime",
+            "with_check": null
+          }
+        ],
+        "triggers": [
+          {
+            "name": "pre_v3_application_event",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER pre_v3_application_event AFTER INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.pre_v3_application_event()"
+          },
+          {
+            "name": "user_activity_events_inbox_signal_v1",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER user_activity_events_inbox_signal_v1 AFTER INSERT ON public.user_activity_events FOR EACH ROW EXECUTE FUNCTION private.inbox_signal_v1()"
+          }
+        ],
+        "producers": [
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "emit_event",
+            "owner": "postgres",
+            "config": [
+              "search_path=public, pg_temp"
+            ],
+            "bodyMd5": "09ecc15bf4593855d853963dd4e7dfda",
+            "definitionMd5": "bb525106caa7797ee867e39fa81582b4",
+            "securityDefiner": true
+          },
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "inbox_signal_v1",
+            "owner": "postgres",
+            "config": [
+              "search_path=\"\""
+            ],
+            "bodyMd5": "6d79ecdb309ed4e2b98df69f363e75e1",
+            "definitionMd5": "70d135bf019dd2664433635bfde591b8",
+            "securityDefiner": true
+          },
+          {
+            "acl": "{postgres=X/postgres}",
+            "name": "pre_v3_application_event",
+            "owner": "postgres",
+            "config": [
+              "search_path=pg_catalog"
+            ],
+            "bodyMd5": "5596f35f5e6dffecd09969beebb48924",
+            "definitionMd5": "b84d61e65316280d8b53eea6511bf126",
+            "securityDefiner": true
+          }
+        ],
+        "authenticatedSelect": true,
+        "expectedPolicyPresent": true
+      },
+      "applicationSealsUnchanged": true,
+      "permissionChecks": [
+        "own account allowed",
+        "other account denied",
+        "other topic denied",
+        "anonymous denied"
+      ],
+      "qualificationRowsRolledBack": true,
+      "websocketDeliveryTested": false
+    },
+    "fullPolicyParity": true
+  },
+  "installerInputs": {
+    "applicationSql": "isolated-candidate-application.sql",
+    "managedRealtimeSql": "managed-realtime-inbox.sql",
+    "referenceSql": "isolated-candidate-reference.sql",
+    "storageBuckets": "candidate-buckets.json",
+    "policyOrder": "after application SQL and before opening source readiness"
+  },
+  "runtimeReadback": {
+    "status": "FRESH_CURRENT_SCHEMA_READBACK",
+    "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+    "schemaDigest": "8080f13bf066b1b3b6e7395d51efce8e9a80c789145a59d689e55b3e1ef950dc",
+    "sourceDigest": "5ffd2c253e52556835e83db8a156b6080acf80b45754dcb4b62d47200c35f804",
+    "erasureDigest": "f6bcb33702ec19d519d4a392e42906bc40a83a12f3fae3362ea1ee94321f833d",
+    "outboxRetired": true,
+    "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+    "bindingsUnbound": true,
+    "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+    "availabilityRetired": true,
+    "m02PrivateRelations": 3,
+    "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+    "globalFactOrderUnowned": true,
+    "retentionAiSourceReady": false
+  },
+  "referenceChanges": false,
+  "hostedReadinessCopied": false,
+  "limits": {
+    "hostedDeployment": false,
+    "httpBehaviorReexecuted": false,
+    "physicalDevice": false,
+    "externalProviders": false,
+    "legalPolicyCertified": false
+  }
+}

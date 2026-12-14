@@ -86,10 +86,9 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
         <Press accessibilityRole="button" accessibilityLabel={`Dogovor: ${title}${person ? `. ${person.ime}` : ''}`}
           accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka."
           onPress={onOverview} hitSlop={0} style={s.threadIdentity}>
-          {/* The name in the type the bar of Pregled gives it (the chrome's title), and the task under it in the chrome's own second line, so the
-              bar does not change its look when the tab does. */}
+          {/* The compact conversation identity keeps the person's name above the real task title. */}
           <View style={s.identity}>
-            <T accessibilityRole="header" variant="title" numberOfLines={1}>{person?.ime || 'Poruke'}</T>
+            <T accessibilityRole="header" variant="bodyStrong" numberOfLines={1}>{person?.ime || 'Poruke'}</T>
             <T variant="meta" tone="muted" numberOfLines={1}>{title}</T>
           </View>
         </Press>

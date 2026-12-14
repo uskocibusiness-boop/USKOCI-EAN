@@ -103,8 +103,8 @@ export function publisherRatingLine(rating: string | null | undefined, count: nu
   return trust.star ? `Ocena ${trust.text}` : trust.text;
 }
 
-/** The words of the one action at the foot of a task I can apply to (owner, 8 Oct 2026): a task with a fixed price is applied to, a task without one is answered with an offer. */
-export const APPLY_WORDS = { priced: 'Pošaljite prijavu', open: 'Pošaljite ponudu' } as const;
+/** V17: this action opens the application form. The form retains its explicit final sending command. */
+export const APPLY_WORDS = { priced: 'Prijavite se', open: 'Dajte ponudu' } as const;
 export const applyActionLabel = (priced: boolean): string => priced ? APPLY_WORDS.priced : APPLY_WORDS.open;
 
 /** The face of a person as a sticker: a ring of the page's own white and the one soft shadow of the screen, round whatever is put in it (a photo or the initials). */

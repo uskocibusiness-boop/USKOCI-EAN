@@ -45,3 +45,27 @@ The mounted candidate/task-workspace tests exercise the real changed client
 modules with simulated Realtime, including push-independent arrivals,
 canonical rereads and retired account/background callbacks. Hosted policy
 application, private-channel join/delivery and Android remain separate proofs.
+
+## Executed LAB qualification
+
+`hosted-application.json` records the reviewed policy application and exact
+readback after source checkpoint `3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8`.
+The existing producer definitions and all three R10 fingerprints stayed equal.
+
+`hosted-socket-proof.json` records actual GoTrue sign-in and private WebSocket
+authorization: both synthetic owners joined their own topic; both cross-account
+joins and the anonymous join were refused. Two empty server hints reached only
+their respective authorized socket. Both fixture accounts then completed the
+existing Cron/worker closure without manual advancement: CLOSED, 99/99 relational
+steps VERIFIED per account, zero sessions, erased Auth payloads and password
+sign-in denied. Managed Auth tombstone rows remain; zero Auth rows is not claimed.
+
+The standalone probe's initial token callback was not awaited before joining;
+those refused attempts are retained in the proof. Waiting for `setAuth` fixed
+the probe. No application or policy change was needed for that correction.
+
+The [official Realtime authorization contract](https://supabase.com/docs/guides/realtime/authorization)
+evaluates topic access when joining, with `realtime.topic()` naming the requested
+channel. This is channel authorization, not a business-data reader. Physical
+APK delivery and an actual application command through phone UI remain separate
+device qualification; the mounted canonical-reader evidence is unchanged.

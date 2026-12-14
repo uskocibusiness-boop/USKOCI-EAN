@@ -736,11 +736,11 @@ const s = StyleSheet.create({
   day: { alignSelf: 'center', marginTop: sys.space.base, marginBottom: sys.space.sm, paddingHorizontal: sys.space.md,
     fontSize: 12, lineHeight: 16, fontWeight: '600', color: sys.color.muted, fontVariant: ['tabular-nums'] },
   // The support entry of a held message stands under it, on its side, as wide as a bubble may be.
-  supportEntry: { maxWidth: '78%', marginTop: 4 },
+  supportEntry: { maxWidth: '86%', marginTop: 4 },
   supportMine: { alignSelf: 'flex-end' }, supportTheirs: { alignSelf: 'flex-start' },
   photo: { width: 220, maxWidth: '100%' },
   // What an unconfirmed or refused send says under its bubble, on its side, with the one action for that exact message.
-  pendingNote: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '78%', marginTop: 4, gap: 2 },
+  pendingNote: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '86%', marginTop: 4, gap: 2 },
   rightText: { textAlign: 'right' },
   // A closed Dogovor: one grey sentence where the field was (proposal R2).
   closed: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, marginHorizontal: sys.space.base, marginTop: sys.space.sm,

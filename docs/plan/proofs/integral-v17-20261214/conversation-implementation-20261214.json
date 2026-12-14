@@ -1,0 +1,94 @@
+{
+  "scope": "V17 shared AI and private/group conversation surfaces, compact identity and legacy REMOTE decorative icon",
+  "date": "2026-12-14",
+  "baseCommit": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+  "status": "source aligned; targeted local execution passed; browser, emulator and physical visual qualification remain outstanding",
+  "ownerReference": {
+    "path": "docs/references/USKOCI_PREMIUM_V17_20261214.html",
+    "sha256": "5cf87806bb7d551c2e9ae0d4b7ece025e5aecaa87181907c5062d4807f633913"
+  },
+  "implementation": [
+    "Shared AI own-message sage background, border and green ink now match original V17; raised shadow removed, 22 dp bubble radius and regular text retained through the existing common shell for both conversations.",
+    "Voice-to-keyboard control now also shows the reference label Pišite. Existing accessible label, blocking state, retained draft and input-mode handlers remain authoritative; target can grow with system font size.",
+    "Shared private/group text and support/recovery bubble widths now use 86% as the reference; existing real photo and audio controls remain in place.",
+    "The shared group composer now uses a white surface, light green edge and existing soft elevation. A shrinkable text field preserves available space on narrow screens. No send, retry, draft or permission logic changed.",
+    "Private conversation identity uses the compact body-strong name above the real task title; its existing 40 dp avatar and functional overview action are preserved.",
+    "A legacy application whose existing public-area reader returns Na daljinu now displays the remote icon even when accepted executionScope is absent. This decoration adds no address and does not infer an accepted application alternative.",
+    "Removed the now-unused AI bubble shadow token after active-source reference search. No demo waveform, message, user or provider success was added."
+  ],
+  "qualification": {
+    "command": "node --test --test-concurrency=4 scripts/ai-stream-display.test.cjs scripts/ai-voice-finalizing-display.test.cjs scripts/group-conversation-lifecycle.test.cjs scripts/group-media-controls.test.cjs scripts/agreement-incoming-lifecycle.test.cjs scripts/interview-voice-instruction.test.cjs scripts/worker-provider-capacity-application-client.test.mjs",
+    "testFiles": [
+      "scripts/ai-stream-display.test.cjs",
+      "scripts/ai-voice-finalizing-display.test.cjs",
+      "scripts/group-conversation-lifecycle.test.cjs",
+      "scripts/group-media-controls.test.cjs",
+      "scripts/agreement-incoming-lifecycle.test.cjs",
+      "scripts/interview-voice-instruction.test.cjs",
+      "scripts/worker-provider-capacity-application-client.test.mjs"
+    ],
+    "tests": 100,
+    "pass": 100,
+    "fail": 0,
+    "durationMs": 6578.684552,
+    "output": "conversation-targeted-20261214.txt",
+    "outputSha256": "5ca9278aa91984396c87d2956bcb038ad908d7ba683d92aa52f130e067ae03e1",
+    "fixtureAdjustment": "The mounted real-group test now loads the production conversation and elevation token exports into its existing native-inert sys fixture. Production presentation and composer still execute; lifecycle/send/recovery assertions were not weakened.",
+    "typescript": {
+      "command": "node node_modules/typescript/bin/tsc --noEmit --pretty false",
+      "result": "PASS",
+      "boundary": "Executed on the complete eight runtime-file layer. Subsequent edits only removed an unused token and updated the fixture/comments; root owns final integrated source qualification."
+    },
+    "diffCheck": "PASS",
+    "fullApplicationRegression": "not established by this targeted run",
+    "backendDeployment": "none",
+    "paidProviderCalls": 0,
+    "visualBrowser": "not executed",
+    "emulator": "not executed",
+    "physicalDevice": "not executed"
+  },
+  "stateMapping": "screen-state-mapping-92.md",
+  "boundaries": [
+    "This scope does not close the 92-state V17 visual qualification or establish final visual behavior on actual devices.",
+    "No reader, SQL, business state, AI provider, audio capture/playback, safe-area or keyboard-lifecycle architecture was changed.",
+    "Original text scaling is retained; practical narrow-screen, keyboard and large-font checks still require a renderer or device."
+  ],
+  "sourceFiles": [
+    {
+      "path": "src/theme/colorTokens.ts",
+      "sha256": "3ff82188b052b36aa3f567e4ffe32135c1b080143ef1be85aef65646fddc206e"
+    },
+    {
+      "path": "src/ui/aiFirst/AiConversationShell.tsx",
+      "sha256": "019647e839e7fed6e47057413b0f06c14da5327a619128af98507d1bba09c4a4"
+    },
+    {
+      "path": "src/ui/messages/MessageBubbles.tsx",
+      "sha256": "fb5c84fb47e19cd414de0f8c7950776b7480f313e3c19ffbd8fb58de03a64e17"
+    },
+    {
+      "path": "src/ui/system/PillComposer.tsx",
+      "sha256": "e100dc7068053f302bf7f60f2be07dcc4ab5d28a90e467f58642570671ade09b"
+    },
+    {
+      "path": "src/ui/v2/AgreementThreadPresentation.tsx",
+      "sha256": "c91ea1b39874daa9e54c7298893bde06c3e07f20a4fd15bf262a61fec3c45f82"
+    },
+    {
+      "path": "src/ui/groups/GroupConversationPresentation.tsx",
+      "sha256": "bd593ec769a34ab70d8259cb5c235d9b1efa76438d880d9ccf26a8c9148803f8"
+    },
+    {
+      "path": "src/ui/AgreementChat.tsx",
+      "sha256": "11d14dfaacedf6b5ef82cdc25c8ffea4327029b589630e40a373ea394638621d"
+    },
+    {
+      "path": "src/ui/v2/PrijavaCard.tsx",
+      "sha256": "566582283194302a3945baa997bb2f6448521101f80fce7d320a986a201efb73"
+    },
+    {
+      "path": "scripts/group-conversation-lifecycle.test.cjs",
+      "sha256": "e2d62f0052764338a2d732d2a25d6b883cee01fba41027df9685650036af1250"
+    }
+  ]
+}

@@ -1,0 +1,332 @@
+{
+  "observedDate": "2026-12-14",
+  "status": "SOURCE_AND_OFFICIAL_POLICY_AUDIT_NOT_RELEASE_ACCEPTANCE",
+  "androidSourceReport": {
+    "schema": "USKOCI_ANDROID_RELEASE_SOURCE_READINESS_V1",
+    "readiness": "BLOCKED",
+    "target": {
+      "platform": "android",
+      "profile": "production",
+      "package": "rs.uskoci",
+      "runtimeVersion": "uskoci-v1-production-r1",
+      "artifact": "aab",
+      "version": "1.0.0"
+    },
+    "checks": [
+      {
+        "id": "store-profile",
+        "status": "PASS",
+        "detail": "The production profile selects a store AAB, production environment/channel and remote version increment."
+      },
+      {
+        "id": "production-flags",
+        "status": "PASS",
+        "detail": "DEV auto-enrollment and fake data are disabled."
+      },
+      {
+        "id": "candidate-contracts",
+        "status": "PASS",
+        "detail": "Tracked preview/store profiles do not enable the unqualified V2 application contracts."
+      },
+      {
+        "id": "production-admission",
+        "status": "BLOCKED",
+        "detail": "USKOCI_PRODUCTION_NOT_CONFIGURED: the separate backend and release contract have not been admitted."
+      },
+      {
+        "id": "production-backend",
+        "status": "UNVERIFIED",
+        "detail": "No complete production endpoint/client pair exists in the tracked profile. EAS environment values were not read."
+      },
+      {
+        "id": "production-firebase",
+        "status": "UNVERIFIED",
+        "detail": "A matching client exists in the tracked Firebase file; production native mapping, FCM credentials and delivery still need verification."
+      },
+      {
+        "id": "upload-signing",
+        "status": "UNVERIFIED",
+        "detail": "Remote credentials are selected. No remote upload key, certificate or Play App Signing state was inspected."
+      },
+      {
+        "id": "play-artifact",
+        "status": "UNVERIFIED",
+        "detail": "No signed store AAB was inspected: require package/version, target API, non-debuggable manifest, native library alignment and Play-delivered install evidence. A QA APK is insufficient."
+      },
+      {
+        "id": "backend-release-and-device-acceptance",
+        "status": "UNVERIFIED",
+        "detail": "This source-only check cannot attest R01/R10 release bindings, retention/export, real two-account flows, FCM delivery or physical Android behavior."
+      },
+      {
+        "id": "play-console",
+        "status": "UNVERIFIED",
+        "detail": "Play account/app access, applicable testing eligibility, listing/content declarations and review state were not inspected."
+      }
+    ],
+    "boundaries": [
+      "Tracked source only; EAS environment, credentials, backend and Play Console were not queried.",
+      "No build, signing, publishing or production bypass was performed. PASS applies only to its named source check."
+    ],
+    "source": {
+      "commit": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+      "dirty": true,
+      "sha256": {
+        "app.json": "a97f809e7b846d9f2c0010154f0fb33d3a78967186e17415cee9e2b04d9c8527",
+        "app.config.js": "9663a904248aaabdf7c53517141d2eaac826d2e3ee5deda4041e95a8c3598d85",
+        "eas.json": "649a8f90d1b881275d9a6b832c1c0504c07024850707bc7133275b94eed7e8f6",
+        "scripts/build-contract.cjs": "f47aef6785303dbf17493697340490284f1ce486e3679e58337e25b89f6bf709",
+        "scripts/check-eas-preview.cjs": "9e0775b76aeac75e8150c32e433775586ede22cf12fe3ada52fe794989b6f9eb",
+        "scripts/check-android-release-readiness.cjs": "94344c7d7586d38145cdea30e6c2421a2385662b0c1496a51b24c5d4f91ad5c5"
+      }
+    }
+  },
+  "labApk": {
+    "workflow": ".github/workflows/uskoci-qa-apk.yml",
+    "branch": "work/codex-integral-resume-20261212",
+    "pushMarker": "Build reviewed Codex integral LAB phone-preview 20261212",
+    "dispatch": {
+      "target": "lab-phone-preview"
+    },
+    "preflight": {
+      "workflow": "PASS",
+      "historicalUxCheckpoint": "ALREADY_RECORDED"
+    },
+    "package": "rs.uskoci.preview",
+    "backend": "LAB",
+    "backendProjectRef": "fvyqqudqvizjrxaflhex",
+    "groupMedia": true,
+    "runtimeVersion": "uskoci-v2-lab-r1",
+    "otaEnabled": false,
+    "abi": [
+      "arm64-v8a"
+    ],
+    "expectedTargetSdk": 36,
+    "signing": "EXPO_TEMPLATE_ANDROID_DEBUG_KEY",
+    "expectedCertificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+    "sourceEmbedded": true,
+    "newApkBuiltByThisAudit": false
+  },
+  "iosSource": {
+    "expo": "~58.1.2",
+    "reactNative": "0.88.1",
+    "bundleIdentifier": "rs.uskoci",
+    "appleAuthenticationDependency": null,
+    "appleSignInClientImplemented": "PREPARED_AND_DISABLED",
+    "apnsCredentialsInspected": false,
+    "iosBuildExecuted": false,
+    "nativeDeviceQualified": false,
+    "notes": [
+      "Explicit bundle identities and foreground camera/photo/microphone purpose strings are prepared; no App ID, capability, credentials or paid build was activated.",
+      "The shared browser S256 PKCE client and mounted Apple form are prepared, but a non-environment readiness gate hides and blocks the Apple command even when public provider settings say enabled.",
+      "Two existing Auth admission bodies are prepared only as scripts/lab/apple-auth-candidate-20261214/definitions.sql; they are outside the qualified native850 installer and were not deployed.",
+      "Apple provider-token revocation is missing from the current lifecycle; Supabase Auth erasure is not Apple authorization revocation.",
+      "Expo/React Native source compatibility does not attest Xcode compilation, provisioning, entitlements, privacy manifests, APNs or TestFlight."
+    ],
+    "previewBundleIdentifier": "rs.uskoci.preview",
+    "appleProviderTokenRevocationImplemented": false,
+    "appleAdmissionSqlApplied": false,
+    "appleReleaseGate": false
+  },
+  "googleSource": {
+    "flow": "NATIVE_BROWSER_S256_PKCE_WITH_SUPABASE_AUTH",
+    "clientSource": "src/data/googleAuthClientService.ts",
+    "availabilitySource": "src/data/authAvailabilityClientService.ts",
+    "appRedirect": "uskociapp://auth?oauth=google",
+    "labProviderCallback": "https://fvyqqudqvizjrxaflhex.supabase.co/auth/v1/callback",
+    "providerEnabled": false,
+    "providerReadbackProof": "lab-configuration-readback-20261214.json",
+    "nativeGoogleSdkUsed": false,
+    "credentialsInspected": false,
+    "signInExecuted": false,
+    "configurationBoundary": "The observed client is browser OAuth with S256 PKCE. Its Supabase Google provider requires the intended web OAuth client and the exact hosted callback; the app redirect must be allow-listed. Android SHA/package bindings belong to native Google SDK clients and Firebase identities where used; they must not be invented as a requirement of this browser-only code. Production uses its own approved identity and configuration.",
+    "documentation": "https://supabase.com/docs/guides/auth/social-sign-in/auth-google"
+  },
+  "boundaries": [
+    "Read-only source and official policy review. No paid provider call, build, signing, store console mutation or production activation.",
+    "Requirement applicability is distinguished from actual application qualification. No policy audit is a store acceptance decision.",
+    "Current deadlines are observed on 2026-12-14; verify them again at the actual submission date."
+  ],
+  "officialRequirements": [
+    {
+      "id": "play-target-api",
+      "classification": "REQUIRED_NOW",
+      "effectiveDate": "2026-08-31",
+      "summary": "New phone apps and updates must target Android 16 / API 36 or higher. The source workflow asserts target 36; final AAB has not been inspected.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/11926878"
+      ]
+    },
+    {
+      "id": "play-16kb",
+      "classification": "REQUIRED_NOW_WITH_ANNOUNCED_UPDATE_BLOCK",
+      "summary": "The current Android Developers page requires 16 KB compatibility for API35+ 64-bit apps and now specifies blocked incompatible updates from February 1, 2027. Check every packaged native ELF and ZIP alignment plus real execution in a 16 KB emulator. Do not substitute the older November2025 date or a framework version for current artifact evidence.",
+      "sources": [
+        "https://developer.android.com/guide/practices/page-sizes"
+      ],
+      "announcedUpdateBlockingDate": "2027-02-01"
+    },
+    {
+      "id": "play-memory",
+      "classification": "ANNOUNCED_LATER",
+      "effectiveDate": "2027-02-15",
+      "summary": "Mobile/tablet memory is assessed as daily P90 over a rolling seven-day window. For 8 GB RAM tier apps, anonymous RSS plus swap limits are 2.25 GB foreground and 1.5 GB background/user-perceived service. Bitmap thresholds are 200 MB background/service and 400 MB cached. These are official enforcement thresholds, not application performance targets. No measured USKOCI memory PASS is claimed.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/18852573?hl=en"
+      ]
+    },
+    {
+      "id": "play-dex",
+      "classification": "ANNOUNCED_LATER_CONDITIONAL_ON_DEX_SIZE",
+      "effectiveDate": "2027-02-15",
+      "summary": "Apps exceeding 10 MB DEX require at least25% in the available optimization, shrinking and obfuscation metrics. R8 is recommended; it is not the exclusive allowed optimizer. The new announcement is December9,2026. Final DEX size and optimization percentages remain unmeasured.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/19029379",
+        "https://support.google.com/googleplay/android-developer/answer/18852573?hl=en"
+      ]
+    },
+    {
+      "id": "play-device-restore",
+      "classification": "ANNOUNCED_LATER",
+      "effectiveDate": "2027-04",
+      "summary": "Mobile/tablet apps with sign-in must support Zero-Tap Sign-In restoration. Restore Credentials works with existing authentication, including Supabase; Google sign-in alone does not satisfy it. No corresponding integration was found in active source. It is not a December2026 APK gate.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/17492799"
+      ]
+    },
+    {
+      "id": "play-adaptive",
+      "classification": "CURRENT_PLATFORM_BEHAVIOR",
+      "summary": "For target36, Android ignores orientation/resizability/aspect restrictions on large displays of at least600dp, subject to documented exceptions and a temporary opt-out. Target37 removes that opt-out. The source portrait flag is not a large-screen qualification.",
+      "sources": [
+        "https://developer.android.com/about/versions/16/behavior-changes-16"
+      ]
+    },
+    {
+      "id": "play-fold-screenshots",
+      "classification": "RECOMMENDED_PRESENTATION_CONDITIONAL_BADGING",
+      "summary": "Dedicated Fold screenshots are not a universal phone-app publication gate. The published presentation format is3–8 PNG/JPEG images, each side960–3840px and up to8MB, including1:1,4:3 landscape and10:16 portrait examples for apps. Android Emulator Fold profiles are explicitly supported; screenshots must depict the actual app.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/9866151",
+        "https://support.google.com/googleplay/android-developer/answer/13393723"
+      ]
+    },
+    {
+      "id": "play-personal-test",
+      "classification": "CONDITIONAL_ACCOUNT_REQUIREMENT",
+      "summary": "Personal developer accounts created after November13,2023 require a closed test with at least12 continuously opted-in testers for14 days before applying for production access. Internal testing is optional. The owner's account eligibility and dates were not inspected.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/14151465"
+      ]
+    },
+    {
+      "id": "play-sensitive-permissions",
+      "classification": "REQUIRED_NOW",
+      "summary": "Photos should use the system picker unless broader access is essential. The active photo client uses the system library picker without requesting broad photo permissions and requests camera permission only in context. Final merged manifest still needs inspection. No broad-photos qualification is inferred from the JS source alone.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/16935362"
+      ]
+    },
+    {
+      "id": "play-location-update",
+      "classification": "ANNOUNCED_LATER_CONDITIONAL_TARGET37",
+      "effectiveDate": "2027-01-27",
+      "summary": "Upcoming minimum-scope location rules include Android Location Button for one-time/infrequent requests on target37+. Broader precise access needs justification. Current target36 should not be called a target37 violation. Contacts, call-log, geofencing foreground services and local-network rules have no observed USKOCI core use; do not add permissions to satisfy them.",
+      "sources": [
+        "https://developer.android.com/distribute/play-policies",
+        "https://support.google.com/googleplay/android-developer/answer/18100766"
+      ]
+    },
+    {
+      "id": "play-data-safety-and-deletion",
+      "classification": "REQUIRED_NOW",
+      "summary": "The public privacy policy, in-app disclosures and Data safety must accurately reflect collection, SDKs, sharing and retention. Account creation requires both an in-app deletion path and a public web deletion-request resource. Hosted closure proof qualifies its named synthetic scenarios, not the future public website or a complete store declaration.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/10144311",
+        "https://support.google.com/googleplay/android-developer/answer/13327111"
+      ]
+    },
+    {
+      "id": "play-ai-content",
+      "classification": "APPLICABLE_INTERPRETATION_REQUIRES_IN_APP_QUALIFICATION",
+      "summary": "Because both conversational AI flows are central USKOCI features, apply the generative-AI safeguards and in-app offensive-response reporting requirement. This is an applicability inference from the product and policy. Final release must prove the reporting route and UGC moderation/blocking with real app behavior.",
+      "sources": [
+        "https://support.google.com/googleplay/android-developer/answer/14094294",
+        "https://support.google.com/googleplay/android-developer/answer/18977446"
+      ]
+    },
+    {
+      "id": "play-vitals",
+      "classification": "CURRENT_QUALITY_AND_VISIBILITY_METRICS",
+      "summary": "Official overall bad-behavior thresholds include1.09% user-perceived crashes and0.47% user-perceived ANRs. They are population metrics affecting visibility, not a substitute for physical product qualification or a claim that nonzero crashes are acceptable.",
+      "sources": [
+        "https://developer.android.com/google/play/vitals"
+      ]
+    },
+    {
+      "id": "play-console-identity",
+      "classification": "REQUIRED_NOW_ACCOUNT_STATE_UNVERIFIED",
+      "summary": "Developer/package verification applies in Play Console; the October2026 announcement also introduces trader-status declarations from November2026. Actual Play account verification, regions and trader status were not inspected.",
+      "sources": [
+        "https://developer.android.com/distribute/play-policies",
+        "https://support.google.com/googleplay/android-developer/answer/18100766"
+      ]
+    },
+    {
+      "id": "apple-sdk-current",
+      "classification": "REQUIRED_NOW",
+      "effectiveDate": "2026-04-28",
+      "summary": "App Store Connect submissions currently require Xcode26 or later with iOS26 SDK or later. The published September9,2026 minimum deployment target is iOS13. No iOS archive has been built or inspected.",
+      "sources": [
+        "https://developer.apple.com/support/upcoming-requirements/requirement-20260428a",
+        "https://developer.apple.com/support/upcoming-requirements/"
+      ]
+    },
+    {
+      "id": "apple-sdk-next",
+      "classification": "ANNOUNCED_LATER",
+      "effectiveDate": "2027-04",
+      "summary": "Apple has announced iOS/iPadOS27 SDK and minimum iOS15 deployment target for April2027. This is separate from today's minimum and does not turn the Android APK into iOS proof.",
+      "sources": [
+        "https://developer.apple.com/app-store/submitting/"
+      ]
+    },
+    {
+      "id": "apple-login-ugc-privacy",
+      "classification": "REQUIRED_NOW_WHEN_APPLICABLE",
+      "summary": "Guideline4.8 requires an equivalent privacy-preserving login option when Google authenticates the primary account, absent an applicable exception; Sign in with Apple is the intended path here. Guidelines1.2/5.1 require content moderation/reporting/blocking, accessible privacy and account deletion, and explicit permission before sharing personal data with third-party AI. Push permission must not be required for ordinary functionality. The exact iOS flows remain unqualified.",
+      "sources": [
+        "https://developer.apple.com/app-store/review/guidelines/"
+      ]
+    },
+    {
+      "id": "apple-privacy-manifests",
+      "classification": "REQUIRED_NOW_CONDITIONAL_ON_APIS_AND_SDKS",
+      "summary": "Required Reason APIs need valid declared reasons. Listed third-party SDKs need privacy manifests and, when included as binary dependencies, valid signatures. Inspect the generated archive and its privacy report; absence of an app-level source manifest alone does not prove all module manifests are absent.",
+      "sources": [
+        "https://developer.apple.com/support/third-party-SDK-requirements/",
+        "https://developer.apple.com/documentation/bundleresources/adding-a-privacy-manifest-to-your-app-or-third-party-sdk",
+        "https://developer.apple.com/news/?id=pvszzano"
+      ]
+    },
+    {
+      "id": "apple-listing-and-screenshots",
+      "classification": "REQUIRED_FOR_SUPPORTED_DEVICES_WITH_FUTURE_CONDITIONAL_EXTENSION",
+      "summary": "Supply accurate privacy/age information and real screenshots for supported iPhone/iPad sizes. The current specifications announce iPhone Duo screenshots from April2027 for apps using iOS27.1 SDK or later. No iOS screenshots or accessibility claims have been manufactured by this audit.",
+      "sources": [
+        "https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/",
+        "https://developer.apple.com/app-store/submitting/"
+      ]
+    },
+    {
+      "id": "apple-provider-revocation",
+      "classification": "REQUIRED_WHEN_APPLE_SIGN_IN_ENABLED",
+      "summary": "Apple authorization must be revoked when the app account is deleted. The current server closure only erases Supabase Auth. Apple needs a provider access/refresh token and server client secret; provider tokens are not stored by Supabase. Prepare a verified, secure credential handoff and integrate revocation/recovery into the existing closure before enabling the prepared Apple client. Lost-token manual guidance is a recovery boundary, not the intended default for new accounts.",
+      "sources": [
+        "https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple",
+        "https://supabase.com/docs/guides/auth/social-sign-in",
+        "https://github.com/supabase/auth/blob/master/internal/api/admin.go"
+      ]
+    }
+  ]
+}

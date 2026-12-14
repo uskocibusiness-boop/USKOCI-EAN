@@ -1,0 +1,67 @@
+✔ email and phone signup transport carries only an explicit adult declaration (111.727676ms)
+✔ new Auth users require an exact adult declaration; old users are not silently attested (2716.437482ms)
+✔ Apple SQL candidate preserves Google admission while requiring a real, own and declared social identity (3061.260894ms)
+✔ Apple SQL candidate changes only two bodies and retains signatures, ACL, owner, search_path and rollback/replay (1067.722943ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Auth availability waits for foreground when mounted in background and reads once on return (190.46522ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ an Auth command that settles after an account change releases the form busy state (244.854313ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a recovery deep link received during a failed sign-in opens after the command settles (495.806692ms)
+✔ Google callback accepts only its exact native code return (2.16804ms)
+✔ Google native callbacks are scrubbed before routing and never become email confirmation (34.415048ms)
+✔ Google admission needs the explicit declaration and a loaded signed-out owner (246.624758ms)
+✔ verified Google identity is admitted before the main session is adopted (41.699744ms)
+✔ back or a different owner at each asynchronous boundary prevents main adoption (222.482717ms)
+✔ cancel, dismiss and malformed returns cannot exchange or admit an identity (71.599239ms)
+✔ unverified, anonymous, different or non-Google users cannot be admitted (94.527065ms)
+✔ failed exchange or an untrusted admission receipt never reaches the main session (139.062045ms)
+✔ one Google attempt owns the browser; completion and failure both release it (36.040668ms)
+✔ a failed or wrong main adoption is not reported as a successful sign-in (34.785274ms)
+✔ native Google transport uses native 256-bit entropy and a matching S256 verifier without persistent isolated storage (20.522395ms)
+✔ native entropy, provider exchange and environment failures never fall back to a plain or main session (55.25487ms)
+✔ provider failures never expose credentials or callback details through AuthScreen copy (9.585971ms)
+✔ Apple callback is provider-bound and never enters the Google attempt (0.285293ms)
+✔ prepared Apple admission verifies its own provider and preserves the existing receipt/session order (52.028708ms)
+✔ prepared Apple admission retains declaration and owner/focus checks at every awaited boundary (115.896483ms)
+✔ Apple production entry remains unavailable before transport while lifecycle is unqualified (17.103707ms)
+✔ prepared Apple native transport uses the same S256 exchange on iOS without persistent provider tokens (21.650492ms)
+✔ public Apple settings alone never expose an unqualified account lifecycle (14.11633ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ mounted Google form requires the legal/adult step and warm native return keeps the same admission owner (376.022633ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a cold Google callback opens clean login and cannot manufacture a lost PKCE attempt (112.477325ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ unmounting the Google form before native return retires the browser attempt without adopting an account (113.51838ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ actual Auth hides the unqualified Apple command even when public settings report it enabled (97.766882ms)
+✔ prepared Apple form uses the same declaration, callback and admitted session without email-confirmation routing (88.421674ms)
+✔ the reviewed DEV preview still passes its build contract (1.767356ms)
+✔ production EAS_BUILD_PROFILE cannot bypass readiness with the old override (0.548515ms)
+✔ production USKOCI_OTA_TARGET cannot bypass readiness with the old override (0.232035ms)
+✔ the retained store profile has no DEV endpoint, DEV client key or bypass (0.190934ms)
+✔ actual isolated QA config retains its identity, embedded source and no Firebase (196.275276ms)
+✔ actual Expo production config fails before building even with old override (103.873272ms)
+✔ the isolated QA package still rejects preview push-proof flags (222.792086ms)
+✔ release source inspection preserves blockers and separates unverified remote state (56.649417ms)
+✔ registered store Firebase config matches its project and leaves preview bytes separate (0.447645ms)
+✔ future admitted production selects its Firebase file without preview enrollment behavior (49.817228ms)
+✔ a source endpoint, matching Firebase client or old override cannot confer release readiness (0.482427ms)
+✔ release source inspection detects an APK profile, missing review and DEV leakage (0.146578ms)
+✔ EAS preinstall reports production admission instead of disguising it as a source read failure (178.016221ms)
+✔ readiness CLI remains nonzero and reports only bounded source facts (179.225589ms)
+✔ default automatic APK builds keep the isolated package and strip all preview enrollment flags (0.483308ms)
+✔ only the owner-approved integration push can automatically build a Firebase phone preview (0.241108ms)
+✔ manual phone preview retains Firebase but pins the new embedded source with OTA disabled (101.902811ms)
+✔ phone preview cannot disable OTA for an unrelated package, backend or ordinary build (406.946947ms)
+✔ official preview and Expo/OTA config refuse the unqualified V2 service-offer gate (123.344528ms)
+✔ mixed-application scope has one active client path; the store profile still needs its own backend (0.099868ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4366.228327

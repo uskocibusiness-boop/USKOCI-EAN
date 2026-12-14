@@ -39,7 +39,7 @@ function closeNoop(){}
 // Actual avatar menu, presentation and confirmation flow; account reads and Auth
 // are synthetic. This verifies admission and command ownership, not native layout.
 async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{}}={}){
- const session={user:{id:'owner',email:'owner@example.test'},accountRevision:1},calls=[],routes=[],effects=new Set();
+ const session={user:{id:'owner',email:'owner@example.test'},accountRevision:1},calls=[],routes=[],effects=new Set(),appStateListeners=new Set();
  const profile=empty?null:{id:'worker',stanje:'ACTIVE',ime:'Milan',grad:'',radijusKm:0,
   vestine:['Kurirske dostave'],workAreas:[WORKER_AREA_CITY]};
  const identity=empty?null:{accountId:'owner',profileId:'requester',kind:'REQUESTER',ime:'Milan',grad:null,stanje:'ACTIVE'};
@@ -55,7 +55,7 @@ async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{
   'src/hooks/useWorkerExecutionModes.ts':{useWorkerExecutionModes:()=>({view:{kind:'confirmed',modes:['ON_SITE']}})},
   'src/ui/system/motion.ts':{useReducedMotion:()=>true},
  });
- h.native.AppState={currentState:'active',addEventListener:()=>({remove(){}})};
+ h.native.AppState={currentState:'active',addEventListener:(_event,listener)=>{appStateListeners.add(listener);return{remove(){appStateListeners.delete(listener);}};}};
  h.native.Modal='Modal';h.native.Pressable='Pressable';h.native.useWindowDimensions=()=>({width:360,height:800});
  h.native.Easing={bezier:()=>()=>0};h.native.Animated={View:'AnimatedView',Value:class{setValue(){}},timing:()=>({start(){},stop(){}})};
  h.stubs['src/ui/system/tokens.ts'].sheetLift={detached:{}};
@@ -69,6 +69,7 @@ async function accountMenuRoute({empty=false,readFailure=false,logout=async()=>{
  const C=h.load('src/ui/profile/ProfileMenuEntry.tsx').ProfileMenuEntry,r=await mount(C,{});
  await press(target(r,'Otvorite meni profila'));
  return{r,h,C,session,calls,routes,blur:()=>RTR.act(async()=>{for(const cleanup of [...effects])cleanup?.();}),
+  appState:next=>RTR.act(async()=>{h.native.AppState.currentState=next;for(const listener of [...appStateListeners])listener(next);}),
   redraw:()=>RTR.act(async()=>r.update(React.createElement(C,{}))),stop:()=>unmount(r)};
 }
 const confirmButton=r=>nodes(r,n=>n.props.testID==='confirm-sheet-confirm')[0];
@@ -133,6 +134,24 @@ test('avatar logout shows a retryable error only for the owning visit',async()=>
   await press(target(late.r,'Odjavite se'));await press(confirmButton(late.r));await invalidate(late);
   await RTR.act(async()=>pending.reject(Error('LATE_OFFLINE')));
   assert.ok(!visibleText(late.r).includes('Odjava nije uspela. Pokušajte ponovo.'));await late.stop();
+ }
+});
+
+test('avatar menu recovers after logout fails while the same visit is inactive or backgrounded',async()=>{
+ for(const state of ['inactive','background']){
+  const pending=deferred(),x=await accountMenuRoute({logout:()=>pending.promise});
+  try{
+   await press(target(x.r,'Odjavite se'));await press(confirmButton(x.r));
+   assert.equal(x.calls.length,1);
+   await x.appState(state);assert.equal(confirmButton(x.r),undefined);
+   await RTR.act(async()=>pending.reject(Error('BACKGROUND_OFFLINE')));
+   assert.equal(nodes(x.r,n=>n.type==='MenuSheet').length,0);
+   assert.ok(!visibleText(x.r).includes('Odjava nije uspela. Pokušajte ponovo.'));
+   await x.appState('active');await press(target(x.r,'Otvorite meni profila'));
+   assert.equal(nodes(x.r,n=>n.type==='MenuSheet').length,1,'The owning focused visit must allow reopening after a failed logout settles.');
+   await press(target(x.r,'Moj profil'));assert.deepEqual(x.routes,['/profil']);
+   assert.equal(x.calls.length,1);
+  }finally{await x.stop();}
  }
 });
 

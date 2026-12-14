@@ -10,6 +10,7 @@ import { ListRow } from '../system/ListRow';
 import { profileLift, sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
+import { ProductSheet } from '../product/ProductSheet';
 import { NameDifference, namesDiffer } from './NameDifference';
 import type { WorkerProfileView } from './workerProfileDraft';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
@@ -71,7 +72,8 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
     <View testID="worker-profile-work-card" style={s.sectionCard}>
       <T variant="heading" accessibilityRole="header">Šta i gde radite</T>
       <SettingsGroup>
-        <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'} />
+        <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'}
+          area={area} disabled={disabled} readOnly={readOnly} openConversation={openConversation} />
         <ListRow title="Način rada" subtitle={modeLabel} leading={<FactArt kind={remote && !onSite ? 'remote' : 'tasks'} size={32} />}
           last={!onSite} />
         {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
@@ -85,44 +87,86 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
   </View>;
 }
 
-function SkillsRow({ skills, services, loading }: { skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean }) {
+function SkillsRow({ skills, services, loading, area, disabled, readOnly, openConversation }: {
+  skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean; area: string;
+  disabled: boolean; readOnly: boolean; openConversation: (part?: WorkerAiPart) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const [selectedName, setSelectedName] = useState<string | null>(null);
+  // Keep only a key in local UI state. A fresh owned read supplies every displayed
+  // fact, including when a previously selected service was changed or removed.
+  const selected = services?.find(service => service.service === selectedName);
+  if (selectedName && !selected) setSelectedName(null);
   // The owned reader replaces the names as well as the details. A stale local
   // conversation/draft must not add services to a newer authoritative read.
   const names = services ? services.map(service => service.service) : skills;
   const shown = expanded ? names : names.slice(0, SKILL_CHIPS_MAX);
   return <View testID="worker-skills-row" style={s.skillsRow}>
-    <View style={s.slot}><FactArt kind="tasks" size={32} /></View>
     <View style={s.skillsCopy}>
       <T variant="bodyStrong">Usluge</T>
       {names.length
-        ? <View testID="worker-profile-skills" style={s.pills}>
-          {/* Owner, 26.11.2026: each service one compact pill; a remote service carries the globe; only what still waits says so. */}
+        ? <View testID="worker-profile-skills" style={s.services}>
+          {/* V17: a readable row opens existing facts; there is no per-service description or direct editor. */}
           {shown.map((skill, index) => {
             const detail = services?.find(service => service.service === skill);
             const modes = detail?.modes ?? [];
             // WI-20: ON_SITE, REMOTE and BOTH read differently, from confirmed modes only.
             const scope = savedServiceScope(detail);
-            const remoteOnly = scope === 'REMOTE';
             const capacity=workerProviderCapacityLabel(detail?.providerCapacity?.capacity);
             const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED') || detail.providerCapacity?.capacity==='UNKNOWN');
-            return <View key={`${index}:${skill}`} style={[s.pill, waiting && s.pillWaiting]}
-              accessible accessibilityLabel={`${skill}${scope ? `, ${savedServiceScopeText[scope]}` : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
-              {remoteOnly || scope === 'BOTH' ? <FactArt kind="remote" size={18} /> : null}
-              <T variant="note" style={s.pillText}>{skill}</T>
-              {scope === 'BOTH' ? <T testID="worker-saved-service-scope" variant="meta" tone="muted">i na lokaciji</T> : null}
-              {capacity?<T testID="worker-saved-service-capacity" variant="meta" tone="muted">{capacity}</T>:null}
+            const content = <>
+              <View style={s.serviceCopy}>
+              <T variant="bodyStrong">{skill}</T>
+              <View style={s.serviceMeta}>
+              {scope ? <><FactArt kind={scope === 'REMOTE' ? 'remote' : 'pin'} size={18} />
+                <T testID="worker-saved-service-scope" variant="note" tone="muted" style={s.serviceMetaText}>{savedServiceScopeText[scope]}</T></> : null}
+              {capacity ? <T testID="worker-saved-service-capacity" variant="note" tone="muted">{capacity}</T> : null}
+              </View>
               {waiting && (!modes.length||modes.some(mode=>mode.status!=='CONFIRMED')) ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
-              {modes.find(mode => mode.handoff) ? <T testID="worker-saved-service-handoff" variant="meta" tone="muted">
-                {serviceHandoffText(modes.find(mode => mode.handoff)!.handoff!)}</T> : null}
-            </View>;
+              </View>
+              {detail ? <Glyph name="caret-right" size={18} tone="muted" /> : null}
+            </>;
+            const spoken = `${skill}${scope ? `, ${savedServiceScopeText[scope]}` : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`;
+            return detail ? <Press key={skill} accessibilityRole="button" accessibilityLabel={spoken}
+              accessibilityHint="Otvara pregled sačuvanih podataka o usluzi." disabled={disabled}
+              onPress={() => { if (!disabled) setSelectedName(skill); }} style={s.serviceRow}>{content}</Press>
+              : <View key={`${index}:${skill}`} accessible accessibilityLabel={spoken} style={s.serviceRow}>{content}</View>;
           })}
         </View>
-        : <T variant="note" tone="muted">Nema sačuvanih veština.</T>}
+        : <T variant="note" tone="muted">Nema sačuvanih usluga.</T>}
       {names.length > 0 && !services ? <T variant="note" tone="muted">{loading ? 'Učitavamo detalje usluga…' : 'Detalji po uslugama trenutno nisu dostupni.'}</T> : null}
-      {names.length > SKILL_CHIPS_MAX ? <Disclosure label="Veštine" expanded={expanded} onPress={() => setExpanded(value => !value)} /> : null}
+      {names.length > SKILL_CHIPS_MAX ? <Disclosure label="Usluge" expanded={expanded} onPress={() => setExpanded(value => !value)} /> : null}
     </View>
-    <View pointerEvents="none" style={s.rule} />
+    {selected ? <ProductSheet title={selected.service} contentKey={selected.service} onClose={() => setSelectedName(null)}
+      footer={!readOnly ? dismiss => <V2Action label="Uredite kroz razgovor" disabled={disabled}
+        accessibilityLabel={`Uredite kroz razgovor: ${selected.service}`}
+        onPress={() => { if (!disabled) { dismiss(); openConversation('skills'); } }} /> : undefined}>
+      {() => <SavedServiceFacts service={selected} area={area} />}
+    </ProductSheet> : null}
+  </View>;
+}
+
+/** A read-only disclosure of the same authoritative projection. Pending modes
+ * remain separate from the confirmed scope and REMOTE never inherits an area. */
+function SavedServiceFacts({ service, area }: { service: WorkerSavedService; area: string }) {
+  const scope = savedServiceScope(service);
+  const capacity = workerProviderCapacityLabel(service.providerCapacity?.capacity);
+  const pendingModes = service.modes.filter(mode => mode.status !== 'CONFIRMED');
+  const handoffs = service.modes.filter(mode => mode.handoff);
+  return <View testID="worker-saved-service-detail" style={s.serviceFacts}>
+    <ListRow title="Način rada" subtitle={scope ? savedServiceScopeText[scope] : 'Još nije potvrđen'}
+      leading={<FactArt kind={scope === 'REMOTE' ? 'remote' : 'pin'} size={28} />} />
+    <ListRow title="Svojstvo pružaoca usluge" subtitle={capacity ?? 'Trenutno nije dostupno'}
+      leading={<Glyph name="profile" size={24} />} />
+    {(scope === 'ON_SITE' || scope === 'BOTH') && area ? <ListRow title="Područje dolaska" subtitle={area}
+      leading={<FactArt kind="pin" size={28} />} /> : null}
+    {pendingModes.map(mode => <T key={`${mode.mode}:${mode.status}`} variant="note" tone="muted">
+      {mode.mode === 'REMOTE' ? 'Na daljinu' : 'Na lokaciji'} · {mode.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}
+    </T>)}
+    {handoffs.map(mode => <View key={`${mode.mode}:${mode.status}`} style={s.serviceCopy}>
+      <T variant="bodyStrong">Predaja izrađenog predmeta{mode.status !== 'CONFIRMED' ? ' · nije potvrđena' : ''}</T>
+      <T testID="worker-saved-service-handoff" variant="note" tone="muted">{serviceHandoffText(mode.handoff!)}</T>
+    </View>)}
   </View>;
 }
 
@@ -153,19 +197,16 @@ const s = StyleSheet.create({
   rating: { gap: sys.space.md },
   identityRule: { height: ruleWidth, backgroundColor: sys.color.line },
   sectionCard: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: layout.gutter, gap: sys.space.md },
-  slot: { width: layout.slot, alignItems: 'center', justifyContent: 'center' },
-  skillsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md, paddingVertical: sys.space.md, minHeight: layout.rowMin },
-  skillsCopy: { flex: 1, minWidth: 0, gap: sys.space.sm },
+  skillsRow: { paddingVertical: sys.space.md, minHeight: layout.rowMin },
+  skillsCopy: { minWidth: 0, gap: sys.space.sm },
   services: { gap: sys.space.sm },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: sys.radius.pill,
-    backgroundColor: sys.color.wash, maxWidth: '100%', flexShrink: 1 },
-  pillWaiting: { borderWidth: 1, borderColor: sys.color.lineStrong, backgroundColor: sys.color.surface },
-  pillText: { color: sys.color.ink, fontWeight: '600', flexShrink: 1 },
+  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: 12, minHeight: 64,
+    borderRadius: 16, borderWidth: 1, borderColor: sys.color.line, backgroundColor: sys.color.surface },
+  serviceCopy: { flex: 1, minWidth: 0, gap: 6 },
+  serviceMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  serviceMetaText: { flexShrink: 1 },
+  serviceFacts: { gap: sys.space.sm },
   edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
-  serviceDetail: { gap: sys.space.xs },
   group: { gap: layout.group },
   disclosure: { minHeight: layout.touch, justifyContent: 'center', alignSelf: 'flex-start' },
-  // The divider is not a border: it begins where the words begin, like the one of a `ListRow`.
-  rule: { position: 'absolute', left: layout.slot + sys.space.md, right: 0, bottom: 0, height: ruleWidth, backgroundColor: sys.color.line },
 });

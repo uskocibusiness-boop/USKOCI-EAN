@@ -123,7 +123,7 @@ export function VoiceBubble({ voice, message, mine, first, last, afterSeparator,
 
 const PLAY_SIZE = 40;
 const s = StyleSheet.create({
-  bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10 },
+  bubble: { maxWidth: '86%', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: sys.space.sm },
   words: { flexShrink: 1, gap: 2 },
   // A 16/24 line is 24 high and the mark 12: the mark's centre lands on the last line's.

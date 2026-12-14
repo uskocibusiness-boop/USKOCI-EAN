@@ -7,6 +7,7 @@ import { applicationPriceBasisText, cenaSaOsnovom, novac, udeoPoOsobi } from '..
 import { ProductHeader } from '../product/ProductDetails';
 import { FactArt } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
+import { Disclosure } from '../system/Disclosure';
 import { FlowFooter } from '../system/FlowFooter';
 import { InfoButton } from '../system/InfoButton';
 import { KeyValueRow } from '../system/KeyValueRow';
@@ -141,7 +142,7 @@ export function ComposerUnavailable({ loading, message, retry, back }: { loading
  */
 function TaskHead({ opportunity, showTerms = true }: { opportunity: PrilikaProjekcija; showTerms?: boolean }) {
   const title = readableTitle(opportunity.naslov), value = taskValue(opportunity);
-  const place = taskPlace(opportunity).text;
+  const { text: place, remote } = taskPlace(opportunity);
   const places = placesText(opportunity.pokrivenost, 'worker');
   const priced = opportunity.rezimCene === 'MY_PRICE';
   const spoken = !showTerms ? [title, place, priced ? '' : valueSpoken(value)].filter(part => part.trim().length > 0).join(', ')
@@ -151,7 +152,7 @@ function TaskHead({ opportunity, showTerms = true }: { opportunity: PrilikaProje
     <T accessibilityRole="header" variant="pageTitle">{title}</T>
     {!priced ? <T variant="note" tone="muted">{valueSpoken(value)}</T> : null}
     <View style={s.taskFacts}>
-      <FactRow art="pin" value={place} />
+      <FactRow art={remote ? 'remote' : 'pin'} value={place} />
       {showTerms ? <FactRow art="users" value={places.text} /> : null}
     </View>
   </View>;
@@ -266,6 +267,12 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   executionScopes?: readonly ('ON_SITE'|'REMOTE')[];
 }) {
   const [focused, setFocused] = useState<'price' | 'note' | null>(null);
+  // Existing/restored text is visible until the person explicitly chooses to fold it.
+  // Folding only changes presentation; the route's draft remains the sent source.
+  const hasNote = draft.note.trim().length > 0;
+  const [noteExpanded, setNoteExpanded] = useState<boolean | null>(hasNote ? true : null);
+  if (noteExpanded === null && hasNote) setNoteExpanded(true);
+  const noteOpen = noteExpanded ?? hasNote;
   // The success mark springs only when the send was confirmed while this screen was open.
   const [confirmedAtMount] = useState(confirmed);
   // While the keyboard is up the footer keeps only the action and its reason: at 320 dp and Large text the summary
@@ -403,15 +410,18 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
           <T variant="note" tone="muted">Izjašnjenje se odnosi na ovu prijavu. Ne menja samo po sebi radni profil.</T>
         </View>
       </Section> : null}
-      <Section title="Poruka (opciono)">
+      <Disclosure label="Poruka" hint="Opciono" expanded={noteOpen} onToggle={next => {
+        setNoteExpanded(next);
+        if (!next && focused === 'note') { Keyboard.dismiss(); setFocused(null); }
+      }}>
         <View style={s.group}>
           <TextInput accessibilityLabel="Poruka uz prijavu" multiline maxLength={NOTE_LIMIT} value={draft.note} editable={!disabled}
-            style={[s.note, focused === 'note' && s.fieldFocused]} placeholder="Npr. koju opremu donosite ili šta je još važno za zadatak." placeholderTextColor={sys.color.muted}
+            style={[s.note, focused === 'note' && s.fieldFocused]} placeholder="Šta želite da druga strana zna?" placeholderTextColor={sys.color.muted}
             onFocus={() => setFocused('note')} onBlur={() => setFocused(null)}
             onChangeText={note => { if (!disabled) change({ ...draft, note }); }} />
           {draft.note.length >= NOTE_COUNTER_FROM ? <T variant="note" tone="muted">{`Još ${noteLeft} ${plural(noteLeft, 'znak', 'znaka', 'znakova')}.`}</T> : null}
         </View>
-      </Section>
+      </Disclosure>
     </>}
     </>}
   </ComposerFrame>;
@@ -445,12 +455,12 @@ const s = StyleSheet.create({
   fieldDanger: { borderColor: sys.color.danger },
   note: withAppFont({ ...fieldBox, ...sys.type.body, color: sys.color.ink, backgroundColor: sys.color.surface,
     minHeight: 96, textAlignVertical: 'top', padding: sys.space.base }),
-  // "Etiketa odlazi": the tag's place is reserved (96 and a gap) so nothing moves when it goes; the tag is at the top of it, the small row at its foot.
-  table: { height: 96 + sys.space.xl, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-start' },
+  // The animated tag keeps its reserved space; the confirmed row can grow with actual price and system text size.
+  table: { minHeight: 96 + sys.space.xl, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-start' },
   tag: { position: 'absolute', top: 0 },
-  sentPlace: { position: 'absolute', bottom: 0 },
-  sentRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
-  sentPrice: { color: sys.color.money },
+  sentPlace: { minHeight: 96 + sys.space.xl, width: '100%', justifyContent: 'flex-end' },
+  sentRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: sys.space.sm, maxWidth: '100%' },
+  sentPrice: { color: sys.color.money, flexShrink: 1, minWidth: 0 },
   words: { alignItems: 'center', gap: sys.space.sm, maxWidth: 320, alignSelf: 'center' },
   centred: { textAlign: 'center' },
   receipt: { maxWidth: 360, width: '100%', alignSelf: 'center' },

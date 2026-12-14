@@ -6,6 +6,7 @@ import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import { useOwnTasksPager } from '../../hooks/useOwnTasksPager';
+import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
 import { initialMarketplaceView, type MarketplaceView } from '../../data/marketplaceView';
 import { ownTasksRefined, ownTasksScope, type OwnTasksPageRequest } from '../../data/ownTasksPage';
 import type { Izvor } from '../../data/ports';
@@ -21,7 +22,7 @@ export default function Potrebe() {
 
 /** The paged own-task read and its visible state. */
 type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refreshing: boolean; error: boolean; refreshError: boolean;
-  refresh: () => void; paging: MarketplacePaging };
+  refresh: () => Promise<boolean>; paging: MarketplacePaging };
 
 const NO_TASKS: readonly PotrebaProjekcija[] = [];
 /**
@@ -36,7 +37,7 @@ function useOwnedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
   const settled = pager.scope === scope;
   return { items: settled ? pager.items : NO_TASKS, loading: !settled || pager.loading, refreshing: settled && pager.refreshing,
     error: settled && pager.error, refreshError: settled && pager.refreshError,
-    refresh: () => { void pager.refresh(); },
+    refresh: pager.refresh,
     paging: { counts: pager.counts, hasMore: settled && pager.hasMore, loadingMore: settled && pager.loadingMore, moreError: settled && pager.moreError,
       onLoadMore: () => { void pager.loadMore(); } } };
 }
@@ -55,6 +56,10 @@ function OwnedCollection() {
     return () => { if (focus.current === owner) focus.current = null; };
   }, []));
   const owned = useOwnedTasks(source, view);
+  const refreshOwned = owned.refresh;
+  const refreshIncoming = useCallback(async () => { await refreshOwned(); }, [refreshOwned]);
+  useAgreementIncomingRefresh({ accountId: user?.id ?? '', accountRevision, agreementId: null,
+    enabled: !!user?.id && source.poreklo === 'supabase', source, refresh: refreshIncoming });
   const latestOwned = useRef(owned); useSyncRef(latestOwned, owned);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
@@ -79,7 +84,7 @@ function OwnedCollection() {
   const onProfile = () => navigate(() => router.navigate('/profil'));
   return <MarketplacePresentation header={<ScreenHeader title="Moji zadaci" onProfile={onProfile} profileEntry={<ProfileMenuEntry />} />} items={owned.items} loading={owned.loading} refreshing={owned.refreshing} error={owned.error} refreshError={owned.refreshError}
     view={view} paging={owned.paging}
-    onView={next => { if (current()) setView(next); }} onRefresh={() => { if (current()) owned.refresh(); }} onOpen={open}
+    onView={next => { if (current()) setView(next); }} onRefresh={() => { if (current()) void owned.refresh(); }} onOpen={open}
     onApplications={applications}
     onProfile={onProfile}
     onBack={() => navigate(() => { if (router.canGoBack()) router.back(); else router.replace('/'); })}

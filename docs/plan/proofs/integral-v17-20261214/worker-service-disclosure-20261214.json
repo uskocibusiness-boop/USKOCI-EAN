@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-14",
+  "baseCommit": "3178d67d29cbec0a4e88ba7d15336d2bedb6d6a8",
+  "scope": "V17 existing worker profile service rows and read-only facts disclosure",
+  "businessBehavior": [
+    "Existing owned service projection supplies canonical names, confirmed modes, provider property and handoff. Pending modes remain separate.",
+    "REMOTE service never displays a physical arrival area. ON_SITE and BOTH retain the existing shared work area.",
+    "One shared biography remains. No per-service description, new SQL field, provider call or direct editor.",
+    "Edit uses the existing JA MOGU skills entry. Read-only views hide edit; removal of a selected service closes its disclosure.",
+    "Public profile explanation now matches permitted identity/biography/reputation data and does not claim that the city is public."
+  ],
+  "qualification": {
+    "command": "node --test scripts/wi20-service-scope-label.test.cjs",
+    "tests": 5,
+    "pass": 5,
+    "fail": 0,
+    "typescript": "PASS on integrated working source",
+    "visualRendering": "not executed",
+    "physicalDevice": "not executed",
+    "lint": "Standard full src lint PASS, 0 errors / 139 existing warnings",
+    "review": "Independent read-only review found no blocking business, ownership or disclosure issue."
+  },
+  "files": [
+    {
+      "path": "src/ui/workerProfile/WorkerProfileSaved.tsx",
+      "sha256": "b5b5269c7df3b57f31b29a9c8b886060f716db3a4d6ca49581e9a28d918df947"
+    },
+    {
+      "path": "src/ui/workerProfile/workerProfileFacts.ts",
+      "sha256": "9d30f5dd2ee3c4161f83da2d193eda76c386e8e0d8c4425284f552f43a22ebbf"
+    },
+    {
+      "path": "scripts/wi20-service-scope-label.test.cjs",
+      "sha256": "d0ffd085511d0e4eebd039c9ba69e9f5cc43068c1249718038cab842d1641f02"
+    }
+  ]
+}

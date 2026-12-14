@@ -167,7 +167,7 @@ test('one-sided cancellation form asks for a reason only when the server can kee
  const {React,RTR,mount,nodes,unmount}=require('./ux-component-harness.cjs');
  const host=name=>p=>React.createElement(name,p,p.children,p.footer,p.right);
  const h=createHarness({
-  'phosphor-react-native':{ArrowClockwise:host('ArrowClockwise')},
+  'phosphor-react-native':{ArrowClockwise:host('ArrowClockwise'),CaretDown:host('CaretDown')},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
   'src/ui/system/FlowFooter.tsx':{FlowFooter:host('FlowFooter')},
   'src/ui/system/ScreenChrome.tsx':{ScreenChrome:host('ScreenChrome'),ChromeIconButton:host('ChromeIconButton')},
@@ -176,8 +176,10 @@ test('one-sided cancellation form asks for a reason only when the server can kee
   'src/ui/v2/QuietReadState.tsx':{QuietReadState:host('QuietReadState')},
   'src/ui/calendar/CalendarControls.tsx':{CivilField:host('CivilField')},
   'src/ui/appFont.ts':{withAppFont:value=>value},
+  'src/ui/system/motion.ts':{useReducedMotion:()=>true},
  });
  h.native.KeyboardAvoidingView='KeyboardAvoidingView';
+ h.native.Animated={View:'AnimatedView',Value:class{setValue(){}interpolate(){return 0;}}};
  const Presentation=h.load('src/ui/agreements/AgreementActionsPresentation.tsx').AgreementActionsPresentation;
  const form={token:{},kind:'CANCEL',reentry:false,key:K,price:'',scope:'',reason:'',zone:'Europe/Belgrade',
   startDate:'',startTime:'',endDate:'',endTime:'',priceChanged:false,scopeChanged:false,startChanged:false,endChanged:false};
@@ -194,6 +196,28 @@ test('one-sided cancellation form asks for a reason only when the server can kee
   await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,form:{...form,reason:'Sačuvani nacrt'},cancelReasonRequired:false})));
   assert.ok(r.root.findAll(n=>n.props.accessibilityLabel==='Razlog otkazivanja Dogovora').length>0,
    'an earlier draft remains visible even though the reason cannot be delivered');
+  const edits=[],terms={priceRsd:3500,priceBasis:'HOURLY',currency:'RSD',coveredSlots:2,scopeNote:'Prenesite kutije',startsAt:null,endsAt:null};
+  const snapshot={agreementId:G,agreementVersion:1,title:'Prenos kutija',counterpartName:'Ana',terms,proposals:[],
+   actions:{canProposeChange:true,canCancel:true,canRespondChange:false,canWithdrawChange:false}};
+  await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,snapshot,onEdit:patch=>edits.push(patch)})));
+  const radios=nodes(r,n=>n.type==='Press'&&n.props.accessibilityRole==='radio');
+  assert.deepEqual(radios.map(n=>n.props.accessibilityLabel),['Promenio se termin','Zadatak više nije potreban','Rešeno je drugačije','Ne mogu da ispoštujem dogovor','Druga strana se ne javlja','Drugo']);
+  assert.ok(nodes(r,n=>n.type==='T'&&n.children.includes('Prenos kutija')).length);
+  assert.ok(nodes(r,n=>n.type==='T'&&n.children.includes('Ana')).length);
+  await RTR.act(async()=>radios[5].props.onPress());
+  const reasonInput=nodes(r,n=>n.type==='TextInput'&&n.props.accessibilityLabel==='Razlog otkazivanja Dogovora')[0];
+  assert.ok(reasonInput);await RTR.act(async()=>reasonInput.props.onChangeText('Moj stvarni razlog.'));
+  assert.deepEqual(edits,[{reason:'Moj stvarni razlog.'}]);
+  await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,snapshot,form:{...form,reentry:true,reason:'Tačan raniji tekst.'}})));
+  assert.equal(nodes(r,n=>n.props.accessibilityRole==='radio').length,0,'replay keeps its exact-text input');
+  assert.equal(nodes(r,n=>n.type==='TextInput'&&n.props.accessibilityLabel==='Razlog otkazivanja Dogovora')[0].props.value,'Tačan raniji tekst.');
+  const pending={...snapshot,proposals:[{proposalId:P,proposedBy:K,termsAvailable:true,terms:{...terms,priceRsd:5000},reason:null}]};
+  await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,snapshot:pending,form:null})));
+  assert.equal(nodes(r,n=>n.type==='T'&&n.children.includes('3.500 RSD/sat po osobi')).length,0,'current record starts folded while the proposal comparison remains visible');
+  const currentTerms=nodes(r,n=>n.type==='Press'&&n.props.accessibilityLabel==='Važeći uslovi')[0];assert.ok(currentTerms);
+  await RTR.act(async()=>currentTerms.props.onPress());
+  assert.equal(nodes(r,n=>n.type==='T'&&n.children.includes('3.500 RSD/sat po osobi')).length,1);
+  assert.equal(nodes(r,n=>n.props.label==='Predložite izmenu').length,0,'the existing closed proposal gate stays closed');
  }finally{await unmount(r);}
 });
 

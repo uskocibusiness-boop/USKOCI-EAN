@@ -8,11 +8,13 @@ const { SOUND_ASSETS } = require('./scripts/notification-audio-assets.cjs');
 // The Google Play identity (owner, 2026-09-23: "rs.uskoci"). Only the EAS production profile, the store app bundle,
 // takes it; the preview APK and every CI build keep the package they are given. A package is permanent in Play Console.
 const STORE_PACKAGE = 'rs.uskoci';
+const IOS_PREVIEW_BUNDLE = 'rs.uskoci.preview';
 const STORE_FIREBASE_FILE = './config/firebase/google-services.production.json';
 const PREVIEW_RUNTIME = 'uskoci-v2-preview-r1';
 const PRODUCTION_RUNTIME = 'uskoci-v1-production-r1';
 const UPDATE_URL = 'https://u.expo.dev/1e6cc490-9851-4741-9226-128612122db6';
 const NEARBY_PERMISSION = 'USKOČI koristi jednu lokaciju kada izaberete „U blizini”, kako bi prikazao mapu zadataka u Vašoj okolini.';
+const MICROPHONE_PERMISSION = 'USKOČI koristi mikrofon samo kada pokrenete glasovni unos ili snimanje glasovne poruke.';
 
 module.exports = ({ config }) => {
   assertProductionTarget(process.env);
@@ -34,7 +36,9 @@ module.exports = ({ config }) => {
   if (production) android.package = STORE_PACKAGE;
   android.permissions = [...new Set([...(android.permissions ?? []),
     'android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'])];
-  const ios = { ...config.ios, infoPlist: { ...config.ios?.infoPlist,
+  const ios = { ...config.ios,
+    bundleIdentifier: production ? STORE_PACKAGE : config.ios?.bundleIdentifier ?? IOS_PREVIEW_BUNDLE,
+    infoPlist: { ...config.ios?.infoPlist,
     NSLocationWhenInUseUsageDescription: NEARBY_PERMISSION,
   } };
   const inertPlugin = './plugins/withFirebaseEnrollmentDisabled.js';
@@ -75,9 +79,9 @@ module.exports = ({ config }) => {
   }
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === photoPlugin)) {
     plugins.push([photoPlugin, {
-      photosPermission: 'Izaberite fotografiju za svoj zadatak ili profil.',
-      cameraPermission: 'USKOČI koristi kameru kada želite da dodate fotografiju zadatka ili profila.',
-      microphonePermission: 'Držite mikrofon za razgovor sa USKOČI asistentom. Puštanje završava transkript koji možete da izmenite; poruku šaljete tek kada izaberete Pošalji.',
+      photosPermission: 'Izaberite fotografiju za zadatak, profil ili razgovor.',
+      cameraPermission: 'USKOČI koristi kameru kada izaberete da fotografišete zadatak, profil ili sadržaj razgovora.',
+      microphonePermission: MICROPHONE_PERMISSION,
     }]);
   }
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === mapPlugin)) {
@@ -87,7 +91,7 @@ module.exports = ({ config }) => {
   const audioPlugin = 'expo-audio';
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === audioPlugin)) {
     plugins.push([audioPlugin, {
-      microphonePermission: 'Mikrofon se koristi samo dok držite dugme za snimanje glasovne poruke u razgovoru o Dogovoru.',
+      microphonePermission: MICROPHONE_PERMISSION,
       recordAudioAndroid: true,
       enableBackgroundRecording: false,
       enableBackgroundPlayback: false,
@@ -128,3 +132,6 @@ module.exports.otaConfig = { PREVIEW_RUNTIME, LAB_RUNTIME, PRODUCTION_RUNTIME, U
 // Public release identity only; inspection must not need to bypass the build guard.
 module.exports.androidReleaseIdentity = Object.freeze({ package: STORE_PACKAGE, runtimeVersion: PRODUCTION_RUNTIME,
   googleServicesFile: STORE_FIREBASE_FILE });
+// A bundle identity is preparation only; no App ID, signing, APNs or Apple login is activated here.
+module.exports.iosReleaseIdentity = Object.freeze({ bundleIdentifier: STORE_PACKAGE,
+  previewBundleIdentifier: IOS_PREVIEW_BUNDLE, runtimeVersion: PRODUCTION_RUNTIME });
