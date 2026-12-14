@@ -122,26 +122,17 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
     assert.match(src, new RegExp(`'${code}'`), code);
   assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT'/);
   assert.match(src, /guardReply = aiTurn\.technicalResult \? aiTurn\.assistantMessage : null;/);
-  const condition = src.match(/if \((aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'[\s\S]*?)\) \{/);
-  assert.ok(condition, 'the actual Need check-reply branch is present');
-  const shouldRequestCheckReply = new Function('aiTurn', 'guardReply', 'catalogCaptureIssue', `return Boolean(${condition[1]});`);
+  assert.doesNotMatch(src,/NEED_CHECK_REPLY/);
+  const intentCondition = src.match(/if \((aiTurn\.intentDecision\?\.replyClaimed[\s\S]*?)\) \{/);
+  assert.ok(intentCondition, 'the exceptional unsafe-prose branch remains');
+  const shouldRequestIntentReply = new Function('aiTurn', 'catalogCaptureIssue', 'guardReply', `return Boolean(${intentCondition[1]});`);
   const turn = { technicalResult: { code: 'PRICE_NOT_STATED' }, assistantMessage: 'Proverite cenu.', safety: 'CLARIFY', intentAllowsChanges: true };
-  assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, null), true,
-    'an ordinary rejected fact still receives Gemini wording from its technical result');
-  assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
-    'a simultaneous catalog refusal retains the local check without another inference');
-  const intentCondition = src.match(/else if \((aiTurn\.intentDecision\?\.replyClaimed[\s\S]*?)\) \{/);
-  assert.ok(intentCondition, 'the actual Need intent-reply branch is present');
-  const shouldRequestIntentReply = new Function('aiTurn', 'catalogCaptureIssue', `return Boolean(${intentCondition[1]});`);
   const intentTurn = { ...turn, intentDecision: { replyClaimed: true, output: { assistantMessage: turn.assistantMessage } } };
-  assert.equal(shouldRequestIntentReply(intentTurn, null), true,
-    'an ordinary unperformed intent still receives its own Gemini wording');
-  assert.equal(shouldRequestIntentReply(intentTurn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
-    'a simultaneous catalog refusal uses a safe local status');
+  assert.equal(shouldRequestIntentReply(intentTurn, null, null), true);
+  assert.equal(shouldRequestIntentReply(intentTurn, null, turn.assistantMessage), false,
+    'the grounded technical response needs no paraphrase');
+  assert.equal(shouldRequestIntentReply(intentTurn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', null), false);
   assert.match(src, /if \(informed\) aiTurn = \{ \.\.\.aiTurn, assistantMessage: informed \};/);
-  // Only the reply text changes: proposals, safety and dialogue stay what the server check decided.
-  const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf("if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID'"));
-  assert.doesNotMatch(block, /proposals:|safety:/);
 });
 test('typed catalog identity refusal uses no paid prose correction and preserves independent grounded questions', async () => {
   const { catalogCaptureFailureReply } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');

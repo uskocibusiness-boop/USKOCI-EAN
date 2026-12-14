@@ -39,23 +39,7 @@ test('Worker catalog refusal does not discard a paid area clarification', async 
   assert.match(catalogCaptureFailureReply('Koju opštinu mislite?'), /Koju opštinu mislite\?.*nije moguće potvrditi/);
 
   const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.ok(source.indexOf('const taxonomyPlan = singlePassCapturePlan') < source.indexOf("measureAiPhase('WORKER_AREA_REPLY'"),
-    'the catalog refusal must be known before deciding whether to request area wording');
-  const condition = source.match(/const informed=([\s\S]*?)\? await measureAiPhase\('WORKER_AREA_REPLY'/);
-  assert.ok(condition, 'the actual area-reply decision is present');
-  const requestAreaReply = new Function('areaFailure', 'catalogCaptureIssue', 'intentAllowsChanges', 'serviceChangesValid', 'output', 'capacity',
-    `return Boolean(${condition[1]});`);
-  const failure = { code: areaFailure.message }, output = { safety: 'CLARIFY' };
-  assert.equal(requestAreaReply(failure, null, true, true, output, null), true,
-    'ordinary area failure still receives Gemini wording');
-  assert.equal(requestAreaReply(failure, catalogCaptureIssue, true, true, output, null), false,
-    'the grounded area question and local catalog status replace a second inference');
-  assert.equal(requestAreaReply(failure, catalogCaptureIssue, true, false, output, null), true,
-    'a rejected service edit has no catalog reply to replace the area clarification');
-  assert.equal(requestAreaReply(failure, catalogCaptureIssue, false, true, output, null), true,
-    'a read-only intent has no catalog reply to replace the area clarification');
-  assert.equal(requestAreaReply(failure, catalogCaptureIssue, true, true, { safety: 'BLOCK' }, null), true,
-    'a safety hold cannot be treated as a catalog takeover');
-  assert.equal(requestAreaReply(failure, null, true, true, output, { valid: false }), false,
-    'invalid capacity will replace the area wording even without a catalog refusal');
+  assert.doesNotMatch(source,/WORKER_AREA_REPLY/);
+  assert.match(source,/assistantMessage:workerAreaFailureReply\(code,place\)/);
+  assert.match(source,/assistantMessage:catalogCaptureFailureReply\(independentReply\)/);
 });

@@ -847,3 +847,31 @@ test('provider capacity context follows the same profile bound as SQL review',as
   assert.ok(readWorkerProviderCapacityContext(ctx(LIMIT)));
   assert.equal(readWorkerProviderCapacityContext(ctx(LIMIT+1)),null);
 });
+
+
+test('ADD and REMOVE omit the unused replacement; REPLACE and unknown keys remain strict', async () => {
+  const h=await helper;
+  assert.deepEqual(h.workerServiceChangesSchema.items.required,['action','service']);
+  for (const [kind, action, service, current, expected] of [
+    ['WORKER_ADD_SERVICE','ADD','Lektura','Dodajte lekturu.',['Prevoz','Utovar i istovar','Lektura']],
+    ['WORKER_REMOVE_SERVICE','REMOVE','Prevoz','Više ne nudim prevoz.',['Utovar i istovar']],
+  ]) {
+    for (const extra of [{},{replacement:''},{evidence:current}]) {
+      const out=await mutation({kind,current,changes:[{action,service,...extra}]});
+      assert.equal(out.valid,true);
+      assert.deepEqual(out.output.patch.skills,expected);
+    }
+    for (const extra of [{replacement:null},{replacement:'Nedozvoljena zamena'},{unknown:true}]) {
+      const out=await mutation({kind,current,changes:[{action,service,...extra}],patch:{displayName:'Ana'}});
+      assert.equal(out.valid,false);
+      assert.deepEqual(out.output.patch,{displayName:'Ana'});
+    }
+  }
+  for(const extra of [{},{replacement:''},{replacement:null}]) {
+    const out=await mutation({kind:'WORKER_EDIT_SERVICE',current:'Promenite prevoz.',changes:[{action:'REPLACE',service:'Prevoz',...extra}]});
+    assert.equal(out.valid,false);
+  }
+  const out=await mutation({kind:'WORKER_EDIT_SERVICE',current:'Umesto prevoza nudim lekturu.',changes:[{action:'REPLACE',service:'Prevoz',replacement:'Lektura'}]});
+  assert.equal(out.valid,true);
+  assert.deepEqual(out.output.patch.skills,['Lektura','Utovar i istovar']);
+});

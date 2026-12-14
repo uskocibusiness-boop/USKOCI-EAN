@@ -563,7 +563,6 @@ function commonInstruction() {
     interviewVoiceInstruction(),
     needConversationInstruction(),
     'UNKNOWN nije potvrđeno.',
-    'Broj predmeta nije broj ljudi. Običan kućni/zanatski zadatak: jedan izvršilac osim izričitog drugog broja. Nejasnu ekipu/težak teret razjasnite.',
     'Identitet je samostalno naveden; provera dokumenta, selfija ili KYC nije dostupna. Licence/KYC nisu podržani: bez need.required_licenses, need.verified_identity_required, tvrdnje o ovlašćenju/proveri ili prebacivanja tih zahteva u opis/filtere. Na zahtev objasnite ograničenje; običan zadatak može da se nastavi bez tih zahteva. Stare uslove ne brišite prećutno.',
     'Vreme: serverski Europe/Belgrade i pomak za konkretan datum; sačuvajte izričit ISO instant. Nejasnu zonu razjasnite, ne izmišljajte sat/trajanje/kraj. Korisniku prikažite poslednji uključeni dan, ne isključivu sledeću ponoć.',
     'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju. U evidence za ispravku sa negacijom navedite celu ispravku, ne samo odbačenu reč.',
@@ -580,17 +579,16 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, inclu
     return `${key}:${definition.valueType}${definition.requiredForDraft ? ' required' : ''}${definition.privacyClass === 'PRIVATE' ? ' private' : ''}`;
   }).join(', ');
   return [
-    'CONVERSATIONAL TASK INTAKE: Understand the situation behind the request. Leave optional unanswered details for agreement. When a correction changes something mentioned in the saved description, update that claim. Ask about "okvirni budžet ili ponude", not a predetermined price. When business essentials are clear, dialogue.next=REVIEW; actual review and publication remain separate.',
     ...commonInstruction(),
     needConversationIntentInstruction(),
-    'ROLE BOUNDARY: For a provider offer return dialogue.next=ANSWER and no task facts; follow the intent instruction for mixed requests. The app offers the actual switch, never the model.',
+    'For an opposite-domain intent use dialogue.next=ANSWER and facts=[]; do not suggest a transfer.',
     'Scope: clarify only distinctions that affect the work. Preserve stated scope, access, equipment and conditions in the public description/critical_conditions or private access_notes as appropriate. On explicit scope replacement, rewrite the complete title and description from the correction and still-valid facts; remove contradicted claims. A date, price or location correction alone does not replace the task. Omit unchanged facts and public copy.',
-    'need.people_needed: integer 1..50; default 1 for ordinary individual work. For unclear team work, ask rather than guess.',
+    'need.people_needed: integer 1..50; broj predmeta nije broj ljudi. Običan pojedinačni zadatak: 1 osim izričitog drugog broja. Nejasnu ekipu/težak teret razjasnite.',
     'need.category: natural action+object, without path, place, price, date, quantity or generic fallback. Preserve specialties that affect who can do the work. facts: new/changed schema keys; valueJson encodes the registered type. evidence: short verbatim USER quote; synthesized title/description may use "Sinteza potvrđenih činjenica i razgovora". An acknowledgement alone is not a fact update.',
     'dialogue.next: ASK=needed fact, questionKey is the primary missing fact (not a quota on natural questions); CLARIFY=genuine ambiguity; ACK=correction without question; ANSWER=explanation; REVIEW=business essentials clear. Non-ASK questionKey=NONE.',
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description; describe that source in evidence without requiring an exact quote. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
     'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. For a price expressed in words, quote the complete monetary phrase in need.price_rsd evidence; a generic acknowledgement alone cannot source a new amount. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. An amount-only correction keeps the known basis, headcount and schedule: propose only need.price_rsd, not a rewritten snapshot. Change need.price_basis only when the user changes that unit; a stated hourly price is HOURLY even if the old price was TOTAL. Interpret small amounts by context, not their size; a headcount/date/time is not a price. Preserve independent facts from the same message. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. If duration is known, propose a total in RSD and ask for approval; do not claim the daily rate was recorded. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
-    'dialogue.priceUnit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY / UNSPECIFIED. An amount-only correction preserves known currency, basis, people and time; clarify only if its target is unclear.',
+    'dialogue.priceUnit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY / UNSPECIFIED.',
     'need.schedule_kind: FIXED_WINDOW=required start, end only if stated; FLEXIBLE=flexible choice with zero, one or two bounds; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour, WEEK_FLEXIBLE=current calendar week. REMOTE_ANYTIME=samo kada korisnik izričito naglasi da nema nikakvog termina ili roka za rad na daljinu. REMOTE je isključivo način rada na daljinu u geografiji: online sastanak ili čas u zakazano vreme je FIXED_WINDOW; remote posao sa rokom je FLEXIBLE. A scheduled event/required working interval is fixed; a result/delivery deadline is FLEXIBLE, ends_at only. A choice within hours has both bounds; earliest start has only starts_at; "po dogovoru" is FLEXIBLE without bounds. A day without an hour is a flexible choice during that day, not a fixed appointment: "u petak" = FLEXIBLE, local midnight to next midnight; "do petka" = FLEXIBLE with only the exclusive midnight after Friday; "od petka" = FLEXIBLE, Friday midnight only. Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW at both midnights. Use date-specific local offsets and server nextCalendarWeek. A date correction preserves required hours unless changed. Duration belongs in description. If the person asks to start as soon as possible before a deadline, store FLEXIBLE from today to that deadline. Ask about hours only if meaning genuinely unclear; do not invent bounds.',
     'dialogue.scheduleLimits: REPLACE samo kada korisnik u OVOJ poruci namerno menja vremensko ograničenje tako da neka već poznata granica više ne važi (rok mu više nije bitan, dogovoriće se sa izvršiocem, ostaje samo početak ili samo rok, drugi period). Tada u facts navedite need.schedule_kind i svaku granicu koja i dalje važi; poznata granica koju ne navedete se uklanja. KEEP u svim ostalim slučajevima, i kada poruka ne govori o vremenu ili samo ne ponavlja poznatu granicu: tada poznate granice ostaju.',
     'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=an explicit requirement to book multiple separate appointments or shifts as this one task, not preferred days. Preferred days or times for arranging one lesson or initial cooperation are ordinary scheduling preferences: retain the stated preference in the description, use FLEXIBLE with only real stated date bounds or no bounds when none are known, schedulePattern=UNSPECIFIED for an open preference or FLEXIBLE_RANGE for a genuinely bounded choice. Do not invent a first appointment or discard a stated per-lesson price; ask only if the user actually requires distinct scheduled occurrences. UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
@@ -1711,9 +1709,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // explanation or answer is more useful than a generic preparation failure.
     if (key || !replySafe) assistantMessage = key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.`
       : 'Nisam mogao da pripremim pregled zadatka. Pokušajte ponovo.';
-    // A false readiness claim is one rejected answer, not an instruction for
-    // the server to conduct the next conversation. The existing result-reply
-    // path lets Gemini phrase the missing user fact before the final reply.
+    // A false readiness claim is one rejected answer. The grounded question
+    // is sufficient; do not request a separate inference to paraphrase it.
     if (key) turn = { ...turn, safety: 'CLARIFY',
       technicalResult: { code: 'REVIEW_INCOMPLETE', detail: NEED_MISSING_WORDS[key] } };
     dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
@@ -2016,7 +2013,7 @@ Deno.serve(async (req: Request) => {
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
         preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,placeState,priorClassification);
-      // The reply a server check wrote in place of Gemini's (Dopuna 8 t.4); replaced again below only while still unchanged.
+      // Preserve the grounded local check through a simultaneous catalog refusal.
       guardReply = aiTurn.technicalResult ? aiTurn.assistantMessage : null;
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
@@ -2111,25 +2108,13 @@ Deno.serve(async (req: Request) => {
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
       // or run Gemini again when the atomic RPC is absent or its ACK is lost.
-      // Dopuna 8 t.4: a server check refused part of this answered turn. Gemini receives the structured result and writes the
-      // final reply before the person sees it — only on such a refusal, reply text only, its own idempotent budget operation;
-      // any failure keeps the server's reply built from the same result.
-      // A catalog wire refusal uses a local status below. If both refusals occur,
-      // preserve the already grounded independent check instead of paying for prose.
-      if (aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply && aiTurn.safety === 'CLARIFY'
-        && !(catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges)) {
-        const result = aiTurn.technicalResult;
-        const informed = await measureAiPhase('NEED_CHECK_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
-          supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
-          history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
-          userText: effectiveUserMessage, result: { operation: 'NEED_TURN', code: result.code, detail: result.detail ?? null },
-          signal: new AbortController().signal,
-          recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
-            p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
-        if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
-      } else if (aiTurn.intentDecision?.replyClaimed
+      // The existing field guard already supplied a grounded response. Never
+      // buy a second inference to rephrase it. Only an explicit unperformed-
+      // action claim without that local correction retains the bounded exception.
+      if (aiTurn.intentDecision?.replyClaimed
         && (!aiTurn.intentAllowsChanges || aiTurn.assistantMessage === aiTurn.intentDecision.output?.assistantMessage)
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)
+        && !(aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply)
         && !(catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges)) {
         // A reply can never execute Save/Publish, even with a complete catalog.
         // Explain the actual result without dropping independently valid facts.

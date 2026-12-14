@@ -36,16 +36,7 @@ test('Worker does not pay for a mode reply replaced by a simultaneous catalog re
   assert.match(catalogCaptureFailureReply('Promena načina rada nije potvrđena.'), /Promena načina rada nije potvrđena\..*nije moguće potvrditi/);
 
   const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.ok(source.indexOf('const taxonomyPlan = singlePassCapturePlan') < source.indexOf('const modeReply='),
-    'the catalog refusal must be known before deciding whether to request mode wording');
-  const condition = source.match(/const modeReply=([\s\S]*?)\? await measureAiPhase\('WORKER_MODE_REPLY'/);
-  assert.ok(condition, 'the actual mode-reply decision is present');
-  const requestModeReply = new Function('areaCheckFailed', 'catalogCaptureIssue', 'capacity', 'intentAllowsChanges', 'serviceChangesValid', 'output', `return Boolean(${condition[1]});`);
-  const allow = { safety: 'ALLOW' };
-  assert.equal(requestModeReply(false, null, null, true, true, allow), true, 'ordinary rejected mode still receives Gemini wording');
-  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, allow), false, 'catalog status retains the local mode refusal without another inference');
-  assert.equal(requestModeReply(false, null, { valid: false }, true, true, allow), false, 'invalid capacity replaces mode wording in this turn');
-  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, false, allow), true, 'a rejected service edit cannot invoke the later catalog reply');
-  assert.equal(requestModeReply(false, catalogCaptureIssue, null, false, true, allow), true, 'read-only intent cannot invoke the later catalog reply');
-  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, { safety: 'REVIEW' }), true, 'safety hold cannot invoke the later catalog reply');
+  assert.doesNotMatch(source,/WORKER_MODE_REPLY/);
+  assert.match(source,/Promena načina rada ili predaje nije potvrđena/);
+  assert.match(source,/assistantMessage:catalogCaptureFailureReply\(independentReply\)/);
 });

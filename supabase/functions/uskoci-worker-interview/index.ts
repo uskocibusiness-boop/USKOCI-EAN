@@ -116,14 +116,11 @@ function instruction() {
 ${workerConversationInstruction()}
 ${workerConversationIntentInstruction()}
 ${workerServiceChangesInstruction()}
-WORKER INTAKE (WORKER_PROFILE_V1): friendly, capable business conversation—not onboarding paperwork. Follow shared concise conversation guidance for assistantMessage.
 patch: declared changes only; omissions preserve data. Omit unchanged fields and admitted modes/declarations; recover unresolved modes per their instruction. Re-offers use serviceChanges REUSE. REVIEW/BLOCK or WORKER_FINISH: patch {}; no new service or declaration.
 Keep each specialty that affects competency as a distinct service; clarify unspecified specialties before review. The bio must agree with effective services but grants no matching rights.
-Signed review owns readiness; do not ask unrelated optional questions to finish.
 Modes/handoff are per-service metadata, not patch fields. Country is not inferred from language. No permanent team capacity. Reuse the same catalog identity for either Serbian script and use its Latin service label. Do not invent experience, verification, ratings, priority or legal eligibility.
-For ON_SITE, ask for the city and area where the person WANTS TO WORK when that work territory is missing. A BOTH service or a mixed REMOTE/ON_SITE profile still needs territory for its ON_SITE work. Keep known areas and ask only the missing extent. REMOTE-only digital work does not require a city or physical address.
 ON_SITE patch.areaRequests is a COMPLETE list (any number of places, up to 200), preserving untouched areas. COUNTRY/RS: query="", radiusKm=null. REGION: query is one region code, radiusKm=null: RS-VO cela Vojvodina, RS-BG ceo Beograd (sve opštine), RS-SZ Šumadija i Zapadna Srbija, RS-JI Južna i Istočna Srbija, RS-BACKA Bačka, RS-BANAT Banat, RS-SREM Srem, or a district RS-01 Severnobački, 02 Srednjobanatski, 03 Severnobanatski, 04 Južnobanatski, 05 Zapadnobački, 06 Južnobački, 07 Sremski, 08 Mačvanski, 09 Kolubarski, 10 Podunavski, 11 Braničevski, 12 Šumadijski, 13 Pomoravski, 14 Borski, 15 Zaječarski, 16 Zlatiborski, 17 Moravički, 18 Raški, 19 Rasinski, 20 Nišavski, 21 Toplički, 22 Pirotski, 23 Jablanički, 24 Pčinjski okrug. Understand the meaning yourself (e.g. „po celoj Vojvodini“ = RS-VO, „Mačva“ = RS-08) and confirm it in the reply; regions and cities may be combined. CITY: nominative locality, radiusKm=null. RADIUS: locality + explicit 1–200 km. Novi Sad i Beograd = two CITY areas; i okolina needs km. When a same-name place was ambiguous and the person clarifies its municipality or nearby city, send query as "locality, municipality"; never invent the qualifier. Server resolves places: no coordinates/sourceRef/workAreas or simultaneous legacy patch.location. Places outside Serbia are not supported yet: explain and ask for Serbian places/all Serbia; never silently narrow or substitute a giant radius. Search radius changes do not remove service areas.
-bio is the public personal introduction, never matching evidence. Follow biographyAction and the role-specific description instructions; an explicit offer goes through serviceChanges/taxonomy, not bio alone. Preserve an independently accepted description alongside other valid changes. The existing signed review owns final Save.
+bio is the public personal introduction, never matching evidence. Follow biographyAction; signed review owns final Save.
 Omit retired availabilityChange, patch.availability and patch.location; no schedules in bio.`;
 }
 
@@ -500,7 +497,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,biographyAuthorized} = analyzeOutput(raw);
         let output = preparedOutput;
         let areaCheckFailed = false;
-        let areaFailure: {code: string; place?: string} | null = null;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
         // bounded persistence; explicit cancellation is still checked by SQL.
@@ -528,7 +524,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
               const place=(error as {place?:unknown})?.place as string|undefined;
-              areaFailure={code,place};
               output={...output,safety:'CLARIFY',patch:biographyAuthorized ? independent : areaIndependent,
                 assistantMessage:workerAreaFailureReply(code,place)};
             }
@@ -569,7 +564,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let catalogCaptureIssue: string | null = null;
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
         // Capacity admission is local and independent of area/mode reply wording.
-        // Know whether its failure will replace that wording before reserving another model call.
         // Capacity is admitted against the effective owned skills. A rejected
         // service edit cannot erase a separate current-user declaration for a
         // service that was already offered; the binder and SQL check its exact
@@ -578,40 +572,17 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           && ['ALLOW','CLARIFY'].includes(output.safety)
           ? bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext)
           : null;
-        if (areaFailure) {
-          // A catalog wire failure uses a local status and retains the grounded area reply.
-          // An outage stays a technical status; failure of this call keeps the structured server reply.
-          const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS'].includes(areaFailure.code)
-            && capacity?.valid!==false
-            && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
-              && ['ALLOW','CLARIFY'].includes(output.safety))
-            ? await measureAiPhase('WORKER_AREA_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
-              accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-              result:{operation:'WORKER_AREA',code:areaFailure.code,place:areaFailure.place},signal:completionSignal,
-              recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
-                p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
-            : null;
-          if(informed) output={...output,assistantMessage:informed};
-        }
+        // workerAreaFailureReply already describes the actual area resolver outcome.
+        // Do not request a second provider response just to paraphrase it.
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
         if (invalidModeRequest) {
           const {bio: _unconfirmedModeBio, ...independent}=output.patch;
-          // The rejected structured change is a technical result, not a reason
-          // to classify Serbian wording with a server-side question regex.
-          // An area failure already has one correction reply for this turn.
-          const modeReply=!areaCheckFailed && capacity?.valid!==false
-            && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
-              && ['ALLOW','CLARIFY'].includes(output.safety))
-            ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
-              accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-              result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,
-              recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
-                p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
-            : null;
+          // A malformed mode proposal is a technical failure, not a new
+          // user intent. Keep independent changes and the grounded status.
           output={...output,patch:biographyAuthorized ? output.patch : independent,
             assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
-              : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
+              : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
         }
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && (output.patch.skills ?? context.candidate?.skills ?? []).length > 0)
           output = withUnresolvedSinglePassReply(output, builtTaxonomy, taxonomyPlan);

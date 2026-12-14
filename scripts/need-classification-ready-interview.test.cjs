@@ -273,13 +273,8 @@ test('an incomplete transport proposal does not rewrite known geography or class
     assert.equal(write.args.p_safety,'CLARIFY');
     assert.deepEqual(write.args.p_proposals.map(p=>p.key),['need.people_needed']);
     assert.doesNotMatch(write.args.p_assistant_message,/sve potrebne|pregled je spreman/u);
-    assert.equal(write.args.p_assistant_message,'Mesto nisam promenio. Gde se prevoz završava?');
-    // Dopuna 8 t.4: the refused place reaches Gemini once more, as a structured result, for the reply text only.
-    assert.equal(result.provider.length,2);
-    assert.match(result.provider[1].url,/:generateContent$/);
-    const check=result.provider[1].args;
-    assert.match(check.systemInstruction.parts[0].text,/MENI TREBA[\s\S]*Mesto NIJE promenjeno/u);
-    assert.equal(check.generationConfig.maxOutputTokens,256);
+    assert.match(write.args.p_assistant_message,/Nisam uspeo da zabeležim to mesto/);
+    assert.equal(result.provider.length,1,'the guarded location reply does not require another inference');
   }
 });
 
@@ -462,8 +457,8 @@ test('a technical need.category without a human label is dropped; a stored UUID 
   const result = await needHarness(text, provider(text), { activeFacts: stored,
     correctionReply: 'Šta tačno treba da se uradi na ovom zadatku?' }).run();
   assert.match(runtimeText(result.provider[0].args), /need\.category je tehnički identifikator/);
-  assert.equal(result.provider.length, 2, 'the incomplete review is explained by Gemini from the specific missing fact');
-  assert.equal(result.writes[0].args.p_assistant_message, 'Šta tačno treba da se uradi na ovom zadatku?');
+  assert.equal(result.provider.length, 1, 'the incomplete review uses the specific missing fact without another inference');
+  assert.match(result.writes[0].args.p_assistant_message, /šta tačno treba da se uradi/i);
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service', 'no plan is built for a technical identifier');
 });
 

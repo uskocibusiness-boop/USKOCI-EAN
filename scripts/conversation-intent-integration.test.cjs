@@ -1452,8 +1452,7 @@ test('Worker actual Edge: duplicate or malformed current mode declarations are a
     assert.deepEqual(planBindings(result),[independent],'A genuinely ambiguous current change remains unresolved');
     assert.deepEqual(result.writes[0].args.p_output.patch,{});
     assert.equal(result.writes[0].args.p_output.assistantMessage,'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.');
-    assert.equal(result.calls.filter(call => /:(?:generateContent|streamGenerateContent)$/.test(call.name)).length, 2,
-      'a rejected declaration quoting this turn may receive one Gemini explanation');
+    assertOnePaidAttempt(result);
     assert.equal(result.calls.filter(call => /dispatch.*turn/.test(call.name)).length, 1,
       'the business turn is still dispatched once');
   }
@@ -1583,4 +1582,18 @@ test('Worker actual Edge: explicit biography and service facts survive the same 
     assertOnePaidAttempt(result);
   }
   }
+});
+
+
+test('Worker actual Edge: unresolved area preserves independent name with one provider call',async()=>{
+  const text='Ime neka bude Ana. Radim u Nepoznatom Mestu.';
+  const result=await handlerHarness('WORKER',text,providerWorker('WORKER_AREA',text,{
+    patch:{displayName:'Ana',areaRequests:[{kind:'CITY',countryCode:'RS',query:'Nepoznato Mesto',radiusKm:null}]},
+    serviceModeChangesJson:'[]',taxonomyDecisions:[],
+  }),{singlePass:true,skills:[],areaLookupResult:[]}).run();
+  assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+  assert.equal(result.writes.length,1);
+  assert.deepEqual(result.writes[0].args.p_output.patch,{displayName:'Ana'});
+  assert.match(result.writes[0].args.p_output.assistantMessage,/nije pronađeno|Navedite tačan naziv/);
+  assertOnePaidAttempt(result);
 });

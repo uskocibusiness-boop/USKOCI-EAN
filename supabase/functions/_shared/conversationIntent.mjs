@@ -143,14 +143,14 @@ export function conversationIntentHint(decision, safety, domain) {
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT, items: {
-  type: 'OBJECT', additionalProperties: false, required: ['action', 'service', 'replacement'], properties: {
+  type: 'OBJECT', additionalProperties: false, required: ['action', 'service'], properties: {
     action: { type: 'STRING', enum: ['ADD', 'REMOVE', 'REPLACE'] }, service: { type: 'STRING' },
     replacement: { type: 'STRING' },
   },
 } };
 
 export function workerServiceChangesInstruction() {
-  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement}; replacement="" for ADD/REMOVE. Use the current message and owned conversation context to understand what changed; no verbatim quote or separate citation is required. An earlier statement alone is not a new edit: leave serviceChanges empty on an unrelated continuation. '
+  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service}; add replacement only for REPLACE (legacy empty string is accepted for ADD/REMOVE). Use the current message and owned conversation context to understand what changed; no verbatim quote or separate citation is required. An earlier statement alone is not a new edit: leave serviceChanges empty on an unrelated continuation. '
     + 'Preserve unmentioned services. A service edit alone never authorizes rewriting patch.bio. If the same message explicitly supplies, accepts or clears the description, carry that independent biographyAction and patch.bio alongside serviceChanges; do not drop either fact. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
@@ -238,20 +238,24 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   // identity. It must not infer a different service from spelling or synonyms.
   const findSkillIndex = (list, target) => list.indexOf(target);
   for (const change of changes) {
-    if (!(exact(change, ['action', 'service', 'replacement']) || exact(change, ['action', 'service', 'replacement', 'evidence']))
+    if (!record(change) || !Object.hasOwn(change, 'action') || !Object.hasOwn(change, 'service')
+        || Object.keys(change).some(key => !['action', 'service', 'replacement', 'evidence'].includes(key))
         || !['ADD', 'REMOVE', 'REPLACE'].includes(change.action) || !skillLabel(change.service)
         || Object.hasOwn(change, 'evidence') && !safeText(change.evidence, 500)
         || touched.has(change.service)) return rejected();
     touched.add(change.service);
+    // The replacement is meaningful only for REPLACE. Accept the omitted
+    // value and the old explicit empty-string wire shape without changing the edit.
+    const replacement = Object.hasOwn(change, 'replacement') ? change.replacement : '';
     if (change.action === 'ADD') {
-      if (change.replacement !== '') return rejected();
+      if (replacement !== '') return rejected();
       const index = findSkillIndex(next, change.service);
       if (index === -1) next.push(change.service);
     } else {
       const index = findSkillIndex(base, change.service), current = findSkillIndex(next, change.service);
       if (index < 0 || current < 0) return rejected();
       if (change.action === 'REMOVE') {
-        if (change.replacement !== '') return rejected();
+        if (replacement !== '') return rejected();
         next.splice(current, 1);
       } else {
         if (!skillLabel(change.replacement)
