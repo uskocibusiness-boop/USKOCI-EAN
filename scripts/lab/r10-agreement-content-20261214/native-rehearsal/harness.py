@@ -77,7 +77,7 @@ PACKAGE_GIT_PINS = {
     "native-db/package-lock.json": "8bf534fd5241ee39731d4ba2631dba826c2d307d",
     "native-rehearsal/catalog_contract.py": "0d12e2e55a6a2fcf668a4b7321df922ac5144eec",
     "native-rehearsal/session-helpers.sql": "e28f097473947473800f76106a6417e5d83ef7fc",
-    "native-rehearsal/phase-run.cjs": "24ab73b1419bbbcefcabe65d3036a7445b392bd7",
+    "native-rehearsal/phase-run.cjs": "4a0902f0b4cd45b7e681c16cc89dc73648c7ef70",
     "schema.sql": "85cac9fa20f618ddcaedd16bab28be77650111d9",
     "cancellation-clock.sql": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
     "new-functions.sql": "b9a5727899517a6b0945a64ec508ddddd695dc62",

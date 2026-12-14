@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: source authority, ACL and exact calendar rule
+ok 1 - source authority, ACL and exact calendar rule
+  ---
+  duration_ms: 1217.106458
+  type: 'test'
+  ...
+# Subtest: private and group text photo voice content completes through existing Storage owner
+ok 2 - private and group text photo voice content completes through existing Storage owner
+  ---
+  duration_ms: 1788.651202
+  type: 'test'
+  ...
+# Subtest: shared group waits for every completed Agreement and latest anniversary
+ok 3 - shared group waits for every completed Agreement and latest anniversary
+  ---
+  duration_ms: 174.880451
+  type: 'test'
+  ...
+# Subtest: account-wide holds protect content while unrelated AI hold does not
+ok 4 - account-wide holds protect content while unrelated AI hold does not
+  ---
+  duration_ms: 620.527835
+  type: 'test'
+  ...
+# Subtest: immutable evidence protects precise assets without first100 starvation
+ok 5 - immutable evidence protects precise assets without first100 starvation
+  ---
+  duration_ms: 437.913033
+  type: 'test'
+  ...
+# Subtest: pending Storage outcomes do not starve later enqueue or dispatch
+ok 6 - pending Storage outcomes do not starve later enqueue or dispatch
+  ---
+  duration_ms: 4779.694559
+  type: 'test'
+  ...
+# Subtest: hundred closing-peer parents cannot hide an independent eligible subject
+ok 7 - hundred closing-peer parents cannot hide an independent eligible subject
+  ---
+  duration_ms: 4155.894345
+  type: 'test'
+  ...
+# Subtest: Storage unknown outcome, stale attempt, absence and retired path fences
+ok 8 - Storage unknown outcome, stale attempt, absence and retired path fences
+  ---
+  duration_ms: 653.326339
+  type: 'test'
+  ...
+# Subtest: active peer closure blocks, confirmed CLOSED peer does not block another owner
+ok 9 - active peer closure blocks, confirmed CLOSED peer does not block another owner
+  ---
+  duration_ms: 7002.266173
+  type: 'test'
+  ...
+# Subtest: canonical cancellation migration and writer clock do not admit a new deletion period
+ok 10 - canonical cancellation migration and writer clock do not admit a new deletion period
+  ---
+  duration_ms: 135.130348
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21519.647517

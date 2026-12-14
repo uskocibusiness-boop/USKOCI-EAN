@@ -1,0 +1,119 @@
+{
+  "status": "ORIGINAL_NATIVE_FAILURE_INSPECTED_NOT_REQUALIFIED",
+  "sourceSha": "f3a19e5050419a4965426a070ab4f7183db1782b",
+  "runId": 49227004414,
+  "jobId": 151441692815,
+  "artifactId": 16722917853,
+  "zipBytes": 164461,
+  "zipSha256": "ba6f46d46893abcefa0e84f5d5bcfdadb808f03969bd35ab2bdb8f82501220c9",
+  "members": [
+    {
+      "path": "agreement-native-client-projections.tap",
+      "bytes": 937,
+      "sha256": "8c62a25139c61df1153e60a536986b6d6a674e391d2cc47aef81f24a6720eba6"
+    },
+    {
+      "path": "agreement-content-native-behavior.tap",
+      "bytes": 2270,
+      "sha256": "af2aa942b5ca9a9d9444266404190a44990774954bf61e5b59537c167916bb83"
+    },
+    {
+      "path": "agreement-native-four-phase-failure.json",
+      "bytes": 212,
+      "sha256": "86cdc44d86ef3cb1f96b9bc4354a44aa344b0cbaf3a0405b8c0e3ab880664ac7"
+    },
+    {
+      "path": "agreement-content-native-behavior.json",
+      "bytes": 14255,
+      "sha256": "c187dc14fe09fba8787e4fb3d57eac9b29449941b9a4aac71f6fb1272210128a"
+    },
+    {
+      "path": "agreement-native-phases.json",
+      "bytes": 17976,
+      "sha256": "97093434d3ae3e79ea790c6d869da4cc1ec77ba2bf7f47a7d2e26a0f1a827209"
+    },
+    {
+      "path": "agreement-native-semantic-summary.json",
+      "bytes": 1611,
+      "sha256": "649e3f1df35320e27d1ecfbcceaf300d08468bf9c62967fb02cff8cc05617163"
+    },
+    {
+      "path": "application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "cleanup.json",
+      "bytes": 187,
+      "sha256": "5d18bd6ed706d3464d21dbcb8cee4d2b579ca289372a41a834a6a7a3d578b3a4"
+    },
+    {
+      "path": "current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6"
+    },
+    {
+      "path": "database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "fb8ebf9a1e2f5eb5dff149363138f5f3a62b2e4939c9339914701a635129e11d"
+    },
+    {
+      "path": "database-transport.json",
+      "bytes": 1056,
+      "sha256": "0c63fd1db85de745aaf7098abcd28322971550aa4dcc44c52d5cd5a62df5a1c8"
+    },
+    {
+      "path": "edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "119e0c4cb345129d9132b189aaf69541fa92a008148b2519a0ebf37e75eb43f3"
+    },
+    {
+      "path": "empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "4e0a2ee90a3d5d4f3cb19be988050e445a53e814a7e7a5a58cf83e41081f9b31"
+    },
+    {
+      "path": "installed-object-provenance.json",
+      "bytes": 564087,
+      "sha256": "8647872744e4222b8db94a6937c89ec3f81f34e91a4f93553a134a4c70fa92ce"
+    },
+    {
+      "path": "outcome.json",
+      "bytes": 187,
+      "sha256": "753c297ffa02382434aa3c81762d6714613b387476d2419110940ed38c9131e0"
+    },
+    {
+      "path": "platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "qualified-797-preimage.json",
+      "bytes": 812,
+      "sha256": "496d49ec06a4d8fab9b5d20cd55948f6178e4b480c5f59e4ac8d80b0495b4492"
+    },
+    {
+      "path": "reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "runtime.json",
+      "bytes": 504,
+      "sha256": "23194ca781ad197567d0b1360be947e2ef868c3ef59e087a832d3fb186c7fb9c"
+    }
+  ],
+  "cleanup": "SUCCESS",
+  "hostedCalls": 0,
+  "nativeRerun": false
+}

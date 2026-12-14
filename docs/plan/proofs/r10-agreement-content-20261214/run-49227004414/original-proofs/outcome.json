@@ -1,0 +1,7 @@
+{
+  "status": "FAILED",
+  "operation": "run",
+  "code": "FRESH_STAGE_FAILED_AGREEMENT_NATIVE_FOUR_PHASE",
+  "type": "Refused",
+  "sourceSha": "f3a19e5050419a4965426a070ab4f7183db1782b"
+}

@@ -4,6 +4,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { execFileSync } = require('node:child_process');
 const { createNativeDatabase } = require('../native-db.cjs');
 
@@ -38,6 +40,61 @@ const safeCode = error => {
  const value=String(error.code||error.name||'Error');
  return /^[A-Z0-9_]+$/.test(value)?value:'ASSERTION_OR_EXECUTION_FAILED';
 };
+
+function physicalDifference(left,right,label) {
+ // Catalog values only. Defaults/options/ACL arrays retain exact JSON hashes.
+ // Only the reserved pg_attver uint64 is decoded; all other options stay opaque.
+ const scalarText=new Set(['relation','attname','attalign','attstorage','attcompression','attidentity','attgenerated']);
+ const describe=(field,value)=>{
+  if(value===undefined)return {present:false};
+  if(value===null||typeof value==='number'||typeof value==='boolean'
+   ||(scalarText.has(field)&&typeof value==='string'))return {present:true,value};
+  const opaque={present:true,valueType:Array.isArray(value)?'array':typeof value,
+   sha256:crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex'),
+   encoding:'JSON.stringify UTF8'};
+  if(field==='attoptions'&&Array.isArray(value)){
+   // REL_17_12 reloptions.c serializes pg_attver as unsigned decimal, not
+   // as PostgreSQL's slash-separated hexadecimal pg_lsn display.
+   const versions=[];
+   for(const option of value){
+    if(typeof option!=='string'||!/^pg_attver=(0|[1-9][0-9]{0,19})$/.test(option))continue;
+    const decimal=option.slice('pg_attver='.length),lsn=BigInt(decimal);
+    if(lsn>0xffffffffffffffffn)continue;
+    versions.push({option:'pg_attver',decimal,
+     walLsnHex:(lsn>>32n).toString(16).toUpperCase()+'/'+(lsn&0xffffffffn).toString(16).toUpperCase()});
+   }
+   opaque.optionCount=value.length;opaque.reservedAttributeVersions=versions;
+   opaque.otherOptionCount=value.length-versions.length;
+  }
+  return opaque;
+ };
+ const differences=[];
+ const record=(relation,attnum,field,before,after)=>{
+  if(!isDeepStrictEqual(before,after))differences.push({
+   relation,attnum,field,before:describe(field,before),after:describe(field,after)});
+ };
+ const l=new Map(left.physical.map(row=>[row.relation,row])),r=new Map(right.physical.map(row=>[row.relation,row]));
+ for(const relation of [...new Set([...l.keys(),...r.keys()])].sort()){
+  const before=l.get(relation),after=r.get(relation);
+  for(const field of ['oid','relnatts'])record(relation,null,field,before?.[field],after?.[field]);
+  const la=new Map((before?.attributes||[]).map(row=>[row.attnum,row]));
+  const ra=new Map((after?.attributes||[]).map(row=>[row.attnum,row]));
+  for(const attnum of [...new Set([...la.keys(),...ra.keys()])].sort((a,b)=>a-b)){
+   const a=la.get(attnum),b=ra.get(attnum);
+   for(const field of [...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].sort())
+    record(relation,attnum,field,a?.[field],b?.[field]);
+  }
+ }
+ return {
+  schemaVersion:'USKOCI_NATIVE_PHYSICAL_DIFFERENCE_V1',scope:'APPLICATION_PG_ATTRIBUTE_METADATA_ONLY',
+  comparison:label,leftPhase:left.phase.phase,rightPhase:right.phase.phase,
+  leftPhysicalSha256:left.phase.physicalSha256,rightPhysicalSha256:right.phase.physicalSha256,
+  leftRelationCount:left.physical.length,rightRelationCount:right.physical.length,
+  changedRelationCount:new Set(differences.map(row=>row.relation)).size,
+  differenceCount:differences.length,differences,
+ };
+}
+
 async function main() {
  const inputFile=process.env.USKOCI_AGREEMENT_NATIVE_PHASE_INPUT;
  const input=JSON.parse(readPrivate(inputFile));
@@ -60,6 +117,7 @@ async function main() {
  let db,stage='CONNECT';
  const sameImage=(left,right,label)=>{
    assert.deepEqual(right.snapshot,left.snapshot,label+' full catalog');
+   if(!isDeepStrictEqual(right.physical,left.physical))proof.physicalDifference=physicalDifference(left,right,label);
    assert.deepEqual(right.physical,left.physical,label+' physical pg_attribute including dropped positions');
    assert.deepEqual(right.phase.seals,left.phase.seals,label+' four seals');
    assert.deepEqual(right.phase.buckets,left.phase.buckets,label+' buckets');
@@ -138,7 +196,17 @@ async function main() {
   if(db)await db.close().catch(error=>{proof.status='FAILED';proof.closeError=safeCode(error);process.exitCode=1;});
   fs.writeFileSync(input.proofPath,JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o644});
  }
+ let physicalSummary=null;
+ if(proof.physicalDifference){
+  const {differences,...summary}=proof.physicalDifference;
+  const visible=differences.slice(0,20);
+  physicalSummary={...summary,loggedDifferences:visible.length,diagnosticTruncated:visible.length<differences.length};
+  // Existing runner sanitation retains the last35 lines. Keep each field on
+  // its own short line; the public phase proof retains every difference.
+  process.stdout.write(JSON.stringify({nativePhysicalDifference:physicalSummary})+'\n');
+  for(const difference of visible)process.stdout.write(JSON.stringify({nativePhysicalField:difference})+'\n');
+ }
  process.stdout.write(JSON.stringify({status:proof.status,phases:proof.phases.length,committed:proof.committed,
-  failure:proof.failure||null})+'\n');
+  failure:proof.failure||null,physicalDifference:physicalSummary})+'\n');
 }
 main().catch(error=>{process.stderr.write('R10_AGREEMENT_NATIVE_PHASE_SETUP_FAILED '+safeCode(error)+'\n');process.exitCode=1;});
