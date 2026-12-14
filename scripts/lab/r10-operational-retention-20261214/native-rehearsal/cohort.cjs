@@ -103,6 +103,46 @@ function phaseContract(proof,receipt,clean,sourceSha,input){
  equal(receipt.nativeDatabase.daemonId,clean.derivation.daemonId,'DERIVATION_DAEMON_MATCH');
 }
 
+function verifyCaptureManifest(captured,manifest){
+ // Match generate.py's eight application provenance sections, while preserving
+ // the complete original raw capture for all lineage and cohort row checks.
+ const APP=new Set(['public','private','rls_private']);
+ const selectors={
+  application_relations:()=>true,
+  function_inventory:r=>APP.has(r.schema),
+  constraints:r=>APP.has(r.schema),
+  indexes:r=>APP.has(r.schema),
+  policies:r=>APP.has(r.schema)||r.schema==='storage',
+  triggers:r=>APP.has(r.schema)||[...APP].some(s=>typeof r.function_signature==='string'&&r.function_signature.startsWith(s+'.')),
+  schemas:r=>APP.has(r.name),
+  default_acl:r=>r.owner==='postgres'&&APP.has(r.schema)
+ };
+ const sections=manifest.sections,catalog=captured.catalog_sections;
+ equal(Object.keys(sections).sort(),Object.keys(selectors).sort(),'CAPTURE_EXACT_PROVENANCE_SECTIONS');
+ need(Array.isArray(catalog.function_inventory)&&Array.isArray(catalog.default_acl),'CAPTURE_PLATFORM_INVENTORY_PRESENT');
+ equal(captured.function_inventory,catalog.function_inventory,'CAPTURE_FUNCTION_INVENTORY_ALIAS');
+ // The capture includes exactly these four managed helpers. Reject additions
+ // or overloads instead of silently removing every nonapplication function.
+ equal(catalog.function_inventory.filter(r=>!APP.has(r.schema)).map(r=>identity('function_inventory',r)).sort(),
+  ['auth.email()','auth.jwt()','auth.role()','auth.uid()'],'CAPTURE_EXACT_MANAGED_AUTH_HELPERS');
+ need(!catalog.default_acl.some(r=>r.owner==='postgres'&&r.schema===null),'CAPTURE_NO_GLOBAL_POSTGRES_DEFAULTS');
+ const keyOf=(section,row)=>section==='schemas'?row.name
+  :section==='default_acl'?`${row.owner}:${row.schema}:${row.kind}`:identity(section,row);
+ for(const [section,expected]of Object.entries(sections)){
+  const allRows=catalog[section];need(Array.isArray(allRows),'CAPTURE_SECTION_PRESENT_'+section.toUpperCase());
+  const rows=allRows.filter(selectors[section]),suffix=section.toUpperCase();
+  equal(rows.length,expected.row_count,'CAPTURE_SECTION_COUNT_'+suffix);
+  const wanted=new Map(expected.objects.map(x=>[x.identity,x.sha256]));
+  const actual=new Map(rows.map(row=>[keyOf(section,row),row]));
+  equal(expected.objects.length,wanted.size,'CAPTURE_UNIQUE_EXPECTED_SECTION_'+suffix);
+  equal(rows.length,actual.size,'CAPTURE_UNIQUE_CAPTURED_SECTION_'+suffix);
+  equal([...actual.keys()].sort(),[...wanted.keys()].sort(),'CAPTURE_EXACT_OBJECT_IDENTITIES_'+suffix);
+  for(const [key,row]of actual)equal(digest(row),wanted.get(key),'CAPTURE_ALL_OBJECTS_MATCH_MANIFEST_'+suffix);
+  const ordered=[...actual].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([,row])=>row);
+  equal(digest(ordered),expected.sha256,'CAPTURE_FULL_SECTION_MATCH_MANIFEST_'+suffix);
+ }
+}
+
 function readOperationalCohort(runtime,runtimeFile,env=process.env){
  const descriptor=runtime.rehearsal,input=sourceInputs();
  need(env.GITHUB_ACTIONS==='true'&&env.GITHUB_REF===REF&&env.GITHUB_SHA===runtime.sourceSha,'REVIEWED_CI_ONLY');
@@ -164,12 +204,7 @@ function readOperationalCohort(runtime,runtimeFile,env=process.env){
  equal(cohort.schemaVersion,'USKOCI_FRESH_HTTP_COHORT_V1','COHORT_SCHEMA');
  const sourceRows=new Map(capture.catalog_sections.function_inventory.map(row=>[identity('function_inventory',row),row]));
  for(const row of cohort.functions)equal(row,sourceRows.get(identity('function_inventory',row)),'ORIGINAL_CAPTURE_ROW');
- for(const [section,expected]of Object.entries(manifest.sections)){
-  const rows=capture.catalog_sections[section];need(Array.isArray(rows),'CAPTURE_SECTION');
-  equal(rows.length,expected.row_count,'CAPTURE_SECTION_COUNT');
-  const pins=new Map(expected.objects.map(o=>[o.identity,o.sha256]));
-  for(const row of rows)equal(digest(row),pins.get(identity(section,row)),'ALL_CAPTURE_SECTION_OBJECTS');
- }
+ verifyCaptureManifest(capture,manifest);
  const readiness=capture.function_definitions.find(r=>r.schema==='private'&&r.name==='retention_ai_source_ready');
  const binding=capture.function_definitions.find(r=>r.schema==='private'&&r.name==='data_export_policy_binding');
  const ready=[...(readiness?.definition||'').matchAll(/closure_source_digest_v5\(\)\s*=\s*'([a-f0-9]{64})'/g)];
@@ -182,4 +217,4 @@ function readOperationalCohort(runtime,runtimeFile,env=process.env){
  equal(review.packageHashes,input.packageHashes,'ALL_REVIEWED_INPUT_HASHES');
  return {review,cohort,manifest,receipt,capture,exportSuccessor:successor};
 }
-module.exports={SCENARIO,SCOPE,INPUT,REVIEW,REF,FILES,cohortNames,expectedPins,admitOperationalCohort,readOperationalCohort,phaseContract};
+module.exports={SCENARIO,SCOPE,INPUT,REVIEW,REF,FILES,cohortNames,expectedPins,admitOperationalCohort,readOperationalCohort,phaseContract,verifyCaptureManifest};

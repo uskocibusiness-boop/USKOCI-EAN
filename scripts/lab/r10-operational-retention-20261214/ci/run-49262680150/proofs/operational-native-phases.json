@@ -1,0 +1,562 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_REHEARSAL_V1",
+  "status": "PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "engine": "PostgreSQL 17 (native)",
+  "independentDeltaSha256": "d727e093e46fb8571a01ab185a4dca56360760945fdbfd7e790358647cfb373e",
+  "packageHashes": {
+    "scripts/lab/r10-operational-retention-20261214/review-input.json": "4b14fd92191330166d31c5099b75f7f47663d3ec8bff678dfe85b5dab0e53d1e",
+    "scripts/lab/r10-agreement-core-20261214/review-input.json": "9ca6157acaded5a8528613e074fbe65b2269876b48c1bc4aae6e36f70a0d1d06",
+    "scripts/lab/r10-unfinished-upload-20261214/review-input.json": "63ab83c689d9bbb31d3df5069d3c5bd3941289ff88abbdb7625f1ad0c161bced",
+    "scripts/lab/r10-agreement-core-20261214/fixture.cjs": "80c0c509d072ccdb83bfcc6285feba0a4a89f0d49e87a3f05bc23d2bc8f1b050",
+    "scripts/lab/r10-unfinished-upload-20261214/fixture.cjs": "f59fdba3e9cb3c6fa5cd2c7f1ba256d775afa820dc5ae988ab73011a2d61d6d1",
+    "scripts/lab/r10-approved-config-20261213/approved-policy-input.json": "d0758e41e338aec7b5fd1979c291537af9468703a3b2738e2370b831f2758010",
+    "docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json": "efb7155fda0192272a96a356589233f40a1a9b3074e1cc0c810147dc0d15b2d6",
+    "scripts/lab/r10-unfinished-upload-20261214/schema.sql": "6fbe23cef39cb1fd0d56b44ff4efcb79a1fd1c70ce683b6e5d754c39556ac4c7",
+    "scripts/lab/r10-unfinished-upload-20261214/new-functions.sql": "e44a2e491bd021205703e76a179baeaf6c888a46474878969c55b8ba0f1728fd",
+    "scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql": "03385e7c0c8c6ffbede99902ded8d733f7db49ebbe5932735dd49659b72801e1",
+    "scripts/lab/r10-unfinished-upload-20261214/integrations.sql": "71ad4ab6c837ad8466c4b6532b3f7e21f5119ee058ab31ef195b83227424c9d7",
+    "scripts/lab/r10-unfinished-upload-20261214/export.sql": "faa113828d2d0860815b674091dde31e799316f4fa1a2cf8f090928da432729a",
+    "scripts/lab/r10-unfinished-upload-20261214/grants.sql": "1177e0d7447897269a0502fc1c7f0b7b039493d2b21b37fcb308c3017846fac5",
+    "scripts/lab/r10-agreement-core-20261214/schema.sql": "7c33639ce9d38be1ec349f1ac24e909cd3c92c9ff8ccfc29fc49c8c9593f3a0e",
+    "scripts/lab/r10-agreement-core-20261214/new-functions.sql": "d878491262c22b4be6fb75c139170d3c8d7a7bd6479c71c1a9c7833c2d3c242b",
+    "scripts/lab/r10-agreement-core-20261214/guards.sql": "d6fc07792f66b142c5078f4bd623daf8166635f2e4dcfb175ef1a2a2efd77e39",
+    "scripts/lab/r10-agreement-core-20261214/read-rpcs.sql": "ec5862d7aa862f0c4bd5910ff124c59140883aecf92f4f7f60ea2caca1690820",
+    "scripts/lab/r10-agreement-core-20261214/integrations.sql": "bd79c18c9cc3f69ad994a05a68701cfa7252d8713d50cb4b58bf3ae3d66d2aac",
+    "scripts/lab/r10-agreement-core-20261214/export.sql": "9b250c080fedf22fea8ba77bde595b80b5f388e29ebc7cdea8a446b823020bc7",
+    "scripts/lab/r10-agreement-core-20261214/grants.sql": "ceba571dcadcbcf2cf8a43445185c1dec1b5e64b5094b8ba6a4d7b1cd66aa595",
+    "scripts/lab/r10-operational-retention-20261214/schema.sql": "075f298325729cc33a208733265f47e5793b93310db29c1e0428a6f4129ed168",
+    "scripts/lab/r10-operational-retention-20261214/new-functions.sql": "77b4a092674370e1361d9cbaa3241137cfa6a767d53933b6f89e6e4c28142fa3",
+    "scripts/lab/r10-operational-retention-20261214/guards.sql": "7ee18187600de6dbaff7d32b77db7bccad3e6ab266cefcf68a3c788221aa8b5d",
+    "scripts/lab/r10-operational-retention-20261214/integrations.sql": "f7cc452ccb68c4787183330beed1b6ceafe1a874028826736b44652eb280059d",
+    "scripts/lab/r10-operational-retention-20261214/grants.sql": "f8f3e4751072435852f02df1a8bbee804b9d104866720d076ba6388908232dc1",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+    "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json": "57b0f0e8064862f8b1d5b23d1918b122cc6ce9059ce6f5b1af53d7d877f1cbf4",
+    "scripts/lab/r10-agreement-content-20261214/review-input.json": "7832db9dacf55f85a59d7619a10b6b68723a8c81d466451725b49701b9d2aeca",
+    "scripts/lab/r10-agreement-content-20261214/schema.sql": "4b0569bdd8185dc5d28953cf084314fcb1ab19d832870bd9cb5cb85e4ebac847",
+    "scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql": "0785e0cfd7b053d721f313b5dd69a994a2d1afd595d4da0e552cfd39efe0c6d0",
+    "scripts/lab/r10-agreement-content-20261214/new-functions.sql": "7cae82cf1a7438bdbd1149a7528d133f224c11dc385d2f4bf9517d8cc7807ae6",
+    "scripts/lab/r10-agreement-content-20261214/integrations.sql": "70faf72034d73feb6c977051ff0f1969367e19ef23b194068a241773fa9b0ee0",
+    "scripts/lab/r10-agreement-content-20261214/export.sql": "a16c292da87467fb956ed4d862aae485d983af751c9cd71eb31d661031d1bf3d",
+    "scripts/lab/r10-agreement-content-20261214/grants.sql": "65ce15c0d06b1c0afed28d145111103d4b6debb46cbefcae59dd7dacc226e8f5",
+    "scripts/bootstrap/capture-metadata.sql": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b",
+    "scripts/lab/r10-agreement-content-20261214/native-db.cjs": "36dd9426560ce1fbe9c95ab8dd45a4d7d28ec43694bd76027e6b8b3ead0b9957",
+    "scripts/lab/export-parts-20261213/native-rehearsal/session-helpers.sql": "5e9a5164f94d307e6035cd38343907748606c7b3e048c12859f8a119a9531169",
+    "scripts/lab/r10-operational-retention-20261214/fixture.cjs": "d9e425afc14689845e4f26960c01cbb12cdfeec1c0cbeedddcf6f449419f8915",
+    "scripts/lab/r10-operational-retention-20261214/behavior.test.cjs": "4d9d67d6bb11457dba37a4fc74dbfd2f7c0a7707782c1a236ee1fe31aa9b323b",
+    "scripts/lab/r10-operational-retention-20261214/client-projections.cjs": "aeb202a2a01f0c1a969d3a7675bcf3ea2f130bafa0ed64f2b644821cbbb44357",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs": "a5d1de3bb413bfaf4cfb1e30b46830ade5a819d33d6875ba187e4eafb86f120f",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/catalog-projector.cjs": "65cf003928c3b2bf717d976da5f355a8c623bbfc5cdffffba32d047131f49fdf",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/derive-catalog.cjs": "6a2b32cd542248e979619e5b16d800b7d0ba85dd7884429a237dfc2d294af011",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.cjs": "6c44baf4d64fbe3441533c4776e99df892b26f9992d77d9a3296d40df7c2cb02",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs": "307e0684fecf07d94bbd2c6a563dea5d072213cd7d5c6a04f53407e59d11bea0",
+    "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-run.cjs": "f36a32b03d200d482f7ae9b2a7de7d8988ab2a7baabb4edab0b2fc184ba760aa"
+  },
+  "baselineQualification": {
+    "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+    "runId": 49232904780,
+    "sqlSha256": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+    "provenanceSha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+    "qualificationSha256": "57b0f0e8064862f8b1d5b23d1918b122cc6ce9059ce6f5b1af53d7d877f1cbf4"
+  },
+  "phases": [
+    {
+      "phase": "OPERATIONAL_BASELINE812",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationRoutines": 812,
+      "applicationFunctions": 811,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "metadataSha256": "9326ea46d1bb02de23fb897df01873581801484e313e92cb5cdfcdac96c16f1e",
+      "functionDefinitionsSha256": "8883a152ec564188932c2b5ec63255cd3067be378c20693f60e4548b14c11580",
+      "catalogSectionSha256": {
+        "indexes": "5c07a33774498b3dfec48c394835b5a5df959f3c561fd539772b4466df60e1ce",
+        "schemas": "c83f84f04b2d61f98968598e86f69ba756dd9e85d2e44a6a4b52fb7f748d3fc8",
+        "policies": "faf419fc4d4f34df9c93ca535864d8f8b5b6da7c5309dc1c77f592d8d9817dfb",
+        "triggers": "acf774d7ead195304ec82d4eb16a0eccc9d86ab0690f30943e30006d47394538",
+        "constraints": "8951fb5a74403d85e73a985add0ad69e65a0b3b0fd6072433de9ffc6c8a23cd3",
+        "default_acl": "ebb1ca73bffb7aa27c81989d7e25ca827706fbed1db9b5abd763fea58d0dcbb4",
+        "memberships": "0ffb80a0bf677c930faf1a3fb1f2d86432d010b07210517bb8911137b7659dc7",
+        "function_inventory": "6a2fd232c6b6d6ec6926f28526e89c0e21f05abd3da0d9aad91d6a9c6a240123",
+        "safe_role_settings": "ae8b55dfe3637ee5be0fbd3478629e6cf8d2af1705bd04207c915405922f9d1a",
+        "application_relations": "5e487d46b126655e51cb47b5e2c6c28cf7f363bfab222269e2b727abff0759e4",
+        "managed_relation_contract": "72f21e39eab421ae3ec2cdb137f8ce6b4bcc9487e7bf7cee36dede42d10f4cdc"
+      },
+      "physicalSha256": "e0ab1a75d236a1e55c102d1b0e593b34304b3e800fedea8aa081a7eae6ce0d64",
+      "seals": {
+        "schema_digest": "505a1c70ef9301762dfbff4ad68096e6b89ea6c12b72327c65d20206e27799c3",
+        "source_digest": "b35dc5c0c13a56eb884433eefe4f7ec0511d54497c3ffb7139faba4a58e0f551",
+        "erasure_digest": "951a545bce8b116eb503fee816b6142fc25ce71e3592a1e472c97f7f2bfb43ab",
+        "export_projection_digest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "bindingsUnbound": true,
+      "bindingsChecked": [
+        "private.closure_binding_v5()",
+        "private.closure_erasure_binding_v5()",
+        "private.data_export_policy_binding()",
+        "private.retention_execution_binding()",
+        "private.retention_need_binding()",
+        "private.retention_legal_consent_binding()",
+        "private.retention_agreement_binding()"
+      ],
+      "checkFunctionBodies": "on",
+      "compositeTypeMismatch": "error"
+    },
+    {
+      "phase": "OPERATIONAL_FORWARD850",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationRoutines": 850,
+      "applicationFunctions": 849,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "metadataSha256": "77d76cb46c14fbdb0be876af6658e87699ac7f89adb34cec03c1c835c1c23b47",
+      "functionDefinitionsSha256": "90511a05ab0bc51c2ab7a50b59eb2a04bb77672208572510159a59893b1773e1",
+      "catalogSectionSha256": {
+        "indexes": "71f161fe70201a004cc1004f741c998a71ecc9228aca7ba2949da59627daf1a8",
+        "schemas": "c83f84f04b2d61f98968598e86f69ba756dd9e85d2e44a6a4b52fb7f748d3fc8",
+        "policies": "faf419fc4d4f34df9c93ca535864d8f8b5b6da7c5309dc1c77f592d8d9817dfb",
+        "triggers": "03edb3b268dbe274384fc779bdd6e94a1cc6df4a8a30419966e9e34790a0fd48",
+        "constraints": "f6ec4729e492751218fff0ad355a404bb4a1b615dae26f94ba83b92f60dab886",
+        "default_acl": "ebb1ca73bffb7aa27c81989d7e25ca827706fbed1db9b5abd763fea58d0dcbb4",
+        "memberships": "0ffb80a0bf677c930faf1a3fb1f2d86432d010b07210517bb8911137b7659dc7",
+        "function_inventory": "c2afaacb1a165507e522bd51c57ecfdf57be11712b389bd3b568aa4a1a1917a3",
+        "safe_role_settings": "ae8b55dfe3637ee5be0fbd3478629e6cf8d2af1705bd04207c915405922f9d1a",
+        "application_relations": "acaeadcc60cd20b045b6fedcde8d97016948cada4b5f913c867dace4670c3f99",
+        "managed_relation_contract": "72f21e39eab421ae3ec2cdb137f8ce6b4bcc9487e7bf7cee36dede42d10f4cdc"
+      },
+      "physicalSha256": "3c182aeee2368756f3f68a78faa1e4d52f4932da870932eeca51ad47ab4c8957",
+      "seals": {
+        "schema_digest": "6f4987229b9d86797f90396920cfd7a250a9fa58a17059326633178e5a013116",
+        "source_digest": "fd265ef66594643cd2e50cc7d65c812f2077212b24c931cc2f4829b5670c7df0",
+        "erasure_digest": "57f4c603b267aac4ca287af9b8f82b5ba3a0dcf625c855bca42df37c6398043e",
+        "export_projection_digest": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "bindingsUnbound": true,
+      "bindingsChecked": [
+        "private.closure_binding_v5()",
+        "private.closure_erasure_binding_v5()",
+        "private.data_export_policy_binding()",
+        "private.retention_execution_binding()",
+        "private.retention_need_binding()",
+        "private.retention_legal_consent_binding()",
+        "private.retention_agreement_binding()",
+        "private.retention_upload_binding()",
+        "private.retention_core_binding()",
+        "private.retention_operational_binding('TECHNICAL_LOGS_30D')",
+        "private.retention_operational_binding('NOTIFICATION_TECHNICAL_30D')",
+        "private.retention_operational_binding('SECURITY_LOGS_90D')"
+      ],
+      "checkFunctionBodies": "on",
+      "compositeTypeMismatch": "error"
+    },
+    {
+      "phase": "OPERATIONAL_SAVEPOINT_RESTORED812",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationRoutines": 812,
+      "applicationFunctions": 811,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "metadataSha256": "9326ea46d1bb02de23fb897df01873581801484e313e92cb5cdfcdac96c16f1e",
+      "functionDefinitionsSha256": "8883a152ec564188932c2b5ec63255cd3067be378c20693f60e4548b14c11580",
+      "catalogSectionSha256": {
+        "indexes": "5c07a33774498b3dfec48c394835b5a5df959f3c561fd539772b4466df60e1ce",
+        "schemas": "c83f84f04b2d61f98968598e86f69ba756dd9e85d2e44a6a4b52fb7f748d3fc8",
+        "policies": "faf419fc4d4f34df9c93ca535864d8f8b5b6da7c5309dc1c77f592d8d9817dfb",
+        "triggers": "acf774d7ead195304ec82d4eb16a0eccc9d86ab0690f30943e30006d47394538",
+        "constraints": "8951fb5a74403d85e73a985add0ad69e65a0b3b0fd6072433de9ffc6c8a23cd3",
+        "default_acl": "ebb1ca73bffb7aa27c81989d7e25ca827706fbed1db9b5abd763fea58d0dcbb4",
+        "memberships": "0ffb80a0bf677c930faf1a3fb1f2d86432d010b07210517bb8911137b7659dc7",
+        "function_inventory": "6a2fd232c6b6d6ec6926f28526e89c0e21f05abd3da0d9aad91d6a9c6a240123",
+        "safe_role_settings": "ae8b55dfe3637ee5be0fbd3478629e6cf8d2af1705bd04207c915405922f9d1a",
+        "application_relations": "5e487d46b126655e51cb47b5e2c6c28cf7f363bfab222269e2b727abff0759e4",
+        "managed_relation_contract": "72f21e39eab421ae3ec2cdb137f8ce6b4bcc9487e7bf7cee36dede42d10f4cdc"
+      },
+      "physicalSha256": "e0ab1a75d236a1e55c102d1b0e593b34304b3e800fedea8aa081a7eae6ce0d64",
+      "seals": {
+        "schema_digest": "505a1c70ef9301762dfbff4ad68096e6b89ea6c12b72327c65d20206e27799c3",
+        "source_digest": "b35dc5c0c13a56eb884433eefe4f7ec0511d54497c3ffb7139faba4a58e0f551",
+        "erasure_digest": "951a545bce8b116eb503fee816b6142fc25ce71e3592a1e472c97f7f2bfb43ab",
+        "export_projection_digest": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "bindingsUnbound": true,
+      "bindingsChecked": [
+        "private.closure_binding_v5()",
+        "private.closure_erasure_binding_v5()",
+        "private.data_export_policy_binding()",
+        "private.retention_execution_binding()",
+        "private.retention_need_binding()",
+        "private.retention_legal_consent_binding()",
+        "private.retention_agreement_binding()"
+      ],
+      "checkFunctionBodies": "on",
+      "compositeTypeMismatch": "error"
+    },
+    {
+      "phase": "OPERATIONAL_FINAL850",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationRoutines": 850,
+      "applicationFunctions": 849,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "metadataSha256": "77d76cb46c14fbdb0be876af6658e87699ac7f89adb34cec03c1c835c1c23b47",
+      "functionDefinitionsSha256": "90511a05ab0bc51c2ab7a50b59eb2a04bb77672208572510159a59893b1773e1",
+      "catalogSectionSha256": {
+        "indexes": "71f161fe70201a004cc1004f741c998a71ecc9228aca7ba2949da59627daf1a8",
+        "schemas": "c83f84f04b2d61f98968598e86f69ba756dd9e85d2e44a6a4b52fb7f748d3fc8",
+        "policies": "faf419fc4d4f34df9c93ca535864d8f8b5b6da7c5309dc1c77f592d8d9817dfb",
+        "triggers": "03edb3b268dbe274384fc779bdd6e94a1cc6df4a8a30419966e9e34790a0fd48",
+        "constraints": "f6ec4729e492751218fff0ad355a404bb4a1b615dae26f94ba83b92f60dab886",
+        "default_acl": "ebb1ca73bffb7aa27c81989d7e25ca827706fbed1db9b5abd763fea58d0dcbb4",
+        "memberships": "0ffb80a0bf677c930faf1a3fb1f2d86432d010b07210517bb8911137b7659dc7",
+        "function_inventory": "c2afaacb1a165507e522bd51c57ecfdf57be11712b389bd3b568aa4a1a1917a3",
+        "safe_role_settings": "ae8b55dfe3637ee5be0fbd3478629e6cf8d2af1705bd04207c915405922f9d1a",
+        "application_relations": "acaeadcc60cd20b045b6fedcde8d97016948cada4b5f913c867dace4670c3f99",
+        "managed_relation_contract": "72f21e39eab421ae3ec2cdb137f8ce6b4bcc9487e7bf7cee36dede42d10f4cdc"
+      },
+      "physicalSha256": "66ce8f859156b16b74da4c7909b41440ce875941ed1ef57ca72404c4f8ac83c1",
+      "seals": {
+        "schema_digest": "6f4987229b9d86797f90396920cfd7a250a9fa58a17059326633178e5a013116",
+        "source_digest": "fd265ef66594643cd2e50cc7d65c812f2077212b24c931cc2f4829b5670c7df0",
+        "erasure_digest": "57f4c603b267aac4ca287af9b8f82b5ba3a0dcf625c855bca42df37c6398043e",
+        "export_projection_digest": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+      },
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "readiness": false,
+      "bindingsUnbound": true,
+      "bindingsChecked": [
+        "private.closure_binding_v5()",
+        "private.closure_erasure_binding_v5()",
+        "private.data_export_policy_binding()",
+        "private.retention_execution_binding()",
+        "private.retention_need_binding()",
+        "private.retention_legal_consent_binding()",
+        "private.retention_agreement_binding()",
+        "private.retention_upload_binding()",
+        "private.retention_core_binding()",
+        "private.retention_operational_binding('TECHNICAL_LOGS_30D')",
+        "private.retention_operational_binding('NOTIFICATION_TECHNICAL_30D')",
+        "private.retention_operational_binding('SECURITY_LOGS_90D')"
+      ],
+      "checkFunctionBodies": "on",
+      "compositeTypeMismatch": "error"
+    }
+  ],
+  "physicalReplay": {
+    "status": "PASS",
+    "scope": "TWO_REVIEWED_NEW_COLUMNS_RESERVED_PG_ATTVER_ONLY",
+    "rawHashes": {
+      "baseline812": "e0ab1a75d236a1e55c102d1b0e593b34304b3e800fedea8aa081a7eae6ce0d64",
+      "forward850": "3c182aeee2368756f3f68a78faa1e4d52f4932da870932eeca51ad47ab4c8957",
+      "restored812": "e0ab1a75d236a1e55c102d1b0e593b34304b3e800fedea8aa081a7eae6ce0d64",
+      "replay850": "66ce8f859156b16b74da4c7909b41440ce875941ed1ef57ca72404c4f8ac83c1"
+    },
+    "rawSavepointExact": true,
+    "rawForwardReplayExact": false,
+    "normalizedHashes": {
+      "forward850": "9089ed390347e5db3f5fe8deb8838b69635513c19b86643453f23332ccc2be60",
+      "replay850": "9089ed390347e5db3f5fe8deb8838b69635513c19b86643453f23332ccc2be60"
+    },
+    "normalizedFields": [
+      {
+        "relation": "private.retention_jobs",
+        "column": "media_relation",
+        "field": "attoptions.pg_attver"
+      },
+      {
+        "relation": "private.retention_jobs",
+        "column": "media_asset_id",
+        "field": "attoptions.pg_attver"
+      }
+    ],
+    "versions": [
+      {
+        "relation": "private.retention_jobs",
+        "column": "media_relation",
+        "attnum": 24,
+        "typeOid": "25",
+        "firstVersion": "80934064",
+        "replayVersion": "81533288",
+        "firstWalLsn": "0/4D2F4B0",
+        "replayWalLsn": "0/4DC1968"
+      },
+      {
+        "relation": "private.retention_jobs",
+        "column": "media_asset_id",
+        "attnum": 25,
+        "typeOid": "2950",
+        "firstVersion": "80934816",
+        "replayVersion": "81534488",
+        "firstWalLsn": "0/4D2F7A0",
+        "replayWalLsn": "0/4DC1E18"
+      }
+    ],
+    "reviewedNullableChanges": [
+      {
+        "relation": "public.marketplace_responses",
+        "column": "price_rsd",
+        "field": "attnotnull",
+        "before": true,
+        "after": false
+      },
+      {
+        "relation": "public.marketplace_response_versions",
+        "column": "price_rsd",
+        "field": "attnotnull",
+        "before": true,
+        "after": false
+      }
+    ],
+    "original812AttributesOtherwiseExact": true,
+    "allOther850AttributesExact": true,
+    "upstream": {
+      "repository": "postgres/postgres",
+      "commit": "bcbcbd5a23c6740a55d024a5e24c003fc1f2891a",
+      "path": "src/backend/catalog/README.attver.md",
+      "gitBlob": "fca1ab950aff1f65d841fee9b073a1843aee72c6",
+      "reason": "Reserved ADD COLUMN attribute versions use advancing WAL positions; only reviewed new columns are normalized."
+    }
+  },
+  "physicalDifference": {
+    "leftRawSha256": "3c182aeee2368756f3f68a78faa1e4d52f4932da870932eeca51ad47ab4c8957",
+    "rightRawSha256": "66ce8f859156b16b74da4c7909b41440ce875941ed1ef57ca72404c4f8ac83c1",
+    "totalDifferences": 2,
+    "shownDifferences": 2,
+    "differences": [
+      {
+        "relation": "private.retention_jobs",
+        "attnum": 24,
+        "field": "attoptions",
+        "before": {
+          "sha256": "e28ee2a92d4804a685ae143d8b5d760fd65e47638195540389cfef5ccb3d6315",
+          "optionCount": 1,
+          "pgAttver": "80934064",
+          "walLsn": "0/4D2F4B0"
+        },
+        "after": {
+          "sha256": "11062eef1347e755cad4ab33a08ab647333508feab0b4f120b3c768ad885739e",
+          "optionCount": 1,
+          "pgAttver": "81533288",
+          "walLsn": "0/4DC1968"
+        }
+      },
+      {
+        "relation": "private.retention_jobs",
+        "attnum": 25,
+        "field": "attoptions",
+        "before": {
+          "sha256": "5d9a3b2edb6ec1c6e1616741517e71f64403d15379104097a3bc3acf0153e59a",
+          "optionCount": 1,
+          "pgAttver": "80934816",
+          "walLsn": "0/4D2F7A0"
+        },
+        "after": {
+          "sha256": "b3f25f3a62d9f26961d3a716d7b368ff16ad108fd9f0d15bd8b04909d3c4972c",
+          "optionCount": 1,
+          "pgAttver": "81534488",
+          "walLsn": "0/4DC1E18"
+        }
+      }
+    ]
+  },
+  "committed": true,
+  "hostedCalls": 0,
+  "preCommitFullCatalogChecks": true,
+  "savepointPreimageRestored": true,
+  "startedAt": "2026-12-14T10:16:56.148Z",
+  "nativeDatabase": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+    "driver": "pg",
+    "driverVersion": "8.23.1",
+    "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+    "engine": "PostgreSQL 17 (native)",
+    "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "serverVersionNum": 170012,
+    "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+    "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "networkNamespace": "net:[4026532401]",
+    "database": "postgres",
+    "role": "postgres",
+    "roleIsSuperuser": false,
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5432,
+    "backendPid": 492,
+    "clientBackendPid": 492,
+    "postmasterStartedAtText": "2026-12-14 10:14:54.536941+00",
+    "singlePersistentClient": true
+  },
+  "expectedPostimageSha256": "77d76cb46c14fbdb0be876af6658e87699ac7f89adb34cec03c1c835c1c23b47",
+  "baselineCatalogSha256": "9326ea46d1bb02de23fb897df01873581801484e313e92cb5cdfcdac96c16f1e",
+  "reviewedDelta": {
+    "status": "PASS",
+    "schemaVersion": "USKOCI_OPERATIONAL_RETENTION_CATALOG_DELTA_V1",
+    "counts": {
+      "beforeRoutines": 812,
+      "afterRoutines": 850,
+      "relations": 170,
+      "tables": 160,
+      "newFunctions": 38,
+      "changedFunctions": 55
+    },
+    "reviewSha256": {
+      "scripts/lab/r10-unfinished-upload-20261214": "63ab83c689d9bbb31d3df5069d3c5bd3941289ff88abbdb7625f1ad0c161bced",
+      "scripts/lab/r10-agreement-core-20261214": "9ca6157acaded5a8528613e074fbe65b2269876b48c1bc4aae6e36f70a0d1d06",
+      "scripts/lab/r10-operational-retention-20261214": "4b14fd92191330166d31c5099b75f7f47663d3ec8bff678dfe85b5dab0e53d1e"
+    },
+    "sourceSha256": {
+      "scripts/lab/r10-unfinished-upload-20261214/schema.sql": "6fbe23cef39cb1fd0d56b44ff4efcb79a1fd1c70ce683b6e5d754c39556ac4c7",
+      "scripts/lab/r10-unfinished-upload-20261214/new-functions.sql": "e44a2e491bd021205703e76a179baeaf6c888a46474878969c55b8ba0f1728fd",
+      "scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql": "03385e7c0c8c6ffbede99902ded8d733f7db49ebbe5932735dd49659b72801e1",
+      "scripts/lab/r10-unfinished-upload-20261214/integrations.sql": "71ad4ab6c837ad8466c4b6532b3f7e21f5119ee058ab31ef195b83227424c9d7",
+      "scripts/lab/r10-unfinished-upload-20261214/export.sql": "faa113828d2d0860815b674091dde31e799316f4fa1a2cf8f090928da432729a",
+      "scripts/lab/r10-unfinished-upload-20261214/grants.sql": "1177e0d7447897269a0502fc1c7f0b7b039493d2b21b37fcb308c3017846fac5",
+      "scripts/lab/r10-agreement-core-20261214/schema.sql": "7c33639ce9d38be1ec349f1ac24e909cd3c92c9ff8ccfc29fc49c8c9593f3a0e",
+      "scripts/lab/r10-agreement-core-20261214/new-functions.sql": "d878491262c22b4be6fb75c139170d3c8d7a7bd6479c71c1a9c7833c2d3c242b",
+      "scripts/lab/r10-agreement-core-20261214/guards.sql": "d6fc07792f66b142c5078f4bd623daf8166635f2e4dcfb175ef1a2a2efd77e39",
+      "scripts/lab/r10-agreement-core-20261214/read-rpcs.sql": "ec5862d7aa862f0c4bd5910ff124c59140883aecf92f4f7f60ea2caca1690820",
+      "scripts/lab/r10-agreement-core-20261214/integrations.sql": "bd79c18c9cc3f69ad994a05a68701cfa7252d8713d50cb4b58bf3ae3d66d2aac",
+      "scripts/lab/r10-agreement-core-20261214/export.sql": "9b250c080fedf22fea8ba77bde595b80b5f388e29ebc7cdea8a446b823020bc7",
+      "scripts/lab/r10-agreement-core-20261214/grants.sql": "ceba571dcadcbcf2cf8a43445185c1dec1b5e64b5094b8ba6a4d7b1cd66aa595",
+      "scripts/lab/r10-operational-retention-20261214/schema.sql": "075f298325729cc33a208733265f47e5793b93310db29c1e0428a6f4129ed168",
+      "scripts/lab/r10-operational-retention-20261214/new-functions.sql": "77b4a092674370e1361d9cbaa3241137cfa6a767d53933b6f89e6e4c28142fa3",
+      "scripts/lab/r10-operational-retention-20261214/guards.sql": "7ee18187600de6dbaff7d32b77db7bccad3e6ab266cefcf68a3c788221aa8b5d",
+      "scripts/lab/r10-operational-retention-20261214/integrations.sql": "f7cc452ccb68c4787183330beed1b6ceafe1a874028826736b44652eb280059d",
+      "scripts/lab/r10-operational-retention-20261214/grants.sql": "f8f3e4751072435852f02df1a8bbee804b9d104866720d076ba6388908232dc1"
+    }
+  },
+  "finalExportProjectionDigest": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01",
+  "completedAt": "2026-12-14T10:16:59.883Z"
+}

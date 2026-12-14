@@ -1,0 +1,7 @@
+{
+  "status": "FAILED",
+  "operation": "run",
+  "code": "FRESH_STAGE_FAILED_OPERATIONAL_CLEAN_COHORT_ADMISSION",
+  "type": "Refused",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a"
+}

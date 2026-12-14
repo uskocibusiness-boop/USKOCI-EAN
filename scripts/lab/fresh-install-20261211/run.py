@@ -411,8 +411,11 @@ class Runner:
         for suffix in ('stdout', 'stderr'):
             (self.private / f'{name}.{suffix}').chmod(0o600)
         if result.returncode:
-            write_json(self.proofs / f'{name}-failure.json', {'stage': name, 'exitCode': result.returncode,
+            failure_path = self.proofs / f'{name}-failure.json'
+            write_json(failure_path, {'stage': name, 'exitCode': result.returncode,
                 'diagnostic': sanitized(result.stderr or result.stdout, self.secrets)})
+            # Emit the same saved public diagnostic, never private process output.
+            print(failure_path.read_text(), file=sys.stderr, end='', flush=True)
             raise Refused('FRESH_STAGE_FAILED_' + re.sub('[^A-Z0-9_]', '_', name.upper()))
         return result.stdout
 

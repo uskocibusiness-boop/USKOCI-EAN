@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "USKOCI_R10_OPERATIONAL_APPROVED_CONFIGURATION_V1",
+  "sourceCommit": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+  "policyVersion": "R53-O10-LAB-20261213-c8",
+  "counselReference": "Owner O-09 (2026-12-05) and O-10; recovered owner R53 source continuity (2026-12-13). No independent new counsel, processor or runtime attestation is asserted.",
+  "authority": {
+    "archivePath": "docs/plan/proofs/legal-r53-source-20261213/USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip",
+    "archiveSha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+    "ownerDecisions": [
+      "O-09",
+      "O-10"
+    ],
+    "continuityPath": "scripts/lab/final-runtime-20261211/legal-approval-continuity.json",
+    "privacyArchivePath": "legal/politika-privatnosti.html",
+    "closureArchivePath": "legal/brisanje-naloga.html",
+    "scope": "Existing approved first-release retention criteria; configuration does not attest provider accounts or activate public production."
+  },
+  "documents": [
+    {
+      "id": "444f4c6f-e248-5c2f-b11b-cd1f3a43f250",
+      "documentKind": "TERMS",
+      "versionLabel": "1.0-R53-LAB",
+      "contentSha256": "5df6cec657af16c806356807e74a82e8822d8829c06d9b4040068b08c0a2eb3a",
+      "publicUrl": "https://uskoci.rs/legal/uslovi-koriscenja"
+    },
+    {
+      "id": "a05495fe-659b-54c8-86a8-f1907c2798c3",
+      "documentKind": "PRIVACY",
+      "versionLabel": "1.0-R53-LAB",
+      "contentSha256": "05cd9cd445a44815a9bf0c806e43250d07c393cd9aa6a18d3e6c256b3d044715",
+      "publicUrl": "https://uskoci.rs/legal/politika-privatnosti"
+    }
+  ],
+  "execution": {
+    "ai": {
+      "schemaVersion": 1,
+      "adapterVersion": "P3_AI_ABANDONED_UNBOUND_V1",
+      "dataClass": "AI_VOLATILE",
+      "dataset": "AI_ABANDONED_UNBOUND",
+      "action": "DELETE",
+      "trigger": "OBSERVED_ABANDONMENT",
+      "retentionSeconds": 2592000
+    },
+    "needTerminal": {
+      "schemaVersion": 1,
+      "adapterVersion": "O10_NEED_TERMINAL_UNAGREED_V1",
+      "dataset": "NEED_TERMINAL_UNAGREED",
+      "dataClass": "NEED_PUBLIC",
+      "action": "DELETE",
+      "trigger": "SERVER_TERMINAL_TRANSITION",
+      "retentionSeconds": 2592000,
+      "preciseLocationAction": "PURPOSE_END",
+      "subject": "NEVER_AGREED"
+    },
+    "legalConsent": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_LEGAL_CONSENT_CLOSED_V1",
+      "dataset": "LEGAL_CONSENT_CLOSED",
+      "dataClass": "LEGAL_CONSENT",
+      "action": "DELETE",
+      "trigger": "CONFIRMED_ACCOUNT_CLOSED",
+      "calendarYears": 3,
+      "calendarZone": "UTC"
+    },
+    "export": {
+      "schemaVersion": "USKOCI_EXPORT_DELIVERY_V2",
+      "projectionVersion": "OWN_ACCOUNT_V5_20",
+      "projectionSha256": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01",
+      "artifactLifetimeSeconds": 604800,
+      "snapshotLifetimeSeconds": 604800,
+      "downloadLifetimeSeconds": 300,
+      "cleanupMode": "DELETE_EXPORT_COPY",
+      "snapshotCleanupMode": "DELETE_TEMP_SNAPSHOT"
+    },
+    "agreementMessages": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_AGREEMENT_MESSAGES_COMPLETED_V1",
+      "dataset": "AGREEMENT_MESSAGES",
+      "dataClass": "AGREEMENT_MESSAGES",
+      "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+      "trigger": "CANONICAL_COMPLETED_AGREEMENT",
+      "calendarYears": 1,
+      "calendarZone": "UTC"
+    },
+    "unfinishedUpload": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_UNFINISHED_UPLOAD_V1",
+      "dataset": "MEDIA_UPLOAD_UNFINISHED",
+      "dataClass": "MEDIA_OBJECTS",
+      "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+      "trigger": "SERVER_UPLOAD_ADMISSION",
+      "retentionSeconds": 86400,
+      "scope": "PROCESSING_STAGED_ONLY"
+    },
+    "agreementCore": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_AGREEMENT_CORE_COMPLETED_V1",
+      "dataset": "AGREEMENT_CORE",
+      "dataClass": "AGREEMENT_CORE",
+      "action": "MINIMIZE_COMPLETED_PRESERVE_RECEIPTS",
+      "trigger": "CANONICAL_COMPLETED_AGREEMENT",
+      "calendarYears": 3,
+      "calendarZone": "UTC"
+    },
+    "technicalLogs": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_TECHNICAL_LOGS_V1",
+      "dataset": "TECHNICAL_LOGS_30D",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "action": "DELETE_SETTLED_OPERATIONS",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "SETTLED_EXPORT_RETENTION_EVENTS_ONLY",
+      "retentionSeconds": 2592000
+    },
+    "notificationTechnical": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_NOTIFICATION_TECHNICAL_V1",
+      "dataset": "NOTIFICATION_TECHNICAL_30D",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "action": "MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "PUSH_ONLY_TERMINAL_TRANSPORT",
+      "retentionSeconds": 2592000
+    },
+    "securityLogs": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_SECURITY_ACCESS_LOGS_V1",
+      "dataset": "SECURITY_LOGS_90D",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "action": "DELETE_ACCESS_LOGS_PRESERVE_CASES",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY",
+      "retentionSeconds": 7776000
+    }
+  },
+  "rules": [
+    {
+      "code": "ACCOUNT_IDENTITY",
+      "description": "Identitet naloga i stanje povezano sa autentifikacijom; kanonski vlasnik podataka je app_accounts.",
+      "purpose": "Pružanje naloga i bezbednog pristupa usluzi.",
+      "retentionPeriodText": "Dok je nalog aktivan i podaci potrebni za tu svrhu; pri zatvaranju stvarno uklanjanje nepotrebnih ličnih podataka uz konkretne opravdane izuzetke.",
+      "deletionTrigger": "Zatvaranje naloga ili prestanak konkretne svrhe; zajednički zapisi se obrađuju uz prava drugih lica.",
+      "exceptionRule": "Samo konkretna zakonska obaveza ili pravni zahtev, ograničen sadržaj, pristup i trajanje, uz preispitivanje potrebe.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "AGREEMENT_CORE",
+      "description": "Dogovori i njihove verzije, predlozi izmena, izvršavanje, potvrde povezivanja i članstvo u grupama.",
+      "purpose": "Izvršenje saradnje i dokaz preuzetih obaveza.",
+      "retentionPeriodText": "Tokom saradnje; osnovni podaci o završenom Dogovoru 3 kalendarske godine od završetka.",
+      "deletionTrigger": "Završetak Dogovora i istek roka; nepotrebni lični podaci pri zatvaranju naloga uklanjaju se uz prava drugih učesnika.",
+      "exceptionRule": "Konkretna zakonska obaveza ili pravni zahtev samo za neophodne podatke i opravdano trajanje, uz ograničen pristup.",
+      "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "AGREEMENT_MESSAGES",
+      "description": "Privatne poruke Dogovora i grupa, vidljivost poruka i relevantni događaji promena Dogovora.",
+      "purpose": "Dogovaranje i izvršenje konkretne saradnje.",
+      "retentionPeriodText": "Poruke, fotografije i glasovne poruke u Dogovoru 1 kalendarsku godinu od završetka.",
+      "deletionTrigger": "Istek roka nakon završetka; nepotreban lični sadržaj uklanja se pri zatvaranju naloga uz prava drugih učesnika.",
+      "exceptionRule": "Konkretno neophodan dokaz pod ograničenim pristupom i uz preispitivanje opravdane potrebe.",
+      "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "AGREEMENT_REVIEWS",
+      "description": "Bilateralne ocene završenih Dogovora i povezani komentari/reputacija.",
+      "purpose": "Pouzdanost saradnje i zajednička reputacija naloga.",
+      "retentionPeriodText": "Dok postoji opravdana svrha za reputaciju i zajedničke zapise, uz procenu prilikom brisanja naloga; nema izmišljenog jedinstvenog numeričkog roka.",
+      "deletionTrigger": "Prestanak opravdane svrhe ili procena sadržaja pri zatvaranju naloga.",
+      "exceptionRule": "Prava drugih učesnika i konkretna zakonska obaveza ili pravni zahtev samo u neophodnom obimu.",
+      "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "AI_VOLATILE",
+      "description": "AI razgovori, poruke, strukturisane činjenice, predlozi, pregledi i privremeni rezultati potvrđenih lokacija.",
+      "purpose": "Priprema i potvrđivanje korisnikovog zadatka ili sposobnosti.",
+      "retentionPeriodText": "Nezavršeni AI razgovori i nacrti 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka. Vezane task-only kopije slede task svrhu; ovaj izvršivi adapter pokriva samo napuštene nevezane razgovore.",
+      "deletionTrigger": "Utvrđena neaktivnost plus 30 dana; za task-only preciznu lokaciju prestanak svrhe.",
+      "exceptionRule": "Postojeći konkretni account/conversation hold, samo neophodan sadržaj i opravdano trajanje; shared razgovor ne briše se kao task-only.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10."
+    },
+    {
+      "code": "AUDIT_SECURITY_LOGS",
+      "description": "Tehnički i bezbednosni tragovi, evidencija zloupotreba, predmeti podrške/dokazi, postojeća evidencija AI potrošnje i porekla naloga.",
+      "purpose": "Pouzdanost usluge, bezbednost i konkretna obrada prijava.",
+      "retentionPeriodText": "Tehnički zapisi 30 dana; bezbednosni zapisi 90 dana. Obični upiti podrške samo dok su potrebni; opravdani dokazi do 3 godine od relevantnog završetka uz procenu potrebe. Zakonska evidencija reklamacija najmanje 2 godine od podnošenja samo kada je obavezna.",
+      "deletionTrigger": "Istek odgovarajućeg podtipnog roka ili prestanak potrebe; nema blanket 90-dnevnog pravila za sve relacije klase.",
+      "exceptionRule": "Samo konkretna zakonska obaveza ili pravni zahtev uz ograničenje sadržaja, pristupa i trajanja.",
+      "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §3."
+    },
+    {
+      "code": "COMMAND_LEDGERS",
+      "description": "Serverove potvrde idempotentnih radnji i oporavka, uključujući zahteve izvoza i zatvaranja naloga; bez jedinstvenog izvedenog roka.",
+      "purpose": "Pouzdan oporavak korisničkih radnji, idempotentnost i dokaz njihovog ishoda.",
+      "retentionPeriodText": "Tehnički zapisi 30 dana; task-only sadržaj sledi 30-dnevni rok zadatka bez Dogovora, a precizna lokacija prestanak svrhe. Nužan redigovan identitet komande procenjuje se prema preostaloj legitimnoj svrsi.",
+      "deletionTrigger": "Istek odgovarajućeg roka; uklanjanje ličnog payload-a pri brisanju naloga ili task-only sadržaja prema njegovoj svrsi.",
+      "exceptionRule": "Samo konkretan potreban dokaz ili ograničeni anti-replay identitet; lični sadržaj ne zadržava se zbog tehničke kompatibilnosti.",
+      "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3; O-10."
+    },
+    {
+      "code": "LEGAL_CONSENT",
+      "description": "Evidencija prihvatanja konkretnih verzija pravnih dokumenata po nalogu.",
+      "purpose": "Dokaz verzije i trenutka korisnikovog prihvatanja Uslova.",
+      "retentionPeriodText": "Evidencija prihvatanja Uslova 3 kalendarske godine od zatvaranja naloga.",
+      "deletionTrigger": "Zatvaranje naloga i istek roka evidencije.",
+      "exceptionRule": "Konkretna zakonska obaveza ili pravni zahtev u neophodnom obimu. Konfiguracija ne stvara prihvatanje umesto korisnika.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §3."
+    },
+    {
+      "code": "MEDIA_OBJECTS",
+      "description": "Metapodaci i reference vlasničkih medija, snimci medija Dogovora i slanja fotografija/glasovnih i grupnih medija.",
+      "purpose": "Prikaz profila, priprema zadatka i komunikacija u saradnji.",
+      "retentionPeriodText": "Nezavršeni upload 24 sata; Dogovor fotografije i glas 1 godinu od završetka; profil dok je potreban; task-only datoteke slede odobrenu svrhu i rok zadatka. Pripremljene export kopije najviše 7 dana.",
+      "deletionTrigger": "Prestanak konkretne svrhe ili istek podtipnog roka uz stvarno brisanje Storage objekta.",
+      "exceptionRule": "Dokazane zajedničke reference i konkretan hold štite samo potreban sadržaj, uz ograničen pristup i preispitivanje.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "NEED_PUBLIC",
+      "description": "Javni sadržaj i stanje zadataka, uslovi, revizije i potvrđene klasifikacije zadatka.",
+      "purpose": "Objava, pronalaženje saradnika i izvršenje korisničke namere.",
+      "retentionPeriodText": "Nacrti i istekli zadaci bez Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Izvršivi O-10 adapter: 30 dana od serverskog terminalnog prelaza CANCELLED/EXPIRED, bez ijednog sadašnjeg ili istorijskog Dogovora.",
+      "deletionTrigger": "Serverski terminalni trenutak plus 30 dana; task-only precizna lokacija odmah pri prestanku svrhe.",
+      "exceptionRule": "Istorijski Dogovor, konkretan account/conversation hold, potrebna prijava ili dokazana shared referenca štite samo odgovarajući sadržaj.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-09/O-10."
+    },
+    {
+      "code": "NEED_SENSITIVE",
+      "description": "Privatna lokacija i detalji zadatka, geografski zapisi, dozvole pristupa i ovlašćeni lokacijski snimci.",
+      "purpose": "Konkretna saradnja uz ograničen pristup ovlašćenim učesnicima.",
+      "retentionPeriodText": "Precizna lokacija samo dok je neophodna za konkretnu saradnju ili drugu opravdanu svrhu. Ostale isključive task kopije slede odobreni rok odgovarajućeg zadatka.",
+      "deletionTrigger": "Prestanak konkretne svrhe za lokaciju; za ostali sadržaj odgovarajući task rok.",
+      "exceptionRule": "Samo konkretna potrebna pravna ili bezbednosna evidencija; ne produžavati lokaciju blanket 30-dnevnim rokom.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10."
+    },
+    {
+      "code": "NOTIFICATION_DELIVERY",
+      "description": "Podešavanja obaveštenja, uređaji, dostave i pokušaji, relevantne prilike i pomoćna stanja distribucije/čitanja.",
+      "purpose": "Dostava događaja relevantnih za korisnikove zadatke i Dogovore.",
+      "retentionPeriodText": "Tehnički delivery zapisi 30 dana; isključivi task sadržaj prema roku zadatka. Identifikatori uređaja do opoziva, isteka ili kada više nisu potrebni.",
+      "deletionTrigger": "Istek odgovarajućeg roka ili opoziv/istek/prestanak potrebe za uređajem.",
+      "exceptionRule": "Konkretan hold primaoca ili potreban bezbednosni dokaz u ograničenom obimu; shared događaji procenjuju se prema svrsi.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "PRESELECTION_QA",
+      "description": "Pitanja pre Dogovora, verzije odgovora i pripadajuće odluke.",
+      "purpose": "Razjašnjenje konkretnog zadatka pre Dogovora.",
+      "retentionPeriodText": "Pitanja koja nisu dovela do Dogovora 30 dana od završetka ili utvrđene neaktivnosti, prema vrsti podataka.",
+      "deletionTrigger": "Odgovarajući terminalni trenutak bez Dogovora i istek 30 dana; task-only lokacija pri prestanku svrhe.",
+      "exceptionRule": "Konkretan account/conversation hold ili potrebna prijava; ne briše se sadržaj drugog zadatka.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10."
+    },
+    {
+      "code": "PROFILE_DATA",
+      "description": "Profili, potvrđene usluge, načini i područja rada, lični termini i izjave svojstva po kategoriji.",
+      "purpose": "Predstavljanje korisnika i njegovih potvrđenih sposobnosti.",
+      "retentionPeriodText": "Dok je nalog aktivan i podaci potrebni za tu svrhu; procena i uklanjanje nepotrebnih ličnih podataka pri zatvaranju naloga.",
+      "deletionTrigger": "Korisnikovo uklanjanje, prestanak svrhe ili zatvaranje naloga.",
+      "exceptionRule": "Prava drugih učesnika i konkretna potrebna evidencija samo u opravdanom obimu.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3."
+    },
+    {
+      "code": "RESPONSES_SELECTION",
+      "description": "Prijave, verzije prijava, pregledani snimci prijave i izbor kandidata.",
+      "purpose": "Pronalaženje saradnika i potvrda nastanka Dogovora.",
+      "retentionPeriodText": "Prijave koje nisu dovele do Dogovora 30 dana od završetka ili utvrđene neaktivnosti. Sadržaj vezan za nastali Dogovor prati njegovu legitimnu svrhu i rok.",
+      "deletionTrigger": "Terminalni tok bez Dogovora i istek odgovarajućih 30 dana.",
+      "exceptionRule": "Istorijski Dogovor i konkretan hold stvarnog vlasnika prijave štite odgovarajući sadržaj, ne celu nepovezanu bazu.",
+      "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3; O-10."
+    }
+  ],
+  "unsupportedPeriodicClasses": [
+    "ACCOUNT_IDENTITY",
+    "AGREEMENT_REVIEWS",
+    "AUDIT_SECURITY_LOGS",
+    "COMMAND_LEDGERS",
+    "MEDIA_OBJECTS",
+    "NEED_SENSITIVE",
+    "NOTIFICATION_DELIVERY",
+    "PRESELECTION_QA",
+    "PROFILE_DATA",
+    "RESPONSES_SELECTION"
+  ],
+  "limitations": [
+    "Actual native850 capture supplies exact source and export projection; the capture alone is not a completed runtime qualification or hosted application.",
+    "Nine periodic datasets cover their named subtypes only. Remaining approved class obligations, cancelled Agreements and other media are not declared universally completed.",
+    "The fifteen legal rules, R53 document bytes, policy identity and owner authority are unchanged. No public launch date or new legal acceptance is created.",
+    "No provider/DPA/region fact, source attestation, readiness literal, legacy closure binding or Cron is created.",
+    "Before hosted publication, verify the exact target source and qualification. Independent source and erasure attestations remain required."
+  ],
+  "configurationBaseCommit": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "referenceSeed": {
+    "path": "scripts/lab/final-runtime-20261211/activation/reference-forward.sql",
+    "sha256": "3a102498d4148f33efbd3a781e1ef0ac68c0e698b0e301a631a2429514b45124",
+    "sourceCommit": "1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d",
+    "existingState": "EMPTY_OR_BYTE_EXACT_CANONICAL_15_ROWS_EXCLUDING_UPDATED_AT"
+  },
+  "partialPeriodicCoverage": {
+    "AGREEMENT_MESSAGES": "Canonical COMPLETED content only; groups require every Agreement completed and a terminal Need. No cancelled-period inference.",
+    "AGREEMENT_CORE": "Three UTC calendar years from canonical COMPLETED; private terms and unnecessary copies minimized while justified receipts, ratings and shared purposes remain.",
+    "MEDIA_OBJECTS": "Unfinished PROCESSING/STAGED uploads after86400 seconds and previously approved completed Agreement media. READY unattached media is outside this adapter.",
+    "NOTIFICATION_DELIVERY": "Terminal PUSH transport only; minimal spent authorization identity remains. IN_APP business history is outside this technical subtype.",
+    "AUDIT_SECURITY_LOGS": "Settled export/retention operations after30 days; operator read-access and block events after90 days. Pending work, evidence, cases and command recovery remain protected."
+  }
+}
