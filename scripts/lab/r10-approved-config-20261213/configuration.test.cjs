@@ -1,5 +1,7 @@
 'use strict';
 
+// DRAFT_NOT_QUALIFIED: regenerate the exact native797 source-contract and SQL
+// only after the new native R10 successor qualification. This draft is not a PASS.
 // Full 797 relational fixture; this is not native PG17, hosted activation or
 // a concurrent multi-session MVCC claim. No business function is replaced to
 // admit configuration. The STRICT negative control restores the exact source.
@@ -9,11 +11,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { database, statements } = require('../need-retention-20261213/fixtures/database.cjs');
+const { statements } = require('../need-retention-20261213/fixtures/database.cjs');
+const { prepareDatabase } = require('../legal-consent-retention-20261213/fixture.cjs');
 const root = path.resolve(__dirname, '../../..');
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const input = JSON.parse(read('approved-policy-input.json'));
+const legalConsentExecution = Object.freeze({schemaVersion:1,adapterVersion:'R53_LEGAL_CONSENT_CLOSED_V1',
+  dataset:'LEGAL_CONSENT_CLOSED',dataClass:'LEGAL_CONSENT',action:'DELETE',
+  trigger:'CONFIRMED_ACCOUNT_CLOSED',calendarYears:3,calendarZone:'UTC'});
 const contract = JSON.parse(read('source-contract.json'));
 const manifest = JSON.parse(read('manifest.json'));
 const proof = { status:'RUNNING', scope:'SCOPED_FULL_797_PGLITE_CONFIGURATION_ONLY',
@@ -39,7 +45,8 @@ test('approved R53/O10 configuration keeps exact source, real legal inputs and g
   for (const [name, hash] of Object.entries(manifest.files)) assert.equal(sha(read(name)), hash);
   const nativeBytes = fs.readFileSync(path.join(root,contract.artifact));
   assert.equal(sha(nativeBytes), contract.artifactSha256);
-  const db = await database();
+  assert.deepEqual(input.execution.legalConsent,legalConsentExecution);
+  const { db } = await prepareDatabase(true,{combined:true});
   const execute = async sql => {
     try { return await db.exec(sql); }
     catch (error) { throw Object.assign(new Error(`${error.code || 'SQL'}: ${error.message}`),{code:error.code}); }
@@ -117,16 +124,23 @@ test('approved R53/O10 configuration keeps exact source, real legal inputs and g
       const observed=result.flatMap(x=>x.rows||[]).find(x=>x.readback)?.readback;
       assert.equal(observed.transactionIsolation,'read committed');
       assert.deepEqual([observed.classCount,observed.policyCount,observed.ruleCount],[15,1,15]);
-      assert.deepEqual([observed.exportBinding,observed.aiBinding,observed.needBinding,observed.legacyClosureBinding,observed.erasureBinding,observed.sourceReady],[true,true,true,false,false,false]);
+      assert.deepEqual([observed.exportBinding,observed.aiBinding,observed.needBinding,observed.legalConsentBinding,observed.legacyClosureBinding,observed.erasureBinding,observed.sourceReady],[true,true,true,true,false,false,false]);
       assert.deepEqual([observed.sourceAttestations,observed.erasureAttestations,observed.processorMapSets,observed.legalAcceptances],[0,0,0,0]);
       const values=await one(`SELECT (private.retention_execution_binding()->>'retentionSeconds')::integer ai,
         (private.retention_need_binding()->>'retentionSeconds')::integer need,
+        private.retention_legal_consent_binding()->>'dataset' consentDataset,
+        (private.retention_legal_consent_binding()->>'calendarYears')::integer consentYears,
+        private.retention_legal_consent_binding()->>'calendarZone' consentZone,
+        private.retention_legal_consent_binding()->>'policyId' consentPolicy,
         (private.data_export_policy_binding()->'delivery'->>'artifactLifetimeSeconds')::integer artifact,
         (private.data_export_policy_binding()->'delivery'->>'snapshotLifetimeSeconds')::integer snapshot,
         (private.data_export_policy_binding()->'delivery'->>'downloadLifetimeSeconds')::integer download,
         jsonb_array_length(private.data_export_policy_binding()->'delivery'->'datasets') datasets,
         private.claim_retention_job(NULL) claim`);
-      assert.deepEqual(values,{ai:2592000,need:2592000,artifact:604800,snapshot:604800,download:300,datasets:78,claim:{kind:'NOT_READY',code:'SOURCE_NOT_READY'}});
+      assert.deepEqual(values,{ai:2592000,need:2592000,consentdataset:'LEGAL_CONSENT_CLOSED',consentyears:3,
+        consentzone:'UTC',consentpolicy:input.policyId,artifact:604800,snapshot:604800,download:300,datasets:78,
+        claim:{kind:'NOT_READY',code:'SOURCE_NOT_READY'}});
+      assert.deepEqual((await one('SELECT retention_execution->\'legalConsent\' value FROM private.retention_policy_sets WHERE id=$1',[input.policyId])).value,legalConsentExecution);
       await execute(sql['readback.sql']);
       assert.deepEqual(await query('SELECT * FROM private.retention_data_classes ORDER BY code'),classesBefore);
       assert.deepEqual(await query('SELECT * FROM private.legal_document_versions ORDER BY id'),legalBefore);
@@ -144,6 +158,40 @@ test('approved R53/O10 configuration keeps exact source, real legal inputs and g
       await query('UPDATE private.retention_policy_sets SET export_delivery=$1::jsonb WHERE id=$2',[JSON.stringify(before),input.policyId]);
       await execute(sql['readback.sql']);
       proof.cases.push({name:'duplicate and policy drift',status:'PASS'});
+    });
+
+    await t.test('validly hashed legal-consent drift cannot create a binding', async () => {
+      const before=(await one('SELECT retention_execution FROM private.retention_policy_sets WHERE id=$1',[input.policyId])).retention_execution;
+      const binding=(await one('SELECT private.retention_legal_consent_binding() binding')).binding;
+      assert.ok(binding);
+      const controls=[
+        ['different calendar period',{...legalConsentExecution,calendarYears:2}],
+        ['different calendar zone',{...legalConsentExecution,calendarZone:'Europe/Belgrade'}],
+        ['missing legal-consent adapter',null],
+        ['additional unapproved adapter field',{...legalConsentExecution,retentionSeconds:94608000}],
+      ];
+      for (const [label,adapter] of controls) {
+        const changed=JSON.parse(JSON.stringify(before));
+        delete changed.contentSha256;delete changed.legalConsent;
+        if (adapter!==null) changed.legalConsent=adapter;
+        try {
+          await query('UPDATE private.retention_policy_sets SET retention_execution=$1::jsonb WHERE id=$2',[JSON.stringify(changed),input.policyId]);
+          await query(`UPDATE private.retention_policy_sets SET retention_execution=retention_execution||
+            jsonb_build_object('contentSha256',encode(extensions.digest(convert_to(retention_execution::text,'UTF8'),'sha256'),'hex'))
+            WHERE id=$1`,[input.policyId]);
+          assert.equal((await one(`SELECT retention_execution->>'contentSha256'=
+            encode(extensions.digest(convert_to((retention_execution-'contentSha256')::text,'UTF8'),'sha256'),'hex') valid
+            FROM private.retention_policy_sets WHERE id=$1`,[input.policyId])).valid,true);
+          assert.equal((await one('SELECT private.retention_legal_consent_binding() binding')).binding,null);
+          await rejected(label+' despite recomputed content hash',sql['readback.sql'],/R10_CONFIG_POLICY_DRIFT/);
+        } finally {
+          await query('UPDATE private.retention_policy_sets SET retention_execution=$1::jsonb WHERE id=$2',[JSON.stringify(before),input.policyId]);
+        }
+        assert.deepEqual((await one('SELECT private.retention_legal_consent_binding() binding')).binding,binding);
+        await execute(sql['readback.sql']);
+      }
+      assert.deepEqual(await metadata(),originalMetadata);
+      proof.cases.push({name:'legal-consent exact contract and restored binding',status:'PASS',negativeCases:controls.length});
     });
 
     await t.test('actual export request prevents retirement; unused retirement is explicit RC and preserves history', async () => {
@@ -171,7 +219,7 @@ test('approved R53/O10 configuration keeps exact source, real legal inputs and g
       await execute("SET default_transaction_isolation='read committed';");
       assert.equal(observed.transactionIsolation,'read committed','candidate overrides a different session default');
       assert.deepEqual([observed.classCount,observed.policyCount,observed.ruleCount,observed.activePolicies],[15,1,15,0]);
-      assert.deepEqual([observed.exportBinding,observed.aiBinding,observed.needBinding,observed.legacyClosureBinding,observed.erasureBinding,observed.sourceReady],[false,false,false,false,false,false]);
+      assert.deepEqual([observed.exportBinding,observed.aiBinding,observed.needBinding,observed.legalConsentBinding,observed.legacyClosureBinding,observed.erasureBinding,observed.sourceReady],[false,false,false,false,false,false,false]);
       assert.deepEqual(await query('SELECT * FROM private.retention_data_classes ORDER BY code'),classesBefore);
       assert.deepEqual(await query('SELECT * FROM private.legal_document_versions ORDER BY id'),legalBefore);
       assert.deepEqual(await metadata(),originalMetadata);
@@ -180,7 +228,7 @@ test('approved R53/O10 configuration keeps exact source, real legal inputs and g
       assert.deepEqual(audit,[{event_type:'RETENTION_POLICY_PUBLISHED',count:1},{event_type:'RETENTION_POLICY_RETIRED_UNUSED',count:1}]);
       proof.cases.push({name:'real request denial and unused retirement',status:'PASS',requestWasAccepted:true,requestFixtureRolledBack:true,readback:observed,audit});
     });
-    assert.equal(proof.cases.length,4);
+    assert.equal(proof.cases.length,5);
     proof.status='PASS_SCOPED_FULL_797_PGLITE_CONFIGURATION';
   } finally {
     if (proof.status==='RUNNING') proof.status='FAILED_OR_INCOMPLETE';

@@ -1,4 +1,51 @@
-# R10 — odobrena R53/O-10 konfiguracija za tačan c8/797 izvor
+# R10 — odobrena konfiguracija na kvalifikovanom izvoru sa 797 rutina
+
+**Konfiguracija je pripremljena za ciljanu CI proveru; hosted primena nije izvršena.** Runtime izvor je stvarno kvalifikovan u native run-u 49202158145. Konfiguracioni source ugovor, SQL i njegov rezultat treba izvesti i proveriti zasebno ovim paketom. Stari generisani c8 dokumenti ne postaju novi dokaz promenom opisa.
+
+| Izvor | Stvarni identitet |
+| --- | --- |
+| Kvalifikovani runtime | d093c99a04555ca22a532c7984c8885554993b80 |
+| Native Actions run | 49202158145 |
+| Commit sa originalnim native arhivom | df43e3ffa22c92ba0532f414dbff457f9c9497a4 |
+| Finalni SQL sa 797 rutina — SHA256 | f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe |
+| Export projection | 91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871 |
+
+Native dokaz je jedna čista instalacija kvalifikovanog izvora sa 795 rutina, pa stvarni R10 forward/rollback/savepoint/final COMMIT, 13 semantičkih slučajeva i postojeći HTTP/Auth tokovi. Nije zaseban dokaz nove čiste instalacije sa 797 rutina. OID-zavisni seals iz tog okruženja ne prenose se u hosted LAB.
+
+## Postojeće odobrenje i novi legalConsent ugovor
+
+Svih 15 originalnih pravila, rokovi, policy ID/version, originalni R53 dokumenti, audit i oporavak ostaju isti. U postojećem policy input-u izvorna polja sourceCommit, configurationBaseCommit i execution.export.projectionSha256 sada navode gore navedeni stvarni runtime i arhiv. Istorijska oznaka u policyVersion-u ne zamenjuje ova precizna source polja.
+
+retention_execution.legalConsent sadrži tačno: schemaVersion: 1, adapterVersion R53_LEGAL_CONSENT_CLOSED_V1, dataset LEGAL_CONSENT_CLOSED, dataClass LEGAL_CONSENT, action DELETE, trigger CONFIRMED_ACCOUNT_CLOSED, calendarYears: 3 i calendarZone UTC. Novi binding mora biti prisutan posle stvarne objave konfiguracije i odsutan posle povlačenja potpuno nekorišćene politike.
+
+Konfiguracija postavlja četiri policy binding-a: export, napušteni nevezani AI, terminalni zadatak bez Dogovora i pravne saglasnosti posle potvrđenog zatvaranja. Source readiness ostaje false, obe source attestation tabele prazne, a legacy closure binding NULL. Pošto export RPC tada može prihvatiti zahtev, stvarna hosted objava zahteva pripremljen export worker/transport i aktuelan hosted readback.
+
+## Jedan source harvest i ciljana kvalifikacija
+
+Isti postojeći proofs/harvest.cjs proverava originalni uspešni Actions zapis, SQL/provenance/coverage, replay receipt, post-COMMIT parity, semantičke slučajeve, HTTP/Auth restauraciju i referentni seed. Potom koristi postojeći combined relational fixture i poredi svih 797 punih routine metadata redova i tela sa native izvorom. Konfiguracioni ugovor sadrži 11 potpunih definicija, identitetskih argumenata i ACL-ova. Svih šest binding-a tokom izvoda ostaje NULL.
+
+~~~sh
+node scripts/lab/r10-approved-config-20261213/proofs/harvest.cjs \
+  --archive-dir scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs \
+  --archive-commit df43e3ffa22c92ba0532f414dbff457f9c9497a4 \
+  --run-metadata scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json
+python3 -B scripts/lab/r10-approved-config-20261213/build.py
+node --test --test-reporter=tap scripts/lab/r10-approved-config-20261213/configuration.test.cjs
+python3 -B scripts/lab/r10-approved-config-20261213/build.py --check
+~~~
+
+Harvest piše iste source-contract.json i proofs/source-harvest-proof.json. Ne menja policy input automatski. Opcija --check služi zasebnoj proveri ponovljivosti kada postoji konkretna potreba; prvi CI postupak ne ponavlja ceo harvest.
+
+Povezani konfiguracioni test čuva originalne target/source/R53/STRICT/ACL/audit/lock kontrole i dodaje četiri validno hash-ovane legalConsent negativne kontrole: drugačiji period, drugačija vremenska zona, odsutan adapter i dodatno neodobreno polje. Postoji pet sadržajnih scenarija; stvarni TAP ukupni brojevi uključuju i njihov roditeljski test. Rezultat se navodi prema stvarnom logu i proof-u, bez prepisivanja istorijskog rezultata 5/5.
+
+Mutatori zadržavaju eksplicitni READ COMMITTED i direktni ACCESS EXCLUSIVE lock na export zahtevima pre provere nekorišćenosti. Politika koja je već korišćena ne može se povući ovim paketom. Test zaista prihvata export zahtev pre proveravanja te granice, a potom vraća testni zahtev pre provere dozvoljenog povlačenja.
+
+Scoped CI čuva konkretne izvore, generisane datoteke, originalne logove i inventar. Tek posle stvarnog uspeha provera može napraviti Git blob/tree/commit objekte sa stvarnim qualification source parent-om; ne pomera nijednu granu. Završni Actions rezultat i vraćeni objekti proveravaju se pre njihovog povezivanja sa radnom granom.
+
+## Prethodno provereni c8/797 paket — istorijska osnova
+
+Sledeći odeljci opisuju sačuvani prethodni paket i njegove ranije dokaze. Njihove tvrdnje o izvršenim proverama ne odnose se na gornji, još nekvalifikovani legalConsent nacrt.
+
 
 **Status: rekonstruisan i lokalno provereni izvor, bez hosted primene.** Paket priprema stvarnu politiku na osnovu postojećih O-09/O-10 odluka i originalnog R53 arhiva. Ne predstavlja novu stručnu pravnu potvrdu, potvrdu konkretnih naloga procesora ili javnu produkcionu aktivaciju.
 

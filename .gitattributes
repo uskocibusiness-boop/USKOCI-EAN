@@ -175,3 +175,8 @@ scripts/lab/r10-retention-followup-20261213/** -text -whitespace
 
 # Preserve original recovery Actions metadata and decoded logs.
 docs/plan/proofs/r10-source-recovery-qualification-20261214/run-*/** -text -whitespace
+
+# Preserve exact native797 and configuration qualification artifacts across checkouts.
+scripts/lab/fresh-install-20261211/ci/run-49202158145/** -text -whitespace
+docs/plan/proofs/r10-native-20261214/** -text -whitespace
+scripts/lab/r10-approved-config-20261213/ci/** -text -whitespace

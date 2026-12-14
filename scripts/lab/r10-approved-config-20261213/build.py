@@ -12,6 +12,20 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sha = lambda data: hashlib.sha256(data).hexdigest()
+# DRAFT_NOT_QUALIFIED until the real successor797 source contract is harvested.
+LEGAL_CONSENT_EXECUTION = {
+    "schemaVersion": 1, "adapterVersion": "R53_LEGAL_CONSENT_CLOSED_V1",
+    "dataset": "LEGAL_CONSENT_CLOSED", "dataClass": "LEGAL_CONSENT", "action": "DELETE",
+    "trigger": "CONFIRMED_ACCOUNT_CLOSED", "calendarYears": 3, "calendarZone": "UTC",
+}
+CONFIG_ROUTINES = {
+    "private.audit_marketplace(uuid,text,text,uuid,integer,jsonb)",
+    "private.closure_binding_v5()", "private.closure_erasure_binding_v5()",
+    "private.data_export_dataset_catalog()", "private.data_export_policy_binding()",
+    "private.data_export_projection_sha_v5()", "private.retention_ai_source_ready()",
+    "private.retention_execution_binding()", "private.retention_need_binding()",
+    "private.retention_legal_consent_binding()", "public.rpc_request_data_export(text)",
+}
 
 
 def compact(value):
@@ -23,6 +37,12 @@ def verify_inputs():
     contract_bytes = (HERE / "source-contract.json").read_bytes()
     policy = json.loads(policy_bytes)
     contract = json.loads(contract_bytes)
+    assert policy["execution"]["legalConsent"] == LEGAL_CONSENT_EXECUTION
+    # No old797 contract or fabricated helper pin may render this draft. The
+    # current ten-routine c8 contract intentionally fails until a real native
+    # successor harvest supplies all eleven complete metadata entries.
+    if len(contract["routines"]) != len(CONFIG_ROUTINES) or {r["signature"] for r in contract["routines"]} != CONFIG_ROUTINES:
+        raise ValueError("R10_CONFIG_DRAFT_REQUIRES_LEGAL_CONSENT_SOURCE_CONTRACT")
     archive = (ROOT / policy["authority"]["archivePath"]).read_bytes()
     assert sha(archive) == policy["authority"]["archiveSha256"]
     with zipfile.ZipFile(ROOT / policy["authority"]["archivePath"]) as z:
@@ -41,7 +61,7 @@ def verify_inputs():
     assert contract["runtimeSourceCommit"] == policy["sourceCommit"]
     assert (contract["applicationRoutines"], contract["applicationRelations"]) == (797, 170)
     assert contract["projectionSha256"] == policy["execution"]["export"]["projectionSha256"]
-    assert len(contract["datasetCatalog"]) == 78 and len(contract["routines"]) == 10
+    assert len(contract["datasetCatalog"]) == 78 and len(contract["routines"]) == 11
     assert sorted(r["code"] for r in policy["rules"]) == sorted({r["dataClass"] for r in contract["datasetCatalog"]})
     assert sorted(r["code"] for r in policy["rules"]) == sorted(r["data_class"] for r in contract["closureCatalog"])
     assert sum(len(r["relations"]) for r in contract["closureCatalog"]) == 127
@@ -142,6 +162,7 @@ def render():
  OR EXISTS(SELECT 1 FROM private.retention_policy_rules)
  OR private.data_export_policy_binding() IS NOT NULL
  OR private.retention_execution_binding() IS NOT NULL OR private.retention_need_binding() IS NOT NULL
+ OR private.retention_legal_consent_binding() IS NOT NULL
  OR private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL
  THEN RAISE EXCEPTION 'R10_CONFIG_EMPTY_POLICY_REQUIRED'; END IF;
 """
@@ -172,7 +193,8 @@ def render():
  SELECT value INTO privacy FROM jsonb_array_elements(p->'documents') WHERE value->>'documentKind'='PRIVACY';
  retention:=p->'execution'->'ai'||jsonb_build_object(
    'privacyDocumentId',privacy->>'id','privacyContentSha256',privacy->>'contentSha256',
-   'needTerminal',p->'execution'->'needTerminal');
+   'needTerminal',p->'execution'->'needTerminal',
+   'legalConsent',p->'execution'->'legalConsent');
  retention:=retention||jsonb_build_object('contentSha256',encode(extensions.digest(convert_to(retention::text,'UTF8'),'sha256'),'hex'));
  delivery:=p->'execution'->'export'||jsonb_build_object(
    'privacyDocumentId',privacy->>'id','privacyContentSha256',privacy->>'contentSha256',
@@ -204,7 +226,7 @@ def render():
     active = """
  IF policy_row.retired_at IS NOT NULL
  OR private.data_export_policy_binding() IS NULL OR private.retention_execution_binding() IS NULL
- OR private.retention_need_binding() IS NULL
+ OR private.retention_need_binding() IS NULL OR private.retention_legal_consent_binding() IS NULL
  OR private.closure_binding_v5() IS NOT NULL OR private.closure_erasure_binding_v5() IS NOT NULL
  OR private.retention_ai_source_ready() IS DISTINCT FROM false
  THEN RAISE EXCEPTION 'R10_CONFIG_BINDING_STATE_DRIFT'; END IF;
@@ -243,7 +265,8 @@ def render():
    AND entity_version IS NULL AND detail=audit_detail)
  THEN RAISE EXCEPTION 'R10_CONFIG_RETIREMENT_AUDIT_MISSING'; END IF;
  IF private.data_export_policy_binding() IS NOT NULL OR private.retention_execution_binding() IS NOT NULL
- OR private.retention_need_binding() IS NOT NULL OR private.closure_binding_v5() IS NOT NULL
+ OR private.retention_need_binding() IS NOT NULL OR private.retention_legal_consent_binding() IS NOT NULL
+ OR private.closure_binding_v5() IS NOT NULL
  OR private.closure_erasure_binding_v5() IS NOT NULL OR private.retention_ai_source_ready() IS DISTINCT FROM false
  THEN RAISE EXCEPTION 'R10_CONFIG_RETIREMENT_BINDING_DRIFT'; END IF;
 """
@@ -259,6 +282,7 @@ def render():
  'exportBinding',private.data_export_policy_binding() IS NOT NULL,
  'aiBinding',private.retention_execution_binding() IS NOT NULL,
  'needBinding',private.retention_need_binding() IS NOT NULL,
+ 'legalConsentBinding',private.retention_legal_consent_binding() IS NOT NULL,
  'legacyClosureBinding',private.closure_binding_v5() IS NOT NULL,
  'erasureBinding',private.closure_erasure_binding_v5() IS NOT NULL,
  'sourceAttestations',(SELECT count(*) FROM private.closure_source_v5),
@@ -267,7 +291,7 @@ def render():
  'legalAcceptances',(SELECT count(*) FROM public.account_legal_acceptance_events)
 ) AS readback;
 """
-    header = "-- Generated from approved R53/O-09/O-10 input and exact c8/797 native source; not applied.\n"
+    header = f"-- Generated from approved R53/O-09/O-10 input and exact native source {policy['sourceCommit']}; not applied.\n"
     settings = "SET LOCAL search_path=pg_catalog;\nSET LOCAL lock_timeout='5s';\nSET LOCAL statement_timeout='120s';\n"
     def wrap(body, read_only=False):
         tx = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n" if read_only else "BEGIN ISOLATION LEVEL READ COMMITTED;\n"
