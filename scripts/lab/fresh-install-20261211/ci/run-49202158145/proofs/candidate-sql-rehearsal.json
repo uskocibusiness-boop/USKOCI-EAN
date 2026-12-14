@@ -1,0 +1,387 @@
+{
+  "status": "ISOLATED_NATIVE_R10_FOLLOWUP_REHEARSAL_PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+  "ownedDatabase": {
+    "containerId": "fca6991db25f957ad716dc3ae85a4063fc959188ba2924d9784c8878e90103d6",
+    "instanceId": "5434cc96-00aa-465e-9a4d-6cee7428ca96",
+    "stackId": "e5ee35ae5e918295ebd8450d8dbd3154c7165dface00023907b3f96a24f4369c",
+    "stackRoot": "/home/runner/work/_temp/uskoci-fresh-qualification/supabase-home/stacks/e5ee35ae5e918295ebd8450d8dbd3154c7165dface00023907b3f96a24f4369c/data",
+    "image": "ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:91a2ea93b6b5788a7b98877f991b5d144eb562d2c45229b8a58bf0c8220d5eb9",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "storageBackend": "docker",
+    "storageNamespace": "instance-e5ee35ae5e918295ebd8450d8dbd3154c7165dface00023907b3f96a24f4369c-5434cc96-00aa-465e-9a4d-6cee7428ca96",
+    "databaseTransport": "DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432",
+    "databaseRole": "postgres",
+    "managedSettingsOverridden": false
+  },
+  "packageHashes": {
+    "scripts/lab/r10-retention-followup-20261213/manifest.json": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a",
+    "scripts/lab/r10-retention-followup-20261213/definitions.sql": "556538ee504de5e496e69d2879eb7964bc8b0f5bae928a0cddbae8fdc6f9817a",
+    "scripts/lab/r10-retention-followup-20261213/preflight.sql": "252bc97f69517c48822af90923d0422b55a2a6fc9ecdfd6e4cce70e80b28b9b6",
+    "scripts/lab/r10-retention-followup-20261213/forward.review.sql": "2d84cfc5ff536703fbbe71f7cd94460280c88312f85818f7b3d0a067376d9466",
+    "scripts/lab/r10-retention-followup-20261213/rollback.sql": "76a9800cc177dc35a84d22a36c7445a23bbaadb64dcf16eb5df4ead0b3253932",
+    "scripts/lab/r10-retention-followup-20261213/readback.sql": "ced24f5d60feb1f6359cf80f42b4f54dadc95750c0a9f7091e342481f88fd560",
+    "scripts/lab/r10-retention-followup-20261213/preimage.json": "bdbb2429897c831776e34794b9b78f400e79301d6dca70ed8b73ceb8cd19195f",
+    "scripts/lab/r10-retention-followup-20261213/expected-catalog-delta.json": "fc965c44410edee673d8f8ba1d033f3bb68e7ee1f82f4f66ea098e7760da979c",
+    "scripts/lab/r10-retention-followup-20261213/harvest.cjs": "fd8de3f603ed974fa9065013d4e55684238b71f0054d07e34c76263e3875da33",
+    "scripts/lab/r10-retention-followup-20261213/build.py": "6019cde4c0f4d2c3f0f4ec01287fc8286f9e2fa5a085f2cc61ea891bab7389b6",
+    "scripts/lab/r10-retention-followup-20261213/catalog-projector.cjs": "a0f3446ffe667efcc9d8923e5a76bded71ba8f1973356c50656ca060f0759ac6",
+    "scripts/lab/ai-security-retention-20261213/manifest.json": "13129d3af1bc86f334d88439a652c9050df0f7a6894d225ec50d50bef873fd25",
+    "scripts/lab/ai-security-retention-20261213/definitions.sql": "b502019bb417dc226f77a8412be290f2aa6025029c8c926893da082036e3d95f",
+    "scripts/lab/legal-consent-retention-20261213/component.json": "4a75ae95e715089a239b6be6e5e96eb3ca328e765440c99ed65d7c95668ec6c7",
+    "scripts/lab/profile-retired-final-20261213/manifest.json": "920c15c243fad6cc28c61ecb5e54687888516730093ae57b9049a8df3b9aebcb",
+    "scripts/lab/need-retention-20261213/manifest.json": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+    "scripts/bootstrap/capture-metadata.sql": "1e4ae594882e3c9897dd2b8d1bc0e962ca5108261ca0b9008d9c05512c2fc29b",
+    "scripts/lab/legal-consent-retention-20261213/runtime.sql": "5b370cdc059297ab0f212b0d377a5c7a55aefb139b8e53ffa5e7887c66714cd3",
+    "scripts/lab/legal-consent-retention-20261213/definitions.sql": "a76c55dcf9d2e479895d079a5809551c098d2b733c5b1b00b481e7964954ec01",
+    "scripts/lab/legal-consent-retention-20261213/build.py": "5821f82438517bd8668fbaa6b6743b35524a85ad25d3ce67beb9b3b6d504c06e",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/isolated-candidate-application.sql": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-object-provenance.json": "081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-generation-coverage.json": "ff24d47f20f573efc01080ed91d7a5943a266b4fe332a89774d83cd4847a09f6",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/isolated-candidate-reference.sql": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-reference-manifest.json": "2785a9f309aec1fff8749dd061fadc35f97626a6a8bda0e00e8874a100c686e5",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-buckets.json": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-post-commit-parity.json": "48f9526ecfceca22b05360a1c616724ff3a18799c0c84ee589cf6eca7207c975",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-sql-rehearsal.json": "80cb9c1e1e02d48fd39a0bdb88efa9fc286798c52d302cb65ac290cd431bb8fc",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/qualification.json": "50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/candidate-current-runtime-readback.json": "87439c714c82fbfa8cabe67d77efc324939938b9f1379294322f0d846275470a",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/application-parity-after-http.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+    "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/application-parity-after-auth.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+    "scripts/lab/export-parts-20261213/native-rehearsal/harness.py": "00f59720030dc53c1b43d5e990d0bfcbb75fe69e26982fffb4075743c9a1388f",
+    "scripts/lab/export-parts-20261213/native-rehearsal/session-helpers.sql": "5e9a5164f94d307e6035cd38343907748606c7b3e048c12859f8a119a9531169",
+    "scripts/lab/r10-retention-followup-20261213/native-rehearsal/harness.py": "af6a8c20ff076522aa1bf54a39d8336b9320859ec4f636d673775feb171151cf",
+    "scripts/lab/r10-retention-followup-20261213/native-rehearsal/session-helpers.sql": "98549cd236891b7c0615eb225dfd62fbd97b80ec6d76ed40a764c51827e61cfc",
+    "scripts/lab/r10-retention-followup-20261213/native-rehearsal/behavior.sql": "ae43c80b1666a4b37b381a7a5f55a03efb511830901dcf92b2b891351859e52f",
+    "scripts/lab/need-retention-20261213/fixtures/policy.sql": "3088acdffa9a4370860fff1778b6730615eec9d24f75fa3c4f78f25be9552f8a",
+    "scripts/lab/need-retention-20261213/fixtures/scenario-setup.sql": "21a7bb117ddd4a55ae88148dd3bcdebbc58d56f756d9c02ee5fc4af48c3fa28a",
+    "scripts/lab/ai-security-retention-20261213/runtime.test.cjs": "6ae03f80b7d58242ffd83bab9f7dc4ceca43670bca1fc1acadde4552719f1a70",
+    "scripts/lab/legal-consent-retention-20261213/runtime.test.cjs": "4bc2f3749f96581ac7efbd06c4b431ff3a0cad76fd3f54e49da1dea531624ec7",
+    "scripts/lab/legal-consent-retention-20261213/fixture.cjs": "b147da0faeb83206ca603230fff8cc4eb1229e5924f3e7494070dcc0d147a9c3"
+  },
+  "qualifiedBaseline": {
+    "runId": 49173065999,
+    "sourceSha": "637d43b4fbb452f6b3ddffd0ad7b1c1881df7a98",
+    "qualificationSha256": "50a2b0d5a1cb014451062b0dbab9913cf96533e08694da3bbb8236cc9b0497c7",
+    "qualificationPath": "scripts/lab/fresh-install-20261211/ci/run-49173065999/proofs/qualification.json",
+    "captureSha256": "90cec568ebcb06d961ac849204a239f75f09c371952b6ffd0f9761542f07bfbf",
+    "sourceSqlSha256": "45ecd0aef19191bd25eed0425bc85ec7e0a6e3ef9524dbdac4344ad0900c3f68",
+    "manifestSha256": "081733e77b09f43b8b26d83b66ac26531f1ff044510cbf94e64adf05859a1f2d",
+    "status": "ISOLATED_PROFILE_RETIRED_CANDIDATE_SQL_HTTP_AUTH_PASS",
+    "applicationFunctions": 795,
+    "applicationRelations": 170,
+    "sourcePurpose": "QUALIFIED_NATIVE_795_PREIMAGE_NOT_CURRENT_HOSTED_LAB"
+  },
+  "rehearsalSqlSha256": "0e3cfef4b803aae4b0ed33a50305b4c58d1a3e272f730e0620f59c090257c8c1",
+  "phases": [
+    {
+      "phase": "R10_BASELINE",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 795,
+      "applicationRelations": 170,
+      "metadataSha256": "c766fe8182415159956df5e3733ee0d063e786bee1bdae80acfe23c723c7ed8b",
+      "functionDefinitionsSha256": "ec4c388f179648e2022f5da876f4409ca50f4aa29d3c4c3d442f7488eacd44a9",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "source_digest": "a8f8b142a43065e6bdca9e9a1187e341246eb96f47270c8afdc526edb37b3d03",
+        "erasure_digest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "R10_FORWARD",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 797,
+      "applicationRelations": 170,
+      "metadataSha256": "180a0f272111ea541bdf9fcd57ac3735a34b0c82195bd45475f3d9b5b5b98d11",
+      "functionDefinitionsSha256": "0494a4304ff0745bc5a9034eb6401b0632538c3870822a4e43b3e2b76ed3de90",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+        "source_digest": "7ed9c843355e77dccf302f39e51d4289a574246d9f31e5cd45a3081a2dbea7b1",
+        "erasure_digest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "R10_ROLLBACK_RESTORED",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 795,
+      "applicationRelations": 170,
+      "metadataSha256": "c766fe8182415159956df5e3733ee0d063e786bee1bdae80acfe23c723c7ed8b",
+      "functionDefinitionsSha256": "ec4c388f179648e2022f5da876f4409ca50f4aa29d3c4c3d442f7488eacd44a9",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "source_digest": "a8f8b142a43065e6bdca9e9a1187e341246eb96f47270c8afdc526edb37b3d03",
+        "erasure_digest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "R10_SAVEPOINT_RESTORED",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 795,
+      "applicationRelations": 170,
+      "metadataSha256": "c766fe8182415159956df5e3733ee0d063e786bee1bdae80acfe23c723c7ed8b",
+      "functionDefinitionsSha256": "ec4c388f179648e2022f5da876f4409ca50f4aa29d3c4c3d442f7488eacd44a9",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "26874aac4fb3af09d0d2a0f29bf655033d2d8c9b9c0d5240e9b7c9dc6fbb301d",
+        "source_digest": "a8f8b142a43065e6bdca9e9a1187e341246eb96f47270c8afdc526edb37b3d03",
+        "erasure_digest": "0490d4477ea357e79c0e47405e533ab4ad0663efad8e4a92b18490314b87eead",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "R10_FINAL",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 797,
+      "applicationRelations": 170,
+      "metadataSha256": "180a0f272111ea541bdf9fcd57ac3735a34b0c82195bd45475f3d9b5b5b98d11",
+      "functionDefinitionsSha256": "0494a4304ff0745bc5a9034eb6401b0632538c3870822a4e43b3e2b76ed3de90",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+        "source_digest": "7ed9c843355e77dccf302f39e51d4289a574246d9f31e5cd45a3081a2dbea7b1",
+        "erasure_digest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    }
+  ],
+  "expectedFunctionCount": 797,
+  "actualFunctionCount": 797,
+  "expectedRelationCount": 170,
+  "finalReadback": {
+    "status": "FRESH_CURRENT_SCHEMA_READBACK",
+    "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+    "schemaDigest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+    "sourceDigest": "7ed9c843355e77dccf302f39e51d4289a574246d9f31e5cd45a3081a2dbea7b1",
+    "erasureDigest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+    "outboxRetired": true,
+    "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+    "bindingsUnbound": true,
+    "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+    "availabilityRetired": true,
+    "m02PrivateRelations": 3,
+    "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+    "globalFactOrderUnowned": true,
+    "retentionAiSourceReady": false
+  },
+  "finalStorageBuckets": [
+    {
+      "id": "agreement-voice",
+      "name": "agreement-voice",
+      "public": false,
+      "fileSizeLimit": 4194304,
+      "allowedMimeTypes": [
+        "audio/mp4"
+      ]
+    },
+    {
+      "id": "data-export-artifacts",
+      "name": "data-export-artifacts",
+      "public": false,
+      "fileSizeLimit": 8388608,
+      "allowedMimeTypes": [
+        "application/octet-stream"
+      ]
+    },
+    {
+      "id": "profile-media",
+      "name": "profile-media",
+      "public": false,
+      "fileSizeLimit": 5242880,
+      "allowedMimeTypes": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ]
+    }
+  ],
+  "finalExportProjectionDigest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871",
+  "semanticCases": 13,
+  "semanticProof": "r10-followup-native-behavior.json",
+  "metadataParity": "FULL_EXPECTED_POSTIMAGE_AT_EVERY_PHASE_AND_AFTER_COMMIT_AND_BEHAVIOR",
+  "rollback": "EXACT_ALL795_ROUTINE_METADATA_DEFINITIONS_ACL_AND_LOCAL_SEALS",
+  "physicalRestore": "NO_RELATIONAL_CHANGE_EXACT_PG_ATTRIBUTE_AT_EVERY_PHASE",
+  "functionValidation": "ALL_REVIEWED_DEFINITIONS_WITH_BODY_CHECKS_ON",
+  "boundaries": {
+    "hostedDeployment": false,
+    "labSnapshotUpdated": false,
+    "readinessAdvanced": false,
+    "policyActivated": false,
+    "physicalDevice": false
+  }
+}

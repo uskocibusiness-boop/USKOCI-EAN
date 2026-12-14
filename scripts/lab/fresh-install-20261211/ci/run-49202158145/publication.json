@@ -1,0 +1,23 @@
+{
+  "scope": "QUALIFIED_NATIVE_GIT_ARCHIVE_OBJECTS_ONLY",
+  "publisherSourceSha": "c0883081fe3be29cd0260c0f1b093fd6d61120bb",
+  "publisherRunId": "49211018623",
+  "input": {
+    "schemaVersion": "USKOCI_REVIEWED_R10_NATIVE_ARCHIVE_V1",
+    "repository": "uskocibusiness-boop/USKOCI-EAN",
+    "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "expectedParentSha": "d093c99a04555ca22a532c7984c8885554993b80",
+    "runId": 49202158145,
+    "jobId": 151362019401,
+    "artifactId": 16712928226,
+    "zipBytes": 989131,
+    "zipSha256": "c2702f86ecaca31ba3fd7c9c763b4e11382d52ea9b2af96a98f872e85c100ed9",
+    "manifestSha256": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a"
+  },
+  "verifiedZipMembers": 32,
+  "secretPatternMatches": 0,
+  "refMutated": false,
+  "nativeExecutedByPublisher": false,
+  "hostedExecuted": false,
+  "qualifiedNativeStatus": "QUALIFIED_NATIVE_ARTIFACT_CONTENTS_VERIFIED"
+}
