@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "USKOCI_R10_GIT_ARCHIVE_RESOLUTION_V1",
+  "originalPublication": {
+    "sourceSha": "a110bdd0fa25ab8acb823d94c7da61a8d39d2e71",
+    "runId": 49197799137,
+    "jobId": 151347874341,
+    "conclusion": "failure",
+    "receipt": {
+      "scope": "GIT_SOURCE_ARCHIVE_ONLY_NOT_HOSTED_ACTIVATION",
+      "status": "PUBLICATION_FAILED_OR_OUTCOME_REQUIRES_READBACK",
+      "targetBranch": "work/r10-recovery-source-archive-20261214",
+      "nativeExecuted": false,
+      "hostedExecuted": false,
+      "qualifiedSourceSha": "911f41716734bebd176a2da20745b58333dea6c4",
+      "expectedParentSha": "911f41716734bebd176a2da20745b58333dea6c4",
+      "artifactId": 16710327420,
+      "originalZipSha256": "e0f77216a8e51f74b05b2c21d4ce84499cd65d7b8e51225221ec3081c90ce09c",
+      "archiveRoot": "scripts/lab/r10-retention-followup-20261213/ci/source-recovery-run-49196400810",
+      "files": 47,
+      "archiveTreeSha": "b2028e8689b43ca45424c1c47c626b3e7c5e893a",
+      "archiveCommitSha": "d45f4b07565645f7551b834ffa9f47dd65a9d6ad",
+      "phase": "CREATE_ONLY_NEW_ARCHIVE_REF",
+      "error": "GITHUB_API_HTTP_403"
+    }
+  },
+  "immutableArchive": {
+    "commitSha": "d45f4b07565645f7551b834ffa9f47dd65a9d6ad",
+    "treeSha": "b2028e8689b43ca45424c1c47c626b3e7c5e893a",
+    "parentSha": "911f41716734bebd176a2da20745b58333dea6c4",
+    "manifestSha256": "5204a1dbee15fc65f16d0c229c0ddba3ee1b83f2f2de380dacda40c16e8e400a"
+  },
+  "resolution": {
+    "method": "Existing authorized GitHub connector create_branch",
+    "actionsTokenPermissionsChanged": false,
+    "actionsJobRerun": false,
+    "repositoryRulesets": [],
+    "branchCreate": {
+      "branch": "work/r10-recovery-source-archive-20261214"
+    },
+    "branchReadback": {
+      "ref": "refs/heads/work/r10-recovery-source-archive-20261214",
+      "node_id": "REF_kwDOU---09oANHJlZnMvaGVhZHMvd29yay9yMTAtcmVjb3Zlcnktc291cmNlLWFyY2hpdmUtMjAyNjEyMTQ",
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/refs/heads/work/r10-recovery-source-archive-20261214",
+      "object": {
+        "sha": "d45f4b07565645f7551b834ffa9f47dd65a9d6ad",
+        "type": "commit",
+        "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/commits/d45f4b07565645f7551b834ffa9f47dd65a9d6ad"
+      }
+    }
+  },
+  "sourceQualificationRun": 49196400810,
+  "nativeExecuted": false,
+  "hostedExecuted": false,
+  "ownerHeadBeforeIntegration": "e9ec2df35db203b08bfef58278c39a43e1e4fbd8"
+}
