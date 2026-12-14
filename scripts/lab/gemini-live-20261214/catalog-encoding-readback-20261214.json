@@ -1,0 +1,34 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "readAt": "2026-12-14 21:43:51.00014+00",
+  "source": "5f5d30262a8a67ad6e56078ad0edd0169d7b1a99",
+  "snapshotFunction": "private.taxonomy_catalog_snapshot_v2()",
+  "version": 2,
+  "fingerprint": "cdd57193ec74a835a930af6ccb3237a6cde34478a172cede71405583bf2ff935",
+  "nodes": 369,
+  "root": 1,
+  "groups": 45,
+  "services": 323,
+  "modes": 392,
+  "catalogUtf8Bytes": {
+    "UUID": 47178,
+    "PARENT_INDEX": 34149,
+    "PARENT_INDEX_TAGS": 28957
+  },
+  "losslessRoundTrip": {
+    "PARENT_INDEX": true,
+    "PARENT_INDEX_TAGS": true
+  },
+  "synthetic": {
+    "forwardParentReference": true,
+    "dualModes": true,
+    "negativeCasesRejected": 3
+  },
+  "provider": {
+    "calls": 0,
+    "countTokens": null,
+    "semanticQuality": null,
+    "TTFT": null
+  },
+  "status": "OFFLINE_CANDIDATES_NOT_ADOPTED"
+}
