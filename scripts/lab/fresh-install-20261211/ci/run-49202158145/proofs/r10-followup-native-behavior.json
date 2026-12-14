@@ -1,0 +1,85 @@
+{
+  "status": "PG17_R10_SEMANTIC_CASES_PASS",
+  "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+  "scope": "OWNED_PG17_ROLLBACK_ONLY_RELATIONAL_BEHAVIOR",
+  "cases": [
+    {
+      "case": "AI_ORDINARY",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "AI_AGED_REVIEW",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "AI_AGED_BLOCK",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "AI_PERIOD_AND_OWNER",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "AI_HOLD_RECOVERY",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "AI_DURABLE_AND_SOURCE",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_DUE",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_CLOSED_WRITER",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_CALENDAR",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_HOLD",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_CANONICAL_CLOCK",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_ATOMIC_RETRY",
+      "status": "PASS",
+      "r10Semantic": true
+    },
+    {
+      "case": "CONSENT_STRICT_ADMISSION",
+      "status": "PASS",
+      "r10Semantic": true
+    }
+  ],
+  "sqlSha256": "6e2be55339f5a12b909cb936b83fe54f9aab2f843d649b9c7deb60b4fe5ba23a",
+  "businessFunctionStubs": false,
+  "permanentPolicyOrSourceActivation": false,
+  "seams": [
+    "Synthetic Auth rows; Auth metadata outcome followed by real closure completion/finalization",
+    "Time-only historical fixture after real CLOSED or real abandonment transition",
+    "Exact final source-seal-only readiness fixture restored by transaction rollback"
+  ],
+  "limits": {
+    "concurrentSessions": false,
+    "thisProbeGoTrueHttp": false,
+    "hostedDeployment": false
+  }
+}
