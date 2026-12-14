@@ -1,9 +1,16 @@
 # Hosted850 source and event-erasure admission
 
-This is a **source preparation tool**. No hosted admission has been performed by
-this package. It does not connect to Supabase, run a native harness, create a
-credential or change a worker setting. Root executes the concrete generated SQL
-only after the actual prerequisites below have been established.
+**Executed 14 December 2026.** The exact generated package in `prepared/` was
+applied once to the approved LAB as migration `20261214130813`; independent
+post-COMMIT readback at 13:08:23 UTC confirmed source readiness and event erasure.
+See `docs/plan/proofs/r10-operational-retention-20261214/hosted-source-admission-execution-20261214.json`.
+Do not repeat the historical configured/source-false preflight or forward against
+the admitted state. `prepared/readback.sql` is the durable installed-source check.
+
+The builder remains a **source preparation tool**: it does not connect to
+Supabase, run a native harness, create a credential or change a worker setting.
+Root executes concrete generated SQL only after actual prerequisites are proven.
+This admission does not replace positive hosted user journeys or device proof.
 
 The existing owner order authorizes continued implementation in isolated LAB
 `fvyqqudqvizjrxaflhex`. O-09/O-10 and the recovered original R53 provenance remain

@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL850_HOSTED_ACTIVATION_V1",
+  "status": "PREPARED_NOT_APPLIED",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "nativeRunId": 49265610276,
+  "nativeSourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+  "captureSha256": "c882cfa18d21b56bd7211bd04803fe4562083791fef25294a3c01fe86241462f",
+  "capturedAt": "2026-12-14T13:07:14.06167+00:00",
+  "admittedHostedDigests": {
+    "sourceDigest": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+    "schemaDigest": "da045a1c29a888ab255e1782f67d6ef49bbb1e6880664c530ca41c9a0e080b99",
+    "erasureDigest": "5138e7eff0a29a4700764062863a68dd96ca35da1eb551d21c1691b234fb79a0",
+    "projectionDigest": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+  },
+  "nativeLineageSha256": "1900876b230e60f4a3e0f563613c760e3b589a6dd6861e05ee3bdfe0269d9880",
+  "reviewedHelperSha256": "e8a463bd9757cda01241e25e652ea32a31fc1ec747f8ea2b2ffbda9af69e9583",
+  "nativeQualificationSha256": "4e772dac61dbd040421992d36104cb8aeb994e3a64d6b9bf8def279f1f87c5c7",
+  "nativeConfigurationManifestSha256": "fbbccd9e62cdd71e16cecf16295d3d633c0081d6f844daa4c10934b3ecf5e41e",
+  "nativeToHostedDelta": {
+    "trigger": "public.notification_deliveries.trg_wake_push_on_delivery",
+    "nativeEnabled": "D",
+    "actuallyObservedHostedEnabled": "O"
+  },
+  "readinessPreimageSha256": "33ecfd3397a952acb31bdb75a7a3202f1baddbdd662face912d69d4a51d7dd24",
+  "readinessPostimageSha256": "00d54e795b29fedc7553a3d3c3ac6ebbeaf16954a97bd0b33cbf677858dd314c",
+  "readinessPreimageLiteral": "b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c",
+  "readinessPostimageLiteral": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+  "allOtherSourceAndMetadataUnchanged": true,
+  "legacySourceRowsWritten": 0,
+  "eventErasureSourceRowsWritten": 1,
+  "legacyClosureBinding": null,
+  "legalPolicyAttested": false,
+  "providerFactsWritten": 0,
+  "legalAcceptancesWritten": 0,
+  "cronChanges": 0,
+  "secretValuesRead": 0,
+  "nativeOidDependentSealsCopied": false,
+  "newBusinessTestsExecuted": 0,
+  "actualWorkerProbeIds": {
+    "CLOSURE": 15,
+    "EXPORT": 14,
+    "PUSH": 13
+  },
+  "ownerAdmissionAudit": {
+    "nativeRunId": 49265610276,
+    "nativeSourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+    "captureSha256": "c882cfa18d21b56bd7211bd04803fe4562083791fef25294a3c01fe86241462f",
+    "nativeQualificationSha256": "4e772dac61dbd040421992d36104cb8aeb994e3a64d6b9bf8def279f1f87c5c7",
+    "nativeConfigurationManifestSha256": "fbbccd9e62cdd71e16cecf16295d3d633c0081d6f844daa4c10934b3ecf5e41e",
+    "sourceDigest": "dde70541e44f130cbc964a4db9531739c838ad6494b2b22d1aff2614ba804ddc",
+    "erasureDigest": "5138e7eff0a29a4700764062863a68dd96ca35da1eb551d21c1691b234fb79a0",
+    "schemaDigest": "da045a1c29a888ab255e1782f67d6ef49bbb1e6880664c530ca41c9a0e080b99",
+    "qualifiedPreimageLiteral": "b58700102e1b52a95ab29ff912073d34d31f6cf16b37807f4f277ca8d9cbb31c",
+    "admissionObservedAt": "2026-12-14T13:07:14.06167+00:00",
+    "workerProbeEvidence": [
+      {
+        "fresh": true,
+        "worker": "CLOSURE",
+        "timedOut": false,
+        "requestId": 15,
+        "bodySha256": "4ecd0b72a18244d78e3f3996073b6fd9967c3a926f8d2326e0d57af1fbb7d3ef",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T13:06:49.155187+00:00",
+        "authenticatedExpectedResult": true
+      },
+      {
+        "fresh": true,
+        "worker": "EXPORT",
+        "timedOut": false,
+        "requestId": 14,
+        "bodySha256": "594f259e258cb34bfb65edfca01fd727a6841a2bcc0af86fe560e5ac27c25551",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T13:06:49.155187+00:00",
+        "authenticatedExpectedResult": true
+      },
+      {
+        "fresh": true,
+        "worker": "PUSH",
+        "timedOut": false,
+        "requestId": 13,
+        "bodySha256": "7a9f509bbdd8f9f2ff0b971feba9819766a90f01723a2daa7f295b70b5faf53f",
+        "statusCode": 200,
+        "transportError": false,
+        "responseCreatedAt": "2026-12-14T13:06:49.155187+00:00",
+        "authenticatedExpectedResult": true
+      }
+    ],
+    "protectedStateAtAdmission": {
+      "rules": "07f61b7d70ee04e17890fdf0118bdaf7f6c2e5b5facd8eed361b4225da7592fd",
+      "classes": "5738e5b0edc1021fcb0075731f5a485091d83aba8276796e1fc00e5c28651a27",
+      "policies": "ea04a36cfce8cd77db28b4af813959b07d1e09def0aa7fa160daf8db80582e39",
+      "processorMaps": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "legalDocuments": "502b085337942cca998e7de191547cf11e5fe6c4039f01392b0615939a36dc1b",
+      "providerInventory": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "legalAcceptanceCount": 0
+    },
+    "readinessChange": "EXACT_SINGLE_DIGEST_LITERAL",
+    "adapterVersion": "OWNER_AF_D22_EVENT_ERASURE_V1",
+    "legalPolicyAttested": false,
+    "legacyClosureActivated": false,
+    "ownerAuthority": [
+      "EXISTING_ISOLATED_LAB_CONTINUATION",
+      "OWNER_AF_D22",
+      "O-09",
+      "O-10"
+    ],
+    "ownerR53ArchiveSha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+    "approvalContinuitySha256": "71e005692d8154fcef1a326d197a0e3b055f8a93c778237a67fa5fe935ab4354"
+  },
+  "probeFreshnessScope": "REQUIRED_FOR_CAPTURE_PREFLIGHT_AND_IN_TRANSACTION_FORWARD_NOT_PERMANENT_READBACK",
+  "readbackUsesNetResponseCache": false,
+  "readbackAllowsLegitimateWorkAndAcceptances": true,
+  "beforeSections": {
+    "indexes": {
+      "row_count": 437,
+      "sha256": "b0ee6cff819e5d61fe4cc0ceb772944c508b4987d724a7df6a2b86b742f06577"
+    },
+    "schemas": {
+      "row_count": 8,
+      "sha256": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9"
+    },
+    "policies": {
+      "row_count": 88,
+      "sha256": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5"
+    },
+    "triggers": {
+      "row_count": 196,
+      "sha256": "53dea20eeab83ab0cfc34f74d246631b182cde63e59e013730de5090ff7759b1"
+    },
+    "constraints": {
+      "row_count": 1188,
+      "sha256": "f2b906cc870d825b3a052c5833ebf180d02a7392cf9f5a5c35b9429e577939fb"
+    },
+    "default_acl": {
+      "row_count": 27,
+      "sha256": "99d917a1a8dbc30f8ec80abd241d1ae069528e6fd1a018c40648e45c38762ac2"
+    },
+    "memberships": {
+      "row_count": 24,
+      "sha256": "402cb405ac97706ddf9990f5589b0f9b7c664e093b05032a45462f519a7c9321"
+    },
+    "function_inventory": {
+      "row_count": 854,
+      "sha256": "44586a85cb9fe1f660de435f55d1d0a2556b16a6712b34ceb051f5a490bdd002"
+    },
+    "safe_role_settings": {
+      "row_count": 13,
+      "sha256": "4392b0f53c75e6ee94fff2fa225ad1a2efb40b002d54f71cc76ca1632a77674e"
+    },
+    "application_relations": {
+      "row_count": 170,
+      "sha256": "9f859438ed32b7d80d5bbf9bb443d4a522d7d2424642739a5b59307cd9727ba0"
+    },
+    "managed_relation_contract": {
+      "row_count": 6,
+      "sha256": "0db79d616bfcaeea256d0f21db75e102c6a8341082feab0a2256dadad38634a1"
+    }
+  },
+  "afterSections": {
+    "indexes": {
+      "row_count": 437,
+      "sha256": "b0ee6cff819e5d61fe4cc0ceb772944c508b4987d724a7df6a2b86b742f06577"
+    },
+    "schemas": {
+      "row_count": 8,
+      "sha256": "2a58e6949effb453673c59514e121987bc67d66101dab47876c7bc672f178ce9"
+    },
+    "policies": {
+      "row_count": 88,
+      "sha256": "37acd7699ea3ab74a68b05e258a9cd69ab42d55f5a3d016bc3cfc37d1a6459f5"
+    },
+    "triggers": {
+      "row_count": 196,
+      "sha256": "53dea20eeab83ab0cfc34f74d246631b182cde63e59e013730de5090ff7759b1"
+    },
+    "constraints": {
+      "row_count": 1188,
+      "sha256": "f2b906cc870d825b3a052c5833ebf180d02a7392cf9f5a5c35b9429e577939fb"
+    },
+    "default_acl": {
+      "row_count": 27,
+      "sha256": "99d917a1a8dbc30f8ec80abd241d1ae069528e6fd1a018c40648e45c38762ac2"
+    },
+    "memberships": {
+      "row_count": 24,
+      "sha256": "402cb405ac97706ddf9990f5589b0f9b7c664e093b05032a45462f519a7c9321"
+    },
+    "function_inventory": {
+      "row_count": 854,
+      "sha256": "de56f7351aed94564aa985dca8508feb75d30ece19dd3ce2b6c67e1e185af25d"
+    },
+    "safe_role_settings": {
+      "row_count": 13,
+      "sha256": "4392b0f53c75e6ee94fff2fa225ad1a2efb40b002d54f71cc76ca1632a77674e"
+    },
+    "application_relations": {
+      "row_count": 170,
+      "sha256": "9f859438ed32b7d80d5bbf9bb443d4a522d7d2424642739a5b59307cd9727ba0"
+    },
+    "managed_relation_contract": {
+      "row_count": 6,
+      "sha256": "0db79d616bfcaeea256d0f21db75e102c6a8341082feab0a2256dadad38634a1"
+    }
+  },
+  "files": {
+    "preflight.sql": "90ffee6b113ee341860d23704feeba5bdc6f2e31d27b852ca6005f5f6d1fbf7c",
+    "forward.review.sql": "a79d1d84cc00cc0e03507952407fd3e8909defc719548ab4d04a2142a2172665",
+    "readback.sql": "c9d5e1321ae59e68d9e6eccf417226f6ca766ac2b0406870711cb48e6f1bb9a5"
+  },
+  "builderSha256": "205a04474ba53e6c2046c40f0e35e7fec6d60a27f1877215f88ef7e57d52d032",
+  "rollback": "A failing pre/post guard aborts the transaction. After COMMIT, source readiness can admit irreversible periodic/owned closure work; no unqualified reverse is generated.",
+  "limits": [
+    "Only root applies the reviewed concrete package through the authorized LAB path.",
+    "The capture and generated SQL do not claim executed admission.",
+    "The admission is technical source qualification, not new legal/provider/public-production certification.",
+    "Existing owner approval persists; no invented legal approval or native runtime digest is inserted.",
+    "A 200 empty worker response is transport evidence, not a completed account erasure."
+  ]
+}
