@@ -525,7 +525,9 @@ for (const domain of ['NEED', 'WORKER']) {
       if (correctionMode !== 'SAFE') {
         assert.match(persisted, /odgovor trenutno nije dostupan/);
         assert.match(persisted, /nacrtu/);
-        assert.match(persisted, domain === 'NEED' ? /Zadatak nije objavljen/ : /profil nije potvrđen ni aktiviran/);
+        assert.match(persisted, domain === 'NEED' ? /Pregledajte nacrt pre objave/ : /Pregledajte nacrt pre potvrde/);
+        assert.doesNotMatch(persisted, /Zadatak nije objavljen|profil nije potvrđen ni aktiviran/,
+          'draft recovery does not claim the prior live task or profile is inactive');
         assert.equal(result.events.some(event => event.kind === 'text_delta' &&
           String(event.text ?? '').includes(falseClaim)), false, 'the original false claim is never streamed');
       } else assert.equal(persisted, corrected);
@@ -876,7 +878,8 @@ test('Worker actual Edge: false Save receives bounded correction without droppin
     if(correctionFails) {
       assert.match(persisted,/odgovor trenutno nije dostupan/);
       assert.match(persisted,/nacrtu/);
-      assert.match(persisted,/profil nije potvrđen ni aktiviran/);
+      assert.match(persisted,/Pregledajte nacrt pre potvrde/);
+      assert.doesNotMatch(persisted,/profil nije potvrđen ni aktiviran/);
       assert.equal(result.events.some(event=>event.kind==='text_delta' && String(event.text??'').includes(reply)),false,
         'the original false claim is never streamed');
     } else assert.equal(persisted,claim?correctionReply:reply);

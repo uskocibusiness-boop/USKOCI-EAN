@@ -17,7 +17,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
-  const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [], channels = [];
+  const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [], channels = [], received = new Set();
   let agreementReads = 0, candidateReads = 0, holdNextAgreementRead = false;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
@@ -53,7 +53,9 @@ test('task hub keeps card actions, cancellation and period ownership across an a
         channels.push(channel); return channel;
       }, removeChannel(channel) { channel.removed = true; },
     }) },
-    'expo-notifications': { addNotificationReceivedListener: () => ({ remove() {} }), addNotificationsDroppedListener: () => ({ remove() {} }) },
+    'expo-notifications': { addNotificationReceivedListener: callback => {
+      received.add(callback); return { remove() { received.delete(callback); } };
+    }, addNotificationsDroppedListener: () => ({ remove() {} }) },
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
     'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async () => {
       agreementReads++;
@@ -268,11 +270,16 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   try {
     candidates = [candidate(70), candidate(72)];
     const beforeIncomingCandidates = candidateReads;
+    const sameAgreements = items;
+    assert.equal(received.size, 1, 'one owned foreground notification listener');
+    const applicationNotification = { request: { identifier: 'application-without-agreement-change', trigger: { type: 'push' },
+      content: { title: 'Nova prijava', body: 'Stigla je nova prijava na Vaš zadatak.',
+        data: { kind: 'INBOX', eventType: 'RESPONSE_RECEIVED', eventId: id(93) } } } };
     await RTR.act(async () => {
-      for (const channel of channels.filter(item => !item.removed)) for (const change of channel.changes)
-        if (change.filter.event === 'UPDATE') change.callback(invalidation);
+      for (const callback of received) callback(applicationNotification);
       await new Promise(resolve => setImmediate(resolve));
     });
+    assert.equal(items, sameAgreements, 'a new application refreshes without an agreement mutation or realtime hint');
     assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 2);
     assert.equal(candidateReads, beforeIncomingCandidates + 1, 'the active applications pane refreshes through its existing pager');
     await RTR.act(async () => find(ownerApps, 'ApplicationSwipeCard')[0].props.onDecline());

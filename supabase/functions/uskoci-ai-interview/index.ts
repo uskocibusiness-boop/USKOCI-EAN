@@ -2128,7 +2128,7 @@ Deno.serve(async (req: Request) => {
           // after the exact SQL completion confirms the turn; it never claims
           // publication or repeats the provider's unperformed-action claim.
           aiTurn = { ...aiTurn, assistantMessage:
-            'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Zadatak nije objavljen. Pregledajte nacrt pre objave.' };
+            'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Pregledajte nacrt pre objave.' };
         } else if (aiTurn.intentAllowsChanges) throw new Error('AI_INTENT_REPLY_UNSAFE');
       }
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges

@@ -646,7 +646,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             // correction fails. This technical status is sent only after SQL
             // confirms the turn, with no Save or activation claim.
             completionOutput={...completionOutput,assistantMessage:
-              'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Radni profil nije potvrđen ni aktiviran. Pregledajte nacrt pre potvrde.'};
+              'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Pregledajte nacrt pre potvrde.'};
           } else if (intentAllowsChanges) throw new Error('WORKER_INTENT_REPLY_UNSAFE');
         }
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
