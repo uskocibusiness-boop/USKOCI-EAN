@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "USKOCI_R10_NATIVE_CI_REVIEW_V1",
+  "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+  "branch": "work/r10-followup-native-20261214",
+  "runId": 49202158145,
+  "runAttempt": 1,
+  "jobId": 151362019401,
+  "workflowId": 450437101,
+  "conclusion": "success",
+  "createdAt": "2026-12-14T02:59:26Z",
+  "updatedAt": "2026-12-14T03:05:08Z",
+  "nodeTestGroups": [
+    7,
+    33
+  ],
+  "pythonTestGroups": [
+    32,
+    18,
+    7,
+    8
+  ],
+  "inputTestsTotal": 105,
+  "inputFailures": 0,
+  "inputCancelled": 0,
+  "inputSkipped": 0,
+  "nativeRunnerCompleted": true,
+  "ownedCleanupCompleted": true,
+  "artifact": {
+    "id": 16712928226,
+    "name": "uskoci-fresh-qualification-d093c99a04555ca22a532c7984c8885554993b80",
+    "size_in_bytes": 989131,
+    "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16712928226",
+    "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16712928226/zip",
+    "expired": false,
+    "created_at": "2026-12-14T03:05:04Z",
+    "expires_at": "2026-12-21T03:05:04Z",
+    "updated_at": "2026-12-14T03:05:04Z",
+    "digest": "sha256:c2702f86ecaca31ba3fd7c9c763b4e11382d52ea9b2af96a98f872e85c100ed9",
+    "workflow_run": {
+      "id": 49202158145,
+      "repository_id": 1408220883,
+      "head_repository_id": 1408220883,
+      "head_branch": "work/r10-followup-native-20261214",
+      "head_sha": "d093c99a04555ca22a532c7984c8885554993b80"
+    }
+  },
+  "uploadedFileCount": 32,
+  "artifactContentsIndependentlyRead": false,
+  "limits": {
+    "hostedDeployment": false,
+    "physicalDevice": false,
+    "productionActivation": false,
+    "goTrueHttpCountsFromArtifactPending": true,
+    "semanticCasesFromArtifactPending": true
+  },
+  "claim": "EXACT_SOURCE_WORKFLOW_NATIVE_RUN_AND_CLEANUP_COMPLETED_SUCCESS_ARTIFACT_PENDING_CONTENT_READBACK"
+}
