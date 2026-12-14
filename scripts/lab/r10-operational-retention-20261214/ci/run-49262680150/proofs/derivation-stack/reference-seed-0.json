@@ -1,0 +1,33 @@
+{
+  "scope": "ISOLATED_NATIVE_REHEARSAL_REFERENCE_SUCCESSOR_NOT_CURRENT_HOSTED_LAB",
+  "status": "FRESH_REFERENCE_PARITY_PASS",
+  "tables": {
+    "marketplace_config": 1,
+    "need_fact_registry": 24,
+    "rs_district_boundary": 25,
+    "work_taxonomy_aliases": 0,
+    "work_taxonomy_control": 1,
+    "locality_boundaries_v1": 0,
+    "location_market_configs": 1,
+    "work_taxonomy_relations": 0,
+    "work_taxonomy_categories": 369,
+    "work_taxonomy_risk_rules": 2,
+    "closure_dataset_catalog_v5": 15,
+    "connection_policy_versions": 1,
+    "publication_policy_bundles": 2,
+    "publication_policy_rule_refs": 21,
+    "work_taxonomy_category_modes": 392,
+    "taxonomy_match_scope_control_v1": 1
+  },
+  "closureRelations": 127,
+  "closureInputSha256": "b8848028d9be5ac72efd2ed65869f5ffa8fcee496b3f7de554e71cee72489529",
+  "retentionSuccessor": {
+    "scope": "ISOLATED_NATIVE_REHEARSAL",
+    "scenario": "need-retention-candidate",
+    "afterSha256": "b8848028d9be5ac72efd2ed65869f5ffa8fcee496b3f7de554e71cee72489529",
+    "beforeSha256": "f7d7300107421e0a47c98fbf2df11f7c110a0d9ad265bc890e0587a4f81171b4",
+    "manifestSha256": "c105c603f2b2a12f855eb665c6d1b37abb9f6eeb165acefd05cf3e5366819068",
+    "transformation": "COMMAND_LEDGERS_ADD_RETENTION_STORAGE_ACTIONS_ONLY"
+  },
+  "runtimeInputSha256": "ea6ceb879bcf0d2498f52e586060a60e5d5f27596339ff9d15856674b0c648a5"
+}

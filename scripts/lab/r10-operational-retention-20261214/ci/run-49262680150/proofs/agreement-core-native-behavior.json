@@ -1,0 +1,2096 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "preimage": {
+    "kind": "REVIEWED_UNFINISHED_827_REPLAY",
+    "packagePath": "scripts/lab/r10-unfinished-upload-20261214",
+    "applicationRoutines": 827,
+    "applicationFunctions": 826,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "applicationTables": 160,
+    "sqlGitBlobs": {
+      "schema.sql": "a77ae6d5bc4ee3d73134543a1bdb8b87e9e3eb5f",
+      "new-functions.sql": "5249f52c52ecc5c3cfbcbe3d3a2bb8603ca44571",
+      "upload-rpcs.sql": "1ee327aa506ebdf10d57d696517edcb756f99ddc",
+      "integrations.sql": "05347cff0db72b79d445328025fe89aef8d1e432",
+      "export.sql": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd",
+      "grants.sql": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327"
+    },
+    "reviewInputGitBlob": "df30f134f04c2273258880d47687ac7c54256f88",
+    "fixtureGitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f",
+    "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+    "nativeQualification": null,
+    "qualified797": {
+      "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+      "runId": "49202158145",
+      "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+      "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+      "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+    },
+    "ancestor812": {
+      "kind": "DECLARED_FROZEN_812_REPLAY",
+      "packagePath": "scripts/lab/r10-agreement-content-20261214",
+      "applicationRoutines": 812,
+      "applicationFunctions": 811,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "sqlGitBlobs": {
+        "schema.sql": "85cac9fa20f618ddcaedd16bab28be77650111d9",
+        "cancellation-clock.sql": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
+        "new-functions.sql": "b9a5727899517a6b0945a64ec508ddddd695dc62",
+        "integrations.sql": "5432233e89999ff90148ea493746a778d620906d",
+        "export.sql": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618",
+        "grants.sql": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b"
+      },
+      "reviewInputGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
+      "fixtureGitBlob": "65f4e8beaf251149c1b3abf335d681e9dcc39ef4",
+      "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+      "nativeQualification": {
+        "status": "ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS",
+        "scope": "ISOLATED_NATIVE_REHEARSAL",
+        "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+        "sourceTree": "c3417f9f6026c6e75d476c96134d81277fcde562",
+        "runId": 49232904780,
+        "jobId": 151460819280,
+        "conclusion": "success",
+        "artifact": {
+          "id": 16725559833,
+          "bytes": 1089791,
+          "sha256": "97f822d94d759656b4542a44b83781c3f0e624a8c26e1181eb5b8e0ab87e7a9b",
+          "originalMembers": 46
+        },
+        "archiveCommit": "7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1",
+        "archiveTree": "99588e94db0f2614e0fa9c82206797bf3a87ba50",
+        "archiveRoot": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780",
+        "archiveStatus": "ORIGINAL_SUCCESSFUL_RUN_ARCHIVED_NOT_REQUALIFIED",
+        "qualificationProof": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json",
+          "gitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4"
+        },
+        "applicationSql": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql",
+          "gitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+          "sha256": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+          "bytes": 3136842
+        },
+        "applicationProvenance": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json",
+          "gitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+          "sha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+          "captureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1"
+        },
+        "configurationSourceContract": {
+          "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/agreement-configuration-source-contract.json",
+          "gitBlob": "2c442f04486b158e0e0590dfd0c2f3cff383338f",
+          "sha256": "eb95823b345bde8b74a658b9847bcc968ac156dca1729d53aa1ca553c186e5aa",
+          "nativeCaptureSha256": "cc1c16dbdd6898a11e61a93da501d23abdbb04af75ede3c93aa659edc5334bc7",
+          "projectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+          "rawCaptureArchived": false
+        },
+        "physicalReplayContract": "ORIGINAL_OWNER_IMPLEMENTATION_ONLY_NOT_A_REINTERPRETED_V2_CLAIM",
+        "runtimeSourceReadyAfterHttp": false,
+        "runtimeSourceReadyAfterAuth": false,
+        "hostedDeployment": false
+      },
+      "nativeCaptureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1",
+      "nativeProjectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+      "qualified797": {
+        "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+        "runId": "49202158145",
+        "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+        "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+        "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+      }
+    }
+  },
+  "engine": "PostgreSQL 17 (native)",
+  "nativeExecuted": true,
+  "hostedCalls": 0,
+  "noHostedCalls": true,
+  "censusScope": {
+    "schemas": [
+      "public",
+      "private",
+      "rls_private"
+    ],
+    "relationKinds": [
+      "r",
+      "p",
+      "v",
+      "m",
+      "S",
+      "f"
+    ],
+    "routineKind": "APPLICATION_ROUTINES_INCLUDING_ONE_PROCEDURE"
+  },
+  "seams": [
+    "Exact qualified797 source plus reviewed812 and unfinished827 deltas; no native successor provenance is invented",
+    "Constrained historical child/receipt rows seed terms, locations and copies; real completion, rating, change, retention, own-read/export and closure routines execute",
+    "Exact temporary source admission and synthetic existing policy bindings exist only inside the rolled-back fixture",
+    "No HTTP request, Storage object DELETE or physical-byte deletion claim belongs to this relational CORE suite"
+  ],
+  "cases": [
+    {
+      "name": "exact three-year authority, full private ACL, closed source and ordinary positive prices",
+      "status": "PASS",
+      "newPrivateFunctions": 17,
+      "rowFences": 13,
+      "fixedPatchRelations": 14,
+      "validlyHashedNegativeContracts": 4,
+      "ordinaryNullPricesRejected": 2,
+      "actualStatusRpc": true,
+      "permanentSourceAdmission": false
+    },
+    {
+      "name": "finite current-version COMPLETED clock and UTC calendar anniversary are the only admission",
+      "status": "PASS",
+      "leapDayAnniversary": "2023-02-28T12:00:00.000Z",
+      "callerTimezoneIgnored": true,
+      "unknownInfiniteFutureAndYoungClocksPreserved": true,
+      "currentVersionRequired": true,
+      "cancelledExcluded": true
+    },
+    {
+      "name": "actual complete minimization preserves a live sibling, ratings, receipts and original client projections",
+      "status": "PASS",
+      "fixedRelations": 14,
+      "completedOnly": true,
+      "originalAudienceDeferredThenCompleted": true,
+      "activeSiblingUnchanged": true,
+      "sharedMediaPreserved": true,
+      "ratingsPreserved": true,
+      "exactCommandHashesPreserved": true,
+      "originalClientResponses": true,
+      "originalOwnerExports": 2,
+      "physicalStorageClaim": false
+    },
+    {
+      "name": "concrete holds and live cases protect the shared source without preserving resolved content forever",
+      "status": "PASS",
+      "actualPeerHoldBlocks": true,
+      "liveCaseBlocks": true,
+      "resolvedCaseNotAnIndefiniteOrdinaryContentHold": true,
+      "restrictedCaseUnchanged": true
+    },
+    {
+      "name": "stale attempts, source drift, policy changes and forged row authority cannot mutate source",
+      "status": "PASS",
+      "staleAttemptsRejected": 2,
+      "fullSourceMetadataDriftBlocks": true,
+      "policyChangeBlocks": true,
+      "wrongFullPreimageRefused": true,
+      "forgedGucRefused": true,
+      "servicePrivateCallRefused": true,
+      "sourceUnchangedUntilValidExecution": true
+    },
+    {
+      "name": "one hundred actual row changes resume with a new attempt and retain stable public history",
+      "status": "PASS",
+      "firstActualRows": 100,
+      "secondActualRows": 17,
+      "replayNoSecondMutation": true,
+      "newAttemptResumes": true,
+      "agreementReceiptSurvives": true
+    },
+    {
+      "name": "one hundred held parents cannot hide a later independent completed Agreement",
+      "status": "PASS",
+      "earlierHeldParents": 100,
+      "independentLaterParentClaimed": true,
+      "noPrelockPrefixLimit": true
+    },
+    {
+      "name": "MESSAGE and CORE coexist, AF-D22 remains valid and a CLOSED owner remains eligible",
+      "status": "PASS",
+      "sameOwnerMessageAndCoreJobsCoexist": true,
+      "allCoreOriginalGroupRpc": true,
+      "canonicalAfD22Receipt": true,
+      "coreThenClosure": true,
+      "closedOwnerThenCore": true,
+      "noPermanentClosedAccountExemption": true
+    }
+  ],
+  "clientProjections": {
+    "retentionReaderAccountId": "00000000-0000-4000-8000-000000910002",
+    "retentionStatusDisabled": {
+      "datasets": [
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "AI_ABANDONED_UNBOUND",
+          "dataClass": "AI_VOLATILE"
+        },
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "dataClass": "NEED_PUBLIC"
+        },
+        {
+          "ready": false,
+          "action": "DELETE",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "LEGAL_CONSENT_CLOSED",
+          "dataClass": "LEGAL_CONSENT"
+        },
+        {
+          "ready": false,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "AGREEMENT_MESSAGES",
+          "dataClass": "AGREEMENT_MESSAGES",
+          "calendarZone": "UTC",
+          "calendarYears": 1
+        },
+        {
+          "ready": false,
+          "scope": "PROCESSING_STAGED_ONLY",
+          "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "MEDIA_UPLOAD_UNFINISHED",
+          "dataClass": "MEDIA_OBJECTS",
+          "retentionSeconds": 86400
+        },
+        {
+          "ready": false,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "MINIMIZE_COMPLETED_PRESERVE_RECEIPTS",
+          "reason": "SOURCE_NOT_READY",
+          "dataset": "AGREEMENT_CORE",
+          "dataClass": "AGREEMENT_CORE",
+          "calendarZone": "UTC",
+          "calendarYears": 3
+        }
+      ],
+      "engineVersion": "R10_RETENTION_V6",
+      "policyVersion": "O10-LOCAL-FIXTURE",
+      "storageCleanup": "TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA",
+      "executionAdmitted": false,
+      "unsupportedDataClasses": [
+        "ACCOUNT_IDENTITY",
+        "AGREEMENT_REVIEWS",
+        "AUDIT_SECURITY_LOGS",
+        "COMMAND_LEDGERS",
+        "NEED_SENSITIVE",
+        "NOTIFICATION_DELIVERY",
+        "PRESELECTION_QA",
+        "PROFILE_DATA",
+        "RESPONSES_SELECTION"
+      ]
+    },
+    "retentionStatusEnabled": {
+      "datasets": [
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "AI_ABANDONED_UNBOUND",
+          "dataClass": "AI_VOLATILE"
+        },
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "NEED_TERMINAL_UNAGREED",
+          "dataClass": "NEED_PUBLIC"
+        },
+        {
+          "ready": true,
+          "action": "DELETE",
+          "reason": null,
+          "dataset": "LEGAL_CONSENT_CLOSED",
+          "dataClass": "LEGAL_CONSENT"
+        },
+        {
+          "ready": true,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+          "reason": null,
+          "dataset": "AGREEMENT_MESSAGES",
+          "dataClass": "AGREEMENT_MESSAGES",
+          "calendarZone": "UTC",
+          "calendarYears": 1
+        },
+        {
+          "ready": true,
+          "scope": "PROCESSING_STAGED_ONLY",
+          "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+          "reason": null,
+          "dataset": "MEDIA_UPLOAD_UNFINISHED",
+          "dataClass": "MEDIA_OBJECTS",
+          "retentionSeconds": 86400
+        },
+        {
+          "ready": true,
+          "scope": "PROVEN_COMPLETED_ONLY",
+          "action": "MINIMIZE_COMPLETED_PRESERVE_RECEIPTS",
+          "reason": null,
+          "dataset": "AGREEMENT_CORE",
+          "dataClass": "AGREEMENT_CORE",
+          "calendarZone": "UTC",
+          "calendarYears": 3
+        }
+      ],
+      "engineVersion": "R10_RETENTION_V6",
+      "policyVersion": "O10-LOCAL-FIXTURE",
+      "storageCleanup": "TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA",
+      "executionAdmitted": true,
+      "unsupportedDataClasses": [
+        "ACCOUNT_IDENTITY",
+        "AGREEMENT_REVIEWS",
+        "AUDIT_SECURITY_LOGS",
+        "COMMAND_LEDGERS",
+        "NEED_SENSITIVE",
+        "NOTIFICATION_DELIVERY",
+        "PRESELECTION_QA",
+        "PROFILE_DATA",
+        "RESPONSES_SELECTION"
+      ]
+    },
+    "enabledScope": "ROLLBACK_ONLY_EXACT_SOURCE_AND_SYNTHETIC_POLICY_FIXTURE",
+    "agreements": {
+      "accountId": "00000000-0000-4000-8000-000000910058",
+      "agreementId": "00000000-0000-4000-8000-000000910070",
+      "needId": "00000000-0000-4000-8000-000000910061",
+      "workspaceBefore": {
+        "id": "00000000-0000-4000-8000-000000910070",
+        "terms": {
+          "currency": "RSD",
+          "price_rsd": 1000,
+          "priceBasis": "TOTAL",
+          "scope_note": "Original private scope for approved three-year minimization",
+          "covered_slots": 1,
+          "executionScope": "REMOTE",
+          "required_slots": 2
+        },
+        "title": "R53 content fixture",
+        "needId": "00000000-0000-4000-8000-000000910061",
+        "status": "COMPLETED",
+        "startsAt": null,
+        "createdAt": "2026-12-14T10:15:39.470354+00:00",
+        "theirPhone": null,
+        "workerName": "O10 local fixture",
+        "actionState": {
+          "accountId": "00000000-0000-4000-8000-000000910058",
+          "canCancel": false,
+          "agreementId": "00000000-0000-4000-8000-000000910070",
+          "authoritative": true,
+          "pendingChanges": [],
+          "canMarkWorkDone": false,
+          "agreementVersion": 1,
+          "canProposeChange": false,
+          "canRespondChange": false,
+          "canWithdrawChange": false,
+          "canConfirmCompletion": false
+        },
+        "applicationId": "00000000-0000-4000-8000-000000910068",
+        "executionMode": "REMOTE",
+        "myPhoneShared": false,
+        "problemOpened": false,
+        "requesterName": "O10 local fixture",
+        "requiredSlots": 2,
+        "currentVersion": 1,
+        "agreementStatus": "COMPLETED",
+        "approximateArea": null,
+        "approximateCity": null,
+        "workerAccountId": "00000000-0000-4000-8000-000000910059",
+        "workerProfileId": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+        "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+        "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+        "requesterDeadlineAt": null
+      },
+      "workspace": {
+        "id": "00000000-0000-4000-8000-000000910070",
+        "terms": null,
+        "title": "Završen Dogovor",
+        "needId": "00000000-0000-4000-8000-000000910061",
+        "status": "COMPLETED",
+        "startsAt": null,
+        "createdAt": "2026-12-14T10:15:39.470354+00:00",
+        "ratingDue": false,
+        "theirPhone": null,
+        "workerName": "O10 local fixture",
+        "actionState": {
+          "accountId": "00000000-0000-4000-8000-000000910058",
+          "canCancel": false,
+          "agreementId": "00000000-0000-4000-8000-000000910070",
+          "authoritative": true,
+          "pendingChanges": [],
+          "canMarkWorkDone": false,
+          "agreementVersion": 1,
+          "canProposeChange": false,
+          "canRespondChange": false,
+          "canWithdrawChange": false,
+          "canConfirmCompletion": false
+        },
+        "applicationId": "00000000-0000-4000-8000-000000910068",
+        "coreRetention": {
+          "state": "MINIMIZED",
+          "completedAt": "2020-02-29T12:00:00+00:00",
+          "calendarZone": "UTC",
+          "coveredSlots": 1,
+          "calendarYears": 3,
+          "schemaVersion": 1
+        },
+        "executionMode": "REMOTE",
+        "myPhoneShared": false,
+        "pendingChange": null,
+        "problemOpened": false,
+        "requesterName": "O10 local fixture",
+        "requiredSlots": null,
+        "currentVersion": 1,
+        "agreementStatus": "COMPLETED",
+        "approximateArea": null,
+        "approximateCity": null,
+        "workerAccountId": "00000000-0000-4000-8000-000000910059",
+        "workerProfileId": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+        "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+        "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+        "requesterDeadlineAt": null
+      },
+      "page": {
+        "asOf": "2026-12-14T10:15:42.140171+00:00",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000910073",
+            "terms": {
+              "currency": "RSD",
+              "price_rsd": 1000,
+              "priceBasis": "TOTAL",
+              "scope_note": "",
+              "covered_slots": 1,
+              "executionScope": "REMOTE",
+              "required_slots": 2
+            },
+            "title": "R53 content fixture",
+            "sortAt": "2026-12-14T10:15:39.478759+00:00",
+            "status": "CONFIRMED",
+            "startsAt": null,
+            "createdAt": "2026-12-14T10:15:39.478759+00:00",
+            "ratingDue": false,
+            "theirPhone": null,
+            "workerName": "O10 local fixture",
+            "executionMode": "REMOTE",
+            "myPhoneShared": false,
+            "pendingChange": null,
+            "problemOpened": false,
+            "requesterName": "O10 local fixture",
+            "requiredSlots": 2,
+            "currentVersion": 1,
+            "agreementStatus": "CONFIRMED",
+            "approximateArea": null,
+            "approximateCity": null,
+            "workerAccountId": "00000000-0000-4000-8000-000000910060",
+            "workerProfileId": "f05ae37e-02ed-4c4a-8bfb-c67b8253a15e",
+            "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+            "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+            "requesterDeadlineAt": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000910070",
+            "terms": null,
+            "title": "Završen Dogovor",
+            "sortAt": "2026-12-14T10:15:39.470354+00:00",
+            "status": "COMPLETED",
+            "startsAt": null,
+            "createdAt": "2026-12-14T10:15:39.470354+00:00",
+            "ratingDue": false,
+            "theirPhone": null,
+            "workerName": "O10 local fixture",
+            "coreRetention": {
+              "state": "MINIMIZED",
+              "completedAt": "2020-02-29T12:00:00+00:00",
+              "calendarZone": "UTC",
+              "coveredSlots": 1,
+              "calendarYears": 3,
+              "schemaVersion": 1
+            },
+            "executionMode": "REMOTE",
+            "myPhoneShared": false,
+            "pendingChange": null,
+            "problemOpened": false,
+            "requesterName": "O10 local fixture",
+            "requiredSlots": null,
+            "currentVersion": 1,
+            "agreementStatus": "COMPLETED",
+            "approximateArea": null,
+            "approximateCity": null,
+            "workerAccountId": "00000000-0000-4000-8000-000000910059",
+            "workerProfileId": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+            "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+            "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+            "requesterDeadlineAt": null
+          }
+        ],
+        "hasMore": false
+      },
+      "pageRequest": {
+        "scope": "ALL",
+        "limit": 100,
+        "cursor": null
+      },
+      "groupsRequest": {
+        "view": {
+          "section": "active",
+          "role": "all",
+          "outcome": "all",
+          "confirmationOnly": false,
+          "query": ""
+        },
+        "limit": 20,
+        "cursor": null
+      },
+      "groups": {
+        "asOf": "2026-12-14T10:15:42.143064+00:00",
+        "view": {
+          "role": "all",
+          "query": "",
+          "outcome": "all",
+          "section": "active",
+          "confirmationOnly": false
+        },
+        "counts": {
+          "active": 1,
+          "hasAny": true,
+          "history": 0,
+          "matching": 1,
+          "attention": 0,
+          "confirmation": 0,
+          "hasBothRoles": false,
+          "activeAttention": 0,
+          "historyInActive": true
+        },
+        "groups": [
+          {
+            "rank": 6,
+            "role": "narucilac",
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000910073",
+                "terms": {
+                  "currency": "RSD",
+                  "price_rsd": 1000,
+                  "priceBasis": "TOTAL",
+                  "scope_note": "",
+                  "covered_slots": 1,
+                  "executionScope": "REMOTE",
+                  "required_slots": 2
+                },
+                "title": "R53 content fixture",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "sortAt": "2026-12-14T10:15:39.478759+00:00",
+                "status": "CONFIRMED",
+                "startsAt": null,
+                "createdAt": "2026-12-14T10:15:39.478759+00:00",
+                "ratingDue": false,
+                "workerName": "O10 local fixture",
+                "applicationId": "00000000-0000-4000-8000-000000910071",
+                "executionMode": "REMOTE",
+                "pendingChange": null,
+                "problemOpened": false,
+                "requesterName": "O10 local fixture",
+                "requiredSlots": 2,
+                "currentVersion": 1,
+                "agreementStatus": "CONFIRMED",
+                "approximateArea": null,
+                "approximateCity": null,
+                "workerAccountId": "00000000-0000-4000-8000-000000910060",
+                "workerProfileId": "f05ae37e-02ed-4c4a-8bfb-c67b8253a15e",
+                "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+                "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                "requesterDeadlineAt": null
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000910070",
+                "terms": null,
+                "title": "Završen Dogovor",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "sortAt": "2026-12-14T10:15:39.470354+00:00",
+                "status": "COMPLETED",
+                "startsAt": null,
+                "createdAt": "2026-12-14T10:15:39.470354+00:00",
+                "ratingDue": false,
+                "theirPhone": null,
+                "workerName": "O10 local fixture",
+                "applicationId": "00000000-0000-4000-8000-000000910068",
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                },
+                "executionMode": "REMOTE",
+                "myPhoneShared": false,
+                "pendingChange": null,
+                "problemOpened": false,
+                "requesterName": "O10 local fixture",
+                "requiredSlots": null,
+                "currentVersion": 1,
+                "agreementStatus": "COMPLETED",
+                "approximateArea": null,
+                "approximateCity": null,
+                "workerAccountId": "00000000-0000-4000-8000-000000910059",
+                "workerProfileId": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+                "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+                "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                "requesterDeadlineAt": null
+              }
+            ],
+            "needId": "00000000-0000-4000-8000-000000910061",
+            "sortAt": "9999-12-31T23:59:59.999999Z"
+          }
+        ],
+        "viewAt": "2026-12-14T10:15:42.143064+00:00",
+        "hasMore": false
+      },
+      "groupsMixed": {
+        "asOf": "2026-12-14T10:15:42.143064+00:00",
+        "view": {
+          "role": "all",
+          "query": "",
+          "outcome": "all",
+          "section": "active",
+          "confirmationOnly": false
+        },
+        "counts": {
+          "active": 1,
+          "hasAny": true,
+          "history": 0,
+          "matching": 1,
+          "attention": 0,
+          "confirmation": 0,
+          "hasBothRoles": false,
+          "activeAttention": 0,
+          "historyInActive": true
+        },
+        "groups": [
+          {
+            "rank": 6,
+            "role": "narucilac",
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000910073",
+                "terms": {
+                  "currency": "RSD",
+                  "price_rsd": 1000,
+                  "priceBasis": "TOTAL",
+                  "scope_note": "",
+                  "covered_slots": 1,
+                  "executionScope": "REMOTE",
+                  "required_slots": 2
+                },
+                "title": "R53 content fixture",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "sortAt": "2026-12-14T10:15:39.478759+00:00",
+                "status": "CONFIRMED",
+                "startsAt": null,
+                "createdAt": "2026-12-14T10:15:39.478759+00:00",
+                "ratingDue": false,
+                "workerName": "O10 local fixture",
+                "applicationId": "00000000-0000-4000-8000-000000910071",
+                "executionMode": "REMOTE",
+                "pendingChange": null,
+                "problemOpened": false,
+                "requesterName": "O10 local fixture",
+                "requiredSlots": 2,
+                "currentVersion": 1,
+                "agreementStatus": "CONFIRMED",
+                "approximateArea": null,
+                "approximateCity": null,
+                "workerAccountId": "00000000-0000-4000-8000-000000910060",
+                "workerProfileId": "f05ae37e-02ed-4c4a-8bfb-c67b8253a15e",
+                "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+                "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                "requesterDeadlineAt": null
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000910070",
+                "terms": null,
+                "title": "Završen Dogovor",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "sortAt": "2026-12-14T10:15:39.470354+00:00",
+                "status": "COMPLETED",
+                "startsAt": null,
+                "createdAt": "2026-12-14T10:15:39.470354+00:00",
+                "ratingDue": false,
+                "theirPhone": null,
+                "workerName": "O10 local fixture",
+                "applicationId": "00000000-0000-4000-8000-000000910068",
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                },
+                "executionMode": "REMOTE",
+                "myPhoneShared": false,
+                "pendingChange": null,
+                "problemOpened": false,
+                "requesterName": "O10 local fixture",
+                "requiredSlots": null,
+                "currentVersion": 1,
+                "agreementStatus": "COMPLETED",
+                "approximateArea": null,
+                "approximateCity": null,
+                "workerAccountId": "00000000-0000-4000-8000-000000910059",
+                "workerProfileId": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+                "requesterAccountId": "00000000-0000-4000-8000-000000910058",
+                "requesterProfileId": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                "requesterDeadlineAt": null
+              }
+            ],
+            "needId": "00000000-0000-4000-8000-000000910061",
+            "sortAt": "9999-12-31T23:59:59.999999Z"
+          }
+        ],
+        "viewAt": "2026-12-14T10:15:42.143064+00:00",
+        "hasMore": false
+      },
+      "groupsMixedRequest": {
+        "view": {
+          "section": "active",
+          "role": "all",
+          "outcome": "all",
+          "confirmationOnly": false,
+          "query": ""
+        },
+        "limit": 20,
+        "cursor": null
+      },
+      "changeCommand": {
+        "p_agreement_id": "00000000-0000-4000-8000-000000910070",
+        "p_expected_version": 1,
+        "p_patch": {
+          "scope_note": "Historical proposed private change"
+        },
+        "p_reason": "Historical private explanation",
+        "p_client_request_id": "00000000-0000-4000-8000-000001040001"
+      },
+      "changeReplayError": {
+        "message": "AGREEMENT_CONTENT_EXPIRED",
+        "code": "55000"
+      },
+      "changeReadback": {
+        "id": "f748d7fa-d3eb-4c7c-8250-9986a0689017",
+        "status": "REJECTED",
+        "agreement_id": "00000000-0000-4000-8000-000000910070",
+        "base_version": 1,
+        "proposed_by_account_id": "00000000-0000-4000-8000-000000910058"
+      },
+      "groupsAllCore": {
+        "asOf": "2026-12-14T10:16:08.052269+00:00",
+        "view": {
+          "role": "all",
+          "query": "",
+          "outcome": "all",
+          "section": "history",
+          "confirmationOnly": false
+        },
+        "counts": {
+          "active": 0,
+          "hasAny": true,
+          "history": 1,
+          "matching": 1,
+          "attention": 0,
+          "confirmation": 0,
+          "hasBothRoles": false,
+          "activeAttention": 0,
+          "historyInActive": false
+        },
+        "groups": [
+          {
+            "rank": 0,
+            "role": "narucilac",
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000910834",
+                "terms": null,
+                "title": "Završen Dogovor",
+                "needId": "00000000-0000-4000-8000-000000910826",
+                "sortAt": "2026-12-14T10:16:07.017895+00:00",
+                "status": "COMPLETED",
+                "startsAt": null,
+                "createdAt": "2026-12-14T10:16:07.017895+00:00",
+                "ratingDue": false,
+                "theirPhone": null,
+                "workerName": "O10 local fixture",
+                "applicationId": "00000000-0000-4000-8000-000000910832",
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                },
+                "executionMode": "REMOTE",
+                "myPhoneShared": false,
+                "pendingChange": null,
+                "problemOpened": false,
+                "requesterName": "O10 local fixture",
+                "requiredSlots": null,
+                "currentVersion": 1,
+                "agreementStatus": "COMPLETED",
+                "approximateArea": null,
+                "approximateCity": null,
+                "workerAccountId": "00000000-0000-4000-8000-000000910825",
+                "workerProfileId": "db953183-bef7-42f9-a0c7-cf90eb5f6a60",
+                "requesterAccountId": "00000000-0000-4000-8000-000000910824",
+                "requesterProfileId": "1609ebf3-473f-40f9-9395-ecfb99e99c86",
+                "requesterDeadlineAt": null
+              }
+            ],
+            "needId": "00000000-0000-4000-8000-000000910826",
+            "sortAt": "2026-12-14T10:16:07.017895Z"
+          }
+        ],
+        "viewAt": "2026-12-14T10:16:08.052269+00:00",
+        "hasMore": false
+      },
+      "groupsAllCoreRequest": {
+        "view": {
+          "section": "history",
+          "role": "all",
+          "outcome": "all",
+          "confirmationOnly": false,
+          "query": ""
+        },
+        "limit": 20,
+        "cursor": null
+      },
+      "groupsAllCoreAccountId": "00000000-0000-4000-8000-000000910824"
+    },
+    "applications": {
+      "accountId": "00000000-0000-4000-8000-000000910059",
+      "page": {
+        "asOf": "2026-12-14T10:15:42.131635+00:00",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000910068",
+            "state": "SELECTED",
+            "title": "Završena saradnja",
+            "endsAt": null,
+            "needId": "00000000-0000-4000-8000-000000910061",
+            "sortAt": "2026-12-14T10:15:39.466042+00:00",
+            "version": 1,
+            "currency": "RSD",
+            "priceRsd": null,
+            "startsAt": null,
+            "priceMode": null,
+            "scopeNote": "",
+            "priceBasis": null,
+            "agreementId": "00000000-0000-4000-8000-000000910070",
+            "canWithdraw": false,
+            "description": null,
+            "submittedAt": null,
+            "coveredSlots": 1,
+            "needRevision": 1,
+            "scheduleKind": null,
+            "taskTimezone": null,
+            "applicationId": "00000000-0000-4000-8000-000000910068",
+            "coreRetention": {
+              "state": "MINIMIZED",
+              "completedAt": "2020-02-29T12:00:00+00:00",
+              "calendarZone": "UTC",
+              "coveredSlots": 1,
+              "calendarYears": 3,
+              "schemaVersion": 1
+            },
+            "requiredSlots": null,
+            "executionScope": null,
+            "approximateArea": null,
+            "approximateCity": null,
+            "calendarConflict": false,
+            "attentionRequired": false,
+            "priceReviewRequired": false,
+            "requiresStaleReview": false,
+            "applicationPriceMode": null,
+            "applicationPriceBasis": null,
+            "executionLocationMode": null,
+            "submittedNeedRevision": 1
+          }
+        ],
+        "counts": {
+          "total": 1,
+          "active": 0,
+          "finished": 1,
+          "attention": 0
+        },
+        "hasMore": false
+      },
+      "command": {
+        "id": "00000000-0000-4000-8000-000000910068",
+        "status": "SELECTED",
+        "need_id": "00000000-0000-4000-8000-000000910061",
+        "price_rsd": null,
+        "scope_note": "",
+        "price_basis": null,
+        "agreement_id": "00000000-0000-4000-8000-000000910070",
+        "coreRetention": {
+          "state": "MINIMIZED",
+          "completedAt": "2020-02-29T12:00:00+00:00",
+          "calendarZone": "UTC",
+          "coveredSlots": 1,
+          "calendarYears": 3,
+          "schemaVersion": 1
+        },
+        "covered_slots": 1,
+        "current_version": 1,
+        "execution_scope": null,
+        "proposed_end_at": null,
+        "proposed_start_at": null,
+        "worker_account_id": "00000000-0000-4000-8000-000000910059",
+        "submitted_against_need_revision": 1
+      },
+      "submitCommand": {
+        "p_need_id": "00000000-0000-4000-8000-000000910061",
+        "p_need_revision": 1,
+        "p_worker_profile_id": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+        "p_covered_slots": 1,
+        "p_price_rsd": 1000,
+        "p_proposed_start_at": null,
+        "p_proposed_end_at": null,
+        "p_scope_note": "Original private scope for approved three-year minimization",
+        "p_client_request_id": "core-submit:00000000-0000-4000-8000-000001040003",
+        "p_provider_capacity": "PRIVATE",
+        "p_expected_capacity_revision": 1,
+        "p_execution_scope": "REMOTE"
+      },
+      "submitExpiredError": {
+        "message": "AGREEMENT_CONTENT_EXPIRED",
+        "code": "55000"
+      },
+      "readReplayExpiredError": {
+        "message": "AGREEMENT_CONTENT_EXPIRED",
+        "code": "55000"
+      },
+      "activePage": {
+        "asOf": "2026-12-14T10:15:39.535676+00:00",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000910068",
+            "state": "SELECTED",
+            "title": "R53 content fixture",
+            "endsAt": null,
+            "needId": "00000000-0000-4000-8000-000000910061",
+            "sortAt": "2026-12-14T10:15:39.466042+00:00",
+            "version": 1,
+            "currency": "RSD",
+            "priceRsd": 1000,
+            "startsAt": null,
+            "priceMode": "MY_PRICE",
+            "scopeNote": "Original private scope for approved three-year minimization",
+            "priceBasis": "TOTAL",
+            "agreementId": "00000000-0000-4000-8000-000000910070",
+            "canWithdraw": false,
+            "description": "Synthetic parent; actual guarded message and terminal RPCs",
+            "submittedAt": null,
+            "coveredSlots": 1,
+            "needRevision": 1,
+            "scheduleKind": "REMOTE_ANYTIME",
+            "taskTimezone": null,
+            "applicationId": "00000000-0000-4000-8000-000000910068",
+            "requiredSlots": 2,
+            "executionScope": "REMOTE",
+            "approximateArea": null,
+            "approximateCity": null,
+            "calendarConflict": false,
+            "attentionRequired": false,
+            "priceReviewRequired": false,
+            "requiresStaleReview": false,
+            "applicationPriceMode": "MY_PRICE",
+            "applicationPriceBasis": "TOTAL",
+            "executionLocationMode": "REMOTE",
+            "submittedNeedRevision": 1
+          }
+        ],
+        "counts": {
+          "total": 1,
+          "active": 0,
+          "finished": 1,
+          "attention": 0
+        },
+        "hasMore": false
+      },
+      "activeCommand": {
+        "id": "00000000-0000-4000-8000-000000910068",
+        "status": "SELECTED",
+        "need_id": "00000000-0000-4000-8000-000000910061",
+        "price_rsd": 1000,
+        "scope_note": "Original private scope for approved three-year minimization",
+        "price_basis": "TOTAL",
+        "covered_slots": 1,
+        "current_version": 1,
+        "execution_scope": "REMOTE",
+        "proposed_end_at": "2020-02-29T11:00:00+00:00",
+        "proposed_start_at": "2020-02-29T10:00:00+00:00",
+        "worker_account_id": "00000000-0000-4000-8000-000000910059",
+        "submitted_against_need_revision": 1
+      },
+      "pageRequest": {
+        "scope": "ALL",
+        "limit": 30,
+        "cursor": null
+      }
+    },
+    "ownExports": [
+      {
+        "accountId": "00000000-0000-4000-8000-000000910058",
+        "snapshot": {
+          "policy": {
+            "sha256": "ad8c1c70bcf5cb59df546746fbff73a6015bc3e7598590d40381cfca2d17500c",
+            "policyId": "00000000-0000-4000-8000-000000007902",
+            "policyVersion": "O10-LOCAL-FIXTURE",
+            "privacyDocumentId": "00000000-0000-4000-8000-000000007901",
+            "privacyContentSha256": "9523d59e72903deebbb6edd922866dfa357d972856067e24294d4009c6cb1dac"
+          },
+          "datasets": {
+            "needs": [
+              {
+                "id": "00000000-0000-4000-8000-000000910061",
+                "title": "R53 content fixture",
+                "endsAt": null,
+                "status": "ACTIVE",
+                "revision": 1,
+                "startsAt": null,
+                "timezone": null,
+                "countryCode": null,
+                "description": "Synthetic parent; actual guarded message and terminal RPCs",
+                "executionMode": "REMOTE",
+                "requiredSlots": 2
+              }
+            ],
+            "account": [
+              {
+                "id": "00000000-0000-4000-8000-000000910058",
+                "city": "",
+                "email": "00000000-0000-4000-8000-000000910058@fixture.invalid",
+                "phone": "",
+                "fullName": "O10 local fixture",
+                "createdAt": "2026-12-14T10:15:36.317397+00:00",
+                "activeMode": "requester"
+              }
+            ],
+            "consent": [],
+            "calendar": [],
+            "ownAudit": [
+              {
+                "id": 53,
+                "entityId": "00000000-0000-4000-8000-000000910058",
+                "createdAt": "2026-12-14T10:15:39.429967+00:00",
+                "eventType": "AGE_18_SELF_ATTESTED_V1",
+                "entityType": "SYSTEM"
+              },
+              {
+                "id": 56,
+                "entityId": "00000000-0000-4000-8000-000000910070",
+                "createdAt": "2026-12-14T10:15:39.507668+00:00",
+                "eventType": "AGREEMENT_REVIEW_SUBMITTED",
+                "entityType": "AGREEMENT"
+              },
+              {
+                "id": 57,
+                "entityId": "1dc93647-6a9d-4699-b0bc-6e575f6eb69a",
+                "createdAt": "2026-12-14T10:15:42.150321+00:00",
+                "eventType": "DATA_EXPORT_REQUESTED",
+                "entityType": "SYSTEM"
+              }
+            ],
+            "profiles": [
+              {
+                "id": "d948e60e-f6ee-442c-99ce-9d28374c3285",
+                "bio": "",
+                "city": "",
+                "kind": "WORKER",
+                "skills": [],
+                "status": "DRAFT",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              },
+              {
+                "id": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                "bio": "",
+                "city": "",
+                "kind": "REQUESTER",
+                "skills": [],
+                "status": "ACTIVE",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              }
+            ],
+            "ownBlocks": [],
+            "responses": [],
+            "agreements": [
+              {
+                "id": "00000000-0000-4000-8000-000000910070",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "status": "COMPLETED",
+                "createdAt": "2026-12-14T10:15:39.470354+00:00",
+                "cancelledAt": null,
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                },
+                "currentVersion": 1
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000910073",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "status": "CONFIRMED",
+                "createdAt": "2026-12-14T10:15:39.478759+00:00",
+                "cancelledAt": null,
+                "coreRetention": null,
+                "currentVersion": 1
+              }
+            ],
+            "aiMessages": [],
+            "ownAnswers": [],
+            "qaCommands": [],
+            "needPrivate": [],
+            "taskAiFacts": [],
+            "taskAiTurns": [],
+            "aiPinPending": [],
+            "aiPinResults": [],
+            "ownQuestions": [],
+            "mediaMetadata": [],
+            "notifications": [
+              {
+                "id": "06bf79a7-08a0-4f28-abf5-36d5fc466607",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.47641+00:00"
+              },
+              {
+                "id": "0ea8b40c-2eec-44df-bf9e-9dfefbb34d50",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.467658+00:00"
+              },
+              {
+                "id": "4149ed2f-7a3d-4353-a6a4-9296672c98f6",
+                "body": "Važeći uslovi Dogovora ostaju nepromenjeni.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Predlog izmene nije prihvaćen",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.499249+00:00"
+              },
+              {
+                "id": "52939550-b156-485a-909e-edfe1451564b",
+                "body": "Važeći uslovi Dogovora ostaju nepromenjeni.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Predlog izmene nije prihvaćen",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.499249+00:00"
+              },
+              {
+                "id": "541975a0-f2e9-4cf8-939d-31afcf40ca0f",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.47641+00:00"
+              },
+              {
+                "id": "8a8c99e7-4c31-43e6-a93d-a15c366ca8ee",
+                "body": "Dogovor je označen kao završen.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Završetak čeka Vašu potvrdu",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.502441+00:00"
+              },
+              {
+                "id": "fcf02c49-0aa3-4766-94eb-ff663f3d9320",
+                "body": "Dogovor je označen kao završen.",
+                "role": "REQUESTER",
+                "state": "SUPPRESSED",
+                "title": "Završetak čeka Vašu potvrdu",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.502441+00:00"
+              },
+              {
+                "id": "feb4c768-85f6-40a9-97d7-9459382add8c",
+                "body": "Imate novu prijavu za Zadatak.",
+                "role": "REQUESTER",
+                "state": "CREATED",
+                "title": "Nova prijava",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.467658+00:00"
+              }
+            ],
+            "ownGroupMedia": [],
+            "taskAiReviews": [
+              {
+                "id": "00000000-0000-4000-8000-000000910065",
+                "draftId": null,
+                "createdAt": "2026-12-14T10:15:39.446948+00:00",
+                "publicFacts": [
+                  {
+                    "key": "need.category",
+                    "value": "R53 synthetic remote service",
+                    "status": "CONFIRMED",
+                    "displayValue": null
+                  }
+                ],
+                "privateFacts": [],
+                "draftRevision": null,
+                "conversationId": "00000000-0000-4000-8000-000000910067",
+                "responseDeadline": null
+              }
+            ],
+            "testAdmission": [],
+            "workerAiSaves": [],
+            "workerAiTurns": [],
+            "closureActions": [],
+            "exportRequests": [
+              {
+                "id": "1dc93647-6a9d-4699-b0bc-6e575f6eb69a",
+                "kind": "ACCESS_EXPORT",
+                "status": "REQUESTED",
+                "completedAt": null,
+                "requestedAt": "2026-12-14T10:15:42.150321+00:00"
+              }
+            ],
+            "workerAiDrafts": [],
+            "closureRequests": [],
+            "ownErasureSteps": [],
+            "ownSupportCases": [],
+            "testAllocations": [],
+            "workerAiReviews": [],
+            "closureExecution": [],
+            "needRequirements": [
+              {
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "handoff": {
+                  "required": false
+                },
+                "criticalConditions": []
+              }
+            ],
+            "ownGroupMessages": [],
+            "ownRetentionJobs": [
+              {
+                "id": "6cd41fa7-c849-4bba-8ebb-6ee24f490c50",
+                "dueAt": "2023-02-28T12:00:00+00:00",
+                "phase": "RETENTION_END",
+                "needId": null,
+                "status": "SUCCEEDED",
+                "dataset": "AGREEMENT_CORE",
+                "groupId": null,
+                "lastCode": null,
+                "createdAt": "2026-12-14T10:15:39.607784+00:00",
+                "updatedAt": "2026-12-14T10:15:42.119411+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910070",
+                "mediaAssetId": null,
+                "conversationId": null
+              }
+            ],
+            "ownSafetyReports": [],
+            "ownSupportEvents": [],
+            "ownedMediaAssets": [
+              {
+                "id": "00000000-0000-4000-8000-000000980001",
+                "scope": "TASK",
+                "state": "READY",
+                "width": 20,
+                "height": 20,
+                "byteSize": 80,
+                "selected": true,
+                "createdAt": "2026-12-14T10:13:59.528274+00:00",
+                "profileId": null,
+                "bytesIncluded": false,
+                "conversationId": "00000000-0000-4000-8000-000000980004"
+              }
+            ],
+            "ownAgreementVoice": [],
+            "ownSupportAppeals": [],
+            "qaClassifications": [],
+            "workerModeConsent": [],
+            "ownAgreementPhotos": [],
+            "ownRetentionCursor": [],
+            "ownSupportCommands": [],
+            "ownSupportEvidence": [],
+            "taskReviewCommands": [
+              {
+                "state": "ACCEPTED",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "reviewId": "00000000-0000-4000-8000-000000910065",
+                "createdAt": "2026-12-14T10:15:39.44733+00:00",
+                "needRevision": 1
+              }
+            ],
+            "taxonomyAdmissions": [],
+            "taxonomyTaskSkills": [],
+            "ownAgreementReviews": [
+              {
+                "id": "d1be3597-a4e6-482d-8bb7-cbd2d98675d6",
+                "tags": [],
+                "rating": 5,
+                "comment": null,
+                "createdAt": "2026-12-14T10:15:39.509496+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910070"
+              }
+            ],
+            "ownGroupMemberships": [],
+            "ownLocationCommands": [],
+            "ownResponseDeclines": [],
+            "ownSupportDecisions": [],
+            "ownAcceptedTaskMedia": [
+              {
+                "state": "RESOLVED",
+                "assets": [],
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "capturedAt": "2026-12-14T10:15:39.481729+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910073",
+                "needRevision": 1,
+                "bytesIncluded": false,
+                "agreementVersion": 1
+              }
+            ],
+            "ownAgreementMessages": [],
+            "ownLocationSnapshots": [],
+            "taxonomyCapabilities": [],
+            "taxonomyServiceModes": [],
+            "taxonomyTaskBindings": [
+              {
+                "result": {
+                  "needId": "00000000-0000-4000-8000-000000910061",
+                  "status": "BOUND_NEED_REVISION_V2",
+                  "categoryId": "00000000-0000-4000-8000-000000910001",
+                  "needRevision": 1,
+                  "catalogVersion": 2
+                },
+                "need_id": "00000000-0000-4000-8000-000000910061",
+                "bound_at": "2026-12-14T10:15:39.46014+00:00",
+                "category_id": "00000000-0000-4000-8000-000000910001",
+                "request_key": "00000000-0000-4000-8000-000000910066",
+                "need_revision": 1,
+                "catalog_version": 2,
+                "source_review_id": "00000000-0000-4000-8000-000000910065"
+              }
+            ],
+            "dispatchMatchingFacts": [
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "d948e60e-f6ee-442c-99ce-9d28374c3285",
+                  "kind": "WORKER",
+                  "radius_km": 15,
+                  "account_id": "00000000-0000-4000-8000-000000910058",
+                  "profile_status": "DRAFT",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 128,
+                "entityKey": "[\"d948e60e-f6ee-442c-99ce-9d28374c3285\"]",
+                "recordedAt": "2026-12-14T10:15:39.429967+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "fa609578-1421-4f0b-b9ce-39482d93cf10",
+                  "kind": "REQUESTER",
+                  "radius_km": 10,
+                  "account_id": "00000000-0000-4000-8000-000000910058",
+                  "profile_status": "ACTIVE",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 127,
+                "entityKey": "[\"fa609578-1421-4f0b-b9ce-39482d93cf10\"]",
+                "recordedAt": "2026-12-14T10:15:39.429967+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "result": {
+                    "items": [
+                      {
+                        "mode": "REMOTE",
+                        "handoff": {
+                          "required": false
+                        },
+                        "categoryId": "00000000-0000-4000-8000-000000910001"
+                      }
+                    ],
+                    "schema": "CATALOG_REVIEW_BATCH_V2",
+                    "status": "COMMITTED_V2"
+                  },
+                  "purpose": "NEED_SERVICE",
+                  "request_key": "00000000-0000-4000-8000-000000910066",
+                  "catalog_version": 2,
+                  "owner_account_id": "00000000-0000-4000-8000-000000910058",
+                  "source_review_id": "00000000-0000-4000-8000-000000910065"
+                },
+                "revision": 133,
+                "entityKey": "[\"00000000-0000-4000-8000-000000910058\", \"00000000-0000-4000-8000-000000910066\"]",
+                "recordedAt": "2026-12-14T10:15:39.447701+00:00",
+                "sourceKind": 7
+              }
+            ],
+            "ownSupportReadMarkers": [],
+            "ownTaskPreEvaluations": [],
+            "taxonomyTaskSnapshots": [
+              {
+                "source": "OWNER_REVIEWED_BATCH",
+                "need_id": "00000000-0000-4000-8000-000000910061",
+                "created_at": "2026-12-14T10:15:36.317397+00:00",
+                "category_id": "00000000-0000-4000-8000-000000910001",
+                "need_revision": 1,
+                "catalog_version": 2,
+                "original_category": "R53 synthetic remote service",
+                "classification_state": "CONFIRMED",
+                "reviewed_by_requester": true
+              }
+            ],
+            "taxonomyTurnProposals": [],
+            "dispatchOwnMemberships": [],
+            "ownClassificationHints": [],
+            "taxonomyRelatedConsent": [],
+            "taxonomyWorkerBindings": [],
+            "dispatchOwnPublications": [
+              {
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "stoppedAt": null,
+                "memberCount": 0,
+                "publishedAt": "2026-12-14T10:15:39.483377+00:00",
+                "needRevision": 1,
+                "audienceCompletedAt": "2026-12-14T10:15:41.829165+00:00",
+                "distributionCompletedAt": null
+              }
+            ],
+            "taxonomyReviewedBatches": [
+              {
+                "id": "50ea5bd9-736c-44ff-bead-d4dba3c3d7a4",
+                "plans": [
+                  {
+                    "mode": "REMOTE",
+                    "action": "REUSE_EXISTING",
+                    "handoff": {
+                      "required": false
+                    },
+                    "service": "R53 synthetic remote service",
+                    "categoryId": "00000000-0000-4000-8000-000000910001"
+                  }
+                ],
+                "result": {
+                  "items": [
+                    {
+                      "mode": "REMOTE",
+                      "handoff": {
+                        "required": false
+                      },
+                      "service": "R53 synthetic remote service",
+                      "categoryId": "00000000-0000-4000-8000-000000910001"
+                    }
+                  ],
+                  "status": "COMMITTED_V2",
+                  "catalogVersion": 2
+                },
+                "purpose": "NEED_SERVICE",
+                "request_key": "00000000-0000-4000-8000-000000910066",
+                "committed_at": "2026-12-14T10:15:39.447701+00:00",
+                "catalog_version": 2,
+                "source_review_id": "00000000-0000-4000-8000-000000910065"
+              }
+            ],
+            "ownRetentionStorageActions": [],
+            "ownAgreementPersonalPeriods": [],
+            "ownLocationMigrationPreimage": [],
+            "ownApplicationCapacitySnapshots": [],
+            "ownProviderCapacityDeclarations": []
+          },
+          "accountId": "00000000-0000-4000-8000-000000910058",
+          "receiptId": "1dc93647-6a9d-4699-b0bc-6e575f6eb69a",
+          "snapshotAt": "2026-12-14T10:15:42.165378+00:00",
+          "datasetCounts": {
+            "needs": 1,
+            "account": 1,
+            "consent": 0,
+            "calendar": 0,
+            "ownAudit": 3,
+            "profiles": 2,
+            "ownBlocks": 0,
+            "responses": 0,
+            "agreements": 2,
+            "aiMessages": 0,
+            "ownAnswers": 0,
+            "qaCommands": 0,
+            "needPrivate": 0,
+            "taskAiFacts": 0,
+            "taskAiTurns": 0,
+            "aiPinPending": 0,
+            "aiPinResults": 0,
+            "ownQuestions": 0,
+            "mediaMetadata": 0,
+            "notifications": 8,
+            "ownGroupMedia": 0,
+            "taskAiReviews": 1,
+            "testAdmission": 0,
+            "workerAiSaves": 0,
+            "workerAiTurns": 0,
+            "closureActions": 0,
+            "exportRequests": 1,
+            "workerAiDrafts": 0,
+            "closureRequests": 0,
+            "ownErasureSteps": 0,
+            "ownSupportCases": 0,
+            "testAllocations": 0,
+            "workerAiReviews": 0,
+            "closureExecution": 0,
+            "needRequirements": 1,
+            "ownGroupMessages": 0,
+            "ownRetentionJobs": 1,
+            "ownSafetyReports": 0,
+            "ownSupportEvents": 0,
+            "ownedMediaAssets": 1,
+            "ownAgreementVoice": 0,
+            "ownSupportAppeals": 0,
+            "qaClassifications": 0,
+            "workerModeConsent": 0,
+            "ownAgreementPhotos": 0,
+            "ownRetentionCursor": 0,
+            "ownSupportCommands": 0,
+            "ownSupportEvidence": 0,
+            "taskReviewCommands": 1,
+            "taxonomyAdmissions": 0,
+            "taxonomyTaskSkills": 0,
+            "ownAgreementReviews": 1,
+            "ownGroupMemberships": 0,
+            "ownLocationCommands": 0,
+            "ownResponseDeclines": 0,
+            "ownSupportDecisions": 0,
+            "ownAcceptedTaskMedia": 1,
+            "ownAgreementMessages": 0,
+            "ownLocationSnapshots": 0,
+            "taxonomyCapabilities": 0,
+            "taxonomyServiceModes": 0,
+            "taxonomyTaskBindings": 1,
+            "dispatchMatchingFacts": 3,
+            "ownSupportReadMarkers": 0,
+            "ownTaskPreEvaluations": 0,
+            "taxonomyTaskSnapshots": 1,
+            "taxonomyTurnProposals": 0,
+            "dispatchOwnMemberships": 0,
+            "ownClassificationHints": 0,
+            "taxonomyRelatedConsent": 0,
+            "taxonomyWorkerBindings": 0,
+            "dispatchOwnPublications": 1,
+            "taxonomyReviewedBatches": 1,
+            "ownRetentionStorageActions": 0,
+            "ownAgreementPersonalPeriods": 0,
+            "ownLocationMigrationPreimage": 0,
+            "ownApplicationCapacitySnapshots": 0,
+            "ownProviderCapacityDeclarations": 0
+          },
+          "schemaVersion": "USKOCI_DATA_EXPORT_V2",
+          "projectionVersion": "OWN_ACCOUNT_V5_20",
+          "reviewedOmissions": []
+        }
+      },
+      {
+        "accountId": "00000000-0000-4000-8000-000000910059",
+        "snapshot": {
+          "policy": {
+            "sha256": "ad8c1c70bcf5cb59df546746fbff73a6015bc3e7598590d40381cfca2d17500c",
+            "policyId": "00000000-0000-4000-8000-000000007902",
+            "policyVersion": "O10-LOCAL-FIXTURE",
+            "privacyDocumentId": "00000000-0000-4000-8000-000000007901",
+            "privacyContentSha256": "9523d59e72903deebbb6edd922866dfa357d972856067e24294d4009c6cb1dac"
+          },
+          "datasets": {
+            "needs": [],
+            "account": [
+              {
+                "id": "00000000-0000-4000-8000-000000910059",
+                "city": "",
+                "email": "00000000-0000-4000-8000-000000910059@fixture.invalid",
+                "phone": "",
+                "fullName": "O10 local fixture",
+                "createdAt": "2026-12-14T10:15:36.317397+00:00",
+                "activeMode": "requester"
+              }
+            ],
+            "consent": [],
+            "calendar": [],
+            "ownAudit": [
+              {
+                "id": 54,
+                "entityId": "00000000-0000-4000-8000-000000910059",
+                "createdAt": "2026-12-14T10:15:39.433269+00:00",
+                "eventType": "AGE_18_SELF_ATTESTED_V1",
+                "entityType": "SYSTEM"
+              },
+              {
+                "id": 59,
+                "entityId": "3d32f5f0-2e32-4643-b76f-1d5fd8338f1c",
+                "createdAt": "2026-12-14T10:15:42.226107+00:00",
+                "eventType": "DATA_EXPORT_REQUESTED",
+                "entityType": "SYSTEM"
+              }
+            ],
+            "profiles": [
+              {
+                "id": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+                "bio": "",
+                "city": "",
+                "kind": "WORKER",
+                "skills": [],
+                "status": "DRAFT",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              },
+              {
+                "id": "6166077b-0419-4f60-97e1-9424ef9e21f8",
+                "bio": "",
+                "city": "",
+                "kind": "REQUESTER",
+                "skills": [],
+                "status": "ACTIVE",
+                "headline": "",
+                "displayName": "O10 local fixture",
+                "dispatchClockSource": null,
+                "operatingCountryCode": null,
+                "dispatchEligibleSince": null
+              }
+            ],
+            "ownBlocks": [],
+            "responses": [
+              {
+                "id": "00000000-0000-4000-8000-000000910068",
+                "kind": "APPLICATION",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "status": "SELECTED",
+                "message": "",
+                "priceRsd": null,
+                "createdAt": "2026-12-14T10:15:39.466042+00:00",
+                "scopeNote": "",
+                "coveredSlots": 1,
+                "needRevision": 1,
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                }
+              }
+            ],
+            "agreements": [
+              {
+                "id": "00000000-0000-4000-8000-000000910070",
+                "needId": "00000000-0000-4000-8000-000000910061",
+                "status": "COMPLETED",
+                "createdAt": "2026-12-14T10:15:39.470354+00:00",
+                "cancelledAt": null,
+                "coreRetention": {
+                  "state": "MINIMIZED",
+                  "completedAt": "2020-02-29T12:00:00+00:00",
+                  "calendarZone": "UTC",
+                  "coveredSlots": 1,
+                  "calendarYears": 3,
+                  "schemaVersion": 1
+                },
+                "currentVersion": 1
+              }
+            ],
+            "aiMessages": [],
+            "ownAnswers": [],
+            "qaCommands": [],
+            "needPrivate": [],
+            "taskAiFacts": [],
+            "taskAiTurns": [],
+            "aiPinPending": [],
+            "aiPinResults": [],
+            "ownQuestions": [],
+            "mediaMetadata": [],
+            "notifications": [
+              {
+                "id": "2e87862e-4fe9-48b8-a860-2f77017580ca",
+                "body": "Stigla je ocena za završen Dogovor.",
+                "role": "WORKER",
+                "state": "CREATED",
+                "title": "Nova ocena",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.507668+00:00"
+              },
+              {
+                "id": "6622fac9-ba9c-4fa2-a09c-9284aec51c69",
+                "body": "Završetak Dogovora je potvrđen.",
+                "role": "WORKER",
+                "state": "CREATED",
+                "title": "Dogovor je završen",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.504469+00:00"
+              },
+              {
+                "id": "817b0704-16ae-4924-8452-c96d670f9b74",
+                "body": "Završetak Dogovora je potvrđen.",
+                "role": "WORKER",
+                "state": "SUPPRESSED",
+                "title": "Dogovor je završen",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.504469+00:00"
+              },
+              {
+                "id": "aca2e2d0-b1fd-4401-8370-b196f979ed52",
+                "body": "Stigla je ocena za završen Dogovor.",
+                "role": "WORKER",
+                "state": "SUPPRESSED",
+                "title": "Nova ocena",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.507668+00:00"
+              },
+              {
+                "id": "cce1714c-a78b-42b8-9bfb-db83aa42ce89",
+                "body": "Pogledajte predlog i odgovorite u Dogovoru.",
+                "role": "WORKER",
+                "state": "SUPPRESSED",
+                "title": "Predložena je izmena Dogovora",
+                "readAt": null,
+                "channel": "PUSH",
+                "createdAt": "2026-12-14T10:15:39.492994+00:00"
+              },
+              {
+                "id": "e05a5474-a116-42e5-83ed-1325dee16a04",
+                "body": "Pogledajte predlog i odgovorite u Dogovoru.",
+                "role": "WORKER",
+                "state": "CREATED",
+                "title": "Predložena je izmena Dogovora",
+                "readAt": null,
+                "channel": "IN_APP",
+                "createdAt": "2026-12-14T10:15:39.492994+00:00"
+              }
+            ],
+            "ownGroupMedia": [],
+            "taskAiReviews": [],
+            "testAdmission": [],
+            "workerAiSaves": [],
+            "workerAiTurns": [],
+            "closureActions": [],
+            "exportRequests": [
+              {
+                "id": "3d32f5f0-2e32-4643-b76f-1d5fd8338f1c",
+                "kind": "ACCESS_EXPORT",
+                "status": "REQUESTED",
+                "completedAt": null,
+                "requestedAt": "2026-12-14T10:15:42.226107+00:00"
+              }
+            ],
+            "workerAiDrafts": [],
+            "closureRequests": [],
+            "ownErasureSteps": [],
+            "ownSupportCases": [],
+            "testAllocations": [],
+            "workerAiReviews": [],
+            "closureExecution": [],
+            "needRequirements": [],
+            "ownGroupMessages": [],
+            "ownRetentionJobs": [],
+            "ownSafetyReports": [],
+            "ownSupportEvents": [],
+            "ownedMediaAssets": [],
+            "ownAgreementVoice": [],
+            "ownSupportAppeals": [],
+            "qaClassifications": [],
+            "workerModeConsent": [],
+            "ownAgreementPhotos": [],
+            "ownRetentionCursor": [],
+            "ownSupportCommands": [],
+            "ownSupportEvidence": [],
+            "taskReviewCommands": [],
+            "taxonomyAdmissions": [],
+            "taxonomyTaskSkills": [],
+            "ownAgreementReviews": [],
+            "ownGroupMemberships": [
+              {
+                "endedAt": null,
+                "groupId": "489b1339-9487-4eb9-9239-177937ae9f74",
+                "joinedAt": "2026-12-14T10:15:39.47992+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910070"
+              }
+            ],
+            "ownLocationCommands": [
+              {
+                "kind": "SHARE",
+                "state": "COMMITTED",
+                "createdAt": "2026-12-14T10:15:39.518139+00:00",
+                "agreementId": "00000000-0000-4000-8000-000000910070",
+                "agreementVersion": 1
+              }
+            ],
+            "ownResponseDeclines": [],
+            "ownSupportDecisions": [],
+            "ownAcceptedTaskMedia": [],
+            "ownAgreementMessages": [],
+            "ownLocationSnapshots": [],
+            "taxonomyCapabilities": [],
+            "taxonomyServiceModes": [],
+            "taxonomyTaskBindings": [],
+            "dispatchMatchingFacts": [
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "00000000-0000-4000-8000-000000910068",
+                  "status": "SELECTED",
+                  "need_id": "00000000-0000-4000-8000-000000910061",
+                  "created_at": "2026-12-14T10:15:39.466042+00:00",
+                  "response_kind": "APPLICATION",
+                  "worker_account_id": "00000000-0000-4000-8000-000000910059",
+                  "submitted_against_need_revision": 1
+                },
+                "revision": 134,
+                "entityKey": "[\"00000000-0000-4000-8000-000000910068\"]",
+                "recordedAt": "2026-12-14T10:15:39.466042+00:00",
+                "sourceKind": 13
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "2d9e27cd-8aae-4926-b0a8-28e699060007",
+                  "kind": "WORKER",
+                  "radius_km": 15,
+                  "account_id": "00000000-0000-4000-8000-000000910059",
+                  "profile_status": "DRAFT",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 130,
+                "entityKey": "[\"2d9e27cd-8aae-4926-b0a8-28e699060007\"]",
+                "recordedAt": "2026-12-14T10:15:39.433269+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": false,
+                "payload": {
+                  "id": "6166077b-0419-4f60-97e1-9424ef9e21f8",
+                  "kind": "REQUESTER",
+                  "radius_km": 10,
+                  "account_id": "00000000-0000-4000-8000-000000910059",
+                  "profile_status": "ACTIVE",
+                  "operating_country_code": null,
+                  "worker_dispatch_eligible_since": null
+                },
+                "revision": 129,
+                "entityKey": "[\"6166077b-0419-4f60-97e1-9424ef9e21f8\"]",
+                "recordedAt": "2026-12-14T10:15:39.433269+00:00",
+                "sourceKind": 1
+              },
+              {
+                "deleted": true,
+                "payload": null,
+                "revision": 138,
+                "entityKey": "[\"00000000-0000-4000-8000-000001040005\"]",
+                "recordedAt": "2026-12-14T10:15:39.661069+00:00",
+                "sourceKind": 10
+              }
+            ],
+            "ownSupportReadMarkers": [],
+            "ownTaskPreEvaluations": [],
+            "taxonomyTaskSnapshots": [],
+            "taxonomyTurnProposals": [],
+            "dispatchOwnMemberships": [],
+            "ownClassificationHints": [],
+            "taxonomyRelatedConsent": [],
+            "taxonomyWorkerBindings": [],
+            "dispatchOwnPublications": [],
+            "taxonomyReviewedBatches": [],
+            "ownRetentionStorageActions": [],
+            "ownAgreementPersonalPeriods": [],
+            "ownLocationMigrationPreimage": [],
+            "ownApplicationCapacitySnapshots": [],
+            "ownProviderCapacityDeclarations": []
+          },
+          "accountId": "00000000-0000-4000-8000-000000910059",
+          "receiptId": "3d32f5f0-2e32-4643-b76f-1d5fd8338f1c",
+          "snapshotAt": "2026-12-14T10:15:42.232373+00:00",
+          "datasetCounts": {
+            "needs": 0,
+            "account": 1,
+            "consent": 0,
+            "calendar": 0,
+            "ownAudit": 2,
+            "profiles": 2,
+            "ownBlocks": 0,
+            "responses": 1,
+            "agreements": 1,
+            "aiMessages": 0,
+            "ownAnswers": 0,
+            "qaCommands": 0,
+            "needPrivate": 0,
+            "taskAiFacts": 0,
+            "taskAiTurns": 0,
+            "aiPinPending": 0,
+            "aiPinResults": 0,
+            "ownQuestions": 0,
+            "mediaMetadata": 0,
+            "notifications": 6,
+            "ownGroupMedia": 0,
+            "taskAiReviews": 0,
+            "testAdmission": 0,
+            "workerAiSaves": 0,
+            "workerAiTurns": 0,
+            "closureActions": 0,
+            "exportRequests": 1,
+            "workerAiDrafts": 0,
+            "closureRequests": 0,
+            "ownErasureSteps": 0,
+            "ownSupportCases": 0,
+            "testAllocations": 0,
+            "workerAiReviews": 0,
+            "closureExecution": 0,
+            "needRequirements": 0,
+            "ownGroupMessages": 0,
+            "ownRetentionJobs": 0,
+            "ownSafetyReports": 0,
+            "ownSupportEvents": 0,
+            "ownedMediaAssets": 0,
+            "ownAgreementVoice": 0,
+            "ownSupportAppeals": 0,
+            "qaClassifications": 0,
+            "workerModeConsent": 0,
+            "ownAgreementPhotos": 0,
+            "ownRetentionCursor": 0,
+            "ownSupportCommands": 0,
+            "ownSupportEvidence": 0,
+            "taskReviewCommands": 0,
+            "taxonomyAdmissions": 0,
+            "taxonomyTaskSkills": 0,
+            "ownAgreementReviews": 0,
+            "ownGroupMemberships": 1,
+            "ownLocationCommands": 1,
+            "ownResponseDeclines": 0,
+            "ownSupportDecisions": 0,
+            "ownAcceptedTaskMedia": 0,
+            "ownAgreementMessages": 0,
+            "ownLocationSnapshots": 0,
+            "taxonomyCapabilities": 0,
+            "taxonomyServiceModes": 0,
+            "taxonomyTaskBindings": 0,
+            "dispatchMatchingFacts": 4,
+            "ownSupportReadMarkers": 0,
+            "ownTaskPreEvaluations": 0,
+            "taxonomyTaskSnapshots": 0,
+            "taxonomyTurnProposals": 0,
+            "dispatchOwnMemberships": 0,
+            "ownClassificationHints": 0,
+            "taxonomyRelatedConsent": 0,
+            "taxonomyWorkerBindings": 0,
+            "dispatchOwnPublications": 0,
+            "taxonomyReviewedBatches": 0,
+            "ownRetentionStorageActions": 0,
+            "ownAgreementPersonalPeriods": 0,
+            "ownLocationMigrationPreimage": 0,
+            "ownApplicationCapacitySnapshots": 0,
+            "ownProviderCapacityDeclarations": 0
+          },
+          "schemaVersion": "USKOCI_DATA_EXPORT_V2",
+          "projectionVersion": "OWN_ACCOUNT_V5_20",
+          "reviewedOmissions": []
+        }
+      }
+    ]
+  },
+  "finalSourceReady": false,
+  "nativeDatabase": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+    "driver": "pg",
+    "driverVersion": "8.23.1",
+    "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+    "engine": "PostgreSQL 17 (native)",
+    "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "serverVersionNum": 170012,
+    "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+    "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "networkNamespace": "net:[4026532401]",
+    "database": "postgres",
+    "role": "postgres",
+    "roleIsSuperuser": false,
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5432,
+    "backendPid": 409,
+    "clientBackendPid": 409,
+    "postmasterStartedAtText": "2026-12-14 10:14:54.536941+00",
+    "singlePersistentClient": true
+  },
+  "before": {
+    "tables": 160,
+    "functions": 827,
+    "relations": 170
+  },
+  "after": {
+    "tables": 160,
+    "functions": 844,
+    "relations": 170
+  },
+  "rollback": {
+    "tables": 160,
+    "functions": 827,
+    "relations": 170,
+    "fullCatalogRestored": true
+  },
+  "ancestorRollback": {
+    "finalSourceReady": false,
+    "rollback": {
+      "tables": 160,
+      "functions": 812,
+      "relations": 170,
+      "fullCatalogRestored": true
+    },
+    "ancestorRollback": {
+      "tables": 160,
+      "functions": 797,
+      "relations": 170,
+      "fullCatalogRestored": true
+    }
+  }
+}

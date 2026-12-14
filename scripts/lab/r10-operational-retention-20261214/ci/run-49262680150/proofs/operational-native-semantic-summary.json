@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_SEMANTICS_V1",
+  "status": "PASS",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "engine": "PostgreSQL 17 (native)",
+  "totalNewBusinessCases": 27,
+  "historical812BusinessCasesRerun": 0,
+  "originalClientProjectionTests": 11,
+  "packages": [
+    {
+      "package": "scripts/lab/r10-unfinished-upload-20261214",
+      "status": "PASS",
+      "nativeCases": 10,
+      "proofSha256": "0db38dbe6672af2d4c95a8015a94e46e09cf0891bff08d3e485dfb4e5e8e7acd",
+      "tap": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "clients": [
+        {
+          "path": "scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs",
+          "tap": {
+            "tests": 2,
+            "pass": 2,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          }
+        }
+      ],
+      "all166TableRowsRestored": true,
+      "full797CatalogRestored": true,
+      "sequenceValuesCompared": false,
+      "nativeDatabase": {
+        "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+        "driver": "pg",
+        "driverVersion": "8.23.1",
+        "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+        "engine": "PostgreSQL 17 (native)",
+        "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+        "serverVersionNum": 170012,
+        "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+        "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+        "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+        "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+        "networkNamespace": "net:[4026532401]",
+        "database": "postgres",
+        "role": "postgres",
+        "roleIsSuperuser": false,
+        "serverAddress": "127.0.0.1/32",
+        "serverPort": 5432,
+        "backendPid": 378,
+        "clientBackendPid": 378,
+        "postmasterStartedAtText": "2026-12-14 10:14:54.536941+00",
+        "singlePersistentClient": true
+      }
+    },
+    {
+      "package": "scripts/lab/r10-agreement-core-20261214",
+      "status": "PASS",
+      "nativeCases": 8,
+      "proofSha256": "f5246581d4b8d5bd61bad5db3a0ffe384a51ec6625897d2276cbd7be4bf3a2f3",
+      "tap": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "clients": [
+        {
+          "path": "scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
+          "tap": {
+            "tests": 4,
+            "pass": 4,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          }
+        },
+        {
+          "path": "scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+          "tap": {
+            "tests": 3,
+            "pass": 3,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          }
+        }
+      ],
+      "all166TableRowsRestored": true,
+      "full797CatalogRestored": true,
+      "sequenceValuesCompared": false,
+      "nativeDatabase": {
+        "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+        "driver": "pg",
+        "driverVersion": "8.23.1",
+        "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+        "engine": "PostgreSQL 17 (native)",
+        "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+        "serverVersionNum": 170012,
+        "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+        "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+        "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+        "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+        "networkNamespace": "net:[4026532401]",
+        "database": "postgres",
+        "role": "postgres",
+        "roleIsSuperuser": false,
+        "serverAddress": "127.0.0.1/32",
+        "serverPort": 5432,
+        "backendPid": 409,
+        "clientBackendPid": 409,
+        "postmasterStartedAtText": "2026-12-14 10:14:54.536941+00",
+        "singlePersistentClient": true
+      }
+    },
+    {
+      "package": "scripts/lab/r10-operational-retention-20261214",
+      "status": "PASS",
+      "nativeCases": 9,
+      "proofSha256": "4e99a288f2ced9267ece8e8078154ba2f7e8c41fdce341c9451cd7b601ab922b",
+      "tap": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "clients": [
+        {
+          "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
+          "tap": {
+            "tests": 2,
+            "pass": 2,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          }
+        }
+      ],
+      "all166TableRowsRestored": true,
+      "full797CatalogRestored": true,
+      "sequenceValuesCompared": false,
+      "nativeDatabase": {
+        "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+        "driver": "pg",
+        "driverVersion": "8.23.1",
+        "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+        "engine": "PostgreSQL 17 (native)",
+        "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+        "serverVersionNum": 170012,
+        "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+        "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+        "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+        "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+        "networkNamespace": "net:[4026532401]",
+        "database": "postgres",
+        "role": "postgres",
+        "roleIsSuperuser": false,
+        "serverAddress": "127.0.0.1/32",
+        "serverPort": 5432,
+        "backendPid": 441,
+        "clientBackendPid": 441,
+        "postmasterStartedAtText": "2026-12-14 10:14:54.536941+00",
+        "singlePersistentClient": true
+      }
+    }
+  ],
+  "allTableRowsRestoredSha256": "ede0c1bd58300296e0eb300d0bc54f1c2b70d64b6904bdfc2086859416e2a8f2",
+  "hostedCalls": 0,
+  "physicalStorageDeletionClaim": false
+}

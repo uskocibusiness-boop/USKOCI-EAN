@@ -1,0 +1,939 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_HOSTED_NATIVE_LINEAGE_V1",
+  "run": {
+    "id": 49262680150,
+    "name": "USKOCI isolated fresh qualification",
+    "node_id": "WFR_kwLOU---088AAAALeEjYVg",
+    "head_branch": "work/r10-agreement-content-20261214",
+    "head_sha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "path": ".github/workflows/uskoci-fresh-qualification.yml",
+    "display_title": "Qualify native R10 operational retention 20261214",
+    "run_number": 241,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 450437101,
+    "check_suite_id": 133168867390,
+    "check_suite_node_id": "CS_kwDOU---088AAAAfAXuoPg",
+    "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150",
+    "html_url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150",
+    "pull_requests": [],
+    "created_at": "2026-12-14T10:13:47Z",
+    "updated_at": "2026-12-14T10:17:49Z",
+    "actor": {
+      "login": "uskocibusiness-boop",
+      "id": 338851284,
+      "node_id": "U_kgDOFDJ11A",
+      "avatar_url": "https://avatars.githubusercontent.com/u/338851284?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/uskocibusiness-boop",
+      "html_url": "https://github.com/uskocibusiness-boop",
+      "followers_url": "https://api.github.com/users/uskocibusiness-boop/followers",
+      "following_url": "https://api.github.com/users/uskocibusiness-boop/following{/other_user}",
+      "gists_url": "https://api.github.com/users/uskocibusiness-boop/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/uskocibusiness-boop/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/uskocibusiness-boop/subscriptions",
+      "organizations_url": "https://api.github.com/users/uskocibusiness-boop/orgs",
+      "repos_url": "https://api.github.com/users/uskocibusiness-boop/repos",
+      "events_url": "https://api.github.com/users/uskocibusiness-boop/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/uskocibusiness-boop/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "run_attempt": 1,
+    "referenced_workflows": [],
+    "run_started_at": "2026-12-14T10:13:47Z",
+    "triggering_actor": {
+      "login": "uskocibusiness-boop",
+      "id": 338851284,
+      "node_id": "U_kgDOFDJ11A",
+      "avatar_url": "https://avatars.githubusercontent.com/u/338851284?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/uskocibusiness-boop",
+      "html_url": "https://github.com/uskocibusiness-boop",
+      "followers_url": "https://api.github.com/users/uskocibusiness-boop/followers",
+      "following_url": "https://api.github.com/users/uskocibusiness-boop/following{/other_user}",
+      "gists_url": "https://api.github.com/users/uskocibusiness-boop/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/uskocibusiness-boop/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/uskocibusiness-boop/subscriptions",
+      "organizations_url": "https://api.github.com/users/uskocibusiness-boop/orgs",
+      "repos_url": "https://api.github.com/users/uskocibusiness-boop/repos",
+      "events_url": "https://api.github.com/users/uskocibusiness-boop/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/uskocibusiness-boop/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "jobs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150/jobs",
+    "logs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150/logs",
+    "check_suite_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/check-suites/133168867390",
+    "artifacts_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150/artifacts",
+    "cancel_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150/cancel",
+    "rerun_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/runs/49262680150/rerun",
+    "previous_attempt_url": null,
+    "workflow_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/workflows/450437101",
+    "head_commit": {
+      "id": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+      "tree_id": "58c5027dd084fd16957851ba51605295a095001a",
+      "message": "Qualify native R10 operational retention 20261214",
+      "timestamp": "2026-12-14T10:13:40Z",
+      "author": {
+        "name": "uskocibusiness-boop",
+        "email": "uskocibusiness@gmail.com"
+      },
+      "committer": {
+        "name": "uskocibusiness-boop",
+        "email": "uskocibusiness@gmail.com"
+      }
+    },
+    "repository": {
+      "id": 1408220883,
+      "node_id": "R_kgDOU---0w",
+      "name": "USKOCI-EAN",
+      "full_name": "uskocibusiness-boop/USKOCI-EAN",
+      "private": false,
+      "owner": {
+        "login": "uskocibusiness-boop",
+        "id": 338851284,
+        "node_id": "U_kgDOFDJ11A",
+        "avatar_url": "https://avatars.githubusercontent.com/u/338851284?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/uskocibusiness-boop",
+        "html_url": "https://github.com/uskocibusiness-boop",
+        "followers_url": "https://api.github.com/users/uskocibusiness-boop/followers",
+        "following_url": "https://api.github.com/users/uskocibusiness-boop/following{/other_user}",
+        "gists_url": "https://api.github.com/users/uskocibusiness-boop/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/uskocibusiness-boop/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/uskocibusiness-boop/subscriptions",
+        "organizations_url": "https://api.github.com/users/uskocibusiness-boop/orgs",
+        "repos_url": "https://api.github.com/users/uskocibusiness-boop/repos",
+        "events_url": "https://api.github.com/users/uskocibusiness-boop/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/uskocibusiness-boop/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "html_url": "https://github.com/uskocibusiness-boop/USKOCI-EAN",
+      "description": null,
+      "fork": false,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN",
+      "forks_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/forks",
+      "keys_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/keys{/key_id}",
+      "collaborators_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/collaborators{/collaborator}",
+      "teams_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/teams",
+      "hooks_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/hooks",
+      "issue_events_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues/events{/number}",
+      "events_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/events",
+      "assignees_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/assignees{/user}",
+      "branches_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/branches{/branch}",
+      "tags_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/tags",
+      "blobs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/blobs{/sha}",
+      "git_tags_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/tags{/sha}",
+      "git_refs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/refs{/sha}",
+      "trees_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/trees{/sha}",
+      "statuses_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/statuses/{sha}",
+      "languages_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/languages",
+      "stargazers_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/stargazers",
+      "contributors_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/contributors",
+      "subscribers_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/subscribers",
+      "subscription_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/subscription",
+      "commits_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/commits{/sha}",
+      "git_commits_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/commits{/sha}",
+      "comments_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/comments{/number}",
+      "issue_comment_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues/comments{/number}",
+      "contents_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/contents/{+path}",
+      "compare_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/compare/{base}...{head}",
+      "merges_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/merges",
+      "archive_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/{archive_format}{/ref}",
+      "downloads_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/downloads",
+      "issues_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues{/number}",
+      "pulls_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/pulls{/number}",
+      "milestones_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/milestones{/number}",
+      "notifications_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/notifications{?since,all,participating}",
+      "labels_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/labels{/name}",
+      "releases_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/releases{/id}",
+      "deployments_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/deployments"
+    },
+    "head_repository": {
+      "id": 1408220883,
+      "node_id": "R_kgDOU---0w",
+      "name": "USKOCI-EAN",
+      "full_name": "uskocibusiness-boop/USKOCI-EAN",
+      "private": false,
+      "owner": {
+        "login": "uskocibusiness-boop",
+        "id": 338851284,
+        "node_id": "U_kgDOFDJ11A",
+        "avatar_url": "https://avatars.githubusercontent.com/u/338851284?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/uskocibusiness-boop",
+        "html_url": "https://github.com/uskocibusiness-boop",
+        "followers_url": "https://api.github.com/users/uskocibusiness-boop/followers",
+        "following_url": "https://api.github.com/users/uskocibusiness-boop/following{/other_user}",
+        "gists_url": "https://api.github.com/users/uskocibusiness-boop/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/uskocibusiness-boop/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/uskocibusiness-boop/subscriptions",
+        "organizations_url": "https://api.github.com/users/uskocibusiness-boop/orgs",
+        "repos_url": "https://api.github.com/users/uskocibusiness-boop/repos",
+        "events_url": "https://api.github.com/users/uskocibusiness-boop/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/uskocibusiness-boop/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "html_url": "https://github.com/uskocibusiness-boop/USKOCI-EAN",
+      "description": null,
+      "fork": false,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN",
+      "forks_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/forks",
+      "keys_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/keys{/key_id}",
+      "collaborators_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/collaborators{/collaborator}",
+      "teams_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/teams",
+      "hooks_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/hooks",
+      "issue_events_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues/events{/number}",
+      "events_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/events",
+      "assignees_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/assignees{/user}",
+      "branches_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/branches{/branch}",
+      "tags_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/tags",
+      "blobs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/blobs{/sha}",
+      "git_tags_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/tags{/sha}",
+      "git_refs_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/refs{/sha}",
+      "trees_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/trees{/sha}",
+      "statuses_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/statuses/{sha}",
+      "languages_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/languages",
+      "stargazers_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/stargazers",
+      "contributors_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/contributors",
+      "subscribers_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/subscribers",
+      "subscription_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/subscription",
+      "commits_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/commits{/sha}",
+      "git_commits_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/git/commits{/sha}",
+      "comments_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/comments{/number}",
+      "issue_comment_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues/comments{/number}",
+      "contents_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/contents/{+path}",
+      "compare_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/compare/{base}...{head}",
+      "merges_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/merges",
+      "archive_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/{archive_format}{/ref}",
+      "downloads_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/downloads",
+      "issues_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/issues{/number}",
+      "pulls_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/pulls{/number}",
+      "milestones_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/milestones{/number}",
+      "notifications_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/notifications{?since,all,participating}",
+      "labels_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/labels{/name}",
+      "releases_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/releases{/id}",
+      "deployments_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/deployments"
+    }
+  },
+  "artifact": {
+    "id": 16739158206,
+    "node_id": "MDg6QXJ0aWZhY3QxNjczOTE1ODIwNg==",
+    "name": "uskoci-operational-native-e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "size_in_bytes": 2041037,
+    "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16739158206",
+    "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16739158206/zip",
+    "expired": false,
+    "digest": "sha256:09fea4644bc88d3d08ebeb302a403db7da36c63954519d54e7ae43e3ccdf93b3",
+    "created_at": "2026-12-14T10:17:45Z",
+    "updated_at": "2026-12-14T10:17:45Z",
+    "expires_at": "2026-12-21T10:17:42Z",
+    "workflow_run": {
+      "id": 49262680150,
+      "repository_id": 1408220883,
+      "head_repository_id": 1408220883,
+      "head_branch": "work/r10-agreement-content-20261214",
+      "head_sha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a"
+    }
+  },
+  "members": [
+    {
+      "path": "agreement-core-application-projections.tap",
+      "bytes": 1019,
+      "sha256": "3801d22060c53b88a1943b2549e54a0c8a2201a5f16673e940142686b77cb125"
+    },
+    {
+      "path": "agreement-core-client-projections.tap",
+      "bytes": 1244,
+      "sha256": "6328359f3d0753cf18adcf187027117ff5d02044b2a9dfa96bac13fe50b4db58"
+    },
+    {
+      "path": "agreement-core-native-behavior.json",
+      "bytes": 79729,
+      "sha256": "f5246581d4b8d5bd61bad5db3a0ffe384a51ec6625897d2276cbd7be4bf3a2f3"
+    },
+    {
+      "path": "agreement-core-native-behavior.tap",
+      "bytes": 2148,
+      "sha256": "6312236f8c444338fb317b2d2ce8ea6dee138a36aa7394230d6f19ad9aef14a6"
+    },
+    {
+      "path": "application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "artifact-manifest.json",
+      "bytes": 25756,
+      "sha256": "51bc97fd37fb8ac35cae1d8bf1e9c63f1c9cf746694dc0e734f60c9dd1cfae48"
+    },
+    {
+      "path": "buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "candidate-buckets.json",
+      "bytes": 673,
+      "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+    },
+    {
+      "path": "candidate-current-runtime-readback.json",
+      "bytes": 715,
+      "sha256": "d380b070dc5a4b7aad641d1dfd4bcc7d9c5039a2dceed88b3f50a1bb23cd31fd"
+    },
+    {
+      "path": "candidate-generation-coverage.json",
+      "bytes": 7460,
+      "sha256": "4951de8837c01a3d719bb8bd960bab7695922c60f0e1b2180b9f5825f1218e89"
+    },
+    {
+      "path": "candidate-object-provenance.json",
+      "bytes": 581296,
+      "sha256": "8582003d0e15ca103a8e89b9b87e5c22ac47c40fabde91f58ea2946f803779a8"
+    },
+    {
+      "path": "candidate-post-commit-parity.json",
+      "bytes": 407,
+      "sha256": "bf61ecb5de42442d7ee26c0741ded17e29f2a395e3d374570d696be19d2a9640"
+    },
+    {
+      "path": "candidate-reference-manifest.json",
+      "bytes": 1744,
+      "sha256": "e5fb19cd1313a67bbed0d3b73685793df24188a2253b7b008497853c860ce440"
+    },
+    {
+      "path": "candidate-sql-rehearsal.json",
+      "bytes": 31142,
+      "sha256": "0fc37cbdc764d7054c8fbaea520f7bda5ff4dddc7b44bd7982307b8f8bf78101"
+    },
+    {
+      "path": "clean-install-parity.json",
+      "bytes": 4014,
+      "sha256": "e34d53d59fae1ec5d152d9ecaf4e1ab999155958a89f3a40f16e11d6e2946cb4"
+    },
+    {
+      "path": "clean-installed-object-provenance.json",
+      "bytes": 581296,
+      "sha256": "c13cd9f5b4bff2f67d505812068ed6b29b7fc0de4091fa2e0be0437e9fa6735d"
+    },
+    {
+      "path": "clean-reference-seed.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "cleanup.json",
+      "bytes": 187,
+      "sha256": "dcb7a29ea9e5de2b53022a3f295bcb6bb1ca10c600be38b1e6dcf223e9344065"
+    },
+    {
+      "path": "current-runtime-readback.json",
+      "bytes": 715,
+      "sha256": "c37abdd0024356c986ee47326dbe422bd11099a15370c287beb036a765406fca"
+    },
+    {
+      "path": "database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "1f003a21f2326a8360c7c37026ce7b7ce6bed597d833e652a901078cbd4bfc5c"
+    },
+    {
+      "path": "database-transport.json",
+      "bytes": 1056,
+      "sha256": "4388785e7a1e3b8aaecc2db9244352fc4b8b094eb8280081481c321216916190"
+    },
+    {
+      "path": "derivation-stack-cleanup.json",
+      "bytes": 187,
+      "sha256": "bdc6ca0e8d102a7f504119cb25d4a6d33d1f70cc5bc220db7a8aad36106b71b5"
+    },
+    {
+      "path": "derivation-stack/application-parity.json",
+      "bytes": 314,
+      "sha256": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638"
+    },
+    {
+      "path": "derivation-stack/buckets.json",
+      "bytes": 721,
+      "sha256": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a"
+    },
+    {
+      "path": "derivation-stack/current-runtime-readback.json",
+      "bytes": 853,
+      "sha256": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6"
+    },
+    {
+      "path": "derivation-stack/database-container-readback.json",
+      "bytes": 3462,
+      "sha256": "15418741b15925032401e97f5bde24c7c6e7d82fc5e73ba4c637499bf6e225e5"
+    },
+    {
+      "path": "derivation-stack/database-transport.json",
+      "bytes": 1056,
+      "sha256": "7e92a10745e2789828c0ec082e7f1caef6939d337e8ecafb4770e8d59207c962"
+    },
+    {
+      "path": "derivation-stack/empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "5f375a62e0610b7dba594a2043193200c991c1e4538762fff51cddea32eb80e6"
+    },
+    {
+      "path": "derivation-stack/installed-object-provenance.json",
+      "bytes": 564087,
+      "sha256": "852cfba12e961e25ac55446d458f9d6c8bdf5a72ff8d9473dafbc222d62da80d"
+    },
+    {
+      "path": "derivation-stack/platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "derivation-stack/platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "derivation-stack/reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "derivation-stack/runtime.json",
+      "bytes": 504,
+      "sha256": "ff4b3b93eda34163b88c730581cd553a12c571a91ea378448b4391613e860862"
+    },
+    {
+      "path": "edge-source-copy.json",
+      "bytes": 7730,
+      "sha256": "1b4febbfe067033214f6bb0deda2fce2d345140f92c6430dfc62d5cb0e95fd35"
+    },
+    {
+      "path": "empty-vault-version-preparation.json",
+      "bytes": 452,
+      "sha256": "5f375a62e0610b7dba594a2043193200c991c1e4538762fff51cddea32eb80e6"
+    },
+    {
+      "path": "hosted-sql-template-kit.json",
+      "bytes": 31180,
+      "sha256": "9bdad06bde731d719a85aea3188425dfc62864b8804b2a6c72a92af44be7ab67"
+    },
+    {
+      "path": "installed-object-provenance.json",
+      "bytes": 581296,
+      "sha256": "c13cd9f5b4bff2f67d505812068ed6b29b7fc0de4091fa2e0be0437e9fa6735d"
+    },
+    {
+      "path": "isolated-candidate-application.sql",
+      "bytes": 3263251,
+      "sha256": "d5dbda721821cf4e93d75ac01215f7211f15301ba7d34d9647fdaf7143b136fb"
+    },
+    {
+      "path": "isolated-candidate-reference.sql",
+      "bytes": 1650387,
+      "sha256": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670"
+    },
+    {
+      "path": "operational-catalog-derivation.json",
+      "bytes": 370,
+      "sha256": "47b9f5eb614c85d53a087eec5c0f1b52a652a569f3b9f8c4952be0b240d06da8"
+    },
+    {
+      "path": "operational-clean-cohort-admission-failure.json",
+      "bytes": 1180,
+      "sha256": "82cdc9908235c5f3040fa7b4ae4d6b923132c61ff18bcdf12e1ebc0431f598d4"
+    },
+    {
+      "path": "operational-client-projections.tap",
+      "bytes": 667,
+      "sha256": "4d5e542f4b8d10f8dc20287d1b126af3c4d85d53d3bd825ef12e0a0e7695124d"
+    },
+    {
+      "path": "operational-configuration-capture.json",
+      "bytes": 291,
+      "sha256": "ff94c0b27d9d582b82c56ffc629cbad4a2f5e8ccb71f6d1c98b00c4c06af047b"
+    },
+    {
+      "path": "operational-configuration-generated/approved-policy-input.json",
+      "bytes": 19593,
+      "sha256": "9a94858aa71786ea25106a549477af21e354272e17eec1cb56f0a5d12639057e"
+    },
+    {
+      "path": "operational-configuration-generated/forward.review.sql",
+      "bytes": 69946,
+      "sha256": "0e5ee70655d934d6c39e86ceac0cd7d179de3e72b9237c0ee61263be62c89317"
+    },
+    {
+      "path": "operational-configuration-generated/manifest.json",
+      "bytes": 2911,
+      "sha256": "784ecf91a1ea098a4d5e5c45132fc70a917e0118b1a81985fbefd5b0480e276f"
+    },
+    {
+      "path": "operational-configuration-generated/preflight.sql",
+      "bytes": 56817,
+      "sha256": "92630235742917e63cd793bdfa5d665e79fee4ff778bd6e58c2ea3f285fd12fd"
+    },
+    {
+      "path": "operational-configuration-generated/readback.sql",
+      "bytes": 59513,
+      "sha256": "dc50bf59b36c96ace0069483f86d4cb6dc72fd3ac5b4ebc43237cc54402cf2c3"
+    },
+    {
+      "path": "operational-configuration-generated/retire-unused.review.sql",
+      "bytes": 71085,
+      "sha256": "c3ff01d8b7d8c175b75433c2f771e61b5258867e32230bc3384dacce1995c33a"
+    },
+    {
+      "path": "operational-configuration-source-contract.json",
+      "bytes": 39853,
+      "sha256": "383d5d3c08d2bc221b37061e38c8fd257b2a1b19c548ff98ae205cf6c527918e"
+    },
+    {
+      "path": "operational-configuration.json",
+      "bytes": 14822,
+      "sha256": "f1303110c1dd6299a9359bc21b93444bdf97dc907fe4aca477e125c86aa43b8a"
+    },
+    {
+      "path": "operational-configuration.tap",
+      "bytes": 329,
+      "sha256": "47f119611b7cc76db951461bf37d60471989fb4ef13fb7b7bcdac432dc7a1ac5"
+    },
+    {
+      "path": "operational-expected-catalog-delta.json",
+      "bytes": 986263,
+      "sha256": "d727e093e46fb8571a01ab185a4dca56360760945fdbfd7e790358647cfb373e"
+    },
+    {
+      "path": "operational-native-behavior.json",
+      "bytes": 24320,
+      "sha256": "4e99a288f2ced9267ece8e8078154ba2f7e8c41fdce341c9451cd7b601ab922b"
+    },
+    {
+      "path": "operational-native-behavior.tap",
+      "bytes": 2568,
+      "sha256": "141c8ccd26870425c81b3e36db5da145435825848d221d2d2903aca023e662f5"
+    },
+    {
+      "path": "operational-native-phases.json",
+      "bytes": 29668,
+      "sha256": "5b0804a5fe7275f86e262394d24e116c8a7a29d94642b04c496137d62a743d01"
+    },
+    {
+      "path": "operational-native-phases.stdout",
+      "bytes": 3016,
+      "sha256": "b5e5790eddd3f0fbcd6efed72be1fe802e9611d279defc9741ec44cc0e874bcb"
+    },
+    {
+      "path": "operational-native-semantic-summary.json",
+      "bytes": 6435,
+      "sha256": "bcd795d575629c0339d59bc12311c8f9b095b1c93bf574598763d79f654060f7"
+    },
+    {
+      "path": "outcome.json",
+      "bytes": 194,
+      "sha256": "d15cfa5a46e1f1e76fa502e62deeb7c5daeed327b90040cba11d22cb28116dad"
+    },
+    {
+      "path": "platform-admitted.json",
+      "bytes": 3147,
+      "sha256": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e"
+    },
+    {
+      "path": "platform-before.json",
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    {
+      "path": "preflight/admission.tap",
+      "bytes": 3046,
+      "sha256": "53533427090e7ef188f6d0e3cc00596f83bf413464eb026c9cc9125597357556"
+    },
+    {
+      "path": "preflight/generator-tests.log",
+      "bytes": 118,
+      "sha256": "ee3fea9cad4104c8e872ddbef1ca170f599bab5c14727c4e734b3343aafb0298"
+    },
+    {
+      "path": "preflight/hosted-builder-help.log",
+      "bytes": 1233,
+      "sha256": "8df370f60e271b5fba4aa570d5770ec20b6c8424093fdfd78e61b5ecc0692911"
+    },
+    {
+      "path": "preflight/phase-contract.tap",
+      "bytes": 1139,
+      "sha256": "9c264554661dea6440c28e517beb11a9a3a23d19cecff755fe740b9691dc5702"
+    },
+    {
+      "path": "preflight/python-compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "qualified-812-preimage-parity.json",
+      "bytes": 6110,
+      "sha256": "12ad5dc26d3f45cc0a2707bb2cd547022e9c05dc3c5d720cb88033c800611673"
+    },
+    {
+      "path": "qualified-r10-797-preimage.json",
+      "bytes": 752,
+      "sha256": "a0bd8fb78d8df682c0b21d262177c2b56f97ba1f9eab42520ebb4550fa1c2fe3"
+    },
+    {
+      "path": "reference-seed-0.json",
+      "bytes": 1378,
+      "sha256": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736"
+    },
+    {
+      "path": "runtime.json",
+      "bytes": 504,
+      "sha256": "c31b799e83722aab9fd46d1f3120331be7b61ea727237beb74a852c6f5ed63a2"
+    },
+    {
+      "path": "source-archive-manifest.json",
+      "bytes": 16793,
+      "sha256": "5b17a6bda828f77d462e0bd8573928951e99f766855c5b0ceb83e731dc59734b"
+    },
+    {
+      "path": "source/.github/workflows/uskoci-fresh-qualification.yml",
+      "bytes": 207703,
+      "sha256": "41c2a6870f75aea6691a6fe4243ebccdf804c30c07459d290603ebafaa730582"
+    },
+    {
+      "path": "source/docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json",
+      "bytes": 81486,
+      "sha256": "efb7155fda0192272a96a356589233f40a1a9b3074e1cc0c810147dc0d15b2d6"
+    },
+    {
+      "path": "source/scripts/bootstrap/generate.py",
+      "bytes": 37792,
+      "sha256": "0c475e0a1e12a8a589b7f461842b9b8538e7ce795e89d612755d5fdc322d9681"
+    },
+    {
+      "path": "source/scripts/bootstrap/test_generate.py",
+      "bytes": 10475,
+      "sha256": "a1b937f0eac7c7cd494d2aee0bf5c7aabfdbc92a29da4250b219cc50b338e653"
+    },
+    {
+      "path": "source/scripts/fresh-qualification-admission.test.cjs",
+      "bytes": 16378,
+      "sha256": "b0650aff849e9299f05037a8c8bd17c7fcae61e3765a75682f11b2484b45b654"
+    },
+    {
+      "path": "source/scripts/lab/final-runtime-20261211/lifecycle/local-http-export.cjs",
+      "bytes": 31463,
+      "sha256": "033d82e04d450e6829ad5e80318b2c8e56bee53a5efebde0ff0d914bacc461f7"
+    },
+    {
+      "path": "source/scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs",
+      "bytes": 81955,
+      "sha256": "d47d701fbb7a097141c89a918f8e1e4ce965929a3ebb50c695963e44b3ffbad0"
+    },
+    {
+      "path": "source/scripts/lab/fresh-install-20261211/admit.cjs",
+      "bytes": 4542,
+      "sha256": "e05ee5852ca6a787889452932ed1be734addf66f946355e0fe275ad7a9b3bf9c"
+    },
+    {
+      "path": "source/scripts/lab/fresh-install-20261211/rehearsal-cohort.cjs",
+      "bytes": 35649,
+      "sha256": "557b6f53c7a2fe9966bbe014d9b205d2f675ec7d0ecaef46c0e402bf2231901f"
+    },
+    {
+      "path": "source/scripts/lab/fresh-install-20261211/run.py",
+      "bytes": 87321,
+      "sha256": "6d0e3c785496f5100fbd1d6d802788dae9a46de0bf171910ce131a7af19b9225"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-content-20261214/fixture.cjs",
+      "bytes": 30125,
+      "sha256": "a3c15b3569042ae10c92763952e9a8c60d7b16bc9445fce45a4732310ce57bb6"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-content-20261214/hosted-upgrade/build.py",
+      "bytes": 20496,
+      "sha256": "ce666ed86875a3b9c75ee437af0ea0e6298de154b94293542b9d161a43fb3534"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-content-20261214/native-db.cjs",
+      "bytes": 11169,
+      "sha256": "36dd9426560ce1fbe9c95ab8dd45a4d7d28ec43694bd76027e6b8b3ead0b9957"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-content-20261214/native-db/package-lock.json",
+      "bytes": 5766,
+      "sha256": "28cd529c536850284879ef28473907bf95ad6d084fa7278c30730a1d8345c946"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-content-20261214/native-rehearsal/http-content.cjs",
+      "bytes": 32485,
+      "sha256": "47d251b94c0dc1f34185ba2903e086d6feed2374daf9b47e4ea6d502f2ad5a41"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/application-projections.cjs",
+      "bytes": 18056,
+      "sha256": "1aadb94a757aa3725a8e230dbc85ca3fb76881fef7ca8bc48ce62aaa72b385de"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/behavior.test.cjs",
+      "bytes": 23556,
+      "sha256": "42e9f987822c6283482ae3c527ca9f6f4e19ad28e8edc710abe00f617e0dec26"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/client-projections.cjs",
+      "bytes": 15551,
+      "sha256": "bfe1cd5b559c2d84d80003b3ddf085bfe2efb7a2cf70a9491e6502bd737b407d"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/export.sql",
+      "bytes": 42194,
+      "sha256": "9b250c080fedf22fea8ba77bde595b80b5f388e29ebc7cdea8a446b823020bc7"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/fixture.cjs",
+      "bytes": 17283,
+      "sha256": "80c0c509d072ccdb83bfcc6285feba0a4a89f0d49e87a3f05bc23d2bc8f1b050"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/grants.sql",
+      "bytes": 5630,
+      "sha256": "ceba571dcadcbcf2cf8a43445185c1dec1b5e64b5094b8ba6a4d7b1cd66aa595"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/guards.sql",
+      "bytes": 7601,
+      "sha256": "d6fc07792f66b142c5078f4bd623daf8166635f2e4dcfb175ef1a2a2efd77e39"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/integrations.sql",
+      "bytes": 64114,
+      "sha256": "bd79c18c9cc3f69ad994a05a68701cfa7252d8713d50cb4b58bf3ae3d66d2aac"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/new-functions.sql",
+      "bytes": 33191,
+      "sha256": "d878491262c22b4be6fb75c139170d3c8d7a7bd6479c71c1a9c7833c2d3c242b"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/read-rpcs.sql",
+      "bytes": 56629,
+      "sha256": "ec5862d7aa862f0c4bd5910ff124c59140883aecf92f4f7f60ea2caca1690820"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/review-input.json",
+      "bytes": 19600,
+      "sha256": "9ca6157acaded5a8528613e074fbe65b2269876b48c1bc4aae6e36f70a0d1d06"
+    },
+    {
+      "path": "source/scripts/lab/r10-agreement-core-20261214/schema.sql",
+      "bytes": 3415,
+      "sha256": "7c33639ce9d38be1ec349f1ac24e909cd3c92c9ff8ccfc29fc49c8c9593f3a0e"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/approved-config/README.md",
+      "bytes": 4398,
+      "sha256": "f05d18195358b3650bed73eb1d0ae8e1679992080495b1eb35bed2e2e471e04e"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/approved-config/build.py",
+      "bytes": 37311,
+      "sha256": "4317c30738f51c151fa13ad80ec5820a94e2aab667581831f6c951f3dd5567d8"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/approved-config/capture.cjs",
+      "bytes": 11482,
+      "sha256": "537bc1ac1942395b2a4a2ea682de87eca7a7544386a77fcd845770d1172c177a"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/approved-config/configuration.test.cjs",
+      "bytes": 21953,
+      "sha256": "fadaaae0e39376653bd2a8d3ec98d7eb038cdb0016828b95bf9e102d6da83b6e"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/approved-config/execution-adapters.json",
+      "bytes": 2097,
+      "sha256": "d616deabce1bf4d5208f3d2fed93c6342ddfc4c3f0f1efa57a737d1285b3f416"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/behavior.test.cjs",
+      "bytes": 26651,
+      "sha256": "4d9d67d6bb11457dba37a4fc74dbfd2f7c0a7707782c1a236ee1fe31aa9b323b"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
+      "bytes": 5080,
+      "sha256": "aeb202a2a01f0c1a969d3a7675bcf3ea2f130bafa0ed64f2b644821cbbb44357"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/fixture.cjs",
+      "bytes": 21083,
+      "sha256": "d9e425afc14689845e4f26960c01cbb12cdfeec1c0cbeedddcf6f449419f8915"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/grants.sql",
+      "bytes": 1810,
+      "sha256": "f8f3e4751072435852f02df1a8bbee804b9d104866720d076ba6388908232dc1"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/guards.sql",
+      "bytes": 11841,
+      "sha256": "7ee18187600de6dbaff7d32b77db7bccad3e6ab266cefcf68a3c788221aa8b5d"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py",
+      "bytes": 38012,
+      "sha256": "e8a463bd9757cda01241e25e652ea32a31fc1ec747f8ea2b2ffbda9af69e9583"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/integrations.sql",
+      "bytes": 52563,
+      "sha256": "f7cc452ccb68c4787183330beed1b6ceafe1a874028826736b44652eb280059d"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/README.md",
+      "bytes": 4915,
+      "sha256": "fd018c20fe29602a980549c7efce94c95ce0ba6e5717ae635e79da6ba60e3fff"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/catalog-projector.cjs",
+      "bytes": 11077,
+      "sha256": "65cf003928c3b2bf717d976da5f355a8c623bbfc5cdffffba32d047131f49fdf"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/cohort.cjs",
+      "bytes": 15362,
+      "sha256": "8d61eefa7e479bfcb62f41420c36cc0a03b67263b2f88df657b72cbca152f686"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/derive-catalog.cjs",
+      "bytes": 6239,
+      "sha256": "6a2b32cd542248e979619e5b16d800b7d0ba85dd7884429a237dfc2d294af011"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json",
+      "bytes": 14419,
+      "sha256": "204bff375b2527f6f4884993f1127245ef54a83171bef972190c9725f3c4950e"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/harness.py",
+      "bytes": 49142,
+      "sha256": "7af24d900e6411bf86513d54d3f266a16a3a0e772ec626510d39484788f33b22"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/http-unfinished.cjs",
+      "bytes": 21847,
+      "sha256": "32d2a2ab5bb4283775cc44e5b802584975cc62e936b4e70854a5ed4d644706f9"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.cjs",
+      "bytes": 8487,
+      "sha256": "6c44baf4d64fbe3441533c4776e99df892b26f9992d77d9a3296d40df7c2cb02"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs",
+      "bytes": 4614,
+      "sha256": "307e0684fecf07d94bbd2c6a563dea5d072213cd7d5c6a04f53407e59d11bea0"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-run.cjs",
+      "bytes": 15185,
+      "sha256": "f36a32b03d200d482f7ae9b2a7de7d8988ab2a7baabb4edab0b2fc184ba760aa"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/runtime-readback.sql",
+      "bytes": 2974,
+      "sha256": "60784c8e8aeb0467abf986c6330659f9f856a4fdd3613503b65171bc5d4d1993"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs",
+      "bytes": 6698,
+      "sha256": "a5d1de3bb413bfaf4cfb1e30b46830ade5a819d33d6875ba187e4eafb86f120f"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/new-functions.sql",
+      "bytes": 22037,
+      "sha256": "77b4a092674370e1361d9cbaa3241137cfa6a767d53933b6f89e6e4c28142fa3"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/review-input.json",
+      "bytes": 26341,
+      "sha256": "4b14fd92191330166d31c5099b75f7f47663d3ec8bff678dfe85b5dab0e53d1e"
+    },
+    {
+      "path": "source/scripts/lab/r10-operational-retention-20261214/schema.sql",
+      "bytes": 5559,
+      "sha256": "075f298325729cc33a208733265f47e5793b93310db29c1e0428a6f4129ed168"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/behavior.test.cjs",
+      "bytes": 28285,
+      "sha256": "4ad3a131759cdc9c8218df267b7248eb7f2f16ccb0fdd042521207502e4f8de6"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/client-projections.cjs",
+      "bytes": 6784,
+      "sha256": "0f39a4dc40b562dcd8909a0b119046a221d8ba2640ad276f32fd6aa6e679c29e"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/export.sql",
+      "bytes": 41621,
+      "sha256": "faa113828d2d0860815b674091dde31e799316f4fa1a2cf8f090928da432729a"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/fixture.cjs",
+      "bytes": 16995,
+      "sha256": "f59fdba3e9cb3c6fa5cd2c7f1ba256d775afa820dc5ae988ab73011a2d61d6d1"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/grants.sql",
+      "bytes": 3959,
+      "sha256": "1177e0d7447897269a0502fc1c7f0b7b039493d2b21b37fcb308c3017846fac5"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/integrations.sql",
+      "bytes": 96860,
+      "sha256": "71ad4ab6c837ad8466c4b6532b3f7e21f5119ee058ab31ef195b83227424c9d7"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/new-functions.sql",
+      "bytes": 28636,
+      "sha256": "e44a2e491bd021205703e76a179baeaf6c888a46474878969c55b8ba0f1728fd"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/review-input.json",
+      "bytes": 16274,
+      "sha256": "63ab83c689d9bbb31d3df5069d3c5bd3941289ff88abbdb7625f1ad0c161bced"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/schema.sql",
+      "bytes": 3192,
+      "sha256": "6fbe23cef39cb1fd0d56b44ff4efcb79a1fd1c70ce683b6e5d754c39556ac4c7"
+    },
+    {
+      "path": "source/scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql",
+      "bytes": 51036,
+      "sha256": "03385e7c0c8c6ffbede99902ded8d733f7db49ebbe5932735dd49659b72801e1"
+    },
+    {
+      "path": "unfinished-client-projections.tap",
+      "bytes": 674,
+      "sha256": "ee3abf81b3f221ba8d0a93a159ff139758d548c33c0ae4e9ebad4eb392e6711e"
+    },
+    {
+      "path": "unfinished-native-behavior.json",
+      "bytes": 80596,
+      "sha256": "0db38dbe6672af2d4c95a8015a94e46e09cf0891bff08d3e485dfb4e5e8e7acd"
+    },
+    {
+      "path": "unfinished-native-behavior.tap",
+      "bytes": 2434,
+      "sha256": "e1daad4871f834d3cbe7ef6683bbdfea3960ff28cbbbc0c65bb6d45d5e8219b8"
+    }
+  ]
+}

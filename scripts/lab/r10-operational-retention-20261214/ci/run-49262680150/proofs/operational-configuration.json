@@ -1,0 +1,420 @@
+{
+  "schemaVersion": "USKOCI_R10_OPERATIONAL_CONFIGURATION_PROOF_V1",
+  "status": "PASS_SCOPED_NATIVE_850_CONFIGURATION",
+  "scope": "SCOPED_NATIVE_850_CONFIGURATION_ROLLBACK_ONLY",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "nativeProvenance": {
+    "schemaVersion": "USKOCI_NATIVE_PG17_TRANSPORT_V1",
+    "driver": "pg",
+    "driverVersion": "8.23.1",
+    "upstreamCommit": "0980cefebe0ae461da8883703be049fe13ca96cf",
+    "engine": "PostgreSQL 17 (native)",
+    "serverVersion": "PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "serverVersionNum": 170012,
+    "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "stackId": "e70739128414d1c9511963e856897438f03d34e6f679f6c59958d92dd5a724d6",
+    "containerId": "72df8641a1fbc106254761ac1a2a988a0f5abab8e10dac8787b3a78c054a4fa1",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "networkNamespace": "net:[4026532401]",
+    "database": "postgres",
+    "role": "postgres",
+    "roleIsSuperuser": false,
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5432,
+    "backendPid": 375,
+    "clientBackendPid": 375,
+    "postmasterStartedAtText": "2026-12-14 10:17:12.916212+00",
+    "singlePersistentClient": true
+  },
+  "manifestSha256": "784ecf91a1ea098a4d5e5c45132fc70a917e0118b1a81985fbefd5b0480e276f",
+  "nativeCaptureSha256": "317f30196c9c643ea8fc607cb6de3e0ac9e36f9c1f006ba3d616471150632ba3",
+  "negativeControls": [
+    {
+      "label": "wrong target marker",
+      "code": "P0001",
+      "message": "R10_CONFIG_WRONG_TARGET",
+      "status": "REJECTED"
+    },
+    {
+      "label": "wrong R53 privacy bytes",
+      "code": "P0001",
+      "message": "R10_CONFIG_APPROVED_LEGAL_SOURCE_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "operational parameterized binding pin detects STRICT drift with unchanged body",
+      "code": "P0001",
+      "message": "R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "operational parameterized binding pin detects unexpected anon grant",
+      "code": "P0001",
+      "message": "R10_CONFIG_FUNCTION_METADATA_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "canonical class description drift",
+      "code": "P0001",
+      "message": "R10_CONFIG_REFERENCE_INVENTORY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "duplicate configuration publication",
+      "code": "P0001",
+      "message": "R10_CONFIG_EMPTY_POLICY_REQUIRED",
+      "status": "REJECTED"
+    },
+    {
+      "label": "different calendar period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "different calendar zone despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "cancelled Agreement trigger despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "mutual termination trigger despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "missing agreement adapter despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "additional unapproved seconds field despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "unfinishedUpload unapproved scope or period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "agreementCore unapproved scope or period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "technicalLogs unapproved scope or period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "notificationTechnical unapproved scope or period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "securityLogs unapproved scope or period despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "stale797 export projection despite valid metadata hash",
+      "code": "P0001",
+      "message": "R10_CONFIG_POLICY_DRIFT",
+      "status": "REJECTED"
+    },
+    {
+      "label": "actual accepted export request prohibits unused retirement",
+      "code": "P0001",
+      "message": "R10_CONFIG_ALREADY_USED_REQUIRES_SUCCESSOR",
+      "status": "REJECTED"
+    }
+  ],
+  "cases": [
+    {
+      "name": "exact native850 source and R53 authority admission",
+      "status": "PASS"
+    },
+    {
+      "name": "actual policy gives all nine dataset bindings and export while executors remain SOURCE_NOT_READY",
+      "status": "PASS",
+      "readback": {
+        "scope": "R10_OPERATIONAL_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": true,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-14T10:17:31.881298+00:00",
+        "needBinding": true,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": true,
+        "activePolicies": 1,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "legalConsentBinding": true,
+        "securityLogsBinding": true,
+        "transactionReadOnly": "off",
+        "agreementCoreBinding": true,
+        "legacyClosureBinding": false,
+        "technicalLogsBinding": true,
+        "transactionIsolation": "read committed",
+        "unfinishedUploadBinding": true,
+        "agreementMessagesBinding": true,
+        "notificationTechnicalBinding": true
+      },
+      "values": {
+        "agreement": {
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "AGREEMENT_MESSAGES",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "calendarZone": "UTC",
+          "calendarYears": 1,
+          "policyVersion": "R53-O10-LAB-20261213-c8"
+        },
+        "upload": {
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "MEDIA_UPLOAD_UNFINISHED",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "policyVersion": "R53-O10-LAB-20261213-c8",
+          "retentionSeconds": 86400
+        },
+        "core": {
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "AGREEMENT_CORE",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "calendarZone": "UTC",
+          "calendarYears": 3,
+          "policyVersion": "R53-O10-LAB-20261213-c8",
+          "retentionSeconds": 2592000
+        },
+        "technical": {
+          "scope": "SETTLED_EXPORT_RETENTION_EVENTS_ONLY",
+          "action": "DELETE_SETTLED_OPERATIONS",
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "TECHNICAL_LOGS_30D",
+          "trigger": "SERVER_EVENT_CREATED_AT",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "dataClass": "AUDIT_SECURITY_LOGS",
+          "policyVersion": "R53-O10-LAB-20261213-c8",
+          "schemaVersion": 1,
+          "adapterVersion": "R53_TECHNICAL_LOGS_V1",
+          "retentionSeconds": 2592000
+        },
+        "notification": {
+          "scope": "PUSH_ONLY_TERMINAL_TRANSPORT",
+          "action": "MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY",
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "NOTIFICATION_TECHNICAL_30D",
+          "trigger": "SERVER_EVENT_CREATED_AT",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "dataClass": "NOTIFICATION_DELIVERY",
+          "policyVersion": "R53-O10-LAB-20261213-c8",
+          "schemaVersion": 1,
+          "adapterVersion": "R53_NOTIFICATION_TECHNICAL_V1",
+          "retentionSeconds": 2592000
+        },
+        "security": {
+          "scope": "OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY",
+          "action": "DELETE_ACCESS_LOGS_PRESERVE_CASES",
+          "sha256": "66bfb6281bafa782a63f07ac4ac60ccc19dab9888858559a5be57ec8efc6f815",
+          "dataset": "SECURITY_LOGS_90D",
+          "trigger": "SERVER_EVENT_CREATED_AT",
+          "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+          "dataClass": "AUDIT_SECURITY_LOGS",
+          "policyVersion": "R53-O10-LAB-20261213-c8",
+          "schemaVersion": 1,
+          "adapterVersion": "R53_SECURITY_ACCESS_LOGS_V1",
+          "retentionSeconds": 7776000
+        },
+        "generic_claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        },
+        "agreement_claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        },
+        "upload_claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        },
+        "core_claim": {
+          "code": "SOURCE_NOT_READY",
+          "kind": "NOT_READY"
+        },
+        "operational_maintenance": {
+          "code": "SOURCE_NOT_READY",
+          "state": "NOT_READY",
+          "mutatedRows": 0
+        },
+        "projection": "43149b7cd6decd51e7b748bd9ddb4f7d42facf006655e076785d9f8004f1bd01"
+      }
+    },
+    {
+      "name": "exact approved periods and scopes reject eleven validly hashed semantic changes",
+      "status": "PASS"
+    },
+    {
+      "name": "stale projection and actual request rejected; unused retirement preserves audit and reference history",
+      "status": "PASS",
+      "readback": {
+        "scope": "R10_OPERATIONAL_APPROVED_CONFIGURATION_ONLY",
+        "aiBinding": false,
+        "ruleCount": 15,
+        "classCount": 15,
+        "observedAt": "2026-12-14T10:17:33.92671+00:00",
+        "needBinding": false,
+        "policyCount": 1,
+        "sourceReady": false,
+        "exportBinding": false,
+        "activePolicies": 0,
+        "erasureBinding": false,
+        "legalAcceptances": 0,
+        "processorMapSets": 0,
+        "sourceAttestations": 0,
+        "erasureAttestations": 0,
+        "legalConsentBinding": false,
+        "securityLogsBinding": false,
+        "transactionReadOnly": "off",
+        "agreementCoreBinding": false,
+        "legacyClosureBinding": false,
+        "technicalLogsBinding": false,
+        "transactionIsolation": "read committed",
+        "unfinishedUploadBinding": false,
+        "agreementMessagesBinding": false,
+        "notificationTechnicalBinding": false
+      },
+      "audit": [
+        {
+          "event_type": "RETENTION_POLICY_PUBLISHED",
+          "count": 1
+        },
+        {
+          "event_type": "RETENTION_POLICY_RETIRED_UNUSED",
+          "count": 1
+        }
+      ],
+      "originalV7Status": {
+        "datasets": [
+          {
+            "ready": false,
+            "action": "DELETE",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "AI_ABANDONED_UNBOUND",
+            "dataClass": "AI_VOLATILE"
+          },
+          {
+            "ready": false,
+            "action": "DELETE",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "NEED_TERMINAL_UNAGREED",
+            "dataClass": "NEED_PUBLIC"
+          },
+          {
+            "ready": false,
+            "action": "DELETE",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "LEGAL_CONSENT_CLOSED",
+            "dataClass": "LEGAL_CONSENT"
+          },
+          {
+            "ready": false,
+            "scope": "PROVEN_COMPLETED_ONLY",
+            "action": "REDACT_CONTENT_AND_DELETE_MEDIA",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "AGREEMENT_MESSAGES",
+            "dataClass": "AGREEMENT_MESSAGES",
+            "calendarZone": "UTC",
+            "calendarYears": 1
+          },
+          {
+            "ready": false,
+            "scope": "PROCESSING_STAGED_ONLY",
+            "action": "DELETE_UNFINISHED_MEDIA_PRESERVE_RECEIPT",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "MEDIA_UPLOAD_UNFINISHED",
+            "dataClass": "MEDIA_OBJECTS",
+            "retentionSeconds": 86400
+          },
+          {
+            "ready": false,
+            "scope": "PROVEN_COMPLETED_ONLY",
+            "action": "MINIMIZE_COMPLETED_PRESERVE_RECEIPTS",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "AGREEMENT_CORE",
+            "dataClass": "AGREEMENT_CORE",
+            "calendarZone": "UTC",
+            "calendarYears": 3
+          },
+          {
+            "ready": false,
+            "scope": "SETTLED_EXPORT_RETENTION_EVENTS_ONLY",
+            "action": "DELETE_SETTLED_OPERATIONS",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "TECHNICAL_LOGS_30D",
+            "dataClass": "AUDIT_SECURITY_LOGS",
+            "retentionSeconds": 2592000
+          },
+          {
+            "ready": false,
+            "scope": "PUSH_ONLY_TERMINAL_TRANSPORT",
+            "action": "MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "NOTIFICATION_TECHNICAL_30D",
+            "dataClass": "NOTIFICATION_DELIVERY",
+            "retentionSeconds": 2592000
+          },
+          {
+            "ready": false,
+            "scope": "OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY",
+            "action": "DELETE_ACCESS_LOGS_PRESERVE_CASES",
+            "reason": "SOURCE_NOT_READY",
+            "dataset": "SECURITY_LOGS_90D",
+            "dataClass": "AUDIT_SECURITY_LOGS",
+            "retentionSeconds": 7776000
+          }
+        ],
+        "engineVersion": "R10_RETENTION_V7",
+        "policyVersion": "R53-O10-LAB-20261213-c8",
+        "storageCleanup": "TASK_COMPLETED_AGREEMENT_AND_UNFINISHED_UPLOAD_MEDIA",
+        "executionAdmitted": false,
+        "unsupportedDataClasses": [
+          "ACCOUNT_IDENTITY",
+          "AGREEMENT_REVIEWS",
+          "COMMAND_LEDGERS",
+          "NEED_SENSITIVE",
+          "PRESELECTION_QA",
+          "PROFILE_DATA",
+          "RESPONSES_SELECTION"
+        ]
+      }
+    }
+  ],
+  "boundaries": {
+    "hostedCalls": 0,
+    "generatedTransactionEnvelopesExecuted": false,
+    "allFixtureWritesRolledBack": true,
+    "concurrentMvccQualificationAsserted": false,
+    "fullNativeQualificationAsserted": false,
+    "policyActivation": false,
+    "sourceAttestation": false,
+    "publicLaunchAsserted": false
+  }
+}

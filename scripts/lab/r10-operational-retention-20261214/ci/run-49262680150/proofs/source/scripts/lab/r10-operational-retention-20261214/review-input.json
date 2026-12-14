@@ -1,0 +1,501 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_RETENTION_SUCCESSOR_V1",
+  "status": "SOURCE_PREPARED_NOT_RUNTIME_QUALIFIED",
+  "packagePath": "scripts/lab/r10-operational-retention-20261214",
+  "preimage": {
+    "kind": "REVIEWED_AGREEMENT_CORE844_REPLAY",
+    "packagePath": "scripts/lab/r10-agreement-core-20261214",
+    "applicationRoutines": 844,
+    "applicationFunctions": 843,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "applicationTables": 160,
+    "sqlGitBlobs": {
+      "schema.sql": "e87f17e4a6ec839abf50eada6088a5e46c1846ac",
+      "new-functions.sql": "2928bde54adaceb68739cf8c2600a7c25b680b4e",
+      "guards.sql": "019d69c094b6307c18a686b74deb9e1e3802b1a0",
+      "read-rpcs.sql": "b4ff53e072154e0a20fe1619dd52b003c4abb590",
+      "integrations.sql": "cdc62a2a73cbc61608339a35d6aa01cc8901165d",
+      "export.sql": "da9eddd56831064323cd4f3763ce52654deacfe2",
+      "grants.sql": "4fa43344cf8cd8904b675e3d62418e70acbadc8a"
+    },
+    "fixtureGitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea",
+    "reviewInputGitBlob": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd",
+    "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+    "runtimeQualification": null,
+    "ancestor827": {
+      "kind": "REVIEWED_UNFINISHED_827_REPLAY",
+      "packagePath": "scripts/lab/r10-unfinished-upload-20261214",
+      "applicationRoutines": 827,
+      "applicationFunctions": 826,
+      "applicationProcedures": 1,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "sqlGitBlobs": {
+        "schema.sql": "a77ae6d5bc4ee3d73134543a1bdb8b87e9e3eb5f",
+        "new-functions.sql": "5249f52c52ecc5c3cfbcbe3d3a2bb8603ca44571",
+        "upload-rpcs.sql": "1ee327aa506ebdf10d57d696517edcb756f99ddc",
+        "integrations.sql": "05347cff0db72b79d445328025fe89aef8d1e432",
+        "export.sql": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd",
+        "grants.sql": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327"
+      },
+      "reviewInputGitBlob": "df30f134f04c2273258880d47687ac7c54256f88",
+      "fixtureGitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f",
+      "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+      "nativeQualification": null,
+      "qualified797": {
+        "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+        "runId": "49202158145",
+        "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+        "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+        "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+      },
+      "ancestor812": {
+        "kind": "DECLARED_FROZEN_812_REPLAY",
+        "packagePath": "scripts/lab/r10-agreement-content-20261214",
+        "applicationRoutines": 812,
+        "applicationFunctions": 811,
+        "applicationProcedures": 1,
+        "applicationRelations": 170,
+        "applicationTables": 160,
+        "sqlGitBlobs": {
+          "schema.sql": "85cac9fa20f618ddcaedd16bab28be77650111d9",
+          "cancellation-clock.sql": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
+          "new-functions.sql": "b9a5727899517a6b0945a64ec508ddddd695dc62",
+          "integrations.sql": "5432233e89999ff90148ea493746a778d620906d",
+          "export.sql": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618",
+          "grants.sql": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b"
+        },
+        "reviewInputGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
+        "fixtureGitBlob": "65f4e8beaf251149c1b3abf335d681e9dcc39ef4",
+        "nativeAdapterGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+        "nativeQualification": {
+          "status": "ISOLATED_AGREEMENT_CONTENT_CANDIDATE_SQL_HTTP_AUTH_PASS",
+          "scope": "ISOLATED_NATIVE_REHEARSAL",
+          "sourceSha": "deb8939ea8dd3b775572206c6c7ed0efa90854b5",
+          "sourceTree": "c3417f9f6026c6e75d476c96134d81277fcde562",
+          "runId": 49232904780,
+          "jobId": 151460819280,
+          "conclusion": "success",
+          "artifact": {
+            "id": 16725559833,
+            "bytes": 1089791,
+            "sha256": "97f822d94d759656b4542a44b83781c3f0e624a8c26e1181eb5b8e0ab87e7a9b",
+            "originalMembers": 46
+          },
+          "archiveCommit": "7fbfcd3b94252e3c6658fdf5c784f6bcb8bd52f1",
+          "archiveTree": "99588e94db0f2614e0fa9c82206797bf3a87ba50",
+          "archiveRoot": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780",
+          "archiveStatus": "ORIGINAL_SUCCESSFUL_RUN_ARCHIVED_NOT_REQUALIFIED",
+          "qualificationProof": {
+            "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json",
+            "gitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4"
+          },
+          "applicationSql": {
+            "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql",
+            "gitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+            "sha256": "ddf05633035f399a9b616fc4c8709ad288c7603a93e329c70e0f788a0eee7195",
+            "bytes": 3136842
+          },
+          "applicationProvenance": {
+            "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json",
+            "gitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+            "sha256": "7d65d789b9d1d2fbec9d75bb4b54274734a0801d591ba1858e2944cb35ebf229",
+            "captureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1"
+          },
+          "configurationSourceContract": {
+            "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/agreement-configuration-source-contract.json",
+            "gitBlob": "2c442f04486b158e0e0590dfd0c2f3cff383338f",
+            "sha256": "eb95823b345bde8b74a658b9847bcc968ac156dca1729d53aa1ca553c186e5aa",
+            "nativeCaptureSha256": "cc1c16dbdd6898a11e61a93da501d23abdbb04af75ede3c93aa659edc5334bc7",
+            "projectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+            "rawCaptureArchived": false
+          },
+          "physicalReplayContract": "ORIGINAL_OWNER_IMPLEMENTATION_ONLY_NOT_A_REINTERPRETED_V2_CLAIM",
+          "runtimeSourceReadyAfterHttp": false,
+          "runtimeSourceReadyAfterAuth": false,
+          "hostedDeployment": false
+        },
+        "nativeCaptureSha256": "fa824b73e31b67a7f5ae7e5de4636973398229d4b566a8d469f2bbdb5e8f17c1",
+        "nativeProjectionSha256": "cbba3d7f7d000138c57241dc59c6b514838836d80eec8ea743a70a7ad67a8fc8",
+        "qualified797": {
+          "sourceSha": "d093c99a04555ca22a532c7984c8885554993b80",
+          "runId": "49202158145",
+          "archiveCommit": "df43e3ffa22c92ba0532f414dbff457f9c9497a4",
+          "sqlSha256": "f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe",
+          "provenanceSha256": "f7bc4c137883bad0dfb86f487844d08e4a3f4fcd20305d13fd924581a67f5703"
+        }
+      }
+    },
+    "sourceRevisionReason": "CORE SQL8 passed in actual connected run49244917251. The successor fixture now uses the original UUID Agreement proposal request key; its exact client-projection admission is corrected without changing any CORE SQL body.",
+    "recordedAttempts": [
+      {
+        "runId": 49238313303,
+        "status": "FAILED_BEFORE_CORE_SCENARIOS",
+        "sourceCommit": "e860e149dc5cce24c166ebd56519938fcb93940b"
+      },
+      {
+        "runId": 49241807125,
+        "status": "FAILED_CORE_SCENARIOS",
+        "sourceCommit": "b602cd0fb921a3e382f290ca7b212bb18b1c4eee"
+      },
+      {
+        "runId": 49244917251,
+        "jobId": 151500300106,
+        "sourceCommit": "979873e39c843ef999131676d553203c452ba574",
+        "status": "CORE_SQL_8_PASS_CLIENT_FIXTURE_CONFORMANCE_PENDING",
+        "originalJobLogGitBlob": "b440bce42c25631277c951903b12c27377b55e01"
+      }
+    ]
+  },
+  "authority": {
+    "policyInputPath": "scripts/lab/r10-approved-config-20261213/approved-policy-input.json",
+    "policyInputGitBlob": "b5fbb2264dc7cee8808729991203dec47649dc9f",
+    "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+    "policyVersion": "R53-O10-LAB-20261213-c8",
+    "ownerDecisions": [
+      "O-09",
+      "O-10"
+    ],
+    "existingClassCount": 15,
+    "existingRulesUnchanged": true,
+    "rules": [
+      {
+        "code": "AUDIT_SECURITY_LOGS",
+        "description": "Tehnički i bezbednosni tragovi, evidencija zloupotreba, predmeti podrške/dokazi, postojeća evidencija AI potrošnje i porekla naloga.",
+        "purpose": "Pouzdanost usluge, bezbednost i konkretna obrada prijava.",
+        "retentionPeriodText": "Tehnički zapisi 30 dana; bezbednosni zapisi 90 dana. Obični upiti podrške samo dok su potrebni; opravdani dokazi do 3 godine od relevantnog završetka uz procenu potrebe. Zakonska evidencija reklamacija najmanje 2 godine od podnošenja samo kada je obavezna.",
+        "deletionTrigger": "Istek odgovarajućeg podtipnog roka ili prestanak potrebe; nema blanket 90-dnevnog pravila za sve relacije klase.",
+        "exceptionRule": "Samo konkretna zakonska obaveza ili pravni zahtev uz ograničenje sadržaja, pristupa i trajanja.",
+        "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §3."
+      },
+      {
+        "code": "COMMAND_LEDGERS",
+        "description": "Serverove potvrde idempotentnih radnji i oporavka, uključujući zahteve izvoza i zatvaranja naloga; bez jedinstvenog izvedenog roka.",
+        "purpose": "Pouzdan oporavak korisničkih radnji, idempotentnost i dokaz njihovog ishoda.",
+        "retentionPeriodText": "Tehnički zapisi 30 dana; task-only sadržaj sledi 30-dnevni rok zadatka bez Dogovora, a precizna lokacija prestanak svrhe. Nužan redigovan identitet komande procenjuje se prema preostaloj legitimnoj svrsi.",
+        "deletionTrigger": "Istek odgovarajućeg roka; uklanjanje ličnog payload-a pri brisanju naloga ili task-only sadržaja prema njegovoj svrsi.",
+        "exceptionRule": "Samo konkretan potreban dokaz ili ograničeni anti-replay identitet; lični sadržaj ne zadržava se zbog tehničke kompatibilnosti.",
+        "legalBasisReference": "R53 Politika privatnosti §§3–4,6; Brisanje naloga §§2–3; O-10."
+      },
+      {
+        "code": "NOTIFICATION_DELIVERY",
+        "description": "Podešavanja obaveštenja, uređaji, dostave i pokušaji, relevantne prilike i pomoćna stanja distribucije/čitanja.",
+        "purpose": "Dostava događaja relevantnih za korisnikove zadatke i Dogovore.",
+        "retentionPeriodText": "Tehnički delivery zapisi 30 dana; isključivi task sadržaj prema roku zadatka. Identifikatori uređaja do opoziva, isteka ili kada više nisu potrebni.",
+        "deletionTrigger": "Istek odgovarajućeg roka ili opoziv/istek/prestanak potrebe za uređajem.",
+        "exceptionRule": "Konkretan hold primaoca ili potreban bezbednosni dokaz u ograničenom obimu; shared događaji procenjuju se prema svrsi.",
+        "legalBasisReference": "R53 Politika privatnosti §§2–4,6; Brisanje naloga §§2–3."
+      }
+    ],
+    "sourceMapPath": "docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json",
+    "sourceMapGitBlob": "5794b83289d18eb92661b71edbe8847ad8a202cb",
+    "legalArchive": "docs/plan/proofs/legal-r53-source-20261213/USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip",
+    "legalArchiveSha256": "e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c",
+    "change": "Implement exact existing operational30-day and security90-day subtypes; preserve business recovery, anti-replay receipts, cases and evidence. No new period, class or purpose."
+  },
+  "adapters": {
+    "technicalLogs": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_TECHNICAL_LOGS_V1",
+      "dataset": "TECHNICAL_LOGS_30D",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "action": "DELETE_SETTLED_OPERATIONS",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "SETTLED_EXPORT_RETENTION_EVENTS_ONLY",
+      "retentionSeconds": 2592000
+    },
+    "notificationTechnical": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_NOTIFICATION_TECHNICAL_V1",
+      "dataset": "NOTIFICATION_TECHNICAL_30D",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "action": "MINIMIZE_TERMINAL_TRANSPORT_PRESERVE_REPLAY",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "PUSH_ONLY_TERMINAL_TRANSPORT",
+      "retentionSeconds": 2592000
+    },
+    "securityLogs": {
+      "schemaVersion": 1,
+      "adapterVersion": "R53_SECURITY_ACCESS_LOGS_V1",
+      "dataset": "SECURITY_LOGS_90D",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "action": "DELETE_ACCESS_LOGS_PRESERVE_CASES",
+      "trigger": "SERVER_EVENT_CREATED_AT",
+      "scope": "OPERATOR_ACCESS_AND_BLOCK_EVENTS_ONLY",
+      "retentionSeconds": 7776000
+    }
+  },
+  "clock": {
+    "source": "Each exact row created_at written by the server",
+    "seconds": [
+      2592000,
+      7776000
+    ],
+    "requires": [
+      "finite",
+      "not future",
+      "original server event clock",
+      "exact admitted execution source and exact approved subtype policy"
+    ],
+    "neverUses": [
+      "updated_at",
+      "client clock",
+      "policy creation date",
+      "blanket table age"
+    ]
+  },
+  "executionOrder": [
+    "schema.sql",
+    "new-functions.sql",
+    "guards.sql",
+    "integrations.sql",
+    "grants.sql"
+  ],
+  "sqlGitBlobs": {
+    "schema.sql": "3a3306e77cf08267805d5ebe45fc38935a8a1107",
+    "new-functions.sql": "70b175f1173d041023d17bcc824f6bd98b591d4c",
+    "guards.sql": "d75098d4a6e2eba8b45a60dbe15e77dae2b299cf",
+    "integrations.sql": "278879510cb96fdcd80040eac646f938c37a21dc",
+    "grants.sql": "94818b06ad554d7289f1f919f809cd16081c250f"
+  },
+  "newRoutines": [
+    "private.retention_operational_binding(text)",
+    "private.retention_operational_candidate(text,jsonb)",
+    "private.retention_operational_lock(jsonb)",
+    "private.retention_operational_delete_allowed(oid,jsonb)",
+    "private.retention_operational_apply_row(text,text)",
+    "private.retention_operational_maintenance(integer)"
+  ],
+  "changedRoutines": [
+    "private.support_immutable_v5()",
+    "private.admit_push_single_target_v1(uuid,uuid,uuid,text,uuid,uuid,uuid,bigint,uuid,timestamp with time zone,timestamp with time zone)",
+    "private.admit_push_opportunity_single_target_v1(uuid,uuid,uuid,uuid,uuid,uuid,bigint,uuid,timestamp with time zone,timestamp with time zone)",
+    "private.retention_execution_binding()",
+    "private.retention_maintenance(integer)",
+    "public.rpc_get_retention_execution_status()",
+    "private.closure_source_digest_v5()",
+    "private.closure_erasure_program_digest_v5()"
+  ],
+  "postimage": {
+    "applicationRoutines": 850,
+    "applicationFunctions": 849,
+    "applicationProcedures": 1,
+    "applicationRelations": 170,
+    "applicationTables": 160,
+    "newFunctions": 6,
+    "changedRoutines": 8,
+    "newTables": 0,
+    "newColumns": 0,
+    "newSchedulers": 0,
+    "newWorkers": 0,
+    "newIndexes": [
+      "retention_operational_audit_created_idx",
+      "retention_operational_push_created_idx",
+      "retention_operational_delivery_created_idx",
+      "retention_operational_access_created_idx"
+    ],
+    "replacementConstraints": [
+      "public.notification_push_attempts.push_single_target_shape_v1"
+    ],
+    "sourceDigestRequiredSignatures": 312,
+    "sourceDigestAdditionalSignatures": [
+      "private.retention_operational_binding(text)",
+      "private.retention_operational_candidate(text,jsonb)",
+      "private.retention_operational_lock(jsonb)",
+      "private.retention_operational_delete_allowed(oid,jsonb)",
+      "private.retention_operational_apply_row(text,text)",
+      "private.retention_operational_maintenance(integer)",
+      "private.admit_push_opportunity_single_target_v1(uuid,uuid,uuid,uuid,uuid,uuid,bigint,uuid,timestamp with time zone,timestamp with time zone)"
+    ],
+    "retentionAiSourceReadyDefinitionChanged": false,
+    "readinessActivated": false,
+    "statusVersion": "R10_RETENTION_V7",
+    "statusDatasetCount": 9
+  },
+  "scope": {
+    "relations": [
+      {
+        "relation": "private.marketplace_audit_log",
+        "subtype": "EXPORT",
+        "periodSeconds": 2592000,
+        "events": [
+          "DATA_EXPORT_REQUESTED",
+          "DATA_EXPORT_PROCESSING",
+          "DATA_EXPORT_READY",
+          "DATA_EXPORT_ATTEMPT_FAILED",
+          "DATA_EXPORT_ARTIFACT_DELETED",
+          "DATA_EXPORT_CLEANUP_RETRY",
+          "DATA_EXPORT_EXPIRED",
+          "DATA_EXPORT_CANCELLED",
+          "DATA_EXPORT_REVOKED",
+          "DATA_EXPORT_DOWNLOAD_AUTHORIZED"
+        ],
+        "action": "DELETE_LOG_ONLY",
+        "pendingFence": "Canonical request terminal and no retry; known artifacts cleanup-confirmed without a live cleanup lease or download grant."
+      },
+      {
+        "relation": "private.marketplace_audit_log",
+        "subtype": "RETENTION",
+        "periodSeconds": 2592000,
+        "events": [
+          "RETENTION_JOB_CLAIMED",
+          "RETENTION_DELETE_COMPLETED",
+          "RETENTION_DELETE_DEFERRED",
+          "RETENTION_LEGAL_CONSENT_DELETED"
+        ],
+        "action": "DELETE_LOG_ONLY",
+        "pendingFence": "Canonical known job SUCCEEDED, no mutation certificate and no non-VERIFIED storage action; aggregate legal event has NULL actor and subject."
+      },
+      {
+        "relation": "private.marketplace_audit_log",
+        "subtype": "BLOCK",
+        "periodSeconds": 7776000,
+        "events": [
+          "ACCOUNT_BLOCKED",
+          "ACCOUNT_UNBLOCKED"
+        ],
+        "action": "DELETE_LOG_ONLY",
+        "pendingFence": "Canonical current block revision covers the audit revision; no unresolved related safety report or open linked case."
+      },
+      {
+        "relation": "private.support_operator_audit_v5",
+        "subtype": "READ_ACCESS",
+        "periodSeconds": 7776000,
+        "actions": [
+          "DETAIL_READ",
+          "MEDIA_READ",
+          "MARK_READ",
+          "INBOX_OPERATOR",
+          "INBOX_SAFETY"
+        ],
+        "action": "DELETE_ACCESS_ONLY",
+        "pendingFence": "Exact actor/case shape, existing case where needed, no open nonordinary legal/safety case, owner/operator holds and active closure gates."
+      },
+      {
+        "relation": "public.notification_push_attempts",
+        "subtype": "TERMINAL_TRANSPORT",
+        "periodSeconds": 2592000,
+        "states": [
+          "PROVIDER_ACCEPTED",
+          "FINAL",
+          "UNKNOWN",
+          "SUPPRESSED"
+        ],
+        "action": "DELETE_ORDINARY_IF_PARENT_SPENT_OR_MINIMIZE_RETAINED_RECEIPT",
+        "pendingFence": "No current attempt lease or future retry, matching parent and event, expired original one-shot receipt deadline, recipient holds and concrete event evidence."
+      },
+      {
+        "relation": "public.notification_deliveries",
+        "subtype": "PUSH",
+        "periodSeconds": 2592000,
+        "action": "CLEAR_TECHNICAL_TITLE_AND_BODY",
+        "pendingFence": "Canonical terminal/spent parent with no pending attempt, exact event ownership, holds and evidence."
+      }
+    ],
+    "preserved": [
+      "Need deletion/cancellation lifecycle receipts",
+      "export requests and artifacts",
+      "retention jobs and storage actions",
+      "single-target authorization identity and original-input SHA256",
+      "notification event and IN_APP content",
+      "delivery dedupe and push_started_at replay fence",
+      "current account_blocks and account_block_commands",
+      "support grants/cases/events/decisions/evidence/appeals/commands",
+      "legal acceptances",
+      "AI budget accounting"
+    ],
+    "locks": "Existing sorted per-account closure/retention, export-account, push-claim, support-operator and safety-pair locks; short nonwaiting safety/evidence table fence and canonical parent row locks. No additional queue or serializer.",
+    "synchronous": "Database mutations remain in the caller transaction. Crash rollback and canonical unchanged/minimized row produce idempotent retry; no external action or new job record.",
+    "batching": "1..25 actual mutations per relation, skipping busy/protected candidates without a pre-lock fixed prefix. Four partial indexes support the exact subtype age scans.",
+    "completedReceiptSkip": "The strict retired CHECK requires all personal/transport fields cleared including error_code. The attempt age selector and its partial index both exclude only that canonical RETIRED shape, so the next tick does not report it deferred."
+  },
+  "opportunityProducerRepair": {
+    "finding": "The existing private.admit_push_opportunity_single_target_v1 emits OPPORTUNITY_AVAILABLE/WORKER, while the previous PUSH_SINGLE_TARGET_V1 CHECK admitted MESSAGE_RECEIVED only.",
+    "correction": "Add only OPPORTUNITY_AVAILABLE with WORKER to that existing CHECK. All existing common UUID/device/revision/session/finite/deadline and exact key restrictions remain; REQUESTER opportunity and unknown subtype still fail.",
+    "replay": "Existing expired exact input may retrieve its preserved terminal receipt by unchanged input SHA. New opportunity admissions still require a future expiry no more than24h away and pass all original target/revision/world/device/session/consent checks.",
+    "executionProof": "Scenario5 uses the actual producer and original target/device/deadline RPC guards, not a fabricated positive admission."
+  },
+  "runtimeProof": {
+    "pathEnv": "USKOCI_OPERATIONAL_RETENTION_PROOF",
+    "scenarios": 9,
+    "engineDefault": "PGlite PostgreSQL 18",
+    "nativeEntry": "The explicit owner native adapter supplies the same async database interface and records actual native provenance; no native PASS is implied before execution.",
+    "fixtureGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
+    "behaviorGitBlob": "cd9424e20f5b22a9871b1e5c4483f23a5e4b4f25",
+    "client": {
+      "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
+      "gitBlob": "4486ce233d2ed393aa58c584b4ecd2c8dcce6563",
+      "proofEnv": "USKOCI_OPERATIONAL_RETENTION_PROJECTIONS_PROOF",
+      "tests": 2
+    },
+    "expectedOriginalProjections": [
+      "retentionReaderAccountId",
+      "retentionStatusDisabled",
+      "retentionStatusEnabled",
+      "partialBindingStatus"
+    ],
+    "rollback": "exact850->844, then existing exact827->812->797 ancestor catalog comparisons and outer transaction rollback",
+    "sourceRestore": "Original o10_restore_source plus exact corrected CORE closed prosrc; after full844 catalog equality, explicit CORE restore({sourceAlreadyRestored:true}) requires zero admission backup rows and false readiness.",
+    "hostedCalls": 0,
+    "providerCalls": 0,
+    "physicalStorageClaim": false,
+    "opportunityFixture": {
+      "profileFacts": "Synthetic already-reviewed skill input under all original profile and taxonomy triggers.",
+      "activation": "Original rpc_open_worker_ai creates the owned session; synthetic review preserves its candidate/base hash/revision and the actual V2 catalog capture. Original complete_worker_profile_v1 verifies the JSONB digest, live catalog, session and ownership before activation.",
+      "witnesses": [
+        "WORKER begins DRAFT",
+        "ACTIVE only after original server writer",
+        "FIRST_ACTIVATION clock written by original trigger",
+        "profile mutation context restored",
+        "actual Need revision drives opportunity/event/dedupe"
+      ],
+      "providerCalls": 0,
+      "profileStatusDirectUpdate": false,
+      "guardReplacement": false
+    }
+  },
+  "limitations": [
+    "The first actual scoped execution passed7of9 SQL scenarios and failed two fixture inputs. Those inputs are corrected in source; no complete850 SQL/Node/native/HTTP/Auth/configuration qualification is claimed until the corrected source executes.",
+    "The actual owner812 qualification and archive remain evidence for that exact predecessor. CORE SQL8 and inherited827 SQL10 were observed in run49244917251; the corrected connected client/850 fixture source still needs its own successful run. Future native850 capture/source/projection hashes remain absent.",
+    "The shared fixture chain currently starts with qualified797, applies frozen812 and then827/844 before this successor. It does not rerun the historical812 behavior suite.",
+    "The historical artifact/push provider outcomes are explicitly relational fixtures; no physical Storage or provider delivery claim.",
+    "No existing approved rule, policy row, acceptance or final source seal is activated by installing this package. No hosted DEV/LAB/PROD write, paid service, budget increase or release is performed here."
+  ],
+  "qualificationAttempts": [
+    {
+      "runId": 49244917251,
+      "jobId": 151500300106,
+      "sourceCommit": "979873e39c843ef999131676d553203c452ba574",
+      "status": "FAILED_OPERATIONAL_FIXTURE_CASES",
+      "scenariosPassed": 7,
+      "scenariosFailed": 2,
+      "originalJobLogGitBlob": "b440bce42c25631277c951903b12c27377b55e01",
+      "artifact": {
+        "id": 16730697674,
+        "bytes": 1384037,
+        "sha256": "acc97e77516166a1653f1aebaf2f2c21a8d4a38664465b8864efd5248ed35fde"
+      },
+      "corrections": [
+        {
+          "scenario": 2,
+          "code": "42P08",
+          "cause": "The synthetic export artifact INSERT reused UUID target parameters directly as text in the object path.",
+          "repair": "Type all UUID parameters explicitly and convert uuid to text only after that type is fixed; text and boolean payloads also have explicit types."
+        },
+        {
+          "scenario": 5,
+          "expected": "PUSH_DEVICE_CHANGED",
+          "actual": "PUSH_TARGET_UNAVAILABLE",
+          "cause": "Auth bootstrap intentionally creates a DRAFT Worker, while the unchanged opportunity admission requires ACTIVE before its device checks.",
+          "repair": "Prepare a synthetic reviewed owned Worker session and call the original guarded activation function. Preserve every original target/device/session/deadline/replay assertion."
+        }
+      ],
+      "previousFixtureGitBlob": "289753acfc18091b9bb2853df27cea31b45d5d72",
+      "correctedFixtureGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
+      "productionSqlChanged": false,
+      "scenarioBodiesChanged": false,
+      "successfulRuntimeClaimed": false
+    }
+  ]
+}

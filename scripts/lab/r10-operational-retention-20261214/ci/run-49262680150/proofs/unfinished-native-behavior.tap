@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: exact24h authority, private ACL, closed source and actual V5 status projections
+ok 1 - exact24h authority, private ACL, closed source and actual V5 status projections
+  ---
+  duration_ms: 2439.387676
+  type: 'test'
+  ...
+# Subtest: six PROCESSING forms become terminal receipts and fresh keys remain usable
+ok 2 - six PROCESSING forms become terminal receipts and fresh keys remain usable
+  ---
+  duration_ms: 1178.413113
+  type: 'test'
+  ...
+# Subtest: six STAGED forms require positive Storage absence and reject every late producer
+ok 3 - six STAGED forms require positive Storage absence and reject every late producer
+  ---
+  duration_ms: 2676.183942
+  type: 'test'
+  ...
+# Subtest: finite canonical admission clock preserves younger uploads and every READY form
+ok 4 - finite canonical admission clock preserves younger uploads and every READY form
+  ---
+  duration_ms: 287.557621
+  type: 'test'
+  ...
+# Subtest: scoped holds, immutable evidence and shared facts protect only their own upload
+ok 5 - scoped holds, immutable evidence and shared facts protect only their own upload
+  ---
+  duration_ms: 854.294298
+  type: 'test'
+  ...
+# Subtest: blocked policy and unknown Storage outcomes retry without reviving an original command
+ok 6 - blocked policy and unknown Storage outcomes retry without reviving an original command
+  ---
+  duration_ms: 653.749998
+  type: 'test'
+  ...
+# Subtest: one hundred protected uploads cannot hide an independent due receipt
+ok 7 - one hundred protected uploads cannot hide an independent due receipt
+  ---
+  duration_ms: 285.806432
+  type: 'test'
+  ...
+# Subtest: pending unfinished Storage work blocks closure until verified minimization
+ok 8 - pending unfinished Storage work blocks closure until verified minimization
+  ---
+  duration_ms: 457.614322
+  type: 'test'
+  ...
+# Subtest: actual active peer closure blocks while a CLOSED peer cannot strand another owner
+ok 9 - actual active peer closure blocks while a CLOSED peer cannot strand another owner
+  ---
+  duration_ms: 10342.484602
+  type: 'test'
+  ...
+# Subtest: Need and Agreement cleanup owners cannot steal an unfinished retirement in either order
+ok 10 - Need and Agreement cleanup owners cannot steal an unfinished retirement in either order
+  ---
+  duration_ms: 1439.94558
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21669.135171
