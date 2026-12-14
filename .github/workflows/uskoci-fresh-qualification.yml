@@ -2789,7 +2789,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = 'b3b8d490bdb50bea35faac9ab92b7e2818d244a9'
+          test "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = 'ab95d188f0c03caef2da6c07db4a20104c17ec49'
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path,PurePosixPath
@@ -2799,7 +2799,7 @@ jobs:
           assert spec['status']=='REVIEWED_SOURCE_NOT_EXECUTED' and spec['nativeQualification'] is None
           assert spec['scenario']=='operational-retention-candidate'
           assert os.environ['GITHUB_REF']=='refs/heads/'+spec['branch']
-          assert len(spec['files'])==61 and len(spec['overlayFiles'])==26
+          assert len(spec['files'])==62 and len(spec['overlayFiles'])==27
           for name,expected in spec['files'].items():
               relative=PurePosixPath(name)
               assert not relative.is_absolute() and '..' not in relative.parts and str(relative)==name
@@ -2808,8 +2808,19 @@ jobs:
               raw=file.read_bytes()
               actual=hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()
               assert actual==expected,'OPERATIONAL_REVIEWED_SOURCE_CHANGED: '+name
-          print(json.dumps({'status':'EXACT_REVIEWED_NATIVE_SOURCE_ADMITTED','sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':61,'overlayFiles':26}))
+          print(json.dumps({'status':'EXACT_REVIEWED_NATIVE_SOURCE_ADMITTED','sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':62,'overlayFiles':27}))
           PY
+          node - <<'NODE'
+          const { sourceInputs } = require('./scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs');
+          const input = sourceInputs();
+          if (input.ORDER.length !== 18 || input.frozenORDER.length !== 6 ||
+              input.newRoutines.length !== 38 || input.changedRoutines.length !== 55) {
+            throw new Error('OPERATIONAL_SOURCE_INPUT_CONTRACT_MISMATCH');
+          }
+          console.log(JSON.stringify({status:'EXACT_SOURCE_INPUT_CONTRACT_READ',
+            sourceSha:process.env.GITHUB_SHA,sourceOnly:true,nativeExecuted:false,
+            reviewedSqlFiles:input.ORDER.length,qualified812Source:input.frozen812.sourceSha}));
+          NODE
       - name: Install the existing locked application and native driver dependencies
         shell: bash
         run: |

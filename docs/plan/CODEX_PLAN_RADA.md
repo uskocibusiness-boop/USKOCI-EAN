@@ -1,5 +1,14 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Prvi native prolaz: ispravljen jedan nedostajući deklarisani ulaz
+
+Stvarni [run 49253628556](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49253628556), izvor `43fb59fa77359e7125d46a63ebfcf621d2f9c313`, ostaje FAILURE. Prošli su Python compile, 19 generator testova, četiri nova phase testa i 11 admission testova. Native postupak zaustavio se u koraku `operational-source-inputs`, pre planiranih poslovnih scenarija.
+
+U potpunom stablu provereno je svih 47 direktno čitanih ulaza: 46 je tačno, a nedostaje jedino već deklarisana referentna mapa `docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json`. Dodaje se njen originalni postojeći blob `5794b83289d18eb92661b71edbe8847ad8a202cb`; nijedan poslovni SQL, fixture ili review kriterijum nije promenjen. Izvršni manifest `ab95d188f0c03caef2da6c07db4a20104c17ec49` sada obuhvata 62 pina i 27 dodatih/promenjenih fajlova. Isti originalni `sourceInputs()` se proverava pre instalacije zavisnosti i podizanja baze, tako da nedostajući ulaz ne može ponovo trošiti taj korak.
+
+Originalni artifact 16734209952 (610252 B, SHA256 c0e6c8eb38597f738a8e309b9d2e12eb819b78229ceea4724e44501e10babbe6) čuva se kao neuspešan pokušaj. Novi native rezultat tek sledi; LAB ostaje 812 i nije menjan.
+
+
 ## Native 850 i čista instalacija — izvršni kandidat, rezultat još nije potvrđen
 
 Nastavak polazi od vlasničkog checkpointa `9536348032642d4471091586a03c20f92021fde4`, koji već sadrži stvarnih 31 novih i 10 nasleđenih SQL/klijentskih provera, kompletan TypeScript i trajno obnovljenu arhivu. Svih 18 poslovnih SQL izvora ostaje neizmenjeno.

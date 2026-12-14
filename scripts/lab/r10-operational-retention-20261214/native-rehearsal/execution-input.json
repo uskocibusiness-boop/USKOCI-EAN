@@ -149,6 +149,7 @@
     }
   ],
   "overlayFiles": [
+    "docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json",
     "scripts/bootstrap/generate.py",
     "scripts/bootstrap/test_generate.py",
     "scripts/fresh-qualification-admission.test.cjs",
@@ -177,6 +178,7 @@
     "scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs"
   ],
   "files": {
+    "docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json": "5794b83289d18eb92661b71edbe8847ad8a202cb",
     "scripts/bootstrap/generate.py": "b50670e5a9e1e4d054320cb7ca174dc4d36bd30e",
     "scripts/bootstrap/test_generate.py": "6566d2bc0868985e9bba49c5e8dad1be267d66a5",
     "scripts/fresh-qualification-admission.test.cjs": "e7533e533e63324852acaa2469db2c9805dff2f0",

@@ -1,0 +1,297 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_SOURCE_INPUT_DEPENDENCY_READBACK_V1",
+  "status": "ONE_DECLARED_INPUT_MISSING",
+  "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313",
+  "treeSha": "3fd2db1baa9ef230c5d4a99c97a15f24edb7f81a",
+  "githubTreeTruncated": false,
+  "sourceModuleGitBlob": "5ced73e70ef2a0b92675c461e4426da126a6e8f5",
+  "runId": 49253628556,
+  "jobId": 151529659136,
+  "stageFailure": "FRESH_STAGE_FAILED_OPERATIONAL_SOURCE_INPUTS",
+  "originalJobLogGitBlob": "f67266715428d140ac999d7aa5e194a416bfd56e",
+  "scope": "EXACT_DIRECT_SOURCE_READ_PATHS_ONLY",
+  "reads": [
+    {
+      "path": "docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json",
+      "expectedGitBlob": "5794b83289d18eb92661b71edbe8847ad8a202cb",
+      "actualGitBlob": null,
+      "status": "MISSING"
+    },
+    {
+      "path": "scripts/bootstrap/capture-metadata.sql",
+      "expectedGitBlob": "59031c4aa140de8382238fe5e7ee8f72fa1799dc",
+      "actualGitBlob": "59031c4aa140de8382238fe5e7ee8f72fa1799dc",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/export-parts-20261213/native-rehearsal/session-helpers.sql",
+      "expectedGitBlob": "f77c77082014f862ffb72f9a217599567caf0dd9",
+      "actualGitBlob": "f77c77082014f862ffb72f9a217599567caf0dd9",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/cancellation-clock.sql",
+      "expectedGitBlob": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
+      "actualGitBlob": "22916b842f7d941b264a0dfa24e30e9cecce6b72",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/candidate-object-provenance.json",
+      "expectedGitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+      "actualGitBlob": "43ec24e5ea4fd771c59a920d0568009f4472c4d7",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/isolated-candidate-application.sql",
+      "expectedGitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+      "actualGitBlob": "ea9ca62109444621223a673522afb97884ef9d73",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/ci/run-49232904780/proofs/qualification.json",
+      "expectedGitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4",
+      "actualGitBlob": "e4702959469ca17170f7ee0e870413d56258e3b4",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/export.sql",
+      "expectedGitBlob": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618",
+      "actualGitBlob": "b1e33bc85a14aed8a3dd8cec3f5d95e68e722618",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/grants.sql",
+      "expectedGitBlob": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b",
+      "actualGitBlob": "d4a5b2e2cdb7ca538fe029bbe02907156badd56b",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/integrations.sql",
+      "expectedGitBlob": "5432233e89999ff90148ea493746a778d620906d",
+      "actualGitBlob": "5432233e89999ff90148ea493746a778d620906d",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/native-db.cjs",
+      "expectedGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+      "actualGitBlob": "f1b0b78ec79c235ee01346cb2efb7ec2bfb783da",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/new-functions.sql",
+      "expectedGitBlob": "b9a5727899517a6b0945a64ec508ddddd695dc62",
+      "actualGitBlob": "b9a5727899517a6b0945a64ec508ddddd695dc62",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/review-input.json",
+      "expectedGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
+      "actualGitBlob": "fe3ca632627a7bde8d48b02f8249ff5ffdf64e41",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-content-20261214/schema.sql",
+      "expectedGitBlob": "85cac9fa20f618ddcaedd16bab28be77650111d9",
+      "actualGitBlob": "85cac9fa20f618ddcaedd16bab28be77650111d9",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/export.sql",
+      "expectedGitBlob": "da9eddd56831064323cd4f3763ce52654deacfe2",
+      "actualGitBlob": "da9eddd56831064323cd4f3763ce52654deacfe2",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/fixture.cjs",
+      "expectedGitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea",
+      "actualGitBlob": "ee2f3052a81f5d00d0b6dd04b7b49c8f7ae1cfea",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/grants.sql",
+      "expectedGitBlob": "4fa43344cf8cd8904b675e3d62418e70acbadc8a",
+      "actualGitBlob": "4fa43344cf8cd8904b675e3d62418e70acbadc8a",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/guards.sql",
+      "expectedGitBlob": "019d69c094b6307c18a686b74deb9e1e3802b1a0",
+      "actualGitBlob": "019d69c094b6307c18a686b74deb9e1e3802b1a0",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/integrations.sql",
+      "expectedGitBlob": "cdc62a2a73cbc61608339a35d6aa01cc8901165d",
+      "actualGitBlob": "cdc62a2a73cbc61608339a35d6aa01cc8901165d",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/new-functions.sql",
+      "expectedGitBlob": "2928bde54adaceb68739cf8c2600a7c25b680b4e",
+      "actualGitBlob": "2928bde54adaceb68739cf8c2600a7c25b680b4e",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/read-rpcs.sql",
+      "expectedGitBlob": "b4ff53e072154e0a20fe1619dd52b003c4abb590",
+      "actualGitBlob": "b4ff53e072154e0a20fe1619dd52b003c4abb590",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/review-input.json",
+      "expectedGitBlob": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd",
+      "actualGitBlob": "adb5a2501a0bb7be73bca54b12c0ab65e4bed3dd",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-agreement-core-20261214/schema.sql",
+      "expectedGitBlob": "e87f17e4a6ec839abf50eada6088a5e46c1846ac",
+      "actualGitBlob": "e87f17e4a6ec839abf50eada6088a5e46c1846ac",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-approved-config-20261213/approved-policy-input.json",
+      "expectedGitBlob": "b5fbb2264dc7cee8808729991203dec47649dc9f",
+      "actualGitBlob": "b5fbb2264dc7cee8808729991203dec47649dc9f",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/behavior.test.cjs",
+      "expectedGitBlob": "cd9424e20f5b22a9871b1e5c4483f23a5e4b4f25",
+      "actualGitBlob": "cd9424e20f5b22a9871b1e5c4483f23a5e4b4f25",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/client-projections.cjs",
+      "expectedGitBlob": "4486ce233d2ed393aa58c584b4ecd2c8dcce6563",
+      "actualGitBlob": "4486ce233d2ed393aa58c584b4ecd2c8dcce6563",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/fixture.cjs",
+      "expectedGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
+      "actualGitBlob": "902dc1cc49cc75a5bab20a71bf89883bb05c47c2",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/grants.sql",
+      "expectedGitBlob": "94818b06ad554d7289f1f919f809cd16081c250f",
+      "actualGitBlob": "94818b06ad554d7289f1f919f809cd16081c250f",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/guards.sql",
+      "expectedGitBlob": "d75098d4a6e2eba8b45a60dbe15e77dae2b299cf",
+      "actualGitBlob": "d75098d4a6e2eba8b45a60dbe15e77dae2b299cf",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/integrations.sql",
+      "expectedGitBlob": "278879510cb96fdcd80040eac646f938c37a21dc",
+      "actualGitBlob": "278879510cb96fdcd80040eac646f938c37a21dc",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/catalog-projector.cjs",
+      "expectedGitBlob": "9e96fc517a39b8cb1b298b243564e7d07087cb51",
+      "actualGitBlob": "9e96fc517a39b8cb1b298b243564e7d07087cb51",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/derive-catalog.cjs",
+      "expectedGitBlob": "b5a776a83865b6ec9ea3021daf1bf1bb43182abe",
+      "actualGitBlob": "b5a776a83865b6ec9ea3021daf1bf1bb43182abe",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.cjs",
+      "expectedGitBlob": "8f0d27485b519670fbb4089f248b16a67e7fc1bb",
+      "actualGitBlob": "8f0d27485b519670fbb4089f248b16a67e7fc1bb",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs",
+      "expectedGitBlob": "30ea22e7ebbffa4eb76186eedfe485378a1aad1b",
+      "actualGitBlob": "30ea22e7ebbffa4eb76186eedfe485378a1aad1b",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-run.cjs",
+      "expectedGitBlob": "16ef6a39f7988d1beeb8833a27ff0c49d2df3ed9",
+      "actualGitBlob": "16ef6a39f7988d1beeb8833a27ff0c49d2df3ed9",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs",
+      "expectedGitBlob": "5ced73e70ef2a0b92675c461e4426da126a6e8f5",
+      "actualGitBlob": "5ced73e70ef2a0b92675c461e4426da126a6e8f5",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/new-functions.sql",
+      "expectedGitBlob": "70b175f1173d041023d17bcc824f6bd98b591d4c",
+      "actualGitBlob": "70b175f1173d041023d17bcc824f6bd98b591d4c",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/review-input.json",
+      "expectedGitBlob": "93ea72935e0c07c070b8ee5f29ecb0bf3cc77592",
+      "actualGitBlob": "93ea72935e0c07c070b8ee5f29ecb0bf3cc77592",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-operational-retention-20261214/schema.sql",
+      "expectedGitBlob": "3a3306e77cf08267805d5ebe45fc38935a8a1107",
+      "actualGitBlob": "3a3306e77cf08267805d5ebe45fc38935a8a1107",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/export.sql",
+      "expectedGitBlob": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd",
+      "actualGitBlob": "97fafd7d5d3fecf8e56ff2273e0eb19704a2f7fd",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/fixture.cjs",
+      "expectedGitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f",
+      "actualGitBlob": "061029c2f2d3b40b8f737fac10229e969600d18f",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/grants.sql",
+      "expectedGitBlob": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327",
+      "actualGitBlob": "5ffc4bfe452ae645fcd34d525006ad18bf3d8327",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/integrations.sql",
+      "expectedGitBlob": "05347cff0db72b79d445328025fe89aef8d1e432",
+      "actualGitBlob": "05347cff0db72b79d445328025fe89aef8d1e432",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/new-functions.sql",
+      "expectedGitBlob": "5249f52c52ecc5c3cfbcbe3d3a2bb8603ca44571",
+      "actualGitBlob": "5249f52c52ecc5c3cfbcbe3d3a2bb8603ca44571",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/review-input.json",
+      "expectedGitBlob": "df30f134f04c2273258880d47687ac7c54256f88",
+      "actualGitBlob": "df30f134f04c2273258880d47687ac7c54256f88",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/schema.sql",
+      "expectedGitBlob": "a77ae6d5bc4ee3d73134543a1bdb8b87e9e3eb5f",
+      "actualGitBlob": "a77ae6d5bc4ee3d73134543a1bdb8b87e9e3eb5f",
+      "status": "MATCH"
+    },
+    {
+      "path": "scripts/lab/r10-unfinished-upload-20261214/upload-rpcs.sql",
+      "expectedGitBlob": "1ee327aa506ebdf10d57d696517edcb756f99ddc",
+      "actualGitBlob": "1ee327aa506ebdf10d57d696517edcb756f99ddc",
+      "status": "MATCH"
+    }
+  ]
+}
