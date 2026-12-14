@@ -337,9 +337,14 @@ def phase_receipt(row, buckets):
             and set(row['seals']) == {'source_digest', 'schema_digest', 'erasure_digest', 'export_projection_digest'}
             and all(isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value) for value in row['seals'].values())
             and row.get('buckets') == buckets, 'PHASE_CONTRACT_MISMATCH')
-    return {key: row[key] for key in ('phase', 'scope', 'applicationFunctions', 'applicationRelations', 'applicationTables',
+    result = {key: row[key] for key in ('phase', 'scope', 'applicationFunctions', 'applicationRelations', 'applicationTables',
         'metadataSha256', 'functionDefinitionsSha256', 'physicalSha256', 'seals', 'readiness',
         'bindingsUnbound', 'checkFunctionBodies', 'buckets')}
+    # Catalog-only diagnostic hashes; never substitute them for exact parity.
+    for key in ('physicalLayoutSha256', 'physicalFieldsSha256'):
+        if key in row:
+            result[key] = row[key]
+    return result
 
 
 def json_lines(stdout):
@@ -464,6 +469,22 @@ def qualify_candidate(runner, installed, installed_manifest):
             'commitOutcome': 'UNCONFIRMED_NO_NATIVE_PASS', 'hostedDeployment': False}, indent=2) + '\n')
         raise
     phases = [phase_receipt(row, baseline['buckets']) for row in json_lines(stdout) if row.get('phase') in PHASES]
+    # Preserve the actual phases before any Python admission can fail. A
+    # successful SQL exit alone is deliberately not a qualification receipt.
+    comparisons = []
+    if tuple(row['phase'] for row in phases) == PHASES:
+        for a, b in ((0, 2), (1, 3)):
+            comparisons.append({'before': phases[a]['phase'], 'after': phases[b]['phase'],
+                'differentFields': [key for key in ('metadataSha256', 'functionDefinitionsSha256',
+                    'physicalSha256', 'seals') if phases[a][key] != phases[b][key]],
+                'differentPhysicalProperties': [key for key, value in phases[a].get('physicalFieldsSha256', {}).items()
+                    if phases[b].get('physicalFieldsSha256', {}).get(key) != value]})
+    (Path(runner.proofs) / 'agreement-content-native-phase-observation.json').write_text(json.dumps({
+        'schemaVersion': SCHEMA, 'status': 'OBSERVED_PHASES_NOT_QUALIFICATION',
+        'sourceSha': runner.source_sha, 'phases': phases, 'comparisons': comparisons,
+        'rehearsalSqlSha256': sha(source.encode('utf-8')),
+        'databaseScriptExit': 0, 'independentPostCommitReadbackCompleted': False,
+        'hostedDeployment': False}, indent=2) + '\n')
     require(tuple(row['phase'] for row in phases) == PHASES, 'PHASE_SEQUENCE_MISMATCH')
     for a, b in ((0, 2), (1, 3)):
         require(all(phases[a][key] == phases[b][key] for key in

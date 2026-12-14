@@ -122,3 +122,16 @@ python -m unittest discover -s scripts/lab/r10-agreement-content-20261214/native
 
 These source checks establish reproducibility and rejection boundaries. A
 native PASS requires the owned-stack workflow to execute the harness.
+
+## Second native execution: business PASS, replay admission failed
+
+Run49230108953, exact source `0ab3de29db572ea1f2ddb5caf18fa526000d8aab`,
+proved all10 business scenarios and full outer catalog/row rollback. The actual
+managed guard body matches upstream MD5 `998d324ea2b1abc49351e8c2367b5796`;
+provider context calls/restorations are7/7 and both negative guards passed.
+The later native replay script returned success, but Python exact phase-pair
+comparison refused it with `EXACT_REPLAY_RESTORE_MISMATCH`. The original19-file
+archive does not contain those phase rows, so their values are not invented.
+The run remains FAILED, without HTTP/config or complete812 qualification.
+The next observation records real phase digests before admission, plus per-field
+physical catalog digests to identify the difference. Exact parity is unchanged.

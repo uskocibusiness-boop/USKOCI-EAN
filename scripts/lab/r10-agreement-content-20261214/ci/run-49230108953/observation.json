@@ -1,0 +1,68 @@
+{
+  "status": "FAILED",
+  "runId": 49230108953,
+  "jobId": 151451799902,
+  "sourceSha": "0ab3de29db572ea1f2ddb5caf18fa526000d8aab",
+  "artifactId": 16724676525,
+  "artifactSha256": "93a4a6f360454eb142a40134ab87e57bccd5bfbd91c6986f915e532dd3d4710d",
+  "artifactBytes": 159210,
+  "originalMembers": 19,
+  "nativeBusinessCases": {
+    "pass": 10,
+    "fail": 0
+  },
+  "nativeBehaviorRollback": {
+    "schemaVersion": "USKOCI_ISOLATED_AGREEMENT_CONTENT_REHEARSAL_V1",
+    "status": "PASS",
+    "sourceSha": "0ab3de29db572ea1f2ddb5caf18fa526000d8aab",
+    "scope": "OWNED_PG17_TRANSACTION_ROLLBACK",
+    "applicationTables": 160,
+    "managedTables": 6,
+    "beforeSha256": "c62682aaad9c317d39fe90241833283d809c5e5df4fedd31c4ec42e1936a6b0b",
+    "afterSha256": "c62682aaad9c317d39fe90241833283d809c5e5df4fedd31c4ec42e1936a6b0b",
+    "fullApplicationMetadataRestored": true,
+    "allTableRowsRestored": true,
+    "syntheticReferenceRowsRetained": false,
+    "sequenceValuesCompared": false
+  },
+  "outcome": {
+    "status": "FAILED",
+    "operation": "run",
+    "code": "AGREEMENT_CONTENT_NATIVE_EXACT_REPLAY_RESTORE_MISMATCH",
+    "type": "Refused",
+    "sourceSha": "0ab3de29db572ea1f2ddb5caf18fa526000d8aab"
+  },
+  "cleanup": {
+    "status": "OWN_ISOLATED_STACK_DESTROYED",
+    "sourceSha": "0ab3de29db572ea1f2ddb5caf18fa526000d8aab",
+    "stackId": "daffc645ce08fcaf191ffa0f2bd7b5eabc81dc358cce495756376edc60ec5f17"
+  },
+  "boundaries": {
+    "native812Qualified": false,
+    "httpStorageExecuted": false,
+    "approvedConfigurationExecuted": false,
+    "hostedDeployment": false,
+    "phaseRowsNotPresentInOriginalArtifact": true
+  },
+  "memberHashes": {
+    "agreement-content-client-projections.tap": "475eed996258f9b74d47b2c149f30c7aab31d15e9a6d37e636e14edd0575cc34",
+    "agreement-content-native-behavior-rollback.json": "c89a6a57c2a4aa96e1b985b978fb5aad3db9ba04d57ba42296081289691c7b53",
+    "agreement-content-native-behavior.json": "2652b75986b631c39faa1ce1d66e3143504041d5c7bc6083926b701a0abf16bb",
+    "agreement-content-native-behavior.tap": "4763222ad0fd381224972fa31bf947f33dc2b2302c3e7ed972262c53e49bdec9",
+    "application-parity.json": "0bec88ee2b6ee492a91def4b0fe8ada5367254bedf590815e4153ead252e2638",
+    "buckets.json": "0d8d814f8f5d238032e6a25ba9a539ea16482fa23e06ff42a154cfd5525e518a",
+    "cleanup.json": "086ef0adbf4b6b9d95bf5c901c616061e62846ac9e1bacc335152f043aca7d44",
+    "current-runtime-readback.json": "2b069b6482689f207512256c9a1e44e8ba3653740c4e8f16de26b702b0e73eb6",
+    "database-container-readback.json": "c2d63f465173bb31e8457c133334da7a979a3336bb742666a8c0579de70bc01a",
+    "database-transport.json": "205de6d60301d4452f93f78935686857d06da2910568259a3687653fec54bb17",
+    "edge-source-copy.json": "52d63b946e6f605ceb3e9f3bc6da4bccf228a28602c2b89c0034d24c84c35a48",
+    "empty-vault-version-preparation.json": "b5ca17e056e42401f242cd2121b72e47d75028a84fa7377629fe5368b8e6af75",
+    "installed-object-provenance.json": "50c5485c2538706850f759541b926c2b82fd5cc51da11a547d03952d305c943c",
+    "outcome.json": "28add6800a8000ce4c3f3af024d194034344d9a49d99f3511082b46121eadca5",
+    "platform-admitted.json": "642d5cde88be1b027a2312bb4cce4df2e3a7907793c68a5200d4672ba8408a6e",
+    "platform-before.json": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93",
+    "qualified-r10-797-preimage.json": "a0bd8fb78d8df682c0b21d262177c2b56f97ba1f9eab42520ebb4550fa1c2fe3",
+    "reference-seed-0.json": "51658a91c20740d64bd1539ef51402179eb6e964a15a81161f23869c3d554736",
+    "runtime.json": "46fd7dc25f2096bac351749b8824ffd428bf51d1acd6acddb179c93b294b217c"
+  }
+}

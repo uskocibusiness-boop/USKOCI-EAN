@@ -39,6 +39,16 @@ BEGIN
  'metadataSha256',encode(sha256(convert_to(snapshot::text,'UTF8')),'hex'),
  'functionDefinitionsSha256',encode(sha256(convert_to((snapshot->'function_definitions')::text,'UTF8')),'hex'),
  'physicalSha256',encode(sha256(convert_to(physical::text,'UTF8')),'hex'),
+ 'physicalLayoutSha256',(SELECT encode(sha256(convert_to(jsonb_agg(
+   jsonb_build_array(r->>'relation',r->'relnatts') ORDER BY r->>'relation')::text,'UTF8')),'hex')
+   FROM jsonb_array_elements(physical) r),
+ 'physicalFieldsSha256',(SELECT jsonb_object_agg(field,field_sha ORDER BY field) FROM (
+   SELECT p.key field,encode(sha256(convert_to(jsonb_agg(
+     jsonb_build_array(r->>'relation',(a->>'attnum')::integer,p.value)
+     ORDER BY r->>'relation',(a->>'attnum')::integer)::text,'UTF8')),'hex') field_sha
+   FROM jsonb_array_elements(physical) r
+   CROSS JOIN LATERAL jsonb_array_elements(r->'attributes') a
+   CROSS JOIN LATERAL jsonb_each(a) p GROUP BY p.key) field_hashes),
  'seals',seals,'readiness',private.retention_ai_source_ready(),
  'bindingsUnbound',private.closure_binding_v5() IS NULL AND private.closure_erasure_binding_v5() IS NULL
  AND private.data_export_policy_binding() IS NULL AND private.retention_execution_binding() IS NULL,
