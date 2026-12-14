@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "USKOCI_LAB_EXISTING_WORKER_PROBE_V1",
+  "status": "ROOT_ACTUAL_AUTHENTICATED_PUSH_DISABLED_EXPORT_EMPTY_TICK_COMPLETED",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceCommit": "69390ddd3e99082c39ba9237ffa86decd90622c9",
+  "scope": [
+    "Existing push probe action; no delivery claim or Expo request",
+    "Existing export tick over empty request/artifact tables; both claim RPCs return NONE"
+  ],
+  "routinePins": [
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_claim_data_export(uuid,uuid)",
+      "source_md5": "e756c199dc01ffd649d4dd9704acb926",
+      "volatility": "v",
+      "definition_md5": "9ba9e6295ccfa2c00d87b527c12ea4fe",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_claim_data_export_cleanup(uuid,uuid)",
+      "source_md5": "89b9b8d1565a30e5fb8ea287f8ddce3c",
+      "volatility": "v",
+      "definition_md5": "bf9da37b252ce1013c405098ed5b6d8f",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_record_push_readiness(text,text)",
+      "source_md5": "797371f07c9b7470814aadae50cb9f5c",
+      "volatility": "v",
+      "definition_md5": "4bee40d9c2f3412a994adc593dee9bb9",
+      "security_definer": true
+    }
+  ],
+  "native812AndArchivedClean850SameObjectPins": {
+    "public.rpc_claim_data_export(p_receipt_id uuid, p_account_id uuid)": "929f8c1b2646e44eb5989106e820a478ac14fb03c8b4db0b11582ab400dc9e31",
+    "public.rpc_claim_data_export_cleanup(p_receipt_id uuid, p_account_id uuid)": "dad34c7be6d0ba5c2c5e9c6f59f3f875c0124a0e763f6102d5b981e11ec0ade3",
+    "public.rpc_record_push_readiness(p_sender_version text, p_observation text)": "b6b4fc95cbeb6f9323e3cd694e0037b08453d6c0d4bd455ddd64b09f5f5c62f1"
+  },
+  "deployedPushSourceParity": {
+    "version": 12,
+    "fullExecutableFiles": 3,
+    "sameCurrentSource": true,
+    "entryBlob": "bab98536c640146d42bb945f5b52ef5aed5b5971",
+    "ezbr_sha256": "b21c1e54099404ba49ba86e4e5b8d0d57a3b00f2aca179f060d7037f5f561eee",
+    "objectPinsUnchanged812And850": true
+  },
+  "expectedExistingExportWorker": {
+    "version": 14,
+    "verify_jwt": false,
+    "ezbr_sha256": "4705385b9ed64668ea4b579b304a007cb8b6844f66bf1642f3991c6034267363"
+  },
+  "liveCredentialBooleanReadback": {
+    "baseExact": true,
+    "modernKeyShape": true,
+    "valueOrHashReturned": false
+  },
+  "previousReadOnlyObservationAt": "2026-12-14T10:50:22.058486+00:00",
+  "emptyWorkSurfaces": {
+    "push_due": 0,
+    "net_queue": 0,
+    "policy_sets": 0,
+    "active_legal": 2,
+    "policy_rules": 0,
+    "export_requests": 0,
+    "storage_objects": 0,
+    "erasure_bindings": 0,
+    "export_artifacts": 0,
+    "closure_executing": 0,
+    "retention_storage": 0
+  },
+  "rootExecutionRequired": false,
+  "remoteMutationsByAuthor": false,
+  "aggregateJobActivated": false,
+  "sourceReadinessActivated": false,
+  "policyActivated": false,
+  "positiveHostedProbeResult": {
+    "attribution": "Parent root actual execution, original sanitized responses owned by root",
+    "queuedAt": "2026-12-14T11:46:24Z",
+    "pushRequestId": 1,
+    "pushHttpStatus": 200,
+    "pushKind": "READINESS_RECORDED",
+    "pushEnabled": false,
+    "pushAuthoritativeObservation": "PROBE_DISABLED",
+    "exportRequestId": 2,
+    "exportHttpStatus": 200,
+    "exportKind": "TICK_COMPLETED",
+    "authenticationVerified": true,
+    "aggregateActivationAdmitted": false
+  },
+  "limits": [
+    "A request ID alone is not a successful HTTP result.",
+    "These probes do not establish provider, Storage lifecycle or physical-device delivery.",
+    "Root must preserve the isolated empty-work window until exact response IDs and unchanged surfaces are read back.",
+    "Unchanged narrow RPC contract pins intentionally avoid treating a routine count as complete source qualification."
+  ],
+  "files": {
+    "probe-preflight.sql": {
+      "bytes": 5343,
+      "sha256": "b220253d1ae27eff868dd26bd54d42af9666548cc4c105ef73caeda4aba6ee50"
+    },
+    "probe.sql": {
+      "bytes": 6104,
+      "sha256": "6b4d9be95562d7905dacf119e6daf6980a0fef73dd488f2b65a6913b0b67f15b"
+    },
+    "probe-readback.sql": {
+      "bytes": 3260,
+      "sha256": "0212d0c8a2058cf5a27106893e7c92ac6e641e38ec05f2fa7cd974bc7028a682"
+    },
+    "README.md": {
+      "bytes": 6086,
+      "sha256": "6092783a1a4488fbf5b1ab9748470d012c203e252c8b34fd7d76fa34b89c4ce9"
+    }
+  },
+  "readOnlyPreflight": {
+    "status": "LAB_WORKER_PROBE_PREFLIGHT_PASS",
+    "observedAt": "2026-12-14T10:58:32.114152+00:00",
+    "sourceSha256": "b220253d1ae27eff868dd26bd54d42af9666548cc4c105ef73caeda4aba6ee50",
+    "channel": "Supabase execute_sql BEGIN READ ONLY",
+    "outboundRequests": 0,
+    "cronOrTriggerChanges": 0
+  },
+  "preparationStatus": "READ_ONLY_PREFLIGHT_PASS_OUTBOUND_NOT_EXECUTED_AT_10_58_32Z",
+  "freshEnabledReprobeRequiredBeforeActivation": true
+}

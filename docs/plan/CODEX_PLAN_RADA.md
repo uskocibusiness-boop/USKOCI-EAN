@@ -1,5 +1,21 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Aktuelni izvršni rezultat — 14.12.2026: LAB850 primenjen, stvarni ključ radi
+
+Ovaj presek nadređuje istorijske navode ispod o LAB812, neizvršenom850 i nedostajućem Vault ključu. Sačuvan je noviji udaljeni `8ba346f2ee62696f7675e6ead676df883681fdde`, uključujući njegov plan, workflow/archive pinove i originalnu155-fajlnu native850 arhivu. Jedini kanonski hosted paket ostaje `scripts/lab/r10-operational-retention-20261214/hosted-upgrade/prepared/`; tri izvršna SQL fajla su bajtno ista kao zasebno regenerisani fajlovi nad svežom10:51 predslikom. Kasniji privatni capture manifest čuva se uz izvršni dokaz, bez drugog aktivnog migracionog paketa. Usko `.gitattributes` pravilo čuva originalne mešovite krajeve redova arhive.
+
+**Stvarna LAB primena i nezavisan readback su PASS.** Prvi alatni zahtev istekao je pre izvršenja; stvarni ledger11:46:18UTC potvrdio je nula novih migracija. Posle ponovljenog tačnog preflight-a, standardni `apply_migration` uspešno je primenio `r10_operational_retention_20261214`, verzija `20261214114946`. Nezavisan readback potvrđuje850 rutina/170 relacija, sve kvalifikovane kataloge i fizičke atribute. Ledger11:51:15UTC sadrži tačno jedan zapis. Svih18 poslovnih SQL izvora ostalo je isto; ranije migracije nisu ponovljene. Ugrađeni su24h nedovršeni upload, trogodišnji CORE završenih Dogovora i odobrene30/90-dnevne operativne klase. [Izvršni dokaz](proofs/r10-operational-retention-20261214/hosted-execution-20261214.json) i [stvarni odgovori alata](proofs/r10-operational-retention-20261214/hosted-execution-tool-responses-20261214.json) čuvaju stvarne rezultate i izmerene hosted pečate.
+
+**Ključ koji je vlasnik uneo stvarno autentifikuje postojeće workere.** Push/export probe1/2 u11:46UTC i closure probe3 u11:52UTC vratile suHTTP200. Export je izvršio prazan `TICK_COMPLETED`; push je iskreno vratio `READINESS_RECORDED/enabled=false` i autoritativni `PROBE_DISABLED`, closure `DISABLED`. Tajna, njeni delovi, hash ključa ili HTTP zaglavlja nisu izloženi. Ovo potvrđuje transport i autentikaciju; ne predstavlja isporuku na uređaj, gotov korisnički izvoz ili završeno brisanje naloga.
+
+**Preostala konkretna zavisnost su dve deployment postavke:** `EXPO_PUSH_TRANSPORT_ENABLED=true` i `USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED=true`, u LAB Edge Functions Secrets. Vlasniku je upućen jedan precizan zahtev za njihov stvarni upis jer Supabase konektor ne izlaže setter, a lokalni management token nije dostupan. Novi API ključ nije potreban. Do stvarnih enabled odgovora postojeći Cron `uskoci_edge_workers` ostaje neaktivan, push trigger `D`, sourceReady=false,12 binding-a NULL i source/erasure atestacije0.
+
+**Sledeći povezan korak je konkretno pripremljen.** `scripts/lab/runtime-jobs-20261214/` čuva ograničene postojeće probe i zaseban guarded prelaz postojećeg triggera/Cron-a, sa stvarnim svežim odgovorima kao uslovom. Posle toga ide originalna native850 konfiguracija i zasebna hosted potvrda stvarnog kvalifikovanog izvora. Nema novog periodičnog workera. Poslednja tri HTTP200 sa DISABLED ne smeju biti upotrebljena kao enabled dokaz. Aggregate raspored poziva samo postojeći push, export i closure/retention worker, bez AI/Gemini rute. Policy objava, source admission i stvarni uključeni raspored još nisu ovim checkpointom proglašeni izvršenim.
+
+Originalna native850/čista instalacija kvalifikacija iz run49265610276 ostaje sačuvana i nije ponavljana. Posle DDL-a Supabase security/performance/health provere završile su; postojeća upozorenja ostaju zabeležena u raw odgovoru i nisu preimenovana u čistu ukupnu ocenu. DEV, javni PROD, budžet, konačni izgled i završno izdanje nisu menjani. Konačni APK i tokovi na telefonu ostaju zasebne završne obaveze.
+
+## Istorija prethodnih izvršnih preseka
+
 ## Prvi native prolaz: ispravljen jedan nedostajući deklarisani ulaz
 
 Stvarni [run 49253628556](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49253628556), izvor `43fb59fa77359e7125d46a63ebfcf621d2f9c313`, ostaje FAILURE. Prošli su Python compile, 19 generator testova, četiri nova phase testa i 11 admission testova. Native postupak zaustavio se u koraku `operational-source-inputs`, pre planiranih poslovnih scenarija.

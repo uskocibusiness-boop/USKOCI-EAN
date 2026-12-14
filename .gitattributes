@@ -183,3 +183,6 @@ scripts/lab/r10-approved-config-20261213/ci/** -text -whitespace
 # Reviewed Agreement retention source and original execution artifacts preserve exact bytes.
 scripts/lab/r10-agreement-content-20261214/** -text -whitespace
 docs/plan/proofs/r10-agreement-content-20261214/** -text -whitespace
+
+# Preserve original successful native850 archive bytes across every checkout.
+scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/** -text -whitespace

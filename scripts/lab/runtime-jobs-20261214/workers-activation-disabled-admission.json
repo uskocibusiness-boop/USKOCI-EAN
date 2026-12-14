@@ -1,0 +1,29 @@
+{
+  "status": "READ_ONLY_EXPECTED_REFUSAL",
+  "recorded_at": "2026-12-14T12:00:53Z",
+  "exact_execution_timestamp": "The SQL exception did not emit a server timestamp; recorded_at identifies artifact recording, not query execution time.",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "template": "workers-activation-preflight.sql",
+  "template_sha256": "ddb8969263e2e017a6965a7501f1904fb39615be24282016f64dde841a86a55d",
+  "actual_request_id_substitutions": {
+    "__PUSH_REQUEST_ID__": 1,
+    "__EXPORT_REQUEST_ID__": 2,
+    "__CLOSURE_REQUEST_ID__": 3
+  },
+  "guard_result": "Target, SQL850 transport pins, qualified digests, physical catalog, count, Cron/trigger state and empty/closed work guards completed; actual enabled response gate refused.",
+  "reason": "The real request IDs contain disabled push/closure observations; their age must also be within300 seconds for any successful activation. No independent enabled or freshness gate was bypassed.",
+  "remote_writes": false,
+  "tool_response": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":{\"name\":\"HttpException\",\"message\":\"Failed to run sql query: ERROR:  P0001: LAB_WORKER_ACTIVATION_REAL_ENABLED_WORKER_RESPONSES_REQUIRED\\nCONTEXT:  PL/pgSQL function inline_code_block line 122 at RAISE\\n\"}}"
+      }
+    ],
+    "structuredContent": {
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  }
+}
+
