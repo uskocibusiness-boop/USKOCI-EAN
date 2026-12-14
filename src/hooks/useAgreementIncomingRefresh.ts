@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { createAgreementIncomingRefresh, subscribeAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
-import { subscribeAgreementInvalidations } from '../data/agreementInvalidationService';
+import { subscribeAgreementInvalidations, subscribeInboxAgreementInvalidations } from '../data/agreementInvalidationService';
 import type { Izvor } from '../data/ports';
 import { sesijaSada, useSesija } from '../store/sesija';
 import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
@@ -16,7 +16,9 @@ import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
 const loadNotifications = () => import('expo-notifications');
 
 export function useAgreementIncomingRefresh({ accountId, accountRevision, agreementId, enabled, source, refresh }: {
-  accountId: string; accountRevision: number; agreementId: string; enabled: boolean;
+  accountId: string; accountRevision: number;
+  /** A task hub can gain another agreement; null uses one existing RLS-scoped account channel. */
+  agreementId: string | null; enabled: boolean;
   source: Pick<Izvor, 'poreklo'>; refresh: () => Promise<void>;
 }): void {
   const { sessionEpoch } = useSesija();
@@ -50,9 +52,9 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
           load: loadNotifications, identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
         });
         if (source.poreklo === 'supabase' && current()) {
-          stopInvalidations = subscribeAgreementInvalidations({
-            accountId, accountRevision, sessionEpoch, agreementId, refresh, isCurrent: current, onHint,
-          });
+          const scope = { accountId, accountRevision, sessionEpoch, refresh, isCurrent: current, onHint };
+          stopInvalidations = agreementId === null ? subscribeInboxAgreementInvalidations(scope)
+            : subscribeAgreementInvalidations({ ...scope, agreementId });
         }
       });
       if (!subscribed) stop();

@@ -17,7 +17,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
-  const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [];
+  const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [], channels = [];
   let agreementReads = 0, candidateReads = 0, holdNextAgreementRead = false;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
@@ -34,7 +34,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     recenzijeDostupne: true, brojRecenzija: 0 } }],
   [id(78), { poverenje: { ocenaDostupna: true, ocenaProsek: 4.8,
     recenzijeDostupne: true, brojRecenzija: 12 } }]]);
-  const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
+  const source = { poreklo: 'supabase', mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
     prijaveZaPotrebuStrana: async (_id, request) => { candidateReads++; return { items: candidates.slice(request.cursor ? 50 : 0, request.cursor ? 100 : 50),
       hasMore: candidates.length > (request.cursor ? 100 : 50), cursor: null, counts: { total: candidates.length }, asOf: new Date().toISOString() }; } };
@@ -43,8 +43,17 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const h = createHarness({
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'expo-router': { useRouter: () => router, useFocusEffect: fn => React.useEffect(fn, [fn]) },
-    'src/store/sesija.ts': { sesijaSada: () => snapshot,
-      useSesija: () => React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot) },
+    'src/store/sesija.ts': { sesijaSada: () => ({ ...snapshot, sessionEpoch: snapshot.sessionEpoch ?? 1, session: { user: snapshot.user } }),
+      useSesija: () => ({ ...React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot), sessionEpoch: snapshot.sessionEpoch ?? 1 }) },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({
+      channel(topic) {
+        const channel = { topic, removed: false, changes: [],
+          on(kind, filter, callback) { if (kind !== 'system') this.changes.push({ filter, callback }); return this; },
+          subscribe(callback) { this.join = callback; return this; } };
+        channels.push(channel); return channel;
+      }, removeChannel(channel) { channel.removed = true; },
+    }) },
+    'expo-notifications': { addNotificationReceivedListener: () => ({ remove() {} }), addNotificationsDroppedListener: () => ({ remove() {} }) },
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
     'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async () => {
       agreementReads++;
@@ -63,7 +72,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
       const pager = React.useMemo(() => ({ reload: async () => { setState(current => ({ ...current, loading: true }));
         try { const page = await readPage({ limit: 50, cursor: null }); setState({ ...page, loading: false, error: false, loadingMore: false, moreError: false }); return true; }
         catch { setState(current => ({ ...current, loading: false, error: true })); return false; } },
-      refresh: async () => pager.reload(), loadMore: async () => {} }), [readPage]);
+      refresh: async () => priorEnabled.current ? pager.reload() : false, loadMore: async () => {} }), [readPage]);
       React.useEffect(() => { if (enabled && !priorEnabled.current) void pager.reload(); priorEnabled.current = enabled; }, [enabled, pager]);
       return { state, pager };
     } },
@@ -112,6 +121,24 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const cancellation = tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'task-person-cancellation');
   assert.equal(cancellation.length, 1);
   assert.ok(cancellation[0].props.children.includes('Dogovor otkazan'));
+  // A counterpart changes this task while its hub stays focused. The wire is
+  // only a hint: the existing task read must replace the old action/status.
+  const oldIncomingComplete = tree.root.findAll(n => n.props.label === 'Potvrdite završetak')[0].props.onPress;
+  items = items.map(item => item.id === COMPLETE ? { ...item, stanje: 'CANCELLED', radnje: { ...item.radnje, mozePotvrditiZavrsetak: false } } : item);
+  const invalidation = { schema: 'public', table: 'agreement_invalidations_v1', eventType: 'UPDATE',
+    commit_timestamp: new Date().toISOString(), new: { agreement_id: COMPLETE, revision: 2 }, old: { agreement_id: COMPLETE, revision: 1 } };
+  const beforeHint = agreementReads;
+  await RTR.act(async () => {
+    for (const channel of channels.filter(item => !item.removed)) for (const change of channel.changes)
+      if (change.filter.event === 'UPDATE') change.callback(invalidation);
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,
+    'a remote cancellation must retire the obsolete completion action without leaving the task');
+  assert.equal(agreementReads, beforeHint + 1, 'one hint reuses the canonical task reader once');
+  assert.equal(channels.filter(item => !item.removed).length, 1, 'one account channel, not one channel per task participant');
+  await RTR.act(async () => oldIncomingComplete());
+  assert.deepEqual(navigation, [], 'a retained completion callback cannot act on the superseded task snapshot');
   const addPeriod = tree.root.findAll(n => n.props.accessibilityLabel === 'Dodajte u raspored')[0];
   assert.ok(addPeriod);
   const oldPeriodPress = addPeriod.props.onPress;
@@ -119,12 +146,20 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.equal(find(tree, 'MyPeriodSheet')[0].props.account.accountId, A);
   await RTR.act(async () => find(tree, 'MyPeriodSheet')[0].props.onClose());
 
+  const retiredChannel = channels.find(item => !item.removed);
   await RTR.act(async () => { account = B; revision++; snapshot = { user: { id: account }, accountRevision: revision };
     items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A', B), row(PERIOD, 'CONFIRMED', 'Radnik B', B),
       row(CANCELLED, 'CANCELLED', 'Radnik C', B)];
     items[0].ucesnici[1].profilId = id(99);
     for (const listener of listeners) listener(); });
-  assert.deepEqual(periodReads, [A, B]);
+  assert.deepEqual(periodReads, [A, A, B]);
+  assert.equal(retiredChannel.removed, true);
+  const readsAfterAccountChange = agreementReads;
+  await RTR.act(async () => {
+    for (const change of retiredChannel.changes) if (change.filter.event === 'UPDATE') change.callback(invalidation);
+    await new Promise(resolve => setImmediate(resolve));
+  });
+  assert.equal(agreementReads, readsAfterAccountChange, 'a retained incoming callback cannot read for a replacement account');
   await RTR.act(async () => oldPeriodPress());
   assert.equal(find(tree, 'MyPeriodSheet').length, 0, 'old account period callback is retired');
   const profilePress = tree.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0];
@@ -135,7 +170,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const readsBeforePeriodRetry = agreementReads;
   await RTR.act(async () => retryPeriod.props.onPress());
   assert.equal(agreementReads, readsBeforePeriodRetry, 'retrying my period does not reload the whole task and applications');
-  assert.deepEqual(periodReads, [A, B, B]);
+  assert.deepEqual(periodReads, [A, A, B, B]);
   assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.loading, true,
     'the unrelated profile sheet stays open during the period retry');
   await RTR.act(async () => finishProfileRead({ profilId: id(99) }));
@@ -231,6 +266,15 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   declineResponse = (_command, account) => account.accountId === A ? oldDecline : newDecline;
   const ownerApps = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'applications' });
   try {
+    candidates = [candidate(70), candidate(72)];
+    const beforeIncomingCandidates = candidateReads;
+    await RTR.act(async () => {
+      for (const channel of channels.filter(item => !item.removed)) for (const change of channel.changes)
+        if (change.filter.event === 'UPDATE') change.callback(invalidation);
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 2);
+    assert.equal(candidateReads, beforeIncomingCandidates + 1, 'the active applications pane refreshes through its existing pager');
     await RTR.act(async () => find(ownerApps, 'ApplicationSwipeCard')[0].props.onDecline());
     assert.equal(find(ownerApps, 'ApplicationSwipeCard')[0].props.busy, true);
     candidates = [candidate(71)];

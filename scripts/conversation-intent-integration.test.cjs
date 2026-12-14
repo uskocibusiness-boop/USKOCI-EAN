@@ -258,6 +258,7 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
       const correction = parsed.pathname.endsWith(':generateContent');
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, correction ? 2 : 1,
         'only the bounded read-only correction may invoke a second model');
+      if (correction && options.correctionUnavailable) return json({ error: 'fixture-unavailable' }, 503);
       assert.ok(!correction || typeof options.correctionReply === 'string', 'a correction needs an explicit fixture');
       const output = correction
         ? { assistantMessage: options.correctionReply, claimsSuccessfulSave: options.correctionClaimsSuccessfulSave ?? false }
@@ -495,7 +496,7 @@ for (const domain of ['NEED', 'WORKER']) {
     assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
   });
 
-  test(`${domain} actual Edge: a question with only a false success claim uses one correction or withholds completion`, async () => {
+  test(`${domain} actual Edge: a question with only a false success claim uses one correction or a truthful draft status`, async () => {
     const text = domain === 'NEED'
       ? 'Tražim ponude. Kako se objavljuje zadatak?'
       : 'Zovem se Ana. Kako se uređuje profil?';
@@ -509,24 +510,42 @@ for (const domain of ['NEED', 'WORKER']) {
           evidence: 'Tražim ponude', confidence: 1 }] })
       : providerWorker('QUESTION', text, { claimsUnperformedAction: true,
         assistantMessage: falseClaim, patch: { displayName: 'Ana' } });
-    for (const correctionClaimsSuccessfulSave of [false, true]) {
+    for (const correctionMode of ['SAFE', 'UNSAFE', 'UNAVAILABLE']) {
+      const correctionClaimsSuccessfulSave = correctionMode === 'UNSAFE';
       const result = await handlerHarness(domain, text, output,
-        { correctionReply: corrected, correctionClaimsSuccessfulSave }).run();
+        { correctionReply: corrected, correctionClaimsSuccessfulSave,
+          correctionUnavailable: correctionMode === 'UNAVAILABLE' }).run();
       assert.equal(providerCalls(result, domain).length, 1);
       assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1,
         'there is exactly one bounded correction, never a model retry loop');
-      if (correctionClaimsSuccessfulSave) {
-        assert.equal(result.writes.length, 0, 'a second false claim cannot be persisted');
-        assert.equal(result.events.at(-1)?.kind, 'safe_error');
-        continue;
-      }
       assert.equal(result.events.at(-1)?.kind, 'final');
       assert.equal(result.writes.length, 1);
       const args = result.writes[0].args;
-      assert.equal(domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage, corrected);
+      const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
+      if (correctionMode !== 'SAFE') {
+        assert.match(persisted, /odgovor trenutno nije dostupan/);
+        assert.match(persisted, /nacrtu/);
+        assert.match(persisted, domain === 'NEED' ? /Zadatak nije objavljen/ : /profil nije potvrđen ni aktiviran/);
+        assert.equal(result.events.some(event => event.kind === 'text_delta' &&
+          String(event.text ?? '').includes(falseClaim)), false, 'the original false claim is never streamed');
+      } else assert.equal(persisted, corrected);
       if (domain === 'NEED') assert.deepEqual(args.p_proposals.map(fact => [fact.key, fact.value]), [['need.price_mode', 'OFFERS']]);
       else assert.equal(args.p_output.patch.displayName, 'Ana');
     }
+  });
+
+  test(`${domain} actual Edge: failed correction without a valid draft delta keeps the technical error`, async () => {
+    const text = domain === 'NEED' ? 'Kako se objavljuje zadatak?' : 'Kako se aktivira profil?';
+    const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je aktiviran.';
+    const output = domain === 'NEED'
+      ? providerNeed('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim })
+      : providerWorker('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim });
+    const result = await handlerHarness(domain, text, output,
+      { correctionReply: falseClaim, correctionClaimsSuccessfulSave: true }).run();
+    assert.equal(result.events.at(-1)?.kind, 'safe_error');
+    assert.equal(result.writes.length, 0);
+    assert.equal(result.events.some(event => event.kind === 'text_delta' &&
+      String(event.text ?? '').includes(falseClaim)), false);
   });
 
   test(`${domain} actual Edge: claimed unperformed action and old schema keep the safe local reply`, async () => {
@@ -851,12 +870,17 @@ test('Worker actual Edge: false Save receives bounded correction without droppin
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills,catalog:mutationCatalog,
       serviceModeContext:modeContext(skills.length?[saved]:[]),correctionReply,
       correctionClaimsSuccessfulSave:correctionFails}).run();
-    assert.equal(result.events.at(-1)?.kind,correctionFails?'safe_error':'final',JSON.stringify(result.logs));
-    assert.equal(result.writes.length,correctionFails?0:1);
-    if(!correctionFails){
-      assert.equal(result.writes[0].args.p_output.assistantMessage,claim?correctionReply:reply);
-      assert.equal(result.writes[0].args.p_output.patch.displayName,'Ana');
-    }
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+    assert.equal(result.writes.length,1);
+    const persisted=result.writes[0].args.p_output.assistantMessage;
+    if(correctionFails) {
+      assert.match(persisted,/odgovor trenutno nije dostupan/);
+      assert.match(persisted,/nacrtu/);
+      assert.match(persisted,/profil nije potvrđen ni aktiviran/);
+      assert.equal(result.events.some(event=>event.kind==='text_delta' && String(event.text??'').includes(reply)),false,
+        'the original false claim is never streamed');
+    } else assert.equal(persisted,claim?correctionReply:reply);
+    assert.equal(result.writes[0].args.p_output.patch.displayName,'Ana');
     const provider=result.calls.filter(call=>/:(?:generateContent|streamGenerateContent)$/.test(call.name));
     assert.equal(provider.length,claim?2:1);
     assert.equal(result.calls.filter(call=>/dispatch.*turn/.test(call.name)).length,1);
@@ -1299,8 +1323,9 @@ test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', asy
   }),{singlePass:true,skills:[],serviceModeContext:modeContext([]),catalog:mutationCatalog,
     correctionReply:'Profil je sačuvan.',correctionClaimsSuccessfulSave:true}).run();
   assert.equal(invalidCorrection.events.at(-1)?.kind,'safe_error');
-  assert.equal(invalidCorrection.writes.length,0,
-    'An uncorrected false Save claim cannot be replaced with a server conversation turn');
+  assert.equal(invalidCorrection.writes.length,0,'finish has no independent draft fact to preserve');
+  assert.equal(invalidCorrection.events.some(event=>event.kind==='text_delta' &&
+    String(event.text??'').includes('Profil je sačuvan.')),false);
 });
 
 for (const scope of ['saved','draft']) test(`Worker actual Edge: an unrelated edit preserves the latest ${scope} mode`,async()=>{

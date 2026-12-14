@@ -3,6 +3,7 @@ import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCandidatesPager } from '../../hooks/useCandidatesPager';
+import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -167,6 +168,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const owner = role === 'narucilac';
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [pane, setPane] = useState<Pane>(initialPane && initialPane !== 'overview' ? initialPane : role === 'narucilac' ? 'agreed' : 'overview');
+  const paneNow = useRef(pane); useSyncRef(paneNow, pane);
   const [menuFor, setMenuFor] = useState<{ person: AgreementTaskPerson; run: number } | null>(null);
   const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
   const [periodError, setPeriodError] = useState(false);
@@ -234,6 +236,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // Cancelled history cannot reintroduce source terms for retained live rows.
     const termsRetained = !!items && groupTermsRetained(items);
     if (items && !termsRetained) {
+      // A fast task reread can batch away the temporary loaded=null render.
+      // Refresh the active existing pager explicitly instead of relying on its
+      // scope being disabled/re-enabled; a disabled scope itself performs no read.
+      if (owner && paneNow.current === 'applications') void candidatePager.refresh();
       if (owner) source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
       else source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
     }
@@ -249,7 +255,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       for (const [id, profile] of list) if (profile) known.set(id, profile);
       setProfiles(known);
     }, () => {});
-  }, [source, needId, role, user?.id, owner, owns, accountRevision, loadPeriods]);
+  }, [source, needId, role, user?.id, owner, owns, accountRevision, loadPeriods, candidatePager]);
   useFocusEffect(useCallback(() => {
     const retire = () => {
       generation.current++; profileRequest.current++;
@@ -274,6 +280,11 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       foreground.current = false; setShownForeground(false); retire();
     };
   }, [load]));
+  // A completion/cancellation or a newly selected participant can arrive while
+  // the task stays open. Hints re-read this task; no wire row becomes UI state.
+  // Keep the listener independent of loaded so refresh cannot cause a rejoin loop.
+  useAgreementIncomingRefresh({ accountId: user?.id ?? '', accountRevision, agreementId: null,
+    enabled: !!user?.id, source, refresh: load });
   const go = useCallback((action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
     navigating.current = true; action();

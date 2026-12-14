@@ -641,12 +641,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
               p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
           if (informed) completionOutput={...completionOutput,assistantMessage:informed};
-          else if (intentAllowsChanges) {
-            // The bounded provider correction is unsafe or unavailable. Do not
-            // complete this turn with its original false success claim or
-            // replace the reply with a server-authored conversational sentence.
-            throw new Error('WORKER_INTENT_REPLY_UNSAFE');
-          }
+          else if (intentAllowsChanges && draftChangesAllowed) {
+            // Keep independently admitted draft facts when the optional prose
+            // correction fails. This technical status is sent only after SQL
+            // confirms the turn, with no Save or activation claim.
+            completionOutput={...completionOutput,assistantMessage:
+              'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Radni profil nije potvrđen ni aktiviran. Pregledajte nacrt pre potvrde.'};
+          } else if (intentAllowsChanges) throw new Error('WORKER_INTENT_REPLY_UNSAFE');
         }
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
           &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){

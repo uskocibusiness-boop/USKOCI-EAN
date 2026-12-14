@@ -2122,12 +2122,14 @@ Deno.serve(async (req: Request) => {
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
-        else if (aiTurn.intentAllowsChanges) {
-          // The provider's only correction still claimed an unperformed action
-          // or could not be verified. Do not persist its false reply or replace
-          // it with a different server-authored conversation turn.
-          throw new Error('AI_INTENT_REPLY_UNSAFE');
-        }
+        else if (aiTurn.intentAllowsChanges && needTurnPersistenceProposals(aiTurn).length > 0) {
+          // A failed optional prose correction must not discard independently
+          // admitted draft facts. This is a technical status, released only
+          // after the exact SQL completion confirms the turn; it never claims
+          // publication or repeats the provider's unperformed-action claim.
+          aiTurn = { ...aiTurn, assistantMessage:
+            'Dopuna je zabeležena u nacrtu, ali odgovor trenutno nije dostupan. Zadatak nije objavljen. Pregledajte nacrt pre objave.' };
+        } else if (aiTurn.intentAllowsChanges) throw new Error('AI_INTENT_REPLY_UNSAFE');
       }
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
