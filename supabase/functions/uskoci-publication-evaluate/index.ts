@@ -1,3 +1,4 @@
+import { aiProviderRuntimeEnabled } from '../_shared/taxonomyRuntimeConfig.mjs';
 /** Saved-Need publication evaluator V1. JWT is required at the gateway and Auth.
  * B06 remains the only decision writer; B07 remains the only publisher.
  * A missing reviewed policy produces no fabricated decision or provider call.
@@ -332,7 +333,7 @@ async function preEvaluate(input: { origin: string; headers: Record<string, stri
   if ((ctx.providerNeed.publicMediaRefs as string[]).length) return preResult('SKIPPED');
   const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey((name: string) => Deno.env.get(name));
   if (!providerKey || !serviceKey || Deno.env.get('AI_PROVIDER') !== 'gemini' || model !== 'gemini-3.8-flash'
-    || Deno.env.get('USKOCI_GEMINI_PAID_TEST_ENABLED') !== 'true' || Deno.env.get('USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED') !== 'true') return preResult('SKIPPED');
+    || !aiProviderRuntimeEnabled((name: string) => Deno.env.get(name)) || Deno.env.get('USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED') !== 'true') return preResult('SKIPPED');
   const texts = providerTexts(ctx, 0);
   if (new TextEncoder().encode(texts.instruction + texts.publicText).length > AI_TEST_LIMITS.llmRequestBytes) return preResult('SKIPPED');
   const inputDigest = await providerInputDigest(texts);
@@ -457,7 +458,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       // reviewed executable policy and canonical prerequisites are admitted.
       const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey((name: string) => Deno.env.get(name));
       if (!providerKey || !serviceKey || Deno.env.get('AI_PROVIDER')!=='gemini' || model!=='gemini-3.8-flash'
-        || Deno.env.get('USKOCI_GEMINI_PAID_TEST_ENABLED')!=='true') return notReady(needId, revision, 'EVALUATOR_UNAVAILABLE');
+        || !aiProviderRuntimeEnabled((name: string) => Deno.env.get(name))) return notReady(needId, revision, 'EVALUATOR_UNAVAILABLE');
       const refs=ctx.providerNeed.publicMediaRefs as string[];
       if(refs.length&&Deno.env.get('USKOCI_GEMINI_IMAGE_REVIEW_ENABLED')!=='true')return notReady(needId,revision,'PUBLIC_MEDIA_NOT_READY');
       const serviceHeaders = supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' });
