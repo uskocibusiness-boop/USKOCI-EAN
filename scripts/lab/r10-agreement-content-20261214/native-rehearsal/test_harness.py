@@ -19,11 +19,11 @@ class AdmissionTests(unittest.TestCase):
         phases = json.loads(observed.read_text())['phases']
         for row in phases:
             row.update(compositeTypeMismatch='error', newColumnVersions={},
-                       physicalReplaySha256=row['physicalSha256'])
+                       physicalReplaySha256=row['physicalSha256'], attributeVersionEncoding='UNSIGNED_DECIMAL_WAL_LSN')
         phases[1]['physicalReplaySha256'] = phases[3]['physicalReplaySha256'] = 'e' * 64
         for index, name in enumerate(sorted(harness.NEW_VERSIONED_COLUMNS)):
-            phases[1]['newColumnVersions'][name] = '0/' + format(0xFFFFFFF0 + index, 'X')
-            phases[3]['newColumnVersions'][name] = '1/' + format(index + 1, 'X')
+            phases[1]['newColumnVersions'][name] = str(9996 + index)
+            phases[3]['newColumnVersions'][name] = str(10000 + index)
         self.assertEqual(harness.validate_replay_physical(phases)['status'], 'PASS')
         mutations = [
             lambda p: p[2].update(physicalSha256='f' * 64),
@@ -37,6 +37,8 @@ class AdmissionTests(unittest.TestCase):
             lambda p: (p[1].update(physicalLayoutSha256=None), p[3].update(physicalLayoutSha256=None)),
             lambda p: (p[1]['physicalFieldsSha256'].update(attnotnull=None), p[3]['physicalFieldsSha256'].update(attnotnull=None)),
             lambda p: (p[0].update(physicalReplaySha256='f' * 64), p[2].update(physicalReplaySha256='f' * 64)),
+            lambda p: p[3]['newColumnVersions'].update({sorted(harness.NEW_VERSIONED_COLUMNS)[0]: '18446744073709551616'}),
+            lambda p: p[3]['newColumnVersions'].update({sorted(harness.NEW_VERSIONED_COLUMNS)[0]: '1/1'}),
         ]
         for index, mutate in enumerate(mutations):
             wrong = copy.deepcopy(phases); mutate(wrong)

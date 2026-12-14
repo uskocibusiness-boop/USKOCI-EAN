@@ -1,0 +1,23 @@
+{
+  "artifacts": [
+    {
+      "id": 16726235068,
+      "name": "uskoci-fresh-qualification-07bb40e5fcbf782d76b42fe76b389706401bad05",
+      "size_in_bytes": 161945,
+      "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16726235068",
+      "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16726235068/zip",
+      "expired": false,
+      "created_at": "2026-12-14T07:07:17Z",
+      "expires_at": "2026-12-21T07:07:17Z",
+      "updated_at": "2026-12-14T07:07:17Z",
+      "digest": "sha256:ab95baa4a758b683248bf9f41af212556b12f969fa5a0299204e76729bed0907",
+      "workflow_run": {
+        "id": 49232323614,
+        "repository_id": 1408220883,
+        "head_repository_id": 1408220883,
+        "head_branch": "work/codex-integral-resume-20261212",
+        "head_sha": "07bb40e5fcbf782d76b42fe76b389706401bad05"
+      }
+    }
+  ]
+}

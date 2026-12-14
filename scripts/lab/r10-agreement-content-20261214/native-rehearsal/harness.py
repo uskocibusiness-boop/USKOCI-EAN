@@ -350,7 +350,7 @@ def phase_receipt(row, buckets):
         'bindingsUnbound', 'checkFunctionBodies', 'buckets')}
     # Catalog-only diagnostic hashes; never substitute them for exact parity.
     for key in ('physicalLayoutSha256', 'physicalFieldsSha256', 'physicalReplaySha256',
-                'newColumnVersions', 'compositeTypeMismatch'):
+                'newColumnVersions', 'compositeTypeMismatch', 'attributeVersionEncoding'):
         if key in row:
             result[key] = row[key]
     return result
@@ -367,6 +367,7 @@ def validate_replay_physical(phases):
     for row in phases:
         hashes = row.get('physicalFieldsSha256', {})
         require(row.get('compositeTypeMismatch') == 'error'
+                and row.get('attributeVersionEncoding') == 'UNSIGNED_DECIMAL_WAL_LSN'
                 and all(isinstance(row.get(key), str) and re.fullmatch('[a-f0-9]{64}', row[key])
                     for key in ('physicalSha256', 'physicalReplaySha256', 'physicalLayoutSha256'))
                 and isinstance(hashes, dict) and set(hashes) == PG17_ATTRIBUTE_FIELDS
@@ -392,10 +393,10 @@ def validate_replay_physical(phases):
             'UNDECLARED_PHYSICAL_FIELD_DRIFT')
     versions = []
     def lsn(value):
-        require(isinstance(value, str) and re.fullmatch('[0-9A-F]{1,8}/[0-9A-F]{1,8}', value),
+        require(isinstance(value, str) and re.fullmatch('[1-9][0-9]{0,19}', value)
+                and int(value) <= 18446744073709551615,
                 'ATTRIBUTE_VERSION_LSN_REQUIRED')
-        hi, lo = value.split('/')
-        return (int(hi, 16) << 32) | int(lo, 16)
+        return int(value)
     for identity in sorted(NEW_VERSIONED_COLUMNS):
         before, after = forward['newColumnVersions'][identity], replay['newColumnVersions'][identity]
         require(0 < lsn(before) < lsn(after), 'ATTRIBUTE_VERSION_MUST_ADVANCE')
@@ -405,6 +406,7 @@ def validate_replay_physical(phases):
         'normalizedForwardReplaySha256': forward['physicalReplaySha256'],
         'onlyDeclaredNewAttributeVersionsMayDiffer': versions,
         'allOtherPhysicalFieldsAndOptionsExact': True, 'compositeTypeMismatch': 'error',
+        'attributeVersionEncoding': 'UNSIGNED_DECIMAL_WAL_LSN',
         'upstreamCommit': 'bcbcbd5a23c6740a55d024a5e24c003fc1f2891a'}
 
 

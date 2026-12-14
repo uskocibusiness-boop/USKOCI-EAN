@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_AGREEMENT_CONTENT_REHEARSAL_V1",
+  "status": "ISOLATED_NATIVE_AGREEMENT_CONTENT_REHEARSAL_FAILED",
+  "sourceSha": "07bb40e5fcbf782d76b42fe76b389706401bad05",
+  "completedPhases": [
+    {
+      "phase": "AGREEMENT_BASELINE",
+      "scope": "ISOLATED_NATIVE_REHEARSAL",
+      "applicationFunctions": 797,
+      "applicationRelations": 170,
+      "applicationTables": 160,
+      "metadataSha256": "180a0f272111ea541bdf9fcd57ac3735a34b0c82195bd45475f3d9b5b5b98d11",
+      "functionDefinitionsSha256": "0494a4304ff0745bc5a9034eb6401b0632538c3870822a4e43b3e2b76ed3de90",
+      "physicalSha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "seals": {
+        "schema_digest": "43921845f4795247a1d4c853f121f2bb1a5c8dcddac7b1ce549d4b7a7b11d532",
+        "source_digest": "a9d1409574f950512f2c85a255af8f4513dc268f296bb27e6f03db7850a85e75",
+        "erasure_digest": "7d8bf4283528aa8f4b5ea2b4e7992784c2264f4f830df3635e8bff772d7ff4cc",
+        "export_projection_digest": "91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871"
+      },
+      "readiness": false,
+      "bindingsUnbound": true,
+      "checkFunctionBodies": "on",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ],
+      "physicalLayoutSha256": "0d04c9eb9f1d8cdac326c767868e1840eb0e4911be243be0a1ed17e21bff2a4f",
+      "physicalFieldsSha256": {
+        "attacl": "0f4c4f9af7930e1363424870db9221999180dbfc9e9f83797161c8ed94d14459",
+        "attlen": "4c026f9e7382d61360cf8093b967e0f31bfca2a98afd7c3b52202f6b3df9eec7",
+        "attnum": "c4c4ab8fab6a5fdfa35f7be26e552e96d21974344bbbfe221297554aad8d1f83",
+        "attname": "27ea4875885c043b8d1cb620c0931dcca631f22d81981d8a954aef6d7c2326e0",
+        "attalign": "8a369460de5f70791dcfa74a8f22a654c8c697171b54768bba0daf6dedba47d9",
+        "attbyval": "4f4794cd2b17a4d105f90053c24256c1bf7ea7d08217ee49caaaa4ad04408768",
+        "attndims": "ee3ec716dae61885cbbb4ae1388d033639d23de8633f8347d9eb8a0baac67e7c",
+        "attrelid": "1548a4afcbdaee6e135fe0328afea9e31dd2255a1d6f24e63a766b7ff86106c3",
+        "atttypid": "9dde646e0e6017c7c33a9714d425224200517209adf1eb58495583741ade7a79",
+        "atthasdef": "3eedb86e86e4a50e70e2087b4dda1c648d04f7821675154f84ebcf90106bedc6",
+        "atttypmod": "8796e79d01f83be5e4a42239ca6295e68414ec6085133045814ac442eb175778",
+        "attislocal": "4453d79430c0b02c1b2511fe349ea5135c1f9af77611dfc433e1a180b60d77f9",
+        "attnotnull": "16fca16dc5ace85ed1ee549c4dd59686c177c5a2e3415a8f11abb22e945ef485",
+        "attoptions": "548a7a6353ed09bec1a93aecd55af53695aa15ccdb30e3595daba46f210e32e8",
+        "attstorage": "8cf40112feb51bd27870d59f37072cafa1dab2f35a361f751140c4758367af1d",
+        "attcacheoff": "8931d8c32a7cd1c24a1adc9cc228099598187e3b2cb8a2ded68cd049efdd3606",
+        "attidentity": "79a89e55182826a77c4366383c2815b88e74e7412eaacc0ce7fba2130bda1e1c",
+        "attinhcount": "00b647dfca843ed5ab547bd555f5d165be863f0e0377de21f0074afb61ca0fab",
+        "attcollation": "28ec2bf1fc9fc3f1fb3a87d96d719d9147ac8acc848e26d50bea7750588c264c",
+        "attgenerated": "072eb9565751d1c8b3a09c09c0af4243bf75601d14a3dd18453c370def7ccff8",
+        "attisdropped": "b1c34dd8e9ec964b2c229adce6d8b59f34e9d984f228173caed237bc71caf197",
+        "attfdwoptions": "50af209229d52fac3bcb27045a929aa80c223b05700451d80f354a6ae7286ba2",
+        "atthasmissing": "00bed386ec96746c04541dd4dd490d567c59eb1e34c8c62c9b2b4e1a3c09ecc3",
+        "attmissingval": "50af209229d52fac3bcb27045a929aa80c223b05700451d80f354a6ae7286ba2",
+        "attstattarget": "50af209229d52fac3bcb27045a929aa80c223b05700451d80f354a6ae7286ba2",
+        "attcompression": "52e40ccaa1c97cb01888f5fda2806fb29a3f96f16a8537819f7045727229de85"
+      },
+      "physicalReplaySha256": "cc8c0df79b42e2a0964be292405f81fd50f1525a05eab0550d13036bb46b9d99",
+      "newColumnVersions": {},
+      "compositeTypeMismatch": "error"
+    }
+  ],
+  "rehearsalSqlSha256": "ce476cb4aa5c7756a4012e0e48e5f9e9b79fd75eb9e27e790a7ed49c08b5fc2e",
+  "commitOutcome": "UNCONFIRMED_NO_NATIVE_PASS",
+  "hostedDeployment": false
+}

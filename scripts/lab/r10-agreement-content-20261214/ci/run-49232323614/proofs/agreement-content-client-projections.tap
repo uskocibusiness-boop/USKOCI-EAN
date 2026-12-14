@@ -1,0 +1,11 @@
+✔ both Agreement participants decode actual redacted text, photo and voice RPC rows as readable text (164.582397ms)
+✔ both group participants decode actual redacted text, photo and voice RPC rows without media requests (102.621383ms)
+✔ actual authenticated V4 retention status stays closed and keeps the completed-only scope in the client (21.906512ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 488.545099

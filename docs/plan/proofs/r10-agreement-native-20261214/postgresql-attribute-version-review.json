@@ -13,9 +13,16 @@
     },
     {
       "url": "https://www.postgresql.org/docs/17/catalog-pg-attribute.html"
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/bcbcbd5a23c6740a55d024a5e24c003fc1f2891a/src/backend/access/common/reloptions.c",
+      "blobSha": "dddbe4cc1cbc0c49e558a31eae01a23aaa2b2a8b",
+      "function": "attoptions_set_version",
+      "format": "unsigned decimal uint64"
     }
   ],
   "finding": "The internal pg_attver option uses an upcoming WAL LSN. ADD COLUMN generates a new version, which deliberately advances across transaction rollback. DROP COLUMN does not change versions. The option cannot be set by ordinary DDL. Keep composite_type_mismatch=error.",
   "repairScope": "Preserve complete raw baseline/savepoint equality. Normalize only one valid nonzero pg_attver option on each of the four declared new columns, require increasing actual LSNs and identical complete remaining physical image. All metadata, definitions, seals, old columns and every other option stay exact.",
-  "actualValuesProofRequired": true
+  "actualValuesProofRequired": true,
+  "serializationCorrection": "The original guard incorrectly expected pg_lsn slash notation. The actual serializer uses unsigned decimal (%llu). Accept only canonical decimal digits for 1..18446744073709551615, preserve that exact token and compare numerically. Original failed run49232323614 is retained."
 }

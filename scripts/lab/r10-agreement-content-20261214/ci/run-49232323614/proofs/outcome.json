@@ -1,0 +1,7 @@
+{
+  "status": "FAILED",
+  "operation": "run",
+  "code": "FRESH_STAGE_FAILED_AGREEMENT_CONTENT_NATIVE_REHEARSAL",
+  "type": "Refused",
+  "sourceSha": "07bb40e5fcbf782d76b42fe76b389706401bad05"
+}

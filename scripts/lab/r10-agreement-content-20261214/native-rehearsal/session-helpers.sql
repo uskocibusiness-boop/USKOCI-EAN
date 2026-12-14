@@ -14,7 +14,7 @@ $physical$;
 CREATE FUNCTION pg_temp.agreement_replay_physical(p_image jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path=pg_catalog AS $replay_physical$
 DECLARE result jsonb:=p_image; versions jsonb:='{}'; r record; a record;
- identity text; options jsonb; token text; version pg_lsn;
+ identity text; options jsonb; token text; version numeric;
 BEGIN
  IF current_setting('composite_type_mismatch',true) IS DISTINCT FROM 'error' THEN
   RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_COMPOSITE_SAFETY_REQUIRED'; END IF;
@@ -29,11 +29,14 @@ BEGIN
       OR versions ? identity THEN
      RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_NEW_COLUMN_OPTIONS_INVALID'; END IF;
     token:=options->>0;
-    IF token IS NULL OR token !~ '^pg_attver=[0-9A-F]{1,8}/[0-9A-F]{1,8}$' THEN
+    -- reloptions.c attoptions_set_version stores the WAL LSN with %llu,
+    -- not pg_lsn's slash notation. Preserve the exact decimal engine token.
+    IF token IS NULL OR token !~ '^pg_attver=[1-9][0-9]{0,19}$' THEN
      RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_INVALID'; END IF;
-    version:=substring(token FROM 11)::pg_lsn;
-    IF version<='0/0'::pg_lsn THEN RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_ZERO'; END IF;
-    versions:=versions||jsonb_build_object(identity,version::text);
+    version:=substring(token FROM 11)::numeric;
+    IF version<=0 OR version>18446744073709551615 THEN
+     RAISE EXCEPTION 'AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_RANGE'; END IF;
+    versions:=versions||jsonb_build_object(identity,substring(token FROM 11));
     result:=jsonb_set(result,ARRAY[(r.ordinality-1)::text,'attributes',(a.ordinality-1)::text,'attoptions'],
       '["pg_attver=DECLARED_NEW_COLUMN_VERSION"]'::jsonb,false);
    END IF;
@@ -77,6 +80,7 @@ BEGIN
  'physicalSha256',encode(sha256(convert_to(physical::text,'UTF8')),'hex'),
  'physicalReplaySha256',encode(sha256(convert_to((replay->'physical')::text,'UTF8')),'hex'),
  'newColumnVersions',replay->'versions',
+ 'attributeVersionEncoding','UNSIGNED_DECIMAL_WAL_LSN',
  'compositeTypeMismatch',current_setting('composite_type_mismatch'),
  'physicalLayoutSha256',(SELECT encode(sha256(convert_to(jsonb_agg(
    jsonb_build_array(r->>'relation',r->'relnatts') ORDER BY r->>'relation')::text,'UTF8')),'hex')

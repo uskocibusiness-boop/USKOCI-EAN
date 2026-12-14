@@ -154,3 +154,12 @@ baseline/savepoint comparison stays fully raw. The engine safety setting must
 remain `composite_type_mismatch=error`. No production SQL, role, trigger or
 engine safety setting is modified. Native actual-values confirmation is still
 required; local admission5tests/11negative variants do not provide it.
+
+The first implementation of that proof boundary (run49232323614, source
+`07bb40e5fcbf782d76b42fe76b389706401bad05`) remains FAILED and archived with
+all21 original members: SQL rejected the option format before firstforward
+receipt. The primary `reloptions.c:attoptions_set_version` serializes WALLSN
+using unsigned decimal `%llu`, not slash notation. The corrected guard records
+that exact decimal token, admits only1..2^64-1 and compares integer values.
+Allother physical protections remain unchanged. Five local admissiontests with
+13negative variants and SQL/PLpgSQL parsing pass; actualnative stillrequired.

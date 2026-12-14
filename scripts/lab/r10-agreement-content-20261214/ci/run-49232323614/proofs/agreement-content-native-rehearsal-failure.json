@@ -1,0 +1,5 @@
+{
+  "stage": "agreement-content-native-rehearsal",
+  "exitCode": 3,
+  "diagnostic": "ERROR:  AGREEMENT_CONTENT_NATIVE_ATTRIBUTE_VERSION_INVALID\nCONTEXT:  PL/pgSQL function pg_temp_64.agreement_replay_physical(jsonb) line 19 at RAISE\nPL/pgSQL function pg_temp_64.agreement_phase(text) line 17 at assignment"
+}
