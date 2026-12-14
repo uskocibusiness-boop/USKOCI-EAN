@@ -1,0 +1,527 @@
+﻿2026-12-14T09:23:28.6772945Z Current runner version: '2.338.2'
+2026-12-14T09:23:28.6797866Z ##[group]Runner Image Provisioner
+2026-12-14T09:23:28.6798894Z Hosted Compute Agent
+2026-12-14T09:23:28.6799537Z Version: 20261111.635
+2026-12-14T09:23:28.6800239Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-14T09:23:28.6801241Z Build Date: 2026-11-11T01:49:01Z
+2026-12-14T09:23:28.6801934Z Worker ID: {4da1902e-38fb-40cc-ab5b-37c943883cb1}
+2026-12-14T09:23:28.6802734Z Region: westus
+2026-12-14T09:23:28.6803320Z Cloud: Azure
+2026-12-14T09:23:28.6803905Z ##[endgroup]
+2026-12-14T09:23:28.6805443Z ##[group]Operating System
+2026-12-14T09:23:28.6806103Z Ubuntu
+2026-12-14T09:23:28.6806759Z 24.04.5
+2026-12-14T09:23:28.6807315Z LTS
+2026-12-14T09:23:28.6807881Z ##[endgroup]
+2026-12-14T09:23:28.6808462Z ##[group]Runner Image
+2026-12-14T09:23:28.6809077Z Image: ubuntu-24.04
+2026-12-14T09:23:28.6809697Z Version: 20261129.29.1
+2026-12-14T09:23:28.6811163Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-14T09:23:28.6812817Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-14T09:23:28.6813797Z ##[endgroup]
+2026-12-14T09:23:28.6815021Z ##[group]GITHUB_TOKEN Permissions
+2026-12-14T09:23:28.6817124Z Contents: read
+2026-12-14T09:23:28.6817823Z Metadata: read
+2026-12-14T09:23:28.6818408Z ##[endgroup]
+2026-12-14T09:23:28.6820432Z Secret source: Actions
+2026-12-14T09:23:28.6821909Z Cache mode: write
+2026-12-14T09:23:28.6822952Z Prepare workflow directory
+2026-12-14T09:23:28.7228370Z Prepare all required actions
+2026-12-14T09:23:28.7300271Z Getting action download info
+2026-12-14T09:23:29.2011743Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-14T09:23:29.3723702Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-14T09:23:29.5733220Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-14T09:23:29.7731940Z Complete job name: r10-operational-native
+2026-12-14T09:23:29.8626640Z ##[group]Run actions/checkout@v4
+2026-12-14T09:23:29.8627528Z with:
+2026-12-14T09:23:29.8627959Z   fetch-depth: 1
+2026-12-14T09:23:29.8628429Z   persist-credentials: false
+2026-12-14T09:23:29.8628991Z   repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T09:23:29.8633330Z   token: ***
+2026-12-14T09:23:29.8633789Z   ssh-strict: true
+2026-12-14T09:23:29.8634219Z   ssh-user: git
+2026-12-14T09:23:29.8634683Z   clean: true
+2026-12-14T09:23:29.8635132Z   sparse-checkout-cone-mode: true
+2026-12-14T09:23:29.8635666Z   fetch-tags: false
+2026-12-14T09:23:29.8636102Z   show-progress: true
+2026-12-14T09:23:29.8636546Z   lfs: false
+2026-12-14T09:23:29.8636952Z   submodules: false
+2026-12-14T09:23:29.8637401Z   set-safe-directory: true
+2026-12-14T09:23:29.8637910Z   allow-unsafe-pr-checkout: false
+2026-12-14T09:23:29.8638696Z env:
+2026-12-14T09:23:29.8639103Z   CI: true
+2026-12-14T09:23:29.8639536Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:23:29.8640109Z ##[endgroup]
+2026-12-14T09:23:30.1335383Z Syncing repository: uskocibusiness-boop/USKOCI-EAN
+2026-12-14T09:23:30.1337739Z ##[group]Getting Git version info
+2026-12-14T09:23:30.1338604Z Working directory is '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T09:23:30.1340013Z [command]/usr/bin/git version
+2026-12-14T09:23:30.1431670Z git version 2.56.1
+2026-12-14T09:23:30.1463680Z ##[endgroup]
+2026-12-14T09:23:30.1471928Z Temporarily overriding HOME='/home/runner/work/_temp/60d740f0-b59d-43d6-bce3-d0671c36a3cf' before making global git config changes
+2026-12-14T09:23:30.1474450Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T09:23:30.1476567Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T09:23:30.1532155Z Deleting the contents of '/home/runner/work/USKOCI-EAN/USKOCI-EAN'
+2026-12-14T09:23:30.1536553Z ##[group]Initializing the repository
+2026-12-14T09:23:30.1540644Z [command]/usr/bin/git init /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T09:23:30.1685918Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-14T09:23:30.1688108Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-14T09:23:30.1690380Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-14T09:23:30.1692135Z hint: call:
+2026-12-14T09:23:30.1692870Z hint:
+2026-12-14T09:23:30.1694026Z hint: 	git config --global init.defaultBranch <name>
+2026-12-14T09:23:30.1695362Z hint:
+2026-12-14T09:23:30.1696478Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-14T09:23:30.1698750Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-14T09:23:30.1700340Z hint:
+2026-12-14T09:23:30.1701260Z hint: 	git branch -m <name>
+2026-12-14T09:23:30.1702130Z hint:
+2026-12-14T09:23:30.1703312Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-14T09:23:30.1716674Z Initialized empty Git repository in /home/runner/work/USKOCI-EAN/USKOCI-EAN/.git/
+2026-12-14T09:23:30.1723019Z [command]/usr/bin/git remote add origin https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T09:23:30.1786357Z ##[endgroup]
+2026-12-14T09:23:30.1787265Z ##[group]Disabling automatic garbage collection
+2026-12-14T09:23:30.1790611Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-14T09:23:30.1827876Z ##[endgroup]
+2026-12-14T09:23:30.1829358Z ##[group]Setting up auth
+2026-12-14T09:23:30.1836915Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T09:23:30.1886903Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T09:23:30.2308832Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T09:23:30.2366212Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T09:23:30.2616646Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T09:23:30.2661949Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T09:23:30.2904397Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-14T09:23:30.2955224Z ##[endgroup]
+2026-12-14T09:23:30.2956766Z ##[group]Fetching the repository
+2026-12-14T09:23:30.2968937Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +43fb59fa77359e7125d46a63ebfcf621d2f9c313:refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T09:23:37.4319736Z From https://github.com/uskocibusiness-boop/USKOCI-EAN
+2026-12-14T09:23:37.4321249Z  * [new ref]         43fb59fa77359e7125d46a63ebfcf621d2f9c313 -> origin/work/r10-agreement-content-20261214
+2026-12-14T09:23:37.4431573Z ##[endgroup]
+2026-12-14T09:23:37.4436340Z ##[group]Determining the checkout info
+2026-12-14T09:23:37.4437297Z ##[endgroup]
+2026-12-14T09:23:37.4437848Z [command]/usr/bin/git sparse-checkout disable
+2026-12-14T09:23:37.4454147Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-14T09:23:37.4489359Z ##[group]Checking out the ref
+2026-12-14T09:23:37.4494147Z [command]/usr/bin/git checkout --progress --force -B work/r10-agreement-content-20261214 refs/remotes/origin/work/r10-agreement-content-20261214
+2026-12-14T09:23:38.1822762Z Switched to a new branch 'work/r10-agreement-content-20261214'
+2026-12-14T09:23:38.1828410Z branch 'work/r10-agreement-content-20261214' set up to track 'origin/work/r10-agreement-content-20261214'.
+2026-12-14T09:23:38.1891396Z ##[endgroup]
+2026-12-14T09:23:38.1945772Z [command]/usr/bin/git log -1 --format=%H
+2026-12-14T09:23:38.1979058Z 43fb59fa77359e7125d46a63ebfcf621d2f9c313
+2026-12-14T09:23:38.1988909Z ##[group]Removing auth
+2026-12-14T09:23:38.1992800Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T09:23:38.2042211Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T09:23:38.2289215Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T09:23:38.2324974Z http.https://github.com/.extraheader
+2026-12-14T09:23:38.2332886Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-14T09:23:38.2374879Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T09:23:38.2621611Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T09:23:38.2663569Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T09:23:38.2908771Z ##[endgroup]
+2026-12-14T09:23:38.3177161Z ##[group]Run actions/setup-node@v4
+2026-12-14T09:23:38.3177482Z with:
+2026-12-14T09:23:38.3177685Z   node-version: 24
+2026-12-14T09:23:38.3177894Z   cache: npm
+2026-12-14T09:23:38.3178106Z   always-auth: false
+2026-12-14T09:23:38.3178353Z   check-latest: false
+2026-12-14T09:23:38.3181349Z   token: ***
+2026-12-14T09:23:38.3181562Z env:
+2026-12-14T09:23:38.3181740Z   CI: true
+2026-12-14T09:23:38.3181955Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:23:38.3182232Z ##[endgroup]
+2026-12-14T09:23:38.4654703Z Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+2026-12-14T09:23:38.4657580Z (node:2404) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T09:23:38.4658639Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T09:23:38.4660375Z ##[group]Environment details
+2026-12-14T09:23:38.9062677Z node: v24.22.3
+2026-12-14T09:23:38.9062994Z npm: 11.19.1
+2026-12-14T09:23:38.9063275Z yarn: 1.22.22
+2026-12-14T09:23:38.9064395Z ##[endgroup]
+2026-12-14T09:23:38.9092711Z [command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+2026-12-14T09:23:39.0212238Z /home/runner/.npm
+2026-12-14T09:23:39.2979198Z Cache hit for: node-cache-Linux-x64-npm-2d035d6e1561e57756205bebd27519ee2afef0a757aa85c1177ec17c20b6529c
+2026-12-14T09:23:39.3097367Z (node:2404) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T09:23:40.5829692Z Received 4194304 of 245807689 (1.7%), 4.0 MBs/sec
+2026-12-14T09:23:41.5837787Z Received 130023424 of 245807689 (52.9%), 62.0 MBs/sec
+2026-12-14T09:23:42.5377274Z Received 245807689 of 245807689 (100.0%), 79.3 MBs/sec
+2026-12-14T09:23:42.5378665Z Cache Size: ~234 MB (245807689 B)
+2026-12-14T09:23:42.5444880Z [command]/usr/bin/tar -xf /home/runner/work/_temp/518dd844-ffa8-4a20-8efb-14662b59d4cb/cache.tzst -P -C /home/runner/work/USKOCI-EAN/USKOCI-EAN --use-compress-program unzstd
+2026-12-14T09:23:43.0057469Z Cache restored successfully
+2026-12-14T09:23:43.0165409Z Cache restored from key: node-cache-Linux-x64-npm-2d035d6e1561e57756205bebd27519ee2afef0a757aa85c1177ec17c20b6529c
+2026-12-14T09:23:43.0482332Z ##[group]Run node scripts/lab/fresh-install-20261211/admit.cjs
+2026-12-14T09:23:43.0482850Z [36;1mnode scripts/lab/fresh-install-20261211/admit.cjs[0m
+2026-12-14T09:23:43.0536832Z shell: /usr/bin/bash -e {0}
+2026-12-14T09:23:43.0537122Z env:
+2026-12-14T09:23:43.0537318Z   CI: true
+2026-12-14T09:23:43.0537542Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:23:43.0538048Z ##[endgroup]
+2026-12-14T09:23:43.0954212Z {"status":"ADMITTED_LOCAL_QUALIFICATION_ONLY","sha":"43fb59fa77359e7125d46a63ebfcf621d2f9c313","scenario":"operational-retention-candidate"}
+2026-12-14T09:23:43.1061868Z ##[group]Run set -euo pipefail
+2026-12-14T09:23:43.1062216Z [36;1mset -euo pipefail[0m
+2026-12-14T09:23:43.1062958Z [36;1mtest "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = 'b3b8d490bdb50bea35faac9ab92b7e2818d244a9'[0m
+2026-12-14T09:23:43.1063726Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T09:23:43.1063974Z [36;1mimport hashlib,json,os[0m
+2026-12-14T09:23:43.1064277Z [36;1mfrom pathlib import Path,PurePosixPath[0m
+2026-12-14T09:23:43.1064589Z [36;1mroot=Path.cwd()[0m
+2026-12-14T09:23:43.1065182Z [36;1mspec=json.loads((root/'scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json').read_bytes())[0m
+2026-12-14T09:23:43.1065958Z [36;1massert spec['schemaVersion']=='USKOCI_OPERATIONAL_NATIVE_EXECUTION_INPUT_V1'[0m
+2026-12-14T09:23:43.1066608Z [36;1massert spec['status']=='REVIEWED_SOURCE_NOT_EXECUTED' and spec['nativeQualification'] is None[0m
+2026-12-14T09:23:43.1067217Z [36;1massert spec['scenario']=='operational-retention-candidate'[0m
+2026-12-14T09:23:43.1067683Z [36;1massert os.environ['GITHUB_REF']=='refs/heads/'+spec['branch'][0m
+2026-12-14T09:23:43.1068154Z [36;1massert len(spec['files'])==61 and len(spec['overlayFiles'])==26[0m
+2026-12-14T09:23:43.1068578Z [36;1mfor name,expected in spec['files'].items():[0m
+2026-12-14T09:23:43.1068912Z [36;1m    relative=PurePosixPath(name)[0m
+2026-12-14T09:23:43.1069391Z [36;1m    assert not relative.is_absolute() and '..' not in relative.parts and str(relative)==name[0m
+2026-12-14T09:23:43.1069869Z [36;1m    file=root/name[0m
+2026-12-14T09:23:43.1070281Z [36;1m    assert file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(root)[0m
+2026-12-14T09:23:43.1070990Z [36;1m    raw=file.read_bytes()[0m
+2026-12-14T09:23:43.1071395Z [36;1m    actual=hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()[0m
+2026-12-14T09:23:43.1071946Z [36;1m    assert actual==expected,'OPERATIONAL_REVIEWED_SOURCE_CHANGED: '+name[0m
+2026-12-14T09:23:43.1072723Z [36;1mprint(json.dumps({'status':'EXACT_REVIEWED_NATIVE_SOURCE_ADMITTED','sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':61,'overlayFiles':26}))[0m
+2026-12-14T09:23:43.1073337Z [36;1mPY[0m
+2026-12-14T09:23:43.1117532Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:23:43.1117878Z env:
+2026-12-14T09:23:43.1118063Z   CI: true
+2026-12-14T09:23:43.1118275Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:23:43.1118550Z ##[endgroup]
+2026-12-14T09:23:43.1554984Z {"status": "EXACT_REVIEWED_NATIVE_SOURCE_ADMITTED", "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313", "sourceFiles": 61, "overlayFiles": 26}
+2026-12-14T09:23:43.1634215Z ##[group]Run set -euo pipefail
+2026-12-14T09:23:43.1634551Z [36;1mset -euo pipefail[0m
+2026-12-14T09:23:43.1634808Z [36;1mnpm ci[0m
+2026-12-14T09:23:43.1635301Z [36;1mnpm ci --prefix scripts/lab/r10-agreement-content-20261214/native-db --ignore-scripts --no-audit --no-fund[0m
+2026-12-14T09:23:43.1677959Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:23:43.1678310Z env:
+2026-12-14T09:23:43.1678500Z   CI: true
+2026-12-14T09:23:43.1678712Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:23:43.1678989Z ##[endgroup]
+2026-12-14T09:24:04.2585031Z 
+2026-12-14T09:24:04.2585645Z > uskoci-app@1.0.0 postinstall
+2026-12-14T09:24:04.2586131Z > node ./scripts/sync-entry-reference-assets.cjs
+2026-12-14T09:24:04.2586392Z 
+2026-12-14T09:24:04.3323303Z [entry-assets] 3 preserved resources verified; no HTML build input.
+2026-12-14T09:24:04.4079067Z 
+2026-12-14T09:24:04.4079908Z added 683 packages, and audited 685 packages in 21s
+2026-12-14T09:24:04.4080592Z 
+2026-12-14T09:24:04.4081224Z 61 packages are looking for funding
+2026-12-14T09:24:04.4081826Z   run `npm fund` for details
+2026-12-14T09:24:04.4180101Z 
+2026-12-14T09:24:04.4180750Z 7 moderate severity vulnerabilities
+2026-12-14T09:24:04.4181193Z 
+2026-12-14T09:24:04.4181583Z To address all issues (including breaking changes), run:
+2026-12-14T09:24:04.4182068Z   npm audit fix --force
+2026-12-14T09:24:04.4182270Z 
+2026-12-14T09:24:04.4182435Z Run `npm audit` for details.
+2026-12-14T09:24:05.0100895Z 
+2026-12-14T09:24:05.0101761Z added 14 packages in 397ms
+2026-12-14T09:24:05.0263548Z ##[group]Run set -euo pipefail
+2026-12-14T09:24:05.0263905Z [36;1mset -euo pipefail[0m
+2026-12-14T09:24:05.0264252Z [36;1mmkdir -p "$RUNNER_TEMP/uskoci-operational-preflight"[0m
+2026-12-14T09:24:05.0264626Z [36;1mpython3 -m py_compile \[0m
+2026-12-14T09:24:05.0264917Z [36;1m  scripts/bootstrap/generate.py \[0m
+2026-12-14T09:24:05.0265246Z [36;1m  scripts/bootstrap/test_generate.py \[0m
+2026-12-14T09:24:05.0265603Z [36;1m  scripts/lab/fresh-install-20261211/run.py \[0m
+2026-12-14T09:24:05.0266092Z [36;1m  scripts/lab/r10-operational-retention-20261214/native-rehearsal/harness.py \[0m
+2026-12-14T09:24:05.0266695Z [36;1m  scripts/lab/r10-operational-retention-20261214/approved-config/build.py \[0m
+2026-12-14T09:24:05.0267260Z [36;1m  scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py \[0m
+2026-12-14T09:24:05.0267809Z [36;1m  2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/python-compile.log"[0m
+2026-12-14T09:24:05.0268378Z [36;1mpython3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py \[0m
+2026-12-14T09:24:05.0268924Z [36;1m  2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/generator-tests.log"[0m
+2026-12-14T09:24:05.0269706Z [36;1mnode --test --test-reporter=tap scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs \[0m
+2026-12-14T09:24:05.0270642Z [36;1m  2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/phase-contract.tap"[0m
+2026-12-14T09:24:05.0271398Z [36;1mnode --test --test-reporter=tap scripts/fresh-qualification-admission.test.cjs \[0m
+2026-12-14T09:24:05.0271993Z [36;1m  2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/admission.tap"[0m
+2026-12-14T09:24:05.0272602Z [36;1mpython3 -B scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py --help \[0m
+2026-12-14T09:24:05.0273237Z [36;1m  2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/hosted-builder-help.log"[0m
+2026-12-14T09:24:05.0316989Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:24:05.0317336Z env:
+2026-12-14T09:24:05.0317518Z   CI: true
+2026-12-14T09:24:05.0317731Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:05.0318140Z   PYTHONPYCACHEPREFIX: /home/runner/work/_temp/uskoci-operational-pycache
+2026-12-14T09:24:05.0318533Z ##[endgroup]
+2026-12-14T09:24:05.4813895Z ...................
+2026-12-14T09:24:05.4814456Z ----------------------------------------------------------------------
+2026-12-14T09:24:05.4814998Z Ran 19 tests in 0.003s
+2026-12-14T09:24:05.4815192Z 
+2026-12-14T09:24:05.4815479Z OK
+2026-12-14T09:24:05.5367263Z TAP version 13
+2026-12-14T09:24:05.6102054Z # Subtest: only two reviewed new versions normalize while both price nullability changes and raw SAVEPOINT remain exact
+2026-12-14T09:24:05.6116787Z ok 1 - only two reviewed new versions normalize while both price nullability changes and raw SAVEPOINT remain exact
+2026-12-14T09:24:05.6118114Z   ---
+2026-12-14T09:24:05.6118907Z   duration_ms: 7.367075
+2026-12-14T09:24:05.6121013Z   type: 'test'
+2026-12-14T09:24:05.6121635Z   ...
+2026-12-14T09:24:05.6123742Z # Subtest: SAVEPOINT rejects raw changes even to reserved versions and dropped positions
+2026-12-14T09:24:05.6125402Z ok 2 - SAVEPOINT rejects raw changes even to reserved versions and dropped positions
+2026-12-14T09:24:05.6126537Z   ---
+2026-12-14T09:24:05.6127192Z   duration_ms: 5.159333
+2026-12-14T09:24:05.6127887Z   type: 'test'
+2026-12-14T09:24:05.6128555Z   ...
+2026-12-14T09:24:05.6129974Z # Subtest: old-column options, extra new options, type/parent/position drift and unreviewed nullability never pass
+2026-12-14T09:24:05.6132701Z ok 3 - old-column options, extra new options, type/parent/position drift and unreviewed nullability never pass
+2026-12-14T09:24:05.6133983Z   ---
+2026-12-14T09:24:05.6134638Z   duration_ms: 8.93307
+2026-12-14T09:24:05.6135309Z   type: 'test'
+2026-12-14T09:24:05.6135912Z   ...
+2026-12-14T09:24:05.6137144Z # Subtest: new-column versions must be canonical nonzero uint64 values and strictly advance
+2026-12-14T09:24:05.6139126Z ok 4 - new-column versions must be canonical nonzero uint64 values and strictly advance
+2026-12-14T09:24:05.6140136Z   ---
+2026-12-14T09:24:05.6140843Z   duration_ms: 6.700251
+2026-12-14T09:24:05.6141541Z   type: 'test'
+2026-12-14T09:24:05.6141982Z   ...
+2026-12-14T09:24:05.6232097Z 1..4
+2026-12-14T09:24:05.6250936Z # tests 4
+2026-12-14T09:24:05.6251224Z # suites 0
+2026-12-14T09:24:05.6251552Z # pass 4
+2026-12-14T09:24:05.6251876Z # fail 0
+2026-12-14T09:24:05.6252206Z # cancelled 0
+2026-12-14T09:24:05.6252558Z # skipped 0
+2026-12-14T09:24:05.6252881Z # todo 0
+2026-12-14T09:24:05.6253256Z # duration_ms 100.328677
+2026-12-14T09:24:05.6758260Z TAP version 13
+2026-12-14T09:24:05.9786394Z # Subtest: isolated qualification admits only the exact reviewed branch, commit and marker
+2026-12-14T09:24:05.9788354Z ok 1 - isolated qualification admits only the exact reviewed branch, commit and marker
+2026-12-14T09:24:05.9793977Z   ---
+2026-12-14T09:24:05.9794230Z   duration_ms: 1.346214
+2026-12-14T09:24:05.9794522Z   type: 'test'
+2026-12-14T09:24:05.9794738Z   ...
+2026-12-14T09:24:05.9800762Z # Subtest: each qualification marker is bound to its own branch
+2026-12-14T09:24:05.9801719Z ok 2 - each qualification marker is bound to its own branch
+2026-12-14T09:24:05.9811364Z   ---
+2026-12-14T09:24:05.9831193Z   duration_ms: 0.188792
+2026-12-14T09:24:05.9836879Z   type: 'test'
+2026-12-14T09:24:05.9839737Z   ...
+2026-12-14T09:24:05.9841467Z # Subtest: the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification
+2026-12-14T09:24:05.9843714Z ok 3 - the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification
+2026-12-14T09:24:05.9845195Z   ---
+2026-12-14T09:24:05.9845859Z   duration_ms: 1.217793
+2026-12-14T09:24:05.9846578Z   type: 'test'
+2026-12-14T09:24:05.9847266Z   ...
+2026-12-14T09:24:05.9848671Z # Subtest: ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+2026-12-14T09:24:05.9850989Z ok 4 - ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+2026-12-14T09:24:05.9852446Z   ---
+2026-12-14T09:24:05.9853111Z   duration_ms: 0.440743
+2026-12-14T09:24:05.9853827Z   type: 'test'
+2026-12-14T09:24:05.9854461Z   ...
+2026-12-14T09:24:05.9855930Z # Subtest: terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario
+2026-12-14T09:24:05.9858151Z ok 5 - terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario
+2026-12-14T09:24:05.9859529Z   ---
+2026-12-14T09:24:05.9860176Z   duration_ms: 0.308235
+2026-12-14T09:24:05.9861178Z   type: 'test'
+2026-12-14T09:24:05.9861847Z   ...
+2026-12-14T09:24:05.9863213Z # Subtest: profile retirement admits only its exact marker and795 scenario, preserving other qualification branches
+2026-12-14T09:24:05.9865278Z ok 6 - profile retirement admits only its exact marker and795 scenario, preserving other qualification branches
+2026-12-14T09:24:05.9866524Z   ---
+2026-12-14T09:24:05.9867184Z   duration_ms: 0.307014
+2026-12-14T09:24:05.9867887Z   type: 'test'
+2026-12-14T09:24:05.9868514Z   ...
+2026-12-14T09:24:05.9869855Z # Subtest: R10 followup requires its own exact branch, source and marker while prior scenarios remain distinct
+2026-12-14T09:24:05.9872020Z ok 7 - R10 followup requires its own exact branch, source and marker while prior scenarios remain distinct
+2026-12-14T09:24:05.9873229Z   ---
+2026-12-14T09:24:05.9873755Z   duration_ms: 0.478163
+2026-12-14T09:24:05.9874675Z   type: 'test'
+2026-12-14T09:24:05.9875196Z   ...
+2026-12-14T09:24:05.9876320Z # Subtest: Agreement812 uses only its exact marker on the continuation branch without changing branch default
+2026-12-14T09:24:05.9878095Z ok 8 - Agreement812 uses only its exact marker on the continuation branch without changing branch default
+2026-12-14T09:24:05.9879232Z   ---
+2026-12-14T09:24:05.9879849Z   duration_ms: 0.448487
+2026-12-14T09:24:05.9881090Z   type: 'test'
+2026-12-14T09:24:05.9881766Z   ...
+2026-12-14T09:24:05.9883204Z # Subtest: dispatch explicitly selects Agreement812 only with the reviewed SHA and rejects malformed or unknown choices
+2026-12-14T09:24:05.9885380Z ok 9 - dispatch explicitly selects Agreement812 only with the reviewed SHA and rejects malformed or unknown choices
+2026-12-14T09:24:05.9886707Z   ---
+2026-12-14T09:24:05.9887299Z   duration_ms: 0.794273
+2026-12-14T09:24:05.9887944Z   type: 'test'
+2026-12-14T09:24:05.9888535Z   ...
+2026-12-14T09:24:05.9889825Z # Subtest: actual admission CLI emits one known scenario output only after successful event and checkout admission
+2026-12-14T09:24:05.9891956Z ok 10 - actual admission CLI emits one known scenario output only after successful event and checkout admission
+2026-12-14T09:24:05.9893172Z   ---
+2026-12-14T09:24:05.9893800Z   duration_ms: 219.711591
+2026-12-14T09:24:05.9894520Z   type: 'test'
+2026-12-14T09:24:05.9895178Z   ...
+2026-12-14T09:24:05.9896458Z # Subtest: operational successor uses only its exact native push marker and rejects dispatch or redirected source
+2026-12-14T09:24:05.9898378Z ok 11 - operational successor uses only its exact native push marker and rejects dispatch or redirected source
+2026-12-14T09:24:05.9899759Z   ---
+2026-12-14T09:24:05.9900351Z   duration_ms: 38.199135
+2026-12-14T09:24:05.9901234Z   type: 'test'
+2026-12-14T09:24:05.9901665Z   ...
+2026-12-14T09:24:05.9961318Z 1..11
+2026-12-14T09:24:05.9961917Z # tests 11
+2026-12-14T09:24:05.9962327Z # suites 0
+2026-12-14T09:24:05.9962737Z # pass 11
+2026-12-14T09:24:05.9963293Z # fail 0
+2026-12-14T09:24:05.9963755Z # cancelled 0
+2026-12-14T09:24:05.9966876Z # skipped 0
+2026-12-14T09:24:05.9967275Z # todo 0
+2026-12-14T09:24:05.9967700Z # duration_ms 334.722969
+2026-12-14T09:24:06.1924600Z usage: build.py [-h] --capture CAPTURE --capture-sha256 CAPTURE_SHA256
+2026-12-14T09:24:06.1925542Z                 --composite-type-mismatch {ABSENT,error} --native-zip
+2026-12-14T09:24:06.1926300Z                 NATIVE_ZIP --native-lineage NATIVE_LINEAGE
+2026-12-14T09:24:06.1926943Z                 --native-lineage-sha256 NATIVE_LINEAGE_SHA256
+2026-12-14T09:24:06.1927479Z                 [--output OUTPUT]
+2026-12-14T09:24:06.1927745Z 
+2026-12-14T09:24:06.1928216Z Prepare a single exact LAB812 ->850 transaction from actual native evidence.
+2026-12-14T09:24:06.1929178Z No network or database operation is performed. The final native850 run and its
+2026-12-14T09:24:06.1930142Z separate clean850 installation must already have succeeded. Original ZIP
+2026-12-14T09:24:06.1931423Z bytes, GitHub run/artifact metadata, every ZIP member and the independently
+2026-12-14T09:24:06.1932471Z derived catalog delta remain pinned inputs. No policy or source attestation is
+2026-12-14T09:24:06.1933156Z installed.
+2026-12-14T09:24:06.1933343Z 
+2026-12-14T09:24:06.1933487Z options:
+2026-12-14T09:24:06.1933977Z   -h, --help            show this help message and exit
+2026-12-14T09:24:06.1934537Z   --capture CAPTURE
+2026-12-14T09:24:06.1934974Z   --capture-sha256 CAPTURE_SHA256
+2026-12-14T09:24:06.1935545Z   --composite-type-mismatch {ABSENT,error}
+2026-12-14T09:24:06.1936030Z   --native-zip NATIVE_ZIP
+2026-12-14T09:24:06.1936465Z   --native-lineage NATIVE_LINEAGE
+2026-12-14T09:24:06.1936988Z                         SHA-pinned JSON: schemaVersion
+2026-12-14T09:24:06.1937670Z                         USKOCI_OPERATIONAL_HOSTED_NATIVE_LINEAGE_V1; original
+2026-12-14T09:24:06.1938379Z                         GitHub run/artifact objects and complete
+2026-12-14T09:24:06.1939018Z                         members[{path,bytes,sha256}].
+2026-12-14T09:24:06.1940115Z   --native-lineage-sha256 NATIVE_LINEAGE_SHA256
+2026-12-14T09:24:06.1940844Z   --output OUTPUT
+2026-12-14T09:24:06.2064982Z ##[group]Run set -euo pipefail
+2026-12-14T09:24:06.2065336Z [36;1mset -euo pipefail[0m
+2026-12-14T09:24:06.2065606Z [36;1mcommand -v docker[0m
+2026-12-14T09:24:06.2066017Z [36;1mdocker --host unix:///var/run/docker.sock info --format '{{.OSType}}'[0m
+2026-12-14T09:24:06.2066467Z [36;1mcommand -v tar[0m
+2026-12-14T09:24:06.2067018Z [36;1mnpm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0[0m
+2026-12-14T09:24:06.2110919Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:24:06.2111275Z env:
+2026-12-14T09:24:06.2111465Z   CI: true
+2026-12-14T09:24:06.2111704Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:06.2111995Z ##[endgroup]
+2026-12-14T09:24:06.2178220Z /usr/bin/docker
+2026-12-14T09:24:06.6437463Z linux
+2026-12-14T09:24:06.6457538Z /usr/bin/tar
+2026-12-14T09:24:09.1005570Z 
+2026-12-14T09:24:09.1006149Z added 9 packages in 2s
+2026-12-14T09:24:09.1267073Z ##[group]Run set -euo pipefail
+2026-12-14T09:24:09.1267437Z [36;1mset -euo pipefail[0m
+2026-12-14T09:24:09.1267828Z [36;1mtest "$QUALIFICATION_SCENARIO" = 'operational-retention-candidate'[0m
+2026-12-14T09:24:09.1268344Z [36;1mpython3 -B scripts/lab/fresh-install-20261211/run.py run \[0m
+2026-12-14T09:24:09.1268817Z [36;1m  --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \[0m
+2026-12-14T09:24:09.1269296Z [36;1m  --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \[0m
+2026-12-14T09:24:09.1269787Z [36;1m  --source-sha "$GITHUB_SHA" --scenario "$QUALIFICATION_SCENARIO"[0m
+2026-12-14T09:24:09.1313189Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:24:09.1313539Z env:
+2026-12-14T09:24:09.1313722Z   CI: true
+2026-12-14T09:24:09.1313936Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:09.1314304Z   QUALIFICATION_SCENARIO: operational-retention-candidate
+2026-12-14T09:24:09.1314656Z ##[endgroup]
+2026-12-14T09:24:37.8662096Z FRESH_STAGE_FAILED_OPERATIONAL_SOURCE_INPUTS
+2026-12-14T09:24:37.8875828Z ##[error]Process completed with exit code 1.
+2026-12-14T09:24:37.8928798Z ##[group]Run python3 -B scripts/lab/fresh-install-20261211/run.py cleanup \
+2026-12-14T09:24:37.8929381Z [36;1mpython3 -B scripts/lab/fresh-install-20261211/run.py cleanup \[0m
+2026-12-14T09:24:37.8929852Z [36;1m  --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \[0m
+2026-12-14T09:24:37.8930345Z [36;1m  --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \[0m
+2026-12-14T09:24:37.8931190Z [36;1m  --source-sha "$GITHUB_SHA" --scenario operational-retention-candidate[0m
+2026-12-14T09:24:37.8973223Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:24:37.8973571Z env:
+2026-12-14T09:24:37.8973759Z   CI: true
+2026-12-14T09:24:37.8973970Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:37.8974244Z ##[endgroup]
+2026-12-14T09:24:44.8593672Z {"status": "COMPLETED", "operation": "cleanup", "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313"}
+2026-12-14T09:24:44.8733663Z ##[group]Run set -euo pipefail
+2026-12-14T09:24:44.8734243Z [36;1mset -euo pipefail[0m
+2026-12-14T09:24:44.8734670Z [36;1mpython3 - <<'PY'[0m
+2026-12-14T09:24:44.8735149Z [36;1mimport hashlib,json,os[0m
+2026-12-14T09:24:44.8735664Z [36;1mfrom pathlib import Path,PurePosixPath[0m
+2026-12-14T09:24:44.8736239Z [36;1mroot=Path.cwd()[0m
+2026-12-14T09:24:44.8736911Z [36;1mproofs=Path(os.environ['RUNNER_TEMP'])/'uskoci-fresh-qualification/proofs'[0m
+2026-12-14T09:24:44.8737748Z [36;1mproofs.mkdir(parents=True,exist_ok=True)[0m
+2026-12-14T09:24:44.8738750Z [36;1mmanifest='scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json'[0m
+2026-12-14T09:24:44.8739785Z [36;1mspec=json.loads((root/manifest).read_bytes())[0m
+2026-12-14T09:24:44.8741008Z [36;1msource_files=sorted(set(spec['files'])|{manifest,'.github/workflows/uskoci-fresh-qualification.yml'})[0m
+2026-12-14T09:24:44.8742204Z [36;1mcaptured=[][0m
+2026-12-14T09:24:44.8742685Z [36;1mfor relative in source_files:[0m
+2026-12-14T09:24:44.8743192Z [36;1m    p=PurePosixPath(relative)[0m
+2026-12-14T09:24:44.8743908Z [36;1m    assert not p.is_absolute() and '..' not in p.parts and str(p)==relative[0m
+2026-12-14T09:24:44.8744626Z [36;1m    file=root/relative[0m
+2026-12-14T09:24:44.8745388Z [36;1m    assert file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(root)[0m
+2026-12-14T09:24:44.8746207Z [36;1m    raw=file.read_bytes()[0m
+2026-12-14T09:24:44.8746893Z [36;1m    git_blob=hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()[0m
+2026-12-14T09:24:44.8747684Z [36;1m    if relative in spec['files']:[0m
+2026-12-14T09:24:44.8748526Z [36;1m        assert git_blob==spec['files'][relative],'OPERATIONAL_ARCHIVE_SOURCE_CHANGED: '+relative[0m
+2026-12-14T09:24:44.8749426Z [36;1m    destination=proofs/'source'/relative[0m
+2026-12-14T09:24:44.8750112Z [36;1m    destination.parent.mkdir(parents=True,exist_ok=True)[0m
+2026-12-14T09:24:44.8751080Z [36;1m    destination.write_bytes(raw)[0m
+2026-12-14T09:24:44.8752138Z [36;1m    captured.append({'path':relative,'bytes':len(raw),'gitBlob':git_blob,'sha256':hashlib.sha256(raw).hexdigest()})[0m
+2026-12-14T09:24:44.8753406Z [36;1msource_archive={'schemaVersion':'USKOCI_OPERATIONAL_NATIVE_SOURCE_ARCHIVE_V1',[0m
+2026-12-14T09:24:44.8754414Z [36;1m    'sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':captured}[0m
+2026-12-14T09:24:44.8755765Z [36;1m(proofs/'source-archive-manifest.json').write_text(json.dumps(source_archive,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')[0m
+2026-12-14T09:24:44.8757217Z [36;1mpreflight=Path(os.environ['RUNNER_TEMP'])/'uskoci-operational-preflight'[0m
+2026-12-14T09:24:44.8758038Z [36;1mif preflight.exists():[0m
+2026-12-14T09:24:44.8758557Z [36;1m    destination=proofs/'preflight'[0m
+2026-12-14T09:24:44.8759136Z [36;1m    destination.mkdir(exist_ok=True)[0m
+2026-12-14T09:24:44.8759715Z [36;1m    for file in sorted(preflight.iterdir()):[0m
+2026-12-14T09:24:44.8760421Z [36;1m        assert file.is_file() and not file.is_symlink()[0m
+2026-12-14T09:24:44.8761431Z [36;1m        (destination/file.name).write_bytes(file.read_bytes())[0m
+2026-12-14T09:24:44.8762102Z [36;1mentries=[][0m
+2026-12-14T09:24:44.8762552Z [36;1mfor file in sorted(proofs.rglob('*')):[0m
+2026-12-14T09:24:44.8763279Z [36;1m    assert not file.is_symlink(),'OPERATIONAL_ARCHIVE_SYMLINK'[0m
+2026-12-14T09:24:44.8763997Z [36;1m    if not file.is_file(): continue[0m
+2026-12-14T09:24:44.8764616Z [36;1m    relative=file.relative_to(proofs).as_posix()[0m
+2026-12-14T09:24:44.8765449Z [36;1m    # Exclude only this exact root output, never a nested original manifest.[0m
+2026-12-14T09:24:44.8766336Z [36;1m    if relative=='artifact-manifest.json': continue[0m
+2026-12-14T09:24:44.8767311Z [36;1m    assert not PurePosixPath(relative).is_absolute() and '..' not in PurePosixPath(relative).parts[0m
+2026-12-14T09:24:44.8768241Z [36;1m    raw=file.read_bytes()[0m
+2026-12-14T09:24:44.8769448Z [36;1m    entries.append({'path':relative,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()})[0m
+2026-12-14T09:24:44.8770405Z [36;1mqualification=proofs/'qualification.json'[0m
+2026-12-14T09:24:44.8771489Z [36;1mactual=json.loads(qualification.read_bytes()) if qualification.exists() else {}[0m
+2026-12-14T09:24:44.8772621Z [36;1minventory={'schemaVersion':'USKOCI_OPERATIONAL_NATIVE_ARTIFACT_MANIFEST_V1',[0m
+2026-12-14T09:24:44.8773697Z [36;1m    'status':'ORIGINAL_EXECUTION_FILES','sourceSha':os.environ['GITHUB_SHA'],[0m
+2026-12-14T09:24:44.8774872Z [36;1m    'runId':int(os.environ['GITHUB_RUN_ID']),'runAttempt':int(os.environ['GITHUB_RUN_ATTEMPT']),[0m
+2026-12-14T09:24:44.8775917Z [36;1m    'qualificationStatus':actual.get('status'),'files':entries}[0m
+2026-12-14T09:24:44.8777140Z [36;1m(proofs/'artifact-manifest.json').write_text(json.dumps(inventory,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')[0m
+2026-12-14T09:24:44.8778911Z [36;1mactual_paths={file.relative_to(proofs).as_posix() for file in proofs.rglob('*') if file.is_file()}[0m
+2026-12-14T09:24:44.8780131Z [36;1massert actual_paths=={entry['path'] for entry in entries}|{'artifact-manifest.json'}[0m
+2026-12-14T09:24:44.8781637Z [36;1mprint(json.dumps({'status':'ORIGINAL_EXECUTION_FILES_SAVED','sourceSha':os.environ['GITHUB_SHA'],[0m
+2026-12-14T09:24:44.8782963Z [36;1m    'files':len(actual_paths),'sourceFiles':len(captured),'qualificationStatus':actual.get('status')}))[0m
+2026-12-14T09:24:44.8783894Z [36;1mPY[0m
+2026-12-14T09:24:44.8833984Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-14T09:24:44.8834626Z env:
+2026-12-14T09:24:44.8834947Z   CI: true
+2026-12-14T09:24:44.8835327Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:44.8835818Z ##[endgroup]
+2026-12-14T09:24:44.9531206Z {"status": "ORIGINAL_EXECUTION_FILES_SAVED", "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313", "files": 86, "sourceFiles": 63, "qualificationStatus": null}
+2026-12-14T09:24:44.9689556Z ##[group]Run actions/upload-artifact@v4
+2026-12-14T09:24:44.9690068Z with:
+2026-12-14T09:24:44.9690879Z   name: uskoci-operational-native-43fb59fa77359e7125d46a63ebfcf621d2f9c313
+2026-12-14T09:24:44.9691835Z   path: /home/runner/work/_temp/uskoci-fresh-qualification/proofs/
+2026-12-14T09:24:44.9692506Z   if-no-files-found: error
+2026-12-14T09:24:44.9692935Z   include-hidden-files: true
+2026-12-14T09:24:44.9693371Z   retention-days: 7
+2026-12-14T09:24:44.9693789Z   compression-level: 6
+2026-12-14T09:24:44.9694179Z   overwrite: false
+2026-12-14T09:24:44.9694520Z env:
+2026-12-14T09:24:44.9694817Z   CI: true
+2026-12-14T09:24:44.9695196Z   SUPABASE_EXPERIMENTAL_STACK_ENABLED: 1
+2026-12-14T09:24:44.9695707Z ##[endgroup]
+2026-12-14T09:24:45.1443379Z (node:7285) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-14T09:24:45.1444978Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-14T09:24:45.1703970Z With the provided path, there will be 86 files uploaded
+2026-12-14T09:24:45.1709384Z Artifact name is valid!
+2026-12-14T09:24:45.1709952Z Root directory input is valid!
+2026-12-14T09:24:45.5866997Z Beginning upload of artifact content to blob storage
+2026-12-14T09:24:45.7220260Z (node:7285) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-14T09:24:46.3001293Z Uploaded bytes 610252
+2026-12-14T09:24:46.3747673Z Finished uploading artifact content to blob storage!
+2026-12-14T09:24:46.3749575Z SHA256 digest of uploaded artifact zip is c0e6c8eb38597f738a8e309b9d2e12eb819b78229ceea4724e44501e10babbe6
+2026-12-14T09:24:46.3751600Z Finalizing artifact upload
+2026-12-14T09:24:46.7504377Z Artifact uskoci-operational-native-43fb59fa77359e7125d46a63ebfcf621d2f9c313.zip successfully finalized. Artifact ID 16734209952
+2026-12-14T09:24:46.7506251Z Artifact uskoci-operational-native-43fb59fa77359e7125d46a63ebfcf621d2f9c313 has been successfully uploaded! Final size is 610252 bytes. Artifact ID is 16734209952
+2026-12-14T09:24:46.7512134Z Artifact download URL: https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49253628556/artifacts/16734209952
+2026-12-14T09:24:46.7749650Z Post job cleanup.
+2026-12-14T09:24:46.8634612Z [command]/usr/bin/git version
+2026-12-14T09:24:46.8671415Z git version 2.56.1
+2026-12-14T09:24:46.8720845Z Temporarily overriding HOME='/home/runner/work/_temp/da0ddd05-f223-49ad-9c5a-dbe344891642' before making global git config changes
+2026-12-14T09:24:46.8723033Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-14T09:24:46.8727018Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/USKOCI-EAN/USKOCI-EAN
+2026-12-14T09:24:46.8770203Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-14T09:24:46.8810068Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-14T09:24:46.9108932Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-14T09:24:46.9152655Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-14T09:24:46.9456254Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-14T09:24:46.9505877Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-14T09:24:47.0032895Z Cleaning up orphan processes
+2026-12-14T09:24:47.0524652Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

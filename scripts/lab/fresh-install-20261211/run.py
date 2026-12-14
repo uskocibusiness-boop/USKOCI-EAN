@@ -36,6 +36,9 @@ R10_HARNESS = ROOT / 'scripts/lab/r10-retention-followup-20261213/native-rehears
 AGREEMENT_SCENARIO = 'agreement-content-candidate'
 AGREEMENT_PACKAGE = ROOT / 'scripts/lab/r10-agreement-content-20261214'
 AGREEMENT_HARNESS = AGREEMENT_PACKAGE / 'native-rehearsal/harness.py'
+OPERATIONAL_SCENARIO = 'operational-retention-candidate'
+OPERATIONAL_PACKAGE = ROOT / 'scripts/lab/r10-operational-retention-20261214'
+OPERATIONAL_HARNESS = OPERATIONAL_PACKAGE / 'native-rehearsal/harness.py'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
 sys.path.insert(0, str(HERE))
 import docker_psql
@@ -380,7 +383,7 @@ class Runner:
         require(re.fullmatch(r'[a-f0-9]{40}', source_sha) is not None, 'FRESH_EXACT_SOURCE_SHA_REQUIRED')
         self.cli = str(Path(cli).resolve())
         self.source_sha = source_sha
-        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
+        require(scenario in ('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO), 'FRESH_SCENARIO_NOT_ADMITTED')
         self.scenario = scenario
         self.capture_scope = None
         self.profile_baseline = None
@@ -408,8 +411,11 @@ class Runner:
         for suffix in ('stdout', 'stderr'):
             (self.private / f'{name}.{suffix}').chmod(0o600)
         if result.returncode:
-            write_json(self.proofs / f'{name}-failure.json', {'stage': name, 'exitCode': result.returncode,
+            failure_path = self.proofs / f'{name}-failure.json'
+            write_json(failure_path, {'stage': name, 'exitCode': result.returncode,
                 'diagnostic': sanitized(result.stderr or result.stdout, self.secrets)})
+            # Emit the same saved public diagnostic, never private process output.
+            print(failure_path.read_text(), file=sys.stderr, end='', flush=True)
             raise Refused('FRESH_STAGE_FAILED_' + re.sub('[^A-Z0-9_]', '_', name.upper()))
         return result.stdout
 
@@ -504,7 +510,7 @@ class Runner:
         runner UID/GID before Node starts. Credentials remain in the 0600 owned
         descriptor, never in argv, environment or an uploaded artifact.
         """
-        require(self.scenario == AGREEMENT_SCENARIO and self.runtime is not None,
+        require(self.scenario in (AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO) and self.runtime is not None,
                 'FRESH_AGREEMENT_NATIVE_SCENARIO_REQUIRED')
         binaries = {key: shutil.which(key, path=self.env.get('PATH'))
                     for key in ('sudo', 'nsenter', 'env', 'node', 'readlink')}
@@ -551,7 +557,10 @@ class Runner:
             write_json(descriptor_path, descriptor, True)
         allowed = {'USKOCI_AGREEMENT_CONTENT_PROOF', 'USKOCI_AGREEMENT_CONFIG_CAPTURE_DIR',
                    'USKOCI_AGREEMENT_CONFIG_GENERATED_DIR', 'USKOCI_AGREEMENT_CONFIG_PROOF',
-                   'USKOCI_AGREEMENT_CONFIG_PYTHON'}
+                   'USKOCI_AGREEMENT_CONFIG_PYTHON', 'USKOCI_UNFINISHED_UPLOAD_PROOF',
+                   'USKOCI_AGREEMENT_CORE_PROOF', 'USKOCI_OPERATIONAL_RETENTION_PROOF',
+                   'USKOCI_OPERATIONAL_CONFIG_CAPTURE_DIR', 'USKOCI_OPERATIONAL_CONFIG_GENERATED_DIR',
+                   'USKOCI_OPERATIONAL_CONFIG_PROOF', 'USKOCI_OPERATIONAL_CONFIG_PYTHON'}
         require(set(extra_env or {}) <= allowed, 'FRESH_NATIVE_ENVIRONMENT_NOT_ADMITTED')
         environment = dict(TZ='UTC', LANG='C.UTF-8', GITHUB_SHA=self.source_sha,
                            USKOCI_AGREEMENT_NATIVE_DB_DESCRIPTOR=str(descriptor_path), **(extra_env or {}))
@@ -900,6 +909,130 @@ class Runner:
             require(cleaned.strip() == 't', 'FRESH_MVCC_FIXTURE_CLEANUP_NOT_CONFIRMED')
             write_json(self.proofs / 'mvcc-cleanup.json', {'status': 'OWN_ISOLATED_FIXTURE_REMOVED', 'sourceSha': self.source_sha})
 
+    def runtime_readback_sql(self):
+        if self.scenario == OPERATIONAL_SCENARIO:
+            return source_text(OPERATIONAL_PACKAGE / 'native-rehearsal/runtime-readback.sql')
+        return source_text(SOURCE / 'current-runtime-readback.sql')
+
+    def qualify_http_auth(self, manifest, current):
+        """Run the same real Auth/Storage/Edge lifecycle on the admitted current stack."""
+        from generate import build
+        self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
+                     env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
+                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
+        http = read_json(self.proofs / 'http/local-http-lifecycle.json')
+        require(http.get('schemaVersion') == 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1'
+                and http.get('status') == 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
+                and http.get('sourceSha') == self.source_sha
+                and http.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
+                'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
+        if self.scenario in ('need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO):
+            steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
+            require({'needRetentionInterruptedDispatchKeepsActualObject', 'needRetentionActualStorageObjectAbsent',
+                     'needRetentionCorePurgeAndReceiptReplay', 'needRetentionMaintenanceHasNoSecondDispatch',
+                     'terminalTaskRetentionSqlEdgeStorageIntegrated', 'exactOriginalSyntheticRetentionPolicyRestored'} <= steps.keys()
+                    and steps['terminalTaskRetentionSqlEdgeStorageIntegrated'].get('policySeconds') == 2592000,
+                    'FRESH_RETENTION_ACTUAL_HTTP_PROOF_REQUIRED')
+        if self.scenario in (AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO):
+            steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
+            require({'agreementContentFourActualMediaUploadedAndRead', 'agreementContentCanonicalCompletionAndClock',
+                     'agreementContentRealRetentionQueued', 'agreementContentInterruptedDispatchKeepsFourObjects',
+                     'agreementContentActualWorkerDeletesFourObjects', 'agreementContentRedactedProjectionsAndReceipts',
+                     'agreementContentOriginalPolicyRestored', 'agreementContentClosurePreservesOnlyExactReceipts'} <= steps.keys(),
+                    'FRESH_AGREEMENT_ACTUAL_HTTP_STORAGE_CLOSURE_PROOF_REQUIRED')
+        if self.scenario == OPERATIONAL_SCENARIO:
+            steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
+            required = {'unfinishedUploadSixActualStorageObjects', 'unfinishedUploadInterruptedDispatchPreservesBytes',
+                        'unfinishedUploadActualWorkerDeletesSixObjects', 'unfinishedUploadCanonicalReceiptsAndProtectedVoice',
+                        'unfinishedUploadOriginalPolicyRestored', 'unfinishedUploadClosurePreservesOnlyExactReceipts'}
+            require(required <= steps.keys()
+                    and steps['unfinishedUploadSixActualStorageObjects'].get('forms')
+                        == ['TASK', 'AVATAR', 'PRIVATE_PHOTO', 'PRIVATE_VOICE', 'GROUP_PHOTO', 'GROUP_VOICE']
+                    and steps['unfinishedUploadSixActualStorageObjects'].get('actualStorageUploads') == 6
+                    and steps['unfinishedUploadSixActualStorageObjects'].get('physicalByteRoundtrips') == 6
+                    and steps['unfinishedUploadInterruptedDispatchPreservesBytes'].get('actualPresentObjects') == 6
+                    and steps['unfinishedUploadInterruptedDispatchPreservesBytes'].get('unknownWorkerOutcome') is True
+                    and steps['unfinishedUploadActualWorkerDeletesSixObjects'].get('physicalHttpAbsences') == 6
+                    and steps['unfinishedUploadActualWorkerDeletesSixObjects'].get('storageMetadataAbsent') == 6
+                    and steps['unfinishedUploadActualWorkerDeletesSixObjects'].get('verifiedActions') == 6
+                    and steps['unfinishedUploadActualWorkerDeletesSixObjects'].get('newAttemptsAfterControlledLeaseExpiry') == 6
+                    and steps['unfinishedUploadCanonicalReceiptsAndProtectedVoice'].get('completedJobs') == 6
+                    and steps['unfinishedUploadCanonicalReceiptsAndProtectedVoice'].get('protectedLiveVoiceBeforeAndAfter') is True
+                    and steps['unfinishedUploadCanonicalReceiptsAndProtectedVoice'].get('repeatedStorageDispatches') == 0
+                    and steps['unfinishedUploadOriginalPolicyRestored'].get('exactOriginalSyntheticPolicy') is True
+                    and steps['unfinishedUploadOriginalPolicyRestored'].get('unfinishedBindingUnbound') is True
+                    and steps['unfinishedUploadClosurePreservesOnlyExactReceipts'].get('exactReceipts') == 6
+                    and steps['unfinishedUploadClosurePreservesOnlyExactReceipts'].get('ownerClosed') is True
+                    and steps['unfinishedUploadClosurePreservesOnlyExactReceipts'].get('storageActions') == 0,
+                    'FRESH_UNFINISHED_ACTUAL_STORAGE_RECOVERY_CLOSURE_PROOF_REQUIRED')
+        after_http = self.json_query('application-capture-after-http',
+            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
+        after_http_capture = self.private / 'installed-capture-after-http.json'
+        write_json(after_http_capture, {'data': after_http}, True)
+        _, after_http_manifest, _ = build(after_http_capture, sha(after_http_capture.read_bytes()), qualification_scope=self.capture_scope)
+        after_http_parity = parity(manifest, after_http_manifest)
+        write_json(self.proofs / 'application-parity-after-http.json', after_http_parity)
+        require(after_http_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH')
+        restored_observed = self.json_query('current-runtime-readback-after-http',
+            self.runtime_readback_sql())
+        # Preserve actual observed seals even if the strict comparison refuses
+        # them; cleanup must not erase the evidence needed to diagnose a drift.
+        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_observed)
+        restored_runtime = admit_restored_runtime(restored_observed, current, http)
+        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_runtime)
+        self.command('http-email-auth-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs')],
+                     env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
+                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=600)
+        auth = read_json(self.proofs / 'http/local-http-auth.json')
+        require(auth.get('schemaVersion') == 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1'
+                and auth.get('status') == 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'
+                and auth.get('sourceSha') == self.source_sha
+                and auth.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
+                'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
+        after_auth = self.json_query('application-capture-after-auth',
+            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
+        after_auth_capture = self.private / 'installed-capture-after-auth.json'
+        write_json(after_auth_capture, {'data': after_auth}, True)
+        _, after_auth_manifest, _ = build(after_auth_capture, sha(after_auth_capture.read_bytes()), qualification_scope=self.capture_scope)
+        after_auth_parity = parity(manifest, after_auth_manifest)
+        write_json(self.proofs / 'application-parity-after-auth.json', after_auth_parity)
+        require(after_auth_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_AUTH_MISMATCH')
+        after_auth_observed = self.json_query('current-runtime-readback-after-auth',
+            self.runtime_readback_sql())
+        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_observed)
+        after_auth_runtime = admit_restored_runtime(after_auth_observed, current, auth)
+        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_runtime)
+        return http, auth, restored_runtime, after_auth_runtime
+
+    def start_owned_runtime(self):
+        """Start only the current recorded owned stack with the frozen CLI contract."""
+        self.owner['startAttempted'] = True
+        write_json(self.private / 'owner.json', self.owner, True)
+        self.cli_command('stack-start', ['stack', 'start', '--stack', self.owner['stackName'], '--runtime', 'docker', '--frozen',
+                                       '--exclude', 'studio,analytics,pooler', '--eager'], 1200)
+        status = self.status()
+        values = status.get('env', {})
+        api, db = values.get('API_URL'), values.get('DB_URL')
+        local_url(api)
+        parsed_db = local_url(db, True)
+        mailbox = values.get('MAILPIT_URL') or values.get('INBUCKET_URL')
+        local_url(mailbox)
+        public = values.get('ANON_KEY') or values.get('PUBLISHABLE_KEY')
+        service = values.get('SERVICE_ROLE_KEY') or values.get('SECRET_KEY')
+        require(isinstance(public, str) and len(public) > 20 and isinstance(service, str) and len(service) > 20,
+                'FRESH_RUNTIME_KEYS_MISSING')
+        self.runtime = {'schemaVersion': SCHEMA, 'apiUrl': api, 'databaseUrl': db, 'anonKey': public,
+                        'serviceRoleKey': service, 'stackId': self.owner['stackId'], 'sourceSha': self.source_sha,
+                        'mailboxUrl': mailbox}
+        self.secrets.extend((public, service, unquote(parsed_db.password), db))
+        write_json(self.private / 'runtime.json', self.runtime, True)
+        write_json(self.proofs / 'runtime.json', {'schemaVersion': SCHEMA, 'runtime': 'docker', 'sourceSha': self.source_sha,
+                   'stackId': self.owner['stackId'], 'apiOrigin': api, 'databaseHost': parsed_db.hostname,
+                   'mailboxOrigin': mailbox,
+                   'databasePort': parsed_db.port, 'cliVersion': '3.6.0', 'lockSha256': sha((HERE / 'supabase.lock').read_bytes()),
+                   'hostedProjectLinked': False})
+        self.prepare_database_transport()
+
     def run(self):
         require(os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GITHUB_SHA') == self.source_sha,
                 'FRESH_AUTHORIZED_CI_RUN_REQUIRED')
@@ -918,7 +1051,7 @@ class Runner:
             self.r10_baseline = qualified_r10_baseline()
             manifest = self.r10_baseline['manifest']
             write_json(self.proofs / 'qualified-795-preimage.json', self.r10_baseline['qualification'])
-        elif self.scenario == AGREEMENT_SCENARIO:
+        elif self.scenario in (AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO):
             self.agreement_baseline = qualified_agreement_baseline()
             manifest = self.agreement_baseline['manifest']
             write_json(self.proofs / 'qualified-r10-797-preimage.json', self.agreement_baseline['qualification'])
@@ -953,32 +1086,7 @@ class Runner:
         write_json(self.proofs / 'edge-source-copy.json', {'status': 'EXACT_SOURCE_COPY_FOR_LOCAL_RUNTIME',
                    'sourceSha': self.source_sha, 'files': copied, 'hostedDeployment': False})
         self.cli_command('config-validation', ['config', 'validate', '--output-format', 'json'], 60)
-        self.owner['startAttempted'] = True
-        write_json(self.private / 'owner.json', self.owner, True)
-        self.cli_command('stack-start', ['stack', 'start', '--stack', self.owner['stackName'], '--runtime', 'docker', '--frozen',
-                                       '--exclude', 'studio,analytics,pooler', '--eager'], 1200)
-        status = self.status()
-        values = status.get('env', {})
-        api, db = values.get('API_URL'), values.get('DB_URL')
-        local_url(api)
-        parsed_db = local_url(db, True)
-        mailbox = values.get('MAILPIT_URL') or values.get('INBUCKET_URL')
-        local_url(mailbox)
-        public = values.get('ANON_KEY') or values.get('PUBLISHABLE_KEY')
-        service = values.get('SERVICE_ROLE_KEY') or values.get('SECRET_KEY')
-        require(isinstance(public, str) and len(public) > 20 and isinstance(service, str) and len(service) > 20,
-                'FRESH_RUNTIME_KEYS_MISSING')
-        self.runtime = {'schemaVersion': SCHEMA, 'apiUrl': api, 'databaseUrl': db, 'anonKey': public,
-                        'serviceRoleKey': service, 'stackId': self.owner['stackId'], 'sourceSha': self.source_sha,
-                        'mailboxUrl': mailbox}
-        self.secrets.extend((public, service, unquote(parsed_db.password), db))
-        write_json(self.private / 'runtime.json', self.runtime, True)
-        write_json(self.proofs / 'runtime.json', {'schemaVersion': SCHEMA, 'runtime': 'docker', 'sourceSha': self.source_sha,
-                   'stackId': self.owner['stackId'], 'apiOrigin': api, 'databaseHost': parsed_db.hostname,
-                   'mailboxOrigin': mailbox,
-                   'databasePort': parsed_db.port, 'cliVersion': '3.6.0', 'lockSha256': sha((HERE / 'supabase.lock').read_bytes()),
-                   'hostedProjectLinked': False})
-        self.prepare_database_transport()
+        self.start_owned_runtime()
         self.extensions(manifest)
         generated = self.work / 'generated'
         generated.mkdir()
@@ -1019,71 +1127,18 @@ class Runner:
         current = admit_current_runtime(self.json_query('current-runtime-readback',
             source_text(SOURCE / 'current-runtime-readback.sql'), bootstrap=True), runtime_review)
         write_json(self.proofs / 'current-runtime-readback.json', current)
+        if self.scenario == OPERATIONAL_SCENARIO:
+            spec = importlib.util.spec_from_file_location('operational_native_rehearsal', OPERATIONAL_HARNESS)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module.qualify(self, review, manifest, actual, actual_manifest, current, sys.modules[__name__])
+            return
         baseline_manifest, prior_qualification = manifest, None
         if self.scenario in ('wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO):
             manifest, current, prior_qualification = self.rehearse_candidate(review, manifest, actual, actual_manifest)
         if self.scenario == AGREEMENT_SCENARIO:
             self.agreement_configuration()
-        self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
-                     env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
-                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
-        http = read_json(self.proofs / 'http/local-http-lifecycle.json')
-        require(http.get('schemaVersion') == 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1'
-                and http.get('status') == 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
-                and http.get('sourceSha') == self.source_sha
-                and http.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
-                'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
-        if self.scenario in ('need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO):
-            steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
-            require({'needRetentionInterruptedDispatchKeepsActualObject', 'needRetentionActualStorageObjectAbsent',
-                     'needRetentionCorePurgeAndReceiptReplay', 'needRetentionMaintenanceHasNoSecondDispatch',
-                     'terminalTaskRetentionSqlEdgeStorageIntegrated', 'exactOriginalSyntheticRetentionPolicyRestored'} <= steps.keys()
-                    and steps['terminalTaskRetentionSqlEdgeStorageIntegrated'].get('policySeconds') == 2592000,
-                    'FRESH_RETENTION_ACTUAL_HTTP_PROOF_REQUIRED')
-        if self.scenario == AGREEMENT_SCENARIO:
-            steps = {row['name']: row for row in http.get('steps', []) if row.get('status') == 'PASS'}
-            require({'agreementContentFourActualMediaUploadedAndRead', 'agreementContentCanonicalCompletionAndClock',
-                     'agreementContentRealRetentionQueued', 'agreementContentInterruptedDispatchKeepsFourObjects',
-                     'agreementContentActualWorkerDeletesFourObjects', 'agreementContentRedactedProjectionsAndReceipts',
-                     'agreementContentOriginalPolicyRestored', 'agreementContentClosurePreservesOnlyExactReceipts'} <= steps.keys(),
-                    'FRESH_AGREEMENT_ACTUAL_HTTP_STORAGE_CLOSURE_PROOF_REQUIRED')
-        after_http = self.json_query('application-capture-after-http',
-            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
-        after_http_capture = self.private / 'installed-capture-after-http.json'
-        write_json(after_http_capture, {'data': after_http}, True)
-        _, after_http_manifest, _ = build(after_http_capture, sha(after_http_capture.read_bytes()), qualification_scope=self.capture_scope)
-        after_http_parity = parity(manifest, after_http_manifest)
-        write_json(self.proofs / 'application-parity-after-http.json', after_http_parity)
-        require(after_http_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_HTTP_MISMATCH')
-        restored_observed = self.json_query('current-runtime-readback-after-http',
-            source_text(SOURCE / 'current-runtime-readback.sql'))
-        # Preserve actual observed seals even if the strict comparison refuses
-        # them; cleanup must not erase the evidence needed to diagnose a drift.
-        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_observed)
-        restored_runtime = admit_restored_runtime(restored_observed, current, http)
-        write_json(self.proofs / 'current-runtime-readback-after-http.json', restored_runtime)
-        self.command('http-email-auth-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs')],
-                     env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
-                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=600)
-        auth = read_json(self.proofs / 'http/local-http-auth.json')
-        require(auth.get('schemaVersion') == 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1'
-                and auth.get('status') == 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'
-                and auth.get('sourceSha') == self.source_sha
-                and auth.get('boundaries', {}).get('applicationSourceRestoredAfterFixture') is True,
-                'FRESH_EMAIL_AUTH_READBACK_NOT_CONFIRMED')
-        after_auth = self.json_query('application-capture-after-auth',
-            source_text(ROOT / 'scripts/bootstrap/capture-metadata.sql'))
-        after_auth_capture = self.private / 'installed-capture-after-auth.json'
-        write_json(after_auth_capture, {'data': after_auth}, True)
-        _, after_auth_manifest, _ = build(after_auth_capture, sha(after_auth_capture.read_bytes()), qualification_scope=self.capture_scope)
-        after_auth_parity = parity(manifest, after_auth_manifest)
-        write_json(self.proofs / 'application-parity-after-auth.json', after_auth_parity)
-        require(after_auth_parity['status'] == 'PASS', 'FRESH_APPLICATION_PARITY_AFTER_AUTH_MISMATCH')
-        after_auth_observed = self.json_query('current-runtime-readback-after-auth',
-            source_text(SOURCE / 'current-runtime-readback.sql'))
-        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_observed)
-        after_auth_runtime = admit_restored_runtime(after_auth_observed, current, auth)
-        write_json(self.proofs / 'current-runtime-readback-after-auth.json', after_auth_runtime)
+        http, auth, restored_runtime, after_auth_runtime = self.qualify_http_auth(manifest, current)
         if self.scenario == 'current-lab':
             self.concurrency()
         write_json(self.proofs / 'qualification.json', {'status': (
@@ -1129,7 +1184,7 @@ class Runner:
                    'limits': {'hostedDeployment': False, 'physicalDevice': False, 'externalProviders': False,
                               'productionPlatformApproved': False, 'legalPolicyCertified': False}})
 
-    def cleanup(self):
+    def destroy_owned_runtime(self, proof_name='cleanup.json'):
         owner_path = self.private / 'owner.json'
         if not owner_path.exists():
             return
@@ -1159,8 +1214,15 @@ class Runner:
                 'ps', '--all', '--quiet', '--no-trunc', '--filter', 'label=com.supabase.stack=' + self.owner['stackId'],
                 '--filter', 'label=com.supabase.stack-root=' + str(self.home / 'stacks' / self.owner['stackId'] / 'data')], timeout=30)
             require(not remaining.strip(), 'FRESH_DOCKER_OWN_CONTAINERS_REMAIN')
-        write_json(self.proofs / 'cleanup.json', {'status': 'OWN_ISOLATED_STACK_DESTROYED' if found else 'NO_OWN_ISOLATED_STACK_PRESENT',
-                   'sourceSha': self.source_sha, 'stackId': self.owner.get('stackId')})
+        proof = {'status': 'OWN_ISOLATED_STACK_DESTROYED' if found else 'NO_OWN_ISOLATED_STACK_PRESENT',
+                 'sourceSha': self.source_sha, 'stackId': self.owner.get('stackId')}
+        write_json(self.proofs / proof_name, proof)
+        return proof
+
+    def cleanup(self):
+        if not (self.private / 'owner.json').exists():
+            return
+        self.destroy_owned_runtime()
         for path in (self.private, self.project, self.home, self.work / 'generated'):
             if path.exists():
                 shutil.rmtree(path)
@@ -1172,7 +1234,7 @@ def main():
     parser.add_argument('--workdir', required=True)
     parser.add_argument('--cli', required=True)
     parser.add_argument('--source-sha', required=True)
-    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO), default='current-lab')
+    parser.add_argument('--scenario', choices=('current-lab', 'wi70-candidate', 'need-retention-candidate', PROFILE_SCENARIO, R10_SCENARIO, AGREEMENT_SCENARIO, OPERATIONAL_SCENARIO), default='current-lab')
     args = parser.parse_args()
     runner = Runner(args.workdir, args.cli, args.source_sha, args.scenario)
     try:

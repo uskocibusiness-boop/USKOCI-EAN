@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_CLEAN_INSTALL_PARITY_V1",
+  "status": "CLEAN_INSTALL_FULL_OBJECT_PARITY_PASS",
+  "scope": "ISOLATED_NATIVE_REHEARSAL",
+  "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "executedApplicationSqlSha256": "d5dbda721821cf4e93d75ac01215f7211f15301ba7d34d9647fdaf7143b136fb",
+  "applicationRoutines": 850,
+  "applicationFunctions": 849,
+  "applicationProcedures": 1,
+  "applicationRelations": 170,
+  "applicationTables": 160,
+  "derivation": {
+    "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426",
+    "containerId": "edd5a9d29bdf558ab715f06ebb1ac39e35d81b665af5f479dad5eaf11ec65b8f",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "captureSha256": "279227224da3e11a52531630274201feb599c0840c974f655f7ce4293dd43bb2",
+    "provenanceSha256": "8582003d0e15ca103a8e89b9b87e5c22ac47c40fabde91f58ea2946f803779a8",
+    "runtimeReadback": {
+      "status": "FRESH_CURRENT_SCHEMA_READBACK",
+      "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+      "schemaDigest": "6f4987229b9d86797f90396920cfd7a250a9fa58a17059326633178e5a013116",
+      "sourceDigest": "fd265ef66594643cd2e50cc7d65c812f2077212b24c931cc2f4829b5670c7df0",
+      "erasureDigest": "57f4c603b267aac4ca287af9b8f82b5ba3a0dcf625c855bca42df37c6398043e",
+      "outboxRetired": true,
+      "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+      "bindingsUnbound": true,
+      "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+      "availabilityRetired": true,
+      "m02PrivateRelations": 3,
+      "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+      "globalFactOrderUnowned": true,
+      "retentionAiSourceReady": false
+    }
+  },
+  "clean": {
+    "stackId": "e70739128414d1c9511963e856897438f03d34e6f679f6c59958d92dd5a724d6",
+    "containerId": "72df8641a1fbc106254761ac1a2a988a0f5abab8e10dac8787b3a78c054a4fa1",
+    "daemonId": "f5c8a4f0-e844-4a68-8e0e-aef6d6f4d520",
+    "captureSha256": "43e3cdd8155c546b3139beea4bc6e3b3e738eb8a90a509e65c1db137d9ac21e2",
+    "provenanceSha256": "c13cd9f5b4bff2f67d505812068ed6b29b7fc0de4091fa2e0be0437e9fa6735d",
+    "runtimeReadback": {
+      "status": "FRESH_CURRENT_SCHEMA_READBACK",
+      "dispatchBody": "44f4e1dace9e3d7c88890951b9352c7f",
+      "schemaDigest": "6f4987229b9d86797f90396920cfd7a250a9fa58a17059326633178e5a013116",
+      "sourceDigest": "b8781eb58c6927069ff61616033512bde69aab9225faea3d26f0902f5a15430a",
+      "erasureDigest": "57f4c603b267aac4ca287af9b8f82b5ba3a0dcf625c855bca42df37c6398043e",
+      "outboxRetired": true,
+      "workerSaveBody": "0335d71d7354a830ac9d465eeed4b702",
+      "bindingsUnbound": true,
+      "homeSummaryBody": "c83f3cb57626ecc937e3ff01e658c1f7",
+      "availabilityRetired": true,
+      "m02PrivateRelations": 3,
+      "marketplaceTickBody": "dda5afb7a2266b3c9e7c07d4a6925466",
+      "globalFactOrderUnowned": true,
+      "retentionAiSourceReady": false
+    }
+  },
+  "firstStackCleanup": {
+    "status": "OWN_ISOLATED_STACK_DESTROYED",
+    "sourceSha": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+    "stackId": "6814303ab1f1f548a63b5de6f47354ee4af7ad2a66a553243cba79b2514a2426"
+  },
+  "parity": {
+    "status": "PASS",
+    "compared": [
+      "sections",
+      "sequence_options_sha256",
+      "captured_view_definition_sha256",
+      "application_event_triggers_sha256",
+      "pre_request"
+    ],
+    "differences": [],
+    "scope": "EXACT_APPLICATION_OBJECTS_AND_APPLICATION_AUTH_STORAGE_HOOKS_NOT_HOSTED_OPERATIONAL_ROLES"
+  },
+  "cleanPlatformBeforeSha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93",
+  "referenceSqlSha256": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670",
+  "referenceManifestSha256": "e5fb19cd1313a67bbed0d3b73685793df24188a2253b7b008497853c860ce440",
+  "bucketsSha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38",
+  "historicalSqlFilesApplied": 0,
+  "executedOnlyFinalApplicationAndReferences": true,
+  "cleanSourceReady": false,
+  "cleanBindingsUnbound": true
+}

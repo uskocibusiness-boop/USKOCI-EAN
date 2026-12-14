@@ -1,0 +1,14 @@
+{
+  "status": "DERIVED_EXPECTATION_NOT_NATIVE_PROOF",
+  "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+  "sha256": "8196cdb6b68cba4a94786fba3cdcd05cb927591ef50659291fa1a5ae5608c9fe",
+  "changedFunctions": 93,
+  "relations": 3,
+  "sections": {
+    "constraints": 8,
+    "indexes": 11,
+    "policies": 0,
+    "triggers": 17
+  },
+  "nativeQualification": false
+}

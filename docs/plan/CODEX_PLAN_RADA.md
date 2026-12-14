@@ -1,5 +1,25 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Prvi native prolaz: ispravljen jedan nedostajući deklarisani ulaz
+
+Stvarni [run 49253628556](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49253628556), izvor `43fb59fa77359e7125d46a63ebfcf621d2f9c313`, ostaje FAILURE. Prošli su Python compile, 19 generator testova, četiri nova phase testa i 11 admission testova. Native postupak zaustavio se u koraku `operational-source-inputs`, pre planiranih poslovnih scenarija.
+
+U potpunom stablu provereno je svih 47 direktno čitanih ulaza: 46 je tačno, a nedostaje jedino već deklarisana referentna mapa `docs/plan/proofs/r10-agreement-content-20261214/remaining-approved-periods-source-map.json`. Dodaje se njen originalni postojeći blob `5794b83289d18eb92661b71edbe8847ad8a202cb`; nijedan poslovni SQL, fixture ili review kriterijum nije promenjen. Izvršni manifest `ab95d188f0c03caef2da6c07db4a20104c17ec49` sada obuhvata 62 pina i 27 dodatih/promenjenih fajlova. Isti originalni `sourceInputs()` se proverava pre instalacije zavisnosti i podizanja baze, tako da nedostajući ulaz ne može ponovo trošiti taj korak.
+
+Originalni artifact 16734209952 (610252 B, SHA256 c0e6c8eb38597f738a8e309b9d2e12eb819b78229ceea4724e44501e10babbe6) čuva se kao neuspešan pokušaj. Novi native rezultat tek sledi; LAB ostaje 812 i nije menjan.
+
+
+## Native 850 i čista instalacija — izvršni kandidat, rezultat još nije potvrđen
+
+Nastavak polazi od vlasničkog checkpointa `9536348032642d4471091586a03c20f92021fde4`, koji već sadrži stvarnih 31 novih i 10 nasleđenih SQL/klijentskih provera, kompletan TypeScript i trajno obnovljenu arhivu. Svih 18 poslovnih SQL izvora ostaje neizmenjeno.
+
+Kandidat dodaje usko povezani native PostgreSQL postupak: 27 novih poslovnih scenarija i 11 originalnih klijentskih projekcija, tačan povratak 812→850→812→850, pa stvarnu instalaciju konačnog konsolidovanog SQL-a u drugi prazan, zasebno identifikovan stack. Tek na toj čistoj instalaciji proveravaju se konfiguracija, Auth, izvoz, zatvaranje naloga i stvarni Storage, uključujući šest oblika nezavršenih otpremanja. Stari skup od 10 native 812 poslovnih scenarija ne ponavlja se. Brze provere izmenjenog generatora, Python sintakse i četiri nova fizička slučaja prethode podizanju baze.
+
+Izvršni manifest `b3b8d490bdb50bea35faac9ab92b7e2818d244a9` vezuje 26 promenjenih/dodatih izvođačkih fajlova i ukupno 61 izvor. Pre početka ispravljena je jedina zastarela referenca na Applications test: koristi se već kvalifikovani `f35a305b435617f2c40f434f5ac0db888273420d`. Originalne produkcione ispravke nisu vraćane niti ponovo menjane. Hosted builder `4f5d3dc6070beda729aa716dd219727bce9df68d` pripremljen je za tačan LAB 812→850; njegovi SQL šabloni ne predstavljaju dokaz primene.
+
+U trenutku ovog čuvanja nema novog native PASS-a, čiste 850 instalacione potvrde ili hosted 850 primene. LAB ostaje 812, izvor/politika nisu aktivirani, DEV i javni PROD nisu menjani. Konačni vizuelni referentni izgled i telefonski tokovi ostaju povezani sa završnim izdanjem.
+
+
 ## Povezani R10 izvršni rezultat — SQL i klijent potvrđeni, native850 još nije izvršen
 
 Stvarni [run49247807948](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49247807948), izvor `0a83a0723752adc4d0c1d0af8ed25498b0ef026a`, izvršio je31 novi test: CORE SQL8, CORE klijent4, Applications3, oporavak otkazivanja3, operativni SQL9, V7 klijent2 i klijent nezavršenih otpremanja2. Svih31 je PASS; dodatnih10 nepromenjenih SQL testova preuzeto je kao originalni potvrđeni izlaz run49241807125. Ukupno je pokrivena41 provera. Puni TypeScript, tačnost pregledanih izvora i završna provera dokaznog skupa su PASS.
@@ -10200,3 +10220,43 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 - **Rezultat (bez neobjašnjenog ostatka):** 5.000/5.000 zadataka završeno sa tačno jednom oznakom `DISTRIBUTION_COMPLETE` — 3.015 sa primaocima, 1.985 bez ijednog relevantnog radnika; 269.391 primalac (generisana prilika = in-app obaveštenje, 1:1), 0 duplikata; vreme od „svi dospeli“ do završetka zadatka: medijana 956 s, p95 1.818 s, najviše 1.871 s (≈31 min za ceo talas od 269 hiljada); 202 Cron pokretanja, sva uspešna. Lista zadataka drugih korisnika: 74 → 101 ms prosečno (tps 54 → 40) tokom pražnjenja.
 - **Razlika nivoa (Dopuna 10 t.13):** izmereno je pronalaženje primalaca, generisanje prilike i in-app zapis. Predaja push transportu NIJE izmerena: sintetički nalozi nemaju uređaje, pa su svi push redovi `SUPPRESSED`. Prihvatanje kod provajdera i prijem na telefonu traže stvarne uređaje (DEVICE). Laboratorijski kapacitet nije PROD kapacitet.
 - **Prethodni prolaz** (pre ispravke seed-a) imao je 234 zadatka sa zaostalom oznakom iz prekinutog prolaza; ukupni brojevi su isti, ali se ovaj prolaz koristi kao važeći.
+
+
+## 2026-12-14 — Nastavak native850: originalni rezultati i priprema nove probe
+
+- Glavna vlasnička grana ostaje na potvrđenom `9536348032642d4471091586a03c20f92021fde4`; ovaj zapis prati izolovani nastavak bez promena na DEV-u ili javnom PROD-u.
+- Originalni run `49253628556` ostaje FAILURE: nedostajao je već deklarisani source-map. Tačan ENOENT je sačuvan; dopuna fajla je potvrđena stvarnim prijemom svih izvora u sledećem run-u.
+- Originalni run `49255470845` ostaje FAILURE: njegov originalni TAP ima 10/10 PASS za unfinished-upload SQL, ali je objavljivanje JSON dokaza zaustavljeno sa `FRESH_OPERATIONAL_PUBLIC_SECRET_REJECTED`. Kompletna native850 kvalifikacija, obnova kataloga i čista instalacija time nisu potvrđene.
+- Oba originalna ZIP-a, svih 86 + 87 njihovih članova, metapodaci i zasebni arhivski dokazi trajno su u `scripts/lab/r10-operational-retention-20261214/ci/run-49253628556/` i `ci/run-49255470845/`. Arhivska izvršenja `49256352869` i `49257020619` su SUCCESS; to ne menja FAILURE originalnih proba.
+- Izvršna istorija i dokaz izvornog `sourceInputs()` nalaze se u `docs/plan/proofs/r10-operational-retention-20261214/native-run-history/`. Izvedeni kompletan prijem izvora nije dokaz izvršenja native850 poslovnih scenarija.
+- Korigovanje klasifikacije javnog fabričkog literala u isključivo potvrđenom lokalnom Docker runtime-u obrađuje potvrđeni infrastrukturni kvar. Poslovni SQL, očekivani poslovni ishodi, stvarni API ključevi, puni URL-ovi i provere prilagođenih lozinki ostaju predmet prethodnih strogih ugovora.
+- LAB i dalje ima 812 aplikativnih rutina. Operativna 812→850 migracija nije primenjena; novi native rezultat, čista instalacija i konkretan pregledani hosted izlaz obavezno prethode primeni. Politike nisu aktivirane, nova izvorna atestacija nije upisana i međufazni APK nije pokrenut.
+
+- Konkretna nova proba menja samo harness `00b7718bde53a6ff51b6eaa8177a49de6dae2360` i njegov pin u 62-izvornom manifestu `874448f7b997447f94efeeda943f648104d53fce`; workflow zadržava postojeće odvojene native/arhivske poslove. Pregled izvora nije runtime PASS; naredni stvarni rezultat biće evidentiran posebno.
+
+
+## 2026-12-14 — Native poslovna celina potvrđena; usklađen obuhvat faznog poređenja
+
+- Originalni run `49260674444` (izvor `07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0`) potvrdio je svih **27 native SQL scenarija + 11 klijentskih projekcija**, sa obnovljenih 166 rednih skupova tabela i punim početnim 797 katalogom nakon svakog paketa. To je zaseban stvarni PASS poslovne celine, dok ukupan run ostaje FAILURE.
+- Sledeća faza pre forward-a/COMMIT-a stala je na `OPERATIONAL_BASELINE812`: generičko poređenje je uključilo četiri managed Auth helpera u application-only provenance, a identiteti schema/default ACL sekcija nisu pratili generatorov ugovor. Neuspešna transakcija je stvarno vraćena.
+- `phase-run.cjs` sada koristi istih osam selektora i identiteta kao generator, zadržava sve originalne brojeve/identitete/pojedinačne i sekcijske hash-eve i odbija nepoznate aplikativne ili Auth hook objekte. Pun raw capture i sve kasnije faze/forward/replay/COMMIT provere ostaju neizmenjeni.
+- Izmenjeni izvozni `verifyBaseline` stvarno je izvršen nad već očitanim privatnim LAB812 metapodacima: svih osam sekcija PASS, 816 sirovih rutina = 812 aplikativnih + tačno četiri managed Auth helpera; ubačeni nepoznati application i Auth hook objekti oba su odbijena. Nije bilo novih DB/I/O poziva niti objavljivanja raw capture-a. Dokaz: `native-run-history/phase-scope-comparator-check.json`.
+- Originalni ZIP i svih 104 člana trećeg native run-a trajno su u `scripts/lab/r10-operational-retention-20261214/ci/run-49260674444/`; arhivski run `49261492639` je SUCCESS. Nova proba menja samo phase-run pin `6b51cb75082d0eafd66269e278e06d09730744e9` u manifestu `2fb3cff219a0539425d5013927616549c0935727` i odgovarajući workflow pin. LAB ostaje na 812 rutina dok cela native850 i clean-install kvalifikacija ne bude stvarno završena.
+
+
+## 2026-12-14 — Nadogradnja, čist izvor i konfiguracija850 stvarno potvrđeni; HTTP prijem usaglašen
+
+- Originalni run `49262680150` (izvor `e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a`) ostaje FAILURE, uz zasebne stvarne PASS rezultate: 27 SQL + 11 klijentskih provera; četiri faze **812→850→812→850 sa COMMIT-om**; kompletna nova instalacija konačnog SQL-a na drugom praznom stacku; konfiguracija sa 4 pozitivna i 19 pravilno odbijenih negativnih slučajeva, uz rollback promena.
+- Čista instalacija ima 850 rutina / 170 relacija / 160 tabela, `differences:[]` i nula istorijskih SQL migracija. To je dokaz izvršene čiste instalacije, a ne samo generisanog fajla. Konačna HTTP/Auth potvrda još nedostaje.
+- Prepreka je identifikovana u drugom potrošaču istog provenance ugovora: HTTP cohort je poređivao 854 sirove rutine sa manifestom 850 aplikativnih. `cohort.cjs` sada primenjuje tačnih osam generatorovih selektora/identiteta i pune provere objekata/sekcija. Originalni phaseContract, ranije faze i poslovni SQL ostaju neizmenjeni.
+- Izvezeni `verifyCaptureManifest` stvarno je proveren nad privatnom projekcijom850 iz već očitanog LAB812 kataloga i originalnog native4 delta-a, prema oba stvarna manifesta nadograđene i čisto instalirane850 baze. Svih osam sekcija PASS; nepoznata application rutina i Auth hook odbijeni. Nema novog DB/I/O poziva ni objavljivanja raw capture-a. Dokaz: `native-run-history/cohort-scope-comparator-check.json`.
+- `Runner.command` sada na neuspehu odmah ispisuje baš postojeći sačuvani redigovani failure JSON. Redaktor, uspešna putanja i privatni stdout/stderr ostaju u istom ugovoru; nema novih poslovnih provera.
+- Svih 138 originalnih članova i ZIP su sačuvani u `scripts/lab/r10-operational-retention-20261214/ci/run-49262680150/`; stvarni archive run `49264077327` je SUCCESS. Nova kvalifikacija koristi isti 62-izvorni manifest sa runnerom `fa8504af8e28317f576a112bf2de30fd1c2d0b14` i cohortom `961a297bb79715ed40ad8ffb832ce33098a72803`, pin `5922b45906c1bfa2eba84dd82d544b71d2cfadd7`. Hosted assembler ima odgovarajući novi tačan COHORT_GIT pin.
+- LAB još nije nadograđen sa812 na850, izvor/politike nisu aktivirani, DEV nije menjan i međufazni APK nije pokrenut. Naredni stvarni ukupni rezultat beleži se odvojeno.
+
+
+## 2026-12-14 — Vlasnički checkpoint stvarnog izvršenja tokom native5
+
+U glavnu granu uključen je ceo sačuvani nastavak sa izvora `28de5f7e014b040c8394ec2122f59aa588273bd2`, svim originalnim FAIL arhivama i njihovim zasebnim potvrđenim podrezultatima. Aktivni native5 run je `49265610276` / job `151570428699`; kompletna završna HTTP/Auth kvalifikacija u trenutku ovog checkpointa još traje i nije označena kao PASS. Detaljan zapis: `docs/plan/proofs/r10-operational-retention-20261214/native-run-history/owner-native850-checkpoint.json`.
+
+Sveže referentno čitanje LAB-a tokom te probe ponovo potvrđuje 812 rutina, isti source/erasure/schema digest, nula operativnih850 migracija i izvornih atestacija, neaktivan source readiness i odsustvo aktivnog privacy posla. Poslovni SQL iz kvalifikovanog `0a83a0723752adc4d0c1d0af8ed25498b0ef026a` nije menjan ovim infrastrukturnim korekcijama. Native5 i kasniji stvarni rezultat moraju se proveriti pre naredne primene; ne ponavljati već završene originalne revizije ili istorijske812 scenarije.

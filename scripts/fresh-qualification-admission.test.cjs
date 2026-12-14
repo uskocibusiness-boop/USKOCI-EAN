@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO } = require('./lab/fresh-install-20261211/admit.cjs');
+const { admit, scenarioFor, eventScenario, REPOSITORY, REF, MARKER, RESUME_REF, RESUME_MARKER, CANDIDATE_REF, CANDIDATE_MARKER, RETENTION_REF, RETENTION_MARKER, PROFILE_REF, PROFILE_MARKER, R10_REF, R10_MARKER, AGREEMENT_MARKER, AGREEMENT_SCENARIO, OPERATIONAL_REF, OPERATIONAL_MARKER, OPERATIONAL_SCENARIO } = require('./lab/fresh-install-20261211/admit.cjs');
 const sha = '1234567890abcdef1234567890abcdef12345678';
 const push = () => ({ eventName: 'push', repository: REPOSITORY, ref: REF, sha, head: sha,
   event: { repository: { full_name: REPOSITORY }, ref: REF, after: sha,
@@ -217,5 +217,42 @@ test('actual admission CLI emits one known scenario output only after successful
         assert.equal(fs.readFileSync(outputPath, 'utf8'), 'scenario=' + expected + '\n');
       }
     }
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('operational successor uses only its exact native push marker and rejects dispatch or redirected source', () => {
+  const input = push();
+  input.ref = input.event.ref = OPERATIONAL_REF;
+  input.event.head_commit.message = OPERATIONAL_MARKER;
+  assert.equal(admit(input), true);
+  assert.equal(eventScenario('push', input.event, OPERATIONAL_REF), OPERATIONAL_SCENARIO);
+  assert.equal(scenarioFor(OPERATIONAL_REF), null);
+  for (const mutate of [
+    x => { x.event.head_commit.message += '\n'; },
+    x => { x.event.head_commit.message = AGREEMENT_MARKER; },
+    x => { x.ref = x.event.ref = RESUME_REF; },
+    x => { x.event.after = 'f'.repeat(40); },
+    x => { x.event.deleted = true; },
+    x => { x.head = 'f'.repeat(40); },
+    x => { x.eventName = 'workflow_dispatch'; x.event.inputs = { reviewed_sha: sha, scenario: OPERATIONAL_SCENARIO }; },
+    x => { x.eventName = 'workflow_dispatch'; x.event.inputs = { reviewed_sha: sha, scenario: 'branch-default' }; },
+  ]) {
+    const other = structuredClone(input); mutate(other);
+    assert.equal(admit(other), false);
+  }
+  const root = path.resolve(__dirname, '..');
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'uskoci-operational-admission-'));
+  try {
+    const eventPath = path.join(directory, 'event.json'), outputPath = path.join(directory, 'output');
+    fs.writeFileSync(eventPath, JSON.stringify({ ...input.event, after: head, head_commit: { id: head, message: OPERATIONAL_MARKER } }));
+    fs.writeFileSync(outputPath, '');
+    const result = spawnSync(process.execPath, ['scripts/lab/fresh-install-20261211/admit.cjs'], {
+      cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: outputPath,
+        GITHUB_EVENT_NAME: 'push', GITHUB_REPOSITORY: REPOSITORY, GITHUB_REF: OPERATIONAL_REF, GITHUB_SHA: head },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), { status: 'ADMITTED_LOCAL_QUALIFICATION_ONLY', sha: head, scenario: OPERATIONAL_SCENARIO });
+    assert.equal(fs.readFileSync(outputPath, 'utf8'), 'scenario=' + OPERATIONAL_SCENARIO + '\n');
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

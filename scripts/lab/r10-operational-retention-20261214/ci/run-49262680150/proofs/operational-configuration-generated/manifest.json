@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "USKOCI_R10_OPERATIONAL_APPROVED_CONFIG_MANIFEST_V1",
+  "status": "SOURCE_CANDIDATE_NOT_HOSTED_APPLIED",
+  "sourceCommit": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "configurationBaseCommit": "e7a2f6ad912f2c4bf9b77687c1ba1e31088cc21a",
+  "targetProjectRef": "fvyqqudqvizjrxaflhex",
+  "policyId": "aead87c3-0d8b-50c4-9463-bdcefcaca314",
+  "inputSha256": "9a94858aa71786ea25106a549477af21e354272e17eec1cb56f0a5d12639057e",
+  "sourceContractSha256": "383d5d3c08d2bc221b37061e38c8fd257b2a1b19c548ff98ae205cf6c527918e",
+  "builderSha256": "4317c30738f51c151fa13ad80ec5820a94e2aab667581831f6c951f3dd5567d8",
+  "frozen797BuilderSha256": "ddeac0d4887289742a8a54b23eddbbdc1f98493ceee84df602ecc875f1f1daa9",
+  "frozen797InputSha256": "d0758e41e338aec7b5fd1979c291537af9468703a3b2738e2370b831f2758010",
+  "nativeCaptureSha256": "317f30196c9c643ea8fc607cb6de3e0ac9e36f9c1f006ba3d616471150632ba3",
+  "executionAdaptersSha256": "d616deabce1bf4d5208f3d2fed93c6342ddfc4c3f0f1efa57a737d1285b3f416",
+  "files": {
+    "preflight.sql": "92630235742917e63cd793bdfa5d665e79fee4ff778bd6e58c2ea3f285fd12fd",
+    "forward.review.sql": "0e5ee70655d934d6c39e86ceac0cd7d179de3e72b9237c0ee61263be62c89317",
+    "readback.sql": "dc50bf59b36c96ace0069483f86d4cb6dc72fd3ac5b4ebc43237cc54402cf2c3",
+    "retire-unused.review.sql": "c3ff01d8b7d8c175b75433c2f771e61b5258867e32230bc3384dacce1995c33a"
+  },
+  "counts": {
+    "classes": 15,
+    "rules": 15,
+    "exportDatasets": 78,
+    "closureRelations": 127,
+    "routines": 850,
+    "relations": 170,
+    "configurationPins": 15,
+    "logicalBindings": 12,
+    "retentionDatasets": 9
+  },
+  "boundary": {
+    "newFunctions": 0,
+    "newTables": 0,
+    "newCron": 0,
+    "processorFactsCreated": 0,
+    "legalAcceptancesCreated": 0,
+    "sourceAttestationsCreated": 0,
+    "legacyClosureBinding": null,
+    "sourceReadiness": false,
+    "cancelledAgreementPeriodAdmitted": false,
+    "fullNativeQualificationAsserted": false,
+    "retirementIsolation": "READ COMMITTED",
+    "retirementExportRequestLock": "ACCESS EXCLUSIVE",
+    "existingCanonicalClassTimestampsPreserved": true
+  },
+  "limitations": [
+    "Actual native850 capture supplies exact source and export projection; the capture alone is not a completed runtime qualification or hosted application.",
+    "Nine periodic datasets cover their named subtypes only. Remaining approved class obligations, cancelled Agreements and other media are not declared universally completed.",
+    "The fifteen legal rules, R53 document bytes, policy identity and owner authority are unchanged. No public launch date or new legal acceptance is created.",
+    "No provider/DPA/region fact, source attestation, readiness literal, legacy closure binding or Cron is created.",
+    "Before hosted publication, verify the exact target source and qualification. Independent source and erasure attestations remain required."
+  ]
+}

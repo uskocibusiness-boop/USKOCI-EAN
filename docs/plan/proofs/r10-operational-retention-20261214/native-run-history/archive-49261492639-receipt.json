@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_ARCHIVE_PUBLICATION_V1",
+  "scope": "ORIGINAL_NATIVE_EXECUTION_ARTIFACT_NO_REQUALIFICATION",
+  "status": "ORIGINAL_NATIVE_NONPASS_ARCHIVED",
+  "refMutated": false,
+  "businessTestsExecutedByPublisher": 0,
+  "nativeExecutedByPublisher": false,
+  "hostedExecuted": false,
+  "nativeQualified": false,
+  "hostedLineage": null,
+  "originalSourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+  "originalSourceTree": "80f7a08cb25a105e59b30c5f4980279f0a111df3",
+  "originalRunId": 49260674444,
+  "originalJobId": 151553563781,
+  "originalArtifactId": 16738691062,
+  "originalRunConclusion": "failure",
+  "originalJobConclusion": "failure",
+  "originalQualificationStatus": null,
+  "originalZipSha256": "6fd3e6982c9a31e5beb0207ff00c9e69b20122b9a0d1f75a66111e6fe22c2e15",
+  "originalZipBytes": 792192,
+  "originalZipMembers": 104,
+  "archiveRoot": "scripts/lab/r10-operational-retention-20261214/ci/run-49260674444",
+  "files": 115,
+  "originalLineage": {
+    "path": "original-native-lineage.json",
+    "sha256": "c911c313dcc22f60e4548769b9cab8191fc277c802f3c40374c8ebbd967844fb",
+    "gitBlob": "87b761ce2c6f74e3b8d7ab6debc12aa10e5917bd"
+  },
+  "diagnosticMembers": [
+    {
+      "path": "proofs/operational-native-phases-failure.json",
+      "sha256": "2b6e834b80f5d9d4603b6187e6af74c298ba4b38eb0d4b10b47bd9cc7133a478",
+      "gitBlob": "3718a6c3f2ae6b98d3f2cc59360090d008d70679"
+    }
+  ],
+  "verificationSha256": "0233c2e2edcccc0e6197fc4c35cb3c4645d1eb50fb7c3c17a65630b0e4ad4d13",
+  "verificationGitBlob": "b6e10e23b337434ecf5293a12608f63c96e5b5c1",
+  "expectedParentSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+  "objectState": "CREATED_PENDING_OWNER_REF",
+  "archiveCommitSha": "813a11b5e92743549c9da85774c947c93673c51a",
+  "archiveTreeSha": "8992786d5cbc4bb1efc346f943cf71c506e47d50"
+}

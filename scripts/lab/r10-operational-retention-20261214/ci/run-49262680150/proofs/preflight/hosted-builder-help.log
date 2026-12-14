@@ -1,0 +1,26 @@
+usage: build.py [-h] --capture CAPTURE --capture-sha256 CAPTURE_SHA256
+                --composite-type-mismatch {ABSENT,error} --native-zip
+                NATIVE_ZIP --native-lineage NATIVE_LINEAGE
+                --native-lineage-sha256 NATIVE_LINEAGE_SHA256
+                [--output OUTPUT]
+
+Prepare a single exact LAB812 ->850 transaction from actual native evidence.
+No network or database operation is performed. The final native850 run and its
+separate clean850 installation must already have succeeded. Original ZIP
+bytes, GitHub run/artifact metadata, every ZIP member and the independently
+derived catalog delta remain pinned inputs. No policy or source attestation is
+installed.
+
+options:
+  -h, --help            show this help message and exit
+  --capture CAPTURE
+  --capture-sha256 CAPTURE_SHA256
+  --composite-type-mismatch {ABSENT,error}
+  --native-zip NATIVE_ZIP
+  --native-lineage NATIVE_LINEAGE
+                        SHA-pinned JSON: schemaVersion
+                        USKOCI_OPERATIONAL_HOSTED_NATIVE_LINEAGE_V1; original
+                        GitHub run/artifact objects and complete
+                        members[{path,bytes,sha256}].
+  --native-lineage-sha256 NATIVE_LINEAGE_SHA256
+  --output OUTPUT

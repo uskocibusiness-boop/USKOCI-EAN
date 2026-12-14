@@ -373,6 +373,9 @@ function privateFile(file, directory, mode = 0o600) {
 }
 
 function readRehearsalCohort(runtime, runtimeFile, env = process.env) {
+  if (runtime.rehearsal?.schemaVersion === 'USKOCI_OPERATIONAL_CLEAN_REHEARSAL_INPUT_V1') {
+    return require('../r10-operational-retention-20261214/native-rehearsal/cohort.cjs').readOperationalCohort(runtime, runtimeFile, env);
+  }
   const contract = candidateContract(runtime.rehearsal);
   demand(env.GITHUB_ACTIONS === 'true' && env.GITHUB_REF === contract.ref
     && env.GITHUB_SHA === runtime.sourceSha, 'LOCAL_CANDIDATE_REVIEWED_CI_ONLY');

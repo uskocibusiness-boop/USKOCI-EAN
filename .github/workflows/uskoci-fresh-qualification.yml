@@ -2759,3 +2759,235 @@ jobs:
           retention-days: 7
           compression-level: 6
           include-hidden-files: true
+
+  r10-operational-native:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/work/r10-agreement-content-20261214' &&
+      github.event.head_commit.message == 'Qualify native R10 operational retention 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CI: 'true'
+      SUPABASE_EXPERIMENTAL_STACK_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Admit the exact native successor push event
+        id: admission
+        run: node scripts/lab/fresh-install-20261211/admit.cjs
+      - name: Verify all reviewed execution source blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object -- scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json)" = '5922b45906c1bfa2eba84dd82d544b71d2cfadd7'
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path,PurePosixPath
+          root=Path.cwd()
+          spec=json.loads((root/'scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json').read_bytes())
+          assert spec['schemaVersion']=='USKOCI_OPERATIONAL_NATIVE_EXECUTION_INPUT_V1'
+          assert spec['status']=='REVIEWED_SOURCE_NOT_EXECUTED' and spec['nativeQualification'] is None
+          assert spec['scenario']=='operational-retention-candidate'
+          assert os.environ['GITHUB_REF']=='refs/heads/'+spec['branch']
+          assert len(spec['files'])==62 and len(spec['overlayFiles'])==27
+          for name,expected in spec['files'].items():
+              relative=PurePosixPath(name)
+              assert not relative.is_absolute() and '..' not in relative.parts and str(relative)==name
+              file=root/name
+              assert file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(root)
+              raw=file.read_bytes()
+              actual=hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()
+              assert actual==expected,'OPERATIONAL_REVIEWED_SOURCE_CHANGED: '+name
+          print(json.dumps({'status':'EXACT_REVIEWED_NATIVE_SOURCE_ADMITTED','sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':62,'overlayFiles':27}))
+          PY
+          node - <<'NODE'
+          const { sourceInputs } = require('./scripts/lab/r10-operational-retention-20261214/native-rehearsal/source-inputs.cjs');
+          const input = sourceInputs();
+          if (input.ORDER.length !== 18 || input.frozenORDER.length !== 6 ||
+              input.newRoutines.length !== 38 || input.changedRoutines.length !== 55) {
+            throw new Error('OPERATIONAL_SOURCE_INPUT_CONTRACT_MISMATCH');
+          }
+          console.log(JSON.stringify({status:'EXACT_SOURCE_INPUT_CONTRACT_READ',
+            sourceSha:process.env.GITHUB_SHA,sourceOnly:true,nativeExecuted:false,
+            reviewedSqlFiles:input.ORDER.length,qualified812Source:input.frozen812.sourceSha}));
+          NODE
+      - name: Install the existing locked application and native driver dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix scripts/lab/r10-agreement-content-20261214/native-db --ignore-scripts --no-audit --no-fund
+      - name: Compile changed Python and qualify generator, phase comparator and admission before Docker
+        shell: bash
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/uskoci-operational-pycache
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/uskoci-operational-preflight"
+          python3 -m py_compile \
+            scripts/bootstrap/generate.py \
+            scripts/bootstrap/test_generate.py \
+            scripts/lab/fresh-install-20261211/run.py \
+            scripts/lab/r10-operational-retention-20261214/native-rehearsal/harness.py \
+            scripts/lab/r10-operational-retention-20261214/approved-config/build.py \
+            scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py \
+            2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/python-compile.log"
+          python3 -B -m unittest discover -s scripts/bootstrap -p test_generate.py \
+            2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/generator-tests.log"
+          node --test --test-reporter=tap scripts/lab/r10-operational-retention-20261214/native-rehearsal/phase-contract.test.cjs \
+            2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/phase-contract.tap"
+          node --test --test-reporter=tap scripts/fresh-qualification-admission.test.cjs \
+            2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/admission.tap"
+          python3 -B scripts/lab/r10-operational-retention-20261214/hosted-upgrade/build.py --help \
+            2>&1 | tee "$RUNNER_TEMP/uskoci-operational-preflight/hosted-builder-help.log"
+      - name: Install the same pinned local Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v docker
+          docker --host unix:///var/run/docker.sock info --format '{{.OSType}}'
+          command -v tar
+          npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
+      - name: Qualify native successor, independent clean install, configuration and actual HTTP Auth
+        shell: bash
+        env:
+          QUALIFICATION_SCENARIO: ${{ steps.admission.outputs.scenario }}
+        run: |
+          set -euo pipefail
+          test "$QUALIFICATION_SCENARIO" = 'operational-retention-candidate'
+          python3 -B scripts/lab/fresh-install-20261211/run.py run \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA" --scenario "$QUALIFICATION_SCENARIO"
+      - name: Destroy only this source job's current owned stack
+        if: always()
+        shell: bash
+        run: |
+          python3 -B scripts/lab/fresh-install-20261211/run.py cleanup \
+            --workdir "$RUNNER_TEMP/uskoci-fresh-qualification" \
+            --cli "$RUNNER_TEMP/uskoci-supabase-cli/node_modules/.bin/supabase" \
+            --source-sha "$GITHUB_SHA" --scenario operational-retention-candidate
+      - name: Preserve exact execution sources and complete root-relative artifact inventory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path,PurePosixPath
+          root=Path.cwd()
+          proofs=Path(os.environ['RUNNER_TEMP'])/'uskoci-fresh-qualification/proofs'
+          proofs.mkdir(parents=True,exist_ok=True)
+          manifest='scripts/lab/r10-operational-retention-20261214/native-rehearsal/execution-input.json'
+          spec=json.loads((root/manifest).read_bytes())
+          source_files=sorted(set(spec['files'])|{manifest,'.github/workflows/uskoci-fresh-qualification.yml'})
+          captured=[]
+          for relative in source_files:
+              p=PurePosixPath(relative)
+              assert not p.is_absolute() and '..' not in p.parts and str(p)==relative
+              file=root/relative
+              assert file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(root)
+              raw=file.read_bytes()
+              git_blob=hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()
+              if relative in spec['files']:
+                  assert git_blob==spec['files'][relative],'OPERATIONAL_ARCHIVE_SOURCE_CHANGED: '+relative
+              destination=proofs/'source'/relative
+              destination.parent.mkdir(parents=True,exist_ok=True)
+              destination.write_bytes(raw)
+              captured.append({'path':relative,'bytes':len(raw),'gitBlob':git_blob,'sha256':hashlib.sha256(raw).hexdigest()})
+          source_archive={'schemaVersion':'USKOCI_OPERATIONAL_NATIVE_SOURCE_ARCHIVE_V1',
+              'sourceSha':os.environ['GITHUB_SHA'],'sourceFiles':captured}
+          (proofs/'source-archive-manifest.json').write_text(json.dumps(source_archive,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          preflight=Path(os.environ['RUNNER_TEMP'])/'uskoci-operational-preflight'
+          if preflight.exists():
+              destination=proofs/'preflight'
+              destination.mkdir(exist_ok=True)
+              for file in sorted(preflight.iterdir()):
+                  assert file.is_file() and not file.is_symlink()
+                  (destination/file.name).write_bytes(file.read_bytes())
+          entries=[]
+          for file in sorted(proofs.rglob('*')):
+              assert not file.is_symlink(),'OPERATIONAL_ARCHIVE_SYMLINK'
+              if not file.is_file(): continue
+              relative=file.relative_to(proofs).as_posix()
+              # Exclude only this exact root output, never a nested original manifest.
+              if relative=='artifact-manifest.json': continue
+              assert not PurePosixPath(relative).is_absolute() and '..' not in PurePosixPath(relative).parts
+              raw=file.read_bytes()
+              entries.append({'path':relative,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()})
+          qualification=proofs/'qualification.json'
+          actual=json.loads(qualification.read_bytes()) if qualification.exists() else {}
+          inventory={'schemaVersion':'USKOCI_OPERATIONAL_NATIVE_ARTIFACT_MANIFEST_V1',
+              'status':'ORIGINAL_EXECUTION_FILES','sourceSha':os.environ['GITHUB_SHA'],
+              'runId':int(os.environ['GITHUB_RUN_ID']),'runAttempt':int(os.environ['GITHUB_RUN_ATTEMPT']),
+              'qualificationStatus':actual.get('status'),'files':entries}
+          (proofs/'artifact-manifest.json').write_text(json.dumps(inventory,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          actual_paths={file.relative_to(proofs).as_posix() for file in proofs.rglob('*') if file.is_file()}
+          assert actual_paths=={entry['path'] for entry in entries}|{'artifact-manifest.json'}
+          print(json.dumps({'status':'ORIGINAL_EXECUTION_FILES_SAVED','sourceSha':os.environ['GITHUB_SHA'],
+              'files':len(actual_paths),'sourceFiles':len(captured),'qualificationStatus':actual.get('status')}))
+          PY
+      - name: Preserve original native and clean-install results, including failed-stage diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-operational-native-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-fresh-qualification/proofs/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+          compression-level: 6
+
+  r10-operational-native-archive:
+    if: >-
+      github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/work/r10-agreement-content-20261214' &&
+      github.event.head_commit.message == 'Archive original R10 operational native result 20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Admit the exact reviewed archive publisher and original completed result
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py')" = '331115f9de0e463d9cc9e84f2b595ddef8771f25'
+          test "$(git hash-object -- 'scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json')" = '7f4aa91f81a7b8b861c9f185e3942a024c3a2255'
+          python3 -B -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py').read_text()); print('ORIGINAL_NATIVE_ARCHIVE_SOURCE_PARSED')"
+      - name: Preserve every original native result byte and metadata as unreferenced Git objects
+        shell: bash
+        env:
+          GH_PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-result.py \
+            --input scripts/lab/r10-operational-retention-20261214/native-rehearsal/archive-input.json \
+            --output "$RUNNER_TEMP/uskoci-operational-native-archive" \
+            --create-objects
+      - name: Preserve the original ZIP members and actual archive publication outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-operational-native-archive-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-operational-native-archive/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+          compression-level: 6

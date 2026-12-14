@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_NATIVE_EXECUTION_CONTINUATION_V1",
+  "status": "NATIVE_QUALIFICATION_IN_PROGRESS_NOT_HOSTED_APPLIED",
+  "ownerBranchHead": "9536348032642d4471091586a03c20f92021fde4",
+  "currentNativeBranchHead": "f8a94ccad02cd1e3ab28a98d94eeb90bd99904d7",
+  "nativeBranch": "work/r10-agreement-content-20261214",
+  "originals": [
+    {
+      "sourceSha": "43fb59fa77359e7125d46a63ebfcf621d2f9c313",
+      "runId": 49253628556,
+      "jobId": 151529659136,
+      "conclusion": "failure",
+      "stage": "operational-source-inputs",
+      "code": "ENOENT",
+      "cause": "Declared remaining-approved-periods-source-map.json absent from source tree",
+      "businessCasesStarted": 0,
+      "originalDiagnosticBlob": "9f64d62993c44294334a652ee4e47bf41a85cc62",
+      "fixSourceSha": "1a975ccf6d06b5fb32b13ef66b689796bcf4978f",
+      "archive": {
+        "runId": 49256352869,
+        "jobId": 151538905691,
+        "conclusion": "success",
+        "commit": "10f64ef413c6880b9dfba088a437c0540d6210e8",
+        "tree": "091fda1491ca0d2d72768855c2fa07a7d9de5578",
+        "originalMembers": 86,
+        "gitFiles": 97,
+        "originalArtifactId": 16734209952,
+        "originalZipBytes": 610252,
+        "originalZipSha256": "c0e6c8eb38597f738a8e309b9d2e12eb819b78229ceea4724e44501e10babbe6",
+        "nativeQualified": false
+      }
+    },
+    {
+      "sourceSha": "1a975ccf6d06b5fb32b13ef66b689796bcf4978f",
+      "runId": 49255470845,
+      "jobId": 151535878394,
+      "conclusion": "failure",
+      "code": "FRESH_OPERATIONAL_PUBLIC_SECRET_REJECTED",
+      "originalOutcomeBlob": "ca46e7c108a6bbc1dea0c1e071b4127cd71536ea",
+      "originalUnfinishedTapBlob": "6ac006a397fcc3c2d947fdfd009a904be1a5033b",
+      "tap": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "originalBusinessJsonPublished": false,
+      "originalBusinessFailureJsonPublished": false,
+      "fullSemanticQualification": false,
+      "archive": {
+        "runId": 49257020619,
+        "jobId": 151541170518,
+        "conclusion": "success",
+        "commit": "100d44b8d57c5921845fddae956d86b0151c6ef0",
+        "tree": "70f66c58fe11695763d6bc35667f5603d788ea1c",
+        "originalMembers": 87,
+        "gitFiles": 98,
+        "originalArtifactId": 16736085974,
+        "originalZipBytes": 628064,
+        "originalZipSha256": "1dae959e05aefc88f77f22ff5bcbf8ac3615f6e77b749def9502e6ba45f9217b",
+        "nativeQualified": false
+      }
+    }
+  ],
+  "preparation": {
+    "sourceInputsGitBlob": "493edc44c71ea80d9f4e46a18d05f1b0a420e212",
+    "sourceInputsSha256": "977ce6b56c951fb25067d9f63d1e62cb86ecf5dd5d0a0fb7078c231386b43245",
+    "sourceInputsExecutionProofGitBlob": "2d843f158a11b16256175b1691afd3157f5e281e",
+    "sourceInputsOriginalReads": 47,
+    "sourceInputsNative850Qualified": false,
+    "assemblerGitBlob": "e2fff884f73df5ec1f1f3376818c7c0bad7bd5c1"
+  },
+  "hosted": {
+    "projectRef": "fvyqqudqvizjrxaflhex",
+    "applicationRoutines": 812,
+    "newOperationalMigrationApplied": false,
+    "policyActivated": false,
+    "sourceAttestationWritten": false
+  },
+  "dev": {
+    "projectRef": "leqcwgzvjsxugfgzdmth",
+    "mutations": 0
+  },
+  "release": {
+    "intermediateApkBuilt": false,
+    "publicProductionActivated": false
+  }
+}

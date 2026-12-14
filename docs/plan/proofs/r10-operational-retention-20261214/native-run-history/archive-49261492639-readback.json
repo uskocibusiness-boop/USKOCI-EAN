@@ -1,0 +1,256 @@
+{
+  "schemaVersion": "USKOCI_OPERATIONAL_FAILED_NATIVE_ARCHIVE_READBACK_V1",
+  "status": "ARCHIVE_SUCCESS_ORIGINAL_NATIVE_FAILURE_PRESERVED",
+  "archiveRunId": 49261492639,
+  "archiveJobId": 151556332178,
+  "archiveSourceSha": "a2388ffe40195c7dfdddb0ed7ef083705ce03ad7",
+  "archiveConclusion": "success",
+  "archiveCommitSha": "813a11b5e92743549c9da85774c947c93673c51a",
+  "archiveTreeSha": "8992786d5cbc4bb1efc346f943cf71c506e47d50",
+  "originalParentSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+  "originalRunId": 49260674444,
+  "originalJobId": 151553563781,
+  "originalNativeConclusion": "failure",
+  "nativeQualified": false,
+  "hostedLineage": null,
+  "tree": "8992786d5cbc4bb1efc346f943cf71c506e47d50",
+  "files": 115,
+  "indexed": 114,
+  "originalMembers": 104,
+  "allGitBlobsAndSizesVerified": true,
+  "actualOriginalNativeCases": 27,
+  "actualOriginalClientTests": 11,
+  "originalNativeOverall": "failure",
+  "actualTapsPass": 38,
+  "proofHashLinksVerified": true,
+  "artifactManifestGitBlob": "16cd0ea37f152fe061f312f6083d9b9f9e463e3c",
+  "sourceManifestGitBlob": "ce49745079c2d6f545b3dfb25400e88b0763ea9d",
+  "phaseFailure": {
+    "gitBlob": "3718a6c3f2ae6b98d3f2cc59360090d008d70679",
+    "phaseJsonGitBlob": "701030ce0f344e97399ebbeec8cfd403ea67751a",
+    "stdoutGitBlob": "e5f004ff7e6d1072a15a6ca3acd810ebccedb2cc",
+    "failedStage": "OPERATIONAL_BASELINE812",
+    "error": {
+      "code": "ERR_ASSERTION",
+      "assertion": "R10_OPERATIONAL_NATIVE_BASELINE_SECTION_COUNT",
+      "locations": [
+        "phase-run.cjs:13:32",
+        "phase-run.cjs:30:3",
+        "phase-run.cjs:81:46"
+      ]
+    },
+    "committed": false,
+    "failureTransactionRolledBack": true,
+    "phases": [
+      {
+        "phase": "OPERATIONAL_BASELINE812",
+        "routines": 812,
+        "functions": 811,
+        "procedures": 1,
+        "relations": 170,
+        "tables": 160,
+        "readiness": false,
+        "bindingsUnbound": true
+      }
+    ],
+    "physicalDifference": null,
+    "physicalReplay": null
+  },
+  "semanticResult": {
+    "gitBlob": "76b3aa7d99322aed100d308cae8f5ea6948c1a2f",
+    "status": "PASS",
+    "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+    "engine": "PostgreSQL 17 (native)",
+    "totalNewBusinessCases": 27,
+    "originalClientProjectionTests": 11,
+    "hostedCalls": 0,
+    "originalProofsAndTaps": [
+      {
+        "path": "proofs/agreement-core-application-projections.tap",
+        "gitBlob": "f41efb64b913d6c3749509d0e0b94201bc758053",
+        "sha256": "eb5fa85cf9beb076a723af0cf6ac16977a2188369cc569b358ede7fa26fa4806",
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/agreement-core-client-projections.tap",
+        "gitBlob": "73df5e59984910bd4427daab6ac10603ba718a95",
+        "sha256": "b816496506167c8345bda21dcdf612301b93d6622b4e01781e36f5131e089baf",
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/agreement-core-native-behavior.json",
+        "gitBlob": "3c7960c9f8f1d42134eb4d7799bec0d8bcf350df",
+        "sha256": "183be1ce47fbdfee4545090478594ddbe4878a1ab9598feadc0b1f5fd6771eb6",
+        "status": "PASS",
+        "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+        "engine": "PostgreSQL 17 (native)",
+        "nativeExecuted": true,
+        "hostedCalls": 0,
+        "cases": 8,
+        "caseStatuses": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "finalSourceReady": false
+      },
+      {
+        "path": "proofs/agreement-core-native-behavior.tap",
+        "gitBlob": "b7d39d8da7e7f864fd4d7b3dcde4419d58f732bf",
+        "sha256": "67615e759c360d30222a6d631384b57e08ea20cbc2bd17a665f156428d8020dd",
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/operational-client-projections.tap",
+        "gitBlob": "5eba19b3a5d9837a745dac4bc545ed9ae913dab5",
+        "sha256": "86d678b9720069eee9ee91b49d7a41f0064c1e7cb7a3090458cce4e40ef826ef",
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/operational-native-behavior.json",
+        "gitBlob": "6360164f23003ca03d881f3b8dcdc89d58451137",
+        "sha256": "ed6eeb0f7b132e1994da20cec545afdcda8a429c61c02a6a5050c88107a959b2",
+        "status": "PASS",
+        "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+        "engine": "PostgreSQL 17 (native)",
+        "nativeExecuted": true,
+        "hostedCalls": 0,
+        "cases": 9,
+        "caseStatuses": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "finalSourceReady": false
+      },
+      {
+        "path": "proofs/operational-native-behavior.tap",
+        "gitBlob": "3e8336a526ac93de71d1582c46064c6549161416",
+        "sha256": "77c6a8cb82493f86846d645c212e16aa1e9d911ba99a98ef614c7d530dc0bc21",
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/unfinished-client-projections.tap",
+        "gitBlob": "e830d117a03bd440b519e3049bdce911442cf66d",
+        "sha256": "beee47b2257ecb77786ba00741f3594e180aa18c607d8029ad7bcb12deb0a530",
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "path": "proofs/unfinished-native-behavior.json",
+        "gitBlob": "45457abbb81d14e33481da36eae6cf5c1c52cd05",
+        "sha256": "277c2bbf613b3fdd49198059f5817b6ea2f201c9791415812a59618262d19509",
+        "status": "PASS",
+        "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0",
+        "engine": "PostgreSQL 17 (native)",
+        "nativeExecuted": true,
+        "hostedCalls": 0,
+        "cases": 10,
+        "caseStatuses": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "finalSourceReady": false
+      },
+      {
+        "path": "proofs/unfinished-native-behavior.tap",
+        "gitBlob": "f43f5d638fd92dd1de3fb5c22765b1d7ed0b6c86",
+        "sha256": "dac48c0644257d9ffd26be91567106753ca319d1edf5f0f4c50bf43a4629d43b",
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      }
+    ]
+  },
+  "archiveArtifact": {
+    "id": 16737338359,
+    "name": "uskoci-operational-native-archive-a2388ffe40195c7dfdddb0ed7ef083705ce03ad7",
+    "size_in_bytes": 1879618,
+    "url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16737338359",
+    "archive_download_url": "https://api.github.com/repos/uskocibusiness-boop/USKOCI-EAN/actions/artifacts/16737338359/zip",
+    "expired": false,
+    "created_at": "2026-12-14T10:08:15Z",
+    "expires_at": "2026-12-21T10:08:14Z",
+    "updated_at": "2026-12-14T10:08:15Z",
+    "digest": "sha256:86696f0461aa6d6298033970134c746d61e9dbe4a15a525060ae99bc248bae25",
+    "workflow_run": {
+      "id": 49261492639,
+      "repository_id": 1408220883,
+      "head_repository_id": 1408220883,
+      "head_branch": "work/r10-agreement-content-20261214",
+      "head_sha": "a2388ffe40195c7dfdddb0ed7ef083705ce03ad7"
+    }
+  },
+  "limits": {
+    "fullNativeQualificationPassed": false,
+    "clean850InstallQualified": false,
+    "hostedDeployment": false,
+    "businessTestsRerunByArchive": false,
+    "refMovedByArchive": false
+  }
+}

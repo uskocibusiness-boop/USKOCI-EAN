@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: isolated qualification admits only the exact reviewed branch, commit and marker
+ok 1 - isolated qualification admits only the exact reviewed branch, commit and marker
+  ---
+  duration_ms: 1.266004
+  type: 'test'
+  ...
+# Subtest: each qualification marker is bound to its own branch
+ok 2 - each qualification marker is bound to its own branch
+  ---
+  duration_ms: 0.212998
+  type: 'test'
+  ...
+# Subtest: the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification
+ok 3 - the isolated WI70 candidate is a separate exact branch/marker and cannot claim current LAB qualification
+  ---
+  duration_ms: 3.987745
+  type: 'test'
+  ...
+# Subtest: ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+ok 4 - ordinary checkpoints, forks, ref drift, stale checkout and unreviewed dispatch cannot start qualification
+  ---
+  duration_ms: 0.580764
+  type: 'test'
+  ...
+# Subtest: terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario
+ok 5 - terminal task retention uses its exact reviewed source event without claiming the hosted LAB or prior WI70 scenario
+  ---
+  duration_ms: 0.354722
+  type: 'test'
+  ...
+# Subtest: profile retirement admits only its exact marker and795 scenario, preserving other qualification branches
+ok 6 - profile retirement admits only its exact marker and795 scenario, preserving other qualification branches
+  ---
+  duration_ms: 0.285894
+  type: 'test'
+  ...
+# Subtest: R10 followup requires its own exact branch, source and marker while prior scenarios remain distinct
+ok 7 - R10 followup requires its own exact branch, source and marker while prior scenarios remain distinct
+  ---
+  duration_ms: 0.473965
+  type: 'test'
+  ...
+# Subtest: Agreement812 uses only its exact marker on the continuation branch without changing branch default
+ok 8 - Agreement812 uses only its exact marker on the continuation branch without changing branch default
+  ---
+  duration_ms: 0.461993
+  type: 'test'
+  ...
+# Subtest: dispatch explicitly selects Agreement812 only with the reviewed SHA and rejects malformed or unknown choices
+ok 9 - dispatch explicitly selects Agreement812 only with the reviewed SHA and rejects malformed or unknown choices
+  ---
+  duration_ms: 0.706409
+  type: 'test'
+  ...
+# Subtest: actual admission CLI emits one known scenario output only after successful event and checkout admission
+ok 10 - actual admission CLI emits one known scenario output only after successful event and checkout admission
+  ---
+  duration_ms: 214.332243
+  type: 'test'
+  ...
+# Subtest: operational successor uses only its exact native push marker and rejects dispatch or redirected source
+ok 11 - operational successor uses only its exact native push marker and rejects dispatch or redirected source
+  ---
+  duration_ms: 36.411447
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 332.779966

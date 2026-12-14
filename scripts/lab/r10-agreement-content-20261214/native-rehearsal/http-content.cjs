@@ -19,16 +19,19 @@ const METADATA_FIELDS = ['id', 'account_id', 'conversation_id', 'dataset', 'stat
   'lease_until', 'policy_id', 'policy_sha256', 'source_sha256', 'due_at', 'next_attempt_at', 'last_code', 'created_at',
   'need_id', 'phase', 'agreement_id', 'group_id'].sort();
 const COLUMNS = [...METADATA_FIELDS, ...PRIVATE_FIELDS].sort();
+const OPERATIONAL_METADATA_FIELDS = [...METADATA_FIELDS, 'media_relation', 'media_asset_id'].sort();
+const OPERATIONAL_COLUMNS = [...OPERATIONAL_METADATA_FIELDS, ...PRIVATE_FIELDS].sort();
 const sql = value => "'" + String(value).replaceAll("'", "''") + "'";
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const demand = (condition, code) => { if (!condition) throw new Error('AGREEMENT_NATIVE_HTTP_' + code); };
 const metadataSQL = alias => `to_jsonb(${alias})-ARRAY[${PRIVATE_FIELDS.map(sql).join(',')}]`;
 
-function admitReceipts(rows) {
+function admitReceipts(rows, operationalSchema = false) {
   demand(Array.isArray(rows) && rows.length === 2 && new Set(rows.map(row => row?.id)).size === 2, 'EXPECTED_TWO_RECEIPTS_REQUIRED');
   for (const row of rows) {
     demand(row && typeof row === 'object' && !Array.isArray(row)
-      && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(METADATA_FIELDS)
+      && JSON.stringify(Object.keys(row).sort()) === JSON.stringify(operationalSchema ? OPERATIONAL_METADATA_FIELDS : METADATA_FIELDS)
+      && (!operationalSchema || (row.media_relation === null && row.media_asset_id === null))
       && ['id', 'account_id', 'attempt_id', 'policy_id'].every(key => typeof row[key] === 'string' && UUID.test(row[key]))
       && row.dataset === 'AGREEMENT_MESSAGES' && row.phase === 'RETENTION_END' && row.status === 'SUCCEEDED'
       && row.conversation_id === null && row.need_id === null
@@ -43,14 +46,14 @@ function admitReceipts(rows) {
   return Object.freeze(rows.map(row => Object.freeze({ ...row })));
 }
 
-function agreementContentClosureReadbackSQL(expectedReceipts) {
-  const rows = admitReceipts(expectedReceipts);
+function agreementContentClosureReadbackSQL(expectedReceipts, operationalSchema = false) {
+  const rows = admitReceipts(expectedReceipts, operationalSchema);
   return `WITH expected AS (SELECT value metadata FROM jsonb_array_elements(${sql(JSON.stringify(rows))}::jsonb)),
     jobs AS (SELECT * FROM private.retention_jobs WHERE dataset='AGREEMENT_MESSAGES')
     SELECT jsonb_build_object('agreementContentJobs',(SELECT count(*) FROM jobs),
       'agreementContentStorageActions',(SELECT count(*) FROM private.retention_storage_actions),
       'agreementContentReceiptShape',jsonb_build_object(
-        'knownColumns',(SELECT array_agg(attname::text ORDER BY attname)=ARRAY[${COLUMNS.map(sql).join(',')}]
+        'knownColumns',(SELECT array_agg(attname::text ORDER BY attname)=ARRAY[${(operationalSchema ? OPERATIONAL_COLUMNS : COLUMNS).map(sql).join(',')}]
           FROM pg_attribute WHERE attrelid='private.retention_jobs'::regclass AND attnum>0 AND NOT attisdropped),
         'expectedMetadataMatches',(SELECT count(*) FROM jobs j JOIN expected e ON ${metadataSQL('j')}=e.metadata),
         'exactRedactedReceipts',(SELECT count(*) FROM jobs WHERE source_scope IS NULL AND mutation_certificate IS NULL
@@ -150,7 +153,8 @@ function prepareParentSQL(needId, requesterId) {
 
 async function qualifyAgreementContent(context) {
   demand(context && typeof context === 'object', 'CONTEXT_REQUIRED');
-  const { execute, request, rpc, serviceRPC, media, denied, record, targetSQL, actorIds, businessSQL, png } = context;
+  const { execute, request, rpc, serviceRPC, media, denied, record, targetSQL, actorIds, businessSQL, png, operationalSchema = false } = context;
+  demand(typeof operationalSchema === 'boolean', 'SCHEMA_SCOPE_REQUIRED');
   demand([execute, request, rpc, serviceRPC, media, denied, record, businessSQL, png].every(fn => typeof fn === 'function')
     && typeof targetSQL === 'string' && targetSQL.trim().length > 0
     && ['requester', 'photo', 'voice', 'outsider', 'retention'].every(name => UUID.test(actorIds?.[name]))
@@ -351,13 +355,13 @@ async function qualifyAgreementContent(context) {
       'coreVersions',(SELECT count(*) FROM public.agreement_versions WHERE agreement_id IN(${sql(domain.privateAgreementId)},${sql(domain.secondAgreementId)})),
       'coreAgreements',(SELECT count(*) FROM public.agreements WHERE need_id=${sql(needId)} AND status='COMPLETED'));`);
     demand(final?.uploadRows === 0 && final.coreVersions === 2 && final.coreAgreements === 2, 'CORE_OR_MEDIA_READBACK_FAILED');
-    expectedReceipts = admitReceipts(final.receipts);
+    expectedReceipts = admitReceipts(final.receipts, operationalSchema);
     demand(expectedReceipts.every(j => j.account_id === owner && jobs.some(old => old.jobId === j.id))
       && expectedReceipts.some(j => j.agreement_id === domain.privateAgreementId)
       && expectedReceipts.some(j => j.group_id === domain.groupId), 'EXPECTED_SUBJECTS_CHANGED');
     record('agreementContentRedactedProjectionsAndReceipts', { actualHTTPProjections: 4, redactedMessages: 4,
       ordinaryUploadRows: 0, completedJobs: 2, antiReplayIdentityRetained: true, coreVersionsPreserved: 2,
-      expectedMetadataFrozenBeforeClosure: true, metadataFields: METADATA_FIELDS.length });
+      expectedMetadataFrozenBeforeClosure: true, metadataFields: (operationalSchema ? OPERATIONAL_METADATA_FIELDS : METADATA_FIELDS).length });
   } finally {
     photo.fill(0); voice.fill(0);
     const restored = await run(`UPDATE private.retention_policy_sets SET retention_execution=${sql(JSON.stringify(originalPolicy))}::jsonb
