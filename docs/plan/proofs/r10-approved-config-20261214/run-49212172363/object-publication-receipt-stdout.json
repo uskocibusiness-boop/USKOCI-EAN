@@ -1,0 +1,28 @@
+{
+  "status": "QUALIFIED_R10_CONFIG_OBJECTS_CREATED_NO_REF",
+  "qualificationSourceSha": "46f07a10b99832ccbd55b8ce35ee5360d20f9bfd",
+  "runId": "49212172363",
+  "createdCommit": "2ae6091fa20c84c8d096e7ab8a4c1508300321de",
+  "createdTree": "3badfbf2439b7afa44493d7407a4ddf76ac95d11",
+  "baseTree": "603cc8f7e27f919a6ca9acdc8e5fb9b05befe87f",
+  "sourceArchiveManifestSha256": "27b44ade7bed3b643a7e7c1ec34681e21e73862b6c36b511d77a29e1063da973",
+  "archivePrefix": "scripts/lab/r10-approved-config-20261213/ci/run-49212172363/",
+  "canonicalFiles": [
+    "approved-policy-input.json",
+    "source-contract.json",
+    "preflight.sql",
+    "forward.review.sql",
+    "readback.sql",
+    "retire-unused.review.sql",
+    "manifest.json",
+    "proofs/source-harvest-proof.json",
+    "qualification.json",
+    "local-qualification.tap"
+  ],
+  "archiveMembers": 31,
+  "treeEntries": 41,
+  "uniqueBlobs": 28,
+  "refUpdated": false,
+  "hostedExecuted": false,
+  "reviewRequired": "Root verifies workflow SUCCESS and object readback before linking any ref."
+}

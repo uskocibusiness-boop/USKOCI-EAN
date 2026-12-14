@@ -1,129 +1,113 @@
-# R10 — odobrena konfiguracija na kvalifikovanom izvoru sa 797 rutina
+# R10 — kvalifikovana odobrena konfiguracija
 
-**Konfiguracija je pripremljena za ciljanu CI proveru; hosted primena nije izvršena.** Runtime izvor je stvarno kvalifikovan u native run-u 49202158145. Konfiguracioni source ugovor, SQL i njegov rezultat treba izvesti i proveriti zasebno ovim paketom. Stari generisani c8 dokumenti ne postaju novi dokaz promenom opisa.
+**Konfiguracioni paket je prošao ciljanu proveru: 6/6 TAP testova, pet sadržajnih scenarija i 15 pravilno odbijenih negativnih kontrola.** [Actions run 49212172363](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49212172363) završen je sa rezultatom success u prvom pokušaju. Izvor je postojeći native kvalifikovani runtime sa 797 rutina. Hosted primena i source aktivacija nisu izvršene.
 
-| Izvor | Stvarni identitet |
+## Tačan izvor i sačuvani rezultat
+
+| Dokaz | Identitet |
 | --- | --- |
-| Kvalifikovani runtime | d093c99a04555ca22a532c7984c8885554993b80 |
-| Native Actions run | 49202158145 |
+| Izvor konfiguracione CI provere | 46f07a10b99832ccbd55b8ce35ee5360d20f9bfd |
+| Uspešni konfiguracioni run / job | 49212172363 / 151394168102 |
+| Commit sa tačnim generisanim paketom i arhivom | 2ae6091fa20c84c8d096e7ab8a4c1508300321de |
+| Kvalifikovani runtime izvor / native run | d093c99a04555ca22a532c7984c8885554993b80 / 49202158145 |
 | Commit sa originalnim native arhivom | df43e3ffa22c92ba0532f414dbff457f9c9497a4 |
-| Finalni SQL sa 797 rutina — SHA256 | f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe |
-| Export projection | 91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871 |
+| Source contract SHA256 | 8c870ba6b27d90d617b22649a6b240bcb2c77b6df9cd59eec16e4b25d37ffdfe |
+| Konfiguracioni manifest SHA256 | cca2c87f067d284c6b62ff428cbd97142b7ec2bdde7dd4f7ee13c1f299ab3487 |
+| Native application SQL SHA256 | f754f81f4fe84d7c9daa6e57f1695fd88892a60a923e283ff6938945dc067cfe |
+| Export projection SHA256 | 91be3511458a1a22aa247f66cf148f33d4b7c481d74caa9d91d83c026cce8871 |
 
-Native dokaz je jedna čista instalacija kvalifikovanog izvora sa 795 rutina, pa stvarni R10 forward/rollback/savepoint/final COMMIT, 13 semantičkih slučajeva i postojeći HTTP/Auth tokovi. Nije zaseban dokaz nove čiste instalacije sa 797 rutina. OID-zavisni seals iz tog okruženja ne prenose se u hosted LAB.
+Jedan stvarno izvršen harvest uporedio je svih 797 punih routine metadata redova i tela sa originalnim native izvorom. Konfiguracioni ugovor obuhvata 11 potpunih definicija, identitetskih argumenata i ACL-ova, 170 relacija, 78 export dataset-a i 15 closure klasa sa 127 relacija. Pri izvodu je svih šest binding-a bilo NULL, obe source tabele prazne, a readiness false.
 
-## Postojeće odobrenje i novi legalConsent ugovor
+Generator je zatim proizveo novi povezani SQL/manifest. Ciljani test je izvršio stvarnu konfiguraciju i povlačenje, a završni build --check potvrdio je tačne generisane bajtove. Builder, policy input, source ugovor i generisani SQL nisu naknadno menjani radi ovog README ažuriranja.
 
-Svih 15 originalnih pravila, rokovi, policy ID/version, originalni R53 dokumenti, audit i oporavak ostaju isti. U postojećem policy input-u izvorna polja sourceCommit, configurationBaseCommit i execution.export.projectionSha256 sada navode gore navedeni stvarni runtime i arhiv. Istorijska oznaka u policyVersion-u ne zamenjuje ova precizna source polja.
+## Odobreni sadržaj i izvršni ugovor
 
-retention_execution.legalConsent sadrži tačno: schemaVersion: 1, adapterVersion R53_LEGAL_CONSENT_CLOSED_V1, dataset LEGAL_CONSENT_CLOSED, dataClass LEGAL_CONSENT, action DELETE, trigger CONFIRMED_ACCOUNT_CLOSED, calendarYears: 3 i calendarZone UTC. Novi binding mora biti prisutan posle stvarne objave konfiguracije i odsutan posle povlačenja potpuno nekorišćene politike.
+Svih 15 originalnih pravila, rokovi, policy ID/version, owner O-09/O-10 autoritet i originalni R53 dokumenti ostaju sačuvani. Tri provenance polja vezana su za stvarni runtime, native arhiv i export projekciju. Istorijska oznaka u policyVersion-u ne zamenjuje ova precizna source polja.
 
-Konfiguracija postavlja četiri policy binding-a: export, napušteni nevezani AI, terminalni zadatak bez Dogovora i pravne saglasnosti posle potvrđenog zatvaranja. Source readiness ostaje false, obe source attestation tabele prazne, a legacy closure binding NULL. Pošto export RPC tada može prihvatiti zahtev, stvarna hosted objava zahteva pripremljen export worker/transport i aktuelan hosted readback.
+| Deo | Provereni ugovor |
+| --- | --- |
+| Napušteni nevezani AI | AI_ABANDONED_UNBOUND; 2.592.000 sekundi od utvrđene neaktivnosti |
+| Terminalni zadatak bez Dogovora | NEED_TERMINAL_UNAGREED; 2.592.000 sekundi od serverskog terminalnog prelaza; task-only precizna lokacija PURPOSE_END |
+| Pravne saglasnosti posle zatvaranja | LEGAL_CONSENT_CLOSED; tri kalendarske godine od potvrđenog zatvaranja, UTC |
+| Export artefakt i privremeni snapshot | 604.800 sekundi |
+| Pojedinačni download grant | 300 sekundi |
+| Export sadržaj | Svih 78 postojećih dataset-a sa njihovim tačnim poljima |
 
-## Jedan source harvest i ciljana kvalifikacija
+legalConsent metadata je tačno:
 
-Isti postojeći proofs/harvest.cjs proverava originalni uspešni Actions zapis, SQL/provenance/coverage, replay receipt, post-COMMIT parity, semantičke slučajeve, HTTP/Auth restauraciju i referentni seed. Potom koristi postojeći combined relational fixture i poredi svih 797 punih routine metadata redova i tela sa native izvorom. Konfiguracioni ugovor sadrži 11 potpunih definicija, identitetskih argumenata i ACL-ova. Svih šest binding-a tokom izvoda ostaje NULL.
-
-~~~sh
-node scripts/lab/r10-approved-config-20261213/proofs/harvest.cjs \
-  --archive-dir scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs \
-  --archive-commit df43e3ffa22c92ba0532f414dbff457f9c9497a4 \
-  --run-metadata scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json
-python3 -B scripts/lab/r10-approved-config-20261213/build.py
-node --test --test-reporter=tap scripts/lab/r10-approved-config-20261213/configuration.test.cjs
-python3 -B scripts/lab/r10-approved-config-20261213/build.py --check
+~~~json
+{
+  "schemaVersion": 1,
+  "adapterVersion": "R53_LEGAL_CONSENT_CLOSED_V1",
+  "dataset": "LEGAL_CONSENT_CLOSED",
+  "dataClass": "LEGAL_CONSENT",
+  "action": "DELETE",
+  "trigger": "CONFIRMED_ACCOUNT_CLOSED",
+  "calendarYears": 3,
+  "calendarZone": "UTC"
+}
 ~~~
 
-Harvest piše iste source-contract.json i proofs/source-harvest-proof.json. Ne menja policy input automatski. Opcija --check služi zasebnoj proveri ponovljivosti kada postoji konkretna potreba; prvi CI postupak ne ponavlja ceo harvest.
+U izvršenoj konfiguracionoj proveri objava je napravila četiri policy binding-a: export, AI, Need i legalConsent. Nije napravila korisnička prihvatanja, processor map, source potvrde ili legacy closure binding. Source readiness ostao je false; stvarni claim vratio je NOT_READY / SOURCE_NOT_READY.
 
-Povezani konfiguracioni test čuva originalne target/source/R53/STRICT/ACL/audit/lock kontrole i dodaje četiri validno hash-ovane legalConsent negativne kontrole: drugačiji period, drugačija vremenska zona, odsutan adapter i dodatno neodobreno polje. Postoji pet sadržajnih scenarija; stvarni TAP ukupni brojevi uključuju i njihov roditeljski test. Rezultat se navodi prema stvarnom logu i proof-u, bez prepisivanja istorijskog rezultata 5/5.
+Tri periodična adaptera pokrivaju svoje tačno definisane podtipove. Ovaj paket ne proglašava sve ostale periode i podtipove iz 15 pravila već implementiranim.
 
-Mutatori zadržavaju eksplicitni READ COMMITTED i direktni ACCESS EXCLUSIVE lock na export zahtevima pre provere nekorišćenosti. Politika koja je već korišćena ne može se povući ovim paketom. Test zaista prihvata export zahtev pre proveravanja te granice, a potom vraća testni zahtev pre provere dozvoljenog povlačenja.
+## Šta je stvarno provereno
 
-Scoped CI čuva konkretne izvore, generisane datoteke, originalne logove i inventar. Tek posle stvarnog uspeha provera može napraviti Git blob/tree/commit objekte sa stvarnim qualification source parent-om; ne pomera nijednu granu. Završni Actions rezultat i vraćeni objekti proveravaju se pre njihovog povezivanja sa radnom granom.
-
-## Prethodno provereni c8/797 paket — istorijska osnova
-
-Sledeći odeljci opisuju sačuvani prethodni paket i njegove ranije dokaze. Njihove tvrdnje o izvršenim proverama ne odnose se na gornji, još nekvalifikovani legalConsent nacrt.
-
-
-**Status: rekonstruisan i lokalno provereni izvor, bez hosted primene.** Paket priprema stvarnu politiku na osnovu postojećih O-09/O-10 odluka i originalnog R53 arhiva. Ne predstavlja novu stručnu pravnu potvrdu, potvrdu konkretnih naloga procesora ili javnu produkcionu aktivaciju.
-
-Forward postavlja tri stvarna policy binding-a: export, napušteni nevezani AI i terminalni zadatak bez Dogovora. Export RPC zatim može prihvatiti zahtev. AI/Need izvršavanje i dalje ostaje zatvoreno jer `retention_ai_source_ready()` mora ostati `false`. Zato objava ove konfiguracije zahteva kvalifikovan konačni izvor i stvarno pripremljen export worker/transport; ovo nije samo opisna dopuna inventara.
-
-## Autoritet i izvor
-
-- Runtime je tačan commit `c8e85d42f4def03667911eb7592825275b86f94b`, uspešno kvalifikovan u native run-u `49159911907`.
-- Originalni application SQL nalazi se u `scripts/lab/fresh-install-20261211/ci/run-49159911907/proofs/isolated-candidate-application.sql`; SHA256 je `45e5835c5224242799b825c53fa4fff701a805a97e411cbd91a4b15da6d8a718`.
-- Konfiguraciona osnova je njegov linearni potomak `1c6bfe7294ad5ba7d96a2d9cd02185cab97b654d`, koji čuva taj native dokaz i kanonski inventar 15 klasa. Runtime797 u njemu nije promenjen.
-- Isti code/description/required/active redovi preuzimaju se iz `scripts/lab/final-runtime-20261211/activation/reference-forward.sql`, SHA256 `3a102498d4148f33efbd3a781e1ef0ac68c0e698b0e301a631a2429514b45124`. Postojeći identični redovi, uključujući `updated_at`, ostaju nepromenjeni. Prazna instalacija dobija taj isti inventar; delimičan ili različit inventar se odbija.
-- Originalni `USKOCI_R53_CLOUDFLARE_PRODUKCIJA.zip` ima SHA256 `e652e7eeb9e82e2e0074d1494ba74fd0993f0d9b322f2a7aaf2823761d995f6c`. Generator proverava njegove originalne TERMS/PRIVACY bajtove i već pripremljene identitete `1.0-R53-LAB`.
-- Postojeća odobrenja i izvorna kontinuitetna evidencija nalaze se u `scripts/lab/final-runtime-20261211/legal-approval-continuity.json` i jedinom centralnom planu. Stare interne `UNRESOLVED` oznake ne stvaraju novu obavezu odobravanja već odobrenih rokova.
-
-`approved-policy-input.json` sadrži 15 konkretnih kriterijuma, uz izvore u R53 Politici privatnosti §§2–4,6 i dokumentu Brisanje naloga §§2–3. Složene klase nisu pretvorene u jedan proizvoljan rok. Na primer, tehnički zapis, bezbednosni dokaz i uslovna evidencija reklamacije zadržavaju različite kriterijume; precizna lokacija uklanja se po prestanku svrhe, bez blanket produženja na 30 dana.
-
-## Stvarni izvršivi deo
-
-| Deo | Tačan ugovor |
+| Sadržajni scenario | Ishod |
 | --- | --- |
-| Napušteni nevezani AI | `AI_ABANDONED_UNBOUND`, 2.592.000 sekundi od utvrđene neaktivnosti |
-| Terminalan zadatak | `NEED_TERMINAL_UNAGREED`, 2.592.000 sekundi od serverskog terminalnog prelaza, bez sadašnjeg ili istorijskog Dogovora |
-| Task-only precizna lokacija | `PURPOSE_END` |
-| Export artefakt i privremeni snapshot | Najviše 604.800 sekundi |
-| Pojedinačni download grant | 300 sekundi, unutar postojećeg maksimalnog ugovora |
-| Export projekcija | Svih 78 postojećih dataset-a i njihovih tačnih polja; projection `9f218146faa8047c7d0649d5dd22461154e1e601b0210a72660b992467aeb993` |
+| Tačan izvor i autoritet | Odbijeni pogrešan PG17 cilj, odsutan/pogrešan R53 izvor, pogrešan marker, STRICT/ACL odstupanje, promenjen katalog i neodgovarajući inventar |
+| Objava i binding-i | Sačuvano 15 klasa/pravila, postojeći reference timestamps, pravni redovi i runtime definicije; četiri očekivana binding-a prisutna |
+| Duplikat i izmenjena politika | Odbijena druga objava i validno hash-ovan predug export rok |
+| Tačan legalConsent ugovor | Odbijeni drugi period, druga zona, odsutan adapter i dodatno polje uprkos ispravnom novom content hash-u; originalni binding vraćen |
+| Stvarni zahtev i povlačenje | Prihvaćen export zahtev sprečio retirement; posle vraćanja testnog zahteva nekorišćena politika povučena uz sačuvana pravila i po jedan tačan publication/retirement audit |
 
-Postojeća dva periodična adaptera pokrivaju samo ta dva podtipa. Još 13 klasa i nepokriveni podtipovi ostaju označeni kao nedovršen izvršni kod, iako je odgovarajući kriterijum već dokumentovan. Ovaj paket ih ne proglašava implementiranim.
+TAP sadrži pet podscenarija i njihov roditeljski test: 6 passed, 0 failed, 0 cancelled i 0 skipped. Posebni proof beleži pet poslovnih scenarija i 15 odbijanja; ti brojevi ne predstavljaju dodatne TAP testove.
+
+Mutatori koriste eksplicitni READ COMMITTED. Retirement uzima direktan ACCESS EXCLUSIVE lock na public.data_export_requests pre provere nekorišćenosti. Provera je namerno postavila session default na SERIALIZABLE, a stvarni readback potvrdio je read committed iz kandidata. Povlačenje čuva policy identitet, svih 15 pravila, kanonski inventar i audit istoriju; svi policy binding-i zatim postaju NULL.
 
 ## Datoteke i reprodukcija
 
 | Datoteka | Svrha |
 | --- | --- |
-| `approved-policy-input.json` | Stvarni odobreni kriterijumi, kanonski identiteti i granice konfiguracije |
-| `source-contract.json` | Svih797 body census,10 potpunih definicija/ACL pinova,78 export i15 closure klasa/127 relacija |
-| `build.py` | Deterministički generator bez izvršnog DB poziva |
-| `preflight.sql` | Ponovljivo čitanje, provera tačnog LAB-a i prazne politike, pa ROLLBACK |
-| `forward.review.sql` | Jedna atomska konfiguraciona transakcija i stvarni audit događaj |
-| `readback.sql` | Tačno poređenje konfiguracije, audit-a i očekivanih binding-a, pa ROLLBACK |
-| `retire-unused.review.sql` | Povlačenje isključivo potpuno nekorišćene konfiguracije, uz očuvanu istoriju |
-| `configuration.test.cjs` | Povezana lokalna provera stvarnih funkcija i negativa |
-| `qualification.json`, `local-qualification.tap` | Novi stvarni rezultat rekonstruisane verzije |
-| `proofs/` | Poreklo rekonstrukcije, originalni novi neuspešan pokušaj, parser i source harvest |
+| [approved-policy-input.json](approved-policy-input.json) | Postojeća odobrena pravila i stvarni source identiteti |
+| [source-contract.json](source-contract.json) | Tačan native source ugovor i poreklo svih proveravanih pinova |
+| [build.py](build.py), [manifest.json](manifest.json) | Determinističko generisanje i hash-evi izlaza |
+| [preflight.sql](preflight.sql), [readback.sql](readback.sql) | Ponovljive read-only provere sa ROLLBACK |
+| [forward.review.sql](forward.review.sql) | Jedna atomska konfiguraciona transakcija sa stvarnim audit-om |
+| [retire-unused.review.sql](retire-unused.review.sql) | Povlačenje isključivo potpuno nekorišćene konfiguracije |
+| [configuration.test.cjs](configuration.test.cjs) | Pet povezanih scenarija i stvarne negativne kontrole |
+| [qualification.json](qualification.json), [local-qualification.tap](local-qualification.tap) | Novi stvarni rezultat ovog paketa |
+| [proofs/source-harvest-proof.json](proofs/source-harvest-proof.json) | Potvrđeno poređenje svih 797 rutina i 11 potpunih pinova |
+| [ci/run-49212172363/](ci/run-49212172363/) | Potpuni sačuvani izvori, izlazi, originalni logovi i inventar |
 
-```sh
-python scripts/lab/r10-approved-config-20261213/build.py --check
-node --test scripts/lab/r10-approved-config-20261213/configuration.test.cjs
-```
+Za namernu reprodukciju sa zaključanim zavisnostima:
 
-`proofs/harvest.cjs` može ponovo izvesti source ugovor iz postojećeg punog relational loader-a. Svih797 tela mora biti jednako originalnim native bajtovima. Svaki od deset potpisa mora imati potpuno jednak `pg_get_functiondef`, identitetske argumente i ACL kao originalni native SQL. Harvest nije hosted readback niti zamena za native kvalifikaciju.
+~~~sh
+python3 -B scripts/lab/r10-approved-config-20261213/build.py --check
+node --test --test-reporter=tap scripts/lab/r10-approved-config-20261213/configuration.test.cjs
+~~~
 
-## Admission i oporavak
+Ponovno izvođenje source ugovora dostupno je preko istog harvest-a; nije potrebno ponavljati ga bez promene izvora ili konkretne sumnje u reprodukciju:
 
-Prihvaćen je samo PostgreSQL17, baza i korisnik `postgres`, sa jednim tačnim markerom LAB projekta `fvyqqudqvizjrxaflhex`. Proverava se797 rutina/170 relacija, pun body census,10 konkretnih potpunih definicija i ACL-ova, tačan trenutni katalog i originalni aktivni R53 par. Politika/pravila moraju biti prazni. Inventar može biti prazan ili identičan već postojećem kanonskom seed-u.
+~~~sh
+node scripts/lab/r10-approved-config-20261213/proofs/harvest.cjs \
+  --archive-dir scripts/lab/fresh-install-20261211/ci/run-49202158145/proofs \
+  --archive-commit df43e3ffa22c92ba0532f414dbff457f9c9497a4 \
+  --run-metadata scripts/lab/fresh-install-20261211/ci/run-49202158145/github-run.json \
+  --check
+~~~
 
-Provera pune definicije je neophodna: promena audit funkcije u `STRICT` ostavlja telo i body census nepromenjenim, ali bi preskočila audit poziv sa NULL actor/version argumentima. Negativna kontrola zaista izvršava `ALTER FUNCTION ... STRICT`, zahteva odbijanje, vraća originalnu definiciju i tek onda nastavlja pozitivnu proveru. Oba konfiguraciona upisa dodatno zahtevaju stvarni tačan audit red.
+## Granice dokaza i hosted primena
 
-Mutatori izričito počinju sa `BEGIN ISOLATION LEVEL READ COMMITTED`. Povlačenje uzima direktan `ACCESS EXCLUSIVE` lock na `public.data_export_requests`, pre provere nekorišćenosti. Ne uzima najpre slabiji lock iste tabele radi kasnijeg upgrade-a. Time prethodni request koji je već čitao tabelu završava pre unused provere, a sledeći čitalac čeka kraj povlačenja. `READ COMMITTED` obezbeđuje da unused SELECT nakon čekanja vidi ranije dovršeni zahtev, bez nasleđivanja starog session snapshot-a.
+Konfiguracioni test izvršen je u PGlite PostgreSQL 18.3, server_version_num 180003. Originalna PG17 provera cilja prvo je stvarno odbijena; test potom menja samo jednu verzijsku proveru u memoriji. Poslovne funkcije nisu zamenjene stubovima. Ovo nije nova native PG17 provera konfiguracionog SQL-a niti dvosesijski MVCC dokaz.
 
-Politike, pravila, inventar, pravni redovi, potvrde izvora i izvršne tabele zaključavaju se pre relevantnih provera. Timeout ili deadlock vraća transakciju; ne zaobilazi se zaštita. Bilo koji postojeći export zahtev, artefakt, retention job ili closure execution odbija retirement. Za korišćenu politiku potreban je zaseban pregledan successor, ne brisanje istorije.
+Odvojeni native runtime dokaz run-a 49202158145 obuhvata jednu čistu instalaciju kvalifikovanog izvora sa 795 rutina, stvarni R10 replay do 797 rutina, rollback/savepoint, 13 semantičkih slučajeva i HTTP/Auth tokove. Ne tvrdi zasebnu fresh instalaciju sa 797 rutina. Njegovi OID-zavisni seals ne kopiraju se u LAB.
 
-Retirement postavlja `retired_at`, čuva svih15 pravila, kanonski inventar, policy identitet i audit istoriju. Ne briše prihvatanja ili poslovne zahteve. Svi policy binding-i zatim ponovo postaju NULL. Ovo nije brisanje ili prepisivanje prethodne politike radi ponovnog uključivanja.
+Oznaka SOURCE_CANDIDATE_NOT_HOSTED_APPLIED u manifestu označava izostanak hosted primene. Uspeh konfiguracione provere je dokumentovan gornjim stvarnim run-om i proof-ovima. Pre hosted objave ostaju potrebni aktuelan konačni source readback i pripremljen export worker/transport, pošto objavljena export konfiguracija omogućava prihvatanje zahteva. Source potvrde, procesorske činjenice i javna produkcija ovim paketom nisu aktivirani.
 
-## Šta ostaje odvojeno
+Arhivski CI qualification zapis nastao je pre Git object publication koraka i zato izvorno čuva PENDING / NOT_ASSERTED_BEFORE_RUN_COMPLETION. Taj original nije prepisan: naknadni stvarni Actions run završen je success i napravio je gore navedeni commit 2ae6091f. Ovo razlikuje trenutak nastanka dokaza od završenog ishoda.
 
-- `account_closure_execution` ostaje NULL. Novi start koristi `OWNER_AF_D22_EVENT_ERASURE_V1`; legacy blanket `RETAIN_RESTRICTED` konfiguracija nije potrebna za tu putanju.
-- Obe source attestation tabele ostaju prazne, a `retention_ai_source_ready()` false. Konačna potvrda mora koristiti stvarni konačni hosted kohort i njegov pun metadata/readback; native OID-zavisni digest se ne kopira u LAB.
-- Ne stvaraju se korisnički acceptance događaji. Korisnikovo prihvatanje ide kroz stvarni postojeći tok.
-- Ne unose se izmišljene DPA potvrde, acceptance verzije, billing status, regioni, transfer ili backup/PITR rokovi konkretnih procesorskih naloga. R53 opis dobavljača nije dokaz njihovog stvarnog ugovornog stanja. Stari nepouzdani novembarski redovi ostaju predmet postojećeg quarantine izvora.
-- Ne uvodi se novi provider runtime gate ili arhitektura. Postojeća tehnička spremnost i stvarna procesorska evidencija ostaju različite činjenice.
-- Posle SQL004/795 potreban je stvaran novi kvalifikovani source harvest. Zamena samo broja797 sa795 ne zadovoljava ovaj ugovor.
+## Istorijska osnova
 
-## Kvalifikacija i gubitak prethodnog izvršnog okruženja
-
-Prethodni lokalni paket nije stigao do Git checkpointa pre zamene izvršnog okruženja. Njegovi bajtovi i lokalni logovi su izgubljeni; sačuvani istorijski hash-evi i ranije prijavljeni rezultat nisu predstavljeni kao vraćeni originali. Rekonstrukcija koristi Git i originalni native c8 artefakt koji je sačuvan na udaljenom repozitorijumu.
-
-Novi ciljani skup ima5/5 PASS i11 negativnih kontrola. Puni797 fixture koristi PGlite PostgreSQL18.3; originalni trajni PG17 guard prvo se odbija, a test menja samo tu jednu verzijsku proveru u memoriji. Poslovne funkcije, source readiness i politika nisu zamenjeni stubovima. Postojeći loader dokumentuje managed Auth/Storage i nedostupne PostGIS platform seams; prostorna operacija ostaje `NATIVE_POSTGIS_REQUIRED`.
-
-Prvi novi pokušaj je izvršio stvarnu objavu i request/retirement granicu, ali njegov readback test koristio je rezervisani SQL alias `grant`. Originalni neuspešni log je sačuvan. Ispravljen je samo testni alias u `download`; završni novi log pokazuje5/5. Povlačenje je izvršeno sa session default `SERIALIZABLE`, a stvarni readback potvrdio je eksplicitni `read committed` iz kandidata.
-
-Ovo nije native dvosesijski MVCC dokaz, hosted primena, procesorska potvrda ili objava javnog izdanja. Postojeći uspešni native c8 dokaz ostaje važeći samo za svoj ranije sačuvani SQL/HTTP/Auth/Storage obim.
+Prethodni c8/797 paket, izgubljeni originalni lokalni logovi i sačuvana rekonstrukcija ostaju istorijski trag. Njihovi rezultati nisu korišćeni kao novi PASS. Detalji su sačuvani u [prethodnom README-u](https://github.com/uskocibusiness-boop/USKOCI-EAN/blob/fc63b2bf1061badb61a48f2a4504482e2f856e6a/scripts/lab/r10-approved-config-20261213/README.md) i u arhivskom izvornom README-u ovog CI run-a; aktuelni autoritet su gornji kvalifikovani source ugovor i stvarni rezultat run-a 49212172363.
