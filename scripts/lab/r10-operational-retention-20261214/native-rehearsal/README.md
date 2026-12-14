@@ -1,8 +1,8 @@
 # Native qualification of the reviewed operational retention successor
 
-Status: executable source prepared; this package does not claim a native850 run or a hosted deployment.
+Status: **native850 qualification completed successfully** in original [run 49265610276](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49265610276), job `151570428699`, source `28de5f7e014b040c8394ec2122f59aa588273bd2`. The complete original artifact is preserved in [ci/run-49265610276](../ci/run-49265610276/); its separate archive-only run `49267252959` also succeeded. The result is `ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS`.
 
-The application source base is `9536348032642d4471091586a03c20f92021fde4`. It contains the original successful scoped lifecycle evidence for the same827/844/850 business source. Native evidence will use the actual source SHA and run metadata supplied by GitHub Actions, without a future run pin.
+The application source base is `9536348032642d4471091586a03c20f92021fde4`. It contains the original successful scoped lifecycle evidence for the same827/844/850 business source. The completed qualification uses the actual source/run identities above. The historical preparation base is retained for provenance; no future result is claimed.
 
 ## One owned execution
 
@@ -30,4 +30,6 @@ Original phase proofs, TAP output, independent catalog delta, consolidated SQL, 
 
 The final qualification status is `ISOLATED_OPERATIONAL_RETENTION_850_CLEAN_INSTALL_SQL_HTTP_AUTH_CONFIG_PASS`. It is written only after all source, native, clean-install, configuration, HTTP and Auth checks succeed. The job's separate cleanup must also succeed before its artifact can authorize a later hosted wrapper.
 
-This source does not authorize production activation, a public release, an increase in service budget, or source-readiness activation on LAB. The final native source/run/artifact identities must come from the completed original job.
+This source does not authorize production activation, a public release, an increase in service budget, or source-readiness activation on LAB. The completed original job records artifact `16740352329`, ZIP SHA256 `9e58c132f55604d81644be2c17e7718f920daf79b5d62b3fb440e645c028e0e4`, 144 original members and successful cleanup of both owned stacks.
+
+The subsequent exact LAB812→850 upgrade has separately completed and its hosted full readback passed. This does not convert isolated HTTP/Auth evidence into phone, actual user export/closure or public-PROD evidence. Follow [the current hosted admission sequence](../hosted-activation/README.md) for the remaining actual worker/configuration boundary. Do not repeat this unchanged qualification solely because a documentation or archive checkpoint is new.

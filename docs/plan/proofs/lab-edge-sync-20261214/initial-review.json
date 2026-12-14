@@ -1,0 +1,1283 @@
+{
+  "schemaVersion": "USKOCI_LAB_850_EDGE_AND_CLEAN_SOURCE_READBACK_V1",
+  "status": "READ_ONLY_BEFORE_NEW_DEPLOYMENTS",
+  "repository": "uskocibusiness-boop/USKOCI-EAN",
+  "sourceCommit": "0fd73852391c0ef48ab602226020819f98944762",
+  "sourceTree": "50fe81fda3ad1b190752fae207991794c37c81b3",
+  "labProject": "fvyqqudqvizjrxaflhex",
+  "edges": [
+    {
+      "slug": "uskoci-taxonomy-postsave-worker",
+      "version": 12,
+      "verifyJwt": true,
+      "ezbrSha256": "93cdcdb57dcdac08d82040be033258208fd27380cfe16cf3be8dc63ef9a22d31",
+      "files": [
+        {
+          "path": "index.ts",
+          "gitBlob": "2b07ced7689acb97da7df7b937d38334a4917d03",
+          "ownerGitBlob": null,
+          "sha256": "6f0ac263707246458f512ae671e03e4884cf4dc8a561b91f59c4b758dfd0102c",
+          "bytes": 141,
+          "matchesOwner": false
+        },
+        {
+          "path": "deno.json",
+          "gitBlob": "9e26dfeeb6e641a33dae4961196235bdb965b21b",
+          "ownerGitBlob": null,
+          "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "bytes": 2,
+          "matchesOwner": false
+        }
+      ],
+      "allExecutableFilesMatch": false,
+      "classification": "INTENTIONALLY_DISABLED_410_STUB_NO_REDEPLOY"
+    },
+    {
+      "slug": "uskoci-qa-classify",
+      "version": 12,
+      "verifyJwt": true,
+      "ezbrSha256": "bfe96680066968dd0bf6462324d406c3562b1065997a62279f0cfddc162f29ca",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-qa-classify/index.ts",
+          "gitBlob": "2b07f5bb5846d011193d7a2cc8e04ba4649d7fbe",
+          "ownerGitBlob": "2b07f5bb5846d011193d7a2cc8e04ba4649d7fbe",
+          "sha256": "9a41c121c13d33ca75b82479948c7b938f2f1b54c0b5ded166376f46e38602c5",
+          "bytes": 21786,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/qaSubmission.ts",
+          "gitBlob": "3c2ef7a2e74021160639335ca6e2f557669e9cf5",
+          "ownerGitBlob": "3c2ef7a2e74021160639335ca6e2f557669e9cf5",
+          "sha256": "35e43a41a59e39d400adb9e63da822d7ae2a55a0cd464ded68ffd17768fa6fe9",
+          "bytes": 4811,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/lib/qaTextHash.ts",
+          "gitBlob": "135afaa810266ff814442a10d451ec110cb09bc3",
+          "ownerGitBlob": "135afaa810266ff814442a10d451ec110cb09bc3",
+          "sha256": "9c1226bdbbbe9a6a8bbc50f71e30036e86b668c35d540ba3317eae6efd842285",
+          "bytes": 2399,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiTestBudget.ts",
+          "gitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "ownerGitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc",
+          "bytes": 9729,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiTaskStream.ts",
+          "gitBlob": "a05e2771c101b6cf5b5f81183fd57afb4e65d4ff",
+          "ownerGitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "sha256": "a30fa6c961b277359513f8bc81ddcd76cb3458aa8cd33dbcaaf588b500fa9912",
+          "bytes": 27247,
+          "matchesOwner": false
+        },
+        {
+          "path": "src/contracts/aiAvailability.ts",
+          "gitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "ownerGitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "sha256": "e670bc2df4bdabe8df0285a80a6dcdaba348e4e9453ccfe787dbd1a2a2f1c9b8",
+          "bytes": 470,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/assistantMessageStream.ts",
+          "gitBlob": "923ab1a1a74701a7e6a81c84b9717674e5c025b5",
+          "ownerGitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "sha256": "eb9a61916f7573c6c52e727a7bbc936001335de1d55eb5b9e02d9fb05842f360",
+          "bytes": 10798,
+          "matchesOwner": false
+        },
+        {
+          "path": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "gitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "ownerGitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "sha256": "ac40f61f6195aa73ac2d04010854978351e61b3f72c9ebe6b200d91ae3ef20ff",
+          "bytes": 4179,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": false,
+      "classification": "CURRENT_OWNER_BUNDLE_UPDATE_PREPARED"
+    },
+    {
+      "slug": "uskoci-publication-evaluate",
+      "version": 12,
+      "verifyJwt": true,
+      "ezbrSha256": "e33ac2be5cb15b825f37ee331d298334dc8259acc22605711073e04d8b780839",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-publication-evaluate/index.ts",
+          "gitBlob": "062f9dc6af52b7b455b547969596cb205f34acee",
+          "ownerGitBlob": "062f9dc6af52b7b455b547969596cb205f34acee",
+          "sha256": "77a9fda041c7b0216fb57e559f5d98bf0646b91e3d0917919d38f8882f8de7bb",
+          "bytes": 52749,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiTestBudget.ts",
+          "gitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "ownerGitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc",
+          "bytes": 9729,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiTaskStream.ts",
+          "gitBlob": "a05e2771c101b6cf5b5f81183fd57afb4e65d4ff",
+          "ownerGitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "sha256": "a30fa6c961b277359513f8bc81ddcd76cb3458aa8cd33dbcaaf588b500fa9912",
+          "bytes": 27247,
+          "matchesOwner": false
+        },
+        {
+          "path": "src/contracts/aiAvailability.ts",
+          "gitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "ownerGitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "sha256": "e670bc2df4bdabe8df0285a80a6dcdaba348e4e9453ccfe787dbd1a2a2f1c9b8",
+          "bytes": 470,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/assistantMessageStream.ts",
+          "gitBlob": "923ab1a1a74701a7e6a81c84b9717674e5c025b5",
+          "ownerGitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "sha256": "eb9a61916f7573c6c52e727a7bbc936001335de1d55eb5b9e02d9fb05842f360",
+          "bytes": 10798,
+          "matchesOwner": false
+        },
+        {
+          "path": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "gitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "ownerGitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "sha256": "ac40f61f6195aa73ac2d04010854978351e61b3f72c9ebe6b200d91ae3ef20ff",
+          "bytes": 4179,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": false,
+      "classification": "CURRENT_OWNER_BUNDLE_UPDATE_PREPARED"
+    },
+    {
+      "slug": "uskoci-account-closure-worker",
+      "version": 14,
+      "verifyJwt": false,
+      "ezbrSha256": "d6de77a5e1b6667a0af38f8964a10433c85cf4edb485a8c80db9a8bac8811398",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/index.ts",
+          "gitBlob": "6f02f381b39580ab4bf6322a3a475e772e76a066",
+          "ownerGitBlob": "6f02f381b39580ab4bf6322a3a475e772e76a066",
+          "sha256": "d5ac45ec4f2a3e55d26cb16d194b1010b9e3349870c47fb87b2aded7fa9aeade",
+          "bytes": 2945,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "gitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "ownerGitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "bytes": 12030,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/closure.ts",
+          "gitBlob": "e5c110cc78a9d41ccee821d6bbc9da5876a73df0",
+          "ownerGitBlob": "e5c110cc78a9d41ccee821d6bbc9da5876a73df0",
+          "sha256": "efc6051f876f8ded7a2b53d2e5a55d7e566aa09e32322ffb2b88d4d50b4ee4dd",
+          "bytes": 10070,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/uskoci-account-closure-worker/retention.ts",
+          "gitBlob": "b018022a7ccaa0ccca3eaaba4b644bd7c4a60890",
+          "ownerGitBlob": "b018022a7ccaa0ccca3eaaba4b644bd7c4a60890",
+          "sha256": "e50a1839002b57742e306d400d1c6795b4b031390c85577887c1f2b3ab0464f9",
+          "bytes": 5964,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-data-export-worker",
+      "version": 14,
+      "verifyJwt": false,
+      "ezbrSha256": "4705385b9ed64668ea4b579b304a007cb8b6844f66bf1642f3991c6034267363",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-data-export-worker/index.ts",
+          "gitBlob": "94e075df14ff03a9d95018fee4e307eace3be0c6",
+          "ownerGitBlob": "94e075df14ff03a9d95018fee4e307eace3be0c6",
+          "sha256": "39f1ae161464cb13b0e59c3121d4d2390a562c5070178fb788838d21c11f5fe1",
+          "bytes": 12434,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "gitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "ownerGitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "bytes": 12030,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/uskoci-data-export-worker/maintenance.mjs",
+          "gitBlob": "a63e08ff98a45bdb235cef403289bbdf126ddd0b",
+          "ownerGitBlob": "a63e08ff98a45bdb235cef403289bbdf126ddd0b",
+          "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67",
+          "bytes": 980,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-speech-session",
+      "version": 12,
+      "verifyJwt": true,
+      "ezbrSha256": "b54e916e366e586eae0edb2de1ca7b5cd0e5467eda33a4f114e5341b995c2386",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-speech-session/index.ts",
+          "gitBlob": "f5ab9e8735e3695506f14da5353f83566bb404d2",
+          "ownerGitBlob": "f5ab9e8735e3695506f14da5353f83566bb404d2",
+          "sha256": "9829fb3eae4a29e6438d33b5d519e29b4ad343fbed2605cc65b3571864000dc9",
+          "bytes": 7616,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiTestBudget.ts",
+          "gitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "ownerGitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc",
+          "bytes": 9729,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+          "gitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "ownerGitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "sha256": "5a41a1a179704b5878f44414923319b6b074449dbe30a6bd380f899656d8dfc5",
+          "bytes": 1856,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/uskoci-speech-session/proxy.ts",
+          "gitBlob": "c21849ab658f3d597d138415d5953649567d487d",
+          "ownerGitBlob": "c21849ab658f3d597d138415d5953649567d487d",
+          "sha256": "3819ef579a6fc8370ee289aa3e53386bbeeb96add16552c78a6cd4d4c68f02f4",
+          "bytes": 9704,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/features/voice/speechProtocol.ts",
+          "gitBlob": "36c7daba231887612b500ed7617865d0759634bc",
+          "ownerGitBlob": "36c7daba231887612b500ed7617865d0759634bc",
+          "sha256": "6f8cef7e96ed7802e2784342edea98019c08d16a8c6924cacc9c7ea39cb38ddc",
+          "bytes": 2865,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-data-export-download",
+      "version": 13,
+      "verifyJwt": true,
+      "ezbrSha256": "b2929fee1969a87175da32928bb73f2e2f4636549e708f141d504444ce538618",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-data-export-download/index.ts",
+          "gitBlob": "1154995b9b8aca5ad9032f4941b374b45b6c9a0c",
+          "ownerGitBlob": "1154995b9b8aca5ad9032f4941b374b45b6c9a0c",
+          "sha256": "b572e84fd1b7c037b8f9b59ea809c3a2316d66e4113abcbbaa48947bf72afecb",
+          "bytes": 5342,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/data-export.ts",
+          "gitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "ownerGitBlob": "d931c001943f9c3cf19ee0ae47621dc30abe27ac",
+          "sha256": "e1aeb8275bf45d842e7f5ed618360d02e03f4b7ac96b28639af2f48f58cd07ff",
+          "bytes": 12030,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-media",
+      "version": 14,
+      "verifyJwt": true,
+      "ezbrSha256": "629c7a6ca2e5216b65b288c142418a0c1c624aee2144e53c392d69385830ffcc",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-media/index.ts",
+          "gitBlob": "1e513d5c041e6e5358a897a1a34f75eb8eba8df5",
+          "ownerGitBlob": "f8ae7c506912789a68291571c5531fa7cde28a7d",
+          "sha256": "e93945a17eab668a2b158ebf6db89cbc6e9777c61fa8abc3b8169a9ee62bd9c0",
+          "bytes": 42740,
+          "matchesOwner": false
+        },
+        {
+          "path": "supabase/functions/_shared/mediaImageSanitizer.mjs",
+          "gitBlob": "5531470fd998b6c55a9b625119a2c945acdefeb4",
+          "ownerGitBlob": "5531470fd998b6c55a9b625119a2c945acdefeb4",
+          "sha256": "9db536a2acb7c527a163798beb27635b4ff8220660c8699fcb4162352f8613a8",
+          "bytes": 3222,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/groupMediaTransport.mjs",
+          "gitBlob": "83259778a868f7e8741cc30147a064ea3814db01",
+          "ownerGitBlob": "83259778a868f7e8741cc30147a064ea3814db01",
+          "sha256": "fe853531fd05ad2ba22169112cddaf972e119f41fe650d250ec2649aeab63156",
+          "bytes": 10016,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/voiceM4a.mjs",
+          "gitBlob": "df7f70787a69274e6a13df4e59b25518f735380d",
+          "ownerGitBlob": "df7f70787a69274e6a13df4e59b25518f735380d",
+          "sha256": "61804ac558101431f361be706782d0a5333252ef0b90a1fd512c7397651b7e2b",
+          "bytes": 18166,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/mediaUploadAdmission.mjs",
+          "gitBlob": "558a14c40d95236e134e6127dfd47ec702fc5310",
+          "ownerGitBlob": "558a14c40d95236e134e6127dfd47ec702fc5310",
+          "sha256": "3ab0c07b3203bd52b6b8eefea69689b20b79c26d3dd077b6d02d679f7e5a3171",
+          "bytes": 1721,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": false,
+      "classification": "CURRENT_OWNER_BUNDLE_UPDATE_PREPARED"
+    },
+    {
+      "slug": "uskoci-push-transport",
+      "version": 12,
+      "verifyJwt": false,
+      "ezbrSha256": "b21c1e54099404ba49ba86e4e5b8d0d57a3b00f2aca179f060d7037f5f561eee",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-push-transport/index.ts",
+          "gitBlob": "bab98536c640146d42bb945f5b52ef5aed5b5971",
+          "ownerGitBlob": "bab98536c640146d42bb945f5b52ef5aed5b5971",
+          "sha256": "c8489101e05fa4f33d8a57d4f1975443ace31e09f23fb0e0d28c7c4b7330e469",
+          "bytes": 30940,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/pushNotificationCopy.mjs",
+          "gitBlob": "2950d1a8a1d08ebbf58509c47850b4859c7013db",
+          "ownerGitBlob": "2950d1a8a1d08ebbf58509c47850b4859c7013db",
+          "sha256": "420d93b76a7cdba88721ea81e91bc155370c9fedb565a5e44cce6cbe394a1705",
+          "bytes": 3007,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-location-search",
+      "version": 12,
+      "verifyJwt": true,
+      "ezbrSha256": "416389c040b4d890a51cf5eca042b4482be928fe9c0e68f7e9cbc67c246d325d",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-location-search/index.ts",
+          "gitBlob": "7dc7773c971adc8447dbc2ead7aa20ad716a43e6",
+          "ownerGitBlob": "7dc7773c971adc8447dbc2ead7aa20ad716a43e6",
+          "sha256": "bcdbf5010696efde5cf42369dd2636fd71034c0328e5618394da5a482b128cfb",
+          "bytes": 22484,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "cf-inject-qz3qzv",
+      "version": 3,
+      "verifyJwt": true,
+      "ezbrSha256": "0d74b8f82bfe102d16811d21b355c435026f1633669a2fab68cc56b044772a36",
+      "files": [
+        {
+          "path": "index.ts",
+          "gitBlob": "2b07ced7689acb97da7df7b937d38334a4917d03",
+          "ownerGitBlob": null,
+          "sha256": "6f0ac263707246458f512ae671e03e4884cf4dc8a561b91f59c4b758dfd0102c",
+          "bytes": 141,
+          "matchesOwner": false
+        },
+        {
+          "path": "deno.json",
+          "gitBlob": "9e26dfeeb6e641a33dae4961196235bdb965b21b",
+          "ownerGitBlob": null,
+          "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "bytes": 2,
+          "matchesOwner": false
+        }
+      ],
+      "allExecutableFilesMatch": false,
+      "classification": "INTENTIONALLY_DISABLED_410_STUB_NO_REDEPLOY"
+    },
+    {
+      "slug": "uskoci-ai-interview",
+      "version": 27,
+      "verifyJwt": false,
+      "ezbrSha256": "b8f724f8ec7dcc85da924b755c0d4026864ab58bcea994914dd13d292027e65f",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-ai-interview/index.ts",
+          "gitBlob": "650c9ca21a81f581453f69810cbd6411761f35bf",
+          "ownerGitBlob": "650c9ca21a81f581453f69810cbd6411761f35bf",
+          "sha256": "40e8ccbf95b6411c5dec804ea92dbd0a2251493bb8aa277c4d86585e6c66fe0c",
+          "bytes": 166832,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "gitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "ownerGitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "sha256": "ac40f61f6195aa73ac2d04010854978351e61b3f72c9ebe6b200d91ae3ef20ff",
+          "bytes": 4179,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiContextCache.mjs",
+          "gitBlob": "ff56e63734df0c6750ef2e42c68e4af9b0a53307",
+          "ownerGitBlob": "ff56e63734df0c6750ef2e42c68e4af9b0a53307",
+          "sha256": "3439b1986724a4d321ad1fc724f165dc6a4ed00d56fa085ffc4ecec1a0b08680",
+          "bytes": 9861,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+          "gitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "ownerGitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "sha256": "5a41a1a179704b5878f44414923319b6b074449dbe30a6bd380f899656d8dfc5",
+          "bytes": 1856,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/aiAvailability.ts",
+          "gitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "ownerGitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "sha256": "e670bc2df4bdabe8df0285a80a6dcdaba348e4e9453ccfe787dbd1a2a2f1c9b8",
+          "bytes": 470,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/needFactsV2.ts",
+          "gitBlob": "2107b2188a460d9d3910cc500bf410cf2a1154dc",
+          "ownerGitBlob": "2107b2188a460d9d3910cc500bf410cf2a1154dc",
+          "sha256": "1f73116a501c208b0091be8a9350924381353ebcde05341c3da4acff6292f318",
+          "bytes": 7551,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/lib/calendarTime.ts",
+          "gitBlob": "21f7bfca42271ae28da93c7f40f93dc5765bd183",
+          "ownerGitBlob": "21f7bfca42271ae28da93c7f40f93dc5765bd183",
+          "sha256": "c260f30104b2efab3c62f3da2d61facb0168612f06cca63143fa72f9ce418c12",
+          "bytes": 1203,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/locationReply.ts",
+          "gitBlob": "d492bf6669052ade0176cb99f18400bb60f8e81c",
+          "ownerGitBlob": "d492bf6669052ade0176cb99f18400bb60f8e81c",
+          "sha256": "e58382d12212257801fdbfdb5271ea5488891533e2208943cf18b81fe49770e3",
+          "bytes": 7313,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+          "gitBlob": "4fe5fbebb1f2db42e77333d3ba52afa23523f23d",
+          "ownerGitBlob": "4fe5fbebb1f2db42e77333d3ba52afa23523f23d",
+          "sha256": "f5f52d19de92b8c22bcf14bde0be8eb83cf52801232b6bdcc4cf2c5a6db8756a",
+          "bytes": 1031,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/placeCorrection.mjs",
+          "gitBlob": "8e1a3fc0297e294bf9690c7acc00b5660facad7e",
+          "ownerGitBlob": "8e1a3fc0297e294bf9690c7acc00b5660facad7e",
+          "sha256": "78c17a5a771803b2f56bd167e44387035a0dad4355e3f3514014c42f39df9963",
+          "bytes": 1893,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/needConversationInstruction.mjs",
+          "gitBlob": "057b9a397b79cda75848be5ba4c68db629aeda08",
+          "ownerGitBlob": "057b9a397b79cda75848be5ba4c68db629aeda08",
+          "sha256": "82684580f00321174c72c25fba25a52167c8b97214da9dde03646fb6b5e9a076",
+          "bytes": 2842,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiTestBudget.ts",
+          "gitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "ownerGitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc",
+          "bytes": 9729,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiTaskStream.ts",
+          "gitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "ownerGitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "sha256": "044b86e59033c6c347b25b7a6e5cc36a35afa636e374532f4b1b77789e558413",
+          "bytes": 26882,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/assistantMessageStream.ts",
+          "gitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "ownerGitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "sha256": "c406239927ccbb29ea314316a6bdbc1a09572d8c3668cc3f8b0c7a777db23b7d",
+          "bytes": 4230,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+          "gitBlob": "bab5424aaf0b2e46be23a40db0e2f4ee8b38425e",
+          "ownerGitBlob": "bab5424aaf0b2e46be23a40db0e2f4ee8b38425e",
+          "sha256": "6abf0e65146d3e971da8308e40903cf559ac657b91f8c79a2c53a13ef314f8fd",
+          "bytes": 28473,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/catalogTreeV2.mjs",
+          "gitBlob": "789c84dfd8a9332818864a0162ee86907dca5fc3",
+          "ownerGitBlob": "789c84dfd8a9332818864a0162ee86907dca5fc3",
+          "sha256": "9fadd1a88e01957d1504aff976900a672db115cda04001a4b094b3e4427edb3b",
+          "bytes": 7767,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerRegions.mjs",
+          "gitBlob": "ca1150cb990aafb8c8765d0de3472287e66643e7",
+          "ownerGitBlob": "ca1150cb990aafb8c8765d0de3472287e66643e7",
+          "sha256": "f907b8c9a0e6ad193659b938bb2c19e0172e91c2878be51106542044b31f5e15",
+          "bytes": 2006,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+          "gitBlob": "0115b2366355f8e4dfdd6dc39e1e18c02c984017",
+          "ownerGitBlob": "0115b2366355f8e4dfdd6dc39e1e18c02c984017",
+          "sha256": "ae4a73be2e69168451a3478fb8750fc23bd252aed83d93f98c7e303642a16e37",
+          "bytes": 43808,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/classificationEngine.mjs",
+          "gitBlob": "9947ee5c191a3e26aa9ec208edecde4f963d7f90",
+          "ownerGitBlob": "9947ee5c191a3e26aa9ec208edecde4f963d7f90",
+          "sha256": "7b888425294c7c2d9d95927b14c4a0a544d44ad0b785a6f0749c610b1b433971",
+          "bytes": 16217,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/serviceHandoff.mjs",
+          "gitBlob": "24888e5675d2257e80cbe0f10f370416f101072e",
+          "ownerGitBlob": "24888e5675d2257e80cbe0f10f370416f101072e",
+          "sha256": "784f55be68944570acac509444e19eaf51b27664f686ecd7e210c9ae9681df2e",
+          "bytes": 2910,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerServiceModeContext.mjs",
+          "gitBlob": "5e33fa146118182fb42e3d60cbba655b5998b1bd",
+          "ownerGitBlob": "5e33fa146118182fb42e3d60cbba655b5998b1bd",
+          "sha256": "f77a777379cb1d59fa2e712540587c2ca0722b6b4d56265073e2f75ebdba39d0",
+          "bytes": 14953,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/completeFirstPlan.ts",
+          "gitBlob": "b119723344f33cd7a211b1cb8d1a5eb7c5a598b4",
+          "ownerGitBlob": "b119723344f33cd7a211b1cb8d1a5eb7c5a598b4",
+          "sha256": "09db698bf5b3a728d80daeffd14c3be3ba9a0e4b83c70f13f9ba6472f7ae48de",
+          "bytes": 3118,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/preparedAiInput.ts",
+          "gitBlob": "b499876f8c4e3b0c1cb8ff85e1ff9a97e2331adb",
+          "ownerGitBlob": "b499876f8c4e3b0c1cb8ff85e1ff9a97e2331adb",
+          "sha256": "70468918604f8439a7bb3ac22ee55062a6a016b412823a081769e94dce2af7b7",
+          "bytes": 11853,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+          "gitBlob": "4423c365dc6ba0c6c1cf70052351ee483f8d0eb4",
+          "ownerGitBlob": "4423c365dc6ba0c6c1cf70052351ee483f8d0eb4",
+          "sha256": "71555200691dfc15084080795e70835de23202c74b886689c4b27c78e47fee25",
+          "bytes": 2428,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/placeReadiness.ts",
+          "gitBlob": "e8ec7db9f84efb8905e83bef99353f9bb8d283d2",
+          "ownerGitBlob": "e8ec7db9f84efb8905e83bef99353f9bb8d283d2",
+          "sha256": "bce1e1ac8b58c2292b13e4c362c48f07189a8025898e825621d62692de704e6a",
+          "bytes": 9516,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/researchDeadline.ts",
+          "gitBlob": "658f97da904ea0e483baa52449a3cf99ee083c9f",
+          "ownerGitBlob": "658f97da904ea0e483baa52449a3cf99ee083c9f",
+          "sha256": "6ae7a25c1bac1b2da89a10ed2c1ddbeed12def545411f796ce151695708054f9",
+          "bytes": 900,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/conversationIntent.mjs",
+          "gitBlob": "9d0bbfe813a2b7361a41072e2e27aa1a9cf9afd4",
+          "ownerGitBlob": "9d0bbfe813a2b7361a41072e2e27aa1a9cf9afd4",
+          "sha256": "f1da0f4101cdbb9419fee633a5aa09dce8210cc25c3e5a8bb6bc3b1421354085",
+          "bytes": 18705,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/needConversationIntentInstruction.mjs",
+          "gitBlob": "420ff95671b989e209d9df164142f6da708fb589",
+          "ownerGitBlob": "420ff95671b989e209d9df164142f6da708fb589",
+          "sha256": "92e834cf18d4a014a4d45e554956d1d19666b711687dd1bf99c30052d5e797b3",
+          "bytes": 2679,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/publicTextPrivacy.mjs",
+          "gitBlob": "991d44682f8ec26fca045c6b54b27ace960f3515",
+          "ownerGitBlob": "991d44682f8ec26fca045c6b54b27ace960f3515",
+          "sha256": "bc17e5d984271db5388b921676473f09c25920e2c31b2eecfbae70dfb81c1433",
+          "bytes": 6163,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/technicalResultReply.ts",
+          "gitBlob": "89a131edf4762c4a14c01e69cff96854ed88bc6f",
+          "ownerGitBlob": "89a131edf4762c4a14c01e69cff96854ed88bc6f",
+          "sha256": "10111dd372d9d161b63f3884393972aa4af0e5357df6c2e3f5602caa75a5417d",
+          "bytes": 14885,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/confirmedPinEvent.ts",
+          "gitBlob": "b410c0bf2aeebe9e718afbe2fa44d98b1ac1be47",
+          "ownerGitBlob": "b410c0bf2aeebe9e718afbe2fa44d98b1ac1be47",
+          "sha256": "5fe8f058c4e863301c3fc411bdfa42c24874beb303aae35fe74f6e0cd25ebdb4",
+          "bytes": 11985,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    },
+    {
+      "slug": "uskoci-worker-interview",
+      "version": 27,
+      "verifyJwt": false,
+      "ezbrSha256": "fb159e551ddc469b42bc6b35697ac4028dc1e9b5856842e02d33e1eeaf838dd9",
+      "files": [
+        {
+          "path": "supabase/functions/uskoci-worker-interview/index.ts",
+          "gitBlob": "91389cb5b9147ed8082c1769fc9ce18dbb8a52ee",
+          "ownerGitBlob": "91389cb5b9147ed8082c1769fc9ce18dbb8a52ee",
+          "sha256": "5702a73661ef409f7812decba7e117698af9031fe022be2c5c2ef234c93d5d58",
+          "bytes": 58707,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiPhaseTiming.mjs",
+          "gitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "ownerGitBlob": "54c0cb33ef483f2a1825394b92dc25bcbcf4a81c",
+          "sha256": "ac40f61f6195aa73ac2d04010854978351e61b3f72c9ebe6b200d91ae3ef20ff",
+          "bytes": 4179,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiContextCache.mjs",
+          "gitBlob": "ff56e63734df0c6750ef2e42c68e4af9b0a53307",
+          "ownerGitBlob": "ff56e63734df0c6750ef2e42c68e4af9b0a53307",
+          "sha256": "3439b1986724a4d321ad1fc724f165dc6a4ed00d56fa085ffc4ecec1a0b08680",
+          "bytes": 9861,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/supabaseKeys.mjs",
+          "gitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "ownerGitBlob": "a71a433f705d576c65f69107e2b1ef236c9f0841",
+          "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61",
+          "bytes": 4452,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
+          "gitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "ownerGitBlob": "d04a6b9887574ef9eb54c4b52eb937e747e13924",
+          "sha256": "5a41a1a179704b5878f44414923319b6b074449dbe30a6bd380f899656d8dfc5",
+          "bytes": 1856,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/aiAvailability.ts",
+          "gitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "ownerGitBlob": "98cceab64dab06f6e81b4c9269d03c0999d7f527",
+          "sha256": "e670bc2df4bdabe8df0285a80a6dcdaba348e4e9453ccfe787dbd1a2a2f1c9b8",
+          "bytes": 470,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/workerAreas.ts",
+          "gitBlob": "7e53f69f68e118136ebbe43d83afe237062feebb",
+          "ownerGitBlob": "7e53f69f68e118136ebbe43d83afe237062feebb",
+          "sha256": "a8881413135a2ed02c94e18481619e5e18f886a3edc68356b11ef3863752c903",
+          "bytes": 2908,
+          "matchesOwner": true
+        },
+        {
+          "path": "src/contracts/workerRegions.ts",
+          "gitBlob": "dfb18b54655eb56303e938d713828c763316214a",
+          "ownerGitBlob": "dfb18b54655eb56303e938d713828c763316214a",
+          "sha256": "13414bf70f969ac2eaa0d6270404cf31c0175268398e217f0395d71bf0f7bd3c",
+          "bytes": 1414,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/interviewVoiceInstruction.mjs",
+          "gitBlob": "4fe5fbebb1f2db42e77333d3ba52afa23523f23d",
+          "ownerGitBlob": "4fe5fbebb1f2db42e77333d3ba52afa23523f23d",
+          "sha256": "f5f52d19de92b8c22bcf14bde0be8eb83cf52801232b6bdcc4cf2c5a6db8756a",
+          "bytes": 1031,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerConversationInstruction.mjs",
+          "gitBlob": "b8294969ced1472dce50ea20f5b1eaf4751944c2",
+          "ownerGitBlob": "b8294969ced1472dce50ea20f5b1eaf4751944c2",
+          "sha256": "94ab248ee30564ce4628cd4053a1dd30477e04f10c0d7178ae48672faadb2230",
+          "bytes": 2245,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/aiTestBudget.ts",
+          "gitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "ownerGitBlob": "e3c58333732e7d265c518c8bc3c211084d8bb622",
+          "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc",
+          "bytes": 9729,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/geminiTaskStream.ts",
+          "gitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "ownerGitBlob": "cdf62e94accbc483ffa613486a78fee8716f780e",
+          "sha256": "044b86e59033c6c347b25b7a6e5cc36a35afa636e374532f4b1b77789e558413",
+          "bytes": 26882,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/assistantMessageStream.ts",
+          "gitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "ownerGitBlob": "89561b8ff97681940ba5c978d46a4c08e1aaa780",
+          "sha256": "c406239927ccbb29ea314316a6bdbc1a09572d8c3668cc3f8b0c7a777db23b7d",
+          "bytes": 4230,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/singlePassTaxonomy.mjs",
+          "gitBlob": "bab5424aaf0b2e46be23a40db0e2f4ee8b38425e",
+          "ownerGitBlob": "bab5424aaf0b2e46be23a40db0e2f4ee8b38425e",
+          "sha256": "6abf0e65146d3e971da8308e40903cf559ac657b91f8c79a2c53a13ef314f8fd",
+          "bytes": 28473,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/catalogTreeV2.mjs",
+          "gitBlob": "789c84dfd8a9332818864a0162ee86907dca5fc3",
+          "ownerGitBlob": "789c84dfd8a9332818864a0162ee86907dca5fc3",
+          "sha256": "9fadd1a88e01957d1504aff976900a672db115cda04001a4b094b3e4427edb3b",
+          "bytes": 7767,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerRegions.mjs",
+          "gitBlob": "ca1150cb990aafb8c8765d0de3472287e66643e7",
+          "ownerGitBlob": "ca1150cb990aafb8c8765d0de3472287e66643e7",
+          "sha256": "f907b8c9a0e6ad193659b938bb2c19e0172e91c2878be51106542044b31f5e15",
+          "bytes": 2006,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
+          "gitBlob": "0115b2366355f8e4dfdd6dc39e1e18c02c984017",
+          "ownerGitBlob": "0115b2366355f8e4dfdd6dc39e1e18c02c984017",
+          "sha256": "ae4a73be2e69168451a3478fb8750fc23bd252aed83d93f98c7e303642a16e37",
+          "bytes": 43808,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/classificationEngine.mjs",
+          "gitBlob": "9947ee5c191a3e26aa9ec208edecde4f963d7f90",
+          "ownerGitBlob": "9947ee5c191a3e26aa9ec208edecde4f963d7f90",
+          "sha256": "7b888425294c7c2d9d95927b14c4a0a544d44ad0b785a6f0749c610b1b433971",
+          "bytes": 16217,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/serviceHandoff.mjs",
+          "gitBlob": "24888e5675d2257e80cbe0f10f370416f101072e",
+          "ownerGitBlob": "24888e5675d2257e80cbe0f10f370416f101072e",
+          "sha256": "784f55be68944570acac509444e19eaf51b27664f686ecd7e210c9ae9681df2e",
+          "bytes": 2910,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerServiceModeContext.mjs",
+          "gitBlob": "5e33fa146118182fb42e3d60cbba655b5998b1bd",
+          "ownerGitBlob": "5e33fa146118182fb42e3d60cbba655b5998b1bd",
+          "sha256": "f77a777379cb1d59fa2e712540587c2ca0722b6b4d56265073e2f75ebdba39d0",
+          "bytes": 14953,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/completeFirstPlan.ts",
+          "gitBlob": "b119723344f33cd7a211b1cb8d1a5eb7c5a598b4",
+          "ownerGitBlob": "b119723344f33cd7a211b1cb8d1a5eb7c5a598b4",
+          "sha256": "09db698bf5b3a728d80daeffd14c3be3ba9a0e4b83c70f13f9ba6472f7ae48de",
+          "bytes": 3118,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/preparedAiInput.ts",
+          "gitBlob": "b499876f8c4e3b0c1cb8ff85e1ff9a97e2331adb",
+          "ownerGitBlob": "b499876f8c4e3b0c1cb8ff85e1ff9a97e2331adb",
+          "sha256": "70468918604f8439a7bb3ac22ee55062a6a016b412823a081769e94dce2af7b7",
+          "bytes": 11853,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/serviceExecutionInstruction.mjs",
+          "gitBlob": "4423c365dc6ba0c6c1cf70052351ee483f8d0eb4",
+          "ownerGitBlob": "4423c365dc6ba0c6c1cf70052351ee483f8d0eb4",
+          "sha256": "71555200691dfc15084080795e70835de23202c74b886689c4b27c78e47fee25",
+          "bytes": 2428,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/researchDeadline.ts",
+          "gitBlob": "658f97da904ea0e483baa52449a3cf99ee083c9f",
+          "ownerGitBlob": "658f97da904ea0e483baa52449a3cf99ee083c9f",
+          "sha256": "6ae7a25c1bac1b2da89a10ed2c1ddbeed12def545411f796ce151695708054f9",
+          "bytes": 900,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerAreaAdmission.mjs",
+          "gitBlob": "ba835248eb129eac1ba4bea76825fdd09cb86466",
+          "ownerGitBlob": "ba835248eb129eac1ba4bea76825fdd09cb86466",
+          "sha256": "9acac95587b402c69eb58074058a6073e7c9145083d791453d3012fc02330309",
+          "bytes": 1658,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/technicalResultReply.ts",
+          "gitBlob": "89a131edf4762c4a14c01e69cff96854ed88bc6f",
+          "ownerGitBlob": "89a131edf4762c4a14c01e69cff96854ed88bc6f",
+          "sha256": "10111dd372d9d161b63f3884393972aa4af0e5357df6c2e3f5602caa75a5417d",
+          "bytes": 14885,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerAreaResolver.mjs",
+          "gitBlob": "b63537661e35a49f227add2bafd0889a1e406f55",
+          "ownerGitBlob": "b63537661e35a49f227add2bafd0889a1e406f55",
+          "sha256": "ed6e9a9e0c50d0bda59c9ab81c6f451a85a9687b03a4a8857086c850bb47c06d",
+          "bytes": 10572,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerLocalityBoundary.mjs",
+          "gitBlob": "64ec6de4e1c9b52f9c68590e895c84c8bdd81405",
+          "ownerGitBlob": "64ec6de4e1c9b52f9c68590e895c84c8bdd81405",
+          "sha256": "eaed0a749568872bc1b749e4e138ae3b595754ac48727a2ae82c665ff9e553aa",
+          "bytes": 5701,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/conversationIntent.mjs",
+          "gitBlob": "9d0bbfe813a2b7361a41072e2e27aa1a9cf9afd4",
+          "ownerGitBlob": "9d0bbfe813a2b7361a41072e2e27aa1a9cf9afd4",
+          "sha256": "f1da0f4101cdbb9419fee633a5aa09dce8210cc25c3e5a8bb6bc3b1421354085",
+          "bytes": 18705,
+          "matchesOwner": true
+        },
+        {
+          "path": "supabase/functions/_shared/workerConversationIntentInstruction.mjs",
+          "gitBlob": "ce931a56f11cfbd81d456373bb2b5a8204819cc5",
+          "ownerGitBlob": "ce931a56f11cfbd81d456373bb2b5a8204819cc5",
+          "sha256": "82608415b09319079d55898832675ecaba89c78deb70e000fc61b15860a318d7",
+          "bytes": 4507,
+          "matchesOwner": true
+        }
+      ],
+      "allExecutableFilesMatch": true,
+      "classification": "EXECUTABLE_BYTES_EQUAL_OWNER"
+    }
+  ],
+  "deploymentBundle": {
+    "gitBlob": "5b8d089f1796b2d565228fea929622e766b07285",
+    "sha256": "d15f7da1aa7c195b011df158d6e91525d9f5f2d0b6beb07ddb381a0f0e4b5db8",
+    "status": "PREPARED_NOT_DEPLOYED",
+    "additionalTypeOnlySource": {
+      "path": "src/contracts/preselectionQa.ts",
+      "gitBlob": "30842bde4d7d457c272c4cef7dcc3021f0eedd8c",
+      "imports": [],
+      "note": "May be submitted for compiler completeness; original executable QA bundle does not include this erased type-only dependency."
+    }
+  },
+  "functionalDifferences": {
+    "uskoci-media": {
+      "deployedVersion": 14,
+      "currentIndexGitBlob": "f8ae7c506912789a68291571c5531fa7cde28a7d",
+      "nativeSourceHash": "e3929df25c487e3cf6c170f67341a2b0718abc062bfdab5b2dd5d339f8543039",
+      "changedBehavior": [
+        "Permit the existing owned internal HTTP gateway identities for Supabase origin.",
+        "Use the actual verified Auth /user account as bearer authority, retaining matching sub, authenticated role, UUID session and expiry checks; remove issuer equality to internal gateway URL."
+      ],
+      "nativeQualification": "Exact source was copied and exercised by the final clean850 real HTTP/Storage lifecycle. No provider request is needed for source deployment."
+    },
+    "uskoci-qa-classify": {
+      "deployedVersion": 12,
+      "entrypointUnchanged": true,
+      "changedSharedFiles": [
+        "supabase/functions/_shared/geminiTaskStream.ts",
+        "supabase/functions/_shared/assistantMessageStream.ts"
+      ],
+      "runtimeImportFromStream": "geminiUsage",
+      "importedFunctionUnchanged": true,
+      "scope": "Shared unused provisional-display and optional completion APIs removed. Native850 does not constitute a paid QA/Gemini execution."
+    },
+    "uskoci-publication-evaluate": {
+      "deployedVersion": 12,
+      "entrypointUnchanged": true,
+      "changedSharedFiles": [
+        "supabase/functions/_shared/geminiTaskStream.ts",
+        "supabase/functions/_shared/assistantMessageStream.ts"
+      ],
+      "runtimeImportFromStream": "geminiUsage",
+      "importedFunctionUnchanged": true,
+      "scope": "Shared unused provisional-display and optional completion APIs removed. Native850 does not constitute a paid publication/Gemini execution."
+    }
+  },
+  "client": {
+    "sourceContract": "R10_RETENTION_V7",
+    "paths": [
+      {
+        "path": "src/contracts/retentionPolicy.ts",
+        "gitBlob": "f77922ec2f3fba0e131fc563ee6d131426761b1e"
+      },
+      {
+        "path": "src/data/retentionPolicyClientService.ts",
+        "gitBlob": "3da92c66437e28062d50c0a84908468610daadfa"
+      },
+      {
+        "path": "src/ui/privacy/PrivacyPresentation.tsx",
+        "gitBlob": "5016d33a49b35040278feecb5115ccd010a2fb0e"
+      }
+    ],
+    "exactQualifiedSourcesPresent": true,
+    "datasets": 9,
+    "priorV1ThroughV6Readable": true,
+    "currentApkOrDeviceQualificationClaimed": false
+  },
+  "configuration": {
+    "parentReportedVerifiedRuntimeFlagsPending": [
+      "EXPO_PUSH_TRANSPORT_ENABLED=true",
+      "USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED=true"
+    ],
+    "probesRepeatedHere": false,
+    "sourceReadinessActivationClaimed": false
+  },
+  "cleanSource": {
+    "status": "QUALIFIED_EMPTY_ISOLATED_INSTALL_SOURCE_NOT_YET_TARGETED_PROD_INSTALLER",
+    "nativeRunId": "49265610276",
+    "nativeSourceSha": "28de5f7e014b040c8394ec2122f59aa588273bd2",
+    "archiveCommit": "0e68ed3c54a30b35a4eaa351ef54e98885419608",
+    "files": [
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/isolated-candidate-application.sql",
+        "gitBlob": "e33aabe2056bf490a429822ba8570a6098b6536c",
+        "bytes": 3263251,
+        "sha256": "72fc34808bfe809825110899fad62ec8b630b1a35688acd67bf9a13c08f83d5d"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/isolated-candidate-reference.sql",
+        "gitBlob": "5e3d6758b7ec294f011a83186c13102a76c44059",
+        "bytes": 1650387,
+        "sha256": "b0a64b34bfc98c4c3271e88b9d2263f39182b4afb385f96d09b47cf3d9240670"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/candidate-buckets.json",
+        "gitBlob": "dd93752c4202ba5c2e6dd518ea76c34481ffe330",
+        "bytes": 673,
+        "sha256": "e8d9a72ede0ded9275eaf5139a605a00aa93b5e738e39195767d9207d4810b38"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/candidate-reference-manifest.json",
+        "gitBlob": "0bffbdefd51384755124e9d2438509f20540f146",
+        "bytes": 1744,
+        "sha256": "b6a20f4dfa0943373e6cd521adcbbc1e8c0dc7489f379d6f176c83fadd835ca4"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/candidate-object-provenance.json",
+        "gitBlob": "5220860b7d8cd5db1098b135c6d48fb34852c341",
+        "bytes": 581296
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/clean-install-parity.json",
+        "gitBlob": "32a7a8e79ae3ee0fcfce0affa003787b8d19c211",
+        "bytes": 4014
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/ci/run-49265610276/proofs/qualification.json",
+        "gitBlob": "f8604b4ebb480b7fd43a626b276a6a5975142f52",
+        "bytes": 12651
+      }
+    ],
+    "originalProofStatus": "CLEAN_INSTALL_FULL_OBJECT_PARITY_PASS",
+    "counts": {
+      "routines": 850,
+      "functions": 849,
+      "procedures": 1,
+      "relations": 170,
+      "tables": 160
+    },
+    "differentCleanStackAndContainer": true,
+    "executedOnlyFinalApplicationAndReferences": true,
+    "historicalSqlFilesApplied": 0,
+    "parity": {
+      "status": "PASS",
+      "compared": [
+        "sections",
+        "sequence_options_sha256",
+        "captured_view_definition_sha256",
+        "application_event_triggers_sha256",
+        "pre_request"
+      ],
+      "differences": [],
+      "scope": "EXACT_APPLICATION_OBJECTS_AND_APPLICATION_AUTH_STORAGE_HOOKS_NOT_HOSTED_OPERATIONAL_ROLES"
+    },
+    "canonicalReferenceCounts": {
+      "marketplace_config": 1,
+      "need_fact_registry": 24,
+      "rs_district_boundary": 25,
+      "work_taxonomy_aliases": 0,
+      "work_taxonomy_control": 1,
+      "locality_boundaries_v1": 0,
+      "location_market_configs": 1,
+      "work_taxonomy_relations": 0,
+      "work_taxonomy_categories": 369,
+      "work_taxonomy_risk_rules": 2,
+      "connection_policy_versions": 1,
+      "publication_policy_bundles": 2,
+      "publication_policy_rule_refs": 21,
+      "work_taxonomy_category_modes": 392,
+      "taxonomy_match_scope_control_v1": 1,
+      "closure_dataset_catalog_v5": 15
+    },
+    "bucketSpecification": {
+      "status": "PASS",
+      "buckets": [
+        {
+          "id": "agreement-voice",
+          "name": "agreement-voice",
+          "public": false,
+          "fileSizeLimit": 4194304,
+          "allowedMimeTypes": [
+            "audio/mp4"
+          ]
+        },
+        {
+          "id": "data-export-artifacts",
+          "name": "data-export-artifacts",
+          "public": false,
+          "fileSizeLimit": 8388608,
+          "allowedMimeTypes": [
+            "application/octet-stream"
+          ]
+        },
+        {
+          "id": "profile-media",
+          "name": "profile-media",
+          "public": false,
+          "fileSizeLimit": 5242880,
+          "allowedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
+        }
+      ]
+    },
+    "readinessFalse": true,
+    "bindingsUnbound": true,
+    "exactCurrentAdmission": {
+      "application": [
+        "uskoci.r01.bootstrap=LOCAL_ONLY",
+        "PostgreSQL major17",
+        "current_user=postgres/current_database=postgres",
+        "managed Supautils privileged non-superuser postgres",
+        "exact application-schema ownership and empty application target",
+        "exact managed platform and extension prerequisites"
+      ],
+      "reference": [
+        "uskoci.r01.bootstrap=LOCAL_ONLY",
+        "inet_server_addr must be 127.0.0.1 or ::1",
+        "managed PostgreSQL17 non-superuser postgres",
+        "auth.users/storage.objects/closure source target empty",
+        "canonical reference tables empty"
+      ]
+    },
+    "remainingPackaging": "A separate empty-PROD target admission and installation wrapper/manifest must bind the actual target to these qualified source bytes and platform prerequisites, with a current850 installation sequence/readback. The local-only guards are not a production authorization and cannot simply be removed or renamed.",
+    "instructionsReviewed": [
+      {
+        "path": "scripts/bootstrap/README.md",
+        "gitBlob": "7cdc6a48064b4d7e55a812387684afeb7c53cded"
+      },
+      {
+        "path": "scripts/lab/fresh-install-20261211/README.md",
+        "gitBlob": "a9ae66e8d7edcbcd49e4cd67b65f2d5595d7a84e"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/native-rehearsal/README.md",
+        "gitBlob": "67dd301d8ed6c066024c62609cc93282bc407f17"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/approved-config/README.md",
+        "gitBlob": "3a54e34e7112f14e533ef15d59193ef202e96c74"
+      },
+      {
+        "path": "scripts/lab/r10-operational-retention-20261214/hosted-upgrade/README.md",
+        "gitBlob": "bef264a64a226fec0cd6aa4efdfaf58d2f4482e2"
+      }
+    ],
+    "instructionStatus": {
+      "bootstrap": "Explicit LOCAL_ONLY generator, not a production installer.",
+      "freshInstall": "Historical773 base and local qualification instructions.",
+      "native850": "Exact clean850 execution contract but header still source-prepared; original completed artifact supplies the actual PASS.",
+      "approvedConfig850": "Matching source-bound configuration generator; its source-prepared header does not itself activate a target.",
+      "hostedUpgrade": "Actual completed LAB812-to850 migration; explicitly do not apply it again. Not an empty-PROD installer."
+    },
+    "noNewNativeOrBusinessTestsNeededToEstablishThisPackagingGap": true
+  },
+  "callsPerformed": {
+    "readOnlySupabaseManagementApi": true,
+    "edgeInvocations": 0,
+    "databaseQueries": 0,
+    "hostedMutations": 0,
+    "paidProviderInvocations": 0,
+    "refChanges": 0
+  },
+  "finalProductionOrPublishingActivation": false
+}

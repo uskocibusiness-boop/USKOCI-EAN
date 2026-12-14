@@ -1,6 +1,6 @@
 # R10 operational retention: approved 30-day / 90-day subtypes
 
-This successor implements three narrow capabilities already present in the approved R53/O-09/O-10 rules. It follows the reviewed CORE844 source and declares 850 application routines (849 functions and one existing procedure), 170 relations including sequences, and 160 tables. Actual connected run49244917251 passed seven of the nine operational SQL scenarios. Two concrete fixture inputs were corrected after preserving that original failure; this file does not claim that the corrected source has passed.
+This successor implements three narrow capabilities already present in the approved R53/O-09/O-10 rules. It follows the reviewed CORE844 source and declares 850 application routines (849 functions and one existing procedure), 170 relations including sequences, and 160 tables. The final original native run [49265610276](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49265610276), source `28de5f7e014b040c8394ec2122f59aa588273bd2`, has completed successfully: all 27 native SQL cases (including all nine operational cases), 11 client projections, the four structural phases, separate clean installation, configuration and actual HTTP/Auth lifecycle. Earlier failures below remain historical records of their original attempts.
 
 ## Exact scope
 
@@ -61,3 +61,9 @@ The nine SQL scenarios exercise exact source/policy/ACL gates, server-clock boun
 The proof contains original authenticated disabled, enabled and one-bad-binding V7 RPC responses. The two client tests run them through the production service and decoder; their only transport seam supplies those original responses. Synthetic historical clocks, export artifact states and provider FATAL results are declared relational fixtures. No provider request, physical Storage deletion, native PostgreSQL run, hosted mutation or release is implied.
 
 The final clean850 installation, source/projection hashes, HTTP/Auth results and approved-configuration evidence must come from their actual isolated native run. Existing812 evidence must not be relabeled850.
+
+## Current hosted and installation boundary
+
+The exact reviewed LAB812→850 forward has been applied once as migration `r10_operational_retention_20261214` / `20261214114946`; independent full readback is `OPERATIONAL_HOSTED_850_READBACK_PASS`. See [the actual hosted execution](../../../docs/plan/proofs/r10-operational-retention-20261214/hosted-execution-20261214.json) and [the original successful archive](ci/run-49265610276/). Do not rerun the upgrade or unchanged native suite to reconstruct this result.
+
+The original approved-configuration preflight has also passed on actual LAB850. Configuration and source readiness remain unactivated until the existing worker runtime sequence is complete; use only [the current hosted admission package](hosted-activation/README.md). The final clean SQL, reference SQL and bucket specification were truly installed on a second empty isolated stack without historical migrations. They still contain explicit local-target guards and are qualified clean sources, not a standalone public-PROD installer. A future approved empty PROD needs its own reviewed target/platform admission; do not bypass LOCAL_ONLY or loopback guards.

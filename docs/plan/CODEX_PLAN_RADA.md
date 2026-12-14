@@ -1,5 +1,18 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Poslednje izvršeno usaglašavanje Edge izvora — 14.12.2026
+
+Stvarno su prenete tri preostale razlike između LAB deploymenta i aktuelnog sačuvanog koda: `uskoci-media` v14→v15, `uskoci-qa-classify` v12→v13 i `uskoci-publication-evaluate` v12→v13. Svih **22 izvršna uključivanja fajlova u ta tri paketa** nezavisno je ponovo preuzeto i bajtno jednako izvoru; `verify_jwt=true` i odsustvo import mape su očuvani. Predato je 23 fajla jer je uključen i originalni QA fajl sa isključivo TypeScript tipovima, koji opravdano nije u izvršnom eszip paketu.
+
+Mediji sada nose baš prethodno native850 HTTP/Storage-kvalifikovani `f8ae7c506912789a68291571c5531fa7cde28a7d`: ispravnu obradu internog gateway origin-a uz postojeću stvarnu Auth proveru i vezu korisnika/sesije. QA i publication entrypointi već su bili isti; usaglašena su dva zajednička stream fajla, sa uklonjenim nekorišćenim starim putanjama i nepromenjenim korišćenim `geminiUsage`. Osam drugih aktivnih aplikacionih paketa već je jednako izvoru; njihovo ponovno prenošenje nije bilo potrebno.
+
+Tri stvarna POST zahteva bez prijave (request ID 7/8/9) vratila su **HTTP 401 / Missing authorization header**, bez timeout-a ili transportne greške, očitano u `2026-12-14T12:21:25.274853Z`. Time je potvrđena granica prijave; to nije pozitivan korisnički medijski tok, telefonski dokaz ili plaćeni Gemini test. [Izvršni dokaz i tačni fajlovi](proofs/lab-edge-sync-20261214/execution.json), [originalni odgovori deploymenta i HTTP proba](proofs/lab-edge-sync-20261214/tool-results.json), [stvarno postavljeni izvori](proofs/lab-edge-sync-20261214/deployed-source-readbacks.json).
+
+Sačuvan je noviji vlasnički `c8772eef74187935ebd2a28eb5efe0ce5feb61ce`, uključujući jedini kanonski hosted-activation builder i postojeće runtime-jobs skripte. Uski pregled tog paketa nije našao novi materijalni blocker. Stvarno uspešan scheduled Cron tick treba sačuvati uz narednu admission evidenciju; sam active red nije izvršenje posla. Očitavanje u12:21:12UTC i dalje potvrđuje disabled push posmatranje, neaktivan worker raspored, sourceReady=false i 0 politika/atestacija. Dve ranije navedene Edge enable postavke ostaju konkretan naredni pristupni korak.
+
+Aktuelni operational/native README statusi sada navode stvarni završeni native850 i hosted850 rezultat, uz očuvanu istoriju neuspešnih pokušaja. Čist SQL/reference/buckets skup jeste stvarno kvalifikovan, ali još ima lokalne target guardove; javni PROD zahteva zaseban pregledan admission za stvarni novi prazan projekat. DEV, javni PROD, budžet, konačni izgled i izdanje nisu menjani ovim usaglašavanjem.
+
+
 ## Aktuelni izvršni rezultat — 14.12.2026: LAB850 primenjen, stvarni ključ radi
 
 Ovaj presek nadređuje istorijske navode ispod o LAB812, neizvršenom850 i nedostajućem Vault ključu. Sačuvan je noviji udaljeni `8ba346f2ee62696f7675e6ead676df883681fdde`, uključujući njegov plan, workflow/archive pinove i originalnu155-fajlnu native850 arhivu. Jedini kanonski hosted paket ostaje `scripts/lab/r10-operational-retention-20261214/hosted-upgrade/prepared/`; tri izvršna SQL fajla su bajtno ista kao zasebno regenerisani fajlovi nad svežom10:51 predslikom. Kasniji privatni capture manifest čuva se uz izvršni dokaz, bez drugog aktivnog migracionog paketa. Usko `.gitattributes` pravilo čuva originalne mešovite krajeve redova arhive.
