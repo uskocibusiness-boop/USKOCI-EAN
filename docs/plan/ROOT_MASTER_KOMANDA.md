@@ -6410,3 +6410,7 @@ Nastavi neposredno sa stvarnom, dubinskom, kontinuiranom i integralnom realizaci
 Doslovno: „Da, kreni fazu 0 i 1, LAB smeš da menjaš“
 
 Kontekst: odgovor na predlog da Claude na grani `work/codex-integral-resume-20261212` izvede fazu 0 (jedna grana i jedna pravila) i fazu 1 (mapa i ekrani koji koče) iz preseka od 15.12.2026, uz dozvolu izmena na LAB-u `fvyqqudqvizjrxaflhex`.
+
+## Dopuna vlasnika — 16.12.2026. (2)
+
+Smisao poruke (doslovan tekst je pisan u žurbi): ako se nešto rešava, rešava se kroz ceo proizvod (server, aplikacija, izvoz podataka i sve zavisnosti) odjednom, a ne tako da se APK prilagođava besmislenim testovima i kontrolama. Kada se nešto uklanja, odmah se usklađuju svi delovi. LAB `fvyqqudqvizjrxaflhex` će na kraju biti PROD.
