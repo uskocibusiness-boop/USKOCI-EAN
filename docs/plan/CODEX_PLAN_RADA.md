@@ -1,5 +1,76 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 15.12.2026 — Provera povezanih tokova i LAB APK #681
+
+**Izvršni izvor** [a8d40b448ce40bed1b7b784c6be5f3123aa6bc8e](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/a8d40b448ce40bed1b7b784c6be5f3123aa6bc8e) sa tree 5dacbcf398ec6eb9c70db9e5307fd5ea96cccee4. Ovo je naknadni zapis dokaza u docs/plan. Nema izmene izvršnog sadržaja od APK-a. DEV nije menjan. Nema javnog izdanja.
+
+**CI i izvor.** [#680](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49492970478) je pao na dva uvoza (3.571 od 3.573). Na [#681](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49493497424) su posle popravke prošla svih 3.588 testova bez preskakanja ili otkazivanja, TypeScript, integritet migracija 109/109 i generator 19/19. Provereni su zapis 16859305113, identitet arhive 16857431145 i sadržaj i mod svih 6.507 Git objekata u toj arhivi. Lokalno Deno prolazi za 11 ulaza, ciljana regresija za pin, keš, JA MOGU i navigaciju 91/91. Ponovljeni lint istog izvršnog izvora imao je 0 grešaka i 139 upozorenja. Posebni preskočeni workflow za fresh instalaciju ostaje bez potvrde.
+
+**APK #681 izgrađen i isporučen.** [Binarni nalaz](evidence/ai-continuity-20261215/qualification/binary.json), [CI zapis](evidence/ai-continuity-20261215/qualification/build-receipt.json) i [potpis](evidence/ai-continuity-20261215/qualification/signature.txt). Originalni GitHub artefakt 16858902275 ima potvrđen SHA-256 arhive. Dostavljen USKOCI-LAB-681-a8d40b4.apk, 75.276.234 bajta, SHA-256 abbe7e1400307847c67668dd2fb20df2432663641b53b391ff8c6f75faf3ac8d. Android 1.0.0 (36), rs.uskoci.preview, ARM64, uskoci-v2-lab-r1, grupni mediji uključeni, OTA isključen. Potpis RSA v2 i digest svih sekcija provereni nezavisno, isti testni sertifikat kao #661. CRC, audio 3/3, 32 biblioteke i 97 učitavanih segmenata sa 16 KB poravnanjem. Bez tvrdnje da je izvršen na uređaju sa stranicama od 16 KB. Ugrađeni app.config sadrži tačan SHA, sourceDirty=true posle pripreme app.json u workflow-u. Hermes readPublicSupabaseConfig učitava LAB. DEV konstanta ostaje kao rezervni identitet u izvoru, uz razdvojene ključeve čuvanja po okruženju.
+
+**LAB APPLIED.** [Očitavanja i merenja](evidence/ai-continuity-20261215/qualification/readback.json). Ukupno 101/101 sadržaja u 11 izvršnih paketa odgovara izvoru, uz ponovno brojanje zajedničkih modula u svakom paketu. Taxonomy postsave v26 ima samo odgovor HTTP 410. Generički cf-inject v17 nije poslovna Edge funkcija aplikacije i nije uračunat. Zbirni otisci obuhvataju definicije, vlasnike i ACL funkcija u public i private. Pregledati i SQL privilegije u šemi ekstenzije net pre javnog okruženja. Uloge anon i authenticated imaju SELECT na dve operativne tabele u toj šemi. To samo po sebi ne dokazuje dostupnost kroz Data API. Tu putanju nismo koristili za token prijavljenog korisnika.
+
+**LIVE QUALIFIED u preciziranom obimu.** Svaka priložena SQL proba ima zaštitu za ovaj LAB i završava se sa ROLLBACK. Sve tri izvršene su nad aktuelnim rutinama i pravima uloga, sa sintetičkim činjenicama, klasifikacijom i odlukom evaluatora. Nema isključivanja okidača. Ishodi su poslednji SELECT i nezavisna provera da nema zaostalih testnih naloga. Nema plaćenog poziva u ovom prolazu.
+
+- [REMOTE](evidence/ai-continuity-20261215/qualification/remote.sql). Dva potpisana radna profila, odbijen pogrešan otisak i nepotpisana objava, validan pregled, prihvatanje, objava, dva različita primaoca, dve isporuke i dva obaveštenja u aplikaciji. Novo izvršenje bez dodatne isporuke. Za mene, prijava u testu, posebna grana za povlačenje i trajno zaključavanje izmene, izbor, dve poruke uprkos ponovljenom slanju, COMPLETED i dve ocene. Nema spoljnog slanja.
+- [Ručna prijava](evidence/ai-continuity-20261215/qualification/manual.sql). Ranija otvorena objava vidljiva posle aktivacije odgovarajućeg profila, pravilni REMOTE i ON_SITE filteri. Drugi aktivan profil bez te usluge može da se prijavi. Tek odvojena potvrda i potpisani Save dodaju uslugu i čuvaju staru. Neaktivan profil nije prihvaćen.
+- [Lokacija](evidence/ai-continuity-20261215/qualification/location.sql). Devet nacrta i osam potvrđenih pinova u četiri fizička režima. Novi grad i koordinata ulaze u autoritativni kontekst, ista komanda se ponavlja bez promene, stara revizija je odbijena. Sačuvano svih 36 nezavisnih činjenica, bez spoljnog geokodera. Zasebna negativna proba bez dokaza porekla opisa ostavlja svih osam starih pinova u NEEDS_CONVERSATION.
+- Provereni su i SQL scenariji auth-integral i account-integral od 11.12 sa proverom izolacije prema testnom identitetu i dozvoljenim internim buđenjem reda za slanje unutar poništene transakcije. Prethodni uslovi prazne baze i potpuno praznog reda više ne opisuju aktivan LAB. Provereni su zajedničko ime i broj završenih Dogovora, anonimni i tuđi zahtevi, odustajanje, blokiranje, ponavljanje i promena komande. Nema preostalih probnih dogovora, naloga ili HTTP zahteva tih proba.
+- Push u 08:18 UTC. Deset ranijih isporuka je SUPPRESSED / PUSH_OFF. Proba je potvrdila uključen servis. Jedan poziv nad praznim redom dao je HTTP 200 i HEALTHY_TRANSPORT_TICK, uz nula pokušaja slanja. Važenje signala je pet minuta. Ovo nije potvrda prijema ni dokaz spremnosti za javno izdanje.
+
+**Stvarni pozivi iz ranijeg ciklusa.** Za 05:56–08:00 UTC ukupno 36 poziva i 0,609094 USD. Prvi nalog ima 7 za 0,107794 USD, preostalih devet naloga zajedno tačno 29 za 0,501300 USD. Zabeleženo je 34 razgovorna merenja po verzijama. U poslednja četiri za NEED v53 medijana do prvog emitovanja teksta je 3.018,5 ms, a za četiri WORKER v48 2.547,5 ms. Najsporiji od ta četiri WORKER poziva trajao je do prvog teksta 8.398 ms. To su merenja na izlazu Edge funkcije pre ovog v54, bez mobilnog renderovanja. Ovi mali uzorci ne dokazuju opštu prednost pojedine verzije. Originalni eksperimentalni ulazi i kompletno poređenje D1, D2 i D3 nisu vraćeni. Preostalo je 1,685830 USD uz 2,364170 USD obračunato i 0,950000 USD i dalje rezervisano. Nema oslobađanja nepoznatih troškova ili uvećanja limita.
+
+**Keš i cene.** Uslovni odgovor za isti katalog je 184 umesto 65.904 bajta pri serijalizaciji SQL rezultata. Stari otisak vraća pun sadržaj. Ovo meri prenos, a SQL i dalje formira snimak. Nije potvrđeno da je Gemini vratio popust na ovih 34 poziva. Nedostajući brojač nije dokaz nula pogodaka. Stabilne zajedničke instrukcije i katalog su odvojeni od korisničkog sadržaja. Nema novog objekta sa plaćenim skladištenjem. Prema [cenovniku](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) i [opisu keširanja](https://aistudio.google.com/docs/caching), ilustrativni zajednički prefiks od 20.000 tokena po decembarskoj standardnoj tarifi za 10 čitanja bez pogodaka je 0,15 USD, a za 100 je 1,50 USD. Pri 90% implicitnih pogodaka to je 0,0285 i 0,285 USD. Za 10 odnosno 100 čitanja već napravljenog eksplicitnog keša sa satom čuvanja iznos je 0,025 i 0,16 USD. Procena ne uključuje kreiranje, promene, promenljivi deo upita ni izlaz. Ne pretpostavljati 20.000 zajedničkih tokena ili 90% pogodaka u radu.
+
+**Pre 01.01.2027.** Uskladiti obračun, procenu pre slanja i vremensku granicu za standardnu Gemini 3.8 Flash tarifu. Google najavljuje ulaz 1,50 i izlaz 7,50 USD na milion tokena umesto 0,75 i 3,75. Trenutna SQL funkcija ai_test_price_microusd sadrži decembarske stope. Sačuvati prošle obračune i plafon. Iznosi su interna evidencija, ne faktura provajdera.
+
+**DEVICE QUALIFIED još nije potvrđen.** Iz ovog radnog okruženja direktna HTTPS proba LAB Auth-a istekla je bez odgovora. Nema nove prijavljene sesije kroz stvarni mobilni transport, novog v54 Gemini merenja, kompletnog vizuelnog pregleda, uređajskog push-a ili zvaničnog potpisivanja. Sledeći prolaz treba da koristi tačan APK, dva naloga i stvarni telefon. V29 je ovde ograničen na prenetu navigaciju i povezane izmene.
+
+### Presek svih 38 stavki za ovaj kandidat
+
+Oznaka „test” upućuje na obuhvat regresije izvora. SQL proba znači da su odgovarajući pozivi izvršeni na LAB-u u transakciji sa poništavanjem izmena. Nije bilo fizičkog uređaja. Rezultat jedne provere ne zatvara ostale slučajeve iste stavke.
+
+| WI | Šta je provereno | Preostala granica |
+|---|---|---|
+| 00 | Početnih 6.508 Git objekata, grana i identitet izvora | Uskladiti svaku narednu izmenu sa aktuelnim HEAD-om |
+| 01 | Ispravljeni uvozi i testovi aktivnih šema, TS i lint | 139 upozorenja, tekstualne provere van tog obima |
+| 02 | Novi zbirni otisci za 354 public i 492 private funkcije sa vlasnicima i pravima | Poređenje sa budućim čistim okruženjem |
+| 03 | LAB preview, provere konfiguracije i zabrane produkcionog builda | Zaseban javni potpis i konfiguracija |
+| 10 | Test revizije naloga, povratka prijave i promene sesije | Stvarni povratak iz Google prijave |
+| 11 | SQL proba sa sintetičkim email i Google identitetom, odbijanje tuđeg naloga, anonimne prijave i nedostajuće izjave 18+ | OAuth i odjava na telefonu |
+| 12 | Veze izvoza i brisanja, aktivni Edge izvori, test ponovnog pokušaja | Novi izvoz, preuzimanje i brisanje preko uređaja |
+| 13 | 31/31 javna tabela sa RLS. Za anon dve javne rpc_ funkcije, legal bundle i closure guard. Bez USAGE prava na private | Odvojena javna konfiguracija |
+| 14 | PostGIS granice, rupe, istoimena mesta, poluprečnik, okrug i država | Pravi LocationIQ i mapa |
+| 15 | Test privatnosti i pregled putanje čuvanja pina | Skladište i povratak na uređaju |
+| 16 | Osam potvrda, pomeranje sa promenom mesta, ponavljanje, odbijanje stare revizije i nov kontekst | Pomeranje prstom i prekid mreže |
+| 17 | REMOTE bez pina u prikazu, test prava za lokaciju po modu | ON_SITE pristup pre i posle Dogovora na dva naloga |
+| 20 | Potpisani pregled i Save, prijava bez konkretne usluge i odvojena dopuna profila | Provera toka sa glasom i biografijom |
+| 21 | Dogovor, završetak, sporazumni raskid, promena uslova i provera blokiranja pri otkazivanju | Kalendar, predlog izmene i konkurentni odgovori na dva uređaja |
+| 22 | Osnovica TOTAL, cena 1.200 RSD, očuvanje 36 činjenica i testovi otiska | Satnica i cena po osobi u stvarnom razgovoru |
+| 23 | REMOTE prijava, Save iz prijave, testovi mešovitih modova | Mešoviti posao sa stvarnom korisničkom odlukom |
+| 24 | Limit 5 USD usaglašen sa rezervacijama | Četiri nerazrešene rezervacije i najavljena januarska tarifa |
+| 30 | Oporavljen D3, testovi kontinuiteta, promene namere i formata cene | Novi stvarni razgovori za NEED 54 |
+| 31 | Merenja ranijih verzija na serveru i uslovna isporuka kataloga | Novi uređajski prvi tekst i potvrđen popust za keš |
+| 32 | Test reda i provera povučenog postsave servisa koji vraća 410 | Zadržati samo stvarno korišćene putanje |
+| 33 | Probe i prazan tick vratili 200, bez pokušaja isporuke | Expo/FCM i prijem na telefonu |
+| 34 | SQL provera preferencija, ponavljanje i mirni sati | Dozvole, stvarni izbor korisnika i prijem |
+| 35 | Provera rasporeda M4A, izvora media i speech | Snimanje, ponovno slanje, reprodukcija |
+| 36 | Ograničenje slike i zajedničko čitanje u testovima | Kamera i galerija na uređaju |
+| 37 | Testovi životnog ciklusa medija i čišćenja po nalogu | Prekid tokom uploada i ponovni ulazak |
+| 38 | Dve privatne poruke uz ponovljeno slanje, grupni testovi i uključeni grupni mediji za LAB | Grupa na više telefona |
+| 39 | RPC Za mene posle objave i aktivacije profila, klijentski testovi ponovnog čitanja | Prekidi i povratak iz pozadine |
+| 40 | Testovi prikaza i React Compiler pokrivenosti | Glatkoća mape i trajanje prikaza na telefonu |
+| 50 | Test uklanjanja vibracije iz aplikacije | Provera Samsung i HONOR |
+| 51 | Kasno aktiviran profil vidi otvoren zadatak u Za mene | Pregled svih praznih stanja Početne |
+| 52 | Testovi obraćanja, kartica i pregleda fotografije | Ručni pregled preostalih ekrana |
+| 53 | V29 navigacija i oznaka pitanja, pokret i merene oznake | Veći font i pristupačnost na uređaju |
+| 55 | Zajedničko ime sa ponavljanjem, broj izvršenih Dogovora i provera privatnosti | Javni profil i oba prikaza ocena na uređaju |
+| 60 | Uklonjeni neaktivni AI moduli i stare deklaracije | Preostali neaktivni simboli van ove izmene |
+| 61 | Klijent ne poziva drugi Edge servis za pin, uklonjeni stari pozivaoci | Istorijske SQL zavisnosti, uključujući guard_urgent_need, nisu sve uklonjene |
+| 62 | Provere starih postavki hitnosti, privatnosti i V2 čitanja | Čisto ponovno podizanje i provera nadogradnje |
+| 70 | LAB ima TERMS i PRIVACY 1.0-R53-LAB, veza brisanja ima legalPolicyAttested=false | Javne verzije, zadržavanje i mapa obrađivača |
+| 71 | Identitet LAB APK-a i provera potpisa po rezultatu CI | Uređaj, produkcija i odobrenje objave ostaju odvojeni |
+
 ## 15.12.2026 — Provera ugovora JA MOGU pre izrade LAB APK-a
 
 Kandidat f77bc25b3af0e492dc98136dfd562cfb4219fb0b, tree 479cdfd1ae073fee39ebd7a9cc339d20355f2355, Actions 49492970478 (#680). Tokom provere su lokalno otkriveni zastareli uvozi dva uklonjena prompta u testovima i deklaracijama. Ispravljeno u sledećem kandidatu. Potvrđeni su aktivni nizovi za način rada i svojstvo, opseg odgovora po usluzi, dokaz iz korisnikove poruke i eksplicitna potvrda čuvanja. Ciljano 31/31. TS prolazi, ESLint 0 grešaka i 139 upozorenja. Nema novih izmena LAB-a ni dodatne Gemini potrošnje. Status celog prolaza i APK-a utvrđuje se zasebno iz Actions za novi tree.
