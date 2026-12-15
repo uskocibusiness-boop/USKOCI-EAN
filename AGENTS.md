@@ -22,6 +22,8 @@ Dovršavaj postojeći USKOČI kroz velike povezane izvršne celine, sa stvarnim 
 - Povučeni `docs/product/USKOCI_PRODUCT_UX_MASTER.md` ne čitaj, ne rekonstruši, ne citiraj i ne vraćaj iz istorije, drugih grana ili lokalnih kopija. Istorijske reference ga ne vraćaju u upotrebu.
 - Opšte veštine za dizajn, Expo ili bazu su pomoć za implementaciju. Ne mogu promeniti odluke vlasnika niti same odobriti nove biblioteke, arhitekturu ili deploy.
 
+**Skillovi i alati (15.12.2026):** jedna kopija skillova je u `.agents/skills/` (Codex), a `.claude/skills/` sadrži iste preko veza (Claude Code); izvori, commit-i i licence su u `.agents/skills/SOURCES.md`. Ulaz je skill `uskoci-engineering`. Statička provera: `node scripts/audit-static.cjs [knip|jscpd|madge]`; nalaz je kandidat, ne dokaz za brisanje.
+
 ## 2. Početak i nastavak rada
 
 Potvrdi repozitorijum, stvarnu radnu granu, HEAD, nekomitovane izmene i noviji remote rad. Sačuvaj tuđe promene; bez hard reset-a i force push-a.

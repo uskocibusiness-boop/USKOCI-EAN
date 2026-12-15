@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "index.js",
+    "app.config.js",
+    "metro.config.cjs",
+    "src/app/**/*.{ts,tsx}",
+    "plugins/**/*.{js,cjs,ts}",
+    "modules/**/*.{ts,tsx}",
+    "scripts/*.{cjs,mjs}"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "plugins/**/*.{js,cjs,ts}", "modules/**/*.{ts,tsx}"],
+  "ignore": ["scripts/lab/**", "supabase/**", "docs/**", "vendor/**", "legal-internal/**"],
+  "ignoreDependencies": ["expo-*", "@expo/*"],
+  "expo": true
+}
