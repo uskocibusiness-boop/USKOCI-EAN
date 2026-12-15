@@ -57,7 +57,8 @@ function sourceLoader(globals) {
 }
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const ACCOUNT = id(1), NEED = id(2), REQUEST = id(3), CLASSIFICATION = id(4), ATTEMPT = id(5), RESERVATION = id(6);
-const ORIGIN = 'https://r06-qa-fixture.invalid';
+const PROJECT = 'qafixture00000000001';
+const ORIGIN = 'https://' + PROJECT + '.supabase.co';
 const SERVICE = 'sb_secret_r06_synthetic_fixture_only_012345';
 const PUBLIC = 'sb_publishable_r06_synthetic_fixture_only_012345';
 const USER = 'Bearer synthetic.ordinary_user.signature';
@@ -108,6 +109,7 @@ function harness(options = {}) {
   const env = { SUPABASE_URL: ORIGIN, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SERVICE }),
     SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: PUBLIC }), AI_PROVIDER: 'gemini',
     GEMINI_MODEL: 'gemini-3.8-flash', GEMINI_API_KEY: 'synthetic-provider-key',
+    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: options.allowedProject ?? PROJECT,
     USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_QA_CLASSIFIER_ENABLED: 'true' };
   const fixtureFetch = async (input, init = {}) => {
     const url = new URL(input), headers = new Headers(init.headers);
@@ -214,6 +216,16 @@ function harness(options = {}) {
     flush: () => Promise.all(background),
   };
 }
+
+test('QA refuses a mismatched project before reservation and dispatch and retires the claim', async () => {
+  const h = harness({ allowedProject: 'qafixture00000000002' });
+  const response = await h.send();
+  assert.equal(response.status, 503);
+  await h.flush();
+  assert.deepEqual(h.calls.map(c => c.path.split('/').at(-1)),
+    ['user', 'rpc_claim_qa_classification_service', 'rpc_fail_qa_classification_service']);
+  assert.equal(h.providerAttempts(), 0);
+});
 
 test('QA records provider usage once for the exact reserved operation, including thinking/tool tokens', async () => {
   const h = harness(), response = await h.send();

@@ -198,11 +198,10 @@ test('evaluator repeat without acceptedReviewId reaches only a budget replay, ne
   const ts = require('typescript');
   const ast = ts.createSourceFile('h.cjs', harness, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const declarations = ast.statements.filter(node => ts.isVariableStatement(node) || ts.isFunctionDeclaration(node)).map(node => node.getText(ast)).join('\n');
-  const h = new Function('require', '__dirname', declarations + '\nreturn { edge, json, request, modernEnv, publicationContext, ACCOUNT, RECEIPT, USER_JWT };')(require, __dirname);
+  const h = new Function('require', '__dirname', declarations + '\nreturn { edge, json, request, modernEnv, providerEnv, publicationContext, ACCOUNT, RECEIPT, USER_JWT };')(require, __dirname);
   const operations = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const edge = h.edge('uskoci-publication-evaluate', { ...h.modernEnv, GEMINI_API_KEY: 'fixture', GEMINI_MODEL: 'gemini-3.8-flash',
-      AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true' }, call => {
+    const edge = h.edge('uskoci-publication-evaluate', { ...h.modernEnv, ...h.providerEnv }, call => {
       if (call.path === '/auth/v1/user') return h.json({ id: h.ACCOUNT, role: 'authenticated' });
       if (call.path.endsWith('/rpc_get_need_publication_context')) return h.json(h.publicationContext());
       assert.ok(call.path.endsWith('/rpc_ai_test_budget_reserve_service'), 'no provider or decision write after a replay: ' + call.path);

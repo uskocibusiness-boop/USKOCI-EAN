@@ -14,10 +14,10 @@ const ast = parsed.statements.find(node => ts.isFunctionDeclaration(node) && nod
 assert.ok(ast, 'live Need price guard must remain present');
 // Exercise the actual schedule settlement and effective fact projection too;
 // the currency guard now calls them on the ordinary admitted path.
-const helperNames = ['needMissingFacts','needNextStepMessage','mapStepPending','NEED_MISSING_WORDS',
+const helperNames = ['object','sameFactValue','validTimestamp','guardTimestampProposals','v2Instruction',
   'settleAdmittedSchedule','settleSchedule','effectiveNeedFacts','RELATIVE_KINDS','shortDate','dayAfter',
   'relativeScheduleWindow','relativeScheduleConflict','rejectRelativeSchedule',
-  'serbiaTimeParts','serbiaMidnight','SLOT_NAME','slotName'];
+  'serbiaTimeParts','serbiaMidnight','serverTimeContext'];
 const helpers = helperNames.map(name => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
     || ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(parsed) === name));
@@ -32,20 +32,12 @@ const calendarCode=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../sr
 const calendarExports={};new Function('exports',calendarCode)(calendarExports);
 const sandbox = {
   Intl, calendarInstant: calendarExports.calendarInstant,
-  guardTimestampProposals: turn => turn,
-  applicationDeadlineEnabled: () => false,
-  sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  decodeServiceHandoff: () => null,
-  clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
-  NEED_FACT_V2_DEFINITIONS: {},
-  mapCanOpen: () => false,
-  placeSlots: () => [],
-  confirmedSlots: () => [],
+  interviewInstruction: require('../supabase/functions/_shared/interviewInstructions.mjs').interviewInstruction,
   Date,
 };
 vm.runInNewContext(outputText + '\nthis.extractedGuard = guardConversationTurn;', sandbox, { timeout: 1000 });
 const run = sandbox.extractedGuard;
-const time = { nowUtc:'2026-11-07T00:00:00Z', localDate:'2026-11-07', timeZone:'Europe/Belgrade' };
+const time = sandbox.serverTimeContext(new Date('2026-11-07T00:00:00Z'));
 const turn = (message, facts = [], next = 'ACK') => ({
   safety: 'ALLOW', assistantMessage: message,
   proposals: facts.map(([key, value]) => ({ key, value, displayValue: String(value),
@@ -165,12 +157,34 @@ test('a typed headcount update preserves price instead of making the server clas
   assert.equal(entries(out).find(x => x.key === 'need.people_needed')?.value, 3);
   assert.equal(sandbox.effectiveNeedFacts(knownPrice('HOURLY'),out).get('need.price_rsd'),1200);
 });
-test('prompt does not instruct Gemini to store EUR as a RSD fact', () => {
-  assert.doesNotMatch(source, /store the exact stated amount \(50\)/);
-  assert.match(source, /never store the foreign numeral or an unconfirmed conversion/i);
-  assert.match(source, /An amount-only correction keeps the known basis, headcount and schedule: propose only need.price_rsd/);
-  assert.match(source, /Change need.price_basis only when the user changes that unit/);
-  assert.match(source, /a headcount\/date\/time is not a price/);
+test('active NEED instructions require confirmed RSD, preserve units and limit updates to changed fields', () => {
+  const prompt = sandbox.v2Instruction([], time, false);
+  assert.doesNotMatch(prompt, /store the exact stated amount \(50\)/);
+  assert.match(prompt, /druga valuta zahteva potvrđen RSD iznos ili ponude/i);
+  assert.match(prompt, /ukupnu cenu, cenu po osobi i po osobi po satu/i);
+  assert.match(prompt, /cena, termin, broj ljudi ili pin menjaju samo svoja polja/i);
+});
+
+test('currency clarification cannot bypass time validation or erase a valid independent deadline', () => {
+  for (const [end, valid] of [
+    ['2026-11-08T20:00:00+01:00', true],
+    ['2026-11-08T20:00:00+02:00', false], // wrong local offset for November
+    ['2026-11-09T20:00:00+01:00', false], // outside the requested day
+  ]) {
+    const input = turn('Koji iznos u RSD želite?', [
+      ['need.price_rsd', 50], ['need.people_needed', 2],
+      ['need.schedule_kind','TOMORROW_FLEXIBLE'], ['need.ends_at',end],
+    ]);
+    const out = run(input, '50 EUR za dve osobe, sutra do osam uveče.', [], [], time);
+    assert.equal(out.safety, 'CLARIFY');
+    const facts = sandbox.effectiveNeedFacts([], out);
+    assert.equal(facts.has('need.price_rsd'), false);
+    assert.equal(facts.get('need.people_needed'), 2);
+    assert.equal(facts.has('need.starts_at'), false);
+    assert.equal(facts.get('need.schedule_kind'), valid ? 'FLEXIBLE' : undefined);
+    assert.equal(facts.get('need.ends_at'), valid ? end : undefined);
+    assert.equal(out.technicalResult?.code, valid ? 'PRICE_CURRENCY_UNSUPPORTED' : 'SCHEDULE_CONFLICT');
+  }
 });
 
 const knownPrice = basis => [
@@ -318,7 +332,7 @@ test('typed small prices use the same numeric provenance regardless of wording',
 });
 
 
-test('daily-rate rejection preserves independent facts and asks Gemini to explain the technical result',()=>{
+test('daily-rate rejection preserves independent facts and returns a local clarification',()=>{
   for(const [text,claim,question] of [
     ['1000 dinara dnevno','Zabeležio sam dnevnicu od 1000 dinara.','Da li Vam odgovara ukupno 5000 RSD?'],
     ['1000 динара дневно','Уписао сам дневницу од 1000 динара.','Да ли Вам одговара укупно 5000 динара?'],

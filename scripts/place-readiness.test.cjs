@@ -19,12 +19,12 @@ test('a city is context, a closer place is a place: street, part of the city, ob
   assert.equal(m.slotNeedsCloserPlace('serviceArea',v({mode:'AREA_BASED',serviceArea:city('Novi Sad')})),false,'an area needs an area, not a street');
 });
 
-test('when the map can open, for every geography; once the rest is known the city alone opens it',()=>{
+test('city-only stationary and route maps open before unrelated draft facts are known',()=>{
   const route=(start,end)=>({mode:'POINT_TO_POINT',start,end});
   const cases=[
-    ['stationary, city only',v({mode:'STATIONARY',start:city('Novi Sad')}),false],
+    ['stationary, city only',v({mode:'STATIONARY',start:city('Novi Sad')}),true],
     ['stationary, part of the city',v({mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman'}}),true],
-    ['route, both only cities (pljeskavica)',v(route(city('Niš'),city('Novi Sad'))),false],
+    ['route, both only cities (pljeskavica)',v(route(city('Niš'),city('Novi Sad'))),true],
     ['route, closer start',v(route({city:'Niš',label:'Kalča'},city('Novi Sad'))),true],
     ['route, closer end',v(route(city('Niš'),{city:'Novi Sad',area:'Liman'})),true],
     ['several stops',v({mode:'MULTI_STOP',start:city('Beograd'),waypoints:[city('Novi Sad')],end:city('Subotica')}),true],
@@ -32,21 +32,21 @@ test('when the map can open, for every geography; once the rest is known the cit
     ['remote',v({mode:'REMOTE'}),false],
     ['nothing yet',v(null),false],
   ];
-  for(const [name,value,early] of cases){
-    assert.equal(m.mapCanOpen(value,false),early,name);
-    assert.equal(m.mapCanOpen(value,true),!['remote','nothing yet'].includes(name),name+' with the rest known');
+  for(const [name,value,opens] of cases){
+    assert.equal(m.mapCanOpen(value),opens,name);
+    assert.deepEqual(m.confirmedSlots(value.geography,null),[],name+' never invents a confirmed point');
   }
 });
 
-test('what the AI is told: the words of each point, whether only the city is known, never coordinates or a confirmation',()=>{
+test('the AI gets route labels, map guidance and no private address or coordinates',()=>{
   const pljeskavica=v({mode:'POINT_TO_POINT',start:city('Niš'),end:city('Novi Sad')});
-  const early=m.placeStateForAi(pljeskavica,false);
-  assert.match(early,/polazište: Niš \(poznat samo grad\)/);assert.match(early,/odredište: Novi Sad \(poznat samo grad\)/);
-  assert.match(early,/kada svi ostali podaci budu poznati/);
-  assert.match(m.placeStateForAi(pljeskavica,true),/mapa se može ponuditi; tačke na njoj označava i potvrđuje korisnik/);
-  assert.match(m.placeStateForAi(v({mode:'REMOTE'}),true),/na daljinu; fizička lokacija nije potrebna/);
+  const early=m.placeStateForAi(pljeskavica);
+  assert.match(early,/polazište: Niš/);assert.match(early,/odredište: Novi Sad/);
+  assert.match(early,/Grad je dovoljan za mapu/);
+  assert.match(early,/Tačne tačke označava i potvrđuje korisnik/);
+  assert.match(m.placeStateForAi(v({mode:'REMOTE'})),/na daljinu; fizička lokacija nije potrebna/);
   // A private street address is a search seed for the app, not words for the model.
-  assert.doesNotMatch(m.placeStateForAi(v({mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman'}},'Bulevar 12'),true),/Bulevar/);
+  assert.doesNotMatch(m.placeStateForAi(v({mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman'}},'Bulevar 12')),/Bulevar/);
   // Confirmed slots are read without the coordinates; a slot of another geography does not count.
   const resolved={points:[{slot:'start',lat:45,lng:19},{slot:'waypoints/3'}]};
   assert.deepEqual(m.confirmedSlots(pljeskavica.geography,resolved),['start']);

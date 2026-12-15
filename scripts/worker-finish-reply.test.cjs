@@ -14,8 +14,8 @@ test('Worker finish uses model-owned reply claims without a lexical text gate', 
   assert.match(source, /intentDecision\.replyClaimed/);
 });
 
-test('semantic finish is Worker-only, read-only and keeps the client V1 hint', async () => {
-  const { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput, intentAllowsDomain, conversationIntentHint, applyWorkerServiceChanges } = await import('../supabase/functions/_shared/conversationIntent.mjs');
+test('Worker finish authorizes no biography by itself, keeps independent facts and the V1 hint', async () => {
+  const { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput, intentAllowsDomain, conversationIntentHint, guardWorkerBiographyOutput, applyWorkerServiceChanges } = await import('../supabase/functions/_shared/conversationIntent.mjs');
   const schema={properties:{}};
   assert.ok(!withConversationIntentSchema(schema).properties.conversationIntent.properties.kind.enum.includes('WORKER_FINISH'));
   assert.ok(withConversationIntentSchema(schema,true).properties.conversationIntent.properties.kind.enum.includes('WORKER_FINISH'));
@@ -26,25 +26,33 @@ test('semantic finish is Worker-only, read-only and keeps the client V1 hint', a
     assert.equal(intentAllowsDomain(d,'WORKER',current),true);
     assert.equal(intentAllowsDomain(d,'NEED',current),false);
     const guarded=guardInterviewIntentOutput(d.output,d,'WORKER',current);
-    assert.deepEqual(guarded.patch,{});
-    assert.deepEqual(guarded.serviceChanges,[]);
-    assert.equal(guarded.providerCapacityChangesJson,'[]');
-    assert.equal(guarded.serviceModeChangesJson,'[{}]');
+    const bio = guardWorkerBiographyOutput(guarded,d,'Postojeći opis',true,true);
+    assert.equal(bio.authorized,false);
+    assert.deepEqual(bio.output.patch,{});
+    const mixed = guardInterviewIntentOutput({...d.output,patch:{displayName:'Milan'}},d,'WORKER');
+    assert.equal(mixed.patch.displayName,'Milan');
+    for (const safety of ['BLOCK','REVIEW']) {
+      const frozen = guardInterviewIntentOutput({...d.output,safety},d,'WORKER');
+      assert.deepEqual(frozen.patch,{});
+      assert.deepEqual(frozen.serviceChanges,[]);
+      assert.equal(frozen.providerCapacityChangesJson,'[]');
+      assert.equal(frozen.serviceModeChangesJson,'[]');
+      assert.equal(frozen.safety,safety);
+    }
     assert.equal(guarded.assistantMessage,raw.assistantMessage);
     assert.equal(conversationIntentHint(d,'ALLOW','WORKER').kind,'CONTINUE');
     assert.deepEqual(applyWorkerServiceChanges(d.output,raw.serviceChanges,{skills:[]},current,d).output.patch,{});
     assert.equal(takeConversationIntent({...raw,conversationIntent:{kind:'WORKER_FINISH'}},current).valid,true);
     assert.equal(takeConversationIntent(raw,'Druga poruka.').valid,true);
-    for (const safety of ['REVIEW','BLOCK']) assert.equal(guardInterviewIntentOutput({...d.output,safety},d,'WORKER',current).safety,safety);
   }
 });
 
 
 test('ready Worker review needs no closing message; real missing facts still prevent review', async () => {
-  const { workerConversationInstruction } = await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
-  const { workerConversationIntentInstruction } = await import('../supabase/functions/_shared/workerConversationIntentInstruction.mjs');
-  assert.match(workerConversationInstruction(), /bez završne fraze ili još jedne poruke/);
-  assert.match(workerConversationIntentInstruction(), /Review readiness is independent of WORKER_FINISH/);
+  const { interviewInstruction } = await import('../supabase/functions/_shared/interviewInstructions.mjs');
+  const prompt = interviewInstruction('WORKER_CAPABILITY');
+  assert.match(prompt,/završni pregled priprema aplikacija automatski/);
+  assert.match(prompt,/Dugme Save je njegova izričita radnja/);
   const readiness = fs.readFileSync(path.join(__dirname, '..', 'src/features/ai/intake/intakeReviewReadiness.ts'), 'utf8');
   const readinessAst = ts.createSourceFile('readiness.ts', readiness, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
   const declarations = readinessAst.statements.filter(n => ts.isFunctionDeclaration(n) && ['workerReviewPresentable', 'workerReviewReady'].includes(n.name?.text));

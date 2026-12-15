@@ -349,19 +349,16 @@ if (!PREIMAGE) {
 }
 
 
-test('both Edge interviews withhold provider prose until the SQL owned final receipt', () => {
-  const needEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  const workerEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
-  assert.doesNotMatch(relaySource, /createProvisionalTextGate|COMPLETED_CLAIM/);
-  assert.doesNotMatch(needEdge, /provisional: true/);
-  assert.doesNotMatch(workerEdge, /provisional:true/);
-  assert.ok(needEdge.includes('execute(recordFirstText, abort.signal)'));
-  assert.ok(workerEdge.includes('onText:recordFirstText'));
-  assert.ok(needEdge.includes('p_assistant_message: aiTurn.assistantMessage'));
-  const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
-  const verifiedText = workerEdge.indexOf("send('text_delta',{text:completionOutput.assistantMessage})");
-  assert.ok(completed >= 0 && verifiedText > completed);
+test('both interviews can stream admitted prose without a second full delta after completion', () => {
+  const source = name => fs.readFileSync(path.join(ROOT, 'supabase/functions', name), 'utf8');
+  const need = source('uskoci-ai-interview/index.ts'), worker = source('uskoci-worker-interview/index.ts');
+  assert.match(source('_shared/geminiTaskStream.ts'), /if \(assistantMessage\.previewAllowed\(\)\) input\.onPreview\?\.\(delta\)/);
+  assert.match(need, /execute\(recordFirstText, abort.signal, \(text\) => \{\s*previewed = true;\s*emit\(\{ kind: 'text_delta', text \}\)/);
+  assert.match(need, /if \(!previewed && confirmedReply\) emit\(\{ kind: 'text_delta', text: confirmedReply \}\)/);
+  assert.match(worker, /onPreview:text=>\{previewed=true;send\('text_delta',\{text\}\)/);
+  assert.match(worker, /if\(!previewed\)send\('text_delta',\{text:completionOutput.assistantMessage\}\)/);
+  assert.ok(need.includes('p_assistant_message: aiTurn.assistantMessage'));
+  for (const handler of [need, worker]) assert.doesNotMatch(handler, /provisional:\s*true/);
 });
 
 if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting for the saved reply (owner, 23.11.2026)', () => {

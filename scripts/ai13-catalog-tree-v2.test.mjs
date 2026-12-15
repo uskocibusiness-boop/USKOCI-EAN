@@ -92,7 +92,7 @@ test('AI-13.8 shared typed provider schema and capture accept SERVICE with child
  assert.deepEqual(schema.required,['answer','taxonomyDecisions']);
  assert.equal(schema.properties.taxonomyDecisions.items.properties.path.items.properties.kind.enum[1],'SERVICE');
  const prompt=singlePassTaxonomyInstructionV2(envelope,'NEED_SERVICE');
- assert.ok(prompt.includes('only SERVICE is selectable'));assert.ok(!prompt.includes(' LEAF'));
+ assert.match(prompt,/ROOT\/GROUP organizuju; SERVICE je birljiv i kada ima potomke/);assert.ok(!prompt.includes(' LEAF'));
  const d={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''};
  const args={envelope,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:d.mode}],decisions:[d]};
  assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Razumem.',taxonomyDecisions:[d]}).output,{answer:'Razumem.'});
@@ -136,9 +136,15 @@ test('AI-13.8 complete current seed prompt contains all typed nodes without alia
  const {readFileSync}=await import('node:fs');
  const seed=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_seed.candidate.json',import.meta.url),'utf8'));
  const prompt=singlePassTaxonomyInstructionV2({schema:'CATALOG_TREE_V2',snapshot:seed,catalogFingerprint:'e'.repeat(64)},'WORKER_CAPABILITY');
- const rows=JSON.parse(prompt.slice(prompt.indexOf('\n')+1));
- assert.equal(rows.length,seed.nodes.length);assert.equal(rows.filter(r=>r[2]==='SERVICE').length,seed.nodes.filter(n=>n.kind==='SERVICE').length);
- assert.equal(rows.filter(r=>r[2]==='ROOT').length,1);assert.equal(rows.find(r=>r[3]==='Molerski radovi')[2],'SERVICE');
+ const rows=JSON.parse(prompt.split('\n').at(-1));
+ assert.equal(rows.length,seed.nodes.length);
+ const decoded=rows.map(([id,parent,kind,label,modes])=>({
+  id,parentId:parent===null?null:rows[parent][0],kind:({R:'ROOT',G:'GROUP',S:'SERVICE'})[kind],label,
+  modes:[...modes].map(tag=>({O:'ON_SITE',R:'REMOTE'})[tag]),
+ }));
+ assert.deepEqual(decoded,seed.nodes.map(n=>({...n,modes:[...n.modes].sort()})).sort((a,b)=>a.id.localeCompare(b.id)));
+ assert.equal(decoded.filter(n=>n.kind==='ROOT').length,1);
+ assert.equal(decoded.find(n=>n.label==='Molerski radovi').kind,'SERVICE');
  assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
 });
 
@@ -217,12 +223,17 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  for(const changed of [
   nodes.filter(node=>node.id!==id(4)),
   nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),
-  [...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])],
+  [...nodes,n(8,1,'GROUP',fresh.service,[])],
  ]){
   const conflict=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
   assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict),null,
-   'a removed/retyped ID or new-path collision still fails current validation');
+   'a removed/retyped ID or incompatible new-path collision still fails current validation');
  }
+ const reused=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),
+  snapshot:{...snapshot([...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])]),version:2}});
+ const rebound=singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:reused}),reused);
+ assert.equal(rebound.proposals[0].action,'REUSE_EXISTING');
+ assert.equal(rebound.proposals[0].categoryId,id(8));
  const fulfilled=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),
   snapshot:{...snapshot(nodes.map(node=>node.id===id(4)?{...node,modes:['ON_SITE','REMOTE']}:node)),version:2}});
  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:fulfilled}),fulfilled)

@@ -1276,8 +1276,24 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     && input.toLocaleLowerCase('sr').includes(priceEvidence.trim().toLocaleLowerCase('sr'));
   // A bare acknowledgement such as "Važi" is not an amount source: it may
   // confirm only the exact amount in the preceding question, checked below.
-  const wordedPriceEvidence = quotedPriceEvidence && !/\d/u.test(priceEvidence)
-    && /\S\s+\S/u.test(priceEvidence.trim());
+  // Quoting two arbitrary words ("pogledajmo zadatak") is not evidence
+  // of a spoken price. Keep Gemini's typed value; check only its source.
+  const wordedPriceEvidence = quotedPriceEvidence && !/\d/u.test(priceEvidence) && (() => {
+    const tokens = (text: string) => text.toLocaleLowerCase('sr')
+      .replaceAll('љ', 'lj').replaceAll('њ', 'nj').replaceAll('џ', 'dz')
+      .replace(/[абвгдђежзијклмнопрстћуфхцчш]/gu, c =>
+        'abvgdđezzijklmnoprstcufhccs'['абвгдђежзијклмнопрстћуфхцчш'.indexOf(c)])
+      .normalize('NFD').replace(/\p{M}/gu,'').match(/[\p{L}\d]+/gu) ?? [];
+    const words = tokens(priceEvidence);
+    const numeral = /^(?:jedan|jedna|jedno|dva|dve|tri|cetiri|pet|sest|sedam|osam|devet|jedanaest|dvanaest|trinaest|cetrnaest|petnaest|sesnaest|sedamnaest|osamnaest|devetnaest|(?:dva|tri|cetr|pe|sez|ses|sedam|osam|deve)?deset|sto|stotinu|dvesta|trista|cetiristo|petsto|seststo|sesto|sedamsto|osamsto|devetsto|hiljad[aeu]|milion[a]?)$/;
+    if (!words.some(word => numeral.test(word))) return false;
+    // Direct amount replies can omit RSD. A sentence needs a price cue so
+    // e.g. "dva čoveka" or "pet sati" cannot satisfy the money evidence.
+    const message = tokens(input);
+    const direct = message.join(' ').replace(/ (?:po (?:osobi|satu|coveku)|na sat|ukupno)$/, '');
+    return direct.split(' ').every(word => numeral.test(word) || word === 'i')
+      || words.some(word => /^(?:rsd|din|dinar[ai]?|nudim|placam|budzet|cena|cenu|ukupno|honorar)$/.test(word));
+  })();
   // Currency must be attached to the proposed amount, not merely appear
   // elsewhere in the message (e.g. material 100 RSD; labour budget 500).
   const proposedAmount = Number(priceProposal?.value);

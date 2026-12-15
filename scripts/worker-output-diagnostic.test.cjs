@@ -169,9 +169,9 @@ test('Worker provider request excludes the retired calendar from its schema and 
   assert.ok(!schema.required.includes('availabilityChange'));
   assert.ok(!schema.properties.patch.required?.includes('availability'));
   const instruction=request.systemInstruction.parts.map(part=>part.text).join('\n');
-  assert.match(instruction,/TERMINI: Nedeljna\/ručna dostupnost nije deo profila ni preporuka\. Ne pitajte\/upisujte raspored/);
-  assert.equal(instruction.match(/TERMINI: Nedeljna\/ručna dostupnost/g)?.length,1);
-  assert.match(instruction,/Omit retired availabilityChange, patch\.availability and patch\.location/);
+  assert.doesNotMatch(instruction,/availabilityChange|patch\.availability|patch\.location|nedeljn[au] dostupnost|raspored rada/iu);
+  assert.match(instruction,/željena područja fizičkog rada/);
+  assert.match(instruction,/pravno svojstvo po usluzi/);
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
   privateLogsAbsent(result);
 });

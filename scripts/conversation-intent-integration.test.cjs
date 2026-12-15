@@ -255,14 +255,9 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
     if (parsed.hostname === 'eu1.locationiq.com' && options.areaLookupResult) return json(options.areaLookupResult);
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
-      const correction = parsed.pathname.endsWith(':generateContent');
-      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, correction ? 2 : 1,
-        'only the bounded read-only correction may invoke a second model');
-      if (correction && options.correctionUnavailable) return json({ error: 'fixture-unavailable' }, 503);
-      assert.ok(!correction || typeof options.correctionReply === 'string', 'a correction needs an explicit fixture');
-      const output = correction
-        ? { assistantMessage: options.correctionReply, claimsSuccessfulSave: options.correctionClaimsSuccessfulSave ?? false }
-        : typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
+      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length,1);
+      assert.ok(parsed.pathname.endsWith(':streamGenerateContent'),'no second correction request');
+      const output = typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
       const value = { candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] }, finishReason: 'STOP' }],
         usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 30, totalTokenCount: 130 } };
       return parsed.pathname.endsWith(':streamGenerateContent')
@@ -449,9 +444,6 @@ for (const domain of ['NEED', 'WORKER']) {
         domain === 'NEED'
           ? 'Razumem da nudite časove. Ovde opisujemo zadatak koji Vam je potreban; šta biste želeli da neko uradi?'
           : 'Razumem da Vam treba pomoć oko slavine. Ovde opisujemo posao koji Vi nudite; šta želite da radite?'],
-      ['UNCLEAR', 'Promenio sam mišljenje.', domain === 'NEED'
-        ? 'Razumem. Da li želite da promenite termin ovog zadatka?'
-        : 'Razumem. Da li želite da promenite opis svog radnog profila?'],
     ];
     for (const [kind, text, reply] of cases) {
       const output = domain === 'NEED'
@@ -496,56 +488,43 @@ for (const domain of ['NEED', 'WORKER']) {
     assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
   });
 
-  test(`${domain} actual Edge: a question with only a false success claim uses one correction or a truthful draft status`, async () => {
+  test(`${domain} actual Edge: a false success claim is corrected locally and keeps the independent draft edit`, async () => {
     const text = domain === 'NEED'
       ? 'Tražim ponude. Kako se objavljuje zadatak?'
       : 'Zovem se Ana. Kako se uređuje profil?';
     const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je aktiviran.';
-    const corrected = domain === 'NEED'
-      ? 'Tražićete ponude u nacrtu. Da li želite da nastavite?'
-      : 'Ime je u nacrtu. Koju uslugu želite da ponudite?';
     const output = domain === 'NEED'
       ? providerNeed('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim,
         facts: [{ key: 'need.price_mode', valueJson: '"OFFERS"', displayValue: 'Tražim ponude',
           evidence: 'Tražim ponude', confidence: 1 }] })
       : providerWorker('QUESTION', text, { claimsUnperformedAction: true,
         assistantMessage: falseClaim, patch: { displayName: 'Ana' } });
-    for (const correctionMode of ['SAFE', 'UNSAFE', 'UNAVAILABLE']) {
-      const correctionClaimsSuccessfulSave = correctionMode === 'UNSAFE';
-      const result = await handlerHarness(domain, text, output,
-        { correctionReply: corrected, correctionClaimsSuccessfulSave,
-          correctionUnavailable: correctionMode === 'UNAVAILABLE' }).run();
-      assert.equal(providerCalls(result, domain).length, 1);
-      assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1,
-        'there is exactly one bounded correction, never a model retry loop');
-      assert.equal(result.events.at(-1)?.kind, 'final');
-      assert.equal(result.writes.length, 1);
-      const args = result.writes[0].args;
-      const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
-      if (correctionMode !== 'SAFE') {
-        assert.match(persisted, /odgovor trenutno nije dostupan/);
-        assert.match(persisted, /nacrtu/);
-        assert.match(persisted, domain === 'NEED' ? /Pregledajte nacrt pre objave/ : /Pregledajte nacrt pre potvrde/);
-        assert.doesNotMatch(persisted, /Zadatak nije objavljen|profil nije potvrđen ni aktiviran/,
-          'draft recovery does not claim the prior live task or profile is inactive');
-        assert.equal(result.events.some(event => event.kind === 'text_delta' &&
-          String(event.text ?? '').includes(falseClaim)), false, 'the original false claim is never streamed');
-      } else assert.equal(persisted, corrected);
-      if (domain === 'NEED') assert.deepEqual(args.p_proposals.map(fact => [fact.key, fact.value]), [['need.price_mode', 'OFFERS']]);
-      else assert.equal(args.p_output.patch.displayName, 'Ana');
-    }
+    const result = await handlerHarness(domain, text, output).run();
+    assertOnePaidAttempt(result);
+    assert.equal(result.events.at(-1)?.kind, 'final');
+    assert.equal(result.writes.length, 1);
+    const args = result.writes[0].args;
+    const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
+    assert.match(persisted,/nacrtu/);
+    assert.doesNotMatch(persisted,/objavljen|aktiviran/);
+    assert.equal(result.events.filter(event=>event.kind==='text_delta').map(e=>e.text).join(''),persisted);
+    if (domain === 'NEED') assert.deepEqual(args.p_proposals.map(fact => [fact.key, fact.value]), [['need.price_mode', 'OFFERS']]);
+    else assert.equal(args.p_output.patch.displayName, 'Ana');
   });
 
-  test(`${domain} actual Edge: failed correction without a valid draft delta keeps the technical error`, async () => {
+  test(`${domain} actual Edge: no draft delta and a false claim yield a local reply and no mutation`, async () => {
     const text = domain === 'NEED' ? 'Kako se objavljuje zadatak?' : 'Kako se aktivira profil?';
     const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je aktiviran.';
     const output = domain === 'NEED'
       ? providerNeed('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim })
       : providerWorker('QUESTION', text, { claimsUnperformedAction: true, assistantMessage: falseClaim });
-    const result = await handlerHarness(domain, text, output,
-      { correctionReply: falseClaim, correctionClaimsSuccessfulSave: true }).run();
-    assert.equal(result.events.at(-1)?.kind, 'safe_error');
-    assert.equal(result.writes.length, 0);
+    const result = await handlerHarness(domain, text, output).run();
+    assertOnePaidAttempt(result);
+    assert.equal(result.events.at(-1)?.kind, 'final');
+    assert.equal(result.writes.length, 1);
+    const args=result.writes[0].args;
+    assert.deepEqual(domain==='NEED'?args.p_proposals:args.p_output.patch,domain==='NEED'?[]:{});
+    assert.doesNotMatch(domain==='NEED'?args.p_assistant_message:args.p_output.assistantMessage,/objavljen|aktiviran/);
     assert.equal(result.events.some(event => event.kind === 'text_delta' &&
       String(event.text ?? '').includes(falseClaim)), false);
   });
@@ -567,44 +546,49 @@ for (const domain of ['NEED', 'WORKER']) {
     }
   });
 
-  test(`${domain} actual Edge: a claimed action receives one bounded natural correction without writes`, async () => {
+  test(`${domain} actual Edge: claimed action in the other role receives a local question without edits`, async () => {
     const kind = domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST';
     const text = domain === 'NEED' ? 'Nudim časove francuskog.' : 'Treba mi pomoć oko slavine.';
     const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan i aktiviran.';
-    const corrected = domain === 'NEED'
-      ? 'Razumem da nudite časove. Šta Vam je potrebno da druga osoba uradi u ovom zadatku?'
-      : 'Razumem da tražite pomoć. Koju uslugu Vi želite da ponudite u radnom profilu?';
     const output = domain === 'NEED'
       ? providerNeed(kind, text, { assistantMessage: falseClaim, claimsUnperformedAction: true,
           facts: [{ key: 'need.price_rsd', valueJson: '1200', displayValue: '1200 RSD', evidence: text, confidence: 1 }] })
       : providerWorker(kind, text, { assistantMessage: falseClaim, claimsUnperformedAction: true,
           patch: { bio: 'Neodobren opis' } });
-    for (const correctionClaimsSuccessfulSave of [false, true]) {
-      const result = await handlerHarness(domain, text, output,
-        { correctionReply: corrected, correctionClaimsSuccessfulSave }).run();
-      assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
-      assert.equal(result.writes.length, 1);
-      const args = result.writes[0].args;
-      const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
-      assert.equal(persisted, correctionClaimsSuccessfulSave
-        ? domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?'
-        : corrected);
-      assert.deepEqual(domain === 'NEED' ? args.p_proposals : args.p_output.patch, domain === 'NEED' ? [] : {});
-      assert.equal(result.calls.filter(call => call.url.includes('generativelanguage.googleapis.com')).length, 2);
-      assert.equal(result.calls.filter(call => call.name === 'rpc_ai_test_budget_reserve_service').length, 2);
-      assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
-      const correctionRequest = result.calls.find(call => call.name.endsWith(':generateContent')).args;
-      assert.match(JSON.stringify(correctionRequest.systemInstruction), /nije (?:izmenila|objavila|sačuvala|aktivirala)|nije ga sačuvala/);
-      assert.deepEqual(correctionRequest.generationConfig.responseSchema.required, ['assistantMessage', 'claimsSuccessfulSave']);
-    }
+    const result = await handlerHarness(domain, text, output).run();
+    assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({events:result.events,logs:result.logs}));
+    assert.equal(result.writes.length,1);
+    const args=result.writes[0].args;
+    assert.equal(domain==='NEED'?args.p_assistant_message:args.p_output.assistantMessage,
+      domain==='NEED'?'Koji zadatak Vam je potreban?':'Koju uslugu želite da ponudite?');
+    assert.deepEqual(domain==='NEED'?args.p_proposals:args.p_output.patch,domain==='NEED'?[]:{});
+    assertOnePaidAttempt(result);
   });
 
-  test(`${domain} actual Edge: opposite, mixed, pure questions and unclear intent freeze malicious provider writes before SQL`, async () => {
+  for(const kind of ['MIXED','UNCLEAR']) test(`${domain} actual Edge: ${kind} preserves independent typed changes and asks for missing detail`,async()=>{
+    const reply=domain==='NEED'?'Koji termin Vam odgovara?':'Koju uslugu želite da dodate?';
+    const text=domain==='NEED'?'Tražim ponude, za termin ne znam.':'Zovem se Ana, još nisam sigurna šta da ponudim.';
+    const common={assistantMessage:reply,claimsUnperformedAction:false,safety:'CLARIFY'};
+    const output=domain==='NEED'?providerNeed(kind,text,{...common,
+      facts:[{key:'need.price_mode',value:'OFFERS',evidence:'Tražim ponude'}],
+      dialogue:{taskRelation:'CONTINUE',priceUnit:'UNSPECIFIED',schedulePattern:'UNSPECIFIED',scheduleLimits:'KEEP'}})
+      :providerWorker(kind,text,{...common,patch:{displayName:'Ana'}});
+    const result=await handlerHarness(domain,text,output).run();
+    assert.equal(result.events.at(-1)?.kind,'final');
+    const args=result.writes[0].args;
+    assert.equal(domain==='NEED'?args.p_assistant_message:args.p_output.assistantMessage,reply);
+    if(domain==='NEED')assert.deepEqual(args.p_proposals.map(f=>[f.key,f.value]),[['need.price_mode','OFFERS']]);
+    else assert.deepEqual(args.p_output.patch,{displayName:'Ana'});
+    assert.equal(Object.hasOwn(args,'p_taxonomy_plan'),false);
+    assertOnePaidAttempt(result);
+  });
+
+  test(`${domain} actual Edge: opposite-role and unsigned questions freeze malicious provider writes before SQL`, async () => {
     const cases = domain === 'NEED'
       ? [['WORKER_OFFER', 'Predajem francuski preko interneta.'], ['WORKER_ADD_SERVICE', 'Додај и кошење траве.'],
-        ['MIXED', 'Nudim prevoz, ali treba mi pomoć za utovar.'], ['QUESTION', 'Da li ovde mogu da nudim prevoz?'], ['UNCLEAR', 'Promenio sam mišljenje.']]
+        ['QUESTION','Da li ovde mogu da nudim prevoz?']]
       : [['NEED_REQUEST', 'Треба ми неко да поправи славину.'], ['NEED_EDIT', 'Promenite termin zadatka.'],
-        ['MIXED', 'Radim prevoz, ali trebaju mi dvojica za utovar.'], ['QUESTION', 'Kako radi prijava za zadatak?'], ['UNCLEAR', 'Promenio sam mišljenje.']];
+        ['QUESTION','Kako radi prijava za zadatak?']];
     for (const [kind, text] of cases) {
       const output = domain === 'NEED' ? providerNeed(kind, text, { facts: [{ key: 'need.price_rsd', valueJson: '1200', displayValue: '1200 RSD', evidence: text, confidence: 1 }], taxonomyDecisions: [{ invented: true }] })
         : providerWorker(kind, text, { patch: { availability: { availableNow: true }, skills: ['Prevoz kombijem'], bio: 'Imam kombi.',
@@ -681,10 +665,11 @@ test('Worker actual Edge: ADD, REMOVE and scoped REPLACE preserve every unrelate
     assert.deepEqual(result.writes[0].args.p_output.patch, { skills: c.expected });
     assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
     const modelInput = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
-    for (const key of ['conversationIntent', 'serviceChanges', 'taxonomyDecisions', 'serviceModeChangesJson'])
+    for (const key of ['conversationIntent','serviceChanges','taxonomyDecisions','serviceModeChanges'])
       assert.ok(modelInput.generationConfig.responseSchema.required.includes(key), 'Natural edits get the complete schema: ' + key);
     assert.deepEqual(modelInput.generationConfig.responseSchema.properties.serviceChanges.items.required,
-      ['action','service','replacement']);
+      ['action','service']);
+    assert.equal(modelInput.generationConfig.responseSchema.properties.serviceModeChanges.type,'ARRAY');
     assert.deepEqual(modelInput.generationConfig.responseSchema.properties.conversationIntent.required,['kind']);
     assert.ok(modelInput.systemInstruction.parts.some(part => part.text.includes(id(20))), 'The same single model call receives the actual complete catalog');
   }
@@ -725,7 +710,7 @@ test('Worker actual Edge: invalid provider capacity does not pay for a discarded
     serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
     providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
       services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
-    areaLookupResult: [], correctionReply: 'Koje mesto ste mislili?' }).run();
+    areaLookupResult: [] }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.match(result.writes[0].args.p_output.assistantMessage, /privatno ili poslovno/);
   assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'neither unconfirmed area nor biography is saved');
@@ -741,8 +726,7 @@ test('Worker actual Edge: invalid provider capacity does not pay for a discarded
   }), { singlePass: true, skills: [service], catalog: mutationCatalog,
     serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
     providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
-      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
-    correctionReply: 'Koji način rada ste mislili?' }).run();
+      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] } }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.match(result.writes[0].args.p_output.assistantMessage, /privatno ili poslovno/);
   assertOnePaidAttempt(result);
@@ -809,7 +793,7 @@ test('Worker actual Edge: invalid area shape keeps an independent name edit', as
   const result = await handlerHarness('WORKER', text, providerWorker('WORKER_AREA', text, {
     patch: { displayName: 'Ana', areaRequests: [] },
     serviceModeChangesJson: '[]', taxonomyDecisions: [],
-  }), { singlePass: true, skills: [], correctionReply: 'Područje nije prihvaćeno. Koja mesta ste mislili?' }).run();
+  }), { singlePass: true, skills: [] }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.equal(result.writes.length, 1);
   assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
@@ -827,7 +811,7 @@ test('Worker actual Edge: rejected area retains an explicitly accepted independe
   const result=await handlerHarness('WORKER',text,providerWorker('WORKER_AREA',text,{
     biographyAction:'SET',patch:{bio,areaRequests:[]},
     serviceModeChangesJson:'[]',taxonomyDecisions:[],
-  }),{singlePass:true,skills:[],bio:'Stari opis.',correctionReply:'Koja mesta ste mislili?'}).run();
+  }),{singlePass:true,skills:[],bio:'Stari opis.'}).run();
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   assert.equal(result.writes.length,1);
   assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
@@ -863,35 +847,20 @@ test('Worker actual Edge: catalog clarification preserves Gemini’s complete re
 
 test('Worker actual Edge: false Save receives bounded correction without dropping an independent draft edit',async()=>{
   const text='Promenite ime u Ana.';
-  const correctionReply='Ime u nacrtu je Ana. Profil možete potvrditi u pregledu.';
   const service='Lektura',saved=binding(service,'REMOTE',id(21),{required:false});
-  for(const skills of [[],[service]]) for(const claim of [true,false]) for(const correctionFails of claim?[false,true]:[false]) {
+  for(const skills of [[],[service]]) for(const claim of [true,false]) {
     const reply=claim?'Profil je sačuvan i aktiviran.':'Profil nije sačuvan niti aktiviran. Potrebna je Vaša potvrda.';
     const output=providerWorker('CONTINUE',text,{assistantMessage:reply,claimsUnperformedAction:claim,patch:{displayName:'Ana'},
       serviceModeChangesJson:'[]',taxonomyDecisions:[]});
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills,catalog:mutationCatalog,
-      serviceModeContext:modeContext(skills.length?[saved]:[]),correctionReply,
-      correctionClaimsSuccessfulSave:correctionFails}).run();
+      serviceModeContext:modeContext(skills.length?[saved]:[])}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
     assert.equal(result.writes.length,1);
     const persisted=result.writes[0].args.p_output.assistantMessage;
-    if(correctionFails) {
-      assert.match(persisted,/odgovor trenutno nije dostupan/);
-      assert.match(persisted,/nacrtu/);
-      assert.match(persisted,/Pregledajte nacrt pre potvrde/);
-      assert.doesNotMatch(persisted,/profil nije potvrđen ni aktiviran/);
-      assert.equal(result.events.some(event=>event.kind==='text_delta' && String(event.text??'').includes(reply)),false,
-        'the original false claim is never streamed');
-    } else assert.equal(persisted,claim?correctionReply:reply);
+    assert.equal(persisted,claim?'Podaci su u nacrtu. Možete nastaviti razgovor.':reply);
+    assert.equal(result.events.filter(e=>e.kind==='text_delta').map(e=>e.text).join(''),persisted);
     assert.equal(result.writes[0].args.p_output.patch.displayName,'Ana');
-    const provider=result.calls.filter(call=>/:(?:generateContent|streamGenerateContent)$/.test(call.name));
-    assert.equal(provider.length,claim?2:1);
-    assert.equal(result.calls.filter(call=>/dispatch.*turn/.test(call.name)).length,1);
-    assert.equal(result.calls.some(call=>/publish|activate|save_worker/.test(call.name)),false);
-    if(claim){
-      assert.match(provider[1].args.systemInstruction.parts[0].text,/Nezavisno validni predlozi/);
-      assert.doesNotMatch(provider[1].args.systemInstruction.parts[0].text,/ova poruka nije izmenila radni profil/);
-    }
+    assertOnePaidAttempt(result);
   }
 });
 
@@ -958,7 +927,7 @@ test('Worker actual Edge: a current replacement is classified without replaying 
   const result=await handlerHarness('WORKER',text,args=>{
     const sent=JSON.stringify(args);
     assert.ok(sent.includes(earlier),'The original owned USER answer reaches the one provider call');
-    assert.match(sent,/Do not replay historical choices during unrelated edits/);
+    assert.match(sent,/Only new or currently changed per-service modes/);
     return output;
   },{singlePass:true,skills:old,revision:3,catalog,
     serviceModeContext:{...modeContext([],[],old),revision:3},
@@ -1198,14 +1167,11 @@ test('production intake uses its own exact-project admission before one paid pro
   }
 });
 
-test('Worker actual Edge: finish-only keeps the exact owned mode and cannot invent a new mode', async () => {
+test('Worker actual Edge: finish without an explicit mode change retains the owned mode', async () => {
   const text='Mislim da smo sve završili.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
   const output=providerWorker('WORKER_FINISH',text,{
     assistantMessage:'U redu, sada možete pregledati usluge i područje rada.',claimsUnperformedAction:false,
-    patch:{bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
-    serviceChanges:[{action:'ADD',service:'Košenje trave',replacement:'',evidence:text}],
-    serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}]),
-    taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21))],
+    patch:{bio:'Izmišljena izmena'},serviceChanges:[],serviceModeChanges:[],taxonomyDecisions:[],
   });
   const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
     serviceModeContext:modeContext([retained]),catalog:mutationCatalog}).run();
@@ -1216,10 +1182,10 @@ test('Worker actual Edge: finish-only keeps the exact owned mode and cannot inve
   assertOnePaidAttempt(result);
 });
 
-test('Worker actual Edge: finish-only leaves an unresolved old mode unresolved', async () => {
-  const text='Немам више ништа да додам.',service='Lektura',prior='Nudim lekturu tekstova isključivo preko interneta, bez lične predaje.';
+test('Worker actual Edge: finish still accepts an independent current name and mode selection without saving', async () => {
+  const text='Završimo. Ime je Ana i radim onlajn.',service='Lektura',prior='Nudim lekturu tekstova.';
   const output=providerWorker('WORKER_FINISH',text,{
-    serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE'],handoff:{required:false}}]),
+    patch:{displayName:'Ana'},serviceModeChanges:[{service,modes:['REMOTE'],handoff:{required:false}}],
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21))],
   });
   const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
@@ -1227,8 +1193,8 @@ test('Worker actual Edge: finish-only leaves an unresolved old mode unresolved',
     history:[{role:'USER',body:prior},{role:'ASSISTANT',body:'Da li želite još nešto da dodate?'},{role:'USER',body:text}],
   }).run();
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
-  assert.deepEqual(result.writes[0].args.p_output.patch,{});
-  assert.equal(Object.hasOwn(result.writes[0].args,'p_taxonomy_plan'),false);
+  assert.deepEqual(result.writes[0].args.p_output.patch,{displayName:'Ana'});
+  assert.deepEqual(planBindings(result),[binding(service,'REMOTE',id(21),{required:false})]);
   assertOnePaidAttempt(result);
 });
 
@@ -1305,28 +1271,22 @@ test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', asy
     const output=providerWorker('WORKER_FINISH',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',claimsUnperformedAction:true,
       serviceModeChangesJson:'[]',taxonomyDecisions:[],
     });
-    const correctionReply='Profil nije sačuvan. Možete ga pregledati pre potvrde.';
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
-      serviceModeContext:modeContext([binding(service,'REMOTE',id(21),{required:false})]),catalog:mutationCatalog,
-      correctionReply}).run();
+      serviceModeContext:modeContext([binding(service,'REMOTE',id(21),{required:false})]),catalog:mutationCatalog}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.deepEqual(result.writes[0].args.p_output.patch,{});
     assert.equal(result.writes[0].args.p_output.safety,safety);
     assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/Profil je sačuvan|aktiviran/);
-    assert.equal(result.calls.filter(call=>/:(?:generateContent|streamGenerateContent)$/.test(call.name)).length,safety==='ALLOW'?2:1);
-    if(safety==='ALLOW') {
-      assert.equal(result.writes[0].args.p_output.assistantMessage,correctionReply);
-      const correction=result.calls.find(call=>call.name.endsWith(':generateContent')).args;
-      assert.match(JSON.stringify(correction.systemInstruction),/ova poruka nije izmenila radni profil/);
-    }
+    assertOnePaidAttempt(result);
+    assert.equal(result.events.some(e=>e.kind==='text_delta'&&e.text.includes('Profil je sačuvan')),false);
   }
   const text='Hajde da završimo razgovor.';
   const invalidCorrection=await handlerHarness('WORKER',text,providerWorker('WORKER_FINISH',text,{
     assistantMessage:'Profil je sačuvan.',claimsUnperformedAction:true,serviceModeChangesJson:'[]',taxonomyDecisions:[]
-  }),{singlePass:true,skills:[],serviceModeContext:modeContext([]),catalog:mutationCatalog,
-    correctionReply:'Profil je sačuvan.',correctionClaimsSuccessfulSave:true}).run();
-  assert.equal(invalidCorrection.events.at(-1)?.kind,'safe_error');
-  assert.equal(invalidCorrection.writes.length,0,'finish has no independent draft fact to preserve');
+  }),{singlePass:true,skills:[],serviceModeContext:modeContext([]),catalog:mutationCatalog}).run();
+  assert.equal(invalidCorrection.events.at(-1)?.kind,'final');
+  assert.deepEqual(invalidCorrection.writes[0].args.p_output.patch,{});
+  assertOnePaidAttempt(invalidCorrection);
   assert.equal(invalidCorrection.events.some(event=>event.kind==='text_delta' &&
     String(event.text??'').includes('Profil je sačuvan.')),false);
 });
@@ -1493,25 +1453,28 @@ test('Worker actual Edge: model-owned biography consent admits natural approval 
     ['Odgovara mi.',reply,{},true],
     ['Može ta verzija.',`Predlažem opis: ${bio} Da li Vam odgovara?`,{},true],
     [bio, 'Kako želite da se predstavite?',{},true],
-    ['Odgovara mi.',reply,{serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:'Odgovara mi.'}]},false],
-    ['Odgovara mi.',reply,{serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}])},false],
-    ['Odgovara mi.',reply,{patch:{bio,areaRequests:[{kind:'COUNTRY',countryCode:'RS',query:'',radiusKm:null}]}},false],
+    ['Odgovara mi.',reply,{serviceChanges:[{action:'REMOVE',service:'Prevoz'}]},false],
+    ['Odgovara mi.',reply,{serviceModeChangesJson:JSON.stringify([{service,modes:['INVALID']}])},false],
+    ['Odgovara mi.',reply,{patch:{bio,areaRequests:[{kind:'INVALID'}]}},false],
   ]){
     const result=await handlerHarness('WORKER',accept,args=>{
       const sent=JSON.stringify(args);
-      assert.match(sent,/explicitly accepts the actual proposed description/);
-      assert.match(sent,/Do not invent credentials, clients, promises or personal facts/);
+      assert.match(sent,/explicit acceptance\/edit of a shown proposal/);
+      assert.match(sent,/No invented experience/);
       return providerWorker('WORKER_BIO',accept,{
         assistantMessage:'U redu.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
       });
     },{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:priorReply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
-    // An unconsented service plan is rejected without losing the independently
-    // accepted description; mode and area claims still have no admission.
-    assert.deepEqual(result.writes[0].args.p_output.patch,expected || extra.serviceChanges ? {bio} : {});
-    assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
-    if (extra.serviceChanges) assert.equal(planBindings(result),undefined,'rejected service has no taxonomy write');
-    else assert.deepEqual(planBindings(result),[owned]);
+    // Invalid independent changes cannot revoke an accepted biography.
+    assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
+    if (extra.serviceModeChangesJson) {
+      assert.match(result.writes[0].args.p_output.assistantMessage,/Promena načina rada ili predaje nije potvrđena/);
+      assert.equal(planBindings(result),undefined,'invalid mode cannot bind a service');
+    } else {
+      assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
+      assert.deepEqual(planBindings(result),[owned],'an invalid edit must not create or replace a service');
+    }
     assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
   }
@@ -1524,7 +1487,7 @@ test('Worker actual Edge: model-owned biography consent admits natural approval 
   assertOnePaidAttempt(declinedResult);
 });
 
-test('Worker actual Edge: biography consent has the same contract in compact and JSON-only transport',async()=>{
+test('Worker actual Edge: retired transport flags cannot alter the current structured biography contract',async()=>{
   const service='Lektura',owned=binding(service,'REMOTE',id(21),{required:false});
   const bio='Diplomirao sam u Srbiji. Imam automobil.';
   const request='Predložite mi opis.',reply='Predlažem: „'+bio+'“ Da li Vam odgovara?',accept='Odgovara mi.';
@@ -1536,6 +1499,9 @@ test('Worker actual Edge: biography consent has the same contract in compact and
       bio:'Stari opis.',env:{USKOCI_GEMINI_SCHEMA_MODE:mode},
       history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({mode,events:result.events,logs:result.logs}));
+    const schema=providerCalls(result,'WORKER')[0].args.generationConfig.responseSchema;
+    assert.deepEqual(schema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
+    assert.ok(schema.required.includes('biographyAction'));
     assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
     assert.equal(result.writes[0].args.p_output.assistantMessage,naturalReply);
     assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
@@ -1550,7 +1516,7 @@ test('Worker actual Edge: explicit biography and service facts survive the same 
       {id:id(20),parentId:null,kind:'ROOT',label:'USKOČI',modes:[]},
       {id:id(21),parentId:id(20),kind:'SERVICE',label:service,modes:['ON_SITE']},
     ]}};
-  for(const transport of [undefined,'compact-v1','json-only-v1']){
+  for(const kind of ['WORKER_ADD_SERVICE','WORKER_BIO']){
   for(const [action,text,value] of [
     ['SET',`Dodajte lekturu na lokaciji. Moj opis neka bude: ${bio}`,bio],
     ['CLEAR','Dodajte lekturu na lokaciji i uklonite moj stari opis.',''],
@@ -1558,20 +1524,18 @@ test('Worker actual Edge: explicit biography and service facts survive the same 
   ]){
     const reply=action==='UNCHANGED'?`Predlažem: „${bio}“ Da li Vam odgovara?`:'Obe izmene su u nacrtu.';
     const result=await handlerHarness('WORKER',text,args=>{
-      if(!transport){
-        assert.deepEqual(args.generationConfig.responseSchema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
-        assert.ok(args.generationConfig.responseSchema.required.includes('biographyAction'));
-      }
+      assert.deepEqual(args.generationConfig.responseSchema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
+      assert.ok(args.generationConfig.responseSchema.required.includes('biographyAction'));
       assert.match(JSON.stringify(args),/biographyAction/);
-      assert.match(JSON.stringify(args),/A new\/revised proposal, example, declined proposal or service offer alone is UNCHANGED/);
+      assert.match(JSON.stringify(args),/UNCHANGED for a suggestion/);
       assert.doesNotMatch(JSON.stringify(args),/do not generate or rewrite patch.bio during service changes/);
-      return providerWorker('WORKER_ADD_SERVICE',text,{
+      return providerWorker(kind,text,{
       biographyAction:action,
       safety:action==='UNCHANGED'?'CLARIFY':'ALLOW',assistantMessage:reply,claimsUnperformedAction:false,
       patch:{bio:value},serviceChanges:[{action:'ADD',service,replacement:''}],
-      serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}]),
+      serviceModeChanges:[{service,modes:['ON_SITE']}],
       taxonomyDecisions:[{service,mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(21),parentId:'',path:[],ambiguityPrompt:''}],
-    });},{singlePass:true,typedCatalog,bio:'Prethodni opis.',env:transport?{USKOCI_GEMINI_SCHEMA_MODE:transport}:{}}).run();
+    });},{singlePass:true,typedCatalog,bio:'Prethodni opis.'}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.equal(result.writes[0].name,'rpc_complete_worker_ai_turn_with_first_plan_service');
     assert.deepEqual(result.writes[0].args.p_output.patch,action==='UNCHANGED'?{skills:[service]}:{bio:value,skills:[service]},

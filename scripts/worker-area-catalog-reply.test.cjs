@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('Worker catalog refusal does not discard a paid area clarification', async () => {
+test('Worker catalog refusal does not discard a grounded area clarification', async () => {
   const { resolveWorkerAreas } = await import('../supabase/functions/_shared/workerAreaResolver.mjs');
   const { buildWorkerFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   const { singlePassCapturePlan, catalogCaptureFailureReply } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');

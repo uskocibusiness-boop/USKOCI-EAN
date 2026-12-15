@@ -44,7 +44,7 @@ test('Worker model context excludes saved manual availability and immediate stat
 });
 
 test('completed Worker output validates the provider fields without a legacy strip', () => {
-  const start = source.indexOf('const {serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;');
+  const start = source.indexOf('const {serviceChanges,providerCapacityChanges,providerCapacityChangesJson:legacyCapacity,...parsed} = extracted.output;');
   const parse = source.indexOf('output=parseWorkerOutput(classified);', start);
   assert.ok(start > 0 && start < parse, 'provider output reaches strict shape validation');
   assert.doesNotMatch(source, /_retiredAvailabilityChange|_unchanged|_tools|_vehicles|_legacyLocation/);

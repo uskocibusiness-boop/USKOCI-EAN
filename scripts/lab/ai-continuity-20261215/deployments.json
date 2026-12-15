@@ -4,8 +4,8 @@
   "functions": [
     {
       "slug": "uskoci-ai-interview",
-      "version": 53,
-      "ezbr_sha256": "7501e55e2853f4d45b33f0c7e63e52535425a2f5bb85e65dd54e4708473d928d",
+      "version": 54,
+      "ezbr_sha256": "df7e976cdbf73a20559965c8e277878b85b32d54995be38a01d23cb59a925ea1",
       "files": [
         "supabase/functions/uskoci-ai-interview/index.ts",
         "supabase/functions/_shared/interviewInstructions.mjs",

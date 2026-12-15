@@ -95,6 +95,30 @@ test('Gemini SSE adapter emits incremental assistant deltas that equal the final
   assert.equal(deltas.join(''), message);
 });
 
+test('preview authorization requires the top-level safety and action header before the first prose byte', () => {
+  for (const [header, allowed] of [
+    [{ safety: 'ALLOW', claimsUnperformedAction: false }, true],
+    [{ safety: 'CLARIFY', claimsUnperformedAction: false }, true],
+    [{ safety: 'ALLOW', claimsUnperformedAction: true }, false],
+    [{ safety: 'ALLOW' }, false],
+    [{ safety: 'BLOCK', claimsUnperformedAction: false }, false],
+    [{ safety: 'REVIEW', claimsUnperformedAction: false }, false],
+    [{ nested: { safety: 'ALLOW', claimsUnperformedAction: false } }, false],
+    [{ safety: 'ALLOW', claimsUnperformedAction: 'false' }, false],
+  ]) {
+    const raw = JSON.stringify({ ...header, assistantMessage: 'Važi!', trailing: 'never shown' });
+    splitEverywhere(raw, pieces => {
+      const reader = helper.createAssistantMessageExtractor();
+      let preview = '';
+      for (const piece of pieces) {
+        const delta = reader.push(piece);
+        if (reader.previewAllowed()) preview += delta;
+      }
+      assert.equal(preview, allowed ? 'Važi!' : '');
+    });
+  }
+});
+
 // ---- client decoder -------------------------------------------------------
 const clientLoad = sourceLoader({ 'expo/fetch': { fetch() { throw Error('NO_NETWORK'); } },
   'src/store/sesija.ts': { sesijaSada: () => null },
@@ -161,6 +185,7 @@ function handlerHarness(domain, message, options = {}) {
     const parsed = new URL(String(url)), name = parsed.pathname.split('/').at(-1);
     const args = typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.push({ name, args });
+    if (/^rpc_(?:ai_)?complete_/.test(name)) await options.beforeCompletion?.();
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
     if (parsed.hostname === 'eu1.locationiq.com' && name === 'search' && options.areaSearchRows) {
@@ -264,6 +289,45 @@ for (const scope of ['new_polygon', 'cached_polygon', 'missing_polygon']) {
 }
 
 for (const domain of ['NEED', 'WORKER']) {
+  test(`${domain} actual Edge: admitted preview precedes SQL confirmation, never duplicates the answer`, async () => {
+    const message = 'Kada Vam odgovara da se dogovorimo?';
+    const completion = Promise.withResolvers();
+    const output = { safety: 'ALLOW', claimsUnperformedAction: false, assistantMessage: message,
+      conversationIntent: { kind: 'CONTINUE' }, ...(domain === 'NEED'
+        ? { facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE',
+          priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' } }
+        : { patch: {}, serviceChanges: [], biographyAction: 'UNCHANGED' }) };
+    const h = handlerHarness(domain, '', { output, beforeCompletion: () => completion.promise });
+    let timer;
+    try {
+      const reader = (await h.start()).body.getReader();
+      const client = decoder();
+      const readEvent = async () => {
+        const { value, done } = await reader.read();
+        assert.equal(done, false);
+        const [event] = parseEvents(new TextDecoder().decode(value));
+        client.d.accept(event);
+        return event.kind;
+      };
+      assert.equal(await readEvent(), 'accepted');
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('No preview before SQL completion')), 2000);
+      });
+      assert.equal(await Promise.race([readEvent(), deadline]), 'text_delta');
+      clearTimeout(timer);
+      assert.ok(client.texts[0].length && client.texts[0].length < message.length);
+      assert.equal(client.d.result(), undefined);
+      completion.resolve();
+      while ((await readEvent()) === 'text_delta') assert.equal(client.d.result(), undefined);
+      assert.equal(client.d.result()?.state, 'SUCCEEDED');
+      assert.equal(client.texts.join(''), message);
+      assert.equal((await reader.read()).done, true);
+      await h.settle();
+      assert.equal(persisted(h.calls).length, 1);
+      assert.equal(h.calls.filter(c => c.name.endsWith(':streamGenerateContent')).length, 1);
+    } finally { clearTimeout(timer); completion.resolve(); h.restore(); }
+  });
+
   test(`${domain} actual Edge: current client receives verified prose and the final receipt`, async () => {
     const message = 'Razumem, rado ću pomoći oko toga. Kada Vam odgovara da počnemo sa poslom?';
     const h = handlerHarness(domain, message);
@@ -303,19 +367,25 @@ for (const domain of ['NEED', 'WORKER']) {
     } finally { h.restore(); }
   });
 
-  test(`${domain} actual Edge: an uncorrected Save or Publish claim ends safely without a draft write`, async () => {
+  test(`${domain} actual Edge: a flagged Save or Publish claim is never previewed, stored or executed`, async () => {
     const claim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan.';
     const h = handlerHarness(domain, claim, { output: domain === 'NEED'
-      ? { assistantMessage: claim, safety: 'ALLOW', facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
-        conversationIntent: { kind: 'CONTINUE' }, claimsUnperformedAction: true }
-      : { assistantMessage: claim, safety: 'ALLOW', patch: {}, serviceChanges: [],
-        conversationIntent: { kind: 'CONTINUE' }, claimsUnperformedAction: true, biographyAction: 'UNCHANGED' } });
+      ? { safety: 'ALLOW', claimsUnperformedAction: true, assistantMessage: claim, facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
+        conversationIntent: { kind: 'CONTINUE' } }
+      : { safety: 'ALLOW', claimsUnperformedAction: true, assistantMessage: claim, patch: {}, serviceChanges: [],
+        conversationIntent: { kind: 'CONTINUE' }, biographyAction: 'UNCHANGED' } });
     try {
       const events = parseEvents(await (await h.start()).text()); await h.settle();
       const shown = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
       assert.ok(!shown.includes(claim), shown);
-      assert.equal(events.at(-1).kind, 'safe_error');
-      assert.equal(persisted(h.calls).length, 0);
+      assert.equal(events.at(-1).kind, 'final');
+      const writes = persisted(h.calls);
+      assert.equal(writes.length, 1);
+      assert.equal(shown, domain === 'NEED' ? writes[0].args.p_assistant_message : writes[0].args.p_output.assistantMessage);
+      assert.equal(shown, domain === 'NEED' ? 'Razgovor ostaje otvoren za dalji opis zadatka.'
+        : 'Podaci su u nacrtu. Možete nastaviti razgovor.');
+      assert.equal(h.calls.some(c => /publish|save_worker/.test(c.name)), false);
+      assert.equal(h.calls.filter(c => c.name.endsWith(':streamGenerateContent')).length, 1);
     } finally { h.restore(); }
   });
 
@@ -421,7 +491,8 @@ test('NEED actual Edge: a per-person payment after a budget question is a price,
   }
 });
 
-test('NEED actual Edge: unresolved catalog cannot replace the existing missing-budget prompt', async () => {
+for (const claimed of [false, true]) test('NEED actual Edge: incomplete budget ' +
+  (claimed ? 'never exposes flagged readiness' : 'preserves the model’s missing-budget question'), async () => {
   const definitions = sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts = [['need.title', 'Statiranje'], ['need.category', SERVICE], ['need.description', 'Statiranje na snimanju spota'],
     ['need.people_needed', 20], ['need.task_country_code', 'RS'],
@@ -429,8 +500,10 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
     .map(([fact_key, fact_value]) => ({ fact_key, fact_value, value_type: definitions[fact_key].valueType,
       display_value: typeof fact_value === 'object' ? JSON.stringify(fact_value) : String(fact_value),
       fact_schema_version: 'NEED_FACT_V2', status: 'CONFIRMED', source: 'USER', created_at: '2026-11-20T20:03:00Z' }));
-  const output = { assistantMessage: 'Sve je spremno za pregled.', safety: 'ALLOW', facts: [], taxonomyDecisions: [],
-    dialogue: { next: 'REVIEW', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
+  const output = { safety: 'ALLOW', claimsUnperformedAction: claimed,
+    assistantMessage: claimed ? 'Sve je spremno za pregled.' : 'Da li imate okvirni budžet ili želite ponude?',
+    facts: [], taxonomyDecisions: [],
+    dialogue: { next: claimed ? 'REVIEW' : 'ASK', questionKey: claimed ? 'NONE' : 'need.price_rsd', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
     conversationIntent: { kind: 'CONTINUE', evidence: '' } };
   const h = handlerHarness('NEED', '', { singlePass: true, catalog: fixtureCatalog, activeFacts, output, text: 'To je to' });
   try {
@@ -438,7 +511,11 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assert.equal(message, 'Hvala! Još mi treba da li imate okvirni budžet ili želite ponude.');
+    const displayed = events.filter(e => e.kind === 'text_delta').map(e => e.text).join('');
+    assert.equal(message, claimed ? 'Razgovor ostaje otvoren za dalji opis zadatka.' : output.assistantMessage);
+    assert.equal(displayed, message);
+    assert.equal(h.calls.some(c => /publish|prepare.*review/.test(c.name)), false);
+    assert.equal(h.calls.filter(c => c.name.endsWith(':streamGenerateContent')).length, 1);
     assert.equal(persisted(h.calls)[0].name, 'rpc_ai_complete_need_turn_v2_service');
   } finally { h.restore(); }
 });
@@ -613,10 +690,10 @@ test('compact DEV wire schema retains required fields, semantic capability marke
   assert.match(compact.properties.facts.items.properties.key.description,/need.price_rsd/);
   const wire = geminiRequestBody(JSON.stringify({generationConfig:{responseMimeType:'application/json',responseSchema:compact}}));
   assert.equal(geminiRequestBody(wire),wire);
-  assert.equal(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering[0], 'assistantMessage');
+  assert.deepEqual(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering.slice(0, 2), ['safety','assistantMessage']);
 });
 
-for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actual handler completion with exactly one mocked provider dispatch', async () => {
+for (const domain of ['NEED','WORKER']) test(domain+' retired compact flag retains the structured contract and same completion with exactly one mocked provider dispatch', async () => {
   let fullWrite,fullSchema;
   for (const compactSchema of [false,true]) {
     const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{compactSchema});
@@ -628,17 +705,12 @@ for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actua
       assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
       const schema=paid[0].args.generationConfig.responseSchema;
       const order=schema.propertyOrdering;
-      assert.equal(order[0], 'assistantMessage', 'retain the existing order so long structured fields cannot truncate the reply');
+      assert.deepEqual(order.slice(0, 3), ['safety','claimsUnperformedAction','assistantMessage']);
       const writes=persisted(h.calls); assert.equal(writes.length,1);
       if (!compactSchema) {fullSchema=schema;fullWrite=writes[0];}
       else {
-        assert.match(schema.description,/USKOCI_COMPACT_V1/);
-        assert.deepEqual(schema.required,fullSchema.required);
-        assert.deepEqual(schema.propertyOrdering,fullSchema.propertyOrdering);
-        assert.deepEqual(schema.properties.conversationIntent,fullSchema.properties.conversationIntent);
-        assert.deepEqual(schema.properties.safety,fullSchema.properties.safety);
-        const leaf=domain==='NEED'?schema.properties.facts.items.properties.key:schema.properties.serviceChanges.items.properties.action;
-        assert.equal(leaf.enum,undefined);assert.match(leaf.description,/Allowed values/);
+        assert.deepEqual(schema,fullSchema);
+        assert.ok(schema.required.includes('claimsUnperformedAction'));
         assert.deepEqual(writes[0],fullWrite);
       }
     } finally {h.restore();}
@@ -673,7 +745,7 @@ test('JSON-only DEV projection removes provider schema but preserves immutable r
   assert.equal(geminiProviderWireBody(JSON.stringify({contents,generationConfig:{responseMimeType:'application/json',responseSchema:schema}}),project).mode,'FULL');
 });
 
-for (const domain of ['NEED','WORKER']) test(domain+' JSON-only: actual handler sends no responseSchema, retains output guard and one dispatch', async () => {
+for (const domain of ['NEED','WORKER']) test(domain+' retired JSON-only flag: actual handler keeps responseSchema, retains output guard and one dispatch', async () => {
   let expected;
   for (const jsonOnly of [false,true]) {
     const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{jsonOnly});
@@ -684,7 +756,7 @@ for (const domain of ['NEED','WORKER']) test(domain+' JSON-only: actual handler 
       assert.equal(calls.length,1);
       assert.equal(h.calls.filter(c=>c.name==='rpc_ai_test_record_usage_service').length,1);
       const writes=persisted(h.calls);assert.equal(writes.length,1);
-      assert.equal(Object.hasOwn(calls[0].args.generationConfig,'responseSchema'),!jsonOnly);
+      assert.ok(calls[0].args.generationConfig.responseSchema.required.includes('assistantMessage'));
       if(!jsonOnly)expected=writes[0];else {
         assert.equal(calls[0].args.generationConfig.responseMimeType,'application/json');
         assert.deepEqual(writes[0],expected);

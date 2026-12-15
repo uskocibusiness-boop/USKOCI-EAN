@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type TextProps, type ViewStyle } from 'react-native';
 import { T } from '../Text';
-import { Glyph, type GlyphName } from './Glyph';
+import { FactArt, type FactArtKind } from './FactArt';
 import { useReducedMotion } from './motion';
 import { sys } from './tokens';
 
@@ -10,23 +10,28 @@ import { sys } from './tokens';
  * Marker, label and accessibility state establish the current location.
  * Existing native-driver selection transitions, measured labels and accessibility semantics remain.
  */
-export const TAB_ICON = sys.icon.size.navigation;
-export const TAB_LABEL_GAP = 3;
-export const TAB_ITEM_PADDING = 3;
-export const TAB_ITEM_TOP = 7;
-export const TAB_ITEM_BOTTOM = 5;
+// V29 artwork is already bundled in materialSubjects. Reserve one stable
+// frame for all four tabs and let measured labels grow independently.
+export const TAB_ICON = 43;
+export const TAB_LABEL_GAP = 0;
+export const TAB_ITEM_PADDING = 2;
+export const TAB_ITEM_TOP = 4;
+export const TAB_ITEM_BOTTOM = 4;
 export const TAB_BAR_PADDING = 4;
-export const TAB_CAPSULE = sys.radius.hero - TAB_BAR_PADDING;
+export const TAB_CAPSULE = 18;
 type TabKind = 'home' | 'map' | 'agreements' | 'chat';
-const TAB_SYMBOL: Record<TabKind, GlyphName> = {
-  home: 'home', map: 'tasks', agreements: 'agreements', chat: 'messages',
-};
+const TAB_ART = {
+  home: { kind: 'home', size: 38 },
+  map: { kind: 'tasks', size: 32 },
+  agreements: { kind: 'agreements', size: 34 },
+  chat: { kind: 'chat', size: 37 },
+} as const satisfies Record<TabKind, { kind: FactArtKind; size: number }>;
 
 /** A quiet white bar; the navigator owns its external margin and safe-area clearance. */
 export const tabBarSurface = {
   backgroundColor: sys.navigation.background,
   borderColor: sys.navigation.line, borderWidth: 1, borderTopWidth: 1,
-  borderRadius: sys.radius.hero, padding: TAB_BAR_PADDING,
+  borderRadius: 24, padding: TAB_BAR_PADDING,
   elevation: 0, shadowOpacity: 0,
 } satisfies ViewStyle;
 
@@ -60,22 +65,14 @@ function useSelection(selected: boolean): Animated.Value {
   return value;
 }
 
-/**
- * The chosen tab's capsule: always mounted, an absolute fill of the button that never takes a touch, fading with the selection.
- * `radius` is the capsule corner (`TAB_CAPSULE`), passed in so the bar and its corner agree in one place.
- */
-export function TabCapsule({ selected, radius }: { selected: boolean; radius: number }) {
-  const shown = useSelection(selected);
-  return <Animated.View testID="tab-capsule" pointerEvents="none" style={[s.capsule, { borderRadius: radius, opacity: shown }]} />;
-}
-
-/**
- * The tab's symbol. Choosing a tab only turns its symbol and name green (owner, O-03, 05.12.2026): no pop, no heavier line, so
- * the visible size stays the same in both states and nothing on the bar moves.
- */
+// Animate only the mint background. Text and image keep their layout and
+// the navigator's Press remains the only touch and accessibility target.
 export function TabGlyph({ kind, selected }: { kind: TabKind; selected: boolean }) {
+  const shown = useSelection(selected);
+  const art = TAB_ART[kind];
   return <View testID="tab-glyph" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.glyph}>
-    <Glyph name={TAB_SYMBOL[kind]} size={TAB_ICON} tone={selected ? 'green' : 'muted'} />
+    <Animated.View testID="tab-capsule" pointerEvents="none" style={[s.capsule, { opacity: shown }]} />
+    <FactArt kind={art.kind} size={art.size} cut="art" />
   </View>;
 }
 
@@ -85,15 +82,11 @@ export function TabGlyph({ kind, selected }: { kind: TabKind; selected: boolean 
  */
 export function TabLabel({ children, selected, onTextLayout }: { children: ReactNode; selected: boolean; onTextLayout?: TextProps['onTextLayout'] }) {
   return <T variant="navLabel" onTextLayout={onTextLayout}
-    style={[s.label, { color: selected ? sys.navigation.foreground : sys.navigation.muted }]}>{children}</T>;
+    style={[s.label, { color: selected ? sys.navigation.foreground : sys.navigation.muted, fontWeight: selected ? '600' : '500' }]}>{children}</T>;
 }
 
 const s = StyleSheet.create({
-  capsule: { ...StyleSheet.absoluteFill, backgroundColor: sys.navigation.selected },
-  glyph: { width: TAB_ICON, height: TAB_ICON },
+  capsule: { ...StyleSheet.absoluteFill, borderRadius: TAB_CAPSULE, backgroundColor: sys.navigation.selected },
+  glyph: { width: 58, maxWidth: '100%', height: TAB_ICON, alignItems: 'center', justifyContent: 'center' },
   label: { textAlign: 'center', marginTop: TAB_LABEL_GAP },
-  preview: { flexDirection: 'row' },
-  previewTab: { flex: 1, alignItems: 'center', paddingHorizontal: TAB_ITEM_PADDING, paddingTop: TAB_ITEM_TOP, paddingBottom: TAB_ITEM_BOTTOM,
-    borderRadius: TAB_CAPSULE, overflow: 'hidden' },
-  previewIcon: { width: TAB_ICON, height: TAB_ICON, alignItems: 'center', justifyContent: 'center' },
 });

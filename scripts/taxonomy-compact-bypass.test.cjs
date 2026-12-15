@@ -175,17 +175,21 @@ function fullCatalogFixture(version, label = 'Krečenje', stamp = 'a'.repeat(64)
     ] } } };
 }
 
+// Explicit full-snapshot fallback retains its own TTL and cancellation tests.
+// Production calls the conditional path, covered below with no override.
+const fullSnapshot = (load, rpc, signal) => load(rpc, signal, {conditionalSnapshot:false});
+
 test('full catalog RAM snapshot is immutable, reused and shares a single cold read', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache, preparedCatalogEnvelope } =
+  const { loadFullCatalogTree: loadSnapshot, invalidateCatalogCache, preparedCatalogEnvelope } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   let reads = 0;
   const rpc = async name => { assert.equal(name, 'rpc_taxonomy_fetch_snapshot_v1'); reads++; return fullCatalogFixture(1); };
   try {
-    const [a, b] = await Promise.all([loadFullCatalogTree(rpc), loadFullCatalogTree(rpc)]);
+    const [a, b] = await Promise.all([fullSnapshot(loadSnapshot, rpc), fullSnapshot(loadSnapshot, rpc)]);
     assert.equal(a, b);
     assert.equal(reads, 1);
-    assert.equal(await loadFullCatalogTree(rpc), a);
+    assert.equal(await fullSnapshot(loadSnapshot, rpc), a);
     assert.equal(reads, 1);
     assert.ok(Object.isFrozen(a.categories));
     assert.ok(Object.isFrozen(a.categories[1]));
@@ -196,14 +200,14 @@ test('full catalog RAM snapshot is immutable, reused and shares a single cold re
 });
 
 test('failed full catalog snapshot cannot fall back to retired paged query', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache } =
+  const { loadFullCatalogTree: loadSnapshot, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   try {
     for (const reply of [new Error('snapshot unavailable'), { catalogVersion: 4, catalogFingerprint: 'a'.repeat(32),
       count: 2, categories: [] }]) {
       invalidateCatalogCache();
       const calls = [];
-      await assert.rejects(loadFullCatalogTree(async name => {
+      await assert.rejects(fullSnapshot(loadSnapshot, async name => {
         calls.push(name);
         if (reply instanceof Error) throw reply;
         return reply;
@@ -214,12 +218,12 @@ test('failed full catalog snapshot cannot fall back to retired paged query', asy
 });
 
 test('verified V1 full snapshot remains available without paged query for older deployments', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache } =
+  const { loadFullCatalogTree: loadSnapshot, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   const calls = [];
   try {
-    const catalog = await loadFullCatalogTree(async name => {
+    const catalog = await fullSnapshot(loadSnapshot, async name => {
       calls.push(name);
       return { catalogVersion: 4, catalogFingerprint: 'a'.repeat(32), count: 1,
         categories: [{ categoryId: 'legacy', parentId: null, label: 'Krečenje', isLeaf: true,
@@ -242,40 +246,40 @@ test('R06 frozen V1 catalog remains recoverable without a live legacy query', as
 });
 
 test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear its pending load', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache } =
+  const { loadFullCatalogTree: loadSnapshot, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   let releaseOld, releaseNew, newReads = 0;
   const oldRpc = () => new Promise(resolve => { releaseOld = resolve; });
   const newRpc = () => { newReads++; return new Promise(resolve => { releaseNew = resolve; }); };
   try {
-    const old = loadFullCatalogTree(oldRpc);
+    const old = fullSnapshot(loadSnapshot, oldRpc);
     invalidateCatalogCache();
-    const newer = loadFullCatalogTree(newRpc);
+    const newer = fullSnapshot(loadSnapshot, newRpc);
     releaseOld(fullCatalogFixture(1));
     await new Promise(resolve => setImmediate(resolve));
-    const third = loadFullCatalogTree(newRpc);
+    const third = fullSnapshot(loadSnapshot, newRpc);
     assert.equal(newReads, 1);
     releaseNew(fullCatalogFixture(2, 'Krečenje zidova'));
     const [a, b, c] = await Promise.all([old, newer, third]);
     assert.equal(a, b); assert.equal(b, c);
     assert.equal(c.catalogVersion, 2);
     assert.equal(c.categories[1].label, 'Krečenje zidova');
-    assert.equal(await loadFullCatalogTree(newRpc), c);
+    assert.equal(await fullSnapshot(loadSnapshot, newRpc), c);
     assert.equal(newReads, 1);
   } finally { invalidateCatalogCache(); }
 });
 
 test('one cancelled catalog reader does not poison a second live reader', async () => {
-  const { loadFullCatalogTree, invalidateCatalogCache } =
+  const { loadFullCatalogTree: loadSnapshot, invalidateCatalogCache } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   let release, reads = 0;
   const cancelled = new AbortController(), live = new AbortController();
   try {
-    const first = loadFullCatalogTree(() => new Promise(resolve => { release = resolve; }), cancelled.signal);
+    const first = fullSnapshot(loadSnapshot, () => new Promise(resolve => { release = resolve; }), cancelled.signal);
     const firstRejected = assert.rejects(first, /FULL_CATALOG_ABORTED/);
-    const second = loadFullCatalogTree(async () => { reads++; return fullCatalogFixture(3); }, live.signal);
+    const second = fullSnapshot(loadSnapshot, async () => { reads++; return fullCatalogFixture(3); }, live.signal);
     cancelled.abort();
     release(fullCatalogFixture(2));
     await firstRejected;
@@ -284,7 +288,7 @@ test('one cancelled catalog reader does not poison a second live reader', async 
   } finally { invalidateCatalogCache(); }
 });
 
-const conditionalCatalogOptions = { conditionalSnapshot: true };
+
 function conditionalCatalogFixture(contentStamp, snapshot = null) {
   return { schemaVersion: 'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
     contentStamp, notModified: snapshot === null, snapshot };
@@ -304,15 +308,15 @@ test('conditional catalog fetch sends full tree only when content changes, inclu
     return conditionalCatalogFixture(stamp, snapshot);
   };
   try {
-    const [a, b] = await Promise.all([loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions),
-      loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions)]);
+    const [a, b] = await Promise.all([loadFullCatalogTree(rpc),
+      loadFullCatalogTree(rpc)]);
     assert.equal(a, b); assert.equal(fullTransfers, 1);
     assert.deepEqual(requests, [null]);
-    assert.equal(await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions), a);
+    assert.equal(await loadFullCatalogTree(rpc), a);
     assert.equal(fullTransfers, 1); assert.deepEqual(requests, [null, stamp]);
     stamp = 'b'.repeat(64);
     snapshot = fullCatalogFixture(1, 'Krečenje zidova', stamp).data;
-    const changed = await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions);
+    const changed = await loadFullCatalogTree(rpc);
     assert.notEqual(changed, a);
     assert.equal(changed.catalogVersion, a.catalogVersion);
     assert.notEqual(changed.catalogFingerprint, a.catalogFingerprint);
@@ -326,28 +330,27 @@ test('invalid conditional reply cannot reuse a typed V2 cache or start legacy pa
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   invalidateCatalogCache();
   try {
-    const old = await loadFullCatalogTree(async () => conditionalCatalogFixture('a'.repeat(64), fullCatalogFixture(1).data),
-      undefined, conditionalCatalogOptions);
+    const old = await loadFullCatalogTree(async () => conditionalCatalogFixture('a'.repeat(64), fullCatalogFixture(1).data));
     const calls = [];
     const rpc = async name => {
       calls.push(name);
       return name === 'rpc_taxonomy_fetch_snapshot_if_changed_v1'
         ? conditionalCatalogFixture('b'.repeat(64)) : fullCatalogFixture(2);
     };
-    await assert.rejects(loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions), /FULL_CATALOG_TYPED_UNAVAILABLE/);
+    await assert.rejects(loadFullCatalogTree(rpc), /FULL_CATALOG_TYPED_UNAVAILABLE/);
     assert.equal(old.catalogVersion, 1);
     assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_if_changed_v1']);
     await assert.rejects(loadFullCatalogTree(async name => name === 'rpc_taxonomy_fetch_snapshot_if_changed_v1'
-      ? conditionalCatalogFixture('c'.repeat(64)) : { catalogVersion: 3, categories: [] },
-      undefined, conditionalCatalogOptions), /FULL_CATALOG_TYPED_UNAVAILABLE/);
+      ? conditionalCatalogFixture('c'.repeat(64)) : { catalogVersion: 3, categories: [] }), /FULL_CATALOG_TYPED_UNAVAILABLE/);
   } finally { invalidateCatalogCache(); }
 });
 
-test('conditional refresh is opt-in in both handlers; full V2 snapshot remains the default path', () => {
+test('both handlers use automatic conditional refresh without a rollout flag', () => {
   const fs = require('node:fs'), path = require('node:path');
   for (const handler of ['uskoci-ai-interview','uskoci-worker-interview']) {
     const source = fs.readFileSync(path.join(__dirname,'../supabase/functions',handler,'index.ts'),'utf8');
-    assert.match(source, /conditionalSnapshot: Deno\.env\.get\('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT'\) === 'true'/);
+    assert.match(source, /loadFullCatalogTree\(/);
+    assert.doesNotMatch(source, /USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT|conditionalSnapshot:\s*false/);
   }
 });
 

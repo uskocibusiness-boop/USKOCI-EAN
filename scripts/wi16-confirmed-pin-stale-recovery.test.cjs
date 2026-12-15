@@ -72,7 +72,7 @@ async function fixture() {
   return { db, q, context, invoke, saved, facts };
 }
 
-test('real pin SQL reproduces stale PREPARED dead end; existing explicit retry replaces only obsolete context and completes exact current facts', async () => {
+test('pin compatibility read never retries Gemini for an obsolete context; historical SQL recovery preserves current facts', async () => {
   const h = await fixture();
   try {
     const oldArgs = [ACCOUNT, CID, REVISION, BEFORE, 'Mesto je Novo naselje.', true, 'Selidba', true, 'Dva radnika.'];
@@ -103,58 +103,39 @@ test('real pin SQL reproduces stale PREPARED dead end; existing explicit retry r
     await assert.rejects(() => h.invoke('rpc_ai_store_confirmed_pin_result_service', oldArgs), /PIN_EVENT_STALE/);
     await assert.rejects(() => h.invoke('rpc_ai_store_confirmed_pin_result_service', ['cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa', ...currentArgs.slice(1)]), /CONVERSATION_NOT_FOUND/);
     await assert.rejects(() => h.invoke('rpc_ai_store_confirmed_pin_result_service', [...currentArgs.slice(0, 2), 'd'.repeat(64), ...currentArgs.slice(3)]), /PIN_EVENT_STALE/);
-    const reservations = [], seen = new Set(), provider = [], calls = [];
-    let admit = false, finishReason = 'MAX_TOKENS', failCompletion = true;
-    const edge = loadEdge(async (_url, init) => {
-      const request = JSON.parse(init.body), replay = seen.has(request.p_operation_id);
-      reservations.push(request.p_operation_id);
-      if (admit && !replay) seen.add(request.p_operation_id);
-      const payload = new TextEncoder().encode(JSON.stringify({ admitted: admit && !replay, replay,
-        reservationId: admit && !replay ? 'dddddddd-eeee-4fff-8aaa-bbbbbbbbbbbb' : null,
-        code: admit && !replay ? 'AI_TEST_RESERVED' : replay ? 'AI_TEST_OPERATION_REPLAY' : 'AI_TEST_BUDGET_EXHAUSTED' }));
-      let read = false;
-      return { ok: true, body: { getReader: () => ({ read: async () => read ? { done: true } : (read = true, { done: false, value: payload }), cancel() {} }) } };
-    });
+    // An old client retry cannot turn a historical READY/PREPARED record into
+    // permission to spend, write a message or replace an independent fact.
+    const calls = [], requests = [];
+    const failHttp = async url => { requests.push(url); throw Error('Unexpected external call'); };
+    const edge = loadEdge(failHttp);
     const rpc = async (name, args) => {
       calls.push(name);
-      if (name === 'rpc_ai_complete_confirmed_pin_event_service' && failCompletion)
-        return { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } };
-      const ordered = [args.p_account_id, args.p_conversation_id, args.p_location_revision];
-      if (name !== 'rpc_ai_confirmed_pin_context_service') ordered.push(args.p_context_hash, args.p_assistant_message,
-        args.p_title_depends, args.p_title, args.p_description_depends, args.p_description);
-      try { return { ok: true, data: await h.invoke(name, ordered) }; }
-      catch (error) { return { ok: false, data: { message: error.message } }; }
+      return { ok: true, data: await h.invoke(name, [args.p_account_id, args.p_conversation_id, args.p_location_revision]) };
     };
-    const run = clientRequestId => edge({ rpc, supabaseUrl: 'https://fixture.invalid', serviceRoleKey: 'fixture',
-      accountId: ACCOUNT, conversationId: CID, revision: REVISION, apiKey: 'fixture', model: 'fixture', providerEnabled: true, clientRequestId,
-      fetcher: async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: true, json: async () => ({
-        candidates: [{ finishReason, content: { parts: [{ text: JSON.stringify({ assistantMessage: currentArgs[4],
-          titleDependsOnPreviousPlace: true, title: 'Selidba', descriptionDependsOnPreviousPlace: false, description: '' }) }] } }],
-      }) }; } });
-    assert.deepEqual(await run(), { status: 409, body: { code: 'PIN_EVENT_STALE' } });
-    assert.equal(reservations.length, 0); assert.equal(provider.length, 0);
+    const run = clientRequestId => edge({ rpc, accountId: ACCOUNT, conversationId: CID, revision: REVISION,
+      apiKey: 'fixture', providerEnabled: true, clientRequestId, fetcher: failHttp });
     const retry = '11111111-2222-4333-8444-555555555555';
-    assert.equal((await run(retry)).body.code, 'PIN_EVENT_UNAVAILABLE');
-    assert.equal(provider.length, 0); assert.deepEqual(await h.saved(), savedBefore);
-    admit = true;
-    assert.equal((await run(retry)).body.code, 'PIN_EVENT_RESPONSE_INVALID');
-    assert.equal(provider.length, 1); assert.deepEqual(await h.saved(), savedBefore);
-    finishReason = 'STOP';
-    assert.equal((await run(retry)).body.code, 'PIN_EVENT_UNAVAILABLE', 'retry transport replay cannot spend again');
-    assert.equal(provider.length, 1);
-    assert.equal((await run('22222222-3333-4444-8555-666666666666')).body.code, 'PIN_EVENT_WRITE_FAILED');
-    assert.equal(provider.length, 2); assert.equal(seen.size, 2, 'both admitted reservations remain accounted');
-    assert.match(provider[1].contents[0].parts[0].text, /6.000/);
+    const unavailable = { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
+    assert.deepEqual(await run(), unavailable);
+    assert.deepEqual(await run(retry), unavailable);
+    assert.deepEqual(await h.saved(), savedBefore);
+    assert.deepEqual(await h.facts(), currentFacts);
+    assert.deepEqual(requests, []);
+
+    // Exercise the historical SQL transition directly. The current Edge
+    // compatibility endpoint only reads a previously completed receipt.
+    await h.invoke('rpc_ai_store_confirmed_pin_result_service', currentArgs);
+    assert.deepEqual(await run(retry), unavailable);
     assert.equal((await h.context()).state, 'PREPARED');
     assert.equal((await h.saved())[0].context_hash, CURRENT);
     assert.deepEqual(await h.facts(), currentFacts, 'PREPARED replacement alone does not mutate facts');
     await assert.rejects(() => h.invoke('rpc_ai_complete_confirmed_pin_event_service', oldArgs), /PIN_EVENT_STALE/);
     await assert.rejects(() => h.invoke('rpc_ai_store_confirmed_pin_result_service', [...currentArgs.slice(0, 4), 'Drugi odgovor.', ...currentArgs.slice(5)]), /PIN_EVENT_RESULT_CONFLICT/);
-    failCompletion = false;
-    const budgetCalls = reservations.length, providerCalls = provider.length;
+    const completed = await h.invoke('rpc_ai_complete_confirmed_pin_event_service', currentArgs);
     const done = await run();
-    assert.equal(done.status, 200); assert.equal(done.body.state, 'DONE');
-    assert.equal(reservations.length, budgetCalls); assert.equal(provider.length, providerCalls);
+    assert.equal(done.status, 200);
+    assert.equal(done.body.state, 'DONE');
+    assert.equal(done.body.assistantMessageId, completed.assistantMessageId);
     const finalFacts = await h.facts();
     assert.equal(finalFacts.find(row => row.fact_key === 'need.description').fact_value, 'Dva radnika za treći sprat.');
     assert.equal(finalFacts.find(row => row.fact_key === 'need.price_rsd').fact_value, 6000);
@@ -167,6 +148,7 @@ test('real pin SQL reproduces stale PREPARED dead end; existing explicit retry r
     assert.equal((await h.q('select count(*)::int count from private.ai_confirmed_pin_pending'))[0].count, 0);
     assert.equal((await h.invoke('rpc_ai_store_confirmed_pin_result_service', oldArgs)).assistantMessageId, done.body.assistantMessageId);
     assert.equal((await run(retry)).body.assistantMessageId, done.body.assistantMessageId);
-    assert.equal(reservations.length, budgetCalls); assert.equal(provider.length, providerCalls);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(calls, Array(5).fill('rpc_ai_confirmed_pin_context_service'));
   } finally { await h.db.close(); }
 });

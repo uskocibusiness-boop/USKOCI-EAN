@@ -1,5 +1,14 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 15.12.2026 — D3, mobilni tok pina i V29 navigacija, kandidat za proveru
+
+Osnova 030122f615120b00cd1097506b750b1a360f953f, tree 2c07c8b576e45fa41b5d6a8f8efcb1a16cbf4bd6. WI-14/16/22/30/31/53/60. Zadržani su potvrđeni vlasnik, jedna operacija po poruci, potvrđeno stanje pregleda, privatnost lokacije i odvojene radnje Save/Publish.
+
+- LAB NEED 54. Dokazano je da su dve proizvoljne reči mogle da potvrde izmišljeni iznos. Za cenu u rečima tražimo citat sa brojem i cenovnim kontekstom ili kratak odgovor o iznosu. Izgovorenu brojčanu vrednost i dalje tumači model. Čitanje posle primene potvrđuje svih 29 fajlova i nepromenjen JWT režim sa internom autentifikacijom. Povratak po potrebi preko istih 29 putanja iz 030122f6. WORKER 48, Publication 29 i QA 35 nisu ponovo postavljani. Baza nije menjana.
+- Mobilni tok čita autoritativno stanje nakon pina bez drugog Edge poziva. Stari PENDING sprečava pregled do razrešenja običnom porukom. Grad otvara mapu. Odlazak u pozadinu uklanja privremeni tekst uz očuvanje identiteta operacije. Konačna poruka zamenjuje privremenu. Ukinuti su neaktivni moduli za drugi AI poziv i stare instrukcije. Stabilan javni prefiks i uslovno čitanje kataloga ostaju u izvršnoj putanji. Nema uključivanja dodatnih naplativih keš objekata.
+- V29 (USKOCI_V29_HTML_GRAFIKA_I_QA_20261215.zip) primenjen u četiri taba uz postojeće originalne ilustracije, istaknut aktivni tab, smanjeno kretanje i merene nazive. Posebna oznaka za pitanja. Nije završen pregled svih 92 ekrana.
+- Lokalne provere pokrivaju SQL ugovore za pin, simulirani HTTP, React prikaz, odvajanje uloga i čuvanje nezavisnih činjenica. TypeScript i Deno prolaze. Migraciona kontrola 109/109. Raniji paralelni lokalni prolaz imao je prekinute testne procese. Merodavna integralna potvrda pripada čistom CI izvoru ovog kandidata. Uređaj, pravi spoljni push, globalni Gemini cache hit, govor i kompletan spisak WI nisu proglašeni kvalifikovanim.
+
 ## 15.12.2026 — Povratak izvršnih D3 izvora sa LAB-a
 
 Polazište e0cf417de2cb7b4505cab17e5256e5daec9134f1, tree d046dbc853fe3bfaaddf713284bed2c446ad9753. Obnovljen Git sadržaj iz izvornog artefakta 16797254970 i razlika sa grane. Proverenih 6508/6508 originalnih blobova i tačan tree. Na projektu fvyqqudqvizjrxaflhex očitani NEED v53, WORKER v48, Publication v29 i QA v35. Sve kopije zajedničkih modula su saglasne. Od 39 jedinstvenih putanja 23 iste, 13 izmenjenih i 3 nove. D3 čuva nove detalje, odlaže nepromenjenu klasifikaciju i šalje privremeni tekst posle safety/action zaglavlja. Konačno stanje i dalje pripada serveru.

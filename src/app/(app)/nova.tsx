@@ -8,7 +8,7 @@ import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
 import type { AiPreparedRecovery } from '../../data/aiPreparedRecovery';
 import { resolveLocationDialogue } from '../../data/locationDialogueClientService';
-import { confirmSavedPin, readConfirmedPinState, type ConfirmedPinState } from '../../data/confirmedPinEventClient';
+import { readConfirmedPinState, type ConfirmedPinState } from '../../data/confirmedPinEventClient';
 import type { LocationDialogueRequest } from '../../contracts/locationDialogue';
 import type { LocationReplyLease, LocationReplyPrompt } from '../../ui/location/ConversationPointAsk';
 import { rememberIntakeReviewReturn, retireIntakeReviewReturn, type IntakeReviewReturn } from '../../data/intakeReviewReturn';
@@ -105,7 +105,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   // Declared before the focus cleanup that clears it (WI-40: no use before declaration).
   const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<{ source: PhotoSource; phase: 'OPENING' | 'PICKING' } | null>(null);
   const [resumeIssue, setResumeIssue] = useState<{ conversationId: string; clientRequestId: string; message: string } | null>(null);
-  const preparedFlight = useRef<object | null>(null);
   const streamAbort = useRef<AbortController | null>(null);
   // The send command that is running right now, if any. While it runs its outcome is not unknown, it is not here yet:
   // the owned editor is busy with exactly this command, and only once it settles may the screen say what is uncertain.
@@ -123,9 +122,11 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
-        const hadLocation = !!locationFlight.current;
         retireLocation();
-        if (hadLocation || preparedFlight.current) streamAbort.current?.abort();
+        // Retire every preview with this visit, including ordinary sends. The
+        // server may still finish, so keep the request journal for readback.
+        streamAbort.current?.abort();
+        setStreamingText('');
         if (restartOwner.current) { restartOwner.current = null; setRenderedForeground(null); }
         retireConfirmation();
       } else if (!restartOwner.current) { const owner = {}; restartOwner.current = owner; setRenderedForeground(owner); }
@@ -283,8 +284,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       } else {
         preparedReview.current = null;
         if (pinEventReadFailed) reviewPreparationProblem = 'Stanje potvrđenog mesta nije dostupno. Proverite vezu pre pregleda.';
-        else if (pinEventState?.state === 'PENDING' || pendingPin.current)
-          reviewPreparationProblem = 'Potvrđeno mesto je sačuvano. Usklađivanje teksta još nije završeno; proverite stanje pre pregleda.';
       }
       setResumeIssue(null);
       return { ok: true, podatak: { conversation: next, turn, recovery, readyReview, reviewPreparationProblem,
@@ -415,8 +414,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
             }
           }
         } else {
-          // The answer can introduce a location AND ask the next question. Wait for its canonical facts before presenting it;
-          // otherwise that next question flashes above the map. Worker-profile streaming has no such location phase.
+          // Only provisional prose arrives here. The canonical read owns the
+          // map, draft, review and the final text in the same assistant row.
           result = await aiNeedV2Izvor.sendMessage(
             id,
             command.body ?? '',
@@ -424,7 +423,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
             {
               signal: abort.signal,
               onText: (delta) => {
-                if (isCurrent() && !abort.signal.aborted) {
+                if (isCurrent() && request.current === command && !abort.signal.aborted) {
                   setStreamingText((prev) => prev + delta);
                 }
               },
@@ -475,7 +474,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       || voice.controller.getSnapshot().phase !== 'IDLE') return;
     const flight = {};
     await settle(() => editor.save(async () => {
-      setSendFlight(flight); preparedFlight.current = flight;  setResumeIssue(null); setStreamingText('');
+      setSendFlight(flight); setResumeIssue(null); setStreamingText('');
       const abort = new AbortController(); streamAbort.current?.abort(); streamAbort.current = abort;
       const currentResume = () => isCurrent() && restartOwner.current === renderedForeground && !abort.signal.aborted;
       return settle(async () => {
@@ -491,8 +490,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
         if (checked.ok && !sent.ok && request.current === command && checked.podatak.turn?.state !== 'SUCCEEDED')
           setResumeIssue({ conversationId: id, clientRequestId: command.id, message: sent.poruka });
         return checked.ok ? checked : sent.ok ? checked : sent;
-      }, () => { if (streamAbort.current === abort) streamAbort.current = null;
-        if (preparedFlight.current === flight) preparedFlight.current = null; });
+      }, () => { if (streamAbort.current === abort) streamAbort.current = null; });
     }), () => { if (sendFlight.current === flight) setSendFlight(null); });
   };
   const cancelPendingTurn = () => {
@@ -662,38 +660,11 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       },
     });
   };
-  const finishSavedPin = async (saved: { conversationId: string; revision: string }, readPinFirst: boolean, retry = false) => {
-    if (pinFlight.current || !ownsVisit() || navigating.current || conversation.current !== saved.conversationId) return;
-    const flight = {}; pinFlight.current = flight; setPinBusy(true);
-    const ownsPin = () => ownsVisit() && pinFlight.current === flight && !navigating.current
-      && conversation.current === saved.conversationId;
-    await settle(async () => {
-      if (readPinFirst) await editor.refresh();
-      if (!ownsPin()) return;
-      const outcome = await attempt(() => confirmSavedPin(saved.conversationId, saved.revision, retry ? { retry: true } : undefined));
-      if (!ownsPin()) return;
-      // A lost completion ACK can still have committed the canonical reply.
-      await editor.refresh();
-      if (ownsPin() && !outcome.threw && outcome.value.ok) setPendingPin(null);
-    }, () => {
-      if (pinFlight.current === flight) { pinFlight.current = null; setPinBusy(false); }
-    });
-  };
-  const osvezi = () => { if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
+  const osvezi = () => {
+    if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
     preparedReview.current = null;
     voice.controller.cancel('navigation');
-    const saved = pendingPin.current ?? (editor.data?.pinEventState?.state === 'PENDING' && editor.data.pinEventState.revision
-      ? { conversationId: razgovorId!, revision: editor.data.pinEventState.revision } : null);
-    if (saved && saved.conversationId === razgovorId) { setPendingPin(saved); void finishSavedPin(saved, false); }
-    else void editor.refresh(); };
-  const retryPin = () => {
-    if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
-    const saved = pendingPin.current ?? (editor.data?.pinEventState?.state === 'PENDING' && editor.data.pinEventState.revision
-      ? { conversationId: razgovorId!, revision: editor.data.pinEventState.revision } : null);
-    if (saved && saved.conversationId === razgovorId) {
-      preparedReview.current = null; voice.controller.cancel('navigation'); setPendingPin(saved);
-      void finishSavedPin(saved, false, true);
-    }
+    void editor.refresh();
   };
   const napusti = () => {
     if (!canAct() || !razgovorId || stanje?.status !== 'OPEN' || stanje.review.boundNeedId) return;
@@ -734,9 +705,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     ? stanje.status === 'ABANDONED' ? 'Razgovor je napušten.'
       : stanje.status === 'COMPLETED' ? 'Razgovor je završen. Sačuvani zadatak možete otvoriti iz pregleda.'
         : 'Nastavak ovog razgovora nije dostupan.'
-    : pinUnresolved ? pinBusy ? 'Mesto je sačuvano. Proveravamo usklađivanje teksta…'
-      : editor.data?.pinEventReadFailed && !pendingPinShown ? 'Stanje potvrđenog mesta trenutno nije dostupno. Proverite ga pre pregleda.'
-      : 'Mesto je sačuvano, ali usklađivanje teksta nije potvrđeno. Proverite stanje ili ponovo pokrenite usklađivanje pre pregleda.'
+    : pinUnresolved ? pinBusy ? 'Mesto je sačuvano. Učitavamo zadatak…'
+      : editor.data?.pinEventState?.state === 'PENDING'
+        ? 'Mesto je sačuvano. Nastavite razgovor da pripremimo opis za novu lokaciju.'
+        : 'Mesto trenutno ne možemo da proverimo. Proverite vezu i osvežite razgovor.'
     : abandoningShown ? 'Ne znamo da li je razgovor napušten.'
       // A dispatched attempt that can already be cancelled is one whose lease the server has let
       // go: on 2026-09-18 two of these sat at "AI još obrađuje poruku" for over two hours while the
@@ -790,9 +762,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     reviewLabel={canOpenOutcome ? 'Proverite sačuvani zadatak' : stanje.review.boundNeedId ? 'Pregledajte izmene' : 'Pregledajte zadatak'}
     showReadback={!sending && !!(pinUnresolved || editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
     readbackDisabled={radi || editor.loading || pinBusy}
-    onRetryPin={!sending && writable && (pendingPinShown?.conversationId === razgovorId
-      || editor.data?.pinEventState?.state === 'PENDING' && !!editor.data.pinEventState.revision) ? retryPin : undefined}
-    pinRetryDisabled={radi || editor.loading || pinBusy || !renderedForeground}
     onResumePrepared={!sending && preparedAvailable ? () => { void resumePrepared(); } : undefined}
     resumePreparedDisabled={!actable || !writable || voiceBusy || !renderedForeground}
     onCancelPending={!sending && pending && editor.data?.recovery?.canCancel ? cancelPendingTurn : undefined}
@@ -807,11 +776,16 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
     onPinConfirmed={saved => {
-      if (!isCurrent() || navigating.current || conversation.current !== saved.conversationId) return;
-      setPendingPin(saved);
-      // The canonical pin reaches the card first. The typed event then carries
-      // this exact saved revision; completion failure remains pending for recovery.
-      void finishSavedPin(saved, true);
+      if (!isCurrent() || navigating.current || pinFlight.current || conversation.current !== saved.conversationId) return;
+      // SQL saved this revision together with the pin marker. One owned read
+      // refreshes the draft and review. A legacy description can be updated
+      // by the next ordinary message, never by a synthetic AI turn.
+      const flight = {}; pinFlight.current = flight; setPinBusy(true);
+      preparedReview.current = null;
+      setPendingPin({ conversationId: saved.conversationId, revision: saved.revision });
+      void settle(() => editor.refresh(), () => {
+        if (pinFlight.current === flight) { pinFlight.current = null; setPinBusy(false); }
+      });
     }}
     onChange={value => { if (canAct() && writable && !request.current) {
       draftRevision.current += 1; draftText.current = value; setUnos(value);

@@ -17,256 +17,66 @@ function loadWith(globals) {
   return load;
 }
 const REVISION = 'a'.repeat(64), HASH = 'b'.repeat(64);
-const budget = value => ({ ok: true, body: { getReader: () => { let done = false; return {
-  read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
-}; } } });
-function harness({ state = 'READY', admitted = true, providerOk = true, providerEnabled = true, apiKey = 'fixture', rewrite = true,
-  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false, trackBudget = false, providerFailures = 0,
-  history = [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }], contextOverrides = {} } = {}) {
-  const calls = [], provider = [], reservations = [], seen = new Set();
-  const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
-    const id = reservations.at(-1).p_operation_id, allowed = admitted && (!trackBudget || !seen.has(id)); seen.add(id);
-    return budget({ admitted: allowed, replay: !allowed, reservationId: allowed ? '11111111-2222-4333-8444-555555555555' : null,
-      code: allowed ? 'AI_TEST_RESERVED' : 'AI_TEST_OPERATION_REPLAY' }); } });
-  const { confirmedPinEvent } = load('supabase/functions/_shared/confirmedPinEvent.ts');
-  const rpc = async (name, args) => {
-    calls.push({ name, args });
-    return name === 'rpc_ai_confirmed_pin_context_service'
-      ? { ok: true, data: state === 'DONE' ? { state, assistantMessageId: '11111111-2222-4333-8444-555555555555' }
-        : state === 'PREPARED' ? { state, contextHash: HASH, assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
-          titleDepends: true, title: 'Selidba', descriptionDepends: true, description: 'Potrebna dva radnika.' }
-        : { state, contextHash: HASH, history,
-          previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
-          geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } }, confirmedSlots: ['start'],
-          title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.', ...contextOverrides } }
-      : name === 'rpc_ai_store_confirmed_pin_result_service' ? { ok: true, data: { state: 'PREPARED' } }
-      : completionFails ? { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } }
-      : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
+const ACCOUNT = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const CONVERSATION = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
+const MESSAGE = '11111111-2222-4333-8444-555555555555';
+
+// The SQL pin write already happened. Even an explicit retry of the compatibility
+// endpoint may only read the exact account/conversation/revision. No fabricated
+// user or assistant message, no provider request, no reservation or extra write.
+async function readPin(response) {
+  const calls = [], http = [];
+  const fetch = async (...args) => { http.push(args); throw Error('Unexpected HTTP'); };
+  const { confirmedPinEvent } = loadWith({ fetch })('supabase/functions/_shared/confirmedPinEvent.ts');
+  const signal = new AbortController().signal;
+  const rpc = async (...args) => {
+    calls.push(args);
+    if (response instanceof Error) throw response;
+    return response;
   };
-  const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk && providerFailures-- <= 0,
-    json: async () => ({ ...(blockReason ? { promptFeedback: { blockReason } } : {}), candidates: [{
-      finishReason, ...(blocked ? { safetyRatings: [{ blocked: true }] } : {}), content: { parts: [{ text: JSON.stringify({
-      assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
-      titleDependsOnPreviousPlace: rewrite, title: rewrite ? 'Selidba' : '',
-      descriptionDependsOnPreviousPlace: rewrite, description: rewrite ? 'Potrebna dva radnika.' : '',
-    }) }] } }] }) };
-  };
-  const run = clientRequestId => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid', serviceRoleKey: 'sb_secret_fixture',
-    accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
-    revision: REVISION, apiKey, model: 'gemini-3.8-flash', providerEnabled, clientRequestId });
-  return { run, calls, provider, reservations };
+  const input = { rpc, accountId: ACCOUNT, conversationId: CONVERSATION, revision: REVISION, signal,
+    providerEnabled: true, fetcher: fetch, apiKey: 'unused', clientRequestId: MESSAGE };
+  const result = await confirmedPinEvent(input);
+  assert.deepEqual(calls, [['rpc_ai_confirmed_pin_context_service', {
+    p_account_id: ACCOUNT, p_conversation_id: CONVERSATION, p_location_revision: REVISION,
+  }, signal]]);
+  assert.deepEqual(http, []);
+  return result;
 }
-test('confirmed pin is a typed result: Gemini sees the new public place and SQL writes one assistant acknowledgement', async () => {
-  const h = harness();
-  assert.deepEqual((await h.run()).body, { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555', authoritative: true });
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service',
-    'rpc_ai_store_confirmed_pin_result_service', 'rpc_ai_complete_confirmed_pin_event_service']);
-  assert.equal(h.calls[1].args.p_location_revision, REVISION);
-  assert.equal(h.calls[1].args.p_context_hash, HASH);
-  assert.deepEqual(Object.keys(h.calls[1].args).sort(),
-    ['p_account_id', 'p_assistant_message', 'p_context_hash', 'p_conversation_id', 'p_description',
-      'p_description_depends', 'p_location_revision', 'p_title', 'p_title_depends']);
-  assert.equal(h.calls[1].args.p_title, 'Selidba');
-  assert.equal(h.calls[1].args.p_description, 'Potrebna dva radnika.');
-  assert.match(h.provider[0].systemInstruction.parts[0].text, /Novo naselje/);
-  assert.doesNotMatch(h.provider[0].systemInstruction.parts[0].text, /Privatna 1|latitudeE6|longitudeE6/);
-  assert.equal(h.provider[0].contents.filter(item => item.role === 'user').length, 2, 'one historical user plus one request-local server event');
-  assert.match(h.provider[0].contents.at(-1).parts[0].text, /SERVER PIN EVENT — NOT A CHAT MESSAGE/);
-  assert.equal(h.provider[0].contents.at(-1).role, 'user', 'GenerateContent always ends in a user-typed provider turn');
-  assert.equal(h.reservations.length, 1);
-});
-test('real alternating history ending in ASSISTANT appends a provider-only user event, with no private coordinates or fabricated chat write', async () => {
-  const h = harness({ history: [
-    { role: 'USER', body: 'Potreban mi je prevoz na Detelinari.' },
-    { role: 'ASSISTANT', body: 'Potvrdite mesto na mapi.' },
-  ] });
-  assert.equal((await h.run()).status, 200);
-  assert.deepEqual(h.provider[0].contents.map(row => row.role), ['user', 'model', 'user']);
-  assert.match(h.provider[0].contents.at(-1).parts[0].text, /SERVER PIN EVENT/);
-  assert.doesNotMatch(JSON.stringify(h.provider[0]), /latitudeE6|longitudeE6|privateAddress/);
-  assert.deepEqual(h.calls.map(call => call.name), [
-    'rpc_ai_confirmed_pin_context_service', 'rpc_ai_store_confirmed_pin_result_service',
-    'rpc_ai_complete_confirmed_pin_event_service',
-  ], 'no extra USER-message RPC or provider call');
-  assert.equal(h.reservations.length, 1);
-});
 
-test('zero chat history still sends a provider user event without persisting a fake user message', async () => {
-  const h = harness({ history: [] });
-  assert.equal((await h.run()).status, 200);
-  assert.deepEqual(h.provider[0].contents.map(row => row.role), ['user']);
-  assert.equal(h.reservations.length, 1);
-});
-
-test('a pin can acknowledge a new place without rewriting independent copy', async () => {
-  const h = harness({ rewrite: false });
-  assert.equal((await h.run()).status, 200);
-  assert.equal(h.calls[1].args.p_title_depends, false);
-  assert.equal(h.calls[1].args.p_title, null);
-  assert.equal(h.calls[1].args.p_description_depends, false);
-  assert.equal(h.calls[1].args.p_description, null);
-});
-test('first confirmation, unchanged public geography and missing public copy use SQL only, without provider or reservation', async () => {
-  const geography = { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } };
-  for (const contextOverrides of [
-    { previousGeography: null },
-    { previousGeography: geography, geography },
-    { title: null, description: null },
-  ]) {
-    const h = harness({ contextOverrides, providerEnabled: false, apiKey: '', admitted: false });
-    assert.equal((await h.run()).status, 200);
-    assert.equal(h.provider.length, 0);
-    assert.equal(h.reservations.length, 0);
-    assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service',
-      'rpc_ai_store_confirmed_pin_result_service', 'rpc_ai_complete_confirmed_pin_event_service']);
-    assert.equal(h.calls[1].args.p_title_depends, false);
-    assert.equal(h.calls[1].args.p_title, null);
-    assert.equal(h.calls[1].args.p_description_depends, false);
-    assert.equal(h.calls[1].args.p_description, null);
-    assert.equal(h.calls[1].args.p_assistant_message, 'Potvrdili ste lokaciju na mapi.');
-    assert.equal(h.calls[1].args.p_context_hash, HASH);
-  }
-});
-test('a transport failure while writing a deterministic acknowledgement never triggers Gemini', async () => {
-  const h = harness({ contextOverrides: { previousGeography: null }, completionFails: true,
-    providerEnabled: false, admitted: false });
-  assert.deepEqual(await h.run(), { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } });
-  assert.equal(h.provider.length, 0);
-  assert.equal(h.reservations.length, 0);
-});
-test('a changed route with public copy still requires semantic qualification, never silently rewrites it', async () => {
-  const h = harness({ providerEnabled: false, contextOverrides: {
-    previousGeography: { mode: 'POINT_TO_POINT', start: { city: 'Novi Sad' }, end: { city: 'Beograd' } },
-    geography: { mode: 'POINT_TO_POINT', start: { city: 'Novi Sad' }, end: { city: 'Sremska Mitrovica' } },
-    title: 'Prevoz do Beograda', description: null,
-  } });
-  assert.deepEqual(await h.run(), { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } });
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.reservations.length, 0);
-});
-test('a saved acknowledgement replays without another paid call or another message', async () => {
-  const h = harness({ state: 'DONE' });
-  assert.equal((await h.run()).status, 200);
-  assert.equal(h.calls.length, 1); assert.equal(h.provider.length, 0); assert.equal(h.reservations.length, 0);
-});
-test('durable DONE and PREPARED pin results recover while Gemini is unavailable; READY does not infer', async () => {
-  for (const state of ['DONE', 'PREPARED']) {
-    const h = harness({ state, apiKey: '', providerEnabled: false });
-    assert.equal((await h.run()).status, 200);
-    assert.equal(h.provider.length, 0); assert.equal(h.reservations.length, 0);
-  }
-  const fresh = harness({ state: 'READY', apiKey: '', providerEnabled: false });
-  assert.deepEqual(await fresh.run(), { status: 503, body: { code: 'AI_PROVIDER_NOT_CONFIGURED' } });
-  assert.equal(fresh.provider.length, 0); assert.equal(fresh.reservations.length, 0);
-});
-test('a durable prepared answer completes after the previous completion failed, without budget or Gemini', async () => {
-  const first = harness({ completionFails: true });
-  assert.deepEqual(await first.run(), { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } });
-  assert.equal(first.provider.length, 1); assert.equal(first.reservations.length, 1);
-  const recovery = harness({ state: 'PREPARED', admitted: false });
-  assert.equal((await recovery.run()).status, 200);
-  assert.deepEqual(recovery.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service', 'rpc_ai_complete_confirmed_pin_event_service']);
-  assert.equal(recovery.provider.length, 0); assert.equal(recovery.reservations.length, 0);
-});
-test('budget refusal or provider failure leaves the already confirmed pin unchanged', async () => {
-  for (const options of [{ admitted: false }, { providerOk: false }]) {
-    const h = harness(options);
-    assert.equal((await h.run()).status, options.admitted === false ? 503 : 502);
-    assert.equal(h.calls.length, 1, 'no assistant write without a validated model answer');
-  }
-});
-
-test('failed provider call can recover the same pin through an explicit retry without releasing its earlier reservation', async () => {
-  const h = harness({ trackBudget: true, providerFailures: 1 });
-  assert.equal((await h.run()).body.code, 'PIN_EVENT_PROVIDER_FAILED');
-  assert.equal((await h.run()).body.code, 'PIN_EVENT_UNAVAILABLE');
-  assert.equal(h.provider.length, 1, 'refresh cannot repeat the original paid attempt');
-  assert.equal((await h.run('cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa')).status, 200);
-  assert.equal(h.provider.length, 2);
-  assert.equal(h.reservations[0].p_operation_id, h.reservations[1].p_operation_id);
-  assert.notEqual(h.reservations[0].p_operation_id, h.reservations[2].p_operation_id);
-  assert.equal(h.calls.at(-1).args.p_location_revision, REVISION);
-});
-
-test('explicit retry admits a distinct operation; replay and a late first result remain idempotent', async () => {
-  const seen = new Set(), reservations = [], calls = [], gates = [], arrivals = [];
-  let prepared = null, completed = null, writes = 0;
-  const load = loadWith({ fetch: async (_url, init) => {
-    const request = JSON.parse(init.body), id = request.p_operation_id;
-    reservations.push(id);
-    const replay = seen.has(id); seen.add(id);
-    return budget({ admitted: !replay, replay, reservationId: replay ? null : '11111111-2222-4333-8444-555555555555',
-      code: replay ? 'AI_TEST_OPERATION_REPLAY' : 'AI_TEST_RESERVED' });
-  } });
-  const { confirmedPinEvent } = load('supabase/functions/_shared/confirmedPinEvent.ts');
-  const rpc = async (name, args) => {
-    calls.push(name);
-    if (name === 'rpc_ai_confirmed_pin_context_service') return { ok: true, data: completed ?? prepared ?? {
-      state: 'READY', contextHash: HASH, history: [], geography: { mode: 'STATIONARY', start: { city: 'Novi Sad' } },
-      previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
-      confirmedSlots: ['start'], title: 'Selidba na Detelinari', description: 'Dva radnika.',
-    } };
-    if (name === 'rpc_ai_store_confirmed_pin_result_service') {
-      if (completed) return { ok: true, data: completed };
-      if (prepared) return { ok: false, data: { message: 'PIN_EVENT_RESULT_CONFLICT' } };
-      prepared = { state: 'PREPARED', contextHash: HASH, assistantMessage: args.p_assistant_message,
-        titleDepends: false, title: null, descriptionDepends: false, description: null };
-      // The first attempt stores its result, but its completion ACK fails.
-      return { ok: true, data: { state: 'PREPARED' } };
-    }
-    if (!writes++) return { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } };
-    assert.equal(args.p_assistant_message, 'Prvi odgovor potvrđuje mesto.');
-    completed = { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' };
-    return { ok: true, data: completed };
-  };
-  const fetcher = () => new Promise(resolve => {
-    gates.push(text => resolve({ ok: true, json: async () => ({
-      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ assistantMessage: text,
-        titleDependsOnPreviousPlace: false, title: '', descriptionDependsOnPreviousPlace: false, description: '' }) }] } }],
-    }) }));
-    for (const arrival of arrivals) if (gates.length >= arrival.count) arrival.resolve();
-  });
-  const run = clientRequestId => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid',
-    serviceRoleKey: 'sb_secret_fixture', accountId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-    conversationId: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff', revision: REVISION,
-    apiKey: 'fixture', model: 'gemini-3.8-flash', providerEnabled: true, clientRequestId });
-  // Wait on the actual mocked provider entry. An iteration count can expire
-  // while WebCrypto is still scheduled when other test files run concurrently.
-  const until = async count => {
-    if (gates.length < count) await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('provider entry did not arrive')), 5000);
-      arrivals.push({ count, resolve: () => { clearTimeout(timer); resolve(); } });
+for (const [state, status] of [['SETTLED', 200], ['NEEDS_CONVERSATION', 409]]) {
+  test('confirmed pin: ' + state + ' is a technical receipt without a model turn or private fields', async () => {
+    const response = { ok: true, data: { state, locationRevision: REVISION, history: ['private'], coordinates: [45, 19] } };
+    const result = await readPin(response);
+    assert.equal(result.status, status);
+    assert.deepEqual(result.body, {
+      state, locationRevision: REVISION, authoritative: true,
+      ...(state === 'SETTLED' ? { message: 'Lokacija je sačuvana.' }
+        : { code: 'PIN_EVENT_NEEDS_CONVERSATION',
+          message: 'Lokacija je sačuvana. Nastavite razgovor da pripremimo opis prema novoj lokaciji.' }),
     });
-    assert.equal(gates.length, count);
-  };
-  const initial = run(); await until(1);
-  const retryId = 'cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa';
-  const retry = run(retryId); await until(2);
-  assert.equal((await run(retryId)).status, 503, 'same retry ID cannot dispatch another provider call');
-  assert.equal(gates.length, 2);
-  assert.equal(seen.size, 2, 'both reservations are retained; initial and explicit retry differ');
-  assert.equal(reservations[1], reservations[2]);
-  gates[0]('Prvi odgovor potvrđuje mesto.');
-  assert.equal((await initial).status, 502);
-  gates[1]('Drugi odgovor potvrđuje mesto.');
-  assert.equal((await retry).status, 200, 'retry recovers the first durable answer after SQL conflict');
-  assert.equal(prepared.assistantMessage, 'Prvi odgovor potvrđuje mesto.');
-  assert.equal(writes, 2);
-  assert.equal((await run(retryId)).status, 200);
-  assert.equal(gates.length, 2); assert.equal(reservations.length, 3, 'DONE replay does not reserve');
+    assert.deepEqual(await readPin(response), result);
+  });
+}
+
+test('confirmed pin: legacy durable acknowledgement replays its identity without another insert', async () => {
+  assert.deepEqual(await readPin({ ok: true, data: { state: 'DONE', assistantMessageId: MESSAGE } }),
+    { status: 200, body: { state: 'DONE', assistantMessageId: MESSAGE, authoritative: true } });
 });
-test('a blocked or incomplete Gemini candidate cannot write a parseable pin acknowledgement', async () => {
-  for (const options of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' }, { finishReason: null },
-    { blockReason: 'SAFETY' }, { blocked: true }]) {
-    const h = harness(options);
-    const result = await h.run();
-    assert.equal(result.status, 502);
-    assert.equal(result.body.code, 'PIN_EVENT_RESPONSE_INVALID');
-    assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service'],
-      'provider refusal must not create an assistant message or revise the title');
-    assert.equal(h.provider.length, 1);
+
+test('confirmed pin: stale and failed reads never claim success or authorize a new call', async () => {
+  assert.deepEqual(await readPin({ ok: false, data: { message: 'PIN_EVENT_STALE' } }),
+    { status: 409, body: { code: 'PIN_EVENT_STALE' } });
+  for (const response of [new Error('offline'), { ok: false, data: { message: 'CONVERSATION_NOT_FOUND' } }]) {
+    assert.deepEqual(await readPin(response), { status: 502, body: { code: 'PIN_EVENT_READ_FAILED' } });
+  }
+  for (const data of [null, {}, { state: 'DONE' }, { state: 'SETTLED', locationRevision: HASH },
+    { state: 'NEEDS_CONVERSATION' }, { state: 'READY', locationRevision: REVISION },
+    { state: 'PREPARED', locationRevision: REVISION, assistantMessage: 'uncommitted' }]) {
+    assert.deepEqual(await readPin({ ok: true, data }), { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } });
   }
 });
+
 test('SQL event has a current-revision fence, idempotent assistant identity and no fabricated USER insert', () => {
   const source = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211010000_need_confirmed_pin_event.sql'), 'utf8');
   const recovery = fs.readFileSync(path.join(ROOT, 'scripts/sql/ai04_confirmed_pin_durable_result_20261211.candidate.sql'), 'utf8');
@@ -277,15 +87,14 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   assert.doesNotMatch(source, /values\([^\n]*'USER'/);
   assert.match(recovery, /create table private\.ai_confirmed_pin_results/);
   assert.match(recovery, /create trigger ai_pin_guard_review_insert/);
-  const client = fs.readFileSync(path.join(ROOT, 'src/app/(app)/nova.tsx'), 'utf8');
-  assert.match(client, /await editor\.refresh\(\);[\s\S]*confirmSavedPin\(saved\.conversationId, saved\.revision,/);
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   assert.match(edge, /const allowedKeys = pinMode \? pinKeys/);
   assert.match(edge, /pinMode && \(!exact\(body, pinKeys\) \|\| Object.hasOwn\(body, 'clientRequestId'\) && !isUuid\(body.clientRequestId\)/);
   assert.match(edge, /\(!pinMode && !isUuid\(body\.clientRequestId\)\)/);
   const pinHandler = edge.slice(edge.indexOf('if (pinMode) {', edge.indexOf('const allowedKeys = pinMode')),
     edge.indexOf('let history: any[]', edge.indexOf('const allowedKeys = pinMode')));
-  assert.match(pinHandler, /providerEnabled: Deno\.env\.get\('AI_PROVIDER'\) === 'gemini'/);
+  assert.match(pinHandler, /await confirmedPinEvent\(\{ rpc, accountId, conversationId,\s*revision: body\.locationRevision, signal: req\.signal \}\)/);
+  assert.doesNotMatch(pinHandler, /providerEnabled|apiKey|fetcher|budget/i);
   assert.doesNotMatch(pinHandler, /return response\(503, \{ code: 'AI_PROVIDER_NOT_CONFIGURED' \}\)/,
     'a durable result must reach the SQL-owned recovery before fresh-provider admission');
   assert.doesNotMatch(pinHandler, /rows\[0\]\.status !== 'OPEN'/,
@@ -297,7 +106,7 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   assert.match(reviewSource, /'facts',coalesce\(\(select jsonb_agg\(to_jsonb\(f\)/);
   assert.match(reviewSource, /'messages',coalesce\(\(select jsonb_agg\(jsonb_build_object\('id',m\.id/);
 });
-test('SQL migration executes: only dependent title/description are proposed, other facts stay untouched', async () => {
+test('Historical SQL recovery: only dependent title/description are proposed, other facts stay untouched', async () => {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
   const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211010000_need_confirmed_pin_event.sql'), 'utf8');
@@ -423,5 +232,54 @@ test('SQL migration executes: only dependent title/description are proposed, oth
     assert.equal(savedPin.saved, true);
     assert.deepEqual(await q('select location_revision from private.ai_confirmed_pin_pending where conversation_id=$1', [writerConversation]),
       [{ location_revision: REVISION }]);
+  } finally { await db.close(); }
+});
+
+test('current SQL pin read uses ownership, revision and receipt-bound copy without changing task facts', async () => {
+  const { PGlite } = require('@electric-sql/pglite');
+  const db = new PGlite();
+  const sql = fs.readFileSync(path.join(ROOT,
+    'scripts/lab/ai-continuity-20261215/20261215002048_uskoci_pin_copy_contract_20261214.sql'), 'utf8');
+  const definition = name => {
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION ' + name + '(');
+    const end = sql.indexOf('$function$;', start);
+    assert.ok(start >= 0 && end > start);
+    return sql.slice(start, end + '$function$;'.length);
+  };
+  const read = async (owner = ACCOUNT, revision = REVISION) => (await db.query(
+    'select public.rpc_ai_confirmed_pin_context_service($1,$2,$3) as value', [owner, CONVERSATION, revision])).rows[0].value;
+  try {
+    await db.exec(`create schema private;
+      create table public.ai_conversations(id uuid, account_id uuid, purpose text, fact_schema_version text, status text);
+      create table public.ai_messages(id uuid, conversation_id uuid, pin_event_revision text);
+      create table public.ai_structured_facts(id uuid, account_id uuid, conversation_id uuid, fact_key text,
+        status text, superseded_at timestamptz, fact_value jsonb);
+      create table private.ai_need_turn_commands(account_id uuid, conversation_id uuid, state text, receipt jsonb);
+      create function private.need_location_review_document(uuid) returns jsonb language sql as $$
+        select jsonb_build_object('revision',repeat('a',64),'confirmed',true) $$;
+      ${definition('private.ai_need_copy_contract_ready')}
+      ${definition('public.rpc_ai_confirmed_pin_context_service')}`);
+    await db.query("insert into public.ai_conversations values($1,$2,'NEED_INTAKE','NEED_FACT_V2','OPEN')", [CONVERSATION, ACCOUNT]);
+    await assert.rejects(read(MESSAGE), /CONVERSATION_NOT_FOUND/);
+    await assert.rejects(read(ACCOUNT, HASH), /PIN_EVENT_STALE/);
+    await assert.rejects(read(ACCOUNT, 'invalid'), /PIN_EVENT_INVALID/);
+    const settled = { state: 'SETTLED', locationRevision: REVISION };
+    assert.deepEqual(await read(), settled);
+    await db.query(`insert into public.ai_structured_facts values
+      ($1,$2,$3,'need.description','CONFIRMED',null,'"Opis"'),
+      (gen_random_uuid(),$2,$3,'need.price_rsd','CONFIRMED',null,'5000')`, [MESSAGE, ACCOUNT, CONVERSATION]);
+    const facts = async () => (await db.query('select * from public.ai_structured_facts order by id')).rows;
+    const before = await facts();
+    const pending = { state: 'NEEDS_CONVERSATION', locationRevision: REVISION };
+    assert.deepEqual(await read(), pending);
+    for (const [authoritative, id, expected] of [[false,MESSAGE,pending],[true,ACCOUNT,pending],[true,MESSAGE,settled]]) {
+      await db.query("insert into private.ai_need_turn_commands values($1,$2,'SUCCEEDED',$3)", [ACCOUNT, CONVERSATION,
+        JSON.stringify({ authoritative, copyContract: { version:'LOCATION_SEPARATE_V1', factIds: [id] } })]);
+      assert.deepEqual(await read(), expected);
+    }
+    assert.deepEqual(await facts(), before);
+    assert.deepEqual((await db.query('select * from public.ai_messages')).rows, []);
+    await db.query('insert into public.ai_messages values($1,$2,$3)', [MESSAGE,CONVERSATION,REVISION]);
+    assert.deepEqual(await read(), { state: 'DONE', assistantMessageId: MESSAGE });
   } finally { await db.close(); }
 });

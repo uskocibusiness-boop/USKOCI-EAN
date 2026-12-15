@@ -61,7 +61,7 @@ test('Edge callers build plans for ALLOW and CLARIFY without admitting rejected 
   const shared = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/singlePassTaxonomy.mjs'), 'utf8');
   assert.match(need, /singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)/);
   assert.match(need, /p_safety: aiTurn\.safety/);
-  assert.match(worker, /singlePassActive && intentAllowsChanges && serviceChangesValid && \['ALLOW','CLARIFY'\]\.includes\(output\.safety\)/);
+  assert.match(worker, /singlePassActive && intentAllowsChanges && \['ALLOW','CLARIFY'\]\.includes\(output\.safety\)/);
   // The receipt decoder still accepts both outcomes; SAFETY_UNRESOLVED remains valid for REVIEW/BLOCK replays.
   assert.match(shared, /'SAFETY_UNRESOLVED', 'CATALOG_CHANGED'/);
 });

@@ -25,7 +25,12 @@ const OTHER_SECRET = 'sb_secret_fixture_named_01234567890123456789';
 const LEGACY = 'synthetic.legacy_service_role.signature';
 const LEGACY_PUBLIC = 'synthetic.legacy_anon.signature';
 const USER_JWT = 'Bearer synthetic.ordinary_user.signature';
-const ORIGIN = 'https://fixture-project.supabase.co';
+// A synthetic 20-character project identity exercises the real provider gate.
+// All HTTP, including any provider call, stays inside the injected fetch.
+const PROJECT = 'fixture0000000000001';
+const ORIGIN = 'https://' + PROJECT + '.supabase.co';
+const providerEnv = { USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: PROJECT, USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV',
+  GEMINI_MODEL: 'gemini-3.8-flash', AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', GEMINI_API_KEY: 'fixture' };
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const RECEIPT = '22222222-2222-4222-8222-222222222222';
 const GENERATION = '33333333-3333-4333-8333-333333333333';
@@ -439,8 +444,7 @@ function publicationContext() {
 
 test('actual publication evaluator keeps the owned-policy gate and budget refusal with either key regime', async () => {
   for (const modern of [true, false]) {
-    const h = edge('uskoci-publication-evaluate', { ...(modern ? modernEnv : legacyEnv), GEMINI_API_KEY: 'fixture',
-      GEMINI_MODEL: 'gemini-3.8-flash', AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true' }, call => {
+    const h = edge('uskoci-publication-evaluate', { ...(modern ? modernEnv : legacyEnv), ...providerEnv }, call => {
       if (call.path === '/auth/v1/user') { userHeaders(call.headers, modern); return json({ id: ACCOUNT, role: 'authenticated' }); }
       if (call.path.endsWith('/rpc_get_need_publication_context')) { userHeaders(call.headers, modern); return json(publicationContext()); }
       assert.ok(call.path.endsWith('/rpc_ai_test_budget_reserve_service')); serviceHeaders(call.headers, modern);

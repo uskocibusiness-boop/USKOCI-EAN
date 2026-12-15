@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
-  'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
+  'NEED_MISSING_WORDS', 'needMissingFacts', 'LEGACY_DIALOGUE_VALUES', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
   'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
   'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
@@ -53,37 +53,30 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
   dialogue: { next, questionKey, taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
 });
 // Dopuna 7: the application-deadline parameter is gone from the guard; the old slot stays here so callers keep their shape.
-const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null, finishRequested = false, replySafe = false) =>
-  sandbox.run(value, input, history, facts, currentTime, undefined, placeState, finishRequested, replySafe);
+const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null) =>
+  sandbox.run(value, input, history, facts, currentTime, placeState);
 
-test('Need finish follows the model intent, not a literal phrase, and keeps Gemini reply',()=>{
+// Check readiness at the context boundary. The provider no longer selects the UI's next action.
+const { interviewInstruction } = require('../supabase/functions/_shared/interviewInstructions.mjs');
+const { needProviderFactsSchema } = require('../supabase/functions/_shared/needProviderSchema.mjs');
+const schema = needProviderFactsSchema(sandbox.INTERVIEW_NEED_FACT_V2_KEYS.filter(k=>k!=='need.required_licenses'), 12, true);
+const missing = (facts, result) => Array.from(sandbox.needMissingFacts(sandbox.effective(facts, result)));
+
+test('Need finish cannot claim an unconfirmed map point or invent a price',()=>{
   const facts=active([['need.title','Čas francuskog'],['need.category','Časovi francuskog'],['need.description','Potrebni su časovi francuskog.'],
     ['need.people_needed',1],['need.price_mode','OFFERS'],['need.schedule_kind','FLEXIBLE'],['need.task_country_code','RS'],
     ['need.task_geography',{mode:'STATIONARY',start:{city:'Novi Sad'}}]]);
   const phrase='Možemo da pogledamo zadatak kad stignete.';
-  const next=turn('Naravno, pogledajte zadatak i potvrdite uslove.',[],'','ASK');
-  const semantic=run(next,phrase,facts,[],time,false,null,true);
-  assert.equal(semantic.dialogue.next,'REVIEW');
+  const next=turn('Naravno, potvrdite mesto na mapi.',[],'','ASK');
+  const semantic=run(next,phrase,facts);
   assert.equal(semantic.assistantMessage,next.assistantMessage);
-  assert.deepEqual(semantic.proposals,[]);
-  const ordinary=run(next,phrase,facts);
-  assert.equal(ordinary.dialogue.next,'ASK');
-  const inventedPrice=run(turn(next.assistantMessage,[fact('need.price_rsd',999,phrase)],'','ASK'),phrase,facts,[],time,false,null,true);
+  assert.deepEqual(Array.from(semantic.proposals),[]);
+  assert.match(sandbox.state(facts,time,{confirmedSlots:[],reviewPrepared:false}),/Na mapi još nije potvrđena nijedna tačka/);
+  const inventedPrice=run(turn(next.assistantMessage,[fact('need.price_rsd',999,phrase)]),phrase,facts);
   assert.equal(inventedPrice.proposals.some(proposal=>proposal.key==='need.price_rsd'),false);
-  const mapTurn={...next,locationAction:'CONTINUE'};
-  const onMap=sandbox.run(mapTurn,phrase,[],facts,time,{phase:'PROPOSAL'}, {confirmedSlots:[]},true);
-  assert.equal(onMap.locationAction,'CONTINUE');
-  assert.match(onMap.assistantMessage,/mapi/i,'finishing cannot bypass the unconfirmed point');
-  const missingPrice=facts.filter(item=>item.fact_key!=='need.price_mode');
-  const asksPrice=run(turn('Da li želite da navedete cenu ili da tražite ponude?',[],'need.price_mode','ASK'),phrase,missingPrice,[],time,false,null,true);
-  assert.equal(asksPrice.dialogue.next,'ASK');
-  assert.equal(asksPrice.dialogue.questionKey,'need.price_mode');
-  assert.equal(asksPrice.assistantMessage,'Da li želite da navedete cenu ili da tražite ponude?');
-  const unclear=turn('Da li je ovo jedna usluga ili dve?',[],'need.description','CLARIFY');
-  unclear.safety='CLARIFY';
-  const clarification=run(unclear,phrase,facts,[],time,false,null,true);
-  assert.equal(clarification.dialogue.next,'CLARIFY');
-  assert.equal(clarification.assistantMessage,unclear.assistantMessage);
+  assert.deepEqual(missing(facts.filter(f=>f.fact_key!=='need.price_mode'),semantic),['need.price_mode']);
+  const unclear={...turn('Da li je ovo jedna usluga ili dve?',[],'need.description','CLARIFY'),safety:'CLARIFY'};
+  assert.equal(run(unclear,phrase,facts).safety,'CLARIFY');
 });
 
 test('Need finish accepts Gemini paraphrases for missing presentation from the known description',()=>{
@@ -93,11 +86,11 @@ test('Need finish accepts Gemini paraphrases for missing presentation from the k
   const reply='Opis zadatka je spreman za Vaš pregled.';
   const proposals=[fact('need.title','Prenošenje kutija iz podruma','prenošenje kutija'),
     fact('need.category','Nošenje stvari','prenošenje kutija'),
-    fact('need.description','Drugi posao','drugi posao')];
+    fact('need.description','Potrebna pomoć oko nošenja kutija iz podruma.','sačuvani opis')];
   const out=run(turn(reply,proposals,'','REVIEW'),'To je sve.',facts,[],time,false,null,true,true);
   assert.deepEqual(Array.from(out.proposals,p=>p.key),['need.title','need.category']);
   assert.equal(out.assistantMessage,reply);
-  assert.equal(out.dialogue.next,'REVIEW');
+  assert.deepEqual(missing(facts,out),[]);
 });
 
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
@@ -111,13 +104,12 @@ test('WI-30: a rejected place keeps Gemini’s safe question without claiming it
   const dialogue = { next: 'ASK', questionKey: 'need.task_geography' };
   const clear = scope.reply({ assistantMessage: 'Lokacija je sačuvana. Koju ulicu ili orijentir da potražimo?', dialogue });
   assert.equal(clear.assistantMessage, 'Koju ulicu ili orijentir da potražimo?');
-  assert.equal(clear.questionKey, 'need.task_geography');
+  assert.deepEqual(Object.keys(clear),['assistantMessage']);
   const unsafe = scope.reply({ assistantMessage: 'Mesto je potvrđeno, možete objaviti zadatak.', dialogue });
   // The unsafe claim is dropped and the place is asked as one real question (WI-30 probe 06.12).
   assert.equal(unsafe.assistantMessage, 'Nisam uspeo da zabeležim to mesto. Možete ga označiti na mapi ili ga opisati malo drugačije.');
   assert.doesNotMatch(unsafe.assistantMessage, /potvrđen|sačuvan|objav/);
-  assert.equal(unsafe.next, 'ASK');
-  assert.equal(unsafe.questionKey, 'need.task_geography');
+  assert.deepEqual(Object.keys(unsafe),['assistantMessage']);
 });
 
 test('WI-30: an abbreviation inside the model question does not cut it in half (DEV probe 06.12)', async () => {
@@ -131,38 +123,17 @@ test('WI-30: an abbreviation inside the model question does not cut it in half (
 test('task intake prompt rewrites the whole task only for an explicit scope replacement', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'v2Instruction');
   assert.ok(node, 'actual Need v2Instruction exists');
-  const factContract = contract('src/contracts/needFactsV2.ts');
-  const { needConversationIntentInstruction } = await import('../supabase/functions/_shared/needConversationIntentInstruction.mjs');
-  const scope = {
-    INTERVIEW_NEED_FACT_V2_KEYS: factContract.AI_PROPOSABLE_NEED_FACT_V2_KEYS,
-    NEED_FACT_V2_DEFINITIONS: factContract.NEED_FACT_V2_DEFINITIONS,
-    commonInstruction: () => [], needConversationIntentInstruction,
-    needRuntimeContext: () => '', needFinishContext: () => '',
-  };
+  const scope = { interviewInstruction };
   const compiled = ts.transpileModule(node.getText(parsed), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   vm.runInNewContext(compiled + '\nthis.prompt = v2Instruction([], {}, false, false);', scope);
-  const { serviceExecutionInstruction } = await import('../supabase/functions/_shared/serviceExecutionInstruction.mjs');
-  const assembledNeedPrompt = `${scope.prompt}\n${serviceExecutionInstruction('NEED_SERVICE', false)}`;
-  assert.match(assembledNeedPrompt, /Pickup\/shipping is handoff, not a work pin/);
-  assert.doesNotMatch(assembledNeedPrompt, /Provider pickup\/shipping belongs to need\.handoff, not a work pin/,
-    'the handoff/work-pin rule comes once from serviceExecutionInstruction');
-  assert.match(scope.prompt, /claimsUnperformedAction=true.*prepared the review when the server state says it is not ready/);
-  assert.match(scope.prompt, /rewrite the complete title and description from the correction/);
-  assert.match(scope.prompt, /A date, price or location correction alone does not replace the task/);
-  assert.match(scope.prompt, /clarify only distinctions that affect the work/);
-  assert.match(scope.prompt, /NO fixed order for scope, place, time, people or budget/);
-  assert.match(scope.prompt, /situation behind the request/);
-  assert.match(scope.prompt, /Leave optional unanswered details for agreement/);
-  assert.match(scope.prompt, /without requiring an exact quote/);
-  assert.match(scope.prompt, /A scheduled event\/required working interval is fixed; a result\/delivery deadline is FLEXIBLE/);
-  assert.match(scope.prompt, /REMOTE je isključivo način rada na daljinu u geografiji/);
-  assert.match(scope.prompt, /samo kada korisnik izričito naglasi da nema nikakvog termina ili roka/);
-  assert.match(scope.prompt, /online sastanak ili čas u zakazano vreme je FIXED_WINDOW/);
-  assert.match(scope.prompt, /remote posao sa rokom je FLEXIBLE/);
-  assert.match(scope.prompt, /FLEXIBLE=flexible choice with zero, one or two bounds/);
-  assert.match(scope.prompt, /FLEXIBLE_RANGE=only a genuinely bounded choice/);
+  assert.match(scope.prompt, /Nova zasebna potreba ne sme neprimetno prepisati postojeći zadatak/);
+  assert.match(scope.prompt, /cena, termin, broj ljudi ili pin menjaju samo svoja polja/);
+  assert.match(scope.prompt, /REMOTE je način izvršenja, a ne odsustvo roka/);
+  assert.match(scope.prompt, /ne tvrdite da su spremni ako to kontekst ne potvrđuje/);
+  assert.match(scope.prompt, /uključujući trajanje.*odmah dopunite u need.description/);
+  assert.match(schema.items.properties.key.description, /FLEXIBLE=by agreement or a choice.*zero, one or two bounds/);
   assert.doesNotMatch(scope.prompt, /Prioritize missing scope, execution\/place, time, budget\/offers/);
 });
 
@@ -185,12 +156,10 @@ test('B: facts from the current message prevent a repeated people question', () 
     fact('need.price_mode','MY_PRICE','nudim 2.000 dinara'), fact('need.price_rsd',2000,'2.000 dinara'),
     fact('need.schedule_kind','TOMORROW_FLEXIBLE','sutra'), fact('need.task_country_code','RS',input),
     fact('need.task_geography',{mode:'STATIONARY',start:{city:'Novi Sad'}},'u Novom Sadu')];
-  const out = run(turn('Koliko ljudi Vam treba?',proposals,'need.people_needed'),input);
-  assert.doesNotMatch(out.assistantMessage,/Koliko ljudi/);
-  // Owner, 06.12.2026: everything else is known, so the map opens on Novi Sad and the person marks the place there.
-  assert.match(out.assistantMessage,/mapi/i);
+  const out = run(turn('Na mapi možete potvrditi mesto.', proposals),input);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed').value,1);
-  assert.notEqual(out.dialogue.questionKey,'need.people_needed');
+  assert.equal(missing([],out).includes('need.people_needed'),false);
+  assert.equal(sandbox.mapCanOpen({geography:sandbox.effective([],out).get('need.task_geography')}),true);
 });
 
 test('A: a known generic description does not suppress one genuinely missing scope question', () => {
@@ -207,15 +176,12 @@ test('a semantic clarification about a relative day keeps Gemini wording without
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
 });
 
-test('Worker-specific guidance lives in the Worker prompt, not shared voice', async () => {
-  const { interviewVoiceInstruction } = await import('../supabase/functions/_shared/interviewVoiceInstruction.mjs');
-  const { workerConversationInstruction } = await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
-  const voice = interviewVoiceInstruction();
-  const worker = workerConversationInstruction();
-  assert.doesNotMatch(voice,/DOMAĆIN|MAJSTOR|POMAGAČ|radni profil|zadatak koji korisnik želi/u);
-  assert.match(worker,/ne tražite kućnu adresu, kućni grad ili GPS/iu);
-  assert.match(worker,/ne nudite nepovezane usluge/iu);
-  assert.match(worker,/šta ume/u);
+test('Worker-specific guidance stays scoped to the profile', () => {
+  assert.doesNotMatch(interviewInstruction('NEED_SERVICE'), /pravnom svojstvu|biografij/iu);
+  const worker = interviewInstruction('WORKER_CAPABILITY');
+  assert.match(worker,/željena područja fizičkog rada/);
+  assert.match(worker,/istražite njegove veštine/);
+  assert.match(worker,/Predlog usluge postaje ponuda tek kada ga prihvati/);
 });
 
 for (const [label,input,at,date] of [
@@ -262,10 +228,10 @@ test('J plus facts: asking for information preserves the answer and correction c
 test('K: the known city and neighborhood are not requested again',()=>{
   const facts=active([['need.description','Čišćenje stana'],['need.people_needed',1],
     ['need.task_geography',{mode:'STATIONARY',start:{city:'Novi Sad',area:'Detelinara'}}]]);
-  const out=run(turn('U kom gradu je stan?',[],'need.task_geography'),'Na Detelinari.',facts);
-  assert.doesNotMatch(out.assistantMessage,/kom gradu/);
-  assert.equal(out.dialogue.questionKey,'need.price_mode');
-  assert.equal(out.proposals.length,0);
+  const out=run(turn('Koliki je budžet?'),'Na Detelinari.',facts);
+  assert.match(sandbox.state(facts,time),/Detelinara/);
+  assert.ok(missing(facts,out).includes('need.price_mode'));
+  assert.ok(!missing(facts,out).includes('need.task_geography'));
 });
 
 test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMOTE-only cityless',async()=>{
@@ -273,26 +239,12 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   const workerAst=ts.createSourceFile('worker.ts',workerSource,ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);
   const node=workerAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='instruction');
   assert.ok(node);
-  const voice=await import('../supabase/functions/_shared/interviewVoiceInstruction.mjs');
-  const worker=await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
-  const workerIntent=await import('../supabase/functions/_shared/workerConversationIntentInstruction.mjs');
-  const intent=await import('../supabase/functions/_shared/conversationIntent.mjs');
-  const scope={...voice,...worker,...workerIntent,...intent,WORKER_AVAILABLE_NOW_ENABLED:false};
+  const scope={interviewInstruction};
   vm.runInNewContext(ts.transpileModule(node.getText(workerAst),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+'\nthis.prompt=instruction();',scope);
-  assert.match(scope.prompt,/For ON_SITE, ask for the city and area where the person WANTS TO WORK when that work territory is missing/);
-  assert.match(scope.prompt,/BOTH service or a mixed REMOTE\/ON_SITE profile still needs territory for its ON_SITE work/);
-  assert.match(scope.prompt,/REMOTE-only digital work does not require a city or physical address/);
-  assert.match(scope.prompt,/Keep known areas and ask only the missing extent/);
-  assert.match(scope.prompt,/preserve unmentioned services and keep distinct services separate/);
-  assert.match(scope.prompt,/Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent/);
-  assert.match(scope.prompt,/serviceChanges is the ONLY service edit plan; NEVER output patch.skills/);
-  assert.match(scope.prompt,/process an explicit new offer through serviceChanges and taxonomy in the same turn, never infer an offer from the bio alone/);
-  assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
-  assert.match(scope.prompt,/TERMINI: Nedeljna\/ručna dostupnost nije deo profila ni preporuka\. Ne pitajte\/upisujte raspored/);
-  assert.doesNotMatch(scope.prompt,/Weekly working days\/hours and manual availability are retired/,
-    'the retired schedule rule is supplied once by workerConversationInstruction');
-  assert.match(scope.prompt,/friendly, capable business conversation—not onboarding paperwork/);
-  assert.doesNotMatch(scope.prompt,/Priorities: offered services, genuinely unclear execution/);
+  assert.equal(scope.prompt, interviewInstruction('WORKER_CAPABILITY'));
+  assert.match(scope.prompt,/željena područja fizičkog rada/);
+  assert.match(scope.prompt,/Sačuvane usluge i biografiju ne ponavljajte/);
+  assert.doesNotMatch(scope.prompt,/nedeljna dostupnost|kućnu adresu/i);
 });
 
 test('known two-city work coverage is preserved without another lookup or home address',async()=>{
@@ -530,14 +482,17 @@ test('a negated relative word in proposal evidence cannot override the typed cor
   assert.equal(result.assistantMessage,'Važi, prekosutra u 9.');
 });
 
-test('nonsense clarification retains no model-invented business facts or taxonomy IDs',async()=>{
+test('malformed intent strips invented facts and IDs, a broad UNCLEAR preserves independent facts',async()=>{
   const {takeConversationIntent,guardInterviewIntentOutput}=await import('../supabase/functions/_shared/conversationIntent.mjs');
   const input='asdjkl žnj';
-  const decision=takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:input},claimsUnperformedAction:false},input);
+  const decision=takeConversationIntent({conversationIntent:{kind:'INVALID'},claimsUnperformedAction:false},input);
   const out=guardInterviewIntentOutput({safety:'ALLOW',assistantMessage:'Šta biste želeli da uradite?',facts:[fact('need.category','Krečenje')],
     taxonomyDecisions:[{categoryId:'internal-id'}],dialogue:turn('').dialogue},decision,'NEED');
   assert.equal(out.facts.length,0); assert.equal(out.taxonomyDecisions.length,0); assert.equal(out.safety,'CLARIFY');
   assert.equal(out.assistantMessage,'Šta biste želeli da uradite?');
+  const unclear=takeConversationIntent({conversationIntent:{kind:'UNCLEAR'},claimsUnperformedAction:false},'Dvoje, a ostalo žnj');
+  const people=fact('need.people_needed',2,'Dvoje');
+  assert.deepEqual(guardInterviewIntentOutput({...out,facts:[people]},unclear,'NEED').facts,[people]);
 });
 
 test('E/F/I: explicit Worker ADD, REMOVE and limits preserve unrelated offered services',async()=>{
@@ -588,8 +543,9 @@ test('C/S: a complete REMOTE draft never asks for an inapplicable private addres
   const facts=active([['need.title','Prevod teksta'],['need.category','Prevođenje'],['need.description','Prevod teksta na engleski'],['need.people_needed',1],['need.price_mode','OFFERS'],
     ['need.schedule_kind','REMOTE_ANYTIME'],['need.task_country_code','RS'],['need.task_geography',{mode:'REMOTE'}],
     ['need.handoff',{required:false}],['need.response_deadline',{kind:'NONE'}]]);
-  const out=run(turn('Koja je Vaša kućna adresa?',[],'need.exact_address'),'Sve je onlajn.',facts);
-  assert.equal(out.dialogue.next,'REVIEW'); assert.doesNotMatch(out.assistantMessage,/adresa|grad|\?/i);
+  const out=run(turn('Zadatak je na daljinu.'),'Sve je onlajn.',facts);
+  assert.deepEqual(missing(facts,out),[]);
+  assert.match(sandbox.state(facts,time), /fizička lokacija nije potrebna/);
   assert.equal(out.proposals.length,0);
 });
 
@@ -597,8 +553,7 @@ test('a user question preserves Gemini’s answer while complete REMOTE readines
   const answer='Ne, zadatak objavljujete Vi tek posle pregleda.';
   const out=run(turn(answer,[],'need.people_needed','ASK'),'Da li se zadatak odmah objavljuje?',remotePhotoFacts());
   assert.equal(out.assistantMessage,answer);
-  assert.equal(out.dialogue.next,'REVIEW');
-  assert.equal(out.dialogue.questionKey,'');
+  assert.deepEqual(missing(remotePhotoFacts(),out),[]);
 });
 
 const remotePhotoFacts = () => active([
@@ -628,10 +583,10 @@ test('scope clarification retains an independent current correction and never in
   assert.equal(out.proposals.some(p=>['need.category','need.description'].includes(p.key)),false);
 });
 
-test('known REMOTE count and address questions still stop even when marked CLARIFY',()=>{
-  for(const [key,question] of [['need.people_needed','Koliko ljudi Vam treba?'],['need.exact_address','Koja je Vaša kućna adresa?']]){
-    const out=run({...turn(question,[],key),safety:'CLARIFY'},'Sve je onlajn.',remotePhotoFacts());
-    assert.equal(out.dialogue.next,'REVIEW'); assert.notEqual(out.assistantMessage,question);
+test('a stale model question key cannot add a missing count or address to the REMOTE contract',()=>{
+  for(const key of ['need.people_needed','need.exact_address']){
+    const out=run({...turn('U redu.',[],key),safety:'CLARIFY'},'Sve je onlajn.',remotePhotoFacts());
+    assert.deepEqual(missing(remotePhotoFacts(),out),[]);
     assert.equal(out.proposals.length,0);
   }
 });
@@ -639,9 +594,8 @@ test('known REMOTE count and address questions still stop even when marked CLARI
 test('a complete REMOTE draft keeps Gemini’s safe wording while the review card becomes ready',()=>{
   const reply='Zabeležio sam opis. Ako želite, možete dodati još detalja.';
   const out=run(turn(reply,[],'need.description'),'Ostalo zadržite.',remotePhotoFacts());
-  assert.equal(out.dialogue.next,'REVIEW');
+  assert.deepEqual(missing(remotePhotoFacts(),out),[]);
   assert.equal(out.assistantMessage,reply);
-  assert.equal(out.dialogue.questionKey,'');
 });
 
 test('transport geography preserves each independent place without inferring or copying a city',()=>{
@@ -741,23 +695,14 @@ test('a REVIEW hint cannot claim readiness or ask the user to name Gemini-genera
     ['need.schedule_kind', 'WEEK_FLEXIBLE'],
     ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Centar', label: 'Centar' } }],
   ]);
-  const out = run(turn('Zabeležio sam, pregledajte detalje.', [], '', 'REVIEW'), 'U celom gradu, gde god odgovara.', cityOnlyFacts);
-  assert.equal(out.dialogue.next, 'ACK');
-  assert.equal(out.dialogue.questionKey, '');
-  assert.doesNotMatch(out.assistantMessage, /pregledajte detalje/);
-  assert.match(out.assistantMessage, /Nisam mogao da pripremim pregled zadatka/);
+  const natural = 'Recite mi još šta tačno treba očistiti.';
+  const out = run(turn(natural, [], '', 'REVIEW'), 'Kako ide dalje?', cityOnlyFacts);
+  assert.deepEqual(missing(cityOnlyFacts,out).sort(),['need.category','need.title']);
+  assert.match(sandbox.state(cityOnlyFacts,time),/Naslov i vrstu posla određujete sami/);
   assert.equal(out.proposals.some(p=>['need.title','need.category'].includes(p.key)),false);
-  const natural = 'Opis mesta je jasan. Recite mi još šta tačno treba očistiti, pa ćemo dovršiti nacrt.';
-  const safe = run(turn(natural, [], '', 'REVIEW'), 'Kako ide dalje?', cityOnlyFacts, [], time, false, null, false, true);
-  assert.equal(safe.assistantMessage, natural, 'a safe explanation is not replaced by a generic preparation failure');
-  assert.equal(safe.dialogue.next, 'ACK', 'missing generated fields still prevent REVIEW');
+  assert.equal(out.assistantMessage,natural);
   const missingPrice = cityOnlyFacts.filter(item => item.fact_key !== 'need.price_mode');
-  const askedPrice = run(turn(natural, [], '', 'REVIEW'), 'Kako ide dalje?', missingPrice, [], time, false, null, false, true);
-  assert.equal(askedPrice.dialogue.next, 'ASK');
-  assert.equal(askedPrice.dialogue.questionKey, 'need.price_mode');
-  assert.match(askedPrice.assistantMessage, /ponude|cenu/i, 'a required user choice still gets a concrete question');
-  assert.equal(askedPrice.technicalResult?.code, 'REVIEW_INCOMPLETE', 'a rejected readiness claim reaches Gemini for natural wording');
-  assert.equal(askedPrice.safety, 'CLARIFY');
+  assert.match(sandbox.state(missingPrice,time),/budžet ili želite ponude/);
 });
 
 test('ordinary Gemini answers and questions remain intact without lexical review or question-mark repairs',()=>{
@@ -924,18 +869,16 @@ test('owner 06.12: the model is told where the task stands, in words, and the ne
   const facts = [...pljeskavica, ...active([['need.schedule_kind', 'FLEXIBLE'], ['need.ends_at', '2026-11-10T20:00:00+01:00']])];
   const before = sandbox.state(pljeskavica, time);
   assert.match(before, /Za nacrt još nedostaje: kada to treba da bude urađeno/);
-  assert.match(before, /polazište: Niš \(poznat samo grad\); odredište: Novi Sad \(poznat samo grad\)/);
-  assert.match(before, /nikada ne tvrdite da je nešto od toga urađeno/);
+  assert.match(before, /polazište: Niš; odredište: Novi Sad/);
+  assert.match(before,/nemojte pretpostaviti da su završeni/);
   assert.doesNotMatch(before, /lat|lng|exact_address|[0-9a-f]{8}-[0-9a-f]{4}/);
   const complete = sandbox.state(facts, time);
   assert.match(complete, /Svi obavezni podaci za nacrt su poznati/);
-  assert.match(complete, /mapa se može ponuditi/, 'the rest is known: the map opens on the city, nothing waits for a street');
+  assert.match(complete, /Mapa se može ponuditi/);
   // The model's own reply is kept when it is true; no fixed route question is put in its place.
   const reply = 'Odlično, imam sve. Sada na mapi označite mesto preuzimanja u Nišu i dostave u Novom Sadu.';
   assert.equal(run(turn(reply, [], '', 'REVIEW'), 'Da.', facts).assistantMessage, reply);
-  // "Ready" while something required is missing is not said; the missing piece is asked.
-  const early = run(turn('Pregled zadatka je spreman.', [], '', 'REVIEW'), 'Da.', pljeskavica);
-  assert.match(early.assistantMessage, /kada to treba da bude urađeno/);
+  assert.ok(missing(pljeskavica,run(turn('Kada Vam odgovara?'),'Da.',pljeskavica)).includes('need.schedule_kind'));
   // A relative day said yesterday is checked with the person, not silently moved.
   const yesterday = [...pljeskavica, { fact_key: 'need.schedule_kind', fact_value: 'TOMORROW_FLEXIBLE', status: 'CONFIRMED', created_at: '2026-11-08T20:00:00Z' }];
   assert.match(sandbox.state(yesterday, time), /Termin „sutra“ je rečen 08\.11\.2026, a danas je 09\.11\.2026/);
@@ -965,8 +908,8 @@ test('AI-6/AI-7: the model is told not to call the draft ready, and not to repea
   // The Edge does not know which points the person confirmed (need.resolved_location never reaches it), so a reply is not replaced
   // on that ground; the rule is the model's, worded so it is true before and after the map.
   const state = sandbox.state(pljeskavica, time);
-  assert.match(state, /Ne recite da je nacrt ili pregled spreman ili pripremljen/);
-  assert.match(state, /sledeći korak mapa ako mesto na njoj još nije potvrđeno/);
+  assert.match(state, /nemojte pretpostaviti da su završeni/);
+  assert.match(state, /korisnik potvrđuje tačke/);
   // Owner, 06.12.2026: a clear meaning is recorded and shown; a really open one is asked once and never invented.
   assert.match(state, /ako ga priroda zadatka ili razgovor jasno određuje, zabeležite to značenje i navedite ga/);
   assert.match(state, /ne ponavljajte pitanje i ne izmišljajte sat: zabeležite samo dan, bez sata/);
@@ -1061,26 +1004,16 @@ test('AI-7: the server state of the map and the review reaches the model and dec
     fact('need.people_needed',1,input), fact('need.price_mode','MY_PRICE','3000'), fact('need.price_rsd',3000,'3000'),
     fact('need.schedule_kind','FLEXIBLE','u četvrtak'), fact('need.task_country_code','RS',input), fact('need.task_geography',geo,'Novi Beograd, blok 45')];
   const claim = 'Sve ključne detalje sam zabeležio. Možete pogledati pripremljeni nacrt zadatka.';
-  // The server knows the point still waits on the map: the claim is replaced by the true next step.
-  const pending = run(turn(claim, proposals, '', 'REVIEW'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
-  assert.match(pending.assistantMessage, /mapi/); assert.doesNotMatch(pending.assistantMessage, /pripremljeni nacrt/);
-  const natural = 'Još potvrdite tačku na mapi; zatim ćete moći da pogledate nacrt.';
-  const truthful = run(turn(natural, proposals, '', 'REVIEW'), input, [], [], time, false,
-    {confirmedSlots: [], reviewPrepared: false}, false, true);
-  assert.equal(truthful.assistantMessage, natural, 'a self-checked truthful reply is not replaced');
-  assert.equal(truthful.dialogue.next, 'ACK', 'the pending map still prevents REVIEW');
-  assert.match(truthful.nextStep, /mapi/, 'the server still supplies the authoritative next step');
-  assert.equal(pending.dialogue.next, 'ACK', 'an unverified or false readiness claim keeps the fallback');
-  const safeAck = 'Za pregled ćete još potvrditi mesto.';
-  const acknowledged = run(turn(safeAck, proposals, '', 'ACK'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
-  assert.equal(acknowledged.assistantMessage, safeAck, 'a safe ACK keeps Gemini wording even while the map remains pending');
-  assert.match(acknowledged.nextStep, /mapi/);
+  const natural = 'Još potvrdite tačku na mapi, zatim ćete moći da pogledate nacrt.';
+  const truthful = run(turn(natural, proposals), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
+  assert.equal(truthful.assistantMessage, natural);
+  assert.deepEqual(missing([],truthful),[]);
   // The point is already confirmed for this place (facts known before the message): the model's reply is true and stays.
   const known = active(proposals.map(p => [p.key, p.value]));
   assert.equal(run(turn(claim, [], '', 'REVIEW'), 'Hvala', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: true}).assistantMessage, claim);
   // The same reply that MOVES the place makes the old confirmation stale: the map comes again.
   const moved = proposals.map(p => p.key === 'need.task_geography' ? fact('need.task_geography', {mode:'STATIONARY',start:{city:'Beograd',area:'Zemun',label:'Zemun'}}, 'ipak Zemun') : p);
-  assert.match(run(turn(claim, moved, '', 'REVIEW'), 'ipak Zemun', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: true}).assistantMessage, /mapi/);
+  assert.equal(sandbox.effective(known,run(turn(natural,moved),'ipak Zemun',known)).get('need.task_geography').start.area,'Zemun');
   // No server knowledge (older SQL): nothing is replaced on a guess.
   assert.equal(run(turn(claim, proposals, '', 'REVIEW'), input).assistantMessage, claim);
   // What the model is told, in words, without coordinates.
@@ -1099,26 +1032,13 @@ test('AI-7: the server state of the map and the review reaches the model and dec
     {confirmedSlots: [], reviewPrepared: 'yes'}, {confirmedSlots: [], reviewPrepared: true, extra: 1}]) assert.equal(sandbox.claimPlace(bad), null, JSON.stringify(bad));
 });
 
-test('a contextual map turn keeps a truthful Gemini reply while refusing premature REVIEW', () => {
-  const geography = {mode:'STATIONARY',start:{city:'Beograd',area:'Zemun',label:'Zemun'}};
-  const facts = active([['need.title','Prenos kutija'],['need.category','Nošenje'],
-    ['need.description','Prenos kutija iz stana'],['need.people_needed',1],['need.price_mode','OFFERS'],
-    ['need.schedule_kind','FLEXIBLE'],['need.task_country_code','RS'],['need.task_geography',geography]]);
-  const placeState = {confirmedSlots:[],reviewPrepared:false};
-  const natural = 'Razumem. Pogledajte tačku na mapi i potvrdite je kada bude tačna.';
-  const proposed = {...turn(natural,[],'','REVIEW'),locationAction:'CONTINUE'};
-  const safe = sandbox.run(proposed,'To je ta lokacija?',[],facts,time,{phase:'PROPOSAL'},placeState,false,true);
-  assert.equal(safe.assistantMessage,natural);
-  assert.equal(safe.dialogue.next,'ACK');
-  assert.equal(safe.locationAction,'CONTINUE');
-  const unverified = sandbox.run(proposed,'To je ta lokacija?',[],facts,time,{phase:'PROPOSAL'},placeState,false,false);
-  assert.match(unverified.assistantMessage,/mapi/);
-  assert.notEqual(unverified.assistantMessage,natural);
-  assert.equal(unverified.dialogue.next,'ACK');
-  const confirmed = sandbox.run({...proposed,locationAction:'CONFIRM_DISPLAYED'},'Da',[],facts,time,
-    {phase:'PROPOSAL'},placeState,false,true);
-  assert.equal(confirmed.assistantMessage,natural);
-  assert.equal(confirmed.dialogue.next,'REVIEW');
+test('a frozen REVIEW hint is parsed without authorizing a preview or map confirmation',()=>{
+  const parsed=sandbox.parse({safety:'ALLOW',assistantMessage:'Pogledajte tačku na mapi.',facts:[],
+    dialogue:{...turn('').dialogue,next:'REVIEW',questionKey:'NONE',scheduleLimits:'KEEP'}});
+  assert.equal(Object.hasOwn(parsed.dialogue,'next'),false);
+  assert.equal(Object.hasOwn(parsed.dialogue,'questionKey'),false);
+  assert.equal(parsed.locationAction,undefined);
+  assert.equal(parsed.proposals.length,0);
 });
 
 test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked reply is not replaced by "still checking the work"', () => {
@@ -1128,23 +1048,13 @@ test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked re
     ['need.people_needed',1],['need.price_mode','MY_PRICE'],['need.price_rsd',3000],['need.schedule_kind','FLEXIBLE'],
     ['need.task_country_code','RS'],['need.task_geography',geo]]);
   const ps = {confirmedSlots: [], reviewPrepared: false};
-  const asked = run(turn('Sve smo zabeležili, možete pogledati pregled zadatka.', [], '', 'REVIEW'), 'Može li sad pregled?', known, [], time, false, ps);
-  assert.match(asked.assistantMessage, /^Još ne: prvo označite i potvrdite mesto na mapi/);
-  assert.equal(asked.stepChecked, true);
-  // The checked state carries the server's own next step for the unresolved-classification guard (a01, DEV v247).
-  assert.match(asked.nextStep, /Sledeći korak je mesto na mapi/);
-  const placed = run(turn('U redu.', [], '', 'ACK'), 'Hvala', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: false});
-  assert.equal(placed.stepChecked, true);
-  assert.equal(placed.nextStep, undefined, 'no pending map point: no state reply, the classification wording stays');
+  assert.match(sandbox.state(known,time,ps), /Na mapi još nije potvrđena nijedna tačka/);
+  assert.match(sandbox.state(known,time,{confirmedSlots:['start'],reviewPrepared:false}),/Pregled zadatka još nije pripremljen/);
   // An answer to another question stays the model's.
   const bulbs = 'Preporučljivo je da nabavite sijalice unapred. Možete nastaviti ka pregledu zadatka.';
   assert.equal(run(turn(bulbs, [], '', 'ANSWER'), 'Da li treba da kupim sijalice?', known, [], time, false, ps).assistantMessage, bulbs);
-  // Without the server state, or with something still missing, nothing is marked as checked.
-  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known).stepChecked, undefined);
-  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).stepChecked, undefined);
-  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).nextStep, undefined);
-  // Map guidance is not a REVIEW invitation or evidence of a classified service.
-  assert.equal(asked.dialogue.next, 'ACK');
+  assert.match(sandbox.state(known.filter(f=>f.fact_key!=='need.price_rsd'),time,ps), /okvirni budžet u dinarima/);
+  assert.doesNotMatch(sandbox.state(known,time,ps), /Pregled zadatka je pripremljen/);
 });
 
 test('AI-8 candidate: validate the effective schedule, never clear after a rejected schedule change', () => {
@@ -1194,7 +1104,7 @@ test('AI-8.1: rejected parser schedule facts never become intentional withdrawal
   const kind = wire('need.schedule_kind', '"FLEXIBLE"');
   const end = wire('need.ends_at', '"2026-12-08T00:00:00+01:00"');
   const people = wire('need.people_needed', '2', 'dva čoveka');
-  const publicCopy = wire('need.description', '"Novi termin"', 'novi termin');
+  const publicCopy = wire('need.description', '"Prenos kutija traje dva sata."', 'dva sata');
   const raw = (facts, safety = 'ALLOW', limits = 'REPLACE', pattern = 'FLEXIBLE_RANGE') => ({
     safety, assistantMessage: 'Termin je zabeležen.', facts,
     dialogue: { next: 'ACK', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED',
@@ -1221,7 +1131,7 @@ test('AI-8.1: rejected parser schedule facts never become intentional withdrawal
     assert.equal(parsed.dialogue.scheduleLimits, 'KEEP');
     assert.equal(parsed.dialogue.schedulePattern, 'UNSPECIFIED');
     const result = execute(parsed);
-    assert.deepEqual(keys(result), ['need.people_needed']);
+  assert.deepEqual(keys(result),facts.includes(publicCopy)?['need.description','need.people_needed']:['need.people_needed']);
     assert.equal(result.scheduleBoundsCleared, undefined);
   }
   const review = sandbox.parse(raw([kind,wire('need.ends_at','null'),people],'REVIEW'));
@@ -1252,7 +1162,7 @@ test('AI-8.2: readiness sees a withdrawn start, converts a deadline-only replace
   assert.equal(effective.get('need.schedule_kind'),'FLEXIBLE');
   assert.equal(effective.get('need.ends_at'),deadline.value);
   assert.equal(effective.has('need.starts_at'),false);
-  assert.equal(result.stepChecked,true);
+  assert.ok(!missing(previous,result).includes('need.starts_at'));
   const packed = JSON.parse(JSON.stringify(sandbox.persist(result)));
   assert.equal(packed[0].action,'CLEAR_SCHEDULE_BOUNDS');
   assert.equal(packed.find(p=>p.key==='need.schedule_kind').value,'FLEXIBLE');
@@ -1264,8 +1174,7 @@ test('AI-8.2: readiness sees a withdrawn start, converts a deadline-only replace
   incomplete.dialogue.scheduleLimits='REPLACE';
   const pending = run(incomplete,'Ipak drugi fiksni termin.',previous,[],now,false,ps);
   assert.equal(sandbox.effective(previous,pending).has('need.starts_at'),false);
-  assert.equal(pending.stepChecked,undefined);
-  assert.doesNotMatch(pending.assistantMessage,/Pregled je spreman/);
+  assert.ok(missing(previous,pending).includes('need.starts_at'));
 });
 
 test('AI-8.2: contextual map turn uses the same deadline normalization and persistence delta', () => {
@@ -1278,7 +1187,7 @@ test('AI-8.2: contextual map turn uses the same deadline normalization and persi
   response.dialogue.scheduleLimits='REPLACE';
   const input='Ipak mi treba samo do utorka u 20h.';
   const normal = run(response,input,previous,[],now,false,ps);
-  const contextual = sandbox.run(response,input,[],previous,now,{phase:'PROPOSAL'},ps);
+  const contextual = sandbox.run(response,input,[],previous,now,ps);
   const packed = r => JSON.parse(JSON.stringify(sandbox.persist(r)));
   assert.deepEqual(packed(contextual),packed(normal));
   assert.equal(sandbox.effective(previous,contextual).get('need.schedule_kind'),'FLEXIBLE');
@@ -1401,9 +1310,10 @@ test('AI-8.4: day-only relative correction can use Gemini’s FLEXIBLE bounds wi
   assert.equal(sandbox.effective(previous,fixed).get('need.schedule_kind'),'FIXED_WINDOW');
 });
 test('AI-8.4: Gemini instruction differentiates day choice, deadline and explicit all-day appointment', () => {
-  assert.match(source, /a day without an hour is a flexible choice during that day/i);
-  assert.ok(source.includes('"do petka" = FLEXIBLE with only the exclusive midnight after Friday'));
-  assert.ok(source.includes('Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW'));
+  const meanings=schema.items.properties.key.description;
+  assert.match(meanings,/A day without an hour is a flexible day window/);
+  assert.match(meanings,/Whole-day deadline is exclusive next midnight/);
+  assert.match(meanings,/FIXED_WINDOW=stated appointment start/);
 });
 
 test('41ae1cb6: a place with street and number, or as workPoints, reaches the geocoder; the street never becomes the public area', () => {
@@ -1427,4 +1337,16 @@ test('Dopuna 7/8: no application deadline — not in the registry, never propose
   // WI-62 (Dopuna 8): the fact is gone from the registry itself, so the Edge needs no filter and never names it.
   assert.doesNotMatch(source, /need\.response_deadline|Rok za prijave/);
   assert.equal(Object.hasOwn(contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS, 'need.response_deadline'), false);
+});
+
+test('a quoted spoken amount needs numerical evidence, including direct Serbian price answers',()=>{
+  for (const [input,amount,accepted] of [
+    ['Hajde da pogledamo zadatak.',999,false],['Два човека.',2,false],['Pet sati.',5,false],
+    ['Dve hiljade.',2000,true],['Dve hiljade po osobi.',2000,true],
+    ['Хиљаду по сату.',1000,true],['Хиљаду',1000,true],['Два сата по особи',2,false],['Две хиљаде петсто динара.',2500,true],
+    ['Петсто',500,true],['Петсто евра',500,false],['1.500 динара',1500,true],
+  ]) {
+    const out=run(turn('U redu.',[fact('need.price_rsd',amount,input)]),input,[],[{role:'ASSISTANT',body:'Koliko nudite?'}]);
+    assert.equal(out.proposals.some(p=>p.key==='need.price_rsd' && p.value===amount),accepted,input);
+  }
 });

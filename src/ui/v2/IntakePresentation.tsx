@@ -167,7 +167,6 @@ type Props = {
   onCancelPending?: () => void; cancelPendingDisabled?: boolean; cancelPendingDispatched?: boolean;
   /** Explicit continuation of an owned server snapshot; readback never triggers it. */
   onResumePrepared?: () => void; resumePreparedDisabled?: boolean;
-  onRetryPin?: () => void; pinRetryDisabled?: boolean;
 };
 
 // The live card's public summary is the shared pure one (src/ui/v2/draftSummary.ts), also used by the publish review.
@@ -387,16 +386,9 @@ export function IntakePresentation(props: Props) {
   const confirmedPoints = place?.resolvedLocation?.points ?? [];
   const placeComplete = showPlace && !needsPoint && confirmedPoints.length > 0;
   const editingSavedPlace = placeComplete && savedPlaceEdit === placeKey;
-  // A city is not a usable address. Let the AI ask for the street, number or nearby
-  // landmark in the normal conversation first; only then offer the human-confirmed pin.
-  // An existing confirmed place always remains editable from its own line.
-  // A user-spoken area/POI can seed a map search without claiming an exact address.
-  // The point is still unverified until the owner confirms it manually.
-  // Owner, 23.11.2026 ("selo Kalenić"): a village is often both the town and the place. Once the conversation has a
-  // named place (need.exact_address), the map opens so the person marks the point; it never waits for a street.
-  // Owner, 06.12.2026: one rule with the NEED Edge function (`mapCanOpen`). Once everything else is known, a city alone opens the map,
-  // centred on that city, so a person who knows only the city is never left waiting in the conversation ("Niš → Novi Sad").
-  const addressReady = !!requestedPlace && mapCanOpen(requestedPlace, completeDraftProposal(conversation.facts));
+  // A city can centre the map before the rest of the draft is ready.
+  // The user still confirms every required point, including both ends of a route.
+  const addressReady = !!requestedPlace && mapCanOpen(requestedPlace);
   // R45b (WI-14/16): the map is offered as soon as the place is clear enough. It used to wait for description, schedule
   // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
   // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
@@ -598,10 +590,8 @@ export function IntakePresentation(props: Props) {
       {statusCopy ? <T accessibilityLiveRegion="polite" variant="note" style={s.muted}>{statusCopy}</T> : null}
       {/* What can be done, most likely first: read what happened ("Proverite", the app's one word for it), and only then the rarer way out, with
           what it costs written right above it. */}
-      {props.showReadback ? <V2Action tone="neutral" label={OUTCOME_ACTION.check} accessibilityLabel={props.onRetryPin
-        ? 'Proverite usklađivanje teksta sa potvrđenim mestom' : `${OUTCOME_ACTION.check} da li je poruka poslata`}
+      {props.showReadback ? <V2Action tone="neutral" label={OUTCOME_ACTION.check} accessibilityLabel="Proverite stanje razgovora"
         disabled={props.readbackDisabled} onPress={props.onRefresh} /> : null}
-      {props.onRetryPin ? <V2Action label="Ponovo uskladite tekst" disabled={props.pinRetryDisabled} onPress={props.onRetryPin} /> : null}
       {props.onResumePrepared ? <V2Action label="Nastavite odgovor" disabled={props.resumePreparedDisabled}
         onPress={props.onResumePrepared} /> : null}
       {props.onCancelPending ? <>

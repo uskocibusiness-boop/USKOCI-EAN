@@ -45,11 +45,16 @@ export function TaskQaInline({ state, onRetry, onAsk, onAnswer, onOpenAll, disab
   if (state.phase === 'idle') return null;
   return <View testID="task-qa-inline" style={s.section}>
     <View style={s.head}>
+      <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={s.questionArt}>
+        <FactArt kind="chat" size={30} cut="art" />
+        <View style={s.questionBadge}>
+          <T allowFontScaling={false} style={s.questionMark}>?</T>
+        </View>
+      </View>
       <T accessibilityRole="header" variant="heading" style={s.title}>Pitanja i odgovori</T>
       {state.phase === 'ready' && state.waiting > 0 ? <WaitingChip label={waitingWords(state.waiting)} testID="task-qa-waiting" /> : null}
     </View>
     {state.phase === 'loading' ? <View style={s.loading} accessibilityLiveRegion="polite">
-      <FactArt kind="chat" size={24} />
       <T variant="meta" tone="muted">Učitavamo pitanja…</T>
     </View>
       : state.phase === 'error' ? <View style={s.trouble}>
@@ -70,13 +75,10 @@ function Thread({ ready, disabled, now, onAsk, onAnswer, onOpenAll }: Pick<TaskQ
     </Fragment>)}</View>
       // A thread kept out because the task changed must not read as a task nobody asked about.
       : <View style={s.emptyRow}>
-        <FactArt kind="chat" size={28} />
         <T variant="copy" tone="muted" style={s.emptyCopy}>
           {ready.olderVersion
             ? 'Zadatak je izmenjen. Ranija pitanja pripadaju starijoj verziji.'
-            : ready.viewer === 'PUBLIC'
-              ? 'Još nema pitanja.'
-              : 'Još nema pitanja.'}
+            : 'Još nema pitanja.'}
         </T>
       </View>}
     {ready.shown.length && ready.olderVersion ? <T variant="note" tone="muted">Neka ranija pitanja pripadaju starijoj verziji zadatka.</T> : null}
@@ -135,7 +137,11 @@ function WaitingChip({ label, testID = 'task-qa-chip' }: { label: string; testID
 const s = StyleSheet.create({
   section: { gap: sys.space.md },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: sys.space.md, rowGap: sys.space.xs },
-  title: { color: sys.color.ink },
+  questionArt: { width: 38, height: 36, alignItems: 'center', justifyContent: 'center' },
+  questionBadge: { position: 'absolute', right: 0, top: 0, width: 16, height: 16, borderRadius: 8,
+    borderWidth: 1, borderColor: sys.color.onGreen, backgroundColor: sys.color.orange, alignItems: 'center', justifyContent: 'center' },
+  questionMark: { fontSize: 11, lineHeight: 13, fontWeight: '700', color: sys.color.onOrange, includeFontPadding: false },
+  title: { color: sys.color.ink, flexShrink: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: sys.space.sm },
   emptyRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: sys.space.xs },
   emptyCopy: { flex: 1, minWidth: 0 },

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { Animated, Easing, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TAB_BAR_PADDING, TAB_CAPSULE, TAB_ITEM_BOTTOM, TAB_ITEM_PADDING, TAB_ITEM_TOP, TabCapsule, TabGlyph, TabLabel, tabBarHeight, tabBarSurface } from '../../ui/system/TabBarItem';
+import { TAB_BAR_PADDING, TAB_CAPSULE, TAB_ITEM_BOTTOM, TAB_ITEM_PADDING, TAB_ITEM_TOP, TabGlyph, TabLabel, tabBarHeight, tabBarSurface } from '../../ui/system/TabBarItem';
 import { useTextScale } from '../../ui/system/textScale';
 import { PorukaHost } from '../../ui/system/Poruka';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
@@ -38,7 +38,7 @@ const PUSH_TRANSITION = { animation: 'shift' as const,
     config: { duration: sys.motion.push, easing: Easing.bezier(...sys.motion.easeOut) } } };
 
 // The bar's selection well, familiar control symbols, scalable labels and measured height live in
-// `ui/system/TabBarItem`. Selection uses native-driver opacity/scale with Reduce Motion and cleanup.
+// `ui/system/TabBarItem`. Selection uses native-driver opacity with Reduce Motion and cleanup.
 // Root destinations switch immediately; navigation technology is not a visual restriction.
 //
 // Početna has its own house so the clipboard no longer sat next to a tab called Zadaci; Zadaci keeps the map it had.
@@ -207,14 +207,13 @@ export default function TabLayout() {
       // The button draws one control symbol and measured label. Skip the navigator's two focus-icon layers;
       // selection follows the originating SECTION even when a hidden detail has focus.
       tabBarIcon: () => null,
-      // The capsule is the button's own, always-mounted child. Navigation stays silent (owner U10), including cancelled
+      // The highlight belongs to the illustration. Navigation stays silent (owner U10), including cancelled
       // touches and taps on the current tab. The button does not scale: a plain Pressable saves one Reanimated view per tab (B22).
       tabBarButton: ({ children, style, onPress, onLongPress, testID, 'aria-label': label }) =>
         <Press accessibilityRole="tab" accessibilityLabel={label ?? (isPrimary(route.name) ? PRIMARY_LABEL[route.name] : undefined)} accessibilityState={{ selected }}
           onPress={onPress} onLongPress={onLongPress} testID={testID} scaleTo={1} hitSlop={0}
           style={[style, { paddingHorizontal: roomyLabels ? 0 : TAB_ITEM_PADDING, paddingTop: TAB_ITEM_TOP, paddingBottom: TAB_ITEM_BOTTOM,
             borderRadius: TAB_CAPSULE, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }]}>
-          <TabCapsule selected={selected} radius={TAB_CAPSULE} />
           {isPrimary(route.name) && <TabGlyph kind={PRIMARY[route.name]} selected={selected} />}
           {isPrimary(route.name) ? renderLabel({ children: PRIMARY_LABEL[route.name] }) : children}
         </Press>,

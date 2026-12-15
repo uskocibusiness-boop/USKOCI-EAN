@@ -19,11 +19,11 @@ const snapshot = (place, acknowledged = false) => ({ conversationId: CID, schema
   review: { conversationId: CID, schemaVersion: 'NEED_FACT_V2', boundNeedId: null, canSaveDraft: false, missingRequired: [], facts: [] } });
 
 // Actual route, owned editor and canonical read; native presentation and service boundaries are inert.
-function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = false, reviewable = false } = {}) {
+function routeHarness({ legacy = false, reviewable = false } = {}) {
   const Focus = React.createContext(true), listeners = new Set(), calls = [];
   let session = { user: { id: 'person' }, accountRevision: 1 }, canonical = snapshot('Detelinara'), pinState = 'SETTLED';
-  let focused = true, tree, eventWait = null, readWait = null, reads = 0;
-  const readPublished = pauseAfterPinRead ? deferred() : null;
+  let focused = true, tree, readWait = null, stream = null, failPinRead = false;
+  const transport = deferred();
   const voice = { state: { phase: 'IDLE' }, controller: { getSnapshot: () => voice.state, subscribe: () => () => {}, cancel() {} } };
   const confirm = { close() {}, ask() { assert.fail('unexpected confirmation'); }, sheet: null };
   const host = name => props => React.createElement(name, props);
@@ -36,27 +36,24 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
     }, router: { canGoBack: () => true, back() {}, replace() {}, push() {} } },
     'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
     'src/data/index.ts': { aiNeedV2Izvor: { loadConversation: async cid => {
-      assert.equal(cid, CID); reads++; calls.push('read');
+      assert.equal(cid, CID); calls.push('read');
       if (readWait) { const wait = readWait; readWait = null; await wait.promise; }
       return structuredClone(canonical);
+    }, sendMessage: async (cid, text, key, options) => {
+      calls.push('send'); stream = options; options.onText('Prvi deo odgovora.');
+      await transport.promise;
+      return { ok: false, kod: 'UNKNOWN', poruka: 'Prekid veze.' };
     } } },
-    'src/data/aiTurnIntentJournal.ts': { aiTurnIntentJournal: { load: async () => null } },
+    'src/data/aiTurnIntentJournal.ts': { aiTurnIntentJournal: { load: async () => null, save: async () => calls.push('journal') } },
     'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: {
       readLatest: async () => { calls.push('review-read'); return { ok: true, podatak: { command: {} } }; },
     } },
     'src/data/locationDialogueClientService.ts': { resolveLocationDialogue: async () => assert.fail('unexpected location dialogue') },
     'src/data/confirmedPinEventClient.ts': { readConfirmedPinState: async cid => {
-      assert.equal(cid, CID); return { ok: true, podatak: pinState === 'PENDING'
+      assert.equal(cid, CID); if (failPinRead) return { ok: false };
+      return { ok: true, podatak: pinState === 'PENDING'
         ? { state: 'PENDING', revision: REVISION } : { state: 'SETTLED' } };
-    }, confirmSavedPin: async (cid, revision, options) => {
-      calls.push('event'); assert.equal(cid, CID); assert.equal(revision, REVISION);
-      if (options?.retry) calls.push('explicit-retry');
-      if (eventWait) await eventWait.promise;
-      if (commit) { canonical = snapshot('Novo naselje', true); pinState = 'SETTLED'; }
-      if (receipt === 'throw') throw new Error('connection lost after commit');
-      return receipt === 'success' ? { ok: true, podatak: { assistantMessageId: MID } }
-        : { ok: false, kod: 'PIN_EVENT_UNCONFIRMED', poruka: 'Potvrda nije stigla.' };
-    } },
+    }, confirmSavedPin: async () => { calls.push('old-event'); throw Error('no extra Edge call'); } },
     'src/data/intakeReviewReturn.ts': { retireIntakeReviewReturn() {} },
     'src/data/serverReceipt.ts': { uuid: () => true },
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
@@ -72,28 +69,19 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
       working: null, unconfirmed: false, continueReason: null, canContinue: () => true }) },
   });
   h.stubs['react-native'] = { ...h.native, AppState: app };
-  if (readPublished) {
-    const { useOwnedEditor } = h.load('src/hooks/useOwnedEditor.ts');
-    h.stubs['src/hooks/useOwnedEditor.ts'] = { useOwnedEditor: read => {
-      const editor = useOwnedEditor(read);
-      return { ...editor, refresh: async () => {
-        await editor.refresh();
-        // Let React commit the actual read before this callback resumes. The receipt's
-        // ownership must not depend on which side of this boundary React renders on.
-        if (reads === 2) await readPublished.promise;
-      } };
-    } };
-  }
   const Route = h.load('src/app/(app)/nova.tsx').default;
   const element = () => React.createElement(Focus.Provider, { value: focused }, React.createElement(Route));
   const shell = () => tree.root.findByType('IntakePresentation');
-  return { calls, shell, readPublished,
+  return { calls, shell, transport, stream: () => stream,
+    failMarker(value) { failPinRead = value; },
+    settleLegacy() { pinState = 'SETTLED'; canonical = snapshot('Novo naselje', true); },
     async mount() { await RTR.act(async () => { tree = RTR.create(element()); }); },
     async confirm(callback = shell().props.onPinConfirmed, review = saved) {
-      canonical = snapshot('Novo naselje'); pinState = 'PENDING';
+      canonical = snapshot('Novo naselje', !legacy);
+      canonical.messages = [];
+      pinState = legacy ? 'PENDING' : 'SETTLED';
       await RTR.act(async () => { callback(review); });
     },
-    holdEvent() { eventWait = deferred(); return eventWait; },
     holdRead() { readWait = deferred(); return readWait; },
     async focus(value) { focused = value; await RTR.act(async () => tree.update(element())); },
     async background(value) { app.currentState = value;
@@ -104,81 +92,82 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
   };
 }
 
-test('confirmed pin event survives the canonical pin read being committed before its continuation', async () => {
-  const h = routeHarness({ pauseAfterPinRead: true });
+test('the saved pin updates the canonical card in one refresh without an extra reply or Edge event', async () => {
+  const h = routeHarness();
   try {
     await h.mount(); await h.confirm();
     assert.deepEqual(h.calls, ['read', 'read']);
-    assert.equal(h.shell().props.conversation.facts[2].value.start.area, 'Novo naselje');
-    await RTR.act(async () => h.readPublished.resolve());
-    assert.deepEqual(h.calls, ['read', 'read', 'event', 'read']);
-    assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba');
-    assert.equal(h.shell().props.conversation.messages.length, 1);
+    const { conversation, onRetryPin, statusCopy } = h.shell().props;
+    assert.equal(conversation.facts[2].value.start.area, 'Novo naselje');
+    assert.equal(conversation.facts[0].value, 'Selidba');
+    assert.equal(conversation.facts[1].value, 'Potrebna dva radnika.');
+    assert.deepEqual(conversation.messages, []);
+    assert.equal(statusCopy, null);
+    assert.equal(onRetryPin, undefined);
   } finally { await h.close(); }
 });
 
-test('pending pin exposes an explicit retry and blocks repeated taps while it runs', async () => {
-  const h = routeHarness({ receipt: 'lost', commit: false });
-  try {
-    await h.mount(); await h.confirm();
-    assert.equal(h.shell().props.canReview, false);
-    assert.equal(typeof h.shell().props.onRetryPin, 'function');
-    const gate = h.holdEvent(), retry = h.shell().props.onRetryPin;
-    await RTR.act(async () => { retry(); retry(); });
-    assert.equal(h.calls.filter(value => value === 'explicit-retry').length, 1);
-    assert.equal(h.shell().props.pinRetryDisabled, true);
-    await RTR.act(async () => gate.resolve());
-    assert.equal(h.shell().props.pinRetryDisabled, false);
-    await RTR.act(async () => h.shell().props.onRefresh());
-    assert.equal(h.calls.filter(value => value === 'explicit-retry').length, 1, 'ordinary readback is not a new retry');
-  } finally { await h.close(); }
-});
-
-for (const receipt of ['success', 'lost', 'throw']) test(`confirmed pin ${receipt} receipt reads canonical title and reply without repeating the event`, async () => {
-  const h = routeHarness({ receipt });
-  try {
-    await h.mount(); await h.confirm();
-    assert.deepEqual(h.calls, ['read', 'read', 'event', 'read']);
-    assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba');
-    assert.equal(h.shell().props.conversation.facts[1].value, 'Potrebna dva radnika.');
-    assert.deepEqual(h.shell().props.conversation.messages.map(message => message.body), [reply]);
-  } finally { await h.close(); }
-});
-
-test('a delayed successful acknowledgement refreshes after the pin read has rendered', async () => {
-  const h = routeHarness();
-  try {
-    await h.mount(); const event = h.holdEvent(); await h.confirm();
-    assert.deepEqual(h.calls, ['read', 'read', 'event']);
-    assert.equal(h.shell().props.conversation.facts[2].value.start.area, 'Novo naselje');
-    assert.equal(h.shell().props.conversation.messages.length, 0);
-    await RTR.act(async () => event.resolve());
-    assert.deepEqual(h.calls, ['read', 'read', 'event', 'read']);
-    assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba');
-    assert.deepEqual(h.shell().props.conversation.messages.map(message => message.body), [reply]);
-  } finally { await h.close(); }
-});
-
-test('refused pin event keeps the confirmed place and does not invent an acknowledgement or rewrite', async () => {
-  const h = routeHarness({ receipt: 'lost', commit: false });
-  try {
-    await h.mount(); await h.confirm();
-    assert.deepEqual(h.calls, ['read', 'read', 'event', 'read']);
-    assert.equal(h.shell().props.conversation.facts[2].value.start.area, 'Novo naselje');
-    assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba na Detelinari');
-    assert.equal(h.shell().props.conversation.messages.length, 0);
-  } finally { await h.close(); }
-});
-
-test('a confirmed pin blocks review while its semantic event is pending, then restores review after settlement', async () => {
+test('a delayed read holds review and duplicate pin taps cannot start another read', async () => {
   const h = routeHarness({ reviewable: true });
   try {
     await h.mount(); assert.equal(h.shell().props.canReview, true);
-    const event = h.holdEvent(); await h.confirm();
+    const gate = h.holdRead(), savedCallback = h.shell().props.onPinConfirmed;
+    await h.confirm(savedCallback); await h.confirm(savedCallback);
+    assert.equal(h.shell().props.canReview, false);
+    assert.equal(h.shell().props.readbackDisabled, true);
+    assert.deepEqual(h.calls, ['read', 'review-read', 'read']);
+    await RTR.act(async () => gate.resolve());
+    assert.equal(h.shell().props.canReview, true);
+    assert.deepEqual(h.calls, ['read', 'review-read', 'read', 'review-read']);
+  } finally { await h.close(); }
+});
+
+test('an unverified pin keeps review closed until the next authenticated read', async () => {
+  const h = routeHarness({ reviewable: true });
+  try {
+    await h.mount(); h.failMarker(true); await h.confirm();
     assert.equal(h.shell().props.canReview, false);
     assert.equal(h.shell().props.showReadback, true);
-    await RTR.act(async () => event.resolve());
+    assert.equal(h.shell().props.conversation.facts[2].value.start.area, 'Novo naselje');
+    h.failMarker(false);
+    await RTR.act(async () => h.shell().props.onRefresh());
     assert.equal(h.shell().props.canReview, true);
+    assert.deepEqual(h.calls, ['read', 'review-read', 'read', 'read', 'review-read']);
+  } finally { await h.close(); }
+});
+
+test('legacy copy keeps review closed and conversation open until a real turn upgrades its facts', async () => {
+  const h = routeHarness({ legacy: true, reviewable: true });
+  try {
+    await h.mount(); await h.confirm();
+    assert.equal(h.shell().props.canReview, false);
+    assert.equal(h.shell().props.canEdit, true);
+    assert.match(h.shell().props.statusCopy, /Nastavite razgovor/);
+    assert.equal(h.shell().props.onRetryPin, undefined);
+    assert.equal(h.shell().props.conversation.messages.length, 0);
+    await RTR.act(async () => h.shell().props.onRefresh());
+    assert.equal(h.shell().props.canReview, false);
+    h.settleLegacy(); await RTR.act(async () => h.shell().props.onRefresh());
+    assert.deepEqual(h.calls, ['read', 'review-read', 'read', 'read', 'read', 'review-read']);
+    assert.deepEqual(h.shell().props.conversation.messages.map(m => m.body), [reply]);
+    assert.equal(h.shell().props.canReview, true);
+  } finally { await h.close(); }
+});
+
+test('background drops an ordinary preview and late deltas without losing the request or resending it', async () => {
+  const h = routeHarness();
+  try {
+    await h.mount();
+    await RTR.act(async () => h.shell().props.onChange('Potrebna su dva radnika.'));
+    await RTR.act(async () => { void h.shell().props.onSend(); });
+    assert.equal(h.shell().props.streamingText, 'Prvi deo odgovora.');
+    await h.background('background'); await h.background('active');
+    assert.equal(h.stream().signal.aborted, true);
+    await RTR.act(async () => { h.stream().onText('Zakasneli tekst.'); h.transport.resolve(); });
+    assert.equal(h.shell().props.streamingText, '');
+    assert.equal(h.shell().props.pending, true);
+    assert.equal(h.shell().props.sentMessage, 'Potrebna su dva radnika.');
+    assert.deepEqual(h.calls, ['read', 'journal', 'send']);
   } finally { await h.close(); }
 });
 
@@ -194,16 +183,15 @@ for (const boundary of ['focus', 'background', 'account']) {
       await h.mount(); const read = h.holdRead(); await h.confirm();
       await leave(h); const before = [...h.calls];
       await RTR.act(async () => read.resolve());
-      assert.deepEqual(h.calls, before); assert.equal(h.calls.includes('event'), false);
+      assert.deepEqual(h.calls, before); assert.equal(h.calls.includes('old-event'), false);
     } finally { await h.close(); }
   });
-  test(`late pin event completion cannot refresh a later ${boundary} visit`, async () => {
+  test(`a retained pin callback cannot refresh a new ${boundary} visit`, async () => {
     const h = routeHarness();
     try {
-      await h.mount(); const event = h.holdEvent(); await h.confirm();
-      assert.equal(h.calls.filter(value => value === 'event').length, 1);
+      await h.mount(); const savedCallback = h.shell().props.onPinConfirmed;
       await leave(h); const before = [...h.calls];
-      await RTR.act(async () => event.resolve()); assert.deepEqual(h.calls, before);
+      await h.confirm(savedCallback); assert.deepEqual(h.calls, before);
     } finally { await h.close(); }
   });
 }

@@ -185,10 +185,9 @@ test('a failed or expired attempt is UNAVAILABLE and is never re-acquired for th
 const harnessSource = fs.readFileSync(path.join(__dirname, 'supabase-key-compatibility.test.cjs'), 'utf8');
 const harnessAst = ts.createSourceFile('h.cjs', harnessSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const H = new Function('require', '__dirname', harnessAst.statements.filter(node => ts.isVariableStatement(node) || ts.isFunctionDeclaration(node))
-  .map(node => node.getText(harnessAst)).join('\n') + '\nreturn { interview, json, request, modernEnv, publicationContext, ACCOUNT, RECEIPT, GRANT, USER_JWT, ORIGIN };')(require, __dirname);
+  .map(node => node.getText(harnessAst)).join('\n') + '\nreturn { interview, json, request, modernEnv, providerEnv, publicationContext, ACCOUNT, RECEIPT, GRANT, USER_JWT, ORIGIN };')(require, __dirname);
 const REVIEW_ID = '66666666-6666-4666-8666-666666666666', ATTEMPT = '77777777-7777-4777-8777-777777777777', PRE_ATTEMPT = '88888888-8888-4888-8888-888888888888';
-const ENV = { ...H.modernEnv, GEMINI_API_KEY: 'fixture', GEMINI_MODEL: 'gemini-3.8-flash', AI_PROVIDER: 'gemini',
-  USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED: 'true' };
+const ENV = { ...H.modernEnv, ...H.providerEnv, USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED: 'true' };
 function edge(env, respond) {
   let handler; const calls = [];
   const load = H.interview.sourceLoader({}, {
@@ -304,6 +303,14 @@ test('WI-22: malformed or contradictory price basis never reaches the provider',
     assert.equal(result.status, 503);
     assert.equal((await result.json()).code, 'EVALUATOR_UNAVAILABLE');
   }
+});
+
+test('pre-evaluation rejects a mismatched project before claim, budget reservation or provider access', async () => {
+  const h = edge({ ...ENV, USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'fixture0000000000002' }, call =>
+    call.path === '/auth/v1/user' ? H.json({ id: H.ACCOUNT, role: 'authenticated' })
+      : call.path.endsWith('/rpc_preview_ai_task_review_publication_context') ? preview() : assert.fail(call.path));
+  assert.equal((await (await h.handler(preRequest())).json()).state, 'SKIPPED');
+  assert.deepEqual(h.paths(), ['/auth/v1/user', 'rpc_preview_ai_task_review_publication_context']);
 });
 
 test('Edge pre-evaluation is off unless explicitly enabled, skips photos and never fails the review', async () => {

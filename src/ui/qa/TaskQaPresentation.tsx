@@ -88,7 +88,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
           {p.material?<V2Action label="Nazad na zadatak radi izmene" onPress={p.onEditTask} disabled={p.busy}/>:null}
           {p.recovery?<Surface kind="note" style={s.notice}><T variant="bodyStrong">Provera prethodnog slanja</T>
             <T>Ne znamo da li je prethodno slanje uspelo. Ako izađete, ništa se ne šalje ponovo.</T>
-            {p.recovery.kind==='TEXT'?<><T>Za ponovno slanje upiši isti tekst; nije sačuvan na telefonu.</T>
+            {p.recovery.kind==='TEXT'?<><T>Za ponovno slanje upišite isti tekst. Nije sačuvan na telefonu.</T>
               <View style={s.fieldBlock}><T variant="label" tone="muted">Isti tekst kao ranije</T>
                 <TextInput accessibilityLabel="Isti tekst kao ranije" placeholder="Napišite isti tekst…" placeholderTextColor={sys.color.muted}
                   value={p.text} onChangeText={p.onText} editable={!p.busy} multiline style={s.field}/></View></>:null}

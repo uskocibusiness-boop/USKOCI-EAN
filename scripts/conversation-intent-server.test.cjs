@@ -70,7 +70,8 @@ for(const phrase of ['Ja nudim onlajn časove francuskog.','Predajem francuski p
     const out=h.guardInterviewIntentOutput(need(),d,'NEED');
     assert.deepEqual(out.facts,[]); assert.deepEqual(out.taxonomyDecisions,[]);
     assert.equal(out.locationDecision.action,'CONTINUE'); assert.equal(out.locationDecision.explicitConfirmation,false);
-    assert.equal(out.dialogue.next,'ANSWER'); assert.match(out.assistantMessage,/Koji zadatak Vam je potreban/);
+    assert.deepEqual(out.dialogue,{taskRelation:'CONTINUE',priceUnit:'UNSPECIFIED',schedulePattern:'UNSPECIFIED',scheduleLimits:'KEEP'});
+    assert.match(out.assistantMessage,/Koji zadatak Vam je potreban/);
     assert.doesNotMatch(out.assistantMessage,/sačuva|objavlj|prebacio/);
     assert.equal(h.intentAllowsDomain(d,'NEED'),false);
   });
@@ -85,13 +86,13 @@ test('Worker help request cannot become a skill, area, availability or mode',asy
   assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Koju uslugu želite da ponudite/);
 });
 
-test('mixed domains ask one intent question and never retain tentative changes',async()=>{
-  const h=await helper,d=await decision('MIXED','Imam kombi i radim prevoz, ali danas mi trebaju dvojica za istovar.');
-  for(const domain of ['NEED','WORKER']) {
-    const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
-    assert.equal(out.safety,'CLARIFY'); assert.equal((out.assistantMessage.match(/\?/g)||[]).length,1);
-    assert.equal(h.intentAllowsDomain(d,domain),false);
-    assert.equal(domain==='NEED'?out.facts.length:out.serviceChanges.length,0);
+test('mixed domains preserve separately supplied changes in the selected interview only',async()=>{
+  const h=await helper,d=await decision('MIXED','Radim prevoz, ali danas mi trebaju dvojica za istovar.');
+  const localNeed={safety:'CLARIFY',assistantMessage:'Kada Vam treba pomoć?',facts:[{key:'need.people_needed',value:2,evidence:'dvojica'}]};
+  const localWorker={safety:'CLARIFY',assistantMessage:'Gde obavljate prevoz?',patch:{},serviceChanges:[{action:'ADD',service:'Prevoz'}]};
+  for(const [domain,source] of [['NEED',localNeed],['WORKER',localWorker]]) {
+    assert.equal(h.intentAllowsDomain(d,domain),true);
+    assert.deepEqual(h.guardInterviewIntentOutput(source,d,domain),source);
   }
 });
 
@@ -161,14 +162,15 @@ test('validated UNCLEAR preserves the model-owned reply instead of restarting ro
   const h=await helper,current='Promenio sam mišljenje.';
   const d=h.takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:current},claimsUnperformedAction:false},current);
   for(const question of ['Šta želite da promenite?','Koju postojeću uslugu želite da uklonite?','Који термин Вам сада одговара?']) {
-    const out=h.guardInterviewIntentOutput({...need(),assistantMessage:question},d,'NEED');
+    const out=h.guardInterviewIntentOutput({...need(),facts:[],assistantMessage:question},d,'NEED');
     assert.equal(out.assistantMessage,question); assert.deepEqual(out.facts,[]);
   }
   const unsafeDecision=h.takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:current},claimsUnperformedAction:true},current);
   const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},unsafeDecision,'NEED');
   assert.equal(prefixed.assistantMessage,'Šta želite da promenite?');
   const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},unsafeDecision,'NEED');
-  assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
+  assert.equal(unsafe.assistantMessage,'Prebacio sam Vas, šta želite da promenite?');
+  assert.equal(unsafeDecision.replyClaimed,true,'the Edge handler owns local correction of a marked claim without a standalone question');
 });
 
 test('safety REVIEW/BLOCK freezes both domains and cannot emit a handoff hint',async()=>{
@@ -358,7 +360,8 @@ test('actual Need invalid-fact diagnostic never logs private provider values',()
   assert.equal(diagnostics.length,0);
   const logged=[],dialogue={next:'ACK',questionKey:'NONE',taskRelation:'CONTINUE',priceUnit:'UNSPECIFIED',schedulePattern:'UNSPECIFIED'};
   const sandbox={rejectManualOnlyFacts:()=>{},exact:(v,keys)=>v&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k)),
-    DIALOGUE_VALUES:Object.fromEntries(Object.entries(dialogue).map(([k,v])=>[k,[k==='questionKey'?'':v]])),
+    LEGACY_DIALOGUE_VALUES:{next:['ACK'],questionKey:['']},DIALOGUE_VALUES:{taskRelation:['CONTINUE'],priceUnit:['UNSPECIFIED'],schedulePattern:['UNSPECIFIED']},
+    SCHEDULE_LIMITS:['KEEP','REPLACE'],
     parseSafety:value=>value,interviewFactKeySet:new Set(['need.exact_address']),valueMatchesContract:()=>false,
     console:{info:(...args)=>logged.push(args),warn:(...args)=>logged.push(args)}};
   vm.runInNewContext(outputText+'\nthis.run = parseV2Output;',sandbox,{timeout:1000});
@@ -389,11 +392,11 @@ test('selected domain is fixed; incidental role words never veto a validated loc
   }
 });
 
-test('structured opposite, mixed, unsafe question and unclear decisions still freeze every write path',async()=>{
+test('structured opposite and questions missing a safety signal freeze every write path',async()=>{
   const h=await helper,current='Potvrđena poruka.';
   for(const domain of ['NEED','WORKER']) for(const kind of [
     ...(domain==='NEED'?['WORKER_OFFER','WORKER_ADD_SERVICE','WORKER_FINISH']:['NEED_REQUEST','NEED_EDIT']),
-    'MIXED','QUESTION','UNCLEAR'
+    'QUESTION'
   ]) for(const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
     const d=await decision(kind,current),source={...(domain==='NEED'?need():worker()),safety};
     const out=h.guardInterviewIntentOutput(source,d,domain,current);
@@ -431,11 +434,14 @@ for(const [kind,current] of [
   ['WORKER_EDIT_SERVICE','Zameni selidbe fizičkom pomoći.'],
   ['WORKER_OFFER','Nudim prevoz.'],
 ]) test('explicit '+kind+' with an empty service plan cannot pass a new bio claim',async()=>{
-  const out=await mutation({kind,current,changes:[],patch:{bio:'Nudim prevoz i selidbe.',displayName:'Ana'}});
-  assert.equal(out.valid,false);
+  const h=await helper,d=await decision(kind,current);
+  const source={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio:'Nudim prevoz i selidbe.',displayName:'Ana'}};
+  const guarded=h.guardWorkerBiographyOutput(source,d,'Stari opis.',false,true);
+  assert.equal(guarded.authorized,false);
+  const out=h.applyWorkerServiceChanges(guarded.output,[],{skills:['Lektura']},current,d);
+  assert.equal(out.valid,true);
   assert.equal(out.output.safety,'CLARIFY');
   assert.deepEqual(out.output.patch,{displayName:'Ana'});
-  assert.match(out.output.assistantMessage,/Koju uslugu/);
 });
 
 test('empty service plan remains valid for non-service Worker changes',async()=>{
@@ -550,7 +556,7 @@ test('QUESTION without an explicit safe-reply signal preserves prose but freezes
   assert.equal(unsafe.assistantMessage,'Da, zadatak je objavljen.',
     'with no safe standalone question the existing Gemini result-reply path must correct the claim before persistence');
 });
-test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
+test('MIXED keeps a local natural clarification and strips an unperformed Save claim without losing facts',async()=>{
   const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.';
   const d=h.takeConversationIntent({conversationIntent:{kind:'MIXED',evidence:current},claimsUnperformedAction:false},current);
   const unsafeDecision=h.takeConversationIntent({conversationIntent:{kind:'MIXED',evidence:current},claimsUnperformedAction:true},current);
@@ -558,13 +564,13 @@ test('MIXED keeps a local natural clarification, freezes both write paths and do
     const source=domain==='NEED'?need():{...worker(),providerCapacityChangesJson:'[{"service":"Prevoz"}]'};
     const reply='Šta Vam je sada važnije: pomoć pri utovaru ili ponuda prevoza?';
     const out=h.guardInterviewIntentOutput({...source,assistantMessage:reply},d,domain,current);
-    assert.equal(out.assistantMessage,reply);assert.equal(out.safety,'CLARIFY');
-    assert.equal(h.intentAllowsDomain(d,domain,current),false);assert.deepEqual(out.taxonomyDecisions,[]);
-    if(domain==='NEED')assert.deepEqual(out.facts,[]);
-    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.providerCapacityChangesJson,'[]');}
+    assert.equal(out.assistantMessage,reply);assert.equal(out.safety,source.safety);
+    assert.equal(h.intentAllowsDomain(d,domain,current),true);assert.deepEqual(out.taxonomyDecisions,source.taxonomyDecisions);
+    if(domain==='NEED')assert.deepEqual(out.facts,source.facts);
+    else {assert.deepEqual(out.serviceChanges,source.serviceChanges);assert.equal(out.providerCapacityChangesJson,source.providerCapacityChangesJson);}
     const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},unsafeDecision,domain,current);
     assert.equal(prefixed.assistantMessage,reply);
-    assert.equal(domain==='NEED'?prefixed.facts.length:prefixed.serviceChanges.length,0);
+    assert.deepEqual(prefixed,out);
   }
 });
 
@@ -691,21 +697,21 @@ test('Worker biography intent admits semantic consent while preserving descripti
   assert.equal(hold.authorized,false);assert.equal(hold.output.safety,'BLOCK');
 });
 
-test('a spurious service plan under WORKER_BIO cannot erase independently confirmed biography',async()=>{
+test('an unowned service removal under WORKER_BIO cannot erase independently confirmed biography',async()=>{
   const h=await helper, current='Odgovara mi.',bio='Radim lekturu i korekturu.';
   const source={safety:'ALLOW',assistantMessage:'Opis odgovara Vašem izboru.',patch:{bio}};
   const d=h.takeConversationIntent({conversationIntent:{kind:'WORKER_BIO'},biographyAction:'SET',
     claimsUnperformedAction:false},current);
   const admitted=h.guardWorkerBiographyOutput(source,d,'Stari opis.',false,true);
   assert.equal(admitted.authorized,true);
-  const result=h.applyWorkerServiceChanges(admitted.output,[change('ADD','Lektura',current)],
+  const result=h.applyWorkerServiceChanges(admitted.output,[change('REMOVE','Lektura',current)],
     {skills:['Prevoz']},current,d);
   assert.equal(result.valid,false);
   assert.deepEqual(result.output.patch,{bio});
   assert.equal(result.output.safety,'CLARIFY');
-  assert.match(result.output.assistantMessage,/Predlog usluge nije primenjen/);
+  assert.equal(result.output.assistantMessage,source.assistantMessage);
   const legacy=await decision('WORKER_BIO',current);
-  const old=h.applyWorkerServiceChanges(source,[change('ADD','Lektura',current)],{skills:['Prevoz']},current,legacy);
+  const old=h.applyWorkerServiceChanges(source,[change('REMOVE','Lektura',current)],{skills:['Prevoz']},current,legacy);
   assert.deepEqual(old.output.patch,{},'an old prepared schema cannot claim independent biography consent');
 });
 
@@ -777,7 +783,7 @@ test('one Worker response admits explicit biography independently of its service
   assert.equal(h.guardWorkerBiographyOutput({...output,patch:{bio}},old,'Stari opis.').authorized,true);
   assert.equal(h.guardWorkerBiographyOutput({...output,patch:{bio}},old,'Stari opis.',false,true).authorized,false,
     'a fresh schema requires its explicit biography choice even for description-only intent');
-  for(const kind of ['MIXED','NEED_REQUEST']){
+  for(const kind of ['NEED_EDIT','NEED_REQUEST']){
     const readOnly=h.takeConversationIntent({conversationIntent:{kind},biographyAction:'SET',claimsUnperformedAction:false},text);
     const guarded=h.guardInterviewIntentOutput({...output,serviceChanges:changes},readOnly,'WORKER');
     assert.deepEqual(guarded.patch,{},'a biography choice never overrides the selected-domain/read-only gate');

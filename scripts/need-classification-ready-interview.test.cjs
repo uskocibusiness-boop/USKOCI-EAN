@@ -67,14 +67,6 @@ function needHarness(text, providerOutput, options = {}) {
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT,
       fact_schema_version: options.legacyConversation ? 'LEGACY_TEXT_V1' : 'NEED_FACT_V2', status: 'OPEN' }]);
-    if (parsed.hostname === 'generativelanguage.googleapis.com' && parsed.pathname.endsWith(':generateContent')) {
-      // Dopuna 8 t.4: at most one reply-only call, and only after the one conversation call of this message.
-      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 2, 'one reply-only call after the conversation call');
-      return json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({
-        assistantMessage:options.correctionReply??'Mesto nisam promenio. Gde se prevoz završava?',
-        claimsSuccessfulSave:options.correctionClaimsSuccessfulSave??false }) }] } }],
-        usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 12, totalTokenCount: 62 } });
-    }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 1, 'one Gemini call per message');
       const output = typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
@@ -200,7 +192,9 @@ test('a stale remote ASK key still removes an unconfirmed Save claim', async () 
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
   assert.equal(result.writes.length, 1);
   assert.doesNotMatch(result.writes[0].args.p_assistant_message, /sačuvan|objavljen/iu);
-  assert.match(result.writes[0].args.p_assistant_message, /bez Vaše potvrde/);
+  assert.equal(result.provider.length, 1);
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.writes[0].args.p_assistant_message, 'Razgovor ostaje otvoren za dalji opis zadatka.');
 });
 
 const onSiteFacts = facts([
@@ -226,7 +220,7 @@ test('a stale on-site ASK key keeps a safe Gemini map acknowledgement in the act
   assert.equal(result.provider.length, 1);
 });
 
-test('a stale on-site ASK key still removes repeated questions and unconfirmed publication claims', async () => {
+test('a stale on-site ASK key preserves independent dialogue but cannot authorize a publication claim', async () => {
   const text = 'Liman je pravo mesto, proveriću pin na mapi.';
   for (const [reply, claimed] of [['Koliko ljudi Vam treba?', false], ['Zadatak je objavljen.', true]]) {
     const result = await needHarness(text, provider(text, { assistantMessage: reply,
@@ -236,8 +230,9 @@ test('a stale on-site ASK key still removes repeated questions and unconfirmed p
     }).run();
     assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
     assert.equal(result.writes.length, 1);
-    assert.notEqual(result.writes[0].args.p_assistant_message, reply);
-    assert.match(result.writes[0].args.p_assistant_message, /mapi/u);
+    assert.equal(result.provider.length,1);
+    assert.equal(result.writes[0].args.p_assistant_message, claimed ? 'Razgovor ostaje otvoren za dalji opis zadatka.' : reply);
+    assert.doesNotMatch(JSON.stringify(result.events), /Zadatak je objavljen/);
     assert.deepEqual(result.writes[0].args.p_proposals, []);
   }
 });
@@ -338,14 +333,18 @@ test('an ordinary Gemini acknowledgement survives an unchanged-service turn with
   assert.equal(result.provider.length, 1);
 });
 
-test('a model-marked unperformed action uses technical failure, never a fabricated successful reply', async () => {
+test('a model-marked unperformed action produces a neutral message without another inference', async () => {
   const text = 'Hvala Vam na pomoći.';
   const result = await needHarness(text, provider(text, {
     assistantMessage: 'Zadatak je objavljen.', claimsUnperformedAction:true, dialogue: dialogue('ACK'),
-  }), { activeFacts: herbarium,correctionReply:'Zadatak je objavljen.',correctionClaimsSuccessfulSave:true }).run();
-  assert.equal(result.writes.length,0,JSON.stringify(result.logs));
-  assert.equal(result.events.at(-1)?.kind,'safe_error');
-  assert.equal(result.provider.length,2);
+  }), { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length,1,JSON.stringify(result.logs));
+  assert.equal(result.events.at(-1)?.kind,'final');
+  assert.equal(result.provider.length,1);
+  assert.doesNotMatch(JSON.stringify(result.events), /Zadatak je objavljen/);
+  assert.equal(result.writes[0].args.p_assistant_message, 'Razgovor ostaje otvoren za dalji opis zadatka.');
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.calls.some(c=>/publish|activate|save_worker/.test(c.name)),false);
 });
 
 test('a changed service preserves Gemini acknowledgement and independent facts without a fabricated catalog plan', async () => {
@@ -454,38 +453,34 @@ test('a technical need.category without a human label is dropped; a stored UUID 
   }
   // Existing DEV row: the stored fact is already a UUID and the model does not fix it.
   const stored = facts([['need.category', uuid], ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Dositejeva' } }]]);
-  const result = await needHarness(text, provider(text), { activeFacts: stored,
-    correctionReply: 'Šta tačno treba da se uradi na ovom zadatku?' }).run();
+  const result = await needHarness(text, provider(text, { assistantMessage:'Šta tačno treba da se uradi na ovom zadatku?' }),
+    { activeFacts: stored }).run();
   assert.match(runtimeText(result.provider[0].args), /need\.category je tehnički identifikator/);
   assert.equal(result.provider.length, 1, 'the incomplete review uses the specific missing fact without another inference');
   assert.match(result.writes[0].args.p_assistant_message, /šta tačno treba da se uradi/i);
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service', 'no plan is built for a technical identifier');
 });
 
-test('Need explicit false publication receives bounded correction while valid draft facts survive',async()=>{
+test('Need explicit false publication is corrected locally while valid draft facts survive',async()=>{
   const text='Potrebne su 2 osobe.';
-  const correctionReply='Za zadatak su potrebne dve osobe. Objava zahteva Vašu potvrdu pregleda.';
+  const correctionReply='Dopuna je zabeležena u nacrtu.';
   const accepted={mode:'REMOTE',action:'REUSE_EXISTING',categoryId:id(30),categoryLabel:'Herbarijumi'};
   const reuse={service:'Izrada herbarijuma',...accepted,parentId:'',proposedPath:[],ambiguityPrompt:'',reason:'Isti posao.'};
   delete reuse.categoryLabel;
   const catalog=[{categoryId:id(30),label:'Herbarijumi',parentId:null,isLeaf:true,aliases:[],modes:['REMOTE']}];
   for(const classification of [undefined,{current:true,decisions:[accepted]}]) {
-    const options={activeFacts:herbarium,catalog,classification,correctionReply};
+    const options={activeFacts:herbarium,catalog,classification};
     for(const claim of [true,false]) {
       const reply=claim?'Zadatak je objavljen.':'Zadatak nije objavljen. Objava zahteva Vašu potvrdu.';
       const output=provider(text,{assistantMessage:reply,dialogue:dialogue('ACK'),claimsUnperformedAction:claim,
         facts:[fact('need.people_needed',2,'2',text)],taxonomyDecisions:classification?[]:[reuse]});
       const result=await needHarness(text,output,options).run();
-      assert.equal(result.provider.length,claim?2:1);
+      assert.equal(result.provider.length,1);
       assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
       assert.equal(result.writes.length,1);
       assert.equal(result.writes[0].args.p_assistant_message,claim?correctionReply:reply);
       assert.equal(result.writes[0].args.p_proposals.find(p=>p.key==='need.people_needed')?.value,2);
-      if(claim) {
-        const system=result.provider[1].args.systemInstruction.parts[0].text;
-        assert.match(system,/Nezavisno validni predlozi/);
-        assert.doesNotMatch(system,/ova poruka nije izmenila zadatak/);
-      }
+      if(claim) assert.doesNotMatch(JSON.stringify(result.events), /Zadatak je objavljen/);
       assert.equal(result.calls.some(call=>/publish|activate|save_worker/.test(call.name)),false);
     }
   }
@@ -494,7 +489,7 @@ test('Need explicit false publication receives bounded correction while valid dr
 test('location (map) turns carry the decision schema and the same first-plan writer path', () => {
   const source = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   assert.match(source, /const factSchema = locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals,mixedExecution\)\) : v2ProviderSchema\(maxProposals,mixedExecution\)/);
-  assert.match(source, /const responseSchema = singlePass \? withSinglePassTaxonomySchema\(factSchema,singlePass\.catalog\) : factSchema;/,
+  assert.match(source, /const responseSchema = interviewSchemaDescriptions\(singlePass \? withSinglePassTaxonomySchema\(factSchema,singlePass\.catalog\) : factSchema, 'NEED_SERVICE'\);/,
     'the taxonomy schema wraps the location schema too');
   assert.match(source, /if \(singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)\) \{/,
     'valid map turns retain classification; rejected topology cannot bind the previous mode');

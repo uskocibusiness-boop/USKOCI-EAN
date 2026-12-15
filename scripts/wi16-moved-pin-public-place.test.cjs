@@ -191,7 +191,9 @@ test('the review screen uses the pin rule and the review form saves the moved wo
  assert.match(form,/binding: \{ taskCountryCode: country, geography: savedGeography, exactAddress \}/);
 });
 test('Gemini keeps the place out of the public title and description (one source: the public place)',()=>{
- const src=fs.readFileSync(path.join(ROOT,'supabase/functions/uskoci-ai-interview/index.ts'),'utf8');
- assert.match(src,/Mesto \(grad, naselje, ulica, objekat\) ne pišite u need\.title\/need\.description/);
+ const { interviewInstruction }=require('../supabase/functions/_shared/interviewInstructions.mjs');
+ const src=interviewInstruction('NEED_SERVICE');
+ assert.match(src,/Ne ponavljajte cenu, datum ili lokaciju koji se čuvaju u zasebnim poljima/);
+ assert.match(src,/izostavite ponavljanje podataka koji imaju posebna polja i tačnu privatnu adresu/);
  assert.doesNotMatch(src,/Ulicu bez broja i grad smete navesti/);
 });

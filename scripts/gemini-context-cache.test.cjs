@@ -183,13 +183,18 @@ test('prepared-input validation accepts a cachedContent reference without accept
   }), /R06_INPUT_INVALID/);
 });
 
-test('NEED and WORKER shared caches remain opt-in until the R06 SQL contract is applied', () => {
+test('NEED and WORKER use stable inline prefixes and never create billable explicit caches during a turn', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const need = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   const worker = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.match(need, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
-  assert.match(worker, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
+  for (const source of [need, worker]) {
+    assert.doesNotMatch(source, /getOrCreateGeminiContextCache|\/cachedContents|cachedContent\s*:/);
+    assert.match(source, /systemInstruction:\s*\{\s*parts:\s*stableSystemParts/);
+    const prefix = source.match(/const stableSystemParts\s*=\s*\[([\s\S]*?)\];/)?.[1];
+    assert.match(prefix, /singlePassTaxonomyInstruction/);
+    assert.doesNotMatch(prefix, /runtimeParts|history|activeFacts|userMessage|conversationId/);
+  }
 });
 
 
