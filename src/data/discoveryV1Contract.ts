@@ -114,11 +114,8 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
     'requiredSlots','coveredSlots','requiredSkills','requiredTools','requiredVehicles','requiredLicenses','minimumExperienceYears',
     'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','acceptsApplications','publicTopology','criticalConditions'];
   // WI-62: the application deadline is retired; servers of the transition still send a null key, read for shape and dropped.
-  // The retired DB projection omits urgency. An older server may still send the boolean: it is shape-checked
-  // and dropped, so historical data never reaches the client.
-  exact(row, [...fields, ...(Object.hasOwn(row,'urgent') ? ['urgent'] : []), ...(Object.hasOwn(row,'responseDeadline') ? ['responseDeadline'] : []),
+  exact(row, [...fields, ...(Object.hasOwn(row,'responseDeadline') ? ['responseDeadline'] : []),
     ...(Object.hasOwn(row,'executionScopes') ? ['executionScopes'] : [])], 'DISCOVERY_V1_ITEM_SHAPE');
-  if (Object.hasOwn(row, 'urgent') && typeof row.urgent !== 'boolean') invalid('DISCOVERY_V1_ITEM_SHAPE');
 
   const id = uuid(row.id, 'DISCOVERY_V1_ITEM_ID');
   const revision = integer(row.revision, 'DISCOVERY_V1_ITEM_REVISION');

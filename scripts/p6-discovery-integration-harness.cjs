@@ -52,7 +52,7 @@ function rpcFor(read) {
 const instant = '2026-11-08T12:00:00.123456Z';
 function item(n, patch = {}) {
   return { id: id(n), revision: 1, sortAt: instant, publishedAt: instant, title: `P6 zadatak ${n}`, category: 'Pomoć',
-    status: 'PUBLISHED', urgent: false, scheduleKind: 'FLEXIBLE', startsAt: null, endsAt: null,
+    status: 'PUBLISHED', scheduleKind: 'FLEXIBLE', startsAt: null, endsAt: null,
     executionLocationMode: 'STATIONARY', taskCountryCode: 'RS', taskTimezone: 'Europe/Belgrade', verifiedIdentityRequired: false,
     approximateCity: 'Novi Sad', approximateArea: 'Liman', pin: { lat: 45.25, lng: 19.84, precision: 'COARSE_1KM' },
     requiredSlots: 5, coveredSlots: 2, requiredSkills: [], requiredTools: [], requiredVehicles: [], requiredLicenses: [],

@@ -18,7 +18,7 @@ function body() {
   h.stubs['assets/illustrations/natural-v1/users.webp'] = 1;
   return h.load('src/ui/v2/discovery/TaskRecordBody.tsx').TaskRecordBody;
 }
-const base = { title: 'Nošenje nameštaja', head: null, urgent: false, mark: null, audience: 'worker', offersWord: 'Tražim ponude',
+const base = { title: 'Nošenje nameštaja', head: null, mark: null, audience: 'worker', offersWord: 'Tražim ponude',
   value: { kind: 'offers' }, place: { text: 'Novi Sad', remote: false }, distance: null, schedule: 'Fleksibilno',
   places: { popunjeno: 1, ukupno: 3 }, requirement: null, person: null, personPending: false, age: null, spoken: '' };
 const has = (r, id) => nodes(r, n => n.props?.testID === id).length > 0;

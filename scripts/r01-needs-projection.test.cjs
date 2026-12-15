@@ -86,7 +86,7 @@ async function fixture() {
  const common={requester_account_id:A,requester_profile_id:PROFILE,status:'PUBLISHED',title:'TEST public title',description:'TEST public description',category:'Košenje trave',
    approximate_city:'Novi Sad',approximate_area:'Liman',approximate_lat:45.24,approximate_lng:19.83,schedule_kind:'TODAY_FLEXIBLE',
    required_slots:5,mode:'MY_PRICE',requester_price_rsd:1200,required_skills:[],required_tools:[],required_vehicles:[],verified_identity_required:false,
-   urgent:false,public_photo_paths:[],revision:1,published_at:'2026-11-07T00:00:00Z',created_at:'2026-11-07T00:00:00Z',updated_at:'2026-11-07T00:00:00Z',
+   public_photo_paths:[],revision:1,published_at:'2026-11-07T00:00:00Z',created_at:'2026-11-07T00:00:00Z',updated_at:'2026-11-07T00:00:00Z',
    execution_location_mode:'STATIONARY',required_licenses:[],task_country_code:'RS',task_timezone:'Europe/Belgrade',price_basis:'HOURLY'};
  for(const row of [{...common,id:N},{...common,id:D,status:'DRAFT',published_at:null},{...common,id:OTHER,requester_account_id:C},
    {...common,id:CLOSED,status:'SELECTION',remaining_search_closed_at:'2026-11-07T01:00:00Z',
