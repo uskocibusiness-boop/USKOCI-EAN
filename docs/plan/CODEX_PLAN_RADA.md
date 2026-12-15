@@ -1,5 +1,11 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Hitnost potpuno uklonjena; novi način rada sa testovima
+
+- LAB: obrisane kolone `urgent`, `urgent_activated_at`, `urgent_expires_at`, `urgent_policy_version`; `guard_need_write`, `closure_redaction_patch_v5` i `execute_need_retention_job` ih više ne pominju (`scripts/sql/lab_remove_urgency_20261216.sql`). Readback: 0 kolona, 0 funkcija sa hitnošću. Vezivanje zatvaranja naloga na LAB-u bilo je isključeno i pre ove izmene (prazan sačuvani otisak); nije menjano.
+- Aplikacija: `discoveryV1Contract.ts` više ne prima polje `urgent`; iz probnih podataka testova uklonjeno je polje `urgent`.
+- Vlasnik 16.12: test koji traži staro ponašanje se briše, ne popravlja; pun skup testova pre APK-a. Obrisana 4 testa koja ponovo izvršavaju istorijske SQL pakete iz novembra (`p0-discovery-materialization`, `r01-needs-projection`, `r02-discovery-schedule`, `r05-discovery-contract`); jedini padovi pune provere (6 od 3.538) bili su u njima. `npx tsc` prolazi.
+
 ## 16.12.2026 — Faza 2, drugi krug: aktivni mehanizam hitnosti povučen sa LAB-a (brži način rada po vlasniku)
 
 - Vlasnik je tražio brži rad bez paketa za vraćanje uz svaku stavku. Za LAB važi: veći paketi, snimak definicija pre primene, provera posle primene (graf poziva, testovi).
