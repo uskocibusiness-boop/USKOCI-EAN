@@ -6403,3 +6403,10 @@ Ne razvijaj USKOČI kao skup nepovezanih tehničkih funkcija.
 Završi ga kao jednu jedinstvenu, profesionalnu i smislenu funkcionalnu celinu.
 
 Nastavi neposredno sa stvarnom, dubinskom, kontinuiranom i integralnom realizacijom kompletnog postojećeg ROOT MASTER plana, svih njegovih dopuna i svih preostalih obaveza, u skladu sa najnovijim vlasničkim odlukama iz ove Dopune 10.
+
+
+## Dopuna vlasnika — 16.12.2026.
+
+Doslovno: „Da, kreni fazu 0 i 1, LAB smeš da menjaš“
+
+Kontekst: odgovor na predlog da Claude na grani `work/codex-integral-resume-20261212` izvede fazu 0 (jedna grana i jedna pravila) i fazu 1 (mapa i ekrani koji koče) iz preseka od 15.12.2026, uz dozvolu izmena na LAB-u `fvyqqudqvizjrxaflhex`.
