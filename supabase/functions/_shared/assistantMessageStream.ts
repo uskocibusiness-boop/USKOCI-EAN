@@ -1,8 +1,8 @@
 /** Incremental, bounded reader of the top-level `assistantMessage` JSON string in a
- * streamed provider response. It never parses other values, never returns raw JSON
+ * streamed provider response. It admits the preceding safety/action header, never returns raw JSON
  * and never splits a UTF-16 surrogate pair across deltas. The decoded concatenation
  * of all deltas equals `JSON.parse(raw).assistantMessage` for a valid response.
- * This is timing input only: guards, SQL and the final receipt own the message. */
+ * Early prose is provisional; SQL and the final receipt own the durable message. */
 export const ASSISTANT_MESSAGE_MAX_CHARS = 1200;
 
 const SIMPLE_ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
@@ -14,6 +14,7 @@ export function createAssistantMessageExtractor(maxChars = ASSISTANT_MESSAGE_MAX
   let key = '', currentKey: string | null = null, expectingValue = false;
   let capturing = false, done = false, unicode: string | null = null;
   let pendingHigh = '', length = 0;
+  let prefix = '', keyStart = 0, previewAllowed = false;
   const invalid = () => { throw new Error('AI_STREAM_INVALID'); };
 
   const decodedUnit = (unit: string, out: string[]) => {
@@ -36,6 +37,21 @@ export function createAssistantMessageExtractor(maxChars = ASSISTANT_MESSAGE_MAX
     const out: string[] = [];
     for (let i = 0; i < chunk.length && !done; i++) {
       const char = chunk[i];
+      // Only the already completed top-level fields before assistantMessage
+      // may admit a preview. Older frozen requests with prose first stay buffered.
+      if (!capturing) {
+        if (!inString && char === '"' && depth === 1 && !expectingValue) keyStart = prefix.length;
+        if (!inString && char === '"' && depth === 1 && expectingValue && currentKey === 'assistantMessage') {
+          try {
+            const header = JSON.parse(prefix.slice(0, keyStart).replace(/,\s*$/, '') + '}');
+            previewAllowed = ['ALLOW', 'CLARIFY'].includes(header.safety) && header.claimsUnperformedAction === false;
+          } catch { /* Incomplete/old headers cannot authorize early prose. */ }
+          prefix = '';
+        } else {
+          prefix += char;
+          if (prefix.length > 131072) invalid();
+        }
+      }
       if (inString) {
         if (unicode !== null) {
           if (!/^[0-9a-f]$/i.test(char)) invalid();
@@ -82,7 +98,7 @@ export function createAssistantMessageExtractor(maxChars = ASSISTANT_MESSAGE_MAX
     if (length > maxChars) invalid();
     return out.join('');
   };
-  return { push, complete: () => done };
+  return { push, complete: () => done, previewAllowed: () => previewAllowed };
 }
 
 /** Compatibility helper: the decoded prefix of assistantMessage in `input`. */

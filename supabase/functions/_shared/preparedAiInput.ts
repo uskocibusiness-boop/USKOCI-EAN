@@ -60,10 +60,13 @@ function validInput(input: any, options: PreparedReadOptions): boolean {
     || !/^[0-9a-f]{32}$/.test(input.catalog.catalogFingerprint) || !Array.isArray(input.catalog.categories))) return false;
   const runtime = input.runtime;
   const common = ['schemaVersion','sourceContext','singlePassActive','pendingWorkerClarificationHint'];
-  const need = ['schemaVersion','sourceContext','singlePassActive','pendingClarificationHint','timeContext','needsTree','maxProposals'];
+  const hasCopyContract = object(runtime) && Object.hasOwn(runtime,'copyContract');
+  const need = ['schemaVersion','sourceContext','singlePassActive','pendingClarificationHint','timeContext','needsTree','maxProposals',
+    ...(hasCopyContract ? ['copyContract'] : [])];
   if (!exact(runtime, options.purpose === 'NEED_SERVICE' ? need : common) || !object(runtime.sourceContext)
     || typeof runtime.singlePassActive !== 'boolean') return false;
   if (options.purpose === 'NEED_SERVICE') return runtime.schemaVersion === 'R06_NEED_RUNTIME_V1'
+    && (!hasCopyContract || runtime.copyContract === 'LOCATION_SEPARATE_V1')
     && object(runtime.timeContext) && typeof runtime.needsTree === 'boolean'
     && Number.isSafeInteger(runtime.maxProposals) && runtime.maxProposals > 0
     && (runtime.pendingClarificationHint === null || object(runtime.pendingClarificationHint));

@@ -239,7 +239,7 @@ export function invalidateCatalogCache() {
   catalogLoadingFlight = null;
 }
 
-export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = false } = {}) {
+export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = true } = {}) {
   const assertActive = () => {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
   };

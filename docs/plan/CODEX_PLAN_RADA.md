@@ -1,5 +1,13 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 15.12.2026 — Povratak izvršnih D3 izvora sa LAB-a
+
+Polazište e0cf417de2cb7b4505cab17e5256e5daec9134f1, tree d046dbc853fe3bfaaddf713284bed2c446ad9753. Obnovljen Git sadržaj iz izvornog artefakta 16797254970 i razlika sa grane. Proverenih 6508/6508 originalnih blobova i tačan tree. Na projektu fvyqqudqvizjrxaflhex očitani NEED v53, WORKER v48, Publication v29 i QA v35. Sve kopije zajedničkih modula su saglasne. Od 39 jedinstvenih putanja 23 iste, 13 izmenjenih i 3 nove. D3 čuva nove detalje, odlaže nepromenjenu klasifikaciju i šalje privremeni tekst posle safety/action zaglavlja. Konačno stanje i dalje pripada serveru.
+
+Izvori četiri već primenjene LAB izmene i identitet deploymenta su u scripts/lab/ai-continuity-20261215/. Ne izvršavati ponovo. Sva četiri MD5 odgovaraju migration history. Provereni retention, export i event erasure binding, reader 8f4a079f38f19d4b983813f6a3b7d40f. Bez promene baze, Edge deploymenta ili budžeta u ovom koraku. LAB od 05:56 UTC ima 36 izmerenih poziva za 0,609094 USD po internom obračunu, preostalo 1,685830 USD. Podskup od 29 poziva i izbor D3 prema prethodnom agentu, originalni eksperimentalni zapisi nisu povraćeni. Očitani REMOTE zadatak, dve isporuke prilike, odabrana prijava, dve poruke, COMPLETED Dogovor i dve ocene. PUSH_OFF. Katalog ima 324 SERVICE, 45 GROUP i ROOT. Nema dokaza uređajskog prikaza ili keš pogotka u poslednjoj seriji.
+
+SOURCE obnovljen, LAB već primenjen. Deno provera četiri funkcije prolazi. Prva regresija nalazi zastarele ugovore za AI razgovore i poziv mapCanOpen sa suvišnim argumentom. Pre APK-a uskladiti mobilni prikaz, potvrdu pina i testove, proveriti sve pogođene pozivaoce, regresiju i CI. Ovaj zapis ne kvalifikuje izdanje.
+
 ## 2026-12-15 — Primopredaja AI racionalizacije i LAB recovery checkpoint (nije finalna kvalifikacija)
 
 **Stanje pre primopredaje:** remote HEAD eec2d2049fe0c1cda8a99327fe4057c0fb2368e8, tree 2686f05594c5101630cc83888aa8412316901cae; parent/izvršni SOURCE dca06eefaa57b4230fce0b19f72d856d9e5d6299. Push CI 49408229731 prethodno očitan SKIPPED; ne računati kao PASS. LAB fvyqqudqvizjrxaflhex; DEV leqcwgzvjsxugfgzdmth samo čitanje; budući PROD zaseban. U sadašnjoj sesiji nije dostupan prethodni lokalni worktree, pa se ne tvrdi da su svi lokalni testovi, P1/P2/P3 harness-i ili logovi povraćeni. Sačuvani su neposredno očitani izvršni izvori, a ne lažno rekonstruisani rezultati.

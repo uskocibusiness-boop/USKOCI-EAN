@@ -7,8 +7,8 @@ import type { LocationSlot, NeedTaskGeography, NeedTaskGeographyPoint } from './
  *
  * The stages are kept apart on purpose and none of them is a confirmation:
  *  - a slot is CITY ONLY when nothing closer than its city is known (a street, a part of the city, an object, a landmark, a village);
- *  - the map CAN OPEN once a closer place is known (see `mapCanOpen`), or, when everything else about the task is known, already with
- *    the city alone, centred on it as a camera hint; the city is never proposed or saved as the point;
+ *  - the map CAN OPEN with the city alone, centred on it as a camera hint; neither other task facts nor a neighbourhood are required;
+ *    the city is never proposed or saved as the point;
  *  - a point is CONFIRMED only by the person on the map (`need.resolved_location`, manual only), never here and never by the AI;
  *  - the review is prepared by the app once the facts are complete and every point is confirmed (`taskReadyToPrepare`).
  *
@@ -105,20 +105,10 @@ export const slotNeedsCloserPlace = (slot: LocationSlot, value: PlaceValue): boo
   return !exactAddressForSlot(slot, value) && HERE.includes(label);
 };
 
-/**
- * Whether the map in the conversation may be offered now. A closer place opens it as soon as it is said (R45b WI-14/16): a named place,
- * one closer end of a route, or a stationary place closer than its city; several stops and an area open it with what is known. When
- * everything else about the task is known (`restComplete`), the city alone opens it too, as a camera hint, so a person who only knows the
- * city is never stuck in the conversation (owner, 06.12.2026): they choose the point on the map themselves.
- */
-export function mapCanOpen(value: PlaceValue, restComplete: boolean): boolean {
+/** A known physical place, including a city, can frame the map. Only the person confirms each required point. */
+export function mapCanOpen(value: PlaceValue): boolean {
   const geography = value.geography;
-  if (!geography || geography.mode === 'REMOTE' || !placeSlots(geography).length) return false;
-  if (restComplete) return true;
-  const named = typeof value.exactAddress === 'string' && !!value.exactAddress.trim();
-  return named || geography.mode === 'POINT_TO_POINT'
-    ? !slotNeedsCloserPlace('start', value) || !slotNeedsCloserPlace('end', value)
-    : geography.mode !== 'STATIONARY' || !slotNeedsCloserPlace('start', value);
+  return !!geography && geography.mode !== 'REMOTE' && placeSlots(geography).length > 0;
 }
 
 /** The slots the person has confirmed on the map, read from `need.resolved_location` without its coordinates. */
@@ -138,16 +128,14 @@ const SLOT_WORD = (slot: LocationSlot, geography: NeedTaskGeography): string =>
  * The place as the AI is told it: what each point is known as (its words, never coordinates), whether only the city is known, whether
  * the map can be offered, and the rule that only the person confirms a point. The AI phrases any question itself.
  */
-export function placeStateForAi(value: PlaceValue, restComplete: boolean): string {
+export function placeStateForAi(value: PlaceValue): string {
   const geography = value.geography;
-  if (!geography) return 'Mesto: još nije poznato gde se zadatak obavlja (ili da je na daljinu).';
+  const map = 'Grad je dovoljan za mapu; kvart i adresa nisu obavezni. Tačne tačke označava i potvrđuje korisnik na mapi.';
+  if (!geography) return `Mesto: još nije poznato gde se zadatak obavlja (ili da je na daljinu). ${map}`;
   if (geography.mode === 'REMOTE') return 'Mesto: zadatak je na daljinu; fizička lokacija nije potrebna.';
   const parts = placeSlots(geography).map(slot => {
     const seed = slotSeed(slot, { ...value, exactAddress: null }) || 'nepoznato';
-    return `${SLOT_WORD(slot, geography)}: ${seed}${slotNeedsCloserPlace(slot, value) ? ' (poznat samo grad)' : ''}`;
+    return `${SLOT_WORD(slot, geography)}: ${seed}`;
   });
-  const map = mapCanOpen(value, restComplete)
-    ? 'mapa se može ponuditi; tačke na njoj označava i potvrđuje korisnik'
-    : 'mapa se nudi kada bar jedno mesto bude bliže od grada (ulica, deo grada, objekat, orijentir, selo) ili kada svi ostali podaci budu poznati';
-  return `Mesto: ${parts.join('; ')}. Stanje mape: ${map}.`;
+  return `Mesto: ${parts.join('; ')}. Mapa se može ponuditi. ${map}`;
 }

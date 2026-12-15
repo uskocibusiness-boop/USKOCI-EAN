@@ -91,7 +91,7 @@ function providerSchema(value: unknown, isRoot = true): unknown {
   if (isRoot && result.type === 'OBJECT' && result.properties && typeof result.properties === 'object' && !Array.isArray(result.properties)) {
     const propKeys = Object.keys(result.properties as Record<string, unknown>);
     if (propKeys.includes('assistantMessage') && !Array.isArray(result.propertyOrdering)) {
-      const priority = ['assistantMessage', 'safety', 'dialogue', 'patch', 'facts', 'locationDecision', 'serviceModeChangesJson', 'taxonomyDecisions'];
+      const priority = ['safety', 'claimsUnperformedAction', 'assistantMessage', 'dialogue', 'patch', 'facts', 'locationDecision', 'serviceModeChangesJson', 'taxonomyDecisions'];
       const ordered = [
         ...priority.filter(k => propKeys.includes(k)),
         ...propKeys.filter(k => !priority.includes(k)),
@@ -333,6 +333,8 @@ export function geminiUsage(raw: unknown): GeminiUsage | null {
 
 export async function streamGeminiTask(input: {
   url: string; key: string; body: string; signal?: AbortSignal; onText: (delta: string) => void;
+  /** Provisional natural prose, only after the existing safety/action fields admit it. */
+  onPreview?: (delta: string) => void;
   onUsage?: (usage: GeminiUsage) => void;
   /** Count-only diagnostics, including unknown fields; never interpreted as a measured zero. */
   onUsageDetails?: (details: GeminiUsageDetails) => void;
@@ -428,7 +430,9 @@ export async function streamGeminiTask(input: {
           if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
           timing?.firstText(delta);
           input.onText(delta);
+          if (assistantMessage.previewAllowed()) input.onPreview?.(delta);
         }
+        if (assistantMessage.complete()) timing?.textComplete();
       }
     };
     while (true) {
@@ -446,6 +450,7 @@ export async function streamGeminiTask(input: {
     if (buffer.trim()) event(buffer);
     receivedCompleteBody = true;
     if (!stopped) throw new Error('AI_STREAM_INCOMPLETE');
+    timing?.complete();
     const message = JSON.parse(raw).assistantMessage;
     if (typeof message !== 'string' || message !== emitted) throw new Error('AI_STREAM_INCOMPLETE');
     return raw;

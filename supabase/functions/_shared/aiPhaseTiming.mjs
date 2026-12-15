@@ -72,9 +72,22 @@ export function createAiFirstTextRecorder(purpose, startedAtMs = Date.now(), pha
  * Only closed, count-only milestones; neither the text nor HTTP response is logged. */
 export function createAiProviderStreamRecorder(purpose, startedAtMs = Date.now()) {
   const firstText = createAiFirstTextRecorder(purpose, startedAtMs, 'PROVIDER_FETCH_TEXT');
-  let headersRecorded = false;
+  let headersRecorded = false, textCompletedAt = null;
   return {
     firstText,
+    textComplete() {
+      if (textCompletedAt !== null) return;
+      textCompletedAt = Date.now();
+      try { console.info('AI_PROVIDER_TEXT_COMPLETE_MS', usagePurposes.has(purpose) ? purpose : 'UNKNOWN',
+        Math.max(0, Math.round(textCompletedAt - startedAtMs))); }
+      catch { /* Telemetry cannot change delivery. */ }
+    },
+    complete() {
+      if (textCompletedAt === null) return;
+      try { console.info('AI_PROVIDER_STRUCTURED_TAIL_MS', usagePurposes.has(purpose) ? purpose : 'UNKNOWN',
+        Math.max(0, Math.round(Date.now() - textCompletedAt))); }
+      catch { /* Telemetry cannot change delivery. */ }
+    },
     headers() {
       if (headersRecorded) return;
       headersRecorded = true;

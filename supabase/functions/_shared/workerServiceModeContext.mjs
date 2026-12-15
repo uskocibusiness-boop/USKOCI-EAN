@@ -48,28 +48,39 @@ export function readWorkerServiceModeContext(context) {
 }
 
 export function workerServiceModeSchema(schema) {
-  return { ...schema, properties: { ...schema.properties, serviceModeChangesJson: { type: 'STRING' } } };
+  return { ...schema, properties: { ...schema.properties, serviceModeChanges: {
+    type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT,
+    description: 'Changed modes or handoff of offered services; [] preserves all existing choices.',
+    items: { type: 'OBJECT', required: ['service', 'modes'], properties: {
+      service: { type: 'STRING', description: 'Exact effective offered service label.' },
+      modes: { type: 'ARRAY', minItems: 1, maxItems: 2, items: { type: 'STRING', enum: ['ON_SITE', 'REMOTE'] },
+        description: 'Complete intended mode set for this service.' },
+      handoff: { type: 'OBJECT', required: ['required'], properties: {
+        required: { type: 'BOOLEAN', description: 'False for digital work; true for physical exchange.' },
+        shippingCountries: { type: 'ARRAY', minItems: 1, maxItems: 32, items: { type: 'STRING' } },
+        localExchange: { type: 'OBJECT', required: ['countryCode', 'city'], properties: {
+          countryCode: { type: 'STRING' }, city: { type: 'STRING' },
+        } },
+      }, description: 'REMOTE only. Omission preserves owned handoff. Physical exchange needs a stated shipping or local option.' },
+    } },
+  } } };
 }
 
-export function workerServiceModeInstruction() {
-  return 'Per-service modes/handoff: draftServices replace savedServices for that service; otherwise preserve owned choices. No change or activation from catalog modes or unrelated edits. serviceModeChangesJson is a STRING array of {service,modes,handoff?}, or "[]" for no change. service exactly matches an offered skill; modes is the COMPLETE intended REMOTE/ON_SITE set. No quote or citation is required. '
-    + 'Interpret a short answer about execution mode from the actual conversation and identify the one service it concerns. If that service or the intended mode is unclear, ask naturally; never assign a mode to another service. Return the selected set; no new handoff from a short answer. Obvious initial work establishes mode without asking; include an entry for each newly offered service. '
-    + 'handoff requires REMOTE; handoff-only changes preserve modes and omission preserves handoff. '
-    + 'Declare handoff here once; the server attaches it to classification. '
-    + 'Unchanged owned choices need no repeated declaration. Emit a mode change only when the current user turn offers a new service or changes its mode/handoff, including a short answer to the preceding scoped question. Do not replay historical choices during unrelated edits. WORKER_BIO and WORKER_FINISH return []; an unresolved service still needs a clear choice before Save. Never extend an old group answer to later additions, infer consent from assistant/catalog/bio, or default BOTH. Ask only for genuinely unclear execution. '
-    + 'Draft until explicit Save.';
-}
+
 
 /** Structural admission only. The signed review and Save authorize a mode change. */
 export function inspectWorkerModeRequests(serviceModeChangesJson, offered) {
   let changes = [];
   // Parse once for both accepted requests and rejected declarations. An invalid
   // declaration must not disappear and look like an unrelated profile edit.
-  if (typeof serviceModeChangesJson === 'string' && serviceModeChangesJson.trim() !== '') {
-    if (new TextEncoder().encode(serviceModeChangesJson).byteLength > MODE_CHANGES_BYTES)
+  if (serviceModeChangesJson !== undefined && !(typeof serviceModeChangesJson==='string' && serviceModeChangesJson.trim()==='')) {
+    const wire = typeof serviceModeChangesJson === 'string' ? serviceModeChangesJson : JSON.stringify(serviceModeChangesJson);
+    if (new TextEncoder().encode(wire).byteLength > MODE_CHANGES_BYTES)
       return { requests: new Map(), invalidServices: new Set(offered.keys()) };
     try {
-      const value = JSON.parse(serviceModeChangesJson);
+      // Frozen pre-consolidation requests keep their original JSON-string
+      // shape. Both wire forms feed this one structural admission path.
+      const value = typeof serviceModeChangesJson === 'string' ? JSON.parse(serviceModeChangesJson) : serviceModeChangesJson;
       if (!Array.isArray(value) || value.length > WORKER_SERVICE_MODE_LIMIT)
         return { requests: new Map(), invalidServices: new Set(offered.keys()) };
       changes = value;
@@ -99,16 +110,18 @@ export function inspectWorkerModeRequests(serviceModeChangesJson, offered) {
 // No live schema or prompt changes until SQL context, signed review and client
 // are paired. These functions do not create a declaration or grant eligibility.
 export function workerProviderCapacitySchema(schema) {
-  return {...schema, properties:{...schema.properties, providerCapacityChangesJson:{type:'STRING'}},
-    required:[...new Set([...(schema.required??[]),'providerCapacityChangesJson'])]};
+  return {...schema, properties:{...schema.properties, providerCapacityChanges:{
+    type:'ARRAY', maxItems:WORKER_SERVICE_LIMIT,
+    description:'Only explicit current-user declarations for effective offered services. [] preserves existing declarations.',
+    items:{type:'OBJECT',required:['service','capacity','evidence'],properties:{
+      service:{type:'STRING',description:'Exact effective offered service label.'},
+      capacity:{type:'STRING',enum:['PRIVATE','BUSINESS']},
+      evidence:{type:'STRING',description:'Verbatim current USER words in their original script; a short answer uses the scoped preceding question.'},
+    }},
+  }}, required:[...new Set([...(schema.required??[]),'providerCapacityChanges'])]};
 }
 
-export function workerProviderCapacityInstruction() {
-  return 'Per-service declaration, not verification: PRIVATE = outside business/professional activity; BUSINESS = in the course of such activity (trader); UNKNOWN = unresolved, never a declaration. Never infer it from work, price, experience, frequency, company name, tools or execution mode. '
-    + 'Use owned saved/draft declarations; preserve unmentioned ones. New or replaced services need their own explicit declaration; an earlier group answer does not cover later additions. Latest clear correction wins. No APR/identity verification claim. '
-    + 'providerCapacityChangesJson is a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity PRIVATE/BUSINESS; verbatim CURRENT USER evidence in original script. Short replies require the immediately preceding scoped question; one explicit quote may cover clearly identified services. No invented consent. WORKER_BIO returns no capacity changes. Never put capacity in bio, taxonomy or mode. '
-    + 'Ask naturally only for missing/ambiguous declarations. If the user moves on after being asked, address the new detail without repeating the question. Ask again for unresolved services when they want review/finish, when nothing else is missing, or a new service needs its declaration and you have not asked since. Required before Save; no readiness claim with missing declarations. Signed review and explicit Save remain authoritative; no automatic activation.';
-}
+
 
 export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkills, owned = []) {
   // Structural/provenance admission only, not a second semantic classifier.
@@ -119,9 +132,9 @@ export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkil
     return {changes:[],invalidServices:[],valid:false};
   const offered=new Set(effectiveSkills);
   const invalidAll=()=>({changes:[],invalidServices:[...offered],valid:false});
-  if(typeof raw!=='string'||raw.length>2000*WORKER_SERVICE_LIMIT) return invalidAll();
+  if((typeof raw!=='string'&&!Array.isArray(raw))||JSON.stringify(raw).length>2000*WORKER_SERVICE_LIMIT) return invalidAll();
   let rows;
-  try { rows=JSON.parse(raw); } catch { return invalidAll(); }
+  try { rows=typeof raw==='string'?JSON.parse(raw):raw; } catch { return invalidAll(); }
   if(!Array.isArray(rows)||rows.length>WORKER_SERVICE_LIMIT) return invalidAll();
   const current=context.messages.at(-1);
   if(current?.role!=='USER'||typeof current.body!=='string'||!current.body.trim())return invalidAll();

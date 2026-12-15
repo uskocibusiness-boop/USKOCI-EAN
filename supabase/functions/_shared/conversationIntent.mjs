@@ -16,7 +16,7 @@ const safeText = (value, max) => typeof value === 'string' && value.length <= ma
 const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && !/[<>\u0000-\u001f]/u.test(value);
 // Preserve a useful local clarification, without retaining a prefixed claim
 // of Save/publication/navigation. This is formatting admission, not an intent
-// classifier; the structured decision still freezes all proposed writes.
+// classifier; selected-domain and business admission remain separate.
 export function clarificationQuestion(value, requireSeparateSentence = false) {
   if (!safeText(value, 500)) return null;
   // WI-30 (DEV probe 06.12.2026): an abbreviation ("npr.", "tj.") is not the end of a sentence; it cut a question in half
@@ -35,7 +35,8 @@ export function clarificationQuestion(value, requireSeparateSentence = false) {
 export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     claimsUnperformedAction: { type: 'BOOLEAN' },
-    ...(workerFinish ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'] } } : {}),
+    ...(workerFinish ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'],
+      description: 'SET only when the user supplies their own biography text or explicitly accepts/edits an already shown proposal. Asking you to suggest a biography is not acceptance: show the proposal in assistantMessage, use UNCHANGED and omit patch.bio. CLEAR only for an explicit decision to remove/decline the biography. Otherwise UNCHANGED.' } } : {}),
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
       properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS } },
       required: ['kind'] },
@@ -52,7 +53,7 @@ export function takeConversationIntent(value, currentText) {
     && typeof currentText === 'string'
     && (!Object.hasOwn(conversationIntent, 'evidence') || safeText(conversationIntent.evidence, 500));
   return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid, biographyAction,
-    // The provider describes its own prose, as in technicalResultReply. A
+    // The provider describes its own prose. A
     // missing field on a prepared old request does not grant reply authority.
     replySafe: claimsUnperformedAction === false,
     replyClaimed: claimsUnperformedAction === true };
@@ -63,11 +64,14 @@ export function takeConversationIntent(value, currentText) {
 export function intentAllowsDomain(decision, domain) {
   if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return false;
   const kind = decision.intent.kind;
-  if (['CONTINUE', 'CORRECTION'].includes(kind)) return true;
+  // A broad conversational label is not a veto on independent typed facts.
+  // The selected endpoint, safety and the domain-specific field checks still
+  // delimit changes; an explicitly opposite-domain request remains read-only.
+  if (['CONTINUE', 'CORRECTION', 'MIXED', 'UNCLEAR'].includes(kind)) return true;
   // A question may accompany independent facts in the selected interview.
   // An unperformed-action claim is a defect in the prose, not in otherwise
   // independently admitted facts. The reply is corrected below (or by the
-  // result-reply path), while the ordinary field and SQL checks still apply.
+  // deterministic fallback), while the ordinary field and SQL checks still apply.
   // A missing safety signal on an older/malformed output remains read-only.
   if (kind === 'QUESTION') return decision.replySafe === true || decision.replyClaimed === true;
   return domain === 'NEED'
@@ -81,24 +85,22 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
   if (!safetyHold && intentAllowsDomain(decision, domain)) {
-    if (decision.intent.kind === 'QUESTION' && decision.replyClaimed) {
+    if (decision.replyClaimed) {
       // Keep an independently punctuated question, never the preceding claim
       // that Save/Publish already happened. If there is no safe question, leave
-      // the original text for the existing Gemini result-reply correction;
-      // its failure cannot persist a claimed successful business operation.
+      // the original text for the local technical-result fallback before SQL;
+      // a claimed successful business operation cannot be persisted.
       const question = clarificationQuestion(value.assistantMessage, true);
       if (question) value = { ...value, assistantMessage: question };
     }
-    if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
-      // Finish is read-only for new facts. The Worker still revalidates any
-      // earlier unresolved mode evidence against the owned conversation.
-      return { ...value, patch: {}, serviceChanges: [],
-        ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}) };
-    }
+    // The selected Worker endpoint already owns the profile domain. Its
+    // primary conversational label cannot erase separately typed facts:
+    // "finish, and add Novi Sad" still contains an area edit. Each proposal
+    // has its own admission; only the signed review can Save the profile.
     return value;
   }
   const kind = decision.intent.kind;
-  // Freeze writes for every mismatched, unsafe or unclear intent. A model-marked
+  // Freeze writes for every mismatched, invalid or unsafe intent. A model-marked
   // reply can still explain the current conversation in its own words.
   let assistantMessage = value.assistantMessage;
   if (!safetyHold && (kind !== 'QUESTION' || decision.replyClaimed)) {
@@ -114,14 +116,15 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') {
     return { ...value, safety, assistantMessage, patch: {}, serviceChanges: [],
+      ...(Object.hasOwn(value, 'serviceModeChanges') ? { serviceModeChanges: [] } : {}),
       ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
+      ...(Object.hasOwn(value, 'providerCapacityChanges') ? { providerCapacityChanges: [] } : {}),
       ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}),
       ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}) };
   }
   return { ...value, safety, assistantMessage, facts: [],
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}),
-    dialogue: { next: kind === 'QUESTION' || kind.startsWith('WORKER_') ? 'ANSWER' : 'CLARIFY',
-      questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
+    dialogue: { taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED', scheduleLimits: 'KEEP' },
     ...(Object.hasOwn(value, 'locationDecision') ? { locationDecision: { action: 'CONTINUE', proposalId: 'NONE',
       explicitConfirmation: false, hasCorrection: false, hasUncertainty: false } } : {}) };
 }
@@ -142,17 +145,16 @@ export function conversationIntentHint(decision, safety, domain) {
       kind: ['NEED_FINISH', 'WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
-export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT, items: {
+export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT,
+  description: 'Explicit changes to offered services; [] preserves the current list.', items: {
   type: 'OBJECT', additionalProperties: false, required: ['action', 'service'], properties: {
-    action: { type: 'STRING', enum: ['ADD', 'REMOVE', 'REPLACE'] }, service: { type: 'STRING' },
-    replacement: { type: 'STRING' },
+    action: { type: 'STRING', enum: ['ADD', 'REMOVE', 'REPLACE'] },
+    service: { type: 'STRING', description: 'New offer for ADD; exact owned service label for REMOVE or REPLACE.' },
+    replacement: { type: 'STRING', description: 'New service label, only for REPLACE.' },
   },
 } };
 
-export function workerServiceChangesInstruction() {
-  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service}; add replacement only for REPLACE (legacy empty string is accepted for ADD/REMOVE). Use the current message and owned conversation context to understand what changed; no verbatim quote or separate citation is required. An earlier statement alone is not a new edit: leave serviceChanges empty on an unrelated continuation. '
-    + 'Preserve unmentioned services. A service edit alone never authorizes rewriting patch.bio. If the same message explicitly supplies, accepts or clears the description, carry that independent biographyAction and patch.bio alongside serviceChanges; do not drop either fact. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
-}
+
 
 /**
  * The provider decides whether the current turn explicitly accepts, supplies,
@@ -165,7 +167,10 @@ export function guardWorkerBiographyOutput(output, decision, existingBio, otherC
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
   const patch = { ...output.patch };
   const bio = patch.bio;
-  const descriptionOnly = decision.intent.kind === 'WORKER_BIO';
+  // Only frozen requests without the independent biography field use the
+  // earlier description-only contract. On the current schema SET/CLEAR is
+  // independent of service, mode, area and other current-user facts.
+  const descriptionOnly = !independentBiography && decision.intent.kind === 'WORKER_BIO';
   const selected = independentBiography ? ['SET', 'CLEAR'].includes(decision.biographyAction) : descriptionOnly;
   if (!selected) {
     if (!Object.hasOwn(patch, 'bio')) return unchanged;
@@ -188,21 +193,9 @@ export function guardWorkerBiographyOutput(output, decision, existingBio, otherC
 /** Apply the model's structured service edit against the owned draft list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
-  if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
-  if (decision.intent.kind === 'WORKER_BIO') {
-    // WORKER_BIO cannot authorize a service. A malformed service plan is
-    // rejected without revoking an independently confirmed biography choice.
-    if (!Array.isArray(changes) || changes.length || Object.keys(output.patch).some(key => key !== 'bio'))
-      return { valid: false, output: { ...output, safety: 'CLARIFY',
-        patch: ['SET', 'CLEAR'].includes(decision.biographyAction) && safeText(output.patch.bio, 4000)
-          ? { bio: output.patch.bio } : {},
-        assistantMessage: 'Predlog usluge nije primenjen. Koju uslugu želite da ponudite?' } };
-    return { output, valid: true };
-  }
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;
-  const serviceMutation = ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE'].includes(kind);
   const rejected = () => {
     // The preceding biography admission accepts only the user's separate,
     // explicit SET/CLEAR choice. A rejected service edit cannot revoke that
@@ -223,12 +216,9 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
       || !Array.isArray(changes) || changes.length > WORKER_SERVICE_MODE_LIMIT) return rejected();
   // Old or malformed provider output must not bypass the explicit change plan.
   if (providerSkills !== undefined) return rejected();
-  if (!changes.length) {
-    // Service mutations need an explicit structured operation. Biography
-    // admission is owned separately, never inferred from Serbian verb patterns.
-    if (serviceMutation) return rejected();
-    return { output, valid: true };
-  }
+  // The service edit plan is the single operation contract. A conversational
+  // label is advisory; it does not require a redundant ADD/REMOVE/REPLACE.
+  if (!changes.length) return { output, valid: true };
   // The typed edit plan owns each service operation. The primary conversation
   // intent can be CONTINUE or CORRECTION for the same valid edit (or a question
   // can accompany it); it must not classify each action a second time.

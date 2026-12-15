@@ -1,6 +1,6 @@
 # LAB recovery checkpoint 2026-12-15
 
-Read-only recovery evidence; never deploy or replay automatically. Canonical plan: ../../CODEX_PLAN_RADA.md. No user records or runtime secrets. Exact active Edge source bundles and already-applied migration statements. See current canonical plan for measured results and limitations.
+The three original SQL statements now live under `scripts/lab/ai-continuity-20261215/` with their .sql extension. The historical Edge snapshots remain here. Read-only recovery evidence; never deploy or replay automatically. Canonical plan: ../../CODEX_PLAN_RADA.md. No user records or runtime secrets. Exact active Edge source bundles and already-applied migration statements. See current canonical plan for measured results and limitations.
 
 ## 2026-12-15 — Primopredaja AI racionalizacije i LAB recovery checkpoint (nije finalna kvalifikacija)
 
