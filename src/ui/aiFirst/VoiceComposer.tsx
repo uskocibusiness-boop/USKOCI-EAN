@@ -170,11 +170,11 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
       ) : null}
       {waiting ? reduced
         ? <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <HourglassMedium size={glyphSize} color={targetSize === 64 ? '#FFFFFF' : sys.color.artRole.ai.front} />
+            <HourglassMedium size={glyphSize} color={targetSize === 64 ? sys.color.onGreen : sys.color.artRole.ai.front} />
           </View>
-        : <ActivityIndicator size="small" color={targetSize === 64 ? '#FFFFFF' : sys.color.artRole.ai.front} />
-        : active && review ? <StopCircle size={glyphSize} weight="fill" color={targetSize === 64 ? '#FFFFFF' : listening ? sys.color.onGreen : sys.color.ink} />
-          : <Microphone size={glyphSize} weight={listening ? 'fill' : 'regular'} color={targetSize === 64 ? '#FFFFFF' : listening ? sys.color.onGreen : blocked ? sys.color.muted : sys.color.ink} />}
+        : <ActivityIndicator size="small" color={targetSize === 64 ? sys.color.onGreen : sys.color.artRole.ai.front} />
+        : active && review ? <StopCircle size={glyphSize} weight="fill" color={targetSize === 64 ? sys.color.onGreen : listening ? sys.color.onGreen : sys.color.ink} />
+          : <Microphone size={glyphSize} weight={listening ? 'fill' : 'regular'} color={targetSize === 64 ? sys.color.onGreen : listening ? sys.color.onGreen : blocked ? sys.color.muted : sys.color.ink} />}
     </View>
   </MicTarget>;
 }

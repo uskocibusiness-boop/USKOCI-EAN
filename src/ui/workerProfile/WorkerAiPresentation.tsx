@@ -149,7 +149,7 @@ const s=StyleSheet.create({
   reviewButton:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:sys.space.sm,
     backgroundColor:sys.color.green,borderRadius:14,paddingHorizontal:sys.space.base},
   reviewButtonDisabled:{backgroundColor:sys.conversation.iconWell},
-  reviewButtonText:{color:'#FFFFFF',fontWeight:'700',fontSize:15},
+  reviewButtonText:{color:sys.color.onGreen,fontWeight:'700',fontSize:15},
   reviewCue:{flexShrink:0,width:26,height:26,borderRadius:sys.radius.pill,backgroundColor:'rgba(255,255,255,0.22)',alignItems:'center',justifyContent:'center'},
   reviewCueDisabled:{backgroundColor:sys.conversation.iconWell},
   review:{gap:layout.section},

@@ -197,7 +197,7 @@ const s = StyleSheet.create({
     paddingVertical: sys.space.base,
     paddingHorizontal: sys.space.md,
     borderRadius: sys.radius.card,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: sys.color.surface,
     borderWidth: 1,
     borderColor: sys.color.line,
     shadowColor: '#000000',

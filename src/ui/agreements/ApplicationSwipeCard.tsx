@@ -93,7 +93,7 @@ const s = StyleSheet.create({
   panel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingHorizontal: sys.space.lg, borderRadius: sys.radius.card },
   accept: { backgroundColor: sys.color.green, justifyContent: 'flex-start' },
   decline: { backgroundColor: sys.color.danger, justifyContent: 'flex-end' },
-  onDark: { color: '#FFFFFF' },
+  onDark: { color: sys.color.onDark },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
   copy: { flex: 1, minWidth: 0, gap: 4 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },

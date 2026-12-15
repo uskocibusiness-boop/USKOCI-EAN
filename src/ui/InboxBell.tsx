@@ -14,7 +14,7 @@ const s = StyleSheet.create({
   bellIcon: { width: 34, height: 34 },
   // The existing badge stays over the upper right edge of the same 48 px touch area.
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: sys.radius.pill,
-    backgroundColor: sys.color.orange, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+    backgroundColor: sys.color.orange, borderWidth: 2, borderColor: sys.color.surface, alignItems: 'center', justifyContent: 'center' },
   // The spoken label carries the number, so the digits keep their size inside the 20 px capsule at any text setting.
   badgeText: { color: sys.color.onOrange, lineHeight: 14, letterSpacing: 0, fontVariant: ['tabular-nums'] },
 });
