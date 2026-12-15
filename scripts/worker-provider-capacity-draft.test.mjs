@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerProviderCapacitySchema, workerProviderCapacityInstruction, inspectWorkerProviderCapacityChanges } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+import { workerProviderCapacitySchema, workerServiceModeSchema, inspectWorkerProviderCapacityChanges } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+
+import { interviewSchemaDescriptions, interviewInstruction } from '../supabase/functions/_shared/interviewInstructions.mjs';
+import { withConversationIntentSchema } from '../supabase/functions/_shared/conversationIntent.mjs';
 
 const cases=[
   {
@@ -286,25 +289,35 @@ for (const c of cases) test(c.name, () => {
   assert.equal(result.changes.length,c.count);
 });
 
-test('provider schema preserves existing fields', () => {
+test('provider schema preserves existing fields and requires per-service evidence', () => {
   const base={required:['patch'],properties:{patch:{type:'OBJECT'}}};
   const schema=workerProviderCapacitySchema(base);
-  assert.deepEqual(schema.required,['patch','providerCapacityChangesJson']);
+  assert.deepEqual(schema.required,['patch','providerCapacityChanges']);
   assert.deepEqual(schema.properties.patch,base.properties.patch);
-  assert.equal(schema.properties.providerCapacityChangesJson.type,'STRING');
+  const changes=schema.properties.providerCapacityChanges;
+  assert.equal(changes.type,'ARRAY');
+  assert.deepEqual(changes.items.required,['service','capacity','evidence']);
+  assert.deepEqual(changes.items.properties.capacity.enum,['PRIVATE','BUSINESS']);
+  assert.match(changes.items.properties.evidence.description,/Verbatim current USER/);
   assert.deepEqual(base.required,['patch']);
 });
 
-test('instruction distinguishes declaration from activation and registration', () => {
-  const instruction=workerProviderCapacityInstruction();
-  for(const word of ['PRIVATE','BUSINESS','UNKNOWN','verbatim CURRENT USER evidence','Signed review','no automatic activation']) assert.ok(instruction.includes(word));
+test('typed declarations distinguish user choice from registration and preserve earlier answers', () => {
+  const base=withConversationIntentSchema({properties:{assistantMessage:{},safety:{},
+    patch:{properties:{displayName:{},bio:{},areaRequests:{items:{properties:{radiusKm:{}}}}}},serviceChanges:{}}},true);
+  const schema=workerProviderCapacitySchema(workerServiceModeSchema(base));
+  const fields=interviewSchemaDescriptions(schema,'WORKER_CAPABILITY').properties;
+  const changes=fields.providerCapacityChanges;
+  assert.match(changes.description,/preserves existing declarations/);
+  assert.match(changes.description,/New.replaced services need their own answer/);
+  assert.match(changes.description,/Required before Save/);
+  assert.match(changes.items.properties.capacity.description,/PRIVATE=.*BUSINESS=.*not registration verification.*Never infer/);
+  assert.match(fields.serviceModeChanges.description,/never apply it to another service or later additions/);
 });
 
-test('AI-7 (owner, 06.12.2026): the declaration stays required, but it is not appended to every reply', () => {
-  const instruction=workerProviderCapacityInstruction();
-  assert.ok(instruction.includes('address the new detail without repeating the question'));
-  assert.ok(instruction.includes('when they want review/finish, when nothing else is missing'));
-  assert.ok(instruction.includes('Required before Save'));
-  assert.ok(instruction.includes('Ask naturally only for missing/ambiguous declarations'));
-  assert.ok(instruction.includes('no readiness claim with missing declarations'));
+test('AI-7 asks without repeating known answers and reserves Save for the user', () => {
+  const instruction=interviewInstruction('WORKER_CAPABILITY');
+  assert.match(instruction,/izričito pravno svojstvo po usluzi/);
+  assert.match(instruction,/bez formulara, izmišljanja činjenica ili ponavljanja poznatih pitanja/);
+  assert.match(instruction,/Objavu i Save izričito potvrđuje korisnik/);
 });

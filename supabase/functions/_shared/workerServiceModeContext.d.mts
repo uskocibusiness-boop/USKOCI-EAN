@@ -7,7 +7,6 @@ export type WorkerServiceModeContext = {
 };
 export function readWorkerServiceModeContext(context: Record<string, any>): WorkerServiceModeContext;
 export function workerServiceModeSchema(schema: Record<string, any>): Record<string, any>;
-export function workerServiceModeInstruction(): string;
 export type WorkerModeRequest = {service: string; modes: Array<'REMOTE' | 'ON_SITE'>; handoff?: ServiceHandoff};
 export function inspectWorkerModeRequests(serviceModeChangesJson: unknown,
   offered: ReadonlyMap<string, unknown>): {requests: Map<string, WorkerModeRequest>; invalidServices: Set<string>};
@@ -26,7 +25,6 @@ export type WorkerBoundProviderCapacityProposal = WorkerProviderCapacityProposal
   categoryId: string | null; previousRevision: number;
 };
 export function workerProviderCapacitySchema(schema: Record<string, any>): Record<string, any>;
-export function workerProviderCapacityInstruction(): string;
 export function readWorkerProviderCapacityContext(context: Record<string, any>): WorkerProviderCapacityContext | null;
 export function workerProviderCapacityPromptContext(owned: WorkerProviderCapacityContext): Array<Pick<WorkerProviderCapacityContextRow, 'service' | 'categoryId' | 'capacity'>>;
 export function inspectWorkerProviderCapacityChanges(raw: unknown, context: { messages: Array<{ role: string; body?: unknown }> },

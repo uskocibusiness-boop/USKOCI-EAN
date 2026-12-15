@@ -1,5 +1,9 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 15.12.2026 — Provera ugovora JA MOGU pre izrade LAB APK-a
+
+Kandidat f77bc25b3af0e492dc98136dfd562cfb4219fb0b, tree 479cdfd1ae073fee39ebd7a9cc339d20355f2355, Actions 49492970478 (#680). Tokom provere su lokalno otkriveni zastareli uvozi dva uklonjena prompta u testovima i deklaracijama. Ispravljeno u sledećem kandidatu. Potvrđeni su aktivni nizovi za način rada i svojstvo, opseg odgovora po usluzi, dokaz iz korisnikove poruke i eksplicitna potvrda čuvanja. Ciljano 31/31. TS prolazi, ESLint 0 grešaka i 139 upozorenja. Nema novih izmena LAB-a ni dodatne Gemini potrošnje. Status celog prolaza i APK-a utvrđuje se zasebno iz Actions za novi tree.
+
 ## 15.12.2026 — D3, mobilni tok pina i V29 navigacija, kandidat za proveru
 
 Osnova 030122f615120b00cd1097506b750b1a360f953f, tree 2c07c8b576e45fa41b5d6a8f8efcb1a16cbf4bd6. WI-14/16/22/30/31/53/60. Zadržani su potvrđeni vlasnik, jedna operacija po poruci, potvrđeno stanje pregleda, privatnost lokacije i odvojene radnje Save/Publish.

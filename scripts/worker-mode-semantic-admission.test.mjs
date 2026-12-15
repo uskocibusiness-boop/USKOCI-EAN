@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizedClassificationIdentity } from '../supabase/functions/_shared/classificationEngine.mjs';
-import { inspectWorkerModeRequests, workerServiceModeInstruction } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+import { inspectWorkerModeRequests, workerServiceModeSchema } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 
 const service = 'Časovi francuskog jezika';
 const key = normalizedClassificationIdentity(service);
@@ -9,11 +9,13 @@ const offered = new Map([[key, service]]);
 const inspect = (modes, serviceName = service, extra = {}) => inspectWorkerModeRequests(
   JSON.stringify([{ service: serviceName, modes, ...extra }]), offered);
 
-test('active Worker mode prompt uses one declaration and no retired classification shadow', () => {
-  const prompt = workerServiceModeInstruction();
-  assert.match(prompt, /Declare handoff here once; the server attaches it to classification/);
-  assert.match(prompt, /WORKER_BIO and WORKER_FINISH return \[\]/);
-  assert.doesNotMatch(prompt, /classificationShadowJson|Server-owned service mode context/);
+test('Worker declares modes and handoff once in a typed service change', () => {
+  const fields = workerServiceModeSchema({properties:{}}).properties;
+  assert.equal(fields.serviceModeChanges.type,'ARRAY');
+  assert.deepEqual(fields.serviceModeChanges.items.required,['service','modes']);
+  assert.deepEqual(fields.serviceModeChanges.items.properties.handoff.required,['required']);
+  assert.equal('classificationShadowJson' in fields,false);
+  assert.deepEqual(inspectWorkerModeRequests([{service,modes:['REMOTE']}],offered),inspect(['REMOTE']));
 });
 
 test('Gemini mode choice needs no quote or server word dictionary', () => {
