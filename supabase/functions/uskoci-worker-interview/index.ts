@@ -429,15 +429,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           }
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
-          // guardInterviewIntentOutput already freezes writes on REVIEW/BLOCK.
-          // Preserve the model's explanation or its isolated clarification.
-          if (output.safety==='REVIEW' || output.safety==='BLOCK') {
-            if (!intentDecision.valid || !intentDecision.replySafe) output.assistantMessage=output.safety==='REVIEW'
-              ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
-              : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.';
-          } else if (intentDecision.replyClaimed && output.assistantMessage===intentDecision.output.assistantMessage) {
-            output.assistantMessage='Podaci su u nacrtu. Možete nastaviti razgovor.';
-          }
+          // guardInterviewIntentOutput freezes writes on REVIEW/BLOCK; the reply stays Gemini's own.
           intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
           if(intentAllowsChanges) {
             outputStage='SERVICES';

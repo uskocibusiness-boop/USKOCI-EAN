@@ -62,7 +62,6 @@ export function interviewSchemaDescriptions(source,purpose){
  delete schema.description;
  fields.assistantMessage.description='Natural Serbian reply only, up to 1200 characters. No internal data or unsupported claims.';
  fields.safety.description='ALLOW for ordinary dialogue and completed drafts. CLARIFY for genuine uncertainty. REVIEW for safety review only. BLOCK for unsafe requests. REVIEW/BLOCK carry no changes.';
- fields.claimsUnperformedAction.description='True if the reply asserts any app action or state without server confirmation.';
  fields.conversationIntent.properties.kind.description='Intent in this '+domain+' conversation. Finishing does not authorize a write.';
  const taxonomy=fields.taxonomyDecisions;
  if(taxonomy?.items?.properties?.path){
@@ -82,7 +81,6 @@ export function interviewSchemaDescriptions(source,purpose){
  if(domain==='NEED'){
   const dialogue=fields.dialogue.properties;
   dialogue.taskRelation.description='Whether this is the same concrete task, a different task, or genuinely unclear.';
-  dialogue.priceUnit.description='User-stated price unit; do not convert a daily or team rate silently.';
   dialogue.schedulePattern.description='SINGLE=one appointment/continuous job; FLEXIBLE_RANGE=bounded choice; REPEATED=multiple required distinct appointments/shifts; UNSPECIFIED=open/by agreement/no new timing. Preferred days are not recurring bookings.';
   dialogue.scheduleLimits.description='KEEP preserves existing bounds. REPLACE only when the user replaces/removes prior bounds, not because a new value is unknown.';
   const values=fields.facts.items.properties.value.anyOf;

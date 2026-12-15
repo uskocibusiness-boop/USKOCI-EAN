@@ -44,7 +44,7 @@ export function createAssistantMessageExtractor(maxChars = ASSISTANT_MESSAGE_MAX
         if (!inString && char === '"' && depth === 1 && expectingValue && currentKey === 'assistantMessage') {
           try {
             const header = JSON.parse(prefix.slice(0, keyStart).replace(/,\s*$/, '') + '}');
-            previewAllowed = ['ALLOW', 'CLARIFY'].includes(header.safety) && header.claimsUnperformedAction === false;
+            previewAllowed = ['ALLOW', 'CLARIFY'].includes(header.safety);
           } catch { /* Incomplete/old headers cannot authorize early prose. */ }
           prefix = '';
         } else {

@@ -14,106 +14,43 @@ const exact = (value, keys) => record(value) && Object.keys(value).length === ke
 const safeText = (value, max) => typeof value === 'string' && value.length <= max
   && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
 const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && !/[<>\u0000-\u001f]/u.test(value);
-// Preserve a useful local clarification, without retaining a prefixed claim
-// of Save/publication/navigation. This is formatting admission, not an intent
-// classifier; selected-domain and business admission remain separate.
-export function clarificationQuestion(value, requireSeparateSentence = false) {
-  if (!safeText(value, 500)) return null;
-  // WI-30 (DEV probe 06.12.2026): an abbreviation ("npr.", "tj.") is not the end of a sentence; it cut a question in half
-  // ("ulica ili bliža odrednica), i da li…"). Hide their dots while splitting, then put them back.
-  const masked = value.trim().replace(/(^|[^\p{L}])(npr|tj|itd|ul|br|sl|odn|нпр|тј|итд|ул|бр)\./giu, '$1$2\u2024');
-  const match = masked.match(/(?:^|[.!]\s+)([^.!?]+\?)$/u);
-  // If the provider marked its own reply as claiming an unperformed action,
-  // a comma within the same sentence does not separate that claim from the
-  // question. Only an independently punctuated final sentence can survive.
-  if (requireSeparateSentence && (!match || match.index === 0)) return null;
-  const question = match?.[1]?.trim().replace(/\u2024/gu, '.');
-  if (!question) return null;
-  return question;
-}
-
 export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
-    claimsUnperformedAction: { type: 'BOOLEAN' },
     ...(workerFinish ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'],
       description: 'SET only when the user supplies their own biography text or explicitly accepts/edits an already shown proposal. Asking you to suggest a biography is not acceptance: show the proposal in assistantMessage, use UNCHANGED and omit patch.bio. CLEAR only for an explicit decision to remove/decline the biography. Otherwise UNCHANGED.' } } : {}),
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
       properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS } },
       required: ['kind'] },
     ...schema.properties,
-  }, required: [...(schema.required ?? []), 'conversationIntent', 'claimsUnperformedAction', ...(workerFinish ? ['biographyAction'] : [])] };
+  }, required: [...(schema.required ?? []), 'conversationIntent', ...(workerFinish ? ['biographyAction'] : [])] };
 }
 
 
 export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
-  const { conversationIntent, claimsUnperformedAction, biographyAction, ...output } = value;
+  const { conversationIntent, claimsUnperformedAction: _retired, biographyAction, ...output } = value;
   const valid = (exact(conversationIntent, ['kind']) || exact(conversationIntent, ['kind', 'evidence']))
     && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
     && typeof currentText === 'string'
     && (!Object.hasOwn(conversationIntent, 'evidence') || safeText(conversationIntent.evidence, 500));
-  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid, biographyAction,
-    // The provider describes its own prose. A
-    // missing field on a prepared old request does not grant reply authority.
-    replySafe: claimsUnperformedAction === false,
-    replyClaimed: claimsUnperformedAction === true };
+  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid, biographyAction };
 }
 
 // The authenticated interview endpoint owns the domain. Model intent describes
 // an operation in that conversation; Serbian word patterns cannot select a role.
 export function intentAllowsDomain(decision, domain) {
-  if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return false;
-  const kind = decision.intent.kind;
-  // A broad conversational label is not a veto on independent typed facts.
-  // The selected endpoint, safety and the domain-specific field checks still
-  // delimit changes; an explicitly opposite-domain request remains read-only.
-  if (['CONTINUE', 'CORRECTION', 'MIXED', 'UNCLEAR'].includes(kind)) return true;
-  // A question may accompany independent facts in the selected interview.
-  // An unperformed-action claim is a defect in the prose, not in otherwise
-  // independently admitted facts. The reply is corrected below (or by the
-  // deterministic fallback), while the ordinary field and SQL checks still apply.
-  // A missing safety signal on an older/malformed output remains read-only.
-  if (kind === 'QUESTION') return decision.replySafe === true || decision.replyClaimed === true;
-  return domain === 'NEED'
-    ? ['NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH'].includes(kind)
-    : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
-        'WORKER_AREA', 'WORKER_FINISH', 'WORKER_BIO'].includes(kind);
+  if (!['NEED', 'WORKER'].includes(domain)) return false;
+  const kind = decision?.intent?.kind ?? 'UNCLEAR';
+  return domain === 'NEED' ? !kind.startsWith('WORKER_') : !kind.startsWith('NEED_');
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
 export function guardInterviewIntentOutput(value, decision, domain) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
-  if (!safetyHold && intentAllowsDomain(decision, domain)) {
-    if (decision.replyClaimed) {
-      // Keep an independently punctuated question, never the preceding claim
-      // that Save/Publish already happened. If there is no safe question, leave
-      // the original text for the local technical-result fallback before SQL;
-      // a claimed successful business operation cannot be persisted.
-      const question = clarificationQuestion(value.assistantMessage, true);
-      if (question) value = { ...value, assistantMessage: question };
-    }
-    // The selected Worker endpoint already owns the profile domain. Its
-    // primary conversational label cannot erase separately typed facts:
-    // "finish, and add Novi Sad" still contains an area edit. Each proposal
-    // has its own admission; only the signed review can Save the profile.
-    return value;
-  }
-  const kind = decision.intent.kind;
-  // Freeze writes for every mismatched, invalid or unsafe intent. A model-marked
-  // reply can still explain the current conversation in its own words.
-  let assistantMessage = value.assistantMessage;
-  if (!safetyHold && (kind !== 'QUESTION' || decision.replyClaimed)) {
-    // A role mismatch freezes edits; it never recommends another chat.
-    // Keep the user in the selected domain. The fallback asks only about that domain.
-    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
-    // An unperformed-action claim cannot reach the user. When Gemini also
-    // asked a standalone clarification, keep that useful question instead
-    // of restarting the conversation with a generic server prompt.
-    assistantMessage = decision.replySafe ? value.assistantMessage
-      : clarificationQuestion(value.assistantMessage, true) ?? localQuestion;
-  }
-  const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
+  if (!safetyHold && intentAllowsDomain(decision, domain)) return value;
+  const assistantMessage = value.assistantMessage;
+  const safety = value.safety;
   if (domain === 'WORKER') {
     return { ...value, safety, assistantMessage, patch: {}, serviceChanges: [],
       ...(Object.hasOwn(value, 'serviceModeChanges') ? { serviceModeChanges: [] } : {}),
@@ -124,7 +61,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   }
   return { ...value, safety, assistantMessage, facts: [],
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}),
-    dialogue: { taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED', scheduleLimits: 'KEEP' },
+    dialogue: { taskRelation: 'CONTINUE', schedulePattern: 'UNSPECIFIED', scheduleLimits: 'KEEP' },
     ...(Object.hasOwn(value, 'locationDecision') ? { locationDecision: { action: 'CONTINUE', proposalId: 'NONE',
       explicitConfirmation: false, hasCorrection: false, hasUncertainty: false } } : {}) };
 }

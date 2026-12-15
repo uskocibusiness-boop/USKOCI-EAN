@@ -35,7 +35,7 @@ import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { confirmedSlots, placeSlots, placeStateForAi } from '../../../src/contracts/placeReadiness.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint, clarificationQuestion } from '../_shared/conversationIntent.mjs';
+  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint } from '../_shared/conversationIntent.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 import { confirmedPinEvent } from '../_shared/confirmedPinEvent.ts';
 
@@ -93,7 +93,7 @@ type ParsedTurn = {
   locationAction?: LocationAction;
   // A rejected provider topology is never a new fact or permission to bind the old mode.
   geographyRejected?: boolean;
-  dialogue?: { taskRelation: string; priceUnit: string; schedulePattern: string; scheduleLimits?: string };
+  dialogue?: { taskRelation: string; schedulePattern: string; scheduleLimits?: string };
   // Validated current-turn provider proposal. Never part of a fact/SQL receipt.
   intentDecision?: ReturnType<typeof takeConversationIntent>;
   intentAllowsChanges?: boolean;
@@ -108,16 +108,7 @@ type ParsedTurn = {
 // Only metadata with a remaining business consumer belongs in new requests.
 const DIALOGUE_VALUES = {
   taskRelation: ['CONTINUE', 'DIFFERENT_TASK', 'UNCLEAR'],
-  priceUnit: ['WHOLE_JOB', 'PER_DAY', 'PER_HOUR', 'PER_TEAM_HOUR', 'UNSPECIFIED'],
   schedulePattern: ['SINGLE', 'FLEXIBLE_RANGE', 'REPEATED', 'UNSPECIFIED'],
-};
-// A dispatched request keeps its frozen provider contract. These fields are
-// accepted only at the old-wire boundary and never control prose or readiness.
-const LEGACY_DIALOGUE_VALUES = {
-  next: ['ASK', 'CLARIFY', 'REVIEW', 'ACK', 'ANSWER'],
-  questionKey: ['', 'need.description', 'need.people_needed', 'need.price_mode', 'need.price_rsd', 'need.price_basis',
-    'need.schedule_kind', 'need.starts_at', 'need.ends_at',
-    'need.task_country_code', 'need.task_geography', 'need.handoff'],
 };
 // AI-7 (owner, 06.12.2026): the model's reading of whether THIS message intentionally withdraws known time limits. A separate
 // field (not in DIALOGUE_VALUES) so an output from an earlier prepared request without it stays valid and means KEEP.
@@ -224,10 +215,7 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
   return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
     technicalResult: { code: 'SCHEDULE_CONFLICT', detail: reversedBounds ? 'Kraj termina nije posle početka.' : 'Datum, vreme ili vremenska zona nisu ispravni.' },
     proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(p.key)),
-    ...(turn.safety === 'REVIEW' ? {} : {
-      assistantMessage: reversedBounds ? 'Koji termin Vam odgovara? Kraj ne može biti pre početka ili u isto vreme.'
-        : 'Kada bi Vam najviše odgovaralo? Recite dan i, ako možete, okvirno vreme.',
-    }) };
+  };
 }
 
 function response(status: number, body: Record<string, unknown>) {
@@ -774,24 +762,12 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
       'factCount', Array.isArray(parsed.facts) ? parsed.facts.length : -1);
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
-  const businessKeys = Object.keys(DIALOGUE_VALUES);
-  const currentShape = exact(parsed.dialogue, [...businessKeys, 'scheduleLimits']);
-  const frozenKeys = [...businessKeys, ...Object.keys(LEGACY_DIALOGUE_VALUES)];
-  const frozenShape = exact(parsed.dialogue, frozenKeys) || exact(parsed.dialogue, [...frozenKeys, 'scheduleLimits']);
-  if (!currentShape && !frozenShape) {
-    console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_SHAPE');
-    throw new Error('AI_V2_OUTPUT_INVALID');
-  }
-  if (Object.entries(DIALOGUE_VALUES).some(([key, values]) => !values.includes(parsed.dialogue[key]))
-    || (Object.hasOwn(parsed.dialogue, 'scheduleLimits') && !SCHEDULE_LIMITS.includes(parsed.dialogue.scheduleLimits))
-    || frozenShape && Object.entries(LEGACY_DIALOGUE_VALUES).some(([key, values]) =>
-      !values.includes(key === 'questionKey' && parsed.dialogue[key] === 'NONE' ? '' : parsed.dialogue[key]))) {
-    console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_ENUM');
-    throw new Error('AI_V2_OUTPUT_INVALID');
-  }
-  const dialogue = { taskRelation: parsed.dialogue.taskRelation, priceUnit: parsed.dialogue.priceUnit,
-    schedulePattern: parsed.dialogue.schedulePattern,
-    ...(Object.hasOwn(parsed.dialogue, 'scheduleLimits') ? { scheduleLimits: parsed.dialogue.scheduleLimits } : {}) };
+  // Dialogue labels steer schedule settlement only; an odd label falls back to its neutral value instead of failing the turn.
+  const pick = (value: unknown, values: string[], fallback: string) => values.includes(String(value)) ? String(value) : fallback;
+  const rawDialogue = parsed.dialogue && typeof parsed.dialogue === 'object' ? parsed.dialogue : {};
+  const dialogue = { taskRelation: pick(rawDialogue.taskRelation, DIALOGUE_VALUES.taskRelation, 'CONTINUE'),
+    schedulePattern: pick(rawDialogue.schedulePattern, DIALOGUE_VALUES.schedulePattern, 'UNSPECIFIED'),
+    scheduleLimits: pick(rawDialogue.scheduleLimits, SCHEDULE_LIMITS, 'KEEP') };
   const safety = parseSafety(parsed?.safety);
   const assistantMessage = typeof parsed?.assistantMessage === 'string'
     ? parsed.assistantMessage.trim()
@@ -873,23 +849,13 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
   // duration or task details that have no separate structured field.
   if (scheduleRejected) {
     return { safety: safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
-      assistantMessage: safety === 'REVIEW' ? assistantMessage : 'Nisam mogao pouzdano da zabeležim termin. Koji Vam termin odgovara?',
+      assistantMessage,
       proposals: proposals.filter(p => !scheduleKeys.includes(String(p.key))),
       dialogue: { ...dialogue, scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' },
       ...(geographyRejected ? { geographyRejected: true } : {}) };
   }
   return { safety: geographyRejected && safety === 'ALLOW' ? 'CLARIFY' : safety, assistantMessage, proposals, dialogue,
     ...(geographyRejected ? { geographyRejected: true } : {}) };
-}
-
-function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string } {
-  // The model may have prefixed a useful question with an unverified claim
-  // ("Location saved. Which street?"). Keep only its own safe question.
-  const question = clarificationQuestion(turn.assistantMessage);
-  // WI-30 (DEV probe 06.12.2026): a place that could not be matched is asked again as ONE real question, never left as a
-  // statement the person cannot answer ("Banovo brdo" alone came back as "nisam mogao pouzdano da povežem").
-  // No fixed question that ignores what the person already said: the place could not be read, so say so and offer the map.
-  return { assistantMessage: question ?? 'Nisam uspeo da zabeležim to mesto. Možete ga označiti na mapi ili ga opisati malo drugačije.' };
 }
 
 async function callGemini(
@@ -923,14 +889,6 @@ async function callGemini(
     const parseFacts=(output:any)=>parseV2Output(output,maxProposals,mixedExecution);
     const parsedTurn=locationContext ? parseLocationOutput(value,locationContext,parseFacts) : parseFacts(value);
     const intentAllowsChanges = intentAllowsDomain(intentDecision, 'NEED') && ['ALLOW', 'CLARIFY'].includes(parsedTurn.safety);
-    // A marked action never happened. Correct it before adding privacy notices
-    // or field-specific replies, preserving any standalone question already isolated.
-    if (intentDecision.replyClaimed && parsedTurn.assistantMessage === intentDecision.output.assistantMessage.trim()) {
-      parsedTurn.assistantMessage = parsedTurn.safety === 'BLOCK' ? 'Ovaj zahtev ne mogu da prihvatim.'
-        : parsedTurn.safety === 'REVIEW' ? 'Ovaj zahtev treba dodatno proveriti.'
-        : parsedTurn.proposals.length ? 'Dopuna je zabeležena u nacrtu.'
-        : 'Razgovor ostaje otvoren za dalji opis zadatka.';
-    }
     if (!intentAllowsChanges) return { ...parsedTurn, intentDecision, intentAllowsChanges };
     if (mixedExecution) {
       const prior = activeFacts.find(f => f.fact_key==='need.task_geography' && f.status!=='UNKNOWN')?.fact_value;
@@ -950,10 +908,9 @@ async function callGemini(
       const priorGeography = activeFacts.some(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN');
       const coupled = ['need.exact_address','need.access_notes','need.handoff',
         ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
-      const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY', technicalResult: { code: 'PLACE_NOT_ACCEPTED', detail: null },
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
-        assistantMessage: locationReply.assistantMessage };
+      };
     }
     // Normal turns already carry the exact settled schedule. Early returns can only settle their surviving facts.
     if (!guarded.scheduleSettled) guarded = settleSchedule(guarded, guarded.proposals, activeFacts, timeContext, placeState);
@@ -1158,7 +1115,6 @@ function rejectRelativeSchedule(turn: ParsedTurn): ParsedTurn {
     scheduleBoundsCleared: undefined,
     ...(turn.safety === 'REVIEW' ? {} : {
       dialogue: turn.dialogue ? { ...turn.dialogue, scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' } : undefined,
-      assistantMessage: 'Nisam siguran koji termin ste mislili. Možete li da navedete dan ili period koji Vam odgovara?'
     }) };
 }
 
@@ -1262,126 +1218,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       technicalResult: { code: 'TASK_RELATION_UNCLEAR' } };
   }
 
-  const price = turn.proposals.find(p => p.key === 'need.price_rsd');
-  const scheduleKeys = ['need.schedule_kind', 'need.starts_at', 'need.ends_at'];
-  const repeated = dialogue?.schedulePattern === 'REPEATED' && turn.proposals.some(p => scheduleKeys.includes(String(p.key)));
-  const foreignUnit = '(?:€|eur|evr(?:o|a|i|e|ima)?|euro|eura|евр(?:о|а|и|е|има)?|еур(?:о|а)?|[$£¥₽₺₴]|usd|gbp|chf|bam|cad|aud|jpy|cny|huf|rub|try|mkd|all|bgn)';
-  const hasUnit = (value: string, unit: string) => new RegExp(`(?<!\\p{L})${unit}(?!\\p{L})`, 'iu').test(value);
-  // Ordinary dialogue needs neither monetary history nor a second interpretation
-  // of the server's own time/price state.
-  if (price || repeated || hasUnit(input, foreignUnit)) {
-    const dinarUnit = '(?:rsd|рсд|din(?:ar(?:a|i|e|ima)?)?|дин(?:ар(?:а|и|е|има)?)?)';
-    const amount = Number(price?.value);
-    // Only thousands groups are separators. Never join dates, times or decimal fractions.
-    const digits = String(amount).replace(/\B(?=(\d{3})+$)/gu, '[\\s.,]?');
-    const token = `(?<!\\d)(?<!\\d[.:,\\s])${digits}(?!\\d|[.:,]\\d|\\s\\d{3}(?!\\d))`;
-    const numberIn = (text: string) => !!price && new RegExp(token, 'u').test(text);
-    const amountIn = (text: string, unit: string, number = token) => new RegExp(
-      `(?<!\\p{L})(?:${unit}\\s*${number}|${number}\\s*(?:(?:u|na|у|на)\\s+)?${unit})(?!\\p{L})`, 'iu').test(text);
-    const anyAmount = '\\d+(?:[\\s.,]\\d{3})*';
-    const quote = (value: unknown) => typeof value === 'string' && value.trim().length >= 2
-      && input.toLocaleLowerCase('sr').includes(value.trim().toLocaleLowerCase('sr')) ? value.trim() : '';
-    const evidence = quote(price?.evidence);
-    const offers = turn.proposals.some(p => p.key === 'need.price_mode' && p.value === 'OFFERS' && !!quote(p.evidence));
-    const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
-    const effective = (key: string) => turn.proposals.find(p => p.key === key)?.value ?? active(key);
-    const knownAmount = Number(active('need.price_rsd'));
-    const previous = (role: string) => history.findLast(row => row?.role === role)?.body ?? '';
-    const previousUser = previous('USER');
-    const previousQuestion = previous('ASSISTANT');
-    const foreignFollowup = (price || knownAmount || /\d/u.test(previousUser)) && new RegExp(
-      `^\\s*(?:(?:ipak|zapravo|mislio sam|mislim|to je|iznos je|cena je|u|na|ипак|заправо|мислио сам|мислим|то је|износ је|цена је|у|на)\\s+)*${foreignUnit}[\\s.!?]*$`, 'iu').test(input);
-    // Use the last price clause so a correction wins over an earlier currency.
-    const clause = input.split(/[;!?\n]|(?<!\d)[.,]|[.,](?!\d)/u).findLast(numberIn) ?? '';
-    const explicitRsd = !!price && amountIn(clause, dinarUnit);
-    const afterQuote = evidence ? input.slice(input.toLocaleLowerCase('sr').lastIndexOf(evidence.toLocaleLowerCase('sr')) + evidence.length) : '';
-    const explicitForeign = !!price && (amountIn(clause, foreignUnit)
-      || !explicitRsd && (hasUnit(evidence, foreignUnit) && !hasUnit(evidence, dinarUnit)
-        || new RegExp(`^\\s*${foreignUnit}(?!\\p{L})`, 'iu').test(afterQuote)));
-    const foreignFromUser = foreignFollowup || explicitForeign || (!price && amountIn(input, foreignUnit, anyAmount));
-
-    // Verify the amount in a spoken quote, without inferring a price from prose.
-    // A mention of "dve hiljade" cannot authorize an arbitrary number of dinars.
-    const spokenAmount = (): number | undefined => {
-      if (/\d[.,:]\d/u.test(evidence)) return undefined;
-      const words = (text: string) => text.toLocaleLowerCase('sr')
-        .replaceAll('љ', 'lj').replaceAll('њ', 'nj').replaceAll('џ', 'dz')
-        .replace(/[абвгдђежзијклмнопрстћуфхцчш]/gu, c =>
-          'abvgdđezzijklmnoprstcufhccs'['абвгдђежзијклмнопрстћуфхцчш'.indexOf(c)])
-        .normalize('NFD').replace(/\p{M}/gu, '').match(/[\p{L}\d]+/gu) ?? [];
-      const values = new Map<string, number>([['jedna',1],['jedno',1],['dve',2],['stotinu',100],['seststo',600],['sesdeset',60]]);
-      ['jedan dva tri cetiri pet sest sedam osam devet deset jedanaest dvanaest trinaest cetrnaest petnaest sesnaest sedamnaest osamnaest devetnaest',
-        'deset dvadeset trideset cetrdeset pedeset sezdeset sedamdeset osamdeset devedeset',
-        'sto dvesta trista cetiristo petsto sesto sedamsto osamsto devetsto']
-        .forEach((row, power) => row.split(' ').forEach((word, i) => values.set(word,(i+1)*10**power)));
-      const tokens = words(evidence);
-      if (!tokens.some(word => values.has(word) || /^(?:hiljad[aeu]|miliona?)$/.test(word))) return undefined;
-      let subtotal = 0, total = 0, start = -1, last = Infinity;
-      for (let i = 0; i <= tokens.length; i++) {
-        const word = tokens[i] ?? '';
-        const scale = /^hiljad[aeu]$/.test(word) ? 1000 : /^miliona?$/.test(word) ? 1_000_000 : 0;
-        const value = values.get(word) ?? (/^\d+$/.test(word) ? Number(word) : 0);
-        if (scale || value) {
-          if (start < 0) start = i;
-          if (scale) { total += (subtotal || 1) * scale; subtotal = 0; last = Infinity; }
-          else { if (value >= last) return undefined; subtotal += value; last = value; }
-        } else if (start >= 0 && word === 'i' && tokens[i+1] === 'po' && /^hiljad/.test(tokens[i+2])) {
-          subtotal += 0.5; i++;
-        } else if (start >= 0 && word === 'i' && values.has(tokens[i+1])) continue;
-        else if (start >= 0) {
-          const monetary = /^(?:rsd|din|dinar[ai]?|ukupno)$/.test(word)
-            || /(?:^| )(?:nudim|placam|budzet|cena|cenu|ukupno|honorar|satnica)(?: je| na)?$/.test(tokens.slice(0,start).join(' '));
-          const direct = words(input).join(' ').replace(/^(?:ipak |zapravo )/, '')
-            .replace(/ (?:po (?:osobi|satu|coveku)|na sat|ukupno|sve drugo isto)$/, '') === tokens.slice(start,i).join(' ');
-          if (monetary || direct) return total + subtotal;
-          total = subtotal = 0; start = -1; last = Infinity;
-        }
-      }
-      return undefined;
-    };
-    const statedNumber = numberIn(input) && !new RegExp(`${token}\\s*(?:hiljad|хиљад|milion|милион)`, 'iu').test(input);
-    const spoken = evidence && !statedNumber ? spokenAmount() : undefined;
-    const statedNow = statedNumber || spoken === amount;
-    // A new amount supersedes previous questions and unrelated quantities.
-    const confirming = !!price && spoken === undefined && !/\d/u.test(input);
-    const confirmedQuestion = confirming && previousQuestion.trim().endsWith('?')
-      && amountIn(previousQuestion, dinarUnit) && !amountIn(previousQuestion, foreignUnit);
-    const confirmedPrice = confirming && (amountIn(previousUser, dinarUnit) || new RegExp(`^\\s*${token}[.!\\s]*$`,'u').test(previousUser));
-    const foreign = foreignFromUser || !!price && !explicitRsd && (amountIn(clause,foreignUnit,anyAmount)
-      || confirming && !confirmedQuestion && amountIn(previousUser,foreignUnit));
-    const notStated = !!price && !statedNow && !confirmedQuestion && !confirmedPrice && knownAmount !== amount;
-    const hourly = ['PER_HOUR','PER_TEAM_HOUR'].includes(dialogue?.priceUnit ?? '')
-      || turn.proposals.some(p => p.key === 'need.price_basis' && p.value === 'HOURLY');
-    const teamRate = dialogue?.priceUnit === 'PER_TEAM_HOUR';
-    const badHourly = !!price && hourly && (teamRate || effective('need.price_mode') !== 'MY_PRICE'
-      || effective('need.price_basis') !== 'HOURLY' || dialogue?.priceUnit === 'WHOLE_JOB');
-    const badUnit = !!price && (dialogue?.priceUnit === 'PER_DAY' || badHourly && !notStated);
-    if (repeated || (offers ? !!price : foreign || notStated || badUnit)) {
-      const proposals = turn.proposals.filter(p => {
-        if (p.key === 'need.price_mode') return offers && p.value === 'OFFERS';
-        if (p.key === 'need.price_rsd' || p.key === 'need.price_basis') return false;
-        if (repeated && scheduleKeys.includes(String(p.key))) return false;
-        if (p.key !== 'need.title' && p.key !== 'need.description') return true;
-        return typeof p.value === 'string' && !amountIn(p.value, dinarUnit, anyAmount) && !amountIn(p.value, foreignUnit, anyAmount)
-          && !(badUnit && numberIn(p.value) || repeated && /\d/u.test(p.value));
-      });
-      const priceRetraction = !offers && knownAmount ? foreignFromUser ? 'UNSUPPORTED_CURRENCY' as const
-        : teamRate && price && !notStated ? 'UNSUPPORTED_PRICE_BASIS' as const : undefined : undefined;
-      const code = repeated ? 'REPEATED_SCHEDULE_UNSUPPORTED' : offers ? null : foreign ? 'PRICE_CURRENCY_UNSUPPORTED'
-        : badUnit ? 'PRICE_BASIS_UNSUPPORTED' : 'PRICE_NOT_STATED';
-      const message = repeated ? 'USKOČI beleži jedan zadatak. Za početak upisujemo prvi termin. Kada Vam odgovara?'
-        : offers ? numberIn(turn.assistantMessage) || hasUnit(turn.assistantMessage, foreignUnit)
-          ? 'Razumem, tražite ponude.' : turn.assistantMessage
-        : foreign ? 'Budžet se evidentira u dinarima (RSD). Koji iznos u RSD želite da ponudite ili želite da primate ponude?'
-        : badUnit && badHourly ? `${priceRetraction ? 'Prethodna cena više ne važi. ' : ''}Koliko plaćate po satu, za jednu osobu?`
-        : badUnit ? 'Cenu po danu ne upisujemo posebno. Koliko dana traje posao ili koliko dinara nudite ukupno?'
-        : 'Koji iznos u dinarima želite da ponudite?';
-      turn = { ...turn, proposals, priceRetraction,
-        safety: turn.safety === 'REVIEW' ? 'REVIEW' : code ? 'CLARIFY' : turn.safety,
-        assistantMessage: turn.safety === 'REVIEW' ? `Ovaj zahtev treba dodatno proveriti. ${message}` : message,
-        ...(code ? { technicalResult: { code } } : {}) };
-    }
-  }
   if (turn.safety === 'REVIEW') return guardTimestampProposals(turn, input, activeFacts, time, placeState);
   // A model label alone does not reopen a schedule that is already complete: "do petka" already answers the time.
   if (dialogue?.schedulePattern === 'FLEXIBLE_RANGE'
@@ -1428,7 +1264,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         ? start !== null ? 'need.ends_at' : 'need.starts_at' : '';
       // No usable bound at all: the model's own question stays (e.g. "ujutru ili uveče?" for "sutra do 8", which the
       // instruction tells it to ask instead of recording a guessed hour). The generic question is only for a reply that asks nothing.
-      const ownQuestion = start === null && end === null && /[?？]/u.test(turn.assistantMessage);
       return { ...turn, safety: 'CLARIFY',
         // Keep a validated partial boundary as a pending fact. Withhold the
         // schedule kind until the range is complete; never invent its other end.
@@ -1436,10 +1271,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         proposals: turn.proposals.filter(proposal => proposal.key !== 'need.schedule_kind'
           && (!['need.starts_at', 'need.ends_at'].includes(proposal.key)
             || !projected.scheduleBoundsCleared && !!missingBoundary && proposal.key !== missingBoundary)),
-        assistantMessage: ownQuestion ? turn.assistantMessage : missingBoundary === 'need.starts_at'
-          ? 'Od kog datuma Vam odgovara da se zadatak uradi?'
-          : missingBoundary === 'need.ends_at' ? 'Do kog datuma zadatak treba da bude završen?'
-            : 'Do kada Vam je ovo potrebno? Možete reći jedan datum ili period, od kog do kog dana 🙂' };
+        assistantMessage: turn.assistantMessage };
     }
   }
   const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, placeState);
