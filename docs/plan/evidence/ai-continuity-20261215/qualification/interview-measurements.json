@@ -1,0 +1,504 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "date": "2026-12-15",
+  "model": "gemini-3.8-flash",
+  "environment": "LAB",
+  "source": "6d1980c922c684d2d54dc3038987226ef5507f5d",
+  "compactSource": "15f1a8654fbe4bbfb95362097fd0f6ae9cfe673e",
+  "scope": "Four isolated synthetic accounts, one per scenario. A step indexes that flow's synthetic message list. Usage and timings matched by purpose, unique token pair and execution. No phone or gateway time is included. All 16 states read back. First observer timed out before the server finished. No retry.",
+  "inputs": {
+    "need": [
+      "Treba mi neko da mi drži časove nemačkog za razgovor za posao, samo onlajn. Jedna osoba, dva sata, termin je po dogovoru. Nudim 6000 dinara ukupno.",
+      "Ипак осам хиљада укупно. Све остало остаје исто.",
+      "Koliko to izađe za jedan sat? Samo mi objasnite."
+    ],
+    "worker": [
+      "Godinama sam radio u salonu nameštaja, ali nisam siguran šta ovde mogu da ponudim. Šta mi savetujete?",
+      "Montiram kuhinje i ormare u Novom Sadu do 30 km kod ljudi. Šta znači trgovac?",
+      "Obe usluge nudim privatno. Predložite mi kratak opis."
+    ]
+  },
+  "configuration": "Per version, not per account. NEED/WORKER v55/49 default, 56/50 MEDIUM, 57/51 LOW, 58/52 short catalog IDs with default, 59/53 short IDs with LOW. Provider temperature omitted. Each LOW follow-up used a prior conversation. No randomized A/B test or p95 inference. No paid cache created. Null cache counts mean not reported.",
+  "samples": [
+    {
+      "flow": "need",
+      "scenario": "baseline",
+      "step": 0,
+      "version": 55,
+      "state": "SUCCEEDED",
+      "streamObserved": false,
+      "promptTokens": 21459,
+      "outputTokens": 1365,
+      "firstDeliveryMs": 5249,
+      "providerFirstMs": 4504,
+      "providerTextCompleteMs": 4813,
+      "costMicroUsd": 21213,
+      "structuredTailMs": 2233,
+      "commitMs": 256,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "baseline",
+      "step": 0,
+      "version": 49,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 20936,
+      "outputTokens": 1126,
+      "firstDeliveryMs": 8910,
+      "providerFirstMs": 7675,
+      "providerTextCompleteMs": 9311,
+      "costMicroUsd": 19925,
+      "structuredTailMs": 257,
+      "commitMs": 205,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "baseline",
+      "step": 1,
+      "version": 55,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 21951,
+      "outputTokens": 478,
+      "firstDeliveryMs": 4596,
+      "providerFirstMs": 3952,
+      "providerTextCompleteMs": 4297,
+      "costMicroUsd": 18256,
+      "structuredTailMs": 467,
+      "commitMs": 199,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "baseline",
+      "step": 1,
+      "version": 49,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 21166,
+      "outputTokens": 1508,
+      "firstDeliveryMs": 18978,
+      "providerFirstMs": 18472,
+      "providerTextCompleteMs": 19435,
+      "costMicroUsd": 21530,
+      "structuredTailMs": 1432,
+      "commitMs": 299,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "medium",
+      "step": 0,
+      "version": 56,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 21459,
+      "outputTokens": 1483,
+      "firstDeliveryMs": 7795,
+      "providerFirstMs": 5772,
+      "providerTextCompleteMs": 6150,
+      "costMicroUsd": 21656,
+      "structuredTailMs": 3099,
+      "commitMs": 716,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "medium",
+      "step": 0,
+      "version": 50,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 20936,
+      "outputTokens": 766,
+      "firstDeliveryMs": 6708,
+      "providerFirstMs": 5811,
+      "providerTextCompleteMs": 6698,
+      "costMicroUsd": 18575,
+      "structuredTailMs": 367,
+      "commitMs": 117,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "low",
+      "step": 0,
+      "version": 57,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 21459,
+      "outputTokens": 814,
+      "firstDeliveryMs": 6969,
+      "providerFirstMs": 5804,
+      "providerTextCompleteMs": 6561,
+      "costMicroUsd": 19147,
+      "structuredTailMs": 3654,
+      "commitMs": 488,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "low",
+      "step": 0,
+      "version": 51,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 20936,
+      "outputTokens": 202,
+      "firstDeliveryMs": 7487,
+      "providerFirstMs": 6512,
+      "providerTextCompleteMs": 7273,
+      "costMicroUsd": 16460,
+      "structuredTailMs": 402,
+      "commitMs": 249,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "compact",
+      "step": 0,
+      "version": 58,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 8839,
+      "outputTokens": 1171,
+      "firstDeliveryMs": 4737,
+      "providerFirstMs": 4073,
+      "providerTextCompleteMs": 4339,
+      "costMicroUsd": 11021,
+      "structuredTailMs": 3302,
+      "commitMs": 352,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "compact",
+      "step": 0,
+      "version": 52,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 8336,
+      "outputTokens": 675,
+      "firstDeliveryMs": 5725,
+      "providerFirstMs": 5142,
+      "providerTextCompleteMs": 6844,
+      "costMicroUsd": 8784,
+      "structuredTailMs": 310,
+      "commitMs": 153,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "compact",
+      "step": 1,
+      "version": 52,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 8583,
+      "outputTokens": 984,
+      "firstDeliveryMs": 6356,
+      "providerFirstMs": 5873,
+      "providerTextCompleteMs": 6508,
+      "costMicroUsd": 10128,
+      "structuredTailMs": 1243,
+      "commitMs": 461,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "compact",
+      "step": 1,
+      "version": 58,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 9286,
+      "outputTokens": 575,
+      "firstDeliveryMs": 5703,
+      "providerFirstMs": 5320,
+      "providerTextCompleteMs": 5538,
+      "costMicroUsd": 9121,
+      "structuredTailMs": 604,
+      "commitMs": 210,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "compact",
+      "step": 2,
+      "version": 59,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 9344,
+      "outputTokens": 178,
+      "firstDeliveryMs": 2855,
+      "providerFirstMs": 1855,
+      "providerTextCompleteMs": 2389,
+      "costMicroUsd": 7676,
+      "structuredTailMs": 479,
+      "commitMs": 126,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "compact",
+      "step": 2,
+      "version": 53,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 9023,
+      "outputTokens": 247,
+      "firstDeliveryMs": 6057,
+      "providerFirstMs": 5639,
+      "providerTextCompleteMs": 6339,
+      "costMicroUsd": 7694,
+      "structuredTailMs": 555,
+      "commitMs": 397,
+      "cacheTokens": null
+    },
+    {
+      "flow": "need",
+      "scenario": "low",
+      "step": 1,
+      "version": 59,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 9336,
+      "outputTokens": 205,
+      "firstDeliveryMs": 4323,
+      "providerFirstMs": 3829,
+      "providerTextCompleteMs": 4231,
+      "costMicroUsd": 7771,
+      "structuredTailMs": 595,
+      "commitMs": 468,
+      "cacheTokens": null
+    },
+    {
+      "flow": "worker",
+      "scenario": "low",
+      "step": 1,
+      "version": 53,
+      "state": "SUCCEEDED",
+      "streamObserved": true,
+      "promptTokens": 8465,
+      "outputTokens": 420,
+      "firstDeliveryMs": 2992,
+      "providerFirstMs": 2029,
+      "providerTextCompleteMs": 2709,
+      "costMicroUsd": 7924,
+      "structuredTailMs": 1121,
+      "commitMs": 361,
+      "cacheTokens": null
+    }
+  ],
+  "summary": {
+    "turns": 16,
+    "successful": 16,
+    "sseObserved": 15,
+    "totalMicroUsd": 226881,
+    "shortLow": {
+      "count": 4,
+      "firstDeliveryMedianMs": 3657.5,
+      "met2500ms": 0,
+      "otherEdgeMsRange": [
+        418,
+        1000
+      ]
+    }
+  },
+  "outcomes": [
+    "NEED. All four preserved the two-hour remote scope, one person and flexible schedule. Three corrected totals to 8000 RSD. A question about cost per hour produced 4000 without mutating the 8000 TOTAL price.",
+    "WORKER. Advice alone did not add an offer. Three explicitly provided areas were Novi Sad within 30 km. Only explicit acceptance set PRIVATE. The proposal did not replace the bio. Both flows reused their existing service IDs across catalog encodings.",
+    "Some suggestions described demand or endorsed personal qualities without support. Instructions adjusted in place on v60/54 after the measured sample. Only source, handler tests and bundle readback confirmed on those revisions."
+  ],
+  "postSampleSource": "c51a648123ae3f2ea71078380073eb018668637a",
+  "afterSample": {
+    "denoEntryPoints": 11,
+    "targetedTests": 383,
+    "edge": [
+      {
+        "slug": "uskoci-ai-interview",
+        "version": 60,
+        "status": "ACTIVE",
+        "verifyJwt": false,
+        "hashMatches": true,
+        "expected": 29,
+        "received": 29,
+        "mismatches": []
+      },
+      {
+        "slug": "uskoci-worker-interview",
+        "version": 54,
+        "status": "ACTIVE",
+        "verifyJwt": false,
+        "hashMatches": true,
+        "expected": 25,
+        "received": 25,
+        "mismatches": []
+      },
+      {
+        "slug": "uskoci-publication-evaluate",
+        "version": 30,
+        "status": "ACTIVE",
+        "verifyJwt": true,
+        "hashMatches": true,
+        "expected": 8,
+        "received": 8,
+        "mismatches": []
+      },
+      {
+        "slug": "uskoci-qa-classify",
+        "version": 36,
+        "status": "ACTIVE",
+        "verifyJwt": true,
+        "hashMatches": true,
+        "expected": 10,
+        "received": 10,
+        "mismatches": []
+      }
+    ]
+  },
+  "exportTest": {
+    "generated": true,
+    "ownStatus": 200,
+    "bytes": 17875,
+    "verifiedSha256": true,
+    "otherAccountStatus": 409
+  },
+  "closures": {
+    "at": "2026-12-15T10:48:12.764632+00:00",
+    "status": [
+      "CLOSED",
+      "CLOSED",
+      "CLOSED",
+      "CLOSED"
+    ],
+    "verifiedPerAccount": [
+      [
+        99,
+        99
+      ],
+      [
+        99,
+        99
+      ],
+      [
+        99,
+        99
+      ],
+      [
+        99,
+        99
+      ]
+    ],
+    "actions": [
+      [
+        "AUTH_IDENTITY_ERASE",
+        "VERIFIED"
+      ],
+      [
+        "RELATIONAL_REDACT",
+        "VERIFIED"
+      ],
+      [
+        "AUTH_IDENTITY_ERASE",
+        "VERIFIED"
+      ],
+      [
+        "RELATIONAL_REDACT",
+        "VERIFIED"
+      ],
+      [
+        "AUTH_IDENTITY_ERASE",
+        "VERIFIED"
+      ],
+      [
+        "RELATIONAL_REDACT",
+        "VERIFIED"
+      ],
+      [
+        "AUTH_IDENTITY_ERASE",
+        "VERIFIED"
+      ],
+      [
+        "RELATIONAL_REDACT",
+        "VERIFIED"
+      ],
+      [
+        "STORAGE_DELETE",
+        "VERIFIED"
+      ]
+    ],
+    "subjects": [
+      {
+        "sessions": 0,
+        "identityRows": 1,
+        "authRowExists": true,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true,
+        "deleted": true
+      },
+      {
+        "sessions": 0,
+        "identityRows": 1,
+        "authRowExists": true,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true,
+        "deleted": true
+      },
+      {
+        "sessions": 0,
+        "identityRows": 1,
+        "authRowExists": true,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true,
+        "deleted": true
+      },
+      {
+        "sessions": 0,
+        "identityRows": 1,
+        "authRowExists": true,
+        "metadataEmpty": true,
+        "passwordEmpty": true,
+        "identityPayloadErased": true,
+        "deleted": true
+      }
+    ],
+    "ai": {
+      "messageRows": 0,
+      "workerCandidatesErased": true,
+      "needPreparedInputsErased": true,
+      "workerPreparedInputsErased": true
+    },
+    "cleanup": {
+      "active_admissions": 0,
+      "auth_material": 0,
+      "raw_exports": 0,
+      "storage_exports": 0,
+      "client_turns": 16,
+      "closed_requests": 4,
+      "reservations": 16,
+      "charged": 226881
+    }
+  },
+  "labSnapshot": {
+    "at": "2026-12-15 10:53:37.511275+00",
+    "temporary_schema_removed": true,
+    "temporary_http_removed": true,
+    "retention": true,
+    "erasure": true,
+    "export": true,
+    "ceiling_microusd": 5000000,
+    "reserved_microusd": 3797311,
+    "remaining": 1202689,
+    "enabled": true,
+    "settled": 2847311,
+    "unsettled": 950000,
+    "unresolved_count": 4
+  }
+}

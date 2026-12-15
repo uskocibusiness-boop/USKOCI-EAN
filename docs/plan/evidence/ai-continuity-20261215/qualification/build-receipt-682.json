@@ -1,0 +1,70 @@
+{
+  "status": "BUILD_OUTPUT_NOT_NATIVE_E2E",
+  "sourceCommit": "6d1980c922c684d2d54dc3038987226ef5507f5d",
+  "filename": "USKOCI-LAB-PHONE-PREVIEW-6d1980c92.apk",
+  "bytes": 75286334,
+  "sha256": "191ede4bcc93c0dbd29c02985cc84fb5b3ccd10bd9bb8fa0ad84c1ae6a7d9fa9",
+  "package": "rs.uskoci.preview",
+  "signing": "EXPO_TEMPLATE_ANDROID_DEBUG_KEY",
+  "backend": "LAB",
+  "backendProjectRef": "fvyqqudqvizjrxaflhex",
+  "backendRelease": null,
+  "runtimeVersion": "uskoci-v2-lab-r1",
+  "groupMedia": true,
+  "abis": [
+    "arm64-v8a"
+  ],
+  "embeddedBundle": true,
+  "otaEnabled": false,
+  "firebaseConfigured": true,
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "dexFiles": 2,
+  "bundledAudioSha256": {
+    "uskoci_confirm_v1.wav": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1",
+    "uskoci_message_v1.wav": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed",
+    "uskoci_opportunity_v1.wav": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+  },
+  "bundledAudioResources": {
+    "uskoci_confirm_v1.wav": {
+      "logicalName": "raw/uskoci_confirm_v1",
+      "resourceId": "0x7f100003",
+      "apkPath": "res/F2.wav",
+      "bytes": 20330,
+      "sha256": "bdd2081d31cb6a7f03f7a7913b422c7ee0fda905ecfe6da3d063996531c41cb1"
+    },
+    "uskoci_message_v1.wav": {
+      "logicalName": "raw/uskoci_message_v1",
+      "resourceId": "0x7f100004",
+      "apkPath": "res/ES.wav",
+      "bytes": 10628,
+      "sha256": "ef4572916f44cfc4fdb8bc7e50fd93790624833ac3779a6341f03ee35a045aed"
+    },
+    "uskoci_opportunity_v1.wav": {
+      "logicalName": "raw/uskoci_opportunity_v1",
+      "resourceId": "0x7f100005",
+      "apkPath": "res/fp.wav",
+      "bytes": 18566,
+      "sha256": "79a7e5de0e636f2e25e6803ad8b7e2cc155324f60e1f9269ce85684f4d68ee3d"
+    }
+  },
+  "audioResourceTableVerification": {
+    "aapt2": {
+      "version": "Android Asset Packaging Tool (aapt) 2.20-15087165",
+      "sha256": "0f1c0e560f99db510a76ebc99ad5c3e68438f62e8e8617018a716ca4a589a699"
+    },
+    "resourceDump": {
+      "bytes": 2215963,
+      "sha256": "b672d5187c542a599d2cfdd35f4815668d7b924ee2655bf692d37decfd9f1f6d"
+    }
+  },
+  "customSoundActivation": "NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED",
+  "configOverrides": {
+    "name": "USKOČI • LAB",
+    "androidPackage": "rs.uskoci.preview"
+  },
+  "push": "NOT_PROVEN",
+  "deviceInstall": "NOT_PERFORMED",
+  "replacesExistingPreview": true,
+  "candidateTarget": "lab-phone-preview",
+  "installationBoundary": "Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data."
+}

@@ -1,5 +1,47 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 15.12.2026 — Razgovori, nalozi, Dogovori i LAB APK #682
+
+[Android izvor 6d1980c](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/6d1980c922c684d2d54dc3038987226ef5507f5d) · [CI #682](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49518435249) · [LAB izvor c51a648](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/c51a648123ae3f2ea71078380073eb018668637a) · [Merenja i čišćenje](evidence/ai-continuity-20261215/qualification/interview-measurements.json)
+
+### Razgovor i vreme odgovora
+
+Pet dogovorenih celina deli isti izvor instrukcija. Model dobija pravila aktivne uloge i izlaznu šemu. Kratke oznake svakog čvora vezane su za tačno određen snimak V2 kataloga. Trajni identiteti ostaju isti. Prvi upit istog sadržaja za MENI TREBA pao je sa 21.459 na 8.839 ulaznih tokena, a za JA MOGU sa 20.936 na 8.336. Podatak o pogotku keša nije stigao. Nema novog zakupa keša.
+
+MENI TREBA za običnu poruku koristi proveru vlasništva iz zaključanog SQL poziva. JA MOGU dobija kontekst u istom odgovoru sa preuzimanjem poruke. Uklonjeni su suvišni čitači, eksperimentalne varijante odgovora i deo serverskog prepisivanja teksta. Sačuvani su vlasništvo, privatnost, moderacija, provera iznosa, zaštita od duplog upisa i ponovne naplate. Aplikacija prikazuje primljeni tekst u delovima, kraće čeka poslednji deo i uporedo osvežava nezavisne podatke nakon potvrde servera.
+
+Na LAB-u je potvrđeno 16 ishoda iz 16 plaćenih poruka, ukupno 0,226881 USD. Klijent je očitao 15 celih tokova. Prvo čekanje isteklo je posle pet sekundi i ishod je pročitan iz baze bez ponavljanja. Isprobani su podrazumevani parametri, MEDIUM i LOW. Temperatura nije zadata. Za četiri nastavka uz kratke oznake i LOW prvo slanje teksta bilo je na 2.855, 6.057, 4.323 i 2.992 ms. Medijana je 3.657,5 ms, a razlika prema vremenu modela 418–1.000 ms. Cilj od 2.500 ms ostaje otvoren. Uzorak ne dokazuje prednost za sve poruke. LOW je radni izbor za LAB.
+
+U razgovoru je ispravka na ćirilici sačuvala dva sata rada, opis i ukupnu cenu od 8.000 RSD. Odgovor od 4.000 po satu nije promenio osnovicu. Nacrt profila sačuvao je područje do 30 km od Novog Sada i izričit izbor privatnog svojstva. Predložena biografija ostala je na potvrdi. Posle proba v59/53 izmenjen je način davanja preporuka zbog nepotkrepljenih tvrdnji o tražnji i ličnim osobinama. Završni v60/54 imaju automatizovanu proveru i potvrdu aktivnog izvora. Za tu poslednju izmenu nije ponavljan plaćeni razgovor.
+
+### Šta može da se proveri u aplikaciji
+
+- Nalog i privatnost. Ispravljeni su zakašnjeli događaji sesije, povratak posle odjave i odvajanje lokalne pretrage mape po nalogu. Na namenskom nalogu je izrađen i preuzet izvoz od 17.875 bajtova, sa istim SHA-256. Tuđi zahtev je dobio HTTP 409.
+- Prijave i Dogovori. Prikaz zadatka više ne čeka sporedni upit o prijavi. Korisnik ponovo može da predloži izmenu Dogovora i dobija potvrdu po očitavanju prihvaćene verzije. [SQL proba sa poništavanjem](evidence/ai-continuity-20261215/qualification/remote.sql) obuhvata dva primaoca, povlačenje prijave, prihvatanje druge verzije, pokušaj ponavljanja, dve poruke, završetak i dve ocene.
+- Poruke i prikaz. Popravljen je povratak iz kamere i galerije u grupi i oporavak prekinutog snimanja glasa. Donja navigacija koristi četiri ravne ikonice sa natpisima. Potpuna vizuelna obrada po V29 odložena je po odluci vlasnika.
+
+### Isporuka i granice provere
+
+- [Binarna provera](evidence/ai-continuity-20261215/qualification/binary682.json) i [potvrda izrade](evidence/ai-continuity-20261215/qualification/build-receipt-682.json). GitHub artefakt 16870465217, izvorni Git tree 71bb2874029aac7f15e8596ddab811c9d0a01fd9, 6.514/6.514 fajlova po sadržaju i režimu. Paket rs.uskoci.preview, Android arm64, LAB, OTA isključen. APK ima 75.286.334 bajta i SHA-256 191ede4bcc93c0dbd29c02985cc84fb5b3ccd10bd9bb8fa0ad84c1ae6a7d9fa9. Nezavisno provereni RSA v2, isti probni sertifikat kao #681, ugrađeni Git commit, LAB URL u stvarnoj putanji konfiguracije i 97 segmenata u 32 biblioteke. Ugrađeni sourceDirty je true. CI prilagođava app.json za izabranu metu posle arhiviranja Git izvora. Posle 6d1980c menjani su samo Edge, testovi i evidencija.
+- [Primena u LAB-u](../../scripts/lab/ai-continuity-20261215/deployments.json). Migracija 20261215102304, četiri aktivne funkcije i svih 72 sadržaja u paketima potvrđeni čitanjem. Četiri sintetička naloga su CLOSED, svaki sa 99/99 završenih koraka, bez sesija i sadržaja AI poruka. Identiteti su anonimizovani, privremeni klijent, šema i HTTP dodatak uklonjeni. Izvoz, brisanje i pravila zadržavanja imaju važeće veze. U 10.53 UTC ostalo je 1,202689 USD od zajedničkog limita 5 USD, uz 0,95 USD ranije otvorenih rezervacija. Limit nije menjan.
+- [Pregled grana](evidence/ai-continuity-20261215/qualification/branches-682.csv) prema 5e1b9930. Ponovnom proverom kroz c51a648 promenjena je samo radna grana. Od 135 Git grana 47 je uključeno u istoriju i van otvorenih zahteva za spajanje. Za 68 postoje zasebni commit-i. Oznaka INCLUDED služi za ponovnu proveru pre čišćenja. Supabase LAB ima samo main. DEV i javna produkcija nisu menjani.
+- Za #682 je prošlo 3.589 od 3.589 provera, TypeScript i 109/109 migracija. Lokalni lint ima 136 upozorenja bez grešaka. Za poslednju serversku izmenu je prošlo 383 od 383 ciljanih provera i Deno za svih 11 ulaznih tačaka. Brojevi se ne sabiraju.
+
+### Dopuna pregleda 38 stavki uz #681
+
+| WI | Novi dokaz u ovom ciklusu | Ostaje |
+|---|---|---|
+| 00, 01, 02, 03 | Izvor, CI, potpisi i provera raspoređenih funkcija | Poseban produkcioni potpis |
+| 10, 11, 12, 13 | Prave LAB sesije, izvoz, odbijanje drugog naloga, četiri zatvaranja i provere lokalne odjave | Google povratak i promena naloga na telefonu |
+| 14, 15, 16, 17 | Izbor radijusa, odvojena pretraga i testovi pina | Kretanje mape i privatnost lokacije na telefonu |
+| 20, 21, 22, 23, 24 | Potpisani tok, prihvaćena izmena, cena i evidencija svih 16 poziva | Dva uređaja i četiri starije rezervacije |
+| 30, 31, 32 | Stvarni odgovori modela, merenja, obnova i računica bez izmene cene | Brzina prvog prikaza na telefonu i kvalitet poslednjih jezičkih izmena |
+| 33, 34 | Dve isporuke unutar aplikacije bez duplikata u SQL probi | Prijem push obaveštenja i dozvole |
+| 35, 36, 37, 38, 39, 40 | Oporavak glasa i fotografije, učitavanje zadatka i povratak u razgovor u klijentskim testovima | Mikrofon, kamera, prekid mreže i odziv uređaja |
+| 50, 51, 52, 53, 55 | Regresija izvora i ravne ikonice | Uređaji, dostupnost i završni dizajn |
+| 60, 61, 62 | Uklonjeni napušteni eksperimenti i provere povučenih rečenica | Samostalno podizanje budućeg javnog okruženja |
+| 70, 71 | Zatvaranje i izvoz na LAB-u, potpisan probni APK | Samsung S23, HONOR, odluke o javnom izdanju i Google Play |
+
 ## 15.12.2026 — Provera povezanih tokova i LAB APK #681
 
 **Izvršni izvor** [a8d40b448ce40bed1b7b784c6be5f3123aa6bc8e](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/a8d40b448ce40bed1b7b784c6be5f3123aa6bc8e) sa tree 5dacbcf398ec6eb9c70db9e5307fd5ea96cccee4. Ovo je naknadni zapis dokaza u docs/plan. Nema izmene izvršnog sadržaja od APK-a. DEV nije menjan. Nema javnog izdanja.

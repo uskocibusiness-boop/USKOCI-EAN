@@ -1,0 +1,22 @@
+{
+  "sourceCommit": "6d1980c922c684d2d54dc3038987226ef5507f5d",
+  "package": "rs.uskoci.preview",
+  "apkBytes": 75286334,
+  "sha256": "191ede4bcc93c0dbd29c02985cc84fb5b3ccd10bd9bb8fa0ad84c1ae6a7d9fa9",
+  "certificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "rsaV2ContentDigest": true,
+  "nativeARM64": 32,
+  "segments16KB": 97,
+  "crcOK": true,
+  "dex": 2,
+  "embeddedCommitVerified": true,
+  "bundleSha256": "5962b78595d12863fe4a4ffb3024c61250255feba450aed75f66a129d1411fc3",
+  "bundleBytes": 14582196,
+  "backend": "LAB",
+  "runtime": "uskoci-v2-lab-r1",
+  "sourceDirty": true,
+  "groupMedia": true,
+  "ota": false,
+  "bundledAudioVerified": 3,
+  "deviceInstall": false
+}
