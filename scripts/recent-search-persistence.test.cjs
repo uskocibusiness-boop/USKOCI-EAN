@@ -25,7 +25,7 @@ function harness(initial = []) {
       if (waits.write) { const wait = waits.write; waits.write = null; await wait.promise; }
       stored.set(key, value); io.push('write:end');
     },
-    removeItem: async key => { stored.delete(key); io.push('remove'); },
+    removeItem: async key => { stored.delete(key); io.push('remove:' + key); },
   };
   const h = createHarness({
     'src/data/appStorage.ts': { __esModule: true, default: storage },
@@ -42,12 +42,11 @@ function harness(initial = []) {
     'src/data/agreementOutbox.ts': { prepareAgreementOutboxErasure: erasure },
     'src/data/groupConversationDraft.ts': { prepareGroupDraftErasure: erasure },
     'src/features/voiceMessages/nativeVoiceFiles.ts': { prepareVoiceFileErasure: erasure },
-    'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => {} },
   });
   const { useRecentSearches } = h.load('src/ui/v2/discovery/recentSearches.ts');
   function Probe({ scope }) { return React.createElement('RecentProbe', useRecentSearches(scope, true)); }
   const props = tree => nodes(tree, node => node.type === 'RecentProbe')[0].props;
-  return { key, stored, io, session, waits, Probe, props,
+  return { key, stored, io, session, waits, Probe, props, map: h.load('src/data/confirmedDiscoveryMapPlace.ts'),
     auth: h.load('src/data/authClientService.ts').authClientService,
     saved: () => JSON.parse(stored.get(key) ?? '[]'),
   };
@@ -74,7 +73,7 @@ test('logout removes an already admitted delayed search write after it settles',
     logout = h.auth.signOutLocal({ accountId: ACCOUNT, accountRevision: 1 }); await tick();
     await RTR.act(async () => { write.resolve(); await logout; await tick(); });
     assert.equal(h.stored.has(h.key), false, 'late disk write must not restore signed-out search history');
-    assert.ok(h.io.indexOf('write:end') < h.io.indexOf('remove'));
+    assert.ok(h.io.indexOf('write:end') < h.io.indexOf('remove:' + h.key));
   } finally { write.resolve(); if (logout) await logout; await unmount(tree); }
 });
 
@@ -107,6 +106,39 @@ test('refused Auth logout releases queued searches without erasing existing hist
       h.props(tree).remember(search('Noviji unos')); auth.resolve(); await refusal; await tick();
     });
     assert.deepEqual(h.saved(), [search('Noviji unos'), search('Sačuvana pretraga')]);
-    assert.equal(h.io.includes('remove'), false);
+    assert.equal(h.io.some(event => event.startsWith('remove:')), false);
   } finally { auth.resolve(); if (logout) await logout.catch(() => {}); await unmount(tree); }
+});
+
+const place = label => ({ label, position: { latitude: 45.25, longitude: 19.84 }, area: [19.7, 45, 20, 45.4] });
+
+test('returning to the same account during logout cannot reveal the old place or erase the new one', async () => {
+  const h = harness(), auth = deferred();
+  await h.map.writeSettledMapPlace(ACCOUNT, place('Stariji izbor'));
+  await h.map.writeSettledMapPlace(OTHER, place('Drugi nalog'));
+  h.waits.auth = auth;
+  const logout = h.auth.signOutLocal({ accountId: ACCOUNT, accountRevision: 1 });
+  try {
+    await tick();
+    assert.equal(h.session.user, null);
+    h.session.user = { id: ACCOUNT }; h.session.accountRevision++;
+    const firstRead = h.map.readSettledMapPlace(ACCOUNT);
+    const save = h.map.writeSettledMapPlace(ACCOUNT, place('Novi izbor'));
+    assert.deepEqual(await h.map.readSettledMapPlace(OTHER), place('Drugi nalog'));
+    auth.resolve(); await logout; await save;
+    assert.equal(await firstRead, null);
+    assert.deepEqual(await h.map.readSettledMapPlace(ACCOUNT), place('Novi izbor'));
+  } finally { auth.resolve(); await logout; }
+});
+
+test('logout removes an earlier delayed map write, but a refused logout preserves the place', async () => {
+  for (const refused of [true, false]) {
+    const h = harness(), write = deferred(); h.waits.write = write;
+    const saving = h.map.writeSettledMapPlace(ACCOUNT, place('Potvrđeno'));
+    await tick(); h.waits.authError = refused;
+    const logout = h.auth.signOutLocal({ accountId: ACCOUNT, accountRevision: 1 });
+    const settled = refused ? assert.rejects(logout, /AUTH_SIGNOUT_FAILED/) : logout;
+    await tick(); write.resolve(); await saving; await settled;
+    assert.deepEqual(await h.map.readSettledMapPlace(ACCOUNT), refused ? place('Potvrđeno') : null);
+  }
 });

@@ -60,7 +60,7 @@ function server(options={}){
       assert.equal(args.p_account_id,A);assert.equal(args.p_conversation_id,C);assert.equal(args.p_client_request_id,R);
       if(args.p_text!==TEXT)return json({code:'WORKER_AI_REQUEST_CONFLICT'},409);
       const acquired=!state.claimed;state.claimed=true;
-      return json({acquired,turn:turn(state.completed?'SUCCEEDED':options.unknownTurn?'UNKNOWN_OUTCOME':'PROCESSING')});
+      return json({acquired,...(acquired?{context:state.context}:{}),turn:turn(state.completed?'SUCCEEDED':options.unknownTurn?'UNKNOWN_OUTCOME':'PROCESSING')});
     }
     if(name==='rpc_read_worker_ai_context_service'){
       assert.notEqual(options.forbidContextReload,true,'Recovery must use the already authorized snapshot context');
@@ -238,5 +238,13 @@ test('Worker actual handler: bounded prepared envelopes allow snapshot overhead 
   assert.equal((await accepted.run()).events.at(-1)?.kind,'final');assert.equal(accepted.bodies.length,1);
   const oversized=server({preparedEnvelopeBytes:1048577});
   assert.equal((await oversized.run()).status,409);assert.equal(oversized.bodies.length,0);
-  assert.equal(count(oversized,'rpc_ai_prepare_input_service'),0);
+  assert.equal(count(oversized,'rpc_ai_prepare_input_service'),1);
+  assert.equal(count(oversized,'rpc_ai_dispatch_prepared_input_service'),0);
+  for (const first of [accepted,oversized]) {
+    // Only the post-prepare readback is needed, even when its size is invalid.
+    assert.equal(count(first,'rpc_ai_read_prepared_input_service'),1);
+    assert.ok(first.calls.findIndex(c=>c.name==='rpc_ai_read_prepared_input_service') >
+      first.calls.findIndex(c=>c.name==='rpc_ai_prepare_input_service'));
+    assert.equal(count(first,'rpc_read_worker_ai_context_service'),0);
+  }
 });

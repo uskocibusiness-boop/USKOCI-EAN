@@ -22,7 +22,7 @@ const snapshot = (place, acknowledged = false) => ({ conversationId: CID, schema
 function routeHarness({ legacy = false, reviewable = false } = {}) {
   const Focus = React.createContext(true), listeners = new Set(), calls = [];
   let session = { user: { id: 'person' }, accountRevision: 1 }, canonical = snapshot('Detelinara'), pinState = 'SETTLED';
-  let focused = true, tree, readWait = null, stream = null, failPinRead = false;
+  let focused = true, tree, readWait = null, stream = null, failPinRead = false, pinReads = 0;
   const transport = deferred();
   const voice = { state: { phase: 'IDLE' }, controller: { getSnapshot: () => voice.state, subscribe: () => () => {}, cancel() {} } };
   const confirm = { close() {}, ask() { assert.fail('unexpected confirmation'); }, sheet: null };
@@ -50,7 +50,7 @@ function routeHarness({ legacy = false, reviewable = false } = {}) {
     } },
     'src/data/locationDialogueClientService.ts': { resolveLocationDialogue: async () => assert.fail('unexpected location dialogue') },
     'src/data/confirmedPinEventClient.ts': { readConfirmedPinState: async cid => {
-      assert.equal(cid, CID); if (failPinRead) return { ok: false };
+      assert.equal(cid, CID); pinReads++; if (failPinRead) return { ok: false };
       return { ok: true, podatak: pinState === 'PENDING'
         ? { state: 'PENDING', revision: REVISION } : { state: 'SETTLED' } };
     }, confirmSavedPin: async () => { calls.push('old-event'); throw Error('no extra Edge call'); } },
@@ -72,7 +72,7 @@ function routeHarness({ legacy = false, reviewable = false } = {}) {
   const Route = h.load('src/app/(app)/nova.tsx').default;
   const element = () => React.createElement(Focus.Provider, { value: focused }, React.createElement(Route));
   const shell = () => tree.root.findByType('IntakePresentation');
-  return { calls, shell, transport, stream: () => stream,
+  return { calls, shell, transport, stream: () => stream, pinReads: () => pinReads,
     failMarker(value) { failPinRead = value; },
     settleLegacy() { pinState = 'SETTLED'; canonical = snapshot('Novo naselje', true); },
     async mount() { await RTR.act(async () => { tree = RTR.create(element()); }); },
@@ -115,6 +115,7 @@ test('a delayed read holds review and duplicate pin taps cannot start another re
     await h.confirm(savedCallback); await h.confirm(savedCallback);
     assert.equal(h.shell().props.canReview, false);
     assert.equal(h.shell().props.readbackDisabled, true);
+    assert.equal(h.pinReads(), 2, 'pin state is already being fetched while the conversation is pending');
     assert.deepEqual(h.calls, ['read', 'review-read', 'read']);
     await RTR.act(async () => gate.resolve());
     assert.equal(h.shell().props.canReview, true);
@@ -203,4 +204,43 @@ test('a pin receipt for another conversation cannot start a refresh or event', a
     await h.confirm(undefined, { ...saved, conversationId: '22222222-3333-4444-8555-666666666666' });
     assert.deepEqual(h.calls, ['read']);
   } finally { await h.close(); }
+});
+
+test('the three owned intake reads overlap but a foreign or inconsistent conversation cannot render', async () => {
+  const accountId = '77777777-2222-4333-8444-555555555555';
+  const session = { user: { id: accountId }, accountRevision: 1 };
+  const started = [], gate = deferred();
+  const header = { id: CID, account_id: accountId, purpose: 'NEED_INTAKE', status: 'OPEN', fact_schema_version: 'NEED_FACT_V2', bound_need_id: null };
+  const review = { conversationId: CID, schemaVersion: 'NEED_FACT_V2', status: 'OPEN', boundNeedId: null,
+    safety: 'REVIEW', facts: [], missingRequired: [], canSaveDraft: false };
+  const data = { ai_conversations: header, ai_messages: [], rpc_ai_need_review_v2: review };
+  const query = source => ({
+    select() { return this; }, eq() { return this; }, order() { return this; }, maybeSingle() { return this; },
+    abortSignal(signal) { assert.ok(signal instanceof AbortSignal); return this; },
+    then(resolve, reject) {
+      started.push(source);
+      gate.promise.then(() => resolve({ error: null, data: data[source], count: 0 }), reject);
+    },
+  });
+  const h = createHarness({
+    'src/store/sesija.ts': { sesijaSada: () => session },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({ from: query, rpc: query }) },
+    'src/data/publicSupabaseConfig.ts': {}, 'expo/fetch': {},
+  });
+  review.missingRequired = Object.entries(h.load('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS)
+    .filter(([, definition]) => definition.requiredForDraft).map(([key]) => key);
+  const service = h.load('src/data/aiNeedV2Production.ts').aiNeedV2Production;
+  const pending = service.loadConversation(CID);
+  await new Promise(resolve => setImmediate(resolve));
+  const concurrent = started.slice();
+  gate.resolve();
+  assert.equal((await pending).conversationId, CID);
+  assert.deepEqual(concurrent.sort(), Object.keys(data).sort());
+  header.account_id = MID;
+  await assert.rejects(service.loadConversation(CID), /ispravnom obliku/);
+  header.account_id = accountId; review.status = 'ABANDONED';
+  await assert.rejects(service.loadConversation(CID), /ispravnom obliku/);
+  review.status = 'OPEN';
+  const stale = service.loadConversation(CID); session.accountRevision++;
+  await assert.rejects(stale, /Nalog je promenjen/);
 });

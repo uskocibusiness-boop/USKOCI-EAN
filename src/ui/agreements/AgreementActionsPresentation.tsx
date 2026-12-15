@@ -63,11 +63,14 @@ function Fact({ art, label, value, before }: { art: FactArtKind; label: string; 
   </View>;
 }
 
-/** Terms as three facts; with `base`, each is marked with what it replaces, or with "bez promene". */
+/** Compare the editable terms and keep the accepted headcount and execution mode visible. */
 function Terms({ terms, base }: { terms: AgreementChangeTerms | null; base?: AgreementChangeTerms | null }) {
   if (!terms) return <T variant="copy" tone="muted">Uslovi nisu dostupni za pregled.</T>;
   return <View style={s.facts}>
     <Fact art="money" label="Cena" value={priceText(terms.priceRsd, terms.priceBasis)} before={base ? priceText(base.priceRsd, base.priceBasis) : undefined} />
+    <Fact art="users" label="Broj osoba" value={String(terms.coveredSlots)} />
+    {terms.executionScope ? <Fact art={terms.executionScope === 'REMOTE' ? 'remote' : 'pin'} label="Način rada"
+      value={terms.executionScope === 'REMOTE' ? 'Na daljinu' : 'Na licu mesta'} /> : null}
     <Fact art="calendar" label="Termin" value={schedule(terms)} before={base ? schedule(base) : undefined} />
     {/* A description that neither side ever wrote and that stays unwritten says nothing on a review (owner walk-through, 25.11.2026). */}
     {terms.scopeNote || base?.scopeNote || !base
@@ -118,8 +121,6 @@ export type AgreementActionsPresentationProps = {
  * flow's foot and the X as the way out. Presentation only: the screen owns the controller, its journal, the review
  * fences and every guard.
  */
-/** New change proposals are closed (owner, 25.11.2026). */
-const PROPOSALS_OPEN = false;
 
 /** Identity already supplied by this agreement read; retained history never revives it. */
 function CollaborationContext({ snapshot }: { snapshot: AgreementChangeSnapshot | null }) {
@@ -218,8 +219,7 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
   </View>;
   const actions = snapshot.actions;
-  // One primary decision: the other side's proposal, when one waits for my answer; otherwise proposing a change.
-  const answerWaits = actions.canRespondChange && snapshot.proposals.some(proposal => proposal.proposedBy !== accountId);
+  const canPropose = actions.canProposeChange && !!snapshot.terms && snapshot.proposals.length === 0;
   return <View style={s.stack}>
     <CollaborationContext snapshot={snapshot} />
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
@@ -243,10 +243,10 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
     {snapshot.proposals.length ? <Disclosure label="Važeći uslovi"><Terms terms={snapshot.terms} /></Disclosure>
       : <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T><Terms terms={snapshot.terms} /></View>}
     {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
-    {PROPOSALS_OPEN && actions.canProposeChange && snapshot.terms || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
+    {canPropose || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
       {/* Owner, 25.11.2026: once agreed, the price and the term are not renegotiated here (the time is arranged in Poruke and each
           person marks their own period); a proposal already waiting can still be answered above. */}
-      {PROPOSALS_OPEN && actions.canProposeChange && snapshot.terms ? <V2Action tone="neutral" label="Predložite izmenu" style={answerWaits ? undefined : brandAction}
+      {canPropose ? <V2Action tone="neutral" label="Predložite izmenu" style={brandAction}
         disabled={busy} onPress={() => onOpenForm('PROPOSE')} /> : null}
       {actions.canCancel && !mutual ? <V2Action tone="neutral" label="Otkažite Dogovor" kind="destructive" disabled={busy} onPress={() => onOpenForm('CANCEL')} /> : null}
     </View> : null}
@@ -324,7 +324,7 @@ function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementAct
             editable={!busy} keyboardType="number-pad" maxLength={100} style={s.amountInput} />
           <T variant="bodyStrong" style={s.unit} importantForAccessibility="no" accessibilityElementsHidden>RSD</T>
         </View>
-        {base?.priceBasis === 'HOURLY' ? <T variant="note" tone="muted">Cena ostaje po satu, po osobi; menja se samo iznos.</T> : null}
+        {base?.priceBasis === 'HOURLY' ? <T variant="note" tone="muted">Satnica i dalje važi za svaku osobu.</T> : null}
         {instead(was.price !== null && form.price.trim() !== was.price, base ? priceText(base.priceRsd, base.priceBasis) : '')}
       </View>
       {showScope ? input('Šta tačno treba uraditi', form.scope, scope => onEdit({ scope, scopeChanged: true }), true,

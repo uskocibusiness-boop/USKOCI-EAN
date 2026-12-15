@@ -38,6 +38,7 @@ function harness(options = {}) {
       stored.set(key, value); if (state.storageWait) await state.storageWait.promise; io.push({ operation: 'set:end', key });
     },
     removeItem: async key => {
+      if (key.includes('uskoci.zadaci.confirmed-map-place.') && state.mapCleanupWait) await state.mapCleanupWait.promise;
       io.push({ operation: 'remove:start', key });
       const wait = state.removeBeforeWait; state.removeBeforeWait = null;
       if (wait) await wait.promise;
@@ -103,9 +104,6 @@ function harness(options = {}) {
       },
     } }) },
     'src/data/pushDeviceClientService.ts': { revokePushBeforeLogout: async () => undefined },
-    'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => {
-      if (state.mapCleanupWait) await state.mapCleanupWait.promise;
-    } },
     'src/data/agreementInvalidationService.ts': { subscribeAgreementInvalidations: options => {
       const hint = { options, stopped: false }; state.hints.push(hint); return () => { hint.stopped = true; };
     } },

@@ -41,22 +41,30 @@ export class AgreementActionsController {
   private async readOutcome() {
     const journal = this.state.journal; if (!journal || !this.current()) return;
     this.update({ phase: 'LOADING', canRetry: false, error: null });
-    const fresh = await this.service.read(this.deps.agreementId, this.deps.account); if (!this.current()) return;
+    // These are independent, account-scoped reads. A receipt and the current terms are both
+    // required before we describe an accepted change. A cancellation has no proposal row.
+    const [fresh, found] = await Promise.all([
+      this.service.read(this.deps.agreementId, this.deps.account),
+      journal.kind === 'CANCEL' ? null : this.service.readCommand(this.deps.agreementId, journal.kind === 'PROPOSE'
+        ? { clientRequestId: journal.clientRequestId! } : { proposalId: journal.proposalId! }, this.deps.account),
+    ]);
+    if (!this.current()) return;
     if (!fresh.ok) { this.update({ phase: 'UNKNOWN', error: fresh.poruka }); return; }
     this.update({ snapshot: fresh.podatak });
     let resolved: 'CONFIRMED' | 'REJECTED' | null = null;
     if (journal.kind === 'CANCEL') resolved = fresh.podatak.agreementStatus === 'CANCELLED' ? 'CONFIRMED'
       : fresh.podatak.agreementStatus === 'COMPLETED' ? 'REJECTED' : null;
-    else {
-      const found = await this.service.readCommand(this.deps.agreementId, journal.kind === 'PROPOSE'
-        ? { clientRequestId: journal.clientRequestId! } : { proposalId: journal.proposalId! }, this.deps.account);
-      if (!this.current()) return;
+    else if (found) {
       if (!found.ok) { this.update({ phase: 'UNKNOWN', error: found.poruka }); return; }
       if (found.podatak.found) {
         const receipt = found.podatak;
         if (receipt.baseVersion !== journal.agreementVersion || receipt.agreementId !== journal.agreementId
           || (journal.kind === 'PROPOSE' && receipt.proposedBy !== this.deps.account.accountId)) {
           this.update({ phase: 'UNKNOWN', error: 'Sačuvano stanje se razlikuje od Vaše radnje. Pogledajte trenutni Dogovor.' }); return;
+        }
+        if (journal.kind === 'RESPOND' && journal.accept && receipt.status === 'ACCEPTED'
+          && fresh.podatak.agreementVersion <= journal.agreementVersion) {
+          this.update({ phase: 'UNKNOWN', error: 'Novi uslovi još nisu učitani. Osvežite Dogovor.' }); return;
         }
         if (journal.kind === 'PROPOSE') resolved = 'CONFIRMED';
         else if (receipt.status === (journal.kind === 'WITHDRAW' ? 'WITHDRAWN' : journal.accept ? 'ACCEPTED' : 'REJECTED')) resolved = 'CONFIRMED';
@@ -80,7 +88,7 @@ export class AgreementActionsController {
     if (resolved) this.update({ phase: resolved, error: null, canRetry: false, needsReentry: false,
       message: resolved === 'REJECTED' ? 'Dogovor ili predlog je u međuvremenu drugačije završen. Pogledajte sačuvano stanje.'
         : journal.kind === 'CANCEL' ? 'Dogovor je otkazan.' : journal.kind === 'PROPOSE' ? 'Predlog izmene je sačuvan.'
-          : journal.kind === 'WITHDRAW' ? 'Predlog izmene je povučen.' : journal.accept ? 'Izmena je prihvaćena. Prikazani su važeći uslovi.' : 'Predlog izmene je odbijen.' });
+          : journal.kind === 'WITHDRAW' ? 'Predlog izmene je povučen.' : journal.accept ? 'Izmena je prihvaćena.' : 'Predlog izmene je odbijen.' });
     else this.update({ phase: 'UNKNOWN', error: unknown, canRetry: true, needsReentry: this.command === null });
   }
   /** First review or an explicit same-command retry only. Restoring a journal

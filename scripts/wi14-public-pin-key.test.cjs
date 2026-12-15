@@ -20,11 +20,3 @@ test('malformed, off-grid, finer than the public grid, out of range or non-canon
  for(const key of ['','45.2541,19.842','45.253,19.842','45.250,19.840','045.25,19.84','45.25, 19.84','91,19','45,181','NaN,1','45.25;19.84','+45,19','45.,19'])
   assert.throws(()=>scope(key),/DISCOVERY_V1_VIEW_PIN_INVALID/,key);
 });
-
-test('sign-out erasure also removes the account\'s confirmed Zadaci map place (no private place left for the next account)',()=>{
- const fs=require('node:fs'),path=require('node:path'),{ROOT}=require('./ux-component-harness.cjs');
- const erasure=fs.readFileSync(path.join(ROOT,'src/data/agreementOutboxStorage.ts'),'utf8');
- assert.match(erasure,/`uskoci\.zadaci\.confirmed-map-place\.v1\.\$\{accountId\}`/);
- const {confirmedDiscoveryMapPlaceKey}=createHarness({'@react-native-async-storage/async-storage':{default:{}}}).load('src/data/confirmedDiscoveryMapPlace.ts');
- assert.equal(confirmedDiscoveryMapPlaceKey('A'),'uskoci.zadaci.confirmed-map-place.v1.A','the erased prefix is the real key');
-});

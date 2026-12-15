@@ -49,10 +49,6 @@ test('Worker finish authorizes no biography by itself, keeps independent facts a
 
 
 test('ready Worker review needs no closing message; real missing facts still prevent review', async () => {
-  const { interviewInstruction } = await import('../supabase/functions/_shared/interviewInstructions.mjs');
-  const prompt = interviewInstruction('WORKER_CAPABILITY');
-  assert.match(prompt,/završni pregled priprema aplikacija automatski/);
-  assert.match(prompt,/Dugme Save je njegova izričita radnja/);
   const readiness = fs.readFileSync(path.join(__dirname, '..', 'src/features/ai/intake/intakeReviewReadiness.ts'), 'utf8');
   const readinessAst = ts.createSourceFile('readiness.ts', readiness, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
   const declarations = readinessAst.statements.filter(n => ts.isFunctionDeclaration(n) && ['workerReviewPresentable', 'workerReviewReady'].includes(n.name?.text));

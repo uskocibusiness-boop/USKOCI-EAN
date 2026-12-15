@@ -71,7 +71,7 @@ test('the task screen: back and four premium 3D icons on top (handshake, blue pa
   has(hub,"if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, loadedRun);",'one person: that conversation opens from the current read');
   has(hub,"Grupni razgovor</T>",'several people: the group on top of the list');
   has(hub,"<GroupConversationScreen agreementId={anchor.id} embedded />",'the group conversation is on the same screen');
-  has(hub,"<T variant=\"label\" tone=\"muted\">Opis</T>"); has(hub,"Približno mesto, oko 200 m.");
+  has(hub,"<T variant=\"label\" tone=\"muted\">Opis</T>"); has(hub,"Približno mesto zadatka.");
   has(hub,"<T variant=\"bodyStrong\">{owner ? 'Dogovoreno sa' : 'Objavio zadatak'}</T>");
   has(hub,"Privatna poruka: "); has(hub,"label: owner ? 'Uklonite iz Dogovora' : 'Otkažite Dogovor'",'remove sits in the person menu (owner, 25.11.2026)'); has(hub,"action: 'problem'",'problem report opens its own clean page');
   has(hub,"<PublicProfileSheet state={profile}",'avatar opens profile and reviews in a sheet');

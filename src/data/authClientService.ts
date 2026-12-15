@@ -8,8 +8,7 @@ import { supabaseKlijent } from './supabaseClient';
 import { revokePushBeforeLogout } from './pushDeviceClientService';
 import { prepareAgreementOutboxErasure } from './agreementOutbox';
 import { prepareGroupDraftErasure } from './groupConversationDraft';
-import { prepareRecentSearchesErasure } from './recentSearchesKey';
-import { writeSettledMapPlace } from './confirmedDiscoveryMapPlace';
+import { prepareDiscoveryErasure } from './recentSearchesKey';
 import type { VoiceFileErasure } from '../features/voiceMessages/nativeVoiceFiles';
 import { signupConfirmationRedirect } from './authSignupRedirect';
 import {
@@ -143,7 +142,7 @@ export const authClientService: AuthClientPort = {
     const storage = require('./appStorage').default;
     const groupErasure = prepareGroupDraftErasure(expected.accountId, storage);
     const privateErasure = prepareAgreementOutboxErasure(expected.accountId, storage);
-    const searchErasure = prepareRecentSearchesErasure(expected.accountId, storage);
+    const discoveryErasure = prepareDiscoveryErasure(expected.accountId, storage);
     // Native cleanup and new file admission share this pre-Auth boundary too.
     // Only Android records voice messages; web and iOS have no native files to clear.
     let voiceErasure: VoiceFileErasure | null = null;
@@ -151,7 +150,7 @@ export const authClientService: AuthClientPort = {
       try { voiceErasure = require('../features/voiceMessages/nativeVoiceFiles').prepareVoiceFileErasure(); }
       catch { /* unavailable native cleanup must not prevent local Auth logout */ }
     }
-    const erasures = [groupErasure, privateErasure, searchErasure, ...(voiceErasure ? [voiceErasure] : [])];
+    const erasures = [groupErasure, privateErasure, discoveryErasure, ...(voiceErasure ? [voiceErasure] : [])];
     try {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
@@ -159,7 +158,5 @@ export const authClientService: AuthClientPort = {
     // Commit the captured boundary before other cleanup awaits. A newly signed
     // in incarnation may already exist; it waits behind this purge and survives.
     await Promise.allSettled(erasures.map(erasure => erasure.confirm()));
-    // The confirmed camera place is local account context, and leaves with this session.
-    try { await writeSettledMapPlace(expected.accountId, null); } catch { /* logout already succeeded */ }
   },
 };

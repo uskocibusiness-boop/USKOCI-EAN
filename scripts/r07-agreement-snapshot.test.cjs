@@ -28,7 +28,7 @@ function workspace(terms = {}, options = {}) {
     requesterName: 'Milan', workerName: 'Petar', title: 'Pomoć pri selidbi',
     // A later parent change must not redefine the accepted people or price.
     requiredSlots: options.parentPeople ?? 1, priceBasis: 'TOTAL', priceRsd: 9900,
-    executionMode: 'ON_SITE', status: 'CONFIRMED', agreementStatus: 'CONFIRMED',
+    executionMode: snapshot.executionScope === 'REMOTE' ? 'REMOTE' : 'PHYSICAL', status: 'CONFIRMED', agreementStatus: 'CONFIRMED',
     createdAt: '2026-11-07T09:00:00Z', terms: snapshot,
     actionState: {
       agreementId, agreementVersion: 3, accountId, authoritative: true,
@@ -59,6 +59,7 @@ function harness(raw, accountId = requester, controls = {}) {
       if (name === 'rpc_respond_agreement_change') return Promise.resolve({ data: {
         proposalId, accepted: args.p_accept, agreementVersion: 3 + (args.p_accept ? 1 : 0), authoritative: true,
       }, error: null });
+      if (name === 'rpc_propose_agreement_change_v2') return Promise.resolve({ data: proposalId, error: null });
       if (name === 'rpc_cancel_agreement') return Promise.resolve({ data: null, error: null });
       throw new Error(`Unexpected RPC: ${name}`);
     },
@@ -91,7 +92,7 @@ function harness(raw, accountId = requester, controls = {}) {
     new Function('require', 'module', 'exports', compiled.outputText)(localRequire, module, module.exports);
     return module.exports;
   }
-  return { ...load(SERVICE), account, calls, session };
+  return { ...load(SERVICE), account, calls, session, load };
 }
 
 test('accepted hourly amount, people and original task count survive a later parent edit', async () => {
@@ -203,9 +204,26 @@ test('known hourly price change retains the same unit and accepted number of peo
   assert.equal(response.podatak.agreementVersion, 4);
 });
 
-test('proposals cannot change the accepted unit or people under a price-only change', async () => {
-  for (const proposedTerms of [{ priceBasis: 'TOTAL' }, { covered_slots: 1 }]) {
-    const h = harness(workspace({}, { proposedTerms }));
+test('a price proposal changes only the requested fields of the reviewed version', async () => {
+  const h = harness(workspace({ executionScope: 'REMOTE' }));
+  const command = { dogovorId: agreementId, ocekivanaVerzija: 3, clientRequestId: ID(17),
+    izmena: { cenaIznos: 1600, cenaValuta: 'RSD' } };
+  const result = await h.agreementChangeService.propose(command, h.account);
+  assert.deepEqual(result.podatak, { proposalId });
+  assert.deepEqual(h.calls, [{ name: 'rpc_propose_agreement_change_v2', args: {
+    p_agreement_id: agreementId, p_expected_version: 3, p_client_request_id: ID(17), p_reason: null,
+    p_patch: { price_rsd: 1600, currency: 'RSD' },
+  } }]);
+  const current = await h.agreementChangeService.read(agreementId, h.account);
+  assert.equal(current.podatak.terms.priceRsd, 1200);
+  assert.equal(current.podatak.terms.executionScope, 'REMOTE');
+  assert.equal(current.podatak.terms.coveredSlots, 2);
+  assert.equal(current.podatak.terms.priceBasis, 'HOURLY');
+});
+
+test('proposals cannot change the accepted unit, mode or people under a price-only change', async () => {
+  for (const proposedTerms of [{ priceBasis: 'TOTAL' }, { covered_slots: 1 }, { executionScope: 'REMOTE' }]) {
+    const h = harness(workspace({ executionScope: 'ON_SITE' }, { proposedTerms }));
     const result = await h.agreementChangeService.read(agreementId, h.account);
     assert.equal(result.ok, false);
     assert.equal(result.kod, 'AGREEMENT_CHANGE_INVALID_RECEIPT');
@@ -357,4 +375,47 @@ test('accepted REMOTE and ON_SITE mode agree on both workspace and retained list
     await assert.rejects(bad.agreementClientService.dogovor(agreementId),/AGREEMENT_EXECUTION_SCOPE_INVALID/);
     await assert.rejects(bad.agreementClientService.mojiDogovori({includeRatings:false}),/AGREEMENT_EXECUTION_SCOPE_INVALID/);
   }
+});
+
+
+test('an accepted reply is read with its terms, a stale version only allows readback', async () => {
+  const raw = workspace({ executionScope: 'ON_SITE' }, { proposedTerms: {} });
+  raw.actionState.canProposeChange = false;
+  const h = harness(raw);
+  const { AgreementActionsController } = h.load('src/ui/agreements/AgreementActionsController.ts');
+  const { deferred } = require('./ux-component-harness.cjs');
+  const held = deferred();
+  let reads = 0, receipts = 0;
+  const controller = new AgreementActionsController({ agreementId, account: h.account, current: () => true,
+    storage: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
+    service: { ...h.agreementChangeService,
+      read: async (...args) => {
+        if (++reads === 2) await held.promise;
+        return h.agreementChangeService.read(...args);
+      },
+      readCommand: async (id, key) => {
+        receipts++;
+        assert.equal(id, agreementId);
+        assert.deepEqual(key, { proposalId });
+        return { ok: true, podatak: { found: true, proposalId, agreementId, status: 'ACCEPTED', proposedBy: worker, baseVersion: 3 } };
+      },
+    },
+  });
+  await controller.load();
+  const proposal = controller.snapshot().snapshot.proposals[0];
+  const pending = controller.submit({ kind: 'RESPOND', proposal, accept: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(receipts, 1, 'the receipt does not wait behind the terms');
+  held.resolve();
+  await pending;
+  assert.equal(controller.snapshot().phase, 'UNKNOWN');
+  assert.equal(controller.snapshot().canRetry, false);
+  await controller.retry();
+  raw.currentVersion = raw.actionState.agreementVersion = 4;
+  raw.terms = raw.actionState.pendingChanges[0].proposedTerms;
+  raw.actionState.pendingChanges = [];
+  await controller.refresh();
+  assert.equal(controller.snapshot().phase, 'CONFIRMED');
+  assert.equal(controller.snapshot().snapshot.terms.priceRsd, 1400);
+  assert.equal(h.calls.filter(call => call.name === 'rpc_respond_agreement_change').length, 1);
 });

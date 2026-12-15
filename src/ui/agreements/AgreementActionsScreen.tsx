@@ -92,7 +92,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
       // fenced to this focus/account and avoids a second render after READY.
       if (arrived.current || nextState.phase !== 'READY' || !nextState.snapshot || formRef.current || reviewRef.current) return;
       const cached = readAgreementUnsentDraft(draftScope);
-      const kind = (start === 'CANCEL' ? undefined : start) ?? cached?.form.kind;
+      // The cancellation entry must show both options even when a prior change was left unfinished.
+      const kind = start === 'CANCEL' ? undefined : start ?? cached?.form.kind;
       if (!kind) return;
       arrived.current = true;
       openFormFromState(kind, nextState);
@@ -118,7 +119,10 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const openForm = (kind: Form['kind'], reentry = false) => {
     if (actionCurrent()) openFormFromState(kind, state, reentry);
   };
-  const edit = (patch: Partial<Form>) => { if (current() && !busy && form && formRef.current?.token === form.token && !reviewRef.current) setForm({ ...formRef.current, ...patch }); };
+  const edit = (patch: Partial<Form>) => {
+    if (!current() || busy || !form || formRef.current?.token !== form.token || reviewRef.current) return;
+    setForm(previous => previous?.token === form.token ? { ...previous, ...patch } : previous);
+  };
   useEffect(() => {
     if (!current()) return;
     // Once sent, only the existing opaque journal may reconcile the business command.

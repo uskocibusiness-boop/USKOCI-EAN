@@ -7,6 +7,7 @@ import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
 import { sys } from '../system/tokens';
 import type { ClosureExecutionState } from '../../data/closureExecutionClientService';
+import { prepareDiscoveryErasure } from '../../data/recentSearchesKey';
 import type { AccountClosingStanding } from '../../data/accountClosingStanding';
 import type { Ishod } from '../../data/ports';
 import { vreme } from '../../lib/vreme';
@@ -72,6 +73,7 @@ async function readClosingStanding(manual: boolean, visit: ClosingVisit, setFoun
           const erasures: Promise<unknown>[] = [
             forgetGroupConversationDrafts(owner.scope.accountId, storage),
             forgetAgreementOutboxes(owner.scope.accountId, storage),
+            prepareDiscoveryErasure(owner.scope.accountId, storage).confirm(),
           ];
           if (Platform.OS === 'android') {
             try {

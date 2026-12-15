@@ -93,7 +93,7 @@ test('arriving action form opens once from the owned READY notification', async 
   h.native.AppState = { currentState: 'active', addEventListener: (_event, listener) => { onAppState = listener; return { remove() {} }; } };
   h.native.BackHandler = { addEventListener: () => ({ remove() {} }) };
   const Screen = h.load('src/ui/agreements/AgreementActionsScreen.tsx').AgreementActionsScreen;
-  const Shell = ({ owner }) => React.createElement(Screen, { key: owner, agreementId: 'agreement-1', start: 'PROPOSE' });
+  const Shell = ({ owner, start = 'PROPOSE' }) => React.createElement(Screen, { key: owner, agreementId: 'agreement-1', start });
   const ready = version => ({ ...initial, phase: 'READY', snapshot: {
     agreementVersion: version, terms: { priceRsd: 1200, scopeNote: 'Selidba', startsAt: null, endsAt: null },
     actions: { canProposeChange: true, canCancel: true }, agreementStatus: 'DRAFT',
@@ -129,5 +129,16 @@ test('arriving action form opens once from the owned READY notification', async 
   assert.equal(instances.length, 3, 'a real foreground return opens one fresh owned controller');
   await RTR.act(async () => instances[2].emit(ready(2)));
   assert.equal(shown().form.kind, 'PROPOSE');
+  await RTR.act(async () => {
+    shown().onEdit({ price: '2700', priceChanged: true });
+    shown().onEdit({ reason: 'Dodatna prostorija' });
+  });
+  assert.equal(shown().form.price, '2700');
+  assert.equal(shown().form.reason, 'Dodatna prostorija');
+  await RTR.act(async () => tree.update(React.createElement(Shell, { owner: 'account-b:2', start: 'CANCEL' })));
+  await RTR.act(async () => instances[3].emit(ready(2)));
+  assert.equal(shown().form, null, 'explicit cancellation shows both choices despite an unsent change');
+  assert.equal(shown().review, null);
+  assert.equal(drafts.get('account-b:2:agreement-1').form.price, '2700');
   await unmount(tree);
 });

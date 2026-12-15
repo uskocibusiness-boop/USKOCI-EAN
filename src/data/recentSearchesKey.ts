@@ -1,8 +1,7 @@
-/**
- * Where an account's recent searches of Zadaci live on this phone (U4 of the owner-approved plan). The search keeps them per account;
- * the local sign-out forgets them (the owner, 8 Oct 2026: "Samo napred" to "they are removed when you sign out").
- */
-export const recentSearchesKey = (account: string) => `uskoci.zadaci.recent.v1.${account}`;
+/** Private Zadaci history on this device. Each key has its own queue, shared
+ * by reads, writes, explicit logout and authoritative account closure. */
+const recentSearchesKey = (account: string) => `uskoci.zadaci.recent.v1.${account}`;
+export const confirmedDiscoveryMapPlaceKey = (account: string) => `uskoci.zadaci.confirmed-map-place.v1.${account}`;
 
 type SearchStorage = {
   getItem(key: string): Promise<string | null>;
@@ -13,8 +12,7 @@ const pending = new Map<string, Promise<unknown>>();
 
 /** Read/modify/write and logout share the same per-account disk order. A later
  * search must not overwrite an unread history or outlive its logout erasure. */
-function enqueue<T>(account: string, operation: () => Promise<T>): Promise<T> {
-  const key = recentSearchesKey(account);
+export function enqueueDiscoveryStorage<T>(key: string, operation: () => Promise<T>): Promise<T> {
   const task = (pending.get(key)?.catch(() => undefined) ?? Promise.resolve()).then(operation);
   pending.set(key, task);
   const release = () => { if (pending.get(key) === task) pending.delete(key); };
@@ -23,28 +21,32 @@ function enqueue<T>(account: string, operation: () => Promise<T>): Promise<T> {
 }
 
 export function readRecentSearches(account: string, storage: SearchStorage): Promise<string | null> {
-  return enqueue(account, () => storage.getItem(recentSearchesKey(account)));
+  const key = recentSearchesKey(account);
+  return enqueueDiscoveryStorage(key, () => storage.getItem(key));
 }
 
 export function updateRecentSearches(account: string, storage: SearchStorage, update: (raw: string | null) => string): Promise<string> {
-  return enqueue(account, async () => {
-    const key = recentSearchesKey(account), value = update(await storage.getItem(key));
+  const key = recentSearchesKey(account);
+  return enqueueDiscoveryStorage(key, async () => {
+    const value = update(await storage.getItem(key));
     await storage.setItem(key, value);
     return value;
   });
 }
 
-/** Capture the old session's boundary before Auth emits signed-out. New reads
- * and searches wait behind it, so a late Auth response erases only old history.
- * A refused logout releases the queue without deleting anything. */
-export function prepareRecentSearchesErasure(account: string, storage: SearchStorage) {
-  let decide: (confirmed: boolean) => void = () => {};
+/** Reserve both keys before Auth can admit a new session with the same ID.
+ * Rejection releases the queues without deleting anything. */
+export function prepareDiscoveryErasure(account: string, storage: Pick<SearchStorage, 'removeItem'>) {
+  let decide!: (confirmed: boolean) => void;
   const decision = new Promise<boolean>(resolve => { decide = resolve; });
-  const task = enqueue(account, async () => {
-    if (await decision) await storage.removeItem(recentSearchesKey(account));
-  });
-  return {
-    confirm: () => { decide(true); return task; },
-    cancel: () => { decide(false); return task; },
+  const removals = [recentSearchesKey(account), confirmedDiscoveryMapPlaceKey(account)].map(key =>
+    enqueueDiscoveryStorage(key, async () => {
+      if (await decision) await storage.removeItem(key);
+    }));
+  const finish = async (confirmed: boolean) => {
+    decide(confirmed);
+    const results = await Promise.allSettled(removals);
+    if (results.some(result => result.status === 'rejected')) throw new Error('DISCOVERY_ERASURE_FAILED');
   };
+  return { confirm: () => finish(true), cancel: () => finish(false) };
 }

@@ -36,6 +36,34 @@ INSERT INTO private.worker_ai_sessions
  1,'ALLOW',jsonb_build_array(jsonb_build_object('service',current_setting('uskoci.m01_category_label'),
    'categoryId',current_setting('uskoci.m01_category_id'),'capacity','PRIVATE','previousRevision',0))
  FROM public.app_profiles p WHERE p.account_id='00000000-0000-4000-8000-00000000d201' AND p.kind='WORKER';
+-- New conversations return the owned message, never an earlier account's data.
+SAVEPOINT check_context;
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
+SET LOCAL ROLE service_role;
+DO $check$ DECLARE
+ a constant uuid:='00000000-0000-4000-8000-00000000d201';
+ c constant uuid:='00000000-0000-4000-8000-00000000d210';
+ r uuid:=gen_random_uuid(); v jsonb; replay jsonb; msg constant text:='Kako da opišem uslugu?';
+BEGIN
+ BEGIN
+  PERFORM public.rpc_ai_claim_need_turn_v2_service(a,c,gen_random_uuid(),msg);
+  RAISE EXCEPTION 'WRONG_PURPOSE';
+ EXCEPTION WHEN no_data_found THEN IF SQLERRM<>'CONVERSATION_NOT_FOUND' THEN RAISE; END IF; END;
+ BEGIN
+  PERFORM public.rpc_claim_worker_ai_turn_service(gen_random_uuid(),c,r,msg);
+  RAISE EXCEPTION 'WRONG_OWNER';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ v:=public.rpc_claim_worker_ai_turn_service(a,c,r,msg);
+ IF v->>'acquired' IS DISTINCT FROM 'true'
+ OR v#>>'{context,messages,-1,body}' IS DISTINCT FROM msg
+ OR v->'context' IS DISTINCT FROM public.rpc_read_worker_ai_context_service(a,c)
+ THEN RAISE EXCEPTION 'INLINE_CONTEXT_DIFFERENT';END IF;
+ replay:=public.rpc_claim_worker_ai_turn_service(a,c,r,msg);
+ IF replay->>'acquired' IS DISTINCT FROM 'false' OR replay?'context'
+ OR replay#>>'{turn,turnId}' IS DISTINCT FROM v#>>'{turn,turnId}' THEN RAISE EXCEPTION 'REPLAY_DRIFT'; END IF;
+END $check$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT check_context;
 INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
  (id,purpose,account_id,conversation_id,client_request_id,turn_id,attempt_id,source_fingerprint,catalog_version,catalog_resolution,proposals,payload_digest)
  SELECT '00000000-0000-4000-8000-00000000d231','WORKER_CAPABILITY',s.account_id,s.conversation_id,
@@ -486,17 +514,31 @@ select status from public.agreements where id=current_setting('uskoci.probe_agre
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000c601","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
+DO $change$ DECLARE a uuid:=current_setting('uskoci.probe_agreement')::uuid; p uuid; BEGIN
+ IF (public.rpc_get_agreement_workspace(a)#>>'{actionState,canProposeChange}')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'PROPOSAL_HIDDEN';END IF;
+ p:=public.rpc_propose_agreement_change_v2(a,1,'{"scope_note":"Dodatna skica u istom formatu."}'::jsonb,'Usklađen obim','lab-new-scope-20261215');
+ IF p IS NULL OR (public.rpc_get_agreement_workspace(a)#>>'{actionState,canProposeChange}')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'PENDING_NOT_LOCKED';END IF;
+ PERFORM set_config('uskoci.proposal_id',p::text,true);
+END $change$;
 SELECT public.rpc_send_agreement_message_v2(auth.uid(),current_setting('uskoci.probe_agreement')::uuid,'lab-connected-msg-a-20261215','Skica je spremna za obradu.');
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000d201","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT public.rpc_send_agreement_message_v2(auth.uid(),current_setting('uskoci.probe_agreement')::uuid,'lab-connected-msg-b-20261215','Crtež je pripremljen.');
 SELECT public.rpc_send_agreement_message_v2(auth.uid(),current_setting('uskoci.probe_agreement')::uuid,'lab-connected-msg-b-20261215','Crtež je pripremljen.');
-SELECT public.rpc_mark_work_done(current_setting('uskoci.probe_agreement')::uuid,1);
+DO $accept$ DECLARE a uuid:=current_setting('uskoci.probe_agreement')::uuid; p uuid:=current_setting('uskoci.proposal_id')::uuid; ans jsonb; BEGIN
+ IF (public.rpc_get_agreement_workspace(a)#>>'{actionState,canRespondChange}')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'PROPOSAL_RESPONSE_HIDDEN';END IF;
+ ans:=public.rpc_respond_agreement_change(p,true);
+ IF ans->>'accepted' IS DISTINCT FROM 'true' OR ans->>'agreementVersion' IS DISTINCT FROM '2'
+ OR public.rpc_get_agreement_workspace(a)#>>'{terms,scope_note}' IS DISTINCT FROM 'Dodatna skica u istom formatu.'
+ OR (public.rpc_respond_agreement_change(p,true)->>'agreementVersion') IS DISTINCT FROM '2'
+ THEN RAISE EXCEPTION 'PROPOSAL_NOT_APPLIED';END IF;
+END $accept$;
+SELECT public.rpc_mark_work_done(current_setting('uskoci.probe_agreement')::uuid,2);
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000c601","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
-SELECT public.rpc_confirm_completion(current_setting('uskoci.probe_agreement')::uuid,1);
+SELECT public.rpc_confirm_completion(current_setting('uskoci.probe_agreement')::uuid,2);
 SELECT public.rpc_submit_agreement_review_v2(current_setting('uskoci.probe_agreement')::uuid,'00000000-0000-4000-8000-00000000d201','5','[]',gen_random_uuid());
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000d201","role":"authenticated"}',true);
@@ -517,5 +559,5 @@ BEGIN
  OR EXISTS(SELECT 1 FROM net.http_request_queue WHERE split_part(url,'?',1) IS DISTINCT FROM 'https://fvyqqudqvizjrxaflhex.supabase.co/functions/v1/uskoci-push-transport')
  THEN RAISE EXCEPTION 'CONNECTED_FLOW_FAILED'; END IF;
 END $proof$;
-select result as dispatch,'COMPLETED' as agreement,2 as messages,2 as reviews,true as withdrawn_edit_locked from signed_m02_result;
+select result as dispatch,'COMPLETED' as agreement,2 as messages,2 as reviews,2 as version_after_change,true as withdrawn_edit_locked from signed_m02_result;
 ROLLBACK;

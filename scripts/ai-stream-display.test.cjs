@@ -334,32 +334,34 @@ if (!PREIMAGE) {
     }
     assert.equal(stableStreamPrefix('👩🏽‍🚀'), '');
   });
+  test('a split first word reaches Hermes before its space and records one local timing with no text', () => scenario({ withoutSegmenter: true }, async h => {
+    const name = 'uskoci.worker.firstPreview';
+    performance.clearMeasures(name);
+    await h.update({ streamRole: 'worker', pending: true, busy: true, sentMessage: 'Moja poruka' });
+    await h.update({ streamingText: 'Разум' });
+    assert.equal(h.preview(), 'Разу');
+    const first = performance.getEntriesByName(name);
+    assert.equal(first.length, 1);
+    assert.equal(first[0].detail, null);
+    await h.update({ streamingText: 'Разумем' });
+    assert.equal(h.preview(), 'Разуме');
+    assert.deepEqual(performance.getEntriesByName(name), first);
+    performance.clearMeasures(name);
+  }));
   test('first complete server word replaces typing dots on Hermes without waiting for another delta', () => scenario({ withoutSegmenter: true }, async h => {
     await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Razumem, ' });
     assert.equal(h.preview(), 'Razumem,');
   }));
   test('shell on a runtime without Segmenter shows stable words then the complete canonical tail', () => scenario({ withoutSegmenter: true, reduced: true }, async h => {
     await h.update({ pending: true, sentMessage: 'Ćao', streamingText: '👩🏽‍🚀' }); assert.equal(h.preview(), '');
-    await h.update({ streamingText: '👩🏽‍🚀 Čujemo' }); assert.equal(h.preview(), '👩🏽‍🚀 ');
-    await h.update({ streamingText: '👩🏽‍🚀 Čujemo se.' }); assert.equal(h.preview(), '👩🏽‍🚀 Čujemo ');
+    await h.update({ streamingText: '👩🏽‍🚀 Čujemo' }); assert.equal(h.preview(), '👩🏽‍🚀 Čujem');
+    await h.update({ streamingText: '👩🏽‍🚀 Čujemo se.' }); assert.equal(h.preview(), '👩🏽‍🚀 Čujemo se');
     const final = '👩🏽‍🚀 Čujemo se.';
     await h.update({ messages: [{ id: 'a1', fromAi: true, body: final }], pending: false, sentMessage: null });
     assert.equal(h.preview(), ''); assert.deepEqual(h.announcements, [`USKOČI: ${final}`]);
   }));
 }
 
-
-test('both interviews can stream admitted prose without a second full delta after completion', () => {
-  const source = name => fs.readFileSync(path.join(ROOT, 'supabase/functions', name), 'utf8');
-  const need = source('uskoci-ai-interview/index.ts'), worker = source('uskoci-worker-interview/index.ts');
-  assert.match(source('_shared/geminiTaskStream.ts'), /if \(assistantMessage\.previewAllowed\(\)\) input\.onPreview\?\.\(delta\)/);
-  assert.match(need, /execute\(recordFirstText, abort.signal, \(text\) => \{\s*previewed = true;\s*emit\(\{ kind: 'text_delta', text \}\)/);
-  assert.match(need, /if \(!previewed && confirmedReply\) emit\(\{ kind: 'text_delta', text: confirmedReply \}\)/);
-  assert.match(worker, /onPreview:text=>\{previewed=true;send\('text_delta',\{text\}\)/);
-  assert.match(worker, /if\(!previewed\)send\('text_delta',\{text:completionOutput.assistantMessage\}\)/);
-  assert.ok(need.includes('p_assistant_message: aiTurn.assistantMessage'));
-  for (const handler of [need, worker]) assert.doesNotMatch(handler, /provisional:\s*true/);
-});
 
 if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting for the saved reply (owner, 23.11.2026)', () => {
   for (const withoutSegmenter of [false, true]) {
@@ -428,3 +430,40 @@ test('WI-40 input control is captured while the microphone is busy and follows t
   await h.update({ voice: voice('IDLE') });
   assert.equal(field(), 1, 'idle with text: the field takes over');
 }));
+
+test('each mobile read delivers its admitted deltas together, immediately before waiting for the final event', async () => {
+  const { createHarness, deferred } = require('./ux-component-harness.cjs');
+  const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+  const identity = { conversationId: id(1), clientRequestId: id(2), turnId: id(3), attemptId: id(4) };
+  const frame = (sequence, kind, extra) => 'data: ' + JSON.stringify({ ...identity, sequence, kind, ...extra }) + '\n\n';
+  const encoder = new TextEncoder();
+  const firstRead = deferred(), release = deferred(), deltas = [];
+  const final = { ...identity, state: 'SUCCEEDED' };
+  let reads = 0;
+  const h = createHarness({
+    'src/store/sesija.ts': {}, 'src/data/supabaseClient.ts': {},
+    'expo/fetch': { fetch: async () => ({
+      ok: true, redirected: false, status: 200, headers: new Headers({ 'content-type': 'text/event-stream' }),
+      body: { getReader: () => ({
+        read: async () => {
+          if (++reads === 1) return { done: false, value: encoder.encode(
+            frame(1, 'accepted') + frame(2, 'text_delta', { text: 'До' }) + frame(3, 'text_delta', { text: 'бар дан' })) };
+          if (reads === 2) {
+            firstRead.resolve();
+            await release.promise;
+            return { done: false, value: encoder.encode(frame(4, 'text_delta', { text: '!' }) + frame(5, 'final', { turn: final })) };
+          }
+          return { done: true };
+        }, cancel: async () => {},
+      }) },
+    }) },
+  });
+  const task = h.load('src/data/aiNeedTurnStream.ts').requestAiTurnStream({ ...identity, text: 'Pozdrav',
+    current: () => true, deadline: Date.now() + 3000, url: 'https://fixture.example', onText: delta => deltas.push(delta) });
+  try {
+    await Promise.race([firstRead.promise, task]);
+    assert.deepEqual(deltas, ['Добар дан']);
+  } finally { release.resolve(); }
+  assert.deepEqual((await task).data, final);
+  assert.deepEqual(deltas, ['Добар дан', '!']);
+});

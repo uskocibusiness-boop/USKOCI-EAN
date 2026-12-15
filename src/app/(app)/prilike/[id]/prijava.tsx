@@ -323,11 +323,11 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
   } : priceBasisReview ? {
     lines: ['Sačuvana prijava ostaje na telefonu dok proveravate postojeće prijave.'],
     actions: [{ label: 'Otvorite moje prijave', onPress: () => { if (current()) router.push('/moje-prijave'); } }],
-  } : pending && !data.receipt && (!refusal || guidance) ? {
-    lines: guidance?.messages.length ? guidance.messages : ['Vaša prijava ostaje sačuvana dok proveravate profil majstora.'],
+  } : pending && !data.receipt && guidance ? {
+    lines: guidance.messages.filter(message => message !== refusal?.poruka),
     actions: [
-      ...((!refusal || guidance?.profile) ? [{ label: 'Dopunite profil majstora', onPress: () => { if (current()) router.push('/profil/radnik'); } }] : []),
-      ...(guidance?.calendar ? [{ label: 'Otvorite raspored', onPress: () => { if (current()) router.push('/raspored'); } }] : []),
+      ...(guidance.profile ? [{ label: 'Dopunite radni profil', onPress: () => { if (current()) router.push('/profil/radnik'); } }] : []),
+      ...(guidance.calendar ? [{ label: 'Otvorite raspored', onPress: () => { if (current()) router.push('/raspored'); } }] : []),
     ],
   } : null;
   const currentNeed = pending?.need ?? data.need;
@@ -359,7 +359,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
     canSubmit={!contentExpired && !session.journalRecovery && data.profile.stanje === 'ACTIVE' && data.opportunity.primaNovePrijave === true && (!!pending || !!data.capacity)}
     // The same two facts that decide canSubmit, said in words with the way out (owner's rule: a grey button has a reason beside it).
     blocked={contentExpired ? null : data.profile.stanje !== 'ACTIVE'
-      ? { reason: 'Profil majstora još nije aktivan — bez njega ponuda ne može da se pošalje.', actionLabel: 'Dopunite profil majstora',
+      ? { reason: 'Za prijavu je potreban aktivan radni profil.', actionLabel: 'Dopunite radni profil',
         onAction: () => { if (current()) router.push('/profil/radnik'); } }
       // A task that closed under the draft is a dead end without a way on (r6): the other tasks are it. Back stays the
       // header's arrow, so the way on is not "Nazad na zadatak" a second time.

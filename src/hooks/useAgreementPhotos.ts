@@ -56,28 +56,35 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     // blocked result; keep the keys for a later successful refresh.
     if (!inventory.ok) { apply({ loaded: false, items: [], saved: [], message: inventory.poruka }); return; }
     const items: Item[] = []; let unknown = false;
-    for (const ref of refs) {
-      // The inventory already carries authoritative active receipts. Only an
-      // omitted journal key needs an exact read to settle attachment or failure.
+    // LIST cannot finish a STAGED storage transfer. READ can settle that same
+    // dispatch without uploading another copy. Check at most six independent
+    // journal entries together, then reconcile in the user's original order.
+    const receipts = await Promise.all(refs.map(async ref => {
       const listed = inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
         && upload.agreementVersion === ref.agreementVersion);
-      const receipt = listed ? { ok: true as const, podatak: listed } : await agreementPhotoClientService.read(ref, identity);
+      if (listed && listed.state !== 'STAGED') return listed;
+      const result = await attempt(() => agreementPhotoClientService.read(ref, identity));
+      return !result.threw && result.value.ok ? result.value.podatak : null;
+    }));
+    for (const [index, ref] of refs.entries()) {
+      const receipt = receipts[index];
       if (!current()) return;
       // READY is held by the server under its asset id. The original JPEG is
       // needed only while an ABSENT/unknown command may still be retried.
-      if (receipt.ok && receipt.podatak.state === 'READY') prepared.current.delete(ref.clientRequestId);
-      if (receipt.ok && (receipt.podatak.state === 'CANCELLED' || receipt.podatak.state === 'FAILED' || receipt.podatak.attachedMessageId)) {
+      if (receipt?.state === 'READY') prepared.current.delete(ref.clientRequestId);
+      if (receipt && (receipt.state === 'CANCELLED' || receipt.state === 'FAILED' || receipt.attachedMessageId)) {
         await agreementPhotoJournal.clear(accountId, ref, current); prepared.current.delete(ref.clientRequestId);
         if (!current()) return;
       } else {
-        items.push({ ref, receipt: receipt.ok ? receipt.podatak : null });
-        if (!receipt.ok) unknown = true;
+        items.push({ ref, receipt });
+        if (!receipt) unknown = true;
       }
     }
-    apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId.toLowerCase() === upload.clientRequestId.toLowerCase())),
+    if (!current()) return;
+    apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !refs.some(ref => ref.clientRequestId.toLowerCase() === upload.clientRequestId.toLowerCase())),
       message: unknown ? 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' : null });
   }
-  // The focus callback uses the committed `owns` and `read` (WI-40: render functions; `identity` stays the only trigger).
+  // The focus callback uses the committed `owns` and `read` (WI-40: the scope includes the identity).
   const focusWork = useRef({ owns, read }); useSyncRef(focusWork, { owns, read });
   useFocusEffect(useCallback(() => {
     const { owns: ownsNow, read: readNow } = focusWork.current;
@@ -87,7 +94,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     void readNow(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osvežite fotografije.' }); })
       .finally(() => { if (current()) { operation.current = null; apply({ busy: false }); } });
     return () => { if (focus.current === token) { focus.current = null; setFocusShown(null); } operation.current = null; abort.current?.abort(); prepared.current.clear(); };
-  }, [identity, scope]));
+  }, [scope]));
   const renderedFocus = focusShown;
   const scopeVisible = renderedFocus?.scope === scope;
   const current = () => scopeVisible && focus.current === renderedFocus.token && owns();

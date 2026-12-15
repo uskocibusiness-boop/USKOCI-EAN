@@ -111,3 +111,55 @@ test('task poster sheet follows the displayed task and account, not a late profi
     assert.equal(shown(r, 'PublicNeedPresentation').props.requesterProfile, null);
   } finally { await unmount(r); }
 });
+
+test('public task renders before the private relation and retry reads only the missing relation', async () => {
+  const session = { user: { id: 'account-a' }, accountRevision: 1 };
+  let taskId = 'a';
+  const tasks = [], roles = [], actions = [];
+  const source = {
+    prilika: async id => { tasks.push(id); return { id, narucilacProfilId: id + '-poster', primaNovePrijave: true }; },
+    odnosiPremaZadacima: ([id], options) => {
+      const read = deferred(); roles.push({ id, read, signal: options?.signal }); return read.promise;
+    },
+  };
+  const h = createHarness({
+    'expo-router': { useLocalSearchParams: () => ({ id: taskId }), useRouter: () => ({ navigate: arg => actions.push(arg) }),
+      useFocusEffect: fn => React.useEffect(fn, [fn]) },
+    'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
+    'src/store/uloga.ts': { useIzvor: () => source },
+    'src/ui/v2/detail/useTaskFit.ts': { useTaskFit: () => null },
+    'src/ui/qa/useTaskQaInline.ts': { useTaskQaInline: () => ({ state: { phase: 'idle' }, retry: noop }) },
+    'src/ui/safety/useSafetyEntry.ts': { useSafetyEntry: noop },
+    'src/ui/media/ContextPhotos.tsx': { NeedPhotos: () => null, ProfilePhoto: () => null },
+    'src/ui/location/LocationMapPreview.tsx': { LocationMapPreview: () => null },
+    'src/ui/qa/TaskQaInline.tsx': { TaskQaInline: () => null },
+  });
+  h.native.AppState = { currentState: 'active', addEventListener: () => ({ remove: noop }) };
+  h.stubs['src/ui/v2/PublicNeedPresentation.tsx'] = { PublicNeedPresentation: h.host('PublicNeedPresentation') };
+  const C = h.load('src/app/(app)/prilike/[id].tsx').default;
+  const r = await mount(C, {});
+  const view = () => shown(r, 'PublicNeedPresentation').props;
+  try {
+    assert.equal(view().need.id, 'a');
+    assert.equal(view().relationPending, true);
+    assert.equal(view().canApply, false);
+    taskId = 'b';
+    await redraw(r, C);
+    assert.equal(roles[0].signal.aborted, true);
+    await RTR.act(async () => roles[0].read.resolve({ relation: () => ({ kind: 'NONE' }) }));
+    assert.equal(view().need.id, 'b');
+    assert.equal(view().relationPending, true);
+    await RTR.act(async () => roles[1].read.reject(Error('OFFLINE')));
+    assert.equal(view().relationPending, false);
+    assert.equal(view().relation.kind, 'UNKNOWN');
+    await RTR.act(async () => view().apply());
+    assert.equal(actions.length, 0);
+    await RTR.act(async () => view().retry());
+    assert.deepEqual(tasks, ['a', 'b']);
+    assert.equal(roles[2].id, 'b');
+    await RTR.act(async () => roles[2].read.resolve({ relation: () => ({ kind: 'NONE' }) }));
+    assert.equal(view().canApply, true);
+    await RTR.act(async () => view().apply());
+    assert.deepEqual(actions, [{ pathname: '/prilike/[id]/prijava', params: { id: 'b' } }]);
+  } finally { await unmount(r); }
+});

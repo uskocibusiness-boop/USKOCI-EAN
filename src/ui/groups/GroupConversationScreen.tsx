@@ -16,8 +16,16 @@ import { ProfilePhoto } from '../media/ContextPhotos';
 import { SupportContextEntry } from '../support/SupportContextEntry';
 /** WI-38: recovery read only; arrivals come through the Agreement reread hint. */
 export const GROUP_RECOVERY_SYNC_MS=60_000;
-export function GroupConversationScreen({agreementId,fromInbox=false,initialTarget,embedded=false}:{agreementId:string;fromInbox?:boolean;initialTarget?:{groupId:string;messageId:string;sequence:string};embedded?:boolean}){
+type GroupScreenProps={agreementId:string;fromInbox?:boolean;initialTarget?:{groupId:string;messageId:string;sequence:string};embedded?:boolean};
+export function GroupConversationScreen(props:GroupScreenProps){
  const {user,accountRevision,sessionEpoch}=useSesija(),accountId=user?.id??'';
+ // A new owner never renders the previous thread, draft or local picker, even
+ // during the render before the prior focus subscription can be cleaned up.
+ return <OwnedGroupConversation key={`${accountId}:${accountRevision}:${props.agreementId}`} {...props}
+  accountId={accountId} accountRevision={accountRevision} sessionEpoch={sessionEpoch}/>;
+}
+function OwnedGroupConversation({agreementId,fromInbox=false,initialTarget,embedded=false,accountId,accountRevision,sessionEpoch}:
+ GroupScreenProps & {accountId:string;accountRevision:number;sessionEpoch:number}){
  const [state,setState]=useState(initialGroupState),[epoch,setEpoch]=useState(0),[generation,setGeneration]=useState(0),[showPeople,setShowPeople]=useState(false);
  const owner=useRef<object|null>(null),engine=useRef<GroupConversationController|null>(null);
  // Render reads the owner and the controller from mirrors written with the refs (WI-40); each write is followed by a

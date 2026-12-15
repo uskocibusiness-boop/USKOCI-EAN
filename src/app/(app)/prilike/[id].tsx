@@ -10,14 +10,23 @@ import type { PublicProfileState } from '../../../ui/system/PublicProfileSheet';
 import { Avatar } from '../../../ui/system/Avatar';
 import { useSafetyEntry } from '../../../ui/safety/useSafetyEntry';
 import { inicijali } from '../../../lib/inicijali';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIzvor } from '../../../store/uloga';
 import type { TaskRelation } from '../../../data/taskRelation';
 import { useSesija, sesijaSada } from '../../../store/sesija';
 import { useFocusedResource } from '../../../hooks/useFocusedResource';
-import type { PrilikaProjekcija } from '../../../contracts/projections';
-import { settle } from '../../../lib/settle';
+import { withDeadline } from '../../../lib/settle';
+
+/** Retiring the focus also retires the timeout, even if a transport ignores cancellation. */
+async function readDetailPart<T>(signal: AbortSignal, work: () => Promise<T>) {
+  let retire: () => void;
+  const canceled = new Promise<never>((_, reject) => { retire = () => reject(new Error('TASK_READ_RETIRED')); });
+  signal.addEventListener('abort', retire!);
+  try {
+    return await withDeadline(() => Promise.race([work(), canceled]), 15_000, () => new Error('TASK_READ_TIMEOUT'));
+  } finally { signal.removeEventListener('abort', retire!); }
+}
 
 type ActionScope = { id: string | null; accountId: string | undefined; accountRevision: number; busy: boolean; refreshing: boolean };
 
@@ -29,39 +38,28 @@ export default function PrilikaDetaljiEkran() {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const readRequest = useRef(0);
-  const readCancellations = useRef(new Set<() => void>());
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     const request = ++readRequest.current;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let cancel: (() => void) | undefined;
-    let prilika: PrilikaProjekcija | null;
-    // What I am to this task is read beside the task, and since PKG-023b for this task alone.
-    // It can fail on its own without taking the task with it; it then reads as UNKNOWN, never NONE.
-    const relationRead: Promise<TaskRelation> | null = id
-      ? izvor.odnosiPremaZadacima([id]).then(index => index.relation(id), () => ({ kind: 'UNKNOWN' }))
-      : null;
-    prilika = await settle(async () => id ? await Promise.race([izvor.prilika(id), new Promise<never>((_, reject) => {
-      cancel = () => reject(new Error('TASK_READ_RETIRED'));
-      readCancellations.current.add(cancel);
-      timer = setTimeout(() => reject(new Error('TASK_READ_TIMEOUT')), 15_000);
-    })]) : null, () => { if (timer !== undefined) clearTimeout(timer); if (cancel) readCancellations.current.delete(cancel); });
-    if (sesijaSada().accountRevision !== accountRevision || sesijaSada().user?.id !== accountId) throw new Error('STALE_TASK_READ');
-    const relation: TaskRelation = relationRead ? await relationRead : { kind: 'UNKNOWN' };
-    if (sesijaSada().accountRevision !== accountRevision || sesijaSada().user?.id !== accountId) throw new Error('STALE_TASK_READ');
-    return { prilika, request, relation };
-  }, [id, izvor, accountId, accountRevision]);
-  useEffect(() => () => { readCancellations.current.forEach(cancel => cancel()); readCancellations.current.clear(); }, [load]);
-  const resource = useFocusedResource(load);
-  // The cache is display-only and cannot survive a task/source or account-incarnation change.
-  // Same-account token refresh does not change who may see this task or remount its presentation.
-  // The last task shown for this read, kept while a refresh loads or fails. Recorded in the render that shows a
-  // settled read (WI-40); a new `load` starts with nothing, as the memo object keyed on it did.
-  const readKey = useMemo(() => ({}), [load]);
-  const [cache, setCache] = useState<{ readKey: object; data: PrilikaProjekcija | null }>(() => ({ readKey, data: null }));
-  const fresh = resource.data?.prilika?.id === id ? resource.data.prilika : null;
-  if (!resource.loading && !resource.error && (cache.readKey !== readKey || cache.data !== fresh)) setCache({ readKey, data: fresh });
-  const prilika = fresh ?? ((resource.loading || resource.error) && cache.readKey === readKey ? cache.data : null);
-  const relation: TaskRelation = fresh && resource.data ? resource.data.relation : { kind: 'UNKNOWN' };
+    return { request, prilika: id ? await readDetailPart(signal, () => izvor.prilika(id)) : null };
+  }, [id, izvor]);
+  const resource = useFocusedResource(load, { retainOnRefresh: true });
+
+  // Start beside the public task. Its title, price, map and questions can render while the
+  // private read runs. Only the corresponding visit may enable an application or open a Dogovor.
+  const loadRelation = useCallback(async (signal: AbortSignal) => {
+    const request = readRequest.current;
+    const index = id ? await readDetailPart(signal, () => izvor.odnosiPremaZadacima([id], { signal })) : null;
+    return { request, relation: id && index ? index.relation(id) : null };
+  }, [id, izvor]);
+  const standing = useFocusedResource(loadRelation, { retainOnRefresh: true });
+  const prilika = resource.data?.prilika?.id === id ? resource.data.prilika : null;
+  const taskError = resource.error || !!resource.refreshError;
+  const fresh = !resource.refreshing && !taskError ? prilika : null;
+  const relationFailed = standing.error || !!standing.refreshError;
+  const sameRead = !!resource.data && standing.data?.request === resource.data.request;
+  const relationPending = !!fresh && !relationFailed && (standing.loading || standing.refreshing || !sameRead);
+  const relation: TaskRelation = fresh && !relationFailed && !relationPending && standing.data?.relation
+    ? standing.data.relation : { kind: 'UNKNOWN' };
   // What people asked about this task and what its owner answered is read here, beside the task, and not where it is drawn:
   // the section is hidden while the task reads again, and what was read must survive that. It reads once there is a task
   // to ask about, and a failed read stays on the section; it never takes the task with it.
@@ -101,7 +99,10 @@ export default function PrilikaDetaljiEkran() {
     const scope = currentScope();
     if (!scope || scope.busy || scope.refreshing) return;
     scope.refreshing = true;
-    void resource.refresh().finally(() => { if (scopeRef.current === scope) scope.refreshing = false; });
+    const retryRelationOnly = fresh && relationFailed;
+    const refresh = retryRelationOnly ? standing.refresh() : resource.refresh();
+    if (!retryRelationOnly) void standing.refresh();
+    void refresh.finally(() => { if (scopeRef.current === scope) scope.refreshing = false; });
   }
 
   function compose() {
@@ -164,14 +165,14 @@ export default function PrilikaDetaljiEkran() {
       ? <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: fresh.priblizno.lat, longitude: fresh.priblizno.lng }]} coarse height={184}
         scopeKey={`${accountId}:${accountRevision}:${fresh.id}:${fresh.priblizno.lat}:${fresh.priblizno.lng}`} />
       : undefined}
-    need={prilika} fit={fit} loading={!!id && resource.loading} error={!!resource.error} missing={!fresh}
-    stale={!!prilika && (resource.loading || !!resource.error)} busy={busy} canRetry={!!id}
+    need={prilika} fit={fit} loading={!!id && resource.loading} error={taskError} missing={!prilika}
+    stale={!!prilika && !fresh} busy={busy} canRetry={!!id}
     canApply={!!fresh && fresh.primaNovePrijave === true && relation.kind === 'NONE'}
     // When applying is not possible the screen says why and leads back to the other tasks, never to a dead end.
     onOtherTasks={() => navigate(() => router.navigate('/zadaci'))}
-    relation={fresh ? relation : { kind: 'UNKNOWN' }}
-    onOwnTask={() => { if (fresh && relation.kind === 'OWNER') navigate(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: fresh.id } })); }}
-    onOwnApplication={() => { if (relation.kind !== 'APPLIED') return;
+    relation={relation} relationPending={relationPending}
+    onOwnTask={() => { if (fresh && resource.data?.request === readRequest.current && relation.kind === 'OWNER') navigate(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: fresh.id } })); }}
+    onOwnApplication={() => { if (resource.data?.request !== readRequest.current || relation.kind !== 'APPLIED') return;
       const { agreementId, applicationId } = relation;
       navigate(() => agreementId ? router.navigate({ pathname: '/dogovor/[id]', params: { id: agreementId } })
         : router.navigate({ pathname: '/moje-prijave', params: { prijavaId: applicationId } })); }}

@@ -204,13 +204,13 @@ test('V17 Dogovori render the authorized root header, reveal its search on deman
 
 const {agreementMenuActions, MENU_WAIT_REASON}=h.load('src/ui/agreements/agreementMenu.ts');
 const menuInput={party:true,hasOther:true,active:true,requester:true,canChange:true,hasLocation:true,problemFree:true,enabled:true};
-const menuLabels={task:'Otvorite izvorni zadatak',change:'Promenite termin ili uslove',location:'Tačna adresa i lokacija',problem:'Prijavite problem u Dogovoru',cancel:'Otkažite Dogovor',safety:'Prijavite ili blokirajte osobu'};
+const menuLabels={task:'Otvorite izvorni zadatak',change:'Uslovi i izmene Dogovora',location:'Tačna adresa i lokacija',problem:'Prijavite problem u Dogovoru',cancel:'Otkažite Dogovor',safety:'Prijavite ili blokirajte osobu'};
 const menuCommandNames={task:'onOpenTask',change:'onChange',location:'onLocation',problem:'onProblem',cancel:'onCancel',safety:'onSafety'};
 test('Agreement menu uses professional actions for both roles and preserves each original command',()=>{
  const calls=[];const commands=Object.fromEntries(Object.entries(menuCommandNames).map(([key,name])=>[name,()=>calls.push(key)]));
  for(const requester of [true,false]){
   const actions=agreementMenuActions({...menuInput,requester},commands);
-  const keys=requester?['task','location','problem','cancel','safety']:['task','problem','cancel','safety']; // no 'change' row: terms are not renegotiated (owner, 25.11.2026)
+  const keys=requester?['task','change','location','problem','cancel','safety']:['task','change','problem','cancel','safety'];
   assert.deepEqual(actions.map(x=>x.key),keys);assert.deepEqual(calls,[]);
   for(const action of actions){assert.equal(action.label,menuLabels[action.key]);assert.equal(action.disabled,false);assert.equal(action.onPress,commands[menuCommandNames[action.key]]);action.onPress();}
   assert.deepEqual(calls.splice(0),keys);assert.deepEqual(actions.filter(x=>x.destructive).map(x=>x.key),['cancel','safety']);

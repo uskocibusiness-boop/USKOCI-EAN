@@ -50,12 +50,12 @@ export type { TaskFitContext };
  * The account's relation determines one footer action. Applying opens the existing application flow;
  * the presentation never sends an application or grants access. The route owns reads and guards.
  */
-export function PublicNeedPresentation({ need, loading, error, missing, stale, busy, canApply, canRetry, relation, back, retry, apply, onOwnTask, onOwnApplication, photos, qa, map,
+export function PublicNeedPresentation({ need, loading, error, missing, stale, busy, canApply, canRetry, relation, relationPending, back, retry, apply, onOwnTask, onOwnApplication, photos, qa, map,
   onRequesterProfile, requesterProfile = null, onCloseRequesterProfile, publicPhoto, safety, onOtherTasks, onShare, fit }: {
   need: PrilikaProjekcija | null; loading: boolean; error: boolean; missing: boolean; stale: boolean; busy: boolean;
   canApply: boolean; canRetry: boolean; back: () => void; retry: () => void; apply: () => void;
   /** What this account is to this task, from its own tasks and applications. Never from an app mode. */
-  relation: TaskRelation; onOwnTask: () => void; onOwnApplication: () => void;
+  relation: TaskRelation; relationPending?: boolean; onOwnTask: () => void; onOwnApplication: () => void;
   photos?: ReactNode; qa?: ReactNode;
   /** Where the job is, as an approximate pin. The map owns a focus lifetime, so the route builds it. */
   map?: ReactNode;
@@ -83,7 +83,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   const price = need ? productPriceParts(need, '') : null;
   const scrollTitle = useDetailScrollTitle();
   // Sharing and reporting/blocking sit cleanly in the header "···" menu (as well as inside the publisher's profile sheet).
-  const reportable = ready && !!safety && relation.kind !== 'OWNER';
+  const reportable = ready && !relationPending && !!safety && relation.kind !== 'OWNER';
   const rare: SheetAction[] = [
     ...(ready && onShare ? [{ key: 'share', label: 'Podelite zadatak', icon: 'send' as const, onPress: onShare }] : []),
     ...(reportable ? [{
@@ -98,7 +98,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   const menu = useDetailMenu(rare, { disabled: busy });
   const status = ready ? relationStatus(relation) : null;
   // The one foot: what I am to this task decides the one action, and the reason stands above it when there is one.
-  const foot = !ready ? null : relation.kind === 'OWNER'
+  const foot = !ready || relationPending ? null : relation.kind === 'OWNER'
     ? <FlowFooter>
       <ProductFooterAction label="Otvorite Vaš zadatak" onPress={onOwnTask} disabled={busy} /></FlowFooter>
     : relation.kind === 'APPLIED'

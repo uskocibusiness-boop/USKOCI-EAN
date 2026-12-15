@@ -200,10 +200,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
         }
         recovery = status.podatak; turn = recovery.turn;
       }
-      const next = await aiNeedV2Izvor.loadConversation(id);
+      // Neither read depends on the other. Review still waits for both
+      // authoritative results from this visit, including the pending-pin marker.
+      const [next, pinRead] = await Promise.all([aiNeedV2Izvor.loadConversation(id), readConfirmedPinState(id)]);
       if (!current() || !next || next.conversationId !== id) return unavailable();
-      const pinRead = await readConfirmedPinState(id);
-      if (!current()) return unavailable();
       const pinEventState = pinRead.ok ? pinRead.podatak : null, pinEventReadFailed = !pinRead.ok;
       if (pinEventState?.state === 'SETTLED' && pendingPin.current?.conversationId === id) setPendingPin(null);
       // A canonical OPEN read settles an earlier abandon attempt without

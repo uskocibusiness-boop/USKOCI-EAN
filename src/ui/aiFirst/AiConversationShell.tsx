@@ -91,6 +91,7 @@ export type AiConversationShellProps = {
   sentMessage?: string | null;
   /** Only real server text deltas belong here. Safe received prefixes appear immediately. */
   streamingText?: string;
+  streamRole?: 'need' | 'worker';
   /**
    * One question at a time (the worker-profile conversation, M1): the assistant's latest message is THE question and is
    * drawn large, while it waits for an answer; earlier assistant turns are quieter. Default off: a thread of the task

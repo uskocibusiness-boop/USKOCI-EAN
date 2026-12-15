@@ -92,7 +92,10 @@ test('AI-13.8 shared typed provider schema and capture accept SERVICE with child
  assert.deepEqual(schema.required,['answer','taxonomyDecisions']);
  assert.equal(schema.properties.taxonomyDecisions.items.properties.path.items.properties.kind.enum[1],'SERVICE');
  const prompt=singlePassTaxonomyInstructionV2(envelope,'NEED_SERVICE');
- assert.match(prompt,/ROOT\/GROUP organizuju; SERVICE je birljiv i kada ima potomke/);assert.ok(!prompt.includes(' LEAF'));
+ const rows=JSON.parse(prompt.split('\n').at(-1));
+ const parent=rows.findIndex(row=>row[0]===id(3));
+ assert.equal(rows[parent][2],'S');
+ assert.ok(rows.some(row=>row[1]===parent),'a SERVICE with children remains selectable');
  const d={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''};
  const args={envelope,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:d.mode}],decisions:[d]};
  assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Razumem.',taxonomyDecisions:[d]}).output,{answer:'Razumem.'});

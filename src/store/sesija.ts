@@ -69,9 +69,10 @@ export function inicijalizujSesiju() {
   // Auth events take precedence over the startup read. Keep the callback
   // synchronous; storage work must not hold up Supabase's event dispatch.
   supabase.auth.onAuthStateChange((event, session) => {
-    // A duplicate empty initial snapshot is not proof of sign-out while the
-    // startup read is still unresolved. A real SIGNED_OUT event remains final.
-    if (event === 'INITIAL_SESSION' && !session && trenutna.restoreUnknown) return;
+    // INITIAL_SESSION is a second startup read, not a new login. It can
+    // finish after a fresh sign-in, sign-out or explicit choice to stop waiting.
+    if (event === 'INITIAL_SESSION' && (trenutna.sessionEpoch !== restoreEpoch ||
+      (!session && trenutna.restoreUnknown))) return;
     acceptSession(session, event === 'SIGNED_OUT', event === 'USER_UPDATED');
     if (event === 'SIGNED_OUT') explainSignOut(supabase.auth);
   });

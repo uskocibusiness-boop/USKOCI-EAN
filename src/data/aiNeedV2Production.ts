@@ -331,25 +331,21 @@ export const aiNeedV2Production = {
 
   async loadConversation(conversationId: string): Promise<AiNeedV2Conversation | null> {
     if (!uuid(conversationId)) throw new Error('Razgovor nije ispravan. Ponovo otvorite unos.');
-    const account = scope(), deadline = Date.now() + REQUEST_TIMEOUT_MS;
+    const account = scope();
     const result = await readOwnedResult({ account, errors: ERRORS, fallback: 'AI_V2_CONVERSATION_READ_FAILED', invalid: 'AI_V2_CONVERSATION_INVALID_RESPONSE',
-      request: async () => {
+      request: async signal => {
         if (!account) return scopeChanged();
         const client = supabaseKlijent();
-        const first = await client.from('ai_conversations').select('id,account_id,purpose,status,fact_schema_version,bound_need_id')
-          .eq('id', conversationId).eq('account_id', account.accountId).eq('purpose', 'NEED_INTAKE').maybeSingle();
-        if (first.error || first.data === null) return first;
-        const header = exact(first.data, ['id', 'account_id', 'purpose', 'status', 'fact_schema_version', 'bound_need_id']);
-        if (!header || !sameId(header.id, conversationId) || !sameId(header.account_id, account.accountId)
-          || header.purpose !== 'NEED_INTAKE' || header.fact_schema_version !== NEED_FACT_SCHEMA_V2
-          || !STATUS.some(status => status === header.status) || !(header.bound_need_id === null || uuid(header.bound_need_id))) return invalidResponse();
-        if (!scopeCurrent(account)) return scopeChanged();
-        if (Date.now() >= deadline) return invalidResponse();
-        const [messages, review] = await Promise.all([
+        // All three reads have their own account scope. Start them together and
+        // let mapConversation validate identity, status, binding and safety once.
+        const [first, messages, review] = await Promise.all([
+          client.from('ai_conversations').select('id,account_id,purpose,status,fact_schema_version,bound_need_id')
+            .eq('id', conversationId).eq('account_id', account.accountId).eq('purpose', 'NEED_INTAKE').abortSignal(signal).maybeSingle(),
           client.from('ai_messages').select('id,account_id,conversation_id,role,body,safety,proposed_fact_ids,sequence_no', { count: 'exact' })
-            .eq('conversation_id', conversationId).eq('account_id', account.accountId).order('sequence_no', { ascending: true }),
-          client.rpc('rpc_ai_need_review_v2', { p_conversation_id: conversationId }),
+            .eq('conversation_id', conversationId).eq('account_id', account.accountId).order('sequence_no', { ascending: true }).abortSignal(signal),
+          client.rpc('rpc_ai_need_review_v2', { p_conversation_id: conversationId }).abortSignal(signal),
         ]);
+        if (first.error || first.data === null) return first;
         if (messages.error) return messages;
         if (review.error) return review;
         return { data: { conversation: first.data, messages: messages.data, messageCount: messages.count, review: review.data }, error: null };

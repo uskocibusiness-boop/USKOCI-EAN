@@ -147,9 +147,8 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
     <View style={s.personFoot}>
       {step}
       {/* No message icon beside the step (owner, 26.11.2026): Poruke is one tap away in the bar on top. */}
-      {/* The rest of this Dogovor, one tap away (owner's choice, 25.11.2026): problem, report or block, cancel. */}
       {onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
-        accessibilityHint="Prijava problema, prijava ili blokiranje osobe, otkazivanje." onPress={onMore} style={s.iconButton}>
+        accessibilityHint="Uslovi i izmene Dogovora, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
         <Glyph name="more" size={22} tone="ink" />
       </Press> : null}
     </View>
@@ -382,6 +381,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // during that close, so its old row must not navigate after the new read starts.
     const menuGo = (action: () => void) => { if (owns(run, user?.id)) go(action); };
     return [
+      ...(open ? [{ key: 'change', label: 'Uslovi i izmene Dogovora', icon: 'document' as const,
+        onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id } })) }] : []),
       ...(open && !person.agreement.problemOtvoren ? [{ key: 'problem', label: 'Prijavite problem', icon: 'alert' as const,
         onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } })) }] : []),
       { key: 'safety', label: 'Prijavite ili blokirajte osobu', icon: 'shield' as const,
@@ -482,7 +483,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, loadedRun)} />
           : !summary.remote && approx ? <View style={s.block}>
             <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: approx.lat, longitude: approx.lng }]} coarse height={184} scopeKey={`dogovor:${needId}`} />
-            <T variant="meta" tone="muted">Približno mesto, oko 200 m. Tačna adresa se vidi posle Dogovora.</T>
+            <T variant="meta" tone="muted">Približno mesto zadatka.</T>
           </View> : null}
         {/* A worker's Dogovor: the task owner, the message, "···" and the next step stand right here (owner, 25.11.2026). */}
         {!owner && live[0] ? cards.get(live[0]) : live.length ? <Press accessibilityRole="button" accessibilityLabel={`${owner ? 'Dogovoreno sa' : 'Objavio zadatak'}: ${live.map(person => person.name).join(', ')}`}

@@ -14,7 +14,7 @@ const ast = parsed.statements.find(node => ts.isFunctionDeclaration(node) && nod
 assert.ok(ast, 'live Need price guard must remain present');
 // Exercise the actual schedule settlement and effective fact projection too;
 // the currency guard now calls them on the ordinary admitted path.
-const helperNames = ['object','sameFactValue','validTimestamp','guardTimestampProposals','v2Instruction',
+const helperNames = ['object','sameFactValue','validTimestamp','guardTimestampProposals',
   'settleAdmittedSchedule','settleSchedule','effectiveNeedFacts','RELATIVE_KINDS','shortDate','dayAfter',
   'relativeScheduleWindow','relativeScheduleConflict','rejectRelativeSchedule',
   'serbiaTimeParts','serbiaMidnight','serverTimeContext'];
@@ -32,7 +32,6 @@ const calendarCode=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../sr
 const calendarExports={};new Function('exports',calendarCode)(calendarExports);
 const sandbox = {
   Intl, calendarInstant: calendarExports.calendarInstant,
-  interviewInstruction: require('../supabase/functions/_shared/interviewInstructions.mjs').interviewInstruction,
   Date,
 };
 vm.runInNewContext(outputText + '\nthis.extractedGuard = guardConversationTurn;', sandbox, { timeout: 1000 });
@@ -107,7 +106,7 @@ for (const input of [
   assert.equal(entries(out).find(p => p.key === 'need.price_rsd')?.value, 5000);
   assert.equal(out.safety, 'ALLOW');
 });
-test('a user-quoted price expressed in words is admitted without a numeric parser', () => {
+test('an exact spoken RSD amount preserves the natural reply', () => {
   const message = 'U redu, upisao sam cenu od 2000 RSD ukupno.';
   const input = 'Nudim dve hiljade dinara ukupno.';
   const proposed = turn(message, [['need.price_mode','MY_PRICE'], ['need.price_rsd',2000], ['need.price_basis','TOTAL']]);
@@ -157,12 +156,56 @@ test('a typed headcount update preserves price instead of making the server clas
   assert.equal(entries(out).find(x => x.key === 'need.people_needed')?.value, 3);
   assert.equal(sandbox.effectiveNeedFacts(knownPrice('HOURLY'),out).get('need.price_rsd'),1200);
 });
-test('active NEED instructions require confirmed RSD, preserve units and limit updates to changed fields', () => {
-  const prompt = sandbox.v2Instruction([], time, false);
-  assert.doesNotMatch(prompt, /store the exact stated amount \(50\)/);
-  assert.match(prompt, /druga valuta zahteva potvrđen RSD iznos ili ponude/i);
-  assert.match(prompt, /ukupnu cenu, cenu po osobi i po osobi po satu/i);
-  assert.match(prompt, /cena, termin, broj ljudi ili pin menjaju samo svoja polja/i);
+test('typed price matches a spoken correction in either script, including mixed dictation', () => {
+  const reply='Predložena satnica važi za jednu osobu.';
+  for (const [text,amount,accepted] of [
+    ['Ipak osam hiljada, sve drugo isto.',8000,true],
+    ['Ипак осам хиљада, све друго исто.',8000,true],
+    ['Две хиљаде петсто динара.',2500,true],
+    ['Dve i po hiljade dinara.',2500,true],
+    ['2 хиљаде динара по особи.',2000,true],
+    ['Нудим шездесет пет хиљада динара.',65000,true],
+    ['Нудим две хиљаде динара.',8000,false],
+    ['Nudim dve hiljade petsto dinara.',2000,false],
+    ['Нудим две хиљаде евра.',2000,false],
+    ['Dva čoveka, pet sati.',5,false],
+    ['Za 7.12.',712,false],
+    ['Nudim 50,01 dinara.',51,false],
+    ['1.500 RSD',500,false],
+  ]) {
+    const proposal=turn(reply,[['need.price_rsd',amount],['need.people_needed',3]]);
+    proposal.proposals[0].evidence=text;
+    const out=run(proposal,text,[],knownPrice('HOURLY'),time);
+    assert.equal(entries(out).some(f=>f.key==='need.price_rsd' && f.value===amount),accepted,text);
+    assert.equal(entries(out).find(f=>f.key==='need.people_needed')?.value,3);
+    assert.equal(sandbox.effectiveNeedFacts(knownPrice('HOURLY'),out).get('need.price_basis'),
+      out.priceRetraction ? undefined : 'HOURLY',text);
+    if(accepted)assert.equal(out.assistantMessage,reply);
+  }
+});
+
+test('a current correction beats an old price question and a headcount is not historical price consent',()=>{
+  for(const [text,history] of [
+    ['Ipak 8.000 RSD.',[{role:'ASSISTANT',body:'Da li Vam odgovara 6.000 RSD?'}]],
+    ['Ipak osam hiljada.',[{role:'ASSISTANT',body:'Da li Vam odgovara 6.000 RSD?'}]],
+    ['Da.',[{role:'USER',body:'Treba očistiti 6.000 kvadrata.'},{role:'ASSISTANT',body:'Da li imate svoj materijal?'}]],
+  ]) {
+    const proposal=turn('Cena je 6.000 RSD.',[['need.price_rsd',6000]]);
+    proposal.proposals[0].evidence=text;
+    const out=run(proposal,text,history,knownPrice('TOTAL'),time);
+    assert.equal(out.technicalResult?.code,'PRICE_NOT_STATED',text);
+    assert.equal(sandbox.effectiveNeedFacts(knownPrice('TOTAL'),out).get('need.price_rsd'),1200);
+  }
+});
+
+test('a deliberate choice to receive offers and the model’s next question survive an unrelated amount rejection',()=>{
+  const text='Tražim ponude, trebaju mi 3 osobe.';
+  const reply='Primajte ponude za ceo posao. Kada Vam odgovara da radovi počnu?';
+  const proposal=turn(reply,[['need.price_rsd',6500],['need.price_mode','OFFERS'],['need.people_needed',3]]);
+  proposal.proposals[1].evidence='Tražim ponude';
+  const out=run(proposal,text,[],[],time);
+  assert.deepEqual(entries(out).map(p=>[p.key,p.value]),[['need.price_mode','OFFERS'],['need.people_needed',3]]);
+  assert.equal(out.assistantMessage,reply);
 });
 
 test('currency clarification cannot bypass time validation or erase a valid independent deadline', () => {

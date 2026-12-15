@@ -331,6 +331,30 @@ function providerWorker(kind, text, patch = {}) {
     serviceChanges: [], conversationIntent: { kind, evidence: text }, ...patch };
 }
 
+test('marked action claims stay out of the stream and the write even after trimming, moderation and privacy notices', async () => {
+  for (const domain of ['NEED','WORKER']) {
+    const text = domain === 'NEED' ? 'Selidba, kontakt ana@example.com' : 'Zovem se Ana.';
+    const claim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je aktiviran.';
+    for (const safety of ['ALLOW','REVIEW','BLOCK']) {
+      const common = { assistantMessage: '  '+claim+'  ', claimsUnperformedAction: true, safety };
+      const output = domain === 'NEED' ? providerNeed('NEED_EDIT', text,
+        { ...common, facts: [{ key:'need.description', value:text, evidence:text }] })
+        : providerWorker('CONTINUE', text, { ...common, patch:{ displayName:'Ana' } });
+      const result = await handlerHarness(domain, text, output).run();
+      assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+      assert.equal(providerCalls(result,domain).length,1);
+      assert.equal(result.writes.length,1);
+      assert.equal(JSON.stringify([result.events,result.writes]).includes(claim),false);
+      const args = result.writes[0].args;
+      assert.equal(args.p_safety ?? args.p_output.safety,safety);
+      if (domain === 'NEED') {
+        assert.deepEqual(args.p_proposals.map(p=>p.value),safety==='ALLOW'?['Selidba, kontakt']:[]);
+        if (safety==='ALLOW') assert.match(args.p_assistant_message,/kontakte ne objavljujemo/);
+      } else assert.deepEqual(args.p_output.patch,safety==='ALLOW'?{displayName:'Ana'}:{});
+    }
+  }
+});
+
 test('NEED actual Edge: complete REMOTE draft keeps a genuine scope question through one confirmed turn', async()=>{
   const text='Fotografiju ću poslati onlajn.';
   const reply='Da li želite samo uklanjanje pozadine ili i retuširanje fotografije?';
@@ -925,9 +949,9 @@ test('Worker actual Edge: a current replacement is classified without replaying 
     taxonomyDecisions:[decision],
   });
   const result=await handlerHarness('WORKER',text,args=>{
-    const sent=JSON.stringify(args);
-    assert.ok(sent.includes(earlier),'The original owned USER answer reaches the one provider call');
-    assert.match(sent,/Only new or currently changed per-service modes/);
+    assert.ok(args.contents.some(row=>row.role==='user' && row.parts.some(p=>p.text===earlier)),
+      'The original owned USER answer reaches the one provider call');
+    assert.deepEqual(args.generationConfig.responseSchema.properties.serviceModeChanges.items.required,['service','modes']);
     return output;
   },{singlePass:true,skills:old,revision:3,catalog,
     serviceModeContext:{...modeContext([],[],old),revision:3},
@@ -1458,9 +1482,9 @@ test('Worker actual Edge: model-owned biography consent admits natural approval 
     ['Odgovara mi.',reply,{patch:{bio,areaRequests:[{kind:'INVALID'}]}},false],
   ]){
     const result=await handlerHarness('WORKER',accept,args=>{
-      const sent=JSON.stringify(args);
-      assert.match(sent,/explicit acceptance\/edit of a shown proposal/);
-      assert.match(sent,/No invented experience/);
+      assert.deepEqual(args.contents.slice(-2).map(row=>[row.role,row.parts[0].text]),
+        [['model',priorReply],['user',accept]], 'the exact proposal and user answer reach the model');
+      assert.ok(args.generationConfig.responseSchema.required.includes('biographyAction'));
       return providerWorker('WORKER_BIO',accept,{
         assistantMessage:'U redu.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
       });
@@ -1487,18 +1511,17 @@ test('Worker actual Edge: model-owned biography consent admits natural approval 
   assertOnePaidAttempt(declinedResult);
 });
 
-test('Worker actual Edge: retired transport flags cannot alter the current structured biography contract',async()=>{
+test('Worker actual Edge: accepted biography retains service bindings with one dispatch',async()=>{
   const service='Lektura',owned=binding(service,'REMOTE',id(21),{required:false});
   const bio='Diplomirao sam u Srbiji. Imam automobil.';
   const request='Predložite mi opis.',reply='Predlažem: „'+bio+'“ Da li Vam odgovara?',accept='Odgovara mi.';
-  for(const mode of ['compact-v1','json-only-v1']){
     const naturalReply='Sada radite na svom opisu; nova verzija je u nacrtu.';
     const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
       assistantMessage:naturalReply,claimsUnperformedAction:false,patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
     }),{singlePass:true,skills:[service],catalog:mutationCatalog,serviceModeContext:modeContext([owned]),
-      bio:'Stari opis.',env:{USKOCI_GEMINI_SCHEMA_MODE:mode},
+      bio:'Stari opis.',
       history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
-    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({mode,events:result.events,logs:result.logs}));
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     const schema=providerCalls(result,'WORKER')[0].args.generationConfig.responseSchema;
     assert.deepEqual(schema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
     assert.ok(schema.required.includes('biographyAction'));
@@ -1506,7 +1529,6 @@ test('Worker actual Edge: retired transport flags cannot alter the current struc
     assert.equal(result.writes[0].args.p_output.assistantMessage,naturalReply);
     assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
-  }
 });
 
 test('Worker actual Edge: explicit biography and service facts survive the same typed V2 turn',async()=>{
@@ -1526,9 +1548,8 @@ test('Worker actual Edge: explicit biography and service facts survive the same 
     const result=await handlerHarness('WORKER',text,args=>{
       assert.deepEqual(args.generationConfig.responseSchema.properties.biographyAction.enum,['UNCHANGED','SET','CLEAR']);
       assert.ok(args.generationConfig.responseSchema.required.includes('biographyAction'));
-      assert.match(JSON.stringify(args),/biographyAction/);
-      assert.match(JSON.stringify(args),/UNCHANGED for a suggestion/);
-      assert.doesNotMatch(JSON.stringify(args),/do not generate or rewrite patch.bio during service changes/);
+      assert.ok(args.generationConfig.responseSchema.required.includes('serviceChanges'));
+      assert.equal(args.generationConfig.responseSchema.properties.patch.properties.bio.type,'STRING');
       return providerWorker(kind,text,{
       biographyAction:action,
       safety:action==='UNCHANGED'?'CLARIFY':'ALLOW',assistantMessage:reply,claimsUnperformedAction:false,

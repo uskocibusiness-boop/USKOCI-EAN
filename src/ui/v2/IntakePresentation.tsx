@@ -498,7 +498,7 @@ export function IntakePresentation(props: Props) {
     ? summary.title ? `Izmena · ${summary.title}` : 'Izmena zadatka'
     : 'USKOČI Asistent';
 
-  return <AiConversationShell conversationKey={props.conversationKey ?? conversation.conversationId} title={conversationTitle}
+  return <AiConversationShell streamRole="need" conversationKey={props.conversationKey ?? conversation.conversationId} title={conversationTitle}
     questionFocus cardPlacement="end" initialInputMode="voice" closed={ended}
     correction={props.correction}
     footerAction={footerAction}

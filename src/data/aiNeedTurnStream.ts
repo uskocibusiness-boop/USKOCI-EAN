@@ -117,7 +117,15 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maximum)) throw new Error('AI_STREAM_INVALID');
     reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
-    const events = createAiTurnStreamDecoder({ ...input, current, allowConversationIntent: !!input.onConversationIntent && !input.preparedMode });
+    // Native reads can contain many complete SSE events. Validate each one
+    // in order but send React only one update per read, with no timer or lookahead.
+    let chunkText = '';
+    const events = createAiTurnStreamDecoder({ ...input, current, allowConversationIntent: !!input.onConversationIntent && !input.preparedMode,
+      onText: delta => { chunkText += delta; } });
+    const showChunk = () => {
+      if (chunkText && !events.failed() && current()) input.onText(chunkText);
+      chunkText = '';
+    };
     let buffer = '', total = 0;
     const event = (body: string) => {
       const lines = body.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart());
@@ -134,6 +142,7 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
         let boundary: number;
         while ((boundary = buffer.indexOf('\n\n')) !== -1) { event(buffer.slice(0, boundary)); buffer = buffer.slice(boundary + 2); }
         if (buffer.length > 16384) throw new Error('AI_STREAM_INVALID');
+        showChunk();
       }
     }
     buffer += decoder.decode();
@@ -141,6 +150,7 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     if (!current()) throw new Error('AI_STREAM_STOPPED');
     if (!streaming) return { data: JSON.parse(buffer), error: null }; // Existing claim replay/terminal envelope.
     if (buffer.trim()) event(buffer);
+    showChunk();
     if (events.failed()) return { data: undefined, error: { message: events.failureCode() ?? 'AI_SERVICE_UNAVAILABLE' } };
     const receipt = events.result();
     // EOF is transport completion, not command completion. A missing final

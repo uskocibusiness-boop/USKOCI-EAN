@@ -8,7 +8,7 @@ import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, interviewGenerationConfig, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
@@ -189,17 +189,20 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     if (!object(value) || typeof value.acquired!=='boolean' || !object(value.turn) || !id(value.turn.turnId) || !id(value.turn.attemptId)
       || value.turn.conversationId!==input.conversationId || value.turn.clientRequestId!==input.clientRequestId) throw new Error('WORKER_AI_INVALID');
     claim=value;
-    if(durableInput && claim.turn.state==='PROCESSING') {
+    if(durableInput && !claim.acquired && claim.turn.state==='PROCESSING') {
       const read=await readPreparedInput(preparedOptions);
       if(read.state==='PREPARED')prepared=read as Awaited<ReturnType<typeof prepareAiInput>>;
-      else if(read.state!=='ABSENT' || !claim.acquired)return json(200,claim.turn);
+      else return json(200,claim.turn);
     }
     if (!claim.acquired && !prepared) return json(200,claim.turn);
     if(prepared && (prepared.snapshot.turnId!==claim.turn.turnId || prepared.snapshot.attemptId!==claim.turn.attemptId))
       throw new Error('WORKER_AI_INVALID');
     }
     ownedAttempt=claim.turn.attemptId;
-    context=prepared ? prepared.snapshot.sourceContext : await rpc('rpc_read_worker_ai_context_service',{p_account_id:account,p_conversation_id:input.conversationId});
+    // The locked claim includes the user message and context in the same
+    // transaction. Older SQL snapshots still require their original reader.
+    context=prepared ? prepared.snapshot.sourceContext : Object.hasOwn(claim,'context') ? claim.context
+      : await rpc('rpc_read_worker_ai_context_service',{p_account_id:account,p_conversation_id:input.conversationId});
     if (!object(context) || context.schemaVersion!=='WORKER_PROFILE_V1' || context.accountId!==account || context.conversationId!==input.conversationId
       || context.status!=='OPEN' || context.stale!==false || !['ALLOW','CLARIFY'].includes(context.safety)
       || !object(context.candidate) || !Array.isArray(context.messages)
@@ -308,13 +311,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         systemInstruction: { parts: stableSystemParts },
         contents: augmentedHistory,
         generationConfig: {
-          temperature: 0.2,
+          ...interviewGenerationConfig(Deno.env.get('USKOCI_INTERVIEW_THINKING_LEVEL')),
           maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
           responseMimeType: 'application/json',
           responseSchema: interviewSchemaDescriptions(responseSchema, 'WORKER_CAPABILITY'),
-          thinkingConfig: {
-            thinkingBudget: 0,
-          },
         },
       });
   }
@@ -428,6 +428,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           }
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
+          // guardInterviewIntentOutput already freezes writes on REVIEW/BLOCK.
+          // Preserve the model's explanation or its isolated clarification.
+          if (output.safety==='REVIEW' || output.safety==='BLOCK') {
+            if (!intentDecision.valid || !intentDecision.replySafe) output.assistantMessage=output.safety==='REVIEW'
+              ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
+              : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.';
+          } else if (intentDecision.replyClaimed && output.assistantMessage===intentDecision.output.assistantMessage) {
+            output.assistantMessage='Podaci su u nacrtu. Možete nastaviti razgovor.';
+          }
           intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
           if(intentAllowsChanges) {
             outputStage='SERVICES';
@@ -476,7 +485,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // provider reader withholds previews for old/unsafe headers.
         const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);
         const raw=await measureAiPhase('PROVIDER', () => streamGeminiTask({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-          key,body,signal:research!.signal,purpose:'WORKER',onText:recordFirstText,projectUrl:Deno.env.get('SUPABASE_URL'),
+          key,body,signal:research!.signal,purpose:'WORKER',onText:recordFirstText,
           onPreview:text=>{previewed=true;send('text_delta',{text});},
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
@@ -515,15 +524,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             }
           }
         }
-        // REVIEW/BLOCK freeze the candidate in the database. Keep a valid,
-        // self-marked truthful provider explanation, as the Need interview
-        // already does; older or unsafe replies retain the bounded fallback.
-        if (output.safety==='REVIEW' || output.safety==='BLOCK') {
-          output={...output,patch:{},...(intentDecision.valid && intentDecision.replySafe ? {} : {
-            assistantMessage:output.safety==='REVIEW'
-              ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
-              : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.'})};
-        }
         let builtTaxonomy: any = null;
         if (singlePassActive && intentAllowsChanges && ['ALLOW','CLARIFY'].includes(output.safety)) {
           const effectiveSkills = output.patch.skills ?? context.candidate?.skills ?? [];
@@ -558,40 +558,21 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           && ['ALLOW','CLARIFY'].includes(output.safety)
           ? bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext)
           : null;
-        // workerAreaFailureReply already describes the actual area resolver outcome.
-        // Do not request a second provider response just to paraphrase it.
-        const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
-        const invalidModeRequest=!!invalidModeFailure;
-        if (invalidModeRequest) {
-          const {bio: _unconfirmedModeBio, ...independent}=output.patch;
-          // A malformed mode proposal is a technical failure, not a new
-          // user intent. Keep independent changes and the grounded status.
+        // Only actual failures need local wording. Resolve them together so
+        // one failed field never discards another valid change or clarification.
+        const invalidModeRequest=builtTaxonomy?.failures?.some((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
+        if (invalidModeRequest || capacity?.valid===false) {
+          const {bio: _unconfirmedBio, ...independent}=output.patch;
+          const messages = areaCheckFailed ? [output.assistantMessage] : [];
+          if (invalidModeRequest) messages.push(areaCheckFailed ? 'Promena načina rada ili predaje takođe nije potvrđena.'
+            : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.');
+          if (capacity?.valid===false) messages.push(workerProviderCapacityFailureMessage(capacity.invalidServices));
           output={...output,patch:biographyAuthorized ? output.patch : independent,
-            assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
-              : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
+            safety:'CLARIFY',assistantMessage:messages.join(' ')};
         }
         if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
-        // Requires the paired LOCAL_ONLY SQL candidate's reviewed promotion.
-        // An absent RPC/lost ACK never triggers a split write or another model.
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
-        let completionOutput=output;
-        if(capacity){
-          if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:biographyAuthorized ? output.patch : rest,
-            safety:'CLARIFY',assistantMessage:areaCheckFailed || invalidModeRequest
-              ? `${output.assistantMessage} ${workerProviderCapacityFailureMessage(capacity.invalidServices)}`
-              : workerProviderCapacityFailureMessage(capacity.invalidServices)};}
-          completionOutput={...output,providerCapacityChanges:capacity.changes};
-        }
-        if (intentDecision.replyClaimed
-          && completionOutput.assistantMessage===intentDecision.output?.assistantMessage
-          && ['ALLOW','CLARIFY'].includes(output.safety)
-          // A known catalog refusal gets a safe local reply below; no prose-only inference.
-          && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges)) {
-          // The model explicitly marked its own prose as inaccurate. Correct
-          // only that message locally; no second provider call can improve the
-          // authority of facts already checked above and committed below.
-          completionOutput={...completionOutput,assistantMessage:'Podaci su u nacrtu. Možete nastaviti razgovor.'};
-        }
+        let completionOutput=capacity ? {...output,providerCapacityChanges:capacity.changes} : output;
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges
           &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){
           const independentReply=areaCheckFailed || invalidModeRequest || capacity?.valid===false

@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerProviderCapacitySchema, workerServiceModeSchema, inspectWorkerProviderCapacityChanges } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
-
-import { interviewSchemaDescriptions, interviewInstruction } from '../supabase/functions/_shared/interviewInstructions.mjs';
-import { withConversationIntentSchema } from '../supabase/functions/_shared/conversationIntent.mjs';
+import { workerProviderCapacitySchema, inspectWorkerProviderCapacityChanges } from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 
 const cases=[
   {
@@ -300,24 +297,4 @@ test('provider schema preserves existing fields and requires per-service evidenc
   assert.deepEqual(changes.items.properties.capacity.enum,['PRIVATE','BUSINESS']);
   assert.match(changes.items.properties.evidence.description,/Verbatim current USER/);
   assert.deepEqual(base.required,['patch']);
-});
-
-test('typed declarations distinguish user choice from registration and preserve earlier answers', () => {
-  const base=withConversationIntentSchema({properties:{assistantMessage:{},safety:{},
-    patch:{properties:{displayName:{},bio:{},areaRequests:{items:{properties:{radiusKm:{}}}}}},serviceChanges:{}}},true);
-  const schema=workerProviderCapacitySchema(workerServiceModeSchema(base));
-  const fields=interviewSchemaDescriptions(schema,'WORKER_CAPABILITY').properties;
-  const changes=fields.providerCapacityChanges;
-  assert.match(changes.description,/preserves existing declarations/);
-  assert.match(changes.description,/New.replaced services need their own answer/);
-  assert.match(changes.description,/Required before Save/);
-  assert.match(changes.items.properties.capacity.description,/PRIVATE=.*BUSINESS=.*not registration verification.*Never infer/);
-  assert.match(fields.serviceModeChanges.description,/never apply it to another service or later additions/);
-});
-
-test('AI-7 asks without repeating known answers and reserves Save for the user', () => {
-  const instruction=interviewInstruction('WORKER_CAPABILITY');
-  assert.match(instruction,/izričito pravno svojstvo po usluzi/);
-  assert.match(instruction,/bez formulara, izmišljanja činjenica ili ponavljanja poznatih pitanja/);
-  assert.match(instruction,/Objavu i Save izričito potvrđuje korisnik/);
 });

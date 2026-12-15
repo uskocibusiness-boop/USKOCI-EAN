@@ -14,7 +14,7 @@ new Function('module','exports','require',js)(mod,mod.exports,id=>{
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const accountId=uuid(1), agreementId=uuid(2), assetId=uuid(3);
 const ref={agreementId,agreementVersion:1,clientRequestId:uuid(4)};
-function fixture({listed=true}={}){
+function fixture({listed=true,staged=false}={}){
   let entries=[], sends=0,cancels=0,reads=0,lists=0,clears=0;
   const ready={...ref,accountId,authoritative:true,state:'READY',assetId,voice:{durationMs:1500},attachedMessageId:null};
   const composer=mod.exports.createVoiceMessageComposer({
@@ -22,7 +22,7 @@ function fixture({listed=true}={}){
     agreement:()=>({version:1,writable:true}),
     recorder:{cancel:async()=>{}}, player:{stop:async()=>{},release:async()=>{}}, files:{remove:async()=>{}},
     arbiter:{}, journal:{load:async()=>[ref],clear:async()=>{clears++;}},
-    uploads:{list:async()=>{lists++;return{ok:true,podatak:listed?[ready]:[]};},
+    uploads:{list:async()=>{lists++;return{ok:true,podatak:listed?[staged?{...ready,state:'STAGED',voice:null}:ready]:[]};},
       read:async()=>{reads++;return {ok:true,podatak:ready}},
       cancel:async()=>{cancels++;return {ok:true,podatak:{state:'CANCELLED',assetId,voice:null,attachedMessageId:null}}}},
     outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async()=>{sends++;entries=[...entries,{command:{voice:{assetId}}}];}},
@@ -40,6 +40,15 @@ test('voice recovery uses one inventory read and exact readback for an omitted k
     assert.deepEqual(omitted.stats(),{sends:0,cancels:0,reads:1,lists:1});
     assert.equal(omitted.composer.getSnapshot().recovered.length,1);
   }finally{await listed.composer.dispose();await omitted.composer.dispose();}
+});
+test('a staged recording needs storage readback before it can be offered for explicit sending',async()=>{
+  const f=fixture({staged:true});
+  try{
+    await f.composer.restore();
+    assert.deepEqual(f.stats(),{sends:0,cancels:0,reads:1,lists:1});
+    assert.equal(f.composer.getSnapshot().recovered[0].assetId,assetId);
+    assert.deepEqual(f.composer.getSnapshot().unresolved,[]);
+  }finally{await f.composer.dispose();}
 });
 test('recovered voice cannot be sent again after the outbox captures the asset',async()=>{
   const f=fixture();

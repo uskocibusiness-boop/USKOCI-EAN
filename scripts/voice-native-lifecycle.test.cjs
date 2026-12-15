@@ -55,7 +55,10 @@ function harness() {
     release() { if (state.releaseError) throw Error('NATIVE_RELEASE_FAILED'); this.recording = false; this.released = true; }
   }
   const storage = { getItem: async key => stored.get(key) ?? null, setItem: async (key, value) => stored.set(key, value),
-    removeItem: async key => stored.delete(key), getAllKeys: async () => [...stored.keys()], multiRemove: async keys => { for (const key of keys) stored.delete(key); } };
+    removeItem: async key => {
+      if (key.includes('uskoci.zadaci.confirmed-map-place.') && state.mapWait) await state.mapWait.promise;
+      stored.delete(key);
+    }, getAllKeys: async () => [...stored.keys()], multiRemove: async keys => { for (const key of keys) stored.delete(key); } };
   const native = { ...createHarness().native, Platform: { OS: 'android', isTV: false },
     AppState: { currentState: 'active', addEventListener: (_, listener) => { listeners.add(listener); return { remove: () => listeners.delete(listener) }; } } };
   const h = createHarness({
@@ -76,7 +79,6 @@ function harness() {
         if (state.authWait) await state.authWait.promise; return { error: state.authError ? Error('AUTH_SIGNOUT_FAILED') : null }; },
     } }) },
     'src/data/pushDeviceClientService.ts': { revokePushBeforeLogout: async () => undefined },
-    'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => { if (state.mapWait) await state.mapWait.promise; } },
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () => {
       if (state.closingWait) await state.closingWait.promise; return state.closingResult; } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },

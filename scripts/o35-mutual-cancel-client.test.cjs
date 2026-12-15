@@ -109,7 +109,6 @@ test('words: every state is said, formally and without a gendered participle',()
 
 test('"Otkažite Dogovor" opens the hub with both ways; the hub draws no second cancel; the notices open the changes',()=>{
  const screen=read('src/ui/agreements/AgreementActionsScreen.tsx');
- assert.match(screen,/const kind = \(start === 'CANCEL' \? undefined : start\) \?\? cached\?\.form\.kind;/);
  assert.match(screen,/onCancelAlone=\{snapshot\.actions\.canCancel \? \(\) => openForm\('CANCEL'\) : undefined\}/);
  const hub=read('src/ui/agreements/AgreementActionsPresentation.tsx');
  assert.match(hub,/actions\.canCancel && !mutual \? <V2Action tone="neutral" label="Otkažite Dogovor"/);
@@ -196,7 +195,7 @@ test('one-sided cancellation form asks for a reason only when the server can kee
   await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,form:{...form,reason:'Sačuvani nacrt'},cancelReasonRequired:false})));
   assert.ok(r.root.findAll(n=>n.props.accessibilityLabel==='Razlog otkazivanja Dogovora').length>0,
    'an earlier draft remains visible even though the reason cannot be delivered');
-  const edits=[],terms={priceRsd:3500,priceBasis:'HOURLY',currency:'RSD',coveredSlots:2,scopeNote:'Prenesite kutije',startsAt:null,endsAt:null};
+  const edits=[],terms={priceRsd:3500,priceBasis:'HOURLY',currency:'RSD',coveredSlots:2,executionScope:'ON_SITE',scopeNote:'Prenesite kutije',startsAt:null,endsAt:null};
   const snapshot={agreementId:G,agreementVersion:1,title:'Prenos kutija',counterpartName:'Ana',terms,proposals:[],
    actions:{canProposeChange:true,canCancel:true,canRespondChange:false,canWithdrawChange:false}};
   await RTR.act(async()=>r.update(React.createElement(Presentation,{...props,snapshot,onEdit:patch=>edits.push(patch)})));
@@ -217,7 +216,20 @@ test('one-sided cancellation form asks for a reason only when the server can kee
   const currentTerms=nodes(r,n=>n.type==='Press'&&n.props.accessibilityLabel==='Važeći uslovi')[0];assert.ok(currentTerms);
   await RTR.act(async()=>currentTerms.props.onPress());
   assert.equal(nodes(r,n=>n.type==='T'&&n.children.includes('3.500 RSD/sat po osobi')).length,1);
-  assert.equal(nodes(r,n=>n.props.label==='Predložite izmenu').length,0,'the existing closed proposal gate stays closed');
+  const propose=()=>nodes(r,n=>n.props.label==='Predložite izmenu');
+  assert.equal(propose().length,0,'a second proposal cannot compete with the pending decision');
+  const opened=[];
+  const show=next=>RTR.act(async()=>r.update(React.createElement(Presentation,{...props,snapshot:next,form:null,onOpenForm:kind=>opened.push(kind)})));
+  await show({...snapshot,actions:{...snapshot.actions,canProposeChange:false}});
+  assert.equal(propose().length,0,'no proposal without current permission');
+  await show({...snapshot,terms:null});
+  assert.equal(propose().length,0,'unreadable current terms cannot be edited');
+  await show(snapshot);
+  assert.equal(propose().length,1);
+  assert.ok(nodes(r,n=>n.props.accessibilityLabel==='Broj osoba: 2').length);
+  assert.ok(nodes(r,n=>n.props.accessibilityLabel==='Način rada: Na licu mesta').length);
+  await RTR.act(async()=>propose()[0].props.onPress());
+  assert.deepEqual(opened,['PROPOSE'],'opening the proposal only opens its editor');
  }finally{await unmount(r);}
 });
 

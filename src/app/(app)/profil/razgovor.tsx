@@ -581,7 +581,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       ?'Pregled više nije aktuelan. Proverite razgovor pre nastavka.':null;
   const conversationError=editor.error??(turnIssue?.conversationId===data.conversationId?turnIssue.message:null);
   // The "+" selects a topic for the same conversation. Only an explicit message changes the proposal.
-  return <><AiConversationShell conversationKey={data.conversationId} title="Radni profil" questionFocus initialInputMode="voice"
+  return <><AiConversationShell streamRole="worker" conversationKey={data.conversationId} title="Radni profil" questionFocus initialInputMode="voice"
     correction={correction&&writable?{...correction,onDismiss:()=>{if(canAct()&&enabled)setCorrection(null);}}:undefined}
     cardPlacement="end"
     newConversation={{ onPress: restart, disabled: !actable || voiceBusy }}

@@ -17,7 +17,7 @@ const QA_COPY: Readonly<Record<string, string>> = {
   STALE_NEED_REVISION: STALE_COPY, QUESTION_STALE_AFTER_NEED_REVISION: STALE_COPY,
   NEED_NOT_FOUND: 'Zadatak nije pronađen.', NEED_NOT_PUBLIC: 'Zadatak više nije javan.',
   REQUESTER_CANNOT_ASK_OWN_TASK: 'Ne možete postaviti pitanje na sopstveni zadatak.',
-  ACTIVE_WORKER_REQUIRED: 'Dopunite profil majstora da postavite pitanje.',
+  ACTIVE_WORKER_REQUIRED: 'Dopunite radni profil da biste postavili pitanje.',
   RU4B_MATERIAL_REQUIRES_RU4_EDIT: 'Ovaj odgovor menja zadatak. Izmenite zadatak umesto odgovora.',
   QUESTION_NOT_FOUND: 'Pitanje nije pronađeno.', QUESTION_NOT_ANSWERABLE: 'Na ovo pitanje više ne može da se odgovori.',
   QUESTION_NOT_PENDING: 'Ovo pitanje je već obrađeno.', NOT_NEED_OWNER: 'Ovo nije Vaš zadatak.',

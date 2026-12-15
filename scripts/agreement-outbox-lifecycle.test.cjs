@@ -17,7 +17,10 @@ function harness() {
     setItem: async (key, value) => { io.push({ kind: 'write:start', key });
       if (state.writeWait && key.startsWith(state.writePrefix)) await state.writeWait.promise;
       stored.set(key, value); io.push({ kind: 'write:end', key }); },
-    removeItem: async key => { stored.delete(key); },
+    removeItem: async key => {
+      if (key.includes('uskoci.zadaci.confirmed-map-place.') && state.mapWait) await state.mapWait.promise;
+      stored.delete(key);
+    },
     getAllKeys: async () => [...stored.keys()],
     multiRemove: async keys => { io.push({ kind: 'erase', keys });
       if (state.eraseError) throw Error('DISK_ERASE_FAILED'); for (const key of keys) stored.delete(key); },
@@ -31,7 +34,6 @@ function harness() {
         if (state.authWait) await state.authWait.promise; return { error: state.authError ? Error('AUTH_SIGNOUT_FAILED') : null }; },
     } }) },
     'src/data/pushDeviceClientService.ts': { revokePushBeforeLogout: async () => undefined },
-    'src/data/confirmedDiscoveryMapPlace.ts': { writeSettledMapPlace: async () => { if (state.mapWait) await state.mapWait.promise; } },
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () => {
       if (state.closingWait) await state.closingWait.promise; return state.closingResult; } },
     'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
@@ -270,3 +272,20 @@ for (const kind of ['photos', 'voice']) {
     } finally { await h.close(); }
   });
 }
+
+test('authoritative account closure erases map and search history only for that account', async () => {
+  const h = harness();
+  const prefixes = ['uskoci.zadaci.confirmed-map-place.v1.', 'uskoci.zadaci.recent.v1.'];
+  try {
+    for (const key of prefixes) {
+      h.stored.set(key + ACCOUNT, 'OLD');
+      h.stored.set(key + OTHER, 'KEEP');
+    }
+    h.state.closingResult = closed();
+    await h.closing();
+    for (const key of prefixes) {
+      assert.equal(h.stored.has(key + ACCOUNT), false);
+      assert.equal(h.stored.get(key + OTHER), 'KEEP');
+    }
+  } finally { await h.close(); }
+});

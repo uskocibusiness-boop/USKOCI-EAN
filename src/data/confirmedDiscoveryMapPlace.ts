@@ -1,4 +1,5 @@
 import AsyncStorage from './appStorage';
+import { confirmedDiscoveryMapPlaceKey, enqueueDiscoveryStorage } from './recentSearchesKey';
 import type { CoarsePosition } from '../contracts/location';
 import { locationText } from '../lib/location';
 import { sameBounds, type PublicBounds } from './marketplaceView';
@@ -8,10 +9,6 @@ export type ConfirmedMapPlace = { label: string; position: CoarsePosition };
 export type SettledMapPlace = ConfirmedMapPlace & { area: PublicBounds };
 
 type Storage = Pick<typeof AsyncStorage, 'getItem' | 'setItem' | 'removeItem'>;
-const PREFIX = 'uskoci.zadaci.confirmed-map-place.v1.';
-const pending = new Map<string, Promise<void>>();
-
-export const confirmedDiscoveryMapPlaceKey = (accountId: string) => `${PREFIX}${accountId}`;
 
 /** Storage is local and may be old or damaged. Only a bounded label and valid coarse geography can be shown. */
 export function parseSettledMapPlace(raw: string | null | undefined): SettledMapPlace | null {
@@ -34,22 +31,14 @@ export function parseSettledMapPlace(raw: string | null | undefined): SettledMap
   return { label: safeLabel, position: { latitude, longitude }, area: [west, south, east, north] };
 }
 
-const afterWrites = (key: string) => pending.get(key)?.catch(() => undefined) ?? Promise.resolve();
-const enqueue = (key: string, action: () => Promise<void>) => {
-  const task = afterWrites(key).then(action);
-  pending.set(key, task.catch(() => undefined));
-  return task;
-};
-
 export async function readSettledMapPlace(accountId: string, storage: Storage = AsyncStorage): Promise<SettledMapPlace | null> {
   const key = confirmedDiscoveryMapPlaceKey(accountId);
-  await afterWrites(key);
-  return parseSettledMapPlace(await storage.getItem(key));
+  return parseSettledMapPlace(await enqueueDiscoveryStorage(key, () => storage.getItem(key)));
 }
 
 export function writeSettledMapPlace(accountId: string, place: SettledMapPlace | null, storage: Storage = AsyncStorage): Promise<void> {
   const key = confirmedDiscoveryMapPlaceKey(accountId);
-  return enqueue(key, () => place ? storage.setItem(key, JSON.stringify(place)) : storage.removeItem(key));
+  return enqueueDiscoveryStorage(key, () => place ? storage.setItem(key, JSON.stringify(place)) : storage.removeItem(key));
 }
 
 export function settledMapPlaceMatches(place: SettledMapPlace | null, area: PublicBounds | null): boolean {

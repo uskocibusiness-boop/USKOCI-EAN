@@ -4,11 +4,12 @@
   "functions": [
     {
       "slug": "uskoci-ai-interview",
-      "version": 54,
-      "ezbr_sha256": "df7e976cdbf73a20559965c8e277878b85b32d54995be38a01d23cb59a925ea1",
+      "version": 55,
+      "ezbr_sha256": "43614c682f11610fc36562899c22d45e605d02712b245c07a349db677633ef33",
       "files": [
         "supabase/functions/uskoci-ai-interview/index.ts",
         "supabase/functions/_shared/interviewInstructions.mjs",
+        "supabase/functions/_shared/workerRegions.mjs",
         "supabase/functions/_shared/aiPhaseTiming.mjs",
         "supabase/functions/_shared/supabaseKeys.mjs",
         "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
@@ -24,7 +25,6 @@
         "supabase/functions/_shared/assistantMessageStream.ts",
         "supabase/functions/_shared/singlePassTaxonomy.mjs",
         "supabase/functions/_shared/catalogTreeV2.mjs",
-        "supabase/functions/_shared/workerRegions.mjs",
         "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
         "supabase/functions/_shared/classificationEngine.mjs",
         "supabase/functions/_shared/serviceHandoff.mjs",
@@ -40,11 +40,12 @@
     },
     {
       "slug": "uskoci-worker-interview",
-      "version": 48,
-      "ezbr_sha256": "89ad5584de7d1024ad694109ef1c2e90172756e6a422f4538dd7c213860516da",
+      "version": 49,
+      "ezbr_sha256": "666b23fff5a94ba256d22306466d25b0b3fb829a0bbba6942ec9c87a2b410e37",
       "files": [
         "supabase/functions/uskoci-worker-interview/index.ts",
         "supabase/functions/_shared/interviewInstructions.mjs",
+        "supabase/functions/_shared/workerRegions.mjs",
         "supabase/functions/_shared/aiPhaseTiming.mjs",
         "supabase/functions/_shared/supabaseKeys.mjs",
         "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
@@ -56,7 +57,6 @@
         "supabase/functions/_shared/assistantMessageStream.ts",
         "supabase/functions/_shared/singlePassTaxonomy.mjs",
         "supabase/functions/_shared/catalogTreeV2.mjs",
-        "supabase/functions/_shared/workerRegions.mjs",
         "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs",
         "supabase/functions/_shared/classificationEngine.mjs",
         "supabase/functions/_shared/serviceHandoff.mjs",
@@ -72,8 +72,8 @@
     },
     {
       "slug": "uskoci-publication-evaluate",
-      "version": 29,
-      "ezbr_sha256": "510b33089b062f5f204bf4aeb2694c377617174c764791a25c293fa78eb0f57b",
+      "version": 30,
+      "ezbr_sha256": "2d065c783483e7ccf3c71b4a43fc00335a8473fba599b68a406d7771a01a01a6",
       "files": [
         "supabase/functions/uskoci-publication-evaluate/index.ts",
         "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
@@ -87,8 +87,8 @@
     },
     {
       "slug": "uskoci-qa-classify",
-      "version": 35,
-      "ezbr_sha256": "0d0e47262d9c053a81c7c1f26ed0d617dbcccd42ae42292e5a4e1b89d15ae36f",
+      "version": 36,
+      "ezbr_sha256": "2698efd5079ca2ab1ffc5900a0d393a42f52962803eeb81f850988a8e93dc30c",
       "files": [
         "supabase/functions/uskoci-qa-classify/index.ts",
         "supabase/functions/_shared/taxonomyRuntimeConfig.mjs",
@@ -107,6 +107,11 @@
     "retention": true,
     "erasure": true,
     "export": true,
-    "reader": "8f4a079f38f19d4b983813f6a3b7d40f"
+    "reader": "8f4a079f38f19d4b983813f6a3b7d40f",
+    "ai": true,
+    "digest": "1a0fb8bead079f0d494245b54f4eed59dcdab94c0ef10aeb813f2e6f583199dd",
+    "worker": "f503691d06e2f6c999b01c925e377f1f",
+    "prep": "c1dfa6c2b4bf1b9c317384beeb9805d5",
+    "version": "20261215102304"
   }
 }

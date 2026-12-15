@@ -64,12 +64,13 @@ test('F-314: a stored session that answers after the 8 s bound is accepted, not 
  assert.equal(s.sesijaSada().restoreUnknown,false);
 });
 test('an explicit sign-in choice retires an unresolved restore without accepting its late session',async()=>{
- const restore=deferred();const {s,timers}=store({restore});s.inicijalizujSesiju();
+ const restore=deferred();const {s,auth,timers}=store({restore});s.inicijalizujSesiju();
  timers.find(t=>t.ms===8000).fn();
  s.continueToSignInAfterUnknown();
  assert.equal(s.sesijaSada().isLoaded,true);
  assert.equal(s.sesijaSada().restoreUnknown,false);
  restore.resolve({data:{session:session('A')},error:null});await flush();
+ auth.listener('INITIAL_SESSION',session('A'));
  assert.equal(s.sesijaSada().user,null);
 });
 test('F-314: a late restore never overrides a newer Auth decision',async()=>{
@@ -78,6 +79,18 @@ test('F-314: a late restore never overrides a newer Auth decision',async()=>{
  auth.listener('SIGNED_IN',session('B'));
  restore.resolve({data:{session:session('A')},error:null});await flush();
  assert.equal(s.sesijaSada().user?.id,'B');
+});
+test('an initial snapshot cannot replace a fresh sign-in or revive a signed-out account',async()=>{
+ const restore=deferred(),{s,auth}=store({restore});s.inicijalizujSesiju();
+ auth.listener('SIGNED_IN',session('B'));
+ auth.listener('INITIAL_SESSION',session('A'));
+ assert.equal(s.sesijaSada().user?.id,'B');
+ auth.listener('INITIAL_SESSION',null);
+ assert.equal(s.sesijaSada().user?.id,'B');
+ auth.listener('SIGNED_OUT',null);
+ auth.listener('INITIAL_SESSION',session('A'));
+ restore.resolve({data:{session:session('A')},error:null});await flush();
+ assert.equal(s.sesijaSada().user,null);
 });
 test('a late startup restriction cannot label a different account after its sign-out',async()=>{
  const restore=deferred();const {s,auth}=store({restore,restricted:true});s.inicijalizujSesiju();

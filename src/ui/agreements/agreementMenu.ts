@@ -1,18 +1,6 @@
 import type { SheetAction } from '../system/ActionSheet';
 
-/**
- * The "···" menu of the CONVERSATION of a Dogovor (plan 2.6; T3c): while Poruke is shown, what can be done is one tap from its bar. In this order:
- *
- *   Izmenite uslove · Podeli lokaciju (only the requester) · Prijavite problem
- *   ----
- *   Otkažite Dogovor · Prijavite ili blokirajte osobu            (both in the danger colour)
- *
- * The overview has NO such menu (owner, 8 Oct 2026, J15: "jedva se nađu"): its actions are rows of the page, "Izmenite uslove", "Prijavite problem",
- * "Otkažite Dogovor" and "Prijavite ili blokirajte osobu", each in one place. This menu is the second way to the same commands for the person who is in
- * the conversation, so each entry is offered under the same condition as its row, and an action the page cannot take right now is shown grey
- * with its reason, never hidden and never faded.
- * Pure: it builds the entries, the route gives them their commands. `ActionSheet` puts the destructive ones last and draws the rule.
- */
+/** Opening the terms reads the current agreement. Only its server actions authorize a proposal, reply or cancellation. */
 export type AgreementMenuInput = {
   /** I am one of the two sides. Nothing is offered to anyone else. */
   party: boolean;
@@ -47,7 +35,9 @@ export function agreementMenuActions(input: AgreementMenuInput, commands: Agreem
   if (commands.onOpenTask) {
     rows.push({ key: 'task', label: 'Otvorite izvorni zadatak', icon: 'tasks', onPress: commands.onOpenTask, ...live });
   }
-  // Owner, 25.11.2026: once agreed, the term and the price are not changed through the app; the time is arranged in Poruke.
+  if (input.active && input.canChange) {
+    rows.push({ key: 'change', label: 'Uslovi i izmene Dogovora', icon: 'document', onPress: commands.onChange, ...live });
+  }
   if (input.active && input.requester && input.hasLocation) {
     rows.push({ key: 'location', label: 'Tačna adresa i lokacija', icon: 'pin', onPress: commands.onLocation, hint: 'Otvara odeljak Tačna adresa i lokacija.', ...live });
   }

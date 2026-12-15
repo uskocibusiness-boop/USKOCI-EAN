@@ -24,7 +24,7 @@ function hookFixture() {
       if (r.ok) server.set(ref.clientRequestId, r.podatak);
       return r;
     },
-    read: async ref => { calls.read.push(ref); return readResult ?? ok(server.get(ref.clientRequestId) ?? receipt(ref, 'ABSENT')); },
+    read: async ref => { calls.read.push(ref); if (typeof readResult === 'function') return readResult(ref); return readResult ?? ok(server.get(ref.clientRequestId) ?? receipt(ref, 'ABSENT')); },
     list: async () => { calls.list++; return listResult ?? ok([...server.values()].filter(upload =>
       !upload.attachedMessageId && !['FAILED', 'CANCELLED', 'ABSENT'].includes(upload.state))); },
     cancel: async ref => { const r = receipt(ref, 'CANCELLED'); server.set(ref.clientRequestId, r); return ok(r); },
@@ -73,6 +73,28 @@ test('six successful photographs use six uploads, with no repeated status/invent
     assert.equal(f.calls.read.length, 0, 'inventory reconciles all six active assets without individual reads');
     assert.equal(f.calls.list, 2);
   } finally { await unmount(r); }
+});
+test('an interrupted private photo transfer uses exact readback, in parallel with other uncertain photos', async () => {
+  const f = hookFixture(), gate = deferred();
+  const [staged, omitted, finished, ready] = [20, 21, 22, 23].map(n => ({ agreementId, agreementVersion: 1, clientRequestId: uuid(n) }));
+  for (const ref of [staged, omitted, finished, ready]) f.refs.set(ref.clientRequestId, ref);
+  for (const ref of [staged, finished]) f.setStored(ref, receipt(ref, 'STAGED'));
+  f.setStored(ready, receipt(ready));
+  f.setRead(async ref => {
+    await gate.promise;
+    if (ref === omitted) throw Error('OFFLINE');
+    return ok(receipt(ref, ref === finished ? 'FAILED' : 'READY'));
+  });
+  const r = await mount(f.Host, {});
+  try {
+    assert.deepEqual(f.calls.read, [staged, omitted, finished], 'start only the unresolved reads in one round trip');
+    await RTR.act(async () => gate.resolve());
+    assert.deepEqual(f.current.items.map(item => item.receipt?.state), ['READY', undefined, 'READY']);
+    assert.equal(f.current.capture(), null, 'an unconfirmed command prevents accidental attachment');
+    assert.equal(f.refs.has(finished.clientRequestId), false);
+    assert.equal(f.current.saved.length, 0, 'the stale inventory cannot resurrect a terminal receipt');
+    assert.equal(f.calls.upload.length, 0);
+  } finally { gate.resolve(); await unmount(r); }
 });
 test('an upload omitted from inventory still gets an exact terminal readback', async () => {
   const f = hookFixture(), r = await mount(f.Host, {});

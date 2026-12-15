@@ -171,7 +171,6 @@ function handlerHarness(domain, message, options = {}) {
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
     LOCATIONIQ_ACCESS_TOKEN: options.locationToken,
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(options.singlePass === true),
-    USKOCI_GEMINI_SCHEMA_MODE: options.jsonOnly ? 'json-only-v1' : options.compactSchema ? 'compact-v1' : undefined,
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null })
@@ -668,102 +667,36 @@ test('Gemini SSE metadata cannot complete a missing STOP or reopen a completed c
   }
 });
 
-test('compact DEV wire schema retains required fields, semantic capability markers and full default; no mutation', () => {
-  const { experimentalGeminiResponseSchema, geminiRequestBody } = sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
-  const original = { type: 'OBJECT', required: ['assistantMessage','safety','facts','conversationIntent'], properties: {
-    assistantMessage:{type:'STRING'}, safety:{type:'STRING',enum:['ALLOW','BLOCK']},
-    facts:{type:'ARRAY',items:{type:'OBJECT',required:['key','valueJson'],properties:{
-      key:{type:'STRING',enum:['need.price_rsd','need.task_geography']}, valueJson:{type:'STRING',description:'mixed capability marker'}}}},
-    conversationIntent:{type:'OBJECT',properties:{kind:{type:'STRING',enum:['CONTINUE','WORKER_FINISH']}}}
-  }};
-  const before = JSON.stringify(original);
-  const dev = key => ({USKOCI_GEMINI_SCHEMA_MODE:'compact-v1',SUPABASE_URL:'https://leqcwgzvjsxugfgzdmth.supabase.co'})[key];
-  assert.equal(experimentalGeminiResponseSchema(original, () => undefined),original);
-  assert.equal(experimentalGeminiResponseSchema(original, key => key==='SUPABASE_URL'?'https://fvyqqudqvizjrxaflhex.supabase.co':dev(key)),original);
-  const compact=experimentalGeminiResponseSchema(original,dev);
-  assert.equal(JSON.stringify(original),before);
-  assert.deepEqual(compact.required,original.required);
-  assert.deepEqual(compact.properties.safety,original.properties.safety);
-  assert.deepEqual(compact.properties.conversationIntent,original.properties.conversationIntent);
-  assert.deepEqual(compact.properties.facts.items.properties.valueJson,original.properties.facts.items.properties.valueJson);
-  assert.equal(compact.properties.facts.items.properties.key.enum,undefined);
-  assert.match(compact.properties.facts.items.properties.key.description,/need.price_rsd/);
-  const wire = geminiRequestBody(JSON.stringify({generationConfig:{responseMimeType:'application/json',responseSchema:compact}}));
-  assert.equal(geminiRequestBody(wire),wire);
-  assert.deepEqual(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering.slice(0, 2), ['safety','assistantMessage']);
+test('provider defaults remain absent and prepared requests keep their own settings', () => {
+  const { interviewGenerationConfig, geminiRequestBody } = sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
+  const wire = settings => JSON.parse(geminiRequestBody(JSON.stringify({generationConfig:settings}))).generationConfig;
+  for (const level of [undefined, 'HIGH', '0', '']) assert.deepEqual(wire(interviewGenerationConfig(level)), {});
+  for (const level of ['LOW','MEDIUM']) assert.deepEqual(wire(interviewGenerationConfig(level)), {thinkingConfig:{thinkingLevel:level}});
+  const legacy = {temperature:0.7,thinkingConfig:{thinkingBudget:0}};
+  assert.deepEqual(wire(legacy),legacy);
+  for(const thinkingConfig of [null,{}, {thinkingLevel:'HIGH'}, {thinkingBudget:0,thinkingLevel:'MEDIUM'}])
+    assert.throws(()=>wire({thinkingConfig}), /AI_STREAM_INVALID/);
 });
 
-for (const domain of ['NEED','WORKER']) test(domain+' retired compact flag retains the structured contract and same completion with exactly one mocked provider dispatch', async () => {
-  let fullWrite,fullSchema;
-  for (const compactSchema of [false,true]) {
-    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{compactSchema});
-    try {
-      const events=parseEvents(await (await h.start()).text()); await h.settle();
-      assert.equal(events.at(-1).kind,'final');
-      const paid=h.calls.filter(call=>call.name.endsWith(':streamGenerateContent'));
-      assert.equal(paid.length,1);
-      assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
-      const schema=paid[0].args.generationConfig.responseSchema;
-      const order=schema.propertyOrdering;
-      assert.deepEqual(order.slice(0, 3), ['safety','claimsUnperformedAction','assistantMessage']);
-      const writes=persisted(h.calls); assert.equal(writes.length,1);
-      if (!compactSchema) {fullSchema=schema;fullWrite=writes[0];}
-      else {
-        assert.deepEqual(schema,fullSchema);
-        assert.ok(schema.required.includes('claimsUnperformedAction'));
-        assert.deepEqual(writes[0],fullWrite);
-      }
-    } finally {h.restore();}
-  }
-});
-
-test('JSON-only DEV projection removes provider schema but preserves immutable recipe, mime, user context and mode', () => {
-  const {experimentalGeminiResponseSchema,geminiRequestBody,geminiProviderWireBody}=sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
-  const project='https://leqcwgzvjsxugfgzdmth.supabase.co';
-  const prod='https://fvyqqudqvizjrxaflhex.supabase.co';
-  const env=k=>({USKOCI_GEMINI_SCHEMA_MODE:'json-only-v1',SUPABASE_URL:project})[k];
-  const schema={type:'OBJECT',required:['assistantMessage','facts'],properties:{assistantMessage:{type:'STRING'},facts:{type:'ARRAY',items:{type:'STRING',enum:['allowed']}}}};
-  const original=JSON.stringify(schema);
-  const contents=[{role:'user',parts:[{text:'Ćao'}]}];
-  const raw=JSON.stringify({cachedContent:'cachedContents/test',contents,generationConfig:{responseMimeType:'application/json',responseSchema:experimentalGeminiResponseSchema(schema,env)}});
-  const frozen=geminiRequestBody(raw);
-  assert.equal(JSON.stringify(schema),original);
-  assert.ok(JSON.parse(frozen).generationConfig.responseSchema);
-  assert.equal(geminiRequestBody(frozen),frozen);
-  assert.throws(()=>geminiProviderWireBody(frozen,prod),/AI_JSON_ONLY_NOT_ADMITTED/);
-  assert.equal(experimentalGeminiResponseSchema(schema,k=>k==='SUPABASE_URL'?prod:env(k)),schema);
-  const wire=geminiProviderWireBody(frozen,project);
-  assert.equal(wire.mode,'JSON_ONLY_V1');
-  assert.equal(geminiProviderWireBody(frozen,project).body,wire.body);
-  const sent=JSON.parse(wire.body);
-  assert.equal(sent.generationConfig.responseMimeType,'application/json');
-  assert.equal(Object.hasOwn(sent.generationConfig,'responseSchema'),false);
-  assert.equal(sent.cachedContent,'cachedContents/test');
-  assert.deepEqual(sent.contents.slice(2),contents);
-  assert.match(sent.contents[0].parts[0].text,/assistantMessage first/);
-  assert.match(sent.contents[0].parts[0].text,/"enum":\["allowed"\]/);
-  assert.equal(geminiProviderWireBody(JSON.stringify({contents,generationConfig:{responseMimeType:'application/json',responseSchema:schema}}),project).mode,'FULL');
-});
-
-for (const domain of ['NEED','WORKER']) test(domain+' retired JSON-only flag: actual handler keeps responseSchema, retains output guard and one dispatch', async () => {
-  let expected;
-  for (const jsonOnly of [false,true]) {
-    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{jsonOnly});
-    try {
-      const events=parseEvents(await (await h.start()).text());await h.settle();
-      assert.equal(events.at(-1).kind,'final');
-      const calls=h.calls.filter(c=>c.name.endsWith(':streamGenerateContent'));
-      assert.equal(calls.length,1);
-      assert.equal(h.calls.filter(c=>c.name==='rpc_ai_test_record_usage_service').length,1);
-      const writes=persisted(h.calls);assert.equal(writes.length,1);
-      assert.ok(calls[0].args.generationConfig.responseSchema.required.includes('assistantMessage'));
-      if(!jsonOnly)expected=writes[0];else {
-        assert.equal(calls[0].args.generationConfig.responseMimeType,'application/json');
-        assert.deepEqual(writes[0],expected);
-      }
-    }finally{h.restore();}
-  }
-  const bad=handlerHarness(domain,'',{jsonOnly:true,output:{unexpected:'invalid'}});
+for (const domain of ['NEED','WORKER']) test(domain+' sends the real structured request once and rejects malformed output', async () => {
+  const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?');
+  try {
+    const events=parseEvents(await (await h.start()).text());await h.settle();
+    assert.equal(events.at(-1).kind,'final');
+    const paid=h.calls.filter(call=>call.name.endsWith(':streamGenerateContent'));
+    assert.equal(paid.length,1);
+    assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
+    const config=paid[0].args.generationConfig;
+    assert.equal(config.responseMimeType,'application/json');
+    assert.equal(Object.hasOwn(config,'temperature'),false);
+    assert.equal(Object.hasOwn(config,'thinkingConfig'),false);
+    assert.deepEqual(config.responseSchema.propertyOrdering.slice(0,3),['safety','claimsUnperformedAction','assistantMessage']);
+    assert.ok(config.responseSchema.required.includes('assistantMessage'));
+    assert.ok(config.responseSchema.required.includes('claimsUnperformedAction'));
+    assert.equal(persisted(h.calls).length,1);
+    if(domain==='NEED')assert.equal(h.calls.some(call=>call.name==='ai_conversations'),false);
+  }finally{h.restore();}
+  const bad=handlerHarness(domain,'',{output:{unexpected:'invalid'}});
   try {
     await (await bad.start()).text();await bad.settle();
     assert.equal(bad.calls.filter(c=>c.name.endsWith(':streamGenerateContent')).length,1);

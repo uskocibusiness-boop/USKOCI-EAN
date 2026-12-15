@@ -65,8 +65,10 @@ function needHarness(text, providerOutput, options = {}) {
     const args = typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.push({ url: parsed.origin + parsed.pathname, name, args });
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
-    if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT,
-      fact_schema_version: options.legacyConversation ? 'LEGACY_TEXT_V1' : 'NEED_FACT_V2', status: 'OPEN' }]);
+    // The locked claim rejects wrong-owner, wrong-purpose and V1 conversations
+    // with the same P0002. No separate client-visible conversation pre-read.
+    if (name === 'rpc_ai_claim_need_turn_v2_service' && options.legacyConversation)
+      return json({ code: 'P0002', message: 'CONVERSATION_NOT_FOUND' }, 404);
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 1, 'one Gemini call per message');
       const output = typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
@@ -130,7 +132,8 @@ const herbarium = facts([['need.title', 'Kompletna izrada herbarijuma sa dostavo
 
 test('historical V1 conversation cannot dispatch Gemini or write through the retired parallel path', async () => {
   const result = await needHarness('Novi zadatak', provider('Novi zadatak'), { legacyConversation: true }).run();
-  assert.equal(result.status, 409);
+  assert.equal(result.status, 404);
+  assert.deepEqual(result.calls.map(c=>c.name), ['user','rpc_ai_claim_need_turn_v2_service']);
   assert.equal(result.provider.length, 0);
   assert.equal(result.writes.length, 0);
   assert.equal(result.calls.some(call => call.name === 'rpc_ai_apply_legacy_need_turn_service'), false);

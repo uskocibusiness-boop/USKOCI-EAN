@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type TextProps, type ViewStyle } from 'react-native';
 import { T } from '../Text';
-import { FactArt, type FactArtKind } from './FactArt';
+import { Glyph, type GlyphName } from './Glyph';
 import { useReducedMotion } from './motion';
 import { sys } from './tokens';
 
@@ -10,22 +10,18 @@ import { sys } from './tokens';
  * Marker, label and accessibility state establish the current location.
  * Existing native-driver selection transitions, measured labels and accessibility semantics remain.
  */
-// V29 artwork is already bundled in materialSubjects. Reserve one stable
-// frame for all four tabs and let measured labels grow independently.
-export const TAB_ICON = 43;
-export const TAB_LABEL_GAP = 0;
+// A stable frame keeps labels aligned when the selected stroke changes.
+export const TAB_ICON = 33;
+export const TAB_LABEL_GAP = 2;
 export const TAB_ITEM_PADDING = 2;
 export const TAB_ITEM_TOP = 4;
 export const TAB_ITEM_BOTTOM = 4;
 export const TAB_BAR_PADDING = 4;
-export const TAB_CAPSULE = 18;
+export const TAB_CAPSULE = 16;
 type TabKind = 'home' | 'map' | 'agreements' | 'chat';
-const TAB_ART = {
-  home: { kind: 'home', size: 38 },
-  map: { kind: 'tasks', size: 32 },
-  agreements: { kind: 'agreements', size: 34 },
-  chat: { kind: 'chat', size: 37 },
-} as const satisfies Record<TabKind, { kind: FactArtKind; size: number }>;
+const TAB_SYMBOL = {
+  home: 'home', map: 'tasks', agreements: 'agreements', chat: 'messages',
+} as const satisfies Record<TabKind, GlyphName>;
 
 /** A quiet white bar; the navigator owns its external margin and safe-area clearance. */
 export const tabBarSurface = {
@@ -69,10 +65,9 @@ function useSelection(selected: boolean): Animated.Value {
 // the navigator's Press remains the only touch and accessibility target.
 export function TabGlyph({ kind, selected }: { kind: TabKind; selected: boolean }) {
   const shown = useSelection(selected);
-  const art = TAB_ART[kind];
   return <View testID="tab-glyph" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.glyph}>
     <Animated.View testID="tab-capsule" pointerEvents="none" style={[s.capsule, { opacity: shown }]} />
-    <FactArt kind={art.kind} size={art.size} cut="art" />
+    <Glyph name={TAB_SYMBOL[kind]} size={25} tone={selected ? 'green' : 'muted'} strong={selected} />
   </View>;
 }
 
@@ -87,6 +82,6 @@ export function TabLabel({ children, selected, onTextLayout }: { children: React
 
 const s = StyleSheet.create({
   capsule: { ...StyleSheet.absoluteFill, borderRadius: TAB_CAPSULE, backgroundColor: sys.navigation.selected },
-  glyph: { width: 58, maxWidth: '100%', height: TAB_ICON, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: 52, maxWidth: '100%', height: TAB_ICON, alignItems: 'center', justifyContent: 'center' },
   label: { textAlign: 'center', marginTop: TAB_LABEL_GAP },
 });

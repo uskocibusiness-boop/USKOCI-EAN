@@ -94,7 +94,7 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
   let checkingRecovery = false;
   // The recording being delivered: its client key, whether any upload was attempted, and the READY asset once there is one.
   let pending: { ref: AgreementUploadRef; attempted: boolean; assetId: string | null } | null = null;
-  let ticker: unknown = null, unsubscribeRecorder: Array<() => void> = [], unsubscribePlayer: (() => void) | null = null;
+  let ticker: unknown = null, unsubscribeRecorder: (() => void)[] = [], unsubscribePlayer: (() => void) | null = null;
   let releaseRecordingClaim: AudioLease | null = null, releasePreviewClaim: AudioLease | null = null;
   let starting = false, finishing: Promise<void> | null = null, previewBusy = false, previewGeneration = 0;
   let previewStopping: Promise<void> | null = null;
@@ -444,16 +444,22 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
         return;
       }
       const found: RecoveredRecording[] = [], waiting: UnresolvedRecording[] = [];
-      for (const ref of refs) {
-        if (pending && pending.ref.clientRequestId === ref.clientRequestId) continue;
-        let read: Awaited<ReturnType<Uploads['read']>> | null = null;
+      // LIST never settles an interrupted Storage dispatch. For STAGED or
+      // missing items, check the same command without replaying the upload.
+      const candidates = refs.filter(ref => ref.clientRequestId !== pending?.ref.clientRequestId);
+      const receipts = await Promise.all(candidates.map(async ref => {
         const listed = inventory?.ok ? inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
           && upload.agreementVersion === ref.agreementVersion) : undefined;
-        if (listed) read = { ok: true, podatak: listed };
-        else try { read = await options.uploads.read(ref, scope, requestAbort.signal); } catch { /* retain the identity */ }
+        if (listed && listed.state !== 'STAGED') return listed;
+        try {
+          const result = await options.uploads.read(ref, scope, requestAbort.signal);
+          return result.ok ? result.podatak : null;
+        } catch { return null; }
+      }));
+      for (const [index, ref] of candidates.entries()) {
         if (!alive(g)) return;
-        if (!read?.ok) { waiting.push({ ref, state: 'UNKNOWN' }); continue; }
-        const up = read.podatak;
+        const up = receipts[index];
+        if (!up) { waiting.push({ ref, state: 'UNKNOWN' }); continue; }
         if (up.attachedMessageId || up.state === 'FAILED' || up.state === 'CANCELLED') {
           try { await options.journal.clear(options.accountId, ref, () => alive(g)); }
           catch { waiting.push({ ref, state: 'UNKNOWN' }); }

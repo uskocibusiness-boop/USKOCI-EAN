@@ -488,7 +488,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const stepChange = { waits: !!changeWaits, mine: pendingChange ? pendingChange.moj : null };
   // What can be changed or cancelled: the rows "Izmenite uslove" and "Otkažite Dogovor" of the overview, and the same entries of the conversation's menu.
   const canChange = active && !!me && !(requester && dogovor.stanje === 'AWAITING_REQUESTER');
-  const toChanges = (start: 'propose' | 'cancel') => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]/izmene', params: { id, start } }); };
+  const toChanges = (start?: 'cancel') => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]/izmene', params: start ? { id, start } : { id } }); };
   /** The form takes the place of the row that opens it, at the end of the page, and the page goes there once it has a place. */
   const openProblemForm = () => {
     if (!formCurrent()) return;
@@ -515,7 +515,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // The commands reach the sheet as props, and the sheet builds its rows (WI-40: they are handlers, never called while drawing).
   const menuCommands: AgreementMenuCommands = {
     onOpenTask: openTask,
-    onChange: () => toChanges('propose'), onCancel: () => toChanges('cancel'),
+    onChange: () => toChanges(), onCancel: () => toChanges('cancel'),
     onLocation: () => scrollToAnchor('place'),
     onProblem: standaloneChat ? () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } }); } : openProblemForm,
     onSafety: () => { if (other && formCurrent()) router.navigate({ pathname: '/bezbednost', params: { targetAccountId: other.id, agreementId: id } }); },

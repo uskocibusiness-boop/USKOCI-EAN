@@ -45,10 +45,15 @@ function validInput(input: any, options: PreparedReadOptions): boolean {
   if (!request.contents.every((item: any) =>
     exact(item,['role','parts']) && ['user','model'].includes(item.role) && textParts(item.parts))) return false;
   const config = request.generationConfig;
-  if (!exact(config,['temperature','maxOutputTokens','responseMimeType','responseSchema','thinkingConfig'])
-    || typeof config.temperature !== 'number' || config.temperature < 0 || config.temperature > 1
-    || config.maxOutputTokens !== 4096 || config.responseMimeType !== 'application/json' || !object(config.responseSchema)
-    || !exact(config.thinkingConfig,['thinkingBudget']) || config.thinkingConfig.thinkingBudget !== 0) return false;
+  if (!object(config) || !exact(config, ['maxOutputTokens','responseMimeType','responseSchema',
+      ...(Object.hasOwn(config, 'temperature') ? ['temperature'] : []),
+      ...(Object.hasOwn(config, 'thinkingConfig') ? ['thinkingConfig'] : [])])
+    || config.maxOutputTokens !== 4096 || config.responseMimeType !== 'application/json' || !object(config.responseSchema)) return false;
+  if (Object.hasOwn(config,'temperature') && (!Number.isFinite(config.temperature) || config.temperature < 0 || config.temperature > 1)) return false;
+  const thinking = config.thinkingConfig;
+  if (Object.hasOwn(config,'thinkingConfig')
+    && !(exact(thinking,['thinkingBudget']) && thinking.thinkingBudget === 0)
+    && !(exact(thinking,['thinkingLevel']) && ['LOW','MEDIUM'].includes(thinking.thinkingLevel))) return false;
   const typedCatalog = input.catalog?.schema === 'CATALOG_TREE_V2';
   const typedSchema = object(config.responseSchema?.properties?.taxonomyDecisions?.items?.properties?.path);
   if (typedCatalog !== typedSchema) return false;

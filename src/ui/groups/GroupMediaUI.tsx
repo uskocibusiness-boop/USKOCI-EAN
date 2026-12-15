@@ -7,6 +7,7 @@ import type { GroupMessage } from '../../data/groupConversationService';
 import type { PhotoSource } from '../../features/media/nativePhotoPicker';
 import { sharedAudioArbiter } from '../../features/voiceMessages/audioArbiter';
 import { createVoiceMessagePlayback, type VoicePlaybackSnapshot } from '../../features/voiceMessages/voiceMessagePlayback';
+import { attempt, settle } from '../../lib/settle';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { AuthorizedPhoto } from '../media/AuthorizedPhoto';
 import { PhotoViewer } from '../media/PhotoViewer';
@@ -26,15 +27,27 @@ const EMPTY_PLAYBACK:VoicePlaybackSnapshot={assetId:null,status:'idle',positionM
 const noSubscribe=()=>()=>{};
 type Runtime={scope:string;controller:GroupMediaController;playback:ReturnType<typeof createVoiceMessagePlayback<{groupId:string}>>;current():boolean;retire():void};
 type Input=GroupMediaInput;
+type PhotoChoice={scope:string;resume?:(owner:Runtime|null)=>void};
+function waitForGroup(choice:PhotoChoice):Promise<Runtime|null>{
+ return new Promise(resolve=>{
+  const timeout=setTimeout(()=>resolve(null),60_000);
+  choice.resume=owner=>{clearTimeout(timeout);resolve(owner);};
+ });
+}
 /** Explicit build admission follows the new SQL+Edge package. Recompile without it to retire attachment entry points. */
 export const groupMediaBuilt=()=>process.env.EXPO_PUBLIC_GROUP_MEDIA==='1';
 export function useGroupMedia(input:Input){
  const latest=useRef(input);useSyncRef(latest,input);
  const [runtime,setRuntime]=useState<Runtime|null>(null),active=useRef<Runtime|null>(null);
- const [screenReader,setScreenReader]=useState(true),[review,setReview]=useState(false),[sheet,setSheet]=useState(false),[picking,setPicking]=useState(false),[error,setError]=useState<string|null>(null);
+ const [screenReader,setScreenReader]=useState(true),[review,setReview]=useState(false),[sheet,setSheet]=useState(false),[picking,setPicking]=useState<'choosing'|'prepared'|null>(null),[error,setError]=useState<string|null>(null);
  const reviewRef=useRef(true);useSyncRef(reviewRef,screenReader||review);
- const picker=useRef<object|null>(null);
+ const picker=useRef<PhotoChoice|null>(null);
  const scope=`${input.account.accountId}:${input.account.accountRevision}:${input.groupId??''}`;
+ // Camera and gallery can suspend this Activity. A pending local selection
+ // belongs to the focused route (keyed by account, revision and agreement).
+ useFocusEffect(useCallback(()=>()=>{
+  picker.current?.resume?.(null);picker.current=null;setPicking(null);
+ },[]));
  useEffect(()=>{let live=true;void AccessibilityInfo.isScreenReaderEnabled().then(value=>{if(live)setScreenReader(value);}).catch(()=>{});
   const sub=AccessibilityInfo.addEventListener('screenReaderChanged',setScreenReader);return()=>{live=false;sub.remove();};},[]);
  useFocusEffect(useCallback(()=>{
@@ -44,10 +57,10 @@ export function useGroupMedia(input:Input){
   const {createNativeVoicePlayer,createNativeVoiceRecorder}=require('../../features/voiceMessages/nativeAudioAdapters') as typeof import('../../features/voiceMessages/nativeAudioAdapters');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const {nativeVoiceFiles}=require('../../features/voiceMessages/nativeVoiceFiles') as typeof import('../../features/voiceMessages/nativeVoiceFiles');
-  let focused=true,running:Runtime|null=null;const groupId=input.groupId,account={...input.account};
+  let focused=true,running:Runtime|null=null;const groupId=input.groupId,account={accountId:input.account.accountId,accountRevision:input.account.accountRevision};
   function retire(){
    const old=running;running=null;old?.retire();if(active.current===old)active.current=null;
-   picker.current=null;setRuntime(null);setSheet(false);setPicking(false);setError(null);
+   setRuntime(null);setSheet(false);setError(null);
   }
   function enter(){
    if(!focused||AppState.currentState!=='active'||!latest.current.current())return;
@@ -64,23 +77,51 @@ export function useGroupMedia(input:Input){
   enter();let foreground=AppState.currentState==='active';
   const app=AppState.addEventListener('change',state=>{const next=state==='active';if(next===foreground)return;foreground=next;if(next)enter();else retire();});
   return()=>{focused=false;app.remove();retire();};
- },[scope])); // eslint-disable-line react-hooks/exhaustive-deps
+ },[scope,input.account.accountId,input.account.accountRevision,input.groupId]));
  const state=useSyncExternalStore(runtime?.controller.subscribe??noSubscribe,runtime?.controller.snapshot??(()=>emptyGroupMediaState),()=>emptyGroupMediaState);
  const playback=useSyncExternalStore(runtime?.playback.subscribe??noSubscribe,runtime?.playback.getSnapshot??(()=>EMPTY_PLAYBACK),()=>EMPTY_PLAYBACK);
  const visible=!!runtime&&runtime.scope===scope&&input.current();
  useEffect(()=>{if(!input.writable&&runtime&&(state.phase==='recording'||state.phase==='requesting'))void runtime.controller.cancelRecording().catch(()=>{});},[input.writable,runtime,state.phase]);
+ // A resumed chat re-reads membership and the attachment inventory. The
+ // old controller is retired. Only its authenticated replacement can upload.
+ useEffect(()=>{
+  const choice=picker.current;
+  if(!choice?.resume)return;
+  if(input.groupId&&choice.scope!==scope){choice.resume(null);return;}
+  if(runtime?.scope===choice.scope&&runtime===active.current&&runtime.current()
+    &&input.writable&&state.phase==='idle'&&state.loaded)choice.resume(runtime);
+ },[input.groupId,input.writable,picking,runtime,scope,state]);
  const canAdd=visible&&input.writable&&state.loaded&&state.phase==='idle'&&!picking&&state.items.length<6;
  const nativeVoice=Platform.OS==='android'||Platform.OS==='ios';
  const reviewDisabled=screenReader||state.phase!=='idle';
  const run=(work:(r:Runtime)=>void|Promise<void>)=>{if(runtime&&runtime===active.current&&runtime.current())void Promise.resolve(work(runtime)).catch(()=>{if(runtime===active.current&&runtime.current())setError('Prilog trenutno nije dostupan. Pokušajte ponovo.');});};
  async function pick(source:PhotoSource){
-  if(!canAdd||!runtime)return;
+  if(!canAdd||!runtime||!runtime.current()||picker.current)return;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const {pickPreparedPhoto,photoSelectionMessage}=require('../../features/media/nativePhotoPicker') as typeof import('../../features/media/nativePhotoPicker');
-  const token={};picker.current=token;setPicking(true);setError(null);
-  const current=()=>picker.current===token&&active.current===runtime&&runtime.current()&&latest.current.writable;
-  try{const photo=await pickPreparedPhoto(source,current);if(photo){if(current())await runtime.controller.upload('PHOTO',photo.bytes,photo.contentType);else new Uint8Array(photo.bytes).fill(0);}}
-  catch(e){if(current())setError(photoSelectionMessage(e));}finally{if(picker.current===token){picker.current=null;setPicking(false);}}
+  const choice:PhotoChoice={scope};picker.current=choice;setPicking('choosing');setError(null);
+  const current=()=>picker.current===choice;
+  await settle(async()=>{
+   const picked=await attempt(()=>pickPreparedPhoto(source,current));
+   if(picked.threw){if(current())setError(photoSelectionMessage(picked.error));return;}
+   const photo=picked.value;
+   if(!photo)return;
+   if(!current()){new Uint8Array(photo.bytes).fill(0);return;}
+   const resumed=waitForGroup(choice);
+   setPicking('prepared');
+   const owner=await resumed;
+   if(!current()||!owner||owner!==active.current||!owner.current()||!latest.current.writable){
+    new Uint8Array(photo.bytes).fill(0);
+    if(current()&&latest.current.groupId===input.groupId)setError('Fotografija nije dodata. Izaberite je ponovo.');
+    return;
+   }
+   if(owner.controller.snapshot().items.length>=6){
+    new Uint8Array(photo.bytes).fill(0);
+    setError('Prvo pošaljite ili uklonite pripremljene priloge.');return;
+   }
+   // The controller clears the bytes even if the transport fails.
+   await owner.controller.upload('PHOTO',photo.bytes,photo.contentType);
+  },()=>{if(current()){picker.current=null;setPicking(null);}});
  }
  const toggleVoice=(message:ThreadMessage)=>{const media=message.glas;if(!media||!input.groupId)return Promise.resolve();if(!runtime||!runtime.current())return Promise.resolve();return runtime.playback.toggle({groupId:input.groupId,assetId:media.assetId,messageId:message.id,durationMs:media.trajanjeMs});};
  const attachment=(message:GroupMessage,common:GroupAttachmentBubbleProps)=>message.media&&input.groupId?<GroupMessageMedia message={message} groupId={input.groupId} common={common} voice={{playback:visible?playback:EMPTY_PLAYBACK,toggle:toggleVoice}}/>:null;

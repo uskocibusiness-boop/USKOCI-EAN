@@ -57,7 +57,6 @@ const run = (value, input, facts = [], history = [], currentTime = time, _retire
   sandbox.run(value, input, history, facts, currentTime, placeState);
 
 // Check readiness at the context boundary. The provider no longer selects the UI's next action.
-const { interviewInstruction } = require('../supabase/functions/_shared/interviewInstructions.mjs');
 const { needProviderFactsSchema } = require('../supabase/functions/_shared/needProviderSchema.mjs');
 const schema = needProviderFactsSchema(sandbox.INTERVIEW_NEED_FACT_V2_KEYS.filter(k=>k!=='need.required_licenses'), 12, true);
 const missing = (facts, result) => Array.from(sandbox.needMissingFacts(sandbox.effective(facts, result)));
@@ -120,23 +119,6 @@ test('WI-30: an abbreviation inside the model question does not cut it in half (
   assert.equal(clarificationQuestion('Lokacija je sačuvana.'), null);
 });
 
-test('task intake prompt rewrites the whole task only for an explicit scope replacement', async () => {
-  const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'v2Instruction');
-  assert.ok(node, 'actual Need v2Instruction exists');
-  const scope = { interviewInstruction };
-  const compiled = ts.transpileModule(node.getText(parsed), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  vm.runInNewContext(compiled + '\nthis.prompt = v2Instruction([], {}, false, false);', scope);
-  assert.match(scope.prompt, /Nova zasebna potreba ne sme neprimetno prepisati postojeći zadatak/);
-  assert.match(scope.prompt, /cena, termin, broj ljudi ili pin menjaju samo svoja polja/);
-  assert.match(scope.prompt, /REMOTE je način izvršenja, a ne odsustvo roka/);
-  assert.match(scope.prompt, /ne tvrdite da su spremni ako to kontekst ne potvrđuje/);
-  assert.match(scope.prompt, /uključujući trajanje.*odmah dopunite u need.description/);
-  assert.match(schema.items.properties.key.description, /FLEXIBLE=by agreement or a choice.*zero, one or two bounds/);
-  assert.doesNotMatch(scope.prompt, /Prioritize missing scope, execution\/place, time, budget\/offers/);
-});
-
 test('Need finish context asks Gemini to derive missing presentation by meaning',()=>{
   const node=parsed.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='needFinishContext');
   assert.ok(node);
@@ -174,14 +156,6 @@ test('a semantic clarification about a relative day keeps Gemini wording without
   const out=run(proposal,'Ne sutra, ipak prekosutra.');
   assert.equal(out.assistantMessage,reply);
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
-});
-
-test('Worker-specific guidance stays scoped to the profile', () => {
-  assert.doesNotMatch(interviewInstruction('NEED_SERVICE'), /pravnom svojstvu|biografij/iu);
-  const worker = interviewInstruction('WORKER_CAPABILITY');
-  assert.match(worker,/željena područja fizičkog rada/);
-  assert.match(worker,/istražite njegove veštine/);
-  assert.match(worker,/Predlog usluge postaje ponuda tek kada ga prihvati/);
 });
 
 for (const [label,input,at,date] of [
@@ -232,19 +206,6 @@ test('K: the known city and neighborhood are not requested again',()=>{
   assert.match(sandbox.state(facts,time),/Detelinara/);
   assert.ok(missing(facts,out).includes('need.price_mode'));
   assert.ok(!missing(facts,out).includes('need.task_geography'));
-});
-
-test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMOTE-only cityless',async()=>{
-  const workerSource=fs.readFileSync(path.join(root,'supabase/functions/uskoci-worker-interview/index.ts'),'utf8');
-  const workerAst=ts.createSourceFile('worker.ts',workerSource,ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);
-  const node=workerAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='instruction');
-  assert.ok(node);
-  const scope={interviewInstruction};
-  vm.runInNewContext(ts.transpileModule(node.getText(workerAst),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+'\nthis.prompt=instruction();',scope);
-  assert.equal(scope.prompt, interviewInstruction('WORKER_CAPABILITY'));
-  assert.match(scope.prompt,/željena područja fizičkog rada/);
-  assert.match(scope.prompt,/Sačuvane usluge i biografiju ne ponavljajte/);
-  assert.doesNotMatch(scope.prompt,/nedeljna dostupnost|kućnu adresu/i);
 });
 
 test('known two-city work coverage is preserved without another lookup or home address',async()=>{
@@ -1311,6 +1272,7 @@ test('AI-8.4: day-only relative correction can use Gemini’s FLEXIBLE bounds wi
 });
 test('AI-8.4: Gemini instruction differentiates day choice, deadline and explicit all-day appointment', () => {
   const meanings=schema.items.properties.key.description;
+  assert.match(meanings,/FLEXIBLE=by agreement or a choice.*zero, one or two bounds/);
   assert.match(meanings,/A day without an hour is a flexible day window/);
   assert.match(meanings,/Whole-day deadline is exclusive next midnight/);
   assert.match(meanings,/FIXED_WINDOW=stated appointment start/);

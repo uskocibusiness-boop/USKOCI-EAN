@@ -184,33 +184,3 @@ test('signed task readiness follows the server handoff projection',async t=>{
     assert.notEqual(mod.exports.taskReadinessKey(f.conversation),key);
   });
 });
-
-
-test('Worker verified text reaches clients only after completion',()=>{
-  const edge=fs.readFileSync(path.join(root,'supabase/functions/uskoci-worker-interview/index.ts'),'utf8');
-  const transport=fs.readFileSync(path.join(root,'src/data/aiNeedTurnStream.ts'),'utf8');
-  const shell=fs.readFileSync(path.join(root,'src/ui/aiFirst/AiConversationShell.tsx'),'utf8');
-  const workerRoute=fs.readFileSync(path.join(root,'src/app/(app)/profil/razgovor.tsx'),'utf8');
-  const needRoute=fs.readFileSync(path.join(root,'src/app/(app)/nova.tsx'),'utf8');
-  assert.doesNotMatch(transport,/x-uskoci-worker-preview-stream/,'the client does not request retired Worker preview text');
-  assert.doesNotMatch(transport,/x-uskoci-ai-provisional-stream/,'the current client does not opt into provisional text');
-  assert.doesNotMatch(edge,/x-uskoci-ai-provisional-stream/,'retired preview header is absent');
-  assert.doesNotMatch(edge,/x-uskoci-worker-preview-stream/,'retired Worker preview header is absent');
-  assert.doesNotMatch(edge,/previewStream/,'the server has no pre-confirmation preview branch');
-  assert.ok(edge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"),'provider chunks are measured internally');
-  assert.ok(edge.includes('onText:recordFirstText'),'provider text is measured without preview delivery');
-  assert.doesNotMatch(edge,/provisional:true/,'unverified prose is never delivered');
-  const provider=edge.indexOf("const raw=await measureAiPhase('PROVIDER'");
-  const completion=edge.indexOf("const completionRpc=",provider);
-  const confirmedText=edge.indexOf("send('text_delta',{text:completionOutput.assistantMessage})",completion);
-  assert.ok(provider>=0 && completion>provider && confirmedText>completion,
-    'the complete assistant message is emitted only after the authoritative completion path');
-  const final=edge.indexOf("send('final',{turn,",completion);
-  assert.ok(final>completion,'the final event follows authoritative completion');
-  assert.ok(edge.includes("...(wantsIntent && intentHint ? {conversationIntent:intentHint} : {})"),
-    'only opted-in clients receive advisory metadata beside the unchanged turn');
-  assert.ok(workerRoute.includes('setStream(value=>value+delta)'));
-  assert.ok(needRoute.includes('setStreamingText((prev) => prev + delta)'));
-  assert.ok(shell.includes('testID="ai-stream-preview"'));
-  assert.ok(!shell.includes('Odgovor u pripremi'));
-});
