@@ -1,5 +1,12 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Faza 2, prvi krug: 18 SQL funkcija bez pozivaoca povučeno sa LAB-a
+
+- Graf poziva na LAB-u (`fvyqqudqvizjrxaflhex`): 835 imena funkcija, 43 bez ijednog pozivaoca (kod aplikacije i Edge, okidači, Cron, RLS, prikazi, podrazumevane vrednosti, međusobni pozivi). Zadržane su one koje pominju testovi ili pomoćne skripte i one za budžet, zadržavanje podataka, zatvaranje naloga, moderaciju i bezbednost.
+- Povučeno 18: stari AI API (`rpc_ai_*` bez upotrebe), stare komande lokacije Dogovora, `rpc_list_my_agreements`, `rpc_propose_agreement_change`, `rpc_confirm_need_edit`, dve stare taxonomy funkcije i pomoćne funkcije bez korisnika. Paket `scripts/sql/lab_retire_unreachable_20261216.sql` (provera md5 pre izmene, bez CASCADE) i `.rollback.sql` (iste definicije i ista prava).
+- Kvalifikacija: proba brisanja i proba brisanja + vraćanja u poništenoj transakciji (vraćenih 18/18, md5 i prava isti); primena; readback: 0 preostalih, 829 funkcija, dostižni skup nepromenjen (792). `npm test` 3.589/3.589. LAB_APPLIED, LAB_READBACK.
+- Sledeće u fazi 2: ostaci hitnosti (4 kolone u `needs`, okidač i 9 funkcija koje ih pominju), zatim jedna početna migracija za PROD.
+
 ## 16.12.2026 — Faza 0 završena, faza 1 (mapa) čeka pristup telefonu
 
 - Faza 0 (SOURCE, push): radna grana `work/codex-integral-resume-20261212` od proverenog `4b566638` (lokalno `npx tsc` 0 grešaka, `npm test` 3.589/3.589). Tri commit-a sa grane `work/rad-nakon-isteka-kvote-codex-work-20261215-1253` nisu preneta: ruše TypeScript (5 grešaka) i 13 testova; „probnu procenu objave“ raditi ponovo kao celinu ako ostane cilj. `AGENTS.md` i `CLAUDE.md` svedeni na jedan važeći blok (jedna grana, jedan agent u jednom trenutku, LAB jedino serversko okruženje, DEV samo čitanje). Skillovi i statička provera: `.agents/skills/SOURCES.md`, `node scripts/audit-static.cjs`.
