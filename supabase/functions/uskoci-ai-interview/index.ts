@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { interviewInstruction, interviewSchemaDescriptions } from '../_shared/interviewInstructions.mjs';
-import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage } from '../_shared/aiPhaseTiming.mjs';
+import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage, recordPromptShape } from '../_shared/aiPhaseTiming.mjs';
 import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from '../_shared/supabaseKeys.mjs';
 import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxonomyRuntimeConfig.mjs';
 // New taxonomy operations have a single explicit server-side rollout owner.
@@ -1037,6 +1037,7 @@ async function callGemini(
     payloadBody = JSON.stringify(saved.snapshot.input.providerRequest);
   }
   }
+  recordPromptShape('NEED', payloadBody);
   if (new TextEncoder().encode(payloadBody).byteLength > AI_TEST_LIMITS.llmRequestBytes) throw new Error('AI_CONTEXT_TOO_LARGE');
   if (onText) {
     const raw = await measureAiPhase('PROVIDER', () => streamGeminiTask({

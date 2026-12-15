@@ -1,5 +1,5 @@
 import { interviewInstruction, interviewSchemaDescriptions } from '../_shared/interviewInstructions.mjs';
-import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage } from '../_shared/aiPhaseTiming.mjs';
+import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage, recordPromptShape } from '../_shared/aiPhaseTiming.mjs';
 import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from '../_shared/supabaseKeys.mjs';
 import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxonomyRuntimeConfig.mjs';
 // New taxonomy operations have a single explicit server-side rollout owner.
@@ -318,6 +318,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         },
       });
   }
+  recordPromptShape('WORKER', body);
   if (new TextEncoder().encode(body).byteLength>AI_TEST_LIMITS.llmRequestBytes) { try { await fail(); } catch {} return json(413,{code:'WORKER_AI_CONTEXT_TOO_LARGE'}); }
   if(durableInput) {
     try {

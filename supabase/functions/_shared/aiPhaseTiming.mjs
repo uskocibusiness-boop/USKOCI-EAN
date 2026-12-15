@@ -97,3 +97,13 @@ export function createAiProviderStreamRecorder(purpose, startedAtMs = Date.now()
     },
   };
 }
+
+/** Character counts of each part of a provider request (no content), to see where input tokens go. */
+export function recordPromptShape(purpose, body) {
+  try {
+    const r = JSON.parse(body), len = v => v === undefined ? 0 : JSON.stringify(v).length;
+    const sys = r.systemInstruction?.parts ?? [], contents = r.contents ?? [];
+    console.info('AI_PROMPT_CHARS', JSON.stringify({ purpose, systemParts: sys.map(len), contents: contents.length,
+      contentChars: len(contents), firstContentChars: len(contents[0]), schemaChars: len(r.generationConfig?.responseSchema), totalChars: body.length }));
+  } catch { /* diagnostics only */ }
+}
