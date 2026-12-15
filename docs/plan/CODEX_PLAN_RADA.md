@@ -1,5 +1,11 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Faza 2, drugi krug: aktivni mehanizam hitnosti povučen sa LAB-a (brži način rada po vlasniku)
+
+- Vlasnik je tražio brži rad bez paketa za vraćanje uz svaku stavku. Za LAB važi: veći paketi, snimak definicija pre primene, provera posle primene (graf poziva, testovi).
+- Primenjeno na LAB-u (`scripts/sql/lab_retire_urgent_mechanism_20261216.sql`): uklonjeni okidač `needs_guard_urgent`, funkcija `private.guard_urgent_need` i indeks `needs_urgent_open_idx`; postavljanje `urgent` uklonjeno iz `rpc_cancel_need`, `private.cancel_replaced_task`, `private.expire_lifecycle` i `rpc_confirm_need_edit_from_review`. Readback: okidač, funkcija i indeks 0; `urgent` pominju još samo `guard_need_write`, `closure_redaction_patch_v5` i `execute_need_retention_job`.
+- Kolone `urgent*` ostaju prazne na LAB-u: zatvaranje naloga i zadržavanje podataka ih upisuju, a te funkcije ulaze u kontrolni otisak zatvaranja. U početnoj migraciji za PROD ih nema; tada se zajedno čiste i SQL u repozitorijumu i prelazna polja u `discoveryV1Contract.ts` (`urgent`, `responseDeadline`).
+
 ## 16.12.2026 — Faza 2, prvi krug: 18 SQL funkcija bez pozivaoca povučeno sa LAB-a
 
 - Graf poziva na LAB-u (`fvyqqudqvizjrxaflhex`): 835 imena funkcija, 43 bez ijednog pozivaoca (kod aplikacije i Edge, okidači, Cron, RLS, prikazi, podrazumevane vrednosti, međusobni pozivi). Zadržane su one koje pominju testovi ili pomoćne skripte i one za budžet, zadržavanje podataka, zatvaranje naloga, moderaciju i bezbednost.
