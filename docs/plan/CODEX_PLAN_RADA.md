@@ -1,5 +1,11 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Uklonjene arhive dokaza i testovi starog ponašanja (vlasnik)
+
+- Obrisano: `scripts/lab` (2.535 fajlova), `docs/plan/proofs` (821), `supabase/schema` (789), 383 test fajla koja su proveravala SQL tekst, arhive dokaza ili istorijske kandidate, dva kvalifikaciona workflow-a i koraci APK workflow-a koji su zapisivali dokaze. Ukupno oko 4.500 fajlova i 3 miliona linija; sve ostaje u Git istoriji.
+- Zadržano 51 test fajl (570 provera, oko 30 s) za glavne tokove: mapa i pretraga, prijava i nalog, AI razgovori i katalog, prijave i izbor, Dogovori, poruke, fotografije i glas, push, profil, privatnost i Edge funkcije. `npm test` 570/570, `npx tsc` prolazi.
+- Pravilo: pun skup testova pre APK-a; test koji traži staro ponašanje se briše. Dalji rad je na aplikaciji.
+
 ## 16.12.2026 — Hitnost potpuno uklonjena; novi način rada sa testovima
 
 - LAB: obrisane kolone `urgent`, `urgent_activated_at`, `urgent_expires_at`, `urgent_policy_version`; `guard_need_write`, `closure_redaction_patch_v5` i `execute_need_retention_job` ih više ne pominju (`scripts/sql/lab_remove_urgency_20261216.sql`). Readback: 0 kolona, 0 funkcija sa hitnošću. Vezivanje zatvaranja naloga na LAB-u bilo je isključeno i pre ove izmene (prazan sačuvani otisak); nije menjano.

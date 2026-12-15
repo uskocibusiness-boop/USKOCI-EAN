@@ -1,7 +1,0 @@
-{
-  "status": "FAILED",
-  "operation": "run",
-  "code": "FRESH_STAGE_FAILED_HTTP_MEDIA_QUALIFICATION",
-  "type": "Refused",
-  "sourceSha": "d082c1ef5062c8e6eea4d1ed5236062be390cb35"
-}

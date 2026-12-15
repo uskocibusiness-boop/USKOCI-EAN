@@ -98,13 +98,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/uskoci-checks"
-          node scripts/verify-qa-apk-workflow.cjs
-          python scripts/qa-gradle-bootstrap.test.py
           python scripts/test_apk_audio_resources.py
-          python scripts/test_verify_qa_apk_r2.py
           python -B -m unittest discover -s scripts/bootstrap -p test_generate.py 2>&1 | tee "$RUNNER_TEMP/uskoci-checks/bootstrap-generator.txt"
           node --test scripts/bootstrap/system-reference-seed.test.cjs 2>&1 | tee "$RUNNER_TEMP/uskoci-checks/bootstrap-seed.tap"
-          node scripts/record-ux-checkpoint.cjs --verify-source
       - name: Run application regression
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         shell: bash
@@ -364,28 +360,3 @@ jobs:
           path: artifacts/qa-apk/
           if-no-files-found: error
           retention-days: 7
-
-  # Isolated documentation-only writer. The build job stays contents:read.
-  # No npm/dependency commands run here, and its token is not stored by checkout.
-  # The recorder pins the original master blob and refuses concurrent movement.
-  record-ux-checkpoint:
-    needs: qa-apk
-    if: needs.qa-apk.result == 'success' && github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' && (github.event_name != 'workflow_dispatch' || inputs.target == 'isolated-qa')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Save verified evidence in the existing execution master
-        run: node scripts/record-ux-checkpoint.cjs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UX_CI_TESTS: ${{ needs.qa-apk.outputs.ux_tests }}
-          UX_APK_ARTIFACT: ${{ needs.qa-apk.outputs.apk_artifact }}

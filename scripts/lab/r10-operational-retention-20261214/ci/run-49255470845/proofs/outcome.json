@@ -1,7 +1,0 @@
-{
-  "status": "FAILED",
-  "operation": "run",
-  "code": "FRESH_OPERATIONAL_PUBLIC_SECRET_REJECTED",
-  "type": "Refused",
-  "sourceSha": "1a975ccf6d06b5fb32b13ef66b689796bcf4978f"
-}

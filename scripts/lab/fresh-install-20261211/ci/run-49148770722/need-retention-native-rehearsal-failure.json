@@ -1,5 +1,0 @@
-{
-  "stage": "need-retention-native-rehearsal",
-  "exitCode": 3,
-  "diagnostic": "ERROR:  NEED_RETENTION_SOURCE_DRIFT\nDETAIL:  private.ai_location_turn_document(uuid,uuid,uuid)\nCONTEXT:  PL/pgSQL function inline_code_block line 2 at RAISE"
-}

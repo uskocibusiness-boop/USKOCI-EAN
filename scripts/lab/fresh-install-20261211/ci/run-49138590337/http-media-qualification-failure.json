@@ -1,5 +1,0 @@
-{
-  "stage": "http-media-qualification",
-  "exitCode": 1,
-  "diagnostic": "LOCAL_HTTP_STATUS_409_CLOSURE_NOT_AVAILABLE"
-}

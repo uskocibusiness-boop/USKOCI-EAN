@@ -1,7 +1,0 @@
-{
-  "status": "FAILED",
-  "operation": "run",
-  "code": "FRESH_STAGE_FAILED_HTTP_EMAIL_AUTH_QUALIFICATION",
-  "type": "Refused",
-  "sourceSha": "b53d624a9dd2530570ed880e41b2cb97021edd4e"
-}

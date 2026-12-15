@@ -1,7 +1,0 @@
-{
-  "status": "FAILED",
-  "operation": "run",
-  "code": "FRESH_STAGE_FAILED_OPERATIONAL_NATIVE_PHASES",
-  "type": "Refused",
-  "sourceSha": "07d3834343d4f66ceb5ac822ffa6cd337e3cfcc0"
-}

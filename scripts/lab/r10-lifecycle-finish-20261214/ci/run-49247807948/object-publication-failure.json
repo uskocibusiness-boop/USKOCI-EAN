@@ -1,8 +1,0 @@
-{
-  "status": "R10_LIFECYCLE_OBJECT_PUBLICATION_FAILED",
-  "phase": "VERIFY_COMPLETE_ARCHIVE",
-  "error": "COMPLETE_ARCHIVE_REQUIRED",
-  "qualificationSourceSha": "0a83a0723752adc4d0c1d0af8ed25498b0ef026a",
-  "refUpdated": false,
-  "hostedExecuted": false
-}

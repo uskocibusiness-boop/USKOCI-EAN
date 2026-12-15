@@ -1,5 +1,0 @@
-{
-  "stage": "http-email-auth-qualification",
-  "exitCode": 1,
-  "diagnostic": "LOCAL_SQL_FAILED_P0001_LOCAL_EMAIL_AUTH_REQUIRES_COMPLETED_MEDIA_FIXTURE"
-}

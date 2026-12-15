@@ -1,5 +1,0 @@
-{
-  "stage": "need-retention-native-rehearsal",
-  "exitCode": 3,
-  "diagnostic": "ERROR:  WI70_NATIVE_LOCAL_SEAL_MISMATCH\nDETAIL:  RETENTION_AFTER\nCONTEXT:  PL/pgSQL function pg_temp_63.wi70_assert_seal(text) line 8 at RAISE\nSQL statement \"SELECT pg_temp.wi70_assert_seal(CASE WHEN expected_stage='RETENTION_MANUAL' THEN 'RETENTION_BASELINE' ELSE expected_stage END)\"\nPL/pgSQL function pg_temp_63.retention_phase(text) line 10 at PERFORM"
-}
