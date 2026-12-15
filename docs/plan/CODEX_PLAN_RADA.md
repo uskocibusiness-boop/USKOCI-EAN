@@ -1,5 +1,10 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Faza 0 završena, faza 1 (mapa) čeka pristup telefonu
+
+- Faza 0 (SOURCE, push): radna grana `work/codex-integral-resume-20261212` od proverenog `4b566638` (lokalno `npx tsc` 0 grešaka, `npm test` 3.589/3.589). Tri commit-a sa grane `work/rad-nakon-isteka-kvote-codex-work-20261215-1253` nisu preneta: ruše TypeScript (5 grešaka) i 13 testova; „probnu procenu objave“ raditi ponovo kao celinu ako ostane cilj. `AGENTS.md` i `CLAUDE.md` svedeni na jedan važeći blok (jedna grana, jedan agent u jednom trenutku, LAB jedino serversko okruženje, DEV samo čitanje). Skillovi i statička provera: `.agents/skills/SOURCES.md`, `node scripts/audit-static.cjs`.
+- Faza 1 (mapa): od 19 upozorenja linta na tri fajla mape većina je namerna (efekti koji se pokreću jednom, namerne nove instance po poseti); njihovo „popravljanje“ bi dodalo ponovna čitanja i treperenje, pa nisu menjana. Logika zaključavanja mape (`mapCovered` u `DiscoveryPresentation.tsx`) pregledana; siguran uzrok zaglavljivanja posle zatvaranja kartice nije nađen u kodu. Dnevnik `discoveryNativeTrace.ts` piše samo u konzolu (logcat) i za LAB preview je isključen. Blokada: nema ADB-a ni emulatora u oblaku, a vlasnikov računar nije dostupan preko Remote Control. Sledeći korak kada telefon bude dostupan preko računara: APK sa uključenim dnevnikom i događajem zaključavanja, ponoviti izbor pina, zatvaranje kartice i pomeranje, pa popraviti uzrok iz zapisa. DEVICE nije potvrđen.
+
 ## 15.12.2026 — Razgovori, nalozi, Dogovori i LAB APK #682
 
 [Android izvor 6d1980c](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/6d1980c922c684d2d54dc3038987226ef5507f5d) · [CI #682](https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/49518435249) · [LAB izvor c51a648](https://github.com/uskocibusiness-boop/USKOCI-EAN/commit/c51a648123ae3f2ea71078380073eb018668637a) · [Merenja i čišćenje](evidence/ai-continuity-20261215/qualification/interview-measurements.json)
