@@ -311,7 +311,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         systemInstruction: { parts: stableSystemParts },
         contents: augmentedHistory,
         generationConfig: {
-          ...interviewGenerationConfig(Deno.env.get('USKOCI_INTERVIEW_THINKING_LEVEL')),
+          ...interviewGenerationConfig(Deno.env.get('USKOCI_INTERVIEW_THINKING_LEVEL') ?? 'LOW'),
           maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
           responseMimeType: 'application/json',
           responseSchema: interviewSchemaDescriptions(responseSchema, 'WORKER_CAPABILITY'),

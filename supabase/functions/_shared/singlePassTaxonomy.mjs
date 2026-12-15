@@ -1,4 +1,4 @@
-import { interviewCatalogInstruction } from './interviewInstructions.mjs';
+import { interviewCatalogInstruction, orderedCatalogNodes } from './interviewInstructions.mjs';
 import { validateBoundCatalogTreeV2, validateBoundCatalogProposalV2 } from './catalogTreeV2.mjs';
 import { WORKER_SERVICE_MODE_LIMIT as SLOT_LIMIT, WORKER_CAPTURE_BYTES as CAPTURE_BYTES } from './workerRegions.mjs';
 import { formatFullCatalogHierarchy } from './backgroundTaxonomyArchitect.mjs';
@@ -44,7 +44,21 @@ export function singlePassTaxonomyInstruction(catalog, purpose, mixedExecution =
 }
 
 export function takeSinglePassTaxonomy(value,catalog=null) {
-  if(catalog?.typedEnvelope)return takeSinglePassTaxonomyV2(value);
+  if(catalog?.typedEnvelope){
+    // Resolve provider-only row numbers against this exact request's catalog.
+    // Never interpret a label or look up another revision. Frozen UUID responses
+    // remain compatible. Invalid indices go through the normal rejection path.
+    const rows=value?.taxonomyDecisions;
+    if(!Array.isArray(rows)||!rows.length||rows.length>SLOT_LIMIT)return takeSinglePassTaxonomyV2(value);
+    let nodes;
+    const resolve=id=>{
+      if(typeof id!=='string'||!/^(?:0|[1-9][0-9]{0,4})$/.test(id))return id;
+      nodes??=orderedCatalogNodes(catalog.typedEnvelope.snapshot.nodes);
+      return nodes[Number(id)]?.id ?? id;
+    };
+    return takeSinglePassTaxonomyV2({...value,taxonomyDecisions:rows.map(d=>record(d)
+      ? {...d,categoryId:resolve(d.categoryId),parentId:resolve(d.parentId)}:d)});
+  }
   if (!record(value)) return { output: value, decisions: [] };
   const { taxonomyDecisions, ...output } = value;
   // A missing/malformed hint must not discard valid conversation facts or cause

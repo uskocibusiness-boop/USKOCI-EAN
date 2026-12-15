@@ -689,7 +689,7 @@ for (const domain of ['NEED','WORKER']) test(domain+' sends the real structured 
     const config=paid[0].args.generationConfig;
     assert.equal(config.responseMimeType,'application/json');
     assert.equal(Object.hasOwn(config,'temperature'),false);
-    assert.equal(Object.hasOwn(config,'thinkingConfig'),false);
+    assert.deepEqual(config.thinkingConfig,{thinkingLevel:'LOW'});
     assert.deepEqual(config.responseSchema.propertyOrdering.slice(0,3),['safety','claimsUnperformedAction','assistantMessage']);
     assert.ok(config.responseSchema.required.includes('assistantMessage'));
     assert.ok(config.responseSchema.required.includes('claimsUnperformedAction'));

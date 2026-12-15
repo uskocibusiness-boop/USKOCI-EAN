@@ -93,7 +93,7 @@ test('AI-13.8 shared typed provider schema and capture accept SERVICE with child
  assert.equal(schema.properties.taxonomyDecisions.items.properties.path.items.properties.kind.enum[1],'SERVICE');
  const prompt=singlePassTaxonomyInstructionV2(envelope,'NEED_SERVICE');
  const rows=JSON.parse(prompt.split('\n').at(-1));
- const parent=rows.findIndex(row=>row[0]===id(3));
+ const parent=rows.findIndex(row=>row[3]===nodes.find(n=>n.id===id(3)).label);
  assert.equal(rows[parent][2],'S');
  assert.ok(rows.some(row=>row[1]===parent),'a SERVICE with children remains selectable');
  const d={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''};
@@ -141,12 +141,30 @@ test('AI-13.8 complete current seed prompt contains all typed nodes without alia
  const prompt=singlePassTaxonomyInstructionV2({schema:'CATALOG_TREE_V2',snapshot:seed,catalogFingerprint:'e'.repeat(64)},'WORKER_CAPABILITY');
  const rows=JSON.parse(prompt.split('\n').at(-1));
  assert.equal(rows.length,seed.nodes.length);
- const decoded=rows.map(([id,parent,kind,label,modes])=>({
-  id,parentId:parent===null?null:rows[parent][0],kind:({R:'ROOT',G:'GROUP',S:'SERVICE'})[kind],label,
+ const {takeSinglePassTaxonomy}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const expected=[...seed.nodes].sort((a,b)=>a.id.localeCompare(b.id));
+ const catalog={typedEnvelope:{schema:'CATALOG_TREE_V2',snapshot:{...seed,nodes:[...seed.nodes].reverse()},catalogFingerprint:'e'.repeat(64)}};
+ assert.ok(!prompt.includes(seed.rootId));
+ const decoded=rows.map(([ref,parent,kind,label,modes])=>({
+  id:expected[ref].id,parentId:parent===null?null:expected[parent].id,kind:({R:'ROOT',G:'GROUP',S:'SERVICE'})[kind],label,
   modes:[...modes].map(tag=>({O:'ON_SITE',R:'REMOTE'})[tag]),
  }));
  assert.deepEqual(decoded,seed.nodes.map(n=>({...n,modes:[...n.modes].sort()})).sort((a,b)=>a.id.localeCompare(b.id)));
  assert.equal(decoded.filter(n=>n.kind==='ROOT').length,1);
+ const decision={service:'Pomoć pri radu',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:'',parentId:'',path:[],ambiguityPrompt:''};
+ const resolve=d=>takeSinglePassTaxonomy({assistantMessage:'Važi.',taxonomyDecisions:[d]},catalog);
+ for(const [i,node] of expected.entries()){
+  assert.equal(rows[i][0],i);
+  if(node.kind==='SERVICE')assert.equal(resolve({...decision,categoryId:String(i)}).decisions[0].categoryId,node.id);
+  const create=resolve({...decision,action:node.kind==='ROOT'?'CREATE_NEW_BRANCH':'CREATE_CHILD',parentId:String(i),
+    path:[{kind:'SERVICE',label:'Probna usluga',modes:['ON_SITE']}]});
+  assert.equal(create.decisions[0].parentId,node.id);
+ }
+ for(const categoryId of [String(rows.length),'-1','01','4.1','1e0','',0,null,'toString']){
+   const rejected=resolve({...decision,categoryId});
+   assert.equal(rejected.valid,false);
+   assert.equal(rejected.output.assistantMessage,'Važi.');
+ }
  assert.equal(decoded.find(n=>n.label==='Molerski radovi').kind,'SERVICE');
  assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
 });

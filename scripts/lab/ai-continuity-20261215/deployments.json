@@ -4,8 +4,8 @@
   "functions": [
     {
       "slug": "uskoci-ai-interview",
-      "version": 55,
-      "ezbr_sha256": "43614c682f11610fc36562899c22d45e605d02712b245c07a349db677633ef33",
+      "version": 59,
+      "ezbr_sha256": "c4157347ed12facf6a4617c6fddeb17ecb7cf3776267a627afd0077b3ea86ad9",
       "files": [
         "supabase/functions/uskoci-ai-interview/index.ts",
         "supabase/functions/_shared/interviewInstructions.mjs",
@@ -40,8 +40,8 @@
     },
     {
       "slug": "uskoci-worker-interview",
-      "version": 49,
-      "ezbr_sha256": "666b23fff5a94ba256d22306466d25b0b3fb829a0bbba6942ec9c87a2b410e37",
+      "version": 53,
+      "ezbr_sha256": "467d7f1f7a81c12bfa32ed57c54aed72ffcc18a23f714375ad1342366e288c30",
       "files": [
         "supabase/functions/uskoci-worker-interview/index.ts",
         "supabase/functions/_shared/interviewInstructions.mjs",

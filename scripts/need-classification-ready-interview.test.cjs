@@ -558,7 +558,7 @@ test('typed Need keeps named technologies through the real handler and client pe
     const output = provider(text, { dialogue: dialogue('ACK'),
       facts: [fact('need.category', label, label, text)],
       taxonomyDecisions: [{ service: label, mode: 'REMOTE', action: 'REUSE_EXISTING',
-        categoryId: id(30), parentId: '', path: [], ambiguityPrompt: '' }] });
+        categoryId: label==='C++' ? id(30) : '1', parentId: '', path: [], ambiguityPrompt: '' }] });
     const result = await needHarness(text, output, { typedCatalog, activeFacts: facts([
       ['need.task_geography', { mode: 'REMOTE' }], ['need.handoff', { required: false }],
     ]) }).run();
