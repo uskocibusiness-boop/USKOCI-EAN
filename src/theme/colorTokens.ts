@@ -116,8 +116,8 @@ export const colorTokens = {
   },
   /** Quiet navigation chrome; stronger colour belongs to the selected destination and useful actions. */
   navigation: {
-    background: WHITE, foreground: GREEN, muted: MUTED,
-    selected: '#E8F4ED', line: LINE,
+    background: WHITE, foreground: GREEN, muted: '#607369',
+    selected: '#E8F4ED', line: '#E9EDE9',
   },
   conversation: {
     ground: '#FFFFFF',
