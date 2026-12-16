@@ -127,7 +127,8 @@ function dressed(leading: ReactNode, tone: ListRowTone, disabled: boolean): Reac
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: sys.space.md },
   slot: { alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, minWidth: 0 },
+  // A title keeps room for whole words; a long value wraps in its own half instead of squeezing the title to letters.
+  copy: { flex: 1, minWidth: 112 },
   trailing: { flexShrink: 0 },
   // The answer of a row that sets something: at the end of the line, grey, wrapping inside the half of the row it may take, never cut.
   value: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
