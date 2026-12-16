@@ -241,8 +241,28 @@ export async function streamGeminiTask(input: {
     if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
     const requestBody = geminiRequestBody(input.body);
     const timing = input.purpose ? createAiProviderStreamRecorder(input.purpose, Date.now()) : null;
-    const pendingResponse = fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
-      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody })
+    const send = (signal: AbortSignal) => fetch(input.url, { method: 'POST', redirect: 'error', signal,
+      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody });
+    // The provider occasionally accepts a request and never starts answering. If no response headers arrive within
+    // 10 s, the same request is sent once more (same turn, same reservation); the overall deadline still applies.
+    const firstTry = new AbortController();
+    controller.signal.addEventListener('abort', () => firstTry.abort(), { once: true });
+    const pendingResponse = new Promise<Response>((resolve, reject) => {
+      let settled = false;
+      const retry = setTimeout(() => {
+        if (settled || controller.signal.aborted) return;
+        firstTry.abort();
+        console.warn('AI_PROVIDER_RETRY', 'NO_HEADERS_10S');
+        send(controller.signal).then(response => { settled = true; resolve(response); }, reject);
+      }, 10000);
+      send(firstTry.signal).then(response => {
+        if (settled || firstTry.signal.aborted) { void response.body?.cancel().catch(() => undefined); return; }
+        settled = true; clearTimeout(retry); resolve(response);
+      }, error => {
+        if (firstTry.signal.aborted && !controller.signal.aborted) return;
+        clearTimeout(retry); reject(error);
+      });
+    })
       .then(response => {
         // A transport may deliver headers after cancellation already won the race.
         // No reader owns that response, so release its body here without waiting.
