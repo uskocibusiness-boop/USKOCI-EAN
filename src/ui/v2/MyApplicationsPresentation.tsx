@@ -41,6 +41,7 @@ type Props = {
   onAgreement: (p: MojaPrijavaProjekcija) => void; onRetry: () => void; onReset: () => void;
   /** The task the application belongs to. Without it a worker who applied cannot get back to it. */
   onTask: (p: MojaPrijavaProjekcija) => void;
+  onMessage?: (p: MojaPrijavaProjekcija) => void;
   /** An application arrived at from a notification, brought into view once. */
   focusId?: string | null;
   /** Requested destination, including a row that the current owned read cannot return. */
@@ -161,7 +162,8 @@ export function MyApplicationsPresentation(props: Props) {
     return <Appear index={index} animate={appear.isNew(p.prijavaId)}>
       <ApplicationCard row={p} expanded={props.expanded === p.prijavaId && review !== null} disabled={disabled} large={props.largeText}
         fresh={!!props.freshId && props.freshId === p.prijavaId}
-        onReview={() => props.onReview(p)} onAgreement={() => props.onAgreement(p)} onWithdraw={() => props.onWithdraw(p)} onTask={() => props.onTask(p)}>
+        onReview={() => props.onReview(p)} onAgreement={() => props.onAgreement(p)} onWithdraw={() => props.onWithdraw(p)} onTask={() => props.onTask(p)}
+        onMessage={props.onMessage ? () => props.onMessage?.(p) : undefined}>
         {props.expanded === p.prijavaId ? review : null}
       </ApplicationCard>
     </Appear>;

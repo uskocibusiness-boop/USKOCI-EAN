@@ -77,6 +77,7 @@ export default function Obavestenja() {
     const go = () => { switch (target.kind) {
       case 'GROUP_MESSAGE': router.push({pathname:'/dogovor/[id]/grupa',params:{id:target.id,groupId:target.groupId,messageId:target.messageId,sequence:target.sequence}}); break;
       case 'AGREEMENT_MESSAGE': router.push({pathname:'/dogovor/[id]',params:{id:target.id,tab:'poruke',messageId:target.messageId}}); break;
+      case 'APPLICATION_MESSAGE': router.push({pathname:'/razgovor-prijave',params:{responseId:target.id}}); break;
       case 'AGREEMENT': router.push(agreementTarget(target.id)); break;
       case 'APPLICATIONS': router.push({pathname:'/moje-prijave',params:{prijavaId:target.id}}); break;
       case 'CANDIDATE': router.push({pathname:'/potrebe/[id]/kandidati',params:{id:target.id,prijavaId:target.responseId}}); break;

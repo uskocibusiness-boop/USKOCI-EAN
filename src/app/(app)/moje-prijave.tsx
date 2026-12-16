@@ -440,6 +440,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     onKeep={p => void makeIntent(p, 'KEEP')} onUpdate={p => void makeIntent(p, 'UPDATE')} onWithdraw={withdraw}
     onAgreement={p => { if (rowCurrent(p) && !lease.current.pending && p.stanje === 'SELECTED' && p.dogovorId)
       discardIfDirty(() => { clearReview(); router.push(`/dogovor/${p.dogovorId}` as any); }); }}
+    onMessage={p => { if (rowCurrent(p) && !lease.current.pending) discardIfDirty(() => { clearReview(); router.push({ pathname: '/razgovor-prijave', params: { responseId: p.prijavaId, title: readableTitle(p.naslov) } } as any); }); }}
     onTask={p => { if (rowCurrent(p) && !lease.current.pending) discardIfDirty(() => { clearReview(); router.push({ pathname: '/prilike/[id]', params: { id: p.potrebaId } }); }); }}
     onRetry={() => { if (pending?.result === 'unknown' && samePending(pending, lease.current.pending)) perform(lease.current.pending!); }}
     onReset={() => { if (current() && samePending(pending, lease.current.pending) && pending?.reconciled && (pending.result === 'rejected' || pending.result === 'receipt') && !editor.busy && !editor.uncertain) {

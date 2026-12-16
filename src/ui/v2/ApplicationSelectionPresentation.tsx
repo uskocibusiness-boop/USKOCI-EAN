@@ -432,7 +432,7 @@ const CHOOSE_LABEL = 'Izaberite kandidata';
  * Closing the sheet is the screen's Back: it returns to the list, or, once a choice was made, leaves as Back always did.
  * Nothing closes it while the choice runs.
  */
-export function CandidateSelectionPresentation({ need, candidate, back, chooseNext, publicProfile, publicTrust, choose, busy, pending, uncertain, refresh, error, confirmed, confirmedStatus, openAgreement, reset, readAgreement, openLinkedAgreement, publicPhoto, safety, photo, ownFace, themFace, viewed = false }: {
+export function CandidateSelectionPresentation({ need, candidate, back, chooseNext, publicProfile, publicTrust, choose, busy, pending, uncertain, refresh, error, confirmed, confirmedStatus, openAgreement, reset, readAgreement, openLinkedAgreement, publicPhoto, onMessage, safety, photo, ownFace, themFace, viewed = false }: {
   need: PotrebaProjekcija; candidate: KandidatProjekcija; back: () => void;
   /** In multi-worker tasks: return to the candidate list to select the next helper. */
   chooseNext?: () => void;
@@ -441,6 +441,8 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
   viewed?: boolean;
   /** The route's one choice. A returned promise keeps the confirmation busy until the command settles. */
   choose: () => void | Promise<unknown>;
+  /** Owner, 16.12.2026: write to this person before choosing (the conversation about the application). */
+  onMessage?: () => void;
   busy: boolean; pending: boolean; uncertain: boolean; refresh: () => void; error: string | null; confirmed: boolean;
   /** Present only after exact readback; it may describe a now-terminal cooperation. */
   confirmedStatus?: SelectionAgreementStatus;
@@ -513,7 +515,8 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
     : candidate.mozeIzabrati ? <BrandAction label={CHOOSE_LABEL} onPress={askToChoose} />
     : null;
   const quiet = pending && !confirmed && !uncertain && !reset
-    ? <V2Action label="Proverite ponovo" kind="quiet" onPress={refresh} disabled={busy} /> : null;
+    ? <V2Action label="Proverite ponovo" kind="quiet" onPress={refresh} disabled={busy} />
+    : onMessage && !confirmed && !selected && candidate.mozeIzabrati ? <V2Action label="Pišite osobi" kind="quiet" onPress={onMessage} disabled={busy} /> : null;
   const priceWords = value.kind === 'amount' ? value.amount : UNPRICED;
   if (confirmed && confirmedStatus) {
     const statusCopy: Record<SelectionAgreementStatus, string> = {

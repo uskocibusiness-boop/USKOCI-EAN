@@ -14,6 +14,9 @@ export type InboxTarget = { kind: 'UNAVAILABLE' } | {
 } | {
   kind: 'CANDIDATE'; id: string; responseId: string; role: 'REQUESTER';
 } | {
+  /** A message about an application, before any Dogovor (owner, 16.12.2026). `id` is the application. */
+  kind: 'APPLICATION_MESSAGE'; id: string; eventId: string; role: InboxRole;
+} | {
   kind: 'AGREEMENT' | 'APPLICATIONS' | 'CANDIDATES' | 'OWN_NEED' | 'OPPORTUNITY';
   id: string; role: InboxRole;
 };

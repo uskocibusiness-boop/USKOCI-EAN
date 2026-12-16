@@ -139,7 +139,7 @@ function presentationHarness() {
   const variable=name=>component.body.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(source)===name));
   const branch=component.body.statements.find(n=>ts.isIfStatement(n)&&n.expression.getText(source)==='confirmed && confirmedStatus');
   assert.ok(variable('primary')&&variable('quiet')&&branch);
-  const bindings='const {confirmed,confirmedStatus,selected,busy,pending,uncertain,refresh,choose,reset,candidate,openAgreement,readAgreement,openLinkedAgreement,askToChoose,back,need}=props;';
+  const bindings='const {confirmed,confirmedStatus,selected,busy,pending,uncertain,refresh,choose,reset,candidate,openAgreement,readAgreement,openLinkedAgreement,askToChoose,back,need,onMessage}=props;';
   const js=compile(`function controls(props){${bindings}${variable('primary').getText(source)}${variable('quiet').getText(source)}return {primary,quiet};}
     function recovered(props){${bindings}const primary='OPEN_CURRENT_AGREEMENT';${branch.getText(source)}return null;}
     module.exports={controls,recovered};`,filename);

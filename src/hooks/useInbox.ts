@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { InboxRole } from '../contracts/inbox';
 import { createInboxModel } from '../data/inboxModel';
+import { applicationMessageTargetOf } from '../data/applicationChatClientService';
 import { inboxClientService } from '../data/inboxClientService';
 import { activityMessageTargetService } from '../data/activityMessageTargetService';
 import { activityApplicationTargetService } from '../data/activityApplicationTargetService';
@@ -17,6 +18,8 @@ export function useInbox(role: InboxRole | null) {
     () => !!accountId && sesijaSada().user?.id===accountId && sesijaSada().accountRevision===accountRevision,
     async (eventId,signal) => {
       if (!accountId) throw new Error('AUTH_REQUIRED');
+      const application = await applicationMessageTargetOf(eventId, accountId, signal);
+      if (application) return application;
       const result = await activityMessageTargetService.resolve(eventId,{signal},{accountId,accountRevision});
       if (!result.ok) throw new Error(result.kod);
       const target = result.podatak;

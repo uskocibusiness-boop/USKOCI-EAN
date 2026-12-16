@@ -6414,3 +6414,9 @@ Kontekst: odgovor na predlog da Claude na grani `work/codex-integral-resume-2026
 ## Dopuna vlasnika — 16.12.2026. (2)
 
 Smisao poruke (doslovan tekst je pisan u žurbi): ako se nešto rešava, rešava se kroz ceo proizvod (server, aplikacija, izvoz podataka i sve zavisnosti) odjednom, a ne tako da se APK prilagođava besmislenim testovima i kontrolama. Kada se nešto uklanja, odmah se usklađuju svi delovi. LAB `fvyqqudqvizjrxaflhex` će na kraju biti PROD.
+
+## Dopuna vlasnika — 16.12.2026. (3)
+
+Smisao poruka (doslovan tekst je pisan u žurbi):
+- Dogovor nema formalne predloge izmene uslova (cena, termin, opis); detalji se dogovaraju porukama, kako stoji u V30. Postojeći predlozi se ne čuvaju radi kompatibilnosti: aplikacija nema stvarnih korisnika.
+- Pre Dogovora naručilac može da piše osobi koja se prijavila na njegov zadatak, ako ga nešto zanima; ta osoba tada može da odgovara i razgovor se nastavlja. Izvršilac ne piše prvi, da naručioca ne bi zatrpale poruke stotina prijavljenih.

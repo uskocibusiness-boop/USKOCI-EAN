@@ -445,6 +445,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
   if (!candidate || (editor.loading && !data.receipt?.agreementStatus)) return list;
   return <>{list}<CandidateSelectionPresentation need={pending?.need ?? data.need} candidate={candidate} back={back}
     photo={photo(candidate, 56)} safety={safety} viewed={viewed.has(candidate.prijavaId)}
+    onMessage={() => router.push({ pathname: '/razgovor-prijave', params: { responseId: candidate.prijavaId, title: candidate.ime } })}
     // "Dogovoreno!": the two faces at 72. Yours is your own photo, through the path the header's avatar takes, else the letters of your own name (the drawn
     // person while the answer has not come, or when you have no name); theirs is their photo, else the letters the candidate read already carries.
     ownFace={own ? <ProfilePhoto key={`${accountId}:${accountRevision}:${own.profileId}`} profileId={own.profileId} size={72}

@@ -130,8 +130,9 @@ export const ApplicationSummary = memo(function ApplicationSummary({ row, large,
  * gives under the finger as one object, as the task card's does, and nothing moves under reduced motion. The handlers are the screen's
  * own guarded commands, handed in fresh on every render on purpose.
  */
-function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, expanded = false, disabled = false, large: forced, fresh = false, children }: {
+function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, onMessage, expanded = false, disabled = false, large: forced, fresh = false, children }: {
   row: MojaPrijavaProjekcija; onTask: () => void; onAgreement: () => void; onWithdraw: () => void; onReview: () => void;
+  /** Owner, 16.12.2026: the task owner may write before a Dogovor; the applicant reads and answers here. */ onMessage?: () => void;
   /** The application I have just sent: its chip says so ("Poslata · upravo"). */ fresh?: boolean;
   /** The review of the changed task is open under this card. */ expanded?: boolean;
   /** A command is in flight or waits for its readback: nothing on the card can be pressed. */ disabled?: boolean;
@@ -186,6 +187,8 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
         <T variant="note" tone={disabled ? 'muted' : 'ink'}>{noteLabel}</T>
       </Press> : null}
       {/* No hit slop: the line is the border between reading controls and the application command. */}
+      {onMessage && action === 'withdraw' ? <RecordFoot label="Poruke naručioca" tone="ink" caret="right" disabled={disabled}
+        accessibilityLabel={`Poruke naručioca: ${title}`} onPress={onMessage} onPressIn={lift.give} onPressOut={lift.settle} /> : null}
       {foot ? <RecordFoot label={foot.label} tone={foot.tone} caret={foot.caret} disabled={disabled} accessibilityLabel={`${foot.spoken}: ${title}`}
         accessibilityHint={foot.hint} onPress={onFoot} onPressIn={lift.give} onPressOut={lift.settle} /> : null}
       {children}

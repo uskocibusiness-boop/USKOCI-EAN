@@ -1,5 +1,11 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Dogovor bez formalnih izmena; razgovor pre Dogovora (vlasnik)
+
+- Dogovor: uklonjeno „Predložite izmenu“; ekran je „Uslovi saradnje“ sa napomenom da se detalji dogovaraju porukama. Serverski RPC-ovi i neaktivni kod predloga ostaju za završno čišćenje (WI-62). SOURCE, LOCAL_TESTED.
+- Razgovor pre Dogovora: `public.application_messages` + `rpc_send_application_message_v1` (piše prvi naručilac; izvršilac samo odgovara; blokiranje, zatvorena prijava i nastali Dogovor zatvaraju pisanje; idempotentno po client_message_id; obaveštenje MESSAGE_RECEIVED nad RESPONSE) i `rpc_list_application_messages_v1`. Uključeno u izvoz i brisanje naloga, closure otisak ponovo vezan. Izvor: `scripts/sql/lab_application_chat_20261216.sql`, `lab_application_chat_closure_20261216.sql`, `lab_closure_rebind_application_chat_20261216.sql`. DEV_APPLIED na LAB, DEV_READBACK (retention_ai_source_ready = true).
+- Aplikacija: „Pišite osobi“ na kartici kandidata, „Poruke naručioca“ u Mojim prijavama, ekran `razgovor-prijave`, obaveštenje vodi u razgovor. Provereno u pregledaču sa QA nalozima: naručilac piše, izvršilac odgovara, naručilac otvara obaveštenje i vidi odgovor. LAB_PASS (web), DEVICE čeka APK.
+
 ## 16.12.2026 — Mapa u razgovoru, šire usluge u profilu, ceo Dogovor na LAB-u (vlasnik)
 
 - Mapa u razgovoru (`faa9e9ed`, `3427994f`): dok tačke nisu potvrđene, Gemini pita samo za mesto (uputstvo NEED); kada su sve tačke potvrđene, aplikacija sama šalje skrivenu poruku `PIN_CONFIRMED_TEXT` i Gemini nastavlja sledećim pitanjem. Uklonjen mehanizam zadržavanja odgovora ispod mape (`intakeLocationOrder.ts`, uloge poteza); linija „Potvrđeno mesto“ stoji posle pitanja o mapi. LAB proba: ruta Liman 2 → Futog (polazište pa odredište), pojedinačno mesto, nastavak posle potvrde. DEVICE: APK #712 (mapa), #714 (redosled).

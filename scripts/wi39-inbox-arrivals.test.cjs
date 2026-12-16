@@ -59,6 +59,7 @@ test('focused Inbox keeps its read and subscription through token rotation, then
   'src/data/inboxClientService.ts':{inboxClientService:{}},
   'src/data/activityMessageTargetService.ts':{activityMessageTargetService:{}},
   'src/data/activityApplicationTargetService.ts':{activityApplicationTargetService:{}},
+  'src/data/applicationChatClientService.ts':{applicationMessageTargetOf:async()=>null},
   'src/data/inboxSignalService.ts':{subscribeInboxSignal:()=>{calls.subscribe++;return()=>{calls.unsubscribe++;};}},
   'src/data/agreementIncomingRefresh.ts':{createAgreementIncomingRefresh:()=>({hint(){},stop(){}})},
  });
