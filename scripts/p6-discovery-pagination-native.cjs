@@ -26,7 +26,7 @@ const evidence = { capturedAt: new Date().toISOString(),
   ] };
 for (const name of ['src/data/discoveryV1Contract.ts', 'src/data/discoveryV1SpatialContract.ts', 'src/data/discoveryV1ClientTransport.ts',
   'src/data/discoveryV1Owner.ts', 'src/data/discoveryV1SearchOwner.ts', 'src/data/discoveryV1ScreenSession.ts', 'src/data/discoveryV1RouteCoordinator.ts',
-  'src/data/discoveryV1MarketplaceAdapter.ts', 'src/app/(app)/zadaci.tsx',
+  'src/data/discoveryV1MarketplaceAdapter.ts', 'src/app/(app)/(tabs)/zadaci.tsx',
   'supabase/migrations/20261108095246_r02_discovery_schedule_20261108.sql'])
   evidence.sourceFiles[name] = sha256(fs.readFileSync(path.join(ROOT, name)));
 const pass = (name, details = {}) => { const check = { name, result: 'PASS', ...details }; evidence.checks.push(check); console.log(JSON.stringify(check)); };

@@ -234,7 +234,7 @@ test('P6 search PLACES rejects a repeated cursor without claiming successful loa
 
 test('P6 is the only Zadaci reader in every build profile', () => {
   const { ROOT } = require('./ux-component-harness.cjs');
-  const route = fs.readFileSync(path.join(ROOT, 'src/app/(app)/zadaci.tsx'), 'utf8');
+  const route = fs.readFileSync(path.join(ROOT, 'src/app/(app)/(tabs)/zadaci.tsx'), 'utf8');
   assert.match(route, /<DiscoveryV1Route/);
   assert.doesNotMatch(route, /selectDiscoveryReader|<Discovery\b/);
   assert.equal(route.includes('usePublicationLanding'), false);

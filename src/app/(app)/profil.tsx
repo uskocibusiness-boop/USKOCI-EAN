@@ -119,7 +119,7 @@ export default function Profil() {
   // Sentences that mean something lead to the place (T4a, 2026-10-07): the rating line to "Ocene", "Završeni Dogovori" to the
   // Dogovori, on the section that holds the finished ones ("istorija"; the Dogovori screen takes it as `odeljak`).
   const openRatings = () => navigate(() => router.navigate('/profil/ocene'));
-  const openFinished = () => navigate(() => router.navigate({ pathname: '/dogovori', params: { odeljak: 'istorija' } }));
+  const openFinished = () => navigate(() => router.dismissTo({ pathname: '/dogovori', params: { odeljak: 'istorija' } }));
   // The one Avatar at its header size, with the one way to take letters from a name; no name draws a person.
   const avatar = <Avatar initials={inicijali(identity?.ime)} size={PROFILE_AVATAR} />;
   // A city is shown as a city is written: typed as "NovI SAD" or "Novi sad" it reads "Novi Sad" here. Display only; the profile keeps what was typed.
@@ -171,5 +171,5 @@ export default function Profil() {
     sheet={publicView ? <PublicProfileSheet state={publicView} onClose={closePublicProfile} onRetry={openPublicProfile}
       photo={ownPreviewPhoto(publicView.data?.profilId, identity?.ime)} /> : undefined}
     open={(path: ProfileHubPath) => navigate(() => router.navigate(path))}
-    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/'))} />;
+    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.dismissTo('/'))} />;
 }

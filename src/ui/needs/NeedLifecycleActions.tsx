@@ -183,7 +183,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
       },
       onCancel: () => commands.current.dismissReview() });
   };
-  const openAgreements = () => { if (current(owner) && !p.disabled) router.push('/dogovori'); };
+  const openAgreements = () => { if (current(owner) && !p.disabled) router.dismissTo('/dogovori'); };
   // The screen's "···" reaches the newest guards through this handle, and loses it with this component.
   useImperativeHandle(p.menu, () => ({ request, openAgreements }));
   // The check of a retained command is said only when it takes long enough to be seen: a line that came and went on

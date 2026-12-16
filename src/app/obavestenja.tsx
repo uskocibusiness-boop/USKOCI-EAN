@@ -100,7 +100,7 @@ export default function Obavestenja() {
   return <SafeAreaView style={styles.screen}>
     <Stack.Screen options={{headerShown:false}}/>
     <DetailTopBar title="Obaveštenja"
-      onBack={()=>navigate(()=>router.canGoBack()?router.back():router.replace('/'))}
+      onBack={()=>navigate(()=>router.canGoBack()?router.back():router.dismissTo('/'))}
       right={<ChromeIconButton label="Podesite obaveštenja" icon={GearSix} onPress={settings} />} />
     {ingress.phase ? <View style={styles.opening} accessibilityLiveRegion="polite">
       {ingress.phase === 'loading' ? <View style={styles.openingLine}><ActivityIndicator color={sys.color.green} />

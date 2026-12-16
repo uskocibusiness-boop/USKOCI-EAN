@@ -193,7 +193,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
     lease.current.navigated = true;
     if (router.canGoBack()) router.back();
     else if (id) router.replace({ pathname: '/prilike/[id]', params: { id } });
-    else router.replace('/zadaci');
+    else router.dismissTo('/zadaci');
   };
   const submit = async () => {
     if (!current() || !data || !lease.current.draft || lease.current.pending?.inFlight || lease.current.journaling || lease.current.journalRecovery || lease.current.resetting || lease.current.reading || editor.busy || editor.uncertain || !accountId) return;
@@ -364,7 +364,7 @@ function OwnedPrijava({ id, izvor, accountId, accountRevision }: {
       // A task that closed under the draft is a dead end without a way on (r6): the other tasks are it. Back stays the
       // header's arrow, so the way on is not "Nazad na zadatak" a second time.
       : data.opportunity.primaNovePrijave !== true ? { reason: 'Zadatak više ne prima prijave.', actionLabel: 'Pogledajte druge zadatke',
-        onAction: () => { if (current() && !lease.current.navigated) { lease.current.navigated = true; router.replace('/zadaci'); } } } : null}
+        onAction: () => { if (current() && !lease.current.navigated) { lease.current.navigated = true; router.dismissTo('/zadaci'); } } } : null}
     // Owner, 30.11.2026: optional one-time offer ONLY on the fresh receipt.
     afterConfirmation={data.receipt && pending?.result?.ok && accountId && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationReceiptServiceOffer
       key={`${accountId}:${accountRevision}:${data.receipt.prijavaId}:${data.receipt.verzija}`} receiptOnly

@@ -20,13 +20,13 @@ export { AgreementReviewPresentation, type ReviewPerson, type ReviewView } from 
  */
 const COMMENT_REFUSALS: ReadonlySet<string> = new Set(['REVIEW_COMMENT_INVALID', 'REVIEW_COMMENT_TOO_LONG', 'REVIEW_COMMENT_CONTACT_NOT_PUBLIC']);
 
-export function backFromReview() { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }
+export function backFromReview() { if (router.canGoBack()) router.back(); else router.dismissTo('/dogovori'); }
 /** The rating opened from a Dogovor: Back returns there, and with no history (a cold link) it opens that Dogovor, as it says. */
 export function backFromReviewToAgreement(agreementId: string) {
   if (router.canGoBack()) router.back(); else router.replace({ pathname: '/dogovor/[id]', params: { id: agreementId } });
 }
 /** The rating opened from Početna: Back returns there, and with no history it lands there too. */
-export function backFromReviewToHome() { if (router.canGoBack()) router.back(); else router.replace('/'); }
+export function backFromReviewToHome() { if (router.canGoBack()) router.back(); else router.dismissTo('/'); }
 
 /**
  * One rating, up to N tags, one save. The saved receipt is final and shown as such.

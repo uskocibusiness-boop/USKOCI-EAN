@@ -307,7 +307,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     if (run !== null && owns(run, user?.id)) go(action);
   };
   const openAgreement = (id: string, run: number | null) => goLoadedAgreement(run, () => router.navigate({ pathname: '/dogovor/[id]', params: { id, tab: 'poruke' } }));
-  const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
+  const back = () => go(() => (router.canGoBack() ? router.back() : router.dismissTo('/dogovori')));
   const people = summary ? (owner || summary.termsRetained ? summary.people : [
     ...(summary.owner ? [summary.owner] : []),
     ...summary.people.filter(person => isRetainedAgreement(person.agreement) && person.agreementId !== summary.owner?.agreementId),

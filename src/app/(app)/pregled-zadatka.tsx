@@ -263,7 +263,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     && !lifecycleNow.current;
   const navigate = (fn: () => void) => { if (!current() || navigating.current) return; navigating.current = true; fn(); };
   const back = () => navigate(() => {
-    if (snapshot?.abandoned) { router.replace('/'); return; }
+    if (snapshot?.abandoned) { router.dismissTo('/'); return; }
     if (!conversationId) { router.replace('/nova'); return; }
     // Keep the original route key: adding the newly assigned conversationId remounted a new
     // intake and erased its unsent text. Direct/restored reviews still open the canonical ID.
@@ -446,7 +446,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
           if (!result.ok) return result;
           pendingAbandon.current = null;
           poruka.show({ text: 'Razgovor je napušten.', confirmed: true });
-          navigate(() => router.replace('/'));
+          navigate(() => router.dismissTo('/'));
           return { ok: true, podatak: snapshot! };
         });
       } });
@@ -464,7 +464,9 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     const destination = confirmedPublicationRoute({ review, command, publishedReadback: true }, { accountId, accountRevision });
     if (!destination) return false;
     markPublishedHere(false);
-    navigate(() => router.replace(destination));
+    // The finished flow leaves with its conversation: the review and the AI conversation under it are taken off the stack,
+    // so Back from the published task returns to where the task was started (Početna, Zadaci, Moji zadaci).
+    navigate(() => { if (router.canDismiss()) router.dismiss(1); router.replace(destination); });
     return navigating.current;
   };
   // Only a command completed on this visit shows the "Objavljeno" moment, once, and only after the editor has accepted the canonical
@@ -571,7 +573,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   if (snapshot?.abandoned) return <SafeAreaView edges={['top', 'bottom']} style={frame.canvas}>
     <StateView title="Razgovor je napušten." art="check"
       body="Ovaj razgovor više ne možete da nastavite. Njegovi podaci nisu trajno obrisani."
-      primary={{ label: 'Na početnu', onPress: () => navigate(() => router.replace('/')) }} />
+      primary={{ label: 'Na početnu', onPress: () => navigate(() => router.dismissTo('/')) }} />
   </SafeAreaView>;
 
   // The moment replaces the whole review: a finished publication has nothing left to change here. It continues to the task's own
@@ -672,7 +674,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
           loading={editor.busy} onPress={resume} /> : null}
         {editShown ? <V2Action label={commandMapIncomplete ? (commandHasMap ? 'Potvrdite mesto nacrta' : 'Dopunite mesto kroz razgovor') : 'Izmenite zadatak'} style={brandAction} disabled={disabled} loading={editor.busy} onPress={revisePublishedDraft} /> : null}
         {command.state === 'ACCEPTED' && !editor.uncertain && !editor.error ? <V2Action label="Otvorite moje zadatke" kind="quiet" disabled={disabled}
-          onPress={() => { if (canAct()) navigate(() => router.replace('/potrebe')); }} /> : check(OUTCOME_ACTION.check, !resumeShown && !editShown, CHECK_SPOKEN)}
+          onPress={() => { if (canAct()) navigate(() => { if (router.canDismiss()) router.dismiss(1); router.replace('/potrebe'); }); }} /> : check(OUTCOME_ACTION.check, !resumeShown && !editShown, CHECK_SPOKEN)}
       </> : <>
         {revising ? <T variant="note" tone="muted" testID="task-edit-publication-consequence">
             {replacement ? replacementNotice : 'Objavljivanje izmena trenutno nije dostupno. Ovaj pregled neće promeniti postojeću objavu. Izmene ostaju u razgovoru.'}

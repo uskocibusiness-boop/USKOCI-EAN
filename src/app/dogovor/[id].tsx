@@ -93,7 +93,7 @@ async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccoun
     return { ok: true, podatak: { ...data, problemReport: null, problemReportState: 'ABSENT', ownRating } };
   } catch { return { ok: false, kod: 'AGREEMENT_READ_FAILED', poruka: 'Dogovor nije učitan. Proverite vezu i pokušajte ponovo.' }; }
 }
-function backToAgreements() { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }
+function backToAgreements() { if (router.canGoBack()) router.back(); else router.dismissTo('/dogovori'); }
 function AgreementMenuSheet({ input, commands, onClose }: { input: AgreementMenuInput; commands: AgreementMenuCommands; onClose: () => void }) {
   return <ActionSheet label="Radnje Dogovora" actions={agreementMenuActions(input, commands)} onClose={onClose} />;
 }
@@ -122,7 +122,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // Owner's Dogovor concept (21.11.2026): a conversation opened from a person on the task screen stands on its own, with no
   // Pregled | Poruke switch; back returns to the task screen. The terms and every step live on the task screen.
   const standaloneChat = requestedTab === 'poruke';
-  const leaveChat = useCallback(() => { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }, []);
+  const leaveChat = useCallback(() => { if (router.canGoBack()) router.back(); else router.dismissTo('/dogovori'); }, []);
   // A retained geometry callback from a prior Poruke visit cannot acknowledge a later visit.
   // The visit is drawn from state (WI-40): the ref answers retained handlers, the state the render that made them.
   const [renderedChatVisit, setChatVisitShown] = useState<object>(() => ({}));
@@ -584,7 +584,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
         onMore={hasMenu ? () => { if (ownsAccount()) setMenuOpen(true); } : undefined}
         onBack={standaloneChat && !fromInbox ? leaveChat : fromInbox ? () => {
           if (renderedFormFocus !== null && formFocus.current === renderedFormFocus && ownsAccount() && activeRef.current && freshRef.current) {
-            if (router.canGoBack()) router.back(); else router.replace('/poruke');
+            if (router.canGoBack()) router.back(); else router.dismissTo('/poruke');
           }
         } : () => setTab('pregled')}
         chat={{ messages: namedMessages, loading: messages.loading,

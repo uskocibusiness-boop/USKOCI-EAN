@@ -95,7 +95,7 @@ function OwnedGroupConversation({agreementId,fromInbox=false,initialTarget,embed
  const openAgreement=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id}});};
  const openPrivate=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id,tab:'poruke'}});};
  // The conversation was opened from its Dogovor: back returns there, and only a cold start (no stack) opens it anew.
- const back=()=>{if(!current())return;if(router.canGoBack())router.back();else if(fromInbox)router.replace('/poruke');else router.replace({pathname:'/dogovor/[id]',params:{id:agreementId}});};
+ const back=()=>{if(!current())return;if(router.canGoBack())router.back();else if(fromInbox)router.dismissTo('/poruke');else router.replace({pathname:'/dogovor/[id]',params:{id:agreementId}});};
  const ready=state.phase==='READY',group=state.context?.group;
  const mediaCurrent=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot().context?.group?.groupId===group?.groupId
   &&!['background','inactive'].includes(AppState.currentState??'')&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;

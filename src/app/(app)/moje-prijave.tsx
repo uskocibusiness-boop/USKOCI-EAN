@@ -394,7 +394,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     finally { if (generation === lease.current.editRevision) { lease.current.editingLoading = false; if (current()) publish(); } }
   };
   const navigate = (path: '/zadaci' | '/profil') => discardIfDirty(() => { clearReview(); router.navigate(path); });
-  const leaveScreen = () => { clearReview(); if (router.canGoBack()) router.back(); else router.replace('/'); };
+  const leaveScreen = () => { clearReview(); if (router.canGoBack()) router.back(); else router.dismissTo('/'); };
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!current() || !changedOffer(lease.current.draft, lease.current.original)) return false;

@@ -1,18 +1,18 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
+import { ScreenHeader } from '../../../ui/system/ScreenHeader';
+import { ProfileMenuEntry } from '../../../ui/profile/ProfileMenuEntry';
 import { AppState } from 'react-native';
-import { noviUuidZahtevId } from '../../lib/idempotencija';
+import { noviUuidZahtevId } from '../../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
-import { composeHome, readHomeOptional, type HomeReads, type HomeTarget } from '../../data/homeSnapshot';
-import { useFocusedResource } from '../../hooks/useFocusedResource';
-import { useSettledReveal } from '../../hooks/useSettledReveal';
-import { askForMe } from '../../store/forMeIntent';
-import { sesijaSada, useSesija } from '../../store/sesija';
-import { izvorSada, useIzvor } from '../../store/uloga';
-import { HomePresentation } from '../../ui/home/HomePresentation';
-import { IntakeResume } from '../../ui/home/IntakeResume';
-import type { HomeOwnedTasksSummary } from '../../data/homeOwnedTasksContract';
+import { composeHome, readHomeOptional, type HomeReads, type HomeTarget } from '../../../data/homeSnapshot';
+import { useFocusedResource } from '../../../hooks/useFocusedResource';
+import { useSettledReveal } from '../../../hooks/useSettledReveal';
+import { askForMe } from '../../../store/forMeIntent';
+import { sesijaSada, useSesija } from '../../../store/sesija';
+import { izvorSada, useIzvor } from '../../../store/uloga';
+import { HomePresentation } from '../../../ui/home/HomePresentation';
+import { IntakeResume } from '../../../ui/home/IntakeResume';
+import type { HomeOwnedTasksSummary } from '../../../data/homeOwnedTasksContract';
 
 /**
  * Početna: the root of the one shell (owner decision 1, 2026-09-19). This route used to be a

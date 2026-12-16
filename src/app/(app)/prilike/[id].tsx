@@ -169,14 +169,14 @@ export default function PrilikaDetaljiEkran() {
     stale={!!prilika && !fresh} busy={busy} canRetry={!!id}
     canApply={!!fresh && fresh.primaNovePrijave === true && relation.kind === 'NONE'}
     // When applying is not possible the screen says why and leads back to the other tasks, never to a dead end.
-    onOtherTasks={() => navigate(() => router.navigate('/zadaci'))}
+    onOtherTasks={() => navigate(() => router.dismissTo('/zadaci'))}
     relation={relation} relationPending={relationPending}
     onOwnTask={() => { if (fresh && resource.data?.request === readRequest.current && relation.kind === 'OWNER') navigate(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: fresh.id } })); }}
     onOwnApplication={() => { if (resource.data?.request !== readRequest.current || relation.kind !== 'APPLIED') return;
       const { agreementId, applicationId } = relation;
       navigate(() => agreementId ? router.navigate({ pathname: '/dogovor/[id]', params: { id: agreementId } })
         : router.navigate({ pathname: '/moje-prijave', params: { prijavaId: applicationId } })); }}
-    back={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/zadaci'))}
+    back={() => navigate(() => router.canGoBack() ? router.back() : router.dismissTo('/zadaci'))}
     retry={retry} apply={compose}
     // The system's share sheet, with the task's name and its public area only; a dismissed sheet is not an error, so nothing is said about it.
     onShare={fresh ? () => { void Share.share({ message: taskShareMessage(fresh) }, { dialogTitle: 'Podelite zadatak' }).catch(() => {}); } : undefined}

@@ -87,8 +87,8 @@ function OwnedCollection() {
     onView={next => { if (current()) setView(next); }} onRefresh={() => { if (current()) void owned.refresh(); }} onOpen={open}
     onApplications={applications}
     onProfile={onProfile}
-    onBack={() => navigate(() => { if (router.canGoBack()) router.back(); else router.replace('/'); })}
+    onBack={() => navigate(() => { if (router.canGoBack()) router.back(); else router.dismissTo('/'); })}
     onNew={() => navigate(() => router.push({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } }))}
     // The first encounter's quiet way ("Pogledajte zadatke", "Papir na stolu", 2026-10-08): other people's tasks, the Zadaci tab. Same guard as every press here.
-    onExplore={() => navigate(() => router.navigate('/zadaci'))} />;
+    onExplore={() => navigate(() => router.dismissTo('/zadaci'))} />;
 }

@@ -2,14 +2,14 @@ import { useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { ConversationInboxItem } from '../../contracts/conversationInbox';
-import { useConversationInbox } from '../../hooks/useConversationInbox';
-import { useSesija, sesijaSada } from '../../store/sesija';
-import { ConversationInboxPresentation } from '../../ui/messages/ConversationInboxPresentation';
-import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
-import { sys } from '../../ui/system/tokens';
-import { useSyncRef } from '../../hooks/useSyncRef';
+import type { ConversationInboxItem } from '../../../contracts/conversationInbox';
+import { useConversationInbox } from '../../../hooks/useConversationInbox';
+import { useSesija, sesijaSada } from '../../../store/sesija';
+import { ConversationInboxPresentation } from '../../../ui/messages/ConversationInboxPresentation';
+import { ScreenHeader } from '../../../ui/system/ScreenHeader';
+import { ProfileMenuEntry } from '../../../ui/profile/ProfileMenuEntry';
+import { sys } from '../../../ui/system/tokens';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 export default function Poruke() {
   return <ConversationInbox />;
@@ -43,7 +43,7 @@ function ConversationInbox() {
       error={(!state.page && !!state.error) || state.error === 'load' || state.error === 'refresh'} paging={state.paging} pageError={state.error === 'page'}
       hasMore={!!state.page?.nextCursor} openingDisabled={state.stale} onOpen={onOpen}
       onRefresh={() => { if (active()) void model.refresh(); }} onLoadMore={() => { if (active()) void model.more(); }}
-      onAgreements={() => navigate(() => router.push('/dogovori'))}
+      onAgreements={() => navigate(() => router.navigate('/dogovori'))}
       // The visible section title is owned by this fixed header, not repeated in the scrolling list.
       titleInHeader header={<ScreenHeader title="Poruke" showTitle onProfile={onProfile} profileEntry={<ProfileMenuEntry />} />} />
   </SafeAreaView>;

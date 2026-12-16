@@ -367,7 +367,7 @@ test('read-only Worker profile has no manual editor and retains suspension, acco
 
 function literals(file){const ast=ts.createSourceFile(file,read(file),ts.ScriptTarget.Latest,true,file.endsWith('tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS),values=[];function visit(n){if(ts.isStringLiteralLike(n)||ts.isJsxText(n)||ts.isTemplateSpan(n))values.push(n.text??n.literal?.text??'');ts.forEachChild(n,visit)}visit(ast);return values.join('\n');}
 test('UX05 old archive address replaces navigation with existing previous collaborations only',async()=>{const h=createHarness({'expo-router':{Redirect:p=>React.createElement('Redirect',p)}}),C=h.load('src/app/(app)/arhiva.tsx').default,r=await mount(C,{});assert.deepEqual(nodes(r,n=>n.type==='Redirect')[0].props.href,{pathname:'/dogovori',params:{odeljak:'istorija'}});assert.equal(read('src/app/(app)/arhiva.tsx').match(/from /g).length,1);await unmount(r);});
-test('UX05 planner links directly to the existing history context, not generic archive',()=>{const code=read('src/app/(app)/raspored.tsx');assert.match(code,/onPreviousAgreements=\{\(\) => router\.navigate\(\{ pathname: '\/dogovori', params: \{ odeljak: 'istorija' \} \}\)\}/);assert.doesNotMatch(code,/['"]\/arhiva['"]/);});
+test('UX05 planner links directly to the existing history context, not generic archive',()=>{const code=read('src/app/(app)/raspored.tsx');assert.match(code,/onPreviousAgreements=\{\(\) => router\.dismissTo\(\{ pathname: '\/dogovori', params: \{ odeljak: 'istorija' \} \}\)\}/);assert.doesNotMatch(code,/['"]\/arhiva['"]/);});
 test('UX05 planner shows previous collaborations and no retired availability entry',()=>{const source=read('src/ui/calendar/AgendaScreen.tsx');assert.match(source,/title="Prethodne saradnje"/);assert.match(source,/onPress=\{onPreviousAgreements\}/);assert.doesNotMatch(source,/onAvailability|Moja dostupnost|onArchive|title="Arhiva"/);});
 test('UX07 numeric filter describes stated price without changing the MY_PRICE business value',()=>{const code=read('src/ui/v2/discovery/DiscoverySearchPanel.tsx');assert.match(code,/Sa navedenom cenom/);assert.match(code,/Najmanja navedena cena u dinarima/);assert.match(code,/MY_PRICE/);assert.doesNotMatch(literals('src/ui/v2/discovery/DiscoverySearchPanel.tsx'),/Fiksna cena|Najmanja fiksna cena/);});
 test('V17 work-profile entry remains in the profile and the retired Home setup prompt stays removed',()=>{assert.doesNotMatch(literals('src/ui/home/HomePresentation.tsx'),/Podesite radni profil/);assert.match(literals('src/ui/profile/ProfileHubPresentation.tsx'),/Radni profil/);for(const p of ['src/ui/home/HomePresentation.tsx','src/ui/profile/ProfileHubPresentation.tsx','src/ui/workerProfile/WorkerProfilePresentation.tsx'])assert.doesNotMatch(literals(p),/profil majstora|[Pp]rofil za uskakanje/);});
@@ -574,7 +574,8 @@ test('R11 the real manual route fences stale and repeated Back and retains its S
 });
 
 test('R11 manual help is a hidden detail destination and cannot become a fifth tab',()=>{
- assert.match(read('src/app/(app)/_layout.tsx'),/<Tabs\.Screen name="profil\/kako-radi" options=\{\{ \.\.\.OFF_BAR, \.\.\.FULL \}\} \/>/);
+ assert.doesNotMatch(read('src/app/(app)/(tabs)/_layout.tsx'),/kako-radi/);
+ assert.ok(fs.existsSync(path.join(ROOT,'src/app/(app)/profil/kako-radi.tsx')));
 });
 
 // Owner, 25.11.2026: no tip cards on screens ("Ukloni savete"); „Kako radi“ stays in Profil.
@@ -645,10 +646,10 @@ test('tab layout keeps one animation value and ignores obsolete native label mea
  };
  h.stubs['src/ui/system/Poruka.tsx']={PorukaHost:h.host('PorukaHost')};
  h.stubs['src/ui/v2/discovery/ZadaciNavigationBar.tsx']={ZadaciNavigationBar:h.host('ZadaciNavigationBar')};
- const C=h.load('src/app/(app)/_layout.tsx').default,r=await mount(C,{});
+ const C=h.load('src/app/(app)/(tabs)/_layout.tsx').default,r=await mount(C,{});
  try{
   const tabs=()=>nodes(r,n=>n.type==='Tabs')[0].props;
-  const options=()=>tabs().screenOptions({route:{name:'index'},navigation:{getState:()=>({index:0,routes:[{name:'index',key:'home'}]})}});
+  const options=()=>tabs().screenOptions({route:{name:'index'},navigation:{isFocused:()=>true}});
   const measure=()=>options().tabBarLabel({children:'Početna'}).props.onTextLayout;
   const event=height=>({nativeEvent:{lines:[{y:0,height}]}});
   const animation=()=>tabs().tabBar({}).props.bar.hidden;
@@ -764,10 +765,10 @@ test('AI closed transcript duplicate older taps are single-flight and blur disca
 });
 
 test('SDK 58: screens reached by navigation are never hidden tabs (a focused hidden tab redirects to Početna)', () => {
-  const layout = read('src/app/(app)/_layout.tsx');
+  // Since 16.12.2026 the tab navigator holds only the four root screens; every other screen is pushed on the stack above it.
+  const layout = read('src/app/(app)/(tabs)/_layout.tsx');
   assert.doesNotMatch(layout.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''), /href:\s*null/);
-  assert.match(layout, /const OFF_BAR = \{ tabBarItemStyle: \{ display: 'none' as const \} \};/);
-  const screens = [...layout.matchAll(/<Tabs\.Screen name="([^"]+)" options=\{\{ ([^}]*)/g)];
-  assert.ok(screens.length > 40);
-  for (const [, name, options] of screens) if (!['index', 'zadaci', 'dogovori', 'poruke'].includes(name)) assert.match(options, /\.\.\.OFF_BAR/, name);
+  const screens = [...layout.matchAll(/<Tabs\.Screen name="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(screens, ['index', 'zadaci', 'dogovori', 'poruke']);
+  assert.match(read('src/app/(app)/_layout.tsx'), /<Stack\.Screen name="\(tabs\)" \/>/);
 });

@@ -63,11 +63,11 @@ export default function Raspored() {
   return <AgendaScreen selected={selected} today={serbianToday()} schedule={schedule} list={list}
     readWindow={read} refreshing={everything.some(resource => !!resource.refreshing)} retrying={calendar.loading} periodsFailed={periodsFailed}
     onSelect={setSelected} onRefresh={refresh} onRetry={retry} onRetryList={retryRest}
-    onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')}
+    onBack={() => router.canGoBack() ? router.back() : router.dismissTo('/dogovori')}
     onOpen={id => router.navigate({ pathname: '/dogovor/[id]', params: { id } })}
     // "Predloži termin": the form of Izmene Dogovora that proposes a term, the same one Početna's "Čeka te" and the Dogovor's own menu open.
     onProposeTerm={id => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id, start: 'propose' } })}
     // The other person's face in a card: their photo, read here (a data client), or the letters of their name while it is read or when they have none.
     photo={(profileId, standIn) => <ProfilePhoto profileId={profileId} size={32} fallback={standIn} />}
-    onPreviousAgreements={() => router.navigate({ pathname: '/dogovori', params: { odeljak: 'istorija' } })} />;
+    onPreviousAgreements={() => router.dismissTo({ pathname: '/dogovori', params: { odeljak: 'istorija' } })} />;
 }

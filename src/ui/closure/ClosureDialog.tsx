@@ -201,7 +201,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   const support = () => { if (busy || locked.current || !close()) return; router.push({ pathname: '/podrska/novi', params: { topic: 'PRIVACY_RIGHTS' } }); };
   const blocker = (place: ClosureBlockerPlace) => {
     if (busy || locked.current || !close()) return;
-    if (place === 'dogovori') router.navigate('/dogovori'); else if (place === 'zadaci') router.navigate('/potrebe'); else router.navigate('/moje-prijave');
+    if (place === 'dogovori') router.dismissTo('/dogovori'); else if (place === 'zadaci') router.navigate('/potrebe'); else router.navigate('/moje-prijave');
   };
   const exportData = () => { if (busy || locked.current || !close()) return; router.navigate('/profil/izvoz'); };
   return <>

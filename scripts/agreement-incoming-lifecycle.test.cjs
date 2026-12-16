@@ -51,7 +51,7 @@ async function harness(options = {}) {
     'src/store/sesija.ts': { sesijaSada: () => session, useSesija: () => React.useSyncExternalStore(
       fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn); }, () => session, () => session) },
     'src/store/uloga.ts': { useIzvor: () => source },
-    'expo-router': { router: { canGoBack: () => false, push: value => navigation.push(value), replace: value => navigation.push(value), navigate: value => navigation.push(value) },
+    'expo-router': { router: { canGoBack: () => false, push: value => navigation.push(value), replace: value => navigation.push(value), navigate: value => navigation.push(value), dismissTo: value => navigation.push(value) },
       useLocalSearchParams: () => ({ id: AGREEMENT, tab: options.tab }),
       useFocusEffect: fn => {
         const active = React.useSyncExternalStore(cb => { focusListeners.add(cb); return () => focusListeners.delete(cb); }, () => focused, () => focused);

@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScreenHeader } from '../../ui/system/ScreenHeader';
-import { ProfileMenuEntry } from '../../ui/profile/ProfileMenuEntry';
-import { ChromeIconButton } from '../../ui/system/ScreenChrome';
+import { ScreenHeader } from '../../../ui/system/ScreenHeader';
+import { ProfileMenuEntry } from '../../../ui/profile/ProfileMenuEntry';
+import { ChromeIconButton } from '../../../ui/system/ScreenChrome';
 import { AppState, BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import type { DogovorProjekcija } from '../../contracts/projections';
-import { useOwnAgreementGroupsPager } from '../../hooks/useOwnAgreementGroupsPager';
-import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
-import { ownAgreementView, ownAgreementScope, type OwnAgreementPageRequest } from '../../data/ownAgreementGroupsPage';
-import { sesijaSada, useSesija } from '../../store/sesija';
-import { izvorSada, useIzvor } from '../../store/uloga';
-import type { AgreementTaskGroup, HistoryFilter, AgreementRoleFilter } from '../../ui/agreements/agreementListModel';
-import { AGREEMENT_SEARCH_MAX_LENGTH } from '../../ui/agreements/agreementSearch';
-import { AgreementCollectionPresentation, type AgreementCollectionSection } from '../../ui/v2/AgreementCollectionPresentation';
-import { useSyncRef } from '../../hooks/useSyncRef';
+import type { DogovorProjekcija } from '../../../contracts/projections';
+import { useOwnAgreementGroupsPager } from '../../../hooks/useOwnAgreementGroupsPager';
+import { useAgreementIncomingRefresh } from '../../../hooks/useAgreementIncomingRefresh';
+import { ownAgreementView, ownAgreementScope, type OwnAgreementPageRequest } from '../../../data/ownAgreementGroupsPage';
+import { sesijaSada, useSesija } from '../../../store/sesija';
+import { izvorSada, useIzvor } from '../../../store/uloga';
+import type { AgreementTaskGroup, HistoryFilter, AgreementRoleFilter } from '../../../ui/agreements/agreementListModel';
+import { AGREEMENT_SEARCH_MAX_LENGTH } from '../../../ui/agreements/agreementSearch';
+import { AgreementCollectionPresentation, type AgreementCollectionSection } from '../../../ui/v2/AgreementCollectionPresentation';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 export default function Dogovori() {
   const { user, accountRevision } = useSesija();
