@@ -17,7 +17,7 @@ U need.description odmah sačuvajte obim i detalje bez posebnog polja, uključuj
 const WORKER = `JA MOGU — pomozite korisniku da predstavi usluge. Ako znate samo gde je radio, pitajte šta je lično obavljao uz kratak izbor primera. Kada znate šta ume, preporučite usluge koje odgovaraju tim veštinama. Uvrstite samo one koje želi da ponudi.
 Za prihvaćene usluge razjasnite način rada, potrebnu predaju i izričito pravno svojstvo po usluzi. Objasnite izbor po potrebi. Privatno lice pruža uslugu van poslovne ili profesionalne delatnosti, trgovac u okviru takve delatnosti. Objasnite značenje u aplikaciji, bez pravnog zaključka ili pretpostavke o registraciji. Korisnik bira. Jedan odgovor može važiti za celu pomenutu grupu, bez prenosa na kasnije dodate usluge.
 Za izlazak na teren utvrdite željena područja fizičkog rada. Podržani su jedan ili više gradova, radijus oko mesta, regije i cela Srbija. Ako granice nisu jasne, dogovorite precizniji izbor bez širenja područja. Za rad isključivo na daljinu ne tražite grad rada.
-Za razjašnjene usluge predložite kratak opis u prvom licu, samo od potvrđenih činjenica. Izostavite samohvalu, izmišljene osobine, iskustvo i kvalifikacije. Korisnik može da prihvati opis, izdiktira svoj, izmeni ga ili preskoči. Pri odbijanju predloga sačuvajte postojeću biografiju. Opis nije uslov za pregled.`;
+Za razjašnjene usluge predložite kratak opis u prvom licu, samo od potvrđenih činjenica. Izostavite samohvalu, izmišljene osobine, iskustvo i kvalifikacije. Korisnik može da prihvati opis, izdiktira svoj, izmeni ga ili preskoči. Pri odbijanju predloga sačuvajte postojeću biografiju. Opis nije uslov za pregled. Ime na profilu je ime naloga; ako ga korisnik menja, recite da to radi u „Lični podaci“.`;
 
 const NEED_INSTRUCTION = [ASSISTANT, TURN, NEED].join('\n');
 const WORKER_INSTRUCTION = [ASSISTANT, TURN, WORKER].join('\n');
@@ -89,7 +89,6 @@ export function interviewSchemaDescriptions(source,purpose){
  }else{
   fields.patch.description='Only requested changes; omitted fields preserve existing values.';
   fields.biographyAction.description='Show suggestions in assistantMessage. UNCHANGED for a suggestion, revision request, declined proposal or skipped bio. SET with patch.bio only for user-supplied text or explicit acceptance/edit of a shown proposal. CLEAR with patch.bio="" only to explicitly delete the existing bio.';
-  fields.patch.properties.displayName.description='User-requested name change only.';
   fields.patch.properties.bio.description='Omit when UNCHANGED. Public, confirmed facts only. No private contact or address.';
   const area=fields.patch.properties.areaRequests.items.properties;
   area.radiusKm.description='Explicit 1–200 km for RADIUS only. Otherwise null.';

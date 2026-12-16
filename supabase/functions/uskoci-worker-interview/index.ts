@@ -76,15 +76,18 @@ export function workerProviderSchema() {
   return withConversationIntentSchema(obj({ assistantMessage: string, safety: { type: 'STRING', enum: ['ALLOW','CLARIFY','REVIEW','BLOCK'],
     description:'Use shared safety rules. REVIEW means a safety concern, never profile preview.' },
     serviceChanges: workerServiceChangesSchema,
-    patch: obj({ displayName: string, bio: string, areaRequests: workerAreaRequestSchema })
+    patch: obj({ bio: string, areaRequests: workerAreaRequestSchema })
     }, ['assistantMessage','safety','patch','serviceChanges']), true);
 }
 
 export function parseWorkerOutput(raw: unknown) {
   const value = object(raw);
+  // The account name belongs to personal data; a name the model still proposes is dropped, not saved in the draft.
+  const patch = value ? object(value.patch) : null;
+  if (value && patch && Object.hasOwn(patch, 'displayName')) { const { displayName: _name, ...rest } = patch; value.patch = rest; }
   if (!value || !keys(value, ['assistantMessage','safety','patch']) || !text(value.assistantMessage,1200)
     || !['ALLOW','CLARIFY','REVIEW','BLOCK'].includes(value.safety) || !object(value.patch)
-    || Object.keys(value.patch).some(k => !['displayName','bio','areaRequests'].includes(k))
+    || Object.keys(value.patch).some(k => !['bio','areaRequests'].includes(k))
     || new TextEncoder().encode(JSON.stringify(value)).byteLength > 131072) throw new Error('WORKER_AI_OUTPUT_INVALID');
   return value;
 }
