@@ -122,7 +122,7 @@ export type WorkerActivationChecks = { basics: boolean; area: boolean };
 // The name is not typed here any more (owner, 8 Oct 2026: one name for everything, and "Lični podaci" is where it is changed), so the first check says
 // what is still done here: the skills (and the account's name, which the work profile takes when it is activated).
 const CHECKS: [keyof WorkerActivationChecks, string][] = [['basics', 'Veštine i ime naloga'], ['area', 'Područje rada']];
-export type WorkerNavigation = '/profil/svojstvo' | '/profil/lokacija' | '/profil/obavestenja' | '/profil/podaci' | '/podrska';
+export type WorkerNavigation = '/profil/svojstvo' | '/profil/lokacija' | '/profil/obavestenja' | '/profil/podaci' | '/podrska' | '/profil/zarada';
 
 /**
  * Whether tasks can be offered to you, first. Active is one line with a colored check. A draft is an open section with
@@ -188,7 +188,7 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
     <WorkerProfileSaved draft={draft} disabled={disabled} openConversation={openConversation}
     showConversationAction={showConversationAction}
     executionModes={executionModes} refreshModes={refreshModes}
-    readOnly={status === 'SUSPENDED'} face={face} rating={rating}
+    readOnly={status === 'SUSPENDED'} face={face} rating={rating} onEarnings={() => navigate('/profil/zarada')}
     accountName={accountName} onUseAccountName={onUseAccountName} nameWorking={nameWorking}
     status={<ActivationStatus status={status} checks={checks} readyToActivate={readyToActivate ?? false} disabled={disabled} navigate={navigate} />} />
   </>;

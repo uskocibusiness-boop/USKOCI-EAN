@@ -27,7 +27,7 @@ export const SKILL_CHIPS_MAX = 8;
  * The route owns status, the AI entry and restrictions on a suspended profile.
  */
 export function WorkerProfileSaved({ draft, status, disabled, openConversation, accountName = null, onUseAccountName, nameWorking = false,
-  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true }: {
+  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, onEarnings }: {
   draft: WorkerProfileView; status: ReactNode; disabled: boolean;
   /** A part opens as local context in the same owned AI conversation. */ openConversation: (part?: WorkerAiPart) => void;
   /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
@@ -38,6 +38,7 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
   /** The face in the card: the photo, or what stands in for it. */ face?: ReactNode;
   /** The rating in the card (a line, or nothing). */ rating?: ReactNode;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
+  /** V30: the private record of done and agreed work. */ onEarnings?: () => void;
 }) {
   const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : '';
   const name = accountName?.trim() || draft.ime.trim();
@@ -81,6 +82,12 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
         : <T variant="note" tone="muted">Kratko predstavite sebe i svoj rad kroz razgovor.</T>}
     </View>
     <T variant="note" tone="muted">Potvrđene usluge određuju zadatke za Vas. Termin i cenu dogovarate za svaku saradnju.</T>
+    {onEarnings ? <Press accessibilityRole="button" accessibilityLabel="Moja zarada" accessibilityHint="Realizovani i dogovoreni iznosi, vidljivi samo Vama."
+      disabled={disabled} onPress={() => { if (!disabled) onEarnings(); }} style={s.earnings}>
+      <FactArt kind="money" size={30} />
+      <View style={s.serviceCopy}><T variant="bodyStrong">Moja zarada</T><T variant="note" tone="muted">Realizovano i dogovoreno, samo za Vas</T></View>
+      <Glyph name="caret-right" size={18} tone="muted" />
+    </Press> : null}
   </View>;
 }
 
@@ -200,6 +207,8 @@ const s = StyleSheet.create({
   green: { color: sys.color.green },
   add: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: layout.touch, alignSelf: 'flex-start' },
   inlineEdit: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: layout.touch, paddingHorizontal: 4 },
+  earnings: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: sys.space.md, borderRadius: 16,
+    backgroundColor: sys.color.surface, borderWidth: ruleWidth, borderColor: sys.color.line },
   serviceWhere: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.sm, marginTop: 2 },
   face: { alignItems: 'center', justifyContent: 'center' },
   cardCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
