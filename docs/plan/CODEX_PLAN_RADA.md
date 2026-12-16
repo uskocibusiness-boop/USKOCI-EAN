@@ -1,5 +1,12 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Mapa u razgovoru, šire usluge u profilu, ceo Dogovor na LAB-u (vlasnik)
+
+- Mapa u razgovoru (`faa9e9ed`, `3427994f`): dok tačke nisu potvrđene, Gemini pita samo za mesto (uputstvo NEED); kada su sve tačke potvrđene, aplikacija sama šalje skrivenu poruku `PIN_CONFIRMED_TEXT` i Gemini nastavlja sledećim pitanjem. Uklonjen mehanizam zadržavanja odgovora ispod mape (`intakeLocationOrder.ts`, uloge poteza); linija „Potvrđeno mesto“ stoji posle pitanja o mapi. LAB proba: ruta Liman 2 → Futog (polazište pa odredište), pojedinačno mesto, nastavak posle potvrde. DEVICE: APK #712 (mapa), #714 (redosled).
+- Klasifikacija (`1e7f1b50`): zadatak se vezuje za najužu uslugu, radni profil za najširu uslugu koju korisnik radi. LAB proba: „moleraj, farbanje, sijalice, utičnice, lusteri“ → Molerski radovi + Elektroinstalaterski radovi.
+- LAB poslovni tok sa QA nalozima: objava „utovar i istovar“ (Novi Sad) → prilika i stvarni push vlasniku predat Expo-u za 3 s (TICKET_PENDING); prijava bez odgovarajuće usluge (moler) → izbor → Dogovor → tačna adresa dostupna izvršiocu; tekst, fotografija (JPEG) i glas (AAC M4A iz ffmpeg-a; reprodukcija kod druge strane bajt-identična); jednostrano otkazivanje (razlog vidljiv drugoj strani, adresa odmah nedostupna); sporazumno otkazivanje (predlog → prihvat); zadatak se vraća u izbor, otkazani radnici isključeni.
+- Otvoreno: glas sa stvarnih Samsung/HONOR snimaka (DEVICE); QA nalozi nemaju uključen push (bez podešavanja obaveštenja push je ugašen; automatsko uključivanje postoji samo u phone-preview build-u — odluka pre PROD-a); kod sporazumnog otkazivanja prikazani razlog je opšti tekst, ne napomena predlagača; V30 izgled ostalih ekrana.
+
 ## 16.12.2026 — Ceo tok sa dva naloga; brži model za AI razgovore (vlasnik)
 
 - Dva probna naloga na LAB-u: moler (JA MOGU od „Ćao“, profil sačuvan ACTIVE) i naručilac (MENI TREBA od „Ćao“, pin, pregled, provera objave, objava). Zadatak „Krečenje dnevne sobe“ (Bačka Palanka) pojavio se u molerovom „Za mene“; prilika (`opportunity_deliveries`) nastala 3 s posle objave. Stvarni push na telefon nije proveren (probni nalog nema uređaj).
