@@ -1239,7 +1239,7 @@ Deno.serve(async (req: Request) => {
     }
     // New task photos are read while the rest of the turn is prepared, not after it.
     const photosRead = locationMode ? Promise.resolve([]) : newTaskPhotoParts({ supabaseUrl, serviceKey: serviceRoleKey, accountId,
-      conversationId, signal });
+      conversationId, signal: req.signal });
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = INTERVIEW_MODEL;
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
     const timeContext = serverTimeContext(new Date());
