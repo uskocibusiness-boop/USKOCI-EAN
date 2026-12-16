@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { newTaskPhotoParts } from '../_shared/needTurnPhotos.ts';
 import { verifyAccessToken } from '../_shared/localJwt.ts';
 import { interviewInstruction, interviewSchemaDescriptions } from '../_shared/interviewInstructions.mjs';
 import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage, recordPromptShape } from '../_shared/aiPhaseTiming.mjs';
@@ -851,6 +852,7 @@ async function callGemini(
   placeState: NeedPlaceState | null = null,
   priorClassification: NeedPriorClassification | null = null,
   onPreview?: (delta: string) => void,
+  photoParts: { inlineData: { mimeType: string; data: string } }[] = [],
 ) {
   const parseOutput = async (value: any) => {
     const intentDecision = takeConversationIntent(value);
@@ -898,11 +900,14 @@ async function callGemini(
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
-  const contents = history.slice(-30).map((row) => ({
+  const contents: { role: string; parts: Record<string, unknown>[] }[] = history.slice(-30).map((row) => ({
     role: row.role === 'ASSISTANT' ? 'model' : 'user',
     parts: [{ text: String(row.body ?? '').slice(0, 4000) }],
   }));
-  contents.push({ role: 'user', parts: [{ text }] });
+  // New task photos go with this message only (`needTurnPhotos`); the words say they are the task's photos.
+  contents.push({ role: 'user', parts: photoParts.length
+    ? [{ text: `[Korisnik je zadatku upravo dodao ${photoParts.length === 1 ? 'fotografiju' : `${photoParts.length} fotografije`}; vidite ${photoParts.length === 1 ? 'je' : 'ih'} ispod.]\n${text}` }, ...photoParts]
+    : [{ text }] });
   // Stable rules precede private per-turn data. This permits provider prefix
   // caching without sharing application context or trusting stale catalog data.
   const instruction = v2Instruction(activeFacts, timeContext, false);
@@ -1232,6 +1237,9 @@ Deno.serve(async (req: Request) => {
       history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
       priorClassification = claimPriorClassification(claim.context.classification);
     }
+    // New task photos are read while the rest of the turn is prepared, not after it.
+    const photosRead = locationMode ? Promise.resolve([]) : newTaskPhotoParts({ supabaseUrl, serviceKey: serviceRoleKey, accountId,
+      conversationId, signal });
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = INTERVIEW_MODEL;
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
     const timeContext = serverTimeContext(new Date());
@@ -1323,7 +1331,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        mixedExecution,placeState,priorClassification,onPreview);
+        mixedExecution,placeState,priorClassification,onPreview,await measureAiPhase('NEED_PHOTOS', () => photosRead));
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
