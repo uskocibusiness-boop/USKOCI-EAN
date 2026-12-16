@@ -156,7 +156,7 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
   } else {
     // The refresh stays in the bar while the terms are being read, muted, never gone (scene 15): the bar does not change
     // shape between reading and read.
-    chrome = <ScreenChrome variant="detail" onBack={p.onBack} title="Izmene Dogovora"
+    chrome = <ScreenChrome variant="detail" onBack={p.onBack} title="Uslovi saradnje"
       right={p.phase === 'READY' || p.phase === 'ERROR' || p.phase === 'LOADING'
         ? <ChromeIconButton label="Osvežite uslove Dogovora" icon={ArrowClockwise} disabled={busy} onPress={p.onRefresh} /> : undefined} />;
     if (p.phase === 'LOADING' && !snapshot) {
@@ -219,7 +219,6 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
   </View>;
   const actions = snapshot.actions;
-  const canPropose = actions.canProposeChange && !!snapshot.terms && snapshot.proposals.length === 0;
   return <View style={s.stack}>
     <CollaborationContext snapshot={snapshot} />
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
@@ -241,13 +240,13 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
       </View>;
     })}
     {snapshot.proposals.length ? <Disclosure label="Važeći uslovi"><Terms terms={snapshot.terms} /></Disclosure>
-      : <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T><Terms terms={snapshot.terms} /></View>}
+      : <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T>
+        <T variant="note" tone="muted">Ovo su potvrđeni uslovi saradnje. Za termin i ostale detalje dogovorite se porukama.</T>
+        <Terms terms={snapshot.terms} /></View>}
     {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
-    {canPropose || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
-      {/* Owner, 25.11.2026: once agreed, the price and the term are not renegotiated here (the time is arranged in Poruke and each
-          person marks their own period); a proposal already waiting can still be answered above. */}
-      {canPropose ? <V2Action tone="neutral" label="Predložite izmenu" style={brandAction}
-        disabled={busy} onPress={() => onOpenForm('PROPOSE')} /> : null}
+    {actions.canCancel && !mutual ? <View style={[s.section, s.parted]}>
+      {/* Owner, 16.12.2026 (V30): no formal change of the agreed terms in the first release; details are arranged in Poruke.
+          A proposal already waiting can still be answered above. */}
       {actions.canCancel && !mutual ? <V2Action tone="neutral" label="Otkažite Dogovor" kind="destructive" disabled={busy} onPress={() => onOpenForm('CANCEL')} /> : null}
     </View> : null}
   </View>;

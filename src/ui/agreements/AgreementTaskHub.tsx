@@ -116,7 +116,7 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
       : canReport ? <V2Action tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
           : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : null;
   const more = onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
-    accessibilityHint="Uslovi i izmene Dogovora, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
+    accessibilityHint="Uslovi saradnje, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
     <Glyph name="more" size={22} tone="ink" />
   </Press> : null;
   return <View style={s.person}>
@@ -384,7 +384,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // during that close, so its old row must not navigate after the new read starts.
     const menuGo = (action: () => void) => { if (owns(run, user?.id)) go(action); };
     return [
-      ...(open ? [{ key: 'change', label: 'Uslovi i izmene Dogovora', icon: 'document' as const,
+      ...(open ? [{ key: 'change', label: 'Uslovi saradnje', icon: 'document' as const,
         onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id } })) }] : []),
       ...(open && !person.agreement.problemOtvoren ? [{ key: 'problem', label: 'Prijavite problem', icon: 'alert' as const,
         onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } })) }] : []),

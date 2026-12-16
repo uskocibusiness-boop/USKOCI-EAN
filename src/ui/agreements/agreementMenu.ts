@@ -36,7 +36,7 @@ export function agreementMenuActions(input: AgreementMenuInput, commands: Agreem
     rows.push({ key: 'task', label: 'Otvorite izvorni zadatak', icon: 'tasks', onPress: commands.onOpenTask, ...live });
   }
   if (input.active && input.canChange) {
-    rows.push({ key: 'change', label: 'Uslovi i izmene Dogovora', icon: 'document', onPress: commands.onChange, ...live });
+    rows.push({ key: 'change', label: 'Uslovi saradnje', icon: 'document', onPress: commands.onChange, ...live });
   }
   if (input.active && input.requester && input.hasLocation) {
     rows.push({ key: 'location', label: 'Tačna adresa i lokacija', icon: 'pin', onPress: commands.onLocation, hint: 'Otvara odeljak Tačna adresa i lokacija.', ...live });

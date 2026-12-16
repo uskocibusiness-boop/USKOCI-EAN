@@ -17,7 +17,7 @@ export const SUPPORT_FAQ: readonly { question: string; answer: string }[] = [
   { question: 'Kako da se čujemo sa drugom osobom?',
     answer: 'Posle izbora otvara se Dogovor i u njemu razgovarate. Tačnu adresu vide samo izabrani, u Dogovoru.' },
   { question: 'Šta ako se nešto promeni?',
-    answer: 'U Dogovoru izaberite „Izmenite uslove“ da predložite izmenu ili „Otkažite Dogovor“ da ga otkažete.' },
+    answer: 'Detalje dogovorite porukama u Dogovoru. Ako saradnju treba prekinuti, u meniju „···“ izaberite „Uslovi saradnje“, pa predložite sporazumni prekid ili otkažite Dogovor.' },
   { question: 'Šta ako osoba ne dođe ili nešto krene loše?',
     answer: 'U Dogovoru izaberite „Prijavite problem“. Druga strana vidi prijavu, a automatsko završavanje se zaustavlja. Možete i da napišete podršci.' },
   { question: 'Kako se završava Dogovor i kako se ocenjuje?',
