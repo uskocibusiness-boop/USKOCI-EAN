@@ -12,7 +12,6 @@ import { Press } from '../Press';
 import { T } from '../Text';
 import { withAppFont } from '../appFont';
 import { FactArt, type FactArtKind } from '../system/FactArt';
-import { Disclosure } from '../system/Disclosure';
 import { FlowFooter } from '../system/FlowFooter';
 import { Screen } from '../system/Screen';
 import { ChromeIconButton, ScreenChrome } from '../system/ScreenChrome';
@@ -223,24 +222,7 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
     <CollaborationContext snapshot={snapshot} />
     {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
     {busy ? <T variant="meta" tone="muted" accessibilityLiveRegion="polite">Proveravamo važeće uslove…</T> : null}
-    {/* Pending proposals lead with the next decision. The complete current record remains available below. */}
-    {snapshot.proposals.map(proposal => {
-      const mine = proposal.proposedBy === accountId;
-      // Every command here opens its review step, so it says the deed ("Prihvatite izmenu"), not "look at accepting".
-      return <View key={proposal.proposalId} style={s.proposal}>
-        <T variant="heading" accessibilityRole="header">{mine ? 'Vaš predlog čeka odgovor' : snapshot.counterpartName ? `${snapshot.counterpartName} predlaže` : 'Predlog druge strane'}</T>
-        <Terms terms={proposal.terms} base={snapshot.terms} />
-        {proposal.reason ? <Reason text={proposal.reason} /> : null}
-        {actions.canRespondChange && !mine ? <>
-          <V2Action tone="neutral" label="Prihvatite izmenu" style={brandAction} disabled={busy || !proposal.termsAvailable}
-            reason={proposal.termsAvailable ? null : 'Uslovi predloga nisu dostupni za pregled.'} onPress={() => onPrepare({ kind: 'RESPOND', proposal, accept: true })} />
-          <V2Action tone="neutral" label="Odbijte predlog" kind="quiet" disabled={busy} onPress={() => onPrepare({ kind: 'RESPOND', proposal, accept: false })} />
-        </> : null}
-        {actions.canWithdrawChange && mine ? <V2Action tone="neutral" label="Povucite predlog" kind="quiet" disabled={busy} onPress={() => onPrepare({ kind: 'WITHDRAW', proposal })} /> : null}
-      </View>;
-    })}
-    {snapshot.proposals.length ? <Disclosure label="Važeći uslovi"><Terms terms={snapshot.terms} /></Disclosure>
-      : <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T>
+    {<View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T>
         <T variant="note" tone="muted">Ovo su potvrđeni uslovi saradnje. Za termin i ostale detalje dogovorite se porukama.</T>
         <Terms terms={snapshot.terms} /></View>}
     {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
