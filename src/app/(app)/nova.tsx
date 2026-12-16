@@ -22,7 +22,6 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 
 
 import { IntakePresentation, IntakeUnavailable } from '../../ui/v2/IntakePresentation';
-import type { IntakeTurnRole } from '../../ui/v2/intakeLocationOrder';
 import { SEND_UNCONFIRMED_CODE, conversationErrorLine } from '../../features/ai/intake/aiDownLine';
 import { taskReadinessKey, taskReadyToPrepare, taskReviewPreparationMessage, taskReviewReady } from '../../features/ai/intake/intakeReviewReadiness';
 import { useHoldToTalk } from '../../features/voice/useHoldToTalk';
@@ -84,11 +83,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const locationFlight = useRef<LocationReplyLease | null>(null);
   const [locationFlying, setLocationFlying] = useState(false);
   const setLocationFlight = useCallback((next: LocationReplyLease | null) => { locationFlight.current = next; setLocationFlying(next !== null); }, []);
-  // What each answer did with the location: only drawn, never read by a handler, so it is plain state.
-  const [turnRoles, setTurnRoles] = useState<Record<string, IntakeTurnRole>>({});
-  const recordTurnRole = useCallback((messageId: string, role: IntakeTurnRole) => {
-    setTurnRoles(roles => roles[messageId] === role ? roles : { ...roles, [messageId]: role });
-  }, []);
   const speechPrompt = useRef<{ generation: number; lease: LocationReplyLease | null; blocked: boolean } | null>(null);
   const registerLocationPrompt = useCallback((prompt: LocationReplyPrompt | null) => { locationPrompt.current = prompt; }, []);
   const retireLocation = useCallback(() => {
@@ -386,9 +380,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
           if (!resolved.ok) result = resolved;
           else {
             result = { ok: true, podatak: resolved.podatak.turn };
-            if (resolved.podatak.turn.state === 'SUCCEEDED' && resolved.podatak.location
-              && isCurrent() && request.current === command && !abort.signal.aborted)
-              recordTurnRole(resolved.podatak.turn.receipt.assistantMessageId, resolved.podatak.location.action);
             // A recovered/retried receipt without this live lease updates the conversation but never presses a map button.
             if (resolved.podatak.turn.state === 'SUCCEEDED' && resolved.podatak.location && pointLease
               && isCurrent() && request.current === command && !abort.signal.aborted && pointLease.isCurrent()) {
@@ -411,8 +402,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
               },
             },
           );
-          if (result.ok && result.podatak.state === 'SUCCEEDED' && isCurrent() && request.current === command && !abort.signal.aborted)
-            recordTurnRole(result.podatak.receipt.assistantMessageId, 'ordinary');
         }
         return result;
       }, () => {
@@ -698,7 +687,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       : turn?.state === 'PROCESSING' && !editor.data?.recovery?.canCancel ? 'Čekamo odgovor…' : 'Proveravamo poruku' : undefined}
     correction={correction && writable ? { ...correction, onDismiss: () => { if (canAct() && !request.current) setCorrection(null); } } : undefined}
     conversationOwnerKey={`${accountId}:${accountRevision}`}
-    turnRoles={turnRoles}
     conversation={stanje} value={sending && pending?.submittedDraft ? '' : unos} busy={radi}
     busyLabel={radi && !sending ? abandoningShown ? 'Proveravamo da li je razgovor napušten…' : 'Proveravamo promenu…' : undefined}
     error={conversationErrorLine(greska, { hasDraft: stanje.facts.length > 0, unconfirmedSend: unconfirmedShown, statusCopy })}

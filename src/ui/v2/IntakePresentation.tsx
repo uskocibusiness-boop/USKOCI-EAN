@@ -33,7 +33,6 @@ import { confirmedPlaceEntries } from '../location/placeText';
 import { mapCanOpen } from '../../contracts/placeReadiness';
 import type { ConfirmedLocationPoint, LocationSlot, NeedLocationReview } from '../../contracts/location';
 import { completeDraftProposal, publicSummary, type Summary } from './draftSummary';
-import { intakeLocationMemory, orderIntakeLocation, type IntakeTurnRole } from './intakeLocationOrder';
 import { QuietReadState } from './QuietReadState';
 import type { PhotoSource } from '../../features/media/nativePhotoPicker';
 import { useConfirmSheet } from '../system/ConfirmSheet';
@@ -54,7 +53,7 @@ const ConversationPointAsk = lazy(() => import('../location/ConversationPointAsk
  */
 type PlaceAnchor = Readonly<{ identity: string; after: string | null; points: Readonly<Record<string, string>>; acknowledged: readonly LocationSlot[] }>;
 const placeAnchors = new Map<string, PlaceAnchor>();
-let anchorGeneration: number | null = null;
+let anchorOwner: string | null = null;
 const fingerprint = (value: string): string => {
   let hash = 0x811c9dc5;
   for (let index = 0; index < value.length; index++) { hash ^= value.charCodeAt(index); hash = Math.imul(hash, 0x01000193); }
@@ -95,11 +94,6 @@ function anchorPhotos(conversationId: string, items: readonly TaskPhotoItem[], l
   for (const item of items) if (!anchors.has(item.requestId)) anchors.set(item.requestId, last);
   return anchors;
 }
-/**
- * One ordering step of the thread, kept whole outside the component (WI-40): the account-scoped memory is read, ordered
- * and written back in one call, and the anchors above are forgotten with that memory. Repeating the step with the same
- * input returns the same order, so React Compiler may keep its last result while nothing it is given has changed.
- */
 function placeEditingFlag() {
   let editing = false;
   return {
@@ -108,14 +102,9 @@ function placeEditingFlag() {
     outside: (action: () => void) => () => { if (!editing) action(); },
   };
 }
-function orderThread(owner: string, input: Parameters<typeof orderIntakeLocation>[1]) {
-  const memory = intakeLocationMemory(owner);
-  if (anchorGeneration !== memory.generation) {
-    placeAnchors.clear(); photoAnchors.clear(); anchorGeneration = memory.generation;
-  }
-  const ordered = orderIntakeLocation(memory.read(input.scope), input);
-  memory.write(input.scope, ordered.state);
-  return ordered;
+/** Anchors are per account: another account on this phone starts with none. */
+function ownAnchors(owner: string) {
+  if (anchorOwner !== owner) { placeAnchors.clear(); photoAnchors.clear(); anchorOwner = owner; }
 }
 /** Consecutive photos with one anchor are one line; the line of the newest moment also says what is happening now. */
 type PhotoGroup = { key: string; after: string | null; items: TaskPhotoItem[] };
@@ -134,7 +123,6 @@ type Props = {
   /** Stable through first-send server ID assignment; replaced only when the owned route changes. */
   conversationKey?: string;
   conversationOwnerKey?: string;
-  turnRoles?: Readonly<Record<string, IntakeTurnRole>>;
   conversation: AiNeedV2Conversation; value: string; busy: boolean; error: string | null;
   canSubmit: boolean; canEdit: boolean; canReview: boolean; reviewLabel: string;
   /** Current server review is ready; opening an existing publication outcome is separate. */
@@ -395,20 +383,11 @@ export function IntakePresentation(props: Props) {
   const askOpen = showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
   if (askOpen && !askSeen) setAskSeen(true);
   const placeSeen = askSeen || askOpen;
-  // Arrival animation keeps the route's stable key; retained history uses the durable ID after the first send.
-  const orderScope = conversation.conversationId || props.conversationKey || '';
-  const geographyId = conversation.facts.find(fact => fact.key === 'need.task_geography')?.id;
-  const ordered = orderThread(props.conversationOwnerKey ?? orderScope, {
-    scope: orderScope, messages: conversation.messages, roles: props.turnRoles ?? {},
-    causalMessageId: geographyId ? [...conversation.messages].reverse().find(message => message.fromAi && message.proposedFactIds.includes(geographyId))?.id : undefined,
-    pendingLocation: askOpen && needsPoint && !!requestedPlace,
-    confirmedLocation: !!place && gap.done === gap.total,
-    canRelease: !busy && !pending && !props.error,
-    preserveHistory: !open || conversation.safety === 'BLOCK', confirmationKey: fingerprint(placeKey),
-    dismissed: pointAskHidden,
-  });
-  const anchor = placeComplete && ordered.state.active === null ? anchorPlace(conversation.conversationId, placeKey, confirmedPoints,
-    ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, placeSeen, !!ordered.placement) : null;
+  // Owner 2026-12-16: while the map waits Gemini asks only about the place, so no reply is held back. The confirmed
+  // place line sits after the newest message at the moment the place was confirmed, and stays there.
+  ownAnchors(props.conversationOwnerKey ?? conversation.conversationId ?? props.conversationKey ?? '');
+  const anchor = placeComplete ? anchorPlace(conversation.conversationId, placeKey, confirmedPoints,
+    conversation.messages.filter(message => message.fromAi || message.body !== PIN_CONFIRMED_TEXT).at(-1)?.id ?? null, placeSeen) : null;
   const send = () => { props.onSend(); };
   const reviewContentReady = props.canReview && !editingPlace;
   const reviewAllowed = reviewContentReady && !props.reviewDisabledReason;
@@ -434,7 +413,7 @@ export function IntakePresentation(props: Props) {
   // The assistant's own end of a conversation about a task that already exists says "objava", which an edit is not (the owner's phone, 8 Oct 2026).
   // The words are the server's fixed ones (`uskoci-ai-interview`, the answer of its REVIEW step), and they are said as what they mean here; the stored message is not touched.
   // The app's own continuation after the map is confirmed is not drawn: the confirmed place line already says it.
-  const shown = ordered.messages.filter(message => message.fromAi || message.body !== PIN_CONFIRMED_TEXT);
+  const shown = conversation.messages.filter(message => message.fromAi || message.body !== PIN_CONFIRMED_TEXT);
   const messages = conversation.review.boundNeedId ? shown.map(message => message.fromAi ? { ...message, body: editEnding(message.body) } : message) : shown;
   // Named conversation tools. Each row runs once the menu has gone, so a navigation or the next sheet never starts
   // underneath it. Photos are the composer's "+", not a row here. Before the first word there is no conversation to act
@@ -465,7 +444,7 @@ export function IntakePresentation(props: Props) {
   // An explanation without new facts belongs after the already proposed map. This
   // also works after a cold read, when ephemeral location-action receipts are gone.
   const contextBeforeMessageId = askOpen && lastReply?.fromAi && !lastReply.proposedFactIds.length
-    && ordered.messages.some(message => message.id === lastReply.id) ? lastReply.id : undefined;
+    ? lastReply.id : undefined;
   const footerAction = completed && props.canReview
     ? <V2Action label={props.reviewLabel} style={brandAction} disabled={!reviewAllowed} onPress={outsidePlace(props.onReview)} />
     : ended && props.onNewTask
