@@ -7,8 +7,7 @@ import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { layout, ruleWidth } from '../system/layout';
 import { ListRow } from '../system/ListRow';
-import { profileLift, sys } from '../system/tokens';
-import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
+import { sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
 import { ProductSheet } from '../product/ProductSheet';
 import { NameDifference, namesDiffer } from './NameDifference';
@@ -43,47 +42,45 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
   const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : '';
   const name = accountName?.trim() || draft.ime.trim();
   const confirmed = executionModes?.kind === 'confirmed' ? executionModes.modes : [];
-  const onSite = confirmed.includes('ON_SITE'), remote = confirmed.includes('REMOTE');
+  const onSite = confirmed.includes('ON_SITE');
   const services = executionModes?.kind === 'confirmed' || executionModes?.kind === 'unconfirmed' ? executionModes.services : undefined;
-  const modeLabel = onSite && remote ? 'Na lokaciji i na daljinu' : onSite ? 'Na lokaciji' : remote ? 'Na daljinu'
-    : executionModes?.kind === 'loading' ? 'Učitavamo način rada…'
-      : executionModes?.kind === 'unconfirmed' ? 'Još nije potvrđen' : 'Trenutno nije dostupan';
+  // V30 (owner, 15.12.2026): the person on the page, then "Vaše usluge" as a quiet list (each with its capacity, status, way of
+  // working and area), "Dodajte uslugu", and "O meni" with its own "Izmenite". No boxed cards around the sections.
   return <View testID="worker-profile-saved" style={s.saved}>
-    <View style={s.identity}>
-      {name || draft.biografija.trim() ? <View testID="worker-profile-card" style={s.card}>
-        <View style={s.cardRow}>
-          <View style={s.face}>{face}</View>
-          <View style={s.cardCopy}>
-            {name ? <T variant="title" accessibilityRole="header" style={s.ink}>{name}</T> : null}
-            {status}
-          </View>
-          {/* Owner, 26.11.2026: editing is the pencil of the card, not a green button in the middle of the page. */}
-          {showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
-            accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }} style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
-        </View>
-        {draft.biografija.trim() ? <Biography text={draft.biografija} /> : null}
-        {rating ? <View style={s.rating}><View pointerEvents="none" style={s.identityRule} />{rating}</View> : null}
-      </View> : null}
-      {name || draft.biografija.trim() ? null : status}
+    <View testID="worker-profile-card" style={s.head}>
+      <View style={s.face}>{face}</View>
+      <View style={s.cardCopy}>
+        {name ? <T variant="title" accessibilityRole="header" style={s.ink}>{name}</T> : null}
+        {status}
+      </View>
+      {showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
+        accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }} style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
     </View>
+    {rating ? <View style={s.rating}>{rating}</View> : null}
     {onUseAccountName && namesDiffer(draft.ime, accountName)
       ? <NameDifference workName={draft.ime} accountName={accountName!} disabled={disabled || nameWorking || readOnly} working={nameWorking} onUse={onUseAccountName} /> : null}
-    {/* What the worker does and where: two rows of ONE group, every picture in the same slot, every title at the same edge. */}
-    <View testID="worker-profile-work-card" style={s.sectionCard}>
-      <T variant="heading" accessibilityRole="header">Šta i gde radite</T>
-      <SettingsGroup>
-        <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'}
-          area={area} disabled={disabled} readOnly={readOnly} openConversation={openConversation} />
-        <ListRow title="Način rada" subtitle={modeLabel} leading={<FactArt kind={remote && !onSite ? 'remote' : 'tasks'} size={32} />}
-          last={!onSite} />
-        {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
-        {/* A confirmed REMOTE-only service does not display an unrelated physical territory. */}
-        {onSite ? readOnly ? <ListRow title="Područje dolaska" value={area || 'Nije navedeno'} leading={<FactArt kind="pin" size={32} />} />
-          : <SettingsRow label="Područje dolaska" value={area || undefined} detail={area ? undefined : 'Recite gde dolazite na zadatak'} icon={<FactArt kind="pin" size={32} />}
-            disabled={disabled} onPress={() => openConversation('area')} last />
-          : null}
-      </SettingsGroup>
+    <View testID="worker-profile-work-card" style={s.section}>
+      <T variant="heading" accessibilityRole="header">Vaše usluge</T>
+      <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'}
+        area={onSite ? area : ''} disabled={disabled} readOnly={readOnly} openConversation={openConversation} />
+      {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
+      {!readOnly ? <Press accessibilityRole="button" accessibilityLabel="Dodajte uslugu" accessibilityHint="Otvara razgovor u kom dodajete uslugu."
+        disabled={disabled} onPress={() => { if (!disabled) openConversation('skills'); }} style={s.add}>
+        <Glyph name="plus" size={20} tone="green" /><T variant="bodyStrong" style={s.green}>Dodajte uslugu</T>
+      </Press> : null}
     </View>
+    <View style={s.section}>
+      <View style={s.sectionHead}>
+        <T variant="heading" accessibilityRole="header" style={s.flex}>O meni</T>
+        {!readOnly ? <Press accessibilityRole="button" accessibilityLabel="Izmenite opis O meni" disabled={disabled}
+          onPress={() => { if (!disabled) openConversation('identity'); }} style={s.inlineEdit}>
+          <Glyph name="edit" size={16} tone="muted" /><T variant="note" tone="muted">Izmenite</T>
+        </Press> : null}
+      </View>
+      {draft.biografija.trim() ? <Biography text={draft.biografija} />
+        : <T variant="note" tone="muted">Kratko predstavite sebe i svoj rad kroz razgovor.</T>}
+    </View>
+    <T variant="note" tone="muted">Potvrđene usluge određuju zadatke za Vas. Termin i cenu dogovarate za svaku saradnju.</T>
   </View>;
 }
 
@@ -103,7 +100,6 @@ function SkillsRow({ skills, services, loading, area, disabled, readOnly, openCo
   const shown = expanded ? names : names.slice(0, SKILL_CHIPS_MAX);
   return <View testID="worker-skills-row" style={s.skillsRow}>
     <View style={s.skillsCopy}>
-      <T variant="bodyStrong">Usluge</T>
       {names.length
         ? <View testID="worker-profile-skills" style={s.services}>
           {/* V17: a readable row opens existing facts; there is no per-service description or direct editor. */}
@@ -114,15 +110,22 @@ function SkillsRow({ skills, services, loading, area, disabled, readOnly, openCo
             const scope = savedServiceScope(detail);
             const capacity=workerProviderCapacityLabel(detail?.providerCapacity?.capacity);
             const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED') || detail.providerCapacity?.capacity==='UNKNOWN');
+            const pending = waiting && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED'));
             const content = <>
               <View style={s.serviceCopy}>
-              <T variant="bodyStrong">{skill}</T>
-              <View style={s.serviceMeta}>
-              {scope ? <><FactArt kind={scope === 'REMOTE' ? 'remote' : 'pin'} size={18} />
-                <T testID="worker-saved-service-scope" variant="note" tone="muted" style={s.serviceMetaText}>{savedServiceScopeText[scope]}</T></> : null}
-              {capacity ? <T testID="worker-saved-service-capacity" variant="note" tone="muted">{capacity}</T> : null}
-              </View>
-              {waiting && (!modes.length||modes.some(mode=>mode.status!=='CONFIRMED')) ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
+                <T variant="bodyStrong">{skill}</T>
+                {detail ? <View style={s.serviceMeta}>
+                  {capacity ? <T testID="worker-saved-service-capacity" variant="note" tone="muted">{capacity}</T> : null}
+                  {pending ? <T testID="worker-saved-service-status" variant="note" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T>
+                    : <T variant="note" style={s.green}>Aktivna</T>}
+                </View> : null}
+                {scope ? <View style={s.serviceWhere}>
+                  <FactArt kind={scope === 'REMOTE' ? 'remote' : 'pin'} size={20} />
+                  <View style={s.serviceCopy}>
+                    <T testID="worker-saved-service-scope" variant="note">{savedServiceScopeText[scope].charAt(0).toUpperCase() + savedServiceScopeText[scope].slice(1)}</T>
+                    {scope !== 'REMOTE' && area ? <T variant="note" tone="muted">{area}</T> : null}
+                  </View>
+                </View> : null}
               </View>
               {detail ? <Glyph name="caret-right" size={18} tone="muted" /> : null}
             </>;
@@ -190,19 +193,23 @@ const s = StyleSheet.create({
   ink: { color: sys.color.ink },
   saved: { gap: layout.gutter },
   identity: { gap: sys.space.base },
-  card: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: layout.gutter, gap: sys.space.base },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
+  section: { gap: sys.space.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
+  flex: { flex: 1 },
+  green: { color: sys.color.green },
+  add: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: layout.touch, alignSelf: 'flex-start' },
+  inlineEdit: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: layout.touch, paddingHorizontal: 4 },
+  serviceWhere: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.sm, marginTop: 2 },
   face: { alignItems: 'center', justifyContent: 'center' },
   cardCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
   rating: { gap: sys.space.md },
-  identityRule: { height: ruleWidth, backgroundColor: sys.color.line },
-  sectionCard: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: layout.gutter, gap: sys.space.md },
-  skillsRow: { paddingVertical: sys.space.md, minHeight: layout.rowMin },
+  skillsRow: { minHeight: layout.rowMin },
   skillsCopy: { minWidth: 0, gap: sys.space.sm },
-  services: { gap: sys.space.sm },
-  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: 12, minHeight: 64,
-    borderRadius: 16, borderWidth: 1, borderColor: sys.color.line, backgroundColor: sys.color.surface },
-  serviceCopy: { flex: 1, minWidth: 0, gap: 6 },
+  services: { gap: 0 },
+  serviceRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: 12, minHeight: 64,
+    borderBottomWidth: ruleWidth, borderBottomColor: sys.color.line },
+  serviceCopy: { flex: 1, minWidth: 0, gap: 4 },
   serviceMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   serviceMetaText: { flexShrink: 1 },
   serviceFacts: { gap: sys.space.sm },
