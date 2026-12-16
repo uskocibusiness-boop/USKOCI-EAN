@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USKOČI — mapa u razgovoru (predlog)</title>
+<style>
+  :root { --green:#006B4F; --ink:#17221D; --muted:#607369; --line:#E2E8E3; --soft:#E8F4ED; --orange:#FF7A1A; --wash:#F8F9FA; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Comfortaa", system-ui, -apple-system, "Segoe UI", sans-serif; background: #EEF2EF; color: var(--ink); }
+  h1 { font-size: 20px; margin: 24px 24px 4px; }
+  p.lead { margin: 0 24px 20px; color: var(--muted); font-size: 14px; max-width: 900px; line-height: 1.5; }
+  .row { display: flex; gap: 22px; padding: 0 24px 32px; overflow-x: auto; }
+  .step { flex: 0 0 300px; }
+  .step h2 { font-size: 14px; margin: 0 0 8px; color: var(--green); }
+  .step .why { font-size: 12.5px; color: var(--muted); margin: 8px 2px 0; line-height: 1.45; }
+  .phone { width: 300px; height: 600px; background: #fff; border-radius: 34px; border: 8px solid #1d2522; overflow: hidden; display: flex; flex-direction: column; }
+  .top { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .top .back { color: var(--muted); font-weight: 400; }
+  .chat { flex: 1; padding: 14px 14px 6px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .me { align-self: flex-end; background: var(--green); color: #fff; padding: 9px 12px; border-radius: 16px 16px 4px 16px; font-size: 13px; max-width: 82%; line-height: 1.4; }
+  .ai { align-self: flex-start; font-size: 13.5px; line-height: 1.45; max-width: 92%; }
+  .ai .who { font-size: 11px; color: var(--green); font-weight: 700; margin-bottom: 3px; }
+  .old { opacity: .45; }
+  .map { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; animation: rise .5s ease-out both; }
+  .map .tiles { height: 150px; position: relative; background:
+      linear-gradient(90deg, transparent 47%, #fff 47%, #fff 53%, transparent 53%),
+      linear-gradient(0deg, transparent 58%, #fff 58%, #fff 63%, transparent 63%),
+      linear-gradient(35deg, transparent 70%, #fff 70%, #fff 73%, transparent 73%),
+      #DDE9E1; }
+  .map .tiles .park { position: absolute; left: 14px; top: 18px; width: 70px; height: 46px; background: #C7E3CF; border-radius: 10px; }
+  .map .tiles .river { position: absolute; right: -10px; bottom: -6px; width: 140px; height: 40px; background: #BFD9EC; border-radius: 40px; transform: rotate(-12deg); }
+  .pin { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -100%); width: 26px; height: 26px; background: var(--orange); border-radius: 50% 50% 50% 0; rotate: -45deg; box-shadow: 0 3px 8px #0003; }
+  .pin::after { content: ""; position: absolute; left: 8px; top: 8px; width: 10px; height: 10px; background: #fff; border-radius: 50%; }
+  .map .addr { padding: 10px 12px 4px; font-size: 13px; font-weight: 700; }
+  .map .hint { padding: 0 12px 10px; font-size: 11.5px; color: var(--muted); }
+  .map .confirmed { padding: 8px 12px 10px; font-size: 12px; color: var(--green); font-weight: 700; }
+  .bottom { border-top: 1px solid var(--line); padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .btn { background: var(--green); color: #fff; border-radius: 14px; padding: 12px; text-align: center; font-weight: 700; font-size: 14px; }
+  .btn.quiet { background: var(--soft); color: var(--green); }
+  .input { border: 1px solid var(--line); border-radius: 20px; padding: 10px 14px; color: var(--muted); font-size: 13px; background: var(--wash); }
+  .typing { display: inline-flex; gap: 4px; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .6; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  .note { margin: 0 24px 30px; padding: 14px 16px; background: #fff; border-radius: 14px; border: 1px solid var(--line); font-size: 13.5px; line-height: 1.55; max-width: 980px; }
+  .note b { color: var(--green); }
+</style>
+</head>
+<body>
+<h1>Mapa u razgovoru — predlog toka</h1>
+<p class="lead">Jedan korak u isto vreme. Kad korisnik kaže mesto, Gemini pita samo za mesto, mapa se pojavi u samom razgovoru, a ostala pitanja dolaze tek posle potvrde.</p>
+
+<div class="row">
+  <div class="step">
+    <h2>1. Korisnik kaže mesto</h2>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span> Meni treba</div>
+      <div class="chat">
+        <div class="ai old"><div class="who">USKOČI</div>Kolika je soba i gde se nalazi?</div>
+        <div class="me">Oko 25 kvadrata, Bačka Palanka, Kralja Petra Prvog</div>
+        <div class="ai"><div class="who">USKOČI</div>Našao sam ulicu Kralja Petra Prvog u Bačkoj Palanci. Pogledajte na mapi da li je to tačno mesto.</div>
+        <div class="map">
+          <div class="tiles"><div class="park"></div><div class="river"></div><div class="pin"></div></div>
+          <div class="addr">Kralja Petra Prvog, Bačka Palanka</div>
+          <div class="hint">Pomerite pin ako treba. Tačna adresa ostaje privatna do Dogovora.</div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="btn">Potvrdi mesto</div>
+        <div class="btn quiet">Pogrešno mesto — opisaću drugačije</div>
+      </div>
+    </div>
+    <p class="why">Samo jedno pitanje. Mapa se lagano pojavi ispod poruke. Dok mesto nije potvrđeno, umesto polja za kucanje stoje dva jasna izbora.</p>
+  </div>
+
+  <div class="step">
+    <h2>2. Potvrda mesta</h2>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span> Meni treba</div>
+      <div class="chat">
+        <div class="me">Oko 25 kvadrata, Bačka Palanka, Kralja Petra Prvog</div>
+        <div class="ai old"><div class="who">USKOČI</div>Našao sam ulicu Kralja Petra Prvog u Bačkoj Palanci. Pogledajte na mapi da li je to tačno mesto.</div>
+        <div class="map" style="animation:none">
+          <div class="tiles" style="height:90px"><div class="park"></div><div class="pin"></div></div>
+          <div class="confirmed">✓ Mesto potvrđeno</div>
+        </div>
+        <div class="ai"><div class="who">USKOČI</div><span class="typing"><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="bottom"><div class="input">Napišite poruku…</div></div>
+    </div>
+    <p class="why">Mapa se smanji u potvrđenu karticu i ostaje u razgovoru. Gemini odmah sam nastavlja, bez nove poruke korisnika.</p>
+  </div>
+
+  <div class="step">
+    <h2>3. Sledeće pitanje</h2>
+    <div class="phone">
+      <div class="top"><span class="back">‹</span> Meni treba</div>
+      <div class="chat">
+        <div class="map" style="animation:none">
+          <div class="tiles" style="height:70px"><div class="park"></div><div class="pin"></div></div>
+          <div class="confirmed">✓ Bačka Palanka, Kralja Petra Prvog</div>
+        </div>
+        <div class="ai"><div class="who">USKOČI</div>Odlično, mesto je potvrđeno. Kada bi Vam odgovaralo da se okreči, i imate li okviran budžet ili želite da Vam majstori pošalju ponude?</div>
+      </div>
+      <div class="bottom"><div class="input">Napišite poruku…</div></div>
+    </div>
+    <p class="why">Tek sada termin i cena. Na kraju, kada je sve poznato, Gemini kaže da je pregled spreman, i to samo kada stvarno jeste.</p>
+  </div>
+</div>
+
+<div class="note">
+  <b>Šta se menja:</b> server kaže Geminiju da, dok mesto nije potvrđeno, pita samo za mesto; aplikacija prikazuje mapu u razgovoru umesto posebnog prozora; potvrda pina automatski pokreće sledeći odgovor. Za rute (A → B) mapa pokazuje obe tačke, a za rad na daljinu mape nema.<br>
+  <b>Brzina:</b> sledeći korak je skraćivanje servera pre Geminija (preuzimanje razgovora, budžet i upis slanja u jedan poziv baze), kako bi prva reč bila na oko 1–1,5 s.
+</div>
+</body>
+</html>
