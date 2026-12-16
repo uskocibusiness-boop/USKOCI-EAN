@@ -6,7 +6,7 @@ const keys=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).leng
 const cyr='абвгдђежзијклмнопрстћуфхцчш',latin='abvgddezzijklmnoprstcufhccs';
 const cityKey=s=>String(s??'').normalize('NFKC').trim().toLocaleLowerCase('sr').replace(/љ/g,'lj').replace(/њ/g,'nj').replace(/џ/g,'dz')
  .replace(/[абвгдђежзијклмнопрстћуфхцчш]/g,ch=>latin[cyr.indexOf(ch)]).replace(/đ/g,'d').normalize('NFD').replace(/\p{M}/gu,'')
- .replace(/^grad\s+/u,'').replace(/^belgrade$/u,'beograd').replace(/\s+/gu,' ');
+ .replace(/^(?:gradska opstina|opstina|grad)\s+/u,'').replace(/^belgrade$/u,'beograd').replace(/\s+/gu,' ');
 // The admission and resolver must compare the same canonical locality identity.
 export { cityKey as workerAreaCityKey };
 export function parseWorkerAreaRequests(raw){
@@ -35,8 +35,9 @@ export function resolveWorkerAreaRows(request,raw){
   if(!row||typeof row!=='object'||!row.address||row.address.country_code?.toLowerCase()!=='rs')continue;
   // Only a locality object qualifies; a street address carrying a city does not.
   if(!['city','town','village','municipality','administrative'].includes(row.type)||!['place','boundary'].includes(row.class))continue;
-  const city=({city:row.address.city,town:row.address.town,village:row.address.village,
-   municipality:row.address.municipality})[row.type]||row.address.city||row.address.town||row.address.village||row.address.municipality;
+  // A municipal seat comes as town "Bačka Palanka" with city "Opština Bačka Palanka": take the name that is the asked locality.
+  const city=[row.address[row.type],row.address.city,row.address.town,row.address.village,row.address.municipality]
+   .find(name=>typeof name==='string'&&cityKey(name)===cityKey(locality));
   if(typeof city!=='string'||city.length<2||city.length>160||/[\u0000-\u001f\u007f]/u.test(city))continue;
   if(!['node','way','relation'].includes(row.osm_type)||!String(row.osm_id??'').match(/^[1-9][0-9]{0,19}$/))continue;
   const lat=Number(row.lat),lng=Number(row.lon);
@@ -48,7 +49,7 @@ export function resolveWorkerAreaRows(request,raw){
   // coordinates, selects one of several same-name places.
   if(qualifier&&!['municipality','city','town','county','state_district','state'].some(key=>
     typeof row.address[key]==='string'&&cityKey(row.address[key])===cityKey(qualifier)))continue;
-  const cleanCity=city.replace(/^Grad\s+/iu,'').trim();
+  const cleanCity=city.replace(/^(?:Gradska opština|Opština|Grad)\s+/iu,'').trim();
   const finalCity=cleanCity.length>=2?cleanCity:city;
   candidates.push({kind:request.kind,countryCode:'RS',city:finalCity,
    label:request.kind==='CITY'?finalCity:`${finalCity} · do ${request.radiusKm} km`,

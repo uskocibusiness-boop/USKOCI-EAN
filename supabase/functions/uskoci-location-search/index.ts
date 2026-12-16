@@ -39,7 +39,8 @@ function reversePlace(address: RecordValue): { city: string; area?: string } | u
     for (const key of keys) { const value = locationText(address[key], 120); if (value) return value; }
     return null;
   };
-  const city = pick(['city', 'town', 'village']);
+  // A municipal seat or village carries the municipality in `city` ("Opština Bačka Palanka"): the narrower place name wins.
+  const city = pick(['town', 'village', 'city'])?.replace(/^(?:Opština|Grad|Gradska opština)\s+/u, '');
   if (!city) return undefined;
   const area = pick(['suburb', 'neighbourhood', 'quarter']);
   return area && area !== city ? { city, area } : { city };

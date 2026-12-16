@@ -15,6 +15,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerProviderCapacitySchema, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
+import { areaResultReply } from '../_shared/areaResultReply.ts';
 import { workerAreaRequestSchema, resolveWorkerAreas, WORKER_AREA_LOOKUP_DEADLINE_MS } from '../_shared/workerAreaResolver.mjs';
 import { ensureWorkerCityBoundaries } from '../_shared/workerLocalityBoundary.mjs';
 import { loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
@@ -419,8 +420,17 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
               const place=(error as {place?:unknown})?.place as string|undefined;
+              // Gemini gets the lookup result and writes the reply before the person sees it (only on this failure).
+              // An outage, or a failed extra call, keeps the plain sentence built from the same result.
+              const informed=code!=='WORKER_AREA_UNAVAILABLE'
+                ? await measureAiPhase('WORKER_AREA_REPLY',()=>areaResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
+                  accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,code,place,
+                  signal:completionSignal,recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',
+                    {p_operation_id:operationId,p_model:model,p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,
+                      p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
+                : null;
               output={...output,safety:'CLARIFY',patch:biographyAuthorized ? independent : areaIndependent,
-                assistantMessage:workerAreaFailureReply(code,place)};
+                assistantMessage:informed??workerAreaFailureReply(code,place)};
             }
           }
         }
