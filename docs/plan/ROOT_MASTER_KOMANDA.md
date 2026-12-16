@@ -6420,3 +6420,4 @@ Smisao poruke (doslovan tekst je pisan u žurbi): ako se nešto rešava, rešava
 Smisao poruka (doslovan tekst je pisan u žurbi):
 - Dogovor nema formalne predloge izmene uslova (cena, termin, opis); detalji se dogovaraju porukama, kako stoji u V30. Postojeći predlozi se ne čuvaju radi kompatibilnosti: aplikacija nema stvarnih korisnika.
 - Pre Dogovora naručilac može da piše osobi koja se prijavila na njegov zadatak, ako ga nešto zanima; ta osoba tada može da odgovara i razgovor se nastavlja. Izvršilac ne piše prvi, da naručioca ne bi zatrpale poruke stotina prijavljenih.
+- Kada nastane Dogovor, poruke razmenjene pre njega nastavljaju se u privatnom razgovoru Dogovora sa tom osobom (bilo da je izabran jedan ili više izvršilaca), da sve bude na jednom mestu i u logičnom redosledu.

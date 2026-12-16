@@ -31,6 +31,8 @@ export default function ApplicationChatRoute() {
   const read = useCallback(async () => {
     const result = await applicationChatClientService.read(responseId);
     if (!live.current) return;
+    // Once a Dogovor exists these messages continue in its private thread (copied there on selection): go straight to it.
+    if (result.ok && result.podatak.agreementId) { router.replace({ pathname: '/dogovor/[id]', params: { id: result.podatak.agreementId, tab: 'poruke' } } as any); return; }
     if (result.ok) { setChat(result.podatak); setError(null); } else if (!chat) setError(result.poruka);
   }, [responseId, chat]);
   useFocusEffect(useCallback(() => {
