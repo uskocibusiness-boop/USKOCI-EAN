@@ -162,6 +162,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   };
   let claim: Record<string,any>, context:Record<string,any>;
   let ownedAreas: ReturnType<typeof decodeWorkerAreas> = null;
+  // The public catalog has no user input or billing effect: read it while the turn is claimed instead of after.
+  const catalogRead = isLiveTaxonomyIntake() ? measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
+    (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? req.signal, t ?? 2500),
+    req.signal)).catch(() => null) : null;
   try {
     const value=await rpc('rpc_claim_worker_ai_turn_service',{...identity,p_text:input.text});
     if (!object(value) || typeof value.acquired!=='boolean' || !object(value.turn) || !id(value.turn.turnId) || !id(value.turn.attemptId)
@@ -207,9 +211,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   let pendingWorkerClarificationHint: any = null;
   if (singlePassActive) {
     pendingWorkerClarificationHint = getUnconsumedClarificationHint(input.conversationId, context.revision);
-    fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
-        (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-        research.signal)).catch(() => null);
+    fullCatalog = await catalogRead;
   }
   let serviceModeContext: ReturnType<typeof readWorkerServiceModeContext> | null = null;
   if (singlePassActive) {
