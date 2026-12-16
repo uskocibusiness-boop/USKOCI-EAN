@@ -1,5 +1,5 @@
 -- LAB 16.12.2026: the application conversation names its Dogovor once one exists, so the app opens the Dogovor thread
--- (where these messages continue) instead of a read-only copy.
+-- (where these messages continue) instead of a read-only copy. It also names the task and the other person for the header.
 begin;
 create or replace function public.rpc_list_application_messages_v1(p_response_id uuid)
 returns jsonb language plpgsql security definer set search_path to 'pg_catalog' as $$
@@ -18,6 +18,10 @@ begin
       and not private.safety_pair_blocked(c.requester, c.worker),
     'moved', c.response_status = 'SELECTED',
     'agreementId', (select g.id from public.agreements g where g.selected_response_id = p_response_id order by g.created_at desc limit 1),
+    'taskTitle', (select n.title from public.needs n where n.id = c.need_id),
+    'otherName', (select p.display_name from public.app_profiles p
+      where p.account_id = case when v_uid = c.requester then c.worker else c.requester end
+        and p.kind = case when v_uid = c.requester then 'WORKER' else 'REQUESTER' end),
     'canWrite', v_uid = c.requester or exists (select 1 from public.application_messages m where m.response_id = p_response_id and m.sender_account_id = c.requester),
     'messages', v_rows);
 end $$;

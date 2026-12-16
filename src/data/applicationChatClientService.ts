@@ -10,7 +10,7 @@ import { noviUuidZahtevId } from '../lib/idempotencija';
  */
 export type ApplicationChatMessage = Readonly<{ id: string; mine: boolean; body: string; createdAt: string; read: boolean }>;
 export type ApplicationChat = Readonly<{ responseId: string; needId: string; role: 'REQUESTER' | 'WORKER'; open: boolean;
-  moved: boolean; agreementId: string | null; canWrite: boolean; messages: readonly ApplicationChatMessage[] }>;
+  moved: boolean; agreementId: string | null; taskTitle: string | null; otherName: string | null; canWrite: boolean; messages: readonly ApplicationChatMessage[] }>;
 
 const ERRORS: Readonly<Record<string, string>> = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.', NOT_PARTY: 'Ovaj razgovor nije dostupan.',
@@ -37,7 +37,9 @@ function decode(raw: unknown, responseId: string): ApplicationChat | null {
     messages.push({ id: m.id, mine: m.mine, body: m.body, createdAt: m.createdAt, read: m.read });
   }
   const agreementId = uuid(v.agreementId) ? v.agreementId.toLowerCase() : null;
-  return { responseId, needId: v.needId, role: v.role, open: v.open, moved: v.moved, agreementId, canWrite: v.canWrite, messages };
+  const text = (x: unknown) => typeof x === 'string' && x.trim() ? x.trim() : null;
+  return { responseId, needId: v.needId, role: v.role, open: v.open, moved: v.moved, agreementId,
+    taskTitle: text(v.taskTitle), otherName: text(v.otherName), canWrite: v.canWrite, messages };
 }
 
 export const applicationChatClientService = {

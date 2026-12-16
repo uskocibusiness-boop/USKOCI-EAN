@@ -20,7 +20,7 @@ import { sys } from '../../ui/system/tokens';
 export default function ApplicationChatRoute() {
   const params = useLocalSearchParams<{ responseId?: string; title?: string }>();
   const responseId = typeof params.responseId === 'string' ? params.responseId : '';
-  const title = typeof params.title === 'string' && params.title ? params.title : 'Razgovor o prijavi';
+  const hint = typeof params.title === 'string' && params.title ? params.title : null;
   const [chat, setChat] = useState<ApplicationChat | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -59,7 +59,7 @@ export default function ApplicationChatRoute() {
   const messages = chat ? [...chat.messages].reverse() : [];
 
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}>
-    <ScreenChrome variant="detail" title={title} onBack={() => router.canGoBack() ? router.back() : router.dismissTo('/')} />
+    <ScreenChrome variant="detail" title={chat?.otherName ?? hint ?? 'Razgovor o prijavi'} subtitle={chat?.taskTitle ?? undefined} onBack={() => router.canGoBack() ? router.back() : router.dismissTo('/')} />
     <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <FlatList inverted data={messages} keyExtractor={item => item.id} contentContainerStyle={s.list}
         ListFooterComponent={chat && chat.messages.length === 0 ? <T variant="note" tone="muted" style={s.empty}>

@@ -33,7 +33,7 @@ import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, INTERVIEW_MODE
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
-import { confirmedSlots, placeSlots, placeStateForAi } from '../../../src/contracts/placeReadiness.ts';
+import { confirmedSlots, placeSlots, placeStateForAi, slotPlace } from '../../../src/contracts/placeReadiness.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput } from '../_shared/conversationIntent.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
@@ -459,7 +459,7 @@ function needProcessState(activeFacts: any[], timeContext: ServerTimeContext, pl
       : 'Svi obavezni podaci za nacrt su poznati; ne tražite opcione detalje.',
     placeStateForAi(place),
     ...(placeState?.copyNeedsRefresh ? ['Postojeći naslov i opis potiču iz ranijeg ugovora. U ovom redovnom odgovoru ponovo pripremite oba postojeća polja iz sačuvanih korisničkih činjenica, bez lokacije koja se prikazuje zasebno; ne tražite novu potvrdu u razgovoru samo radi ove korekcije.'] : []),
-    ...needStepState(place, placeState, !missing.length),
+    ...needStepState(place, placeState, !missing.length, [facts.get('need.title'), facts.get('need.description')].filter(x => typeof x === 'string').join(' ')),
     'Dalje: aplikacija nudi mapu prema spremnosti lokacije; korisnik potvrđuje tačke (REMOTE bez mape). Pregled se formira automatski prema stvarnom stanju.',
     placeState
       ? 'O mapi i pregledu koristite stvarno stanje; objasnite sledeći korak samo kada je korisno.'
@@ -473,7 +473,7 @@ const slotName = (slot: string, geography: any) => slot === 'start' && geography
   : SLOT_NAME[slot] ?? `stanica ${Number(slot.split('/')[1]) + 1}`;
 
 /** AI-7: the map and the review as the server holds them before this message (only when the turn context carries them). */
-function needStepState(place: { geography: any }, placeState: NeedPlaceState | null, complete: boolean): string[] {
+function needStepState(place: { geography: any }, placeState: NeedPlaceState | null, complete: boolean, copy = ''): string[] {
   if (!placeState || !place.geography) return [];
   const remote = place.geography.mode === 'REMOTE';
   const slots = remote ? [] : placeSlots(place.geography);
@@ -490,7 +490,22 @@ function needStepState(place: { geography: any }, placeState: NeedPlaceState | n
   // Owner, 16.12.2026: while the map waits, the conversation is about the place only.
   const waiting = !remote && done.length < slots.length
     ? 'Dok mapa čeka potvrdu, u ovom odgovoru ne postavljajte pitanja o terminu, ceni ni broju ljudi; ta pitanja dolaze posle potvrde mesta.' : '';
-  return [map, waiting, review].filter(Boolean);
+  // Owner, 16.12.2026: a pin moved far from the words must carry the title and description with it. The confirmed
+  // place of each pinned slot (as the server re-read it from the pin) is stated, so the reply can reconcile the text.
+  const text = copy.toLocaleLowerCase('sr');
+  const absent: string[] = [];
+  for (const slot of done) {
+    const p = slotPlace(slot as any, place.geography);
+    const name = (p?.area || p?.city || '').trim();
+    // Only the locality the pin was read as. Serbian declines place names ("Novi Sad" → "Novom Sadu"), so each word is
+    // matched by its stem (all but the last two letters, at least three); every word's stem in the copy counts as agreement.
+    const stems = name.toLocaleLowerCase('sr').split(/[\s,]+/).filter(Boolean).map(word => word.slice(0, Math.max(3, word.length - 2)));
+    if (stems.length && text && !stems.every(stem => text.includes(stem))) absent.push(`${slotName(slot, place.geography)}: ${name}`);
+  }
+  const pinned = absent.length
+    ? `Korisnik je na mapi potvrdio mesto koje naslov i opis ne pominju (${absent.join('; ')}). U ovom odgovoru obavezno ponovo napišite need.title i need.description tako da odgovaraju potvrđenim mestima i kratko recite korisniku da ste ih uskladili.`
+    : '';
+  return [map, pinned, waiting, review].filter(Boolean);
 }
 
 function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, includeRuntime = true) {
@@ -703,9 +718,14 @@ function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unk
 
   switch (mode) {
     case 'STATIONARY': return start && !end && !serviceArea && !waypoints.length ? { mode, start, ...option } : null;
-    // A route sent as start + a single waypoint means the same A→B trip: the waypoint is the destination.
-    case 'POINT_TO_POINT': return start && !serviceArea && (end ? !waypoints.length : waypoints.length === 1)
-      ? { mode, start, end: end ?? waypoints[0], ...option } : null;
+    // A route sent as start + a single waypoint means the same A→B trip: the waypoint is the destination. With more
+    // stops it is a route with stops: the last one is the destination when no end was named (owner, 16.12.2026).
+    case 'POINT_TO_POINT':
+      if (!start || serviceArea) return null;
+      if (!waypoints.length) return end ? { mode, start, end, ...option } : null;
+      if (!end && waypoints.length === 1) return { mode, start, end: waypoints[0], ...option };
+      { const stops = end ? waypoints : waypoints.slice(0, -1);
+        return { mode: 'MULTI_STOP', start, ...(stops.length ? { waypoints: stops } : {}), end: end ?? waypoints[waypoints.length - 1], ...option }; }
     case 'MULTI_STOP': return start && !serviceArea && (end || waypoints.length)
       ? { mode, start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}), ...option } : null;
     case 'AREA_BASED': return !end && !waypoints.length && (start || serviceArea)
