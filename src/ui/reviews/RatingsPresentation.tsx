@@ -18,7 +18,7 @@ import { ReviewCommentText } from './ReviewCommentText';
 
 /**
  * "Ocene" (T4a, 2026-10-07): the place the rating line of the profile leads to. Two tabs, in the owner's words (O-33, 06.12.2026): "O meni"
- * (what others gave the person) and "Koje sam dao/la" (what the person gave), each review with the role it was given in. Presentation only: the route reads, owns every guard and navigates.
+ * (what others gave the person) and "Date" (what the person gave), each review with the role it was given in. Presentation only: the route reads, owns every guard and navigates.
  *
  * Primljene shows what the backend answers about the person's own account: the average with its count and, in a build with the
  * written comments (D12), the comments about the person. The individual ratings behind the average are not listed because the
@@ -28,7 +28,7 @@ import { ReviewCommentText } from './ReviewCommentText';
  * Date lists the ratings the person left, each with the other side, the stars, the day and the Dogovor; a row opens that Dogovor.
  */
 export type RatingsTab = 'received' | 'given';
-export const RATINGS_TABS: readonly { key: RatingsTab; label: string }[] = [{ key: 'received', label: 'O meni' }, { key: 'given', label: 'Koje sam dao/la' }];
+export const RATINGS_TABS: readonly { key: RatingsTab; label: string }[] = [{ key: 'received', label: 'Dobijene' }, { key: 'given', label: 'Date' }];
 
 export type ReceivedView =
   | { kind: 'loading' } | { kind: 'error'; onRetry: () => void }
