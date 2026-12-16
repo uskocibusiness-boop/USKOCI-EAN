@@ -114,7 +114,11 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
   const step = answersChange ? <V2Action tone="brand" label="Odgovorite na predlog" onPress={onChanges} style={s.flex} />
     : canConfirm ? <V2Action tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
       : canReport ? <V2Action tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
-          : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : <View style={s.flex} />;
+          : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : null;
+  const more = onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
+    accessibilityHint="Uslovi i izmene Dogovora, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
+    <Glyph name="more" size={22} tone="ink" />
+  </Press> : null;
   return <View style={s.person}>
     <View style={s.personHead}>
       <Press accessibilityRole="button" accessibilityLabel={`Profil: ${person.name}`} accessibilityHint="Otvara profil, ocene i recenzije."
@@ -126,6 +130,8 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
         </View>
       </Press>
       <AgreementStatusChip chip={agreementChip(item, now)} />
+      {/* Without a step at the foot, "···" stays beside the status instead of standing alone on a line. */}
+      {step ? null : more}
     </View>
     {/* The terms are read here; nothing more opens from them (owner, 26.11.2026: no step that shows the same again). */}
     {facts ? <View accessible accessibilityLabel={`Uslovi Dogovora sa: ${person.name}`} style={s.personFacts}>
@@ -136,7 +142,7 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
       {canMarkPeriod && onPeriod ? <Press style={s.inline} accessibilityRole="button" onPress={onPeriod}
         accessibilityLabel={periodError ? 'Ponovo učitajte Vaše vreme' : period ? `U Vašem rasporedu: ${periodText}` : 'Dodajte u raspored'}>
         <FactArt kind="calendar" size={26} /><View style={s.flex}><T variant="copy">{periodText}</T>
-          <T variant="note" style={s.periodAdd}>{periodError ? 'Vaše vreme nije učitano · pokušajte ponovo' : period ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T></View>
+          <T variant="note" style={s.periodAddInline}>{periodError ? 'Vaše vreme nije učitano · pokušajte ponovo' : period ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T></View>
       </Press> : <View style={s.inline}><FactArt kind="calendar" size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{periodText}</T></View>}
     </View> : null}
     {sayAttention ? <View style={s.inline}><View style={s.dot} /><T variant="note" style={s.warn} numberOfLines={2}>{attention!.title}</T></View> : null}
@@ -144,14 +150,11 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
     {item.problemOtvoren ? <T variant="note" tone="danger">Prijavljen je problem</T> : null}
     {item.stanje === 'CANCELLED' && cancelled ? <T testID="task-person-cancellation" variant="note" tone="muted">{cancelled}</T> : null}
     {autoConfirm ? <T variant="note" tone="muted">Ako ne odgovorite, završetak se sam potvrđuje: {autoConfirm}.</T> : null}
-    <View style={s.personFoot}>
+    {step ? <View style={s.personFoot}>
       {step}
       {/* No message icon beside the step (owner, 26.11.2026): Poruke is one tap away in the bar on top. */}
-      {onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
-        accessibilityHint="Uslovi i izmene Dogovora, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
-        <Glyph name="more" size={22} tone="ink" />
-      </Press> : null}
-    </View>
+      {more}
+    </View> : null}
   </View>;
 }
 
@@ -591,6 +594,7 @@ const s = StyleSheet.create({
   personWho: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
   personFacts: { gap: sys.space.sm },
   personFoot: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
+  periodAddInline: { color: sys.color.green },
   periodAdd: { color: sys.color.green, paddingLeft: FACT_ROW_ART + sys.space.md },
   calendarRow: { gap: 2 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },

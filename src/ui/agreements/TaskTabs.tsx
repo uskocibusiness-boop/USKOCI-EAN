@@ -21,9 +21,10 @@ export function TaskTabs({ owner, selected, agreed, applications, messages, onSe
   return <View style={s.row} accessibilityRole="tablist">
     <Tab label="Pregled zadatka" short="Pregled" art="tasks" selected={selected === 'overview'} onPress={() => onSelect('overview')} />
     {/* A worker's Dogovor has one other person, the task owner, who stands on Pregled (owner, 25.11.2026): no part of its own. */}
-    {owner ? <Tab label="Dogovoreni" short={`Dogovoreni${agreed ? ` ${agreed}` : ''}`} art="agreements"
+    {/* The count sits on the picture, so four names fit whole beside the arrow and "···" (owner, 16.12.2026). */}
+    {owner ? <Tab label="Dogovoreni" short="Dogovoreni" count={agreed} art="agreements"
       selected={selected === 'agreed'} onPress={() => onSelect('agreed')} /> : null}
-    {owner ? <Tab label="Prijave" short={`Prijave${applications ? ` ${applications}` : ''}`} art="applications" dot={applications > 0}
+    {owner ? <Tab label="Prijave" short="Prijave" count={applications} attention art="applications"
       selected={selected === 'applications'} onPress={() => onSelect('applications')} /> : null}
     {messages ? <Tab label="Poruke" short="Poruke" art="chat" selected={selected === 'messages'} onPress={() => onSelect('messages')} /> : null}
   </View>;
@@ -45,14 +46,18 @@ export function TaskTopBar({ onBack, backLabel = 'Nazad', right, ...tabs }: Para
   </View>;
 }
 
-function Tab({ label, short, art, selected, dot, onPress }: {
-  label: string; short: string; art: FactArtKind; selected: boolean; dot?: boolean; onPress: () => void;
+function Tab({ label, short, art, selected, count = 0, attention = false, onPress }: {
+  label: string; short: string; art: FactArtKind; selected: boolean; count?: number; attention?: boolean; onPress: () => void;
 }) {
-  return <Press accessibilityRole="tab" accessibilityLabel={short !== label ? `${label}, ${short}` : label} accessibilityState={{ selected }}
+  return <Press accessibilityRole="tab" accessibilityLabel={count ? `${label}, ${count}` : label} accessibilityState={{ selected }}
     onPress={onPress} style={[s.tab, selected && s.tabOn]}>
-    <View style={s.art}><FactArt kind={art} size={26} /></View>
+    <View style={s.art}>
+      <FactArt kind={art} size={26} />
+      {count ? <View style={[s.count, attention && s.countAttention]}>
+        <T allowFontScaling={false} style={s.countText}>{count > 99 ? '99+' : count}</T>
+      </View> : null}
+    </View>
     <T variant="meta" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[s.label, selected && s.labelOn]}>{short}</T>
-    {dot ? <View style={s.dot} /> : null}
   </Press>;
 }
 
@@ -69,5 +74,8 @@ const s = StyleSheet.create({
   art: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center' },
   label: { color: sys.color.muted, fontSize: 12, lineHeight: 15 },
   labelOn: { color: sys.color.ink, fontWeight: '700' },
-  dot: { position: 'absolute', top: 6, right: 14, width: 9, height: 9, borderRadius: 5, backgroundColor: sys.color.warn },
+  count: { position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: sys.color.green },
+  countAttention: { backgroundColor: sys.color.warn },
+  countText: { color: sys.color.onGreen, fontSize: 10, lineHeight: 12, fontWeight: '700' },
 });

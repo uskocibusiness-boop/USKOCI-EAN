@@ -211,7 +211,8 @@ function PrivatePoints({ value, scope, canUse }: { value: ExactLocationReveal; s
     {value.adresa ? <T>{value.adresa}</T> : null}
     {value.accessNotes ? <T variant="meta">{value.accessNotes}</T> : null}
     {/* Each point is a bare row parted by space; the section around it is the only box, and nothing here draws a line. */}
-    {points.map(item => <View key={item.slot} style={s.point}>
+    {/* One place is the address above; only a route or several stops name each point. */}
+    {(points.length > 1 ? points : []).map(item => <View key={item.slot} style={s.point}>
       <T variant="bodyStrong">{slotLabel(item.slot)}</T>
       {item.address ? <T>{item.address}</T> : null}
       {item.accessNotes ? <T variant="meta">{item.accessNotes}</T> : null}
