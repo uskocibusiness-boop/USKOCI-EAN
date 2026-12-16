@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
+import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useInbox } from '../hooks/useInbox';
 import { useReducedMotion } from './system/motion';
@@ -11,7 +11,6 @@ import { neprocitanih } from './system/plural';
 
 const s = StyleSheet.create({
   control: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  bellIcon: { width: 34, height: 34 },
   // The existing badge stays over the upper right edge of the same 48 px touch area.
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: sys.radius.pill,
     backgroundColor: sys.color.orange, borderWidth: 2, borderColor: sys.color.surface, alignItems: 'center', justifyContent: 'center' },
@@ -57,7 +56,11 @@ export function InboxBell() {
     onPress={() => router.push('/obavestenja')} hitSlop={0} style={s.control}>
     <Animated.View testID="inbox-bell-drawing" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ transform: [{ rotate }] }}>
-      <Image source={require('../../assets/illustrations/natural-v1/bell.webp')} style={s.bellIcon} contentFit="contain" />
+      {/* V30 (owner, 15.12.2026): the quiet flat bell of the navigation family; the unread count stays its own badge. */}
+      <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={sys.navigation.foreground} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M5.9 16.5c1.35-1.65 1.65-3.3 1.65-5.8a4.45 4.45 0 0 1 8.9 0c0 2.5.3 4.15 1.65 5.8l1.1 1.35H4.8l1.1-1.35Z" />
+        <Path d="M10.1 20.2c.38.77 1.02 1.15 1.9 1.15s1.52-.38 1.9-1.15" />
+      </Svg>
     </Animated.View>
     {count != null && count > 0 && <View style={s.badge}>
       <T variant="label" maxFontSizeMultiplier={1} style={s.badgeText}>{count > 99 ? '99+' : count}</T>

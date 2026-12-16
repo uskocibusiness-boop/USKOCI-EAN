@@ -5,7 +5,7 @@ import { T } from '../Text';
 import { Press } from '../Press';
 import { V2Action } from '../v2/V2Action';
 import { Glyph } from '../system/Glyph';
-import { FactArt } from '../system/FactArt';
+import Svg, { Path } from 'react-native-svg';
 import { ruleWidth } from '../system/layout';
 import { sys } from '../system/tokens';
 import { qaCountLine, waitingWords, type QaInlineItem, type QaInlineReady, type TaskQaInlineState } from './taskQaInlineModel';
@@ -46,10 +46,11 @@ export function TaskQaInline({ state, onRetry, onAsk, onAnswer, onOpenAll, disab
   return <View testID="task-qa-inline" style={s.section}>
     <View style={s.head}>
       <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={s.questionArt}>
-        <FactArt kind="chat" size={30} cut="art" />
-        <View style={s.questionBadge}>
-          <T allowFontScaling={false} style={s.questionMark}>?</T>
-        </View>
+        {/* V30 (owner, 15.12.2026): one drawn question mark in a speech bubble, not a 3D chat with an orange badge. */}
+        <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={sys.color.green} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M6.7 4.45h10.6a4.05 4.05 0 0 1 4.05 4.05v6.45A4.05 4.05 0 0 1 17.3 19h-6.0l-5.75 2.45V19a4.05 4.05 0 0 1-3.0-3.92V8.5A4.05 4.05 0 0 1 6.7 4.45Z" />
+          <Path d="M9.45 10.05a2.7 2.7 0 1 1 4.4 2.12c-.86.72-1.2 1.0-1.2 1.85" /><Path d="M12.6 16.7h.05" />
+        </Svg>
       </View>
       <T accessibilityRole="header" variant="heading" style={s.title}>Pitanja i odgovori</T>
       {state.phase === 'ready' && state.waiting > 0 ? <WaitingChip label={waitingWords(state.waiting)} testID="task-qa-waiting" /> : null}
@@ -138,9 +139,6 @@ const s = StyleSheet.create({
   section: { gap: sys.space.md },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: sys.space.md, rowGap: sys.space.xs },
   questionArt: { width: 38, height: 36, alignItems: 'center', justifyContent: 'center' },
-  questionBadge: { position: 'absolute', right: 0, top: 0, width: 16, height: 16, borderRadius: 8,
-    borderWidth: 1, borderColor: sys.color.onGreen, backgroundColor: sys.color.orange, alignItems: 'center', justifyContent: 'center' },
-  questionMark: { fontSize: 11, lineHeight: 13, fontWeight: '700', color: sys.color.onOrange, includeFontPadding: false },
   title: { color: sys.color.ink, flexShrink: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: sys.space.sm },
   emptyRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: sys.space.xs },
