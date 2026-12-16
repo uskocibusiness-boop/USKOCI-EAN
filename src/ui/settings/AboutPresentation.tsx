@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { BuildIdentity } from '../BuildIdentity';
 import { BrandLockup } from '../entry/BrandAssets';
 import { T } from '../Text';
-import { FactArt } from '../system/FactArt';
+import { Glyph } from '../system/Glyph';
 import { FactRow } from '../system/FactRow';
 import { sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow, SettingsScreen } from './SettingsPresentation';
@@ -40,9 +40,9 @@ export function AboutView({ onBack, onRules, onPrivacy, onHowItWorks }: { onBack
       <T variant="note" tone="muted" style={s.ai}>Asistent pomaže da sastavite zadatak. Vi pregledate i potvrđujete.</T>
     </SettingsGroup>
     <SettingsGroup title="O aplikaciji">
-      <SettingsRow label="Kako radi" icon={<FactArt kind="info" size={32} />} onPress={onHowItWorks} />
-      <SettingsRow label="Pravila i saglasnosti" icon={<FactArt kind="document" size={32} />} onPress={onRules} />
-      <SettingsRow label="Privatnost i podaci" icon={<FactArt kind="eye" size={32} />} last onPress={onPrivacy} />
+      <SettingsRow label="Kako radi" icon={<Glyph name="info" size={22} tone="ink" />} onPress={onHowItWorks} />
+      <SettingsRow label="Pravila i saglasnosti" icon={<Glyph name="tasks" size={22} tone="ink" />} onPress={onRules} />
+      <SettingsRow label="Privatnost i podaci" icon={<Glyph name="shield" size={22} tone="ink" />} last onPress={onPrivacy} />
     </SettingsGroup>
     <BuildIdentity />
   </SettingsScreen>;

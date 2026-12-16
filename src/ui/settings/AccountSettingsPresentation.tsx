@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
-import { FactArt, type FactArtKind } from '../system/FactArt';
+import type { GlyphName } from '../system/Glyph';
 import { Screen } from '../system/Screen';
 import { sys } from '../system/tokens';
 import { AccountHeader } from '../profile/AccountHeader';
@@ -14,17 +14,17 @@ export function AccountSettings({ busy, section = 'overview', open, onBack }: {
   busy: boolean; section?: 'overview' | 'account';
   open: (path: ProfileHubPath) => void; onBack: () => void;
 }) {
-  // Owner, 26.11.2026: the app's 3D pictures in every menu, and a second line only where it says a fact (a version, a status, an answer).
-  const row = (label: string, art: FactArtKind, path: ProfileHubPath, detail?: string) =>
+  // V30 (owner, 15.12.2026): functional rows carry quiet flat symbols; 3D pictures stay for content.
+  const row = (label: string, art: GlyphName, path: ProfileHubPath, detail?: string) =>
     <AccountRow label={label} detail={detail} disabled={busy} art={art} onPress={() => open(path)} />;
   return <Screen kind="detail" background="wash" contentStyle={s.content}
     header={<AccountHeader title={section === 'account' ? 'Nalog' : 'Podešavanja'} onBack={onBack} disabled={busy} />}>
     {section === 'account' ? <AccountGroup>
-      {row('Lični podaci', 'person', '/profil/podaci', 'Ime i fotografija')}
+      {row('Lični podaci', 'profile', '/profil/podaci', 'Ime i fotografija')}
       {row('Pristup nalogu', 'lock', '/profil/lozinka', 'Email za prijavu i promena lozinke')}
     </AccountGroup> : <AccountGroup>
-      {row('Nalog', 'person', '/profil/nalog', 'Lični podaci i pristup')}
-      {row('Obaveštenja', 'bell', '/profil/obavestenja', 'Izaberite šta želite da primate')}
+      {row('Nalog', 'profile', '/profil/nalog', 'Lični podaci i pristup')}
+      {row('Obaveštenja', 'notifications', '/profil/obavestenja', 'Izaberite šta želite da primate')}
       {row('Privatnost i bezbednost', 'shield', '/profil/privatnost', 'Vaši podaci i blokirane osobe')}
       {row('Pomoć i podrška', 'support', '/podrska', 'Pitanja, problemi i Vaši zahtevi')}
       {row('O aplikaciji', 'info', '/profil/o-aplikaciji', 'Kako radi i pravna dokumenta')}
@@ -42,12 +42,12 @@ function AccountGroup({ title, children }: { title?: string; children: ReactNode
 /** The whole row is one target; the leading symbol names its subject and the
  * trailing caret consistently tells the user that another screen opens. */
 function AccountRow({ label, detail, art, disabled, onPress }: {
-  label: string; detail?: string; art: FactArtKind; disabled: boolean; onPress: () => void;
+  label: string; detail?: string; art: GlyphName; disabled: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail}
     accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     scaleTo={sys.motion.scale.row} style={s.row}>
-    <View style={s.iconWell}><FactArt kind={art} size={30} /></View>
+    <View style={s.iconWell}><Glyph name={art} size={22} tone={disabled ? 'muted' : 'ink'} /></View>
     <View style={s.copy}>
       <T tone={disabled ? 'muted' : 'ink'} style={s.title}>{label}</T>
       {detail ? <T tone="muted" style={s.detail}>{detail}</T> : null}
