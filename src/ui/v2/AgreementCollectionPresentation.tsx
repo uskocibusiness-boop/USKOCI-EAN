@@ -272,7 +272,7 @@ export function AgreementCollectionPresentation(props: Props) {
       {!hasRootHeader ? filters : null}
     </View> : null}
     {hasRootHeader ? <View style={s.filterBar}>
-      {section === 'history' ? back : null}
+      {/* The "Aktivni" tab beside it is the way back; an arrow here looked like leaving Dogovori. */}
       <View style={s.searchGrow}>{choices}</View>
       {filters}
     </View> : choices}
