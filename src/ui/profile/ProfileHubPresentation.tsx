@@ -8,7 +8,7 @@ import { T } from '../Text';
 import { ruleWidth } from '../system/layout';
 import { sys } from '../system/tokens';
 import { Avatar, FaceEdge } from '../system/Avatar';
-import { Glyph } from '../system/Glyph';
+import { Glyph, type GlyphName } from '../system/Glyph';
 import { ChromeIconButton } from '../system/ScreenChrome';
 import { Screen } from '../system/Screen';
 import { Section } from '../system/Section';
@@ -130,6 +130,7 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
   </Screen>;
 }
 
+const FLAT: Partial<Record<FactArtKind, GlyphName>> = { tasks: 'tasks', applications: 'send', calendar: 'calendar', chat: 'messages' };
 /** Figma profile destination cards, with the route retaining navigation admission. */
 function ProfileLink({ icon, label, subtitle, detail, attention, compact = false, disabled, onPress, onRetry, refreshError }: {
   icon: FactArtKind; label: string; subtitle?: string; detail?: string; attention?: boolean; compact?: boolean; disabled: boolean; onPress: () => void;
@@ -137,9 +138,9 @@ function ProfileLink({ icon, label, subtitle, detail, attention, compact = false
   refreshError?: boolean;
 }) {
   const content = <>
-    <View style={s.linkIconWell}>
-      <FactArt kind={icon} size={26} cut="art" />
-    </View>
+    {/* V30: list rows carry a quiet flat symbol; the 3D picture stays for the one destination card (Radni profil). */}
+    {compact && FLAT[icon] ? <View style={s.linkFlat}><Glyph name={FLAT[icon]!} size={22} tone={disabled ? 'muted' : 'ink'} /></View>
+      : <View style={s.linkIconWell}><FactArt kind={icon} size={26} cut="art" /></View>}
     <View style={s.linkCopy}>
       <T tone={disabled ? 'muted' : 'ink'} style={s.linkTitle}>{label}</T>
       {detail || subtitle ? <T tone="muted" style={s.detail}>{detail || subtitle}</T> : null}
@@ -167,6 +168,7 @@ function ProfileLink({ icon, label, subtitle, detail, attention, compact = false
 
 const s = StyleSheet.create({
   content: { gap: 20 },
+  linkFlat: { width: 32, alignItems: 'center' },
   activityLinks: { gap: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: sys.color.surface },
   identity: { backgroundColor: sys.color.surface, borderRadius: 24, padding: 16, alignItems: 'stretch', gap: 16 },
   identityTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16 },

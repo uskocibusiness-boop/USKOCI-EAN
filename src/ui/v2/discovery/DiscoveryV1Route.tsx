@@ -141,7 +141,6 @@ export function DiscoveryV1Route() {
     source={source} scopeKey={`${user.id}:${accountRevision}`} initialView={view}
     initialWorkArea={workArea.target} onInitialWorkAreaHandled={workArea.handled}
     isCurrent={current} onPersistView={persistView} onOpen={open} trace={trace} warmReturn={warmReturn}
-    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.navigate('/'))}
     onProfile={() => navigate(() => router.navigate('/profil'))}
     onNotifications={() => navigate(() => router.navigate('/obavestenja'))}
     onNew={() => navigate(() => router.navigate('/nova'))} forMeRequest={forMeRequest} onForMeRequestHandled={forMeHandled} onWorkProfile={() => navigate(() => router.navigate('/profil/radnik'))} />;
