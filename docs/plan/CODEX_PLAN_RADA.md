@@ -1,5 +1,11 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Zatvaranje naloga i automatsko brisanje podataka ponovo rade na LAB-u
+
+- Uzrok: kontrolni otisak koda za zatvaranje naloga (`closure_source_digest_v5`, ~300 navedenih funkcija + tabele, RLS, okidači) bio je prazan jer je spisak sadržao dve obrisane funkcije pripremljenog AI zahteva; time su bili ugašeni i zatvaranje naloga i svi poslovi zadržavanja (`retention_ai_source_ready` = null).
+- Ispravka (`scripts/sql/lab_closure_rebind_20261216.sql`): spisak bez dve obrisane funkcije; zadržavanje i oba sačuvana otiska vezani na trenutni otisak `8acbd2c7…`. Posle svake buduće izmene zakačenog koda otisak se ponovo računa i vezuje na isti način.
+- Stvarno zatvaranje probnog naloga na LAB-u: priprema → pregled (`ready`, politika `668ff0bd…`) → start → radnik (99 koraka) → CLOSED za ~4,5 min. Prijava više ne radi, email zamenjen nasumičnim nizom, metapodaci prazni, AI poruke, činjenice i profil obrisani; zapisi poteza čuvaju samo otiske. Prazni zapisi razgovora ostaju sa statusom OPEN (bez sadržaja).
+
 ## 16.12.2026 — AI razgovori: brži server, bez kontrola i bez ugašenog oporavka (vlasnik)
 
 - Kontrole uklonjene (`dcaabbd5`): regex ponovnog čitanja cene, gotove serverske rečenice za termin/mesto/„tvrdi neurađeno“, polje `claimsUnperformedAction`, veto „namere“, oznaka `priceUnit` i stari oblik dijaloga. Server proverava samo podatke koje upisuje; odgovor je uvek Geminijev.
