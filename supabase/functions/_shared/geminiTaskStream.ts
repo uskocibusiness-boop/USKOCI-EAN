@@ -55,8 +55,10 @@ function providerSchema(value: unknown, isRoot = true): unknown {
 // Let Gemini use its own sampling and thinking defaults on ordinary turns.
 // Only an operator can select an explicit comparison level. The saved request
 // already contains the exact choice, so replay never reads new settings.
+/** Owner, 16.12.2026: both interviews use this model for a first word in about one second (publication checks keep GEMINI_MODEL). */
+export const INTERVIEW_MODEL = 'gemini-3.6-flash';
 export function interviewGenerationConfig(level: string | undefined) {
-  return level === 'LOW' || level === 'MEDIUM' ? { thinkingConfig: { thinkingLevel: level } } : {};
+  return level === 'MINIMAL' || level === 'LOW' || level === 'MEDIUM' ? { thinkingConfig: { thinkingLevel: level } } : {};
 }
 
 export function geminiRequestBody(raw: string): string {
@@ -74,7 +76,7 @@ export function geminiRequestBody(raw: string): string {
   const thinking = generation.thinkingConfig;
   if (thinking !== undefined && (!thinking || typeof thinking !== 'object' || Array.isArray(thinking)
     || Object.keys(thinking).length !== 1
-    || !(thinking.thinkingBudget === 0 || ['LOW','MEDIUM'].includes(thinking.thinkingLevel)))) {
+    || !(thinking.thinkingBudget === 0 || ['MINIMAL','LOW','MEDIUM'].includes(thinking.thinkingLevel)))) {
     throw new Error('AI_STREAM_INVALID');
   }
   if (mime !== undefined || schema !== undefined) {

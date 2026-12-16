@@ -28,7 +28,7 @@ import { realignLookupOnPlaceChange } from '../_shared/placeCorrection.mjs';
 import { needProviderFactsSchema } from '../_shared/needProviderSchema.mjs';
 import { NEED_COPY_CONTRACT, needCopyPersistenceProposals } from '../_shared/needCopyContract.ts';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, interviewGenerationConfig, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, INTERVIEW_MODEL, interviewGenerationConfig, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
@@ -699,7 +699,9 @@ function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unk
 
   switch (mode) {
     case 'STATIONARY': return start && !end && !serviceArea && !waypoints.length ? { mode, start, ...option } : null;
-    case 'POINT_TO_POINT': return start && end && !serviceArea && !waypoints.length ? { mode, start, end, ...option } : null;
+    // A route sent as start + a single waypoint means the same A→B trip: the waypoint is the destination.
+    case 'POINT_TO_POINT': return start && !serviceArea && (end ? !waypoints.length : waypoints.length === 1)
+      ? { mode, start, end: end ?? waypoints[0], ...option } : null;
     case 'MULTI_STOP': return start && !serviceArea && (end || waypoints.length)
       ? { mode, start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}), ...option } : null;
     case 'AREA_BASED': return !end && !waypoints.length && (start || serviceArea)
@@ -947,7 +949,7 @@ async function callGemini(
       systemInstruction: { parts: stableSystemParts },
       contents: augmentedContents,
       generationConfig: {
-        ...interviewGenerationConfig(Deno.env.get('USKOCI_INTERVIEW_THINKING_LEVEL') ?? 'LOW'),
+        ...interviewGenerationConfig('MINIMAL'),
         maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
         responseMimeType: 'application/json',
         responseSchema: responseSchema,
@@ -1222,7 +1224,7 @@ Deno.serve(async (req: Request) => {
       history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
       priorClassification = claimPriorClassification(claim.context.classification);
     }
-    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = Deno.env.get('GEMINI_MODEL') ?? '';
+    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = INTERVIEW_MODEL;
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
     const timeContext = serverTimeContext(new Date());
     let confirmedReply: string | null = null;
@@ -1255,12 +1257,12 @@ Deno.serve(async (req: Request) => {
     const taskDraftRevision = history.reduce((latest: number, row: any) =>
       Number.isSafeInteger(row?.sequence_no) ? Math.max(latest, row.sequence_no) : latest, 0);
     try {
-      if (wantsStream && (provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash')) {
+      if (wantsStream && provider !== 'gemini') {
         await retireAttempt();
         return response(503, { code: 'AI_STREAM_NOT_CONFIGURED', message: 'Razgovor uživo još nije podešen.' });
       }
       // Every new inference uses the approved provider and shared reservation.
-      if (provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash'
+      if (provider !== 'gemini'
         || !geminiKey || !aiProviderRuntimeEnabled((key:string)=>Deno.env.get(key))) {
         await retireAttempt();
         return response(503, { code: 'AI_PROVIDER_NOT_CONFIGURED', message: 'AI obrada još nije aktivirana na serveru.' });

@@ -1,5 +1,12 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## 16.12.2026 — Ceo tok sa dva naloga; brži model za AI razgovore (vlasnik)
+
+- Dva probna naloga na LAB-u: moler (JA MOGU od „Ćao“, profil sačuvan ACTIVE) i naručilac (MENI TREBA od „Ćao“, pin, pregled, provera objave, objava). Zadatak „Krečenje dnevne sobe“ (Bačka Palanka) pojavio se u molerovom „Za mene“; prilika (`opportunity_deliveries`) nastala 3 s posle objave. Stvarni push na telefon nije proveren (probni nalog nema uređaj).
+- Ispravljeno: Gemini više ne menja ime profila (čuvanje je padalo sa WORKER_AI_STALE); ruta A→B poslata kao početak + jedna usputna tačka prihvata se kao početak + kraj (ranije je ruta uvek odbacivana); zanimanje dobija širu uslugu zanata; JA MOGU čita katalog paralelno sa preuzimanjem razgovora.
+- Model (odluka vlasnika): oba AI razgovora na `gemini-3.6-flash`, razmišljanje MINIMAL (`INTERVIEW_MODEL`); provera objave i QA klasifikacija ostaju na `GEMINI_MODEL`. Merenje: Gemini do prve reči ~1,2–1,3 s (ranije 1,9–2,5 s), na ekranu 1,6–2,4 s. Kvalitet na probnim razgovorima dobar (tačni datumi, cena po osobi, ruta, postojeće usluge, mešovito pravno svojstvo); sitne slovne greške moguće. Edge LAB: v72 / v66.
+- Ostaje: server pre Geminija 0,4–1,2 s (preuzimanje razgovora, budžet, upis slanja); mapa u razgovoru kao poseban korak; Gemini najavljuje „pregled je spreman“ pre potvrde pina.
+
 ## 16.12.2026 — Zatvaranje naloga i automatsko brisanje podataka ponovo rade na LAB-u
 
 - Uzrok: kontrolni otisak koda za zatvaranje naloga (`closure_source_digest_v5`, ~300 navedenih funkcija + tabele, RLS, okidači) bio je prazan jer je spisak sadržao dve obrisane funkcije pripremljenog AI zahteva; time su bili ugašeni i zatvaranje naloga i svi poslovi zadržavanja (`retention_ai_source_ready` = null).

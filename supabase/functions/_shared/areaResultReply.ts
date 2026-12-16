@@ -45,7 +45,7 @@ export async function areaResultReply(input: {
         + resultText(input.code, place) }] },
       contents: [...recent.map(m => ({ role: m.role === 'USER' ? 'user' : 'model', parts: [{ text: m.body.slice(0, 2000) }] })),
         ...(recent.at(-1)?.role === 'USER' && recent.at(-1)?.body === input.userText ? [] : [{ role: 'user', parts: [{ text: input.userText.slice(0, 2000) }] }])],
-      generationConfig: { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'LOW' }, responseMimeType: 'application/json',
+      generationConfig: { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'MINIMAL' }, responseMimeType: 'application/json',
         responseSchema: { type: 'OBJECT', properties: { assistantMessage: { type: 'STRING' } }, required: ['assistantMessage'] } },
     });
     const timeout = new AbortController(), timer = setTimeout(() => timeout.abort(), 12_000);

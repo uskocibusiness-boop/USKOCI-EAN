@@ -9,7 +9,7 @@ import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, interviewGenerationConfig, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, INTERVIEW_MODEL, interviewGenerationConfig, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
@@ -118,7 +118,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null,{ status:204,headers:cors });
   if (req.method !== 'POST') return json(405,{code:'METHOD_NOT_ALLOWED'});
   const url = Deno.env.get('SUPABASE_URL') ?? '', anon = readSupabasePublishableKey((name: string) => Deno.env.get(name)) ?? '', service = readSupabaseServiceKey((name: string) => Deno.env.get(name)) ?? '';
-  const key = Deno.env.get('GEMINI_API_KEY') ?? '', model = Deno.env.get('GEMINI_MODEL') ?? '';
+  const key = Deno.env.get('GEMINI_API_KEY') ?? '', model = INTERVIEW_MODEL;
   const authorization = req.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ') || authorization.length>16384) return json(401,{code:'AUTH_REQUIRED'});
   if (!url || !anon || !service) return json(503,{code:'WORKER_AI_UNAVAILABLE'});
@@ -191,7 +191,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   } catch { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   // Configuration and reservations precede provider I/O. Failed admission is a
   // known failure; later settlement keeps dispatch and request identity intact.
-  if (Deno.env.get('AI_PROVIDER')!=='gemini' || model!=='gemini-3.8-flash' || !key || !aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name))) {
+  if (Deno.env.get('AI_PROVIDER')!=='gemini' || !key || !aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name))) {
     try { await fail(); } catch {} return json(503,{code:'WORKER_AI_NOT_CONFIGURED'});
   }
   // Before dispatch a disconnected phone cancels the turn. After the database
@@ -270,7 +270,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         systemInstruction: { parts: stableSystemParts },
         contents: augmentedHistory,
         generationConfig: {
-          ...interviewGenerationConfig(Deno.env.get('USKOCI_INTERVIEW_THINKING_LEVEL') ?? 'LOW'),
+          ...interviewGenerationConfig('MINIMAL'),
           maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
           responseMimeType: 'application/json',
           responseSchema: interviewSchemaDescriptions(responseSchema, 'WORKER_CAPABILITY'),
