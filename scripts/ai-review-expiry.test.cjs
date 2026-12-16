@@ -70,7 +70,7 @@ function harness(kind = 'task', options = {}) {
   let command = options.command ? { reviewId: ID(3), clientRequestId: ID(5), needId: ID(6), needRevision: 1,
     authoritative: true, state: options.command, evaluation: null } : null;
   let worker = { accountId: ID(1), conversationId: ID(2), profileId: ID(4), revision: 1, status: 'OPEN',
-    stale: false, safety: 'ALLOW', candidate: profile, review, profileStatus: 'DRAFT', saved: null, messages: [], turn: null };
+    stale: false, safety: 'ALLOW', candidate: profile, review, profileStatus: 'DRAFT', saved: null, messages: [{ id: ID(9), role: 'USER', body: 'Radim kao moler.', sequence: 1 }], turn: null };
   let write, preResolve;
   const record = (name, value) => { calls.push([name, value]); };
   const taskApi = {

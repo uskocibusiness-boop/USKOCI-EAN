@@ -487,7 +487,10 @@ function needStepState(place: { geography: any }, placeState: NeedPlaceState | n
     : complete && (remote || done.length === slots.length)
       ? 'Pregled zadatka još nije pripremljen; uslovi za njega su ispunjeni i sledeći korak je pregled u aplikaciji. Ne tvrdite da je spreman niti da se upravo priprema.'
       : 'Pregled zadatka još nije pripremljen.';
-  return [map, review].filter(Boolean);
+  // Owner, 16.12.2026: while the map waits, the conversation is about the place only.
+  const waiting = !remote && done.length < slots.length
+    ? 'Dok mapa čeka potvrdu, u ovom odgovoru ne postavljajte pitanja o terminu, ceni ni broju ljudi; ta pitanja dolaze posle potvrde mesta.' : '';
+  return [map, waiting, review].filter(Boolean);
 }
 
 function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, includeRuntime = true) {
