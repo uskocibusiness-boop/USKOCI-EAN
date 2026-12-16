@@ -34,8 +34,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { confirmedSlots, placeSlots, placeStateForAi } from '../../../src/contracts/placeReadiness.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint } from '../_shared/conversationIntent.mjs';
+import { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput } from '../_shared/conversationIntent.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 import { confirmedPinEvent } from '../_shared/confirmedPinEvent.ts';
 
@@ -55,7 +54,7 @@ const isLiveTaxonomyIntake = (): boolean => taxonomyIntakeEnabled((key:string)=>
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': `authorization, apikey, content-type, x-client-info, ${NEED_FACT_TURN_CAPABILITY_HEADER}, ${INTERVIEW_INTENT_HEADER}`,
+  'Access-Control-Allow-Headers': `authorization, apikey, content-type, x-client-info, ${NEED_FACT_TURN_CAPABILITY_HEADER}, x-uskoci-interview-intent`,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -81,7 +80,7 @@ const SCHEDULE_KINDS = new Set([
 ]);
 const GEOGRAPHY_MODES = new Set(['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE']);
 
-type NeedCheckCode = 'TASK_RELATION_DIFFERENT' | 'TASK_RELATION_UNCLEAR' | 'PRICE_CURRENCY_UNSUPPORTED' | 'PRICE_NOT_STATED'
+type NeedCheckCode = 'PRICE_CURRENCY_UNSUPPORTED' | 'PRICE_NOT_STATED'
   | 'PRICE_BASIS_UNSUPPORTED' | 'REPEATED_SCHEDULE_UNSUPPORTED' | 'SCHEDULE_CONFLICT' | 'PLACE_NOT_ACCEPTED';
 
 type ParsedTurn = {
@@ -93,11 +92,10 @@ type ParsedTurn = {
   locationAction?: LocationAction;
   // A rejected provider topology is never a new fact or permission to bind the old mode.
   geographyRejected?: boolean;
-  dialogue?: { taskRelation: string; schedulePattern: string; scheduleLimits?: string };
   // Validated current-turn provider proposal. Never part of a fact/SQL receipt.
   intentDecision?: ReturnType<typeof takeConversationIntent>;
   intentAllowsChanges?: boolean;
-  // Set only by settleSchedule (server): this turn decides a new schedule, so bounds it does not set again are superseded.
+  // Set only by settleAdmittedSchedule (server): this turn decides a new schedule, so bounds it does not set again are superseded.
   scheduleBoundsCleared?: boolean;
   // The normal guard path has already settled admitted schedule facts before persistence.
   scheduleSettled?: boolean;
@@ -105,14 +103,6 @@ type ParsedTurn = {
   technicalResult?: Readonly<{ code: NeedCheckCode; detail?: string | null }>;
 };
 
-// Only metadata with a remaining business consumer belongs in new requests.
-const DIALOGUE_VALUES = {
-  taskRelation: ['CONTINUE', 'DIFFERENT_TASK', 'UNCLEAR'],
-  schedulePattern: ['SINGLE', 'FLEXIBLE_RANGE', 'REPEATED', 'UNSPECIFIED'],
-};
-// AI-7 (owner, 06.12.2026): the model's reading of whether THIS message intentionally withdraws known time limits. A separate
-// field (not in DIALOGUE_VALUES) so an output from an earlier prepared request without it stays valid and means KEEP.
-const SCHEDULE_LIMITS = ['KEEP', 'REPLACE'];
 
 type ServerTimeContext = {
   nowUtc: string;
@@ -185,11 +175,8 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
   if (!turn.proposals.some(p => ['need.schedule_kind','need.starts_at','need.ends_at'].includes(String(p.key)))) return turn;
   const known = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
-  // A relative kind and an explicit bound must describe the same calendar window; never replace a contradictory bound with a default.
-  if (relativeScheduleConflict(turn.proposals, time)) return rejectRelativeSchedule(turn);
-  // Validate the candidate after the existing KEEP/REPLACE settlement, not against a bound that this turn withdraws.
-  // The projection is pure and does not authorize persistence. Validate the supplied timestamps below as before.
-  const projected = settleAdmittedSchedule(turn, activeFacts, time, placeState);
+  // Validate the schedule as it will be saved (a new kind clears old bounds), not against a bound that this turn withdraws.
+  const projected = settleAdmittedSchedule(turn, activeFacts, placeState);
   const effective = effectiveNeedFacts(activeFacts, projected);
   const start = calendarInstant(effective.get('need.starts_at'));
   const end = calendarInstant(effective.get('need.ends_at'));
@@ -408,14 +395,10 @@ function v2ProviderSchema(maxProposals = 12, mixedExecution = false) {
     properties: {
       safety: { type: 'STRING', enum: ['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'] },
       assistantMessage: { type: 'STRING' },
-      dialogue: { type: 'OBJECT', additionalProperties: false,
-        properties: Object.fromEntries(Object.entries(DIALOGUE_VALUES).map(([key, values]) =>
-          [key, { type: 'STRING', enum: values }]).concat([['scheduleLimits', { type: 'STRING', enum: SCHEDULE_LIMITS }]])),
-        required: [...Object.keys(DIALOGUE_VALUES), 'scheduleLimits'] },
       facts: needProviderFactsSchema(INTERVIEW_NEED_FACT_V2_KEYS, maxProposals, mixedExecution),
     },
     ...(mixedExecution ? { description: MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION } : {}),
-    required: ['safety', 'assistantMessage', 'facts', 'dialogue'],
+    required: ['safety', 'assistantMessage', 'facts'],
   });
 }
 
@@ -468,10 +451,6 @@ function needProcessState(activeFacts: any[], timeContext: ServerTimeContext, pl
   const geography = facts.get('need.task_geography') as any;
   const place = { geography: geography && typeof geography === 'object' ? geography : null,
     exactAddress: typeof facts.get('need.exact_address') === 'string' ? facts.get('need.exact_address') as string : null };
-  // A relative day said on an earlier date ("sutra" yesterday) no longer means the same day: the person is asked, naturally.
-  const relative = known.find(fact => fact.fact_key === 'need.schedule_kind' && ['TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].includes(String(fact.fact_value)));
-  const saidOn = relative && typeof relative.created_at === 'string' && Number.isFinite(Date.parse(relative.created_at))
-    ? serbiaTimeParts(new Date(relative.created_at)).localDate : null;
   return [
     'STANJE PROCESA PRE OVE PORUKE (ono što korisnik kaže u ovoj poruci ima prednost; ne pitajte za ono što upravo daje):',
     missing.length
@@ -480,8 +459,6 @@ function needProcessState(activeFacts: any[], timeContext: ServerTimeContext, pl
     placeStateForAi(place),
     ...(placeState?.copyNeedsRefresh ? ['Postojeći naslov i opis potiču iz ranijeg ugovora. U ovom redovnom odgovoru ponovo pripremite oba postojeća polja iz sačuvanih korisničkih činjenica, bez lokacije koja se prikazuje zasebno; ne tražite novu potvrdu u razgovoru samo radi ove korekcije.'] : []),
     ...needStepState(place, placeState, !missing.length),
-    ...(saidOn && saidOn !== timeContext.localDate
-      ? [`Termin „${relative.fact_value === 'TODAY_FLEXIBLE' ? 'danas' : relative.fact_value === 'TOMORROW_FLEXIBLE' ? 'sutra' : 'ove nedelje'}“ je rečen ${saidOn.split('-').reverse().join('.')}, a danas je ${timeContext.localDate.split('-').reverse().join('.')}: kratko proverite koji dan korisnik misli i zabeležite ga ponovo.`] : []),
     'Dalje: aplikacija nudi mapu prema spremnosti lokacije; korisnik potvrđuje tačke (REMOTE bez mape). Pregled se formira automatski prema stvarnom stanju.',
     placeState
       ? 'O mapi i pregledu koristite stvarno stanje; objasnite sledeći korak samo kada je korisno.'
@@ -756,21 +733,15 @@ function valueMatchesContract(key: string, value: unknown): boolean {
 
 function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): ParsedTurn {
   rejectManualOnlyFacts(parsed);
-  if (!exact(parsed, ['safety', 'assistantMessage', 'facts', 'dialogue']) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(parsed.safety) ||
+  if (!exact(parsed, ['safety', 'assistantMessage', 'facts']) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(parsed.safety) ||
     !Array.isArray(parsed.facts) || parsed.facts.length > maxProposals) {
     // Distinguish contract failures without logging user text or provider data.
     console.info('NEED_AI_OUTPUT_GATE', 'ROOT_SHAPE',
-      'rootExact', exact(parsed, ['safety', 'assistantMessage', 'facts', 'dialogue']),
+      'rootExact', exact(parsed, ['safety', 'assistantMessage', 'facts']),
       'safetyValid', ['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(parsed.safety),
       'factCount', Array.isArray(parsed.facts) ? parsed.facts.length : -1);
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
-  // Dialogue labels steer schedule settlement only; an odd label falls back to its neutral value instead of failing the turn.
-  const pick = (value: unknown, values: string[], fallback: string) => values.includes(String(value)) ? String(value) : fallback;
-  const rawDialogue = parsed.dialogue && typeof parsed.dialogue === 'object' ? parsed.dialogue : {};
-  const dialogue = { taskRelation: pick(rawDialogue.taskRelation, DIALOGUE_VALUES.taskRelation, 'CONTINUE'),
-    schedulePattern: pick(rawDialogue.schedulePattern, DIALOGUE_VALUES.schedulePattern, 'UNSPECIFIED'),
-    scheduleLimits: pick(rawDialogue.scheduleLimits, SCHEDULE_LIMITS, 'KEEP') };
   const safety = parseSafety(parsed?.safety);
   const assistantMessage = typeof parsed?.assistantMessage === 'string'
     ? parsed.assistantMessage.trim()
@@ -854,10 +825,9 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
     return { safety: safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
       assistantMessage,
       proposals: proposals.filter(p => !scheduleKeys.includes(String(p.key))),
-      dialogue: { ...dialogue, scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' },
       ...(geographyRejected ? { geographyRejected: true } : {}) };
   }
-  return { safety: geographyRejected && safety === 'ALLOW' ? 'CLARIFY' : safety, assistantMessage, proposals, dialogue,
+  return { safety: geographyRejected && safety === 'ALLOW' ? 'CLARIFY' : safety, assistantMessage, proposals,
     ...(geographyRejected ? { geographyRejected: true } : {}) };
 }
 
@@ -881,8 +851,8 @@ async function callGemini(
   onPreview?: (delta: string) => void,
 ) {
   const parseOutput = async (value: any) => {
-    const intentDecision = takeConversationIntent(value, text);
-    value = guardInterviewIntentOutput(intentDecision.output, intentDecision, 'NEED');
+    const intentDecision = takeConversationIntent(value);
+    value = guardInterviewIntentOutput(intentDecision.output, 'NEED');
     if (singlePass) {
       const extracted = takeSinglePassTaxonomy(value,singlePass.catalog);
       value = extracted.output;
@@ -890,7 +860,7 @@ async function callGemini(
     }
     const parseFacts=(output:any)=>parseV2Output(output,maxProposals,mixedExecution);
     const parsedTurn=locationContext ? parseLocationOutput(value,locationContext,parseFacts) : parseFacts(value);
-    const intentAllowsChanges = intentAllowsDomain(intentDecision, 'NEED') && ['ALLOW', 'CLARIFY'].includes(parsedTurn.safety);
+    const intentAllowsChanges = ['ALLOW', 'CLARIFY'].includes(parsedTurn.safety);
     if (!intentAllowsChanges) return { ...parsedTurn, intentDecision, intentAllowsChanges };
     if (mixedExecution) {
       const prior = activeFacts.find(f => f.fact_key==='need.task_geography' && f.status!=='UNKNOWN')?.fact_value;
@@ -915,7 +885,7 @@ async function callGemini(
       };
     }
     // Normal turns already carry the exact settled schedule. Early returns can only settle their surviving facts.
-    if (!guarded.scheduleSettled) guarded = settleSchedule(guarded, guarded.proposals, activeFacts, timeContext, placeState);
+    if (!guarded.scheduleSettled) guarded = settleAdmittedSchedule(guarded, activeFacts, placeState);
     const scrubbed = scrubPublicTaskProposals(guarded);
     guarded = scrubbed.turn;
     // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
@@ -1066,118 +1036,17 @@ function needTurnPersistenceProposals(turn: ParsedTurn): Array<Record<string, un
   return [{ action: 'INVALIDATE_PRICE', reason: turn.priceRetraction }, ...proposals];
 }
 
-const RELATIVE_KINDS = new Set(['TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE']);
-const shortDate = (localDate: string) => { const [, m, d] = localDate.split('-'); return `${Number(d)}.${Number(m)}.`; };
-const dayAfter = (localDate: string, days: number) => new Date(Date.parse(localDate + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
-
-// One calendar window for the validator and the writer. Date arithmetic uses the
-// Belgrade civil calendar, including the real offset at each midnight.
-function relativeScheduleWindow(kind: string, time: ServerTimeContext) {
-  const today = time.localDate;
-  const weekStart = dayAfter(today, -((new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7));
-  if (kind === 'TODAY_FLEXIBLE') return { start: null, lower: serbiaMidnight(today), end: serbiaMidnight(dayAfter(today, 1)), label: `Danas (${shortDate(today)})` };
-  if (kind === 'TOMORROW_FLEXIBLE') {
-    const start = serbiaMidnight(dayAfter(today, 1));
-    return { start, lower: start, end: serbiaMidnight(dayAfter(today, 2)), label: `Sutra (${shortDate(dayAfter(today, 1))})` };
-  }
-  if (kind === 'WEEK_FLEXIBLE') return { start: null, lower: serbiaMidnight(weekStart), end: time.nextCalendarWeek?.startsAt ?? null,
-    label: time.nextCalendarWeek ? `Ove nedelje (do ${shortDate(dayAfter(time.nextCalendarWeek.startsAt.slice(0, 10), -1))})` : '' };
-  return null;
-}
-function relativeScheduleConflict(proposals: Array<Record<string, unknown>>, time: ServerTimeContext): boolean {
-  const kind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
-  const window = relativeScheduleWindow(kind, time);
-  if (!window) return false;
-  if (!window.lower || !window.end) return true;
-  const lo = Date.parse(window.lower), hi = Date.parse(window.end);
-  return proposals.some(p => {
-    if (p.key !== 'need.starts_at' && p.key !== 'need.ends_at') return false;
-    if (!validTimestamp(p.value)) return true;
-    const at = Date.parse(p.value);
-    return p.key === 'need.starts_at' ? at < lo || at >= hi : at <= lo || at > hi;
-  });
-}
-function rejectRelativeSchedule(turn: ParsedTurn): ParsedTurn {
-  return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
-    technicalResult: { code: 'SCHEDULE_CONFLICT', detail: 'Predloženi termini nisu u skladu sa odabranim kalendarskim periodom.' },
-    proposals: turn.proposals.filter(p => !['need.schedule_kind','need.starts_at','need.ends_at'].includes(String(p.key))),
-    scheduleBoundsCleared: undefined,
-    ...(turn.safety === 'REVIEW' ? {} : {
-      dialogue: turn.dialogue ? { ...turn.dialogue, scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' } : undefined,
-    }) };
-}
-
-// Owner, 06.12.2026: "sutra" means the day the person meant, not the day after a later publish, and a schedule changed to flexible
-// or "po dogovoru" keeps no stale bound. Runs after every time guard has accepted the turn. A relative kind (today / tomorrow /
-// this week) is stored as FLEXIBLE with the actual calendar bounds of that day or week; a bound the model set inside that window is
-// kept. Known bounds this turn does not set again are cleared (server action) when the schedule kind changes, or when the model
-// reads the message as an intentional withdrawal of a time limit (dialogue.scheduleLimits REPLACE: "rok mi više nije bitan",
-// "dogovorićemo se") even if the kind stays FLEXIBLE. A message that merely does not repeat a known bound (KEEP) clears nothing.
-// `stated` contains the admitted facts before equal-value deduplication: a bound restated with the same value is sent again,
-// so the clear never removes a bound the person kept. The caller must not supply raw rejected proposals. The clear needs the AI-7 writer, which comes with the AI-7
-// context: without placeState nothing is cleared (old behaviour).
-function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
-  if (turn.scheduleSettled || !['ALLOW', 'CLARIFY'].includes(turn.safety)) return turn;
-  const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
-  const restated = (key: string) => stated.find(p => p.key === key && active(key) !== undefined && sameFactValue(p.value, active(key)));
-  const replace = turn.dialogue?.scheduleLimits === 'REPLACE';
-  const restatedKind = replace && !turn.proposals.some(p => p.key === 'need.schedule_kind') ? restated('need.schedule_kind') : undefined;
-  let proposals = restatedKind ? [...turn.proposals, restatedKind] : turn.proposals;
-  const kindAt = proposals.findIndex(p => p.key === 'need.schedule_kind');
-  if (kindAt < 0) return turn;
-  const kind = String(proposals[kindAt].value);
-  let pinned = false;
-  if (RELATIVE_KINDS.has(kind)) {
-    const window = relativeScheduleWindow(kind, time);
-    // Equal-value deduplication is not evidence that a bound was withdrawn.
-    const explicit = (key: string) => proposals.find(p => p.key === key) ?? stated.find(p => p.key === key);
-    const statedBounds = ['need.starts_at','need.ends_at'].flatMap(key => {
-      const proposal = explicit(key);
-      return proposal ? [proposal] : [];
-    });
-    if (!window?.end || relativeScheduleConflict([proposals[kindAt], ...statedBounds], time)) return rejectRelativeSchedule(turn);
-    if (window.end) {
-      // A relative day with only an explicit end is a deadline, not a request
-      // to begin at midnight. Keep the absent start absent in the saved card.
-      const endOnly = !!explicit('need.ends_at') && !explicit('need.starts_at');
-      const start = endOnly ? null : (explicit('need.starts_at')?.value as string | undefined) ?? window.start;
-      const end = (explicit('need.ends_at')?.value as string | undefined) ?? window.end;
-      if (start && Date.parse(end) <= Date.parse(start)) return rejectRelativeSchedule(turn);
-      const evidence = String(proposals[kindAt].evidence ?? '');
-      const bound = (key: string, value: string, display: string) => {
-        const source = explicit(key);
-        return { ...source, key, value, displayValue: display, evidence: source?.evidence ?? evidence, confidence: source?.confidence ?? 0.9 };
-      };
-      const localOf = (value: string) => serbiaTimeParts(new Date(value));
-      proposals = proposals.filter(p => !['need.starts_at', 'need.ends_at'].includes(String(p.key)))
-        .map(p => p.key === 'need.schedule_kind' ? { ...p, value: 'FLEXIBLE', displayValue: window.label } : p);
-      if (start) {
-        const s = localOf(start);
-        proposals.push(bound('need.starts_at', start, s.localTime === '00:00:00' ? `Od ${shortDate(s.localDate)}` : `Od ${shortDate(s.localDate)} u ${s.localTime.slice(0, 5)}`));
-      }
-      const e = localOf(end);
-      proposals.push(bound('need.ends_at', end, e.localTime === '00:00:00'
-        ? `Do kraja ${shortDate(dayAfter(e.localDate, -1))}` : `Do ${shortDate(e.localDate)} u ${e.localTime.slice(0, 5)}`));
-      pinned = true;
-    }
-  }
-  const newKind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
-  const changed = pinned || replace || active('need.schedule_kind') !== newKind;
-  // A bound the model restated unchanged still applies: send it again so the clear keeps it.
-  const kept = ['need.starts_at', 'need.ends_at'].flatMap(key => proposals.some(p => p.key === key) ? [] : [restated(key)].filter(Boolean)) as Array<Record<string, unknown>>;
-  const withKept = [...proposals, ...kept];
-  const staleBound = ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !withKept.some(p => p.key === key));
-  if (placeState && changed && staleBound) return { ...turn, proposals: withKept, scheduleBoundsCleared: true };
-  // Without a clear, a kind only restated for it is not sent again.
-  return restatedKind && !pinned ? turn : { ...turn, proposals };
-}
-
-// Apply the same admitted delta for validation, readiness and persistence. Keep equal values available only for intentional replacement.
-function settleAdmittedSchedule(turn: ParsedTurn, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
+// A new schedule kind replaces the old schedule: earlier bounds the model did not restate are cleared (server action).
+// Restated equal values are kept by sending them again; otherwise unchanged facts are not rewritten.
+function settleAdmittedSchedule(turn: ParsedTurn, activeFacts: any[], placeState: NeedPlaceState | null): ParsedTurn {
   if (turn.scheduleSettled) return turn;
-  const distinct = turn.proposals.filter(proposal => !activeFacts.some(fact =>
-    fact.fact_key === proposal.key && fact.status !== 'UNKNOWN' && sameFactValue(fact.fact_value, proposal.value)));
-  return { ...settleSchedule({ ...turn, proposals: distinct }, turn.proposals, activeFacts, time, placeState), scheduleSettled: true };
+  const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
+  const unchanged = (p: Record<string, unknown>) => active(String(p.key)) !== undefined && sameFactValue(p.value, active(String(p.key)));
+  const kind = turn.proposals.find(p => p.key === 'need.schedule_kind');
+  const kindChanged = ['ALLOW', 'CLARIFY'].includes(turn.safety) && !!kind && !unchanged(kind);
+  const stale = kindChanged && ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !turn.proposals.some(p => p.key === key));
+  if (placeState && stale) return { ...turn, scheduleBoundsCleared: true, scheduleSettled: true };
+  return { ...turn, proposals: turn.proposals.filter(p => !unchanged(p)), scheduleSettled: true };
 }
 
 // Mirror the schedule writer: the clear action removes both old bounds before this turn writes the retained/new bounds.
@@ -1196,90 +1065,12 @@ function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, u
 
 function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null = null): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
-  const dialogue = turn.dialogue;
-  if (turn.safety !== 'REVIEW') {
-    if (dialogue?.taskRelation === 'DIFFERENT_TASK') return { safety: 'CLARIFY', proposals: [],
-      assistantMessage: 'Za drugi zadatak izaberite „Novi zadatak“ u opcijama razgovora. Ovaj razgovor čuva prethodni zadatak.',
-      technicalResult: { code: 'TASK_RELATION_DIFFERENT' } };
-    if (dialogue?.taskRelation === 'UNCLEAR') return { safety: 'CLARIFY', proposals: [],
-      assistantMessage: turn.assistantMessage.trim().endsWith('?') ? turn.assistantMessage
-        : 'Da li menjate ovaj zadatak ili želite da napravite novi?',
-      technicalResult: { code: 'TASK_RELATION_UNCLEAR' } };
-  }
-
   if (turn.safety === 'REVIEW') return guardTimestampProposals(turn, input, activeFacts, time, placeState);
-  // A model label alone does not reopen a schedule that is already complete: "do petka" already answers the time.
-  if (dialogue?.schedulePattern === 'FLEXIBLE_RANGE'
-    && (turn.proposals.some(proposal => ['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key))
-      || !activeFacts.some(fact => fact.fact_key === 'need.schedule_kind' && fact.status !== 'UNKNOWN'))) {
-    // Validate effective schedule facts, not the advisory range label. A
-    // canonical flexible/by-agreement choice may legitimately have no bounds.
-    // This neither parses user language nor invents dates or clears old facts.
-    const projected = settleAdmittedSchedule(turn, activeFacts, time, placeState);
-    const effective = effectiveNeedFacts(activeFacts, projected);
-    const start = calendarInstant(effective.get('need.starts_at')), end = calendarInstant(effective.get('need.ends_at'));
-    // "Od danas do nedelje" is this week (WEEK_FLEXIBLE): a bounded range just like FLEXIBLE.
-    // Owner, 06.12.2026 (AI-7 DEV probe): a deadline alone ("do petka") or an earliest start alone is a complete flexible schedule,
-    // never a reason to ask for the other end; a fixed window with a valid start and end ("u subotu od 10 do 14h") is complete
-    // whatever the label. Ask only about an actual missing/invalid schedule.
-    const effectiveKind = String(effective.get('need.schedule_kind'));
-    const kindKnown = effective.has('need.schedule_kind');
-    const flexibleKind = ['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(effectiveKind);
-    const unboundedFlexible = ['FLEXIBLE', 'REMOTE_ANYTIME'].includes(effectiveKind) && start === null && end === null;
-    const singleBound = (start !== null) !== (end !== null);
-    // A newly proposed end without a start is a deadline even if the model
-    // also mislabeled it FIXED_WINDOW. The same turn is normalized below,
-    // after timestamp validation; asking for a start here would preempt it.
-    const currentDeadline = effectiveKind === 'FIXED_WINDOW' && start === null && end !== null
-      && turn.proposals.some(p => p.key === 'need.ends_at');
-    const complete = start !== null && end !== null ? end > start && (flexibleKind || !kindKnown)
-      : (flexibleKind || !kindKnown || currentDeadline) && singleBound;
-    const fixedComplete = effectiveKind === 'FIXED_WINDOW' && start !== null && (end === null || end > start);
-    const bound = turn.proposals.find(p => p.key === (end !== null ? 'need.ends_at' : 'need.starts_at'));
-    if ((complete || fixedComplete) && !kindKnown && bound) {
-      // Bounds said in THIS message without a kind: a deadline or a range of days is a flexible schedule (the same reading as above).
-      turn = { ...turn, proposals: [...turn.proposals, { key: 'need.schedule_kind', value: 'FLEXIBLE',
-        displayValue: singleBound ? (end !== null ? 'Do roka' : 'Od navedenog dana') : 'U navedenom periodu',
-        evidence: String(bound?.evidence ?? input).slice(0, 500), confidence: 0.9 }] };
-    }
-    if (!complete && !fixedComplete && !unboundedFlexible) {
-      // Preserve a partial boundary only after every existing time guard has
-      // accepted it. A deadline error may return before checking task bounds;
-      // retain the clarification but withhold all unconfirmed schedule proposals.
-      const checked = guardTimestampProposals(turn, input, activeFacts, time, placeState);
-      if (checked !== turn) return { ...checked, proposals: checked.proposals.filter(proposal =>
-        !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key)) };
-      const missingBoundary = (start !== null) !== (end !== null)
-        ? start !== null ? 'need.ends_at' : 'need.starts_at' : '';
-      // No usable bound at all: the model's own question stays (e.g. "ujutru ili uveče?" for "sutra do 8", which the
-      // instruction tells it to ask instead of recording a guessed hour). The generic question is only for a reply that asks nothing.
-      return { ...turn, safety: 'CLARIFY',
-        // Keep a validated partial boundary as a pending fact. Withhold the
-        // schedule kind until the range is complete; never invent its other end.
-        // A contradictory complete pair still withholds both proposed bounds.
-        proposals: turn.proposals.filter(proposal => proposal.key !== 'need.schedule_kind'
-          && (!['need.starts_at', 'need.ends_at'].includes(proposal.key)
-            || !projected.scheduleBoundsCleared && !!missingBoundary && proposal.key !== missingBoundary)),
-        assistantMessage: turn.assistantMessage };
-    }
-  }
   const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, placeState);
   if (timeChecked !== turn) return timeChecked;
-  turn = settleAdmittedSchedule(turn, activeFacts, time, placeState);
+  turn = settleAdmittedSchedule(turn, activeFacts, placeState);
   const proposals = turn.proposals;
   const facts = effectiveNeedFacts(activeFacts, turn);
-  // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. The review requires a start for FIXED_WINDOW, so a window
-  // without one would be asked "u koliko sati počinje", which the person never meant. Only a schedule decided in THIS message is
-  // read this way (an older fact is not re-interpreted), only when no start is known or proposed, and the deadline's own quote
-  // stays its evidence. A person who does need a fixed hour still says it, and the review shows "do" + the deadline to correct.
-  const deadlineNow = proposals.find(proposal => proposal.key === 'need.ends_at');
-  if (facts.get('need.schedule_kind') === 'FIXED_WINDOW' && !facts.has('need.starts_at') && calendarInstant(facts.get('need.ends_at')) !== null
-    && (deadlineNow || proposals.some(proposal => proposal.key === 'need.schedule_kind'))) {
-    facts.set('need.schedule_kind', 'FLEXIBLE');
-    const at = proposals.findIndex(proposal => proposal.key === 'need.schedule_kind');
-    if (at >= 0) proposals[at] = { ...proposals[at], value: 'FLEXIBLE', displayValue: 'Do roka' };
-    else proposals.push({ key: 'need.schedule_kind', value: 'FLEXIBLE', displayValue: 'Do roka', evidence: String(deadlineNow?.evidence ?? ''), confidence: 1 });
-  }
   // RS is the admitted market, not a model readiness decision. Add the known
   // default when execution geography is known, including an older draft missing it.
   // A visible-pin confirmation remains its own fact-free manual operation.
@@ -1347,8 +1138,6 @@ Deno.serve(async (req: Request) => {
   const wantsStream = req.headers.get('Accept')?.split(',').some(value => value.trim() === 'text/event-stream') === true;
   // ID-only recovery has no caller-owned text against which a client could
   // validate advisory intent metadata. The canonical conversation remains authoritative.
-  const wantsIntent = req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
-  let completedIntentHint: ReturnType<typeof conversationIntentHint> = null;
   let detachedRelease = false;
   let requestId = '', attemptId: string | null = null, claimedTurnId: string | null = null;
   // Location replies have a distinct admission/hash contract; the bounded
@@ -1519,7 +1308,7 @@ Deno.serve(async (req: Request) => {
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
-        if (!aiTurn.intentAllowsChanges || aiTurn.intentDecision?.intent.kind === 'NEED_FINISH') aiTurn.locationAction = 'CONTINUE';
+        if (!aiTurn.intentAllowsChanges || aiTurn.intentDecision?.finishing) aiTurn.locationAction = 'CONTINUE';
         else if (!aiTurn.locationAction || aiTurn.safety !== 'ALLOW') aiTurn.locationAction = 'CLARIFY';
       }
     } catch (providerError: any) {
@@ -1573,7 +1362,7 @@ Deno.serve(async (req: Request) => {
         // A finish intent is read-only even if the model repeats that decision.
         reuseCurrentClassification = priorClassification?.current === true
           && unchangedClassificationInput && !pendingClarificationHint
-          && (aiTurn.intentDecision?.intent.kind === 'NEED_FINISH' || taxonomyDecisions.length === 0);
+          && (aiTurn.intentDecision?.finishing || taxonomyDecisions.length === 0);
 
         const effMode = taskTaxonomyMode(effGeo);
         const effModes = effMode==='BOTH' ? ['ON_SITE','REMOTE'] : effMode ? [effMode] : [];
@@ -1638,7 +1427,6 @@ Deno.serve(async (req: Request) => {
       });
       const completed = locationContext ? completion.turn : completion;
       if (completed.state === 'SUCCEEDED') confirmedReply = aiTurn.assistantMessage.trim();
-      if (completed.state === 'SUCCEEDED') completedIntentHint = conversationIntentHint(aiTurn.intentDecision, aiTurn.safety, 'NEED');
       if (completed.state === 'SUCCEEDED' && aiTurn.intentAllowsChanges && pendingClarificationHint?.service) {
           // Consumption belongs to the confirmed turn, not the classifier's budget.
           consumeClarificationHint(conversationId, taskDraftRevision, pendingClarificationHint.service);
@@ -1689,8 +1477,7 @@ Deno.serve(async (req: Request) => {
             // The owned readback replaces provisional prose in the same UI row.
             // Never append the full answer a second time or concatenate a correction.
             if (!previewed && confirmedReply) emit({ kind: 'text_delta', text: confirmedReply });
-            emit({ kind: 'final', turn: data,
-              ...(wantsIntent && completedIntentHint ? { conversationIntent: completedIntentHint } : {}) });
+            emit({ kind: 'final', turn: data });
           }
           else emit({ kind: 'safe_error', code: availabilityDiagnostics && result.status === 503 && data?.code === AI_CREDITS_UNAVAILABLE ? AI_CREDITS_UNAVAILABLE : 'AI_TURN_NOT_CONFIRMED' });
         } catch {

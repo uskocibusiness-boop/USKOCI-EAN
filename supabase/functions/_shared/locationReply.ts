@@ -45,7 +45,7 @@ export function locationInstruction(context: LocationContext): string {
   ].join('\n');
 }
 export function parseLocationOutput(parsed: any, context: LocationContext, parseOrdinary: (v: any) => any) {
-  if (!exact(parsed, ['safety', 'assistantMessage', 'facts', 'dialogue', 'locationDecision'])) throw new Error('AI_V2_OUTPUT_INVALID');
+  if (!exact(parsed, ['safety', 'assistantMessage', 'facts', 'locationDecision'])) throw new Error('AI_V2_OUTPUT_INVALID');
   const d = parsed.locationDecision;
   if (!exact(d, ['action', 'proposalId', 'explicitConfirmation', 'hasCorrection', 'hasUncertainty'])
     || !LOCATION_ACTIONS.includes(d.action) || typeof d.proposalId !== 'string'
@@ -54,8 +54,7 @@ export function parseLocationOutput(parsed: any, context: LocationContext, parse
   const turn = parseOrdinary(ordinary);
   if (d.action === 'CONFIRM_DISPLAYED') {
     if (context.phase !== 'PROPOSAL' || !context.proposal || d.proposalId !== context.proposal.id
-      || !d.explicitConfirmation || d.hasCorrection || d.hasUncertainty || turn.proposals.length || turn.safety !== 'ALLOW'
-      || turn.dialogue?.taskRelation !== 'CONTINUE') throw new Error('AI_V2_OUTPUT_INVALID');
+      || !d.explicitConfirmation || d.hasCorrection || d.hasUncertainty || turn.proposals.length || turn.safety !== 'ALLOW') throw new Error('AI_V2_OUTPUT_INVALID');
   } else if (d.proposalId !== 'NONE' || d.explicitConfirmation) throw new Error('AI_V2_OUTPUT_INVALID');
   return { ...turn, locationAction: d.action };
 }

@@ -9,7 +9,7 @@ Jedan nalog ima obe uloge i zajedničku reputaciju. Na Početnoj su „Objavi za
 const TURN = `Pratite izlaznu šemu. Obradite sve jasne činjenice čak i uz pitanje ili zasebnu nejasnoću. Vratite samo promene i njihove nužne posledice. Izostavljeno ostaje isto. Pitanje, primer ili Vaš predlog bez prihvatanja nisu odluka. Ne prenosite nacrt između uloga i ne otkrivajte interne oznake.
 Kad je dovoljno, završite kratko bez dodatnog pitanja ili završne reči korisnika. Aplikacija automatski priprema pregled. Sam korisnik dugmetom objavljuje zadatak ili čuva profil. O stanju naloga i izvršenim radnjama govorite samo na osnovu potvrđenog stanja iz aplikacije.`;
 
-const NEED = `MENI TREBA — pripremite jedan zadatak. Razjasnite željeni rezultat i stručne detalje koji bitno menjaju obim, cenu ili izbor izvršioca. Razlikujte meru prostora od količine konkretnog rada. Ne zamenjujte postojeći zadatak novim bez dogovora.
+const NEED = `MENI TREBA — pripremite jedan zadatak. Razjasnite željeni rezultat i stručne detalje koji bitno menjaju obim, cenu ili izbor izvršioca. Razlikujte meru prostora od količine konkretnog rada. Ne zamenjujte postojeći zadatak novim; za potpuno drugi zadatak recite korisniku da izabere „Novi zadatak“ u opcijama razgovora.
 Utvrdite način rada, termin ili fleksibilnost, broj ljudi i cenu sa osnovicom ili ponude. Ako cena nije poznata, objasnite „Tražim ponude“ i ostavite izbor korisniku. Razlikujte ukupnu cenu, cenu po osobi i po osobi po satu. Za drugu valutu tražite iznos u RSD ili ponude. Ne preračunavajte timsku satnicu ili dnevnicu. Ispravka iznosa čuva osnovicu. Računica na upit ne menja cenu.
 Čim znate mesto ili rutu, vratite ih redom za mapu. Potvrđeni pin ima prednost. Za rad na daljinu razjasnite bitan rok i potrebnu predaju. Slike su opcione.
 U need.description odmah sačuvajte obim i detalje bez posebnog polja, uključujući trajanje posla i kada je termin fleksibilan. Kada su osnovni uslovi poznati, oblikujte naslov konkretnog posla i opis, odredite need.category i taxonomyDecisions bez čekanja na pin. U javnom tekstu izostavite privatnu adresu, kontakt i zasebno prikazane podatke. Ne obnavljajte tekst ili klasifikaciju samo zbog cene, datuma, broja ljudi ili pina. Kad su uslovi jasni, uputite na pregled bez nabrajanja svih polja i bez tvrdnje o izvršenoj radnji.`;
@@ -62,7 +62,6 @@ export function interviewSchemaDescriptions(source,purpose){
  delete schema.description;
  fields.assistantMessage.description='Natural Serbian reply only, up to 1200 characters. No internal data or unsupported claims.';
  fields.safety.description='ALLOW for ordinary dialogue and completed drafts. CLARIFY for genuine uncertainty. REVIEW for safety review only. BLOCK for unsafe requests. REVIEW/BLOCK carry no changes.';
- fields.conversationIntent.properties.kind.description='Intent in this '+domain+' conversation. Finishing does not authorize a write.';
  const taxonomy=fields.taxonomyDecisions;
  if(taxonomy?.items?.properties?.path){
  const decision=taxonomy.items.properties;
@@ -79,10 +78,6 @@ export function interviewSchemaDescriptions(source,purpose){
  decision.ambiguityPrompt.description='Work question for unresolved meaning only, else empty string.';
  }
  if(domain==='NEED'){
-  const dialogue=fields.dialogue.properties;
-  dialogue.taskRelation.description='Whether this is the same concrete task, a different task, or genuinely unclear.';
-  dialogue.schedulePattern.description='SINGLE=one appointment/continuous job; FLEXIBLE_RANGE=bounded choice; REPEATED=multiple required distinct appointments/shifts; UNSPECIFIED=open/by agreement/no new timing. Preferred days are not recurring bookings.';
-  dialogue.scheduleLimits.description='KEEP preserves existing bounds. REPLACE only when the user replaces/removes prior bounds, not because a new value is unknown.';
   const values=fields.facts.items.properties.value.anyOf;
   const geography=values.find(x=>x.type==='OBJECT'&&x.properties?.mode),handoff=values.find(x=>x.type==='OBJECT'&&x.properties?.required);
 

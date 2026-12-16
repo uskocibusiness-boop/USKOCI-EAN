@@ -7,7 +7,8 @@
 - Ugašen sistem „pripremljenog zahteva“ (R06) uklonjen iz oba Edge-a, aplikacije (MENI TREBA, JA MOGU, servisi) i sa LAB-a (4 SQL funkcije, `scripts/sql/lab_retire_prepared_ai_input_20261216.sql`); kolona `prepared_input` ostaje dok je čiste zatvaranje naloga, zadržavanje i izvoz.
 - Gemini dobija naziv današnjeg dana u nedelji (greška „vikend 20–21.12.“ umesto 19–20.12. ispravljena). AI limit LAB-a 10 USD (`lab_ai_budget_10usd_20261216.sql`).
 - Proveren stvarni razgovor probnim nalogom `qa-ai-claude-20261216@example.com` (LAB, obrisati pre PROD-a): MENI TREBA i JA MOGU ceo tok, bez grešaka. Edge na LAB-u: `uskoci-ai-interview` v66, `uskoci-worker-interview` v58.
-- Ostaje: pravila tumačenja termina na serveru (`settleSchedule`, FLEXIBLE_RANGE), oznake `taskRelation/schedulePattern/scheduleLimits` i vrsta namere (koriste ih završetak, biografija i termin), gotove poruke o području rada u JA MOGU, novi APK.
+- Uklonjena pravila termina (relativni dani, FLEXIBLE_RANGE, „rok bez početka“; ~220 linija) i oznake `taskRelation/schedulePattern/scheduleLimits`; Gemini vraća FLEXIBLE sa pravim datumima (relativne vrste izbačene iz šeme). Server samo proverava datum i da je kraj posle početka, a nova vrsta termina briše stare granice. Vrsta poruke (13 vrsta) svedena na `finishing` da/ne u MENI TREBA; JA MOGU zadržava `biographyAction`. „Drugi zadatak“ Gemini sam upućuje na „Novi zadatak“. Ispravljen pad u JA MOGU (obrisana pomoćna funkcija se još koristila). Napomena: oba AI Edge fajla imaju `// @ts-nocheck`, pa se proveravaju kopijom bez te oznake. Edge LAB: v68 / v59, provereno stvarnim razgovorima.
+- Ostaje: gotove poruke o području rada u JA MOGU, ravnomeran ispis teksta u aplikaciji, provera da moler dobija zadatke potomaka, novi APK.
 
 ## 16.12.2026 — Uklonjene arhive dokaza i testovi starog ponašanja (vlasnik)
 

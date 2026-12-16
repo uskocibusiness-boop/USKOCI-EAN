@@ -1,54 +1,28 @@
 import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions.mjs';
-// One structured decision from the existing interview call. It is a proposal
-// for the current turn, never navigation, publication, profile Save or consent.
-export const INTERVIEW_INTENT_HEADER = 'x-uskoci-interview-intent';
-export const INTERVIEW_INTENT_CAPABILITY = 'v1';
-export const INTERVIEW_INTENT_SCHEMA = 'AI_CONVERSATION_INTENT_V1';
-export const CONVERSATION_INTENT_KINDS = [
-  'NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH', 'WORKER_OFFER', 'WORKER_ADD_SERVICE',
-  'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
-  'WORKER_AREA', 'CORRECTION', 'CONTINUE', 'QUESTION', 'MIXED', 'UNCLEAR',
-];
+// The interview call returns at most two small decisions besides its answer: in MENI TREBA whether the person finishes the
+// task (NEED), in JA MOGU whether the biography is set or cleared. Neither is navigation, publication, Save or consent.
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const safeText = (value, max) => typeof value === 'string' && value.length <= max
   && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
 const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && !/[<>\u0000-\u001f]/u.test(value);
-export function withConversationIntentSchema(schema, workerFinish = false) {
+export function withConversationIntentSchema(schema, worker = false) {
   return { ...schema, properties: {
-    ...(workerFinish ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'],
-      description: 'SET only when the user supplies their own biography text or explicitly accepts/edits an already shown proposal. Asking you to suggest a biography is not acceptance: show the proposal in assistantMessage, use UNCHANGED and omit patch.bio. CLEAR only for an explicit decision to remove/decline the biography. Otherwise UNCHANGED.' } } : {}),
-    conversationIntent: { type: 'OBJECT', additionalProperties: false,
-      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS } },
-      required: ['kind'] },
+    ...(worker ? { biographyAction: { type: 'STRING', enum: ['UNCHANGED', 'SET', 'CLEAR'],
+      description: 'SET only when the user supplies their own biography text or explicitly accepts/edits an already shown proposal. Asking you to suggest a biography is not acceptance: show the proposal in assistantMessage, use UNCHANGED and omit patch.bio. CLEAR only when the user asks to remove it.' } }
+      : { finishing: { type: 'BOOLEAN', description: 'True only when the user says the task description is complete (e.g. "to je to", "završi").' } }),
     ...schema.properties,
-  }, required: [...(schema.required ?? []), 'conversationIntent', ...(workerFinish ? ['biographyAction'] : [])] };
+  }, required: [...(schema.required ?? []), worker ? 'biographyAction' : 'finishing'] };
 }
 
-
-export function takeConversationIntent(value, currentText) {
-  if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
-  const { conversationIntent, claimsUnperformedAction: _retired, biographyAction, ...output } = value;
-  const valid = (exact(conversationIntent, ['kind']) || exact(conversationIntent, ['kind', 'evidence']))
-    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
-    && typeof currentText === 'string'
-    && (!Object.hasOwn(conversationIntent, 'evidence') || safeText(conversationIntent.evidence, 500));
-  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid, biographyAction };
-}
-
-// The authenticated interview endpoint owns the domain. Model intent describes
-// an operation in that conversation; Serbian word patterns cannot select a role.
-export function intentAllowsDomain(decision, domain) {
-  if (!['NEED', 'WORKER'].includes(domain)) return false;
-  const kind = decision?.intent?.kind ?? 'UNCLEAR';
-  return domain === 'NEED' ? !kind.startsWith('WORKER_') : !kind.startsWith('NEED_');
+export function takeConversationIntent(value) {
+  if (!record(value)) return { output: value, finishing: false, biographyAction: undefined };
+  const { finishing, biographyAction, ...output } = value;
+  return { output, finishing: finishing === true, biographyAction };
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
-export function guardInterviewIntentOutput(value, decision, domain) {
-  if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
-  const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
-  if (!safetyHold && intentAllowsDomain(decision, domain)) return value;
+export function guardInterviewIntentOutput(value, domain) {
+  if (!record(value) || !['REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const assistantMessage = value.assistantMessage;
   const safety = value.safety;
   if (domain === 'WORKER') {
@@ -61,25 +35,8 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   }
   return { ...value, safety, assistantMessage, facts: [],
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}),
-    dialogue: { taskRelation: 'CONTINUE', schedulePattern: 'UNSPECIFIED', scheduleLimits: 'KEEP' },
     ...(Object.hasOwn(value, 'locationDecision') ? { locationDecision: { action: 'CONTINUE', proposalId: 'NONE',
       explicitConfirmation: false, hasCorrection: false, hasUncertainty: false } } : {}) };
-}
-
-/** Attach same-domain or neutral advisory metadata only after the exact SQL receipt succeeds.
- * V1 clients used opposite-domain kinds as navigation suggestions; omit those
- * optional hints rather than revive the retired cross-interview handoff.
- */
-export function conversationIntentHint(decision, safety, domain) {
-  if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return null;
-  const kind = decision.intent.kind;
-  if (domain === 'NEED' && kind.startsWith('WORKER_')
-    || domain === 'WORKER' && kind.startsWith('NEED_')) return null;
-  return ['ALLOW', 'CLARIFY'].includes(safety)
-    ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
-      // V1 APKs already understand CONTINUE. Finish is server-internal and
-      // must not create a new client action or bypass signed review.
-      kind: ['NEED_FINISH', 'WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT,
@@ -99,29 +56,19 @@ export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERV
  * Only frozen requests whose original schema lacks biographyAction retain the
  * earlier description-only intent contract; never reinterpret a prepared call.
  */
-export function guardWorkerBiographyOutput(output, decision, existingBio, otherChanges = false, independentBiography = false) {
+export function guardWorkerBiographyOutput(output, decision, existingBio) {
   const unchanged = { output, authorized: false };
-  if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
+  if (!['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
   const patch = { ...output.patch };
   const bio = patch.bio;
-  // Only frozen requests without the independent biography field use the
-  // earlier description-only contract. On the current schema SET/CLEAR is
-  // independent of service, mode, area and other current-user facts.
-  const descriptionOnly = !independentBiography && decision.intent.kind === 'WORKER_BIO';
-  const selected = independentBiography ? ['SET', 'CLEAR'].includes(decision.biographyAction) : descriptionOnly;
-  if (!selected) {
+  if (!['SET', 'CLEAR'].includes(decision.biographyAction)) {
     if (!Object.hasOwn(patch, 'bio')) return unchanged;
     delete patch.bio;
-    if (bio === existingBio) return { ...unchanged, output: { ...output, patch } };
-    return { output: { ...output, safety: 'CLARIFY', patch }, authorized: false };
+    return { ...unchanged, output: { ...output, patch } };
   }
-  if (!safeText(bio, 4000) || descriptionOnly && (Object.keys(patch).some(key => key !== 'bio') || otherChanges)
-      || independentBiography && (decision.biographyAction === 'SET' ? !bio.trim() : bio !== '')) {
+  if (!safeText(bio, 4000) || (decision.biographyAction === 'SET' ? !bio.trim() : bio !== '')) {
     delete patch.bio;
-    return { output: { ...output, safety: 'CLARIFY', patch: descriptionOnly ? {} : patch,
-      assistantMessage: decision.replySafe ? output.assistantMessage
-        : 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
-      authorized: false };
+    return { output: { ...output, patch }, authorized: false };
   }
   if (bio === existingBio) delete patch.bio;
   return { output: { ...output, patch }, authorized: true };
@@ -129,24 +76,16 @@ export function guardWorkerBiographyOutput(output, decision, existingBio, otherC
 
 /** Apply the model's structured service edit against the owned draft list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
-  if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
+  if (!['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
-  const kind = decision.intent.kind;
   const rejected = () => {
     // The preceding biography admission accepts only the user's separate,
     // explicit SET/CLEAR choice. A rejected service edit cannot revoke that
     // independent choice; old requests without biographyAction remain closed.
     const { bio: _unconfirmedBio, ...otherFields } = independent;
     const patch = ['SET', 'CLEAR'].includes(decision.biographyAction) ? independent : otherFields;
-    // A rejected structured edit does not make a separately truthful Gemini
-    // answer invalid. Keep that answer instead of replacing it with a generic
-    // service question. Only isolate a final question when the model itself
-    // marked its prose as claiming an action that did not happen.
-    const assistantMessage = decision.replySafe ? output.assistantMessage
-      : clarificationQuestion(output.assistantMessage, true) ?? (['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
-        ? 'Koju uslugu konkretno želite da ponudite?'
-        : 'Koju uslugu želite da promenite ili uklonite?');
+    const assistantMessage = output.assistantMessage;
     return { valid: false, output: { ...output, safety: 'CLARIFY', patch, assistantMessage } };
   };
   if (!Array.isArray(base) || base.length > 2 * WORKER_SERVICE_LIMIT || base.some(service => typeof service !== 'string')

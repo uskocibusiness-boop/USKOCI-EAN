@@ -18,8 +18,7 @@ import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, resolveWorkerAreas, WORKER_AREA_LOOKUP_DEADLINE_MS } from '../_shared/workerAreaResolver.mjs';
 import { ensureWorkerCityBoundaries } from '../_shared/workerLocalityBoundary.mjs';
 import { loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
-import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
+import { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput,
   workerServiceChangesSchema, applyWorkerServiceChanges, guardWorkerBiographyOutput } from '../_shared/conversationIntent.mjs';
 declare const Deno: { env: { get(name:string):string|undefined }; serve(handler:(request:Request)=>Promise<Response>):void };
 
@@ -296,7 +295,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   } catch { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   }
   if(!dispatchCommitted){research.dispose();req.signal.removeEventListener('abort',forwardClientAbort);return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
-  const wantsIntent=req.headers.get(INTERVIEW_INTENT_HEADER)===INTERVIEW_INTENT_CAPABILITY;
   // Client disconnect only stops event delivery. The dispatched provider call
   // keeps its own deadline so its paid answer can still be completed in SQL.
   const abort=new AbortController(),stop=()=>{abort.abort();}; req.signal.addEventListener('abort',stop,{once:true}); if(req.signal.aborted)stop();
@@ -314,13 +312,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
       };
       const usage:{value:GeminiUsage|null}={value:null};
       let previewed=false;
-      const responseProperties = JSON.parse(body)?.generationConfig?.responseSchema?.properties;
-      const intentKinds = responseProperties?.conversationIntent?.properties?.kind?.enum;
-      const semanticBioSupported = responseProperties?.biographyAction?.type === 'STRING'
-        || Array.isArray(intentKinds) && intentKinds.includes('WORKER_BIO');
-      // Compact transport moves enums into descriptions; the frozen field shape
-      // identifies this contract while the shared guard validates its value.
-      const independentBiographySupported = responseProperties?.biographyAction?.type === 'STRING';
       const analyzeOutput = (raw: string) => {
         let output:Record<string,any>;
         let serviceModeChangesJson: unknown;
@@ -332,10 +323,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         try {
           const providerOutput = JSON.parse(raw);
           outputStage='INTENT';
-          intentDecision=takeConversationIntent(providerOutput,input.text);
-          if (!semanticBioSupported && intentDecision.intent.kind === 'WORKER_BIO')
-            intentDecision={...intentDecision,valid:false,intent:{kind:'UNCLEAR',evidence:''}};
-          const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER');
+          intentDecision=takeConversationIntent(providerOutput);
+          const guarded=guardInterviewIntentOutput(intentDecision.output,'WORKER');
           const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded,fullCatalog) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
           const {serviceChanges,providerCapacityChanges,providerCapacityChangesJson:legacyCapacity,...parsed} = extracted.output;
@@ -361,26 +350,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
           // guardInterviewIntentOutput freezes writes on REVIEW/BLOCK; the reply stays Gemini's own.
-          intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
+          intentAllowsChanges=['ALLOW','CLARIFY'].includes(output.safety);
           if(intentAllowsChanges) {
             outputStage='SERVICES';
             const servicePlan=serviceChanges;
-            if (semanticBioSupported) {
-              const isBio=intentDecision.intent.kind==='WORKER_BIO';
-              const emptyChanges=(value: unknown) => {
-                if (value===undefined) return true;
-                try { const parsed=typeof value==='string'?JSON.parse(value):value; return Array.isArray(parsed)&&parsed.length===0; }
-                catch { return false; }
-              };
-              const bio=guardWorkerBiographyOutput(output,intentDecision,context.candidate.bio,
-                isBio && (!emptyChanges(serviceModeChangesJson)||!emptyChanges(providerCapacityChangesJson)||!emptyChanges(taxonomyDecisions)),
-                independentBiographySupported);
-              output=bio.output;
-              biographyAuthorized=bio.authorized && independentBiographySupported;
-              if(isBio && !independentBiographySupported) {
-                serviceModeChangesJson='[]'; providerCapacityChangesJson='[]'; taxonomyDecisions=[];
-              }
-            }
+            const bio=guardWorkerBiographyOutput(output,intentDecision,context.candidate.bio);
+            output=bio.output;
+            biographyAuthorized=bio.authorized;
             const services=applyWorkerServiceChanges(output,servicePlan,context.candidate,input.text,intentDecision);
             output=services.output;
             // A rejected service operation preserves the previous owned list.
@@ -413,7 +389,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           onPreview:text=>{previewed=true;send('text_delta',{text});},
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
-        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,biographyAuthorized} = analyzeOutput(raw);
+        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentAllowsChanges,biographyAuthorized} = analyzeOutput(raw);
         let output = preparedOutput;
         let areaCheckFailed = false;
         research!.dispose();
@@ -533,8 +509,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // Authoritative history takes over the same live row after final;
           // an early answer is never appended twice, even if admission corrected it.
           if(!previewed)send('text_delta',{text:completionOutput.assistantMessage});
-          const intentHint=conversationIntentHint(intentDecision,output.safety,'WORKER');
-          send('final',{turn,...(wantsIntent && intentHint ? {conversationIntent:intentHint} : {})});
+          send('final',{turn});
         }
       } catch (error) { await fail(); if(!abort.signal.aborted) { try { send('safe_error',{code:
         req.headers.get(AI_DIAGNOSTICS_HEADER)===AI_DIAGNOSTICS_VERSION && error instanceof GeminiCreditsUnavailableError
