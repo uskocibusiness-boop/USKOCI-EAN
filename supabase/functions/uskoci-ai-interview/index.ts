@@ -117,7 +117,7 @@ const SCHEDULE_LIMITS = ['KEEP', 'REPLACE'];
 type ServerTimeContext = {
   nowUtc: string;
   timeZone: 'Europe/Belgrade';
-  calendar?: string;
+  weekday?: string;
   localDate: string;
   localTime: string;
   utcOffset: string;
@@ -164,10 +164,9 @@ function serverTimeContext(now: Date): ServerTimeContext {
   const dateAfter = (days: number) => new Date(localDay.getTime() + days * 86400000).toISOString().slice(0, 10);
   const startsAt = serbiaMidnight(dateAfter(untilMonday));
   const endsAt = serbiaMidnight(dateAfter(untilMonday + 7));
-  // The next 14 days by name, so a reply never has to compute which date "this weekend" or "Friday" is.
-  const dayNames = ['nedelja', 'ponedeljak', 'utorak', 'sreda', 'četvrtak', 'petak', 'subota'];
-  const calendar = Array.from({ length: 14 }, (_, offset) => `${dayNames[(localDay.getUTCDay() + offset) % 7]} ${dateAfter(offset)}`).join(', ');
-  return { ...current, calendar, nextCalendarWeek: startsAt && endsAt
+  // Today's weekday: with it the model counts "this weekend" or "Friday" from the date it already has.
+  const weekday = ['nedelja', 'ponedeljak', 'utorak', 'sreda', 'četvrtak', 'petak', 'subota'][localDay.getUTCDay()];
+  return { ...current, weekday, nextCalendarWeek: startsAt && endsAt
     ? { startsAt, endsAt, inclusiveLastDate: dateAfter(untilMonday + 6) } : null };
 }
 

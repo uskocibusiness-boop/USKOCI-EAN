@@ -5,7 +5,7 @@
 - Kontrole uklonjene (`dcaabbd5`): regex ponovnog čitanja cene, gotove serverske rečenice za termin/mesto/„tvrdi neurađeno“, polje `claimsUnperformedAction`, veto „namere“, oznaka `priceUnit` i stari oblik dijaloga. Server proverava samo podatke koje upisuje; odgovor je uvek Geminijev.
 - Brzina: prijava se proverava lokalno javnim ključem projekta (ES256, kao `getClaims`), sa 0,61 s na ~0,001–0,05 s; prva reč na ekranu sa ~4,0 s na 2,1–3,1 s (LAB, 5 poruka). Ostatak servera pre Geminija ~0,6–0,9 s (preuzimanje razgovora, budžet, upis slanja). Automatski (implicitni) Gemini keš ne radi za ovaj nalog/model (proba 5 identičnih poziva, 0 keširanih tokena); zahtev ~9k tokena.
 - Ugašen sistem „pripremljenog zahteva“ (R06) uklonjen iz oba Edge-a, aplikacije (MENI TREBA, JA MOGU, servisi) i sa LAB-a (4 SQL funkcije, `scripts/sql/lab_retire_prepared_ai_input_20261216.sql`); kolona `prepared_input` ostaje dok je čiste zatvaranje naloga, zadržavanje i izvoz.
-- Gemini dobija kalendar narednih 14 dana po nazivu dana (greška „vikend 20–21.12.“ umesto 19–20.12. ispravljena). AI limit LAB-a 10 USD (`lab_ai_budget_10usd_20261216.sql`).
+- Gemini dobija naziv današnjeg dana u nedelji (greška „vikend 20–21.12.“ umesto 19–20.12. ispravljena). AI limit LAB-a 10 USD (`lab_ai_budget_10usd_20261216.sql`).
 - Proveren stvarni razgovor probnim nalogom `qa-ai-claude-20261216@example.com` (LAB, obrisati pre PROD-a): MENI TREBA i JA MOGU ceo tok, bez grešaka. Edge na LAB-u: `uskoci-ai-interview` v66, `uskoci-worker-interview` v58.
 - Ostaje: pravila tumačenja termina na serveru (`settleSchedule`, FLEXIBLE_RANGE), oznake `taskRelation/schedulePattern/scheduleLimits` i vrsta namere (koriste ih završetak, biografija i termin), gotove poruke o području rada u JA MOGU, novi APK.
 
