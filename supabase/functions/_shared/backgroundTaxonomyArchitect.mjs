@@ -285,7 +285,7 @@ export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = t
   throw new Error('FULL_CATALOG_RELOAD_REQUIRED');
 }
 
-function decodeFullCatalogSnapshot(snap) {
+export function decodeFullCatalogSnapshot(snap) {
   if (snap?.schema === 'CATALOG_TREE_V2') {
     const tree = validateBoundCatalogTreeV2(snap);
     const typedEnvelope = Object.freeze({ ...snap, snapshot: Object.freeze({ ...snap.snapshot,
@@ -310,16 +310,6 @@ function decodeFullCatalogSnapshot(snap) {
   return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
 }
 
-export function restorePreparedCatalog(catalog) {
-  if (!catalog) return null;
-  // R06 may replay an already frozen V1 provider body after the V2 cutover.
-  // This is read-only recovery of the exact admitted input, not a live V1 read.
-  return catalog.schema==='CATALOG_TREE_V2' ? decodeFullCatalogSnapshot(catalog)
-    : indexFullCatalog(catalog.catalogVersion,catalog.catalogFingerprint,catalog.categories,true);
-}
-export function preparedCatalogEnvelope(catalog) {
-  return catalog ? catalog.typedEnvelope ?? {catalogVersion:catalog.catalogVersion,catalogFingerprint:catalog.catalogFingerprint,categories:catalog.categories} : null;
-}
 
 // With the paired server contract enabled, each new non-recovery turn checks
 // the complete content identity; unchanged replies carry no categories at all.

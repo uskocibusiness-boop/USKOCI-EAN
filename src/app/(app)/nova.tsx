@@ -6,7 +6,6 @@ import type { AiNeedTurnRecovery, AiNeedTurnStatus, AiNeedV2Conversation } from 
 import { aiNeedV2Izvor } from '../../data';
 import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data/aiTaskReviewClientService';
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
-import type { AiPreparedRecovery } from '../../data/aiPreparedRecovery';
 import { resolveLocationDialogue } from '../../data/locationDialogueClientService';
 import { readConfirmedPinState, type ConfirmedPinState } from '../../data/confirmedPinEventClient';
 import type { LocationDialogueRequest } from '../../contracts/locationDialogue';
@@ -34,7 +33,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 
 type IntakeSnapshot = { conversation: AiNeedV2Conversation; turn: AiNeedTurnStatus | null; recovery: AiNeedTurnRecovery | null;
   readyReview?: AiTaskReviewEnvelope | null; reviewPreparationProblem?: string | null; publicationPending?: boolean;
-  preparedRecovery?: AiPreparedRecovery | null; pinEventState?: ConfirmedPinState | null; pinEventReadFailed?: boolean };
+  pinEventState?: ConfirmedPinState | null; pinEventReadFailed?: boolean };
 type SubmittedDraft = { value: string; revision: number };
 type PendingTurn = { id: string; body: string | null; submittedDraft: SubmittedDraft | null; locationContext?: LocationDialogueRequest['locationContext'] };
 
@@ -104,7 +103,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const [streamingText, setStreamingText] = useState('');
   // Declared before the focus cleanup that clears it (WI-40: no use before declaration).
   const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<{ source: PhotoSource; phase: 'OPENING' | 'PICKING' } | null>(null);
-  const [resumeIssue, setResumeIssue] = useState<{ conversationId: string; clientRequestId: string; message: string } | null>(null);
   const streamAbort = useRef<AbortController | null>(null);
   // The send command that is running right now, if any. While it runs its outcome is not unknown, it is not here yet:
   // the owned editor is busy with exactly this command, and only once it settles may the screen say what is uncertain.
@@ -231,19 +229,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
           }
         }
       }
-      // A cold journal owns IDs, never the original text. A capability read may
-      // offer explicit server-snapshot recovery, but cannot itself call Gemini.
-      let preparedRecovery: AiPreparedRecovery | null = null;
-      if (pending?.body === null && request.current === pending && next.status === 'OPEN'
-        && recovery?.conversationStatus === 'OPEN' && !recovery.providerDispatched && !recovery.cancelled
-        && turn?.state === 'PROCESSING') {
-        try {
-          const prepared = await aiNeedV2Izvor.checkPrepared(id, pending.id);
-          if (!current()) return unavailable();
-          if (prepared.ok) preparedRecovery = prepared.podatak;
-        } catch { /* Older/offline servers keep the existing read-only recovery path. */ }
-        if (!current()) return unavailable();
-      }
       let readyReview: AiTaskReviewEnvelope | null = null, reviewPreparationProblem: string | null = null, publicationPending = false;
       // Prepare an immutable server review only once the business facts and map
       // are complete. This neither calls Gemini nor accepts/publishes the task.
@@ -285,9 +270,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
         preparedReview.current = null;
         if (pinEventReadFailed) reviewPreparationProblem = 'Stanje potvrđenog mesta nije dostupno. Proverite vezu pre pregleda.';
       }
-      setResumeIssue(null);
       return { ok: true, podatak: { conversation: next, turn, recovery, readyReview, reviewPreparationProblem,
-        publicationPending, preparedRecovery, pinEventState, pinEventReadFailed } };
+        publicationPending, pinEventState, pinEventReadFailed } };
     });
     if (!owned.threw) return owned.value;
     const error = owned.error;
@@ -313,8 +297,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     const next = takeAiCorrection(correctionToken, { accountId, accountRevision }, 'task', razgovorId);
     if (next) setCorrection(next);
   }, [correctionToken, accountId, accountRevision, razgovorId, stanje?.status]));
-  const radi = editor.busy, greska = editor.error ?? (resumeIssue?.conversationId === razgovorId
-    && resumeIssue.clientRequestId === pending?.id ? resumeIssue.message : null);
+  const radi = editor.busy, greska = editor.error;
   const [, expireReview] = useState(0);
   useEffect(() => {
     const review = editor.data?.readyReview;
@@ -352,10 +335,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   // Owner, 06.12.2026: one refused request does not lock the conversation; the next message is screened again by the server.
   const writable = stanje?.status === 'OPEN' && !abandoningShown;
   const canSubmit = shownCurrent && writable && editor.loaded && !editor.loading && !radi && !editor.uncertain && (!pending || knownRetry);
-  const prepared = editor.data?.preparedRecovery;
-  const preparedAvailable = !!pending && pending.body === null && prepared?.canResume === true && prepared.state === 'PREPARED'
-    && prepared.conversationId === razgovorId && prepared.clientRequestId === pending.id
-    && editor.data?.recovery?.providerDispatched === false && turn?.state === 'PROCESSING';
 
 
   const submitTurn = async (body: string, submittedDraft: SubmittedDraft | null = null, pointLease: LocationReplyLease | null = null) => {
@@ -467,32 +446,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       if (locationFlight.current === pointLease) setLocationFlight(null);
     });
   };
-  const resumePrepared = async () => {
-    const command = request.current, id = razgovorId;
-    if (!canAct() || !writable || !preparedAvailable || !id || !command || command !== pending
-      || !renderedForeground || restartOwner.current !== renderedForeground
-      || voice.controller.getSnapshot().phase !== 'IDLE') return;
-    const flight = {};
-    await settle(() => editor.save(async () => {
-      setSendFlight(flight); setResumeIssue(null); setStreamingText('');
-      const abort = new AbortController(); streamAbort.current?.abort(); streamAbort.current = abort;
-      const currentResume = () => isCurrent() && restartOwner.current === renderedForeground && !abort.signal.aborted;
-      return settle(async () => {
-        const sent = await aiNeedV2Izvor.resumePrepared(id, command.id, { signal: abort.signal,
-          onText: delta => { if (currentResume() && request.current === command) setStreamingText(value => value + delta); } });
-        if (!currentResume()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
-        if (!sent.ok) setStreamingText('');
-        // Even a lost/declined resume is reconciled by the same journal IDs.
-        // No new key, text reconstruction, confirmation or automatic retry.
-        const checked = await read(sent.ok ? sent.podatak : undefined);
-        if (!currentResume()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
-        setStreamingText('');
-        if (checked.ok && !sent.ok && request.current === command && checked.podatak.turn?.state !== 'SUCCEEDED')
-          setResumeIssue({ conversationId: id, clientRequestId: command.id, message: sent.poruka });
-        return checked.ok ? checked : sent.ok ? checked : sent;
-      }, () => { if (streamAbort.current === abort) streamAbort.current = null; });
-    }), () => { if (sendFlight.current === flight) setSendFlight(null); });
-  };
+
   const cancelPendingTurn = () => {
     const command = request.current;
     if (!canAct() || !razgovorId || !command || !editor.data?.recovery?.canCancel) return;
@@ -715,7 +669,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       // function had already logged AI_PROVIDER_FAILED. The server still cannot call the turn
       // failed - it does not know what the provider did with the money - but the screen must stop
       // implying that an answer is on its way, and must name the way out.
-      : preparedAvailable ? 'Prethodna poruka je sačuvana. Možete da nastavite odgovor bez ponovnog unosa.'
       : pending ? turn?.state === 'PROCESSING'
         ? editor.data?.recovery?.canCancel && editor.data.recovery.providerDispatched
           ? 'Odgovor još nije stigao.'
@@ -762,8 +715,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     reviewLabel={canOpenOutcome ? 'Proverite sačuvani zadatak' : stanje.review.boundNeedId ? 'Pregledajte izmene' : 'Pregledajte zadatak'}
     showReadback={!sending && !!(pinUnresolved || editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
     readbackDisabled={radi || editor.loading || pinBusy}
-    onResumePrepared={!sending && preparedAvailable ? () => { void resumePrepared(); } : undefined}
-    resumePreparedDisabled={!actable || !writable || voiceBusy || !renderedForeground}
     onCancelPending={!sending && pending && editor.data?.recovery?.canCancel ? cancelPendingTurn : undefined}
     cancelPendingDisabled={!actable}
     cancelPendingDispatched={editor.data?.recovery?.providerDispatched}

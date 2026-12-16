@@ -1,3 +1,4 @@
+import { verifyAccessToken } from '../_shared/localJwt.ts';
 import { interviewInstruction, interviewSchemaDescriptions } from '../_shared/interviewInstructions.mjs';
 import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage, recordPromptShape } from '../_shared/aiPhaseTiming.mjs';
 import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from '../_shared/supabaseKeys.mjs';
@@ -8,16 +9,15 @@ import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, interviewGenerationConfig, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, interviewGenerationConfig, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
-import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerProviderCapacitySchema, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, resolveWorkerAreas, WORKER_AREA_LOOKUP_DEADLINE_MS } from '../_shared/workerAreaResolver.mjs';
 import { ensureWorkerCityBoundaries } from '../_shared/workerLocalityBoundary.mjs';
-import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
+import { loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
   workerServiceChangesSchema, applyWorkerServiceChanges, guardWorkerBiographyOutput } from '../_shared/conversationIntent.mjs';
@@ -120,20 +120,19 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   if (!authorization.startsWith('Bearer ') || authorization.length>16384) return json(401,{code:'AUTH_REQUIRED'});
   if (!url || !anon || !service) return json(503,{code:'WORKER_AI_UNAVAILABLE'});
   let input: Record<string, any>, account: string;
-  let recoveryMode: 'CHECK_PREPARED' | 'RESUME_PREPARED' | null = null;
   try {
     const body = await requestText(req);
     if (new TextEncoder().encode(body).byteLength>20000) return json(413,{code:'WORKER_AI_INPUT_INVALID'});
     const parsed=object(JSON.parse(body));
-    recoveryMode=parsed?.mode==='CHECK_PREPARED'||parsed?.mode==='RESUME_PREPARED'?parsed.mode:null;
-    if (!parsed || !keys(parsed,recoveryMode?['mode','conversationId','clientRequestId']:['conversationId','clientRequestId','text'])
-      || !id(parsed.conversationId) || !id(parsed.clientRequestId) || !recoveryMode&&!text(parsed.text,4000))
+    if (!parsed || !keys(parsed,['conversationId','clientRequestId','text'])
+      || !id(parsed.conversationId) || !id(parsed.clientRequestId) || !text(parsed.text,4000))
       return json(400,{code:'WORKER_AI_INPUT_INVALID'});
     input=parsed;
   } catch { return json(400,{code:'WORKER_AI_INPUT_INVALID'}); }
   // A failed Auth transport is not malformed user input or proof of an expired session.
   try {
-    const authenticated=await boundedJson(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:authorization}},65536,5000,req.signal);
+    const localAccount=await verifyAccessToken(url,authorization,req.signal);
+    const authenticated=localAccount?{ok:true,status:200,data:{id:localAccount}}:await boundedJson(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:authorization}},65536,5000,req.signal);
     if (!authenticated.ok && (authenticated.status===401 || authenticated.status===403)) return json(401,{code:'AUTH_REQUIRED'});
     if (!authenticated.ok || !id(authenticated.data?.id)) return json(503,{code:'AUTH_UNAVAILABLE'});
     account=authenticated.data.id;
@@ -141,24 +140,17 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   const requestRpc=(name:string,args:Record<string,unknown>,signal:AbortSignal=req.signal,timeout=8000)=>
     // The SQL snapshot has its own 512 KiB bound; read/dispatch add an envelope.
     boundedJson(url+'/rest/v1/rpc/'+name,{method:'POST',headers:supabaseServiceHeaders(service,{'Content-Type':'application/json'}),body:JSON.stringify(args)},
-      name.includes('_prepared_input_')?1048576:524288,timeout,signal);
+      524288,timeout,signal);
   const rpc=async(name:string,args:Record<string,unknown>,signal=req.signal,timeout=8000)=> {
     const result=await requestRpc(name,args,signal,timeout);
     if (!result.ok) throw new Error('WORKER_AI_RPC_FAILED'); return result.data;
   };
   const identity={p_account_id:account,p_conversation_id:input.conversationId,p_client_request_id:input.clientRequestId};
-  const durableInput=preparedAiInputEnabled((name:string)=>Deno.env.get(name));
-  const preparedOptions={rpc:requestRpc,identity,purpose:'WORKER_CAPABILITY' as const,userText:input.text,signal:req.signal};
-  let prepared: Awaited<ReturnType<typeof prepareAiInput>> | null = null;
-  let preparationStarted=false, providerDispatchConfirmed=false;
   let ownedAttempt: string | null = null, retirementStarted = false;
   let research: ReturnType<typeof createResearchDeadline> | null = null;
   const fail=async()=>{
     research?.dispose();
     if(!ownedAttempt||retirementStarted)return;
-    // A lost prepare/read/dispatch acknowledgement is not permission to retire
-    // another invocation's snapshot. Leave it readable under the original lease.
-    if(durableInput && (preparationStarted||prepared) && !providerDispatchConfirmed)return;
     retirementStarted=true;
     // SQL locks this exact turn and cannot overwrite success or clear dispatch.
     // Cleanup must not inherit a disconnected client's aborted signal.
@@ -168,40 +160,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   let claim: Record<string,any>, context:Record<string,any>;
   let ownedAreas: ReturnType<typeof decodeWorkerAreas> = null;
   try {
-    if(recoveryMode) {
-      const runtimeReady=durableInput && Deno.env.get('AI_PROVIDER')==='gemini' && model==='gemini-3.8-flash'
-        && !!key && aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name));
-      if(!runtimeReady)return recoveryMode==='CHECK_PREPARED'
-        ? json(200,preparedRecoveryStatus(identity,'UNAVAILABLE'))
-        : json(409,{code:'AI_PREPARED_RECOVERY_UNAVAILABLE'});
-      const saved=await readPreparedInputByIdentity({rpc:requestRpc,identity,purpose:'WORKER_CAPABILITY',signal:req.signal});
-      if(recoveryMode==='CHECK_PREPARED')return json(200,preparedRecoveryStatus(identity,saved.state));
-      if(saved.state!=='PREPARED'||!saved.snapshot)return json(409,{code:'AI_PREPARED_RECOVERY_UNAVAILABLE'});
-      prepared=saved as Awaited<ReturnType<typeof prepareAiInput>>;
-      // The journal restores IDs, never private text. Only the owned snapshot
-      // supplies the exact original input and attempt for the existing decoder.
-      input={...input,text:prepared.snapshot.input.userText};
-      preparedOptions.userText=input.text;
-      claim={acquired:false,turn:{turnId:prepared.snapshot.turnId,attemptId:prepared.snapshot.attemptId,
-        conversationId:input.conversationId,clientRequestId:input.clientRequestId}};
-    } else {
     const value=await rpc('rpc_claim_worker_ai_turn_service',{...identity,p_text:input.text});
     if (!object(value) || typeof value.acquired!=='boolean' || !object(value.turn) || !id(value.turn.turnId) || !id(value.turn.attemptId)
       || value.turn.conversationId!==input.conversationId || value.turn.clientRequestId!==input.clientRequestId) throw new Error('WORKER_AI_INVALID');
     claim=value;
-    if(durableInput && !claim.acquired && claim.turn.state==='PROCESSING') {
-      const read=await readPreparedInput(preparedOptions);
-      if(read.state==='PREPARED')prepared=read as Awaited<ReturnType<typeof prepareAiInput>>;
-      else return json(200,claim.turn);
-    }
-    if (!claim.acquired && !prepared) return json(200,claim.turn);
-    if(prepared && (prepared.snapshot.turnId!==claim.turn.turnId || prepared.snapshot.attemptId!==claim.turn.attemptId))
-      throw new Error('WORKER_AI_INVALID');
-    }
+    if (!claim.acquired) return json(200,claim.turn);
     ownedAttempt=claim.turn.attemptId;
     // The locked claim includes the user message and context in the same
     // transaction. Older SQL snapshots still require their original reader.
-    context=prepared ? prepared.snapshot.sourceContext : Object.hasOwn(claim,'context') ? claim.context
+    context=Object.hasOwn(claim,'context') ? claim.context
       : await rpc('rpc_read_worker_ai_context_service',{p_account_id:account,p_conversation_id:input.conversationId});
     if (!object(context) || context.schemaVersion!=='WORKER_PROFILE_V1' || context.accountId!==account || context.conversationId!==input.conversationId
       || context.status!=='OPEN' || context.stale!==false || !['ALLOW','CLARIFY'].includes(context.safety)
@@ -214,7 +181,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
       ownedAreas=decodeWorkerAreas(context.candidate.workAreas);
       if (!ownedAreas) throw new Error('WORKER_AI_INVALID');
     }
-  } catch { await fail(); return json(409,{code:recoveryMode?'AI_PREPARED_RECOVERY_NOT_CONFIRMED':'WORKER_AI_NOT_CONFIRMED'}); }
+  } catch { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   // Configuration and reservations precede provider I/O. Failed admission is a
   // known failure; later settlement keeps dispatch and request identity intact.
   if (Deno.env.get('AI_PROVIDER')!=='gemini' || model!=='gemini-3.8-flash' || !key || !aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name))) {
@@ -235,19 +202,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   // one foreground call and reuses its catalog/decisions for local validation.
   let fullCatalog: Awaited<ReturnType<typeof loadFullCatalogTree>> | null = null;
   let pendingWorkerClarificationHint: any = null;
-  if(prepared) {
-    const runtime=object(prepared.snapshot.input.runtime);
-    if(!runtime || !keys(runtime,['schemaVersion','singlePassActive','pendingWorkerClarificationHint','sourceContext'])
-      || runtime.schemaVersion!=='R06_WORKER_RUNTIME_V1' || typeof runtime.singlePassActive!=='boolean'
-      || !(runtime.pendingWorkerClarificationHint===null || object(runtime.pendingWorkerClarificationHint))) {
-      research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});
-    }
-    singlePassActive=runtime.singlePassActive;
-    pendingWorkerClarificationHint=runtime.pendingWorkerClarificationHint;
-    const catalog=prepared.snapshot.input.catalog;
-    try {fullCatalog=restorePreparedCatalog(catalog);}
-    catch {research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
-  } else if (singlePassActive) {
+  if (singlePassActive) {
     pendingWorkerClarificationHint = getUnconsumedClarificationHint(input.conversationId, context.revision);
     fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
         (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
@@ -265,8 +220,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   // context. It does not reload the catalog, rebuild prompts or fetch a cache.
   let body: string;
   const needsWorkerTree = singlePassActive;
-  if(prepared) body=JSON.stringify(prepared.snapshot.input.providerRequest);
-  else {
+  {
   const history=context.messages.slice(-30).map((row:any)=>({role:row.role==='ASSISTANT'?'model':'user',parts:[{text:String(row.body).slice(0,4000)}]}));
   // Keep a stable instruction prefix; current owned data always follows it.
   const stableParts=[{text:instruction()}];
@@ -320,30 +274,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   }
   recordPromptShape('WORKER', body);
   if (new TextEncoder().encode(body).byteLength>AI_TEST_LIMITS.llmRequestBytes) { try { await fail(); } catch {} return json(413,{code:'WORKER_AI_CONTEXT_TOO_LARGE'}); }
-  if(durableInput) {
-    try {
-      if(research.signal.aborted || research.remainingMs()<=0)throw new Error('WORKER_AI_CANCELLED');
-      if(!prepared) {
-        // Freeze the actual provider schema, including its existing wire
-        // normalization, so a cold process cannot change the dispatched input.
-        body=geminiRequestBody(body);
-        preparationStarted=true;
-        prepared=await prepareAiInput({...preparedOptions,signal:research.signal,attemptId:claim.turn.attemptId,input:{
-          schemaVersion:'R06_TEXT_INPUT_V1',model,userText:input.text,providerRequest:JSON.parse(body),
-          catalog:preparedCatalogEnvelope(fullCatalog),
-          runtime:{schemaVersion:'R06_WORKER_RUNTIME_V1',singlePassActive,pendingWorkerClarificationHint,sourceContext:context},
-        }});
-      }
-      const dispatched=await dispatchPreparedInput({...preparedOptions,signal:research.signal,prepared});
-      if(!dispatched.dispatched) {research.dispose();return recoveryMode
-        ? json(409,{code:'AI_PREPARED_RECOVERY_UNAVAILABLE'}) : json(200,claim.turn);}
-      // The permission and payload were read under the same SQL command locks.
-      // A lost dispatch response never reaches provider I/O on this invocation.
-      providerDispatchConfirmed=true;
-      commitDispatch();
-      body=JSON.stringify(dispatched.snapshot!.input.providerRequest);
-    } catch {research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
-  } else {
+  {
   try {
     if (research.signal.aborted || research.remainingMs() <= 0) throw new Error('WORKER_AI_CANCELLED');
     const reserved=await reserveAiTestBudget({supabaseUrl:url,serviceRoleKey:service,accountId:account,operationId:input.clientRequestId,kind:'LLM',signal:research.signal});
@@ -365,7 +296,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   } catch { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   }
   if(!dispatchCommitted){research.dispose();req.signal.removeEventListener('abort',forwardClientAbort);return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
-  const wantsIntent=!recoveryMode&&req.headers.get(INTERVIEW_INTENT_HEADER)===INTERVIEW_INTENT_CAPABILITY;
+  const wantsIntent=req.headers.get(INTERVIEW_INTENT_HEADER)===INTERVIEW_INTENT_CAPABILITY;
   // Client disconnect only stops event delivery. The dispatched provider call
   // keeps its own deadline so its paid answer can still be completed in SQL.
   const abort=new AbortController(),stop=()=>{abort.abort();}; req.signal.addEventListener('abort',stop,{once:true}); if(req.signal.aborted)stop();

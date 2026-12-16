@@ -214,10 +214,10 @@ test('Owner 09.12.2026: catalog modes and a broader SERVICE ancestor of a new pa
 
 test('typed Worker draft keeps a new path and existing mode extension on unrelated turns without invented IDs',async()=>{
  const {singlePassCapturePlanV2,singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
- const {restorePreparedCatalog,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const {decodeFullCatalogSnapshot,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
  const {readWorkerServiceModeContext}=await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
  const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
- const catalog=restorePreparedCatalog(envelope);
+ const catalog=decodeFullCatalogSnapshot(envelope);
  const fresh={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE']}],ambiguityPrompt:''};
  const extend={service:'Krečenje zidova',mode:'REMOTE',action:'EXTEND_MODE',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
  const decisions=[fresh,extend],skills=decisions.map(d=>d.service),expectedItems=decisions.map(({service,mode})=>({service,mode}));
@@ -232,7 +232,7 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  assert.deepEqual(singlePassCapturePlan(result,catalog),captured);
  const removed=await buildWorkerFullTreeTaxonomyProposals({...args,skills:[fresh.service]});
  assert.equal(singlePassCapturePlan(removed,catalog).proposals.length,1);
- const newer=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64),
+ const newer=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'b'.repeat(64),
   snapshot:{...snapshot([...nodes,n(8,1,'SERVICE','Pletenje korpi',['ON_SITE'])]),version:2}});
  const continued=singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:newer}),newer);
  assert.ok(continued,'an unrelated catalog addition must not erase owned draft intent');
@@ -246,16 +246,16 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
   nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),
   [...nodes,n(8,1,'GROUP',fresh.service,[])],
  ]){
-  const conflict=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
+  const conflict=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
   assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict),null,
    'a removed/retyped ID or incompatible new-path collision still fails current validation');
  }
- const reused=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),
+ const reused=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'c'.repeat(64),
   snapshot:{...snapshot([...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])]),version:2}});
  const rebound=singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:reused}),reused);
  assert.equal(rebound.proposals[0].action,'REUSE_EXISTING');
  assert.equal(rebound.proposals[0].categoryId,id(8));
- const fulfilled=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),
+ const fulfilled=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'c'.repeat(64),
   snapshot:{...snapshot(nodes.map(node=>node.id===id(4)?{...node,modes:['ON_SITE','REMOTE']}:node)),version:2}});
  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:fulfilled}),fulfilled)
   .proposals.find(p=>p.categoryId===id(4)).action,'EXTEND_MODE','fulfillment does not rewrite the owned intent');
@@ -268,16 +268,16 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  const childDraft={...draftServices[0],proposal:{...draftServices[0].proposal,action:'CREATE_CHILD',parentId:id(7)}};
  const childArgs={...args,skills:[fresh.service],serviceModeContext:{...modeContext,draftServices:[childDraft]}};
  assert.ok(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...childArgs,suppliedCatalog:newer}),newer));
- const missingParent=restorePreparedCatalog({...envelope,catalogFingerprint:'d'.repeat(64),
+ const missingParent=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'d'.repeat(64),
   snapshot:{...snapshot(nodes.filter(node=>node.id!==id(7))),version:2}});
  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...childArgs,suppliedCatalog:missingParent}),missingParent),null);
 });
 
 test('MENI TREBA f266be19: Gemini may name the competence differently from the task; the decision reaches Capture',async()=>{
  const {singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
- const {restorePreparedCatalog,buildFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const {decodeFullCatalogSnapshot,buildFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
  const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'e'.repeat(64)};
- const catalog=restorePreparedCatalog(envelope);
+ const catalog=decodeFullCatalogSnapshot(envelope);
  const task='Ukrašavanje prozora za Novu godinu';
  const build=decisions=>buildFullTreeTaxonomyProposals({suppliedCatalog:catalog,suppliedDecisions:decisions,
   items:[{service:task,mode:'ON_SITE'}],conversationId:id(900),draftRevision:3});

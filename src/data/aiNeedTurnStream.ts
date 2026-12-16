@@ -67,7 +67,6 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
   text: string; current: () => boolean; deadline: number;
   endpoint?: 'uskoci-ai-interview' | 'uskoci-worker-interview';
   /** Recovery names only the existing command. No new text, media or intent is submitted. */
-  preparedMode?: 'CHECK_PREPARED' | 'RESUME_PREPARED';
 }): Promise<{ data: unknown; error: { message: string } | null; conversationIntent?: AiConversationIntent | null }> {
   const abort = new AbortController();
   let rejectStopped: (error: Error) => void = () => {};
@@ -86,13 +85,13 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     if (!current()) throw new Error('AI_STREAM_STOPPED');
     const pendingResponse = expoFetch(input.url + '/functions/v1/' + (input.endpoint ?? 'uskoci-ai-interview'), {
       method: 'POST', signal: abort.signal, redirect: 'error',
-      headers: { Authorization: 'Bearer ' + input.accessToken, apikey: input.anonKey, 'Content-Type': 'application/json', Accept: input.preparedMode === 'CHECK_PREPARED' ? 'application/json' : 'text/event-stream', [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION,
-        ...(input.onConversationIntent && !input.preparedMode ? { [AI_CONVERSATION_INTENT_HEADER]: AI_CONVERSATION_INTENT_CAPABILITY } : {}),
+      headers: { Authorization: 'Bearer ' + input.accessToken, apikey: input.anonKey, 'Content-Type': 'application/json', Accept: 'text/event-stream', [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION,
+        ...(input.onConversationIntent ? { [AI_CONVERSATION_INTENT_HEADER]: AI_CONVERSATION_INTENT_CAPABILITY } : {}),
         ...(input.endpoint === 'uskoci-worker-interview' ? {} : { [NEED_FACT_TURN_CAPABILITY_HEADER]: NEED_FACT_TURN_CAPABILITY_VERSION }) },
       body: JSON.stringify({
         conversationId: input.conversationId,
         clientRequestId: input.clientRequestId,
-        ...(input.preparedMode ? { mode: input.preparedMode } : { text: input.text }),
+        text: input.text,
       }),
     }).then(value => {
       // A native response can arrive after cancellation already won the race.
@@ -111,7 +110,6 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     }
     const contentType = response.headers.get('content-type') ?? '';
     const streaming = contentType.includes('text/event-stream');
-    if (input.preparedMode === 'CHECK_PREPARED' && streaming) throw new Error('AI_STREAM_INVALID');
     if (!streaming && !contentType.includes('application/json')) throw new Error('AI_STREAM_INVALID');
     const declared = response.headers.get('content-length'), maximum = streaming ? 262144 : 8192;
     if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maximum)) throw new Error('AI_STREAM_INVALID');
@@ -120,7 +118,7 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     // Native reads can contain many complete SSE events. Validate each one
     // in order but send React only one update per read, with no timer or lookahead.
     let chunkText = '';
-    const events = createAiTurnStreamDecoder({ ...input, current, allowConversationIntent: !!input.onConversationIntent && !input.preparedMode,
+    const events = createAiTurnStreamDecoder({ ...input, current, allowConversationIntent: !!input.onConversationIntent,
       onText: delta => { chunkText += delta; } });
     const showChunk = () => {
       if (chunkText && !events.failed() && current()) input.onText(chunkText);

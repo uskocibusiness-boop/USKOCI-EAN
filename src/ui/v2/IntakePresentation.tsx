@@ -166,7 +166,7 @@ type Props = {
   onPhotoSource?: (source: PhotoSource) => void;
   onCancelPending?: () => void; cancelPendingDisabled?: boolean; cancelPendingDispatched?: boolean;
   /** Explicit continuation of an owned server snapshot; readback never triggers it. */
-  onResumePrepared?: () => void; resumePreparedDisabled?: boolean;
+
 };
 
 // The live card's public summary is the shared pure one (src/ui/v2/draftSummary.ts), also used by the publish review.
@@ -592,8 +592,6 @@ export function IntakePresentation(props: Props) {
           what it costs written right above it. */}
       {props.showReadback ? <V2Action tone="neutral" label={OUTCOME_ACTION.check} accessibilityLabel="Proverite stanje razgovora"
         disabled={props.readbackDisabled} onPress={props.onRefresh} /> : null}
-      {props.onResumePrepared ? <V2Action label="Nastavite odgovor" disabled={props.resumePreparedDisabled}
-        onPress={props.onResumePrepared} /> : null}
       {props.onCancelPending ? <>
         <V2Action tone="neutral" kind="quiet" label={props.cancelPendingDispatched ? 'Zaustavite odgovor' : 'Otkažite poruku'}
           disabled={props.cancelPendingDisabled} onPress={props.onCancelPending} />

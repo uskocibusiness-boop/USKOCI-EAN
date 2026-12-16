@@ -3,7 +3,6 @@ import { AppState } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { workerAiClientService as api, WORKER_AI_READ_TRANSPORT_UNAVAILABLE, type WorkerAiPatch, type WorkerAiSnapshot, type WorkerAiTurn, type WorkerAiTurnRecovery } from '../../../data/workerAiClientService';
 import { workerAiTurnIntentJournal as journal, type WorkerAiTurnIntent } from '../../../data/workerAiTurnIntentJournal';
-import type { AiPreparedRecovery } from '../../../data/aiPreparedRecovery';
 import type { Ishod } from '../../../data/ports';
 import { uuid } from '../../../data/serverReceipt';
 import { rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from '../../../data/aiCorrectionIntent';
@@ -89,7 +88,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   const draftText=useRef(input);useSyncRef(draftText,input);
   const draftRevision=useRef(0);
   const [recovery,setRecovery]=useState<WorkerAiTurnRecovery|null>(null),[corruptLocalIntent,setCorruptLocalIntent]=useState(false);
-  const [preparedRecovery,setPreparedRecovery]=useState<AiPreparedRecovery|null>(null);
   // The attempt is a ref for the handlers; `pendingShown` is what the render may know of it (WI-40).
   const pending=useRef<Attempt|null>(null),[pendingShown,setPendingShown]=useState<Attempt|null>(null);
   const setPending=useCallback((next:Attempt|null)=>{pending.current=next;setPendingShown(next);},[]);
@@ -128,7 +126,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     const scope=focus.current,presence=foregroundGeneration.current;
     const readCurrent=()=>!!scope&&focus.current===scope&&owns()&&active.current&&!!presence&&foregroundGeneration.current===presence;
     if(invalid||!readCurrent())return unavailable();
-    setPreparedRecovery(null);
     // Restore before opening a conversation or sending anything. Storage holds
     // only three IDs; canonical history restores text after an accepted turn.
     let saved:WorkerAiTurnIntent|null;
@@ -167,15 +164,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
           if(submittedDraft)setInput(value=>draftRevision.current===submittedDraft.revision&&value===submittedDraft.value?'':value);
         }
         setPending(null);
-      }
-      else if(pending.current?.text===null&&outcome?.conversationStatus==='OPEN'
-        &&!outcome.providerDispatched&&!outcome.cancelled&&outcome.turn?.state==='PROCESSING'){
-        try{
-          const prepared=await api.checkPrepared(saved.conversationId,saved.clientRequestId);
-          if(!readCurrent())return unavailable();
-          if(prepared.ok)setPreparedRecovery(prepared.podatak);
-        }catch{/* Optional capability failure cannot turn a read into another send. */}
-        if(!readCurrent())return unavailable();
       }
     }else if(pending.current){
       // A failed local save did not authorize network I/O. Keep the typed draft.
@@ -358,31 +346,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     setAdding(false);setMenu(false);setCorrection(owned);showPanel('chat');
   };
   const canRetry=actable&&!voiceBusy&&!awaiting&&!!writable&&!!pendingShown?.text&&recovery?.retryAllowed===true;
-  const preparedAvailable=!!pendingShown&&pendingShown.text===null&&preparedRecovery?.canResume===true
-    &&preparedRecovery.state==='PREPARED'&&preparedRecovery.conversationId===data?.conversationId
-    &&preparedRecovery.clientRequestId===pendingShown.id&&recovery?.providerDispatched===false&&turn?.state==='PROCESSING';
-  const resumePrepared=async()=>{
-    const command=pending.current;
-    if(!canAct()||!writable||!data||!command||!preparedAvailable||voice.controller.getSnapshot().phase!=='IDLE'
-      ||!renderedForeground||foregroundGeneration.current!==renderedForeground)return;
-    await editor.save(async()=>{
-      setPreparedRecovery(null);setTurnIssue(null);setStream('');
-      const controller=new AbortController();own(controller);
-      const currentResume=()=>current()&&foregroundGeneration.current===renderedForeground&&!controller.signal.aborted;
-      return settle(async()=>{
-        const sent=await api.resumePrepared(data.conversationId,command.id,{signal:controller.signal,
-          onText:delta=>{if(currentResume()&&pending.current===command)setStream(value=>value+delta);}});
-        if(!currentResume())return unavailable();
-        if(!sent.ok)setStream('');
-        const checked=await read(sent.ok?sent.podatak:undefined);
-        if(!currentResume())return unavailable();
-        setStream('');
-        if(checked.ok&&!sent.ok&&pending.current===command&&checked.podatak.turn?.state!=='SUCCEEDED')
-          setTurnIssue({conversationId:checked.podatak.conversationId,message:sent.poruka});
-        return checked.ok?checked:sent.ok?checked:sent;
-      },()=>{if(abort.current===controller)own(null);});
-    });
-  };
   const leave=(navigate:()=>void)=>{
     if(!current()||panelScope.current!==renderedPanel)return;
     // Retire immediately, before navigation emits blur. Aborting the local stream is not a
@@ -509,8 +472,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       }});
   };
   const statusCopy=data?.saved?'Profil je sačuvan.':data?.status!=='OPEN'?'Ovaj razgovor je završen.':data.stale?'Sačuvani profil je promenjen. Novi razgovor će početi od tih podataka.':
-    data.safety==='BLOCK'||data.safety==='REVIEW'?'Ovaj predlog trenutno ne može da se sačuva.':preparedAvailable?
-      'Prethodna poruka je sačuvana. Možete da nastavite odgovor bez ponovnog unosa.':awaiting?turn?.state==='UNKNOWN_OUTCOME'?
+    data.safety==='BLOCK'||data.safety==='REVIEW'?'Ovaj predlog trenutno ne može da se sačuva.':awaiting?turn?.state==='UNKNOWN_OUTCOME'?
       'Ne znamo da li je poruka stigla.':null:pendingShown?null:
       recovery?.cancelled&&recovery.providerDispatched?'Odgovor je zaustavljen. Profil je ostao isti.':null;
   const lastGoodUnverified=!!data&&!editor.loaded&&!editor.loading;
@@ -636,8 +598,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
           if(!pending.current&&!awaiting&&!editor.uncertain&&data.review?.missingRequired.includes('Ime')&&rename(data))void review();
           else refresh();
         }}/>:null}
-      {preparedAvailable&&!editor.busy?<V2Action label="Nastavite odgovor" disabled={!actable||!writable||voiceBusy}
-        onPress={()=>{void resumePrepared();}}/>:null}
       {writable&&!data.saved&&data.review?.missingRequired.includes('Ime')?<V2Action label="Lični podaci" kind="quiet"
         disabled={!enabled} onPress={()=>leave(()=>router.push('/profil/podaci'))}/>:null}
       {pendingShown&&recovery?.canCancel?<>

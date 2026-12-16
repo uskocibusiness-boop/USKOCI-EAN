@@ -29,7 +29,6 @@ function harness(){
   'src/store/sesija.ts':{sesijaSada:()=>session},
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return {abortSignal:async()=>({data:payload,error:null})};}})},
   'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_CALL');}},
-  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
  });
  const api=h.load('src/data/workerAiClientService.ts');
  return {...api,calls,session,set:value=>{payload=value;}};

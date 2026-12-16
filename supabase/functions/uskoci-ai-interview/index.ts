@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { verifyAccessToken } from '../_shared/localJwt.ts';
 import { interviewInstruction, interviewSchemaDescriptions } from '../_shared/interviewInstructions.mjs';
 import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage, recordPromptShape } from '../_shared/aiPhaseTiming.mjs';
 import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from '../_shared/supabaseKeys.mjs';
@@ -30,7 +31,6 @@ import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts'
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, interviewGenerationConfig, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
-import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { confirmedSlots, placeSlots, placeStateForAi } from '../../../src/contracts/placeReadiness.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
@@ -42,7 +42,7 @@ import { confirmedPinEvent } from '../_shared/confirmedPinEvent.ts';
 import {
   buildFullTreeTaxonomyProposals,
   loadFullCatalogTree,
-  restorePreparedCatalog, preparedCatalogEnvelope,
+
   taskTaxonomyMode,
   taskClassificationFingerprint,
   runInBackground,
@@ -117,6 +117,7 @@ const SCHEDULE_LIMITS = ['KEEP', 'REPLACE'];
 type ServerTimeContext = {
   nowUtc: string;
   timeZone: 'Europe/Belgrade';
+  calendar?: string;
   localDate: string;
   localTime: string;
   utcOffset: string;
@@ -163,7 +164,10 @@ function serverTimeContext(now: Date): ServerTimeContext {
   const dateAfter = (days: number) => new Date(localDay.getTime() + days * 86400000).toISOString().slice(0, 10);
   const startsAt = serbiaMidnight(dateAfter(untilMonday));
   const endsAt = serbiaMidnight(dateAfter(untilMonday + 7));
-  return { ...current, nextCalendarWeek: startsAt && endsAt
+  // The next 14 days by name, so a reply never has to compute which date "this weekend" or "Friday" is.
+  const dayNames = ['nedelja', 'ponedeljak', 'utorak', 'sreda', 'četvrtak', 'petak', 'subota'];
+  const calendar = Array.from({ length: 14 }, (_, offset) => `${dayNames[(localDay.getUTCDay() + offset) % 7]} ${dateAfter(offset)}`).join(', ');
+  return { ...current, calendar, nextCalendarWeek: startsAt && endsAt
     ? { startsAt, endsAt, inclusiveLastDate: dateAfter(untilMonday + 6) } : null };
 }
 
@@ -872,7 +876,6 @@ async function callGemini(
   clarificationHint?: { ambiguityPrompt?: string; service?: string } | null,
   maxProposals = 12,
   singlePass?: { catalog: any; onDecisions: (decisions: any[]) => void },
-  prepared?: { current: PreparedInput | null; admit: (request: Record<string, unknown>) => Promise<PreparedInput> },
   mixedExecution = false,
   placeState: NeedPlaceState | null = null,
   priorClassification: NeedPriorClassification | null = null,
@@ -924,12 +927,6 @@ async function callGemini(
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
-  if (prepared?.current) {
-    // An ID-only restart must not rebuild prompts, schemas, cache handles or
-    // the server clock. Only the exact owned, dispatched snapshot is sent.
-    const saved = await prepared.admit(prepared.current.snapshot.input.providerRequest);
-    payloadBody = JSON.stringify(saved.snapshot.input.providerRequest);
-  } else {
   const contents = history.slice(-30).map((row) => ({
     role: row.role === 'ASSISTANT' ? 'model' : 'user',
     parts: [{ text: String(row.body ?? '').slice(0, 4000) }],
@@ -987,13 +984,6 @@ async function callGemini(
         responseSchema: responseSchema,
       },
     });
-  if (prepared) {
-    // The first invocation persists this exact body before dispatch. A new
-    // process uses its saved body, not a newly assembled prompt or cache handle.
-    const saved = await prepared.admit(JSON.parse(geminiRequestBody(payloadBody)));
-    payloadBody = JSON.stringify(saved.snapshot.input.providerRequest);
-  }
-  }
   recordPromptShape('NEED', payloadBody);
   if (new TextEncoder().encode(payloadBody).byteLength > AI_TEST_LIMITS.llmRequestBytes) throw new Error('AI_CONTEXT_TOO_LARGE');
   if (onText) {
@@ -1318,21 +1308,18 @@ Deno.serve(async (req: Request) => {
   const pinMode = body.mode === 'confirmedPin';
   const pinKeys = Object.hasOwn(body, 'clientRequestId')
     ? ['mode', 'conversationId', 'locationRevision', 'clientRequestId'] : ['mode', 'conversationId', 'locationRevision'];
-  const recoveryMode = body.mode === 'CHECK_PREPARED' || body.mode === 'RESUME_PREPARED' ? body.mode : null;
-  if (recoveryMode && (!exact(body, ['mode', 'conversationId', 'clientRequestId']) || !isUuid(body.clientRequestId)))
-    return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationContext: LocationContext | undefined = locationMode && validLocationContext(body.locationContext) ? body.locationContext : undefined;
   if (locationMode && (!locationContext || !exact(body, ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']))
     || pinMode && (!exact(body, pinKeys) || Object.hasOwn(body, 'clientRequestId') && !isUuid(body.clientRequestId)
       || typeof body.locationRevision !== 'string' || !/^[0-9a-f]{64}$/.test(body.locationRevision))
-    || !locationMode && !pinMode && !recoveryMode && (Object.hasOwn(body, 'mode') || Object.hasOwn(body, 'locationContext') || Object.hasOwn(body, 'locationRevision')))
+    || !locationMode && !pinMode && (Object.hasOwn(body, 'mode') || Object.hasOwn(body, 'locationContext') || Object.hasOwn(body, 'locationRevision')))
     return response(400, { code: 'LOCATION_CONTEXT_INVALID', message: 'Ponovo otvori prikaz mesta.' });
   if (locationMode && req.headers.get('Accept')?.split(',').some(value => value.trim() === 'text/event-stream'))
     return response(406, { code: 'LOCATION_STREAM_UNSUPPORTED', message: 'Odgovor o mestu koristi potvrđen pojedinačni odgovor.' });
   const conversationId = typeof body.conversationId === 'string' ? body.conversationId.trim().toLowerCase() : '';
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!isUuid(conversationId)) return response(400, { code: 'CONVERSATION_ID_INVALID', message: 'Nacrt Zadatka nije ispravan.' });
-  if (!recoveryMode && !pinMode && (!text || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova.' });
+  if (!pinMode && (!text || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova.' });
   let effectiveUserMessage = text;
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const anonKey = readSupabasePublishableKey(name => Deno.env.get(name)) ?? '';
@@ -1341,7 +1328,10 @@ Deno.serve(async (req: Request) => {
   try {
     // Actual Auth user verification; neither body IDs nor editable JWT metadata
     // are accepted as the account identity used by the service-only completion.
-    const verified = await boundedJson(supabaseUrl + '/auth/v1/user', {
+    // Signature, expiry and issuer are checked locally against the project's public keys (as auth.getClaims does);
+    // only a token that cannot be proven here goes to Auth.
+    const localAccount = await measureAiPhase('NEED_AUTH', () => verifyAccessToken(supabaseUrl, authorization, req.signal));
+    const verified = localAccount ? { ok: true, status: 200, data: { id: localAccount } } : await boundedJson(supabaseUrl + '/auth/v1/user', {
       headers: { apikey: anonKey, Authorization: authorization },
     }, 65536, 5000, req.signal, true);
     if (!verified.ok && (verified.status === 401 || verified.status === 403))
@@ -1352,33 +1342,27 @@ Deno.serve(async (req: Request) => {
   } catch { return response(503, { code: 'AUTH_UNAVAILABLE', message: 'Provera naloga trenutno nije dostupna. Pokušajte ponovo.' }); }
   // A capability read cannot consume the six inference admissions or make a
   // later explicit resume unavailable merely because the person checked it.
-  const release = recoveryMode === 'CHECK_PREPARED' ? () => {} : admitUser(accountId);
+  const release = admitUser(accountId);
   if (!release) return response(429, { code: 'AI_RATE_LIMITED', message: 'Sačekajte trenutak pre sledeće poruke.' });
   const availabilityDiagnostics = req.headers.get(AI_DIAGNOSTICS_HEADER) === AI_DIAGNOSTICS_VERSION;
   const wantsStream = req.headers.get('Accept')?.split(',').some(value => value.trim() === 'text/event-stream') === true;
   // ID-only recovery has no caller-owned text against which a client could
   // validate advisory intent metadata. The canonical conversation remains authoritative.
-  const wantsIntent = !recoveryMode && req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
+  const wantsIntent = req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
   let completedIntentHint: ReturnType<typeof conversationIntentHint> = null;
   let detachedRelease = false;
   let requestId = '', attemptId: string | null = null, claimedTurnId: string | null = null;
   // Location replies have a distinct admission/hash contract; the bounded
   // text rollout does not reinterpret them or widen its SQL payload.
-  const preparedPath = preparedAiInputEnabled(name => Deno.env.get(name)) && !locationMode;
-  let preparedRecovery: PreparedInput | null = null, preparedSourceContext: any = null;
-  let preparationStarted = false, preparedPermissionGranted = false;
   let retirementStarted = false;
   let serviceRoleKey = '';
   const rpc = (name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout = 8000) => boundedJson(supabaseUrl + '/rest/v1/rpc/' + name, {
     method: 'POST', headers: supabaseServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(args),
-  }, name.includes('_prepared_input_') ? 1048576 : 524288, timeout, signal);
+  }, 524288, timeout, signal);
   const identityArgs = () => ({ p_account_id: accountId, p_conversation_id: conversationId, p_client_request_id: requestId });
   const retireAttempt = async () => {
     if (!attemptId || retirementStarted) return;
-    // A lost preparation acknowledgement or disconnected phone can still have
-    // a recoverable, undispatched snapshot. Preserve its original lease/state.
-    if (preparedPath && (preparationStarted || preparedRecovery) && !preparedPermissionGranted) return;
     retirementStarted = true;
     try {
       // Independent bounded metadata settlement. PKG-039 SQL only ends the same
@@ -1389,7 +1373,7 @@ Deno.serve(async (req: Request) => {
   try {
     // Ordinary sends are owned and version-checked inside the locked SQL
     // claim. Keep a separate access check only for paths without a claim.
-    if (pinMode || recoveryMode) {
+    if (pinMode) {
       const conversationQuery = await boundedJson(supabaseUrl + '/rest/v1/ai_conversations?id=eq.' + encodeURIComponent(conversationId) +
         '&purpose=eq.NEED_INTAKE&select=id,account_id,fact_schema_version,status&limit=1', {
         headers: { apikey: anonKey, Authorization: authorization },
@@ -1404,7 +1388,7 @@ Deno.serve(async (req: Request) => {
         return response(409, { code: 'CONVERSATION_SCHEMA_RETIRED', message: 'Otvorite novi razgovor za zadatak.' });
     }
     const allowedKeys = pinMode ? pinKeys
-      : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
+      : locationMode
       ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
       : ['conversationId', 'text', 'clientRequestId'];
     if (!exact(body, allowedKeys) || (!pinMode && !isUuid(body.clientRequestId)))
@@ -1418,31 +1402,9 @@ Deno.serve(async (req: Request) => {
       return response(outcome.status, outcome.body);
     }
     let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null, priorClassification: NeedPriorClassification | null = null;
-    if (recoveryMode) {
-      const runtimeReady = preparedPath
-        && Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
-        && !!Deno.env.get('GEMINI_API_KEY') && aiProviderRuntimeEnabled(name => Deno.env.get(name));
-      if (!runtimeReady) return recoveryMode === 'CHECK_PREPARED'
-        ? response(200, preparedRecoveryStatus(identityArgs(), 'UNAVAILABLE'))
-        : response(409, { code: 'AI_PREPARED_RECOVERY_UNAVAILABLE' });
-      let saved;
-      try { saved = await readPreparedInputByIdentity({rpc,identity:identityArgs(),purpose:'NEED_SERVICE',signal:req.signal}); }
-      catch { return response(409, { code: 'AI_PREPARED_RECOVERY_NOT_CONFIRMED' }); }
-      if (recoveryMode === 'CHECK_PREPARED') return response(200, preparedRecoveryStatus(identityArgs(), saved.state));
-      if (saved.state !== 'PREPARED' || !saved.snapshot) return response(409, { code: 'AI_PREPARED_RECOVERY_UNAVAILABLE' });
-      // Resume the existing SQL-owned command. No claim, text substitution,
-      // new reservation or lease extension is permitted by this route.
-      preparedRecovery = saved as PreparedInput;
-      effectiveUserMessage = preparedRecovery.snapshot.input.userText;
-      attemptId = preparedRecovery.snapshot.attemptId; claimedTurnId = preparedRecovery.snapshot.turnId;
-      preparedSourceContext = preparedRecovery.snapshot.sourceContext;
-      if (!validClaimContext(preparedSourceContext)) throw new Error('AI_CONTEXT_INVALID');
-      history = preparedSourceContext.history; activeFacts = preparedSourceContext.activeFacts;
-      placeState = claimPlaceState(preparedSourceContext.placeState);
-      priorClassification = claimPriorClassification(preparedSourceContext.classification);
-    } else {
-      const result = await rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
-        { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}) }, req.signal);
+    {
+      const result = await measureAiPhase('NEED_CLAIM', () => rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
+        { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}) }, req.signal));
       if (!result.ok) {
         const name = result.data?.message;
         if (name === 'CONVERSATION_NOT_FOUND')
@@ -1456,33 +1418,25 @@ Deno.serve(async (req: Request) => {
       const value = result.data;
       if (!exact(value, ['turn', 'claim']) || !validTurn(value.turn, conversationId, requestId)) throw new Error('AI_CLAIM_INVALID');
       if (value.claim === null) {
-        if (preparedPath && value.turn.state === 'PROCESSING') {
-          const saved = await readPreparedInput({rpc,identity:identityArgs(),purpose:'NEED_SERVICE',userText:effectiveUserMessage,signal:req.signal});
-          if (saved.state === 'PREPARED' && saved.snapshot) {
-            if (saved.snapshot.turnId !== value.turn.turnId) throw new Error('AI_CLAIM_INVALID');
-            preparedRecovery = saved as PreparedInput;
-          }
-        }
-        if (!locationContext && !preparedRecovery) return turnResponse(value.turn);
+        if (!locationContext) return turnResponse(value.turn);
         if (locationContext) {
         const read = await rpc('rpc_ai_read_need_location_turn_v1_service', identityArgs(), req.signal);
         if (!read.ok || !validLocationEnvelope(read.data, locationContext, turn => validTurn(turn, conversationId, requestId))) throw new Error('AI_TURN_RECEIPT_INVALID');
         return response(read.data.turn.state === 'SUCCEEDED' ? 200 : read.data.turn.state === 'PROCESSING' ? 202 : 409, read.data);
         }
       }
-      const claim = preparedRecovery ? {attemptId:preparedRecovery.snapshot.attemptId,context:preparedRecovery.snapshot.sourceContext} : value.claim;
-      if (!preparedRecovery && (value.turn.state !== 'PROCESSING' || !exact(claim, ['attemptId', 'leaseExpiresAt', 'context']) || !isUuid(claim.attemptId) ||
+      const claim = value.claim;
+      if ((value.turn.state !== 'PROCESSING' || !exact(claim, ['attemptId', 'leaseExpiresAt', 'context']) || !isUuid(claim.attemptId) ||
         typeof claim.leaseExpiresAt !== 'string' || !Number.isFinite(Date.parse(claim.leaseExpiresAt)) || Date.parse(claim.leaseExpiresAt) <= Date.now())
         ) throw new Error('AI_CLAIM_INVALID');
       attemptId = claim.attemptId; claimedTurnId = value.turn.turnId;
       if (!validClaimContext(claim.context)) throw new Error('AI_CONTEXT_INVALID');
-      preparedSourceContext = claim.context;
       history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
       priorClassification = claimPriorClassification(claim.context.classification);
     }
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = Deno.env.get('GEMINI_MODEL') ?? '';
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
-    const timeContext = preparedRecovery?.snapshot.input.runtime.timeContext ?? serverTimeContext(new Date());
+    const timeContext = serverTimeContext(new Date());
     let confirmedReply: string | null = null;
     const execute = async (onText?: (delta: string) => void, clientSignal: AbortSignal = req.signal, onPreview?: (delta: string) => void) => {
     // Before dispatch, a disconnected phone cancels the turn. Once dispatch is
@@ -1502,12 +1456,12 @@ Deno.serve(async (req: Request) => {
     const signal = providerAbort.signal;
     let aiTurn: ParsedTurn;
     // Completion uses the exact provider contract selected for this attempt.
-    let copyContract = preparedRecovery ? preparedRecovery.snapshot.input.runtime.copyContract ?? null : NEED_COPY_CONTRACT;
+    const copyContract = NEED_COPY_CONTRACT;
     // One paid response; usage is accounted even if its semantic output is refused.
     let reportedUsage: GeminiUsage | null = null;
     let research: ReturnType<typeof createResearchDeadline> | null = null;
-    let pendingClarificationHint: any = preparedRecovery?.snapshot.input.runtime.pendingClarificationHint ?? null;
-    const singlePassActive = preparedRecovery?.snapshot.input.runtime.singlePassActive ?? isLiveTaxonomyIntake();
+    let pendingClarificationHint: any = null;
+    const singlePassActive = isLiveTaxonomyIntake();
     let fullCatalog: Awaited<ReturnType<typeof loadFullCatalogTree>> | null = null;
     let taxonomyDecisions: any[] = [];
     const taskDraftRevision = history.reduce((latest: number, row: any) =>
@@ -1526,74 +1480,43 @@ Deno.serve(async (req: Request) => {
       // The public catalog has no user input or billing side effects. Start its
       // conditional read alongside admission. Never start a model on speculation.
       research = createResearchDeadline(signal, requestStartedAt);
-      const catalogRead = singlePassActive && !preparedRecovery
+      const catalogRead = singlePassActive
         ? measureAiPhase('NEED_FULL_CATALOG', () => loadFullCatalogTree(
             (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
             research!.signal)).catch(() => null)
         : null;
-      if (!preparedPath) {
-      const budget = await reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal });
+      {
+      const budget = await measureAiPhase('NEED_BUDGET', () => reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal }));
       if (!budget.admitted || budget.replay) {
         await retireAttempt();
         return response(503, { code: budget.code, message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
       }
       // Persist dispatch intent before any provider I/O. Lost ACK, timeout or
       // response parsing failure cannot authorize another billable attempt.
-      const dispatched = await rpc('rpc_ai_dispatch_need_turn_v2_service', { ...identityArgs(), p_attempt_id: attemptId }, signal);
+      const dispatched = await measureAiPhase('NEED_DISPATCH', () => rpc('rpc_ai_dispatch_need_turn_v2_service', { ...identityArgs(), p_attempt_id: attemptId }, signal));
       if (!dispatched.ok || dispatched.data !== true) {
         await retireAttempt();
         return response(409, { code: 'AI_TURN_NOT_CONFIRMED', message: 'Proverite ishod poruke pre nastavka.' });
       }
       commitDispatch();
       }
-      if (preparedRecovery) {
-        const catalog = preparedRecovery.snapshot.input.catalog;
-        fullCatalog = restorePreparedCatalog(catalog);
-      } else if (singlePassActive) {
+      if (singlePassActive) {
         pendingClarificationHint = getUnconsumedClarificationHint(conversationId, taskDraftRevision);
-        fullCatalog = await catalogRead;
+        fullCatalog = await measureAiPhase('NEED_CATALOG_WAIT', () => catalogRead);
       }
       // An existing category cannot predict whether this message changes work,
       // scope or execution. Keep the already loaded compact catalog and its
       // decision schema in the SAME request, including natural/Cyrillic edits.
       // Cold recovery still obeys the exact stored request and parser contract.
-      const needsTree = preparedRecovery?.snapshot.input.runtime.needsTree ?? singlePassActive;
-      // Opt in only after the paired SQL/marketplace rollout. An already frozen
-      // request uses its exact schema capability, not today's environment.
-      const frozenSchema = preparedRecovery?.snapshot.input.providerRequest?.generationConfig?.responseSchema;
-      const frozenFactValue = frozenSchema?.properties?.facts?.items?.properties?.value;
-      const mixedExecution = singlePassActive && (preparedRecovery
-        ? (Array.isArray(frozenFactValue?.anyOf) && frozenFactValue.anyOf.some((value: any) => value?.properties?.acceptsRemote?.type === 'BOOLEAN')
-          || frozenSchema?.description === MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION
-          || frozenSchema?.properties?.facts?.items?.properties?.valueJson?.description === MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION)
-        : Deno.env.get('USKOCI_NEED_MIXED_EXECUTION_ENABLED') === 'true');
-      const maxProposals = preparedRecovery?.snapshot.input.runtime.maxProposals
-        ?? (!locationContext && req.headers.get(NEED_FACT_TURN_CAPABILITY_HEADER) === NEED_FACT_TURN_CAPABILITY_VERSION ? MAX_AI_NEED_FACT_V2_PROPOSALS : 12);
-      // Recovery obeys the contract of its exact frozen provider request. An old
-      // prepared payload cannot acquire today's copy provenance by being replayed.
-      const admitPrepared = async (providerRequest: Record<string,unknown>): Promise<PreparedInput> => {
-        const options = {rpc,identity:identityArgs(),purpose:'NEED_SERVICE' as const,userText:effectiveUserMessage,signal:research!.signal};
-        if (!preparedRecovery) preparationStarted = true;
-        const prepared = preparedRecovery ?? await prepareAiInput({...options,attemptId:attemptId!,input:{
-          schemaVersion:'R06_TEXT_INPUT_V1',model:geminiModel,userText:effectiveUserMessage,providerRequest,
-          catalog:preparedCatalogEnvelope(fullCatalog),
-          runtime:{schemaVersion:'R06_NEED_RUNTIME_V1',sourceContext:preparedSourceContext,timeContext,singlePassActive,
-            pendingClarificationHint,needsTree,maxProposals,copyContract:NEED_COPY_CONTRACT},
-        }});
-        if (prepared.snapshot.turnId !== claimedTurnId || prepared.snapshot.attemptId !== attemptId) throw new Error('AI_CLAIM_INVALID');
-        copyContract = prepared.snapshot.input.runtime.copyContract ?? null;
-        const dispatched = await dispatchPreparedInput({...options,prepared});
-        if (!dispatched.dispatched) throw new Error('R06_INPUT_NOT_DISPATCHED');
-        preparedPermissionGranted = true;
-        commitDispatch();
-        return prepared;
-      };
+      const needsTree = singlePassActive;
+      const mixedExecution = singlePassActive && Deno.env.get('USKOCI_NEED_MIXED_EXECUTION_ENABLED') === 'true';
+      const maxProposals = (!locationContext && req.headers.get(NEED_FACT_TURN_CAPABILITY_HEADER) === NEED_FACT_TURN_CAPABILITY_VERSION ? MAX_AI_NEED_FACT_V2_PROPOSALS : 12);
 
       aiTurn = await callGemini(geminiKey, geminiModel, history, activeFacts, effectiveUserMessage, timeContext, research.signal, onText,
         (usage) => { reportedUsage = usage; }, locationContext, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,placeState,priorClassification,onPreview);
+        mixedExecution,placeState,priorClassification,onPreview);
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
