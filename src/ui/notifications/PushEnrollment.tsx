@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import AsyncStorage from '../../data/appStorage';
+import { useConfirmSheet } from '../system/ConfirmSheet';
 import { useSesija, sesijaSada } from '../../store/sesija';
 import { nativePushDevice } from '../../data/nativePushDevice';
 import { pushDeviceClientService } from '../../data/pushDeviceClientService';
@@ -7,22 +10,21 @@ import { notificationPreferencesClientService } from '../../data/notificationPre
 import type { NotificationPairWrite, NotificationRole } from '../../contracts/notificationPreferences';
 
 /**
- * Dedicated Android DEV push-proof build ONLY. A signed-in test account receives
- * the native Android permission prompt once per session. Consent grants a token
- * and registers this device without requiring a visit to Settings.
- *
- * Existing registrations/preferences are authoritative: never re-enable a
- * disabled device after the person opts out. Production/normal preview builds
- * must NOT include this feature flag.
+ * Owner, 16.12.2026: every build asks once, after sign-in, whether to turn notifications on, with one sentence of why.
+ * Consent registers this device and switches the push transport on for both roles; "Ne sada" is remembered for the
+ * account on this phone and never asked again (Podešavanja › Obaveštenja stays the way back). A saved PUSH_OFF choice
+ * or a device the person disabled is never overridden.
  */
-const DEV_AUTO_ENROLL = process.env.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL === '1';
+const askedKey = (accountId: string) => `uskoci.pushAsked.v1.${accountId}`;
 const ROLES: readonly NotificationRole[] = ['REQUESTER', 'WORKER'];
 
-export function DevAutoPushEnrollment({ ready = false }: { ready?: boolean }) {
+export function PushEnrollment({ ready = false }: { ready?: boolean }) {
   const { user, accountRevision, sessionEpoch } = useSesija();
   const accountId = user?.id;
+  const confirmation = useConfirmSheet();
+  const ask = confirmation.ask;
   useEffect(() => {
-    if (!DEV_AUTO_ENROLL || Platform.OS !== 'android' || !ready || !accountId) return;
+    if ((Platform.OS !== 'android' && Platform.OS !== 'ios') || !ready || !accountId) return;
     const scope = { accountId, accountRevision };
     let live = true, attempted = false;
     const owns = () => live
@@ -67,10 +69,23 @@ export function DevAutoPushEnrollment({ ready = false }: { ready?: boolean }) {
       if (Object.keys(writes).length) await notificationPreferencesClientService.saveBoth(scope.accountId, writes);
       // Let Settings perform the ordinary readback. Never log push tokens.
     }
+    async function offer() {
+      const permission = await Notifications.getPermissionsAsync();
+      if (!owns()) return;
+      // Already allowed on this phone: register without asking (saved OFF choices are still respected inside).
+      if (permission.granted) return registerAfterConsent();
+      if (!permission.canAskAgain || await AsyncStorage.getItem(askedKey(accountId!))) return;
+      if (!owns()) return;
+      ask({ title: 'Uključiti obaveštenja?',
+        message: 'Javićemo Vam kada stigne prijava, poruka ili novi zadatak za Vas. Uvek možete da promenite izbor u Podešavanjima.',
+        confirmLabel: 'Uključite obaveštenja', cancelLabel: 'Ne sada',
+        onConfirm: async () => { await AsyncStorage.setItem(askedKey(accountId!), '1'); if (owns()) await registerAfterConsent(); },
+        onCancel: () => { void AsyncStorage.setItem(askedKey(accountId!), '1'); } });
+    }
     function attempt() {
       if (attempted || !owns() || AppState.currentState !== 'active') return;
       attempted = true;
-      void registerAfterConsent().catch(() => {
+      void offer().catch(() => {
         // Non-blocking: the existing Settings screen permits explicit retry.
         // Do not leak device tokens or identifiers to a diagnostic log.
         console.warn('USKOCI_DEV_PUSH_AUTO_ENROLL_UNCONFIRMED');
@@ -81,6 +96,6 @@ export function DevAutoPushEnrollment({ ready = false }: { ready?: boolean }) {
     });
     attempt();
     return () => { live = false; listener.remove(); };
-  }, [ready, accountId, accountRevision, sessionEpoch]);
-  return null;
+  }, [ready, accountId, accountRevision, sessionEpoch, ask]);
+  return confirmation.sheet;
 }
