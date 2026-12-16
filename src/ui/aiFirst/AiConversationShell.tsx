@@ -21,6 +21,7 @@ import { VOICE_PROCESSING_NOTICE } from '../../features/voice/useHoldToTalk';
 import { HOLD_HINT, VoiceComposer, VoiceNotice, type VoiceInput } from './VoiceComposer';
 import { useConversationArrival } from './useConversationArrival';
 import { useStreamDisplay } from './useStreamDisplay';
+import { usePacedText } from './usePacedText';
 import type { AiCorrectionIntent } from '../../data/aiCorrectionIntent';
 
 export type ConversationMessage = { id: string; fromAi: boolean; body: string };
@@ -690,11 +691,13 @@ const LiveReply = memo(function LiveReply({ text, reduced, typing, showSpeaker, 
   text: string; reduced: boolean; typing: boolean; showSpeaker: boolean;
   textStyle: TextStyle; testID?: string; accessibilityLabel: string;
 }) {
+  // Received text appears at an even pace instead of in the model's large pieces.
+  const paced = usePacedText(text, reduced);
   return <View testID={testID} accessibilityLabel={accessibilityLabel}
     accessibilityLiveRegion={typing && !text ? 'polite' : 'none'} style={s.assistant}>
     {showSpeaker ? <Mark /> : null}
     {text
-      ? <T selectable style={textStyle}>{text}</T>
+      ? <T selectable style={textStyle}>{paced}</T>
       : <View style={s.typing}>
           <View style={s.dots}>{[0, 1, 2].map(index => <TypingDot key={index} index={index} reduced={reduced} />)}</View>
         </View>}
