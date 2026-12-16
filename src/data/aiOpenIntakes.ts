@@ -52,31 +52,7 @@ export async function listOpenIntakes(before: OpenIntake | null = null): Promise
   if (!result.ok) throw new Error(result.poruka);
   const page = result.podatak;
   if (!page.rows.length) return page;
-  // One confirmed public title per displayed conversation. Never fetch messages,
-  // evidence, display_value or any private fact; older pages are not prefetched.
-  const ids = page.rows.map(row => row.id), allowed = new Set(ids.map(id => id.toLowerCase()));
-  const titles = await readOwnedResult({ account, errors: {}, fallback: 'AI_INTAKE_TITLES_UNAVAILABLE', invalid: 'AI_INTAKE_TITLES_INVALID',
-    request: () => supabaseKlijent().from('ai_structured_facts').select(TITLE_FIELDS.join(','))
-      .eq('account_id', account.accountId).in('conversation_id', ids).eq('fact_key', 'need.title')
-      .eq('fact_schema_version', NEED_FACT_SCHEMA_V2).eq('value_type', 'TEXT').eq('scope', 'NEED_DRAFT')
-      .eq('status', 'CONFIRMED').is('superseded_at', null).limit(OPEN_INTAKE_PAGE_SIZE + 1),
-    decode(raw): Record<string, string> | null {
-      if (!Array.isArray(raw) || raw.length > ids.length) return null;
-      const found: Record<string, string> = {}, seen = new Set<string>();
-      for (const value of raw) {
-        const fact = record(value);
-        if (!fact || Object.keys(fact).length !== TITLE_FIELDS.length || !TITLE_FIELDS.every(key => Object.hasOwn(fact, key))
-          || !sameId(fact.account_id, account.accountId) || !uuid(fact.conversation_id) || !allowed.has(fact.conversation_id.toLowerCase())
-          || seen.has(fact.conversation_id.toLowerCase()) || fact.fact_key !== 'need.title' || fact.fact_schema_version !== NEED_FACT_SCHEMA_V2
-          || fact.value_type !== 'TEXT' || fact.scope !== 'NEED_DRAFT' || fact.superseded_at !== null
-          || fact.status !== 'CONFIRMED') return null;
-        const id = fact.conversation_id.toLowerCase(); seen.add(id);
-        if (typeof fact.fact_value !== 'string' || !fact.fact_value.trim() || Array.from(fact.fact_value).length > 140 || fact.fact_value.includes('\0')) return null;
-        found[id] = fact.fact_value.trim().replace(/\s+/g, ' ');
-      }
-      return found;
-    },
-  });
+  const titles = await readDraftTitles(account, page.rows.map(row => row.id));
   assertOwner(account);
   // A failed optional title read must not hide otherwise valid saved drafts.
   return titles.ok ? { ...page, rows: page.rows.map(row => titles.podatak[row.id.toLowerCase()]
@@ -102,4 +78,35 @@ export async function readIntakeLifecycle(id: string): Promise<{ id: string; sta
   });
   if (!result.ok) throw new Error(result.poruka);
   return result.podatak;
+}
+
+/** The current title of each of the person's own task conversations (also while only proposed). Never messages or private facts. */
+export async function readDraftTitles(account: { accountId: string; accountRevision: number }, ids: readonly string[]) {
+  // One current title per displayed conversation. Never fetch messages,
+  // evidence, display_value or any private fact; older pages are not prefetched.
+  const allowed = new Set(ids.map(id => id.toLowerCase()));
+  const titles = await readOwnedResult({ account, errors: {}, fallback: 'AI_INTAKE_TITLES_UNAVAILABLE', invalid: 'AI_INTAKE_TITLES_INVALID',
+    request: () => supabaseKlijent().from('ai_structured_facts').select(TITLE_FIELDS.join(','))
+      .eq('account_id', account.accountId).in('conversation_id', [...ids]).eq('fact_key', 'need.title')
+      .eq('fact_schema_version', NEED_FACT_SCHEMA_V2).eq('value_type', 'TEXT').eq('scope', 'NEED_DRAFT')
+      // The draft's own current title, also while it is only proposed: the person's own conversation, named as they will see it.
+      .in('status', ['CONFIRMED', 'NEEDS_CONFIRMATION']).is('superseded_at', null).limit(OPEN_INTAKE_PAGE_SIZE + 1),
+    decode(raw): Record<string, string> | null {
+      if (!Array.isArray(raw) || raw.length > ids.length) return null;
+      const found: Record<string, string> = {}, seen = new Set<string>();
+      for (const value of raw) {
+        const fact = record(value);
+        if (!fact || Object.keys(fact).length !== TITLE_FIELDS.length || !TITLE_FIELDS.every(key => Object.hasOwn(fact, key))
+          || !sameId(fact.account_id, account.accountId) || !uuid(fact.conversation_id) || !allowed.has(fact.conversation_id.toLowerCase())
+          || seen.has(fact.conversation_id.toLowerCase()) || fact.fact_key !== 'need.title' || fact.fact_schema_version !== NEED_FACT_SCHEMA_V2
+          || fact.value_type !== 'TEXT' || fact.scope !== 'NEED_DRAFT' || fact.superseded_at !== null
+          || (fact.status !== 'CONFIRMED' && fact.status !== 'NEEDS_CONFIRMATION')) return null;
+        const id = fact.conversation_id.toLowerCase(); seen.add(id);
+        if (typeof fact.fact_value !== 'string' || !fact.fact_value.trim() || Array.from(fact.fact_value).length > 140 || fact.fact_value.includes('\0')) return null;
+        found[id] = fact.fact_value.trim().replace(/\s+/g, ' ');
+      }
+      return found;
+    },
+  });
+  return titles;
 }

@@ -1,3 +1,4 @@
+import { readDraftTitles } from './aiOpenIntakes';
 import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
@@ -88,7 +89,7 @@ export function decodeAiHistoryPage(raw: unknown, accountId: string, purpose: Ai
 }
 
 /** Metadata list; closed rows can advertise the H2 text view after server capability readback. */
-export function listAiHistory(purpose: AiHistoryPurpose, before: AiHistoryCursor | null = null,
+export async function listAiHistory(purpose: AiHistoryPurpose, before: AiHistoryCursor | null = null,
   limit = AI_HISTORY_PAGE_SIZE, signal?: AbortSignal): Promise<Ishod<AiHistoryPage>> {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
@@ -99,11 +100,18 @@ export function listAiHistory(purpose: AiHistoryPurpose, before: AiHistoryCursor
   if (!Number.isInteger(limit) || limit < 1 || limit > AI_HISTORY_PAGE_SIZE || (before !== null && !cursor))
     return Promise.resolve(failure('AI_HISTORY_PAGE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
   const account = { accountId, accountRevision: session.accountRevision };
-  return readReceipt({ account, signal, rpc: 'rpc_list_owned_ai_history_v1',
+  const read = await readReceipt({ account, signal, rpc: 'rpc_list_owned_ai_history_v1',
     args: { p_purpose: purpose, p_before_created_at: cursor?.createdAt ?? null,
       p_before_id: cursor?.conversationId ?? null, p_limit: limit },
     errors: { ACCOUNT_CLOSING: 'Nalog se zatvara. Istorija trenutno nije dostupna.' },
     fallback: 'AI_HISTORY_UNAVAILABLE', invalid: 'AI_HISTORY_INVALID_RESPONSE',
     readTransportUnavailable: 'AI_HISTORY_OFFLINE',
     decode: raw => decodeAiHistoryPage(raw, accountId, purpose, limit, cursor) });
+  // A task conversation without a confirmed title shows its draft's own title (V30: the list names the task, not "Razgovor o zadatku").
+  const generic = read.ok && purpose === 'NEED_INTAKE' ? read.podatak.rows.filter(row => row.titleSource === 'GENERIC') : [];
+  if (!read.ok || !generic.length) return read;
+  const titles = await readDraftTitles(account, generic.map(row => row.conversationId));
+  if (!titles.ok) return read;
+  return { ok: true, podatak: { ...read.podatak, rows: read.podatak.rows.map(row => row.titleSource === 'GENERIC'
+    && titles.podatak[row.conversationId.toLowerCase()] ? { ...row, title: titles.podatak[row.conversationId.toLowerCase()] } : row) } };
 }
