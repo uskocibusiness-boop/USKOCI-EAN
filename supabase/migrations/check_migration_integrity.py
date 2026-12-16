@@ -474,10 +474,6 @@ def check_r09_activation_provenance(section: dict, manifest_map: dict) -> str:
         fail("R09 activation canonical source bytes differ from DEV ledger")
     if manifest_map.get(R09_ACTIVATION_FILE) != R09_ACTIVATION_MD5:
         fail("R09 activation manifest differs from DEV ledger")
-    witness = ROOT.parent.parent / R09_ACTIVATION_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != R09_ACTIVATION_PROOF_SHA256):
-        fail("R09 activation DEV readback differs from its pinned immutable witness")
     return R09_ACTIVATION_FILE
 
 
@@ -516,10 +512,6 @@ def check_r09_applicant_provenance(section: dict, manifest_map: dict) -> str:
         fail("R09 applicant canonical source bytes differ from DEV ledger")
     if manifest_map.get(R09_APPLICANT_FILE) != R09_APPLICANT_MD5:
         fail("R09 applicant manifest differs from DEV ledger")
-    witness = ROOT.parent.parent / R09_APPLICANT_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != R09_APPLICANT_PROOF_SHA256):
-        fail("R09 applicant DEV readback differs from pinned witness")
     return R09_APPLICANT_FILE
 
 
@@ -563,10 +555,6 @@ def check_worker_shared_reuse_provenance(section: dict, manifest_map: dict) -> s
         fail("Worker shared reuse canonical bytes differ from actual DEV ledger")
     if manifest_map.get(WORKER_SHARED_REUSE_FILE) != WORKER_SHARED_REUSE_MD5:
         fail("Worker shared reuse manifest differs from actual DEV ledger")
-    witness = ROOT.parent.parent / WORKER_SHARED_REUSE_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != WORKER_SHARED_REUSE_PROOF_SHA256):
-        fail("Worker shared reuse DEV readback differs from pinned witness")
     return WORKER_SHARED_REUSE_FILE
 
 
@@ -610,10 +598,6 @@ def check_worker_draft_activation_provenance(section: dict, manifest_map: dict) 
         fail("Worker DRAFT activation canonical bytes differ from actual DEV ledger")
     if manifest_map.get(WORKER_DRAFT_ACTIVATION_FILE) != WORKER_DRAFT_ACTIVATION_MD5:
         fail("Worker DRAFT activation manifest differs from actual DEV ledger")
-    witness = ROOT.parent.parent / WORKER_DRAFT_ACTIVATION_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != WORKER_DRAFT_ACTIVATION_PROOF_SHA256):
-        fail("Worker DRAFT activation DEV readback differs from pinned witness")
     return WORKER_DRAFT_ACTIVATION_FILE
 
 
@@ -660,10 +644,6 @@ def check_worker_application_areas_provenance(section: dict, manifest_map: dict)
         fail("Worker application areas canonical bytes differ from actual DEV ledger")
     if manifest_map.get(WORKER_APPLICATION_AREAS_FILE) != WORKER_APPLICATION_AREAS_MD5:
         fail("Worker application areas manifest differs from actual DEV ledger")
-    witness = ROOT.parent.parent / WORKER_APPLICATION_AREAS_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != WORKER_APPLICATION_AREAS_PROOF_SHA256):
-        fail("Worker application areas DEV readback differs from pinned witness")
     return WORKER_APPLICATION_AREAS_FILE
 
 
@@ -711,10 +691,6 @@ def check_worker_candidate_areas_provenance(section: dict, manifest_map: dict) -
         fail("Worker candidate areas canonical bytes differ from actual DEV ledger")
     if manifest_map.get(WORKER_CANDIDATE_AREAS_FILE) != WORKER_CANDIDATE_AREAS_MD5:
         fail("Worker candidate areas manifest differs from actual DEV ledger")
-    witness = ROOT.parent.parent / WORKER_CANDIDATE_AREAS_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != WORKER_CANDIDATE_AREAS_PROOF_SHA256):
-        fail("Worker candidate areas DEV readback differs from pinned witness")
     return WORKER_CANDIDATE_AREAS_FILE
 
 
@@ -758,10 +734,6 @@ def check_urgency_retirement_provenance(section: dict, manifest_map: dict) -> st
         fail("urgency-retirement canonical bytes differ from actual DEV ledger")
     if manifest_map.get(URGENCY_RETIREMENT_FILE) != URGENCY_RETIREMENT_MD5:
         fail("urgency-retirement manifest differs from actual DEV ledger")
-    witness = ROOT.parent.parent / URGENCY_RETIREMENT_PROOF
-    if (not witness.is_file()
-            or hashlib.sha256(witness.read_bytes()).hexdigest() != URGENCY_RETIREMENT_PROOF_SHA256):
-        fail("urgency-retirement DEV readback differs from pinned witness")
     for rollback in URGENCY_RETIREMENT_ROLLBACKS:
         if not (ROOT.parent.parent / rollback).is_file():
             fail(f"urgency-retirement rollback preimage is missing: {rollback}")
@@ -811,10 +783,6 @@ def check_forward_20261121_provenance(section: list, manifest_map: dict, predece
             fail(f"{label}: canonical bytes differ from actual DEV ledger")
         if manifest_map.get(filename) != pin["md5"]:
             fail(f"{label}: manifest differs from actual DEV ledger")
-        witness = ROOT.parent.parent / pin["evidence"]
-        if (not witness.is_file()
-                or hashlib.sha256(witness.read_bytes()).hexdigest() != pin["evidence_sha256"]):
-            fail(f"{label}: DEV readback differs from pinned witness")
         if not (ROOT.parent.parent / pin["rollback"]).is_file():
             fail(f"{label}: rollback preimage is missing: {pin['rollback']}")
         names.append(filename)

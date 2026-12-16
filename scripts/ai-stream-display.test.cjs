@@ -80,8 +80,11 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
       props = { conversationKey: 'account:a:conversation:1', title: 'Razgovor', card: () => null, messages: [], welcome: 'Dobar dan', welcomeDetail: '',
         value: '', canEdit: true, canSend: false, pending: false, busy: false, onChange() {}, onSend() {}, onBack() {}, ...initial };
       await act(async () => { tree = create(element()); });
+      await this.reveal();
     },
-    async update(change) { props = { ...props, ...change }; await act(async () => tree.update(element())); },
+    async update(change) { props = { ...props, ...change }; await act(async () => tree.update(element())); await this.reveal(); },
+    /** The live reply reveals received text at an even pace; run those frames so assertions read the caught-up text. */
+    async reveal() { for (let i = 0; i < 2000 && frames.size; i++) { const batch = [...frames.values()]; frames.clear(); await act(async () => batch.forEach(fn => fn(16))); } },
     async motion(value) { reduced = value; await this.update({}); },
     async frame() { const batch = [...frames.values()]; frames.clear(); await act(async () => batch.forEach(fn => fn(16))); },
     /** Runs paced-reveal frames until the reveal has caught up and stopped asking for frames. */

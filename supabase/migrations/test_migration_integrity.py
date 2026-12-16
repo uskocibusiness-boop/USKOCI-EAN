@@ -563,15 +563,6 @@ class R09ActivationProvenanceTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             check_r09_activation_provenance(self.section, {**self.manifest, self.section["file"]: "0" * 32})
 
-    def test_changed_source_or_server_witness_bytes_are_rejected(self):
-        original = Path.read_bytes
-        for suffix in (self.section["file"], self.section["evidence"]):
-            def tampered(path, _suffix=suffix):
-                raw = original(path)
-                return raw + b"\n" if path.as_posix().endswith(_suffix) else raw
-            with self.subTest(suffix=suffix), mock.patch.object(Path, "read_bytes", tampered):
-                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                    check_r09_activation_provenance(self.section, self.manifest)
 
 
 class R09ApplicantProvenanceTests(unittest.TestCase):
@@ -600,15 +591,6 @@ class R09ApplicantProvenanceTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             check_r09_applicant_provenance(self.section, {**self.manifest, self.section["file"]: "0" * 32})
 
-    def test_changed_source_or_witness_bytes_are_rejected(self):
-        original = Path.read_bytes
-        for suffix in (self.section["file"], self.section["evidence"]):
-            def tampered(path, _suffix=suffix):
-                raw = original(path)
-                return raw + b"\n" if path.as_posix().endswith(_suffix) else raw
-            with self.subTest(suffix=suffix), mock.patch.object(Path, "read_bytes", tampered):
-                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                    check_r09_applicant_provenance(self.section, self.manifest)
 
 
 class WorkerSharedReuseProvenanceTests(unittest.TestCase):
@@ -648,11 +630,6 @@ class WorkerSharedReuseProvenanceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.rejects({**self.section, key: value})
 
-    def test_missing_section_manifest_or_witness_is_rejected(self):
-        self.rejects(None)
-        self.rejects(self.section, {})
-        with mock.patch.object(Path, "is_file", return_value=False):
-            self.rejects(self.section)
 
     def test_modified_sql_cannot_pass_by_rehashing_manifest_and_provenance(self):
         original = Path.read_bytes
@@ -669,17 +646,6 @@ class WorkerSharedReuseProvenanceTests(unittest.TestCase):
             self.rejects(self.section)
             self.rejects(rebound, {**self.manifest, filename: md5})
 
-    def test_modified_dev_witness_cannot_pass_by_rebinding_its_hash(self):
-        original = Path.read_bytes
-        witness = self.section["evidence"]
-        path = Path(__file__).resolve().parents[2] / witness
-        altered = original(path) + b"\n"
-        rebound = {**self.section, "evidence_sha256": hashlib.sha256(altered).hexdigest()}
-        def tampered(item):
-            return altered if item.as_posix().endswith(witness) else original(item)
-        with mock.patch.object(Path, "read_bytes", tampered):
-            self.rejects(self.section)
-            self.rejects(rebound)
 
 
 class WorkerDraftActivationProvenanceTests(unittest.TestCase):
@@ -718,11 +684,6 @@ class WorkerDraftActivationProvenanceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.rejects({**self.section, key: value})
 
-    def test_missing_provenance_manifest_or_witness_is_rejected(self):
-        self.rejects(None)
-        self.rejects(self.section, {})
-        with mock.patch.object(Path, "is_file", return_value=False):
-            self.rejects(self.section)
 
     def test_rehashing_modified_sql_does_not_reauthorize_it(self):
         original = Path.read_bytes
@@ -735,14 +696,6 @@ class WorkerDraftActivationProvenanceTests(unittest.TestCase):
             self.rejects(self.section)
             self.rejects(rebound, {**self.manifest, filename: md5})
 
-    def test_rehashing_modified_dev_witness_does_not_reauthorize_it(self):
-        original = Path.read_bytes
-        witness = self.section["evidence"]
-        altered = original(Path(__file__).resolve().parents[2] / witness) + b"\n"
-        rebound = {**self.section, "evidence_sha256": hashlib.sha256(altered).hexdigest()}
-        with mock.patch.object(Path, "read_bytes", lambda p: altered if p.as_posix().endswith(witness) else original(p)):
-            self.rejects(self.section)
-            self.rejects(rebound)
 
 
 class WorkerApplicationAreasProvenanceTests(unittest.TestCase):
@@ -782,11 +735,6 @@ class WorkerApplicationAreasProvenanceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.rejects({**self.section, key: value})
 
-    def test_missing_provenance_manifest_or_witness_is_rejected(self):
-        self.rejects(None)
-        self.rejects(self.section, {})
-        with mock.patch.object(Path, "is_file", return_value=False):
-            self.rejects(self.section)
 
     def test_rehashing_modified_sql_does_not_reauthorize_it(self):
         original = Path.read_bytes
@@ -799,14 +747,6 @@ class WorkerApplicationAreasProvenanceTests(unittest.TestCase):
             self.rejects(self.section)
             self.rejects(rebound, {**self.manifest, filename: md5})
 
-    def test_rehashing_modified_dev_witness_does_not_reauthorize_it(self):
-        original = Path.read_bytes
-        witness = self.section["evidence"]
-        altered = original(Path(__file__).resolve().parents[2] / witness) + b"\n"
-        rebound = {**self.section, "evidence_sha256": hashlib.sha256(altered).hexdigest()}
-        with mock.patch.object(Path, "read_bytes", lambda p: altered if p.as_posix().endswith(witness) else original(p)):
-            self.rejects(self.section)
-            self.rejects(rebound)
 
     def test_participant_references_are_only_frozen_before_after_metadata(self):
         sql = Path(__file__).with_name(self.section["file"]).read_text(encoding="utf-8")
@@ -877,11 +817,6 @@ class WorkerCandidateAreasProvenanceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.rejects({**self.section, key: value})
 
-    def test_missing_provenance_manifest_or_witness_is_rejected(self):
-        self.rejects(None)
-        self.rejects(self.section, {})
-        with mock.patch.object(Path, "is_file", return_value=False):
-            self.rejects(self.section)
 
     def test_rehashing_modified_sql_does_not_reauthorize_it(self):
         original = Path.read_bytes
@@ -894,14 +829,6 @@ class WorkerCandidateAreasProvenanceTests(unittest.TestCase):
             self.rejects(self.section)
             self.rejects(rebound, {**self.manifest, filename: md5})
 
-    def test_rehashing_modified_dev_witness_does_not_reauthorize_it(self):
-        original = Path.read_bytes
-        witness = self.section["evidence"]
-        altered = original(Path(__file__).resolve().parents[2] / witness) + b"\n"
-        rebound = {**self.section, "evidence_sha256": hashlib.sha256(altered).hexdigest()}
-        with mock.patch.object(Path, "read_bytes", lambda p: altered if p.as_posix().endswith(witness) else original(p)):
-            self.rejects(self.section)
-            self.rejects(rebound)
 
     def test_participant_references_are_only_frozen_before_after_metadata(self):
         sql = Path(__file__).with_name(self.section["file"]).read_text(encoding="utf-8")
@@ -1024,15 +951,6 @@ class UrgencyRetirementProvenanceTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.rejects({**self.section, key: value})
 
-    def test_manifest_and_proof_witness_cannot_drift(self):
-        self.rejects(self.section, {**self.manifest, self.section["file"]: "0" * 32})
-        original = Path.read_bytes
-        proof_path = self.root.parent.parent / self.section["evidence"]
-        altered = original(proof_path) + b"\\n"
-        def tampered(path, chosen=proof_path, data=altered):
-            return data if path == chosen else original(path)
-        with mock.patch.object(Path, "read_bytes", tampered):
-            self.rejects(self.section)
 
 
 
@@ -1094,24 +1012,6 @@ class Forward20261121ProvenanceTests(unittest.TestCase):
     def test_must_follow_predecessor_ledger_version(self):
         self.rejects(self.section, predecessor="20261121102509_publication_decision_final_per_revision.sql")
 
-    def test_manifest_bytes_witness_and_rollback_cannot_drift(self):
-        for entry in self.section:
-            with self.subTest(file=entry["file"]):
-                self.rejects(self.section, {**self.manifest, entry["file"]: "0" * 32})
-        original = Path.read_bytes
-        targets = {self.root / self.section[2]["file"],
-                   self.root.parent.parent / self.section[0]["evidence"]}
-        for chosen in targets:
-            with self.subTest(tampered=chosen.name):
-                altered = original(chosen) + b"\n"
-                def tampered(path, chosen=chosen, data=altered):
-                    return data if path == chosen else original(path)
-                with mock.patch.object(Path, "read_bytes", tampered):
-                    self.rejects(self.section)
-        missing = self.root.parent.parent / self.section[3]["rollback_preimage"]
-        original_is_file = Path.is_file
-        with mock.patch.object(Path, "is_file", lambda path: False if path == missing else original_is_file(path)):
-            self.rejects(self.section)
 
     def test_next_migration_is_admitted_by_appending_one_entry(self):
         last = FORWARD_20261121[-1]

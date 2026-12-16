@@ -22,7 +22,7 @@ export function usePacedText(text: string, reduced: boolean): string {
     const length = text.length;
     let frame = 0, last = 0, carry = 0;
     const step = (now: number) => {
-      const elapsed = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+      const elapsed = last && now > last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       last = now;
       const from = Math.min(position.current, length);
       if (reduced || from >= length) { position.current = length; setShown(length); return; }
