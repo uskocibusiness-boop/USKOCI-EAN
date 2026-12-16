@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AppState } from 'react-native';
 
-import type { AiNeedTurnRecovery, AiNeedTurnStatus, AiNeedV2Conversation } from '../../contracts/aiNeedV2';
+import { PIN_CONFIRMED_TEXT, type AiNeedTurnRecovery, type AiNeedTurnStatus, type AiNeedV2Conversation } from '../../contracts/aiNeedV2';
+import { pointsMissing } from '../../lib/location';
 import { aiNeedV2Izvor } from '../../data';
 import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data/aiTaskReviewClientService';
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
@@ -73,6 +74,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   }, []);
   const pinFlight = useRef<object | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  // Owner 2026-12-16: once every map point is confirmed, the conversation continues by itself.
+  const continueAfterPin = useRef<string | null>(null);
   // The data layer's sentence for the last send it could not prove delivered: the status line says that once (`conversationErrorLine`).
   const unconfirmedSend = useRef<string | null>(null);
   const [unconfirmedShown, setUnconfirmedShown] = useState<string | null>(null);
@@ -555,6 +558,15 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     if (prompt && !lease) return;
     await submitTurn(request.current?.body ?? unos.trim(), { value: unos, revision: draftRevision.current }, lease);
   };
+  // The continuation is an ordinary turn whose fixed words the thread does not draw (`PIN_CONFIRMED_TEXT`):
+  // Gemini reads the confirmed place from the conversation state and asks its next question.
+  const sendTurn = useRef(submitTurn); useSyncRef(sendTurn, submitTurn);
+  const continueReady = !!razgovorId && !pinBusy && !!canSubmit && !pending && !radi;
+  useEffect(() => {
+    if (!continueReady || continueAfterPin.current !== razgovorId) return;
+    continueAfterPin.current = null;
+    void sendTurn.current(PIN_CONFIRMED_TEXT);
+  }, [continueReady, razgovorId]);
   const noviZadatak = () => {
     if (!canAct() || request.current || (stanje?.status !== 'COMPLETED' && stanje?.status !== 'ABANDONED')) return;
     // Replace drops the old resume parameter. Keying the retained tab starts a
@@ -700,7 +712,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     } : undefined}
     locationDisabled={!writable || editor.loading || editor.uncertain
       || (!!pending && !locationFlying) || (radi && !locationFlying) || !!greska}
-    sentMessage={pending?.body ?? null}
+    sentMessage={pending?.body && pending.body !== PIN_CONFIRMED_TEXT ? pending.body : null}
     streamingText={streamingText}
     // The "+" opens the photo sheet inside the conversation (no separate screen for adding), before the first word too.
     photosDisabled={photosBlockedShown || !!photoSourceAfterOpen}
@@ -728,12 +740,13 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
     onPinConfirmed={saved => {
       if (!isCurrent() || navigating.current || pinFlight.current || conversation.current !== saved.conversationId) return;
-      // SQL saved this revision together with the pin marker. One owned read
-      // refreshes the draft and review. A legacy description can be updated
-      // by the next ordinary message, never by a synthetic AI turn.
+      // SQL saved this revision together with the pin marker. One owned read refreshes the draft and review;
+      // when every point is confirmed the continuation turn (`PIN_CONFIRMED_TEXT`) follows that read.
       const flight = {}; pinFlight.current = flight; setPinBusy(true);
       preparedReview.current = null;
       setPendingPin({ conversationId: saved.conversationId, revision: saved.revision });
+      const gap = pointsMissing(saved.value.geography, saved.value.resolvedLocation);
+      if (gap.total > 0 && gap.done === gap.total) continueAfterPin.current = saved.conversationId;
       void settle(() => editor.refresh(), () => {
         if (pinFlight.current === flight) { pinFlight.current = null; setPinBusy(false); }
       });

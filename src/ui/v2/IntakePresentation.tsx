@@ -10,7 +10,7 @@ import { osoba } from '../system/plural';
 import { Surface } from '../system/Surface';
 import { AuthorizedPhoto } from '../media/AuthorizedPhoto';
 import { mediaAssetId } from '../../data/mediaAssetId';
-import type { AiNeedV2Conversation, AiNeedV2Fact } from '../../contracts/aiNeedV2';
+import { PIN_CONFIRMED_TEXT, type AiNeedV2Conversation, type AiNeedV2Fact } from '../../contracts/aiNeedV2';
 import { safetyMessage } from '../../data/aiNeedV2Ui';
 import { factDisplayLabel } from '../../contracts/needFactsV2';
 import { Press } from '../Press';
@@ -433,7 +433,9 @@ export function IntakePresentation(props: Props) {
   // old replies with today's fact values repeated the summary and rewrote history.
   // The assistant's own end of a conversation about a task that already exists says "objava", which an edit is not (the owner's phone, 8 Oct 2026).
   // The words are the server's fixed ones (`uskoci-ai-interview`, the answer of its REVIEW step), and they are said as what they mean here; the stored message is not touched.
-  const messages = conversation.review.boundNeedId ? ordered.messages.map(message => message.fromAi ? { ...message, body: editEnding(message.body) } : message) : ordered.messages;
+  // The app's own continuation after the map is confirmed is not drawn: the confirmed place line already says it.
+  const shown = ordered.messages.filter(message => message.fromAi || message.body !== PIN_CONFIRMED_TEXT);
+  const messages = conversation.review.boundNeedId ? shown.map(message => message.fromAi ? { ...message, body: editEnding(message.body) } : message) : shown;
   // Named conversation tools. Each row runs once the menu has gone, so a navigation or the next sheet never starts
   // underneath it. Photos are the composer's "+", not a row here. Before the first word there is no conversation to act
   // on, so there is no menu either.

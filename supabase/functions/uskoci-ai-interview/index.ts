@@ -477,7 +477,7 @@ function needStepState(place: { geography: any }, placeState: NeedPlaceState | n
   const remote = place.geography.mode === 'REMOTE';
   const slots = remote ? [] : placeSlots(place.geography);
   const done = remote ? [] : confirmedSlots(place.geography, { points: placeState.confirmedSlots.map(slot => ({ slot })) });
-  const map = remote ? '' : !done.length ? 'Na mapi još nije potvrđena nijedna tačka.'
+  const map = remote ? '' : !done.length ? 'Na mapi još nije potvrđena nijedna tačka; mapa čeka korisnika ispod razgovora.'
     : done.length === slots.length ? 'Sve tačke na mapi korisnik je potvrdio.'
       : `Na mapi je potvrđeno: ${done.map(slot => slotName(slot, place.geography)).join(', ')}; još nije: ${slots.filter(slot => !done.includes(slot)).map(slot => slotName(slot, place.geography)).join(', ')}.`;
   const review = placeState.reviewPrepared

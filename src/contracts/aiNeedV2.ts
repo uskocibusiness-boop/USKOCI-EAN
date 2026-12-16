@@ -124,3 +124,6 @@ export type AiNeedEditConfirmed = {
   revisionEventId: string;
   authoritative: true;
 };
+
+/** The turn the app sends by itself once every map point is confirmed. The thread does not draw it; Gemini answers it. */
+export const PIN_CONFIRMED_TEXT = 'Potvrdio sam mesto na mapi.';
