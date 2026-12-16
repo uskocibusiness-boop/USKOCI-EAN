@@ -85,7 +85,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   // Sharing and reporting/blocking sit cleanly in the header "···" menu (as well as inside the publisher's profile sheet).
   const reportable = ready && !relationPending && !!safety && relation.kind !== 'OWNER';
   const rare: SheetAction[] = [
-    ...(ready && onShare ? [{ key: 'share', label: 'Podelite zadatak', icon: 'send' as const, onPress: onShare }] : []),
+    ...(ready && onShare ? [{ key: 'share', label: 'Podelite zadatak', icon: 'share' as const, onPress: onShare }] : []),
     ...(reportable ? [{
       key: 'report-or-block',
       label: 'Prijavite ili blokirajte osobu',

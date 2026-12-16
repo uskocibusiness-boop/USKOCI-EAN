@@ -16,7 +16,7 @@ import { MATERIAL_SUBJECTS, SMALL_MATERIAL_SUBJECTS } from './materialSubjects';
  */
 export const FACT_KINDS = ['home', 'pin', 'calendar', 'clock', 'users', 'person', 'money', 'remote', 'map', 'tasks', 'agreements',
   'offers', 'chat', 'bell', 'phone', 'star', 'check', 'info', 'shield', 'lock', 'eye', 'document', 'download', 'photo', 'support',
-  'vehicle', 'tool', 'alert', 'publish', 'send', 'applications'] as const;
+  'vehicle', 'tool', 'alert', 'publish', 'send', 'applications', 'share', 'refresh'] as const;
 export type FactArtKind = (typeof FACT_KINDS)[number];
 
 /** Explicit state treatment takes precedence over subject color. */
@@ -119,6 +119,11 @@ function mark(kind: FactArtKind, m: string): ReactNode {
     case 'star': return rounded('M16 4.2 19.35 12.59 28.36 13.18 21.42 18.96 23.64 27.72 16 22.9 8.36 27.72 10.58 18.96 3.64 13.18 12.65 12.59Z', m, MARK_MIN_STROKE);
     case 'check': return <><Circle cx={16} cy={16} r={13} fill={m} />{stroke('m10.4 16.2 4 4 7.4-7.6', 3, WHITE)}</>;
     case 'info': return <><Circle cx={16} cy={16} r={13} fill={m} />{stroke('M16 9.8h.01M16 14.6v7.4', 3.2, WHITE)}</>;
+    // Sharing: three linked points. Not the paper plane, which is an application (owner, 16.12.2026).
+    case 'share': return <><Circle cx={16} cy={16} r={13} fill={m} />{stroke('M12 16l8-4.6M12 16l8 4.6', 2.2, WHITE)}
+      <Circle cx={11.4} cy={16} r={2.6} fill={WHITE} /><Circle cx={20.6} cy={11} r={2.6} fill={WHITE} /><Circle cx={20.6} cy={21} r={2.6} fill={WHITE} /></>;
+    // Reading again: a circular arrow. Not the tick, which says "confirmed".
+    case 'refresh': return <><Circle cx={16} cy={16} r={13} fill={m} />{stroke('M21.4 12.4a6.2 6.2 0 1 0 .6 5.4', 2.6, WHITE)}{stroke('M21.8 8.6v4.2h-4.2', 2.6, WHITE)}</>;
     case 'shield': return <>{solid('M16 2.8 26 6.4v7.8C26 21 21.7 25.8 16 28.2 10.3 25.8 6 21 6 14.2V6.4Z')}{stroke('m11.3 14.8 3.3 3.3 6.2-6.4', 2.8, WHITE)}</>;
     case 'lock': return <>{stroke('M10.6 13.4V9.6a5.4 5.4 0 0 1 10.8 0v3.8', 3)}<Rect x={5.4} y={12.8} width={21.2} height={16.4} rx={4.2} fill={m} />
       {solid('M16 17.6a2.6 2.6 0 0 1 1.4 4.8l.8 3h-4.4l.8-3A2.6 2.6 0 0 1 16 17.6Z', WHITE)}</>;
@@ -229,6 +234,10 @@ function art(kind: FactArtKind, c: Tone): ReactNode {
     case 'support': return <>{shadow}<Circle cx={16} cy={16.9} r={12.2} fill={c.edge} /><Circle cx={16} cy={15.4} r={12.2} fill={c.front} /><Path d="M27.06 20.56A12.2 12.2 0 0 1 21.16 26.46L18.28 20.29A5.4 5.4 0 0 0 20.89 17.68Z" fill={WHITE} /><Path d="M10.84 26.46A12.2 12.2 0 0 1 4.94 20.56L11.11 17.68A5.4 5.4 0 0 0 13.72 20.29Z" fill={WHITE} /><Path d="M4.94 10.24A12.2 12.2 0 0 1 10.84 4.34L13.72 10.51A5.4 5.4 0 0 0 11.11 13.12Z" fill={WHITE} /><Path d="M21.16 4.34A12.2 12.2 0 0 1 27.06 10.24L20.89 13.12A5.4 5.4 0 0 0 18.28 10.51Z" fill={WHITE} /><Circle cx={16} cy={15.4} r={5.4} fill={WHITE} stroke={c.edge} strokeWidth={1.2} />{shine('M13.3 4.6a11 11 0 0 1 5.4 0')}</>;
     case 'download': return <>{shadow}<Rect x={3.6} y={19.9} width={24.8} height={8.6} rx={3.8} fill={c.edge} /><Rect x={3.6} y={18.4} width={24.8} height={8.6} rx={3.8} fill={c.front} />{shine('M7.4 21h4.4')}<Rect x={10} y={22} width={12} height={2} rx={1} fill={c.edge} />{line('M16 3.4v11.4M10.9 10l5.1 5.1 5.1-5.1', INK, 2.6)}</>;
     case 'info': return <>{shadow}<Circle cx={16} cy={16.8} r={12.3} fill={c.edge} /><Circle cx={16} cy={15.3} r={12.3} fill={c.front} />{shine('M8.5 10.5a8.8 8.8 0 0 1 4.6-4.4')}<Circle cx={16} cy={9.8} r={1.9} fill={WHITE} /><Rect x={14.4} y={13.1} width={3.2} height={9.4} rx={1.6} fill={WHITE} /></>;
+    case 'share': return <>{shadow}<Circle cx={16} cy={16.8} r={12.3} fill={c.edge} /><Circle cx={16} cy={15.3} r={12.3} fill={c.front} />{shine('M8.5 10.5a8.8 8.8 0 0 1 4.6-4.4')}
+      {line('M12 15.3l8-4.6M12 15.3l8 4.6', WHITE, 2)}<Circle cx={11.4} cy={15.3} r={2.5} fill={WHITE} /><Circle cx={20.6} cy={10.3} r={2.5} fill={WHITE} /><Circle cx={20.6} cy={20.3} r={2.5} fill={WHITE} /></>;
+    case 'refresh': return <>{shadow}<Circle cx={16} cy={16.8} r={12.3} fill={c.edge} /><Circle cx={16} cy={15.3} r={12.3} fill={c.front} />{shine('M8.5 10.5a8.8 8.8 0 0 1 4.6-4.4')}
+      {line('M21.4 11.7a6.2 6.2 0 1 0 .6 5.4', WHITE, 2.4)}{line('M21.8 7.9v4.2h-4.2', WHITE, 2.4)}</>;
     case 'photo': return <>{shadow}<Path d="M11.2 9.2 12.9 5.8a2.2 2.2 0 0 1 2-1.2h2.2a2.2 2.2 0 0 1 2 1.2L20.8 9.2Z" fill={c.edge} /><Rect x={2.8} y={9.9} width={26.4} height={18.6} rx={4.6} fill={c.edge} /><Rect x={2.8} y={8.4} width={26.4} height={18.6} rx={4.6} fill={c.front} />{shine('M6.4 11.8h3.6')}<Circle cx={16} cy={17.6} r={5.8} fill={WHITE} /><Circle cx={16} cy={17.6} r={3.2} fill={c.soft} stroke={c.light} strokeWidth={1.1} /><Circle cx={24.6} cy={12.4} r={1.3} fill={c.light} /></>;
     // Početna's tab (2026-09-23): a house, its body lifted 1.5 units off a darker base, an overhanging roof in the
     // edge tone, a white door and one shine down the left slope. Nothing smaller than a door, so it holds at 30 px.

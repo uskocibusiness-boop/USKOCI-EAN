@@ -155,7 +155,7 @@ export function NeedPresentation(props: NeedPresentationProps) {
   const entries = (props.lifecycleMenu ?? []).filter(entry => !(entry.key === 'agreements' && (agreementsOffered || !!props.onAgreements))
     && !(entry.key === 'delete-draft' && !!props.onDeleteDraft));
   const menuActions: SheetAction[] = usable && need ? [
-    ...(props.onShare && !draft ? [{ key: 'share', label: 'Podelite zadatak', icon: 'send' as const, onPress: props.onShare }] : []),
+    ...(props.onShare && !draft ? [{ key: 'share', label: 'Podelite zadatak', icon: 'share' as const, onPress: props.onShare }] : []),
     ...entries.map(entry => ({
       key: entry.key,
       label: entry.label,
