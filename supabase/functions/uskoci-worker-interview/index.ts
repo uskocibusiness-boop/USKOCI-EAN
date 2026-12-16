@@ -160,6 +160,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     try { await rpc('rpc_fail_worker_ai_turn_service',{...identity,p_attempt_id:ownedAttempt},new AbortController().signal,5000); }
     catch { /* The existing durable sweep handles a lost cleanup acknowledgement. */ }
   };
+  const oneCall=Deno.env.get('AI_PROVIDER')==='gemini' && !!key && aiProviderRuntimeEnabled((name:string)=>Deno.env.get(name));
+  let started: Record<string,any>|null=null;
   let claim: Record<string,any>, context:Record<string,any>;
   let ownedAreas: ReturnType<typeof decodeWorkerAreas> = null;
   // The public catalog has no user input or billing effect: read it while the turn is claimed instead of after.
@@ -167,7 +169,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? req.signal, t ?? 2500),
     req.signal)).catch(() => null) : null;
   try {
-    const value=await rpc('rpc_claim_worker_ai_turn_service',{...identity,p_text:input.text});
+    // Owner, 16.12.2026: claim, budget reservation and dispatch in ONE database call.
+    let value=await rpc(oneCall?'rpc_start_worker_ai_turn_service':'rpc_claim_worker_ai_turn_service',
+      {...identity,p_text:input.text,...(oneCall?{p_max_cost_microusd:AI_TEST_LIMITS.llmReservationMicrousd}:{})});
+    if(oneCall){started=object(value);value=started?.claimed;}
     if (!object(value) || typeof value.acquired!=='boolean' || !object(value.turn) || !id(value.turn.turnId) || !id(value.turn.attemptId)
       || value.turn.conversationId!==input.conversationId || value.turn.clientRequestId!==input.clientRequestId) throw new Error('WORKER_AI_INVALID');
     claim=value;
@@ -279,7 +284,14 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   }
   recordPromptShape('WORKER', body);
   if (new TextEncoder().encode(body).byteLength>AI_TEST_LIMITS.llmRequestBytes) { try { await fail(); } catch {} return json(413,{code:'WORKER_AI_CONTEXT_TOO_LARGE'}); }
-  {
+  if (started) {
+    // The one database call already reserved the budget and recorded dispatch (a refused budget already retired the attempt).
+    if (started.budget?.admitted!==true || started.budget?.replay===true) { research.dispose(); return json(503,{code:String(started.budget?.code??'WORKER_AI_BUDGET_UNAVAILABLE')}); }
+    const dispatched=object(started.dispatched), t=object(dispatched?.turn);
+    if (!dispatched||typeof dispatched.dispatched!=='boolean'||!t||t.turnId!==claim.turn.turnId||t.attemptId!==claim.turn.attemptId) { await fail(); return json(409,{code:'WORKER_AI_NOT_CONFIRMED'}); }
+    if (!dispatched.dispatched) { research.dispose(); return json(200,t); }
+    commitDispatch();
+  } else {
   try {
     if (research.signal.aborted || research.remainingMs() <= 0) throw new Error('WORKER_AI_CANCELLED');
     const reserved=await reserveAiTestBudget({supabaseUrl:url,serviceRoleKey:service,accountId:account,operationId:input.clientRequestId,kind:'LLM',signal:research.signal});

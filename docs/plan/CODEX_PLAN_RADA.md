@@ -5,7 +5,8 @@
 - Dva probna naloga na LAB-u: moler (JA MOGU od „Ćao“, profil sačuvan ACTIVE) i naručilac (MENI TREBA od „Ćao“, pin, pregled, provera objave, objava). Zadatak „Krečenje dnevne sobe“ (Bačka Palanka) pojavio se u molerovom „Za mene“; prilika (`opportunity_deliveries`) nastala 3 s posle objave. Stvarni push na telefon nije proveren (probni nalog nema uređaj).
 - Ispravljeno: Gemini više ne menja ime profila (čuvanje je padalo sa WORKER_AI_STALE); ruta A→B poslata kao početak + jedna usputna tačka prihvata se kao početak + kraj (ranije je ruta uvek odbacivana); zanimanje dobija širu uslugu zanata; JA MOGU čita katalog paralelno sa preuzimanjem razgovora.
 - Model (odluka vlasnika): oba AI razgovora na `gemini-3.6-flash`, razmišljanje MINIMAL (`INTERVIEW_MODEL`); provera objave i QA klasifikacija ostaju na `GEMINI_MODEL`. Merenje: Gemini do prve reči ~1,2–1,3 s (ranije 1,9–2,5 s), na ekranu 1,6–2,4 s. Kvalitet na probnim razgovorima dobar (tačni datumi, cena po osobi, ruta, postojeće usluge, mešovito pravno svojstvo); sitne slovne greške moguće. Edge LAB: v72 / v66.
-- Ostaje: server pre Geminija 0,4–1,2 s (preuzimanje razgovora, budžet, upis slanja); mapa u razgovoru kao poseban korak; Gemini najavljuje „pregled je spreman“ pre potvrde pina.
+- Jedan poziv baze pre Geminija (`rpc_ai_start_need_turn_v2_service`, `rpc_start_worker_ai_turn_service`, `scripts/sql/lab_ai_turn_start_one_call_20261216.sql`): preuzimanje razgovora, rezervacija budžeta i upis slanja u jednoj transakciji; odbijen budžet odmah zatvara pokušaj. Odgovor mesta (locationReply) ostaje na starom putu. Prva reč u MENI TREBA obično 1,2–1,8 s (ranije 2,6–3,4 s). Edge LAB: v74 / v68.
+- Ostaje: mapa u razgovoru kao poseban korak (vlasnik odobrio: tačka po tačka, za A→B prvo polazište pa odredište), novi APK.
 
 ## 16.12.2026 — Zatvaranje naloga i automatsko brisanje podataka ponovo rade na LAB-u
 

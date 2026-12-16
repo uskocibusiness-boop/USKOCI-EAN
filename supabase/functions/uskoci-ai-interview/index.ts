@@ -1192,9 +1192,17 @@ Deno.serve(async (req: Request) => {
       return response(outcome.status, outcome.body);
     }
     let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null, priorClassification: NeedPriorClassification | null = null;
+    let started: any = null;
     {
-      const result = await measureAiPhase('NEED_CLAIM', () => rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
-        { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}) }, req.signal));
+      // Owner, 16.12.2026: an ordinary message claims the turn, reserves its budget and records dispatch in ONE database call.
+      // A location reply keeps its own claim; the reservation and dispatch then follow as separate calls.
+      const oneCall = !locationMode && Deno.env.get('AI_PROVIDER') === 'gemini' && !!Deno.env.get('GEMINI_API_KEY')
+        && aiProviderRuntimeEnabled((key: string) => Deno.env.get(key));
+      const result = await measureAiPhase('NEED_CLAIM', () => rpc(oneCall ? 'rpc_ai_start_need_turn_v2_service'
+        : locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
+        { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}),
+          ...(oneCall ? { p_max_cost_microusd: AI_TEST_LIMITS.llmReservationMicrousd } : {}) }, req.signal));
+      if (result.ok && oneCall) { started = result.data; result.data = result.data?.claimed; }
       if (!result.ok) {
         const name = result.data?.message;
         if (name === 'CONVERSATION_NOT_FOUND')
@@ -1275,7 +1283,16 @@ Deno.serve(async (req: Request) => {
             (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
             research!.signal)).catch(() => null)
         : null;
-      {
+      if (started) {
+        // The one database call already reserved the budget and recorded dispatch (a refused budget already retired the attempt).
+        if (started.budget?.admitted !== true || started.budget?.replay === true)
+          return response(503, { code: String(started.budget?.code ?? 'AI_TEST_BUDGET_UNAVAILABLE'), message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
+        if (started.dispatched !== true) {
+          await retireAttempt();
+          return response(409, { code: 'AI_TURN_NOT_CONFIRMED', message: 'Proverite ishod poruke pre nastavka.' });
+        }
+        commitDispatch();
+      } else {
       const budget = await measureAiPhase('NEED_BUDGET', () => reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal }));
       if (!budget.admitted || budget.replay) {
         await retireAttempt();
