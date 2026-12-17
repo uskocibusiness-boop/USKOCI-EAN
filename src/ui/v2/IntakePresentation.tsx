@@ -477,7 +477,7 @@ export function IntakePresentation(props: Props) {
   }
   const conversationTitle = conversation.review.boundNeedId
     ? summary.title ? `Izmena · ${summary.title}` : 'Izmena zadatka'
-    : 'USKOČI Asistent';
+    : 'MENI TREBA';
 
   return <AiConversationShell streamRole="need" conversationKey={props.conversationKey ?? conversation.conversationId} title={conversationTitle}
     questionFocus cardPlacement="end" initialInputMode="voice" closed={ended}
@@ -498,11 +498,12 @@ export function IntakePresentation(props: Props) {
     sendBlockedReason={undefined}
     messages={messages} pending={pending} busy={busy} busyLabel={props.busyLabel} streamingText={props.streamingText}
     // The greeting is client-owned UI, not an LLM call or server-authored message.
-    introMessage={messages.length===0 && !props.sentMessage ? taskInterviewOpening(!!conversation.review.boundNeedId) : undefined}
+    // V30: a new task opens on the assistant and one question; changing a task keeps its short line about the change.
+    introMessage={messages.length===0 && !props.sentMessage && conversation.review.boundNeedId ? taskInterviewOpening(true) : undefined}
     sentMessage={props.sentMessage}
     // A local welcome disappears once the real thread begins. It is never an AI turn.
-    welcome="Dobar dan! Opišite šta Vam je potrebno. 🧡"
-    welcomeDetail=""
+    welcome="Šta Vam je potrebno?"
+    welcomeDetail="Opišite šta Vam treba, tekstom ili glasom. Detalje ćemo razjasniti kroz razgovor."
     openings={conversation.review.boundNeedId ? [] : TASK_OPENINGS}
     placeholder="Opišite zadatak"
     onBack={() => { if (placeEditing.now() && closePlace.current) closePlace.current(); else props.onBack(); }}

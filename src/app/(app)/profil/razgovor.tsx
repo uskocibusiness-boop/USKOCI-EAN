@@ -544,7 +544,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       ?'Pregled više nije aktuelan. Proverite razgovor pre nastavka.':null;
   const conversationError=editor.error??(turnIssue?.conversationId===data.conversationId?turnIssue.message:null);
   // The "+" selects a topic for the same conversation. Only an explicit message changes the proposal.
-  return <><AiConversationShell streamRole="worker" conversationKey={data.conversationId} title="Radni profil" questionFocus initialInputMode="voice"
+  return <><AiConversationShell streamRole="worker" conversationKey={data.conversationId} title="JA MOGU" questionFocus initialInputMode="voice"
     correction={correction&&writable?{...correction,onDismiss:()=>{if(canAct()&&enabled)setCorrection(null);}}:undefined}
     cardPlacement="end"
     newConversation={{ onPress: restart, disabled: !actable || voiceBusy }}
@@ -564,10 +564,11 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     messages={data.messages.map(m=>({id:m.id,fromAi:m.role==='ASSISTANT',body:m.body}))}
     // Immediate client introduction; no Gemini call, cost, fake persisted turn or automatic Save.
     // Removed when the real owned conversation begins; re-entry never invents old AI messages.
-    introMessage={data.messages.length===0 && !unread ? workerInterviewOpening(hasProfileContent) : undefined}
+    // V30: a new profile opens on the assistant and one question; a profile with content keeps its short line about changes.
+    introMessage={data.messages.length===0 && !unread && hasProfileContent ? workerInterviewOpening(true) : undefined}
     showWelcomeArt={!hasProfileContent}
-    welcome={hasProfileContent?'Dobar dan! Šta želite da dopunite? 🧡':'Dobar dan! Čime se bavite? 🧡'}
-    welcomeDetail=""
+    welcome={hasProfileContent?'Šta želite da dopunite?':'Šta možete da ponudite?'}
+    welcomeDetail={hasProfileContent?'':'Recite čime se bavite, tekstom ili glasom. Usluge i područje rada uredićemo kroz razgovor.'}
     placeholder="Opišite čime se bavite"
     value={input} onChange={value=>{if(canAct()&&enabled&&writable){draftRevision.current+=1;draftText.current=value;setInput(value);}}} canEdit={!!enabled&&!!writable&&!pendingShown}
     canSend={canRetry||(!!enabled&&!!writable&&!!input.trim()&&!pendingShown)} pending={!!pendingShown} busy={editor.busy}

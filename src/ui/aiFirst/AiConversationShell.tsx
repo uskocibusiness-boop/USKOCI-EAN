@@ -406,7 +406,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
         Padding uses the measured overlap; a genuinely resized window contributes
         zero overlap, so it does not subtract the keyboard height a second time. */}
     <KeyboardAvoidingView style={s.flex} behavior="padding">
-      <ScreenChrome variant="detail" tone="conversation" onBack={p.onBack} right={headerRight} />
+      {/* V30: the conversation names itself in the bar (MENI TREBA, JA MOGU, or the task being changed). */}
+      <ScreenChrome variant="detail" tone="conversation" title={p.title} onBack={p.onBack} right={headerRight} />
       {/* Before the first word there is no draft to pin, and an empty card pushed the one invitation on the screen
           below the fold. The caller returns null until it has something. */}
       {pinned && !inlineSummary && !cardAtEnd ? <ScrollView testID="ai-pinned-card" style={[s.cardArea,
