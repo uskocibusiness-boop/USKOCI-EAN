@@ -142,9 +142,11 @@ function InboxRowBase({ item, moment, last, acting, busy, onOpen, onMarkRead, on
     onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => { if (event.nativeEvent.actionName === MARK_READ_ACTION) onMarkRead!(item); } } : {};
   const row = <TimedRow leading={leading} slot={layout.slot} title={primary} titleLines={2} strong={unread} time={moment?.sat} last={last} disabled={acting}
     onPress={() => onOpen(item)} {...menu}
-    accessibilityLabel={`${unread ? 'Nepročitano' : 'Pročitano'}. ${readableServerCopy(item.title)}. ${readableServerCopy(item.body)}${when}`}
+    accessibilityLabel={`${unread ? 'Nepročitano' : 'Pročitano'}. ${readableServerCopy(item.title)}. ${readableServerCopy(item.body)}${item.otherName ? `. ${item.otherName}` : ''}${when}`}
     accessibilityHint={where ? `${where}.` : undefined}>
     {secondary ? <T variant="note" tone="muted" numberOfLines={2}>{secondary}</T> : null}
+    {/* V30: who it is about, under the task. */}
+    {item.otherName ? <T variant="meta" tone="muted" numberOfLines={1}>{item.otherName}</T> : null}
     {/* Owner, 26.11.2026: the whole row opens its place; a green "Otvorite … →" under it said it twice. The hint stays spoken. */}
   </TimedRow>;
   // Decided when the row mounts and never switched (a stable handler is handed down): a row that is read keeps its element type

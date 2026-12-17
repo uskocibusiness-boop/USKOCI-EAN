@@ -11,10 +11,12 @@ function item(v: unknown): InboxItem {
     || !['REQUESTER','WORKER'].includes(String(v.role)) || typeof v.title !== 'string'
     || typeof v.body !== 'string' || typeof v.eventType !== 'string' || typeof v.family !== 'string'
     // The task's own title (INBOX-NASLOV): optional, null or absent when the read has none; anything else is not a projection we know.
-    || !(v.taskTitle === undefined || v.taskTitle === null || typeof v.taskTitle === 'string')) return invalid();
+    || !(v.taskTitle === undefined || v.taskTitle === null || typeof v.taskTitle === 'string')
+    || !(v.otherName === undefined || v.otherName === null || typeof v.otherName === 'string')) return invalid();
   const taskTitle = typeof v.taskTitle === 'string' && v.taskTitle.trim() ? v.taskTitle : undefined;
+  const otherName = typeof v.otherName === 'string' && v.otherName.trim() ? v.otherName.trim() : undefined;
   return { id:v.id, occurredAt:v.occurredAt, readAt:v.readAt, role:v.role as InboxItem['role'],
-    title:v.title, body:v.body, eventType:v.eventType, family:v.family, ...(taskTitle ? { taskTitle } : {}) };
+    title:v.title, body:v.body, eventType:v.eventType, family:v.family, ...(taskTitle ? { taskTitle } : {}), ...(otherName ? { otherName } : {}) };
 }
 export function createInboxService(rpc: Rpc): InboxPort {
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {

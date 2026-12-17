@@ -4,6 +4,8 @@ export type InboxItem = {
   readAt: string | null; title: string; body: string; family: string;
   /** The title of the task the event is about, when the read carries it (INBOX-NASLOV); absent on a server that does not. */
   taskTitle?: string;
+  /** The other person of an application or a Dogovor (V30, 17.12.2026), by the name already shown there. */
+  otherName?: string;
 };
 export type InboxCursor = { at: string; id: string };
 export type InboxPage = { items: InboxItem[]; hasMore: boolean; unreadCount: number; asOf: string };
