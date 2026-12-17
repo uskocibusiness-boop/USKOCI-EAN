@@ -1,9 +1,7 @@
-import { legacyRpcFailure } from './legacyRpcFailure';
 import type { AgreementCoreRetention, DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
 import { completionErrors } from './agreementCompletion';
 import { decodeAgreementCoreRetention } from './agreementCoreRetention';
-import type { Ishod, IzmenaKomanda, Izvor, PotvrdaZavrsetka } from './ports';
-import { calendarFailure } from './calendarErrors';
+import type { Ishod, Izvor, PotvrdaZavrsetka } from './ports';
 import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { calendarInstant } from '../lib/calendarTime';
 import { tacanTermin } from '../lib/tacanTermin';
@@ -27,14 +25,8 @@ const ratingReadOwnerCurrent = (owner: ReceiptAccount) => {
 
 type AgreementService = Pick<
   Izvor,
-  'mojiDogovori' | 'mojiDogovoriStrana' | 'dogovor' | 'predloziIzmenu' | 'odgovoriNaIzmenu' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
+  'mojiDogovori' | 'mojiDogovoriStrana' | 'dogovor' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
 >;
-
-function fail<T>(error: unknown, code: string, message: string): Ishod<T> {
-  const calendar = calendarFailure(error);
-  if (calendar) return calendar;
-  return legacyRpcFailure(error, code, message);
-}
 
 /** The money projection: the number, its currency, and the one way this app writes them together. */
 function novac(iznos: number, valuta = 'RSD') {
@@ -453,26 +445,6 @@ export const knownAgreementChangeRefusal = (kod: string) => kod === 'AGREEMENT_C
 const changeOptions = { errors: { ...changeErrors,
   AGREEMENT_CONTENT_EXPIRED: 'Detalji završenog Dogovora uklonjeni su po isteku roka čuvanja. Proveravamo sačuvanu evidenciju radnje.' },
   fallback: 'AGREEMENT_CHANGE_UNCONFIRMED', invalid: 'AGREEMENT_CHANGE_INVALID_RECEIPT' };
-const changeFields = ['cenaIznos', 'cenaValuta', 'pocetakIso', 'krajIso', 'obim'];
-function changePatch(command: IzmenaKomanda): Record<string, unknown> {
-  const patch: Record<string, unknown> = {};
-  if (command.izmena.cenaIznos !== undefined) patch.price_rsd = command.izmena.cenaIznos;
-  if (command.izmena.cenaValuta !== undefined) patch.currency = command.izmena.cenaValuta;
-  if (command.izmena.pocetakIso !== undefined) patch.proposed_start_at = command.izmena.pocetakIso;
-  if (command.izmena.krajIso !== undefined) patch.proposed_end_at = command.izmena.krajIso;
-  if (command.izmena.obim !== undefined) patch.scope_note = command.izmena.obim;
-  return patch;
-}
-// Legacy Izvor and the typed screen boundary share the same physical RPC adapters.
-function proposeChange(command: IzmenaKomanda, patch: Record<string, unknown>) {
-  return supabase.rpc('rpc_propose_agreement_change_v2', {
-    p_agreement_id: command.dogovorId, p_expected_version: command.ocekivanaVerzija,
-    p_patch: patch, p_reason: command.razlog ?? null, p_client_request_id: command.clientRequestId,
-  });
-}
-function respondChange(proposalId: string, accept: boolean) {
-  return supabase.rpc('rpc_respond_agreement_change', { p_proposal_id: proposalId, p_accept: accept });
-}
 function decodeChangeTerms(raw: unknown): AgreementChangeTerms | null {
   const terms = record(raw);
   if (!terms || !positiveInteger(terms.price_rsd) ||
@@ -546,41 +518,9 @@ function changeAccount(account: ReceiptAccount): ReceiptAccount | null {
   return account && uuid(account.accountId) && Number.isSafeInteger(account.accountRevision) && account.accountRevision >= 0
     ? { accountId: account.accountId, accountRevision: account.accountRevision } : null;
 }
-async function changeResponse(request: PromiseLike<unknown>): Promise<unknown> {
-  const response = await request, result = record(response), error = record(result?.error);
-  return error?.code === '40001' || error?.code === '40P01'
-    ? { data: null, error: { message: 'CALENDAR_RECHECK_REQUIRED' } } : response;
-}
-
 export const agreementChangeService = {
   /** Exact existing participant-RLS row, never a newest-row inference. Request
    * keys are additionally scoped to their author; no proposal body is returned. */
-  readCommand(agreementId: string, key: { clientRequestId: string } | { proposalId: string }, account: ReceiptAccount): Promise<Ishod<AgreementCommandReadback>> {
-    const owner = changeAccount(account), selector = record(key), byId = selector !== null && Object.hasOwn(selector, 'proposalId');
-    const value = byId ? selector?.proposalId : selector?.clientRequestId;
-    if (!owner || !selector || !exactKeys(selector, [byId ? 'proposalId' : 'clientRequestId']) || !uuid(agreementId) || typeof value !== 'string' || (byId ? !uuid(value)
-      : !value.trim() || Array.from(value).length > 200))
-      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Ne možemo da proverimo stanje. Osvežite Dogovor.'));
-    return readOwnedResult({ ...changeOptions, account: owner, fallback: 'AGREEMENT_CHANGE_READ_FAILED',
-      request: signal => {
-        const query = supabase.from('agreement_change_proposals').select('id,agreement_id,base_version,proposed_by_account_id,status').eq('agreement_id', agreementId);
-        const selected = byId ? query.eq('id', value) : query.eq('proposed_by_account_id', owner.accountId).eq('client_request_id', value);
-        return (typeof selected.abortSignal === 'function' ? selected.abortSignal(signal) : selected).maybeSingle();
-      },
-      decode: raw => {
-        if (raw === null) return { found: false };
-        const row = record(raw);
-        if (!row || !exactKeys(row, ['id', 'agreement_id', 'base_version', 'proposed_by_account_id', 'status'])
-          || !uuid(row.id) || !sameId(row.agreement_id, agreementId) || !positiveInteger(row.base_version) || !uuid(row.proposed_by_account_id)
-          || (byId ? !sameId(row.id, value) : !sameId(row.proposed_by_account_id, owner.accountId))
-          || !['PENDING', 'ACCEPTED', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN'].includes(row.status as string)) return null;
-        return { found: true, proposalId: row.id, agreementId, baseVersion: row.base_version,
-          proposedBy: row.proposed_by_account_id, status: row.status as AgreementChangeProposal['status'] };
-      },
-    });
-  },
-  /** The existing RPC returns void. Its ACK is not a terminal-state receipt;
-   * callers still read the canonical workspace before displaying CANCELLED. */
   cancel(agreementId: string, reason: string, expectedVersion: number, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
     const owner = changeAccount(account);
     // The server permits an empty reason only when a blocked pair or closing
@@ -606,66 +546,6 @@ export const agreementChangeService = {
       },
       decode: raw => decodeChangeWorkspace(raw, agreementId, owner.accountId),
     });
-  },
-  async propose(command: IzmenaKomanda, account: ReceiptAccount): Promise<Ishod<{ proposalId: string }>> {
-    const owner = changeAccount(account), raw = record(command), delta = record(raw?.izmena);
-    if (!owner || !raw || !uuid(raw.dogovorId) || !positiveInteger(raw.ocekivanaVerzija) || !delta ||
-      Object.keys(raw).some(key => !['dogovorId', 'ocekivanaVerzija', 'izmena', 'razlog', 'clientRequestId'].includes(key)) ||
-      Object.keys(delta).some(key => !changeFields.includes(key))) return failure('AGREEMENT_CHANGE_INVALID', 'Predlog izmene nije ispravan.');
-    if (typeof raw.clientRequestId !== 'string' || !raw.clientRequestId.trim()) return failure('CLIENT_REQUEST_ID_REQUIRED', changeErrors.CLIENT_REQUEST_ID_REQUIRED);
-    if (Array.from(raw.clientRequestId).length > 200 || (typeof raw.razlog === 'string' && Array.from(raw.razlog).length > 4000)) return failure('CHANGE_INPUT_TOO_LARGE', changeErrors.CHANGE_INPUT_TOO_LARGE);
-    if (raw.razlog !== undefined && typeof raw.razlog !== 'string') return failure('AGREEMENT_CHANGE_INVALID', 'Proverite razlog izmene.');
-    if (delta.cenaIznos !== undefined && !positiveInteger(delta.cenaIznos)) return failure('INVALID_PRICE', changeErrors.INVALID_PRICE);
-    if (delta.cenaValuta !== undefined && delta.cenaValuta !== 'RSD') return failure('CHANGE_CURRENCY_INVALID', changeErrors.CHANGE_CURRENCY_INVALID);
-    if (typeof delta.obim === 'string' && Array.from(delta.obim).length > 4000) return failure('CHANGE_INPUT_TOO_LARGE', changeErrors.CHANGE_INPUT_TOO_LARGE);
-    if (delta.obim !== undefined && typeof delta.obim !== 'string') return failure('CHANGE_SCOPE_INVALID', changeErrors.CHANGE_SCOPE_INVALID);
-    const s = delta.pocetakIso === undefined ? undefined : calendarInstant(delta.pocetakIso);
-    const e = delta.krajIso === undefined ? undefined : calendarInstant(delta.krajIso);
-    if ((s === undefined) !== (e === undefined) || s === null || e === null || (s !== undefined && e !== undefined && s >= e)) return failure('AGREEMENT_CALENDAR_INTERVAL_INVALID', changeErrors.AGREEMENT_CALENDAR_INTERVAL_INVALID);
-    const frozen = { ...command, izmena: { ...command.izmena } }, patch = Object.freeze(changePatch(frozen));
-    if (!Object.keys(patch).length) return failure('CHANGE_PATCH_REQUIRED', changeErrors.CHANGE_PATCH_REQUIRED);
-    return readOwnedResult({ ...changeOptions, account: owner, write: true,
-      request: () => changeResponse(proposeChange(frozen, patch)),
-      decode: data => uuid(data) ? { proposalId: data } : null });
-  },
-  async respond(proposal: AgreementChangeProposal, accept: boolean, account: ReceiptAccount): Promise<Ishod<AgreementChangeReceipt>> {
-    const owner = changeAccount(account);
-    if (!owner || !proposal || !uuid(proposal.proposalId) || !uuid(proposal.agreementId) || !uuid(proposal.proposedBy) ||
-      !positiveInteger(proposal.baseVersion) || typeof accept !== 'boolean' ||
-      !['PENDING', 'ACCEPTED', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN'].includes(proposal.status)) return failure('AGREEMENT_CHANGE_INVALID', 'Predlog nije dostupan. Osvežite Dogovor.');
-    if (sameId(proposal.proposedBy, owner.accountId)) return failure('PROPOSER_CANNOT_RESPOND', changeErrors.PROPOSER_CANNOT_RESPOND);
-    if (proposal.status !== 'PENDING' && !(accept && proposal.status === 'ACCEPTED') && !(!accept && proposal.status === 'REJECTED'))
-      return failure('PROPOSAL_NOT_PENDING', changeErrors.PROPOSAL_NOT_PENDING);
-    if (accept && (!proposal.termsAvailable || !proposal.terms || !positiveInteger(proposal.baseVersion + 1)
-      || (proposal.terms.executionScope !== undefined && proposal.terms.executionScope !== 'REMOTE' && proposal.terms.executionScope !== 'ON_SITE')
-      || !positiveInteger(proposal.terms.priceRsd) || proposal.terms.currency !== 'RSD'
-      || (proposal.terms.priceBasis !== 'TOTAL' && proposal.terms.priceBasis !== 'HOURLY')
-      || !positiveInteger(proposal.terms.coveredSlots) || proposal.terms.coveredSlots > 50))
-      return failure('CHANGE_TERMS_INVALID', changeErrors.CHANGE_TERMS_INVALID);
-    const proposalId = proposal.proposalId, expectedVersion = proposal.baseVersion + (accept ? 1 : 0);
-    return readOwnedResult({ ...changeOptions, account: owner, write: true,
-      request: () => changeResponse(respondChange(proposalId, accept)),
-      decode: raw => {
-        const row = record(raw);
-        return row && exactKeys(row, ['proposalId', 'accepted', 'agreementVersion', 'authoritative']) &&
-          sameId(row.proposalId, proposalId) && row.accepted === accept && row.agreementVersion === expectedVersion && row.authoritative === true
-          ? row as AgreementChangeReceipt : null;
-      } });
-  },
-  withdraw(proposalId: string, account: ReceiptAccount): Promise<Ishod<{
-    proposalId: string; status: 'WITHDRAWN'; idempotentReplay: boolean; authoritative: true;
-  }>> {
-    const owner = changeAccount(account);
-    if (!owner || !uuid(proposalId)) return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Predlog nije dostupan.'));
-    return readOwnedResult({ ...changeOptions, account: owner, write: true,
-      request: () => changeResponse(supabase.rpc('rpc_withdraw_agreement_change', { p_proposal_id: proposalId })),
-      decode: raw => {
-        const row = record(raw);
-        return row && exactKeys(row, ['proposalId', 'status', 'idempotentReplay', 'authoritative']) &&
-          sameId(row.proposalId, proposalId) && row.status === 'WITHDRAWN' &&
-          typeof row.idempotentReplay === 'boolean' && row.authoritative === true
-          ? { proposalId: row.proposalId, status: 'WITHDRAWN', idempotentReplay: row.idempotentReplay, authoritative: true } : null;
-      } });
   },
 
 };
@@ -814,24 +694,6 @@ export const agreementClientService: AgreementService = {
     if (!result.ok) throw new Error(result.kod);
     if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
     return result.podatak.document === null ? null : mapAgreement(result.podatak.document, owner.accountId);
-  },
-
-  async predloziIzmenu(k: IzmenaKomanda) {
-    const patch = changePatch(k);
-
-    if (!Object.keys(patch).length) {
-      return { ok: false, kod: 'CHANGE_PATCH_REQUIRED', poruka: 'Izmenite bar jedno polje Dogovora.' };
-    }
-
-    const { data, error } = await proposeChange(k, patch);
-    if (error || !data) return fail(error, 'CHANGE_PROPOSAL_FAILED', 'Predlog izmene nije sačuvan.');
-    return { ok: true, podatak: { predlogId: data } };
-  },
-
-  async odgovoriNaIzmenu(predlogId, prihvatam) {
-    const { error } = await respondChange(predlogId, prihvatam);
-    if (error) return fail(error, 'CHANGE_RESPONSE_FAILED', 'Odgovor na izmenu nije sačuvan.');
-    return { ok: true, podatak: null };
   },
 
   async prijaviProblem(dogovorId, opis, verzija) {

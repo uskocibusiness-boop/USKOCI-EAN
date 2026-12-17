@@ -1,13 +1,10 @@
-import { useSyncRef } from '../../hooks/useSyncRef';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { ArrowClockwise } from 'phosphor-react-native';
 import type { AgreementChangeSnapshot, AgreementChangeTerms } from '../../data/agreementClientService';
 import { needScheduleText } from '../../data/needDetailPresentation';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { BEZ_IZNOSA, cenaSaOsnovom, novac } from '../../lib/novac';
-import { CivilField } from '../calendar/CalendarControls';
-import { civilClock, civilDay, zonedParts } from '../calendar/calendarPresentation';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { withAppFont } from '../appFont';
@@ -23,8 +20,8 @@ import { QuietReadState } from '../v2/QuietReadState';
 import type { AgreementActionsState } from './AgreementActionsController';
 import type { AgreementActionCommand } from './agreementActionsModel';
 
-/** The form of a proposal or a cancellation, as the screen holds it. */
-export type AgreementActionForm = { token: object; kind: 'PROPOSE' | 'CANCEL'; reentry: boolean; key: string;
+/** The form of a cancellation, as the screen holds it (owner, 16.12.2026: no change proposals). */
+export type AgreementActionForm = { token: object; kind: 'CANCEL'; reentry: boolean; key: string;
   price: string; scope: string; reason: string; zone: string; startDate: string; startTime: string; endDate: string; endTime: string;
   priceChanged: boolean; scopeChanged: boolean; startChanged: boolean; endChanged: boolean };
 
@@ -80,12 +77,10 @@ function Terms({ terms, base }: { terms: AgreementChangeTerms | null; base?: Agr
 /** A reason is quoted the same way wherever it stands: on the hub under the proposal and on the review (scene 09). */
 const Reason = ({ text }: { text: string }) => <View style={s.quote}><T variant="meta" tone="muted">Razlog</T><T variant="copy">{text}</T></View>;
 
-const reviewTitle = (command: AgreementActionCommand) => command.kind === 'PROPOSE' ? 'Pregled predloga' : command.kind === 'CANCEL' ? 'Otkazivanje Dogovora'
-  : command.kind === 'WITHDRAW' ? 'Povlačenje predloga' : command.accept ? 'Prihvatanje izmene' : 'Odbijanje predloga';
-const actionLabel = (command: AgreementActionCommand) => command.kind === 'PROPOSE' ? 'Pošaljite predlog izmene'
-  : command.kind === 'CANCEL' ? 'Otkažite Dogovor' : command.kind === 'WITHDRAW' ? 'Povucite predlog' : command.accept ? 'Prihvatite izmenu' : 'Odbijte predlog';
-/** Ending, withdrawing or refusing is drawn in the danger colour; proposing and accepting use the ink primary. */
-const ending = (command: AgreementActionCommand) => command.kind === 'CANCEL' || command.kind === 'WITHDRAW' || (command.kind === 'RESPOND' && !command.accept);
+const reviewTitle = (_command: AgreementActionCommand) => 'Otkazivanje Dogovora';
+const actionLabel = (_command: AgreementActionCommand) => 'Otkažite Dogovor';
+/** Cancelling ends the Dogovor: it is drawn in the danger colour. */
+const ending = (_command: AgreementActionCommand) => true;
 
 /**
  * The words of a command in the states after it was sent, by the journal's kind: the state of not knowing, the two
@@ -93,10 +88,7 @@ const ending = (command: AgreementActionCommand) => command.kind === 'CANCEL' ||
  * sačuvan.", "Ishod nije potvrđen…") is the record of what was read back; it is drawn under these as it is.
  */
 const WORDS: Record<string, { unconfirmed: string; confirmed: string; rejected: string; again: string }> = {
-  PROPOSE: { unconfirmed: 'Predlog izmene još nije potvrđen', confirmed: 'Predlog je poslat', rejected: 'Predlog nije poslat', again: 'Ponovo pošaljite predlog' },
   CANCEL: { unconfirmed: 'Otkazivanje još nije potvrđeno', confirmed: 'Otkazivanje je potvrđeno', rejected: 'Dogovor nije otkazan', again: 'Ponovo otkažite Dogovor' },
-  WITHDRAW: { unconfirmed: 'Povlačenje predloga još nije potvrđeno', confirmed: 'Povlačenje je potvrđeno', rejected: 'Predlog nije povučen', again: 'Ponovo povucite predlog' },
-  RESPOND: { unconfirmed: 'Odgovor na predlog još nije potvrđen', confirmed: 'Odgovor je poslat', rejected: 'Odgovor nije poslat', again: 'Ponovo pošaljite odgovor' },
 };
 const wordsFor = (kind: string | null) => (kind && WORDS[kind]) || { unconfirmed: 'Ne znamo da li je uspelo', confirmed: 'Potvrđeno', rejected: 'Nije uspelo', again: 'Pošaljite ponovo' };
 
@@ -106,7 +98,7 @@ export type AgreementActionsPresentationProps = {
   canRetry: boolean; needsReentry: boolean; journalKind: string | null;
   form: AgreementActionForm | null; review: AgreementActionCommand | null; proposed: AgreementChangeTerms | null;
   cancelReasonRequired: boolean;
-  onBack: () => void; onRefresh: () => void; onOpenForm: (kind: 'PROPOSE' | 'CANCEL', reentry?: boolean) => void;
+  onBack: () => void; onRefresh: () => void; onOpenForm: (kind: 'CANCEL', reentry?: boolean) => void;
   onEdit: (patch: Partial<AgreementActionForm>) => void; onPrepareForm: () => void; onCloseForm: () => void;
   onPrepare: (command: AgreementActionCommand) => void; onSend: () => void; onCloseReview: () => void;
   onRetry: () => void; onAcknowledge: () => void;
@@ -136,18 +128,18 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
   let chrome, body, footer;
   if (form) {
     chrome = <ScreenChrome variant="flow" onClose={p.onCloseForm} closeLabel="Odustanite od unosa" disabled={busy}
-      title={form.reentry ? 'Ponovno slanje' : form.kind === 'CANCEL' ? 'Otkazivanje Dogovora' : 'Predlog izmene'} step="Korak 1 od 2" />;
+      title={form.reentry ? 'Ponovno slanje' : 'Otkazivanje Dogovora'} step="Korak 1 od 2" />;
     body = <View style={s.stack}><CollaborationContext snapshot={snapshot} />
       <Form form={form} base={snapshot?.terms ?? null} busy={busy} onEdit={p.onEdit} reasonRequired={p.cancelReasonRequired} /></View>;
     // The step's one decision, pinned under the scroll; what stopped it is said right under the button it stopped. A cancellation
     // needs its reason: until one is chosen the decision is grey, with the reason why (plan 2.3), not a press that answers with an error.
     const reasonMissing = form.kind === 'CANCEL' && p.cancelReasonRequired && !form.reason.trim();
-    footer = <V2Action tone="neutral" label={form.kind === 'CANCEL' ? 'Pogledajte otkazivanje' : 'Pogledajte predlog'} style={brandAction}
+    footer = <V2Action tone="neutral" label="Pogledajte otkazivanje" style={brandAction}
       disabled={busy || reasonMissing} reason={reasonMissing && !busy ? (form.reentry ? 'Unesite razlog.' : 'Izaberite razlog.') : null}
       error={p.error} onPress={p.onPrepareForm} />;
   } else if (review) {
     chrome = <ScreenChrome variant="flow" onClose={p.onCloseReview} closeLabel="Odustanite od radnje" disabled={busy}
-      title={reviewTitle(review)} step={review.kind === 'PROPOSE' || review.kind === 'CANCEL' ? 'Korak 2 od 2' : undefined} />;
+      title={reviewTitle(review)} step="Korak 2 od 2" />;
     body = <Review review={review} proposed={p.proposed} base={snapshot?.terms ?? null} snapshot={snapshot} reasonRequired={p.cancelReasonRequired} />;
     footer = <V2Action tone="neutral" label={actionLabel(review)} kind={ending(review) ? 'destructive' : 'secondary'}
       style={ending(review) ? [s.danger, busy && !sending && s.dangerResting] : brandAction}
@@ -172,8 +164,8 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
         </View>
         <V2Action tone="neutral" label="Proverite da li je uspelo" style={brandAction} onPress={p.onRefresh} />
         {reentry
-          ? <V2Action tone="neutral" label={p.journalKind === 'CANCEL' ? 'Ponovo unesite otkazivanje' : 'Ponovo unesite predlog'} disabled={!p.canRetry}
-            reason={p.canRetry ? null : 'Prvo proverite da li je prethodna radnja uspela.'} onPress={() => p.onOpenForm(p.journalKind as 'PROPOSE' | 'CANCEL', true)} />
+          ? <V2Action tone="neutral" label="Ponovo unesite otkazivanje" disabled={!p.canRetry}
+            reason={p.canRetry ? null : 'Prvo proverite da li je prethodna radnja uspela.'} onPress={() => p.onOpenForm('CANCEL', true)} />
           : <V2Action tone="neutral" label={words.again} disabled={!p.canRetry || p.needsReentry} reason={!p.canRetry || p.needsReentry ? 'Prvo proverite da li je prethodna radnja uspela.' : null}
             onPress={p.onRetry} />}
       </View>;
@@ -234,14 +226,6 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
   </View>;
 }
 
-/** What the terms in force say for a field of the form, in the field's own writing; null where they say nothing. */
-function baseFields(base: AgreementChangeTerms | null, zone: string) {
-  const start = base?.startsAt ? zonedParts(new Date(base.startsAt), zone) : null;
-  const end = base?.endsAt ? zonedParts(new Date(base.endsAt), zone) : null;
-  return { price: base ? String(base.priceRsd) : null, scope: base?.scopeNote?.trim() || null,
-    startDate: start?.date ?? null, startTime: start ? civilClock(start.time) : null, endDate: end?.date ?? null, endTime: end ? civilClock(end.time) : null };
-}
-
 /**
  * The reasons a Dogovor is cancelled for, in the words a person would say them (plan 2.3). The server takes the words as the
  * reason; "Drugo" asks for the person's own. No gendered participle: the reasons speak of the term, the task or the agreement.
@@ -259,16 +243,6 @@ function ReasonOption({ label, on, disabled, onPress }: { label: string; on: boo
 
 function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementActionForm; base: AgreementChangeTerms | null; busy: boolean; reasonRequired: boolean;
   onEdit: AgreementActionsPresentationProps['onEdit'] }) {
-  // A form token owns this local reveal. A new form starts from its own source; once text was shown,
-  // deleting it must not remove the focused input. Adjust before committing children, without a reset effect.
-  const hasScope = form.scope.trim().length > 0;
-  const currentScope = useRef({ token: form.token, busy });
-  useSyncRef(currentScope, { token: form.token, busy });
-  const [scopeEditor, setScopeEditor] = useState({ token: form.token, open: hasScope });
-  if (scopeEditor.token !== form.token || (hasScope && !scopeEditor.open)) {
-    setScopeEditor({ token: form.token, open: hasScope });
-  }
-  const showScope = hasScope || (scopeEditor.token === form.token && scopeEditor.open);
   // A cancellation's reason is chosen from rows, and "Drugo" opens the field for the person's own words. A re-entered request
   // (the journal asks for the very same text again) keeps the plain field: its words must match the first attempt exactly.
   const choosing = form.kind === 'CANCEL' && !form.reentry;
@@ -276,43 +250,11 @@ function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementAct
   if (freeText.token !== form.token) setFreeText({ token: form.token, open: false });
   const chosen = CANCEL_REASONS.find(reason => reason === form.reason) ?? null;
   const writing = chosen === null && (freeText.open || form.reason.trim().length > 0);
-  const was = baseFields(base, form.zone);
-  // Under a field whose value left the terms in force: what it replaces, so step 1 already shows the change (scene 11).
-  const instead = (shown: boolean, text: string) => shown ? <T variant="meta" tone="muted" numberOfLines={2}>umesto {text}</T> : null;
   const input = (label: string, value: string, change: (text: string) => void, multiline = false, note?: ReactNode) => <View style={s.field}>
     <T variant="meta">{label}</T><TextInput accessibilityLabel={label} value={value} onChangeText={change} editable={!busy}
       multiline={multiline} maxLength={multiline ? 4000 : 100} style={[s.input, multiline && s.multiline]} />{note}</View>;
-  const civil = (label: string, mode: 'date' | 'time', value: string, change: (text: string) => void, before: string | null) => <View style={s.field}>
-    <CivilField label={label} mode={mode} value={value} disabled={busy} onChange={change} />
-    {instead(before !== null && (mode === 'date' ? value !== before : civilClock(value) !== before), mode === 'date' ? civilDay(before ?? '') : before ?? '')}
-  </View>;
   return <View style={s.stack}>
     {form.reentry ? <T variant="copy" tone="muted">Prethodni unos nije sačuvan na telefonu. Unesite iste podatke kao prvi put, da proverimo da li je već stiglo.</T> : null}
-    {form.kind === 'PROPOSE' ? <>
-      {/* The term is what a Dogovor most often changes ("Predložite termin" opens this form), so it comes first; price and the
-          description of the work follow (owner walk-through, 25.11.2026). */}
-      {/* Most work ends the day it starts: an empty end date takes the start date, and stays the person's to change. */}
-      {civil('Datum početka', 'date', form.startDate, startDate => onEdit({ startDate, startChanged: true,
-        ...(form.endDate.trim() ? {} : { endDate: startDate, endChanged: true }) }), was.startDate)}
-      {civil('Vreme početka', 'time', form.startTime, startTime => onEdit({ startTime, startChanged: true }), was.startTime)}
-      {civil('Datum kraja', 'date', form.endDate, endDate => onEdit({ endDate, endChanged: true }), was.endDate)}
-      {civil('Vreme kraja', 'time', form.endTime, endTime => onEdit({ endTime, endChanged: true }), was.endTime)}
-      <View style={s.field}>
-        <T variant="meta">{base?.priceBasis === 'HOURLY' ? 'Cena po satu, po osobi' : 'Cena'}</T>
-        {/* The amount never stands without its currency: the row is the one field box, RSD inside it beside the number. */}
-        <View style={s.amount}>
-          <TextInput accessibilityLabel={base?.priceBasis === 'HOURLY' ? 'Nova cena po satu, po osobi (RSD)' : 'Predložena cena u RSD'} value={form.price} onChangeText={price => onEdit({ price, priceChanged: true })}
-            editable={!busy} keyboardType="number-pad" maxLength={100} style={s.amountInput} />
-          <T variant="bodyStrong" style={s.unit} importantForAccessibility="no" accessibilityElementsHidden>RSD</T>
-        </View>
-        {base?.priceBasis === 'HOURLY' ? <T variant="note" tone="muted">Satnica i dalje važi za svaku osobu.</T> : null}
-        {instead(was.price !== null && form.price.trim() !== was.price, base ? priceText(base.priceRsd, base.priceBasis) : '')}
-      </View>
-      {showScope ? input('Šta tačno treba uraditi', form.scope, scope => onEdit({ scope, scopeChanged: true }), true,
-        instead(was.scope !== null && form.scope.trim() !== was.scope, was.scope ?? ''))
-        : <V2Action label="Dodajte opis posla" kind="quiet" tone="neutral" disabled={busy}
-          onPress={() => { if (currentScope.current.token === form.token && !currentScope.current.busy) setScopeEditor({ token: form.token, open: true }); }} style={s.scopeEntry} />}
-    </> : null}
     {form.kind === 'CANCEL' && !reasonRequired ? <T variant="copy" tone="muted">Razlog nije potreban: zbog blokade ili zatvaranja naloga poruka o razlogu ne može da se pošalje niti sačuva.</T> : null}
     {choosing && reasonRequired ? <View style={s.field}>
       <T variant="meta">Razlog otkazivanja Dogovora</T>
@@ -331,11 +273,9 @@ function Form({ form, base, busy, onEdit, reasonRequired }: { form: AgreementAct
 
 function Review({ review, proposed, base, snapshot, reasonRequired }: { review: AgreementActionCommand; proposed: AgreementChangeTerms | null;
   base: AgreementChangeTerms | null; snapshot: AgreementChangeSnapshot | null; reasonRequired: boolean }) {
-  const reason = review.kind === 'PROPOSE' ? review.value.razlog : review.kind === 'CANCEL' ? review.reason : review.proposal.reason;
+  const reason = review.reason;
   const cancelContext = review.kind === 'CANCEL' && snapshot?.agreementId === review.agreementId
     && snapshot.agreementVersion === review.version ? snapshot : null;
-  const contextId = review.kind === 'PROPOSE' ? review.value.dogovorId
-    : review.kind === 'CANCEL' ? review.agreementId : review.proposal.agreementId;
   return <View style={s.stack}>
     {review.kind === 'CANCEL'
       // The three sentences are the cancellation's binding words; they stay exactly as written.
@@ -350,11 +290,7 @@ function Review({ review, proposed, base, snapshot, reasonRequired }: { review: 
         <T variant="meta" tone="muted">{reasonRequired ? 'Razlog koji navedete druga strana dobija kao poruku o otkazivanju.'
           : 'Zbog blokade ili zatvaranja naloga razlog se ne šalje niti čuva.'}</T>
       </>
-      : <>
-        <CollaborationContext snapshot={snapshot?.agreementId === contextId ? snapshot : null} />
-        <Terms terms={proposed} base={base} />
-        <T variant="copy">{review.kind === 'PROPOSE' ? 'Uslovi se menjaju tek kada druga strana prihvati predlog.' : review.kind === 'WITHDRAW' ? 'Povlačite svoj predlog. Važeći uslovi ostaju.' : review.accept ? 'Prihvatanjem odmah počinju da važe prikazani novi uslovi. Raspored se ponovo proverava.' : 'Odbijate ovaj predlog. Važeći uslovi ostaju.'}</T>
-      </>}
+      : null}
     {reason && (review.kind !== 'CANCEL' || reasonRequired) ? <Reason text={reason} /> : null}
   </View>;
 }

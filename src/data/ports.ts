@@ -161,10 +161,8 @@ export interface Komande {
   oznaciPorukeProcitanim(dogovorId: string): Promise<number>;
 
   /** rpc_propose_agreement_change_v2 */
-  predloziIzmenu(k: IzmenaKomanda): Promise<Ishod<{ predlogId: string }>>;
 
   /** rpc_respond_agreement_change */
-  odgovoriNaIzmenu(predlogId: string, prihvatam: boolean): Promise<Ishod<null>>;
 
   /**
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.

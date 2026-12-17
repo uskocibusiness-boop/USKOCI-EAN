@@ -6,13 +6,12 @@ import type { AgreementChangeTerms } from '../../data/agreementClientService';
 import { sesijaSada, useSesija } from '../../store/sesija';
 
 import { noviUuidZahtevId } from '../../lib/idempotencija';
-import { calendarInstant } from '../../lib/calendarTime';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
-import { civilInstant, zonedParts } from '../calendar/calendarPresentation';
+import { zonedParts } from '../calendar/calendarPresentation';
 import { AgreementActionsPresentation, type AgreementActionForm } from './AgreementActionsPresentation';
 import { AgreementActionsController, type AgreementActionsState } from './AgreementActionsController';
 import { MutualCancelSection } from './MutualCancelSection';
-import { journalFor, normalizeAgreementCommand, validProposal, type AgreementActionCommand } from './agreementActionsModel';
+import { journalFor, normalizeAgreementCommand, type AgreementActionCommand } from './agreementActionsModel';
 import { clearAgreementUnsentDraft, readAgreementUnsentDraft, rememberAgreementUnsentDraft, agreementUnsentDraftScope } from './agreementUnsentDraft';
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { settle } from '../../lib/settle';
@@ -41,7 +40,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (!termsSnapshot || termsSnapshot.coreRetention || sourceState.phase === 'LOADING' || sourceState.phase === 'SENDING'
       || submitting.current || formRef.current || reviewRef.current) return;
     if (reentry ? !sourceState.journal || !sourceState.canRetry || sourceState.journal.kind !== kind
-      : sourceState.phase !== 'READY' || !(kind === 'PROPOSE' ? termsSnapshot.actions.canProposeChange && termsSnapshot.terms : termsSnapshot.actions.canCancel)) return;
+      : sourceState.phase !== 'READY' || !termsSnapshot.actions.canCancel) return;
     const zone = DOGOVORENA_ZONA, terms = termsSnapshot.terms;
     const start = terms?.startsAt ? zonedParts(new Date(terms.startsAt), zone) : { date: '', time: '' };
     const end = terms?.endsAt ? zonedParts(new Date(terms.endsAt), zone) : { date: '', time: '' };
@@ -54,16 +53,6 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (saved?.form.kind === kind) {
       // Keep only what the person typed. An unchanged field always displays the fresh accepted terms.
       next.reason = saved.form.reason;
-      if (kind === 'PROPOSE') {
-        if (saved.form.priceChanged) { next.price = saved.form.price; next.priceChanged = true; }
-        if (saved.form.scopeChanged) { next.scope = saved.form.scope; next.scopeChanged = true; }
-        if (saved.form.startChanged) {
-          next.startDate = saved.form.startDate; next.startTime = saved.form.startTime; next.startChanged = true;
-        }
-        if (saved.form.endChanged) {
-          next.endDate = saved.form.endDate; next.endTime = saved.form.endTime; next.endChanged = true;
-        }
-      }
     }
     formRef.current = next; setForm(next);
     const versionChanged = !!saved && saved.form.kind === kind && saved.agreementVersion !== termsSnapshot.agreementVersion;
@@ -129,8 +118,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (state.journal) { clearAgreementUnsentDraft(draftScope); return; }
     // A failed local journal write has NOT dispatched the command; keep the unsent draft for recovery.
     if (form && !form.reentry && snapshot) {
-      const unsent = !!form.reason.trim() || (form.kind === 'PROPOSE'
-        && (form.priceChanged || form.scopeChanged || form.startChanged || form.endChanged));
+      const unsent = !!form.reason.trim();
       if (unsent) rememberAgreementUnsentDraft(draftScope, snapshot.agreementVersion, form);
       else clearAgreementUnsentDraft(draftScope);
     }
@@ -147,29 +135,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const prepareForm = () => {
     if (!form || formRef.current !== form || !current() || busy || !snapshot) return;
     const version = form.reentry ? state.journal!.agreementVersion : snapshot.agreementVersion;
-    if (form.kind === 'CANCEL') {
-      if (reasonRequired && !form.reason.trim()) { setError('Unesite razlog otkazivanja.'); return; }
-      prepare({ kind: 'CANCEL', agreementId, version, reason: reasonRequired || form.reentry ? form.reason : '' }, true); return;
-    }
-    const patch: { cenaIznos?: number; cenaValuta?: string; obim?: string; pocetakIso?: string; krajIso?: string } = {};
-    if (form.priceChanged && (form.reentry || Number(form.price) !== snapshot.terms?.priceRsd)) {
-      if (!/^[1-9][0-9]*$/.test(form.price.trim()) || !Number.isSafeInteger(Number(form.price))) { setError('Unesite pozitivan ceo iznos u RSD.'); return; }
-      patch.cenaIznos = Number(form.price); patch.cenaValuta = 'RSD';
-    }
-    if (form.scopeChanged && (form.reentry || form.scope.trim() !== (snapshot.terms?.scopeNote ?? ''))) patch.obim = form.scope;
-    if (form.startChanged || form.endChanged) {
-      // An endpoint the user did not edit retains its accepted precision. Civil
-      // controls show minutes; they must not silently round the other endpoint.
-      const start = !form.startChanged && snapshot.terms?.startsAt ? { value: snapshot.terms.startsAt, error: null }
-        : civilInstant(form.startDate, form.startTime, form.zone);
-      const end = !form.endChanged && snapshot.terms?.endsAt ? { value: snapshot.terms.endsAt, error: null }
-        : civilInstant(form.endDate, form.endTime, form.zone);
-      if (!start.value || !end.value || calendarInstant(start.value)! >= calendarInstant(end.value)!) { setError(start.error || end.error || 'Kraj mora biti posle početka.'); return; }
-      patch.pocetakIso = start.value; patch.krajIso = end.value;
-    }
-    const value = { dogovorId: agreementId, ocekivanaVerzija: version, clientRequestId: form.key, izmena: patch, razlog: form.reason };
-    if (!validProposal(value)) { setError('Izmenite bar jedan podatak. Unesite i početak i kraj termina.'); return; }
-    prepare({ kind: 'PROPOSE', value }, true);
+    if (reasonRequired && !form.reason.trim()) { setError('Unesite razlog otkazivanja.'); return; }
+    prepare({ kind: 'CANCEL', agreementId, version, reason: reasonRequired || form.reentry ? form.reason : '' }, true);
   };
   const send = async () => {
     if (!current() || busy || submitting.current || !review || reviewRef.current !== review || controller?.snapshot().snapshot !== reviewBase.current) return;
@@ -188,11 +155,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
     await controller?.acknowledge();
     if (current() && controller?.snapshot().phase === 'READY') back();
   };
-  let proposed: AgreementChangeTerms | null = null;
-  if (review?.kind === 'PROPOSE' && snapshot?.terms) { const patch = review.value.izmena; proposed = { ...snapshot.terms,
-    priceRsd: patch.cenaIznos ?? snapshot.terms.priceRsd, scopeNote: patch.obim ?? snapshot.terms.scopeNote,
-    startsAt: patch.pocetakIso ?? snapshot.terms.startsAt, endsAt: patch.krajIso ?? snapshot.terms.endsAt }; }
-  else if (review?.kind === 'RESPOND' || review?.kind === 'WITHDRAW') proposed = review.proposal.terms;
+  // Owner, 16.12.2026: no change proposals; a cancellation shows the terms in force, not proposed ones.
+  const proposed: AgreementChangeTerms | null = null;
   // The screen came from its Dogovor; with no stack under it (a cold start), it goes to that Dogovor.
   const back = () => {
     if (!current()) return;

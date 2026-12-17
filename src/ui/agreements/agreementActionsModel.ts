@@ -1,26 +1,16 @@
-import type { IzmenaKomanda } from '../../data/ports';
-import type { AgreementChangeProposal, AgreementChangeSnapshot } from '../../data/agreementClientService';
-import { calendarInstant } from '../../lib/calendarTime';
+import type { AgreementChangeSnapshot } from '../../data/agreementClientService';
 import { positiveInteger, record, uuid } from '../../data/serverReceipt';
 
-export type AgreementActionCommand =
-  | { kind: 'PROPOSE'; value: IzmenaKomanda }
-  | { kind: 'RESPOND'; proposal: AgreementChangeProposal; accept: boolean }
-  | { kind: 'WITHDRAW'; proposal: AgreementChangeProposal }
-  | { kind: 'CANCEL'; agreementId: string; version: number; reason: string };
-export type AgreementActionJournal = { version: 1; kind: AgreementActionCommand['kind']; agreementId: string;
-  agreementVersion: number; payloadHash: string; clientRequestId: string | null; proposalId: string | null; accept: boolean | null };
+/**
+ * Owner, 16.12.2026 (V30): a Dogovor has no formal change proposals; details are agreed in messages. The one command of this
+ * screen is cancelling, and its journal keeps the cancel exactly as it was reviewed across a restart or a lost answer.
+ */
+export type AgreementActionCommand = { kind: 'CANCEL'; agreementId: string; version: number; reason: string };
+export type AgreementActionJournal = { version: 1; kind: 'CANCEL'; agreementId: string;
+  agreementVersion: number; payloadHash: string; clientRequestId: null; proposalId: null; accept: null };
 const clean = (value: string) => value.trim().normalize('NFC');
 export function normalizeAgreementCommand(command: AgreementActionCommand): AgreementActionCommand {
-  if (command.kind === 'CANCEL') return { ...command, reason: clean(command.reason) };
-  if (command.kind !== 'PROPOSE') return command;
-  const input = command.value, patch = input.izmena;
-  return { kind: 'PROPOSE', value: { dogovorId: input.dogovorId, ocekivanaVerzija: input.ocekivanaVerzija,
-    clientRequestId: input.clientRequestId, izmena: {
-      ...(patch.cenaIznos === undefined ? {} : { cenaIznos: patch.cenaIznos, cenaValuta: 'RSD' }),
-      ...(patch.pocetakIso === undefined ? {} : { pocetakIso: patch.pocetakIso, krajIso: patch.krajIso }),
-      ...(patch.obim === undefined ? {} : { obim: clean(patch.obim) }),
-    }, ...(clean(input.razlog ?? '') ? { razlog: clean(input.razlog!) } : {}) } };
+  return { ...command, reason: clean(command.reason) };
 }
 /** SHA-256 for bounded local command comparison, not authentication. No native
  * dependency, file, network, provider, or plaintext persistence is involved. */
@@ -58,42 +48,20 @@ export function agreementPayloadHash(input: string): string {
 }
 export function journalFor(command: AgreementActionCommand): AgreementActionJournal {
   const c = normalizeAgreementCommand(command);
-  // Mutable status/timestamps never redefine the exact proposal terms reviewed.
-  const payload = c.kind === 'RESPOND' || c.kind === 'WITHDRAW' ? { kind: c.kind, proposalId: c.proposal.proposalId,
-    agreementId: c.proposal.agreementId, version: c.proposal.baseVersion, terms: c.proposal.terms,
-    ...(c.kind === 'RESPOND' ? { accept: c.accept } : {}) } : c;
-  return { version: 1, kind: c.kind, agreementId: c.kind === 'PROPOSE' ? c.value.dogovorId : c.kind === 'CANCEL' ? c.agreementId : c.proposal.agreementId,
-    agreementVersion: c.kind === 'PROPOSE' ? c.value.ocekivanaVerzija : c.kind === 'CANCEL' ? c.version : c.proposal.baseVersion,
-    payloadHash: agreementPayloadHash(JSON.stringify(payload)), clientRequestId: c.kind === 'PROPOSE' ? c.value.clientRequestId : null,
-    proposalId: c.kind === 'RESPOND' || c.kind === 'WITHDRAW' ? c.proposal.proposalId : null, accept: c.kind === 'RESPOND' ? c.accept : null };
+  return { version: 1, kind: 'CANCEL', agreementId: c.agreementId, agreementVersion: c.version,
+    payloadHash: agreementPayloadHash(JSON.stringify(c)), clientRequestId: null, proposalId: null, accept: null };
 }
 export function parseJournal(raw: string, agreementId: string): AgreementActionJournal {
   if (raw.length > 2048) throw new Error('INVALID_JOURNAL');
   const row = record(JSON.parse(raw)), keys = ['version','kind','agreementId','agreementVersion','payloadHash','clientRequestId','proposalId','accept'];
+  // A journal of a retired kind (a change proposal) is not one of this screen's commands any more.
   if (!row || Object.keys(row).length !== keys.length || !keys.every(key => Object.hasOwn(row, key)) || row.version !== 1
     || row.agreementId !== agreementId || !uuid(agreementId) || !positiveInteger(row.agreementVersion)
-    || typeof row.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.payloadHash)
-    || !['PROPOSE','RESPOND','WITHDRAW','CANCEL'].includes(row.kind as string)) throw new Error('INVALID_JOURNAL');
-  if (row.kind === 'PROPOSE' ? !uuid(row.clientRequestId) || row.proposalId !== null || row.accept !== null
-    : row.kind === 'CANCEL' ? row.clientRequestId !== null || row.proposalId !== null || row.accept !== null
-      : row.clientRequestId !== null || !uuid(row.proposalId) || (row.kind === 'RESPOND' ? typeof row.accept !== 'boolean' : row.accept !== null)) throw new Error('INVALID_JOURNAL');
+    || typeof row.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(row.payloadHash) || row.kind !== 'CANCEL'
+    || row.clientRequestId !== null || row.proposalId !== null || row.accept !== null) throw new Error('INVALID_JOURNAL');
   return Object.fromEntries(keys.map(key => [key, row[key]])) as AgreementActionJournal;
 }
 export function permits(snapshot: AgreementChangeSnapshot, command: AgreementActionCommand, accountId: string): boolean {
   if (snapshot.actions.accountId !== accountId || !snapshot.actions.authoritative) return false;
-  if (command.kind === 'PROPOSE') return snapshot.actions.canProposeChange && command.value.dogovorId === snapshot.agreementId && command.value.ocekivanaVerzija === snapshot.agreementVersion;
-  if (command.kind === 'CANCEL') return snapshot.actions.canCancel && command.agreementId === snapshot.agreementId && command.version === snapshot.agreementVersion;
-  const current = snapshot.proposals.find(proposal => proposal.proposalId === command.proposal.proposalId);
-  if (!current || current.status !== 'PENDING' || current.baseVersion !== snapshot.agreementVersion || JSON.stringify(current) !== JSON.stringify(command.proposal)) return false;
-  return command.kind === 'WITHDRAW' ? snapshot.actions.canWithdrawChange && current.proposedBy === accountId
-    : snapshot.actions.canRespondChange && current.proposedBy !== accountId && (!command.accept || current.termsAvailable);
-}
-export function validProposal(command: IzmenaKomanda) {
-  const patch = command.izmena;
-  if (!Object.keys(patch).length || (patch.cenaIznos !== undefined && !positiveInteger(patch.cenaIznos))) return false;
-  if (patch.pocetakIso !== undefined || patch.krajIso !== undefined) {
-    const start = calendarInstant(patch.pocetakIso), end = calendarInstant(patch.krajIso);
-    if (start === null || end === null || start >= end) return false;
-  }
-  return true;
+  return snapshot.actions.canCancel && command.agreementId === snapshot.agreementId && command.version === snapshot.agreementVersion;
 }

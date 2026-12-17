@@ -156,8 +156,6 @@ type SupabaseIzvor = Omit<
   | 'mojiDogovoriStrana'
   | 'dogovoriZaPocetnu'
   | 'dogovor'
-  | 'predloziIzmenu'
-  | 'odgovoriNaIzmenu'
   | 'mojePotrebeStrana'
   | 'mojePotrebeZaPocetnu'
   | 'potreba'

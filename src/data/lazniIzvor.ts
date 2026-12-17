@@ -21,7 +21,7 @@ import type {
   PrilikaProjekcija,
 } from '../contracts/projections';
 import { noTaskRelations, taskRelationIndex } from './taskRelation';
-import type { Ishod, IzborKomanda, IzmenaKomanda, PodnesiPrijavuKomanda, PovuciPrijavuKomanda, Izvor } from './ports';
+import type { Ishod, IzborKomanda, PodnesiPrijavuKomanda, PovuciPrijavuKomanda, Izvor } from './ports';
 import { osoba } from '../ui/system/plural';
 import { novac } from '../lib/novac';
 import { composeHome, draftIsFresh } from './homeSnapshot';
@@ -652,34 +652,6 @@ export const lazniIzvor: Izvor = {
   async oznaciPorukeProcitanim() {
     return 0;
   },
-
-  async predloziIzmenu(k: IzmenaKomanda) {
-    await kasnjenje();
-    const trenutna = stanje.dogovorVerzija[k.dogovorId];
-    if (trenutna === undefined) return { ok: false, kod: 'NOT_FOUND', poruka: 'Dogovor ne postoji.' };
-    if (k.ocekivanaVerzija !== trenutna) {
-      return {
-        ok: false,
-        kod: 'VERSION_CONFLICT',
-        naslov: 'Dogovor je u međuvremenu promenjen',
-        poruka: 'Osvežite Dogovor pa pokušajte ponovo.',
-      };
-    }
-    return { ok: true, podatak: { predlogId: `pred-${k.dogovorId}-${trenutna}` } };
-  },
-
-  async odgovoriNaIzmenu(predlogId, prihvatam) {
-    await kasnjenje();
-    if (!prihvatam) return { ok: true, podatak: null };
-    const dogovorId = predlogId.split('-').slice(1, -1).join('-');
-    if (stanje.dogovorVerzija[dogovorId] === undefined) {
-      return { ok: false, kod: 'NOT_FOUND', poruka: 'Predlog ne postoji.' };
-    }
-    // v+1 odmah. Stara verzija ostaje nepromenljiva. Nema petlje potvrda.
-    stanje.dogovorVerzija[dogovorId] += 1;
-    return { ok: true, podatak: null };
-  },
-
 
   async oznaciZavrsetak(dogovorId) {
     await kasnjenje();

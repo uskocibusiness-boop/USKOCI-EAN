@@ -78,7 +78,7 @@ test('the screens pass the version the person actually looked at', () => {
   // Cancel: the version inside the journaled command, so a retry is the same whole command (same payload hash).
   const controller = read('src/ui/agreements/AgreementActionsController.ts');
   assert.match(controller, /this\.service\.cancel\(command\.agreementId, command\.reason, command\.version, this\.deps\.account\)/);
-  assert.match(read('src/ui/agreements/agreementActionsModel.ts'), /c\.kind === 'CANCEL' \? c\.version/);
+  assert.match(read('src/ui/agreements/agreementActionsModel.ts'), /agreementVersion: c\.version/);
 });
 
 test('decline: the retry key belongs to the whole command, so a refreshed application gets a new key', async () => {
