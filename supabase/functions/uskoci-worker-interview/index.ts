@@ -475,7 +475,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           }
         }
         let catalogCaptureIssue: string | null = null;
-        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
+        const unboundServices = new Set<string>();
+        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; },
+          (service: string) => { unboundServices.add(service); });
         // Capacity admission is local and independent of area/mode reply wording.
         // Capacity is admitted against the effective owned skills. A rejected
         // service edit cannot erase a separate current-user declaration for a
@@ -490,9 +492,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const invalidModeRequest=builtTaxonomy?.failures?.some((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         if (invalidModeRequest || capacity?.valid===false) {
           const {bio: _unconfirmedBio, ...independent}=output.patch;
-          const messages = areaCheckFailed ? [output.assistantMessage] : [];
-          if (invalidModeRequest) messages.push(areaCheckFailed ? 'Promena načina rada ili predaje takođe nije potvrđena.'
-            : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.');
+          // Owner, 17.12.2026: Gemini's own reply stays; the server adds one plain question about the services it could not take.
+          const messages = [output.assistantMessage];
+          if (invalidModeRequest) {
+            const unclear=[...new Set((builtTaxonomy?.failures??[]).filter((f: any)=>f.code==='WORKER_MODE_REQUEST_INVALID'&&typeof f.service==='string').map((f: any)=>f.service))];
+            const named=unclear.length?unclear.map(s=>`„${s}“`).join(', '):'ovu uslugu';
+            messages.push(`Za ${named} mi još treba jasan način rada: da li dolazite kod naručioca ili radite kod sebe, i kako predajete posao (onlajn, lično ili poštom)?`);
+          }
           if (capacity?.valid===false) messages.push(workerProviderCapacityFailureMessage(capacity.invalidServices));
           output={...output,patch:biographyAuthorized ? output.patch : independent,
             safety:'CLARIFY',assistantMessage:messages.join(' ')};
@@ -508,6 +514,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             ? completionOutput.assistantMessage : null;
           completionOutput={...completionOutput,safety:'CLARIFY',
             assistantMessage:catalogCaptureFailureReply(independentReply)};
+        }
+        // Owner, 17.12.2026: a service the catalog could not take stays out of the review; the reply says so in plain words
+        // instead of calling the profile ready, and the other services are kept.
+        if(unboundServices.size&&intentAllowsChanges&&['ALLOW','CLARIFY'].includes(completionOutput.safety)){
+          const names=[...unboundServices].map(name=>`„${name}“`).join(', ');
+          completionOutput={...completionOutput,safety:'CLARIFY',assistantMessage:`${completionOutput.assistantMessage}\n\n`
+            +`${unboundServices.size===1?'Uslugu':'Usluge'} ${names} još ne mogu da povežem sa odgovarajućim zadacima. Opišite ukratko šta tačno radite i kako predajete posao, pa ću ${unboundServices.size===1?'je':'ih'} dodati.`};
         }
         const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};

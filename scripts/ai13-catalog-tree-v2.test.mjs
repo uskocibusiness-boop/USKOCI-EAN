@@ -122,7 +122,11 @@ test('AI-13.8 new branch and mixed mode capture require one typed path/identity'
  const extend={...known,mode:'REMOTE',action:'EXTEND_MODE'};
  const worker={...args,purpose:'WORKER_CAPABILITY',expectedItems:[known,extend].map(({service,mode})=>({service,mode}))};
  assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,extend]}).proposals.length,2);
- assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}]}),null);
+ // Owner, 17.12.2026: in a worker profile the conflicting service stays out and is named; the valid one is kept.
+ const dropped=[];
+ const kept=singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}],onDrop:s=>dropped.push(s)});
+ assert.deepEqual(kept.proposals.map(p=>[p.service,p.mode]),[['Krečenje zidova','ON_SITE']]);
+ assert.deepEqual(dropped,['Krečenje zidova']);
 });
 test('AI-13.8 structural catalog conflict returns a reason for the existing reply path',async()=>{
  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
@@ -188,9 +192,12 @@ test('AI-13.11 two display names cannot silently create duplicate canonical work
  const d={service:'Krečenje zidova',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
  const e={...d,service:'Farbanje zidova'};
  const args={envelope,purpose:'WORKER_CAPABILITY',expectedItems:[d,e].map(({service,mode})=>({service,mode}))};
- assert.equal(singlePassCapturePlanV2({...args,decisions:[d,e]}),null);
+ // The second display name of the same identity is not merged: it stays out and is named (owner, 17.12.2026).
+ const dropped=[];
+ assert.deepEqual(singlePassCapturePlanV2({...args,decisions:[d,e],onDrop:s=>dropped.push(s)}).proposals.map(p=>p.service),['Krečenje zidova']);
+ assert.deepEqual(dropped,['Farbanje zidova']);
  const f={...e,mode:'REMOTE',action:'EXTEND_MODE'};
- assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,f].map(({service,mode})=>({service,mode})),decisions:[d,f]}),null);
+ assert.deepEqual(singlePassCapturePlanV2({...args,expectedItems:[d,f].map(({service,mode})=>({service,mode})),decisions:[d,f]}).proposals.map(p=>p.service),['Krečenje zidova']);
  const distinct={...e,service:'Gletovanje zidova',categoryId:id(3)};
  assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,distinct].map(({service,mode})=>({service,mode})),decisions:[d,distinct]}).proposals.length,2);
 });
@@ -241,14 +248,17 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  assert.deepEqual(continued.proposals.map(({version,catalogFingerprint,...p})=>p),
   captured.proposals.map(({version,catalogFingerprint,...p})=>p),'only the current technical binding changes');
  assert.deepEqual(modeContext.draftServices,draftServices,'revalidation never mutates the owned receipt');
- for(const changed of [
-  nodes.filter(node=>node.id!==id(4)),
-  nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),
-  [...nodes,n(8,1,'GROUP',fresh.service,[])],
+ for(const [changed,broken] of [
+  [nodes.filter(node=>node.id!==id(4)),extend.service],
+  [nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),extend.service],
+  [[...nodes,n(8,1,'GROUP',fresh.service,[])],fresh.service],
  ]){
   const conflict=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
-  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict),null,
-   'a removed/retyped ID or incompatible new-path collision still fails current validation');
+  const dropped=[];
+  const plan=singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict,undefined,s=>dropped.push(s));
+  // A removed/retyped ID or incompatible new-path collision still fails for that service; the other service is kept.
+  assert.ok(!plan||plan.proposals.every(p=>p.service!==broken),'the broken service is never captured');
+  assert.ok(dropped.includes(broken),'and it is named for the reply');
  }
  const reused=decodeFullCatalogSnapshot({...envelope,catalogFingerprint:'c'.repeat(64),
   snapshot:{...snapshot([...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])]),version:2}});

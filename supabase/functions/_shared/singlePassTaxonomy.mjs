@@ -99,11 +99,11 @@ export function needMixedPlanIdentity(proposals) {
     JSON.stringify(a.proposedPath)===JSON.stringify(b.proposedPath);
 }
 
-export function singlePassCapturePlan(built, catalog, onReject) {
+export function singlePassCapturePlan(built, catalog, onReject, onDrop) {
   if(catalog?.typedEnvelope){
     if(!built||built.catalogVersion!==catalog.catalogVersion||!Array.isArray(built.proposals)||!Array.isArray(built.expectedItems))return null;
     const capture=singlePassCapturePlanV2({envelope:catalog.typedEnvelope,purpose:built.purpose,expectedItems:built.expectedItems,
-      decisions:built.proposals.map(({handoff,...decision})=>decision),onReject});
+      decisions:built.proposals.map(({handoff,...decision})=>decision),onReject,onDrop});
     if(!capture)return null;
     capture.proposals=capture.proposals.map(proposal=>{
       const row=built.proposals.find(p=>p.service===proposal.service&&p.mode===proposal.mode);
@@ -318,10 +318,13 @@ function admitBoundV2Proposal(tree,proposal){
 
 // Expected slots MUST originate in separately guarded owned business facts,
 // not in taxonomyDecisions. Fail closed on a partial or conflicting batch.
-export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions,onReject}){
+export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions,onReject,onDrop}){
  if(!v2Purpose(purpose)||!Array.isArray(expectedItems)||!expectedItems.length||expectedItems.length>SLOT_LIMIT)return null;
  const parsed=takeSinglePassTaxonomyV2({taxonomyDecisions:decisions});
- if(!parsed.valid||parsed.decisions.length!==expectedItems.length)return null;
+ // A task has one service, so its plan is all or nothing. A worker profile has many: one unclear service stays
+ // unbound (and is named through onDrop) while the others are captured (owner, 17.12.2026).
+ const perService=purpose==='WORKER_CAPABILITY';
+ if(!parsed.valid||(!perService&&parsed.decisions.length!==expectedItems.length))return null;
  let tree;try{tree=validateBoundCatalogTreeV2(envelope)}catch{return null}
  const slot=(service,mode)=>JSON.stringify([service,mode]);
  const expected=new Set(),used=new Set(),byService=new Map(),byIdentity=new Map(),proposals=[];
@@ -331,25 +334,29 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
   expected.add(k);
  }
  if(purpose==='NEED_SERVICE'&&new Set(expectedItems.map(x=>x.service)).size!==1)return null;
+ const drop=(service,code)=>{if(code)onReject?.(code);if(!perService)return false;if(typeof service==='string')onDrop?.(service);return true;};
  for(const d of parsed.decisions){
   const k=slot(d.service,d.mode);
-  if(!expected.has(k)||used.has(k)||['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(d.action))return null;
+  if(!expected.has(k)||used.has(k)||['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(d.action)){if(drop(d.service))continue;return null;}
   used.add(k);
   const existing=['REUSE_EXISTING','EXTEND_MODE'].includes(d.action);
   const proposal={schema:'CATALOG_PROPOSAL_V2',version:tree.version,catalogFingerprint:tree.catalogFingerprint,action:d.action,mode:d.mode,
    ...(existing?{categoryId:d.categoryId}:{parentId:d.parentId,path:d.path.map(n=>({...n,modes:[...n.modes].sort()}))})};
   let admitted;try{admitted=admitBoundV2Proposal(tree,proposal)}catch(error){
-   if(error instanceof Error&&error.message==='EXISTING_CATALOG_LABEL_REQUIRES_ID')onReject?.(error.message);
-   return null;
+   const code=error instanceof Error?error.message:'PROPOSAL_INVALID';
+   if(code==='EXISTING_CATALOG_LABEL_REQUIRES_ID')onReject?.(code);
+   if(drop(d.service))continue;return null;
   }
   const identity=['REUSE_EXISTING','EXTEND_MODE'].includes(admitted.action)?JSON.stringify(['ID',admitted.categoryId]):JSON.stringify(['PATH',admitted.action,admitted.parentId,admitted.path]);
-  if(byService.has(d.service)&&byService.get(d.service)!==identity)return null;
   // Distinct display labels may not become duplicate canonical competencies.
   // Do not silently merge user facts or infer a new semantic identity.
-  if(byIdentity.has(identity)&&byIdentity.get(identity)!==d.service)return null;
+  if((byService.has(d.service)&&byService.get(d.service)!==identity)||(byIdentity.has(identity)&&byIdentity.get(identity)!==d.service)){
+   if(drop(d.service))continue;return null;
+  }
   byService.set(d.service,identity);byIdentity.set(identity,d.service);
   proposals.push({service:d.service,...admitted});
  }
+ if(!proposals.length)return null;
  // Catalog modes of a new SERVICE (and a broader SERVICE ancestor in its path) are
  // catalog capability, not the person's request: only the slot's own mode is
  // requested. The endpoint must support that mode (validateBoundCatalogProposalV2).

@@ -65,6 +65,8 @@ test('worker uses the same exact path normalization without altering the offer l
  assert.equal(p.service,'Radovi na podu');
 });
 test('two distinct worker offers may not be silently merged into one canonical identity',()=>{
- assert.equal(run([decision(2,[floor],'ON_SITE','CREATE_CHILD','Radovi na podu'),
- {service:'Druga usluga',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''}],'WORKER_CAPABILITY'),null);
+ // The second label of the same identity stays out (named for the reply); the first offer is kept (owner, 17.12.2026).
+ const plan=run([decision(2,[floor],'ON_SITE','CREATE_CHILD','Radovi na podu'),
+ {service:'Druga usluga',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''}],'WORKER_CAPABILITY');
+ assert.deepEqual(plan.proposals.map(p=>p.service),['Radovi na podu']);
 });
