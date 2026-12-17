@@ -14,7 +14,7 @@ type PublicProfileService = {
 };
 export const PUBLIC_PROFILES_BATCH_LIMIT = 100;
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 
 function decodePublicProfiles(raw: unknown, accountId: string, profileIds: readonly string[]): ReadonlyMap<string, JavniProfilProjekcija | null> | null {
   const value = record(raw);

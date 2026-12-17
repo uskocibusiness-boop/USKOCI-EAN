@@ -8,7 +8,7 @@ export type ActivityApplicationPushTarget =
   | Readonly<{ schema: 'ACTIVITY_APPLICATION_TARGET_V1'; accountId: string; authoritative: true; kind: 'UNAVAILABLE' }>
   | Readonly<{ schema: 'ACTIVITY_APPLICATION_TARGET_V1'; accountId: string; authoritative: true; kind: 'APPLICATION'; eventId: string; eventType: ApplicationPushEventType; needId: string; responseId: string; role: 'REQUESTER' }>;
 type Rpc = (name: string, args: Record<string, unknown>, signal: AbortSignal) => PromiseLike<unknown>;
-const exact = (value: Record<string, unknown>, fields: readonly string[]) => Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field));
+const exact = (value: Record<string, unknown>, fields: readonly string[]) => fields.every(field => Object.hasOwn(value, field));
 
 /** The event UUID is an untrusted provider hint. Only a recipient-bound RPC can name an application. */
 export function decodeActivityApplicationPushTarget(raw: unknown, accountId: string, eventId: string, eventType: ApplicationPushEventType): ActivityApplicationPushTarget | null {

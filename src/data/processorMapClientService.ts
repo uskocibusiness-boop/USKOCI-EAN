@@ -22,7 +22,7 @@ function object(raw: unknown): Record<string, unknown> | null {
   return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null;
 }
 function exact(raw: Record<string, unknown>, fields: readonly string[]): boolean {
-  return Object.keys(raw).length === fields.length && fields.every(field => Object.hasOwn(raw, field));
+  return fields.every(field => Object.hasOwn(raw, field));
 }
 function nonEmptyText(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.trim().length > 0;

@@ -107,7 +107,7 @@ const FAILED_ENVELOPE_MAX_BYTES = 8192;
 const safety = (value: unknown): value is AiNeedSafety => SAFETY.some(item => item === value);
 function exact(raw: unknown, keys: readonly string[]): Record<string, unknown> | null {
   const value = record(raw);
-  return value && Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key)) ? value : null;
+  return value && keys.every(key => Object.prototype.hasOwnProperty.call(value, key)) ? value : null;
 }
 function boundedText(raw: unknown, max: number): raw is string {
   return typeof raw === 'string' && raw.trim().length > 0 && Array.from(raw).length <= max

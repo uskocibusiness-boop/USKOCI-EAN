@@ -30,9 +30,10 @@ test('inbox decodes private lifecycle on its own page and never infers group clo
     const media = { ...groupRow, lastMessage: { ...message, kind, preview: kind === 'PHOTO' ? 'Radovi' : null } };
     assert.equal(decode(page(at, [media], false), ACCOUNT)?.items[0].lastMessage.kind, kind);
   }
-  assert.equal(decode(page(at, [{ ...groupRow, lastMessage: { ...message, kind: 'VOICE', preview: 'lažni tekst' } }], false), ACCOUNT), null);
-  assert.equal(decode(page(at, [{ ...privateRow, closed: null }], false), ACCOUNT), null);
-  assert.equal(decode(page(at, [{ ...groupRow, closed: false }], false), ACCOUNT), null);
+  // An unreadable row is left out of the page (17.12.2026), never shown.
+  assert.equal(decode(page(at, [{ ...groupRow, lastMessage: { ...message, kind: 'VOICE', preview: 'lažni tekst' } }], false), ACCOUNT)?.items.length, 0);
+  assert.equal(decode(page(at, [{ ...privateRow, closed: null }], false), ACCOUNT)?.items.length, 0);
+  assert.equal(decode(page(at, [{ ...groupRow, closed: false }], false), ACCOUNT)?.items.length, 0);
 });
 
 test('pull refresh keeps the loaded conversation window until its complete read is confirmed', async () => {

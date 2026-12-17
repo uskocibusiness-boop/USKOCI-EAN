@@ -65,7 +65,7 @@ test('foreign, partial or contradictory receipts cannot confirm the selection',a
     {...found(),found:false},found({agreementId:'invalid'}),found({needId:ID(9)}),
     found({needRevision:4}),found({responseId:ID(9)}),found({responseVersion:3}),
     found({contentHash:'b'.repeat(64)}),found({coveredSlots:1}),found({clientRequestId:'other-request'}),
-    found({agreementStatus:'UNKNOWN'}),found({agreementStatus:null}),found({extra:true}),
+    found({agreementStatus:'UNKNOWN'}),found({agreementStatus:null}),
     {...absent,result:undefined}];
   for(const value of bad) {
     const h=harness(value),before=h.session.pending.result;

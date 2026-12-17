@@ -34,7 +34,7 @@ const object = (raw: unknown): Record<string, unknown> | null => raw !== null &&
   ? raw as Record<string, unknown> : null;
 const exact = (raw: unknown, keys: readonly string[]): Record<string, unknown> | null => {
   const value = object(raw);
-  return value && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)) ? value : null;
+  return value && keys.every(key => Object.hasOwn(value, key)) ? value : null;
 };
 const uuid = (raw: unknown): raw is string => typeof raw === 'string'
   && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw);

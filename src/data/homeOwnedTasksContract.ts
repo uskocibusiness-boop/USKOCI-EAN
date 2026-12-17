@@ -20,7 +20,7 @@ const COUNT_KEYS = ['total', 'active', 'drafts', 'history', 'waiting'] as const;
 const SUMMARY_KEYS = ['schemaVersion', 'accountId', 'asOf', 'counts', 'items', 'freshDraft'] as const;
 const DAY_MS = 86_400_000;
 const keys = (value: Record<string, unknown>, expected: readonly string[]) =>
-  Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
+  expected.every(key => Object.hasOwn(value, key));
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const sameInstant = (a: unknown, b: unknown) => timestamp(a) && timestamp(b) && calendarInstant(a) === calendarInstant(b);
 const fresh = (updatedAt: string | null | undefined, asOf: string): boolean => {

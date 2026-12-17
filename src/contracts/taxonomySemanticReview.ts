@@ -20,7 +20,7 @@ const text=(v:unknown,min:number,max:number):v is string=>
   typeof v==='string'&&v.trim().length>=min&&v.length<=max&&!/[<>\u0000-\u001f\u007f]/.test(v);
 const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const fields=['service','mode','categoryId','categoryLabel','categoryParentId','reason','catalogVersion'];
-const exact=(o:Record<string,unknown>)=>Object.keys(o).length===fields.length&&fields.every(k=>Object.hasOwn(o,k));
+const exact=(o:Record<string,unknown>)=>fields.every(k=>Object.hasOwn(o,k));
 
 /** All-or-nothing decoding; a partial/malformed signed comparison is not shown. */
 export function decodeTaxonomySemanticReviewCandidates(
@@ -69,7 +69,7 @@ export function decodeTypedCatalogReviewCandidates(
 ):TypedCatalogReviewCandidate[]|null{
  if(!Number.isSafeInteger(version)||Number(version)<1||typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)
    ||!Array.isArray(raw)||!slots.length||raw.length!==slots.length||raw.length>WORKER_SERVICE_MODE_LIMIT)return null;
- const keys=(x:Record<string,unknown>,fields:string[])=>Object.keys(x).length===fields.length&&fields.every(k=>Object.hasOwn(x,k));
+ const keys=(x:Record<string,unknown>,fields:string[])=>fields.every(k=>Object.hasOwn(x,k));
  const id=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  const allowed=new Set(slots.map(s=>JSON.stringify([s.service,s.mode]))),seen=new Set<string>(),identities=new Map<string,string>(),reverse=new Map<string,string>();
  if(allowed.size!==slots.length)return null;

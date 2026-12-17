@@ -1,7 +1,7 @@
 import { positiveInteger, record, sameId, uuid } from './serverReceipt';
 import type { SupportReference } from './supportCaseTypes';
 export const supportKeys = (r: Record<string, unknown>, names: readonly string[]) =>
-  Object.keys(r).length === names.length && names.every(k => Object.hasOwn(r, k));
+  names.every(k => Object.hasOwn(r, k));
 export const supportSequence = (s: unknown, zero = false): s is string => typeof s === 'string'
   && (zero ? /^(0|[1-9][0-9]{0,15})$/ : /^[1-9][0-9]{0,15}$/).test(s) && Number(s) <= Number.MAX_SAFE_INTEGER;
 export const supportUuid = (v: unknown): v is string => uuid(v) && v === v.toLowerCase();

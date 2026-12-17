@@ -43,7 +43,7 @@ export function ownAgreementViewFromScope(scope: string): OwnAgreementView {
   return view;
 }
 function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  return keys.every(key => Object.hasOwn(value, key));
 }
 const VIEW_KEYS = ['section', 'role', 'outcome', 'confirmationOnly', 'query'] as const;
 function validView(value: unknown): value is OwnAgreementView {

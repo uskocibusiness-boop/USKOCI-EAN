@@ -17,7 +17,7 @@ export type AiHistoryMessagesPage = Readonly<{
 }>;
 export const AI_HISTORY_MESSAGES_PAGE_SIZE = 50;
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 const pageKeys = ['schemaVersion', 'accountId', 'purpose', 'conversationId', 'status',
   'observedAt', 'rows', 'hasMore', 'nextBeforeMessageId', 'authoritative'] as const;
 const messageKeys = ['id', 'role', 'body', 'createdAt'] as const;

@@ -12,7 +12,7 @@ export type HomeAgreementsSummary = {
   ratings: { due: number; agreementId: string | null };
 };
 const keys = (value: Record<string, unknown>, names: readonly string[]) =>
-  Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name));
+  names.every(name => Object.hasOwn(value, name));
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 /** Counts and featured row come from one statement over all my Agreements.

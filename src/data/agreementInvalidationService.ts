@@ -39,7 +39,7 @@ export function isAgreementInvalidation(value: unknown, agreementId: string): bo
     || payload.schema !== 'public' || payload.table !== 'agreement_invalidations_v1'
     || (payload.eventType !== 'INSERT' && payload.eventType !== 'UPDATE') || !timestamp(payload.commit_timestamp)
     || (payload.errors != null && (!Array.isArray(payload.errors) || payload.errors.length !== 0))
-    || Object.keys(row).length !== 2 || !Object.prototype.hasOwnProperty.call(row, 'agreement_id')
+    || !Object.prototype.hasOwnProperty.call(row, 'agreement_id')
     || !Object.prototype.hasOwnProperty.call(row, 'revision') || !sameId(row.agreement_id, agreementId) || !positive(row.revision)
     || Object.keys(old).some(key => key !== 'agreement_id' && key !== 'revision')
     || ('agreement_id' in old && !sameId(old.agreement_id, agreementId))

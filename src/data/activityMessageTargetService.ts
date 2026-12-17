@@ -13,7 +13,7 @@ export type ActivityMessageTargetOptions = Readonly<{ signal?: AbortSignal }>;
 
 const uuid = (value: unknown): value is string => receiptUuid(value) && value.length === 36;
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 const errors = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.',
   AUTH_CONTEXT_CHANGED: 'Nalog je promenjen. Ponovo otvorite Dogovor.',

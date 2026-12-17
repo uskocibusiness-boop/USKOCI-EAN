@@ -53,7 +53,7 @@ export async function resolveLocationDialogue(
       decode: raw => {
         if (!current()) return null;
         const value = record(raw);
-        if (!value || Object.keys(value).length !== 2 || !Object.hasOwn(value, 'turn') || !Object.hasOwn(value, 'location')) return null;
+        if (!value || !Object.hasOwn(value, 'turn') || !Object.hasOwn(value, 'location')) return null;
         const turn = decodeAiNeedTurnStatus(value.turn, body.conversationId, body.clientRequestId);
         if (!turn) return null;
         if (turn.state !== 'SUCCEEDED') return value.location === null ? { turn, location: null } : null;

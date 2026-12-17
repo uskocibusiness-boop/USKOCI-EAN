@@ -73,7 +73,6 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const selectedModes=applicationServiceModes(row.selectedModes);
   if(!selectedModes)return null;
   if (!['READY', 'EXPIRED', 'SAVED', 'CONFIRMED', 'CHANGED'].includes(row.state as string)
-    || Object.keys(row).length !== common.length + 6
     || !['service', 'mode', 'categoryId', 'handoff', 'review'].every(key => Object.hasOwn(row, key))
     || typeof row.service !== 'string' || !row.service.trim() || row.service.length > 500
     || /[\u0000-\u001f\u007f]/.test(row.service) || !uuid(row.categoryId)

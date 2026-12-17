@@ -27,7 +27,7 @@ function serial<T>(accountId: string, work: () => Promise<T>): Promise<T> {
   void tail.then(() => { if (queues.get(accountId) === tail) queues.delete(accountId); });
   return next;
 }
-const exact = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+const exact = (value: Record<string, unknown>, keys: string[]) => keys.every(key => Object.hasOwn(value, key));
 function parse(raw: string | null, accountId: string, agreementId: string, groupId: string): StoredDraft | null {
   if (raw === null) return null;
   if (raw.length > MAX_TEXT * 6 + 16_384) throw Error('GROUP_DRAFT_INVALID');

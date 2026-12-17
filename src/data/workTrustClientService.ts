@@ -113,7 +113,7 @@ const errors: Readonly<Record<string, string>> = {
 };
 
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
+  keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const percent = (value: unknown): value is number => count(value) && value <= 100;
 /** A time the app's own strict reader accepts: a real calendar instant (the platform parser lets 30 February through). */

@@ -28,7 +28,7 @@ function canonicalTime(value: unknown, error: NotificationPreferenceErrorCode): 
 }
 
 function settings(value: unknown, error: NotificationPreferenceErrorCode): NotificationSettings {
-  if (!object(value) || Object.keys(value).length !== keys.length || Object.keys(value).some(key => !keys.includes(key))
+  if (!object(value) || keys.some(key => !Object.hasOwn(value, key))
     || booleanKeys.some(key => typeof value[key] !== 'boolean')
     || typeof value.quiet_timezone !== 'string' || !value.quiet_timezone.trim()
     || value.quiet_timezone !== value.quiet_timezone.trim()) return fail(error);

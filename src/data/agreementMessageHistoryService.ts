@@ -20,7 +20,7 @@ export type AgreementHistoryPageOptions = Readonly<{ limit?: number; before?: Ag
 export type AgreementMessageWindowOptions = Readonly<{ beforeCount?: number; afterCount?: number; signal?: AbortSignal }>;
 
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 const uuid = (value: unknown): value is string => receiptUuid(value) && value.length === 36;
 const bounded = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;

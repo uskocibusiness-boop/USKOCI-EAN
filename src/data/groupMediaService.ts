@@ -10,7 +10,7 @@ export type GroupMediaRef=Readonly<{groupId:string;clientRequestId:string;kind:G
 export type GroupMediaUpload=Readonly<{accountId:string;groupId:string;clientRequestId:string;assetId:string|null;kind:GroupMediaKind|null;
  state:'ABSENT'|'PROCESSING'|'STAGED'|'READY'|'FAILED'|'CANCELLED';attachedMessageId:string|null;media:GroupMediaAsset|null;authoritative:true}>;
 export type GroupMediaReceipt=GroupReceipt&{mediaAssetId:string};
-const exact=(r:Record<string,unknown>,keys:string[])=>Object.keys(r).length===keys.length&&keys.every(k=>Object.hasOwn(r,k));
+const exact=(r:Record<string,unknown>,keys:string[])=>keys.every(k=>Object.hasOwn(r,k));
 const integer=(v:unknown,max:number,min=1):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const errors={AUTH_REQUIRED:'Prijavite se da nastavite.',GROUP_NOT_AVAILABLE:'Grupni razgovor nije dostupan.',GROUP_READ_ONLY:'Nove poruke trenutno nisu dostupne.',
  MEDIA_NOT_FOUND:'Prilog nije dostupan.',MEDIA_INPUT_INVALID:'Prilog nije ispravan. Pokušajte ponovo.',MEDIA_FORMAT_UNSUPPORTED:'Ovaj format nije podržan.',

@@ -97,7 +97,7 @@ const COPY: Readonly<Record<string, string>> = {
   RATE_LIMITED: 'Sačekajte pre sledeće provere. Nacrt je sačuvan.',
 };
 const hash = (x: unknown): x is string => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
-const only = (x: Record<string, unknown>, keys: readonly string[]) => Object.keys(x).length === keys.length && keys.every(k => Object.hasOwn(x, k));
+const only = (x: Record<string, unknown>, keys: readonly string[]) => keys.every(k => Object.hasOwn(x, k));
 const text = (x: unknown, max: number): x is string => typeof x === 'string' && x.trim().length > 0 && Array.from(x).length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(x);
 const scope = (): ReceiptAccount | null => { const s = sesijaSada(); return s.user ? { accountId: s.user.id, accountRevision: s.accountRevision } : null; };
 const current = (s: ReceiptAccount) => { const now = sesijaSada(); return now.user?.id === s.accountId && now.accountRevision === s.accountRevision; };

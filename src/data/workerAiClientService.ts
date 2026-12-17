@@ -62,7 +62,7 @@ export type WorkerAiSnapshot = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; con
   safety:'ALLOW'|'CLARIFY'|'REVIEW'|'BLOCK'; stale:boolean;
   messages:{ id:string; role:'USER'|'ASSISTANT'; body:string; sequence:number }[];
   turn:WorkerAiTurn|null; review:WorkerAiReview|null; saved:WorkerAiSaved|null }>;
-const exact=(v:Record<string,unknown>,fields:string[])=>Object.keys(v).length===fields.length&&fields.every(k=>Object.hasOwn(v,k));
+const exact=(v:Record<string,unknown>,fields:string[])=>fields.every(k=>Object.hasOwn(v,k));
 const revision=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=2_147_483_647;
 const text=(v:unknown,max:number):v is string=>typeof v==='string'&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v);
 const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);

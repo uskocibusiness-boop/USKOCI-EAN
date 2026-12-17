@@ -6,7 +6,7 @@ import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } f
 import { supabaseKlijent } from './supabaseClient';
 
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 const id = (value: unknown): value is string => uuid(value) && value.length === 36;
 const kind = (value: unknown): value is ConversationInboxKind => value === 'AGREEMENT' || value === 'GROUP' || value === 'APPLICATION';
 const integer = (value: unknown, min: number, max: number): value is number =>
@@ -78,9 +78,10 @@ export function decodeConversationInboxPage(raw: unknown, accountId: string,
     || !integer(limit, 1, CONVERSATION_INBOX_MAX_READ_SIZE) || (options.cursor != null && !before)
     || (before && calendarInstant(before.snapshotAt) !== calendarInstant(value.snapshotAt))
     || !Array.isArray(value.items) || value.items.length > limit) return null;
+  // A row the app cannot read (a kind added on the server later) is left out; the rest of the list is still shown.
   const rows = value.items.map(item);
-  if (rows.some(row => row === null)) return null;
-  const items = rows as ConversationInboxItem[];
+  const skipped = rows.some(row => row === null);
+  const items = rows.filter((row): row is ConversationInboxItem => row !== null);
   if (new Set(items.map(row => `${row.kind}:${row.id.toLowerCase()}`)).size !== items.length) return null;
   for (let index = 0; index < items.length; index++) {
     const current = rowCursor(items[index], value.snapshotAt);
@@ -89,9 +90,9 @@ export function decodeConversationInboxPage(raw: unknown, accountId: string,
       || (index > 0 && compareConversationInboxCursors(rowCursor(items[index - 1], value.snapshotAt), current) <= 0)) return null;
   }
   const nextCursor = value.nextCursor === null ? null : decodeConversationInboxCursor(value.nextCursor);
-  if (value.nextCursor !== null && (!nextCursor || items.length !== limit
+  if (value.nextCursor !== null && (!nextCursor || (!skipped && items.length !== limit)
     || calendarInstant(nextCursor.snapshotAt) !== calendarInstant(value.snapshotAt)
-    || compareConversationInboxCursors(nextCursor, rowCursor(items[items.length - 1], value.snapshotAt)) !== 0)) return null;
+    || (!skipped && compareConversationInboxCursors(nextCursor, rowCursor(items[items.length - 1], value.snapshotAt)) !== 0))) return null;
   return { schema: 'MY_CONVERSATIONS_PAGE_V1', accountId, authoritative: true, asOf: value.asOf,
     snapshotAt: value.snapshotAt, items, nextCursor };
 }

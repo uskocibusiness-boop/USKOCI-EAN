@@ -10,7 +10,7 @@ export type GroupMessage={messageId:string;sequence:string;senderAccountId:strin
 export type GroupPage={accountId:string;groupId:string;messages:GroupMessage[];nextBeforeSequence:string|null;nextAfterSequence:string|null;authoritative:true};
 export type GroupJournal={version:1;groupId:string;clientRequestId:string;bodySha256:string};
 export type GroupReceipt={accountId:string;groupId:string;clientRequestId:string;messageId:string;sequence:string;bodySha256:string;createdAt:string;idempotentReplay:boolean;authoritative:true};
-const keys=(r:Record<string,unknown>,names:string[])=>Object.keys(r).length===names.length&&names.every(k=>Object.hasOwn(r,k));
+const keys=(r:Record<string,unknown>,names:string[])=>names.every(k=>Object.hasOwn(r,k));
 const integer=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 const groupSequence=(s:unknown,zero=false):s is string=>typeof s==='string'&&(zero?/^(0|[1-9][0-9]{0,15})$/:/^[1-9][0-9]{0,15}$/).test(s)&&Number(s)<=9007199254740990;
 export const groupBody=(s:unknown):s is string=>{

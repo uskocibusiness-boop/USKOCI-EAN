@@ -13,7 +13,7 @@ export type AgreementVoiceUpload = AgreementUploadRef & Readonly<{ accountId: st
 export type AgreementVoicePlayback = Readonly<{ assetId: string; bytes: ArrayBuffer; contentType: 'audio/mp4' }>;
 export const VOICE_MIN_BYTES = 32;
 
-const exact = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
+const exact = (v: Record<string, unknown>, keys: readonly string[]) => keys.every(k => Object.hasOwn(v, k));
 const inRange = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 const agreementVoiceErrors = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.', MEDIA_NOT_FOUND: 'Glasovna poruka nije dostupna.',

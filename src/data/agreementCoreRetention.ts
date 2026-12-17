@@ -7,7 +7,7 @@ import { positiveInteger, record, timestamp } from './serverReceipt';
 export function decodeAgreementCoreRetention(value: unknown): AgreementCoreRetention | null {
   const row = record(value);
   const keys = ['schemaVersion', 'state', 'calendarYears', 'calendarZone', 'completedAt', 'coveredSlots'] as const;
-  if (!row || Object.keys(row).length !== keys.length || !keys.every(key => Object.hasOwn(row, key))
+  if (!row || !keys.every(key => Object.hasOwn(row, key))
     || row.schemaVersion !== 1 || row.state !== 'MINIMIZED' || row.calendarYears !== 3 || row.calendarZone !== 'UTC'
     || !timestamp(row.completedAt) || !positiveInteger(row.coveredSlots) || row.coveredSlots > 50) return null;
   return { schemaVersion: 1, state: 'MINIMIZED', calendarYears: 3, calendarZone: 'UTC',

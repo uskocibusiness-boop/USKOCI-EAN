@@ -10,7 +10,7 @@ export type AgreementPhotoUpload = AgreementUploadRef & Readonly<{ accountId: st
   photo: AgreementPhoto | null; authoritative: true }>;
 export type AgreementPhotoMessage = Readonly<{ messageId: string; agreementVersion: number; clientMessageId: string | null;
   body: string; assetIds: readonly string[]; photos: readonly AgreementPhoto[] }>;
-const exact = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
+const exact = (v: Record<string, unknown>, keys: readonly string[]) => keys.every(k => Object.hasOwn(v, k));
 const boundedInt = (v: unknown, max: number): v is number => positiveInteger(v) && v <= max;
 const agreementPhotoErrors = {
   AUTH_REQUIRED: 'Prijavite se da nastavite.', MEDIA_NOT_FOUND: 'Fotografija nije dostupna.',

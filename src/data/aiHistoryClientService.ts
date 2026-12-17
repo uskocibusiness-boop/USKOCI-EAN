@@ -19,7 +19,7 @@ export type AiHistoryPage = Readonly<{
 }>;
 export const AI_HISTORY_PAGE_SIZE = 20;
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  keys.every(key => Object.hasOwn(value, key));
 const cursorKeys = ['createdAt', 'conversationId'] as const;
 const rowKeys = ['conversationId', 'createdAt', 'closedAt', 'status', 'title', 'titleSource',
   'hasSavedProfile', 'visibility', 'canContinue', 'canRead'] as const;

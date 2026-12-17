@@ -314,7 +314,7 @@ function selectionArguments(k: IzborKomanda): Record<string, unknown> | null {
 export function readSelectionResult(k: IzborKomanda, account: ReceiptAccount): Promise<Ishod<SelectionReadback>> {
   const args = selectionArguments(k);
   if (!args) return Promise.resolve(failure('SELECTION_COMMAND_INVALID', 'Ponovo otvorite konkretnu prijavu pre izbora.'));
-  const exact = (row: Record<string, unknown>, keys: readonly string[]) => Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key));
+  const exact = (row: Record<string, unknown>, keys: readonly string[]) => keys.every(key => Object.hasOwn(row, key));
   return readReceipt({ account, errors: applicationSelectionErrors,
     fallback: 'SELECTION_RESULT_UNAVAILABLE', invalid: 'SELECTION_RESULT_INVALID',
     rpc: 'rpc_read_selection_result', args: { ...args, p_covered_slots: k.mesta },

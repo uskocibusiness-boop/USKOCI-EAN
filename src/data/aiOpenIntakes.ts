@@ -39,7 +39,7 @@ export async function listOpenIntakes(before: OpenIntake | null = null): Promise
       const rows: OpenIntake[] = [], seen = new Set<string>();
       for (const value of raw) {
         const row = record(value);
-        if (!row || Object.keys(row).length !== FIELDS.length || !FIELDS.every(key => Object.hasOwn(row, key))
+        if (!row || !FIELDS.every(key => Object.hasOwn(row, key))
           || !uuid(row.id) || !sameId(row.account_id, account.accountId) || row.purpose !== 'NEED_INTAKE'
           || row.status !== 'OPEN' || row.fact_schema_version !== NEED_FACT_SCHEMA_V2 || row.bound_need_id !== null
           || !timestamp(row.created_at) || seen.has(row.id.toLowerCase())) return null;
@@ -68,7 +68,7 @@ export async function readIntakeLifecycle(id: string): Promise<{ id: string; sta
       .eq('id', id).eq('account_id', account.accountId).eq('purpose', 'NEED_INTAKE').eq('fact_schema_version', NEED_FACT_SCHEMA_V2).maybeSingle(),
     decode(raw): { id: string; status: 'OPEN' | 'COMPLETED' | 'ABANDONED'; boundNeedId: string | null } | null {
       const row = record(raw);
-      if (!row || Object.keys(row).length !== FIELDS.length || !FIELDS.every(key => Object.hasOwn(row, key))
+      if (!row || !FIELDS.every(key => Object.hasOwn(row, key))
         || !sameId(row.id, id) || !sameId(row.account_id, account.accountId) || row.purpose !== 'NEED_INTAKE'
         || row.fact_schema_version !== NEED_FACT_SCHEMA_V2 || !timestamp(row.created_at)
         || (row.bound_need_id !== null && !uuid(row.bound_need_id))

@@ -9,7 +9,7 @@ export type ActivityOpportunityTarget =
  | Readonly<{ schema:'ACTIVITY_OPPORTUNITY_TARGET_V1'; accountId:string; authoritative:true; kind:'UNAVAILABLE' }>
  | Readonly<{ schema:'ACTIVITY_OPPORTUNITY_TARGET_V1'; accountId:string; authoritative:true; kind:'OPPORTUNITY'; eventId:string; needId:string; role:'WORKER' }>;
 type Rpc=(name:string,args:Record<string,unknown>,signal:AbortSignal)=>PromiseLike<unknown>;
-const exact=(value:Record<string,unknown>,fields:readonly string[])=>Object.keys(value).length===fields.length && fields.every(field=>Object.hasOwn(value,field));
+const exact=(value:Record<string,unknown>,fields:readonly string[])=>fields.every(field=>Object.hasOwn(value,field));
 
 export function decodeActivityOpportunityTarget(raw:unknown,accountId:string,eventId:string):ActivityOpportunityTarget|null {
  const v=record(raw);

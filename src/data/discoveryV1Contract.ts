@@ -70,8 +70,8 @@ type Obj = Record<string, unknown>;
 const invalid = (code: string): never => { throw new Error(code); };
 const object = (value: unknown): Obj => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Obj : invalid('DISCOVERY_V1_OBJECT_INVALID');
 const exact = (value: Obj, keys: readonly string[], code = 'DISCOVERY_V1_SHAPE_INVALID') => {
-  const actual = Object.keys(value).sort(), expected = [...keys].sort();
-  if (actual.length !== expected.length || actual.some((key, index) => key !== expected[index])) invalid(code);
+  // Every field the app reads must be there; a field the server adds later is not a reason to refuse the answer.
+  if (keys.some(key => !Object.hasOwn(value, key))) invalid(code);
 };
 const text = (value: unknown, code: string, max = 16_000) => typeof value === 'string' && value.length <= max ? value : invalid(code);
 const nullableText = (value: unknown, code: string, max = 16_000) => value === null ? null : text(value, code, max);

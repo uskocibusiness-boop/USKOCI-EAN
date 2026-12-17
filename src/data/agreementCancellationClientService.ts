@@ -46,7 +46,7 @@ const ENVELOPE_KEYS = ['schema', 'items', 'asOf', 'authoritative'] as const;
 /** A time the app's own strict reader accepts: a real calendar instant (the platform parser lets 30 February through). */
 const instant = timestamp;
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
+  keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 
 /** The refusals the function names. Only these leave this module as words; anything else is an unconfirmed read. */
 const errors = {

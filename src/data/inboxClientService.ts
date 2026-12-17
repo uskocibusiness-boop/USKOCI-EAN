@@ -35,7 +35,8 @@ export function createInboxService(rpc: Rpc): InboxPort {
         p_before_at:cursor?.at??null,p_before_id:cursor?.id??null});
       if (!isObject(raw) || !Array.isArray(raw.items) || typeof raw.hasMore !== 'boolean'
         || !Number.isSafeInteger(raw.unreadCount) || Number(raw.unreadCount)<0 || !isDate(raw.asOf)) return invalid();
-      const items=raw.items.map(item);
+      // One notification the app cannot read is left out instead of failing the whole list.
+      const items=raw.items.flatMap(raw=>{ try { return [item(raw)]; } catch { return []; } });
       if (new Set(items.map(x=>x.id)).size!==items.length || (raw.hasMore && items.length===0)) return invalid();
       return {items,hasMore:raw.hasMore,unreadCount:Number(raw.unreadCount),asOf:raw.asOf};
     },

@@ -299,7 +299,7 @@ const problemOptions = { errors: problemErrors, fallback: 'PROBLEM_REPORT_UNCONF
 /** A problem report refused for a known reason (deep read 8.8): its own sentence, not "Prijava nije potvrđena". */
 export const knownProblemRefusal = (kod: string) => Object.prototype.hasOwnProperty.call(problemErrors, kod);
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
+  keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 
 /** One existing P0E writer. Its narrative is shared in Agreement messages;
  * this is not a confidential abuse report or a separate moderation case. */

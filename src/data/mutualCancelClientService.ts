@@ -21,7 +21,7 @@ const STATUSES: readonly MutualCancelStatus[] = ['PENDING', 'ACCEPTED', 'DECLINE
 const PROPOSAL_KEYS = ['schema', 'proposalId', 'agreementId', 'agreementVersion', 'status', 'proposedByMe', 'createdAt', 'expiresAt', 'respondedAt', 'note'];
 const STATE_KEYS = ['schema', 'agreementId', 'latest', 'canPropose', 'reasonRequired', 'asOf', 'authoritative'];
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
-  Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
+  keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 
 export const MUTUAL_CANCEL_ERRORS = Object.freeze({
   AUTH_REQUIRED: 'Prijavite se da nastavite.',
