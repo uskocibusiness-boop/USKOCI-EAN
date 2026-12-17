@@ -105,14 +105,11 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
   const periodText = period && canMarkPeriod ? periodLine(period) : item.vremeTekst || 'Termin po dogovoru';
   // Every step of this Dogovor is on its card (owner's concept, 21.11.2026): answering a change, proposing a missing term,
   // completion and the rating; one action at a time, and the words of a step that has its own button are not said twice.
-  const answersChange = attention?.kind === 'change';
-  const waitsOnOther = !!item.izmenaCeka?.mojPredlog;
-  const rates = !canConfirm && !canReport && !answersChange && awaitsMyRating(item);
-  const sayAttention = attention && !answersChange && !(attention.kind === 'confirm' && canConfirm) && !(attention.kind === 'rate' && rates);
+  const rates = !canConfirm && !canReport && awaitsMyRating(item);
+  const sayAttention = attention && !(attention.kind === 'confirm' && canConfirm) && !(attention.kind === 'rate' && rates);
   // Owner, 25.11.2026: a person stands on the white page and breathes - no frame, the face and name on top, the facts across
   // the whole width, one wide step at the foot with the message and "···" beside it; a hairline parts one person from the next.
-  const step = answersChange ? <V2Action kind="primary" tone="brand" label="Odgovorite na predlog" onPress={onChanges} style={s.flex} />
-    : canConfirm ? <V2Action kind="primary" tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
+  const step = canConfirm ? <V2Action kind="primary" tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
       : canReport ? <V2Action kind="primary" tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
           : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : null;
   const more = onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
@@ -146,7 +143,6 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
       </Press> : <View style={s.inline}><FactArt kind="calendar" size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{periodText}</T></View>}
     </View> : null}
     {sayAttention ? <View style={s.inline}><View style={s.dot} /><T variant="note" style={s.warn} numberOfLines={2}>{attention!.title}</T></View> : null}
-    {waitsOnOther ? <T variant="note" tone="muted">Čeka se odgovor na Vaš predlog izmene.</T> : null}
     {item.problemOtvoren ? <T variant="note" tone="danger">Prijavljen je problem</T> : null}
     {item.stanje === 'CANCELLED' && cancelled ? <T testID="task-person-cancellation" variant="note" tone="muted">{cancelled}</T> : null}
     {autoConfirm ? <T variant="note" tone="muted">Ako ne odgovorite, završetak se sam potvrđuje: {autoConfirm}.</T> : null}

@@ -70,7 +70,7 @@ export function groupActiveAgreementTasks(groups: readonly AgreementTaskGroup[],
   });
 }
 
-export type AgreementAttention = { kind: 'change' | 'confirm' | 'rate' | 'check-rating'; title: string; line: string };
+export type AgreementAttention = { kind: 'confirm' | 'rate' | 'check-rating'; title: string; line: string };
 /**
  * What this Dogovor is waiting for from ME, if anything, in the order the Dogovor itself leads with: a change the other side
  * proposed blocks both completions, so answering it comes first. A change I proposed, or a completion the other side has to
@@ -78,7 +78,6 @@ export type AgreementAttention = { kind: 'change' | 'confirm' | 'rate' | 'check-
  * and stands under "Čeka tebe".
  */
 export function agreementAttention(item: DogovorProjekcija): AgreementAttention | null {
-  if (item.izmenaCeka && !item.izmenaCeka.mojPredlog) return { kind: 'change', title: 'Odgovorite na predlog izmene', line: 'Prihvaćeni uslovi važe dok ne odgovorite.' };
   if (!item.izmenaCeka && awaitsMyConfirmation(item)) return { kind: 'confirm', title: 'Potvrdite završetak', line: 'Druga strana je označila da je zadatak završen.' };
   // The only route to rating a finished collaboration was: open the agreement, find the action. The card that is already in
   // front of the person says it, and with `onRate` goes there in one tap.
