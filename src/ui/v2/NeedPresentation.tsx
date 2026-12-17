@@ -219,7 +219,11 @@ export function NeedPresentation(props: NeedPresentationProps) {
             {overview?.chip && !tabs ? <View style={s.badgeRow}>
               <StatusChip status={overview.chip.status} detail={overview.chip.detail} />
             </View> : null}
-            <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
+            {/* V30: a small line says what this page is, the title under it at page size (it wrapped at display size). */}
+            <View style={s.titleBlock}>
+              <T variant="note" tone="muted">{need.stanje === 'NACRT' ? 'Nacrt zadatka' : 'Objavljeni zadatak'}</T>
+              <TaskDecisionTitle onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
+            </View>
           </View>
           {loading || error ? <Surface kind="note"><View accessibilityLiveRegion="polite" style={s.notice}>
             <T variant="note" tone="muted">{loading ? 'Osvežavamo podatke…' : 'Vidite starije podatke.'}</T>
@@ -279,6 +283,7 @@ export function NeedPresentation(props: NeedPresentationProps) {
 }
 
 const s = StyleSheet.create({
+  titleBlock: { gap: 2 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ink: { color: sys.color.ink },
   state: { gap: sys.space.base },
