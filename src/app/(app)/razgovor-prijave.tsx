@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useChangeRefresh } from '../../hooks/useChangeRefresh';
 import { applicationChatClientService, type ApplicationChat } from '../../data/applicationChatClientService';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { vreme } from '../../lib/vreme';
@@ -28,18 +29,22 @@ export default function ApplicationChatRoute() {
   const pendingId = useRef<string | null>(null);
   const live = useRef(false);
 
+  const shown = useRef(false);
+  // The read depends only on the conversation; it once depended on the shown messages too, so every read made a new read
+  // function and the focus effect ran it again at once (phone, 17.12.2026: 32 reads in 4 seconds).
   const read = useCallback(async () => {
     const result = await applicationChatClientService.read(responseId);
     if (!live.current) return;
     // Once a Dogovor exists these messages continue in its private thread (copied there on selection): go straight to it.
     if (result.ok && result.podatak.agreementId) { router.replace({ pathname: '/dogovor/[id]', params: { id: result.podatak.agreementId, tab: 'poruke' } } as any); return; }
-    if (result.ok) { setChat(result.podatak); setError(null); } else if (!chat) setError(result.poruka);
-  }, [responseId, chat]);
+    if (result.ok) { shown.current = true; setChat(result.podatak); setError(null); } else if (!shown.current) setError(result.poruka);
+  }, [responseId]);
   useFocusEffect(useCallback(() => {
     live.current = true; void read();
-    const timer = setInterval(() => { void read(); }, 6000);
-    return () => { live.current = false; clearInterval(timer); };
+    return () => { live.current = false; };
   }, [read]));
+  // A new message from the other side arrives as the app-wide change signal, not by polling.
+  useChangeRefresh(['messages', 'applications'], read, !!responseId);
   useEffect(() => () => { live.current = false; }, []);
 
   const send = async () => {
