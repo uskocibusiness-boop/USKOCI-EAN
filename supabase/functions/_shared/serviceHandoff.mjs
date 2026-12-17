@@ -26,11 +26,16 @@ export function decodeServiceHandoff(value) {
 }
 
 /** Shared owner-visible summary; countries retain the reviewed input order. */
+const COUNTRY_WORDS = { RS: 'Srbija', BA: 'BiH', ME: 'Crna Gora', HR: 'Hrvatska', MK: 'S. Makedonija', SI: 'Slovenija', HU: 'Mađarska', RO: 'Rumunija', BG: 'Bugarska', AT: 'Austrija', DE: 'Nemačka' };
 export function formatServiceHandoff(value) {
   const handoff = decodeServiceHandoff(value);
   if (!handoff) return null;
-  if (!handoff.required) return 'Bez fizičke predaje';
-  return [handoff.shippingCountries ? 'Slanje: ' + handoff.shippingCountries.join(', ') : null,
-    handoff.localExchange ? `Lično preuzimanje: ${handoff.localExchange.city} (${handoff.localExchange.countryCode})` : null]
-    .filter(Boolean).join(' ili ');
+  if (!handoff.required) return 'Predaja onlajn';
+  // Plain words (owner, 17.12.2026): "Slanje poštom po Srbiji ili lično preuzimanje u Novom Sadu", never country codes.
+  const countries = handoff.shippingCountries?.map(code => COUNTRY_WORDS[code] ?? code);
+  const shipping = countries ? (countries.length === 1 && handoff.shippingCountries[0] === 'RS' ? 'Slanje poštom po Srbiji'
+    : `Slanje poštom (${countries.join(', ')})`) : null;
+  const local = handoff.localExchange ? `lično preuzimanje: ${handoff.localExchange.city}` : null;
+  const text = [shipping, local].filter(Boolean).join(' ili ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

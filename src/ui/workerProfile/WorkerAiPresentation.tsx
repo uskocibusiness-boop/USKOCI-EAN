@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import type { WorkerAiReview } from '../../data/workerAiClientService';
 import { T } from '../Text';
 import { Press } from '../Press';
+import { Glyph } from '../system/Glyph';
 import { FactArt, type FactArtKind, type FactArtRole } from '../system/FactArt';
 import { ClockArt } from '../system/ClockArt';
 import { layout } from '../system/layout';
@@ -58,7 +59,8 @@ const missingLabel=(label:string)=>label==='Ime'?'Ime naloga':label;
  * the proposal before the review is made. Only when the account has no name at all does the review say so, with `onAddName` leading to the one place
  * it is written ("Lični podaci").
  */
-export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddName}:{review:WorkerAiReview;
+export function WorkerAiReviewDetails({review,onEdit,onServiceAction,editDisabled=false,onAddName}:{review:WorkerAiReview;
+  /** Change or remove one service through the same conversation. */ onServiceAction?:(skill:string,kind:'edit'|'remove')=>void;
   /** Returns to the same AI conversation without sending or changing a fact. */
   onEdit?:()=>void;editDisabled?:boolean;
   /** The way to "Lični podaci" when the account has no name; without it the missing name is only said. */ onAddName?:()=>void}){
@@ -88,9 +90,17 @@ export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddNam
         const handoff=review.classificationState==='READY'
           ?serviceHandoffText(review.classificationCandidates?.find(item=>item.service===skill&&item.mode==='REMOTE')?.handoff):null;
         return <View key={`${index}:${skill}`} testID="worker-review-service" style={s.service}>
-          <T selectable variant="body" style={s.ink}>{skill}</T>
+          <View style={s.serviceHead}>
+            <T selectable variant="body" style={[s.ink,s.grow]}>{skill}</T>
+            {onServiceAction?<>
+              <Press accessibilityRole="button" accessibilityLabel={`Izmenite uslugu ${skill}`} disabled={editDisabled}
+                onPress={()=>{if(!editDisabled)onServiceAction(skill,'edit');}} style={s.serviceIcon}><Glyph name="edit" size={20} tone="muted"/></Press>
+              <Press accessibilityRole="button" accessibilityLabel={`Uklonite uslugu ${skill}`} disabled={editDisabled}
+                onPress={()=>{if(!editDisabled)onServiceAction(skill,'remove');}} style={s.serviceIcon}><Glyph name="trash" size={20} tone="muted"/></Press>
+            </>:null}
+          </View>
           {scopes.length||capacity?<T testID="worker-review-mode-capacity" variant="note" tone="muted">{[...scopes,...(capacity?[capacity]:[])].join(' · ')}</T>:null}
-          {handoff?<T testID="worker-review-handoff" variant="note" tone="muted">Predaja: {handoff}</T>:null}
+          {handoff?<T testID="worker-review-handoff" variant="note" tone="muted">{handoff}</T>:null}
         </View>;
       })}</View>:<T variant="body" tone="muted">{EMPTY}</T>}
       {/* The person reviews offered work above. Catalog proposals/IDs/reasons
@@ -131,6 +141,8 @@ export function WorkerAiActivation({activate,disabled,change}:{activate:boolean;
       options={[{value:'active',label:'Aktivan profil'},{value:'draft',label:'Nacrt'}]} onChange={value=>change(value==='active')}/></View>;
 }
 const s=StyleSheet.create({
+  serviceHead:{flexDirection:'row',alignItems:'center',gap:4},
+  serviceIcon:{width:40,height:40,alignItems:'center',justifyContent:'center'},
   ink:{color:sys.color.ink},
   muted:{color:sys.color.muted},
   grow:{flex:1,minWidth:0},

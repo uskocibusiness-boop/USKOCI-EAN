@@ -513,6 +513,14 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       if(!canAct()||!enabled||!writable||data.saved||expired||reviewNeedsRestart)return;
       correctPart('details');
     };
+    // Owner, 17.12.2026: each service of the review can be changed or removed; both go back to the same conversation with
+    // the sentence already written, and nothing changes until it is sent and a new review is confirmed.
+    const serviceAction=(skill:string,kind:'edit'|'remove')=>{
+      if(!canAct()||!enabled||!writable||data.saved||expired||reviewNeedsRestart)return;
+      correctPart('skills');
+      const text=kind==='remove'?`Uklonite uslugu ${skill} iz mog profila.`:`Izmenite uslugu ${skill}: `;
+      if(!draftText.current&&!pending.current){draftRevision.current+=1;draftText.current=text;setInput(text);}
+    };
     return <WorkerProfileFrame back={back} title="Pregledajte profil" footer={data.saved?<V2Action label="Otvorite sačuvani profil" onPress={()=>leave(()=>router.replace('/profil/radnik'))} style={brandAction}/>:<>
       <V2Action label={editor.busy?reviewBusyLabel:!frozen.profile.skills.length?'Uklonite sve usluge':frozen.activate?'Sačuvajte i aktivirajte profil':'Sačuvajte profil'}
         disabled={!enabled||!writable||reviewNeedsRestart||!frozen.canAccept||expired} onPress={()=>{void save();}} style={brandAction}/>
@@ -522,7 +530,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         ?'Usluge su uklonjene iz radnog profila.'
         :`Profil je sačuvan${data.saved.profileStatus==='ACTIVE'?' i aktivan':''}.`}</T>:null}
       {!data.saved&&input.trim()?<T testID="worker-review-unsent-note" variant="note" tone="muted">Neposlati tekst nije deo ovog pregleda. Ostaje u razgovoru.</T>:null}
-      <WorkerAiReviewDetails review={frozen} onEdit={data.saved?undefined:editConversation} editDisabled={!enabled||!writable||expired||reviewNeedsRestart}
+      <WorkerAiReviewDetails review={frozen} onEdit={data.saved?undefined:editConversation} onServiceAction={data.saved?undefined:serviceAction} editDisabled={!enabled||!writable||expired||reviewNeedsRestart}
         onAddName={data.saved||expired||!enabled||!writable||reviewNeedsRestart?undefined:()=>leave(()=>router.push('/profil/podaci'))}/>
       {/* Describe notification readiness honestly: signed pending reviews grant no matching authority. */}
       {!data.saved&&frozen.profile.skills.length>0?<WorkerAiNotificationsNote matchingReady={frozen.classificationState==='READY'}/>:null}
