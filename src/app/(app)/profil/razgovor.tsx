@@ -5,7 +5,7 @@ import { workerAiClientService as api, WORKER_AI_READ_TRANSPORT_UNAVAILABLE, typ
 import { workerAiTurnIntentJournal as journal, type WorkerAiTurnIntent } from '../../../data/workerAiTurnIntentJournal';
 import type { Ishod } from '../../../data/ports';
 import { uuid } from '../../../data/serverReceipt';
-import { rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from '../../../data/aiCorrectionIntent';
+import { reissueAiCorrection, rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from '../../../data/aiCorrectionIntent';
 import { useOwnedEditor } from '../../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../../lib/idempotencija';
 import { attempt, settle } from '../../../lib/settle';
@@ -230,6 +230,8 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     return result;
   },[invalid,owns,openKey,accountId,activationRequest,setPending,rememberActivation]);
   const editor=useOwnedEditor(read);useSyncRef(refreshRef,editor.refresh);
+  const startedConversation=useRef(false);
+  useSyncRef(startedConversation,!!editor.data&&editor.data.status==='OPEN'&&!editor.data.saved&&editor.data.messages.length>0);
   const data=editor.data;
   // Keep the signed choice with the render that displays it, so a later turn can retire the review
   // without silently changing the person's earlier activation decision.
@@ -327,8 +329,23 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     // A retained entry waits for readback instead of interrupting a signed save
     // or consuming its one-use topic while a previous turn is unresolved.
     if(!accountId||!shownConversationId||shownSaved||!writable||!foreground||!focus.current||!enabled)return;
+    // The route re-keys this screen once the opened conversation's id reaches its params; the one-use topic waits for that.
+    if(initialId!==shownConversationId)return;
     const next=takeAiCorrection(correctionToken,{accountId,accountRevision},'worker',shownConversationId);
-    if(next){
+    // Owner, 17.12.2026: coming from the profile ("Dodajte uslugu", the trash) into an unfinished conversation asks once
+    // whether to go on with it or start from the saved profile; nothing is thrown away on its own.
+    if(next)decideRef.current(next);
+  },[correctionToken,accountId,accountRevision,shownConversationId,shownSaved,writable,foreground,enabled,initialId]));
+  const decideCorrection=(next:AiCorrectionIntent)=>{
+    if(!startedConversation.current||!accountId){applyCorrection(next);return;}
+    confirmSheet.ask({title:'Imate započet razgovor',message:'Nastavite ga ili počnite nov od sačuvanog profila. Započeti razgovor ostaje u istoriji.',
+      cancelLabel:'Nastavite ovaj',confirmLabel:'Novi razgovor',
+      onCancel:()=>applyCorrection(next),
+      onConfirm:()=>startFresh(reissueAiCorrection({accountId,accountRevision},next)?.token)});
+  };
+  const decideRef=useRef(decideCorrection);useSyncRef(decideRef,decideCorrection);
+  function applyCorrection(next:AiCorrectionIntent){
+    {
       setCorrection(next);showPanel('chat');
       // Explicit post-application suggestion, not a transfer from MENI TREBA.
       // Never replace an existing unsent message or start an AI request here.
@@ -336,7 +353,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         draftRevision.current+=1;draftText.current=next.suggestedInput;setInput(next.suggestedInput);
       }
     }
-  },[correctionToken,accountId,accountRevision,shownConversationId,shownSaved,writable,foreground,enabled,showPanel]));
+  }
   const correctPart=(next:WorkerAiPart|'details')=>{
     if(!canAct()||!enabled||!writable||!data||data.saved||!accountId)return;
     const hint=rememberAiCorrection({accountId,accountRevision},`worker.${next}`,data.conversationId);
@@ -424,12 +441,9 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       if(!saved.ok&&saved.kod==='WORKER_AI_STALE')setRejectedReviewId(reviewed.reviewId);
       return saved.ok?result:saved;});
   };
-  const restart=()=>{
-    if(!canAct()||voiceBusy||!data)return;
-    confirmSheet.ask({title:'Pokrenuti nov razgovor?',message:'Novi razgovor kreće od sačuvanog profila. Ovaj više nećete moći da nastavite; podaci se ne brišu. Neposlati tekst neće biti sačuvan.',
-      cancelLabel:'Nastavite ovaj razgovor',confirmLabel:'Novi razgovor',onConfirm:()=>{
-        // Returned so the confirmation waits on the command it started instead of closing before it is sent.
-        if(!canAct()||voiceBusy)return;return editor.save(async()=>{
+  /** Ends this conversation (it stays in history) and opens a new one from the saved profile, optionally carrying an intent. */
+  function startFresh(aiCorrection?:string){
+        if(!canAct()||voiceBusy||!data)return;return editor.save(async()=>{
           // Completed conversations stay completed on the server. Reconcile their
           // journal before leaving, without issuing another abandon command.
           const previousId=data.conversationId;
@@ -445,10 +459,15 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
           if(confirmed.podatak.conversationId!==previousId||pending.current
             ||(confirmed.podatak.status!=='ABANDONED'&&confirmed.podatak.status!=='COMPLETED'))
             return {ok:false,kod:'WORKER_AI_ABANDON_UNCONFIRMED',poruka:'Ne znamo da li je prethodni razgovor završen. Proverite stanje.'};
-          router.replace({pathname:'/profil/razgovor',params:{entryKey:noviUuidZahtevId()}});
+          router.replace({pathname:'/profil/razgovor',params:aiCorrection?{entryKey:noviUuidZahtevId(),aiCorrection}:{entryKey:noviUuidZahtevId()}});
           return confirmed;
         });
-      }});
+  }
+  const restart=()=>{
+    if(!canAct()||voiceBusy||!data)return;
+    confirmSheet.ask({title:'Pokrenuti nov razgovor?',message:'Novi razgovor kreće od sačuvanog profila. Ovaj više nećete moći da nastavite; podaci se ne brišu. Neposlati tekst neće biti sačuvan.',
+      // Returned so the confirmation waits on the command it started instead of closing before it is sent.
+      cancelLabel:'Nastavite ovaj razgovor',confirmLabel:'Novi razgovor',onConfirm:()=>startFresh()});
   };
   const abandon=()=>{
     if(!canAct()||voice.controller.getSnapshot().phase!=='IDLE'||!data||data.status!=='OPEN'||pending.current||awaiting)return;

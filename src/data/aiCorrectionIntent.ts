@@ -73,6 +73,14 @@ export function rememberServiceRemoval(owner: ReceiptAccount, service: string): 
   return intent;
 }
 
+/** The same intent under a new one-use token, for the conversation that is opened in place of the current one. */
+export function reissueAiCorrection(owner: ReceiptAccount, intent: AiCorrectionIntent): AiCorrectionIntent | null {
+  if (!owns(owner)) return null;
+  const next = Object.freeze({ ...intent, token: `ai-correction-${++sequence}` });
+  pending.set(next.token, { ...owner, intent: next });
+  return next;
+}
+
 /** One visit, for the same account generation and conversation. Worker entry may resume its server-owned open conversation. */
 export function takeAiCorrection(token: unknown, owner: ReceiptAccount, kind: 'task' | 'worker', conversationId: string): AiCorrectionIntent | null {
   if (typeof token !== 'string') return null;
