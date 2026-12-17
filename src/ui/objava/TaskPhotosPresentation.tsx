@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { T } from '../Text';
 import { FactArt } from '../system/FactArt';
 import { Surface } from '../system/Surface';
+import { Disclosure } from '../system/Disclosure';
+import { Image } from 'expo-image';
 import { sys } from '../system/tokens';
 import { useLayoutClass } from '../system/textScale';
 import { TASK_PHOTO_NOTICE } from '../media/photoWords';
@@ -51,16 +53,32 @@ export function PhotosLoading() {
   </View>;
 }
 
-/** The limits and the processing notice, word for word (privacy text), with the lock. Always on screen before a pick. */
+/**
+ * V30 (17.12.2026): the limits in one line, and how photos are kept and processed behind one quiet disclosure. The
+ * processing notice is still shown word for word in the picker before any photo is chosen (`PhotoAttachSheet`).
+ */
 export function PhotosPrivacyNote({ limits }: { limits: string }) {
+  // The first sentence is the limit; the rest (metadata, who sees the draft) belongs with how photos are kept.
+  const cut = limits.indexOf('. ');
+  const head = cut > 0 ? limits.slice(0, cut + 1) : limits, rest = cut > 0 ? limits.slice(cut + 2) : '';
   return <Surface kind="note" style={s.privacy}>
-    <FactArt kind="lock" size={20} />
-    <View style={s.privacyText}>
-      <T variant="note" tone="muted">{limits}</T>
+    <T variant="note" tone="muted">{head}</T>
+    <Disclosure label="Kako se fotografije čuvaju i obrađuju" divider>
+      {rest ? <T variant="note" tone="muted">{rest}</T> : null}
       <T variant="note" tone="muted">{TASK_PHOTO_NOTICE}</T>
-    </View>
+    </Disclosure>
   </Surface>;
 }
+
+/** V30: the empty page of task photos, with the app's own 3D camera and why photos help. */
+export function PhotosEmpty() {
+  return <View style={s.empty}>
+    <Image source={CAMERA} style={s.emptyArt} contentFit="contain" accessible={false} />
+    <T variant="title" style={s.center} accessibilityRole="header">Dodajte fotografije zadatka</T>
+    <T variant="copy" tone="muted" style={s.center}>Jedna do tri jasne fotografije pomažu ljudima da razumeju zadatak.</T>
+  </View>;
+}
+const CAMERA = require('../../../assets/illustrations/natural-v1/camera.webp');
 
 const s = StyleSheet.create({
   grow: { flex: 1 },
@@ -68,6 +86,8 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
   placeholder: { backgroundColor: sys.color.wash, borderRadius: sys.radius.control },
   loading: { gap: sys.space.md },
-  privacy: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
-  privacyText: { flex: 1, gap: sys.space.sm },
+  privacy: { gap: sys.space.xs },
+  empty: { alignItems: 'center', gap: sys.space.sm, paddingTop: sys.space.xl, paddingBottom: sys.space.lg, paddingHorizontal: sys.space.lg },
+  emptyArt: { width: 96, height: 96, marginBottom: sys.space.sm },
+  center: { textAlign: 'center' },
 });

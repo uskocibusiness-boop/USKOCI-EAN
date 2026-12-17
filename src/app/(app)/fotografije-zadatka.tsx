@@ -15,7 +15,7 @@ import { useConfirmSheet } from '../../ui/system/ConfirmSheet';
 import { useReducedMotion } from '../../ui/system/motion';
 import { brandAction } from '../../ui/system/tokens';
 import { V2Action } from '../../ui/v2/V2Action';
-import { PhotoGrid, PhotoStatus, PhotosLoading, PhotosPrivacyNote } from '../../ui/objava/TaskPhotosPresentation';
+import { PhotoGrid, PhotoStatus, PhotosEmpty, PhotosLoading, PhotosPrivacyNote } from '../../ui/objava/TaskPhotosPresentation';
 import { PhotoAttachTile, usePhotoViewer } from '../../ui/media/PhotoAttachTiles';
 import { PhotoAttachSheet } from '../../ui/media/PhotoAttachSheet';
 import { TaskPhotoRecovery, taskPhotoTiles } from '../../ui/media/TaskPhotoLine';
@@ -50,10 +50,13 @@ function TaskPhotosEditor({ conversationId }: { conversationId: string | null })
   const addDisabled = !conversationId || !photos.canAdd;
   // Nothing can be added to a draft that cannot be read, and there is no draft to add to without a conversation.
   const footer = !conversationId || photos.readError ? null : <FlowFooter reason={photos.continueReason ?? photos.addReason ?? undefined}>
-    <V2Action label={PHOTO_WORDS.add} kind="secondary" tone="neutral" loading={photos.working === 'PICK'} disabled={addDisabled}
-      onPress={() => { if (!addDisabled) setChoosing(true); }} />
-    <V2Action label="Gotovo" style={brandAction} disabled={!!photos.continueReason}
+    {/* V30: with no photos the one action is to add them; once there are photos, "Gotovo" leads and adding more is secondary. */}
+    {tiles.length ? <V2Action label="Dodajte još" kind="secondary" tone="neutral" loading={photos.working === 'PICK'} disabled={addDisabled}
+      onPress={() => { if (!addDisabled) setChoosing(true); }} /> : null}
+    {tiles.length ? <V2Action label="Gotovo" style={brandAction} disabled={!!photos.continueReason}
       onPress={() => { if (photos.canContinue()) back(); }} />
+      : <V2Action label={PHOTO_WORDS.add} style={brandAction} loading={photos.working === 'PICK'} disabled={addDisabled}
+        onPress={() => { if (!addDisabled) setChoosing(true); }} />}
   </FlowFooter>;
   return <Screen kind="detail" header={<DetailTopBar title="Fotografije zadatka" onBack={back} />} footer={footer}>
     {!conversationId ? <StateView kind="error" art="photo" title="Fotografije nisu dostupne" body="Otvorite fotografije iz razgovora o zadatku." />
@@ -72,7 +75,7 @@ function TaskPhotosEditor({ conversationId }: { conversationId: string | null })
             <TaskPhotoRecovery photos={photos} align="start" />
           </View>
         </Section> : <TaskPhotoRecovery photos={photos} align="start" />}
-        {photos.loaded && !tiles.length ? <StateView kind="empty" art="photo" title="Još nema fotografija" body="Dodajte ih dugmetom ispod." /> : null}
+        {photos.loaded && !tiles.length ? <PhotosEmpty /> : null}
         {photos.busy && !photos.loaded && !photos.message ? <PhotosLoading /> : null}
       </>}
     <PhotosPrivacyNote limits={photoLimits('TASK')} />
