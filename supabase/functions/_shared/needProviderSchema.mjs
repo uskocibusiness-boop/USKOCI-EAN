@@ -17,7 +17,7 @@ export function needProviderFactsSchema(keys, maxItems, mixedExecution = false) 
     'need.title': { ...text, description: 'Short natural task title, without price, people count, dates, place or contact details.' },
     'need.description': { ...text, description: 'Professional public description of the real work and relevant scope. Preserve user facts and corrections. The requester is naručilac; do not infer ownership (vlasnik) from requesting work or providing materials. Do not repeat separately displayed price/time/place or include private/contact data.' },
     'need.category': { ...text, description: 'Human competence needed for this job. May differ from the task title and catalog label; never an ID.' },
-    'need.people_needed': { type: 'INTEGER', minimum: 1, maximum: 50, description: 'People explicitly needed; never infer from number of items.' },
+    'need.people_needed': { type: 'INTEGER', minimum: 1, maximum: 50, description: 'People needed. Set 1 without asking when one person clearly does this kind of work (a repair, a lesson, waiting in line, one delivery); ask only when the work may need several (moving, loading, larger jobs). Never infer it from the number of items.' },
     'need.price_mode': { type: 'STRING', enum: ['MY_PRICE', 'OFFERS'] },
     'need.price_rsd': { type: 'INTEGER', minimum: 1, description: 'User-confirmed unit amount in whole RSD. No conversion from another currency; ask for RSD or OFFERS. A price correction preserves the current basis.' },
     'need.price_basis': { type: 'STRING', enum: ['TOTAL', 'PER_PERSON', 'HOURLY'], description: 'TOTAL=whole job; PER_PERSON=each person; HOURLY=each person/hour. Daily and whole-team hourly rates need clarification, never silent division/conversion.' },
