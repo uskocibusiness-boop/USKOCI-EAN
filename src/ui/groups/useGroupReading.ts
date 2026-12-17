@@ -82,7 +82,8 @@ export function useGroupReading(input: Input) {
         dwell();
       }
     });
-    return () => { alive.current = false; cancel(); cancelAck(); visibilityEpoch.current++; listener.remove(); };
+    const visibilityEpochNow = visibilityEpoch;
+    return () => { alive.current = false; cancel(); cancelAck(); visibilityEpochNow.current++; listener.remove(); };
   }, []); // the mounted presentation is the account/group/generation scope
   useLayoutEffect(() => {
     blocked.current = input.covered;

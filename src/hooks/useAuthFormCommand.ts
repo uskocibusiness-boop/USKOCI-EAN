@@ -14,7 +14,8 @@ export function useAuthFormCommand() {
   const signedOutAtRender = !sesijaSada().user;
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; lifetime.current++; };
+    const lifetimeNow = lifetime;
+    return () => { mounted.current = false; lifetimeNow.current++; };
   }, []);
 
   const changeForm = useCallback((change: () => void) => {

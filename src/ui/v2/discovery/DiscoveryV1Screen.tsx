@@ -245,21 +245,22 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       });
       void restoreFrom(initialViewRef.current);
     }
+    const activityRefNow = activityRef, errorRefNow = errorRef, searchGenerationNow = searchGeneration, touchesNow = touches;
     return () => {
       mounted.current = false;
       if (searchTimer.current) clearTimeout(searchTimer.current);
-      searchGeneration.current++; touches.current++; tap.current = null; askedView.current = null; setAskedShown(null);
-      if (activityRef.current === null) setPendingMarker(null);
+      searchGenerationNow.current++; touchesNow.current++; tap.current = null; askedView.current = null; setAskedShown(null);
+      if (activityRefNow.current === null) setPendingMarker(null);
       // The route may keep the coordinator for the next screen (a screen that leaves in its error state is not worth keeping).
-      if (parkable && props.warmReturn && !errorRef.current) {
+      if (parkable && props.warmReturn && !errorRefNow.current) {
         props.warmReturn.park(props.scopeKey, props.source, coordinator);
         resumed.current = true;
         const view = coordinator.snapshot().view;
-        if (activityRef.current === null && (!view || !props.warmReturn.candidate(props.scopeKey, props.source, view)))
+        if (activityRefNow.current === null && (!view || !props.warmReturn.candidate(props.scopeKey, props.source, view)))
           props.onRetentionFailed?.();
       } else {
         coordinator.retire();
-        if (activityRef.current === null) props.onRetentionFailed?.();
+        if (activityRefNow.current === null) props.onRetentionFailed?.();
       }
     };
   }, [coordinator, commit]);

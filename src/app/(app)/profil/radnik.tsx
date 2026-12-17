@@ -57,12 +57,14 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     const token = {}; lifecycle.current.focus = token; setLife({ ...lifecycle.current }); setFocusEpoch(value => value + 1);
     return () => { if (lifecycle.current.focus === token) { lifecycle.current.focus = null; lifecycle.current.generation++; setLife({ ...lifecycle.current }); } };
   }, []));
-  useEffect(() => { const subscription = AppState.addEventListener('change', state => {
+  useEffect(() => {
+    const lifecycleNow = lifecycle;
+    const subscription = AppState.addEventListener('change', state => {
     const active = state === 'active';
     if (lifecycle.current.active === active) return;
     lifecycle.current.active = active; lifecycle.current.generation++; setLife({ ...lifecycle.current });
     setForeground(lifecycle.current.active); setResumeRequired(true);
-  }); return () => { subscription.remove(); lifecycle.current.active = false; }; }, []);
+  }); return () => { subscription.remove(); lifecycleNow.current.active = false; }; }, []);
   const readSequence = useRef(0);
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     if (!owns()) return failed();

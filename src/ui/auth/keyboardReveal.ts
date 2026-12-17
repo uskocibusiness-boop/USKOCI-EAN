@@ -112,7 +112,8 @@ export function useFocusReveal(scroll: RefObject<RevealScroll | null>) {
 
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidShow', reveal);
-    return () => { ticket.current++; subscription.remove(); };
+    const ticketNow = ticket;
+    return () => { ticketNow.current++; subscription.remove(); };
   }, [reveal]);
 
   return {

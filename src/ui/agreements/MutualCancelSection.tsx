@@ -78,7 +78,8 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   }, [agreementId, account, current, termsVersion]);
   useEffect(() => {
     mounted.current = true; void read(true);
-    return () => { mounted.current = false; readGeneration.current++; };
+    const readGenerationNow = readGeneration;
+    return () => { mounted.current = false; readGenerationNow.current++; };
   }, [read]);
 
   const write = async (work: () => ReturnType<typeof mutualCancelService.respond>, after?: (p: MutualCancelProposal) => void) => {

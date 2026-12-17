@@ -211,7 +211,8 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       setResumeEpoch(resumeGeneration.current);
       setForeground(activeRef.current); setResumeRequired(true);
     });
-    return () => { subscription.remove(); activeRef.current = false; freshRef.current = false; resumeGeneration.current++; };
+    const resumeGenerationNow = resumeGeneration;
+    return () => { subscription.remove(); activeRef.current = false; freshRef.current = false; resumeGenerationNow.current++; };
   }, [closeCompletionReview, renewChatVisit]);
   useEffect(() => {
     // Wait for an in-flight mutation, then replace the pre-background snapshot.

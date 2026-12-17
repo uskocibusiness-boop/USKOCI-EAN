@@ -67,8 +67,9 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
       if (stateRef.current !== state) commit(stateRef.current);
       if (!stateRef.current.loaded) void load(false);
     }
+    const requestNow = request;
     return () => {
-      request.current++;
+      requestNow.current++;
       pending.current?.abort(); pending.current = null;
       const current = stateRef.current;
       if (current.phase === 'loading' || current.phase === 'loadingMore')

@@ -93,7 +93,8 @@ export function useGivenRatings(readAgreements: (signal: AbortSignal) => Promise
         state: { ...fresh, rows: retained.length ? newestFirst([...fresh.rows, ...retained]) : fresh.rows } } : current);
       setWorking(null);
     });
-    return () => { run.current++; };
+    const runNow = run;
+    return () => { runNow.current++; };
     // A different finished set or genuine screen return restarts the owner receipt read.
   }, [key, readForOwner, focused, owned]);
 

@@ -82,8 +82,9 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
       if (pageRef.current !== page) commit(pageRef.current);
       if (!pageRef.current.loaded) void load('initial');
     }
+    const requestNow = request;
     return () => {
-      request.current++;
+      requestNow.current++;
       pending.current?.abort(); pending.current = null;
       const current = pageRef.current;
       if (current.phase === 'loading' || current.phase === 'loadingMore' || current.phase === 'refreshing')

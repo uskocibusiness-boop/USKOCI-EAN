@@ -311,7 +311,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       if (!active || disabled.current || !focus.current || !ownsAccount()) return false;
       close(); return true;
     });
-    return () => { active = false; subscription.remove(); closeRequestChanged.current?.(null); };
+    const closeRequestChangedNow = closeRequestChanged;
+    return () => { active = false; subscription.remove(); closeRequestChangedNow.current?.(null); };
   }, [editingDecision, inactive, ownsAccount]);
   const summaryPoints = review ? savedPoints(review.value) : [];
   const completeSummary = slots.length > 0 && slots.every(slot => summaryPoints.some(point => point.slot === slot));
