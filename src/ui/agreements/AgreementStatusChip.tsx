@@ -1,12 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { T } from '../Text';
-import { STATUS_CHIPS, STATUS_TONES, StatusChip, StatusMark } from '../system/StatusChip';
+import { STATUS_TONES, StatusChip, StatusMark } from '../system/StatusChip';
 import { sys } from '../system/tokens';
 import type { AgreementChip } from './agreementListModel';
 
 /** The word a Dogovor's state wears, said once for the eye and for the card's spoken value. */
 export const AWAITING_WORD = 'Čeka potvrdu';
-export const agreementChipWord = (chip: AgreementChip): string => chip.kind === 'status' ? STATUS_CHIPS[chip.key].word : AWAITING_WORD;
 
 /**
  * The one state chip, for a Dogovor (plan 2.2). "Dogovoren", "U toku", "Završen" and "Otkazan" are `StatusChip`'s own states;

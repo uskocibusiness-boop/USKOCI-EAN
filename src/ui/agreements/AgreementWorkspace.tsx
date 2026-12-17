@@ -19,8 +19,6 @@ import { V2Action } from '../v2/V2Action';
 
 export type WorkspaceTone = 'green' | 'warn' | 'muted' | 'danger';
 
-export const stateTone = (state: DogovorProjekcija['stanje']): WorkspaceTone =>
-  state === 'CANCELLED' || state === 'COMPLETED' ? 'muted' : state === 'AWAITING_REQUESTER' ? 'warn' : 'green';
 
 
 /** The step's own words where the step is mine, shared by the step card and the head of Poruke. */

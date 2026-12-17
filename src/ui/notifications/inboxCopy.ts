@@ -39,22 +39,6 @@ export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'> & {
   }
 }
 
-/** Visible cue for the same known destination, never a second routing authority. */
-export function inboxActionLabel(item: Pick<InboxItem, 'eventType' | 'role'> & { title?: string }): string | null {
-  const destination = inboxDestination(item);
-  return destination ? ({
-    'Otvara poruku u Dogovoru': 'Otvorite poruku',
-    'Otvara predlog izmene Dogovora': 'Pregledajte izmenu',
-    'Otvara predlog za sporazumni prekid': 'Pogledajte predlog',
-    'Otvara Dogovor': 'Otvorite Dogovor',
-    'Otvara zadatak': 'Pogledajte zadatak',
-    'Otvara prijave za Vaš zadatak': 'Pregledajte prijave',
-    'Otvara Vašu prijavu': 'Pogledajte prijavu',
-    'Otvara Vaš zadatak': 'Pogledajte svoj zadatak',
-    'Otvara Vaše prijave': 'Pogledajte svoje prijave',
-    'Otvara pitanja o zadatku': 'Pogledajte pitanja',
-  } as Record<string, string>)[destination] ?? null : null;
-}
 
 /** Whether a row can be marked read on its own: it is unread, and the screen offers the command at all. */
 export const canMarkRead = (item: Pick<InboxItem, 'readAt'>, offered: boolean) => offered && !item.readAt;

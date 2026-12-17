@@ -31,9 +31,6 @@ function pinPoint(value: string): DiscoveryV1Point {
     throw new Error('DISCOVERY_V1_VIEW_PIN_INVALID');
   return point;
 }
-export function discoveryV1PointMembersScope(key: string): { kind: 'POINT_MEMBERS'; point: DiscoveryV1Point } {
-  return { kind:'POINT_MEMBERS', point:pinPoint(key) };
-}
 export function discoveryV1ViewPlan(view: MarketplaceView): DiscoveryV1ViewPlan {
   const scoped=remoteDiscoveryScope(view), dates=dateRange(scoped.dates);
   const minBudgetRsd=discoveryV1MinBudgetRsd(scoped.minBudgetRsd);

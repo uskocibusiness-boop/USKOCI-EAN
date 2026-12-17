@@ -48,8 +48,6 @@ export const legalWord = (legal: HubStates['legal']): string | undefined => lega
 export const hubWords = (states: HubStates): HubWords => ({ support: supportWord(states.support), blocked: blockedWord(states.blocked),
   export: exportWord(states.exportPhase), legal: legalWord(states.legal) });
 
-/** "Verzija 1.0.0": the version the build records, or nothing (never a version made up). */
-export const versionWord = (version: string | null | undefined): string | undefined => version ? `Verzija ${version}` : undefined;
 
 // ---- from the answers of the services (each answer is read only if it is a real one) ----
 

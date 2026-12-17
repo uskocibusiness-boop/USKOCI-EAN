@@ -53,11 +53,6 @@ export function candidateValue(k: Pick<KandidatProjekcija, 'cena' | 'pokrivaMest
   return value ? { kind: 'amount', ...value } : { kind: 'unpriced' };
 }
 
-/** An amount as it is written, in its figure and its currency ("4.500 RSD" → "4.500", "RSD"): the figure carries the card's right side, the currency is a quiet word. */
-export function splitAmount(amount: string): [string, string] {
-  const at = amount.lastIndexOf(' ');
-  return at > 0 ? [amount.slice(0, at), amount.slice(at + 1)] : [amount, ''];
-}
 
 /**
  * The exact interval the person proposed, in the task's zone (Serbian time when the task has none: an agreed term reads

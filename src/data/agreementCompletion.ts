@@ -1,4 +1,3 @@
-import type { Ishod } from './ports';
 
 /** Known refusals of rpc_mark_work_done and rpc_confirm_completion (P0E and the
  * pre-V3 pending-change guard). Only these symbolic names become public codes and
@@ -33,9 +32,3 @@ export function completionDenial(kod: string): string | null {
   return Object.prototype.hasOwnProperty.call(completionErrors, kod) ? completionErrors[kod] : null;
 }
 
-/** Legacy-shaped adapters (the worker mark) surface the same known denials. */
-export function completionFailure<T>(error: unknown): Ishod<T> | null {
-  const name = error !== null && typeof error === 'object' ? (error as { message?: unknown }).message : undefined;
-  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(completionErrors, name)
-    ? { ok: false, kod: name, poruka: completionErrors[name] } : null;
-}

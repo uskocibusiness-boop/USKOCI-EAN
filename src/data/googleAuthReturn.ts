@@ -10,9 +10,6 @@ export function isSocialAuthReturn(url: URL, provider?: SocialAuthProvider): boo
     && (provider ? selected === provider : selected === 'google' || selected === 'apple');
 }
 
-export function isGoogleAuthReturn(url: URL): boolean {
-  return isSocialAuthReturn(url, 'google');
-}
 
 export function googleAuthCode(raw: string): string | null {
   return socialAuthCode(raw, 'google');

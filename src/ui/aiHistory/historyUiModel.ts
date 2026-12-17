@@ -1,9 +1,6 @@
 import type { AiHistoryPurpose, AiHistoryRow } from '../../data/aiHistoryClientService';
 import { sesijaSada } from '../../store/sesija';
 
-export function historyPurposeLabel(purpose: AiHistoryPurpose): string {
-  return purpose === 'NEED_INTAKE' ? 'Razgovori o zadacima' : 'Razgovori o radnom profilu';
-}
 
 export function historyStatusLabel(purpose: AiHistoryPurpose, row: AiHistoryRow): string {
   if (row.status === 'ABANDONED') return 'Razgovor napušten';

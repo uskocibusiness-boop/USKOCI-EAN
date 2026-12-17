@@ -2,7 +2,7 @@ import type { DogovorProjekcija } from '../../contracts/projections';
 import type { AgreementCancellation } from '../../data/agreementCancellationClientService';
 import { calendarInstant } from '../../lib/calendarTime';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
-import { raspon, vreme } from '../../lib/vreme';
+import { vreme } from '../../lib/vreme';
 import { shiftDate, zonedParts } from '../calendar/calendarPresentation';
 import type { StatusKey } from '../system/StatusChip';
 
@@ -30,11 +30,6 @@ export const awaitsMyConfirmation = (item: DogovorProjekcija) => item.stanje ===
   && item.ucesnici.some(person => person.viSte && person.uloga === 'narucilac');
 
 export type AgreementRoleFilter = 'all' | 'narucilac' | 'uskocer';
-export const AGREEMENT_ROLE_FILTERS = [
-  { key: 'all', label: 'Svi', spoken: 'Svi Dogovori' },
-  { key: 'narucilac', label: 'Moji zadaci', spoken: 'Moji zadaci' },
-  { key: 'uskocer', label: 'Uskačem', spoken: 'Uskačem' },
-] as const;
 /** A person's role belongs to this Agreement, never to a global account mode. */
 export function filterAgreementRole(items: readonly DogovorProjekcija[], role: AgreementRoleFilter): readonly DogovorProjekcija[] {
   return role === 'all' ? items : items.filter(item => item.ucesnici?.find(person => person.viSte)?.uloga === role);
@@ -102,7 +97,6 @@ function endMillis(item: Pick<DogovorProjekcija, 'tacanTermin'>): number | null 
 }
 /** The civil day of an instant in Serbian time, "2026-10-07". */
 const serbianDay = (ms: number | Date) => zonedParts(ms instanceof Date ? ms : new Date(ms), DOGOVORENA_ZONA).date;
-const serbianClock = (ms: number) => zonedParts(new Date(ms), DOGOVORENA_ZONA).time.slice(0, 5);
 
 /** The Sunday that ends the week (Monday to Sunday) a civil day is in. */
 function weekEnd(day: string): string {
@@ -185,22 +179,6 @@ export const filterHistory = (items: readonly DogovorProjekcija[], filter: Histo
 // The words on a card
 // ---------------------------------------------------------------------------------------------------------------------
 
-/**
- * The agreed time as one short grey line, from the accepted instants: "Danas 14:00–15:30", "Sutra 09:00", "24. sep · 14:00" (the
- * app's one time format, the year only when it is not the current one). A window that crosses midnight is written whole, with
- * both days. Null when the accepted terms carry no start: the card then says the adapter's own sentence ("Termin nije potvrđen"),
- * never a time built from the task.
- */
-export function agreementWhen(item: DogovorProjekcija, now: Date): string | null {
-  const start = startMillis(item);
-  if (start === null) return null;
-  const end = endMillis(item), today = serbianDay(now), day = serbianDay(start);
-  const oneDay = end === null || serbianDay(end) === day;
-  const relative = day === today ? 'Danas' : day === shiftDate(today, 1) ? 'Sutra' : null;
-  if (relative && oneDay) return `${relative} ${serbianClock(start)}${end !== null && serbianClock(end) !== serbianClock(start) ? `–${serbianClock(end)}` : ''}`;
-  const options = { zona: DOGOVORENA_ZONA, sada: now };
-  return end !== null ? raspon(new Date(start), new Date(end), options) : vreme(new Date(start), options);
-}
 
 /** A chip the state table of `StatusChip` has a key for, or "Čeka potvrdu", which it has not (the Dogovor's own state). */
 export type AgreementChip = { kind: 'status'; key: StatusKey } | { kind: 'awaiting'; mine: boolean };

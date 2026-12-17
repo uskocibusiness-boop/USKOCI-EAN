@@ -22,8 +22,6 @@ export const memberSincePhrase = (memberSince: string | null | undefined): strin
   return when ? `Na USKOČI-ju od ${when}` : null;
 };
 
-/** The name of the reliability fact everywhere it is said. */
-export const RELIABILITY_LABEL = 'Dolazi kako je dogovoreno';
 
 /** What the percentage is made of, said once under the figures of the person's own statistics. */
 export const RELIABILITY_MEANING = 'Računa se iz završenih Dogovora i onih koje otkažete Vi. Otkazivanje druge strane se ne računa.';
