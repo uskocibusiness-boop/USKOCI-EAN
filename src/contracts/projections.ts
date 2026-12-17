@@ -343,28 +343,10 @@ export type KontaktProjekcija = {
  * ekran tada ne nudi završetak dok se prikaz ne osveži.
  */
 export type DogovorRadnje = {
-  /** Uskočer sme da označi završetak: CONFIRMED, bez predloga izmene na čekanju. */
+  /** Uskočer sme da označi završetak (CONFIRMED). */
   mozeOznacitiZavrsetak: boolean;
-  /** Naručilac sme da potvrdi završetak: CONFIRMED ili AWAITING_REQUESTER, bez predloga na čekanju. */
+  /** Naručilac sme da potvrdi završetak: CONFIRMED ili AWAITING_REQUESTER. */
   mozePotvrditiZavrsetak: boolean;
-  /** Predlog izmene čeka odgovor; server tada odbija oba završetka. */
-  izmenaNaCekanju: boolean;
-  /**
-   * Šta taj predlog menja i ko na njega odgovara. `null` kada predloga nema ili kada njegov sadržaj
-   * nije čitljiv: tada ekran kaže da predlog postoji i vodi na Izmene, a sadržaj ne izmišlja.
-   */
-  predlogIzmene: PredlogIzmeneSazetak | null;
-};
-
-export type PredlogIzmeneSazetak = {
-  id: string;
-  /** Predložio ovaj nalog; tada odgovara druga strana. */
-  moj: boolean;
-  mozeOdgovoriti: boolean;
-  mozePovuci: boolean;
-  razlog: string | null;
-  /** Samo ono što se razlikuje od prihvaćenih uslova, već formatirano za prikaz. */
-  izmene: { polje: 'Cena' | 'Termin' | 'Posao'; sada: string; predlog: string }[];
 };
 
 export type AgreementCoreRetention = {
@@ -421,8 +403,6 @@ export type DogovorProjekcija = {
    * Nije prihvaćeni termin Dogovora; za njegov redosled koristi se `prihvacenPocetak`.
    */
   pocinje: string | null;
-  /** PKG-023a: predlog izmene koji čeka odgovor; `null` kad nijedan ne čeka. */
-  izmenaCeka: { predlogId: string; mojPredlog: boolean } | null;
   /**
    * PKG-048: Zadatak i Prijava iz kojih je Dogovor nastao. `null` kada server još ne vraća vezu —
    * stariji odgovor ne sme da napravi dugme koje ne vodi nigde.

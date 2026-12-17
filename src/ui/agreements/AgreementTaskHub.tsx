@@ -97,7 +97,7 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
   // Completion is per person (owner, 22.11.2026). The server's allowed actions decide when they are known; the state is
   // only a fallback for a list row without them. The button opens the existing completion review of that Dogovor.
   const canConfirm = owner && (item.radnje ? item.radnje.mozePotvrditiZavrsetak && item.stanje === 'AWAITING_REQUESTER' : awaitsMyConfirmation(item));
-  const canReport = !owner && (item.radnje ? item.radnje.mozeOznacitiZavrsetak : item.stanje === 'CONFIRMED' && !item.izmenaCeka);
+  const canReport = !owner && (item.radnje ? item.radnje.mozeOznacitiZavrsetak : item.stanje === 'CONFIRMED');
   const autoConfirm = canConfirm && item.rokPotvrdeIso
     ? needScheduleText({ kind: 'FIXED_WINDOW', startsAt: null, endsAt: item.rokPotvrdeIso }, 'Europe/Belgrade') : null;
   const amount = item.cena.prikaz;

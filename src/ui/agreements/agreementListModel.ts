@@ -78,7 +78,7 @@ export type AgreementAttention = { kind: 'confirm' | 'rate' | 'check-rating'; ti
  * and stands under "Čeka tebe".
  */
 export function agreementAttention(item: DogovorProjekcija): AgreementAttention | null {
-  if (!item.izmenaCeka && awaitsMyConfirmation(item)) return { kind: 'confirm', title: 'Potvrdite završetak', line: 'Druga strana je označila da je zadatak završen.' };
+  if (awaitsMyConfirmation(item)) return { kind: 'confirm', title: 'Potvrdite završetak', line: 'Druga strana je označila da je zadatak završen.' };
   // The only route to rating a finished collaboration was: open the agreement, find the action. The card that is already in
   // front of the person says it, and with `onRate` goes there in one tap.
   if (awaitsMyRating(item)) return { kind: 'rate', title: 'Ocenite saradnju', line: 'Čeka Vašu ocenu' };

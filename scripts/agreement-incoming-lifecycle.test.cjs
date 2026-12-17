@@ -23,7 +23,7 @@ async function harness(options = {}) {
     izvor: { zadatakId: id(4), prijavaId: id(5) }, rezim: 'DALJINSKI', vremeTekst: 'Po dogovoru',
     cena: { iznos: 1000, valuta: 'RSD', jedinica: 'TOTAL' }, pokrivenost: { ukupno: 1, popunjeno: 1 },
     kontakt: { lokacijaPostoji: false }, problemOtvoren: false,
-    radnje: { mozeOznacitiZavrsetak: false, mozePotvrditiZavrsetak: false, izmenaNaCekanju: false },
+    radnje: { mozeOznacitiZavrsetak: false, mozePotvrditiZavrsetak: false },
     ucesnici: [{ id: ACCOUNT, viSte: true, uloga: 'narucilac', ime: 'Vlasnik' },
       { id: OTHER, viSte: false, uloga: 'uskocer', ime: 'Izvršilac' }],
   } };
@@ -96,8 +96,8 @@ async function harness(options = {}) {
   }
   h.stubs['src/ui/agreements/agreementListModel.ts'] = { cancellationDetailsOf: () => null };
   h.stubs['src/ui/v2/AgreementPresentation.tsx'] = { AgreementTabs: h.host('AgreementTabs'), AgreementPersonBar: h.host('AgreementPersonBar'), isNoTermText: () => true };
-  h.stubs['src/ui/agreements/AgreementWorkspace.tsx'] = { WorkspaceFooter: h.host('WorkspaceFooter'), agreementNextStep: () => null,
-    agreementQuietLine: () => 'Dogovor je potvrđen.', agreementStepsInfo: () => null, agreementWaitsForMe: () => null };
+  h.stubs['src/ui/agreements/AgreementWorkspace.tsx'] = { WorkspaceFooter: h.host('WorkspaceFooter'), 
+    agreementStepsInfo: () => null, agreementWaitsForMe: () => null };
   // Load the exact current/preimage route with the same dependency loader. This
   // lets the regression execute old behavior without modifying runtime files.
   const sourceText = process.env.USKOCI_INCOMING_PREIMAGE

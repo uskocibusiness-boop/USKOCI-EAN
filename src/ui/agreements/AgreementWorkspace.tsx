@@ -3,7 +3,6 @@ import { AccessibilityInfo, ScrollView, StyleSheet, useWindowDimensions, View, t
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { FlowFooter } from '../system/FlowFooter';
 import { Surface } from '../system/Surface';
-import { type StatusKey } from '../system/StatusChip';
 import { brandAction, sys } from '../system/tokens';
 import { useTextScale } from '../system/textScale';
 import { T } from '../Text';
@@ -23,59 +22,22 @@ export type WorkspaceTone = 'green' | 'warn' | 'muted' | 'danger';
 export const stateTone = (state: DogovorProjekcija['stanje']): WorkspaceTone =>
   state === 'CANCELLED' || state === 'COMPLETED' ? 'muted' : state === 'AWAITING_REQUESTER' ? 'warn' : 'green';
 
-type EndStatus = Extract<StatusKey, 'task.completed' | 'task.cancelled'>;
-export type AgreementStep = { tone: WorkspaceTone; title: string; body: string | null; status?: EndStatus };
-
-/**
- * Where the Dogovor stands and what comes next, as the one place that says its state (round-1 critique A13: the bar,
- * the step and the people rows used to say it two or three times). The title is the state, or what waits when something
- * does; the body is the next step. Pure words: the route decides what can be done, and nothing here enables an action.
- *
- * - `party`: I am one of the two sides (a Dogovor read for someone else says the state and nothing to do).
- * - `change`: a proposal waits; `mine` is null when its content could not be read.
- * - `deadline`: the server's confirmation window, already written, used only while the requester's answer is awaited.
- */
-export function agreementNextStep({ state, party, worker, change, ownRating, problemOpen, deadline }: {
-  state: DogovorProjekcija['stanje']; party: boolean; worker: boolean;
-  change: { waits: boolean; mine: boolean | null };
-  ownRating: 'DUE' | 'GIVEN' | 'CLOSED' | 'UNKNOWN' | 'NOT_APPLICABLE';
-  problemOpen: boolean; deadline: string;
-}): AgreementStep {
-  if (change.waits) return { tone: 'warn',
-    title: change.mine === true ? 'Vaš predlog izmene čeka odgovor' : change.mine === false ? CHANGE_WAITS_FOR_ME : 'Predlog izmene čeka odgovor',
-    body: 'Završetak je moguć tek kada se predlog prihvati, odbije ili povuče.' };
-  if (state === 'COMPLETED') return { tone: stateTone(state), status: 'task.completed', title: 'Dogovor je završen', body: !party ? null
-    : ownRating === 'GIVEN' ? 'Hvala na saradnji. Vaša ocena je sačuvana.'
-      : ownRating === 'CLOSED' ? 'Hvala na saradnji.' : 'Hvala na saradnji. Ocena pomaže drugima da izaberu.' };
-  // One form of the words across the app ("Dogovor je otkazan", as the task's own notice says it): the full stop that stood here was the only one.
-  if (state === 'CANCELLED') return { tone: 'muted', status: 'task.cancelled', title: 'Dogovor je otkazan', body: null };
-  if (state === 'AWAITING_REQUESTER') return { tone: 'warn', title: worker ? 'Čeka se potvrda druge strane' : CONFIRM_WAITS_FOR_ME,
-    body: problemOpen ? 'Prijavljen je problem — automatski završetak je zaustavljen.' : `${deadline}. Bez odgovora se Dogovor zatvara sam.` };
-  // Confirmed: the state is the title and the next step its one sentence (phone, 2026-10-08: two sentences stood over the steps). The
-  // worker is told which button ends the work; what the other side then does is said in the review that button opens. The one who asked
-  // for the work is told nothing here: the foot says, in its own sentence, whose move it is ("Čeka da Marko javi da je zadatak gotov.").
-  return { tone: 'green', title: 'Dogovoreno', body: !party || !worker ? null : 'Kada završite, dodirnite „Zadatak je gotov“.' };
-}
 
 /** The step's own words where the step is mine, shared by the step card and the head of Poruke. */
-const CHANGE_WAITS_FOR_ME = 'Predlog izmene čeka Vaš odgovor';
 const CONFIRM_WAITS_FOR_ME = 'Završetak je označen i čeka Vašu potvrdu';
 /** A finished Dogovor while my rating is due, in the Dogovori list's words for it (owner, 2026-09-23). */
 export const RATING_WAITS_FOR_ME = 'Čeka Vašu ocenu';
 
 /**
- * What this Dogovor waits for from ME, if anything, in the step's order and words: a change the other side proposed (it
- * blocks both completions, so it comes first), then a completion the other side marked, which I as the requester
- * confirm, then my rating once the review read says it is due. A change I proposed, a completion the other side has to
+ * What this Dogovor waits for from ME, if anything, in the step's order and words: a completion the other side marked, which I as the requester
+ * confirm, then my rating once the review read says it is due. A completion the other side has to
  * confirm, or a rating the read could not answer for ("UNKNOWN" is no claim that it waits) gives null. The head of Poruke
  * says it (review r4 rd: the bar used to show the state there, and Poruke no longer said that the Dogovor waits for me).
  */
-export function agreementWaitsForMe({ state, requester, change, ownRating }: {
+export function agreementWaitsForMe({ state, requester, ownRating }: {
   state: DogovorProjekcija['stanje']; requester: boolean;
-  change: { waits: boolean; mine: boolean | null };
   ownRating: 'DUE' | 'GIVEN' | 'CLOSED' | 'UNKNOWN' | 'NOT_APPLICABLE';
 }): string | null {
-  if (change.waits) return change.mine === false ? CHANGE_WAITS_FOR_ME : null;
   if (state === 'AWAITING_REQUESTER') return requester ? CONFIRM_WAITS_FOR_ME : null;
   return state === 'COMPLETED' && ownRating === 'DUE' ? RATING_WAITS_FOR_ME : null;
 }
@@ -110,34 +72,6 @@ function RecoveryMessage({ message, limit }: { message: string; limit: number })
     }}>
     <T accessibilityRole="alert" variant="note" style={s.feedbackText}>{message}</T>
   </ScrollView>;
-}
-
-/**
- * The grey sentence that stands in the footer's place when NOTHING waits for the person (plan 2.6): no green button, only whose move it is -
- * "Čeka da Marko potvrdi završetak.". The route calls it only when it has no action to offer. Null when the honest thing is to say nothing:
- * the permissions could not be read, and the step card above already says how to read them again; and a Dogovor that is over (finished or
- * cancelled), whose state the head of the page has already said - the same words again at the foot were a duplicate (owner, 8 Oct 2026), and the
- * footer with nothing to say draws no bar at all.
- *
- * - `worker`: I am the side that does the work; once it is reported done, the confirmation is the other side's. Before that the move is
- *   the worker's, and the one who asked for the work is told whose move it is ("Čeka da Marko javi da je zadatak gotov."), not that
- *   completion "is not available": that sounded like a fault of the app on the most ordinary day of a Dogovor.
- * - `change`: a proposal waits; `mine` is null when its content could not be read.
- * - `permissionsKnown`: the server's own answer about completion (`radnje`) was read.
- */
-export function agreementQuietLine({ state, party, worker, otherName, change, permissionsKnown }: {
-  state: DogovorProjekcija['stanje']; party: boolean; worker: boolean; otherName?: string | null;
-  change: { waits: boolean; mine: boolean | null }; permissionsKnown: boolean;
-}): string | null {
-  if (!party) return null;
-  // The name stands as the subject of its sentence, so it needs no case ending; the app's own stand-in for a missing name is not a name.
-  const given = otherName?.trim(), who = given && given !== 'Druga strana' ? given : 'druga strana';
-  if (state === 'CANCELLED' || state === 'COMPLETED') return null;
-  if (change.waits) return change.mine === true ? `Čeka da ${who} odgovori na Vaš predlog izmene.` : 'Predlog izmene čeka odgovor.';
-  if (state === 'AWAITING_REQUESTER' && worker) return `Čeka da ${who} potvrdi završetak.`;
-  if (!permissionsKnown) return null;
-  if (state === 'CONFIRMED' && !worker) return `Čeka da ${who} javi da je zadatak gotov.`;
-  return 'Završetak trenutno nije dostupan.';
 }
 
 /**

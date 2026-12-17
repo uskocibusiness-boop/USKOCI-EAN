@@ -1,4 +1,4 @@
-import type { AgreementCoreRetention, DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
+import type { AgreementCoreRetention, DogovorProjekcija, DogovorRadnje, UcesnikProjekcija } from '../contracts/projections';
 import { completionErrors } from './agreementCompletion';
 import { decodeAgreementCoreRetention } from './agreementCoreRetention';
 import type { Ishod, Izvor, PotvrdaZavrsetka } from './ports';
@@ -56,13 +56,12 @@ function retainedAgreementDocument(raw: Record<string, unknown>, uid: string): A
   const retained = decodeAgreementCoreRetention(raw.coreRetention);
   if (!retained || raw.status !== 'COMPLETED' || raw.agreementStatus !== 'COMPLETED'
     || raw.title !== 'Završen Dogovor'
-    || ['terms', 'requiredSlots', 'startsAt', 'approximateArea', 'approximateCity', 'requesterDeadlineAt', 'theirPhone', 'pendingChange']
+    || ['terms', 'requiredSlots', 'startsAt', 'approximateArea', 'approximateCity', 'requesterDeadlineAt', 'theirPhone']
       .some(key => raw[key] !== null)
     || ['problemOpened', 'myPhoneShared', 'ratingDue'].some(key => raw[key] !== false)) return null;
   if (Object.hasOwn(raw, 'actionState')) {
     const actions = decodeActionState(raw.actionState, raw.id, raw.currentVersion, uid);
-    if (!actions || actions.canProposeChange || actions.canRespondChange || actions.canWithdrawChange
-      || actions.canMarkWorkDone || actions.canConfirmCompletion || actions.canCancel || actions.pendingChanges.length !== 0) return null;
+    if (!actions || actions.canMarkWorkDone || actions.canConfirmCompletion || actions.canCancel) return null;
   }
   return retained;
 }
@@ -182,8 +181,6 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     // PKG-023a. The workspace read has never carried either of these, so a null here means the
     // reader did not say, not that there is no term and no pending change.
     pocinje: typeof raw.startsAt === 'string' ? raw.startsAt : null,
-    izmenaCeka: raw.pendingChange && typeof raw.pendingChange.id === 'string'
-      ? { predlogId: raw.pendingChange.id, mojPredlog: raw.pendingChange.proposedByMe === true } : null,
     // PKG-048: the Zadatak and the Prijava this Dogovor grew out of. A server that does not say
     // leaves both null, and the screen then offers nothing rather than a row that leads nowhere.
     izvor: {
@@ -214,31 +211,7 @@ function decodeCompletionReceipt(raw: unknown, dogovorId: string): PotvrdaZavrse
  * missing, foreign, stale or malformed fails closed to null instead of a guess. */
 function agreementActions(raw: Record<string, unknown>, uid: string): DogovorRadnje | null {
   const actions = decodeActionState(raw.actionState, raw.id, raw.currentVersion, uid);
-  return actions && { mozeOznacitiZavrsetak: actions.canMarkWorkDone, mozePotvrditiZavrsetak: actions.canConfirmCompletion,
-    izmenaNaCekanju: actions.pendingChanges.length > 0, predlogIzmene: pendingChangeSummary(raw, actions, uid) };
-}
-
-/**
- * The pending proposal, said in words on the Dogovor itself. It blocks both completions, and until
- * now the Dogovor showed it as one grey sentence with nothing to press, while what it proposed and
- * who had to answer lived one screen away behind "Izmene i otkazivanje". Same validation as the
- * Izmene reader; anything unreadable is `null`, never a guess.
- */
-function pendingChangeSummary(raw: Record<string, unknown>, actions: ServerActionState, uid: string): PredlogIzmeneSazetak | null {
-  const proposal = actions.pendingChanges.length === 1 && uuid(raw.id) && positiveInteger(raw.currentVersion)
-    && uuid(raw.requesterAccountId) && uuid(raw.workerAccountId)
-    ? decodePendingProposal(actions.pendingChanges[0], raw.id, raw.currentVersion, raw.requesterAccountId, raw.workerAccountId) : null;
-  const accepted = decodeChangeTerms(raw.terms);
-  if (!proposal || !proposal.termsAvailable || !accepted
-    || proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope) return null;
-  const proposed = proposal.terms, mine = sameId(proposal.proposedBy, uid);
-  const window = (terms: AgreementChangeTerms) => acceptedSchedule({ proposed_start_at: terms.startsAt, proposed_end_at: terms.endsAt });
-  const izmene: PredlogIzmeneSazetak['izmene'] = [];
-  if (proposed.priceRsd !== accepted.priceRsd) izmene.push({ polje: 'Cena', sada: novac(accepted.priceRsd).prikaz + (accepted.priceBasis === 'HOURLY' ? '/sat po osobi' : ''), predlog: novac(proposed.priceRsd).prikaz + (proposed.priceBasis === 'HOURLY' ? '/sat po osobi' : '') });
-  if (proposed.startsAt !== accepted.startsAt || proposed.endsAt !== accepted.endsAt) izmene.push({ polje: 'Termin', sada: window(accepted), predlog: window(proposed) });
-  if ((proposed.scopeNote ?? '') !== (accepted.scopeNote ?? '')) izmene.push({ polje: 'Posao', sada: accepted.scopeNote || 'Nije naveden', predlog: proposed.scopeNote || 'Nije naveden' });
-  return { id: proposal.proposalId, moj: mine, mozeOdgovoriti: !mine && actions.canRespondChange,
-    mozePovuci: mine && actions.canWithdrawChange, razlog: proposal.reason, izmene };
+  return actions && { mozeOznacitiZavrsetak: actions.canMarkWorkDone, mozePotvrditiZavrsetak: actions.canConfirmCompletion };
 }
 
 function acceptedSchedule(terms: Record<string, unknown>): string {
@@ -355,11 +328,6 @@ export type AgreementChangeTerms = {
   /** Immutable accepted alternative; absent only in legacy terms. */
   executionScope?: 'ON_SITE' | 'REMOTE';
 };
-export type AgreementChangeProposal = {
-  proposalId: string; agreementId: string; baseVersion: number; proposedBy: string;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED' | 'WITHDRAWN'; reason: string | null;
-  createdAt: string; respondedBy: string | null; respondedAt: string | null;
-} & ({ termsAvailable: true; terms: AgreementChangeTerms } | { termsAvailable: false; terms: null });
 export type AgreementChangeSnapshot = {
   agreementId: string; agreementVersion: number;
   coreRetention?: AgreementCoreRetention;
@@ -368,36 +336,26 @@ export type AgreementChangeSnapshot = {
   agreementStatus: 'CONFIRMED' | 'SUPERSEDED' | 'COMPLETED' | 'CANCELLED';
   requesterAccountId: string; workerAccountId: string;
   /** The other party's name as the workspace reply already carries it (its requesterName / workerName); null when it
-   * names none, so a screen says "Predlog druge strane" instead of inventing one (round 6, Izmene scene 10). */
+   * names none, so a screen says "druga strana" instead of inventing one. */
   counterpartName: string | null;
-  terms: AgreementChangeTerms | null; proposals: AgreementChangeProposal[];
+  terms: AgreementChangeTerms | null;
   actions: AgreementActionState;
-};
-export type AgreementChangeReceipt = {
-  proposalId: string; accepted: boolean; agreementVersion: number; authoritative: true;
 };
 export type AgreementActionState = {
   agreementId: string; agreementVersion: number; accountId: string; authoritative: true;
-  canProposeChange: boolean; canRespondChange: boolean; canWithdrawChange: boolean;
   canMarkWorkDone: boolean; canConfirmCompletion: boolean; canCancel: boolean;
 };
-export type AgreementCommandReadback = { found: false } | { found: true; proposalId: string;
-  agreementId: string; baseVersion: number; proposedBy: string; status: AgreementChangeProposal['status'] };
-const actionKeys = ['canProposeChange', 'canRespondChange', 'canWithdrawChange',
-  'canMarkWorkDone', 'canConfirmCompletion', 'canCancel'] as const;
-type ServerActionState = Record<typeof actionKeys[number], boolean> & { pendingChanges: unknown[] };
+const actionKeys = ['canMarkWorkDone', 'canConfirmCompletion', 'canCancel'] as const;
+type ServerActionState = Record<typeof actionKeys[number], boolean>;
 /** One validation for both readers of actionState: authoritative, bound to the exact
- * Agreement/version/account, every capability boolean, at most one pending change. */
+ * Agreement/version/account, every capability it uses a boolean. */
 function decodeActionState(raw: unknown, agreementId: unknown, version: unknown, accountId: string): ServerActionState | null {
   const actions = record(raw);
   if (!actions || actions.authoritative !== true || !uuid(agreementId) || !sameId(actions.agreementId, agreementId) ||
     !positiveInteger(version) || actions.agreementVersion !== version || !sameId(actions.accountId, accountId) ||
-    actionKeys.some(key => typeof actions[key] !== 'boolean') || !Array.isArray(actions.pendingChanges) ||
-    actions.pendingChanges.length > 1) return null;
-  return { canProposeChange: actions.canProposeChange as boolean, canRespondChange: actions.canRespondChange as boolean,
-    canWithdrawChange: actions.canWithdrawChange as boolean, canMarkWorkDone: actions.canMarkWorkDone as boolean,
-    canConfirmCompletion: actions.canConfirmCompletion as boolean, canCancel: actions.canCancel as boolean,
-    pendingChanges: actions.pendingChanges };
+    actionKeys.some(key => typeof actions[key] !== 'boolean')) return null;
+  return { canMarkWorkDone: actions.canMarkWorkDone as boolean,
+    canConfirmCompletion: actions.canConfirmCompletion as boolean, canCancel: actions.canCancel as boolean };
 }
 const changeErrors = {
   ACCOUNT_CLOSING: 'Radnja je zaustavljena jer se nalog zatvara. Osvežite prikaz.',
@@ -478,15 +436,6 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
   const actions = decodeActionState(row.actionState, agreementId, row.currentVersion, accountId);
   if (!actions) return null;
   const accepted = decodeChangeTerms(row.terms);
-  const proposals: AgreementChangeProposal[] = [];
-  for (const item of actions.pendingChanges) {
-    const proposal = decodePendingProposal(item, agreementId, row.currentVersion, row.requesterAccountId, row.workerAccountId);
-    if (!proposal || accepted && proposal.termsAvailable
-      && (proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope)) return null;
-    // An unreadable accepted unit cannot become TOTAL by accepting a later
-    // proposal. Keep the identity so a party may still reject or withdraw it.
-    proposals.push(accepted ? proposal : { ...proposal, termsAvailable: false, terms: null });
-  }
   // The same two name fields the Dogovor projection reads (mapAgreement); a missing or blank one is null, never a label.
   const counterpart = sameId(row.requesterAccountId, accountId) ? row.workerName : row.requesterName;
   return { agreementId, agreementVersion: row.currentVersion,
@@ -495,24 +444,10 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
     agreementStatus: row.agreementStatus as AgreementChangeSnapshot['agreementStatus'],
     requesterAccountId: row.requesterAccountId, workerAccountId: row.workerAccountId,
     counterpartName: typeof counterpart === 'string' && counterpart.trim() ? counterpart.trim() : null,
-    terms: accepted, proposals,
+    terms: accepted,
     actions: { agreementId, agreementVersion: row.currentVersion, accountId, authoritative: true,
-      canProposeChange: actions.canProposeChange && accepted !== null, canRespondChange: actions.canRespondChange,
-      canWithdrawChange: actions.canWithdrawChange, canMarkWorkDone: actions.canMarkWorkDone,
+      canMarkWorkDone: actions.canMarkWorkDone,
       canConfirmCompletion: actions.canConfirmCompletion, canCancel: actions.canCancel } };
-}
-/** One pending row of actionState, bound to this Agreement, its version and its two parties. */
-function decodePendingProposal(item: unknown, agreementId: string, currentVersion: number,
-  requesterAccountId: string, workerAccountId: string): AgreementChangeProposal | null {
-  const r = record(item);
-  if (!r || !uuid(r.id) || !positiveInteger(r.baseVersion) || r.baseVersion > currentVersion ||
-    (!sameId(r.proposedByAccountId, requesterAccountId) && !sameId(r.proposedByAccountId, workerAccountId)) ||
-    typeof r.createdAt !== 'string' || calendarInstant(r.createdAt) === null || !record(r.proposedTerms) ||
-    (r.reason !== null && (typeof r.reason !== 'string' || Array.from(r.reason).length > 4000))) return null;
-  const terms = decodeChangeTerms(r.proposedTerms);
-  return { proposalId: r.id, agreementId, baseVersion: r.baseVersion, proposedBy: r.proposedByAccountId as string,
-    status: 'PENDING', reason: r.reason as string | null, createdAt: r.createdAt, respondedBy: null, respondedAt: null,
-    ...(terms ? { termsAvailable: true as const, terms } : { termsAvailable: false as const, terms: null }) };
 }
 function changeAccount(account: ReceiptAccount): ReceiptAccount | null {
   return account && uuid(account.accountId) && Number.isSafeInteger(account.accountRevision) && account.accountRevision >= 0

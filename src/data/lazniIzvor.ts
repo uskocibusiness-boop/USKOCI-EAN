@@ -227,8 +227,6 @@ function dogovorIz(a: Alokacija): DogovorProjekcija {
     radnje: {
       mozeOznacitiZavrsetak: !jaSamNarucilac && z.stanje === 'CONFIRMED',
       mozePotvrditiZavrsetak: jaSamNarucilac && (z.stanje === 'CONFIRMED' || z.stanje === 'AWAITING_REQUESTER'),
-      izmenaNaCekanju: false,
-      predlogIzmene: null,
     },
     hronologija: [
       { vremeTekst: 'sada', tekst: 'Dogovor je potvrđen' },
@@ -241,7 +239,6 @@ function dogovorIz(a: Alokacija): DogovorProjekcija {
       },
     ],
     pocinje: null,
-    izmenaCeka: null,
     // PKG-048: the double's Dogovor also comes from a Zadatak and a Prijava, so the source rows appear here too.
     izvor: { zadatakId: 'ormar', prijavaId: a.prijavaId },
     // Owner step 10: the double's term is the candidate's arrival in words (`vremeTekst`), never an exact window, so the

@@ -482,10 +482,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   };
 
   // ---- presentation (state above is untouched by PKG-011) ----
-  const pendingChange = active && me && radnje?.izmenaNaCekanju ? radnje.predlogIzmene : null;
-  const changeWaits = active && me && !!radnje?.izmenaNaCekanju;
-  // The one place the state is said (round-1 critique A13); the words live beside the step card.
-  const stepChange = { waits: !!changeWaits, mine: pendingChange ? pendingChange.moj : null };
   // What can be changed or cancelled: the rows "Izmenite uslove" and "Otkažite Dogovor" of the overview, and the same entries of the conversation's menu.
   const canChange = active && !!me && !(requester && dogovor.stanje === 'AWAITING_REQUESTER');
   const toChanges = (start?: 'cancel') => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]/izmene', params: start ? { id, start } : { id } }); };
@@ -522,7 +518,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   };
   const hasMenu = agreementMenuHasActions(menuInput, hasTask);
   // The same step, said at the head of Poruke only when it is mine (review r4 rd): words, never an action.
-  const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, change: stepChange, ownRating: dogovor.ownRating }) : null;
+  const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, ownRating: dogovor.ownRating }) : null;
   // ---- a problem: the note about one that was reported (and the three ways on, R04), or the form that reports one ----
   const problemNote = report
     ? <AgreementProblemNote mine={report.openedBy === accountId} openedAt={report.openedAt} narrative={report.narrative} active={active}

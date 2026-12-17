@@ -219,8 +219,7 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }
         <Terms terms={snapshot.terms} /></View>}
     {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
     {actions.canCancel && !mutual ? <View style={[s.section, s.parted]}>
-      {/* Owner, 16.12.2026 (V30): no formal change of the agreed terms in the first release; details are arranged in Poruke.
-          A proposal already waiting can still be answered above. */}
+      {/* Owner, 16.12.2026 (V30): no formal change of the agreed terms in the first release; details are arranged in Poruke. */}
       {actions.canCancel && !mutual ? <V2Action tone="neutral" label="Otkažite Dogovor" kind="destructive" disabled={busy} onPress={() => onOpenForm('CANCEL')} /> : null}
     </View> : null}
   </View>;
@@ -300,7 +299,6 @@ const s = StyleSheet.create({
   section: { gap: sys.space.md },
   // Sections part by a hairline and air, never by a box around a box.
   parted: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.cardLine, paddingTop: sys.space.base },
-  proposal: { gap: sys.space.md, paddingBottom: sys.space.base, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
   facts: { gap: sys.space.base },
   fact: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
   factCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },

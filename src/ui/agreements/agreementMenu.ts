@@ -1,6 +1,6 @@
 import type { SheetAction } from '../system/ActionSheet';
 
-/** Opening the terms reads the current agreement. Only its server actions authorize a proposal, reply or cancellation. */
+/** Opening the terms reads the current agreement. Only its server actions authorize a cancellation. */
 export type AgreementMenuInput = {
   /** I am one of the two sides. Nothing is offered to anyone else. */
   party: boolean;

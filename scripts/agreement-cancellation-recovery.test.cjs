@@ -18,7 +18,6 @@ function fixture(cancelReply) {
     terms: { price_rsd: 1200, priceBasis: 'HOURLY', currency: 'RSD', covered_slots: 2,
       required_slots: 5, scope_note: 'Utovar nameštaja.', proposed_start_at: null, proposed_end_at: null },
     actionState: { agreementId, agreementVersion: 3, accountId: requester, authoritative: true,
-      canProposeChange: true, canRespondChange: true, canWithdrawChange: true,
       canMarkWorkDone: false, canConfirmCompletion: false, canCancel: true, pendingChanges: [] },
   };
   const transport = { rpc(name, args) {

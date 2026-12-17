@@ -123,7 +123,7 @@ export function dogovorEntry(item: AgendaItem, now: Date = new Date()): PlannerE
  * (The rule Početna asks "Predloži termin" by, written here so the planner stays free of the data layer.)
  */
 const canProposeTerm = (agreement: AgendaAgreement): boolean => agreement.stanje === 'CONFIRMED' && agreement.tacanTermin === null
-  && agreement.prihvacenPocetak === null && !agreement.izmenaCeka;
+  && agreement.prihvacenPocetak === null;
 
 /**
  * An active Dogovor that has an accepted START and no accepted end ("Od 14:00 · kraj nije potvrđen"): it has a day and an hour to say, so
