@@ -49,11 +49,12 @@ test('a repeated native area settle shares its pending PAGE and MAP instead of a
   const area = [19.81, 45.21, 19.91, 45.31];
   const first = route.settleMap(area, area);
   const repeated = route.settleMap([...area], [...area]);
-  assert.deepEqual(state.calls, { PAGE: 2, MAP: 2 }, 'opening and one area read only');
+  // 17.12.2026: the settled frame lies in the map tiles already read when the list opened, so the map is not read again.
+  assert.deepEqual(state.calls, { PAGE: 2, MAP: 1 }, 'opening and one list read; the map tiles are already held');
   releasePage(); releaseMap();
   assert.equal((await first).kind, 'applied');
   assert.equal((await repeated).kind, 'noop', 'only the first settle publishes the result');
-  assert.deepEqual(state.calls, { PAGE: 2, MAP: 2 }, 'the repeated native settle did not restart either request');
+  assert.deepEqual(state.calls, { PAGE: 2, MAP: 1 }, 'the repeated native settle did not restart either request');
 });
 
 async function chosen(state) {
@@ -102,9 +103,10 @@ test('repeated quiet settles share the pending MAP; a changed viewport supersede
   const session = await chosen(state);
   let releaseFirst;
   const first = new Promise(resolve => { releaseFirst = resolve; });
-  state.mapReply = (request, answer) => request.bounds[0] < 19.7 ? first.then(() => answer) : answer;
+  state.mapReply = (request, answer) => request.bounds[2] - request.bounds[0] < 1 ? first.then(() => answer) : answer;
   const firstBounds = [19.6, 45.1, 19.9, 45.4];
-  const secondBounds = [19.72, 45.12, 19.98, 45.42];
+  // A viewport in other map tiles (17.12.2026: frames are widened to tiles, so a small shift is the same view).
+  const secondBounds = [19.0, 44.8, 20.6, 45.9];
   const reading = session.refreshMap(firstBounds);
   assert.equal(session.snapshot().mapRead.loading, true);
   assert.equal((await session.refreshMap(firstBounds)).kind, 'noop');

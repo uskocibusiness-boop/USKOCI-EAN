@@ -1,3 +1,4 @@
+import { onChange } from './changeBus';
 import { isPublicGrid } from '../lib/publicGrid';
 import { decodeDiscoveryV1Exact, decodeDiscoveryV1Page, type DiscoveryV1Anchor, type DiscoveryV1Cursor,
   type DiscoveryV1ExactResponse, type DiscoveryV1Filter, type DiscoveryV1PageResponse } from './discoveryV1Contract';
@@ -5,6 +6,20 @@ import { decodeDiscoveryV1Map, decodeDiscoveryV1Places, type DiscoveryV1MapRespo
   type DiscoveryV1PlacesResponse } from './discoveryV1SpatialContract';
 
 export type DiscoveryV1Bounds = [number, number, number, number];
+
+/** How long a map answer for a tile set is shown again without a read (a new task arrives through the change signal sooner). */
+const MAP_CACHE_MS = 2 * 60_000;
+const MAP_CACHE_MAX = 40;
+/**
+ * The frame widened to whole tiles of a size that follows the zoom (a power of two of degrees, about half the frame's longer side),
+ * so moving the camera a little asks for the same tiles and returning to an area asks for tiles already read.
+ */
+export function mapTiles([west, south, east, north]: DiscoveryV1Bounds): DiscoveryV1Bounds {
+  const span = Math.max(east - west, north - south, 0.0005);
+  const size = Math.pow(2, Math.ceil(Math.log2(span / 2)));
+  const snap = (value: number, up: boolean) => Number(((up ? Math.ceil(value / size) : Math.floor(value / size)) * size).toFixed(6));
+  return [Math.max(-180, snap(west, false)), Math.max(-85, snap(south, false)), Math.min(180, snap(east, true)), Math.min(85, snap(north, true))];
+}
 export type DiscoveryV1Point = { lat: number; lng: number };
 export type DiscoveryV1Scope =
   | { kind: 'ALL' }
@@ -104,6 +119,9 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     pageAbort = mapAbort = placesAbort = membersAbort = exactAbort = null;
     nextPageFlight = null; nextPlacesFlight = null; nextMembersFlight = null;
   };
+  /** Map answers by filter, grid and tile set; cleared when tasks change (the change signal) or the owner retires. */
+  const mapCache = new Map<string, { value: DiscoveryV1MapResponse; at: number }>();
+  const stopMapWatch = onChange(['map', 'forMe'], () => mapCache.clear());
   const tokenCurrent = (token: Token, sequence: number) =>
     active && token.epoch === epoch && token.sequence === sequence && isCurrent();
   const snapshot = (): DiscoveryV1OwnerSnapshot => ({ active, epoch, page, map, places, members, exact });
@@ -204,9 +222,14 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     validLimit(grid, 24, 'DISCOVERY_V1_OWNER_MAP_GRID');
     const sequence = ++mapSequence, token = { epoch, sequence };
     abort(mapAbort);
+    // Owner, 17.12.2026: the frame is widened to the map's own tiles for its zoom, and a tile set read under the same filter is kept
+    // for a short while. A small pan or a return to an area already seen shows the same pins at once, with no read and no flicker.
+    const tiled = mapTiles(bounds), cacheKey = `${pageAnchor.filterKey}|${grid}|${tiled.join(',')}`;
+    const cached = mapCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < MAP_CACHE_MS) { map = cached.value; return applied(map); }
     const controller = new AbortController(); mapAbort = controller;
     const request: DiscoveryV1MapRequest = { mode: 'MAP', filter: cloneFilter(currentIntent.filter), anchor: { ...pageAnchor },
-      bounds: cloneBounds(bounds), grid };
+      bounds: tiled, grid };
     try {
       let raw: unknown;
       try { raw = await transport(request, controller.signal); }
@@ -216,6 +239,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
       if (!sameAnchor(pageAnchor, decoded.anchor)) throw new Error('DISCOVERY_V1_OWNER_MAP_ANCHOR_DRIFT');
       if (!sameBounds(decoded.coverageBounds as DiscoveryV1Bounds, request.bounds)) throw new Error('DISCOVERY_V1_OWNER_MAP_COVERAGE_DRIFT');
       map = decoded;
+      mapCache.set(cacheKey, { value: decoded, at: Date.now() });
+      if (mapCache.size > MAP_CACHE_MAX) mapCache.delete(mapCache.keys().next().value!);
       return applied(map);
     } finally {
       controller.abort();
@@ -390,6 +415,7 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
   };
 
   const retire = () => {
+    stopMapWatch(); mapCache.clear();
     if (!active) return;
     active = false; epoch++; pageSequence++; mapSequence++; placesSequence++; membersSequence++; exactSequence++;
     abortAll(); intent = null; page = null; map = null; places = null; members = null; exact = null;
