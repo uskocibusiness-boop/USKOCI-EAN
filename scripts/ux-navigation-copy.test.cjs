@@ -741,9 +741,9 @@ test('AI history list rejects overlapping pages and retired row presses, aborts 
   await RTR.act(async()=>oldOpen());assert.equal(opened.length,0);
   next=()=>older.promise;const more=target(r,'Prikažite još').props.onPress;
   await RTR.act(async()=>{more();more();});assert.equal(calls.length,3);assert.equal(calls[2].before.conversationId,'fresh');
-  await press(target(r,'Razgovori o radnom profilu'));assert.equal(calls[2].signal.aborted,true);assert.equal(calls[3].purpose,'PROFILE');
+  await RTR.act(async()=>nodes(r,n=>n.type==='Segmented')[0].props.onChange('PROFILE'));assert.equal(calls[2].signal.aborted,true);assert.equal(calls[3].purpose,'PROFILE');
   await RTR.act(async()=>older.resolve(envelope([row('late')])));
-  await press(target(r,'Razgovori o zadacima'));assert.equal(nodes(r,n=>n.type==='FlatList'&&n.props.data.some(x=>x.conversationId==='late')).length,0);
+  await RTR.act(async()=>nodes(r,n=>n.type==='Segmented')[0].props.onChange('NEED_INTAKE'));assert.equal(nodes(r,n=>n.type==='FlatList'&&n.props.data.some(x=>x.conversationId==='late')).length,0);
   assert.ok(target(r,'Prikažite još'));
  }finally{await unmount(r);}
 });

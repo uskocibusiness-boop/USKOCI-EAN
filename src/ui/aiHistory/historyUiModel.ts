@@ -23,7 +23,7 @@ export function historyActionLabel(purpose: AiHistoryPurpose, row: AiHistoryRow)
 
 export function historyDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString('sr-Latn-RS', { day: 'numeric', month: 'long', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('sr-Latn-RS', { day: 'numeric', month: 'long' });
   } catch { return iso.slice(0, 10); }
 }
 

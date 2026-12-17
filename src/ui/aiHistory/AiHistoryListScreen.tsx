@@ -9,37 +9,27 @@ import { T } from '../Text';
 import { AccountHeader } from '../profile/AccountHeader';
 import { Glyph } from '../system/Glyph';
 import { Screen } from '../system/Screen';
+import { Segmented } from '../system/Segmented';
 import { sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
-import { historyActionLabel, historyDate, historyPurposeLabel, historyStatusLabel } from './historyUiModel';
+import { historyActionLabel, historyDate, historyStatusLabel } from './historyUiModel';
 
 type Phase = 'idle' | 'loading' | 'ready' | 'refreshing' | 'loadingMore' | 'error' | 'offline';
 type PageState = { rows: AiHistoryRow[]; nextCursor: AiHistoryCursor | null; phase: Phase;
   loaded: boolean; moreFailed: boolean };
 const initial = (): PageState => ({ rows: [], nextCursor: null, phase: 'idle', loaded: false, moreFailed: false });
 const purposes: readonly AiHistoryPurpose[] = ['NEED_INTAKE', 'PROFILE'];
+const PURPOSE_TABS = [{ key: 'NEED_INTAKE' as const, label: 'Zadaci' }, { key: 'PROFILE' as const, label: 'Radni profil' }];
 
 export function AiHistoryListScreen({ accountId, accountRevision, focused, initialPurpose = 'NEED_INTAKE', onBack, onOpen }: {
   accountId: string | undefined; accountRevision: number; focused: boolean; initialPurpose?: AiHistoryPurpose; onBack: () => void;
   onOpen: (purpose: AiHistoryPurpose, row: AiHistoryRow) => void;
 }) {
   const [selected, setSelected] = useState<AiHistoryPurpose>(initialPurpose);
-  return <Screen kind="detail" background="wash" scroll={false} contentStyle={s.screen}
+  return <Screen kind="detail" scroll={false} contentStyle={s.screen}
     header={<AccountHeader title="AI razgovori" onBack={onBack} />}>
-    <View style={s.intro}>
-      <T variant="bodyStrong">Vaši razgovori</T>
-      <T variant="note" tone="muted">Započeti razgovor možete da nastavite. Stariji razgovori ostaju odvojeni po nameni.</T>
-    </View>
-    <View accessibilityRole="tablist" style={s.tabs}>
-      {purposes.map(purpose => <Press key={purpose} accessibilityRole="tab"
-        accessibilityLabel={historyPurposeLabel(purpose)} accessibilityState={{ selected: selected === purpose }}
-        onPress={() => setSelected(purpose)}
-        style={[s.tab, selected === purpose && s.tabSelected]}>
-        <T variant="note" tone={selected === purpose ? 'green' : 'muted'} style={s.tabLabel}>
-          {purpose === 'NEED_INTAKE' ? 'Zadaci' : 'Radni profil'}
-        </T>
-      </Press>)}
-    </View>
+    {/* V30: two underlined tabs and a quiet list, as Dogovori and Moji zadaci. */}
+    <Segmented appearance="underline" equal options={PURPOSE_TABS} value={selected} onChange={setSelected} />
     <View style={s.panes}>
       {purposes.map(purpose => <View key={purpose} style={[s.pane, selected !== purpose && s.hidden]}
         accessibilityElementsHidden={selected !== purpose} importantForAccessibility={selected !== purpose ? 'no-hide-descendants' : 'auto'}>
@@ -111,7 +101,6 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
   const waiting = page.phase === 'loading' || page.phase === 'refreshing';
   const failed = page.phase === 'error' || page.phase === 'offline';
   return <View style={s.listArea}>
-    <T variant="title" accessibilityRole="header" style={s.listHeading}>{historyPurposeLabel(purpose)}</T>
     <FlatList style={s.listFlex} data={page.rows} renderItem={renderItem} keyExtractor={row => row.conversationId}
       contentContainerStyle={[s.listContent, !hasRows && s.emptyFill]}
       refreshControl={<RefreshControl refreshing={page.phase === 'refreshing'}
@@ -146,17 +135,17 @@ const HistoryRow = memo(function HistoryRow({ purpose, row, onOpen }: {
   const detail = row.status === 'OPEN'
     ? row.canContinue ? null : 'Nastavak trenutno nije dostupan.'
     : row.canRead ? 'Sačuvan tekst razgovora.' : 'Pregled poruka trenutno nije dostupan.';
+  const done = row.status === 'COMPLETED';
   return <Press accessibilityRole="button" accessibilityLabel={`${row.title}, ${historyStatusLabel(purpose, row)}`}
     accessibilityHint={action ?? detail ?? undefined} accessibilityState={{ disabled: !action }}
     disabled={!action} onPress={() => onOpen(row)} style={s.row}>
-    <View style={s.rowTop}>
-      <T variant="bodyStrong" style={s.rowTitle}>{row.title}</T>
-      {action ? <Glyph name="caret-right" size={20} tone="green" /> : null}
+    <View style={s.lead}>{done ? <Glyph name="check" size={20} tone="muted" /> : <View style={s.openDot} />}</View>
+    <View style={s.rowCopy}>
+      <T variant="bodyStrong" numberOfLines={2}>{row.title}</T>
+      <T variant="meta" tone="muted">{historyStatusLabel(purpose, row)} · {historyDate(row.closedAt ?? row.createdAt)}</T>
+      {detail ? <T variant="note" tone="muted">{detail}</T> : null}
     </View>
-    <T variant="meta" tone="muted">{historyStatusLabel(purpose, row)} · {historyDate(row.closedAt ?? row.createdAt)}</T>
-    {row.titleSource === 'LINKED_TASK_TITLE' ? <T variant="meta" tone="muted">Naziv povezanog zadatka</T> : null}
-    {detail ? <T variant="note" tone="muted">{detail}</T> : null}
-    {action ? <T variant="note" tone="green" style={s.action}>{action}</T> : null}
+    {action ? <Glyph name="caret-right" size={20} tone="muted" /> : null}
   </Press>;
 });
 
@@ -170,19 +159,15 @@ function HistoryFailure({ offline, compact = false, onRetry }: { offline: boolea
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, gap: 16, paddingBottom: 12 },
-  intro: { gap: 4 },
-  tabs: { flexDirection: 'row', gap: 8, backgroundColor: sys.color.surface, borderRadius: 18, padding: 4 },
-  tab: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  tabSelected: { backgroundColor: sys.color.greenSoft },
-  tabLabel: { textAlign: 'center', fontWeight: '600' },
+  screen: { flex: 1, gap: 8, paddingBottom: 12 },
   panes: { flex: 1, minHeight: 0 }, pane: { flex: 1 }, hidden: { display: 'none' },
-  listArea: { flex: 1, gap: 12 }, listFlex: { flex: 1 }, listHeading: { paddingHorizontal: 4 },
-  listContent: { gap: 12, paddingBottom: 24 }, emptyFill: { flexGrow: 1 },
-  row: { backgroundColor: sys.color.surface, borderWidth: 1, borderColor: sys.color.cardLine,
-    borderRadius: 20, padding: 16, minHeight: 96, gap: 7 },
-  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  rowTitle: { flex: 1, minWidth: 0 }, action: { fontWeight: '600' },
+  listArea: { flex: 1 }, listFlex: { flex: 1 },
+  listContent: { paddingBottom: 24 }, emptyFill: { flexGrow: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: 72, paddingVertical: sys.space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
+  lead: { width: 24, alignItems: 'center' },
+  openDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: sys.color.green },
+  rowCopy: { flex: 1, minWidth: 0, gap: 4 },
   state: { flex: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 10,
     paddingHorizontal: 20, paddingVertical: 24 },
   compactState: { minHeight: 0, flex: 0, backgroundColor: sys.color.surface, borderRadius: 18 },
