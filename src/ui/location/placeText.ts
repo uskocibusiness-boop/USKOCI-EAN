@@ -2,8 +2,6 @@ import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/locat
 import type { NeedTaskGeography } from '../../contracts/needFactsV2';
 import { locationSlots } from '../../lib/location';
 import { normalizedPlaceText, slotPlace, slotSeed, type PlaceValue } from '../../contracts/placeReadiness';
-// One definition of how far a place is known, shared with the NEED Edge function (owner, 06.12.2026).
-export { exactAddressForSlot, normalizedPlaceText, slotIsCityOnly, slotNeedsCloserPlace, slotSeed } from '../../contracts/placeReadiness';
 
 /**
  * The words for a place: what each slot is called, the conversation's own search seed and the short line a confirmed
@@ -12,6 +10,8 @@ export { exactAddressForSlot, normalizedPlaceText, slotIsCityOnly, slotNeedsClos
  */
 
 import { toSerbianLatin } from '../../lib/serbianLatin';
+// One definition of how far a place is known, shared with the NEED Edge function (owner, 06.12.2026).
+export { exactAddressForSlot, normalizedPlaceText, slotIsCityOnly, slotNeedsCloserPlace, slotSeed } from '../../contracts/placeReadiness';
 export { toSerbianLatin } from '../../lib/serbianLatin';
 
 const CASE_LOCALE = 'sr-Latn-RS';

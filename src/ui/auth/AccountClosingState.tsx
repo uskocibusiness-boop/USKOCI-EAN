@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- closure cleanup loads its modules only when the account closes */
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

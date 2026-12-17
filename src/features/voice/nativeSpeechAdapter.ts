@@ -34,6 +34,7 @@ export function createNativeSpeechAdapter(options: SpeechAdapterOptions): Native
       if (useExpo) {
         // Load only on the selected native path. A failed Expo session never
         // silently starts another microphone or falls back to an audio file.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- native module loaded only on a device that has it
         const expo = require('./expoPcmCapture') as typeof import('./expoPcmCapture');
         native = expo.createExpoPcmCapture(); expoPermission = expo.requestExpoSpeechPermission;
       } else native = requireOptionalNativeModule<NativePcmModule>('UskociVoice');

@@ -3,10 +3,10 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { changeStamp, onChange, type ChangeArea } from '../data/changeBus';
 import type { PagedListReload } from '../data/pagedListPager';
+import { sesijaSada, useSesija } from '../store/sesija';
 
 /** A list is read again on a visit after this long even when nothing was signalled. */
 const LIST_FRESH_MS = 5 * 60_000;
-import { sesijaSada, useSesija } from '../store/sesija';
 
 /** What the lifecycle needs from a paged-list pager (`createPagedListPager` and its wrappers). */
 type PagerLike<Scope> = {

@@ -2,7 +2,7 @@ import type { AiNeedSafety, AiNeedV2FactSource, AiNeedV2FactStatus } from '../co
 import type { NeedLocationInput } from '../contracts/location';
 import { decodeServiceHandoff, type ServiceHandoff } from '../contracts/serviceHandoff';
 import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate, type TypedCatalogReviewSlot, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
-import { isNeedFactV2Key, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_V2_DEFINITIONS, type NeedFactV2Key } from '../contracts/needFactsV2';
+import { isNeedFactV2Key, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_V2_DEFINITIONS, type NeedFactV2Key , LocationSlot } from '../contracts/needFactsV2';
 import type { PublicationEvaluation, PublishNeedReceipt } from '../contracts/publication';
 import { normalizeNeedLocation, normalizeTaskGeography, locationRevision, needExecutionScopes } from '../lib/location';
 import { countryCode } from '../lib/market';
@@ -11,10 +11,9 @@ import type { Ishod } from './ports';
 import { decodePublicationEvaluation } from './publicationClientService';
 import { slotLabel } from './aiNeedV2Ui';
 import { REVIEW_FACT_COPY, reviewStartPassed } from './reviewFactProblem';
-export { reviewFactProblem } from './reviewFactProblem';
-import type { LocationSlot } from '../contracts/needFactsV2';
 import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
+export { reviewFactProblem } from './reviewFactProblem';
 
 export type AiTaskReviewFact = Readonly<{
   id: string | null; key: NeedFactV2Key; value: unknown; displayValue: string;

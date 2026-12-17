@@ -8,6 +8,7 @@ import { permissionAsk } from '../../ui/permissions/permissionAsk';
 
 // Importing a flag-off screen must not initialize ExpoAudio. Factories are called only by the enabled native seam.
 type ExpoAudio = typeof import('expo-audio');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- native module loaded only on a device that has it
 const nativeAudio = (): ExpoAudio => require('expo-audio') as ExpoAudio;
 const supported = () => (Platform.OS === 'android' || Platform.OS === 'ios') && !Platform.isTV;
 const foreground = () => AppState.currentState === 'active';

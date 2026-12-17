@@ -108,7 +108,7 @@ function publicReviewCount(profile: JavniProfilProjekcija | null | undefined): n
  * degrade to unavailable trust while the explicit javniProfil() port itself
  * still fails loudly when called directly by a profile screen.
  */
-async function safePublicProfiles(profileIds: Array<string | null | undefined>, signal?: AbortSignal) {
+async function safePublicProfiles(profileIds: (string | null | undefined)[], signal?: AbortSignal) {
   const owner = sesijaSada();
   const accountId = owner.user?.id;
   const revision = owner.accountRevision;

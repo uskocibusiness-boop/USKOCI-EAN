@@ -125,7 +125,7 @@ export function useAgreementVoice(options: Options) {
   const visible = runtime?.scope === scope;
   useEffect(() => {
     if (hold.current?.runtime === runtime) retireStoppedHold();
-  }, [runtime, recording.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runtime, recording.phase]);  
   useEffect(() => {
     if (runtime?.current() && outboxState.phase === 'ready') void runtime.composer.restore().catch(() => {});
   }, [runtime, outboxState.phase]);

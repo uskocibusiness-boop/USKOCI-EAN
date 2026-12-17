@@ -10,7 +10,7 @@ export type AccountBlockReceipt = AccountBlockState & { clientRequestId: string;
 export type SafetyReportCommand = { targetAccountId: string; needId: string | null; agreementId: string | null;
   category: SafetyCategory; reason: string; narrative: string; clientRequestId: string };
 export type SafetyReportReceipt = { reportId: string; received: true; createdAt: string; clientRequestId: string; idempotentReplay: boolean; authoritative: true };
-export type MyBlockedAccounts = { accountId: string; items: Array<AccountBlockState & { displayName: string | null }>; nextCursor: string | null; authoritative: true };
+export type MyBlockedAccounts = { accountId: string; items: (AccountBlockState & { displayName: string | null })[]; nextCursor: string | null; authoritative: true };
 /** PKG-047: the person behind a public profile, so report and block can reach them from a screen that
  *  only ever knew the profile. `available` false is the server's own "this is not a target" — an unknown,
  *  inactive or hidden profile, the caller's own account, or a block in either direction — never an error.

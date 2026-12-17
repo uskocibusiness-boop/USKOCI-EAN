@@ -322,7 +322,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     if (!autoLocate || located.current || !focused || disabled || seed || !searchText.trim()) return;
     located.current = true;
     void runSearch(!conversation);
-  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, seed, searchText]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, seed, searchText]);  
   const useHere = async () => {
     if (!owns() || hereRequest.current) return;
     retireSearch();

@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, AppState, View, type StyleProp, type ViewStyle } from 'react-native';
 import { mediaClientService } from '../../data/mediaClientService';
-export { mediaAssetId } from '../../data/mediaAssetId';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -15,6 +14,7 @@ import { jpegDataUri } from './jpegDataUri';
 import { ownPhotoCache } from './ownPhotoCache';
 import { createPhotoMemoryCache } from './photoMemoryCache';
 import { useSyncRef } from '../../hooks/useSyncRef';
+export { mediaAssetId } from '../../data/mediaAssetId';
 
 const inMemoryPhotoCache = createPhotoMemoryCache();
 

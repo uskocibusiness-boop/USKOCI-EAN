@@ -139,6 +139,7 @@ export const authClientService: AuthClientPort = {
     assertCurrentAccount(expected);
     // Only the captured current account may begin the SDK's local logout.
     // Its Auth event, not this command or the screen, owns session cleanup.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when needed (native module / data child)
     const storage = require('./appStorage').default;
     const groupErasure = prepareGroupDraftErasure(expected.accountId, storage);
     const privateErasure = prepareAgreementOutboxErasure(expected.accountId, storage);
@@ -147,6 +148,7 @@ export const authClientService: AuthClientPort = {
     // Only Android records voice messages; web and iOS have no native files to clear.
     let voiceErasure: VoiceFileErasure | null = null;
     if (Platform.OS === 'android') {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when needed (native module / data child)
       try { voiceErasure = require('../features/voiceMessages/nativeVoiceFiles').prepareVoiceFileErasure(); }
       catch { /* unavailable native cleanup must not prevent local Auth logout */ }
     }

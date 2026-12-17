@@ -84,6 +84,7 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
   const about = profile?.biografija && profile.biografija.trim() ? profile.biografija : null;
   // The public sheet is also used by the offline Design Lab. Load the data-reading child only for an admitted profile.
   const CommentsSection = profile
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when needed (native module / data child)
     ? (require('../reviews/ReviewCommentsSection') as typeof import('../reviews/ReviewCommentsSection')).ReviewCommentsSection
     : null;
   return <ProductSheet title={name ?? 'Javni profil'} closeLabel="Zatvorite javni profil" backdropHint="Zatvara javni profil." onClose={onClose}>

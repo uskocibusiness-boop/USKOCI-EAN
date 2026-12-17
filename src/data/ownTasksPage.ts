@@ -1,9 +1,9 @@
 import type { PotrebaProjekcija } from '../contracts/projections';
 import { calendarInstant } from '../lib/calendarTime';
 import type { MarketplaceView, OwnedTaskCounts, OwnTasksScope } from './marketplaceView';
+import { record, uuid } from './serverReceipt';
 export { ownTasksScope } from './marketplaceView';
 export type { OwnTasksScope } from './marketplaceView';
-import { record, uuid } from './serverReceipt';
 
 /** Reject nonexistent civil instants and narrow decoded JSON values to strings. */
 const exactInstant = (value: unknown): value is string => typeof value === 'string' && calendarInstant(value) !== null;

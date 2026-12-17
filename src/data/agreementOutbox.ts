@@ -1,7 +1,7 @@
 import { agreementStorageSerial as serial, captureAgreementStorageOwner, prepareAgreementOutboxErasure } from './agreementOutboxStorage';
 import type { KeyErasureStorage } from './storageErase';
-export { prepareAgreementOutboxErasure } from './agreementOutboxStorage';
 import { AgreementMessageError, validMessagePhotos, validMessageVoice, type AgreementMessageCommand, type AgreementMessageErrorCode, type AgreementMessagePort } from '../contracts/agreementMessages';
+export { prepareAgreementOutboxErasure } from './agreementOutboxStorage';
 
 export type OutboxError = AgreementMessageErrorCode | 'STORAGE_UNAVAILABLE' | 'STORAGE_INVALID' | 'CAPACITY' | 'NOT_READY';
 export type OutboxEntry = Readonly<{

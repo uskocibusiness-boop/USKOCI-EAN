@@ -103,7 +103,7 @@ export function Segmented<K extends string>({ options, value, onChange, scroll =
     ]);
     slide.start();
     return () => slide.stop();
-  }, [target?.x, target?.width, underline, reduced, translateX, lineWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target?.x, target?.width, underline, reduced, translateX, lineWidth]);  
   const measure = (key: K) => (event: LayoutChangeEvent) => {
     if (!sliding) return;
     const { x, width } = event.nativeEvent.layout;

@@ -118,7 +118,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
   const today = serbianToday();
   const thread = useMemo(() => buildThread(state.messages.map((message): ThreadMessage => ({ id: message.messageId, moja: message.mine,
     posiljalacAccountId: message.senderAccountId, posiljalacIme: senderName(message, group), telo: message.body, vremeTekst: '', procitano: null,
-    createdAt: message.createdAt }))), [state.messages, group, today]); // eslint-disable-line react-hooks/exhaustive-deps
+    createdAt: message.createdAt }))), [state.messages, group, today]);  
   const peopleSheet = p.showPeople && group ? <ProductSheet title="Učesnici razgovora" closeLabel="Zatvorite učesnike" onClose={p.onTogglePeople}>
     {() => <View style={s.people}>
         {group.members.map(member => {

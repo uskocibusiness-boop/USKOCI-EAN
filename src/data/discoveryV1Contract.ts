@@ -48,7 +48,7 @@ export type DiscoveryV1Counts = {
   kind: 'exact_live'; observedAt: string; mapped: number; listed: number; inArea: number; withoutPoint: number; undated: number;
 };
 export type DiscoveryV1Availability = {
-  hasKnownWorkMode: boolean; hasKnownSchedule: boolean; priceModes: Array<'MY_PRICE' | 'OFFERS'>;
+  hasKnownWorkMode: boolean; hasKnownSchedule: boolean; priceModes: ('MY_PRICE' | 'OFFERS')[];
 };
 export type DiscoveryV1PageResponse = {
   version: typeof DISCOVERY_V1; mode: 'PAGE'; asOf: string; filterKey: string; anchor: DiscoveryV1Anchor;
@@ -232,7 +232,7 @@ function decodeCounts(value: unknown): DiscoveryV1Counts {
 function decodeAvailability(value: unknown): DiscoveryV1Availability {
   const row = object(value); exact(row, ['hasKnownWorkMode','hasKnownSchedule','priceModes'], 'DISCOVERY_V1_AVAILABILITY_SHAPE');
   const rawModes: unknown[] = Array.isArray(row.priceModes) ? row.priceModes : invalid('DISCOVERY_V1_AVAILABILITY_PRICE');
-  const modes: Array<'MY_PRICE' | 'OFFERS'> = rawModes.map((mode: unknown) => {
+  const modes: ('MY_PRICE' | 'OFFERS')[] = rawModes.map((mode: unknown) => {
     if (mode !== 'MY_PRICE' && mode !== 'OFFERS') invalid('DISCOVERY_V1_AVAILABILITY_PRICE');
     return mode as 'MY_PRICE' | 'OFFERS';
   });

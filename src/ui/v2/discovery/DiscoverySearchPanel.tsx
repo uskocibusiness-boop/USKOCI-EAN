@@ -150,7 +150,7 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
   // The route hands a fresh clone of its view with every snapshot, so `mapArea` is a new array each time: keyed by identity this effect asked for
   // a preview after every preview (a request loop while the panel was open). It follows the area's value.
   const mapAreaKey = mapArea ? mapArea.join(',') : '';
-  useEffect(() => { p6Search.onDraft({ ...previewDraft, placeSearch }, mapArea); }, [p6Search.onDraft, previewDraft, placeSearch, mapAreaKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { p6Search.onDraft({ ...previewDraft, placeSearch }, mapArea); }, [p6Search.onDraft, previewDraft, placeSearch, mapAreaKey]);  
   const today = serbianToday(now);
   const edit = (patch: Partial<SearchDraft>) => setDraft(current => normalize({ ...current, ...patch }));
 

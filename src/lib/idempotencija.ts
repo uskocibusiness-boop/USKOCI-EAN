@@ -1,4 +1,4 @@
-﻿
+
 /**
  * Kanonska generacija klijentskog identifikatora zahteva (clientRequestId).
  * Obezbedjuje idempotenciju komandi bez ad-hoc Math.random().
