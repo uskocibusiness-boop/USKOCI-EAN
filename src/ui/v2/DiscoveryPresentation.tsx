@@ -440,7 +440,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // out, so a move of the map never takes a pin away; only the list follows the area. "Now" is read again with every new
   // read, every time choice and every opening of the panel, so "Danas" and the past days of its grid are today's.
   const { query, price, area, when, where, places: freePlaces, place: chosenPlace, dates, pinPlace } = view;
-  const now = useMemo(() => new Date(), [items, when, dates, panel]);  
+  const now = useMemo(() => new Date(), [items, when, dates, panel]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapped = loading || error ? NO_ITEMS : items;
   const { inArea, withoutPoint, mappedWithoutPin } = useMemo(() => {
     const withPoint: MarketplaceItem[] = [], withoutPoint: MarketplaceItem[] = [];
@@ -554,7 +554,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!started.current || loading) return;
     if (mapped.length > 0 && mappedWithoutPin === mapped.length) setSheetIndex(SNAP.full);
     else if (!mapped.length && !area && !pinPlace && sheetIndex === SNAP.peek) setSheetIndex(SNAP.half);
-  }, [loading, refreshing, mapped.length, mappedWithoutPin, where, query, price, when, freePlaces, chosenPlace, dates]);  
+  }, [loading, refreshing, mapped.length, mappedWithoutPin, where, query, price, when, freePlaces, chosenPlace, dates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Empty results still belong on a map: keep geography available without requiring GPS or a first task.
   // Relations never remove a public pin, so the first map fit does not wait for the account overlay.
@@ -742,7 +742,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       && nativeSettledIndex.current === sheetIndex && restore.current === null
       && Math.abs(offset.current - (latestView.current.listOffset ?? 0)) <= 1;
     setSheetMount(current => departedMount(current, settled, props.scopeKey, rowMountSignature, layoutMountSignature));
-  }, [focused]);  
+  }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps -- only the departure itself decides
   // A new native mount starts from its requested index; written before any child effect or native event of that mount.
   const appliedMountKey = useRef(nativeMountKey);
   useInsertionEffect(() => {
@@ -1273,7 +1273,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const offMapNeeded = offMap ? exactPinless : 0;
   const offMapMore = offMap && !loading && !refreshing && !error && p6.pageHasMore && !p6.loadingMore
     && (!pinlessCountKnown || listed.length < offMapNeeded);
-  useEffect(() => { if (offMapMore && currentList()) p6.onNextPage(); }, [offMapMore, listed.length, mapped.length]);  
+  useEffect(() => { if (offMapMore && currentList()) p6.onNextPage(); }, [offMapMore, listed.length, mapped.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // The way in is a row under the count, only while some tasks are not on the map; the way out is its capsule.
 
   // The one state view: reading, not read, nothing here, nothing for these conditions, nothing at all. The map and the list always show every

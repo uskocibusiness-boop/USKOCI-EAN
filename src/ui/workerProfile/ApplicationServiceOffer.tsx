@@ -157,7 +157,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, openConversation, su
       owner.cancelWait?.();
     };
     // The keyed component's lease, not a render or state update, opens this read.
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []));
 
   const prepared = value && value.state !== 'NONE' ? value : null;

@@ -369,7 +369,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
       markViewed(autoCandidate);
     }
     // The derived notification sheet only marks the offer actually shown.
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCandidate, focusToken, readRevision]);
   // A notification passes an opaque response ID only after its owned event and Need
   // were read. The route never trusts that parameter as an offer: this screen opens
@@ -392,7 +392,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
     }
     // Each render owns its current focus/read/account fence; the session marker
     // prevents opening the same offer again after the viewed receipt comes back.
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, data, shownRows, paged.state.hasMore, paged.state.loadingMore, paged.state.moreError, paged.state.pageBoundReached,
     session.focused, session.active, session.reading]);
   // The row at the top of the list opens the Task itself, whichever screen the list was opened from.
@@ -408,7 +408,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
     const result = await readSelectedAgreement(needId, chosenId);
     return current() ? result : { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijavu.' };
     // `current` reads the render's focus token and read revision and the account; those are the dependencies.
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needId, chosenId, focusToken, readRevision, accountId, accountRevision]);
   // Paged: a later page may have been read after the task changed under the first one. Applications of two revisions are never shown together: the same refusal the whole list makes,
   // unless a choice is already being decided (its sheet is what matters then).

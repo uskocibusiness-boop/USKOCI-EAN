@@ -32,7 +32,7 @@ export function useCoverValue(coverBottom: number, reduced: boolean): SharedValu
     cover.set(rising
       ? withSpring(next, sys.motion.sheetSpring)
       : withTiming(next, { duration: sys.motion.sheetClose, easing: Easing.bezier(...sys.motion.easeOut) }));
-  }, [coverBottom, reduced]);  
+  }, [coverBottom, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
   return cover;
 }
 

@@ -122,7 +122,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
       if (unsent) rememberAgreementUnsentDraft(draftScope, snapshot.agreementVersion, form);
       else clearAgreementUnsentDraft(draftScope);
     }
-  }, [form, state.journal, state.phase, snapshot, draftScope]);  
+  }, [form, state.journal, state.phase, snapshot, draftScope]); // eslint-disable-line react-hooks/exhaustive-deps
   const prepare = (command: AgreementActionCommand, fromForm = false) => {
     if (!actionCurrent() || busy || submitting.current || !snapshot || reviewRef.current || (!fromForm && formRef.current)) return;
     const normalized = normalizeAgreementCommand(command);

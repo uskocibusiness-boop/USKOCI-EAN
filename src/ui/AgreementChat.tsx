@@ -352,7 +352,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   if (gallery && !visibleGallery) setGallery(null);
   useEffect(() => {
     if (covered.current && !visibleGallery) { covered.current = false; reportDisplayed(); }
-  }, [visibleGallery]);  
+  }, [visibleGallery]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadHistory = (direction: 'older' | 'newer') => {
     if (!mounted.current || source.current.messages !== messages || loadingOlder || loadingNewer || loading || error) return;
     cancelFollow(); following.current = false; remember(); restoring.current = true;
@@ -447,7 +447,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const centred = empty || error || (loading && !shown.length && !local.length);
   // The transcript as runs and lines: grouped bubbles, Serbian day lines, one small mark by each of my messages.
   const today = serbianToday();
-  const thread = useMemo(() => buildThread(shown), [shown, today]);  
+  const thread = useMemo(() => buildThread(shown), [shown, today]); // eslint-disable-line react-hooks/exhaustive-deps
   // The server read is the only automatic recovery for an unknown send; mount,
   // foreground and reconnect must never call a message writer.
   const sendsAllowed = writable && !terminal && !loading && !error;
