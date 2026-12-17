@@ -4,7 +4,7 @@ import type { JavniProfilPoverenje, JavniProfilProjekcija } from '../../contract
 import type { PublicWorkTrust } from '../../data/workTrustClientService';
 import { inicijali } from '../../lib/inicijali';
 import { plural } from './plural';
-import { FigureCell, FigureRow, NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
+import { NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
 import { publicTrustFacts } from '../profile/workTrustModel';
 import { ProductSheet } from '../product/ProductSheet';
 import { Press } from '../Press';
@@ -100,13 +100,15 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
               <T variant="label" style={s.retryText}>Osvežite javni profil</T>
             </Press>
           </View> : null}
+        {/* V30: the face on the left, the rating and the finished count beside it, a hairline under them. */}
         <View style={s.identity}>
           <View testID="public-profile-portrait" accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             <FaceEdge>{photo?.(profile.profilId, FACE) ?? <Avatar initials={initials} size={FACE} />}</FaceEdge>
           </View>
-          {profile.naslov ? <T variant="heading" style={s.line}>{profile.naslov}</T> : null}
+          {facts ? <TrustFigures facts={facts} /> : null}
         </View>
-        {facts ? <TrustFigures facts={facts} /> : null}
+        {profile.naslov ? <T variant="heading" style={s.ink}>{profile.naslov}</T> : null}
+        <View style={s.rule} />
         {about ? <View style={s.section}>
           <T accessibilityRole="header" variant="heading" style={s.ink}>O meni</T>
           <T selectable variant="body" style={s.ink}>{about}</T>
@@ -132,10 +134,8 @@ function PublicProfileLoading() {
   return <View testID="public-profile-loading" accessible accessibilityRole="text" accessibilityLabel="Učitavamo javni profil…"
     accessibilityState={{ busy: true }} accessibilityLiveRegion="polite" style={s.content}>
     <View style={s.identity} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <View style={s.skeletonPortrait} /><View style={s.skeletonTitle} />
-    </View>
-    <View style={s.skeletonFigures} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <View style={s.skeletonFigure} /><View style={s.skeletonFigure} />
+      <View style={s.skeletonPortrait} />
+      <View style={s.skeletonFigures}><View style={s.skeletonFigure} /><View style={s.skeletonFigure} /></View>
     </View>
     <View style={s.section} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={s.skeletonSubtitle} /><View style={s.skeletonLine} /><View style={s.skeletonLine} />
@@ -153,10 +153,22 @@ function TrustFigures({ facts }: { facts: JavniProfilPoverenje }) {
     ? { value: finished.toLocaleString('sr-Latn-RS'), label: plural(finished, 'završen Dogovor', 'završena Dogovora', 'završenih Dogovora').replace(/^\S+\s/u, '') }
     : null;
   if (!rating && !completed) return null;
-  return <FigureRow testID="public-profile-figures">
-    {rating ? <FigureCell figure={rating} testID="public-profile-figure-rating" /> : null}
-    {completed ? <FigureCell figure={completed} testID="public-profile-figure-finished" /> : null}
-  </FigureRow>;
+  return <View testID="public-profile-figures" style={s.figures}>
+    {rating ? <InlineFigure figure={rating} testID="public-profile-figure-rating" /> : null}
+    {completed ? <InlineFigure figure={completed} testID="public-profile-figure-finished" /> : null}
+  </View>;
+}
+
+/** One figure beside the face: the value (with the star for a rating) over its small label, as in V30. */
+function InlineFigure({ figure, testID }: { figure: Figure; testID?: string }) {
+  const spoken = figure.spoken ?? `${figure.value ?? figure.word ?? ''} ${figure.label}`.trim();
+  return <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={spoken}>
+    {figure.value ? <View style={s.valueRow}>
+      {figure.star ? <FactArt kind="star" size={16} /> : null}
+      <T variant="heading" style={s.ink}>{figure.value}</T>
+    </View> : <T variant="bodyStrong" style={s.ink}>{figure.word}</T>}
+    <T variant="note" tone="muted">{figure.label}</T>
+  </View>;
 }
 
 /**
@@ -178,17 +190,18 @@ const s = StyleSheet.create({
   ink: { color: sys.color.ink },
   content: { gap: layout.section, paddingTop: sys.space.sm, paddingBottom: sys.space.sm },
   // The face and the person's own line stand in one centred column: a long line wraps and stays centred.
-  identity: { alignItems: 'center', gap: sys.space.sm },
-  line: { color: sys.color.ink, textAlign: 'center' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: sys.space.lg, paddingHorizontal: sys.space.sm },
+  figures: { flex: 1, gap: sys.space.sm },
+  valueRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: sys.color.line },
   facts: { gap: layout.group },
   section: { gap: sys.space.md },
   refreshNotice: { gap: sys.space.xs },
   retry: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: sys.space.sm },
   retryText: { color: sys.color.green },
   skeletonPortrait: { width: FACE, height: FACE, borderRadius: FACE / 2, backgroundColor: sys.color.wash },
-  skeletonTitle: { width: '55%', height: 22, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
-  skeletonFigures: { flexDirection: 'row', justifyContent: 'center', gap: sys.space.sm },
-  skeletonFigure: { width: '42%', height: 76, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
+  skeletonFigures: { flex: 1, gap: sys.space.sm },
+  skeletonFigure: { width: '50%', height: 32, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
   skeletonSubtitle: { width: '28%', height: 20, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
   skeletonLine: { height: 16, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
 });

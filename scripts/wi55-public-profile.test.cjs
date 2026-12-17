@@ -14,7 +14,7 @@ function sheet() {
     h.stubs[`src/ui/system/${file}.tsx`] = { [name]: h.host(name) };
   h.stubs['src/ui/v2/QuietReadState.tsx'] = { QuietReadState: h.host('QuietReadState') };
   h.stubs['src/ui/system/layout.ts'] = { layout: {} };
-  h.stubs['src/ui/profile/ProfileFigures.tsx'] = { FigureRow: h.host('FigureRow'), FigureCell: h.host('FigureCell'),
+  h.stubs['src/ui/profile/ProfileFigures.tsx'] = {
     NEW_RATING: { value: 'Nova ocena' }, ratingFigure: (average, count) => ({ value: String(average).replace('.', ','), count }) };
   return h.load('src/ui/system/PublicProfileSheet.tsx').PublicProfileSheet;
 }
@@ -41,7 +41,7 @@ test('public profile: name, description, rating and completed count; no city or 
   for (const id of ['public-profile-figure-reliability', 'public-profile-fact-agreed'])
     assert.equal(nodes(r, n => n.props?.testID === id).length, 0, id);
   assert.doesNotMatch(all, /Dogovoreno \d/i);
-  assert.equal(nodes(r, n => n.props?.testID === 'public-profile-figure-finished')[0].props.figure.label, 'završen Dogovor');
+  assert.match(all, /41 \| završen Dogovor/);
   await unmount(r);
 });
 
