@@ -25,14 +25,11 @@ export const ownProfileClientService = {
     const kind = intent === 'narucilac' ? 'REQUESTER' : 'WORKER';
     const supabase = supabaseKlijent();
     try {
-      const { data: userData, error: authError } = await supabase.auth.getUser();
-      if (!current()) throw new Error('PROFILE_ACCOUNT_CHANGED');
-      if (authError || !userData.user) throw new Error('AUTH_REQUIRED');
-      if (userData.user.id !== accountId) throw new Error('PROFILE_ACCOUNT_CHANGED');
+      // The signed-in session names the account (checked by `current()`); RLS binds the read to the caller's JWT.
 
       const { data, error } = await supabase.from('app_profiles')
         .select('id,account_id,kind,display_name,city,profile_status')
-        .eq('account_id', userData.user.id)
+        .eq('account_id', accountId)
         .eq('kind', kind)
         .maybeSingle();
       if (!current()) throw new Error('PROFILE_ACCOUNT_CHANGED');

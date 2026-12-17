@@ -272,9 +272,10 @@ function acceptedSchedule(terms: Record<string, unknown>): string {
 }
 
 async function userId() {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error('AUTH_REQUIRED');
-  return data.user.id;
+  // The signed-in session names the account; every RPC is still bound to the caller's JWT on the server.
+  const id = sesijaSada().user?.id;
+  if (!id) throw new Error('AUTH_REQUIRED');
+  return id;
 }
 
 export type AgreementProblemReceipt = {

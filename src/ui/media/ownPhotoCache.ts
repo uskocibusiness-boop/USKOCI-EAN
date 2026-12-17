@@ -15,9 +15,9 @@ import { sesijaSada } from '../../store/sesija';
  * The rules, each one held by a test:
  * - A record belongs to one account, one account revision and one profile (a picture also to one asset). A record of another account or revision
  *   is never found, and is thrown away by the next record that is accepted. A new photograph is a new asset, so it is a new key.
- * - A description is not read again for `OWN_PHOTO_FRESH_MS`. Up to `OWN_PHOTO_KEEP_MS` it is still drawn while the profile is asked again, so the
- *   face is never replaced by a letter while the app stays in front; older than that it is forgotten. A profile without a photograph is not
- *   remembered, and the answer that says so also forgets the pictures it had.
+ * - A description (also "no photograph") is not read again for `OWN_PHOTO_FRESH_MS`. Up to `OWN_PHOTO_KEEP_MS` it is still drawn while the profile is asked again, so the
+ *   face is never replaced by a letter while the app stays in front; older than that it is forgotten. An answer of no photograph also forgets the
+ *   pictures it had.
  * - At most `OWN_PHOTO_MAX_ENTRIES` descriptions and pictures; the least recently used goes first. A picture too large to hold is not remembered.
  * - Leaving the foreground keeps what is remembered (owner, 05.12.2026: the own face and name must not load again after a short trip out of the
  *   app); it is still memory only and still forgotten after `OWN_PHOTO_KEEP_MS`. A read that began before the app left the foreground cannot
@@ -37,10 +37,10 @@ const MAX_PICTURE_LENGTH = 3_000_000;
 /** The authority a record is kept under: the account and the revision of its session. */
 export type OwnPhotoScope = Readonly<{ accountId: string; accountRevision: number }>;
 /** What the profile was last said to have, and whether that is recent enough not to be asked again. */
-export type RememberedPhoto = Readonly<{ photo: MediaPreview; fresh: boolean }>;
+export type RememberedPhoto = Readonly<{ photo: MediaPreview | null; fresh: boolean }>;
 
 type Entry = { scope: string; profileId: string; at: number };
-type Description = Entry & { photo: MediaPreview };
+type Description = Entry & { photo: MediaPreview | null };
 type Picture = Entry & { assetId: string; uri: string };
 
 const descriptions = new Map<string, Description>();
@@ -133,8 +133,8 @@ export const ownPhotoCache = {
       if (picture.scope !== id || picture.profileId !== profileId) continue;
       if (photo && picture.assetId === photo.assetId) picture.at = now; else pictures.delete(key);
     }
-    if (photo) store(descriptions, `${id}|${profileId}`, { scope: id, profileId, photo, at: now });
-    else descriptions.delete(`${id}|${profileId}`);
+    // 17.12.2026: "no photograph" is remembered too, so a profile without one is not asked again on every screen.
+    store(descriptions, `${id}|${profileId}`, { scope: id, profileId, photo, at: now });
   },
 
   rememberImage(scope: OwnPhotoScope, profileId: string, assetId: string, uri: string, mark: number) {

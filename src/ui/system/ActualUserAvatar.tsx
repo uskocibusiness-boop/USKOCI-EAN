@@ -12,10 +12,12 @@ import { sys } from './tokens';
 
 export const ROOT_AVATAR_SIZE = 48;
 const TARGET = 56;
-let lastIdentity: { scope: string; identity: unknown } | null = null;
+let lastIdentity: { scope: string; identity: unknown; at: number } | null = null;
+/** The header's name and face are not read again within this time (17.12.2026: every tab read them again). */
+const IDENTITY_FRESH_MS = 60_000;
 /** Records a face read for `scope` (when there is one) and answers the face kept for it. Module state, not render state. */
 function rememberIdentity(scope: string, read: unknown): unknown {
-  if (read) lastIdentity = { scope, identity: read };
+  if (read && (lastIdentity?.scope !== scope || lastIdentity.identity !== read)) lastIdentity = { scope, identity: read, at: Date.now() };
   return lastIdentity?.scope === scope ? lastIdentity.identity : null;
 }
 function forgetIdentity() { lastIdentity = null; }
@@ -27,6 +29,9 @@ export function ActualUserAvatar({ onPress, label = 'Moj profil', expanded }: {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const read = useCallback(async (signal: AbortSignal) => {
+    const now = sesijaSada(), fresh = lastIdentity;
+    if (fresh && fresh.scope === `${accountId ?? ''}:${now.accountRevision}` && Date.now() - fresh.at < IDENTITY_FRESH_MS)
+      return fresh.identity as Awaited<ReturnType<typeof ownProfileClientService.read>>;
     const requester = await ownProfileClientService.read(accountId ?? '', 'narucilac');
     if (signal.aborted) throw new Error('HEADER_PROFILE_READ_RETIRED');
     // The hub uses the requester identity first. Only authoritative absence permits the worker fallback.

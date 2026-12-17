@@ -370,9 +370,7 @@ export const supabaseIzvor: SupabaseIzvor = {
     if (!owner.user) throw new Error('WORKER_PROFILE_AUTH_REQUIRED');
     const account = { accountId: owner.user.id, accountRevision: owner.accountRevision };
     const options = { account, errors: {}, fallback: 'WORKER_PROFILE_READ_FAILED', invalid: 'WORKER_PROFILE_INVALID' };
-    const auth = await readOwnedResult({ ...options, request: () => supabase.auth.getUser(),
-      decode: raw => sameId(record(record(raw)?.user)?.id, account.accountId) ? true : null });
-    if (!auth.ok) throw new Error('WORKER_PROFILE_READ_FAILED');
+    // The session already names the account; the RPC itself is bound to the caller's JWT (no extra Auth round trip).
     const result = await readOwnedResult({ ...options, request: () => supabase.rpc('rpc_get_worker_profile_for_edit', {}),
       decode: raw => decodeOwnedWorkerProfile(raw, account.accountId),
     });
