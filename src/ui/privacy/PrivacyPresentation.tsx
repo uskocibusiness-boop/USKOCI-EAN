@@ -5,6 +5,8 @@ import { SettingsGroup, SettingsRow, SettingsText as T } from '../settings/Setti
 import { Disclosure } from '../system/Disclosure';
 import { InfoButton } from '../system/InfoButton';
 import { ListRow } from '../system/ListRow';
+import { Glyph } from '../system/Glyph';
+import { FactArt } from '../system/FactArt';
 import { ruleWidth } from '../system/layout';
 import { sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
@@ -66,20 +68,27 @@ export function PrivacyBody({ policy, execution, admitted, expandedRule, onToggl
   onOpen: (path: PrivacyPath) => void;
   /** The route's row "Zatvaranje naloga". */ closure: ReactNode;
 }) {
-  return <SettingsGroup>
+  // V30: two titled groups, every row with its quiet picture.
+  return <><SettingsGroup title="Vaši podaci">
     {/* A row that tells, with its mark: the three points are the owner's privacy wording and stand behind it. */}
-    <ListRow title="Ko šta vidi" trailing={<InfoButton testID="who-sees-info" title="Ko šta vidi" lines={WHO_SEES_WHAT} />} />
+    <ListRow leading={<Glyph name="eye" size={22} tone="ink" />} title="Ko šta vidi"
+      trailing={<InfoButton testID="who-sees-info" title="Ko šta vidi" lines={WHO_SEES_WHAT} />} />
     <View>
-      <Disclosure label="Rokovi čuvanja" expanded={retentionOpen} onToggle={onToggleRetention}>
+      <Disclosure label="Rokovi čuvanja" art="clock" artQuiet expanded={retentionOpen} onToggle={onToggleRetention}>
         <RetentionBody policy={policy} execution={execution} admitted={admitted} expandedRule={expandedRule} onToggle={onToggle} onRefresh={onRefresh} />
       </Disclosure>
       <View pointerEvents="none" style={s.rule} />
     </View>
-    <SettingsRow compact valuePlacement="below" label="Izvoz podataka" value={words.export} onPress={() => onOpen('/profil/izvoz')} />
-    <SettingsRow compact valuePlacement="below" label="Blokirane osobe" value={words.blocked} onPress={() => onOpen('/profil/blokirani')} />
-    <SettingsRow compact valuePlacement="below" label="Pravila i saglasnosti" value={words.legal} onPress={() => onOpen('/profil/pravna')} />
+    <SettingsRow last valuePlacement="below" label="Izvoz podataka" value={words.export ?? 'Zatražite kopiju svojih podataka'}
+      icon={<FactArt kind="download" size={24} muted />} onPress={() => onOpen('/profil/izvoz')} />
+  </SettingsGroup>
+  <SettingsGroup title="Kontakt i bezbednost">
+    <SettingsRow valuePlacement="below" label="Blokirane osobe" value={words.blocked}
+      icon={<Glyph name="shield" size={22} tone="ink" />} onPress={() => onOpen('/profil/blokirani')} />
+    <SettingsRow valuePlacement="below" label="Pravila i saglasnosti" value={words.legal}
+      icon={<Glyph name="tasks" size={22} tone="ink" />} onPress={() => onOpen('/profil/pravna')} />
     {closure}
-  </SettingsGroup>;
+  </SettingsGroup></>;
 }
 
 /** What "Rokovi čuvanja" opens: the schedule, or why there is none. */

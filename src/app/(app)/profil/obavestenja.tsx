@@ -16,8 +16,8 @@ type ActionScope = { accountId: string; revision: number; leaving: boolean };
  * list, the quiet hours) stood in both. `PushPreferences` now reads and writes both sets, so there is nothing to choose here: no tab, no
  * caption, no set to remember. The inbox still hands over the set it was filtered to (`skup`); it is not read, since every set is on the screen.
  *
- * The bar says "Podešavanja": the screen is opened from Profil and from the gear of Obaveštenja, and the name it had ("Podešavanja
- * obaveštenja") wrapped to two lines on the owner's phone. Nothing here owns the data: this route owns only the leaving.
+ * The bar says "Obaveštenja", as in V30 (one word, one line; "Podešavanja obaveštenja" wrapped on the owner's phone).
+ * Nothing here owns the data: this route owns only the leaving.
  */
 /** The visit dispatches its exit once: the flag lives on its scope object, set outside render (WI-40). */
 function markLeaving(scope: ActionScope) { scope.leaving = true; }
@@ -76,7 +76,7 @@ export default function PushSettings() {
   <Stack.Screen options={{ headerShown: false }} />
   {/* The arrow says only "Nazad": this screen is opened from Profil and from the gear in Obaveštenja, so naming one of
       them would be wrong for the other. */}
-  <DetailTopBar title="Podešavanja" onBack={requestBack} />
+  <DetailTopBar title="Obaveštenja" onBack={requestBack} />
   <PushPreferences onDirtyChange={setDirty} onWritingChange={setWriting} />
   {confirm.sheet}
  </SafeAreaView>;

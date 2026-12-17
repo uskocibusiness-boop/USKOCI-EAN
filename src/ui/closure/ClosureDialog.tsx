@@ -9,6 +9,7 @@ import { authClientService } from '../../data/authClientService';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { closureIntentJournal, type ClosureIntent } from './closureIntent';
 import { SettingsRow } from '../settings/SettingsPresentation';
+import { Glyph } from '../system/Glyph';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import { useReducedMotion } from '../system/motion';
 import { ClosureView, closureUnconfirmedCopy, type ClosureBlockerPlace, type ClosureModel } from './ClosurePresentation';
@@ -27,8 +28,8 @@ export function ClosureEntry({ canOpen = () => true, disabled = false }: { canOp
   const reduced = useReducedMotion();
   useFocusEffect(useCallback(() => () => setOpen(false), []));
   return <>
-    <SettingsRow compact last label="Zatvaranje naloga"
-      disabled={disabled} onPress={() => { if (!open && canOpen()) setOpen(true); }} />
+    <SettingsRow last label="Zatvaranje naloga" detail="Pregledajte obaveze i posledice"
+      icon={<Glyph name="profile" size={22} tone="ink" />} disabled={disabled} onPress={() => { if (!open && canOpen()) setOpen(true); }} />
     {open ? <Modal visible presentationStyle="fullScreen" animationType={reduced ? 'none' : 'fade'} onRequestClose={() => requestClose.current?.()}>
       <ClosureDialog key={`${user?.id ?? ''}:${accountRevision}`} onClose={() => setOpen(false)} closeRequestRef={requestClose} />
     </Modal> : null}

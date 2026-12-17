@@ -4,7 +4,7 @@ import { BuildIdentity } from '../BuildIdentity';
 import { BrandLockup } from '../entry/BrandAssets';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
-import { FactRow } from '../system/FactRow';
+import { FactArt } from '../system/FactArt';
 import { sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow, SettingsScreen } from './SettingsPresentation';
 
@@ -30,16 +30,15 @@ export function AboutView({ onBack, onRules, onPrivacy, onHowItWorks }: { onBack
         onLayout={event => { const available = event.nativeEvent.layout.width; if (available > 0) setBrandWidth(Math.min(BRAND_MAX, available)); }}>
         <BrandLockup width={brandWidth} />
       </View>
-      <T variant="copy" tone="muted" style={s.tagline}>USKOČI — Vaš partner za svaki zadatak.</T>
+      <T variant="title" accessibilityLabel="USKOČI — Vaš partner za svaki zadatak." style={s.tagline}>Vaš partner za{'\n'}svaki zadatak</T>
     </View>
-    <SettingsGroup title="Tražite pomoć ili uskačete — na istom nalogu">
-      <View style={s.facts}>
-        <FactRow size="detail" art="publish" value="Objavi zadatak" note="Recite šta Vam treba. Izaberite ko će pomoći." />
-        <FactRow size="detail" art="money" value="Uskoči i zaradi" note="Pronađite zadatak za svoje veštine." />
-      </View>
-      <T variant="note" tone="muted" style={s.ai}>Asistent pomaže da sastavite zadatak. Vi pregledate i potvrđujete.</T>
-    </SettingsGroup>
-    <SettingsGroup title="O aplikaciji">
+    {/* V30: the two things one account can do, side by side, each with its picture. */}
+    <View style={s.ways}>
+      <Way art="publish" title="Objavi zadatak" note="Kada Vam treba pomoć." />
+      <Way art="money" title="Uskoči i zaradi" note="Kada želite da pomognete." />
+    </View>
+    <T variant="note" tone="muted" style={s.center}>Jedan nalog i zajednička reputacija za obe mogućnosti. Asistent pomaže da sastavite zadatak, a Vi pregledate i potvrđujete.</T>
+    <SettingsGroup>
       <SettingsRow label="Kako radi" icon={<Glyph name="info" size={22} tone="ink" />} onPress={onHowItWorks} />
       <SettingsRow label="Pravila i saglasnosti" icon={<Glyph name="tasks" size={22} tone="ink" />} onPress={onRules} />
       <SettingsRow label="Privatnost i podaci" icon={<Glyph name="shield" size={22} tone="ink" />} last onPress={onPrivacy} />
@@ -48,10 +47,19 @@ export function AboutView({ onBack, onRules, onPrivacy, onHowItWorks }: { onBack
   </SettingsScreen>;
 }
 
+function Way({ art, title, note }: { art: 'publish' | 'money'; title: string; note: string }) {
+  return <View accessible accessibilityRole="text" accessibilityLabel={`${title}. ${note}`} style={s.way}>
+    <FactArt kind={art} size={56} />
+    <T variant="bodyStrong" style={s.center}>{title}</T>
+    <T variant="note" tone="muted" style={s.center}>{note}</T>
+  </View>;
+}
+
 const s = StyleSheet.create({
   brand: { alignItems: 'center', gap: sys.space.base, paddingTop: sys.space.base },
   lockup: { width: '100%', alignItems: 'center' },
-  tagline: { textAlign: 'center' },
-  facts: { gap: sys.space.base },
-  ai: { paddingTop: sys.space.base },
+  tagline: { textAlign: 'center', color: sys.color.ink },
+  ways: { flexDirection: 'row', gap: sys.space.md, paddingTop: sys.space.lg },
+  way: { flex: 1, alignItems: 'center', gap: sys.space.xs },
+  center: { textAlign: 'center' },
 });

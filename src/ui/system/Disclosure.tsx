@@ -6,12 +6,13 @@ import { T } from '../Text';
 import { FactArt, type FactArtKind } from './FactArt';
 import { useReducedMotion } from './motion';
 import { sys } from './tokens';
+import { layout } from './layout';
 
 /**
  * The art column of a row with art: the art's width and the air after it, so the opened part lines up under the label.
  * Spacing is on the sys.space scale; the inset is a card's own padding, so a row's text lines up with the cards around it.
  */
-const ART_WIDTH = 32, ART_GAP = sys.space.md, INSET = sys.space.lg;
+const ART_WIDTH = layout.slot, ART_GAP = sys.space.md, INSET = sys.space.lg;
 
 /**
  * The one "open in place" row (master design plan, 2026-09-24: sixteen hand-made open/close blocks had sixteen carets
@@ -22,8 +23,9 @@ const ART_WIDTH = 32, ART_GAP = sys.space.md, INSET = sys.space.lg;
  * Controlled when `expanded` is passed (the caller owns the state and hears `onToggle`); otherwise it keeps its own.
  * `divider` draws the hairline above the row; `inset` pads the row for a list drawn inside a card.
  */
-export function Disclosure({ label, hint, art, expanded, defaultExpanded = false, onToggle, divider = false, inset = false, style, children }: {
+export function Disclosure({ label, hint, art, artQuiet = false, expanded, defaultExpanded = false, onToggle, divider = false, inset = false, style, children }: {
   label: string; hint?: string; art?: FactArtKind;
+  /** The picture in the quiet flat set, beside rows that carry flat symbols. */ artQuiet?: boolean;
   expanded?: boolean; defaultExpanded?: boolean; onToggle?: (next: boolean) => void;
   divider?: boolean; inset?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode;
 }) {
@@ -33,7 +35,7 @@ export function Disclosure({ label, hint, art, expanded, defaultExpanded = false
   return <View style={[divider && s.divider, style]}>
     {/* The hint is a fact about what the row holds ("Tvoj broj je podeljen"), so a screen reader hears it too. */}
     <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ expanded: open }} onPress={toggle} scaleTo={0.99} style={[s.row, inset && s.inset]}>
-      {art ? <View style={s.art}><FactArt kind={art} size={26} /></View> : null}
+      {art ? <View style={s.art}><FactArt kind={art} size={26} muted={artQuiet} /></View> : null}
       <View style={s.copy}>
         <T variant="bodyStrong" style={s.label}>{label}</T>
         {hint ? <T variant="note" tone="muted">{hint}</T> : null}
