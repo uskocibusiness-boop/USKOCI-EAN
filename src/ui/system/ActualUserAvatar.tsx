@@ -21,6 +21,21 @@ function rememberIdentity(scope: string, read: unknown): unknown {
   return lastIdentity?.scope === scope ? lastIdentity.identity : null;
 }
 function forgetIdentity() { lastIdentity = null; }
+/** The identity read for `scope` less than `IDENTITY_FRESH_MS` ago, or null. */
+function freshIdentity(scope: string): unknown {
+  const fresh = lastIdentity;
+  return fresh && fresh.scope === scope && Date.now() - fresh.at < IDENTITY_FRESH_MS ? fresh.identity : null;
+}
+
+/** The header's own identity: the one read less than a minute ago, or the requester identity, else the worker's. */
+async function readHeaderIdentity(accountId: string | undefined, signal: AbortSignal) {
+  const fresh = freshIdentity(`${accountId ?? ''}:${sesijaSada().accountRevision}`);
+  if (fresh !== null) return fresh as OwnProfileIdentity | null;
+  const requester = await ownProfileClientService.read(accountId ?? '', 'narucilac');
+  if (signal.aborted) throw new Error('HEADER_PROFILE_READ_RETIRED');
+  // The hub uses the requester identity first. Only authoritative absence permits the worker fallback.
+  return requester ?? ownProfileClientService.read(accountId ?? '', 'uskocer');
+}
 
 /** Own, current-account identity only. Reads never block the header or change its navigation authority. */
 export function ActualUserAvatar({ onPress, label = 'Moj profil', expanded }: {
@@ -28,15 +43,7 @@ export function ActualUserAvatar({ onPress, label = 'Moj profil', expanded }: {
 }) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
-  const read = useCallback(async (signal: AbortSignal) => {
-    const now = sesijaSada(), fresh = lastIdentity;
-    if (fresh && fresh.scope === `${accountId ?? ''}:${now.accountRevision}` && Date.now() - fresh.at < IDENTITY_FRESH_MS)
-      return fresh.identity as Awaited<ReturnType<typeof ownProfileClientService.read>>;
-    const requester = await ownProfileClientService.read(accountId ?? '', 'narucilac');
-    if (signal.aborted) throw new Error('HEADER_PROFILE_READ_RETIRED');
-    // The hub uses the requester identity first. Only authoritative absence permits the worker fallback.
-    return requester ?? ownProfileClientService.read(accountId ?? '', 'uskocer');
-  }, [accountId]);
+  const read = useCallback((signal: AbortSignal) => readHeaderIdentity(accountId, signal), [accountId]);
   const resource = useFocusedResource(read);
   // The header lives as long as the signed-in tabs. When its account goes (signed out, or another one signed in) nothing of that account's photograph
   // stays in memory; a header that is only drawn again for the same account forgets nothing.
