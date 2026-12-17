@@ -30,6 +30,7 @@ export function LocationMapPreview(props: Props) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const geometry = JSON.stringify(props.points);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, geometry, props.coarse, props.route]);
   const live = useRef<Owner | null>(null);
   const authority = useRef(props.canUse); useSyncRef(authority, props.canUse);

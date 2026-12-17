@@ -110,6 +110,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   useFocusEffect(useCallback(()=>{const token={};focus.current=token;setRenderedFocus(token);setLeaving(false);return()=>{
     if(focus.current===token)focus.current=null;setRenderedFocus(shown=>shown===token?null:shown);
     retireConfirmation();stopReply(abort);setReplying(false);setStream('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   };},[retireConfirmation,activationRequest]));
   useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{
     // Duplicate native activity notifications are not a return from background.

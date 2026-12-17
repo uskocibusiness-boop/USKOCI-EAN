@@ -57,6 +57,7 @@ export function useTaskQaInline(needId: string | null, revision: number | null =
     if (!feed.ok) throw fail(feed);
     return { kind: 'READ', needId, accountId, context: context.podatak, rows: feed.podatak };
     // `revision` is not read inside: a new version of the task is a new read, and the resource is rebuilt with the callback.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [needId, revision, accountId, accountRevision]);
   const resource = useFocusedResource(load);
   const { data, loading, error } = resource;

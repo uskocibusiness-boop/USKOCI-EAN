@@ -100,6 +100,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const errorRef = useRef(false); useSyncRef(errorRef, error);
   const mounted = useRef(true), searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null), searchGeneration = useRef(0);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const visit = useMemo(() => ({}), [props.activity, coordinator]);
   const latestVisit = useRef(visit); useSyncRef(latestVisit, visit);
   const resumed = useRef(false);
@@ -263,6 +264,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
         if (activityRefNow.current === null) props.onRetentionFailed?.();
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [coordinator, commit]);
 
   // The view the person has just asked for, until the read for it lands. The presentation builds its next change on the view it was last

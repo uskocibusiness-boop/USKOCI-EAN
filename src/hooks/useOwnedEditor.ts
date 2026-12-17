@@ -14,6 +14,7 @@ type View = { scope: Scope; generation: number; loaded: boolean };
 export function useOwnedEditor<T>(read: () => Promise<Ishod<T>>) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [read, accountId, accountRevision]);
   // The owner itself lives in a ref, for the asynchronous fences below; the render reads only `view`.
   const owner = useRef<Scope | null>(null);

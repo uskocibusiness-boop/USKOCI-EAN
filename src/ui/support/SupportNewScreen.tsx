@@ -123,6 +123,7 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
   const [choicePage, setChoicePage] = useState(0);
   const confirm = useConfirmSheet();
   const disabled = state.phase !== 'READY' || !state.capabilities?.canCreate || !!state.pending || choosing;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const draftView = useMemo(() => ({}), [topic, context, title, body, desired, disabled, selectedEvidence]);
   const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const requiresAgreement = topic === 'COLLABORATION' || topic === 'NO_SHOW';
@@ -151,7 +152,9 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
     if (state.pending || state.phase === 'SENDING') { clearSupportNewDraft(draftScope); return; }
     if (dirty) rememberSupportNewDraft(draftScope, { topic, title, body, desired });
     else clearSupportNewDraft(draftScope);
-  }, [current, draftScope, dirty, state.pending, state.phase, topic, title, body, desired]);
+    // `current` is read when the effect runs; as a dependency (a new function each render) it re-saved the draft on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftScope, dirty, state.pending, state.phase, topic, title, body, desired]);
   // Leaving with typed words asks first, in every state that keeps them on screen. Not while a send is running or
   // unconfirmed: those words may already have reached support, so "neće biti sačuvan" would not be true.
   const guarded = dirty && !state.pending && state.phase !== 'SENDING';

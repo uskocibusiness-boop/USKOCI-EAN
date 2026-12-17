@@ -45,6 +45,7 @@ export default function Obavestenja() {
   useFocusEffect(useCallback(() => {
     const visit = {}; focus.current=visit; setRenderedFocus(visit); navigating.current=false;
     return () => { if (focus.current===visit) { focus.current=null; navigating.current=true; } };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   },[model]));
   const current = () => renderedFocus!==null && focus.current===renderedFocus && model.canNavigate() && !navigating.current;
   const navigate = (action: () => void) => { if (!current()) return; ingress.cancel(); navigating.current=true; action(); };

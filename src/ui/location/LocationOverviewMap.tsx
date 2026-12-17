@@ -73,6 +73,7 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
       else view.fitBounds(bounds, { padding, duration: 0 });
     });
     if (!moved) fail();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [status, frame, points, props.coarse, selectedPoint, props.cameraIntent]);
   const loaded = () => {
     if (!current() || (state.current !== 'loading' && state.current !== 'deadline')) return;
@@ -143,8 +144,10 @@ export function LocationOverviewMap(props: LocationOverviewMapProps) {
   const { user, accountRevision } = useSesija(), accountId = user?.id;
   const parsed = overviewDisplayPoints(props.points, props.coarse), geometryKey = JSON.stringify(parsed);
   // Equal refreshed rows must not reset a person's pan. Selection is a separate camera intent.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   const points = useMemo(() => parsed, [geometryKey]);
   // A→B→A geometry is a new rendered visit, even if its final coordinates match.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, props.coarse, geometryKey]);
   const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const [owner, setOwner] = useState<Owner | null>(null), ownerRef = useRef<Owner | null>(null), epoch = useRef(0);

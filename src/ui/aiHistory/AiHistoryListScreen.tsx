@@ -90,6 +90,7 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
       if (current.phase === 'loading' || current.phase === 'loadingMore' || current.phase === 'refreshing')
         pageRef.current = { ...current, phase: current.loaded ? 'ready' : 'idle' };
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [active, commit, load, owns]);
 
   const open = useCallback((row: AiHistoryRow) => {

@@ -60,6 +60,7 @@ function OwnedGroupConversation({agreementId,fromInbox=false,initialTarget,embed
    else setEpoch(x=>x+1);
   });
   return()=>{clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
  },[agreementId,accountId,accountRevision,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
  const renderedOwner=shownOwner,controller=shownEngine;
  // A token renewal changes only the Realtime authorization owner. The active

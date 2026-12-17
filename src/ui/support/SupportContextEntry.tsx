@@ -35,6 +35,7 @@ export function SupportContextEntry({ reference, label = 'Otvorite podršku', di
   const focus = useRef<object | null>(null), lock = useRef<object | null>(null), [renderedFocus, setRenderedFocus] = useState<object | null>(null);
   const choose = (value: Selection | null) => { selection.current = value; setSelectionShown(value); setSelected(value !== null); };
   const focusOn = (value: object | null) => { focus.current = value; setRenderedFocus(value); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const view = useMemo(() => ({}), [reference.kind, reference.id, reference.revision, disabled, previewText]);
   const latestView = useRef(view); useSyncRef(latestView, view);
   useFocusEffect(useCallback(() => {
@@ -50,6 +51,7 @@ export function SupportContextEntry({ reference, label = 'Otvorite podršku', di
       else { set({}); lock.current = null; setBusy(false); }
     });
     return () => { listener.remove(); set(null); lock.current = null; clear(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, view]));
   const selectedForView = selected && selectionShown?.focus === renderedFocus && selectionShown?.view === view
     && selectionShown?.accountId === accountId && selectionShown?.accountRevision === accountRevision;

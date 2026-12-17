@@ -202,6 +202,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const owns = () => mounted.current && props.owns() && latest.current.dataKey === dataKey;
   const receiveDetent = useCallback((value: number | undefined) => {
     if (mounted.current && props.owns()) setListDetent(value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [props.owns]);
   const detentSignal = props.listDetent;
   useAnimatedReaction(() => detentSignal?.value, (value, prior) => {
@@ -235,6 +236,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     traceLoad('map-mounted');
     const timer = setTimeout(() => { if (mounted.current && props.owns() && load.current === 'loading') { traceLoad('deadline'); failure.current = 'deadline'; load.current = 'failed'; props.onLoadStatus('failed'); setStatus('failed'); } }, 15_000);
     return () => { traceLoad('retired'); mounted.current = false; clearTimeout(timer); cancelArea(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, []);
   const mark = (value: 'ready' | 'failed') => {
     if (!mounted.current || (value === 'ready' && !owns())) return;

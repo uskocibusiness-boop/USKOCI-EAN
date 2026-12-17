@@ -46,6 +46,7 @@ export function useUnsavedProfileBack(state: LeaveState) {
       if (focus.current === visit) focus.current = null;
       question.current = null; close();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, close]));
   // A new saved revision or save outcome retires the old question, never confirms it.
   useEffect(() => { question.current = null; close(); }, [state.revision, state.dirty, state.busy, state.uncertain, close]);

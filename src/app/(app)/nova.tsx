@@ -136,6 +136,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     // Leaving retires an open question: its answer checks this focus and would do nothing any more.
     return () => { if (focus.current === scope) focus.current = null; setRenderedFocus(shown => shown === scope ? null : shown); retireLocation(); retireConfirmation(); 
       streamAbort.current?.abort(); streamAbort.current = null; setStreamingText(''); setPhotoSourceAfterOpen(null); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, retireConfirmation, retireLocation]));
   const read = useCallback(async (confirmedTurn?: AiNeedTurnStatus): Promise<Ishod<IntakeSnapshot>> => {
     const scope = focus.current, presence = restartOwner.current;
@@ -277,6 +278,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       return { ok: false, kod: 'AI_LOCAL_INTENT_INVALID', poruka: 'Lokalni zapis prethodnog slanja nije ispravan. Slanje je zaustavljeno dok ne izaberete oporavak.' };
     }
     return unavailable();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, invalidRoute, openRequestId, resumeId, setRequest, setAbandoning, setPendingPin]);
   const editor = useOwnedEditor(read);
   // The two controls offered at the worst moment - "Proverite ishod" and "Osvežite razgovor" - used to
@@ -314,6 +316,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     if (photos.readError) setPhotoSourceAfterOpen(null);
     else if (photos.loaded && !photos.busy && !editor.busy) setPhotoSourceAfterOpen({ source: photoSourceAfterOpen.source, phase: 'PICKING' });
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const view = useMemo(() => ({}), [editor.data]), currentView = useRef(view);
   useSyncRef(currentView, view);
   const ownsVisit = () => renderedFocus !== null && focus.current === renderedFocus

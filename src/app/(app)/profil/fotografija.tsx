@@ -71,6 +71,7 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
     [accountId, accountRevision]);
   useFocusEffect(useCallback(() => { const token = {}; focus.current = token; setDrawnFocus(token); navigating.current = false; setPickError(null);
     return () => { if (focus.current === token) { focus.current = null; setDrawnFocus(null); } bytes.current = null; publishJournal(); abort.current?.abort(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [owns, profileId, publishJournal]));
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     const token = focus.current, current = () => !!token && focus.current === token && owns();

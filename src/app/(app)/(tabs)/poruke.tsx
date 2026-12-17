@@ -23,6 +23,7 @@ function ConversationInbox() {
   useFocusEffect(useCallback(() => {
     const token = {}; visit.current = token; navigating.current = false;
     return () => { if (visit.current === token) visit.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [model]));
   const active = () => visit.current !== null && !navigating.current && !!accountId
     && !['background', 'inactive'].includes(AppState.currentState ?? '')

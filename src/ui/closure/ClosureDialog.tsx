@@ -138,6 +138,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
     });
     return () => { focus.current = null; locked.current = false; flow.current.retireQuestion(); subscription.remove(); };
   // Scope follows account incarnation; token refresh leaves the pending intent intact.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision]));
   async function send(i: ClosureIntent, token: object) {
     if (!live(token)) return;

@@ -110,6 +110,7 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     // refused every press, silently, for the rest of that screen's life.
     setScope(owner);
     return () => { if (focus.current === owner) { focus.current = null; setScope(null); } };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [source]));
   const load = useCallback(async (request: OwnAgreementPageRequest) => {
     // A root read advances the drawn generation so callbacks from older rows cannot act on the new list.

@@ -158,6 +158,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       interrupted.current += queue.current.length; setQueue([]); kept.current.clear(); publishKept(); setSending(null); setBatch(null);
       operation.current = false; setBusy(false); setWorking(null);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [conversationId, key, owns, scope]));
   const token = focusToken;
   const current = () => !!token && focused.current === token && bound.current === scope && owns() && !leaving.current;

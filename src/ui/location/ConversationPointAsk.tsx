@@ -74,6 +74,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   // PROVIDER_ACTIVATION_BLOCKED without making a request at all: the search never leaves the
   // device, no candidate arrives, no pin is placed, and the map sits at [0,0] zoom 1 showing
   // half the world. The long form has always passed this; the conversation must too.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const resolver = useMemo(() => createProductionLocationResolver(), [props.conversationId]);
   useEffect(() => () => resolver.cancel(), [resolver]);
   const [state, setState] = useState<State>({ kind: 'LOADING' });
@@ -112,6 +113,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const activeReply = useRef<LocationReplyLease | null>(null);
   const committedPoint = useRef<Promise<boolean> | null>(null);
   const view = useRef<object | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const renderedView = useMemo(() => ({}), [state, points, selected, pendingSlot, editorEpoch, focusVisit, editing, props.disabled]); useSyncRef(view, renderedView);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

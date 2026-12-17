@@ -96,6 +96,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
       else setEpoch(value => value + 1);
     });
     return () => { listener.remove(); controller.dispose(); if (owner.current === scope) owner.current = null; if (engine.current === controller) engine.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [agreementId, accountId, accountRevision, epoch, draftScope, start, openFormFromState]));
   const renderedOwner = owner.current, controller = engine.current;
   const current = () => renderedOwner !== null && owner.current === renderedOwner && engine.current === controller

@@ -51,6 +51,7 @@ export function useSupportController(target: SupportTarget) {
       setState(initialSupportState);
     };
   // A new focus creates a new owner token; no promise from the previous screen may update this one.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [identity, accountId, accountRevision, epoch]));
   const candidate = shownOwner;
   const renderedOwner = candidate?.accountId === accountId && candidate.accountRevision === accountRevision && candidate.identity === identity ? candidate : null;

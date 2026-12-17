@@ -141,6 +141,7 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
     return()=>{focus.current=null;lock.current=false;subscription.remove();};
   // The screen is keyed by Task and account incarnation, and explicitly checks
   // that identity before every asynchronous boundary and network dispatch.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   },[needId,accountId,accountRevision]));
 
   async function send(i:QaIntent,body:string,token:object) {

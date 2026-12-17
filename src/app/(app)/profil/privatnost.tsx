@@ -25,6 +25,7 @@ function OwnedPrivacy() {
   useFocusEffect(useCallback(() => {
     const scope = {}; focus.current = scope; navigating.current = false; setVisit(scope); setExpandedRule(null); setRetentionOpen(false);
     return () => { if (focus.current === scope) focus.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision]));
   const readPolicy = useCallback(async () => {
     const result = await retentionPolicyClientService.readStatus();

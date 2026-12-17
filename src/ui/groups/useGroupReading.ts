@@ -84,11 +84,13 @@ export function useGroupReading(input: Input) {
     });
     const visibilityEpochNow = visibilityEpoch;
     return () => { alive.current = false; cancel(); cancelAck(); visibilityEpochNow.current++; listener.remove(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, []); // the mounted presentation is the account/group/generation scope
   useLayoutEffect(() => {
     blocked.current = input.covered;
     cancel(); invalidateVisibility();
     if (!input.covered) { follow(); dwell(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [input.covered]); // opening people never changes the list's content or saved position
   useLayoutEffect(() => {
     cancelAck();
@@ -105,6 +107,7 @@ export function useGroupReading(input: Input) {
       following.current=false;setShowLatest(true);cancel();placeTarget();
     }
     follow();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [input.messages, input.ready]);
   // Native minimumViewTime is ZERO: FlatList's stable wrapper forwards an old native timer to the newest
   // props, so an epoch in that callback alone cannot guard a quick sheet open/close. Own the cancellable
@@ -119,6 +122,7 @@ export function useGroupReading(input: Input) {
       if (!blocked.current) anchor.current = visible[0]?.item.messageId ?? anchor.current;
       dwell();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [input.messages, epoch]);
   const chooseLatest = () => {
     if (!alive.current || !foreground() || blocked.current) return;

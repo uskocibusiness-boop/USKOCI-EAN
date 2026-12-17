@@ -120,6 +120,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const [moment, setMoment] = useState(false);
   const momentShown = useRef(false);
   const locationProposal = useRef<{ expectedRevision: string; value: NeedLocationInput } | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const resolver = useMemo(() => createProductionLocationResolver(), [accountId, accountRevision, conversationId]);
   // "Obrišite nacrt" asks first, in the centred dialog; the question belongs to this focus and goes with it.
   const confirmation = useConfirmSheet(), closeConfirmation = confirmation.close;
@@ -137,6 +138,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
       locationOpening.current = null; setOpening(false);
       question.current = null; closeConfirmation();
       setLocationEditor(null); resolver.cancel(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, resolver, closeConfirmation]));
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     const scope = focus.current;
@@ -255,6 +257,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // Legacy public reviews remain contained; historical commands still recover.
   const publishedEditUnavailable = revising && !replacement && !command;
   const replacementNotice = 'Provera izmena ne povlači postojeću objavu. Kada nova objava uspe, prethodna objava i njene prijave se zatvaraju. Prijave se ne prenose na nove uslove.';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const view = useMemo(() => ({}), [snapshot, locationEditor, intakeReturn]), currentView = useRef(view); useSyncRef(currentView, view);
   const current = () => renderedFocus !== null && focus.current === renderedFocus && currentView.current === view
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision

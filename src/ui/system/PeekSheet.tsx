@@ -49,6 +49,7 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
   const systemReduced = useSystemReducedMotion();
   const reduced = callerReduced ?? systemReduced;
   const sheet = useRef<BottomSheet>(null), closing = useRef(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [contentKey]);
   const current = useRef(identity); useSyncRef(current, identity);
   const closeOwner = useRef<object | null>(null), recovering = useRef(false), previous = useRef(identity);

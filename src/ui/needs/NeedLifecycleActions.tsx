@@ -132,8 +132,10 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
     });
     return () => { retired = true; app.remove(); controller.current?.dispose(); controller.current = null;
       if (scope.current === owner) { scope.current = null; setDrawnScope(null); } latch.current = false; closeConfirmation(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, needId, storageKey, reload]));
   const active = view.loading || view.review !== null || view.command !== null || view.error !== null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   useEffect(() => { p.onActiveChange(active); return () => p.onActiveChange(false); }, [active, p.onActiveChange]);
   const eligible = (action: Action) => {
     const need = latest.current.need;

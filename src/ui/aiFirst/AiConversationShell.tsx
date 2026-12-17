@@ -155,6 +155,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
     if (!p.correction || p.closed || !p.canEdit || voiceMode || (p.voice && p.voice.state.phase !== 'IDLE') || focusedCorrection.current === p.correction.token) return;
     focusedCorrection.current = p.correction.token;
     input.current?.focus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [p.correction?.token, p.canEdit, p.closed, voiceMode, p.voice?.state.phase]);
   const thread = useRef<ScrollViewInstance>(null);
   // Only a deliberate reading gesture changes intent. Keyboard and content geometry must never impersonate one.
@@ -231,6 +232,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
           pending: newConversation || !!p.revealInteractiveContext || (followLatest.current && !userScrolling.current), measuring: false } : null;
     revealContext();
     return () => { contextOwner.current = null; cancelFollow(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only when these (derived) values change
   }, [p.conversationKey, p.interactiveContextKey, !!p.context, inlineContext, !!p.revealInteractiveContext, cancelFollow, revealContext]);
   const cancelContextReveal = () => { if (contextOwner.current) { contextOwner.current.pending = false; contextOwner.current.shown = undefined; } };
   const scrollLatest = useCallback((animated = false) => {

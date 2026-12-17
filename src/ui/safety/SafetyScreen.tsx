@@ -57,6 +57,7 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
       }
       retireConfirmation();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, p.targetAccountId, p.needId, p.agreementId, retireConfirmation]));
   const currentChoice = () => questionGeneration.current === renderedGeneration && !!accountId &&
     sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision &&

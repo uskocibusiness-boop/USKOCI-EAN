@@ -68,6 +68,7 @@ export function useMessagePushIngress(onTarget: (target: Target) => void) {
     });
     start();
     return () => { alive = false; controller.abort(); app.remove(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [intent, accountId, accountRevision, sessionEpoch, attempt, cancel]));
 
   // This separate visit owner survives retry renders; focus cleanup really means

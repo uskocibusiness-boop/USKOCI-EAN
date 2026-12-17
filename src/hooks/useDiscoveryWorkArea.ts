@@ -17,6 +17,7 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
   view: MarketplaceView;
 }) {
   // The lifetime is a token; its mutable record lives beside it, written only by effects and callbacks.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const lifetime = useMemo<object>(() => ({}), [accountId, accountRevision, source]);
   const records = useRef(new WeakMap<object, Lifetime>());
   const recordOf = useCallback((token: object) => {

@@ -28,6 +28,7 @@ export function DisplayNameForm(p: { savedName: string; /** The name already typ
   /** A read is in flight or a write is. */ checking: boolean; check: () => void; save: (name: string, key: string) => Promise<void> }) {
   const [name, setName] = useState(p.typed ?? p.savedName), request = useRef<{ name: string; id: string } | null>(null);
   const unchanged = name.trim() === p.savedName;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   useEffect(() => { p.onDirtyChange?.(!unchanged); }, [unchanged, p.onDirtyChange]);
   // A grey button says why it is grey (owner rule, 2026-09-23): an emptied name, and the saved name being read again (the form stays on
   // screen; the editor would refuse a save without a word, review of step 9, 2026-09-24). Busy states are named by the action itself.

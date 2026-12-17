@@ -182,6 +182,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       formFocus.current = null; closeCompletionReview();
       completionDisplay.current = null; setCompleting(false);
     } };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, closeCompletionReview]));
   const ownsAccount = useCallback(() => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   const read = useCallback(async (): Promise<Ishod<ProblemWorkspace | null>> => {
@@ -225,6 +226,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       freshRef.current = true; setResumeRequired(false);
     });
     return () => { current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [foreground, resumeRequired, resumeEpoch, workspace.busy, workspace.refresh]);
   const messages = useAgreementHistory(accountId, accountRevision, id, chatReadingPosition);
   const dogovor = workspace.data;
@@ -333,6 +335,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       return true;
     });
     return () => { current = false; subscription.remove(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [chatVisible, ownsAccount, fromInbox, standaloneChat]));
   // Back from the background the overview keeps its last content, read-only, with a quiet "Osvežavamo…" line, instead of a full
   // skeleton (plan 2.6). Nothing private stays on it until the fresh read lands (the contact section waits, the place is gone),

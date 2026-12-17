@@ -195,6 +195,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     // a filter that came back empty draws the empty answer and its way back instead, never rows of other sets under it.
     // V30 (17.12.2026): Nacrti and Prethodni are tabs at the top, like Dogovori; the list no longer ends in rows to them.
     return out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [reading, error, grouped, visible, exact, hasOthers, filterActive, counts, paging, view.section, props.refreshError]);
 
   // What the rows call is the route's latest, read at press time, so `renderItem` never changes and the cards under it stay as they are.

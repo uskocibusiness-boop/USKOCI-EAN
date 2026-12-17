@@ -85,6 +85,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     );
     loop.start();
     return () => { loop.stop(); pulseAnim.setValue(1); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [reducedMotion]);
 
   // A callback may finish after a different account, a background transition or

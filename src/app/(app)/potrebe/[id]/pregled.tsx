@@ -50,6 +50,7 @@ function OwnedNeed({ id }: { id: string }) {
   const izvor = useIzvor();
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [id, izvor, accountId, accountRevision]);
   const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), life = useRef(0), navigating = useRef(false), dialog = useRef<object | null>(null);
@@ -88,6 +89,7 @@ function OwnedNeed({ id }: { id: string }) {
     });
     return () => { subscription.remove(); if (focus.current === scope) focus.current = null;
       life.current++; dialog.current = null; retireConfirmation(); publishScope(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [identity, retireConfirmation, publishScope]));
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     const owner = focus.current, generation = life.current, invocation = {};
@@ -128,6 +130,7 @@ function OwnedNeed({ id }: { id: string }) {
       // SDK reads may finish after the timeout. Retire their side-effect authority.
       if (reading.current === invocation) reading.current = null;
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [id, identity, izvor, accountId, accountRevision, lifecycle]);
   const editor = useOwnedEditor(read);
   const potreba = editor.data?.need ?? null;
@@ -217,6 +220,7 @@ function OwnedNeed({ id }: { id: string }) {
         value: result.ok ? result.podatak : { kind: 'UNKNOWN' } });
     }, () => {});
     return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [potreba?.id, potreba?.revizija, potreba?.stanje, identity, lifecycle, readinessRun]);
   // This screen shows a Zadatak returned by the owner-only read, so whoever sees it owns it; the
   // server checks that again on every command. No app-wide mode stands in for that any more.

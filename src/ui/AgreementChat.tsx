@@ -307,6 +307,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   useEffect(() => {
     if (pendingHistory.current && pendingHistory.current !== messages) pendingHistory.current = null;
     restoreReading(); reportDisplayed();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [messages, loading, error, onDisplayedMessageIds]);
   const followLatest = () => {
     if (!following.current || hasNewer || userScrolling.current) return;

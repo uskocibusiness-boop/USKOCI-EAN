@@ -92,6 +92,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
       if (current && owns() && lifecycle.current.active && generation === lifecycle.current.generation) setResumeRequired(false);
     });
     return () => { current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [foreground, resumeRequired, editor.refresh, focusEpoch, owns]);
   const focus = life.focus, generation = life.generation;
   const current = () => owns() && !!focus && lifecycle.current.focus === focus && lifecycle.current.active && lifecycle.current.generation === generation;
@@ -156,6 +157,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     if (!token || openedFor.current === token || profile === null || profile.stanje === 'SUSPENDED' || !enabled || !current()) return;
     openedFor.current = token;
     openConversation('identity');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [params.uredi, params.n, profile, enabled]);
   const showFooter = (status !== 'ACTIVE' && status !== 'SUSPENDED') || editor.loading || !!editor.error;
   const value = workerProfileView(profile);

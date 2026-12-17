@@ -417,7 +417,9 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   const clarificationQuestion = `Gde tačno je ${title.toLocaleLowerCase()}? Dopunite opis ili označite tačku na mapi.`;
   const promptAlternatives = phase === 'AMBIGUOUS' ? alternatives.slice(0, 3) : [];
   // Incarnations, not coordinate equality: A→B→A cannot revive a reply to an older pin.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const promptToken = useMemo(() => noviUuidZahtevId(), [scopeKey, position, origin, address, notes, searchText, lookup, candidatePage]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const proposalId = useMemo(() => noviUuidZahtevId(), [scopeKey, position, origin, address, notes]);
   const currentPrompt = useRef(promptToken); useSyncRef(currentPrompt, promptToken);
   const latestActions = useRef({ confirm, correct }); useSyncRef(latestActions, { confirm, correct });

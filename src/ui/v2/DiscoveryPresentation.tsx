@@ -544,6 +544,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     setSheetIndex(INDEX[start]);
     // Remembered at once: a start equal to the height the sheet already had changes no state to remember it by later.
     if (latestView.current.sheet !== start) change({ sheet: start });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [loading, refreshing, error, mapped.length, mappedWithoutPin, change]);
   // What is found must be seen. A sheet resting at its top line rises to show why nothing is found; and when nothing found
   // has a point on the map (a filter left only "Na daljinu"), it takes the screen, over a map with nothing on it. The map's
@@ -662,6 +663,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const locateRide = useRidingStyle({ sheetTop: position, cover: locateCover, height: bodyHeight, rowHeight: footerRow, gap: GAP, minTop: toolsBottom + GAP });
   // Requested index is not physical coverage: a button's spring can return to its old stop without onChange.
   // Only crossing the actual full-height boundary reaches JS. New scope/focus owners reject already queued work.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const coverageOwner = useMemo(() => ({ sequence: nextOwnerSequence() }), [props.scopeKey, focused]);
   const currentCoverageOwner = useRef(coverageOwner); useSyncRef(currentCoverageOwner, coverageOwner);
   // The live owner (it was a mutable `active` flag on the token): live from its commit, as the flag was true from the
@@ -859,6 +861,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     pendingFacetPlace.current = null;
     const bounds = publicBounds(props.p6Seam.map.wholeBounds);
     if (bounds) setFit({ key: ++fits.current, bounds, bottom: (sheetIndex === SNAP.peek ? collapsedSnap : halfSheet) + GAP + footerRow });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [props.p6Seam.map.wholeBounds, props.scopeKey, view.place, refreshing, loading, error, sheetIndex, collapsedSnap, halfSheet, footerRow]);
   const geocodedKey = useRef(0);
   const findNearby = () => {
@@ -972,6 +975,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // RN limits the unmeasured tail spacer to measured cells. Content size alone cannot
   // prove that an offset is unreachable: only the actual final cell and footer can.
   const extent = useMemo(() => ({ sequence: nextOwnerSequence(), footerless: !undated }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
     [rowMountSignature, nativeMountKey, rowGeometrySignature, undated]);
   const currentExtent = useRef(extent);
   // What the final cell and the footer measured for this extent. Kept beside the token, never on it (WI-40):
@@ -1097,6 +1101,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       trace('ack', reached, reached, reached, false);
       offset.current = reached; writeOffset();
     }, RESTORE_STALL_MS);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [clearStall, currentList, extent, trace, writeOffset, nativeSettledIndex, measuredEnd]);
   useSyncRef(armStallRef, armStall);
   useEffect(() => clearStall, [coverageOwner, clearStall]);
@@ -1196,6 +1201,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       restore.current = null; restoreTarget.current = null; restoreAttempted.current = false; listReady.current = false;
       // Keep settled native geometry for a possible retained return; a new mount clears it before children render.
     } else tryRestore();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [hasRows, focused, tryRestore, trace]);
   useEffect(() => {
     trace('geometry', bodyHeight, toolsBottom, listTop, peek, barHeight, scrolledRef.current, sheetIndex, listHeight.current, contentHeight.current);

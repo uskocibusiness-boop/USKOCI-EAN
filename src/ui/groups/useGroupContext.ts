@@ -35,6 +35,7 @@ export function useGroupContext(agreementId: string, enabled = true) {
       else setEpoch(value => value + 1);
     });
     return () => { listener.remove(); if (owner.current === scope) owner.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [agreementId, accountId, revision, epoch, enabled]));
   const current = () => enabled && renderedOwner !== null && owner.current === renderedOwner && latest.current === context
     && !['inactive', 'background'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;

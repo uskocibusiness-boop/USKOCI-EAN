@@ -146,6 +146,7 @@ function SupportDetailVisit({ model, caseId }: { model: Model; caseId: string })
   const canReply = allowed(replyKind);
   const replyTooLong = Array.from(replyText).length > REPLY_LIMIT;
   const canSend = !actionsDisabled && !!replyText.trim() && !replyTooLong;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const draftView = useMemo(() => ({}), [replyText, actionsDisabled, key]);
   const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const send = () => {
@@ -290,6 +291,7 @@ function SupportFormSheet({ action, targetId, detail, model, onClose }: {
   const [body, setBody] = useState(''), [reason, setReason] = useState(''), [outcome, setOutcome] = useState<'ACCEPTED' | 'REJECTED'>('ACCEPTED');
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const disabled = state.phase !== 'READY' || !!state.pending;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const draftView = useMemo(() => ({}), [action, targetId, body, reason, outcome, evidenceIds, disabled]);
   const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const allowed = (kind: SupportAction) => supportActionAllowed(detail, kind);

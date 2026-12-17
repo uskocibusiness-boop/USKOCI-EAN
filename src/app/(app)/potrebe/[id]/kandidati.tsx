@@ -220,6 +220,7 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
       return { ok: true, podatak: { need, candidates: NO_ROWS, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Prijave trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
     finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [id, izvor, currentAccount, resume, pager, accountId, accountRevision, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
   const refreshEditor = editor.refresh;

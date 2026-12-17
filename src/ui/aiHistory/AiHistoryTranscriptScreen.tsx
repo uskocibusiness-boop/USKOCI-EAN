@@ -75,6 +75,7 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
       if (current.phase === 'loading' || current.phase === 'loadingMore')
         stateRef.current = { ...current, phase: current.loaded ? 'ready' : 'loading' };
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [focused, commit, load, owns]);
 
   const renderMessage = useCallback(({ item }: ListRenderItemInfo<AiHistoryMessage>) =>

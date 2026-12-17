@@ -23,6 +23,7 @@ export default function IzvozPodataka() {
 }
 function OwnedExport() {
   const { user, accountRevision } = useSesija(); const accountId = user?.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const identity = useMemo(() => ({}), [accountId, accountRevision]);
   const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), navigating = useRef(false), dialog = useRef<object | null>(null);
@@ -49,6 +50,7 @@ function OwnedExport() {
     setNow(Date.now());
     return () => { if (focus.current === scope) focus.current = null; dialog.current = null; retireConfirmation();
       download.current?.abort(); download.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [identity, retireConfirmation]));
   const owned = () => focus.current !== null && latestIdentity.current === identity && !!accountId
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;

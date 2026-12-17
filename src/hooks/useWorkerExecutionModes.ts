@@ -50,6 +50,7 @@ export function useWorkerExecutionModes(profileId: string | null, profileRead = 
       alive = false; request += 1; pending?.abort(); pending = null; refreshRef.current = () => undefined; subscription.remove();
       setState({ key, view: { kind: 'loading' } });
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [accountId, accountRevision, profileId, profileRead, key]));
   return { view: state.key === key ? state.view : { kind: 'loading' } as WorkerExecutionModeView,
     refresh: useCallback(() => refreshRef.current(), []) };

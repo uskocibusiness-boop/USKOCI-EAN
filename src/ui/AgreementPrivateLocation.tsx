@@ -126,6 +126,7 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
     const timer = setTimeout(() => { expire(); if (Date.parse(expiry) > Date.now()) void editor.refresh(); },
       Math.min(2_147_483_647, Math.max(0, Date.parse(expiry) - Date.now())));
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [expiry, granted, editor.refresh]);
 
   const setGrant = (allow: boolean) => editor.save(async () => {

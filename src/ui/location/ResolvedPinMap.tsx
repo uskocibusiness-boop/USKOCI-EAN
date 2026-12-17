@@ -88,6 +88,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const [idleToken, setIdleToken] = useState<object | null>(null);
   const idle = useRef<object | null>(null);
   const [centeredToken, setCenteredToken] = useState<object | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   const token = useMemo(() => ({}), [position?.latitude, position?.longitude, coarse, disabled]);
   const latest = useRef({ token, props }); useSyncRef(latest, { token, props });
   // Initial context fits every real resolver candidate, without choosing any of them.
@@ -138,6 +139,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     } else if (hintBounds) {
       camera.current?.fitBounds(hintBounds, { padding: { top: 24, bottom: 24, left: 24, right: 24 }, duration: 0 });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest values at run time; re-runs only on the listed fields
   }, [pin?.latitude, pin?.longitude, singleHint?.latitude, singleHint?.longitude, requestedHintZoom, coarse, disabled, status]);
   const observeCenter = (value: unknown) => {
     if (!owns() || !pin || load.current !== 'ready') return;

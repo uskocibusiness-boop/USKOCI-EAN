@@ -67,6 +67,7 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
       if (foreground) activate(); else retire();
     });
     return () => { subscription.remove(); retire(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- identity key: rebuilt only when these values change (stale-answer fence)
   }, [user?.id, accountRevision]));
   const current = () => !!token && focus.current === token && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
