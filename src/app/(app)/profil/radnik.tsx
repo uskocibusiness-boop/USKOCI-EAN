@@ -21,7 +21,7 @@ import { V2Action } from '../../../ui/v2/V2Action';
 import { WorkerProfileFooter, WorkerProfileForm, WorkerProfileFrame, WorkerProfileStatus, type WorkerNavigation } from '../../../ui/workerProfile/WorkerProfilePresentation';
 import { workerProfileView } from '../../../ui/workerProfile/workerProfileDraft';
 import { workerProfileInfoLines } from '../../../ui/workerProfile/workerProfileFacts';
-import { rememberAiCorrection } from '../../../data/aiCorrectionIntent';
+import { rememberAiCorrection, rememberServiceRemoval } from '../../../data/aiCorrectionIntent';
 import type { WorkerAiPart } from '../../../ui/workerProfile/workerProfileFacts';
 
 type Snapshot = { profile: RadnikProfilProjekcija | null; read: number };
@@ -108,6 +108,12 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
       if(correction)router.navigate({pathname:'/profil/razgovor',params:{aiCorrection:correction.token}});
     }else router.navigate('/profil/razgovor');
   };
+  // Owner, 17.12.2026: a service is removed through JA MOGU, so the description is aligned in the same review.
+  const removeService = (service: string) => {
+    if (!enabled || !current() || latestStatus.current === 'SUSPENDED' || !accountId) return;
+    const removal = rememberServiceRemoval({ accountId, accountRevision }, service);
+    if (removal) router.navigate({ pathname: '/profil/razgovor', params: { aiCorrection: removal.token } });
+  };
   const refresh = () => { if (current()) void editor.refresh(); };
   const navigate = (path: WorkerNavigation, pointOnly = false) => {
     if (!enabled || !current()) return;
@@ -181,7 +187,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     {!visible ? <WorkerProfileStatus loading={!foreground || resumeRequired || editor.loading} error={editor.error} retry={refresh} />
       : <View testID="worker-profile-reading" onLayout={resumeReading}><WorkerProfileForm draft={value} disabled={!enabled} status={status} navigate={navigate}
         checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates}
-        openConversation={openConversation} showConversationAction={status !== 'DRAFT'} profileExists={profile !== null} introOnly={introOnly}
+        openConversation={openConversation} onRemoveService={removeService} showConversationAction={status !== 'DRAFT'} profileExists={profile !== null} introOnly={introOnly}
         face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh}
         accountName={accountName} onUseAccountName={() => openConversation('identity')} /></View>}

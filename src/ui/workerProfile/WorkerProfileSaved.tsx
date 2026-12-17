@@ -27,7 +27,7 @@ export const SKILL_CHIPS_MAX = 8;
  * The route owns status, the AI entry and restrictions on a suspended profile.
  */
 export function WorkerProfileSaved({ draft, status, disabled, openConversation, accountName = null, onUseAccountName, nameWorking = false,
-  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, onEarnings }: {
+  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, onEarnings, onRemoveService }: {
   draft: WorkerProfileView; status: ReactNode; disabled: boolean;
   /** A part opens as local context in the same owned AI conversation. */ openConversation: (part?: WorkerAiPart) => void;
   /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
@@ -39,6 +39,7 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
   /** The rating in the card (a line, or nothing). */ rating?: ReactNode;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
   /** V30: the private record of done and agreed work. */ onEarnings?: () => void;
+  onRemoveService?: (service: string) => void;
 }) {
   const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : '';
   const name = accountName?.trim() || draft.ime.trim();
@@ -63,7 +64,7 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
     <View testID="worker-profile-work-card" style={s.section}>
       <T variant="heading" accessibilityRole="header">Vaše usluge</T>
       <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'}
-        area={onSite ? area : ''} disabled={disabled} readOnly={readOnly} openConversation={openConversation} />
+        area={onSite ? area : ''} disabled={disabled} readOnly={readOnly} openConversation={openConversation} onRemoveService={onRemoveService} />
       {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
       {!readOnly ? <Press accessibilityRole="button" accessibilityLabel="Dodajte uslugu" accessibilityHint="Otvara razgovor u kom dodajete uslugu."
         disabled={disabled} onPress={() => { if (!disabled) openConversation('skills'); }} style={s.add}>
@@ -91,9 +92,10 @@ export function WorkerProfileSaved({ draft, status, disabled, openConversation, 
   </View>;
 }
 
-function SkillsRow({ skills, services, loading, area, disabled, readOnly, openConversation }: {
+function SkillsRow({ skills, services, loading, area, disabled, readOnly, openConversation, onRemoveService }: {
   skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean; area: string;
   disabled: boolean; readOnly: boolean; openConversation: (part?: WorkerAiPart) => void;
+  /** The small trash beside a service: opens the conversation with its removal written out. */ onRemoveService?: (service: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -137,10 +139,18 @@ function SkillsRow({ skills, services, loading, area, disabled, readOnly, openCo
               {detail ? <Glyph name="caret-right" size={18} tone="muted" /> : null}
             </>;
             const spoken = `${skill}${scope ? `, ${savedServiceScopeText[scope]}` : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`;
-            return detail ? <Press key={skill} accessibilityRole="button" accessibilityLabel={spoken}
+            const row = detail ? <Press accessibilityRole="button" accessibilityLabel={spoken}
               accessibilityHint="Otvara pregled sačuvanih podataka o usluzi." disabled={disabled}
-              onPress={() => { if (!disabled) setSelectedName(skill); }} style={s.serviceRow}>{content}</Press>
-              : <View key={`${index}:${skill}`} accessible accessibilityLabel={spoken} style={s.serviceRow}>{content}</View>;
+              onPress={() => { if (!disabled) setSelectedName(skill); }} style={[s.serviceRow, s.flex]}>{content}</Press>
+              : <View accessible accessibilityLabel={spoken} style={[s.serviceRow, s.flex]}>{content}</View>;
+            return <View key={`${index}:${skill}`} style={s.serviceLine}>
+              {row}
+              {onRemoveService && !readOnly ? <Press accessibilityRole="button" accessibilityLabel={`Uklonite uslugu ${skill}`}
+                accessibilityHint="Otvara razgovor u kom potvrđujete uklanjanje." disabled={disabled} hitSlop={4}
+                onPress={() => { if (!disabled) onRemoveService(skill); }} style={s.trash}>
+                <Glyph name="trash" size={18} tone="muted" />
+              </Press> : null}
+            </View>;
           })}
         </View>
         : <T variant="note" tone="muted">Nema sačuvanih usluga.</T>}
@@ -197,6 +207,8 @@ function Biography({ text }: { text: string }) {
 }
 
 const s = StyleSheet.create({
+  serviceLine: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
+  trash: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   ink: { color: sys.color.ink },
   saved: { gap: layout.gutter },
   identity: { gap: sys.space.base },

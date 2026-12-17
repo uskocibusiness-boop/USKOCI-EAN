@@ -164,11 +164,12 @@ function ActivationStatus({ status, checks, readyToActivate, disabled, navigate 
 }
 
 /** Read-only saved profile or first AI entry. All writes belong to the conversation. */
-export function WorkerProfileForm({ draft, disabled, status, navigate, openConversation, showConversationAction = true, profileExists = true, introOnly = false,
+export function WorkerProfileForm({ draft, disabled, status, navigate, openConversation, onRemoveService, showConversationAction = true, profileExists = true, introOnly = false,
   accountName = null, onUseAccountName, nameWorking = false, face, rating, executionModes, refreshModes, checks, readyToActivate }: {
   draft: WorkerProfileView; disabled: boolean; status: StanjeProfila | null;
   navigate: (path: WorkerNavigation) => void;
   checks?: WorkerActivationChecks; readyToActivate?: boolean; openConversation: (part?: WorkerAiPart) => void; profileExists?: boolean;
+  onRemoveService?: (service: string) => void;
   /** A saved draft uses its footer action; individual rows still open AI corrections. */ showConversationAction?: boolean;
   /** A first visit shows the entry to the owned conversation. */ introOnly?: boolean;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
@@ -185,7 +186,7 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
     <T variant="note" tone="muted">Razgovor možete da nastavite kasnije. Profil aktivirate tek kada pregledate i potvrdite podatke.</T>
   </View>;
   return <>
-    <WorkerProfileSaved draft={draft} disabled={disabled} openConversation={openConversation}
+    <WorkerProfileSaved draft={draft} disabled={disabled} openConversation={openConversation} onRemoveService={onRemoveService}
     showConversationAction={showConversationAction}
     executionModes={executionModes} refreshModes={refreshModes}
     readOnly={status === 'SUSPENDED'} face={face} rating={rating} onEarnings={() => navigate('/profil/zarada')}

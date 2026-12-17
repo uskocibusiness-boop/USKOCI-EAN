@@ -59,6 +59,20 @@ export function rememberApplicationServiceSuggestion(owner: ReceiptAccount, serv
   return intent;
 }
 
+/** Owner, 17.12.2026: the trash beside a service opens JA MOGU with the removal written out; Gemini also takes the service out
+ * of the description, and nothing changes until the review is confirmed. */
+export function rememberServiceRemoval(owner: ReceiptAccount, service: string): AiCorrectionIntent | null {
+  if (!owns(owner) || typeof service !== 'string') return null;
+  const label = service.trim();
+  if (!label || label.length > 160 || /[\u0000-\u001f\u007f]/u.test(label)) return null;
+  const topic = rememberAiCorrection(owner, 'worker.skills');
+  if (!topic) return null;
+  const intent = Object.freeze({ ...topic, suggestedInput: `Uklonite uslugu ${label} iz mog profila.`,
+    hint: `Pošaljite poruku. Uslugu „${label}“ i opis potvrđujete u pregledu.` });
+  pending.set(intent.token, { ...owner, intent });
+  return intent;
+}
+
 /** One visit, for the same account generation and conversation. Worker entry may resume its server-owned open conversation. */
 export function takeAiCorrection(token: unknown, owner: ReceiptAccount, kind: 'task' | 'worker', conversationId: string): AiCorrectionIntent | null {
   if (typeof token !== 'string') return null;
