@@ -15,7 +15,9 @@ import { useLayoutClass } from '../system/textScale';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { TaskDecisionValue } from './detail/TaskDecision';
-import { RecordFoot, recordBody, recordFlush, recordTitle } from './offer/RecordParts';
+import { recordBody, recordFlush, recordTitle } from './offer/RecordParts';
+import { Glyph } from '../system/Glyph';
+import { layout } from '../system/layout';
 import { taskPlace, taskSpoken, taskValue } from './TaskFace';
 
 /**
@@ -95,7 +97,7 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
             <FactRow art="calendar" value={schedule} />
           </View>
           {/* One line under the facts: what is next on the left, who is chosen on the right, never drawn over each other. */}
-          {sentence || shownPeople ? <View style={[s.bottomRow, stacked && s.bottomStacked]}>
+          {!foot && (sentence || shownPeople) ? <View style={[s.bottomRow, stacked && s.bottomStacked]}>
             {sentence ? <T variant="note" tone="muted" style={!stacked && s.grow}>{sentence}</T> : !stacked ? <View style={s.grow} /> : null}
             {shownPeople ? <View style={s.capacity}>
               <FactArt kind="users" size={24} cut="art" />
@@ -104,8 +106,19 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
           </View> : null}
         </View>
       </Press>
-      {foot ? <RecordFoot label={foot} tone="green" accessibilityLabel={`Pogledajte prijave, ${foot}. Zadatak: ${title}`} accessibilityHint="Otvara prijave za izbor."
-        disabled={disabled} onPress={onApplications!} onPressIn={lift.give} onPressOut={lift.settle} /> : null}
+      {/* V30: the way to the applications and the filled places share one line under a single rule. */}
+      {foot ? <View style={s.footRow}>
+        <Press accessibilityRole="button" accessibilityLabel={`Pogledajte prijave, ${foot}. Zadatak: ${title}`} accessibilityHint="Otvara prijave za izbor."
+          accessibilityState={{ disabled }} disabled={disabled} onPress={onApplications!} onPressIn={lift.give} onPressOut={lift.settle}
+          scaleTo={1} hitSlop={0} style={s.footPress}>
+          <T variant="bodyStrong" style={disabled ? s.footOff : s.footOn}>{foot}</T>
+          <Glyph name="caret-right" size={20} tone={disabled ? 'muted' : 'green'} />
+        </Press>
+        {shownPeople ? <View style={s.capacity} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <FactArt kind="users" size={24} cut="art" />
+          <T variant="note" style={s.capacityFraction}>{shownPeople}</T>
+        </View> : null}
+      </View> : null}
     </Surface>
   </Animated.View>;
 }
@@ -121,5 +134,10 @@ const s = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line },
   bottomStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   capacity: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  footRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, marginHorizontal: layout.card, paddingRight: 0,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line },
+  footPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, minHeight: 52 },
+  footOn: { color: sys.color.green },
+  footOff: { color: sys.color.muted },
   capacityFraction: { fontWeight: '600', color: sys.color.ink, fontSize: 14, flexShrink: 1 },
 });

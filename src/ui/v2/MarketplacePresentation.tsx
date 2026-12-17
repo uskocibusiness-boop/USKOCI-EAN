@@ -6,15 +6,14 @@ import type { MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceVie
 import { marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
 import { Press } from '../Press';
 import { Appear, useAppear } from '../system/Appear';
-import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { layout } from '../system/layout';
-import { ListRow } from '../system/ListRow';
 import { useReducedMotion } from '../system/motion';
 import { ProductHeader } from '../product/ProductDetails';
 import { ProductSheet } from '../product/ProductSheet';
-import { plural, zadataka } from '../system/plural';
+import { zadataka } from '../system/plural';
 import { Section } from '../system/Section';
+import { Segmented } from '../system/Segmented';
 import { HeaderIconButton, ScreenHeader } from '../system/ScreenHeader';
 import { StateView } from '../system/StateView';
 import { Surface } from '../system/Surface';
@@ -76,8 +75,7 @@ type Row =
   | { id: string; kind: 'head'; title: string; spoken: string; first: boolean }
   | { id: string; kind: 'card'; item: PotrebaProjekcija; index: number; first: boolean; sectionSays: boolean }
   | { id: 'none'; kind: 'none' }
-  | { id: 'foot'; kind: 'foot'; state: 'more' | 'loading' | 'error' }
-  | { id: 'sets'; kind: 'sets'; drafts: number; history: number; counted: boolean };
+  | { id: 'foot'; kind: 'foot'; state: 'more' | 'loading' | 'error' };
 
 /**
  * Moji zadaci, "Papir na stolu" (the owner's pick of 2026-10-08): the person's own ACTIVE tasks in groups by what each one is doing now
@@ -184,7 +182,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: start + at, first: at === 0, sectionSays: true }));
         n += count;
       }
-      // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
+      // Nothing is active, but there are drafts or finished tasks: say so once (the tabs above lead to them).
       if (!out.length && hasOthers && !filterActive && !props.refreshError) out.push({ id: 'none', kind: 'none' });
     } else {
       visible.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: at, first: at === 0, sectionSays: view.section === 'drafts' }));
@@ -195,9 +193,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     }
     // The two rows stay reachable while a filter is on (they say only their names then: a count of the whole list is not what the set will show);
     // a filter that came back empty draws the empty answer and its way back instead, never rows of other sets under it.
-    if (grouped && counts && hasOthers && (!filterActive || out.length > 0)) {
-      out.push({ id: 'sets', kind: 'sets', drafts: counts.drafts, history: counts.history, counted: !filterActive && !props.refreshError });
-    }
+    // V30 (17.12.2026): Nacrti and Prethodni are tabs at the top, like Dogovori; the list no longer ends in rows to them.
     return out;
   }, [reading, error, grouped, visible, exact, hasOthers, filterActive, counts, paging, view.section, props.refreshError]);
 
@@ -212,7 +208,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         <MarketplaceRow item={row.item} index={row.index} animate={appearRef.current.isNew(keyOf(row.item))} sectionSays={row.sectionSays} onOpen={openItem}
           onApplications={hasApplications ? openApplications : undefined} />
       </View>;
-      case 'none': return <StateView compact art="tasks" title="Nema aktivnih zadataka" body="Nacrti i završeni zadaci su ispod."
+      case 'none': return <StateView compact art="tasks" title="Nema aktivnih zadataka" body="Nacrti i završeni zadaci su u karticama iznad."
         primary={latest.current.onNew ? { label: 'Objavi zadatak', onPress: latest.current.onNew } : undefined} />;
       case 'foot': return <View style={s.foot}>
         {row.state === 'error' ? <>
@@ -221,17 +217,6 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         </> : row.state === 'loading' ? <T variant="note" tone="muted">Učitavamo još zadataka…</T>
           : <V2Action label="Prikažite još" kind="quiet" onPress={() => latest.current.onLoadMore?.()} />}
       </View>;
-      case 'sets': {
-        const drafts = plural(row.drafts, 'nacrt', 'nacrta', 'nacrta'), history = zadataka(row.history);
-        return <View style={s.sets}>
-          {row.drafts > 0 ? <ListRow leading={<FactArt kind="tasks" size={32} />} title="Nacrti" value={row.counted ? drafts : undefined}
-            onPress={() => latest.current.show('drafts')} last={row.history === 0} accessibilityLabel={row.counted ? `Nacrti, ${drafts}` : 'Nacrti'}
-            accessibilityHint="Otvara nacrte." /> : null}
-          {row.history > 0 ? <ListRow leading={<FactArt kind="document" size={32} />} title="Istorija" value={row.counted ? history : undefined}
-            onPress={() => latest.current.show('history')} last accessibilityLabel={row.counted ? `Istorija, ${history}` : 'Istorija'}
-            accessibilityHint="Otvara završene, otkazane i istekle zadatke." /> : null}
-        </View>;
-      }
     }
   }, [openItem, hasApplications, openApplications]);
 
@@ -254,7 +239,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         : filterActive ? <StateView art="map" illustration={ROBOT_ASSETS.needNoResults} title="Nema zadataka u ovom prikazu" body="Promenite pretragu ili filtere."
           primary={{ label: 'Poništite filtere', onPress: () => change({ query: '', price: 'all', attention: false, selectedId: null }) }} />
           : view.section === 'drafts' ? <StateView art="tasks" illustration={ROBOT_ASSETS.needWriting} title="Nemate nacrt" body="Nacrt pregledate pre objave." />
-          : view.section === 'history' ? <StateView art="tasks" title="Istorija je prazna" body="Ovde su završeni, otkazani i istekli zadaci." />
+          : view.section === 'history' ? <StateView art="tasks" title="Nema prethodnih zadataka" body="Ovde su završeni, otkazani i istekli zadaci." />
           : items.length ? <StateView art="tasks" title="Nema aktivnih zadataka"
             primary={props.onNew ? { label: 'Objavi zadatak', onPress: props.onNew } : undefined} />
             // The first encounter: the paper with the pin and the pencil, the object of the door that fulfils it.
@@ -270,12 +255,12 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const control = canFilter ? <HeaderIconButton label={filterLabel} glyph="filters" active={filterActive} caption="Filteri" onPress={openFilters} /> : undefined;
   // A set that was opened from the two rows says its name in the bar and takes the arrow back to the groups; the control stays at its end.
   // A screen that was pushed has the arrow; a route that hands its own root header keeps it, and the control stands under it.
-  const sub = view.section !== 'active';
-  const subTitle = view.section === 'drafts' ? 'Nacrti' : view.section === 'history' ? 'Istorija' : 'Svi zadaci';
-  const bar = sub ? <ProductHeader title={subTitle} back={() => show('active')} right={control} />
-    : props.onBack ? <ProductHeader title="Moji zadaci" back={props.onBack} right={control} />
+  // V30: one title and the three sets as tabs under it (Aktivni, Nacrti, Prethodni), the same as Dogovori.
+  const tabs = <View style={s.tabs}><Segmented appearance="underline" equal options={OWN_TASK_TABS} value={view.section}
+    onChange={section => show(section)} /></View>;
+  const bar = <>{props.onBack ? <ProductHeader title="Moji zadaci" back={props.onBack} right={control} />
       : props.header ? <>{props.header}{control ? <View style={s.controlRow}>{control}</View> : null}</>
-        : <ScreenHeader title="Moji zadaci" onProfile={props.onProfile} right={control} />;
+        : <ScreenHeader title="Moji zadaci" onProfile={props.onProfile} right={control} />}{tabs}</>;
 
   return <SafeAreaView edges={props.onBack ? ['top', 'bottom'] : ['top']} style={s.screen}>
     <View aria-hidden={filterOpen} accessibilityElementsHidden={filterOpen} importantForAccessibility={filterOpen ? 'no-hide-descendants' : 'auto'} style={s.screen}>
@@ -324,7 +309,10 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   </SafeAreaView>;
 }
 
+const OWN_TASK_TABS = [{ key: 'active' as const, label: 'Aktivni' }, { key: 'drafts' as const, label: 'Nacrti' }, { key: 'history' as const, label: 'Prethodni' }];
+
 const s = StyleSheet.create({
+  tabs: { paddingHorizontal: layout.gutter, paddingBottom: sys.space.sm },
   screen: { flex: 1, backgroundColor: sys.color.ground },
   // A route that keeps its own root header gets the one control on a line of its own, at the end.
   controlRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: layout.gutter },
@@ -335,7 +323,6 @@ const s = StyleSheet.create({
   headAfter: { paddingTop: layout.section, paddingBottom: layout.group },
   cardAfter: { paddingTop: layout.group },
   // The two rows of Nacrti and Istorija: 24 under the last card, one group of rows.
-  sets: { paddingTop: layout.section },
   foot: { paddingTop: sys.space.base, alignItems: 'center', gap: sys.space.sm },
   empty: { paddingVertical: sys.space.sm, flex: 1 },
   // The sheet: the search field, the way of pricing, the checkbox; a section from the next 24 below it.
