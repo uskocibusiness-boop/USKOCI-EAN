@@ -411,7 +411,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentAllowsChanges,biographyAuthorized} = analyzeOutput(raw);
         let output = preparedOutput;
-        let areaCheckFailed = false;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
         // bounded persistence; explicit cancellation is still checked by SQL.
@@ -435,7 +434,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               // Preserve an independent model/user bio edit verbatim; never synthesize one.
               output={...output,patch:{...independent,workAreas}};
             }catch(error){
-              areaCheckFailed = true;
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
               const place=(error as {place?:unknown})?.place as string|undefined;

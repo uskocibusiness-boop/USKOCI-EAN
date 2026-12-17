@@ -64,6 +64,12 @@ function nearBounds(a: readonly number[], b: readonly number[]) {
  * exactly those bounds, so the first picture is not one world-sized bucket.
  */
 export const DISCOVERY_V1_SEED_BOUNDS: PublicBounds = [-180, -90, 180, 90];
+/** The area holding a filter's tasks, as the server last answered it (memory only, bounded). */
+const knownWholeBounds=new Map<string,PublicBounds>();
+function rememberWholeBounds(key:string,bounds:PublicBounds){
+  knownWholeBounds.delete(key);knownWholeBounds.set(key,[...bounds] as PublicBounds);
+  if(knownWholeBounds.size>20)knownWholeBounds.delete(knownWholeBounds.keys().next().value!);
+}
 
 function cloneView(view: MarketplaceView): MarketplaceView {
   return {
@@ -170,6 +176,8 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     try{
       let result=await owner.loadMap(frame);
       if(!current()||result.kind==='stale')return {kind:'stale' as const};
+      if(result.kind==='applied'&&result.value.wholeBounds&&view)
+        rememberWholeBounds(JSON.stringify(discoveryV1ViewPlan(view).filter),result.value.wholeBounds as PublicBounds);
       if(seed&&result.kind==='applied'&&result.value.wholeBounds){
         result=await owner.loadMap([...result.value.wholeBounds] as PublicBounds);
         if(!current()||result.kind==='stale')return {kind:'stale' as const};
@@ -212,7 +220,10 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     if(!currentList())return {kind:'stale' as const,snapshot:snapshot()};
     if(page.kind!=='applied') return page.kind==='stale'?{kind:'stale' as const,snapshot:snapshot()}:{kind:'noop' as const,snapshot:snapshot()};
     if(plan.mapBounds||plan.mapSeed){
-      await readMap(plan.mapBounds??[...DISCOVERY_V1_SEED_BOUNDS] as PublicBounds,plan.mapSeed);
+      // A seed first reads the whole world only to learn where the tasks are, then reads that area. The area learned for
+      // the same filter is kept, so a later visit reads it at once (one MAP instead of two); the reply refreshes it.
+      const known=!plan.mapBounds&&plan.mapSeed?knownWholeBounds.get(JSON.stringify(plan.filter)):undefined;
+      await readMap(plan.mapBounds??known??[...DISCOVERY_V1_SEED_BOUNDS] as PublicBounds,plan.mapSeed&&!known);
     }
     if(!currentList())return {kind:'stale' as const,snapshot:snapshot()};
     return {kind:'applied' as const,snapshot:snapshot()};
