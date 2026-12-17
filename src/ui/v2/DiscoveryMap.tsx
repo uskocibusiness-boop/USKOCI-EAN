@@ -317,9 +317,10 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       }
       previewCameraActive.current = true;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverMap.selectedKey, serverMap.selectedMarker?.point.lat, serverMap.selectedMarker?.point.lng,
     props.coverBottom, props.focusBottom, status, frame, props.cameraLayoutReady, props.toolsBottom,
-    dataKey, props.fitTo?.key, props.centerNearby?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+    dataKey, props.fitTo?.key, props.centerNearby?.key]);
   useEffect(() => {
     const returnViewport = previewReturnViewport.current ?? props.viewport;
     const returnBounds = returnViewport?.bounds ?? previewReturnBounds.current;
@@ -339,7 +340,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     cancelArea(); intent.current = 0; openedCluster.current = null;
     skipSettledRefresh.current = false;
     camera.current.fitBounds(returnBounds, { padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: reduced ? 0 : sys.motion.camera });
-  }, [serverMap.selectedKey, props.viewport, status, props.cameraLayoutReady, frame, focusEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMap.selectedKey, props.viewport, status, props.cameraLayoutReady, frame, focusEpoch]);
   // Settled detents produce one quiet camera move, never a frame-by-frame bridge call. The same base is used for both
   // directions, so repeated opening/closing cannot accumulate zoom or center drift. A new map gesture/destination wins.
   useEffect(() => {
@@ -356,7 +358,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     sheetCamera.current = { detent, baseZoom, center };
     cancelArea(); intent.current = 0; openedCluster.current = null;
     moveCamera({ center, zoom: Math.max(0, baseZoom - sheetZoomOffset(detent)), padding: { top: 0, right: 0, bottom: 0, left: 0 } }, sys.motion.camera);
-  }, [listDetent]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listDetent]);
   // Exactly one first fit after BOTH native frame and screen overlays are measured. It is not a live camera binding:
   // changing rows, sheet height, tools or font size later cannot take the map away from the person's chosen view.
   useEffect(() => {
@@ -372,7 +375,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     cancelArea(); intent.current = 0; openedCluster.current = null;
     if (resultBounds) skipSettledRefresh.current = true;
     camera.current.fitBounds(bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56), duration: 0 });
-  }, [status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom, dataKey, props.fitTo?.key, props.centerNearby?.key, props.initialWorkArea?.key, serverMap.wholeBounds]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom, dataKey, props.fitTo?.key, props.centerNearby?.key, props.initialWorkArea?.key, serverMap.wholeBounds]);
   // The route owns this optional first-camera lifetime; fields and public GeoJSON never change.
   // Remembered viewport, selected pin, search, Nearby and manual gestures win.
   useEffect(() => {
@@ -393,8 +397,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       if (attemptSync(() => nativeCamera.fitBounds(bounds, { padding, duration: 0 }))) initialFitPending.current = false;
     }
     props.onInitialWorkAreaHandled?.(request.key);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.initialWorkArea, status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom,
-    serverMap.selectedKey, props.fitTo, props.centerNearby]); // eslint-disable-line react-hooks/exhaustive-deps
+    serverMap.selectedKey, props.fitTo, props.centerNearby]);
   // A place chosen in the search: the camera brings its pins into view once, as its own move (never an area).
   useEffect(() => {
     const request = props.fitTo;
@@ -414,7 +419,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     skipSettledRefresh.current = false;
     browseBounds.current = request.bounds;
     props.onFitted?.(request.key);
-  }, [props.fitTo?.key, status, props.cameraLayoutReady, frame, cameraReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.fitTo?.key, status, props.cameraLayoutReady, frame, cameraReady]);
   // "Moja lokacija": one explicit location capture fits five kilometres each way around the person,
   // with the person in the middle of the map that is left clear between the tools above and the list below. It is never a pin or a stored place.
   // The move is the person's own (they asked for it), so the list follows where it settles and shows the tasks around them (`onArea`), as it does
@@ -436,7 +442,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     intent.current = Date.now();
     openedCluster.current = { bounds, at: Date.now() };
     props.onNearbyConsumed?.(target.key);
-  }, [props.centerNearby, status, frame, props.cameraLayoutReady, props.toolsBottom, props.nearbyFitBottom, props.fitBottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.centerNearby, status, frame, props.cameraLayoutReady, props.toolsBottom, props.nearbyFitBottom, props.fitBottom]);
   // The map's furniture (UX plan section P; the owner's phone of 8 Oct 2026): the map's sources stand at the bottom left, in the one row
   // directly ABOVE the list sheet that "moja lokacija" (drawn by the screen) ends on the right, and the row moves with the sheet. A pin's
   // card that lies over the map's bottom lifts the row above the card; when the list is all the way up no map is left and the row fades.
