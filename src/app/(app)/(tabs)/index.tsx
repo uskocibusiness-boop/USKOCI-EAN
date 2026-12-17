@@ -1,3 +1,4 @@
+import type { FocusedResourceOptions } from '../../../data/focusedResource';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../../ui/system/ScreenHeader';
 import { ProfileMenuEntry } from '../../../ui/profile/ProfileMenuEntry';
@@ -30,6 +31,12 @@ export default function Pocetna() {
  * line that says it is the last one, instead of an empty screen with an error. Module-level so the resource keeps one identity.
  */
 const KEEP_LAST_READ = { retainOnRefresh: true } as const;
+/** 17.12.2026: each part of Početna reads again only when what it shows changed (or it is old), and at once when it does. */
+const HOME_READ = {
+  tasks: { ...KEEP_LAST_READ, areas: ['tasks'] }, applications: { ...KEEP_LAST_READ, areas: ['applications'] },
+  agreements: { ...KEEP_LAST_READ, areas: ['agreements'] }, forMe: { ...KEEP_LAST_READ, areas: ['forMe'] },
+  profile: { ...KEEP_LAST_READ, areas: ['profile'] },
+} as const satisfies Record<string, FocusedResourceOptions>;
 
 function Home() {
   const source = useIzvor(), { user, accountRevision } = useSesija();
@@ -74,11 +81,11 @@ function Home() {
     });
     return page.items.flatMap(g => g.items).slice(0, 6);
   }, signal), [source]);
-  const needsResource = useFocusedResource(loadNeeds, KEEP_LAST_READ);
-  const applicationsResource = useFocusedResource(loadApplications, KEEP_LAST_READ);
-  const agreementsResource = useFocusedResource(loadAgreements, KEEP_LAST_READ);
-  const opportunitiesResource = useFocusedResource(loadOpportunities, KEEP_LAST_READ);
-  const agreementCarouselResource = useFocusedResource(loadAgreementCarousel, KEEP_LAST_READ);
+  const needsResource = useFocusedResource(loadNeeds, HOME_READ.tasks);
+  const applicationsResource = useFocusedResource(loadApplications, HOME_READ.applications);
+  const agreementsResource = useFocusedResource(loadAgreements, HOME_READ.agreements);
+  const opportunitiesResource = useFocusedResource(loadOpportunities, HOME_READ.forMe);
+  const agreementCarouselResource = useFocusedResource(loadAgreementCarousel, HOME_READ.agreements);
   const loading = needsResource.loading || applicationsResource.loading || agreementsResource.loading;
   const refreshing = needsResource.refreshing || applicationsResource.refreshing || agreementsResource.refreshing
     || opportunitiesResource.refreshing || agreementCarouselResource.refreshing;
@@ -97,7 +104,7 @@ function Home() {
     && (retainedCompleteOverview?.source !== source || retainedCompleteOverview.reads !== reads))
     setRetainedCompleteOverview({ source, reads });
   const loadWorker = useCallback((signal: AbortSignal) => readHomeOptional(() => source.mojRadnikProfil(), signal), [source]);
-  const workerResource = useFocusedResource(loadWorker, KEEP_LAST_READ);
+  const workerResource = useFocusedResource(loadWorker, HOME_READ.profile);
   const home = useMemo(() => {
     const hasRead = !!(needsResource.data || applicationsResource.data || agreementsResource.data
       || opportunitiesResource.data?.value.length || agreementCarouselResource.data?.value.length);

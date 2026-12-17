@@ -25,6 +25,6 @@ export function useOwnAgreementGroupsPager(readPage: (request: OwnAgreementPageR
     readPage: (request, signal) => readPage({ view: ownAgreementViewFromScope(request.scope), limit: request.limit, cursor: request.cursor, signal }),
     isCurrent, keyOf: item => item.key, limit: OWN_AGREEMENT_PAGE_LIMIT, countsByScope: true,
   }), [readPage]);
-  const { state, pager } = usePagedList(create, activeScope, false, 'start');
+  const { state, pager } = usePagedList(create, activeScope, false, 'start', undefined, ['agreements']);
   return { state, pager, inView: scope === activeScope && state.scope === scope };
 }

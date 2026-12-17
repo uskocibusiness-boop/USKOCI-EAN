@@ -1,4 +1,5 @@
 import { readFailureReason, type ReadFailureReason } from './readFailure';
+import { changeStamp, onChange, type ChangeArea } from './changeBus';
 
 export type ResourceState<T> = { data: T | null; loading: boolean; error: boolean;
   /** Safe category for the current failed read; error remains the existing boolean state. */
@@ -13,6 +14,11 @@ export type FocusedResourceOptions = {
   retainOnRefresh?: boolean;
   /** One active read; requests during it share one trailing re-read, never overlap. */
   coalesce?: boolean;
+  /**
+   * 17.12.2026: the parts of the app this resource shows. With them, coming back reads again only when one of them changed
+   * (a server event or the person's own command) or the snapshot is older than `STALE_MS`; while focused, a change reads at once.
+   */
+  areas?: readonly ChangeArea[];
 };
 type RefreshMode = boolean | 'load' | 'keep' | 'silent';
 
@@ -25,6 +31,10 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
   let active = false;
   let generation = 0;
   let leftAt = 0;
+  /** The change stamp of the areas when the last successful read began, and when it landed. */
+  let readStamp: string | null = null, loadedAt = 0;
+  let stopWatching: (() => void) | null = null;
+  const areas = options.areas;
   const listeners = new Set<() => void>();
   const empty: ResourceState<T> = { data: null, loading: true, error: false, refreshing: false };
   type Flight = { again: boolean; mode: RefreshMode; promise: Promise<void> };
@@ -59,9 +69,13 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
     const holding = how !== 'load' && state.data !== null && !state.error;
     if (!holding) publish(empty);
     else if (how === 'keep') publish({ ...state, refreshing: true, ...(options.retainOnRefresh ? { refreshError: false, errorReason: undefined } : {}) });
+    const stampAtStart = areas ? changeStamp(areas) : null;
     try {
       const data = await load(controller.signal);
-      if (active && request === generation && isCurrent()) publish({ data, loading: false, error: false, refreshing: false });
+      if (active && request === generation && isCurrent()) {
+        readStamp = stampAtStart; loadedAt = Date.now();
+        publish({ data, loading: false, error: false, refreshing: false });
+      }
     } catch (error) {
       if (!active || request !== generation || !isCurrent()) return;
       // A re-read nobody asked for must not turn a screen that was working into an error. What is
@@ -113,7 +127,10 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
       // owns its read; only an explicit refresh or a real new visit starts another.
       if (active) return;
       active = true;
+      if (areas && !stopWatching) stopWatching = onChange(areas, () => { if (active && isCurrent()) void refresh('silent'); });
       const recent = state.data !== null && !state.error && Date.now() - leftAt < STALE_MS;
+      // Nothing it shows changed since it was read, and it is not old: show it as it is, with no read at all.
+      if (areas && recent && readStamp !== null && readStamp === changeStamp(areas) && Date.now() - loadedAt < STALE_MS) return;
       void refresh(recent ? 'silent' : 'load');
     },
     /**
@@ -122,6 +139,7 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
      */
     stop() {
       active = false;
+      stopWatching?.(); stopWatching = null;
       generation++;
       flight = null;
       abortRead();
@@ -135,6 +153,7 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
      */
     forget() {
       active = false;
+      stopWatching?.(); stopWatching = null; readStamp = null;
       generation++;
       flight = null;
       abortRead();

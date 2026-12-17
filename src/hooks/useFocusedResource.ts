@@ -10,10 +10,13 @@ export function useFocusedResource<T>(load: (signal: AbortSignal) => Promise<T>,
   const accountId = user?.id;
   // The model reads only these two options; it is rebuilt when one of them changes, not for a new options object.
   const { retainOnRefresh, coalesce } = options;
+  // The areas are compared by their names, so a new array with the same areas does not rebuild the resource.
+  const areasKey = options.areas?.join(',') ?? '';
   const model = useMemo(() => createFocusedResource(load,
     () => !!accountId && sesijaSada().user?.id === accountId &&
-      sesijaSada().accountRevision === accountRevision, { retainOnRefresh, coalesce }),
-  [load, accountId, accountRevision, retainOnRefresh, coalesce]);
+      sesijaSada().accountRevision === accountRevision, { retainOnRefresh, coalesce,
+      areas: areasKey ? areasKey.split(',') as NonNullable<FocusedResourceOptions['areas']> : undefined }),
+  [load, accountId, accountRevision, retainOnRefresh, coalesce, areasKey]);
   const state = useSyncExternalStore(model.subscribe, model.snapshot, model.snapshot);
   useFocusEffect(useCallback(() => {
     // Preserve startup behavior when RN has not reported an initial state yet,

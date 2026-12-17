@@ -9,6 +9,6 @@ import { usePagedList } from './usePagedList';
  */
 export function useOwnTasksPager(readPage: OwnTasksPageReader, scope: OwnTasksScope | null, complete: boolean) {
   const create = useCallback((isCurrent: () => boolean) => createOwnTasksPager({ readPage, isCurrent }), [readPage]);
-  const { state, pager } = usePagedList(create, scope, complete, 'start');
+  const { state, pager } = usePagedList(create, scope, complete, 'start', undefined, ['tasks']);
   return { ...state, loadMore: pager.loadMore, refresh: pager.refresh };
 }

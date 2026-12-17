@@ -2,6 +2,7 @@ import { Stack, useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PorukaHost } from '../../ui/system/Poruka';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
+import { useChangeSignal } from '../../hooks/useChangeSignal';
 import { sys } from '../../ui/system/tokens';
 
 /**
@@ -13,6 +14,8 @@ const REDIRECT = { animation: 'none' as const };
 
 export default function AppLayout() {
   const insets = useSafeAreaInsets();
+  // One listener for the whole signed-in app: server events mark what changed, screens re-read only that.
+  useChangeSignal();
   const reducedMotion = useSystemReducedMotion();
   const segments = useSegments() as string[];
   // The tabs draw their own outcome bar above the tab bar; a pushed screen has no tab bar, so its bar sits above the edge.

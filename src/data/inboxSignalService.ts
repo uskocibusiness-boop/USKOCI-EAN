@@ -13,10 +13,11 @@ export type InboxSignalScope = {
   accountId: string; accountRevision: number;
   /** The caller's own focus/role/account fence. */
   isCurrent: () => boolean;
-  onHint: () => void;
+  /** The event type the server named (17.12.2026), or nothing for a catch-up after a reconnect. */
+  onHint: (eventType?: string) => void;
 };
 export type InboxSignalTransport = {
-  broadcast: (callback: () => void) => void;
+  broadcast: (callback: (eventType?: string) => void) => void;
   subscribe: (callback: (status: string) => void) => void;
   remove: () => unknown;
 };
@@ -44,10 +45,10 @@ export function createInboxSignalService(dependencies: Dependencies) {
         && owner.accountRevision === scope.accountRevision;
     } catch { return false; }
   };
-  const deliver = (target: Hub) => {
+  const deliver = (target: Hub, eventType?: string) => {
     if (hub !== target) return;
     for (const scope of [...target.listeners]) {
-      if (live(scope)) { try { scope.onHint(); } catch { /* One reader cannot stop another. */ } }
+      if (live(scope)) { try { scope.onHint(eventType); } catch { /* One reader cannot stop another. */ } }
     }
   };
   return (scope: InboxSignalScope): (() => void) => {
@@ -69,7 +70,7 @@ export function createInboxSignalService(dependencies: Dependencies) {
     try {
       const channel = dependencies.open('inbox:' + input.accountId);
       next.channel = channel;
-      channel.broadcast(() => deliver(next));
+      channel.broadcast(eventType => deliver(next, eventType));
       // The first join follows the reader's own opening read. A later join is a reconnect: what arrived while the
       // socket was away is caught up with one read.
       channel.subscribe(status => {
@@ -91,7 +92,10 @@ export const subscribeInboxSignal = createInboxSignalService({
   open: topic => {
     const client = supabaseKlijent(), channel = client.channel(topic, { config: { private: true } });
     return {
-      broadcast: callback => { channel.on('broadcast', { event: 'changed' }, () => callback()); },
+      broadcast: callback => { channel.on('broadcast', { event: 'changed' }, message => {
+        const type = (message as { payload?: { type?: unknown } })?.payload?.type;
+        callback(typeof type === 'string' && /^[A-Z_]{3,64}$/.test(type) ? type : undefined);
+      }); },
       subscribe: callback => { channel.subscribe(status => callback(status)); },
       remove: () => client.removeChannel(channel),
     };
