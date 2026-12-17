@@ -6,7 +6,7 @@
  *
  * Imena metoda prate stvarne LIVE RPC funkcije CLEAN servera, ne donorska
  * r24/r25 imena koja uzivo ne postoje: rpc_submit_response,
- * rpc_select_response, rpc_propose_agreement_change_v2, ...
+ * rpc_select_response, ...
  */
 
 import type { ExactLocationReveal, LocationGrantState } from '../contracts/contact';
@@ -129,20 +129,6 @@ export type IzborKomanda = Idempotentno & {
   mesta: number;
 };
 
-/** M05 — predlog izmene. Prihvatanje odmah aktivira v+1, bez petlje potvrda. */
-export type IzmenaKomanda = Idempotentno & {
-  dogovorId: string;
-  ocekivanaVerzija: number;
-  izmena: {
-    cenaIznos?: number;
-    cenaValuta?: string;
-    pocetakIso?: string;
-    krajIso?: string;
-    obim?: string;
-  };
-  razlog?: string;
-};
-
 export interface Komande {
   /** rpc_submit_response */
   podnesiPrijavu(k: PodnesiPrijavuKomanda): Promise<Ishod<{ prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' }>>;
@@ -159,10 +145,6 @@ export interface Komande {
   /** rpc_mark_agreement_messages_read (PKG-050) — a person in the conversation has read its messages, so the
    *  "Nova poruka" events about this one Dogovor settle. Returns how many were unread; throws when unconfirmed. */
   oznaciPorukeProcitanim(dogovorId: string): Promise<number>;
-
-  /** rpc_propose_agreement_change_v2 */
-
-  /** rpc_respond_agreement_change */
 
   /**
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
