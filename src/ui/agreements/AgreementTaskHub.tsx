@@ -111,9 +111,9 @@ function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete,
   const sayAttention = attention && !answersChange && !(attention.kind === 'confirm' && canConfirm) && !(attention.kind === 'rate' && rates);
   // Owner, 25.11.2026: a person stands on the white page and breathes - no frame, the face and name on top, the facts across
   // the whole width, one wide step at the foot with the message and "···" beside it; a hairline parts one person from the next.
-  const step = answersChange ? <V2Action tone="brand" label="Odgovorite na predlog" onPress={onChanges} style={s.flex} />
-    : canConfirm ? <V2Action tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
-      : canReport ? <V2Action tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
+  const step = answersChange ? <V2Action kind="primary" tone="brand" label="Odgovorite na predlog" onPress={onChanges} style={s.flex} />
+    : canConfirm ? <V2Action kind="primary" tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
+      : canReport ? <V2Action kind="primary" tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
           : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : null;
   const more = onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
     accessibilityHint="Uslovi saradnje, prijava problema, blokiranje i otkazivanje." onPress={onMore} style={s.iconButton}>
@@ -480,7 +480,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
             <T variant="note" style={s.periodAdd}>{periodError ? 'Vaše vreme nije učitano · pokušajte ponovo' : mine ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T>
           </Press> : <FactRow art="calendar" value={text} size="detail" />;
         })()}
-        {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Opis</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
+        {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Dogovoreni posao</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
         {!summary.placeCommon ? <T variant="meta" tone="muted">Mesto svakog Dogovora navedeno je uz odgovarajuću osobu.</T>
           : !summary.remote && anchor && isLiveAgreement(anchor)
           ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, loadedRun)} />
