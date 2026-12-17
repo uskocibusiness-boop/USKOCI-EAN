@@ -11,7 +11,8 @@ import { notificationPreferencesClientService } from '../../data/notificationPre
 import { pushDeviceClientService, revokePushBeforeLogout } from '../../data/pushDeviceClientService';
 import { createForegroundAlertPolicy } from './foregroundAlertPolicy';
 import { foregroundNotificationAudio } from '../../data/foregroundNotificationAudio';
-import { ownsForegroundEvent } from '../../data/inboxClientService';
+import { readForegroundEvent } from '../../data/inboxClientService';
+import { openConversationId } from '../../data/openConversation';
 import { isPublicInboxNotification } from './publicInboxCopy';
 import { useSyncRef } from '../../hooks/useSyncRef';
 
@@ -45,22 +46,22 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
     && sesijaSada().accountRevision === accountRevision && sesijaSada().sessionEpoch === sessionEpoch;
   };
   let foreground = AppState.currentState === 'active';
-  const foregroundChecks = new Map<string, { controller: AbortController; result: Promise<boolean> }>();
+  const foregroundChecks = new Map<string, { controller: AbortController; result: Promise<{ entityId: string | null } | null> }>();
   const visible = () => owned() && foreground && AppState.currentState === 'active';
-  function checkForegroundEvent(eventId: string, eventType: string): Promise<boolean> {
+  function checkForegroundEvent(eventId: string, eventType: string): Promise<{ entityId: string | null } | null> {
    const key = eventId + ':' + eventType;
    const existing = foregroundChecks.get(key);
    if (existing) return existing.result;
    const controller = new AbortController();
    let finishStopped: () => void = () => {};
-   const stopped = new Promise<false>(resolve => { finishStopped = () => resolve(false); });
+   const stopped = new Promise<null>(resolve => { finishStopped = () => resolve(null); });
    controller.signal.addEventListener('abort', finishStopped, { once: true });
    // SDK57 requires a response within three seconds. An unconfirmed recipient
    // stays silent; the durable Inbox is unaffected. Native abort is not assumed
    // to settle a transport that has stopped responding.
    const timer = setTimeout(() => controller.abort(), 1200);
    const result = Promise.race([
-    Promise.resolve().then(() => ownsForegroundEvent(eventId, eventType, scope, controller.signal)).catch(() => false),
+    Promise.resolve().then(() => readForegroundEvent(eventId, eventType, scope, controller.signal)).catch(() => null),
     stopped,
    ]).finally(() => {
     clearTimeout(timer); controller.signal.removeEventListener('abort', finishStopped); controller.abort();
@@ -74,9 +75,12 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    if (!visible() || !isPublicInboxNotification(notification))
     return foregroundAlerts.current(notification, false, foregroundNotificationAudio.snapshot());
    const target = publicPushTarget(notification.request.content.data)!;
-   const confirmed = target.kind === 'INBOX' || await checkForegroundEvent(target.eventId,
+   const event = target.kind === 'INBOX' ? null : await checkForegroundEvent(target.eventId,
     target.kind === 'APPLICATION_EVENT' ? target.eventType
      : target.kind === 'MESSAGE_EVENT' ? 'MESSAGE_RECEIVED' : 'OPPORTUNITY_AVAILABLE');
+   // Owner, 17.12.2026: a message from the conversation already open on the screen neither rings nor shows a banner.
+   const inOpenChat = target.kind === 'MESSAGE_EVENT' && !!event?.entityId && event.entityId === openConversationId();
+   const confirmed = (target.kind === 'INBOX' || !!event) && !inOpenChat;
    // Recheck the account, session, readiness and foreground after the read.
    // Legacy generic events retain their existing generic-only presentation;
    // they cannot prove recipient ownership without a future server envelope.

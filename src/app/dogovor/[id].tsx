@@ -37,6 +37,7 @@ import { reviewCommentsClientService } from '../../data/reviewCommentsClientServ
 import { completionDenial } from '../../data/agreementCompletion';
 import { calendarInstant } from '../../lib/calendarTime';
 import { agreementProblemDraftScope, clearAgreementProblemDraft, readAgreementProblemDraft, rememberAgreementProblemDraft } from '../../ui/agreements/agreementProblemDraft';
+import { useOpenConversation } from '../../data/openConversation';
 
 /**
  * My rating of a finished Dogovor, from the review read the rating screen itself uses. `DUE` and `UNKNOWN` both keep
@@ -319,6 +320,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const loadNewerMessages = async () => { if (chatCurrent() && currentChat.current.rows === messages.data) await messages.loadNewer(); };
   const showLatestMessages = async () => { if (chatCurrent() && currentChat.current.rows === messages.data) await messages.showLatest(); };
   const chatVisible = tab === 'poruke' && !!dogovor && foreground && !resumeRequired;
+  useOpenConversation(id, chatVisible);
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android' || !chatVisible) return;
     let current = true;

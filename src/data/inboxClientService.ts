@@ -72,19 +72,26 @@ export const inboxClientService=createInboxService((name,args,signal)=>supabaseK
  * Legacy generic payloads have no event identity and cannot use this proof. */
 export async function ownsForegroundEvent(eventId: string, eventType: string,
  account: ReceiptAccount, signal: AbortSignal): Promise<boolean> {
+ return (await readForegroundEvent(eventId, eventType, account, signal)) !== null;
+}
+
+/** The owned event and the conversation (Dogovor or application id) a message event points to; null when not confirmed. */
+export async function readForegroundEvent(eventId: string, eventType: string,
+ account: ReceiptAccount, signal: AbortSignal): Promise<{ entityId: string | null } | null> {
  if (!uuid(eventId) || !uuid(account.accountId)
   || !['MESSAGE_RECEIVED','OPPORTUNITY_AVAILABLE','RESPONSE_RECEIVED','RESPONSE_UPDATED'].includes(eventType)
-  || signal.aborted) return false;
+  || signal.aborted) return null;
  const result = await readOwnedResult({ account, signal, errors: {},
   fallback: 'FOREGROUND_EVENT_UNCONFIRMED', invalid: 'FOREGROUND_EVENT_INVALID',
   request: requestSignal => supabaseKlijent().from('user_activity_events')
-   .select('id,recipient_user_id,event_type').eq('id', eventId.toLowerCase())
+   .select('id,recipient_user_id,event_type,entity_id').eq('id', eventId.toLowerCase())
    .eq('recipient_user_id', account.accountId).abortSignal(requestSignal).maybeSingle(),
   decode: raw => {
    const event = record(raw);
-   return event && Object.keys(event).length === 3 && sameId(event.id, eventId)
-    && sameId(event.recipient_user_id, account.accountId) && event.event_type === eventType ? true : null;
+   return event && sameId(event.id, eventId)
+    && sameId(event.recipient_user_id, account.accountId) && event.event_type === eventType
+    ? { entityId: typeof event.entity_id === 'string' ? event.entity_id.toLowerCase() : null } : null;
   },
  });
- return result.ok;
+ return result.ok ? result.podatak : null;
 }

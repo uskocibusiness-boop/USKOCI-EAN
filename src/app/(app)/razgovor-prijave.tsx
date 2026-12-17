@@ -12,6 +12,7 @@ import { Press } from '../../ui/Press';
 import { Glyph } from '../../ui/system/Glyph';
 import { ScreenChrome } from '../../ui/system/ScreenChrome';
 import { sys } from '../../ui/system/tokens';
+import { useOpenConversation } from '../../data/openConversation';
 
 /**
  * A conversation about one application, before any Dogovor (owner, 16.12.2026). The task owner writes first; the person who
@@ -45,6 +46,7 @@ export default function ApplicationChatRoute() {
   }, [read]));
   // A new message from the other side arrives as the app-wide change signal, not by polling.
   useChangeRefresh(['messages', 'applications'], read, !!responseId);
+  useOpenConversation(responseId, true);
   useEffect(() => () => { live.current = false; }, []);
 
   const send = async () => {
