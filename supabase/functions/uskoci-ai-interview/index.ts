@@ -34,6 +34,7 @@ import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSingle
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { confirmedSlots, placeSlots, placeStateForAi, slotPlace } from '../../../src/contracts/placeReadiness.ts';
+import { placeNotFoundFallback, placeNotFoundReply, unfoundPlaces } from '../_shared/needPlaceCheck.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput } from '../_shared/conversationIntent.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
@@ -1355,6 +1356,23 @@ Deno.serve(async (req: Request) => {
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
         mixedExecution,placeState,priorClassification,onPreview,await measureAiPhase('NEED_PHOTOS', () => photosRead));
+      // Owner, 17.12.2026: a newly named place is looked up before the reply is final; one the map will not find is said here.
+      const placeProposal = (aiTurn.proposals ?? []).find((p: any) => p.key === 'need.task_geography');
+      if (placeProposal && !locationContext && !aiTurn.geographyRejected && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
+        const factOf = (key: string) => activeFacts.find((f: any) => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
+        const proposedOf = (key: string) => (aiTurn.proposals ?? []).find((p: any) => p.key === key)?.value;
+        const exact = proposedOf('need.exact_address') ?? factOf('need.exact_address');
+        const country = String(proposedOf('need.task_country_code') ?? factOf('need.task_country_code') ?? 'RS');
+        const missing = await measureAiPhase('NEED_PLACE_CHECK', () => unfoundPlaces(placeProposal.value, factOf('need.task_geography'),
+          typeof exact === 'string' ? exact : null, country, signal));
+        if (missing.length) {
+          // The stored reply replaces the streamed text when the turn completes (the app reads the final row).
+          const rewritten = await placeNotFoundReply(geminiKey, geminiModel, effectiveUserMessage, aiTurn.assistantMessage, missing, signal,
+            usage => { reportedUsage = reportedUsage ? { promptTokens: reportedUsage.promptTokens + usage.promptTokens,
+              outputTokens: reportedUsage.outputTokens + usage.outputTokens, totalTokens: reportedUsage.totalTokens + usage.totalTokens } : usage; });
+          aiTurn = { ...aiTurn, assistantMessage: rewritten ?? `${aiTurn.assistantMessage}\n\n${placeNotFoundFallback(missing)}` };
+        }
+      }
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
