@@ -1230,7 +1230,9 @@ Deno.serve(async (req: Request) => {
       const result = await measureAiPhase('NEED_CLAIM', () => rpc(oneCall ? 'rpc_ai_start_need_turn_v2_service'
         : locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
         { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}),
-          ...(oneCall ? { p_max_cost_microusd: AI_TEST_LIMITS.llmReservationMicrousd } : {}) }, req.signal));
+          ...(oneCall ? { p_max_cost_microusd: AI_TEST_LIMITS.llmReservationMicrousd } : {}) }, req.signal,
+        // Usually ~0.2 s; a rare lock wait on the shared budget row once passed 8 s and failed the turn (17.12.2026).
+        15000));
       if (result.ok && oneCall) { started = result.data; result.data = result.data?.claimed; }
       if (!result.ok) {
         const name = result.data?.message;

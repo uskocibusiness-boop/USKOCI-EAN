@@ -171,7 +171,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   try {
     // Owner, 16.12.2026: claim, budget reservation and dispatch in ONE database call.
     let value=await rpc(oneCall?'rpc_start_worker_ai_turn_service':'rpc_claim_worker_ai_turn_service',
-      {...identity,p_text:input.text,...(oneCall?{p_max_cost_microusd:AI_TEST_LIMITS.llmReservationMicrousd}:{})});
+      {...identity,p_text:input.text,...(oneCall?{p_max_cost_microusd:AI_TEST_LIMITS.llmReservationMicrousd}:{})},
+      // Usually ~0.2 s; a rare lock wait on the shared budget row can pass 8 s (17.12.2026).
+      req.signal,15000);
     if(oneCall){started=object(value);value=started?.claimed;}
     if (!object(value) || typeof value.acquired!=='boolean' || !object(value.turn) || !id(value.turn.turnId) || !id(value.turn.attemptId)
       || value.turn.conversationId!==input.conversationId || value.turn.clientRequestId!==input.clientRequestId) throw new Error('WORKER_AI_INVALID');
