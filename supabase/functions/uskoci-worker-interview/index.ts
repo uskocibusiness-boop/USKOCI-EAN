@@ -497,7 +497,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           output={...output,patch:biographyAuthorized ? output.patch : independent,
             safety:'CLARIFY',assistantMessage:messages.join(' ')};
         }
-        if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
+        if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE',
+          catalogCaptureIssue ?? 'NO_CODE', JSON.stringify(builtTaxonomy.proposals.map((p: any) => [p.action, p.mode, !!p.handoff, p.categoryId ? 'id' : '-'])),
+          builtTaxonomy.catalogVersion === fullCatalog?.catalogVersion ? 'SAME_CATALOG' : 'CATALOG_MOVED', Array.isArray(builtTaxonomy.expectedItems) ? 'ITEMS' : 'NO_ITEMS');
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=capacity ? {...output,providerCapacityChanges:capacity.changes} : output;
         if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges

@@ -287,6 +287,12 @@ export function takeSinglePassTaxonomyV2(value){
 // is wire normalization, not classification from a user's words: never look
 // up a label in another branch or guess a synonym, kind, or mode.
 function admitBoundV2Proposal(tree,proposal){
+ // The same competence serves ON_SITE and REMOTE (owner rule): reusing an existing node for a mode it does not list yet
+ // extends that node, instead of failing the whole batch (phone, 17.12.2026: 3D printing sent by post left every service unbound).
+ if(proposal.action==='REUSE_EXISTING'){
+  const node=tree.byId.get(proposal.categoryId);
+  if(node&&Array.isArray(node.modes)&&!node.modes.includes(proposal.mode))proposal={...proposal,action:'EXTEND_MODE'};
+ }
  try{return validateBoundCatalogProposalV2(tree,proposal)}catch(error){
   if(!(error instanceof Error)||error.message!=='EXISTING_CATALOG_LABEL_REQUIRES_ID'
     ||!['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(proposal.action))throw error;
