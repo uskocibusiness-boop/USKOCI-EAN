@@ -15,13 +15,14 @@ const LEAD_ART = 28;
 export function Choice<K extends string>({ label, options, value, compact = false, onChange }: {
   label: string; options: readonly (readonly [K, string])[]; value: K | null; compact?: boolean; onChange: (value: K) => void;
 }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={s.chips}>
+  // V30 (17.12.2026): a quiet radio list, one choice per line, the chosen one in green with a filled dot.
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={s.radioList}>
     {options.map(([key, words]) => {
       const checked = key === value;
-      // The 48 dp minimum and existing hit slop remain; text can wrap at larger system scales.
-      return <Press key={key} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ checked }} aria-checked={checked} scaleTo={sys.motion.scale.button} hitSlop={{ top: sys.space.xs, bottom: sys.space.xs }} onPress={() => onChange(key)} style={[s.chip, checked && s.chipOn]}>
-        {checked ? <Glyph name="check" size={16} /> : null}
-        <T variant={compact ? 'note' : 'copy'} style={[s.chipText, checked && s.chipTextOn]}>{words}</T>
+      return <Press key={key} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ checked }} aria-checked={checked}
+        scaleTo={sys.motion.scale.row} hitSlop={0} onPress={() => onChange(key)} style={s.radioRow}>
+        <View style={[s.radio, checked && s.radioOn]}>{checked ? <View style={s.radioDot} /> : null}</View>
+        <T variant={compact ? 'copy' : 'body'} style={[s.radioText, checked && s.radioTextOn]}>{words}</T>
       </Press>;
     })}
   </View>;
@@ -83,14 +84,13 @@ export function GroupTitle({ children }: { children: string }) {
 const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   ink: { color: sys.color.ink },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
-  // Selection uses a quiet neutral well, ink outline and check; green belongs to the apply action.
-  chip: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, minHeight: 48, maxWidth: '100%', paddingHorizontal: sys.space.md,
-    paddingVertical: sys.space.sm, borderRadius: sys.radius.control,
-    borderWidth: 1, borderColor: sys.color.lineStrong, backgroundColor: sys.color.surface },
-  chipOn: { backgroundColor: sys.color.wash, borderColor: sys.color.ink },
-  chipText: { fontWeight: '500', color: sys.color.ink, flexShrink: 1 },
-  chipTextOn: { color: sys.color.ink, fontWeight: '600' },
+  radioList: { gap: 0 },
+  radioRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: 48, paddingVertical: sys.space.xs },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: sys.color.lineStrong, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: sys.color.green },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: sys.color.green },
+  radioText: { flex: 1, color: sys.color.ink },
+  radioTextOn: { color: sys.color.green, fontWeight: '600' },
   // The one text field of the system, with the search glass before it and the clear button in it.
   field: { ...fieldBox, flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: 0, paddingRight: sys.space.xs },
   input: withAppFont({ ...sys.type.body, color: sys.color.ink, flex: 1, minWidth: 0, minHeight: 48, paddingVertical: sys.space.sm }),

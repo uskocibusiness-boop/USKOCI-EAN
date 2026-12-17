@@ -103,12 +103,15 @@ test('a stale or unknown count is never displayed or applied as an authoritative
 test('invalid price and unconfirmed place still block an otherwise valid empty choice', async () => {
   const h = await panel();
   try {
+    // V30 rows: a filter's choices are under its row, opened by tapping it.
+    await RTR.act(async () => target(h.tree, 'Cena').props.onPress());
     const price = h.tree.root.findAll(n => n.type === 'TextInput' && n.props.testID === 'filters-min-budget-input')[0];
     await RTR.act(async () => price.props.onChangeText('0'));
     await h.confirmDraft();
     assert.equal(target(h.tree, 'Proverite najmanju cenu').props.disabled, true);
     await RTR.act(async () => price.props.onChangeText(''));
     await h.confirmDraft();
+    await RTR.act(async () => target(h.tree, 'Mesto').props.onPress());
     const place = h.tree.root.findAll(n => n.type === 'TextInput' && n.props.testID === 'filters-place-input')[0];
     await RTR.act(async () => place.props.onChangeText('Novi Sad'));
     assert.equal(target(h.tree, 'Izaberite potvrđeno mesto').props.disabled, true);

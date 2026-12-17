@@ -19,7 +19,7 @@ export const PRICE: readonly (readonly [MarketplaceView['price'], string])[] = [
 /** The one reset of the list when it is empty under its conditions: it takes the search and the filters away (the sheets' own is `CLEAR`). */
 export const CLEAR_ALL = 'Poništite filtere';
 /** The quiet action at the foot of the search and of the filters: each takes away only its own half and leaves the other as it was. */
-export const CLEAR = 'Obrišite';
+export const CLEAR = 'Obrišite izbor';
 /** The filters button says its name always, and how many are on when any is: "Filteri", "Filteri, 2 aktivna". */
 export const filtersSpoken = (count: number) => count > 0 ? `Filteri, ${plural(count, 'aktivan', 'aktivna', 'aktivnih')}` : 'Filteri';
 /** The only primary map control names the actual groups in its dialog for a screen reader. */
@@ -33,7 +33,7 @@ export const offMapWords = (count: number) => plural(count, 'nije na mapi', 'nis
  * work done remotely), then what was searched before; the FILTERS are "Kada", "Gde" (how the work is done) and "Iznos". A person is spoken to as "ti": there is no "vas" here.
  */
 export const SEARCH_WORDS = { what: 'Grad ili zadatak', whatPlaceholder: 'Grad ili naziv zadatka', where: 'Gde', recent: 'Skorašnje pretrage',
-  searchTitle: 'Pretraga', filtersTitle: 'Filteri', all: 'Svi zadaci', remote: 'Na daljinu',
+  searchTitle: 'Pretraga', filtersTitle: 'Pretraga i filteri', all: 'Svi zadaci', remote: 'Na daljinu',
   /** City search locates the work itself; the separate handoff can still name a city. */
   remoteNote: 'Bez dolaska kod domaćina: onlajn ili rad kod pomagača. Uslove slanja ili preuzimanja pogledajte u zadatku.' } as const;
 /** Where the list is narrowed to one public point (a place's "Prikažite sve u listi"). */

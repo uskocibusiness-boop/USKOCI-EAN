@@ -12,6 +12,7 @@ import { discoveryV1SearchPreviewKey, type DiscoveryV1SearchSnapshot, type Searc
 import { Press } from '../../Press';
 import { T } from '../../Text';
 import { TurningCaret } from '../../system/Disclosure';
+import { Glyph } from '../../system/Glyph';
 import { FlowFooter } from '../../system/FlowFooter';
 import { ChromeIconButton } from '../../system/ScreenChrome';
 import { layout } from '../../system/layout';
@@ -62,7 +63,7 @@ export type DiscoveryV1SearchPanelSeam = {
 /** "Gde" at its "everything": no place, no map area, no single point. The words searched are another choice and stay. */
 const ANYWHERE = { place: null, area: null, pinPlace: null } as const satisfies Partial<SearchDraft>;
 const WORK_MODE_OPTIONS: readonly (readonly [WhereFilter, string])[] = [['onsite', 'Na lokaciji'], ['remote', 'Na daljinu'], ['any', 'Oba']];
-const PRICE_OPTIONS: readonly (readonly [MarketplaceView['price'], string])[] = [['all', 'Oba'], ['MY_PRICE', 'Sa navedenom cenom'], ['OFFERS', 'Ponude']];
+const PRICE_OPTIONS: readonly (readonly [MarketplaceView['price'], string])[] = [['all', 'Sve cene i ponude'], ['MY_PRICE', 'Samo sa navedenom cenom'], ['OFFERS', 'Samo ponude']];
 
 /**
  * The search reached through Zadaci filters: the whole screen, the field "Šta tražiš" at the top with the keyboard up, and
@@ -102,6 +103,8 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
   // Kept as entered so an invalid number can be explained before it is sent to P6.
   const [minText, setMinText] = useState(() => view.minBudgetRsd == null ? '' : String(view.minBudgetRsd));
   const [datesOpen, setDatesOpen] = useState(false);
+  /** The one open filter row (V30); none at first, so the sheet opens as a short summary. */
+  const [openRow, setOpenRow] = useState<FilterKey | null>(null);
   /** The first tap of a range: where it starts, until its end is tapped (the draft already holds that one day). */
   const [rangeStart, setRangeStart] = useState<string | null>(null);
   /** The city whose parts the rows show (the row that "leads to" its parts); '' for the cities. It is not part of the draft: it filters no task. */
@@ -371,67 +374,74 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
     setRangeStart(null);
     edit({ dates: { from: rangeStart, to: day }, when: 'any' });
   };
-  const section = (key: string, title: string, children: ReactNode) =>
-    <FilterSection key={key} id={key} title={title}>{children}</FilterSection>;
+  // V30 (17.12.2026): one quiet list of rows. Each row names a filter and shows what is chosen; a tap opens its choices
+  // under it. Only one row is open at a time, so the sheet stays short and the choice is always in view.
+  const placeValue = selectedCenter?.label ?? (!locationEdited ? appliedMapPlace?.label : null) ?? 'Sva mesta';
+  const priceValue = draft.price === 'all' ? (draft.minBudgetRsd ? `Od ${draft.minBudgetRsd.toLocaleString('sr-RS')} RSD i ponude` : 'Sve cene i ponude')
+    : draft.price === 'OFFERS' ? 'Samo ponude'
+      : draft.minBudgetRsd ? `Od ${draft.minBudgetRsd.toLocaleString('sr-RS')} RSD` : 'Sa navedenom cenom';
+  const whenValue2 = draft.dates || draft.when !== 'any' ? whenWords(draft, now) : 'Bilo kada';
+  const modeSummary = draft.where === 'remote' ? 'Na daljinu' : draft.where === 'any' ? 'Na lokaciji i na daljinu' : 'Na lokaciji';
+  const row = (key: FilterKey, title: string, value: string, children: ReactNode) =>
+    <FilterRow key={key} id={key} title={title} value={value} open={openRow === key}
+      onToggle={() => { Keyboard.dismiss(); setOpenRow(current => current === key ? null : key); }}>{children}</FilterRow>;
   return <SearchSheet key="filters" reduced={reduced} backdrop={backdrop} blurTarget={blurTarget} closing={closing} ratio={FILTERS_RATIO}
     title={SEARCH_WORDS.filtersTitle} closeLabel="Zatvorite filtere" closeHint="Lista ostaje kakva je bila."
     footer={footer} onCloseButton={onCloseButton} onRequestClose={requestClose} onClosed={onClose}>
     <ScrollView style={s.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.sections}>
-      {draft.where !== 'remote' ? section('place', 'Mesto na mapi', <>
-        <T variant="note" tone="muted">Unesite mesto, izaberite potvrđeni predlog, pa primenite. Mapa će se pomeriti na približno područje.</T>
-        <TextInput testID="filters-place-input" accessibilityLabel="Grad ili mesto" value={locationQuery} placeholder="Grad ili mesto"
-          autoCapitalize="words" autoCorrect={false} returnKeyType="search" onSubmitEditing={() => { void lookUpPlace(); }}
-          onChangeText={text => { locationEpoch.current++; resolver.cancel(); setLocationQuery(text); setLocationEdited(true);
-            setSelectedCenter(null); setPlaceLookup({ status: 'idle' }); }}
-          style={s.locationInput} />
-        <V2Action label={placeLookup.status === 'loading' ? 'Tražimo mesto…' : 'Pronađite mesto'} kind="secondary"
-          disabled={!locationQuery.trim() || placeLookup.status === 'loading'} onPress={() => { void lookUpPlace(); }} />
+      <T variant="note" tone="muted">{modeSummary}</T>
+      {onOpenSearch ? <View style={s.whatBlock}>
+        <T variant="bodyStrong">Šta tražite?</T>
+        <Press testID="filters-keyword-search" accessibilityRole="button" accessibilityLabel="Šta tražite?"
+          accessibilityValue={{ text: view.query.trim() ? quoted(view.query) : 'Naziv ili opis zadatka' }}
+          onPress={() => { Keyboard.dismiss(); onOpenSearch(); }} scaleTo={sys.motion.scale.row} style={s.whatField}>
+          <Glyph name="search" size={20} />
+          <T variant="copy" tone={view.query.trim() ? undefined : 'muted'} numberOfLines={1} style={s.grow}>
+            {view.query.trim() ? view.query.trim() : 'Naziv ili opis zadatka'}</T>
+        </Press>
+      </View> : null}
+      <View style={s.rows}>
+      {draft.where !== 'remote' ? row('place', 'Mesto', placeValue, <>
+        <View style={s.placeField}>
+          <TextInput testID="filters-place-input" accessibilityLabel="Grad ili mesto" value={locationQuery} placeholder="Grad, naselje ili mesto"
+            placeholderTextColor={sys.color.muted}
+            autoCapitalize="words" autoCorrect={false} returnKeyType="search" onSubmitEditing={() => { void lookUpPlace(); }}
+            onChangeText={text => { locationEpoch.current++; resolver.cancel(); setLocationQuery(text); setLocationEdited(true);
+              setSelectedCenter(null); setPlaceLookup({ status: 'idle' }); }}
+            style={s.placeInput} />
+          <Press accessibilityRole="button" accessibilityLabel={placeLookup.status === 'loading' ? 'Tražimo mesto' : 'Pronađite mesto'}
+            disabled={!locationQuery.trim() || placeLookup.status === 'loading'} onPress={() => { void lookUpPlace(); }}
+            scaleTo={sys.motion.scale.button} style={[s.placeGo, (!locationQuery.trim() || placeLookup.status === 'loading') && s.placeGoOff]}>
+            <Glyph name="search" size={20} tone="onGreen" />
+          </Press>
+        </View>
         {placeLookup.status === 'blocked' ? <T variant="note" accessibilityRole="alert">Pretraga mesta trenutno nije aktivirana.</T> : null}
         {placeLookup.status === 'error' ? <T variant="note" accessibilityRole="alert">Mesto nije učitano. Pokušajte ponovo.</T> : null}
-        {placeLookup.status === 'empty' ? <T variant="note" accessibilityLiveRegion="polite">Nema predloga za uneto mesto.</T> : null}
-        {placeLookup.candidates?.map((candidate, index) => <V2Action key={`${candidate.label}:${index}`}
-          label={`${selectedCenter === candidate ? 'Izabrano' : 'Izaberite'}: ${candidate.label}`} kind="quiet"
-          onPress={() => { setSelectedCenter(candidate); setLocationQuery(candidate.label); setLocationEdited(false); edit(ANYWHERE); }} />)}
-        {selectedCenter ? <T variant="note" accessibilityLiveRegion="polite">{selectedCenter.label} je spremno. Mapa se pomera tek kada primenite filtere.</T> : null}
-        {placeLookup.status === 'ready' ? <T variant="meta" accessibilityRole="link"
-          onPress={() => { void Linking.openURL('https://locationiq.com/attribution').catch(() => {}); }}>Pretraga: LocationIQ · izvori podataka</T> : null}
+        {placeLookup.status === 'empty' ? <T variant="note" accessibilityLiveRegion="polite">Nismo pronašli to mesto. Probajte grad ili naselje.</T> : null}
+        {placeLookup.candidates?.length ? <View accessibilityRole="radiogroup" accessibilityLabel="Predlozi mesta">
+          {placeLookup.candidates.map((candidate, index) => <Row key={`${candidate.label}:${index}`} art="pin" text={candidate.label}
+            label={candidate.label} role="radio" checked={selectedCenter === candidate}
+            onPress={() => { setSelectedCenter(candidate); setLocationQuery(candidate.label); setLocationEdited(false); edit(ANYWHERE); }} />)}
+        </View> : null}
+        {placeLookup.status === 'ready' ? <T variant="meta" tone="muted" accessibilityRole="link"
+          onPress={() => { void Linking.openURL('https://locationiq.com/attribution').catch(() => {}); }}>Pretraga: LocationIQ</T> : null}
       </>) : null}
-      {section('where', 'Način rada', <>
-        <Choice compact label="Način rada" options={WORK_MODE_OPTIONS} value={draft.where} onChange={where => {
+      {row('where', 'Način rada', said(WORK_MODE_OPTIONS, draft.where), <Choice compact label="Način rada" options={WORK_MODE_OPTIONS} value={draft.where} onChange={where => {
           edit({ where }); if (where === 'remote') {
             // Remote work is independent of the map. If the person returns to
             // onsite in this draft, a cleared field must not claim the old place.
             setSelectedCenter(null); setLocationQuery(''); setLocationEdited(true);
             setPlaceLookup({ status: 'idle' }); locationEpoch.current++; resolver.cancel();
           }
-        }} />
-        {draft.where === 'remote' ? <T variant="note" tone="muted">Zadaci na daljinu nemaju mesto na mapi.</T> : null}
-      </>)}
-      {section('amount', 'Cena', <>
-        <Choice compact label="Cena" options={PRICE_OPTIONS} value={draft.price} onChange={price => {
-          if (price === 'OFFERS') { setMinText(''); edit({ price, ...(draft.minBudgetRsd !== undefined ? { minBudgetRsd: null } : {}) }); }
-          else edit({ price });
-        }} />
-        {minPriceVisible ? <>
-          <T variant="note" tone="muted">Najmanji navedeni iznos: ukupna cena, cena po osobi ili satnica po osobi. {draft.price === 'all' ? 'Ponude ostaju u rezultatima.' : ''}</T>
-          <TextInput testID="filters-min-budget-input" accessibilityLabel="Najmanja navedena cena u dinarima"
-            value={minText} placeholder="Na primer 3000" keyboardType="number-pad" maxLength={10}
-            onChangeText={text => {
-              setMinText(text);
-              const trimmed = text.trim(), amount = Number(trimmed);
-              edit({ minBudgetRsd: trimmed && /^[0-9]+$/.test(trimmed) && Number.isInteger(amount) && amount >= 1 && amount <= 2_147_483_647
-                ? amount : null });
-            }} style={s.locationInput} />
-          {minPriceInvalid ? <T variant="note" accessibilityRole="alert">Unesite ceo iznos od 1 do 2.147.483.647 RSD.</T> : null}
-        </> : null}
-      </>)}
-      {section('when', 'Kada', <>
+        }} />)}
+      {row('when', 'Termin', whenValue2, <>
         {/* A day that is chosen is taken away by tapping it again: there is no "any day" choice among the days. */}
-        <Choice compact label="Kada" options={whenOptions} value={whenValue}
+        <Choice compact label="Termin" options={whenOptions} value={whenValue}
           onChange={when => { setRangeStart(null); edit({ when: draft.when === when && !draft.dates ? 'any' : when, dates: null }); }} />
         <Press testID="search-date-toggle" accessibilityRole="button" accessibilityLabel="Datumi"
           accessibilityValue={{ text: draft.dates ? whenWords(draft, now) : 'Izaberite datume' }} accessibilityState={{ expanded: datesOpen }}
           onPress={toggleDates} hitSlop={0} scaleTo={sys.motion.scale.row} style={s.dateToggle}>
+          <Glyph name="calendar" size={20} />
           <T variant="copy" style={[s.grow, draft.dates ? s.dateOn : s.ink]}>{draft.dates ? whenWords(draft, now) : 'Izaberite datume'}</T>
           <TurningCaret open={datesOpen} />
         </Press>
@@ -442,30 +452,50 @@ export function DiscoverySearchPanel({ view, now, mapArea, blurTarget, mode, red
         </View> : null}
         {counted && undated ? <T variant="note" tone="muted">{undatedWords(undated)}</T> : null}
       </>)}
-      {onOpenSearch && view.query.trim() ? <View testID="filters-active-query" style={s.activeQuery}>
-        <T variant="note" tone="muted">Aktivna pretraga: {quoted(view.query)}</T>
-        <V2Action label="Izmenite aktivnu pretragu" kind="quiet"
-          onPress={() => { Keyboard.dismiss(); onOpenSearch(); }} />
-      </View> : null}
-      {onOpenSearch && !view.query.trim() ? <View testID="filters-keyword-search" style={s.activeQuery}>
-        <V2Action label="Pretražite po reči (npr. krečenje, selidba)" kind="secondary"
-          onPress={() => { Keyboard.dismiss(); onOpenSearch(); }} />
-      </View> : null}
+      {row('amount', 'Cena', priceValue, <>
+        <Choice compact label="Cena" options={PRICE_OPTIONS} value={draft.price} onChange={price => {
+          if (price === 'OFFERS') { setMinText(''); edit({ price, ...(draft.minBudgetRsd !== undefined ? { minBudgetRsd: null } : {}) }); }
+          else edit({ price });
+        }} />
+        {minPriceVisible ? <>
+          <TextInput testID="filters-min-budget-input" accessibilityLabel="Najmanja navedena cena u dinarima"
+            value={minText} placeholder="Najmanje, npr. 3.000 RSD" placeholderTextColor={sys.color.muted} keyboardType="number-pad" maxLength={10}
+            onChangeText={text => {
+              setMinText(text);
+              const trimmed = text.trim(), amount = Number(trimmed);
+              edit({ minBudgetRsd: trimmed && /^[0-9]+$/.test(trimmed) && Number.isInteger(amount) && amount >= 1 && amount <= 2_147_483_647
+                ? amount : null });
+            }} style={s.locationInput} />
+          {minPriceInvalid ? <T variant="note" accessibilityRole="alert">Unesite ceo iznos od 1 do 2.147.483.647 RSD.</T> : null}
+          <T variant="meta" tone="muted">Važi za ukupnu cenu, cenu po osobi i satnicu po osobi.</T>
+        </> : null}
+      </>)}
+      </View>
     </ScrollView>
   </SearchSheet>;
 }
 
-/** The three short filter groups stay visible; only the date calendar needs disclosure. */
-const FILTERS_RATIO = 0.92;
+type FilterKey = 'place' | 'where' | 'when' | 'amount';
 
-function FilterSection({ id, title, children }: {
-  id: string; title: string; children: ReactNode;
+/** A V30 filter row: the filter's name and what is chosen, a turning caret, and its choices under it while open. */
+function FilterRow({ id, title, value, open, onToggle, children }: {
+  id: FilterKey; title: string; value: string; open: boolean; onToggle: () => void; children: ReactNode;
 }) {
-  return <View testID={`filters-${id}`} style={s.filterSection}>
-    <T accessibilityRole="header" variant="heading">{title}</T>
-    <View testID={`filters-${id}-body`} style={s.filterBody}>{children}</View>
+  return <View testID={`filters-${id}`} style={s.filterRow}>
+    <Press accessibilityRole="button" accessibilityLabel={title} accessibilityValue={{ text: value }} accessibilityState={{ expanded: open }}
+      onPress={onToggle} hitSlop={0} scaleTo={sys.motion.scale.row} style={s.filterHead}>
+      <View style={s.grow}>
+        <T variant="bodyStrong">{title}</T>
+        <T variant="note" tone="muted" numberOfLines={1}>{value}</T>
+      </View>
+      <TurningCaret open={open} />
+    </Press>
+    {open ? <View testID={`filters-${id}-body`} style={s.filterBody}>{children}</View> : null}
   </View>;
 }
+
+/** The three short filter groups stay visible; only the date calendar needs disclosure. */
+const FILTERS_RATIO = 0.78;
 
 const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
@@ -473,11 +503,21 @@ const s = StyleSheet.create({
   ink: { color: sys.color.ink },
   scroll: { flex: 1 },
   // The groups stand 20 from the edge like every screen; a group is its name and its choices, parted from the next by air, not by a line or a card.
-  sections: { paddingHorizontal: layout.gutter, paddingTop: sys.space.sm, paddingBottom: sys.space.base, gap: sys.space.lg },
+  sections: { paddingHorizontal: layout.gutter, paddingTop: 0, paddingBottom: sys.space.base, gap: sys.space.md },
   groupName: { color: sys.color.ink },
-  filterSection: { paddingTop: sys.space.md, paddingBottom: sys.space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
-  filterBody: { gap: sys.space.md, paddingTop: sys.space.sm, paddingBottom: sys.space.base },
+  rows: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sys.color.line },
+  filterRow: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
+  filterHead: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, minHeight: 64, paddingVertical: sys.space.sm },
+  filterBody: { gap: sys.space.md, paddingBottom: sys.space.base },
+  whatBlock: { gap: sys.space.sm },
+  whatField: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: 52, paddingHorizontal: sys.space.md,
+    borderWidth: 1, borderColor: sys.color.lineStrong, borderRadius: sys.radius.control, backgroundColor: sys.color.surface },
+  placeField: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
+  placeInput: { flex: 1, minHeight: sys.touch.min, borderWidth: 1, borderColor: sys.color.lineStrong, borderRadius: sys.radius.control,
+    paddingHorizontal: sys.space.md, color: sys.color.ink, backgroundColor: sys.color.surface },
+  placeGo: { width: sys.touch.min, height: sys.touch.min, borderRadius: sys.radius.control, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: sys.color.green },
+  placeGoOff: { opacity: 0.4 },
   recent: { gap: sys.space.xs },
   // The search's first row: the way back and the field, the field as wide as is left.
   searchHeader: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingLeft: sys.space.sm, paddingRight: sys.space.base, paddingTop: sys.space.sm, paddingBottom: sys.space.xs },
