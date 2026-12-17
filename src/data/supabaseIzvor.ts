@@ -176,7 +176,6 @@ type SupabaseIzvor = Omit<
 >;
 
 export const supabaseIzvor: SupabaseIzvor = {
-  poreklo: 'supabase',
 
 
   async prilikeZaPocetnu(options) {

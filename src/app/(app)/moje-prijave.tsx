@@ -214,7 +214,7 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     await refreshEditor();
   }, [accountCurrent, refreshEditor]);
   useChangeRefresh(['applications', 'agreements'], refreshIncoming,
-    !!accountId && izvor.poreklo === 'supabase' && !editor.busy && !session.pending?.inFlight);
+    !!accountId && !editor.busy && !session.pending?.inFlight);
   const shownRows = paged.rows;
   // A named row opens once its owned read arrives. An already edited offer stays visible
   // until the person chooses whether to open a different named application.

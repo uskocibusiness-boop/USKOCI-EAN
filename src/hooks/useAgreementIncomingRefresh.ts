@@ -5,7 +5,6 @@ import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { createAgreementIncomingRefresh, subscribeAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
 import { subscribeAgreementInvalidations } from '../data/agreementInvalidationService';
-import type { Izvor } from '../data/ports';
 import { sesijaSada, useSesija } from '../store/sesija';
 import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
 
@@ -15,15 +14,15 @@ import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
 /** Loaded when a subscription starts (module scope: React Compiler cannot lower `import()` inside a hook, WI-40). */
 const loadNotifications = () => import('expo-notifications');
 
-export function useAgreementIncomingRefresh({ accountId, accountRevision, agreementId, enabled, source, refresh }: {
+export function useAgreementIncomingRefresh({ accountId, accountRevision, agreementId, enabled, refresh }: {
   accountId: string; accountRevision: number;
   /** One open Dogovor; lists and other screens follow the app-wide change signal (`useChangeRefresh`). */
   agreementId: string; enabled: boolean;
-  source: Pick<Izvor, 'poreklo'>; refresh: () => Promise<void>;
+  refresh: () => Promise<void>;
 }): void {
   const { sessionEpoch } = useSesija();
-  const rendered = useRef({ accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
-  useSyncRef(rendered, { accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
+  const rendered = useRef({ accountId, accountRevision, agreementId, enabled, refresh, sessionEpoch });
+  useSyncRef(rendered, { accountId, accountRevision, agreementId, enabled, refresh, sessionEpoch });
   useFocusEffect(useCallback(() => {
     if (!enabled) return;
     let alive = true, foreground = AppState.currentState === 'active';
@@ -39,7 +38,7 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
       const owner = rendered.current, session = sesijaSada();
       return alive && foreground && AppState.currentState === 'active' && owner.enabled
         && owner.accountId === accountId && owner.accountRevision === accountRevision && owner.agreementId === agreementId
-        && owner.source === source && owner.refresh === refresh && owner.sessionEpoch === sessionEpoch
+        && owner.refresh === refresh && owner.sessionEpoch === sessionEpoch
         && session.user?.id === accountId && session.accountRevision === accountRevision && session.sessionEpoch === sessionEpoch;
     };
     const listen = () => {
@@ -53,7 +52,7 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
             load: loadNotifications, identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
           });
         }
-        if (source.poreklo === 'supabase' && current()) {
+        if (current()) {
           const scope = { accountId, accountRevision, sessionEpoch, refresh, isCurrent: current, onHint };
           stopInvalidations = subscribeAgreementInvalidations({ ...scope, agreementId });
         }
@@ -69,5 +68,5 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
     });
     listen();
     return () => { alive = false; stop(); app.remove(); };
-  }, [accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch]));
+  }, [accountId, accountRevision, agreementId, enabled, refresh, sessionEpoch]));
 }

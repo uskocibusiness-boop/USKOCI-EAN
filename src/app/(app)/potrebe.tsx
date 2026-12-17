@@ -58,7 +58,7 @@ function OwnedCollection() {
   const owned = useOwnedTasks(source, view);
   const refreshOwned = owned.refresh;
   const refreshIncoming = useCallback(async () => { await refreshOwned(); }, [refreshOwned]);
-  useChangeRefresh(['tasks', 'agreements'], refreshIncoming, !!user?.id && source.poreklo === 'supabase');
+  useChangeRefresh(['tasks', 'agreements'], refreshIncoming, !!user?.id);
   const latestOwned = useRef(owned); useSyncRef(latestOwned, owned);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source

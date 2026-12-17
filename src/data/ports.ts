@@ -182,5 +182,4 @@ export interface ProfilCitanje {
 /** Sve na jednom mestu — jedan objekat koji ekrani dobijaju. */
 export interface Izvor extends PotrebeCitanje, PrijaveCitanje, DogovoriCitanje, Komande, ProfilCitanje {
   /** 'lazni' dok ne odobrimo Supabase; kasnije 'supabase'. */
-  readonly poreklo: 'lazni' | 'supabase';
 }

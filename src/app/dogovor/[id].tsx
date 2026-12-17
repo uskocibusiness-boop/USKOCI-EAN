@@ -256,7 +256,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // A join itself schedules a fresh read. Tying this owner to `enabled` would
   // close its channel on loading, rejoin after the read, then repeat forever.
   // Transient write/read fences still disable actions; they do not own a channel.
-  useAgreementIncomingRefresh({ accountId, accountRevision, agreementId: id, source: izvor,
+  useAgreementIncomingRefresh({ accountId, accountRevision, agreementId: id,
     enabled: !!dogovor && dogovor.stanje !== 'CANCELLED'
       && dogovor.ucesnici.some(party => party.viSte && party.id === accountId),
     refresh: refreshIncoming });

@@ -4,7 +4,6 @@ import { applicationSelectionClientService } from './applicationSelectionClientS
 import { aiNeedV2Production } from './aiNeedV2Production';
 import { candidateClientService } from './candidateClientService';
 import { contactClientService } from './contactClientService';
-import { lazniIzvor } from './lazniIzvor';
 import { needClientService } from './needClientService';
 import { publicProfileClientService } from './publicProfileClientService';
 import { responseClientService } from './responseClientService';
@@ -13,29 +12,14 @@ import { supabaseKonfigurisan } from './supabaseClient';
 import { Izvor } from './ports';
 import { homeAgreementsClientService } from './homeAgreementsClientService';
 
-// Eksplicitna kompoziciona granica.
-//
-// Lazni izvor je dozvoljen SAMO u testu ili uz izricit DEV prekidac.
-// Produkcijski put NIKAD ne pada tiho na lazni izvor: ako Supabase nije
-// konfigurisan, puca odmah i glasno, jer bi tiho prebacivanje znacilo da
-// aplikacija radi na izmisljenim podacima a niko to ne vidi.
-
-const uTestu = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
-const izricitLazni = process.env.EXPO_PUBLIC_USE_FAKE_SOURCE === '1';
-
-const koristiLazniIzvor = uTestu || izricitLazni;
-
-if (!koristiLazniIzvor && !supabaseKonfigurisan()) {
-  throw new Error(
-    'SUPABASE_NIJE_KONFIGURISAN: produkcijski put ne sme da padne na lazni izvor. ' +
-      'Postavite EXPO_PUBLIC_SUPABASE_URL i EXPO_PUBLIC_SUPABASE_ANON_KEY, ' +
-      'ili za DEV eksplicitno EXPO_PUBLIC_USE_FAKE_SOURCE=1.',
-  );
+// The app always reads the real server: a build without Supabase configuration fails at start, loudly.
+if (!supabaseKonfigurisan()) {
+  throw new Error('SUPABASE_NIJE_KONFIGURISAN: postavite EXPO_PUBLIC_SUPABASE_URL i EXPO_PUBLIC_SUPABASE_ANON_KEY.');
 }
 
 // Each service below owns its reads and commands. The Supabase adapter supplies
 // only the remaining shared operations; AI intake uses its separate V2 boundary.
-const produkcijskiIzvor: Izvor = {
+export const izvor: Izvor = {
   ...supabaseIzvor,
   ...applicationClientService,
   ...applicationSelectionClientService,
@@ -46,11 +30,7 @@ const produkcijskiIzvor: Izvor = {
   ...needClientService,
   ...agreementClientService,
   dogovoriZaPocetnu: homeAgreementsClientService.summary,
-  poreklo: 'supabase',
 };
 
-export const izvor: Izvor = koristiLazniIzvor ? lazniIzvor : produkcijskiIzvor;
-
-// The signed conversation/review/Save/publish path always uses V2, including
-// when the non-AI test/demo source is selected explicitly.
+// The signed conversation/review/Save/publish path uses V2.
 export const aiNeedV2Izvor = aiNeedV2Production;
