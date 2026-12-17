@@ -251,6 +251,6 @@ test('profile presentation keeps identity and work detail while rendering their 
     await RTR.act(async () => nodes(tree, n => n.type === 'SettingsAction' && n.props.label === 'Osvežite profil')[0].props.onPress());
     await RTR.act(async () => nodes(tree, n => n.type === 'Press' && n.props.accessibilityLabel === 'Osvežite radni profil')[0].props.onPress());
     assert.equal(identityRetries, 1); assert.equal(capabilityRetries, 1);
-    assert.ok(nodes(tree, n => n.type === 'V2Action' && n.props.label === 'Pogledajte javni profil').length);
+    assert.ok(nodes(tree, n => n.type === 'Press' && n.props.accessibilityLabel === 'Pogledajte javni profil').length);
   } finally { await unmount(tree); }
 });

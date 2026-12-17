@@ -5,7 +5,6 @@ import { FactArt, type FactArtKind } from '../system/FactArt';
 import { SettingsAction } from '../settings/SettingsPresentation';
 import { Press } from '../Press';
 import { T } from '../Text';
-import { ruleWidth } from '../system/layout';
 import { sys } from '../system/tokens';
 import { Avatar, FaceEdge } from '../system/Avatar';
 import { Glyph, type GlyphName } from '../system/Glyph';
@@ -13,7 +12,6 @@ import { ChromeIconButton } from '../system/ScreenChrome';
 import { Screen } from '../system/Screen';
 import { Section } from '../system/Section';
 import { Surface } from '../system/Surface';
-import { V2Action } from '../v2/V2Action';
 import { FigureRow } from './ProfileFigures';
 import { AccountHeader } from './AccountHeader';
 
@@ -88,7 +86,7 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       <Press accessibilityRole="button" accessibilityLabel="Fotografija profila" accessibilityHint="Otvara izbor fotografije profila."
         disabled={!identity.photoReady || busy} accessibilityState={{ disabled: !identity.photoReady || busy }} onPress={identity.openPhoto} scaleTo={sys.motion.scale.row} style={s.face}>
         <FaceEdge>{identity.photo}</FaceEdge>
-        {identity.photoReady ? <View style={s.badge}><Glyph name="camera" size={16} /></View> : null}
+        {identity.photoReady ? <View style={s.badge}><Glyph name="camera" size={16} tone="onGreen" /></View> : null}
       </Press>
       <View style={s.identityCopy}>
       {identity.name ? <T variant="pageTitle" accessibilityRole="header" style={s.name}>{identity.name}</T>
@@ -104,8 +102,9 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       {identity.reputation || workSummary || stats ? <View style={s.figures}>
         <FigureRow testID="profile-figures">{identity.reputation}{workSummary}{stats}</FigureRow>
       </View> : null}
-      {onViewPublic ? <V2Action label="Pogledajte javni profil" kind="quiet" compact tone="neutral" disabled={busy} onPress={onViewPublic}
-        style={s.publicButton} labelStyle={s.linkTitle} /> : null}
+      {onViewPublic ? <Press accessibilityRole="link" accessibilityLabel="Pogledajte javni profil" disabled={busy} onPress={onViewPublic} style={s.publicButton}>
+        <T style={s.publicLink}>Pogledajte javni profil</T>
+      </Press> : null}
       {identity.refreshing ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Osvežavamo profil…</T>
         : identity.refreshError ? <View style={s.refreshNotice}>
           <T variant="note" tone="muted" accessibilityLiveRegion="polite" style={s.center}>Profil nije osvežen. Prikazani su poslednji učitani podaci.</T>
@@ -140,7 +139,7 @@ function ProfileLink({ icon, label, subtitle, detail, attention, compact = false
   const content = <>
     {/* V30: list rows carry a quiet flat symbol; the 3D picture stays for the one destination card (Radni profil). */}
     {compact && FLAT[icon] ? <View style={s.linkFlat}><Glyph name={FLAT[icon]!} size={22} tone={disabled ? 'muted' : 'ink'} /></View>
-      : <View style={s.linkIconWell}><FactArt kind={icon} size={26} cut="art" /></View>}
+      : <FactArt kind={icon} size={44} cut="art" />}
     <View style={s.linkCopy}>
       <T tone={disabled ? 'muted' : 'ink'} style={s.linkTitle}>{label}</T>
       {detail || subtitle ? <T tone="muted" style={s.detail}>{detail || subtitle}</T> : null}
@@ -160,7 +159,7 @@ function ProfileLink({ icon, label, subtitle, detail, attention, compact = false
       <Glyph name="refresh" size={20} tone={disabled ? 'muted' : 'ink'} />
     </Press>
   </Surface>;
-  return <Surface kind="record" variant={compact ? 'flat' : 'outlined'} style={[s.link, compact && s.compactLink]} disabled={disabled} onPress={onPress}
+  return <Surface kind="record" variant="flat" style={[s.link, compact ? s.compactLink : s.mainLink]} disabled={disabled} onPress={onPress}
     accessibilityLabel={label} accessibilityHint={[subtitle, detail].filter(Boolean).join('. ')}>
     {content}
   </Surface>;
@@ -170,27 +169,32 @@ const s = StyleSheet.create({
   content: { gap: 20 },
   linkFlat: { width: 32, alignItems: 'center' },
   activityLinks: { gap: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: sys.color.surface },
-  identity: { backgroundColor: sys.color.surface, borderRadius: 24, padding: 16, alignItems: 'stretch', gap: 16 },
+  // V30: the identity stands flat on the page; a hairline closes it before Radni profil.
+  identity: { paddingTop: sys.space.sm, paddingBottom: sys.space.md, alignItems: 'stretch', gap: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
   identityTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16 },
   identityCopy: { flex: 1, minWidth: 116, gap: 8 },
   name: { fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: 0, maxWidth: '100%' },
   identityDetails: { gap: 4, alignItems: 'flex-start', maxWidth: '100%' },
   figures: { alignSelf: 'stretch' },
-  publicButton: { alignSelf: 'stretch', minHeight: 48, borderWidth: 0 },
+  publicButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  publicLink: { color: sys.color.green, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   link: { borderRadius: 20, padding: 16, minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12 },
   compactLink: { paddingVertical: 8, borderRadius: 16, minHeight: 56 },
-  linkIconWell: { width: 44, height: 44, borderRadius: 14, backgroundColor: sys.color.wash, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  // V30: Radni profil is a flat row with its 3D picture, closed by a hairline like the identity above it.
+  mainLink: { backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
   linkCopy: { flex: 1, gap: 4 },
   linkPrimary: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
   retryWork: { width: 48, height: 48, borderRadius: sys.radius.pill, alignItems: 'center', justifyContent: 'center',
     backgroundColor: sys.color.wash },
-  linkTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: 0 },
+  linkTitle: { fontSize: 16, lineHeight: 22, fontWeight: '600', letterSpacing: 0 },
   detail: { fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: 0 },
   attention: { width: 8, height: 8, borderRadius: sys.radius.pill, backgroundColor: sys.color.orange },
   // The photo's own size and its edge (2 dp each side): the camera mark sits on the corner of this box.
   face: { alignSelf: 'center', borderRadius: sys.radius.pill },
   badge: { position: 'absolute', right: -sys.space.xs, bottom: -sys.space.xs, width: BADGE, height: BADGE, borderRadius: sys.radius.pill,
-    backgroundColor: sys.color.surface, borderWidth: ruleWidth, borderColor: sys.color.cardLine, alignItems: 'center', justifyContent: 'center' },
+    backgroundColor: sys.color.green, borderWidth: 2, borderColor: sys.color.surface, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   city: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, maxWidth: '100%' },
   shrink: { flexShrink: 1 },

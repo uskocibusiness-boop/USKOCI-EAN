@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
@@ -60,7 +60,11 @@ export function reliabilityFigure(percent: number | null): Figure {
 
 /** The row the three figures stand in; a cell that is not drawn leaves its share to the others. */
 export function FigureRow({ children, testID }: { children: ReactNode; testID?: string }) {
-  return <View testID={testID} style={s.row}>{children}</View>;
+  // V30: the figures stand flat on the page, a thin upright line between neighbours.
+  const cells = Children.toArray(children);
+  return <View testID={testID} style={s.row}>
+    {cells.map((cell, i) => <Fragment key={i}>{i > 0 ? <View style={s.between} /> : null}{cell}</Fragment>)}
+  </View>;
 }
 
 /**
@@ -116,10 +120,10 @@ export function FigureCellError({ message, retryLabel, onRetry }: { message: str
 
 const s = StyleSheet.create({
   // Two facts use the card's width instead of leaving a large empty centre; a third shares the same row.
-  row: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: sys.space.sm },
-  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: '48%', minHeight: 76,
-    alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, paddingVertical: sys.space.sm,
-    paddingHorizontal: sys.space.xs, borderRadius: sys.radius.control, backgroundColor: sys.color.wash },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.sm },
+  between: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: sys.space.sm, backgroundColor: sys.color.line },
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: 64,
+    alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: sys.space.xs, paddingHorizontal: sys.space.xs },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
   retainedFigure: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: sys.space.xs },
   refreshAction: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
