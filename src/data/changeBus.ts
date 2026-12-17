@@ -48,9 +48,24 @@ export function onChange(areas: readonly ChangeArea[], listener: () => void): ()
   return () => { listeners.delete(wrapped); };
 }
 
-/** Reads have these prefixes; any other RPC is a command whose success may change what screens show. */
-const READ_PREFIXES = ['rpc_list_', 'rpc_get_', 'rpc_read_', 'rpc_home_', 'rpc_discovery', 'rpc_resolve_activity', 'rpc_count_',
-  'rpc_my_', 'rpc_public_', 'rpc_search_', 'rpc_check_', 'rpc_preview_', 'rpc_closure_api_guard', 'rpc_support_capabilities'];
+/**
+ * The person's own business commands: their success changes what other screens show. Only these mark the app as changed.
+ * Reads, receipts and bookkeeping calls (mark read/displayed/viewed, reveal a contact, open or prepare an AI review, push device
+ * registration) are NOT here: a screen that makes one of them while it reads would otherwise mark itself changed and read again,
+ * in a loop (phone, 17.12.2026: 120 access reads in 30 seconds on one Dogovor).
+ */
+const BUSINESS_COMMANDS = new Set([
+  'rpc_publish_accepted_ai_task_review', 'rpc_confirm_need_edit_from_review_v2', 'rpc_cancel_need', 'rpc_delete_draft_need',
+  'rpc_save_need_draft_from_review', 'rpc_close_remaining_search', 'rpc_reopen_remaining_search', 'rpc_remove_task_photo',
+  'rpc_submit_response_with_scope_v2', 'rpc_withdraw_response', 'rpc_decline_response', 'rpc_select_response',
+  'rpc_resolve_stale_response_after_need_edit', 'rpc_resolve_stale_response_with_scope_v2',
+  'rpc_cancel_agreement', 'rpc_agreement_cancellation_v1', 'rpc_propose_mutual_cancel_v1', 'rpc_respond_mutual_cancel_v1',
+  'rpc_withdraw_mutual_cancel_v1', 'rpc_mark_work_done', 'rpc_confirm_completion', 'rpc_report_problem', 'rpc_submit_agreement_review_v2',
+  'rpc_send_agreement_message_v2', 'rpc_send_agreement_photo_message_v5', 'rpc_send_agreement_voice_message_v1',
+  'rpc_send_application_message_v1', 'rpc_send_group_message_v5', 'rpc_send_group_media_message_v5',
+  'rpc_save_worker_ai_review', 'rpc_worker_service_from_application', 'rpc_save_requester_profile',
+  'rpc_apply_profile_avatar', 'rpc_clear_profile_avatar', 'rpc_set_account_block', 'rpc_set_my_agreement_period', 'rpc_clear_my_agreement_period',
+]);
 export function isCommandRpc(name: string): boolean {
-  return !READ_PREFIXES.some(prefix => name.startsWith(prefix));
+  return BUSINESS_COMMANDS.has(name);
 }
