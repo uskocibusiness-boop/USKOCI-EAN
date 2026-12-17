@@ -11,7 +11,7 @@ import { ru4Production, type Ru4RazresiPrijavuInput } from '../../data/ru4Produc
 import { positiveInteger, sameId } from '../../data/serverReceipt';
 import { fixedApplicationPrice, readableTitle } from '../../data/needDetailPresentation';
 import { useOwnApplicationsPager } from '../../hooks/useOwnApplicationsPager';
-import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
+import { useChangeRefresh } from '../../hooks/useChangeRefresh';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviZahtevId } from '../../lib/idempotencija';
 import { calendarInstant } from '../../lib/calendarTime';
@@ -213,9 +213,8 @@ function OwnedMojePrijave({ izvor, accountId, accountRevision }: { izvor: Izvor;
     lease.current.hardReload = true;
     await refreshEditor();
   }, [accountCurrent, refreshEditor]);
-  useAgreementIncomingRefresh({ accountId: accountId ?? '', accountRevision, agreementId: null,
-    enabled: !!accountId && izvor.poreklo === 'supabase' && !editor.busy && !session.pending?.inFlight,
-    source: izvor, refresh: refreshIncoming });
+  useChangeRefresh(['applications', 'agreements'], refreshIncoming,
+    !!accountId && izvor.poreklo === 'supabase' && !editor.busy && !session.pending?.inFlight);
   const shownRows = paged.rows;
   // A named row opens once its owned read arrives. An already edited offer stays visible
   // until the person chooses whether to open a different named application.

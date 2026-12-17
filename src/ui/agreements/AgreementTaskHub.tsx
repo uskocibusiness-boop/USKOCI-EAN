@@ -3,7 +3,7 @@ import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCandidatesPager } from '../../hooks/useCandidatesPager';
-import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
+import { useChangeRefresh } from '../../hooks/useChangeRefresh';
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -285,8 +285,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   // A completion/cancellation or a newly selected participant can arrive while
   // the task stays open. Hints re-read this task; no wire row becomes UI state.
   // Keep the listener independent of loaded so refresh cannot cause a rejoin loop.
-  useAgreementIncomingRefresh({ accountId: user?.id ?? '', accountRevision, agreementId: null,
-    enabled: !!user?.id, source, refresh: load });
+  useChangeRefresh(['tasks', 'agreements', 'applications', 'messages'], load, !!user?.id);
   const go = useCallback((action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
     navigating.current = true; action();

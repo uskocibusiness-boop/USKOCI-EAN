@@ -6,7 +6,7 @@ import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import { useOwnTasksPager } from '../../hooks/useOwnTasksPager';
-import { useAgreementIncomingRefresh } from '../../hooks/useAgreementIncomingRefresh';
+import { useChangeRefresh } from '../../hooks/useChangeRefresh';
 import { initialMarketplaceView, type MarketplaceView } from '../../data/marketplaceView';
 import { ownTasksRefined, ownTasksScope, type OwnTasksPageRequest } from '../../data/ownTasksPage';
 import type { Izvor } from '../../data/ports';
@@ -58,8 +58,7 @@ function OwnedCollection() {
   const owned = useOwnedTasks(source, view);
   const refreshOwned = owned.refresh;
   const refreshIncoming = useCallback(async () => { await refreshOwned(); }, [refreshOwned]);
-  useAgreementIncomingRefresh({ accountId: user?.id ?? '', accountRevision, agreementId: null,
-    enabled: !!user?.id && source.poreklo === 'supabase', source, refresh: refreshIncoming });
+  useChangeRefresh(['tasks', 'agreements'], refreshIncoming, !!user?.id && source.poreklo === 'supabase');
   const latestOwned = useRef(owned); useSyncRef(latestOwned, owned);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source

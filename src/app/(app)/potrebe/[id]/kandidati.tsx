@@ -10,7 +10,7 @@ import { ownProfileClientService } from '../../../../data/ownProfileClientServic
 import { workTrustClientService } from '../../../../data/workTrustClientService';
 import type { CandidatesPageRequest } from '../../../../data/candidatesPage';
 import { useCandidatesPager } from '../../../../hooks/useCandidatesPager';
-import { useAgreementIncomingRefresh } from '../../../../hooks/useAgreementIncomingRefresh';
+import { useChangeRefresh } from '../../../../hooks/useChangeRefresh';
 import { useFocusedResource } from '../../../../hooks/useFocusedResource';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
 import { inicijali } from '../../../../lib/inicijali';
@@ -229,10 +229,8 @@ function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
     lease.current.hardReload = true;
     await refreshEditor();
   }, [currentAccount, refreshEditor]);
-  useAgreementIncomingRefresh({ accountId: accountId ?? '', accountRevision, agreementId: null, source: izvor,
-    // A command owns its immutable choice until it settles. Rejoining then
-    // catches up through the existing canonical read, never another selection.
-    enabled: !!id && !!accountId && !editor.busy && !session.resetting, refresh: refreshIncoming });
+  // A command owns its immutable choice until it settles; a change then catches up through the canonical read.
+  useChangeRefresh(['tasks', 'applications', 'agreements'], refreshIncoming, !!id && !!accountId && !editor.busy && !session.resetting);
   // The applications on screen come from the pager for this task.
   const shownRows = paged.rows;
   const pending = session.pending;
