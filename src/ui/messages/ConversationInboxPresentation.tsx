@@ -167,15 +167,16 @@ const ConversationRow = memo(function ConversationRow({ item, moment, closed, op
   const context = conversationTitle(item);
   const preview = conversationPreview(item.lastMessage);
   // Private unread is explicitly unknown in V1, even if an upstream caller accidentally supplies a number.
-  const unread = item.kind === 'GROUP' && item.unreadMessageCount !== null && Number.isSafeInteger(item.unreadMessageCount)
+  const unread = item.kind !== 'AGREEMENT' && item.unreadMessageCount !== null && Number.isSafeInteger(item.unreadMessageCount)
     && item.unreadMessageCount > 0 ? item.unreadMessageCount : null;
   const status = unavailable ? 'Razgovor trenutno nije dostupan.' : failed ? 'Razgovor nije otvoren. Pokušajte ponovo.' : null;
   const stamp = conversationStamp(moment);
   const time = moment ? `${moment.dan}, ${moment.sat}` : null;
-  const label = spokenFacts([item.task.title, context, closed ? `${item.kind === 'GROUP' ? 'Razgovor je završen' : 'Dogovor je zatvoren'}. Samo za čitanje` : null, preview, time,
+  const label = spokenFacts([item.task.title, context, closed ? `${item.kind === 'GROUP' ? 'Razgovor je završen' : item.kind === 'APPLICATION' ? 'Prijava više nije aktivna' : 'Dogovor je zatvoren'}. Samo za čitanje` : null, preview, time,
     unread === null ? null : neprocitanih(unread), status]);
   // V17 keeps only the counterpart below the preview; closure remains spoken.
-  const about = opening ? 'Otvaramo razgovor…' : status ?? context;
+  // A conversation before a Dogovor says so beside the person, so it is never taken for an agreed collaboration.
+  const about = opening ? 'Otvaramo razgovor…' : status ?? (item.kind === 'APPLICATION' ? `${context} · Prijava` : context);
   const aboutLine = stacked && stamp && !opening && !status ? `${stamp} · ${about}` : about;
   const off = unavailable || opening;
   // The face is the one thing of the row's slot: a photo, the person's letters, or the picture of a group. Decoration only: the row speaks.

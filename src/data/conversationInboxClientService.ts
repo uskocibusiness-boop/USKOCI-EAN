@@ -8,7 +8,7 @@ import { supabaseKlijent } from './supabaseClient';
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const id = (value: unknown): value is string => uuid(value) && value.length === 36;
-const kind = (value: unknown): value is ConversationInboxKind => value === 'AGREEMENT' || value === 'GROUP';
+const kind = (value: unknown): value is ConversationInboxKind => value === 'AGREEMENT' || value === 'GROUP' || value === 'APPLICATION';
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 const instant = (value: unknown): value is string => calendarInstant(value) !== null;
@@ -54,6 +54,7 @@ function item(raw: unknown): ConversationInboxItem | null {
   if (value.counterpart !== null && (!counterpart || !exact(counterpart, ['profileId', 'displayName'])
     || !id(counterpart.profileId) || !text(counterpart.displayName, 200))) return null;
   if (value.kind === 'GROUP' ? value.counterpart !== null
+    : value.kind === 'APPLICATION' ? !sameId(value.routeAgreementId, value.id) || (message.kind as string) !== 'TEXT'
     : value.unreadMessageCount !== null || !sameId(value.routeAgreementId, value.id)) return null;
   return {
     kind: value.kind, id: value.id, routeAgreementId: value.routeAgreementId,

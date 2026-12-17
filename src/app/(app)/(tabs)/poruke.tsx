@@ -31,7 +31,9 @@ function ConversationInbox() {
   const open = (row: ConversationInboxItem) => {
     if (!active() || !model.canOpen(row)) return;
     // Route IDs are intents only. Each destination independently reauthorizes the Agreement/history.
-    navigate(() => row.kind === 'GROUP'
+    navigate(() => row.kind === 'APPLICATION'
+      ? router.push({ pathname: '/razgovor-prijave', params: { responseId: row.routeAgreementId } } as any)
+      : row.kind === 'GROUP'
       ? router.push({ pathname: '/dogovor/[id]/grupa', params: { id: row.routeAgreementId, from: 'poruke' } })
       : router.push({ pathname: '/dogovor/[id]', params: { id: row.routeAgreementId, tab: 'poruke', from: 'poruke' } }));
   };
