@@ -10,7 +10,7 @@ import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, INTERVIEW_MODEL, interviewGenerationConfig, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, catalogCaptureFailureReply } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerProviderCapacitySchema, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
@@ -508,13 +508,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           builtTaxonomy.catalogVersion === fullCatalog?.catalogVersion ? 'SAME_CATALOG' : 'CATALOG_MOVED', Array.isArray(builtTaxonomy.expectedItems) ? 'ITEMS' : 'NO_ITEMS');
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=capacity ? {...output,providerCapacityChanges:capacity.changes} : output;
-        if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges
-          &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){
-          const independentReply=areaCheckFailed || invalidModeRequest || capacity?.valid===false
-            ? completionOutput.assistantMessage : null;
-          completionOutput={...completionOutput,safety:'CLARIFY',
-            assistantMessage:catalogCaptureFailureReply(independentReply)};
-        }
+        // A catalog refusal now leaves only that service unbound and named below (unboundServices); the reply is never replaced.
         // Owner, 17.12.2026: a service the catalog could not take stays out of the review; the reply says so in plain words
         // instead of calling the profile ready, and the other services are kept.
         if(unboundServices.size&&intentAllowsChanges&&['ALLOW','CLARIFY'].includes(completionOutput.safety)){

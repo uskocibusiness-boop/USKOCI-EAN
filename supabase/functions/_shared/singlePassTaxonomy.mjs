@@ -207,10 +207,10 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
 // A rejected catalog wire decision is not a missing user fact. A second prose-only
 // inference cannot repair its identity. Preserve a separate server-grounded reply
 // when available; otherwise report the technical status without asking for an ID.
-export function catalogCaptureFailureReply(independentReply = null) {
-  const status = 'Trenutno nije moguće potvrditi vrstu usluge.';
-  return typeof independentReply === 'string' && independentReply.trim()
-    ? `${independentReply.trim()} ${status}` : status;
+export function catalogCaptureFailureReply(reply = null) {
+  // Added to the model's own reply, never in place of it (owner, 17.12.2026).
+  const question = 'Da bih tačno odredio vrstu posla, opišite ukratko šta treba da se uradi.';
+  return typeof reply === 'string' && reply.trim() ? `${reply.trim()}\n\n${question}` : question;
 }
 
 // The public/mobile completion envelope stays unchanged. A resolved catalog ID

@@ -1462,9 +1462,8 @@ Deno.serve(async (req: Request) => {
       // or run Gemini again when the atomic RPC is absent or its ACK is lost.
       if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
-        const independentReply = aiTurn.technicalResult ? aiTurn.assistantMessage : null;
-        aiTurn = { ...aiTurn, safety: 'CLARIFY',
-          assistantMessage: catalogCaptureFailureReply(independentReply) };
+        // Owner, 17.12.2026: Gemini's reply stays; the server adds one plain question instead of replacing it.
+        aiTurn = { ...aiTurn, safety: 'CLARIFY', assistantMessage: catalogCaptureFailureReply(aiTurn.assistantMessage) };
       }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')
