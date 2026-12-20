@@ -12,9 +12,14 @@ python -B -X utf8 scripts/local/trial.py --markets RS
 node --test tests/media/files.test.mts
 Get-Content -Raw tests/media/roles.sql | docker --context desktop-linux exec -i supabase_db_uskociproizvod psql -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres
 python -B -X utf8 scripts/local/media.py test
+python -B -X utf8 tests/media/local.py
 ```
 
 Aktivaciju RS za probu koristite samo u izdvojenom lokalnom okruženju. Test prava se završava sa `ROLLBACK`. HTTP proba koristi dva privremena korisnika, generisanu JPEG sliku i jednu sekundu sintetičkog tona iz Windows AAC enkodera. Za ton se koristi ugrađeni Windows PowerShell sa medijskim komponentama. Proba u završnom koraku proverava vlasništvo i uklanja samo svoje objekte i korisnike. Prekid procesa može ostaviti probne podatke.
+
+Proširena proba `tests/media/local.py` proverava da su lokalni Edge izvori usaglašeni sa projektom. Otvara tri zasebne probne sesije. Za članstvo u razgovoru unosi privatni popunjeni zadatak i dogovor bez javne objave ili obaveštavanja postojećih korisnika. Fotografiju zadatka vezuje unutar iste transakcije. Čitanje, slanje i ponavljanje slanja fotografije i glasa u razgovoru, opoziv i blokadu proverava kroz lokalni API. Proba obuhvata i slučaj kada je Storage već primio objekat, a baza još čeka potvrdu.
+
+Proveru fizičkog brisanja pokrenite kada nema drugih dospelih stavki za čišćenje. Test koristi nepromenjiv snimak baze da proveri red i ubrzava rok samo za svoje povučene priloge. Ako postoji drugi posao, preskače zajedničko preuzimanje, čisti samo svoje privremene podatke i prijavljuje nepotpunu proveru. Za ovu probu nemojte pokretati opštu komandu `purge --apply`. Sva tri naloga i test dijalog su kratkotrajni. Proba ne zahteva ADB, mikrofon ili fotografije sa uređaja.
 
 Za drugo kontrolisano okruženje potrebni su ista istorija migracija, cela funkcija `supabase/functions/media`, postavka `verify_jwt = true` i sistemske vrednosti URL-a, anonimnog i servisnog ključa dostupne samo serveru. Uređaj koristi svoj objavljivi ključ i važeću sesiju. U ovom koraku nije izvršena udaljena primena. Pre nje ponovite proveru blokade i gubitka članstva u konkretnim domenima.
 

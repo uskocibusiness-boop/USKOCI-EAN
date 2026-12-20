@@ -170,7 +170,12 @@ export function timeAgo(iso: string, language: Language, timeZone: string, now =
     if (elapsed < minute) return words[language].justNow
     const [unit, ms] = elapsed < hour ? ['minute', minute] as const
       : elapsed < day ? ['hour', hour] as const : ['day', day] as const
-    return words[language].ago(quantity(unit, Math.floor(elapsed / ms), language))
+    const n = Math.floor(elapsed / ms)
+    if (n === 1 && language === 'sr-Latn')
+      return { minute: 'pre minut', hour: 'pre sat vremena', day: 'pre jednog dana' }[unit]
+    if (n === 1 && language === 'sr-Cyrl')
+      return { minute: 'пре минут', hour: 'пре сат времена', day: 'пре једног дана' }[unit]
+    return words[language].ago(quantity(unit, n, language))
   } catch (error) {
     if (error instanceof RangeError) return '—'
     throw error

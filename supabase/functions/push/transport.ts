@@ -1,3 +1,4 @@
+import { authorized } from '../_shared/job.ts'
 import { alertCopy, type AlertSummary, type Preview } from '../_shared/alert-copy.ts'
 import { bounded } from '../_shared/deadline.ts'
 
@@ -92,16 +93,6 @@ export type WorkerConfig = {
   secret: string
   network: typeof fetch
   budgetMs?: number
-}
-
-async function authorized(given: string, expected: string) {
-  if (expected.length < 32 || given.length > 512 || !given) return false
-  const hash = async (x: string) =>
-    new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)))
-  const [a,b] = await Promise.all([hash(given),hash(expected)])
-  let changed = 0
-  for (let i = 0; i < a.length; i++) changed |= a[i] ^ b[i]
-  return changed === 0
 }
 
 export async function worker(request: Request, config: WorkerConfig) {

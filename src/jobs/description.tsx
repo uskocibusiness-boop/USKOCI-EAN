@@ -27,8 +27,8 @@ function PlaceMap({places,exact}: {places:JobPlace[]; exact:boolean}) {
     interactive={full} markers={markers} testID={full?'location-map':'location-preview'}/>
   return <View style={{gap:10}}>
     <T tone="action">{title}</T>
-    {exact && places.map((p,i) => <View key={i}>
-      <T>{places.length>1?(i+1)+'. ':''}{p.name}</T>
+    {exact && places.map((p,i) => places.length===1 && !p.note ? null : <View key={i}>
+      {places.length>1 && <T>{i+1}. {p.name}</T>}
       {!!p.note && <T muted>{p.note}</T>}
     </View>)}
     <View style={s.map}>
@@ -80,7 +80,7 @@ export function Description({description,mediaIds,places,exactPlaces,handoff,agr
     {!!transfer && <View style={{gap:7}}>
       <T tone="action">{t('Predaja predmeta')}</T><T>{transfer}</T>
     </View>}
-    {points.length>0 && <PlaceMap places={points} exact={exact}/>}
+    {points.length>0 && <PlaceMap key={exact?'exact':'area'} places={points} exact={exact}/>}
   </>
 }
 

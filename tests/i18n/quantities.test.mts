@@ -59,12 +59,17 @@ test('the noun matches the intended UI object and grouping respects the chosen l
   }
 })
 
-test('minute, hour and day forms agree with the Node ICU reference without requiring it on mobile', () => {
+test('elapsed units use natural Serbian singulars and follow ICU for the remaining quantities', () => {
   for (const language of languages) {
     const reference = new Intl.RelativeTimeFormat(localeTags[language], { numeric: 'always' })
     for (const [unit, size, end] of [['minute', minute, 60], ['hour', hour, 24], ['day', day, 7]] as const) {
       for (let n = 1; n < end; n++) {
-        assert.equal(timeAgo(posted, language, zone, now + size * n), reference.format(-n, unit), language + ' ' + n + unit)
+        const display = n === 1 && language === 'sr-Latn'
+          ? { minute:'pre minut', hour:'pre sat vremena', day:'pre jednog dana' }[unit]
+          : n === 1 && language === 'sr-Cyrl'
+          ? { minute:'пре минут', hour:'пре сат времена', day:'пре једног дана' }[unit]
+          : reference.format(-n, unit)
+        assert.equal(timeAgo(posted, language, zone, now + size * n), display, language + ' ' + n + unit)
       }
     }
   }

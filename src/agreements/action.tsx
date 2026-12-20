@@ -70,6 +70,7 @@ export function ActionSheet({g,action,close,reload}:{
     footer={<Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}
       variant={action==='cancel'||action==='accept'?'destructive':'primary'}/>}>
     {g.person && <PersonName person={g.person} small/>}
+    <T muted tone="detail">{details(action,g,t)}</T>
     {review && <View style={{flexDirection:'row',justifyContent:'center'}} accessibilityRole="radiogroup">
       {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending} testID={'rate-'+n} accessibilityRole="radio"
         accessibilityLabel={n+' / 5'} accessibilityState={{checked:n===score}} style={{minHeight:52,maxWidth:57,flex:1,
@@ -77,7 +78,6 @@ export function ActionSheet({g,action,close,reload}:{
         <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
       </Touch>)}
     </View>}
-    <T muted tone="detail">{details(action,g,t)}</T>
     {note && <Field testID="agreement-note" label={review?t('Komentar (opciono)'):
       action==='object'?t('Šta još treba uraditi?'):action==='cancel'?t('Razlog prekida'):t('Poruka (opciono)')}
       multiline maxLength={review?800:1500} editable={!pending} value={detail}

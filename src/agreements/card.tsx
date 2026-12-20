@@ -10,12 +10,12 @@ import { JobFacts, PersonName, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import type { Agreement } from './models'
 
-export function AgreementTag({ item }: {item:Agreement}) {
+export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
   const {t} = useLocale()
   const state = item.state
   return <Tag tone={state==='CANCELLED' ? 'gray' :
     (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
-    label={item.mayReview ? t('Ocenite saradnju') : agreementState(state,item.owner,t)} tick={state==='DONE'} />
+    label={item.mayReview && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)} tick={state==='DONE'} />
 }
 export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob }: {
   item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean

@@ -79,7 +79,7 @@ async function readReply(response: Response, signal: AbortSignal): Promise<unkno
 function channel(config: CleanupConfig) {
   const send = async (path: string, method: 'POST' | 'DELETE', data: Params, end: number): Promise<unknown> => {
     const remaining = Math.floor(end - performance.now())
-    return bounded(config.signal, Math.min(remaining, 3000), async signal => {
+    return bounded(config.signal, Math.min(remaining, path === '/rest/v1/rpc/uskoci_maintenance' && data.action === 'tick' ? 9000 : 3000), async signal => {
       const response = await config.network(config.base + path, {
         method, redirect: 'error', signal, body: JSON.stringify(data),
         headers: {
@@ -104,6 +104,25 @@ function channel(config: CleanupConfig) {
     removeIdentity: (item: Candidate, end: number) =>
       send('/auth/v1/admin/users/' + item.userId, 'DELETE', { should_soft_delete: false }, end),
   }
+}
+
+// The worker returns only bounded numeric counters. Never echo an RPC
+// response, provider error, object key or account identifier to the caller.
+export async function tick(config: CleanupConfig) {
+  if (!config.enabled || !host.test(config.base) || !config.service || /\s/.test(config.service)
+    || config.signal?.aborted) throw failure()
+  const result = await channel(config).rpc('uskoci_maintenance', 'tick', performance.now() + 9000)
+  if (!record(result)) throw failure()
+  if (result.busy === true) return { busy: true } as const
+  if (result.busy !== false || !record(result.accounts)) throw failure()
+  return {
+    busy: false, expired: count(result.expired, 100), transitions: count(result.transitions, 100),
+    matches: count(result.matches, 100), reminders: count(result.reminders, 100), reviews: count(result.reviews, 100),
+    accounts: {
+      exportsRemoved: count(result.accounts.exportsRemoved, 50),
+      checked: count(result.accounts.checked, 50), completed: count(result.accounts.completed, 50),
+    },
+  } as const
 }
 
 export async function cleanup(config: CleanupConfig) {

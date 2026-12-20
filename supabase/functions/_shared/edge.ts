@@ -1,3 +1,5 @@
+import { rawBody } from './body.ts'
+
 // Deno runtime. Keep public errors independent of third-party responses and
 // Postgres internals. The client's identity only comes from the verified JWT.
 export class PublicFault extends Error {
@@ -29,25 +31,12 @@ export async function inputObject(req: Request, maxBytes = 40_960): Promise<Reco
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new PublicFault('INVALID_INPUT', 415)
   }
-  if (Number(req.headers.get('content-length')) > maxBytes) throw new PublicFault('TOO_LARGE', 413)
-  const stream = req.body?.getReader()
-  if (!stream) throw new PublicFault('INVALID_INPUT')
-  const decoder = new TextDecoder()
-  let count = 0, raw = ''
-  for (;;) {
-    const { done, value } = await stream.read()
-    if (done) break
-    count += value.length
-    if (count > maxBytes) {
-      await stream.cancel()
-      throw new PublicFault('TOO_LARGE', 413)
-    }
-    raw += decoder.decode(value, { stream: true })
-  }
   try {
-    const value = JSON.parse(raw + decoder.decode())
+    const value = JSON.parse(await rawBody(req, maxBytes))
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
-  } catch { /* Send a stable problem code. */ }
+  } catch (error) {
+    if (error instanceof RangeError) throw new PublicFault('TOO_LARGE', 413)
+  }
   throw new PublicFault('INVALID_INPUT')
 }
 

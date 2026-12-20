@@ -11,7 +11,7 @@ import { Description } from '@/jobs/description'
 import { ownerTabs, Sections, workerTabs, type SectionName } from '@/jobs/sections'
 import { Room } from '@/messages/room'
 import { formatDateTime } from '@/region'
-import { Button, LinkButton, Row, T } from '@/ui/controls'
+import { Button, IconButton, LinkButton, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
@@ -68,8 +68,9 @@ function Status({g}: {g:AgreementDetail}) {
     pending ? g.dueAt ? t('Ako do tada nema primedbe, posao se automatski završava.') :
       t('Posle primedbe posao se završava tek kada autor zadatka to potvrdi.') :
     g.autoDone?t('Rok za proveru je istekao'):undefined
+  if (g.state==='DONE' && !text && !clock) return <AgreementTag item={g} detail/>
   return <View style={[s.status,alert && {backgroundColor:color.warm}]}>
-    <AgreementTag item={g}/>
+    <AgreementTag item={g} detail/>
     {clock && <T tone="action">{g.mayReview?t('Ocenite do {date}',{date:format(clock)}):
       t('Rok za odgovor je {date}',{date:format(clock)})}</T>}
     {!!last?.detail && (pending || problem || decision || g.state==='CANCELLED') && <T selectable>{last.detail}</T>}
@@ -83,12 +84,12 @@ function Opinions({g}: {g:AgreementDetail}) {
     <View style={s.line}>
       <StarIcon weight="fill" color={color.orange} size={19}/>
       <T tone="action">{item.score} / 5</T>
-      <T tone="detail" muted style={{flex:1}}>{item.mine?t('Vaša ocena'):g.person?.name}</T>
+      <T tone="detail" muted style={{flex:1}}>{item.mine?t('Vaša ocena'):g.person?.name||t('Bivši korisnik')}</T>
+      {!item.mine && g.person?.id && <IconButton icon={FlagIcon} size={19} plain label={t('Prijavite ocenu')}
+        onPress={()=>router.push('/podrska?reviewId='+g.id+'&authorId='+g.person?.id)}/>}
     </View>
     {!!item.comment && <T>{item.comment}</T>}
     {!item.published && <T tone="small" muted>{t('Ocena još nije javna.')}</T>}
-    {!item.mine && g.person?.id && <LinkButton label={t('Prijavite ocenu')}
-      onPress={()=>router.push('/podrska?reviewId='+g.id+'&authorId='+g.person?.id)}/>}
   </View>)}</>
 }
 
