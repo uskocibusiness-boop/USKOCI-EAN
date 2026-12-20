@@ -28,14 +28,7 @@ export function parseQuestion(body: Record<string, unknown>, uuid: RegExp): Ques
   return { requestId, taskId, version, ...(questionId ? { questionId } : {}), text: value }
 }
 
-// A production flag alone cannot opt a local development stack into paid calls.
-export function questionAIEnabled(flag: string | undefined, origin: string | undefined): boolean {
-  if (flag !== 'enabled' || !origin) return false
-  try {
-    const url = new URL(origin)
-    return url.protocol === 'https:' && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)
-  } catch { return false }
-}
+export { hostedModelEnabled as questionAIEnabled } from '../_shared/interview/transport.ts'
 
 function receipt(value: unknown): QuestionReceipt {
   if (isPlain(value)) {

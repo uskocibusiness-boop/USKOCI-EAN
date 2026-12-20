@@ -41,7 +41,13 @@ export function localSelection(
   places: string[],
   explicitName: boolean,
 ): Selection[] {
-  const hits = findMentions(index, input.text)
+  if (input.role === 'WORKER' && removing.test(key(input.text))) {
+    const raw = key(input.text).replace(removing,'').trim()
+    const label = servicePhrase(raw,true)
+    const proposed = input.facts?.services.find(old => old.id == null && key(old.label) === key(label ?? raw))
+    if (proposed) return [{ service: proposed, clause: input.text, remove: true }]
+  }
+  const hits = findMentions(index, input.text, input.language)
   if (hits.length) {
     return hits.map(hit => ({
       service: { id: hit.node.id, label: hit.node.label, modes: defaultModes(hit.node, index, places) },

@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import { FlatList, StyleSheet, View } from 'react-native'
+import { router, useLocalSearchParams } from 'expo-router'
+import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from 'phosphor-react-native'
+import { useT } from '@/i18n'
+import { usePages, useTerm } from '@/data/pages'
+import { Retry } from '@/account/shared'
+import { IconButton, Row } from '@/ui/controls'
+import { Empty, Loading, Screen, Sheet } from '@/ui/page'
+import { SearchBar } from '@/ui/search'
+import { SwitchTabs } from '@/ui/switch-tabs'
+import { MainHeader } from '@/ui/main-header'
+import { ListLoading, Reveal } from '@/ui/loading'
+import { color } from '@/ui/theme'
+import { AgreementCard } from './card'
+import type { Agreement } from './models'
+
+type Role = 'OWNER'|'WORKER'|undefined
+
+export function AgreementList({ taskId, role, text='', active=true }: {
+  taskId?:string; role?:Role; text?:string; active?:boolean
+}) {
+  const query = useTerm(text)
+  const result = usePages<Agreement>('agreements.list',{ taskId,role,active,query:query||undefined },
+    row => ({ before:row.updatedAt,beforeId:row.id }))
+  const t = useT()
+  if (result.isPending || text.trim()!==query) return <ListLoading/>
+  if (result.isError && !result.isFetchNextPageError) return <Retry reload={() => void result.refetch()} error={result.error} />
+  return <Reveal style={{flex:1}}>
+    <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      key={JSON.stringify([taskId,active,query,role])}
+      data={result.items} keyExtractor={row => row.id} contentContainerStyle={s.list}
+      onRefresh={() => void result.refetch()} refreshing={result.isRefetching}
+      onEndReached={result.more} onEndReachedThreshold={.4}
+      ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
+        <Retry error={result.error} reload={() => void result.fetchNextPage()} /> : undefined}
+      ListEmptyComponent={<Empty art="agreements"
+        title={role || query ? t('Nema dogovora za ovaj izbor') : taskId ? t('Još nema dogovora') :
+          active ? t('Nemate aktivnih dogovora.') : t('Još nema prethodnih dogovora')}
+        detail={!role && !query && active ? t('Kad odaberete osobu ili neko izabere vas, ovde ćete videti dogovor.') : undefined} />}
+      renderItem={({item}) => <AgreementCard item={item} sameJob={!!taskId}/>}/>
+  </Reveal>
+}
+
+export function Agreements() {
+  const {view}=useLocalSearchParams<{view?:string}>()
+  const t = useT()
+  const [active,choose] = useState(view!=='previous')
+  const [text,type] = useState('')
+  const [role,select] = useState<Role>()
+  const [sheet,open] = useState(false)
+  useEffect(() => choose(view!=='previous'),[view])
+  return <Screen tab testID="agreements" scroll={false} header={<MainHeader title={t('Dogovori')} />}>
+    <View style={s.tools}>
+      <View style={{flex:1}}><SearchBar hint={t('Ime ili zadatak')} text={text} change={type} testID="agreements-search" /></View>
+      <IconButton testID="agreements-schedule" icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
+      <IconButton testID="agreements-role" icon={SlidersHorizontalIcon} label={t('Uloga u dogovoru')}
+        badge={role?1:0} onPress={() => open(true)} />
+    </View>
+    <SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose} prefix="agreements"/>
+    <AgreementList active={active} text={text} role={role} />
+    <Sheet title={t('Uloga u dogovoru')} visible={sheet} onClose={() => open(false)}>
+      {([undefined,'OWNER','WORKER'] as const).map(key => <Row key={key??'both'}
+        label={key==='OWNER'?t('Vi ste objavili'):key==='WORKER'?t('Vi uskačete'):t('Svi dogovori')}
+        trailing={role===key?<CheckIcon color={color.green} size={23}/>:<View/>}
+        onPress={() => {select(key);open(false)}} />)}
+    </Sheet>
+  </Screen>
+}
+const s = StyleSheet.create({
+  tools:{ flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:19,paddingTop:6,paddingBottom:10,
+    alignSelf:'center',width:'100%',maxWidth:760 },
+  list:{ flexGrow:1,paddingHorizontal:19,paddingVertical:18,gap:14,maxWidth:760,width:'100%',alignSelf:'center' },
+})

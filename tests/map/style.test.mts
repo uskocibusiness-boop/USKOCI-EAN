@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { languages } from '../../src/region/index.ts'
 import { mapStyle, styleJson } from '../../src/map/style.ts'
@@ -36,4 +37,27 @@ test('one public vector source, no device-dependent URLs, local names and curate
   assert.ok(!styleJson('sr-Cyrl').includes('name:sr-Latn'))
   assert.ok(styleJson('mk').includes('name:mk'))
   assert.ok(styleJson('sq').includes('name:sq'))
+})
+
+test('RN symbol properties match Android array setters as well as the style specification', () => {
+  // MapLibre Native 11.x accepts a number in the spec for icon-padding,
+  // but its RN bridge unconditionally reads an array for a non-expression.
+  const native = readFileSync(new URL('../../node_modules/@maplibre/maplibre-react-native/android/src/main/java/' +
+    'org/maplibre/reactnative/components/layer/style/MLRNStyleFactory.kt', import.meta.url), 'utf8')
+  const setters = new Map([...native.matchAll(
+    /PropertyFactory\.(\w+)\(styleValue\.get(Float|String)Array\(VALUE_KEY\)/g,
+  )].map(result => [result[1], result[2]]))
+  assert.ok(setters.has('iconPadding') && setters.has('textFont') && setters.has('textOffset'))
+  for (const layer of [personalLayer, ...markerLayers('#17221D', '#FFFFFF')]) {
+    for (const [key, value] of Object.entries({ ...layer.layout, ...layer.paint })) {
+      const type = setters.get(key.replace(/-(\w)/g, (_, char: string) => char.toUpperCase()))
+      if (!type) continue
+      assert.ok(Array.isArray(value), key)
+      // An array beginning with a string is parsed as a native expression.
+      if (type === 'String') {
+        assert.equal(value[0], 'literal')
+        assert.ok(Array.isArray(value[1]) && value[1].every(item => typeof item === 'string'))
+      } else assert.ok(value.every(Number.isFinite), key)
+    }
+  }
 })

@@ -1,12 +1,14 @@
 import { isCurrencyCode, isLanguage, isMarketCode, type CurrencyCode } from '../region/markets.ts'
 import { MAX_PEOPLE, parseMoney } from '../region/money.ts'
+import { sources } from '../places/data.ts'
+import { names, searchKey } from '../places/names.ts'
 import { numeric } from './schedule.ts'
 import { clean, correction, fold, hasContact, key, risk } from './text.ts'
 import type { Capacity, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
 import type { Message } from './messages.ts'
 
 const denominations: Record<string, CurrencyCode> = {
-  rsd: 'RSD', din: 'RSD', dinar: 'RSD', dinara: 'RSD', dinari: 'RSD',
+  rsd: 'RSD', din: 'RSD', dinar: 'RSD', dinara: 'RSD', dinari: 'RSD', dinars: 'RSD',
   eur: 'EUR', euro: 'EUR', evro: 'EUR', evra: 'EUR', eura: 'EUR', '€': 'EUR', evrov: 'EUR',
   bam: 'BAM', km: 'BAM', maraka: 'BAM', marke: 'BAM',
   den: 'MKD', mkd: 'MKD', denari: 'MKD', denara: 'MKD', all: 'ALL', leke: 'ALL', lek: 'ALL',
@@ -14,16 +16,22 @@ const denominations: Record<string, CurrencyCode> = {
 const offers = /\b(?:ponud[aeu]|ponudama|ponude cenu|ponudb[aeo]|ponudi|ofert[ae]|offers?|quotes?|bids?)\b/
 const hour = /\b(?:po satu|po satu rada|po casu|na sat|za sat|satnica|po uri|na uro|na cas|po cas|per ore|per hour|hourly|an hour)\b|\/\s*(?:h|sat|cas|hour)\b/
 const person = /\b(?:po osobi|po coveku|po covjeku|po radniku|svakom|svakoj|svakome|za svakog|na osebo|po lice|per person|per worker|each)\b/
-const total = /\b(?:ukupno|za sve|sve zajedno|sve skupa|skupaj|vkupno|gjithsej|total|altogether|in all)\b/
+const total = /\b(?:ukupno|ukupan (?:budzet|iznos)|ukupna (?:cena|cijena)|za sve|sve zajedno|sve skupa|skupaj|vkupno|gjithsej|total|altogether|in all)\b/
 
 const labels = Object.keys(denominations).join('|')
 const amountPattern = '(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)*'
+const insteadOf = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
+
+// In “tri umesto dve osobe”, the unit belongs to both numbers.
+function revisedQuantity(text: string): string {
+  return text.replace(/\b(\d+(?:[.,]\d+)*)\s+(?:umesto|umjesto|namesto|instead of|ne vend te)\s+\d+(?:[.,]\d+)*(?=\s*(?:[a-z]|€))/g, '$1')
+}
 const pattern = new RegExp('(?<![\\d.,])(' + amountPattern + ')\\s*(' + labels + ')(?![a-z])|(?<![a-z])(' + labels + ')\\s*(' + amountPattern + ')(?!\\d|[.,]\\d)', 'g')
 
 export function readPrice(text: string, input: InterviewInput, facts: InterviewFacts): Message | undefined {
   const { language, currency } = input
   if (!isCurrencyCode(currency) || !isLanguage(language)) return 'currency'
-  const flat = fold(text)
+  const flat = revisedQuantity(fold(text))
   const hits = [...flat.matchAll(pattern)].filter(hit => {
     const code = hit[2] ?? hit[3]
     if (code !== 'km') return true
@@ -33,7 +41,8 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   const contextual = /\b(?:cena|cijena|budzet|placam|nudim|dajem|iznos|plata|price|budget|pay|paying|placilo|cmimi|plakam)\s*(?:je|od|is|:)?\s*(\d+(?:[.,]\d+)*)\b(?!\s*(?:osob\w*|ljudi|sati|sata|km|m2|m²|people|hours|dana))/.exec(flat)
   const bare = facts.services.length && !facts.priceMode ? /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?$/.exec(flat) : null
   const wantsOffers = offers.test(flat) && !/\b(?:bez|necu|ne zelim|no|without|not)\s+(?:ponud\w*|offers?|quotes?)\b/.test(flat)
-  const picked = hits.at(-1)
+  const marker = flat.search(insteadOf)
+  const picked = hits.length === 2 && marker > hits[0]!.index && marker < hits[1]!.index ? hits[0] : hits.at(-1)
   const unitPrice = /(?:^|[\s,])(\d+(?:[.,]\d+)*)\s*(?:po (?:satu|osobi|radniku|coveku|covjeku|uri|licu)|svakom|svakoj|ukupno|za sve|skupaj|vkupno|gjithsej|total|each|per person|per hour|hourly)\b/.exec(flat)
   const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? unitPrice?.[1] ?? bare?.[1]
   if (/\b(?:usd|gbp|chf|dolar\w*)\b|[$£]/.test(flat)) return 'currency'
@@ -64,7 +73,7 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
 }
 
 export function readPeople(text: string): number | undefined {
-  const raw = numeric(text)
+  const raw = revisedQuantity(numeric(text))
   const result = /\b(\d{1,4})\s*(?:ljudi|ljude|osob[aeu]|radnik\w*|majstor\w*|covek\w*|covjek\w*|ljud[ei]|oseb\w*|lugje|luge|lic[ae]|punetore?|persona|people|persons?|workers?|helpers?|movers?)\b/.exec(raw)
     ?? /\b(?:broj ljudi|nas|potrebno ljudi|people|workers)\s*[:=]?\s*(\d{1,4})\b/.exec(raw)
   if (result) {
@@ -77,7 +86,7 @@ export function readPeople(text: string): number | undefined {
 }
 
 export function readRadius(text: string): number | undefined {
-  const match = /(?:^|\s)(-?\d+(?:[,.]\d+)?)\s*(?:km|kilomet\w*)\b/.exec(fold(text))
+  const match = /(?:^|\s)(-?\d+(?:[,.]\d+)?)\s*(?:km|kilomet\w*)\b/.exec(revisedQuantity(fold(text)))
   if (!match) return
   const value = Number(match[1]!.replace(',', '.'))
   return Number.isInteger(value) && value >= 1 && value <= 500 ? value : 0
@@ -103,38 +112,34 @@ export function readCapacity(text: string): Capacity | 'unclear' | undefined {
   if (commercial && !/\b(?:ne|nisam|not)\s+(?:poslovno|as a business)\b/.test(words)) return 'BUSINESS'
 }
 
-const towns = [
-  'Beograd|beogradu|beograda|belgrade', 'Novi Sad|novom sadu|novog sada|novi sadu', 'Niš|nisu|nisa',
-  'Subotica|subotici|subotice|suboticu', 'Kragujevac|kragujevcu|kragujevca', 'Zemun|zemunu|zemuna',
-  'Novi Beograd|novom beogradu|novog beograda', 'Pančevo|pancevu|panceva', 'Zrenjanin|zrenjaninu|zrenjanina',
-  'Čačak|cacku|cacka', 'Kraljevo|kraljevu|kraljeva', 'Leskovac|leskovcu|leskovca', 'Šabac|sapcu|sapca',
-  'Sarajevo|sarajevu|sarajeva', 'Banja Luka|banjoj luci|banja luci|banje luke|banju luku|banjaluci|banjaluka',
-  'Tuzla|tuzli|tuzle|tuzlu', 'Mostar|mostaru|mostara', 'Zenica|zenici|zenice|zenicu',
-  'Zagreb|zagrebu|zagreba', 'Split|splitu|splita', 'Rijeka|rijeci|rijeke|rijeku', 'Osijek|osijeku|osijeka',
-  'Dubrovnik|dubrovniku|dubrovnika', 'Zadar|zadru|zadra', 'Pula|puli|pule|pulu', 'Podgorica|podgorici|podgoricu|podgorice',
-  'Bar|baru|bara', 'Budva|budvi|budvu|budve', 'Nikšić|niksicu|niksica', 'Kotor|kotoru|kotora',
-  'Ljubljana|ljubljani|ljubljano|ljubljane', 'Maribor|mariboru|maribora', 'Koper|kopru|kopra', 'Celje|celju|celja',
-  'Skopje|skoplju|skoplje|skopju', 'Bitola|bitoli|bitole', 'Ohrid|ohridu|ohrida', 'Tetovo|tetovu|tetova',
-  'Tiranë|tirana|tirane|tiranu|tirani', 'Durrës|durres', 'Shkodër|shkoder', 'Vlorë|vlore',
-]
+// Use the same GeoNames list and inflections as the map. Keep only names as
+// hints. Market, place ID and pin are confirmed separately in the review.
 const municipality = new Map<string, string>()
-for (const row of towns) {
-  const [town, ...forms] = row.split('|')
-  for (const form of [town!, ...forms]) municipality.set(key(form), town!)
+const longest = new Map<string, number>()
+for (const [id, market, name, , , alternate] of sources) {
+  const canonical = market === 'MK' && alternate ? alternate : name
+  const options = names[id]
+  for (const word of [name, alternate, ...Object.values(options?.labels ?? {}), ...options?.aliases ?? []]) {
+    if (!word) continue
+    const normalized = searchKey(word)
+    const parts = normalized.split(' ')
+    municipality.set(normalized, canonical)
+    longest.set(parts[0]!, Math.max(parts.length, longest.get(parts[0]!) ?? 0))
+  }
 }
 
 export function placeName(value: string): string | undefined {
   if (!clean(value, 120) || hasContact(value) || risk(value) || !/\p{L}/u.test(value)
     || !/^[\p{L}\p{M}\d ./’'-]+$/u.test(value)) return
-  return municipality.get(key(value)) ?? value.trim()
+  return municipality.get(searchKey(value)) ?? value.trim()
 }
 
 export function readPlaces(text: string, answer = false): string[] {
   const raw = text.trim().replace(/[!?.,]+$/u, '')
   const candidates: string[] = []
   const words = raw.match(/[\p{L}\p{M}\d'’-]+|[,.!;:?]/gu) ?? []
-  const prep = /^(?:u|iz|od|do|za|na|v|vo|in|at|from|to|ne|nga|deri|grad|mesto|mjesto|lokacija|podrucje|oblast|city|location|area)$/
-  const stop = /^(?:i|ali|pa|te|od|do|iz|u|v|na|za|sa|s|oko|po|kod|danas|sutra|prekosutra|uskoro|fleksibilno|hitno|radim|nudim|privatno|poslovno|treba|trebam|online|onlajn|najkasnije|ponude|zelim|samo|bez|uz|ukupno|from|to|at|by|on|for|and|in|before|after|tomorrow|today|flexible|offers|business|privately|neser|utre|jutri|vo|rsd|din|eur|bam|mkd|all|km|radijusu|krugu|radijus|radius|osobe|ljudi|sat|sata|sati|hours?)$/
+  const prep = /^(?:u|iz|od|do|za|na|v|vo|in|at|from|to|ne|nga|deri|grad|mesto|mjesto|lokacija|podrucje|oblast|city|location|area|kod|sa|opstin[aeiu]|opcin[aeiu]|obcin[aeiu])$/
+  const stop = /^(?:i|ali|pa|te|od|do|iz|u|v|na|za|sa|s|oko|po|kod|opstin[aeiu]|opcin[aeiu]|obcin[aeiu]|danas|sutra|prekosutra|uskoro|fleksibilno|hitno|radim|nudim|privatno|poslovno|treba|trebam|online|onlajn|najkasnije|ponude|zelim|samo|bez|uz|ukupno|from|to|at|by|on|for|and|in|before|after|tomorrow|today|flexible|offers|business|privately|neser|utre|jutri|vo|rsd|din|eur|bam|mkd|all|km|radijusu|krugu|radijus|radius|osobe|ljudi|sat|sata|sati|hours?)$/
   const nonPlaces = /^(?:terenu|terren|daljinu|daljavo|dalecina|distance|licu|mestu|licno|domu|kuci|satu|sve|roku|ceni|cijeni|sobi|stanu|dogovoru|radu|dogovor|vikend|ponedeljak|utorak|sredu|cetvrtak|petak|subotu|nedelju|osobi|person|site|home|hours|monday|tuesday|wednesday|thursday|friday|saturday|sunday|vreme|jutro|ujutru)$/
   for (let i = 0; i < words.length; i++) {
     const previous = key(words[i - 1] ?? '')
@@ -142,21 +147,44 @@ export function readPlaces(text: string, answer = false): string[] {
     if (!current || !/[a-z]/.test(current) || nonPlaces.test(current) || stop.test(current)) continue
     const contextual = prep.test(previous) || (answer && i === 0)
       || (candidates.length > 0 && /^(?:i|and|in|dhe)$/.test(previous))
+    // “nisu potrebne merdevine” and “bar dve osobe” are ordinary phrases.
+    // Keep Niš/Bar available after a place preposition or as an exact answer.
+    if (current === 'nisu' && !/^(?:u|ka|prema|pri|v|in)$/.test(previous)
+      && !/[šш]/iu.test(words[i]!) && words.length > 1) continue
+    if (current === 'bar' && /^\d+$/.test(numeric(words[i+1] ?? ''))) continue
+    // "KG" is a local abbreviation, "40 kg" is a weight. Several names
+    // are ordinary adjectives or nouns, especially at the start of a turn.
+    if (current === 'kg' && (!contextual || /\d/.test(previous))) continue
+    const capitalized = /^\p{Lu}/u.test(words[i]!)
+    if (/^(?:bar|visoko|plav|pale|centar|aerodrom|bor|manastir)$/.test(current)
+      && words.length > 1 && !(contextual && capitalized) && !(answer && i === 0)
+      && !/^(?:u|iz|od|do|na|vo|v|in|from|to|grad|lokacija)$/.test(previous)) continue
     const afterBreak = !i || /[,;:]/.test(words[i - 1] ?? '')
-    const parts: string[] = []
-    let known: string | undefined
-    for (let j = i; j < words.length && j < i + 8; j++) {
-      const fragment = words[j]!
-      const term = key(fragment)
-      if (!term || stop.test(term) || (/^\d+$/.test(term) && (j === i || stop.test(key(words[j + 1] ?? ''))))) break
-      parts.push(fragment)
-      known = municipality.get(key(parts.join(' ')))
-      if (known) break
+    let matched = false
+    if (contextual || afterBreak || capitalized) {
+      const length = longest.get(searchKey(words[i]!).split(' ')[0]!) ?? 0
+      // Internal prepositions belong to names such as “Petrovac na Moru”.
+      for (let n = Math.min(length,words.length-i); n > 0; n--) {
+        const phrase = words.slice(i,i+n).join(' ')
+        if (/[,;:.!?]/.test(phrase)) continue
+        const known = municipality.get(searchKey(phrase))
+        if (known) {
+          candidates.push(known)
+          i += n - 1
+          matched = true
+          break
+        }
+      }
     }
-    if (known && (contextual || afterBreak || /^\p{Lu}/u.test(words[i]!))) {
-      candidates.push(known)
-      i += parts.length - 1
-    } else if (contextual && (answer || /^\p{Lu}/u.test(words[i]!)) && parts.length) {
+    if (!matched && contextual && (answer || capitalized)) {
+      const parts: string[] = []
+      for (let j = i; j < words.length && j < i + 8; j++) {
+        const fragment = words[j]!
+        const term = key(fragment)
+        if (!term || stop.test(term) || (/^\d+$/.test(term) && (j === i || stop.test(key(words[j + 1] ?? ''))))) break
+        parts.push(fragment)
+      }
+      if (!parts.length) continue
       const place = placeName(parts.join(' '))
       if (place) candidates.push(place)
       i += parts.length - 1
@@ -178,7 +206,9 @@ export function readHandoff(text: string, market: string, places: string[], pend
     ME: /\b(?:crn[aoue] gor\w*|montenegro|cg)\b/, MK: /\b(?:makedonij\w*|macedonia|mk)\b/,
     AL: /\b(?:albanij\w*|albania|shqiperi|al)\b/,
   }
-  const named = Object.entries(countries).filter(([, reg]) => reg.test(raw)).map(([code]) => code)
+  // “si individ / si biznes” declares capacity in Albanian, not shipping to SI.
+  const destinations = raw.replace(/\bsi (?:individ|biznes)\b/g, ' ')
+  const named = Object.entries(countries).filter(([, reg]) => reg.test(destinations)).map(([code]) => code)
   if (pending && !shipping && !local && !named.length && !places.length) return
   if ((shipping || (pending && !local)) && named.length > 0) result.shippingCountries = named
   else if (shipping && /\b(?:unutar zemlje|u zemlji|sirom zemlje|domace|domestic|nationally)\b/.test(raw)) result.shippingCountries = [market]

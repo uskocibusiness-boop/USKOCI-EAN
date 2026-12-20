@@ -89,3 +89,6 @@ verify_jwt = true
 
 [functions.questions]
 verify_jwt = true
+
+[functions.dictation]
+verify_jwt = true

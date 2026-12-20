@@ -104,7 +104,10 @@ export function timeIssue(schedule: Schedule, now: string): TimeIssue | undefine
 }
 
 export function readSchedule(raw: string, context: Context, prior?: InterviewFacts): Result {
-  const text = numeric(raw).replace(/\b(u|ob|at|vo|ne|od|do|from|to|nga|deri)\s+(\d{1,2})\.(\d{2})(?![.\d])/g, '$1 $2:$3')
+  const text = numeric(raw)
+    .replace(/\b(u|ob|at|vo|ne|od|do|from|to|nga|deri)\s+(\d{1,2})\.(\d{2})(?![.\d])/g, '$1 $2:$3')
+    // A size or item count following “od”, “do” or “u” is not a clock.
+    .replace(/\b\d+(?:[.,]\d+)?(?:\s*(?:do|to|[-–])\s*\d+(?:[.,]\d+)?)?\s*(?:kvadrat\w*|sqm|sob[aeu]|sloj\w*|stranic\w*|prozor\w*|metar\w*|kilogram\w*|kutij\w*|komad\w*|palet\w*|paket\w*|rooms?|boxes|pages?|walls?|layers?)\b/g, ' ')
   const { now, timeZone } = context
   const previous = prior?.schedule
   const durationMinutes = durations(text)
@@ -112,8 +115,13 @@ export function readSchedule(raw: string, context: Context, prior?: InterviewFac
   if (durationMinutes != null && (!Number.isInteger(durationMinutes) || durationMinutes < 1)) return { issue: 'duration' }
   const today = localDateTime(now, timeZone).date
   let dateTokens = dates(fold(raw), today)
-  if (dateTokens.length === 2 && /\b(?:ipak|nego|vec|actually|instead)\b/.test(dateTokens[1]!.before)) {
-    dateTokens = dateTokens.slice(1)
+  if (dateTokens.length === 2) {
+    const first = dateTokens[0]!.before
+    const between = dateTokens[1]!.before.slice(first.length)
+    const instead = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
+    if (instead.test(between)) dateTokens = dateTokens.slice(0,1)
+    else if (instead.test(first) || /\b(?:ipak|nego|vec|actually|instead)\b/.test(between)
+      || /\b(?:prebaci\w*|pomer\w*|pomjer\w*|reschedule|premesti\w*)\b/.test(first)) dateTokens = dateTokens.slice(1)
   }
   const after = /\b(?:za|in|pas|po)\s+(\d{1,3})\s+(?:dan|dana|dni|dena|days?|dite)\b/.exec(text)
   if (!dateTokens.length && after) {
@@ -143,7 +151,9 @@ export function readSchedule(raw: string, context: Context, prior?: InterviewFac
   if (hasClock && !date) return { ...result, issue: 'time' }
   if (date && hasClock) {
     const offset = /(?:utc|gmt)\s*([+-]\d{2}:\d{2})/i.exec(text)?.[1]
-    const startTime = range ?? single
+    // The unqualified clock inside “do 13:00” denotes the end only.
+    const embedded = single && finish && single.index >= finish.index && single.index < finish.index + finish[0].length
+    const startTime = range ?? (embedded ? null : single)
     const start = startTime
       ? instant(date, pad(startTime[1]!, startTime[2]), timeZone, offset)
       : { at: previous?.kind === 'FIXED_WINDOW' ? previous.startsAt : undefined }

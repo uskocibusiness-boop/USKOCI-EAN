@@ -13,7 +13,7 @@ const groups: Record<string, string[]> = {
   messages: ['messages','agreements'],
   schedule: ['schedule','agreements'],
   alerts: ['alerts'],
-  support: ['support'],
+  support: ['support','tasks','applications','messages','profile','work','agreements','questions'],
 }
 
 // One authorized subscription for the foreground account. If revisions have

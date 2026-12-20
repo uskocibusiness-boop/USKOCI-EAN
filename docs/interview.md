@@ -37,6 +37,35 @@ Novi posao ulazi u nacrt sa `id: null`, poznatim `parentId` i nizom `path` do kr
 4. Za uslugu u profilu potreban je izričit izbor privatnog ili poslovnog rada. Zajednička izjava važi za tada navedene usluge. Ako se doda nova, traži se njen izbor. Jedan profil može obuhvatiti oba načina rada. Na terenu se predlažu mesta i radijus od 1 do 500 km. Za fizički predmet kod rada na daljinu potvrditi zemlju slanja ili grad i zemlju za predaju. Kod primene proveriti presek mogućnosti obe strane.
 5. Pre prihvatanja ponovo proveriti vlasnika, sadržaj i verziju, važeće tržište i pravila, način rada, svojstvo, vreme, obe granice fiksnog termina, cenu, broj ljudi od 1 do 50 i potvrđene tačke redom. Za odredišta koristiti geokoder i korisnikov izbor. Ovaj modul prepoznaje nazive i padeže i nema pristup koordinatama. Moderacija javnog sadržaja i dozvola objave su posebna provera.
 
+## Izmene sa pregleda
+
+Izmena prolazi kroz isti `POST /functions/v1/interview` i isti razgovor. Dodaje se samo `focus`. Indeksi kreću od nule, u odnosu na poslednju serversku verziju nacrta. Primer menja drugu stanicu i zadržava početnu.
+
+```json
+{
+  "requestId": "6122c85d-dd0d-46f2-818d-e293db184a0a",
+  "draftId": "70000000-0000-4000-8000-000000000001",
+  "role": "NEED",
+  "version": 4,
+  "focus": { "field": "places", "placeIndex": 1 },
+  "text": "Subotica"
+}
+```
+
+| Uloga | Polja |
+| --- | --- |
+| Obe | `service`, `mode`, `handoff`, `places` |
+| Zadatak | `title`, `description`, `people`, `time`, `duration`, `price` |
+| Profil | `bio`, `capacity`, `radius` |
+
+`serviceIndex` bira uslugu za izmenu, način rada, svojstvo ili predaju. Za više usluga na profilu birajte tačan indeks. Ako polje `service` nema indeks, nova usluga dopunjuje profil. `placeIndex` se koristi samo uz `places`. Bez tog indeksa dobija se ceo novi spisak mesta. „Uklonite“ uz indeks uklanja izabranu stavku. Uklanjanje podvrste dok se nudi šira usluga čuva izuzeće te podvrste. Naknadno izričito vraćanje usluge uklanja njeno izuzeće.
+
+Klijent ponavlja isti `requestId` samo sa istom porukom, istim poljem, indeksima, ulogom, nacrtom i verzijom. Promena cilja pri ponavljanju dobija `REQUEST_REUSED`. Posle osvežavanja ponovo pronađite izabrani red u aktuelnom pregledu. [Provera opsega izmene](../supabase/migrations/20261220072503_interview_focus.sql) koristi zaključanu reviziju. [Pravila za potvrđene tačke](../supabase/migrations/20261220074112_draft_controls.sql) vraćaju nagoveštaje za neizmenjene stanice na istom mestu u nizu.
+
+Prirodne ispravke rade i bez `focus`. Na primer, „Ipak u sredu umesto utorka“ zadržava satnicu, a „do 13:00“ dopunjuje već poznat početak. „Neka bude 1.500 po osobi“ koristi valutu tržišta. Predlog opisa čuva prepoznate količine, materijal i način rukovanja. Suptilne izjave i izmene ranije ručno sastavljenog opisa treba proveriti u samom pregledu. Za izgovorenu poruku važe [pravila diktiranja](dictation.md).
+
+Razgovor prepoznaje nazive, padeže i pisma iz [zajedničkog spiska mesta](places.md) zasnovanog na podacima [GeoNames](https://www.geonames.org/) pod licencom [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tako „у Крушевцу“ i „na Savskom vencu“ daju odgovarajući naziv kao predlog. Redosled polazišta i odredišta ostaje očuvan. Naziv sam po sebi ne određuje državu, identifikator mesta ni koordinate. Korisnik proverava i potvrđuje tačnu lokaciju na mapi. Posebno proveriti istoimena mesta, poput Požege u Srbiji i Hrvatskoj, i nazive koji se koriste i kao obične reči.
+
 ## Katalog i istovremeni upisi
 
 [Migracija](../supabase/migrations/20261220062128_catalog.sql) sadrži jedan koren, 45 grupa, 323 početne usluge i 458 dodatnih naziva. Snimak se obnavlja pri promeni stabla. Ugrađeni `seedCatalog` pokriva izolovane lokalne probe. U aplikaciji proslediti živi snimak da bi tek prihvaćene usluge odmah bile dostupne. Za model se iz indeksa reči i izraza biraju do 28 redova. Brojevi redova u tom zahtevu nemaju trajno značenje.
@@ -47,7 +76,7 @@ Profil s molerskim radovima obuhvata krečenje i njegove buduće podvrste. Izuze
 
 ## Poziv modelu
 
-Transport dobija telo za Gemini `generateContent` i vraća neizmenjeni JSON odgovor. Domaćin upravlja izborom modela, vremenskim ograničenjem, rezervacijom i obračunom. Modul nema mrežni klijent niti ključeve. Ne ponavlja poziv. U jednom potezu može obraditi ispravke usluga, mesta, opisa, broja ljudi, trajanja, cene i kalendara. Prosleđuje ograničen izbor iz kataloga, sažete činjenice i najviše četiri kratka isečka iz istorije. Ne šalje identifikatore naloga ili usluga, stare adrese i potvrđene tačke.
+Transport dobija telo za Gemini `generateContent` i vraća neizmenjeni JSON odgovor. Edge bira model i pre poziva proverava rezervaciju. [Zajednički transport](../supabase/functions/_shared/interview/transport.ts) ograničava trajanje i dopušta samo jedan pokušaj. Samo izdvajanje činjenica nema pristup promenljivama okruženja. U jednom potezu može obraditi ispravke usluga, mesta, opisa, broja ljudi, trajanja, cene i kalendara. Prosleđuje ograničen izbor iz kataloga, sažete činjenice i najviše četiri kratka isečka iz istorije. Ne šalje identifikatore naloga ili usluga, stare adrese i potvrđene tačke.
 
 Za novi podatak traži se doslovni trag u tekućoj poruci. Model može pogrešno protumačiti i tačan citat. Konačno značenje proverava osoba na pregledu. Nevažeći odgovor, prekid ili izostanak modela ostavljaju lokalno prepoznate činjenice. Za nejasan posao ostaje pitanje. Oznaka `source: 'GEMINI'` znači da je pozvan transport. Ako nema valjanih podataka o tokenima, polje `usage` izostaje. Odsustvo obračuna ne dokazuje da zahteva ili troška nije bilo.
 

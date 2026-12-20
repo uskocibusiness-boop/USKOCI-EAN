@@ -56,9 +56,13 @@ function focusedPrice(text: string, input: InterviewInput, facts: InterviewFacts
   const price = /^\s*(\d+(?:(?:[.,]\d+)|(?:[\u00A0 ]\d{3}))*)(?=\s|$|[.!]$)/.exec(text)
   const implicit = price && /^(?:$|[.!]?$|(?:po (?:osobi|satu|casu|coveku|radniku)|ukupno|za sve|per (?:person|hour)|an hour|hourly|total|each)\s*[.!]?$)/.test(key(text.slice(price[0].length)))
   const raw = price && implicit ? price[1] + ' ' + input.currency + ' ' + text.slice(price[0].length) : text
-  const issue = readPrice(raw, input, facts)
+  const originalBasis = facts.priceBasis
+  const extracted: InterviewFacts = { services: [], people: facts.people }
+  const issue = readPrice(raw, input, extracted)
   if (issue) return issue
-  if (!facts.priceMode) return 'price'
+  const applied = readPrice(raw, input, facts)
+  if (applied) return applied
+  if (!facts.priceMode || (!extracted.priceMode && originalBasis === facts.priceBasis)) return 'price'
   if (facts.people === 1 && facts.priceMode === 'MY_PRICE' && !facts.priceBasis) facts.priceBasis = 'TOTAL'
 }
 
@@ -205,9 +209,13 @@ export function focusedTurn(
     }
     case 'time':
     case 'duration': {
-      const parsed = readSchedule(text, input, initial)
+      const endOnly = field === 'time' && initial.schedule?.kind === 'FIXED_WINDOW' && !initial.schedule.endsAt
+        && /^\s*\d{1,2}(?:[:.]\d\d)?\s*[.!]?$/.test(text)
+      const parsed = readSchedule(endOnly ? 'do ' + text : text, input, initial)
       const schedule = parsed.schedule ?? model?.schedule
-      if (schedule) facts.schedule = schedule
+      if (schedule && (field === 'time' || (schedule.startsAt && schedule.startsAt === initial.schedule?.startsAt))) {
+        facts.schedule = schedule
+      }
       if (parsed.issue && !model?.schedule) issues.push(parsed.issue)
       if (field === 'time' && !schedule && !parsed.issue) issues.push('time')
       const duration = parsed.durationMinutes ?? model?.durationMinutes
@@ -225,6 +233,5 @@ export function focusedTurn(
   }
   if (model?.decision === 'ASK') issues.unshift('clarify')
   const changed = JSON.stringify(initial) !== JSON.stringify(facts)
-  if (!changed && !issues.length && field === 'price' && !/^(?:ponude|offers)$/.test(key(text))) issues.push('price')
   return { facts, issues, changed, novel }
 }

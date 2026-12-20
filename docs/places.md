@@ -14,4 +14,6 @@ U aplikaciji uz podatke navesti **Mesta prema podacima GeoNames, prilagođeno ·
 
 ## Usklađivanje
 
-Pri dopuni proći kroz `src/places/data.ts`, `src/places/names.ts` i novu migraciju za `private.places`. Zadržati stabilne ID vrednosti. Provera `node --test "tests/places/*.test.mts"` poredi lokalne podatke sa početnom migracijom i proverava pronalaženje svakog prikazanog naziva na svih osam jezika i pisama. Kada se uvede sledeća verzija podataka, u testu obuhvatiti i njene promene.
+Klijent i serverska obrada koriste iste podatke u `supabase/functions/_shared/places/data.ts` i `supabase/functions/_shared/places/names.ts`. Aplikacija ih ponovo izlaže kroz `src/places`. Izmena naziva za pretragu ne zahteva mrežni poziv. Pri dopuni javnih tačaka dodati novu migraciju za `private.places` i zadržati stabilne ID vrednosti.
+
+Provera `node --test "tests/places/*.test.mts"` poredi lokalne podatke sa početnom migracijom i proverava pronalaženje svakog prikazanog naziva na svih osam jezika i pisama. Kada se uvede sledeća verzija podataka, u testu obuhvatiti i njene promene.

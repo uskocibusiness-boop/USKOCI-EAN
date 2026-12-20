@@ -38,6 +38,7 @@ test('a material change cannot be hidden behind a short yes, an omitted unit or 
     ['Može i online.'], ['Morate imati svoj kombi.'], ['Ne, ipak od 14 do 16.'],
     ['3500','Kolika je cena?'], ['Trebaće i odvoz šuta.'], ['Cena je 2000 EUR po osobi.'],
     ['Da.', 'Moramo li doneti svoj alat?'],
+    ['Nudim 3500.'], ['Cena po dogovoru.'], ['Ipak u Zemunu.'],
   ]
   for (const [text,question] of examples) {
     const result = await answer(text, question)
@@ -48,6 +49,8 @@ test('a material change cannot be hidden behind a short yes, an omitted unit or 
   assert.equal(offer.reason, 'TERMS_CHANGE')
   const missing = await answer('Cena je 3500 RSD.', undefined, { terms: undefined })
   assert.equal(missing.decision, 'REVIEW')
+  assert.equal((await answer('Da.', 'Da li treba okrečiti i hodnik?')).decision,'REVIEW')
+  assert.equal((await answer('U Zemunu.')).decision,'REVIEW')
 })
 
 test('semantic uncertainty sends only the needed projection, once, without hidden locations or identities', async () => {

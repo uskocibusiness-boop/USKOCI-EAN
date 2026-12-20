@@ -22,7 +22,7 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
       filter: ['all', ['has', 'price'], ['==', ['get', 'selected'], false]],
       layout: {
         'text-field': ['get', 'price'], 'text-font': regular, 'text-size': 13,
-        'text-anchor': 'top', 'text-offset': [0, .55], 'text-max-width': 14, 'text-padding': 2,
+        'text-anchor': 'top', 'text-offset': [0, .55], 'text-max-width': 14,
       },
       paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 2 },
     },
@@ -33,7 +33,7 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
         'icon-image': ['get', 'image'],
         'icon-size': ['match', ['get', 'image'], ['start', 'end'], 36 / 192, 1 / 3],
         'icon-anchor': ['case', ['==', ['get', 'image'], 'cluster'], 'center', 'bottom'],
-        'icon-allow-overlap': true, 'icon-ignore-placement': false, 'icon-padding': 1,
+        'icon-allow-overlap': true, 'icon-ignore-placement': false,
         'text-field': ['get', 'label'], 'text-font': bold,
         'text-size': ['step', ['length', ['get', 'label']], 17, 3, 15, 4, 12],
         'text-allow-overlap': true, 'text-ignore-placement': true,

@@ -41,10 +41,11 @@ const spokenForms: [string, string[]][] = [
   ['Pomoć pri nošenju stvari', ['nosim stvari', 'prenošenje stvari', 'pomoć oko nošenja', 'pomažem oko selidbe', 'pomažem pri selidbi', 'pomognem pri selidbi', 'unos nameštaja', 'iznošenje nameštaja']],
   ['Uređenje dvorišta', ['sređivanje bašte', 'sređivanje vrta', 'uredim dvorište', 'sredim dvorište', 'sređujem dvorišta', 'uređenje bašte']],
   ['Dostava paketa i dokumenata', ['prevoz paketa', 'prijevoz paketa', 'prevozim pakete', 'dostavljam pakete', 'dostaviti paket', 'dostava pošiljke']],
-  ['Postavljanje tapeta', ['tapete', 'lepim tapete', 'lijepim tapete', 'skidanje i postavljanje tapeta']],
+  ['Postavljanje tapeta', ['tapete', 'tapetiranje', 'tapetiranja', 'lepim tapete', 'lijepim tapete', 'skidanje i postavljanje tapeta']],
+  ['Molerski radovi', ['slikopleskarstvo']],
   ['Popravka slavina', ['popravi slavinu', 'popravim slavinu', 'popravljam slavine', 'popravak slavine', 'curi slavina']],
   ['Košenje trave', ['pokosi travu', 'pokosim travu', 'košenje dvorišta', 'kosim travnjake', 'košnja trave oko kuće']],
-  ['Šetanje pasa', ['prošetam psa', 'prošeta psa', 'izvođenje pasa', 'šeta psa', 'prošetam pse', 'šetnju psa', 'šetnju pasa']],
+  ['Šetanje pasa', ['prošetam psa', 'prošeta psa', 'izvođenje pasa', 'izvede psa', 'izvedem psa', 'izvodim pse', 'šeta psa', 'prošetam pse', 'šetnju psa', 'šetnju pasa']],
   ['Čišćenje stambenog prostora', ['očisti stan', 'očistim stan', 'očistiti stan', 'pospremam stanove', 'pospremam kuće']],
   ['Sastavljanje nameštaja', ['sklopi ormar', 'sastavi ormar', 'sklopim ormar', 'sastavim ormar', 'sastavim nameštaj', 'sastavi nameštaj', 'sklapam nameštaj']],
   ['Dizajn logotipa', ['dizajn logoa', 'izradim logotip', 'crtam logotipe', 'izradim logo']],
@@ -141,12 +142,18 @@ export function serviceMatches(
 const negative = /\b(?:osim|izuzev|sem|bez|ne|necu|nemoj|nikako|izbaci(?:te)?|iskljuci(?:te)?|ukloni(?:te)?|obrisi(?:te)?|izbrisi(?:te)?|brisi|odstrani|fshi|hiq|trgni|delete|clear|izkljuci|razen|brez|osven|pervec|jo|except|without|exclude|remove|not|no|don t|do not|instead of|umesto|umjesto)\b/
 const reset = /\b(?:ali|nego|vec|ipak|but|instead|samo|only|tuku|ampak|por)\b/
 
-export function findMentions(index: Index, text: string): Mention[] {
+export function findMentions(index: Index, text: string, language?: string): Mention[] {
   const found: Mention[] = []
   let excluding = false
   for (const clause of text.split(/[;.!?\n]+|,(?!\d)/u)) {
-    const normalized = key(clause)
-      .replace(/\b(?:nosenje|prenosenje|iznosenje|unosenje|ponesu|prenesu|iznesu|unesu|nosim|prenosim|unesem|iznesem|preneti|prenijeti)\s+(?:\d+\s+)?(?:kutij[aue]|paket[aue]|dzakov\w*|kofer\w*)\b/g, 'nosenje stvari')
+    // Albanian “në” is a preposition. Folding its accent before interpreting
+    // it would turn “Në Tiranë ofroj…” into a service exclusion.
+    const normalized = key(clause.replace(/(?<!\p{L})në(?!\p{L})/giu, 'in'))
+      .replace(/\bne\b/g, language === 'sq' ? 'in' : 'ne')
+      .replace(/\bnuk\b/g, language === 'sq' ? 'jo' : 'nuk')
+      .replace(/\b(?:paint|painting)\s+(?:(?:the|a|one|two|three|\d+)\s+)?(?:room|rooms|wall|walls)\b/g, 'wall painting')
+      .replace(/\b(?:nosenje|prenosenje|iznosenje|unosenje|(?:po|pre|iz|u)nese[m]?|(?:po|pre|iz|u)nesu|nosim|prenosim|preneti|prenijeti)\s+(?:(?:\d+|jedn[auo]|dve|dvije|dva|tri|cetiri|pet|sest|sedam|osam|devet|deset)\s+)?(?:kutij[aue]|paket[aue]?|dzakov\w*|kofer\w*)\b/g, 'nosenje stvari')
+      .replace(/\b(?:stan|kucu|apartman)(?: od \d+ ?(?:m2|kvadrata))? (?:treba|valja) (?:ocistiti|pospremiti)\b/g, 'ciscenje stana')
       .replace(/\b(?:posle|nakon|pre|prije)\s+selidbe\b/g, ' ')
     const words = normalized.split(' ')
     const localStart = found.length
@@ -158,7 +165,7 @@ export function findMentions(index: Index, text: string): Mention[] {
         && entry.words.every((word, j) => word === words[i + j]))
       if (!hit) continue
       const before = words.slice(end, i).join(' ')
-      if (reset.test(before) || /\b(?:nudim|radim|mogu|zelim|dodaj|ubaci|and i offer|also do)\b/.test(before)) excluding = false
+      if (reset.test(before) || /\b(?:nudim|radim|mogu|zelim|treba mi|dodaj|ubaci|and i offer|also do)\b/.test(before)) excluding = false
       const segment = before.replace(/\binstead of\b/g, 'umesto').split(reset).pop() ?? ''
       if (negative.test(segment) && !/\b(?:ne samo|not only)\b/.test(segment)) excluding = true
       const suffix = words.slice(i + hit.words.length).join(' ')
@@ -295,8 +302,8 @@ export function suggestService(
 /** Local creation is deliberately limited to reusable noun phrases. Broader prose
  * can be understood by the injected model or clarified in one short reply. */
 export function servicePhrase(text: string, explicit = false): string | undefined {
-  const raw = text.trim().replace(/^(?:treba mi|potrebn[oa] mi je|tražim|trazim|nudim|usluga|radim|i (?:need|offer)|service|нудим|треба ми|ponujam|iščem|ofroj|барам|нудам)\s*:?\s*/iu, '')
-  const first = raw.split(/[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на|код|за|до|из|në|online|privatno|poslovno|daljinski|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=\s|$)/iu)[0]?.trim() ?? ''
+  const raw = text.trim().replace(/^(?:treba mi|potrebn[oa] mi je|tražim|trazim|nudim|usluga|radim|dodaj(?:te)?(?: i)?|add|i (?:need|offer)|service|нудим|треба ми|ponujam|iščem|ofroj|барам|нудам)(?=\s|:)\s*:?\s*/iu, '')
+  const first = raw.split(/[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на|код|за|до|из|në|online|privatno|poslovno|daljinski|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=[\s.,;!?]|$)/iu)[0]?.trim() ?? ''
   const canonical = first.replace(/^((?:popravk|izrad|priprem|obrad|montaž|montaz|ugradnj|zamen|zamjen|neg|njeg|obuk|obnov|[a-zčćđšž]+acij))u(?=\s|$)/iu, '$1a')
   const phrase = key(canonical)
   if (phrase.split(' ').length > 8 || !validLabel(canonical)) return

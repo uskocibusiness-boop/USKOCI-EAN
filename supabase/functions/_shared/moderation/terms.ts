@@ -1,6 +1,6 @@
 import { isMarketCode, markets } from '../region/markets.ts'
 import { localDateTime } from '../region/time.ts'
-import { readModes, readPeople, readPrice } from '../interview/details.ts'
+import { readModes, readPeople, readPlaces, readPrice } from '../interview/details.ts'
 import { numeric, readSchedule } from '../interview/schedule.ts'
 import { fold, key } from './normalize.ts'
 import type { InterviewFacts, InterviewInput } from '../interview/types.ts'
@@ -30,7 +30,9 @@ function scope(text: string): Map<string, string> {
 
 function changesPrice(raw: string, input: PublicInput, terms: PublicTerms, context: InterviewInput): PublicCheck | undefined {
   const flat = fold(raw).replace(/\b(?:ukupno|total|skupaj|vkupno|gjithsej)\s+(?=\d+\s*(?:kutij|komad|kg|metar|m2|m²|paket|osob|ljudi|pages|boxes|workers))/g, '')
-  if (!commercial.test(flat) && !(input.currency === 'BAM' && /\b\d+\s*km\b/i.test(raw))) return
+  if (terms.priceMode === 'MY_PRICE' && /\b(?:posalji\w* ponudu|cekam ponud\w*|zelim ponud\w*|o (?:ceni|cijeni) cemo se dogovoriti|cena po dogovoru|send (?:a |your )?(?:bid|offer|quote)|negotiable)\b/.test(flat)) return blocked
+  if (!commercial.test(flat) && !/\b(?:nudim|dajem|dobija\w*|dobic\w*|isplata|isplacujem|salary|pay|you get)\s+\d/.test(flat)
+      && !(input.currency === 'BAM' && /\b\d+\s*km\b/i.test(raw))) return
   const current: InterviewFacts = { services: [], people: terms.people,
     priceMode: terms.priceMode, price: terms.price, priceBasis: terms.priceBasis }
   const issue = readPrice(raw, context, current)
@@ -117,6 +119,15 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   checks.push(changesPrice(raw, input, terms, context))
   checks.push(changesTime(raw, input, terms, context))
   const published = [terms.title ?? '', terms.description ?? ''].join(' ')
+  // We never request a precise private location for moderation. When the
+  // reply names a new place, do not infer that it agrees with the pin.
+  const mentioned = readPlaces(raw)
+  if (mentioned.length && mentioned.some(city => !readPlaces(published).includes(city))) {
+    checks.push(change.test(t) ? blocked : unclear)
+  }
+  if (adopts && input.question && /\b(?:treba\w*|mora\w*|ukljuc\w*|obuhvata|need to|must)\b.{0,55}\b(?:i|jos|also|another)\s+[a-z]{3,}/.test(key(input.question))) {
+    checks.push(unclear)
+  }
   const previous = scope(published)
   for (const [unit, amount] of scope(raw)) {
     if (!previous.has(unit)) checks.push(unclear)

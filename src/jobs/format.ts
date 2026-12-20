@@ -1,0 +1,94 @@
+import type { Translator } from '../i18n/index.tsx'
+import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
+import { placeById, placeName } from '../places/index.ts'
+import type { AgreementState, ApplicationState, Basis, JobCardData, JobState, JobTime, Price } from './models.ts'
+
+export function priceUnit(basis: Basis | null, t: Translator) {
+  if (basis === 'HOURLY') return t('po satu po osobi')
+  if (basis === 'PER_PERSON') return t('po osobi')
+  return basis === 'TOTAL' ? t('ukupno') : ''
+}
+
+export function amountText(price: Price, language: Language, t: Translator, minimum?: number) {
+  if (price.amount == null) return t('Pošaljite ponudu')
+  const { currency, amount } = price
+  const main = formatMoney({ minor: amount, currency }, language, 'code')
+  if (minimum == null || minimum === amount) return main
+  return formatMoney({ minor: minimum, currency }, language, 'code') + ' – ' + main
+}
+
+export function placeText(job: Pick<JobCardData,'places' | 'mode'>, language: Language, t: Translator) {
+  if (job.mode === 'REMOTE') return t('Na daljinu')
+  const names = job.places.map(p => {
+    const place = placeById(p.placeId)
+    return place ? placeName(place, language) : p.name
+  })
+  if (!names.length) return t('Na lokaciji')
+  if (names.length === 1) return names[0]
+  if (names.length === 2) return names.join(' → ')
+  return names[0] + ' → +' + (names.length - 2) + ' → ' + names[names.length - 1]
+}
+
+export function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const remainder = minutes % 60
+  return [hours && hours + ' h', remainder && remainder + ' min'].filter(Boolean).join(' ')
+}
+
+/** For a flexible day the server sends an exclusive end. Never show
+ * "tomorrow 00:00" to someone who asked for today. Fixed times retain the
+ * agreed clock and identify a repeated autumn hour. */
+export function scheduleLabel(time: JobTime, language: Language, t: Translator) {
+  const { startsAt, endsAt, zone, timeKind } = time
+  const start = startsAt ? localDateTime(startsAt, zone) : null
+  const finish = endsAt ? localDateTime(endsAt, zone) : null
+  const date = (at: string | number) => formatDate(at, zone, language)
+  const instant = (at: string) => formatDateTime(at, zone, language)
+  if (timeKind === 'FIXED_WINDOW' && startsAt && endsAt && start && finish) {
+    const sameClock = start.date === finish.date && start.offset === finish.offset
+    const end = instant(endsAt)
+    return instant(startsAt) + (sameClock && !end.includes('UTC') ?
+      ' – ' + finish.time.slice(0,5) : ' – ' + end)
+  }
+  if (!start && !finish) return t('Fleksibilno')
+  const from = startsAt && start && (start.time === '00:00:00' ? date(startsAt) : instant(startsAt))
+  const last = endsAt && finish?.time === '00:00:00' ? Date.parse(endsAt) - 1 : null
+  const end = endsAt && (last == null ? instant(endsAt) : date(last))
+  if (from && end) {
+    if (from === end) return t('{date} · po dogovoru', { date: from })
+    return from + ' – ' + end
+  }
+  return from ? t('Od {date}', { date: from }) : t('Do {date}', { date: end ?? '' })
+}
+
+export function jobState(state: JobState, t: Translator) {
+  switch (state) {
+    case 'OPEN': return t('Objavljen')
+    case 'FILLED': return t('Popunjeno')
+    case 'CLOSED': return t('Potraga zatvorena')
+    case 'FINISHED': return t('Završeno')
+    case 'CANCELLED': return t('Otkazan')
+    case 'EXPIRED': return t('Istekao rok')
+  }
+}
+
+export function applyState(state: ApplicationState, t: Translator) {
+  switch (state) {
+    case 'PENDING': return t('Poslata prijava')
+    case 'SELECTED': return t('Izabrana')
+    case 'DECLINED': return t('Niste izabrani')
+    case 'WITHDRAWN': return t('Povučena')
+    case 'EXPIRED': return t('Potraga završena')
+  }
+}
+
+export function agreementState(state: AgreementState, owner: boolean, t: Translator) {
+  switch (state) {
+    case 'ACTIVE': return t('Dogovoreno')
+    case 'AWAITING': return owner ? t('Proverite završetak') : t('Čeka se potvrda')
+    case 'PROBLEM': return t('Nije završeno')
+    case 'CANCEL_PENDING': return t('Predlog prekida')
+    case 'CANCELLED': return t('Prekinuto')
+    case 'DONE': return t('Završeno')
+  }
+}

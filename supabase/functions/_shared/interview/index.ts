@@ -196,7 +196,8 @@ function turn(
       }
     }
     if (facts.priceMode === 'MY_PRICE' && facts.people === 1 && !facts.priceBasis) facts.priceBasis = 'TOTAL'
-    const time = readSchedule(raw, input, initial)
+    const endOnly = question === 'timeEnd' && /^\s*\d{1,2}(?:[:.]\d\d)?\s*[.!]?$/.test(raw)
+    const time = readSchedule(endOnly ? 'do ' + raw : raw, input, initial)
     if (time.schedule) facts.schedule = time.schedule
     else if (model?.schedule && (!time.issue || time.issue === 'time')) facts.schedule = model.schedule
     else if (time.issue && time.issue !== 'duration') delete facts.schedule
@@ -235,7 +236,7 @@ function turn(
   const pending = [...new Set([...issues, ...unresolved])]
   const changed = JSON.stringify(facts) !== JSON.stringify(initial)
   if (!changed && !pending.length && !confirmation.test(text)) pending.push('clarify')
-  return { facts, pending, changed, novel: local.some(hit => hit.service.id == null) }
+  return { facts, pending, changed, novel: local.some(hit => hit.service.id == null && !hit.remove) }
 }
 
 function plainResult(

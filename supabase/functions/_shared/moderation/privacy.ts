@@ -24,7 +24,7 @@ function normalized(value: string): string {
 
 // Remove only well-formed common public numbers from the temporary detector
 // input. Preserve the original text and its currency for the user's review.
-const monetary = '(?:rsd|din(?:ara|ari)?|eur(?:o|a|ov)?|evr(?:a|o)|bam|km|maraka|mkd|den(?:ari|ara)?|all|leke?|€)'
+const monetary = '(?:rsd|din(?:ara|ari|ars?)?|eur(?:o|a|ov)?|evr(?:a|o)|bam|km|maraka|mkd|den(?:ari|ara)?|all|leke?|€)'
 const quantity = '(?:[1-9]\\d{0,8}|[1-9]\\d{0,2}(?:[ .,]\\d{3}){1,2}|0)(?:[.,]\\d{1,2})?'
 const moneyAfter = new RegExp('(?<![\\d.,])' + quantity + '\\s*' + monetary + '(?![a-z])', 'g')
 const moneyBefore = new RegExp('(?<![a-z])' + monetary + '\\s*' + quantity + '(?!\\d|[.,]\\d)', 'g')

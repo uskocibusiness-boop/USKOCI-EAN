@@ -1,0 +1,59 @@
+export type ExportPage = { rows: { kind: string; data: unknown }[]; next: number | null }
+export type ExportFile = {
+  write: (bytes: Uint8Array) => Promise<void>
+  close: () => void
+  remove: () => void
+}
+
+export class PartialExport extends Error {}
+
+function validate(page: ExportPage, cursor: number | undefined) {
+  if (!page || !Array.isArray(page.rows) || page.rows.some(row =>
+    !row || typeof row.kind !== 'string' || !row.kind || row.data === undefined)) {
+    throw new Error('INVALID_PAGE')
+  }
+  if (page.next !== null && (!Number.isSafeInteger(page.next) || page.next <= (cursor ?? -1))) {
+    throw new Error('INVALID_CURSOR')
+  }
+}
+
+// One destination and one page at a time. Do not copy arbitrary response fields
+// (such as internal pagination metadata) or cache export pages in the app.
+export async function writeExport({
+  signal, page, create,
+}: {
+  signal: AbortSignal
+  page: (cursor?: number) => Promise<ExportPage>
+  create: () => ExportFile
+}) {
+  const encoder = new TextEncoder()
+  const check = () => { if (signal.aborted) throw new Error('CANCELLED') }
+  let file: ExportFile | undefined
+  let cursor: number | undefined
+  let rows = 0
+  try {
+    for (;;) {
+      check()
+      const next = await page(cursor)
+      check()
+      validate(next, cursor)
+      const prefix = file ? '' : '{"rows":['
+      const items = next.rows.map(({ kind, data }) => JSON.stringify({ kind, data }))
+      const content = prefix + (rows && items.length ? ',' : '') + items.join(',') + (next.next === null ? ']}' : '')
+      file ??= create()
+      if (content) await file.write(encoder.encode(content))
+      check()
+      rows += items.length
+      if (next.next === null) break
+      cursor = next.next
+    }
+    file.close()
+    return rows
+  } catch (cause) {
+    if (file) {
+      try { file.close() } catch { /* still try to remove this incomplete export */ }
+      try { file.remove() } catch { throw new PartialExport() }
+    }
+    throw cause
+  }
+}

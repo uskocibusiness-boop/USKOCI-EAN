@@ -1,5 +1,30 @@
 import type { GeminiTransport } from './types.ts'
 
+export function hostedModelEnabled(flag: string | undefined, origin: string | undefined): boolean {
+  if (flag !== 'enabled' || !origin) return false
+  try {
+    const url = new URL(origin)
+    return url.protocol === 'https:' && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)
+  } catch { return false }
+}
+
+export function validModel(model?: string): model is string {
+  return !!model && /^gemini-[a-z0-9.-]{2,55}$/.test(model)
+}
+
+export async function sendToModel(
+  key: string, model: string, body: string, send: typeof fetch = fetch, signal?: AbortSignal,
+): Promise<unknown> {
+  if (!key || !validModel(model)) throw new Error('MODEL_UNAVAILABLE')
+  const timeout = AbortSignal.timeout(23_000)
+  const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+    redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+  if (!response.ok) throw new Error('MODEL_UNAVAILABLE')
+  return response.json()
+}
+
 // Only an ambiguous turn invokes this transport. A model must be enabled on
 // this host AND approved, with token limits, in this database.
 export function modelTransport(
@@ -7,7 +32,7 @@ export function modelTransport(
   reserve: (model: string, tokens: number) => Promise<boolean>,
   send: typeof fetch = fetch,
 ): GeminiTransport | undefined {
-  if (!key || !model || !/^gemini-[a-z0-9.-]{2,55}$/.test(model)) return undefined
+  if (!key || !validModel(model)) return undefined
   let sent = false
   return async request => {
     if (sent) throw new Error('ALREADY_SENT')
@@ -15,11 +40,6 @@ export function modelTransport(
     const ceiling = new TextEncoder().encode(body).length + request.generationConfig.maxOutputTokens + 512
     sent = true
     if (!await reserve(model, ceiling)) throw new Error('LOCAL_ONLY')
-    const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
-      redirect: 'error', signal: AbortSignal.timeout(23_000),
-    })
-    if (!response.ok) throw new Error('MODEL_UNAVAILABLE')
-    return response.json()
+    return sendToModel(key, model, body, send)
   }
 }

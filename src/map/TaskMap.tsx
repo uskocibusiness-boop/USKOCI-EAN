@@ -172,6 +172,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
 
   useEffect(() => () => { clearTimeout(timer.current); pending.current = null }, [])
 
+
   useEffect(() => {
     if (!visible || status !== 'ready' || pending.current || manual.current) return
     report(started.current ? 'layout' : 'initial')

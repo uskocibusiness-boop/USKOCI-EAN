@@ -1,0 +1,43 @@
+import type { Preferences } from '../data/models.ts'
+import type { WorkProfile } from './models.ts'
+
+export function accountId(raw: unknown) {
+  return typeof raw === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(raw)
+    ? raw.toLowerCase() : null
+}
+
+// A self-preview gets the owner's richer payload. Keep exactly the same fields that a visitor may see.
+export function visibleWork(work: WorkProfile | null): WorkProfile | null {
+  if (!work?.active) return null
+  return {
+    userId: work.userId, active: work.active, version: work.version,
+    services: work.services.map(({ id, modes, capacity, label }) => ({ id, modes, capacity, label })),
+    areas: work.areas.map(({ placeId, name }) => ({ placeId, name })),
+    radiusKm: work.radiusKm, bio: work.bio,
+  }
+}
+
+export function displayName(raw: string): string | null {
+  const value = raw.trim().replace(/\s+/gu, ' ')
+  const size = Array.from(value).length
+  return size >= 2 && size <= 60 && /[a-zA-ZÀ-žА-яЂ-џ]/u.test(value) &&
+    !/[\d@:/<>{}\[\]#\u0000-\u001f\u007f]/u.test(value) ? value : null
+}
+
+export function clockText(raw: string) {
+  const digits = raw.replace(/\D/g, '').slice(0, 4)
+  return digits.length < 3 ? digits : digits.slice(0, 2) + ':' + digits.slice(2)
+}
+
+const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+export function validPreferences(p: Preferences): boolean {
+  if (p.quietFrom === null && p.quietUntil === null) return true
+  return p.quietFrom !== null && p.quietUntil !== null &&
+    time.test(p.quietFrom) && time.test(p.quietUntil) && p.quietFrom !== p.quietUntil
+}
+
+export function samePreferences(a: Preferences, b: Preferences) {
+  return a.messages === b.messages && a.tasks === b.tasks && a.agreements === b.agreements &&
+    a.reminders === b.reminders && a.quietFrom === b.quietFrom && a.quietUntil === b.quietUntil
+}

@@ -1,0 +1,16 @@
+import { backend } from './client'
+import { Failure, type Params } from './rpc'
+
+export async function invoke<T>(name: 'interview' | 'questions', payload: Params) {
+  const { data,error } = await backend().functions.invoke(name,{ body: payload })
+  if (error) {
+    const res = error.context
+    if (res?.status === 401) throw new Failure('SESSION_EXPIRED')
+    if (!res?.status || res.status >= 500) throw new Failure('NETWORK',true)
+    const detail = await res.json().catch(() => null)
+    if (typeof detail?.error === 'string' && /^[A-Z_]{2,48}$/.test(detail.error)) throw new Failure(detail.error)
+    throw new Failure('UNAVAILABLE')
+  }
+  if (data == null) throw new Failure('NETWORK', true)
+  return data as T
+}

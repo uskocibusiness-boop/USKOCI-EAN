@@ -36,7 +36,7 @@ Za sve JPEG datoteke granica je 5 MiB. Za zvuk se proveravaju i trajanje, broj p
 
 ## Kontrole na telefonu
 
-Iz `@/media` koristite `PhotoButton` sa argumentima `kind`, `onReady(id)` i po potrebi `compact`, `label` i `disabled`. `VoiceRecorder` prihvata `onReady(id)`, `disabled` i `onBusy(busy)`. U oba slučaja ID je spreman za narednu potvrdu korisnika. Nije dozvoljeno automatski poslati poruku pri izlasku iz razgovora. Za prikaz služe `MediaPhoto` sa `mediaId`, `label`, `style` i mogućim `fallback`, i `VoicePlayer` sa `mediaId` i opciono `durationMs`.
+Iz `@/media` koristite `PhotoButton` sa argumentima `kind`, `onReady(id)` i po potrebi `compact`, `label`, `disabled` i `onBusyChange(busy)`. `VoiceRecorder` prihvata `onReady(id)`, `disabled` i `onBusy(busy)`. U oba slučaja privremeno zaustavite slanje dok traje priprema. Kada stigne ID, prilog je spreman za narednu potvrdu korisnika. Nemojte automatski slati poruku pri izlasku iz razgovora. Za prikaz služe `MediaPhoto` sa `mediaId`, `label`, `style` i mogućim `fallback`, i `VoicePlayer` sa `mediaId` i opciono `durationMs`. Za pregled cele fotografije, uključujući dokaze u prijavama, koristite `fit="contain"`.
 
 Dozvola za mikrofon traži se na zahtev za snimanje. Gubitak fokusa prekida snimanje. Promena naloga i prekid rada odbacuju nezavršenu lokalnu operaciju. Svako novo pokretanje reprodukcije ponovo proverava ovlašćenje. Privremene lokalne datoteke uklanjaju se nakon upotrebe. Nije moguće povući već viđene bajtove ili tuđe kopije. Posle nasilnog gašenja aplikacije Android može privremeno zadržati fajl u njenom kešu. Probu mikrofona, sistemskog dijaloga, prekida pozivom i zvučnika na stvarnom telefonu voditi posebno.
 

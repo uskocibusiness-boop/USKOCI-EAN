@@ -1,0 +1,47 @@
+import { memo } from 'react'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { router } from 'expo-router'
+import { useLocale } from '@/i18n'
+import { countText } from '@/i18n/quantities'
+import { T, Touch } from '@/ui/controls'
+import { Rule } from '@/ui/page'
+import { card } from '@/ui/theme'
+import { JobFacts, PersonName, Tag } from '@/jobs/card'
+import { agreementState } from '@/jobs/format'
+import type { Agreement } from './models'
+
+export function AgreementTag({ item }: {item:Agreement}) {
+  const {t} = useLocale()
+  const state = item.state
+  return <Tag tone={state==='CANCELLED' ? 'gray' :
+    (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
+    label={item.mayReview ? t('Ocenite saradnju') : agreementState(state,item.owner,t)} tick={state==='DONE'} />
+}
+export const AgreementCard = memo(function AgreementCard({ item, compact, sameJob }: {
+  item: Agreement; compact?:boolean; sameJob?:boolean
+}) {
+  const { t, language } = useLocale()
+  const { fontScale } = useWindowDimensions()
+  const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
+  const seats = item.task.people>1 ? countText('person',item.covers,language) : undefined
+  const status = item.state!=='ACTIVE'
+  return <Touch style={[s.card,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
+    testID={'agreement-'+item.id}>
+    <View style={s.labels}>
+      {!sameJob && <T tone="small" muted>{role}</T>}
+      {(sameJob||status) && <AgreementTag item={item}/>}
+    </View>
+    {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
+      style={compact && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
+    <JobFacts job={item.task} compact={compact} agreed={item}/>
+    <View style={{gap:11,marginTop:'auto'}}>
+      <Rule />
+      {item.person ? <PersonName person={item.person} small={compact} detail={seats} /> :
+        <T muted>{t('Kontakt nije dostupan')}</T>}
+    </View>
+  </Touch>
+})
+const s=StyleSheet.create({
+  card:{...card,padding:18,gap:13},
+  labels:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap',minHeight:26},
+})

@@ -45,8 +45,8 @@ function useBoundary(cancel: (externalDialog: boolean) => void) {
   },[]))
 }
 
-export function PhotoButton({ kind, onReady, label, disabled, compact = false }: Ready & {
-  kind: PhotoKind; label?: string; compact?: boolean
+export function PhotoButton({ kind, onReady, label, disabled, compact = false, onBusyChange }: Ready & {
+  kind: PhotoKind; label?: string; compact?: boolean; onBusyChange?: (busy: boolean) => void
 }) {
   const t = useT()
   const text = label ?? t('Dodajte fotografiju')
@@ -59,6 +59,7 @@ export function PhotoButton({ kind, onReady, label, disabled, compact = false }:
     const current = new AbortController()
     job.current = current
     setBusy(true)
+    onBusyChange?.(true)
     setError(false)
     try {
       const id = await pickPhoto(kind,current.signal)
@@ -69,6 +70,7 @@ export function PhotoButton({ kind, onReady, label, disabled, compact = false }:
     } finally {
       job.current = null
       setBusy(false)
+      onBusyChange?.(false)
     }
   }
   return <View style={styles.column}>
@@ -81,8 +83,8 @@ export function PhotoButton({ kind, onReady, label, disabled, compact = false }:
   </View>
 }
 
-export function MediaPhoto({ mediaId, label, style, fallback }: {
-  mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode
+export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover' }: {
+  mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode; fit?: 'cover' | 'contain'
 }) {
   const t = useT()
   const focused = useIsFocused()
@@ -128,7 +130,7 @@ export function MediaPhoto({ mediaId, label, style, fallback }: {
     </View>
   }
   return <Image source={{ uri: image.uri }} style={style} accessible accessibilityLabel={label}
-    cachePolicy="none" contentFit="cover" recyclingKey={image.uri} onError={() => fail(true)} />
+    cachePolicy="none" contentFit={fit} recyclingKey={image.uri} onError={() => fail(true)} />
 }
 
 const settings: RecordingOptions = {

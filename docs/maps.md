@@ -34,4 +34,8 @@ Na vidljivom delu karte su oznake [© OpenStreetMap](https://www.openstreetmap.o
 
 `node --test "tests/map/*.test.mts"` proverava vidljivi kadar, povratak bez promene uvećanja, grupe i cene, testne odgovore uređaja i validnost stila za osam jezika i pisama. Koristi instaliranu MapLibre specifikaciju i sintetičke koordinate. Ne učitava pločice niti pravu lokaciju.
 
+Na Android emulatoru B 20. decembra 2026. upoređeni su OpenGL i Vulkan sa MapLibre React Native 11.3.10 i MapLibre Native 13.2.0. Uz OpenGL su se videle tačke gradova i putevi, a nazivi i oznake zadataka su izostajali iako ih je `queryRenderedFeatures` uredno prijavljivao. Problem se javio i sa `surface` i sa `texture`. [Prijava u projektu MapLibre](https://github.com/maplibre/maplibre-native/issues/3648) opisuje isti simptom na emulatoru.
+
+Razvojni APK za emulator sa opcijom Gradle `-Porg.maplibre.reactnative.nativeVariant=vulkan` prikazao je na istoj podlozi Novi Sad, nazive ulica, originalnu oznaku i cenu 9.000 RSD. Provereno je i „Za mene“ uz oba načina rada. Provera na fizičkim telefonima ostaje zaseban korak. Za uređaje bez Vulkana uzeti u obzir [razlike Android izdanja biblioteke](https://github.com/maplibre/maplibre-native/blob/main/platform/android/docs/artifacts.md).
+
 Na uređaju uporediti isti kadar oko Sava centra u tri položaja liste. Proveriti da li su čitljivi pin, cena, oznake izvora, naziv ulice i brojevi kada postoje. Izabrati grad, ručno pomeriti mapu, otvoriti zadatak i vratiti se. Proveriti jednu grupu na istom mestu, odvojene markere, potvrdu tačke uvećane karte, odbijanje dozvole i prekid mreže. Provera tipova i stila sama ne potvrđuje stvarne piksele na Androidu.

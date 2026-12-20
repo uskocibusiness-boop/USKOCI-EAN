@@ -1,0 +1,61 @@
+import type { MarketCode } from '../region/index.ts'
+import type { MapPoint } from '../map/types.ts'
+import type { InterviewFacts, InterviewFocus, Role } from '../../supabase/functions/_shared/interview/types.ts'
+
+export type { InterviewFacts, InterviewFocus, Role }
+export type TurnState = 'STARTED' | 'SENT' | 'DONE' | 'FAILED'
+export type Turn = { requestId: string; state: TurnState; text: string; reply: string | null; at: string }
+export type Confirmed = MapPoint & { placeId: string; note?: string | null; confirmed: true }
+export type DraftSummary = {
+  id: string
+  role: Role
+  version: number
+  market: MarketCode
+  stage: 'EMPTY' | 'ASK' | 'READY' | 'REVIEW' | 'BLOCK' | 'PUBLISHED'
+  updatedAt: string
+  resultId: string | null
+  title?: string | null
+}
+export type Draft = DraftSummary & {
+  facts: InterviewFacts
+  baseProfileVersion: number | null
+  missing: string[]
+  points: Confirmed[]
+  pointHints: (Confirmed | null)[]
+  mediaIds: string[]
+  turns: Turn[]
+}
+export type PendingTurn = {
+  draftId: string
+  requestId: string
+  version: number
+  role: Role
+  text: string
+  focus?: InterviewFocus
+}
+export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft }
+
+export function shouldPick(d: Draft) {
+  return d.facts.services.some(s => s.modes.includes('ON_SITE'))
+}
+
+export function stops(d: Draft): string[] {
+  if (!shouldPick(d)) return []
+  const anchors = d.role === 'WORKER' ? d.facts.areas : d.facts.locations
+  return anchors?.length ? anchors : ['']
+}
+
+export function selectedPoints(d: Draft): (Confirmed | null)[] {
+  return stops(d).map((_,i) => d.points[i] ?? d.pointHints?.[i] ?? null)
+}
+
+export function readyPoints(points: (Confirmed | null)[]): points is Confirmed[] {
+  return points.length > 0 && points.every(p => !!p && p.confirmed && !!p.placeId &&
+    Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+}
+
+export function activeTurn(d?: Draft) {
+  const turn = d?.turns.at(-1)
+  if (!d || !turn || !['STARTED','SENT'].includes(turn.state)) return
+  return { draftId: d.id, requestId: turn.requestId, role: d.role, version: d.version, text: turn.text }
+}
