@@ -18,6 +18,8 @@ python -B -X utf8 scripts/local/stack.py up
 
 U svakoj novoj sesiji zadržite iste vrednosti obe promenljive. Navedene putanje su i podrazumevane za čist klon. Ako pored izvora već postoji aktivna razvojna instanca iz početne pripreme, njeno stanje se prepoznaje u `../studio/privremeno/server-novi`, a CLI u `../studio/privremeno/alati`. Izričite promenljive imaju prednost. Moguće je zadati apsolutnu putanju do već instaliranog `supabase.exe` iste verzije.
 
+Pre pokretanja klijenta postavite `$env:USKOCI_LOCAL_CLIENT = Join-Path $env:USKOCI_LOCAL_HOME 'client.json'`. Posle potpunog zaustavljanja i ponovnog pokretanja servera ponovo učitajte konfiguraciju u razvojnom klijentu. CLI može obnoviti klijentske vrednosti. Mailpit je privremen i sadržaj probnog sandučeta ne preživljava potpuno gašenje. Baza i objekti skladišta ostaju u svojim volumenima.
+
 Prvi poziv preuzima slike po potrebi. Privatna kopija konfiguracije dobija posebno generisan ES256 ključ. Lokalni Mailpit prihvata poštu unutar izolovane mreže. Komanda `up` ne učitava migracije proizvoda ili početne redove. Izvorno stablo ne dobija ključeve, fajlove okruženja ili vezu sa udaljenom bazom.
 
 ## Svakodnevni rad
@@ -48,7 +50,7 @@ Samo ova tri porta prosleđuju se preko HAProxy na lokalnu adresu. Supabase serv
 
 Lokalni klijent koristi polja `url` i `publishableKey` iz privatnog `client.json`. Za kompatibilnost je dostupno i polje `anonKey`. Ne učitavajte u aplikaciju administrativne vrednosti, sadržaj `run.json` ili ključ za potpisivanje. Nemojte slati lokalnu poštu, snimke ekrana sa kodovima ili izlaz naredbe `supabase status` u dnevnik ili repozitorijum.
 
-Potvrda adrese zahteva šestocifreni kod iz Mailpita. Klijent posle `auth.signUp` poziva `auth.verifyOtp({ email, token, type: 'signup' })`. Posle `auth.resetPasswordForEmail` koristi `type: 'recovery'` i tek zatim `auth.updateUser({ password })`. Kod važi deset minuta, lozinka ima najmanje deset znakova. Šema za lokalni povratak je `uskoci-integral`. Lokalna prepiska ne proverava isporuku na javni mejl servis.
+Potvrda adrese zahteva šestocifreni kod iz Mailpita. Klijent posle `auth.signUp` poziva `auth.verifyOtp({ email, token, type: 'signup' })`. Posle `auth.resetPasswordForEmail` koristi `type: 'recovery'` i tek zatim `auth.updateUser({ password })`. Kod važi deset minuta, lozinka ima najmanje deset znakova. U sesiji otvorenoj lozinkom za njenu izmenu obavezna je i postojeća vrednost kroz `auth.updateUser({ current_password, password })`. [Supabase prijava lozinkom](https://supabase.com/docs/guides/auth/passwords). Šema za lokalni povratak je `uskoci-integral`. Lokalna prepiska ne proverava isporuku na javni mejl servis.
 
 Funkciju za razgovor poziva prijavljena osoba preko `POST /functions/v1/interview`. U konfiguraciji je uključena provera tokena. I anonimni ključ može proći proveru na mrežnom ulazu, pa funkcija mora zasebno proveriti korisnika i pravo na podatke. Novi naziv funkcije zahteva novu registraciju u Edge runtime-u. Skripta proverava da identitet kontejnera baze ostane isti. Docker mreža ne dozvoljava izlaz do udaljenih modela ili preuzimanje zavisnosti u hodu. Koristite lokalne module i zasebno proverite spoljne integracije kada postoje odgovarajuće ovlašćenje i budžet.
 

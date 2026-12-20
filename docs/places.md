@@ -2,7 +2,7 @@
 
 U `src/places` je 248 tačaka iz sedam zemalja. Hrvatska ima 31, Srbija 78, Bosna i Hercegovina 34, Crna Gora 22, Slovenija 26, Severna Makedonija 35 i Albanija 22. Izbor obuhvata 221 naseljeno mesto i početne tačke za [17 beogradskih](https://www.beograd.rs/lat/gradska-vlast/a88363/O-Gradskoj-vlasti.html) i [10 skopskih opština](https://starportal.skopje.gov.mk/newimg/LokalenEkonomskoLokalenSovet/Strateski%20Plan%20na%20LESS%20Skopje.pdf#page=8). Manja mesta mogu izostati.
 
-`searchPlaces('Врачар', { market: 'RS', limit: 8 })` vraća javne predloge, a `placeLabel(place, 'en')` ispisuje „Vračar, Belgrade, Serbia“. Bez ograničenja zemlje upit „Požega“ nudi i Srbiju i Hrvatsku. Pretraga prepoznaje više pisama i neke lokalne skraćenice. Prazno polje predlaže glavne gradove. Podrazumevani limit je 12. `placeById('gn:789128')` pronalazi Kragujevac. Nepoznat ID daje `null`.
+`searchPlaces('Врачар', { market: 'RS', limit: 8 })` vraća javne predloge, a `placeLabel(place, 'en')` ispisuje „Vračar, Belgrade, Serbia“. Bez ograničenja zemlje upit „Požega“ nudi i Srbiju i Hrvatsku. Pretraga prepoznaje više pisama i neke lokalne skraćenice. Za sva mesta u Srbiji postoje oblici uz predloge, npr. „u Kruševcu“, „iz Novog Pazara“ i „na Savskom vencu“. Prazno polje predlaže glavne gradove. Podrazumevani limit je 12. `placeById('gn:789128')` pronalazi Kragujevac. Nepoznat ID daje `null`.
 
 Koordinate služe da se mapa otvori u blizini mesta. Korisnik zatim potvrđuje položaj. Tačka sama ne potvrđuje adresu, granicu opštine, prebivalište ni pravo na rad. U pretrazi nema mrežnog poziva, pristupa lokaciji telefona ni slanja teksta upita.
 

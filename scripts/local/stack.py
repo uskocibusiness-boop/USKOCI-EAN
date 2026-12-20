@@ -68,6 +68,7 @@ def config():
     require(parsed["project_id"] == PROJECT
             and (parsed["api"]["port"],parsed["db"]["port"],parsed["local_smtp"]["port"]) == PORTS
             and parsed["db"]["seed"]["enabled"] is False and not parsed.get("remotes")
+            and parsed["auth"]["email"]["require_current_password"] is True
             and parsed["auth"]["email"]["enable_confirmations"] is True, "Unexpected local configuration.")
     runtime = raw.replace("[auth]\n",'[auth]\nsigning_keys_path = "./signing_keys.json"\n',1)
     for name, settings in parsed.get("functions",{}).items():

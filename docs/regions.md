@@ -20,6 +20,10 @@ Za ekrane se koristi `useT()` ili `useLocale().t` iz [src/i18n](../src/i18n/inde
 
 `node --test "tests/i18n/*.test.mts"` proverava ključeve u pozivima, potpunost jezika i polja. Nepoznat ili dinamički ključ prijavljuje s putanjom i redom koda. Zasebno proveriti čitljivost na uređaju, izgovor čitača ekrana i tačnost teksta sa izvornim govornicima. Prevodi dokumenata probnog okruženja važe za lokalnu probu.
 
+U [quantities.ts](../src/i18n/quantities.ts) `countText('task', 22, 'sr-Latn')` daje „22 zadatka“. Prihvata i `application`, `message`, `person`, `place` za mesto u zadatku i `review` za objavljenu ocenu. Broj mora biti nenegativan ceo broj. Oblici za samostalne brojače prate [Unicode CLDR](https://www.unicode.org/cldr/charts/49/supplemental/language_plural_rules.html). Za ugradnju u rečenicu prvo proveriti padež.
+
+`timeAgo(iso, language, timeZone, now)` računa protekle minute, sate pa dane. Posle sedam dana prikazuje datum u zoni zadatka. Pomak sata unapred manji od minuta daje „upravo sada“, a veći ili jednak minutu daje datum. Neispravan trenutak daje crticu. Vreme se računa pri pozivu, bez periodičnog osvežavanja u pozadini. Lokalni testovi upoređuju sve oblike sa ICU u Node okruženju.
+
 ## Novac
 
 `Money` čuva `minor` i `currency`. Za RSD, BAM, EUR, MKD i ALL jedinica se deli na sto delova. `parseMoney('10,50', 'EUR', 'hr')` daje 1050 najmanjih jedinica. Neispravan unos vraća `null`. Decimalni znak je zarez, a za engleski tačka. Grupisanje mora pratiti jezik ili koristiti razmake. `formatAmount` daje broj za polje za unos, `formatMoney` uključuje valutu. Za prekogranični prikaz izabrati `'code'` radi jasnog razlikovanja BAM i kilometara.

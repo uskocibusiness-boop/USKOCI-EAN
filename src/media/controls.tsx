@@ -5,7 +5,7 @@ import { randomUUID } from 'expo-crypto'
 import { useFocusEffect, useIsFocused } from 'expo-router'
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
-  useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
+  useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
 import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from 'phosphor-react-native'
@@ -153,7 +153,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   const started = useRef(false)
   const event = useRef<(status: RecordingStatus) => void>(() => {})
   const recorder = useAudioRecorder(settings, status => event.current(status))
-  const state = useAudioRecorderState(recorder,250)
+  const [elapsed, setElapsed] = useState(0)
   const callbacks = useRef({ onReady,onBusy })
   callbacks.current = { onReady,onBusy }
 
@@ -179,6 +179,23 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     release(job)
   }
   useBoundary(dialog => { void cancel(dialog) })
+
+  useEffect(() => {
+    if (mode !== 'recording') return
+    const timer = setInterval(() => {
+      const job = capture.current
+      if (!job || job.phase !== 'recording') return
+      const status = recorder.getStatus()
+      if (status.isRecording) setElapsed(status.durationMillis)
+      else if (Date.now() - job.started > 500) {
+        // An audio-focus interruption may pause Android's native recorder
+        // without causing a navigation event. Do not resume or send it.
+        setProblem('recording')
+        void cancel()
+      }
+    },400)
+    return () => clearInterval(timer)
+  },[mode,recorder])
 
   async function finish(job: Capture, automatic = false) {
     if (job.phase !== 'recording' || capture.current !== job) return
@@ -239,6 +256,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
       }
       // Leave room for the encoder's final AAC packet under the two-minute limit.
       job.started = Date.now()
+      setElapsed(0)
       recorder.record({ forDuration: 119.75 })
       job.phase = 'recording'
       setMode('recording')
@@ -258,7 +276,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
         <IconButton icon={XIcon} label={t('Otkažite snimanje')} onPress={() => void cancel()}
           testID="voice-cancel" />
         <View style={styles.dot} />
-        <T tone="action" ink={color.danger}>{clock(state.durationMillis)} / 2:00</T>
+        <T tone="action" ink={color.danger}>{clock(elapsed)} / 2:00</T>
         <IconButton icon={StopIcon} ink={color.danger} label={t('Završite snimanje')}
           testID="voice-stop" onPress={() => { if (capture.current) void finish(capture.current) }} />
       </>}

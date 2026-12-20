@@ -83,6 +83,15 @@ async function verifyAuth() {
   const current = await regular.auth.signInWithPassword({ email: address, password: second });
   requireOk(current.data.user?.id === account);
   accept();
+  stage = 'current_password_required';
+  const third = randomBytes(24).toString('base64url');
+  const omitted = await regular.auth.updateUser({ password: third });
+  requireOk(omitted.error?.code === 'current_password_required');
+  const wrong = await regular.auth.updateUser({ password: third, current_password: first });
+  requireOk(wrong.error?.code === 'current_password_invalid');
+  const updated = await regular.auth.updateUser({ password: third, current_password: second });
+  requireOk(updated.data.user?.id === account && !updated.error);
+  accept();
   stage = 'refresh_logout';
   requireOk((await regular.auth.refreshSession()).data.user?.id === account);
   requireOk(!(await regular.auth.signOut()).error);
