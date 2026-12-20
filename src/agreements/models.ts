@@ -1,6 +1,11 @@
 import type { Person } from '../account/models.ts'
 import type { AgreementState, Capacity, JobCardData, JobPlace } from '../jobs/models.ts'
 import type { CurrencyCode } from '../region/index.ts'
+import { instantMillis } from '../region/index.ts'
+
+type Cancellation = {
+  at:string; reason:string|null
+} & ({kind:'MUTUAL';byMe:null}|{kind:'UNILATERAL';byMe:boolean})
 
 export type Agreement = {
   id:string; version:number; taskId:string; applicationId:string
@@ -9,6 +14,18 @@ export type Agreement = {
   covers:number; capacity:Capacity; amount:number; currency:CurrencyCode; basis:'TOTAL'|'HOURLY'
   task:JobCardData; dueAt:string|null; problemAt:string|null; doneAt:string|null; autoDone:boolean
   cancelByMe:boolean|null; cancelUntil:string|null; reviewed:boolean; reviewUntil:string|null; mayReview:boolean
+  cancellation?:Cancellation
+}
+
+export function cancellationInfo(item:Pick<Agreement,'state'|'restricted'|'cancellation'>) {
+  const event = item.cancellation
+  if (item.state!=='CANCELLED' || !event || typeof event.at!=='string') return
+  if (event.kind==='MUTUAL' ? event.byMe!==null :
+    event.kind!=='UNILATERAL' || typeof event.byMe!=='boolean') return
+  try { instantMillis(event.at) } catch { return }
+  const reason = typeof event.reason==='string' && (!item.restricted || event.byMe===true)
+    ? event.reason.trim() || null : null
+  return { ...event,reason }
 }
 export type AgreementEvent = {
   at:string; mine:boolean|null; detail:string|null

@@ -6,9 +6,10 @@ const locales: Record<Language,string> = {
   mk: 'mk-MK', sq: 'sq-AL', en: 'en-US',
 }
 
-type NativeResult = { state: 'AVAILABLE'|'UNAVAILABLE'|'DENIED'|'NO_SPEECH'|'CANCELLED'|'OK'; text?: string }
+type NativeResult = { state: 'AVAILABLE'|'UNAVAILABLE'|'DENIED'|'SPEECH_DENIED'|'NO_SPEECH'|'CANCELLED'|'OK'; text?: string }
 export interface LocalSpeech {
   available(id: string, tag: string): Promise<NativeResult>
+  authorizeSpeech?(id: string, tag: string): Promise<NativeResult>
   listen(id: string, tag: string): Promise<NativeResult>
   stop(id: string): Promise<void>
   cancel(id: string): Promise<void>
@@ -18,14 +19,15 @@ type Remote = {
   transcribe(id: string, lang: Language, bytes: Uint8Array<ArrayBuffer>, hz: Rate, signal: AbortSignal): Promise<string>
 }
 export type Frame = { data: ArrayBuffer; channels: number; sampleRate: number }
-export type Phase = 'checking'|'permission'|'device'|'waiting'|'consent'|'starting'|'capture'|
-  'recorded'|'sending'|'denied'|'unavailable'|'incomplete'
+export type Phase = 'checking'|'speechPermission'|'permission'|'device'|'waiting'|'consent'|'starting'|'capture'|
+  'recorded'|'sending'|'speechDenied'|'denied'|'unavailable'|'incomplete'
 type Ports = {
   id: string
   language: Language
   local?: LocalSpeech
   remote?: Remote
   permission(): Promise<boolean>
+  foreground?(signal: AbortSignal): Promise<boolean>
   start(): Promise<void>
   stop(): void
   render(phase: Phase): void
@@ -67,14 +69,19 @@ export function dictationSession(ports: Ports) {
     controller.abort()
     stopStream()
     erase()
-    if (listening || phase === 'checking') void local?.cancel(id).catch(() => {})
+    if (listening || phase === 'checking' || phase === 'speechPermission') void local?.cancel(id).catch(() => {})
     ports.close(transcript)
+  }
+  async function foreground() {
+    if (signal.aborted) return false
+    if (ports.foreground && !await ports.foreground(signal).catch(() => false)) close()
+    return !signal.aborted
   }
   async function permission() {
     render('permission')
     const granted = await ports.permission().catch(() => false)
     if (!granted) render('denied')
-    return !signal.aborted && granted
+    return granted && await foreground()
   }
   async function fallback() {
     if (signal.aborted) return
@@ -82,28 +89,45 @@ export function dictationSession(ports: Ports) {
     const offered = remote && await remote.available(signal).catch(() => false)
     render(offered ? 'consent' : 'unavailable')
   }
+  function interrupted(result?: NativeResult) {
+    if (signal.aborted) return true
+    if (result?.state === 'CANCELLED') close()
+    else if (result?.state === 'DENIED') render('denied')
+    else if (result?.state === 'SPEECH_DENIED') render('speechDenied')
+    else return false
+    return true
+  }
   async function begin() {
     if (started || signal.aborted) return
     started = true
     render('checking')
-    const availability = await local?.available(id,locales[language]).catch(() => undefined)
-    if (signal.aborted) return
+    const tag = locales[language]
+    const availability = await local?.available(id,tag).catch(() => undefined)
+    if (interrupted(availability)) return
     if (availability?.state !== 'AVAILABLE' || !local) return fallback()
-    if (!await permission()) return
+    if (local.authorizeSpeech) {
+      render('speechPermission')
+      const speech = await local.authorizeSpeech(id,tag).catch(() => undefined)
+      if (interrupted(speech)) return
+      if (speech?.state !== 'AVAILABLE') return render('unavailable')
+      if (!await foreground() || signal.aborted) return
+    }
+    if (!await permission() || signal.aborted) return
     listening = true
     render('device')
-    const result = await local.listen(id,locales[language]).catch(() => undefined)
+    timer = setTimeout(stop,maxSeconds * 1000)
+    const result = await local.listen(id,tag).catch(() => undefined)
+    clearTimeout(timer)
     listening = false
-    if (signal.aborted) return
-    if (result?.state === 'CANCELLED') return close()
-    if (result?.state === 'DENIED') return render('denied')
+    if (interrupted(result)) return
     if (result?.state === 'UNAVAILABLE') return fallback()
     const text = result?.state === 'OK' && cleanTranscript(result.text)
     if (text) close(text)
     else render('incomplete')
   }
   async function record() {
-    if (phase !== 'consent' || !remote || signal.aborted || !await permission()) return
+    if (phase !== 'consent' || !remote || signal.aborted) return
+    if (!await permission() || signal.aborted) return
     render('starting')
     try {
       await ports.start()
@@ -136,6 +160,7 @@ export function dictationSession(ports: Ports) {
   function stop() {
     if (signal.aborted) return
     if (phase === 'device') {
+      clearTimeout(timer)
       render('waiting')
       void local?.stop(id).catch(() => close())
     } else if (phase === 'capture') {

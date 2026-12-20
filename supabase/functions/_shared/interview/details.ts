@@ -2,6 +2,7 @@ import { isCurrencyCode, isLanguage, isMarketCode, type CurrencyCode } from '../
 import { MAX_PEOPLE, parseMoney } from '../region/money.ts'
 import { sources } from '../places/data.ts'
 import { names, searchKey } from '../places/names.ts'
+import { neighborhoods } from '../places/anchor.ts'
 import { numeric } from './schedule.ts'
 import { amountContrast, revisedQuantity } from './quantities.ts'
 import { clean, correction, fold, hasContact, key, risk } from './text.ts'
@@ -189,8 +190,27 @@ export function readCapacity(text: string): Capacity | 'unclear' | undefined {
 // hints. Market, place ID and pin are confirmed separately in the review.
 const municipality = new Map<string, string>()
 const longest = new Map<string, number>()
+const localNames = new Map<string, string>()
+const localStarts = new Set<string>()
+const qualifiers = new Map<string, { label: string; base: string }>()
+const districtParents = new Map<string, string>()
+const placeIds = new Map<string, string>()
+for (const entry of neighborhoods) {
+  districtParents.set(entry.label,entry.placeId)
+  for (const variant of [entry.label,...entry.aliases]) {
+    const local = searchKey(variant)
+    const [first,second] = local.split(' ')
+    localStarts.add(first!)
+    localNames.set(local,entry.label)
+    // When two districts share a noun, its second occurrence may be
+    // implicit: "sa Stare na Novu Detelinaru".
+    const base = second && localNames.get(second)
+    if (base && entry.label.endsWith(' ' + base)) qualifiers.set(first!,{ label: entry.label,base })
+  }
+}
 for (const [id, market, name, , , alternate] of sources) {
   const canonical = market === 'MK' && alternate ? alternate : name
+  placeIds.set(canonical,'gn:' + id)
   const options = names[id]
   for (const word of [name, alternate, ...Object.values(options?.labels ?? {}), ...options?.aliases ?? []]) {
     if (!word) continue
@@ -213,13 +233,45 @@ export function placeName(value: string): string | undefined {
     || !/^[\p{L}\p{M}\d ./’'-]+$/u.test(value)) return
   const normalized = key(value)
   if (Object.values(countries).some(pattern => pattern.exec(normalized)?.[0] === normalized)) return
-  return municipality.get(searchKey(value)) ?? value.trim()
+  const lookup = searchKey(value)
+  return localNames.get(lookup) ?? municipality.get(lookup) ?? value.trim()
+}
+
+// “Liman i Detelinara” contains a conjunction. “Liman 2 osobe” is a
+// headcount. Neither expression refers to a numbered part of Liman.
+function neighborhoodAt(words: string[], offset: number) {
+  const first = searchKey(words[offset]!)
+  if (!localStarts.has(first)) return
+  const second = words[offset+1] ?? ''
+  const next = words[offset+2] ?? ''
+  const pair = localNames.get(first + ' ' + searchKey(second))
+  if (pair) {
+    const conjunction = searchKey(second) === 'i' && !!next && !/[,.;:!?]/.test(next)
+      && (second !== 'I' || localNames.has(searchKey(next)) || /^(?:na|u|do|sa|iz|od)$/.test(key(next)))
+    const quantity = /^\d+$/.test(numeric(second)) && (
+      /^(?:osob\w*|ljudi|radnik\w*|majstor\w*|covek\w*|sata?|sati|dana?|km|rsd|din\w*|evra|eur|m2|kvadrat\w*|sprat\w*|ormar\w*|kutij\w*|people|workers?)$/.test(key(next))
+      || (/^[.,:]$/.test(next) && /^\d/.test(words[offset+3] ?? '')))
+    if (!conjunction && !quantity) return { label: pair, length: 2 }
+  }
+  const qualifier = qualifiers.get(first)
+  if (qualifier && /^(?:i|do|na|ka|za|nego)$/.test(key(second))) {
+    const other = localNames.get(searchKey(next + ' ' + (words[offset+3] ?? '')))
+    if (other?.endsWith(' ' + qualifier.base)) return { label: qualifier.label, length: 1 }
+  }
+  const label = localNames.get(first)
+  return label ? { label, length: 1 } : undefined
+}
+
+export function distinctPlaces(candidates: string[]): string[] {
+  const unique = [...new Set(candidates)]
+  const parents = new Set(unique.map(label => districtParents.get(label)).filter(Boolean))
+  return parents.size ? unique.filter(label => !parents.has(placeIds.get(label))) : unique
 }
 
 export function readPlaces(text: string, answer = false): string[] {
   const raw = text.trim().replace(/[!?.,]+$/u, '')
   const candidates: string[] = []
-  const words = raw.match(/[\p{L}\p{M}\d'’-]+|[,.!;:?]/gu) ?? []
+  const words = raw.replace(/(?<=\p{L})-(?=\p{L})/gu,' ').match(/[\p{L}\p{M}\d'’-]+|[,.!;:?]/gu) ?? []
   const prep = /^(?:u|iz|od|do|za|na|v|vo|in|at|from|to|ne|nga|deri|grad|mesto|mjesto|lokacija|podrucje|oblast|city|location|area|kod|sa|opstin[aeiu]|opcin[aeiu]|obcin[aeiu])$/
   const stop = /^(?:i|ali|pa|te|od|do|iz|u|v|na|za|sa|s|oko|po|kod|opstin[aeiu]|opcin[aeiu]|obcin[aeiu]|danas|sutra|prekosutra|uskoro|fleksibilno|hitno|radim|nudim|privatno|poslovno|treba|trebam|online|onlajn|najkasnije|ponude|zelim|samo|bez|uz|ukupno|from|to|at|by|on|for|and|in|before|after|tomorrow|today|flexible|offers|business|privately|neser|utre|jutri|vo|rsd|din|eur|bam|mkd|all|km|radijusu|krugu|radijus|radius|osobe|ljudi|sat|sata|sati|hours?)$/
   const nonPlaces = /^(?:terenu|terren|daljinu|daljavo|dalecina|distance|licu|mestu|licno|domu|kuci|satu|sve|roku|ceni|cijeni|sobi|stanu|dogovoru|radu|dogovor|vikend|ponedeljak|utorak|sredu|cetvrtak|petak|subotu|nedelju|osobi|person|site|home|hours|monday|tuesday|wednesday|thursday|friday|saturday|sunday|vreme|jutro|ujutru)$/
@@ -227,6 +279,13 @@ export function readPlaces(text: string, answer = false): string[] {
     const previous = key(words[i - 1] ?? '')
     const current = key(words[i]!)
     if (!current || !/[a-z]/.test(current) || nonPlaces.test(current) || stop.test(current)) continue
+    const local = neighborhoodAt(words,i)
+    if (local) {
+      candidates.push(local.label)
+      i += local.length - 1
+      continue
+    }
+    if (/^(?:naselj[aeu]|kvart[au]?|kraj[au]?)$/.test(current) && words[i+1] && neighborhoodAt(words,i+1)) continue
     const contextual = prep.test(previous) || (answer && i === 0)
       || (candidates.length > 0 && /^(?:i|and|in|dhe)$/.test(previous))
     // “nisu potrebne merdevine” and “bar dve osobe” are ordinary phrases.
@@ -272,7 +331,15 @@ export function readPlaces(text: string, answer = false): string[] {
       i += parts.length - 1
     }
   }
-  return [...new Set(candidates)]
+  // A city qualifying one or both districts is context, not a third stop.
+  // Preserve explicit endpoints or comparisons until the requested edit
+  // has been applied (e.g. "Novi Sad umesto Detelinare").
+  const normalized = key(raw)
+  if (candidates.length === 2 && (/\b(?:umesto|umjesto|nego|a ne|instead of|but|zameni|replace)\b/.test(normalized)
+    || /\b(?:od|iz|sa|s|from) .+ (?:do|to) /.test(normalized))) {
+    return [...new Set(candidates)]
+  }
+  return distinctPlaces(candidates)
 }
 
 export function readHandoff(text: string, market: string, places: string[], pending = false): ServicePlan['handoff'] {

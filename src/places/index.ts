@@ -1,6 +1,7 @@
 import { languages, marketName, type Language, type MarketCode } from '../region/index.ts'
 import { sources } from './data.ts'
 import { names, searchKey } from './names.ts'
+import { neighborhoodFor } from '../../supabase/functions/_shared/places/anchor.ts'
 
 export const placeAttribution = {
   source: 'GeoNames',
@@ -122,6 +123,9 @@ function rank(entry: Entry, query: string, tokens: readonly string[]): number {
 export function searchPlaces(query: string, options: PlaceSearch = {}): readonly Place[] {
   const { market, limit = 12 } = options
   if (!Number.isSafeInteger(limit) || limit <= 0 || query.length > 160) return []
+  const local = neighborhoodFor(query,market)
+  const parent = local && placeById(local.placeId)
+  if (parent) return [parent]
   const key = searchKey(query)
     .replace(/^(?:u|iz|na|sa|s|od|do|kod|oko|blizu|pored|za) /, '')
     .replace(/^(?:opstin[aei]|opcin[aei]|gradu|grada|mestu|mjestu|municipality) /, '')

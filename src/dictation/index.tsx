@@ -12,12 +12,15 @@ import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { dictationSession, type LocalSpeech, type Phase } from './session'
 import { networkSpeech } from './network'
+import { shouldCancel, waitForForeground } from './foreground'
 
 type Props = { disabled?: boolean; onText(text: string): void; onBusy?(active: boolean): void }
 type Session = ReturnType<typeof dictationSession>
 
-const local = Platform.OS === 'android' && Number(Platform.Version) >= 31
+const ios = Platform.OS === 'ios'
+const native = ios || (Platform.OS === 'android' && Number(Platform.Version) >= 31)
   ? requireOptionalNativeModule<LocalSpeech>('UskociDictation') ?? undefined : undefined
+const local = ios && !native?.authorizeSpeech ? undefined : native
 
 // Dictation produces editable text only. It has no relationship to sending
 // a voice message to another person or publishing an interview turn.
@@ -45,7 +48,7 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
   const cancel = useCallback(() => job.current?.cancel(),[])
   useFocusEffect(useCallback(() => {
     const state = AppState.addEventListener('change', value => {
-      if (value !== 'active' && job.current?.phase() !== 'permission') cancel()
+      if (shouldCancel(value,job.current?.phase(),ios)) cancel()
     })
     const { data } = backend().auth.onAuthStateChange(action => {
       if (action === 'SIGNED_OUT' || action === 'SIGNED_IN') cancel()
@@ -63,7 +66,8 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
     const id = randomUUID()
     const active: Session = dictationSession({
       id, language, local, remote: networkSpeech(),
-      permission: async () => (await requestRecordingPermissionsAsync()).granted && AppState.currentState === 'active',
+      permission: async () => (await requestRecordingPermissionsAsync()).granted,
+      foreground: signal => waitForForeground(AppState,signal,ios),
       start: async () => {
         if (streamOwner.current) throw Error('BUSY')
         streamOwner.current = id
@@ -88,7 +92,7 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
     void active.begin().catch(active.cancel)
   }
 
-  const closeOnly = phase === 'denied' || phase === 'unavailable' || phase === 'incomplete'
+  const closeOnly = phase === 'denied' || phase === 'speechDenied' || phase === 'unavailable' || phase === 'incomplete'
   return <>
     <IconButton plain label={t('Diktirajte tekst')} testID="dictation-begin" icon={MicrophoneIcon}
       ink={color.green} disabled={disabled || !!phase} onPress={begin} />
@@ -110,6 +114,7 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
           onPress={() => { void job.current?.send().catch(cancel) }} />
       </> : phase === 'unavailable' ? <T>{t('Telefon ne podržava diktiranje na ovom jeziku. Možete kucati ili koristiti mikrofon na tastaturi ako ga imate.')}</T>
         : phase === 'incomplete' ? <T>{t('Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.')}</T>
+        : phase === 'speechDenied' || phase === 'speechPermission' ? <T>{t('Za diktiranje dozvolite prepoznavanje govora.')}</T>
         : phase === 'denied' || phase === 'permission' ? <T>{t('Za diktiranje dozvolite pristup mikrofonu.')}</T>
         : <View style={s.pending}>
           <ActivityIndicator color={color.green} />

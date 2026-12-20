@@ -1,6 +1,21 @@
 import type { FeatureStrings } from './types.ts'
 
 export const agreements = {
+  'Vi ste prekinuli dogovor': {
+    'sr-Cyrl':'Ви сте прекинули договор', bs:'Vi ste prekinuli dogovor', hr:'Vi ste prekinuli dogovor',
+    sl:'Dogovor ste prekinili vi', mk:'Вие го прекинавте договорот', sq:'Ju e ndërpretë marrëveshjen',
+    en:'You ended the agreement',
+  },
+  'Druga strana je prekinula dogovor': {
+    'sr-Cyrl':'Друга страна је прекинула договор', bs:'Druga strana je prekinula dogovor',
+    hr:'Druga je strana prekinula dogovor', sl:'Dogovor je prekinila druga stran',
+    mk:'Другата страна го прекина договорот', sq:'Pala tjetër e ndërpreu marrëveshjen',
+    en:'The other party ended the agreement',
+  },
+  'Poruka uz predlog': {
+    'sr-Cyrl':'Порука уз предлог', bs:'Poruka uz prijedlog', hr:'Poruka uz prijedlog', sl:'Sporočilo ob predlogu',
+    mk:'Порака со предлогот', sq:'Mesazhi me propozimin', en:'Note with the proposal',
+  },
   'Ocenite saradnju': {
     'sr-Cyrl': 'Оцените сарадњу',
     bs: 'Ocijenite saradnju',

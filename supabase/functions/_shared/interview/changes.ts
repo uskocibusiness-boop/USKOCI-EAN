@@ -1,5 +1,5 @@
 import { checkPublicText } from '../moderation/policy.ts'
-import { readPlaces } from './details.ts'
+import { distinctPlaces, readPlaces } from './details.ts'
 import { numeric } from './schedule.ts'
 import { correction, fold, key } from './text.ts'
 
@@ -12,10 +12,16 @@ const replaceCommand = /\b(?:zameni|zamijeni|replace|zamenjaj|zameni go|zevendes
 export function revisePlaces(
   raw: string, previous: string[], candidates: string[], extend: boolean, route: boolean,
 ): string[] {
-  const normalized = key(raw)
+  // Preserve the contrast in "Detelinara, ne Jugovićevo" before folding
+  // punctuation away. A quoted old stop is not another destination.
+  let normalized = key(raw.replace(/[,;]\s*(?=(?:ne|не|not)\s)/giu,' a ')).replace(/\ba not\b/g,'and not')
+  if (candidates.length === 2 && /^(?:ne|nije|not) /.test(normalized)
+    && !contrast.test(normalized) && !replace.test(normalized)) {
+    normalized = key(raw.replace(/[,;]/,' nego '))
+  }
   if (!candidates.length) return previous
   if (removing.test(normalized)) return previous.filter(place => !candidates.includes(place))
-  if (extend) return [...new Set([...previous, ...candidates])]
+  if (extend) return route ? [...new Set([...previous,...candidates])] : distinctPlaces([...previous,...candidates])
   if (candidates.length > 1 && (replace.test(normalized) || contrast.test(normalized) || replaceCommand.test(normalized))) {
     // “Actually in X and Y” is a list. “Not X but Y” and “Y instead of X”
     // have a comparison *between* the places and can replace part of a route.
@@ -35,8 +41,8 @@ export function revisePlaces(
     }
   }
   if (route && candidates.length === 1 && previous.length >= 2) {
-    const origin = /\b(?:iz|od|polazak|pocetak|polaziste|from|origin|pickup)\b/.test(normalized)
-    const destination = /\b(?:do|u|odrediste|cilj|odvoz|zavrsetak|to|destination|drop off)\b/.test(normalized)
+    const origin = /\b(?:iz|od|sa|s|polazak|pocetak|polaziste|from|origin|pickup)\b/.test(normalized)
+    const destination = /\b(?:do|u|na|odrediste|cilj|odvoz|zavrsetak|to|destination|drop off)\b/.test(normalized)
     if (origin || destination) {
       return previous.map((place, i) => i === (origin ? 0 : previous.length - 1) ? candidates[0]! : place)
     }

@@ -28,6 +28,15 @@ export const dictation = {
     sq: 'Flisni. Mund ta korrigjoni tekstin para se ta dërgoni.',
     en: 'Speak now. You can edit the text before sending.',
   },
+  'Za diktiranje dozvolite prepoznavanje govora.': {
+    'sr-Cyrl': 'За диктирање дозволите препознавање говора.',
+    bs: 'Za diktiranje dozvolite prepoznavanje govora.',
+    hr: 'Za diktiranje dopustite prepoznavanje govora.',
+    sl: 'Za narekovanje dovolite prepoznavanje govora.',
+    mk: 'За диктирање дозволете препознавање на говорот.',
+    sq: 'Lejoni njohjen e të folurit për të diktuar.',
+    en: 'Allow speech recognition for dictation.',
+  },
   'Za diktiranje dozvolite pristup mikrofonu.': {
     'sr-Cyrl': 'За диктирање дозволите приступ микрофону.',
     bs: 'Za diktiranje dozvolite pristup mikrofonu.',

@@ -8,14 +8,32 @@ import { Rule } from '@/ui/page'
 import { card } from '@/ui/theme'
 import { JobFacts, PersonName, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
-import type { Agreement } from './models'
+import { formatDateTime } from '@/region'
+import { cancellationInfo, type Agreement } from './models'
 
 export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
   const {t} = useLocale()
   const state = item.state
+  const ended = cancellationInfo(item)
+  const label = ended ? ended.kind==='MUTUAL' ? t('Sporazumni prekid') :
+    ended.byMe ? t('Vi ste prekinuli dogovor') : t('Druga strana je prekinula dogovor') :
+    item.mayReview && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)
   return <Tag tone={state==='CANCELLED' ? 'gray' :
     (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
-    label={item.mayReview && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)} tick={state==='DONE'} />
+    label={label} tick={state==='DONE'} />
+}
+
+export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:boolean}) {
+  const {t,language} = useLocale()
+  const ended = cancellationInfo(item)
+  if (!ended) return null
+  const label = ended.kind==='MUTUAL' ? t('Poruka uz predlog') : t('Razlog prekida')
+  return <View style={{gap:4}}>
+    <T tone="small" muted>{formatDateTime(ended.at,item.task.zone,language)}</T>
+    {!!ended.reason && <T tone={detail?'detail':'small'} selectable={detail} numberOfLines={detail?undefined:1}>
+      {label} · {ended.reason}
+    </T>}
+  </View>
 }
 export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob }: {
   item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean
@@ -34,6 +52,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
     {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
       style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
     <JobFacts job={item.task} compact={compact} agreed={item}/>
+    {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
     <View style={{gap:11,marginTop:'auto'}}>
       <Rule />
       {item.person ? <PersonName person={item.person} small={compact} detail={seats} /> :

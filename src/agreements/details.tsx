@@ -16,7 +16,7 @@ import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { ActionSheet, actionLabel } from './action'
-import { AgreementTag } from './card'
+import { AgreementTag, CancellationInfo } from './card'
 import { actions, type AgreementAction, type AgreementDetail, type AgreementEvent } from './models'
 
 function past(e:AgreementEvent,t:Translator) {
@@ -73,7 +73,8 @@ function Status({g}: {g:AgreementDetail}) {
     <AgreementTag item={g} detail/>
     {clock && <T tone="action">{g.mayReview?t('Ocenite do {date}',{date:format(clock)}):
       t('Rok za odgovor je {date}',{date:format(clock)})}</T>}
-    {!!last?.detail && (pending || problem || decision || g.state==='CANCELLED') && <T selectable>{last.detail}</T>}
+    {g.state==='CANCELLED' && <CancellationInfo item={g} detail/>}
+    {!!last?.detail && (pending || problem || decision) && <T selectable>{last.detail}</T>}
     {text && <T muted tone="detail">{text}</T>}
   </View>
 }
