@@ -1,4 +1,4 @@
-# Obaveštenja i isporuka na Androidu
+# Obaveštenja u aplikaciji i na telefonu
 
 ## Granice pristupa
 
@@ -19,33 +19,52 @@ Tabele nemaju direktan pristup iz mobilne aplikacije. Podatak o instalaciji zaš
 1. Primenite istoriju migracija redom prema [lokalnom uputstvu](local.md). Glavna šema je `20261220072337_alerts.sql`. Razgovori uvode prisustvo i proveru prava. `20261220073244_alert_relevance.sql` dodatno isključuje zastarele prilike i izbore. Proverite najnoviji `private.alert_target_allowed` pri svakoj dopuni domena. Bez veze sa ovlašćenim odredištem događaj se ne otvara.
 2. Poziv odbacuje blokiranog učesnika. Pre slanja se ponavljaju provere dozvole, registracije, čitanja, vidljivog razgovora, roka i prava na odredište. `SELECTION` ima prednost u redu i odmah otvara Dogovor. Ne zahteva dodatno prihvatanje. Rok predaje push-a ograničen je na šest sati za izbor, dva sata za poruku i sat za ostale događaje. Ako poslovni rok ističe ranije, on ima prednost. Za `REMINDER` pošaljite `expiresAt` sa vremenskom zonom.
 3. Uspostavite funkciju `supabase/functions/push` uz `verify_jwt = true`. Funkcija se pokreće samo putem POST-a iz poverljivog serverskog procesa. Zahteva važeće zaglavlje Supabase za mrežni prolaz i posebno zaglavlje `x-uskoci-job` sa tajnom `USKOCI_PUSH_JOB_TOKEN` od najmanje 32 nasumična znaka. `SUPABASE_SERVICE_ROLE_KEY` ostaje unutar servera. Kao transport se koristi samo Expo sa uključenom dodatnom proverom i serverskom tajnom `EXPO_ACCESS_TOKEN`. Aktivacija traži `USKOCI_PUSH_ENABLED=true` i odgovarajući HTTPS Supabase projekat. Podrazumevano je isključena. Lokalna adresa ne može aktivirati slanje.
-4. U kontrolisanom okruženju obezbedite jednog vlasnika poziva radnika. Posle transakcije pokrenite ga odmah za nove odluke i ponavljajte za dospele zadatke i potvrde. Jedan prolaz ima do 12 predaja i četiri provere potvrda. Pri većem obimu posebno merite zaostatak i učestalost odgovora 429. Ovde nije postavljen udaljeni raspored niti pozvan Expo. Za fizičku probu su potrebni odobreni Expo projekat, Android paket, Firebase nalozi za isporuku, odgovarajući potpis i uređaji.
+4. U kontrolisanom okruženju obezbedite jednog vlasnika poziva radnika. Posle transakcije pokrenite ga odmah za nove odluke i ponavljajte za dospele zadatke i potvrde. Jedan prolaz ima do 12 predaja i četiri provere potvrda. Pri većem obimu posebno merite zaostatak i učestalost odgovora 429. Za probu su potrebni odobreni Expo projekat, odgovarajuća izgradnja sa potpisom i podešeni FCM za Android ili APNs za iPhone. Testovi u ovom modulu ne uključuju udaljenu isporuku.
 
-Expo potvrđuje prijem zahteva identifikatorom. Zatim se proverava ishod predaje ka FCM-u, prvi put posle 15 minuta. Provera bez odgovora može se ponavljati do 23 sata. Uspešna potvrda provajdera još ne dokazuje da je osoba videla poruku. [Expo postupak za zahteve i potvrde](https://docs.expo.dev/push-notifications/sending-notifications/).
+Expo potvrđuje prijem zahteva identifikatorom. Zatim se proverava ishod predaje ka FCM-u ili APNs-u, prvi put posle 15 minuta. Provera bez odgovora može se ponavljati do 23 sata. Uspešna potvrda provajdera još ne dokazuje da je osoba videla poruku. [Expo postupak za zahteve i potvrde](https://docs.expo.dev/push-notifications/sending-notifications/).
 
-Kod jasnog odbijanja zbog brzine postoji do pet pokušaja sa rastućim razmakom i ponovnom proverom prava. Ako je odgovor na slanje izgubljen, ostaje `UNCERTAIN`. Ponovno slanje bi moglo da napravi duplikat. Opoziv tokena važi samo za tačno onu verziju registracije koja je odbijena. Otpremljena obaveštenja se ne mogu pouzdano povući sa drugih uređaja. Podaci za usmeravanje nose jedino `eventId`. Za zamenu obaveštenja iz iste grupe koristi se nasumičan `tag`. On ne otkriva oznaku razgovora ili naloga.
+Kod jasnog odbijanja zbog brzine postoji do pet pokušaja sa rastućim razmakom i ponovnom proverom prava. Ako je odgovor na slanje izgubljen, ostaje `UNCERTAIN`. Ponovno slanje bi moglo da napravi duplikat. Opoziv tokena važi samo za tačno onu verziju registracije koja je odbijena. Otpremljena obaveštenja se ne mogu pouzdano povući sa drugih uređaja. Podaci za usmeravanje nose jedino `eventId`. Na Androidu se za zamenu obaveštenja iz iste grupe koristi nasumičan `tag`. On ne otkriva oznaku razgovora ili naloga. Grupisanje pre predaje radi u bazi za obe platforme. [Expo polja za isporuku](https://docs.expo.dev/push-notifications/sending-notifications/#message-request-format)
 
 Jedan prolaz ima ukupno do 35 sekundi. Pre sledećeg preuzimanja mora ostati vremena za predaju provajderu i evidentiranje odgovora. Prekid tokom slanja vodi u neizvestan ishod. Posle prekida provere potvrde ista potvrda može ponovo da se proveri.
 
 ## Uključivanje na telefonu
 
-`useAlertRuntime()` iz `@/alerts/runtime` treba pozvati jednom ispod `AccountGate`. Ekran je `/obavestenja`. Prefiks `alerts` koristi delegiranje u `private.read_alerts` i `private.write_alerts`. Uređaj se prijavljuje samo na zahtev korisnika. Android kanal `activity` otvara se pre traženja dozvole. Obaveštenje u prvom planu se ponovo proverava i prigušuje za otvoreni razgovor. Realtime osvežava prikaz bez dodatnog zvuka. Nakon dodira odredište se gradi isključivo iz odgovora `alerts.open` za aktivni nalog. [Expo obaveštenja](https://docs.expo.dev/versions/latest/sdk/notifications/) · [Android dozvole](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+`useAlertRuntime()` iz `@/alerts/runtime` treba pozvati jednom ispod `AccountGate`. Ekran je `/obavestenja`. Prefiks `alerts` koristi delegiranje u `private.read_alerts` i `private.write_alerts`. Uređaj se prijavljuje samo na zahtev korisnika. Android od verzije 8 prvo dobija kanal `activity`. Na iPhone uređaju traže se prikaz i zvuk. Privremeno odobrenje `PROVISIONAL` može dati tihu isporuku. Obaveštenje u prvom planu se ponovo proverava i prigušuje za otvoreni razgovor. Realtime osvežava prikaz bez dodatnog zvuka. Nakon dodira odredište se gradi isključivo iz odgovora `alerts.open` za aktivni nalog. [Expo obaveštenja](https://docs.expo.dev/versions/latest/sdk/notifications/) · [Android dozvole](https://developer.android.com/develop/ui/views/notifications/notification-permission).
 
 ### Pregled poruke na uređaju
 
-Migracija `20261220090824_alert_groups.sql` dodaje podešavanje za pojedinačni telefon. `alerts.device` vraća `enabled` i `preview`. `alerts.preview` prima samo `installationKey` i jednu od tri vrednosti za `preview`. Server traži istog vlasnika, sesiju i instalaciju. Pri promeni te veze vraća se podrazumevani sažetak. Isključivanje i ponovno prijavljivanje uređaja počinje iznova. Telefon može dodatno da sakrije sadržaj prema podešavanjima Androida.
+Migracija `20261220090824_alert_groups.sql` dodaje podešavanje za pojedinačni telefon. `alerts.device` vraća `enabled` i `preview`. `alerts.preview` prima samo `installationKey` i jednu od tri vrednosti za `preview`. Server traži istog vlasnika, sesiju i instalaciju. Pri promeni te veze vraća se podrazumevani sažetak. Isključivanje i ponovno prijavljivanje uređaja počinje iznova. Telefon može dodatno da sakrije sadržaj prema sistemskim podešavanjima. Ograničenje pregleda odnosi se na sva sistemska obaveštenja, uključujući otključan ekran. Unutar aplikacije korisnik vidi podatke za koje još ima pravo pristupa.
 
 | Izbor | Sadržaj |
 |---|---|
-| `SUMMARY` · Samo sažetak | Podrazumevano ime aplikacije i vrsta događaja. Odbijanje prijave, prigovor i predlog prekida vide se samo kao novost o prijavi ili dogovoru |
-| `TASK` · Zadatak i cena | Proveren javni naslov otvorenog zadatka ili dostupna sistemska kategorija. Javni iznos sa jedinicom ili „Po dogovoru“ |
-| `PLACE` · Zadatak, cena i mesto | Još i naziv mesta iz imenika za otvoren zadatak na lokaciji |
+| `SUMMARY` · Samo vrsta obaveštenja | Podrazumevano ime aplikacije i kratak opis događaja |
+| `TASK` · Zadatak i javna cena | Proveren naslov ili sistemska kategorija. Oglašeni iznos se prikazuje samo uz novi odgovarajući zadatak, pristiglu prijavu, javno pitanje ili odgovor |
+| `PLACE` · Zadatak, javna cena i mesto | Isti izbor uz naziv mesta iz imenika, ako je zadatak otvoren i na lokaciji |
 
-Server ponovo proverava pristup pri preuzimanju posla. Sažetak sklapa iz aktuelnih podataka. Za podršku i nalog nema dodatnih detalja. Izostavljeni su sadržaj razgovora, privatna ponuda ili dogovorena cena, ime osobe, tačna lokacija, adresa i beleška. Sumnjiv naslov sa brojem, adresnim izrazom ili vezom zamenjuje se kategorijom ili izostavlja. Filter teksta ne može prepoznati svako lično ime ili adresu napisanu samo rečima. Podrazumevani prikaz zato ne preuzima korisnički tekst. `supabase/functions/_shared/alert-copy.ts` ograničava prikaz na dozvoljena polja i prevodi vrstu događaja i cenu za svih osam jezika.
+Server ponovo proverava pristup pri preuzimanju posla. Bez dozvoljenog naziva izostaju i iznos i mesto. Kada objava traži ponude, prikazuje se „Traže se ponude“. Kod satnice stoji „po satu po osobi“. Iznos iz objave ostaje izvan privatnog razgovora, ponude, izbora, dogovora, ocene i podsetnika, uključujući sanduče.
+
+Ime učesnika, poruka, korisnička beleška, privatna cena, tačna lokacija i adresa ne ulaze u ove podatke. Sumnjiv naslov sa brojem, kontaktom, adresnim izrazom ili vezom zamenjuje se kategorijom ili izostavlja. Filter ne može prepoznati svako ime ili adresu napisanu samo rečima. Zato podrazumevani prikaz uopšte ne koristi naslov.
+
+### Događaj i odredište
+
+| Primer na telefonu | Šta se otvara nakon provere prava |
+|---|---|
+| Novi zadatak za vas · Krečenje stana · 7.500 RSD ukupno · Kragujevac | Zadatak. Ovaj primer traži `PLACE` |
+| Stigla vam je prijava · Stigla vam je ponuda | Pojedinačna prijava `/prijava/[id]`. Isti ekran radi za autora i izvršioca |
+| Novosti o prijavi | Kod odbijanja se odluka vidi tek u aplikaciji. Nema naslova, cene ili mesta u sistemskom pregledu |
+| Izabrani ste za zadatak · Izvršilac je prijavio završetak · Autor zadatka je potvrdio završetak | Pregled konkretnog dogovora |
+| Novosti o dogovoru | Kod problema ili prekida se detalji i odluka vide samo u aplikaciji |
+| Nova poruka | Tačan privatni ili grupni razgovor |
+| Pitanje o vašem zadatku · Autor je odgovorio na vaše pitanje | Pregled zadatka sa javnim pitanjima |
+| Objavljena je ocena | Pregled dogovora sa dostupnim ocenama |
+| Podsetnik iz vašeg rasporeda | Lični unos za dogovor, ili raspored kada nema oznake dogovora |
+| Poruka podrške · Novosti o nalogu | Predmet podrške ili profil, bez dodatnog sadržaja na telefonu |
+
+Izvor naslova je `supabase/functions/_shared/alert-copy.ts`. Posle izmene tog modula potreban je i novi paket funkcije `push` i novi klijent. Nikad se ne sledi URL iz sistemskih podataka. Nevažeća odredišta ostaju zatvorena, a pri prekidu veze korisnik može ponovo da izabere obaveštenje iz sandučeta.
 
 ### Sanduče i razgovor
 
-Uzastopne nepročitane poruke u istom razgovoru istog naloga, sa razmakom do 45 sekundi, dele jedan red. Svaki događaj se i dalje zasebno čuva. Pravo čitanja svake poruke proverava se iznova, uključujući blokade i skrivene objave. Ako još nema predaje, isporuka prati najnoviji događaj grupe. Kad je predaja već počela ili je njen ishod neizvestan, sledeća poruka u grupi ne pokreće još jedno slanje.
+Uzastopne nepročitane poruke u istom razgovoru istog naloga, sa razmakom do 45 sekundi, dele jedan red. Za tri nepročitane poruke piše „3 nove poruke“. Kada je deo grupe već pročitan, naslov prikazuje ukupan broj, a oznaka sa strane samo broj preostalih poruka. Klijent ne spaja redove na osnovu teksta ili vremena. Svaki događaj se i dalje zasebno čuva. Pravo čitanja svake poruke proverava se iznova, uključujući blokade i skrivene objave. Ako još nema predaje, isporuka prati najnoviji događaj grupe. Kad je predaja već počela ili je njen ishod neizvestan, sledeća poruka u grupi ne pokreće još jedno slanje.
 
 - `alerts.list` vraća `items`, `hasMore`, `through` i `unread`. Starije stranice koriste `before` poslednjeg reda i nepromenjenu oznaku `through` iz prve stranice. Svaki red sadrži `id`, `kind`, `createdAt`, `count`, `unreadCount`, `read` i `summary`. Ukupan broj nepročitanih grupa u `alerts.unread` ograničen je na 100.
 - `alerts.read` potvrđuje grupu do izabranog reda. `alerts.readAll` prima oznaku najnovijeg prikazanog reda. Kasnije pristigle poruke ostaju nepročitane. Otvaranje obaveštenja ne potvrđuje drugoj osobi da je sadržaj razgovora pročitan.

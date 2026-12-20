@@ -3,7 +3,7 @@ import { GeoJSONSource, Images, Layer } from '@maplibre/maplibre-react-native'
 import { art } from '@/ui/art'
 import { color } from '@/ui/theme'
 import { validPoint } from './geometry.ts'
-import { markerData, markerGroups, type PinGroup } from './markers.ts'
+import { markerData, markerGroups, pinHit, type PinGroup } from './markers.ts'
 import { locationSource, markerLayers, markerSource, personalLayer } from './symbols.ts'
 import type { MapMarker, MapPoint } from './types.ts'
 
@@ -39,8 +39,8 @@ export const Pins = memo(function Pins({ markers, selectedId, me, zoom, preview,
     </GeoJSONSource>
     <GeoJSONSource id={markerSource} data={data} hitbox={hitbox} onPress={event => {
       event.stopPropagation()
-      const key: unknown = event.nativeEvent.features[0]?.properties?.key
-      const group = typeof key === 'string' ? byKey.get(key) : null
+      const { features, lngLat: [longitude, latitude] } = event.nativeEvent
+      const group = pinHit(byKey, features.map(feature => feature.properties?.key), { longitude, latitude }, zoom)
       if (group) onPress(group)
     }}>
       {layers.map(layer => <Layer key={layer.id} {...layer} />)}

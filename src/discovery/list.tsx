@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native'
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet'
 import Animated, { useReducedMotion, type SharedValue } from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { XIcon } from 'phosphor-react-native'
+import { CaretDownIcon, CaretUpIcon, XIcon } from 'phosphor-react-native'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
@@ -47,12 +47,13 @@ function Summary({ listOnly: remote, level, setLevel, measure, results }: Props)
   const action = level === 2 ? t('Prikažite mapu') : level === 0 ? t('Podignite listu do pola') : t('Prikažite celu listu')
   const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{count}</T>
   if (remote) return <View style={s.remoteHeader}>{label}</View>
+  const Direction = level === 2 ? CaretDownIcon : CaretUpIcon
   return <Touch quiet style={s.header} onLayout={e => measure(Math.ceil(e.nativeEvent.layout.height))}
     onPress={() => setLevel(nextLevel(level))} testID="results-handle"
     accessibilityLabel={count + '. ' + action}
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
-    {label}
+    <View style={s.summary}>{label}<Direction weight="bold" color={color.green} size={16} /></View>
   </Touch>
 }
 
@@ -61,14 +62,15 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
   const { result } = results
   if (result.isPending) return null
   if (result.isError) return <Empty title={t('Podaci nisu učitani')} detail={explain(t, result.error)}
-    action={t('Pokušajte ponovo')} onPress={() => void result.refetch()} />
+    action={t('Pokušajte ponovo')} onPress={() => void result.refetch({ cancelRefetch: false })} />
   if (exitGroup) return <Empty title={t('U ovoj grupi više nema otvorenih zadataka.')}
     action={t('Prikažite sve rezultate')} onPress={exitGroup} />
   if (filters.forMe) return <View style={{ alignItems: 'center' }}>
-    <Empty art="tool" title={t('Nema zadataka za ovaj izbor.')}
-      detail={t('Proverite radni profil ili isključite „Za mene“ da pogledate i druge zadatke.')}
-      action={t('Isključite „Za mene“')} onPress={clearMatch} />
-    <LinkButton label={t('Radni profil')} style={{ alignSelf: 'center' }} onPress={() => router.push('/radni-profil')} />
+    <Empty art="tool" title={t('Nema zadataka za ovaj izbor.')} />
+    <View style={s.links}>
+      <LinkButton label={t('Svi zadaci')} onPress={clearMatch} />
+      <LinkButton label={t('Radni profil')} onPress={() => router.push('/radni-profil')} />
+    </View>
   </View>
   return <Empty art={filters.mode === 'REMOTE' ? 'remote' : 'tasks'} title={t('Nema zadataka za ovaj izbor.')}
     action={t('Izmenite filtere')} onPress={edit} />
@@ -82,7 +84,7 @@ export function ResultsList(props: Props) {
   const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel } = props
   const load = () => {
     if (props.active && !hidden && (level === 2 || remote) && result.hasNextPage && !result.isFetching) {
-      void result.fetchNextPage()
+      void result.fetchNextPage({ cancelRefetch: false })
     }
   }
   const { measureCard } = props
@@ -148,7 +150,9 @@ const s = StyleSheet.create({
   remoteHeader: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17 },
   systemBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: color.paper },
   notch: { width: 37, height: 4, backgroundColor: color.strongLine, borderRadius: 5 },
-  count: { textAlign: 'center', fontVariant: ['tabular-nums'] },
+  count: { flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 19 },
   group: { flexDirection: 'row', gap: 5, minHeight: 44, alignItems: 'center' },
   remote: { position: 'absolute', paddingTop: 9, left: 0, right: 0, backgroundColor: color.paper },
   fill: { flex: 1 },

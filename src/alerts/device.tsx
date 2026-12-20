@@ -34,9 +34,9 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   if (!supportsPush) return compact ? null :
     <T tone="detail" muted>{t('Na ovom uređaju obaveštenja možete da čitate u aplikaciji.')}</T>
   const enabled = !!device.data?.enabled
-  if (compact && enabled && allowed) return null
+  if (compact && !error && (device.isLoading || (enabled && allowed !== false))) return null
   const choices: Record<Preview,string> = {
-    SUMMARY:t('Samo sažetak'), TASK:t('Zadatak i cena'), PLACE:t('Zadatak, cena i mesto'),
+    SUMMARY:t('Samo vrsta obaveštenja'), TASK:t('Zadatak i javna cena'), PLACE:t('Zadatak, javna cena i mesto'),
   }
   const selected = device.data?.preview ?? 'SUMMARY'
 
@@ -68,7 +68,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   return <View style={{ gap: 8 }}>
     <T tone="card">{t('Obaveštenja na ovom telefonu')}</T>
     {(denied || (enabled && allowed === false)) && <>
-      <T tone="detail" muted>{t('Proverite dozvolu za obaveštenja u podešavanjima telefona.')}</T>
+      <T tone="detail" muted>{t('Telefon ne dozvoljava obaveštenja.')}</T>
       <LinkButton label={t('Otvorite podešavanja telefona')} onPress={() => {
         void Linking.openSettings().catch(() => setError(true))
       }} />
@@ -78,7 +78,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
       <T tone="detail" muted>{t('Pregled na zaključanom ekranu')}</T>
       <View style={{ flexDirection:'row',flexWrap:'wrap',gap:7 }}>
         {(Object.keys(choices) as Preview[]).map(key => <Chip key={key} label={choices[key]}
-          testID={'push-preview-' + key} selected={selected === key} disabled={busy}
+          testID={'push-preview-' + key} selected={selected === key} disabled={busy} style={{maxWidth:'100%'}}
           onPress={() => void update(key)} />)}
       </View>
     </>}

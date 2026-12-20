@@ -43,7 +43,7 @@ test('only an explicit device setting can show the public task or coarse place',
   assert.deepEqual(envelope({ ...job,preview:'SUMMARY' }),generic)
   const exact = envelope({ ...job,preview:'TASK' })
   assert.equal(exact.title,'USKOČI · Nova poruka')
-  assert.equal(exact.body,'Osvežavanje zidova · 1.000,01 RSD ukupno')
+  assert.equal(exact.body,'Osvežavanje zidova')
   const coarse = envelope({ ...job,preview:'PLACE' })
   assert.equal(coarse.body,exact.body + ' · Novi Sad')
   for (const notification of [generic,exact,coarse]) {
@@ -55,7 +55,7 @@ test('only an explicit device setting can show the public task or coarse place',
 
 test('private offers, unsafe public labels and invented event names fail closed', () => {
   const offer = alertCopy({ ...summary,cue:'OFFER',byAgreement:true },'sr-Latn','TASK')
-  assert.equal(offer.detail,'Osvežavanje zidova · Po dogovoru')
+  assert.equal(offer.detail,'Osvežavanje zidova')
   for (const cue of ['SUPPORT','ACCOUNT','UNKNOWN','__proto__','toString']) {
     const item = alertCopy({ ...summary,cue },'sr-Latn','PLACE')
     assert.equal(item.detail,'')
@@ -65,11 +65,12 @@ test('private offers, unsafe public labels and invented event names fail closed'
     'Ulaz levo', 'Centar\n', 'Centar\u200b', 'a'.repeat(101)]) {
     assert.equal(alertCopy({ ...summary,title,place:title,amount:undefined },'en','PLACE').detail,'')
   }
-  assert.equal(alertCopy({ ...summary,basis:'OTHER' },'en','TASK').detail,summary.title)
-  assert.equal(alertCopy({ ...summary,byAgreement:undefined },'en','TASK').detail,summary.title)
-  assert.equal(alertCopy({ ...summary,currency:'USD' },'en','TASK').detail,summary.title)
-  assert.match(alertCopy({ ...summary,basis:'HOURLY' },'en','TASK').detail,/1,000.01 RSD per hour/)
-  assert.match(alertCopy({ ...summary,basis:'PER_PERSON' },'sl','TASK').detail,/1.000,01 RSD na osebo/)
+  const listing = { ...summary,cue:'TASK_MATCH' }
+  assert.equal(alertCopy({ ...listing,basis:'OTHER' },'en','TASK').detail,summary.title)
+  assert.equal(alertCopy({ ...listing,byAgreement:undefined },'en','TASK').detail,summary.title)
+  assert.equal(alertCopy({ ...listing,currency:'USD' },'en','TASK').detail,summary.title)
+  assert.match(alertCopy({ ...listing,basis:'HOURLY' },'en','TASK').detail,/1,000.01 RSD per hour/)
+  assert.match(alertCopy({ ...listing,basis:'PER_PERSON' },'sl','TASK').detail,/1.000,01 RSD na osebo/)
 })
 
 test('all supported events have eight localized headlines, sensitive actions stay inside the app', () => {
@@ -88,7 +89,12 @@ test('all supported events have eight localized headlines, sensitive actions sta
         assert.equal(locked,alertCopy({ cue:'AGREEMENT' },language).headline)
         assert.notEqual(locked,inbox)
       }
-      if (cue === 'DECLINED') assert.equal(locked,alertCopy({ cue:'APPLICATION' },language).headline)
+      if (cue === 'DECLINED') {
+        assert.notEqual(locked,inbox)
+        if (language === 'sr-Latn') assert.equal(locked,'Novosti o prijavi')
+        else if (language === 'sr-Cyrl') assert.equal(locked,'Новости о пријави')
+        else assert.equal(locked,alertCopy({ cue:'APPLICATION' },language).headline)
+      }
     }
   }
 })

@@ -5,7 +5,7 @@ import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
 import { marketName, type Language } from '@/region'
-import { Button, Check, Field, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, Field, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { AreaEditor, areaLabel } from './area.tsx'
@@ -14,7 +14,7 @@ import { PriceEditor, priceLabel } from './price.tsx'
 import { appliedOrder, chooseMode, defaults, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
 import { useSavedSearches } from './queries.ts'
 import { orderName, SortOptions } from './sorting.tsx'
-import { ModeChoice } from './toolbar.tsx'
+import { AudienceChoice, ModeChoice } from './toolbar.tsx'
 
 type Section = 'area' | 'mode' | 'day' | 'price' | 'order' | 'saved'
 type Props = {
@@ -30,8 +30,10 @@ function modeName(filters: Filters, t: Translator) {
     filters.mode === 'REMOTE' ? t('Na daljinu') : t('Na lokaciji')
 }
 function summary(f: Filters, language: Language, t: Translator) {
+  const order = appliedOrder(f)
   return [modeName(f, t), f.area ? areaLabel(f.area, language, t) : f.market && marketName(f.market, language),
-    (f.day || f.dates) && when(f, language, t), (f.withPrice || f.offersOnly) && priceLabel(f, language, t), f.forMe && t('Za mene'), orderName(appliedOrder(f), t)]
+    (f.day || f.dates) && when(f, language, t), (f.withPrice || f.offersOnly) && priceLabel(f, language, t),
+    f.forMe && t('Za mene'), order !== 'NEW' && orderName(order, t)]
     .filter(Boolean).join(' · ')
 }
 
@@ -46,6 +48,7 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
   const [focus, move] = useState(false)
   const [point, locate] = useState<MapPoint>()
   const remote = draft.mode === 'REMOTE'
+  const order = appliedOrder(draft)
   const radius = !remote && draft.area && draft.area.kind !== 'bounds' ? draft.area.radiusKm : undefined
   const badRadius = radius !== undefined && !validRadius(radius)
   const badPrice = !validMinimum(draft)
@@ -55,7 +58,8 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
   const update = (next: Filters, center?: boolean) => {
     change(next)
-    if (center) move(true)
+    if (!next.area) move(false)
+    else if (center) move(true)
     if (next.area?.kind !== 'near') locate(undefined)
   }
   const section = (id: Section, label: string, detail?: string) => {
@@ -92,7 +96,7 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
       {section('mode', t('Način rada'), modeName(draft, t))}
       {open === 'mode' && <View style={s.choices}>
         <ModeChoice mode={draft.mode} onChange={mode => update(chooseMode(draft, mode))} />
-        <Check label={t('Za mene')} checked={draft.forMe} onChange={forMe => change({ ...draft, forMe })} />
+        <AudienceChoice inEditor forMe={draft.forMe} change={forMe => change({ ...draft, forMe })} />
       </View>}
       <Rule />
       {section('day', t('Termin'), when(draft, language, t))}
@@ -102,7 +106,7 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
       {open === 'price' && <PriceEditor filters={draft} update={change} />}
       {open !== 'price' && badPrice && <Notice text={t('Proverite iznos.')} />}
       <Rule />
-      {section('order', t('Redosled zadataka'), orderName(appliedOrder(draft), t))}
+      {section('order', t('Redosled zadataka'), order === 'NEW' ? undefined : orderName(order, t))}
       {open === 'order' && <View style={s.choices}>
         <SortOptions filters={draft} choose={(order, needsArea) => {
           change({ ...draft, order })
@@ -120,9 +124,10 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
           <LinkButton label={t('Pokušajte ponovo')} onPress={() => void cache.load()} />
         </>}
         {cache.saved?.map(item => <View style={s.saved} key={JSON.stringify(item)}>
-          <Touch style={s.description} onPress={() => { update(item, !!item.area); show(null) }}>
-            {!!item.query && <T>{item.query}</T>}
-            <T tone="detail" muted>{summary(item, language, t)}</T>
+          <Touch style={s.description} onPress={() => { update(item, !!item.area); show(null) }}
+            accessibilityLabel={[item.query,summary(item,language,t)].filter(Boolean).join(', ')}>
+            {!!item.query && <T numberOfLines={2}>{item.query}</T>}
+            <T tone="detail" muted numberOfLines={3}>{summary(item, language, t)}</T>
           </Touch>
           <IconButton label={t('Uklonite sačuvanu pretragu')} icon={TrashIcon} plain disabled={cache.busy}
             onPress={() => void cache.change(item, true)} />
@@ -133,10 +138,10 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
 }
 
 const s = StyleSheet.create({
-  choices: { paddingBottom: 4, gap: 5 },
+  choices: { paddingBottom: 9, gap: 12 },
   save: { marginVertical: 13 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  description: { flex: 1, minHeight: 48, justifyContent: 'center', gap: 4, paddingVertical: 11 },
+  description: { flex: 1, minWidth:0, minHeight: 48, justifyContent: 'center', gap: 4, paddingVertical: 11 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   column: { flexDirection: 'column-reverse', gap: 0, alignItems: 'stretch' },
   clear: { alignSelf: 'center' },

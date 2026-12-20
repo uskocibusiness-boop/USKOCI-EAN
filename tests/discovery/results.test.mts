@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from '../../src/discovery/camera.ts'
-import { defaults, listOnlyFor, modeCounts, searchBody, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
-import { groupScope, heights, markerFor, nextClosing, nextLevel, uniqueItems } from '../../src/discovery/results.ts'
+import { chooseMode, defaults, listOnlyFor, modeCounts, searchBody, toggleMode, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
+import { groupScope, heights, markerFor, needsTaskLookup, nextClosing, nextLevel, uniqueItems } from '../../src/discovery/results.ts'
 import { nativeCamera, viewport, visibleFrame } from '../../src/map/geometry.ts'
 import { searchPlaces } from '../../src/places/index.ts'
 import type { JobCardData } from '../../src/jobs/models.ts'
@@ -23,6 +23,31 @@ test('mixed results use the server totals, with a draggable map only for real lo
 const point = { latitude: 44.0123, longitude: 20.9012 }
 const pin: Pin = { ...point, id: id(1), count: 1, amount: 123401, currency: 'RSD', basis: 'PER_PERSON' }
 const echo: Translator = (key, params) => key.replace('{amount}', String(params?.amount ?? ''))
+
+test('turning off the local capsule leaves a full remote list and no map or device coordinates in its query', () => {
+  const start = { ...defaults, area: { kind: 'near' as const, center: point, radiusKm: 10 } }
+  const both = chooseMode(start, toggleMode(start.mode, 'REMOTE'))
+  assert.equal(both.mode, 'ALL')
+  assert.equal(listOnlyFor(both.mode, modeCounts('ALL', { total: 12, onSite: 1 })), false)
+  const remote = chooseMode(both, toggleMode(both.mode, 'ON_SITE'))
+  assert.equal(remote.mode, 'REMOTE')
+  assert.equal(listOnlyFor(remote.mode), true)
+  assert.deepEqual(searchBody(remote), { ...searchBody(defaults), mode: 'REMOTE', map: false })
+  const restored = chooseMode(remote, toggleMode(remote.mode, 'ON_SITE'))
+  assert.deepEqual(restored, both)
+  assert.deepEqual(chooseMode(restored, toggleMode(restored.mode, 'REMOTE')), start)
+})
+
+test('a selected task is fetched separately only for incomplete pages or a known individual pin', () => {
+  const page = { total: 1, pins: [pin] }
+  assert.equal(needsTaskLookup(null, page, 1, true), false)
+  assert.equal(needsTaskLookup(id(1), undefined, 0, false), false)
+  assert.equal(needsTaskLookup(id(2), page, 1, false), false)
+  assert.equal(needsTaskLookup(id(1), page, 1, false), true)
+  assert.equal(needsTaskLookup(id(2), page, 0, false), true)
+  assert.equal(needsTaskLookup(id(2), page, 1, true), true)
+  assert.equal(needsTaskLookup(id(1), { total: 1, pins: [{ ...pin, count: 9 }] }, 1, false), false)
+})
 
 test('tap on coincident pins returns the precise public id subset, retaining other filters', () => {
   const pins = [pin, { ...pin, id: id(2) }, { ...pin, id: id(3) }]

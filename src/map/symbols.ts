@@ -2,6 +2,8 @@ import type { SymbolLayerSpecification } from '@maplibre/maplibre-react-native'
 
 export const markerSource = 'uskoci-markers'
 export const locationSource = 'uskoci-me'
+export const pinScale = 33 / 120
+export const selectedScale = 40 / 138
 
 const regular = ['literal', ['Noto Sans Regular']] as ['literal', string[]]
 const bold = ['literal', ['Noto Sans Bold']] as ['literal', string[]]
@@ -21,8 +23,9 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
       id: 'uskoci-prices', type: 'symbol', source: markerSource,
       filter: ['all', ['has', 'price'], ['==', ['get', 'selected'], false]],
       layout: {
-        'text-field': ['get', 'price'], 'text-font': regular, 'text-size': 13,
-        'text-anchor': 'top', 'text-offset': [0, .55], 'text-max-width': 14,
+        'text-field': ['get', 'price'], 'text-font': regular, 'text-size': 12.5,
+        'text-anchor': 'top', 'text-offset': [0, .35], 'text-max-width': 11,
+        'text-allow-overlap': false,
       },
       paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 2 },
     },
@@ -31,7 +34,8 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
       layout: {
         'symbol-sort-key': ['get', 'priority'],
         'icon-image': ['get', 'image'],
-        'icon-size': ['match', ['get', 'image'], ['start', 'end'], 36 / 192, 1 / 3],
+        'icon-size': ['match', ['get', 'image'], ['start', 'end'], 36 / 192,
+          'pin', pinScale, 'selected', selectedScale, 1 / 3],
         'icon-anchor': ['case', ['==', ['get', 'image'], 'cluster'], 'center', 'bottom'],
         'icon-allow-overlap': true, 'icon-ignore-placement': false,
         'text-field': ['get', 'label'], 'text-font': bold,
@@ -45,7 +49,7 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
       filter: ['all', ['has', 'price'], ['==', ['get', 'selected'], true]],
       layout: {
         'text-field': ['get', 'price'], 'text-font': regular, 'text-size': 14,
-        'text-anchor': 'top', 'text-offset': [0, .5], 'text-max-width': 17,
+        'text-anchor': 'top', 'text-offset': [0, .4], 'text-max-width': 15,
         'text-allow-overlap': true, 'text-ignore-placement': false,
       },
       paint: { 'text-color': '#B84508', 'text-halo-color': paper, 'text-halo-width': 2.5 },

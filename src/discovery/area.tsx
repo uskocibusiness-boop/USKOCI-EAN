@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CrosshairIcon, MapPinIcon } from 'phosphor-react-native'
+import { CrosshairIcon } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
@@ -27,6 +27,8 @@ export function AreaEditor({ filters, update, remotePoint }: {
   const { language, t } = useLocale()
   const [text, setText] = useState('')
   const request = useLocationRequest()
+  const latest = useRef(filters)
+  useLayoutEffect(() => { latest.current = filters }, [filters])
   const { area, market } = filters
   const available = useMemo(() => {
     const countries = new Set(account.markets.map(item => item.id))
@@ -58,21 +60,24 @@ export function AreaEditor({ filters, update, remotePoint }: {
           onPress={() => update(chooseArea(filters, { ...area, radiusKm: km }), true)} />)}
       </View>
     </>}
-    <Field label={t('Grad ili opština')} value={text} onChangeText={setText} autoCorrect={false}
+    <Field label={t('Grad ili opština')} value={text} onChangeText={value => {
+      if (request.status) request.clear()
+      setText(value)
+    }} autoCorrect={false}
       maxLength={80} testID="filter-place" />
     {text.trim() === '' && <Button variant="soft" label={t('Moja blizina')} icon={CrosshairIcon} loading={request.busy}
       testID="filter-near" onPress={() => void request.locate(point => {
         const center = roundedCenter(point)
         if (!center) return
         remotePoint(point)
-        pick(chooseArea(filters, { kind: 'near', center, radiusKm: 10 }), true)
+        pick(chooseArea(latest.current, { kind: 'near', center, radiusKm: 10 }), true)
       })} />}
     <LocationWarning request={request} />
     {area?.kind === 'near' && <T muted tone="small">
       {t('Za pretragu se koristi približan položaj. Ne čuvamo ga u sačuvanim pretragama.')}
     </T>}
     {available.length ? <View>
-      {available.map(item => <Row key={item.id} icon={MapPinIcon} label={placeLabel(item, language)}
+      {available.map(item => <Row key={item.id} art="pin" label={placeLabel(item, language)}
         testID={'choose-' + item.id} onPress={() => pick(chooseCity(filters, item), true)} />)}
     </View> : <Notice kind="info" text={t('Nema tog mesta na spisku. Možete izabrati područje na mapi.')} />}
   </View>

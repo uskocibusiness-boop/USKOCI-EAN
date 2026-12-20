@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { tabOffset, tabSpace } from '../../src/discovery/navigation.ts'
+import { tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
 import { heights } from '../../src/discovery/results.ts'
+
+test('the toolbar stacks for compact devices and large text, long filters remain bounded', () => {
+  assert.equal(toolbarSize(320, 1).stacked, true)
+  assert.equal(toolbarSize(360, 1).stacked, false)
+  assert.equal(toolbarSize(390, 1.5).stacked, true)
+  for (const width of [280, 320, 360, 390, 480, 768]) {
+    assert.ok(toolbarSize(width, 1.5).chipLimit <= width - 60)
+    assert.ok(toolbarSize(width, 1.5).chipLimit <= 360)
+  }
+})
 
 test('the navigation follows the moving edge on compact, regular and enlarged layouts', () => {
   for (const [height, top, summary, inset, nav] of [

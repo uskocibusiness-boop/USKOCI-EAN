@@ -6,16 +6,16 @@ export const alerts = {
     hr: 'Pregled na zaključanom zaslonu', sl: 'Predogled na zaklenjenem zaslonu',
     mk: 'Преглед на заклучен екран', sq: 'Pamja në ekranin e kyçur', en: 'Lock screen preview',
   },
-  'Samo sažetak': {
-    'sr-Cyrl': 'Само сажетак', bs: 'Samo sažetak', hr: 'Samo sažetak', sl: 'Samo povzetek',
+  'Samo vrsta obaveštenja': {
+    'sr-Cyrl': 'Само врста обавештења', bs: 'Samo sažetak', hr: 'Samo sažetak', sl: 'Samo povzetek',
     mk: 'Само резиме', sq: 'Vetëm përmbledhje', en: 'Summary only',
   },
-  'Zadatak i cena': {
-    'sr-Cyrl': 'Задатак и цена', bs: 'Zadatak i cijena', hr: 'Zadatak i cijena', sl: 'Naloga in cena',
+  'Zadatak i javna cena': {
+    'sr-Cyrl': 'Задатак и јавна цена', bs: 'Zadatak i cijena', hr: 'Zadatak i cijena', sl: 'Naloga in cena',
     mk: 'Задача и цена', sq: 'Detyra dhe çmimi', en: 'Task and price',
   },
-  'Zadatak, cena i mesto': {
-    'sr-Cyrl': 'Задатак, цена и место', bs: 'Zadatak, cijena i mjesto', hr: 'Zadatak, cijena i mjesto',
+  'Zadatak, javna cena i mesto': {
+    'sr-Cyrl': 'Задатак, јавна цена и место', bs: 'Zadatak, cijena i mjesto', hr: 'Zadatak, cijena i mjesto',
     sl: 'Naloga, cena in kraj', mk: 'Задача, цена и место', sq: 'Detyra, çmimi dhe vendi', en: 'Task, price and town',
   },
   'Na ovom uređaju obaveštenja možete da čitate u aplikaciji.': {
@@ -32,8 +32,8 @@ export const alerts = {
     hr: 'Obavijesti na ovom telefonu', sl: 'Obvestila na tem telefonu', mk: 'Известувања на овој телефон',
     sq: 'Njoftimet në këtë telefon', en: 'Notifications on this phone',
   },
-  'Proverite dozvolu za obaveštenja u podešavanjima telefona.': {
-    'sr-Cyrl': 'Проверите дозволу за обавештења у подешавањима телефона.',
+  'Telefon ne dozvoljava obaveštenja.': {
+    'sr-Cyrl': 'Телефон не дозвољава обавештења.',
     bs: 'Provjerite dozvolu za obavještenja u postavkama telefona.',
     hr: 'Provjerite dopuštenje za obavijesti u postavkama telefona.',
     sl: 'V nastavitvah telefona preverite dovoljenje za obvestila.',
@@ -61,55 +61,6 @@ export const alerts = {
     'sr-Cyrl': 'Укључите на овом телефону', bs: 'Uključite na ovom telefonu', hr: 'Uključite na ovom telefonu',
     sl: 'Vklopite na tem telefonu', mk: 'Вклучете на овој телефон', sq: 'Aktivizojini në këtë telefon',
     en: 'Turn on on this phone',
-  },
-  'Nova poruka': {
-    'sr-Cyrl': 'Нова порука', bs: 'Nova poruka', hr: 'Nova poruka', sl: 'Novo sporočilo', mk: 'Нова порака',
-    sq: 'Mesazh i ri', en: 'New message',
-  },
-  'Zadatak za vas': {
-    'sr-Cyrl': 'Задатак за вас', bs: 'Zadatak za vas', hr: 'Zadatak za vas', sl: 'Naloga za vas',
-    mk: 'Задача за вас', sq: 'Detyrë për ju', en: 'A task for you',
-  },
-  'Novosti o prijavi': {
-    'sr-Cyrl': 'Новости о пријави', bs: 'Novosti o prijavi', hr: 'Novosti o prijavi',
-    sl: 'Novosti glede prijave', mk: 'Новости за пријавата', sq: 'Të reja për aplikimin',
-    en: 'Application update',
-  },
-  'Novosti o ponudi': {
-    'sr-Cyrl': 'Новости о понуди', bs: 'Novosti o ponudi', hr: 'Novosti o ponudi', sl: 'Novosti glede ponudbe',
-    mk: 'Новости за понудата', sq: 'Të reja për ofertën', en: 'Offer update',
-  },
-  'Dogovor je potvrđen': {
-    'sr-Cyrl': 'Договор је потврђен', bs: 'Dogovor je potvrđen', hr: 'Dogovor je potvrđen',
-    sl: 'Dogovor je potrjen', mk: 'Договорот е потврден', sq: 'Marrëveshja u konfirmua',
-    en: 'Agreement confirmed',
-  },
-  'Novosti o dogovoru': {
-    'sr-Cyrl': 'Новости о договору', bs: 'Novosti o dogovoru', hr: 'Novosti o dogovoru',
-    sl: 'Novosti glede dogovora', mk: 'Новости за договорот', sq: 'Të reja për marrëveshjen',
-    en: 'Agreement update',
-  },
-  'Javno pitanje ili odgovor': {
-    'sr-Cyrl': 'Јавно питање или одговор', bs: 'Javno pitanje ili odgovor', hr: 'Javno pitanje ili odgovor',
-    sl: 'Javno vprašanje ali odgovor', mk: 'Јавно прашање или одговор', sq: 'Pyetje ose përgjigje publike',
-    en: 'Public question or answer',
-  },
-  'Novosti o oceni': {
-    'sr-Cyrl': 'Новости о оцени', bs: 'Novosti o ocjeni', hr: 'Novosti o ocjeni', sl: 'Novosti glede ocene',
-    mk: 'Новости за оцената', sq: 'Të reja për vlerësimin', en: 'Review update',
-  },
-  'Podsetnik za dogovor': {
-    'sr-Cyrl': 'Подсетник за договор', bs: 'Podsjetnik za dogovor', hr: 'Podsjetnik za dogovor',
-    sl: 'Opomnik za dogovor', mk: 'Потсетник за договорот', sq: 'Kujtesë për marrëveshjen',
-    en: 'Agreement reminder',
-  },
-  'Odgovor podrške': {
-    'sr-Cyrl': 'Одговор подршке', bs: 'Odgovor podrške', hr: 'Odgovor podrške', sl: 'Odgovor podpore',
-    mk: 'Одговор од поддршката', sq: 'Përgjigje nga mbështetja', en: 'Reply from support',
-  },
-  'Novosti o nalogu': {
-    'sr-Cyrl': 'Новости о налогу', bs: 'Novosti o računu', hr: 'Novosti o računu', sl: 'Novosti glede računa',
-    mk: 'Новости за сметката', sq: 'Të reja për llogarinë', en: 'Account update',
   },
   'Nepročitano': {
     'sr-Cyrl': 'Непрочитано', bs: 'Nepročitano', hr: 'Nepročitano', sl: 'Neprebrano', mk: 'Непрочитано',

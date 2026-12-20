@@ -1,6 +1,12 @@
 import type { FeatureStrings } from './types.ts'
 
 export const discovery = {
+  'Svi': {
+    'sr-Cyrl':'Сви', bs:'Svi', hr:'Svi', sl:'Vse', mk:'Сите', sq:'Të gjitha', en:'All',
+  },
+  'Najnoviji': {
+    'sr-Cyrl':'Најновији', bs:'Najnoviji', hr:'Najnoviji', sl:'Najnovejše', mk:'Најнови', sq:'Më të rejat', en:'Newest',
+  },
   'Podignite listu da vratite donju navigaciju.': {
     'sr-Cyrl': 'Подигните листу да вратите доњу навигацију.',
     bs: 'Podignite listu da vratite donju navigaciju.',

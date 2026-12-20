@@ -17,12 +17,13 @@ import { card, color } from '@/ui/theme'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
 import { chooseArea, fromRoute, listOnlyFor, modeCounts, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
+import { pinWindow } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
 import { tabOffset, tabSpace } from './navigation.ts'
 import { SelectedCard } from './peek.tsx'
-import { useResults, useSelected } from './queries.ts'
-import { corners, groupScope, heights, markerFor, pointOf, type Level } from './results.ts'
+import { useFocusedPins, useResults, useSelected } from './queries.ts'
+import { corners, groupScope, heights, markerFor, needsTaskLookup, pointOf, type Level } from './results.ts'
 import { Toolbar } from './toolbar.tsx'
 
 type Frame = { width: number; height: number }
@@ -50,6 +51,7 @@ export function DiscoveryScreen() {
   const [ready, setReady] = useState(false)
   const location = useLocationRequest()
   const camera = useRef<MapViewport | null>(null)
+  const [window, setWindow] = useState<MapViewport['bounds']>()
   const [savedCamera, saveCamera] = useState<MapCamera>()
   const sequence = useRef(0)
   const autoFrame = useRef(true)
@@ -58,11 +60,12 @@ export function DiscoveryScreen() {
   const results = useResults(filters, group, focused)
   const { first, items } = results
   const selected = selectedId ? items.find(item => item.id === selectedId) : undefined
-  const lookup = useSelected(selectedId, filters, focused && !selected && !!first)
-  const job = selected ?? (!lookup.isError && lookup.data?.items[0]?.id === selectedId ? lookup.data.items[0] : undefined)
-  const markers = useMemo(() => (first?.pins ?? []).map(pin => markerFor(pin, language, t)), [first, language, t])
+  const missingCard = !selected && needsTaskLookup(selectedId, first, items.length, results.result.hasNextPage)
+  const lookup = useSelected(selectedId, filters, focused && missingCard && !results.result.isFetchingNextPage)
+  const job = selected ?? (missingCard && !lookup.isError && lookup.data?.items[0]?.id === selectedId
+    ? lookup.data.items[0] : undefined)
   const counts = modeCounts(filters.mode, group ? undefined : first)
-  const remote = !selectedId && listOnlyFor(filters.mode, counts)
+  const remote = listOnlyFor(filters.mode, counts)
   const insets = useSafeAreaInsets()
   const { height: barHeight, hidden } = useMapTabs()
   const { safe, bar, extra } = tabSpace(insets.bottom, barHeight)
@@ -71,6 +74,9 @@ export function DiscoveryScreen() {
   const stops = useMemo(() => heights(sheetHeight, top, summary, extra, cardHeight),
     [sheetHeight, top, summary, extra, cardHeight])
   const full = remote || (level === 2 && !selectedId)
+  const pins = useFocusedPins(results.body, first, window,
+    focused && ready && !full && !moving && !panel && !selectedId && !results.result.isFetching)
+  const markers = useMemo(() => (pins ?? []).map(pin => markerFor(pin, language, t)), [pins, language, t])
   const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
   const position = useSharedValue(-1)
   const reduce = useReducedMotion()
@@ -90,7 +96,7 @@ export function DiscoveryScreen() {
     if (next === previous) return
     const target = Math.max(0, next)
     const slide = focused && !reduce && (previous === null || previous === -1 || next === -1)
-    hidden.set(slide ? withTiming(target, { duration: 175, easing: Easing.out(Easing.cubic) }) : target)
+    hidden.set(slide ? withTiming(target, { duration: 175, easing: Easing.bezier(.23,1,.32,1) }) : target)
   })
 
   const phone = useAnimatedStyle(() => ({
@@ -105,11 +111,16 @@ export function DiscoveryScreen() {
   }, [])
   const dismiss = () => { select(null); setPeek(0); centered.current = null }
   const leaveGroup = () => { setGroup(undefined); reset(n => n + 1) }
+  const openFilters = () => {
+    if (location.busy) location.clear()
+    open(true)
+  }
   function apply(next: Filters, center = false, device?: MapPoint) {
     open(false)
     dismiss()
     leaveGroup()
     location.clear()
+    if (center || next.mode === 'REMOTE') setWindow(undefined)
     fitRequest.current = next.mode !== 'REMOTE' && !next.area && !device && (
       next.forMe !== filters.forMe || next.query !== filters.query || next.market !== filters.market ||
       (remote && !savedCamera)
@@ -136,6 +147,7 @@ export function DiscoveryScreen() {
     if (!focused || !(forMe || placeId || linkedId)) return
     const incoming = fromRoute({ forMe, placeId, selectedId: linkedId })
     const city = incoming.filters.area
+    setWindow(undefined)
     autoFrame.current = true
     setGroup(undefined)
     fitRequest.current = city || incoming.selectedId ? null : incoming.filters
@@ -167,11 +179,11 @@ export function DiscoveryScreen() {
 
   useEffect(() => {
     if (!focused || !job || !peek || job.mode === 'REMOTE' || centered.current === job.id) return
-    const anchor = first?.pins?.find(pin => pin.id === job.id) ?? job.places[0]
+    const anchor = pins?.find(pin => pin.id === job.id) ?? job.places[0]
     if (!anchor) return
     centered.current = job.id
     move({ center: pointOf(anchor), zoom: Math.max(camera.current?.zoom ?? 0, 13.5) })
-  }, [focused, job, first, peek, move])
+  }, [focused, job, pins, peek, move])
 
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -185,7 +197,7 @@ export function DiscoveryScreen() {
 
   function cluster(ids: string[]) {
     const limit = filters.area?.kind === 'bounds' ? filters.area.bounds : undefined
-    const scope = groupScope(ids, first?.pins ?? [], limit)
+    const scope = groupScope(ids, pins ?? [], limit)
     if (!scope) return
     dismiss()
     setGroup(scope)
@@ -226,7 +238,9 @@ export function DiscoveryScreen() {
           onStatus={status => { setReady(status === 'ready'); if (status !== 'ready') setMoving(false) }}
           onMoving={active => { if (active) fitRequest.current = null; setMoving(active) }} onCamera={(viewport, reason) => {
             camera.current = viewport
+            if (!selectedId) setWindow(previous => pinWindow(viewport, reason, previous))
             if (reason === 'gesture' || reason === 'cluster') {
+              if (location.busy) location.clear()
               autoFrame.current = false
               setDirty(validBounds(viewport.bounds))
             } else if (reason === 'layout' && level === 1 && autoFrame.current && !fitRequest.current &&
@@ -236,6 +250,7 @@ export function DiscoveryScreen() {
             }
           }}
           onSelect={id => {
+            if (location.busy) location.clear()
             if (selectedId !== id) { setPeek(0); centered.current = null; select(id) }
           }}
           onCluster={cluster} onClear={dismiss} />}
@@ -252,6 +267,7 @@ export function DiscoveryScreen() {
               testID="center-device" onPress={() => void location.locate(point => {
                 fitRequest.current = null
                 autoFrame.current = false
+                setWindow(undefined)
                 setMe(point)
                 setDirty(true)
                 move({ center: point, zoom: 14 })
@@ -260,13 +276,18 @@ export function DiscoveryScreen() {
         </>}
         <ResultsList listOnly={remote} results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={focused}
-          edit={() => open(true)} exitGroup={group ? leaveGroup : undefined}
+          edit={openFilters} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply({ ...filters, forMe: false })} />
-        {selectedId && <SelectedCard job={job} waiting={results.result.isPending || lookup.isFetching}
-          failed={lookup.isError || results.result.isError} height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
-          measure={setPeek} retry={() => { if (first) void lookup.refetch(); else void results.result.refetch() }} />}
+        {selectedId && <SelectedCard job={job}
+          waiting={results.result.isPending || (missingCard && (lookup.isFetching || results.result.isFetchingNextPage))}
+          failed={(missingCard && lookup.isError) || results.result.isError}
+          height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
+          measure={setPeek} retry={() => {
+            if (missingCard) void lookup.refetch({cancelRefetch:false})
+            else void results.result.refetch({cancelRefetch:false})
+          }} />}
       </>}
-      <Toolbar counts={counts} filters={filters} full={full} selected={!!selectedId} apply={apply} search={() => open(true)} measure={header} />
+      <Toolbar counts={counts} filters={filters} full={full} selected={!!selectedId} apply={apply} search={openFilters} measure={header} />
     </View>
     {panel && <FilterEditor initial={filters} close={() => open(false)} apply={apply}
       refreshing={results.result.isFetching} refresh={() => {

@@ -51,6 +51,14 @@ export function uniqueItems(pages: readonly SearchPage[] | undefined) {
   return [...seen.values()]
 }
 
+/** A complete list can establish absence. A task pin without its card or
+ * an incomplete page still needs the single-ID search. */
+export function needsTaskLookup(id: string | null, page: Pick<SearchPage,'total'|'pins'> | undefined,
+  loaded: number, hasMore: boolean): boolean {
+  if (!id || !page) return false
+  return hasMore || loaded < page.total || !!page.pins?.some(pin => pin.count === 1 && pin.id === id)
+}
+
 export function nextClosing(pages: readonly SearchPage[]) {
   let deadline = Infinity
   for (const page of pages) {

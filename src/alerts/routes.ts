@@ -22,13 +22,14 @@ export function nextAlertPage(page: AlertPage): AlertCursor | undefined {
 // The OS notification is a hint only. Discard supplied URLs, route names,
 // account ids and every other field, even when the source appears genuine.
 export function hint(data: unknown): string | undefined {
-  if (!data || typeof data !== 'object' || !('eventId' in data)) return
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !('eventId' in data) || !Object.hasOwn(data,'eventId')) return
   return isUuid(data.eventId) ? data.eventId : undefined
 }
 
 // Only construct routes from the authenticated alerts.open response.
 export function routeFor(id: string, target: Destination): string | undefined {
-  if (!isUuid(id) || target?.id !== id || !target.data) return
+  if (!isUuid(id) || target?.id !== id || !target.data
+      || typeof target.data !== 'object' || Array.isArray(target.data)) return
   const { taskId, applicationId, agreementId, threadId, caseId } = target.data
   switch (target.kind) {
     case 'MESSAGE': return isUuid(threadId) ? '/razgovor/' + threadId : undefined
@@ -36,8 +37,9 @@ export function routeFor(id: string, target: Destination): string | undefined {
     case 'QUESTION': return isUuid(taskId) ? '/zadatak/' + taskId + '?tab=overview' : undefined
     case 'APPLICATION':
     case 'OFFER':
-      if (!isUuid(taskId) || (applicationId != null && !isUuid(applicationId))) return
-      return '/zadatak/' + taskId + '?tab=applications' + (applicationId ? '&applicationId=' + applicationId : '')
+      // The author and the applicant both receive APPLICATION. Only the author
+      // has an applications tab, but both can open their one authorized record.
+      return isUuid(taskId) && isUuid(applicationId) ? '/prijava/' + applicationId : undefined
     case 'SELECTION':
     case 'AGREEMENT':
     case 'REVIEW': return isUuid(agreementId) ? '/dogovor/' + agreementId + '?tab=overview' : undefined

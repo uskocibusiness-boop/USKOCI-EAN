@@ -1,20 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import type { MapBounds } from '@/map/types'
 import { useRead } from '@/data/requests'
 import { read } from '@/data/rpc'
 import { vault } from '@/data/client'
 import { nextClosing, uniqueItems } from './results.ts'
+import { enoughPins, pinRequest, sameBox } from './focus.ts'
 import {
-  restoreFilters, sameSaved, savedFilters, searchBody, type Filters, type Scope, type SearchCursor, type SearchPage,
+  restoreFilters, sameSaved, savedFilters, searchBody, type Filters, type Scope, type SearchBody, type SearchCursor, type SearchPage,
 } from './filters.ts'
 
 type PageKey = { asOf: string; cursor: SearchCursor }
 type StampedPage = SearchPage & { requested: number }
+const freshness = 20_000
+
+type PinSearch = { base: SearchBody; request: NonNullable<ReturnType<typeof pinRequest>> }
+
+/** Refinement replaces only the marker layer. It never resets the cards,
+ * their cursors or counters. Keep the first grid if the detail read fails. */
+export function useFocusedPins(base: SearchBody, page: SearchPage | undefined, window: MapBounds | undefined, active: boolean) {
+  const wanted = useMemo(() => pinRequest(base, page, window), [base, page, window])
+  const [last, setLast] = useState<PinSearch>()
+  const request = last && last.request.asOf === page?.asOf && last.base === base ? last.request : undefined
+  const result = useQuery({
+    queryKey: ['tasks.search', 'pins', request ?? null],
+    enabled: active && !!request && sameBox(request.bounds, wanted?.bounds),
+    // A task invalidation must refresh the list first. Its new asOf creates
+    // a new key, so fetching the old window in parallel would only waste a read.
+    staleTime: 'static', gcTime: freshness, retry: false,
+    queryFn: async ({ signal }) => {
+      const { pins, onSite } = await read<SearchPage>('tasks.search', request!, signal)
+      return { pins, onSite }
+    },
+  })
+  const enough = enoughPins(request?.bounds, wanted?.bounds, result.data?.onSite)
+  const busy = result.isFetching
+  useEffect(() => {
+    if (!active || !wanted || enough || busy) return
+    const timer = setTimeout(() => setLast({ base, request: wanted }), 350)
+    return () => clearTimeout(timer)
+  }, [active, base, wanted, enough, busy])
+  return enough && !result.isError && result.data?.pins ? result.data.pins : page?.pins
+}
 
 export function useResults(filters: Filters, group: Scope | undefined, enabled: boolean) {
   const body = useMemo(() => searchBody(filters, group), [filters, group])
   const result = useInfiniteQuery({
-    queryKey: ['tasks.search', 'discovery', body], enabled, staleTime: 20_000,
+    queryKey: ['tasks.search', 'discovery', body], enabled, staleTime: freshness,
     initialPageParam: null as PageKey | null,
     queryFn: async ({ pageParam, signal }): Promise<StampedPage> => {
       const requested = Date.now()
@@ -46,7 +78,7 @@ export function useResults(filters: Filters, group: Scope | undefined, enabled: 
 export function useSelected(id: string | null, filters: Filters, enabled: boolean) {
   return useRead<SearchPage>('tasks.search', {
     ...searchBody(filters), ids: [id], map: false, limit: 1,
-  }, !!id && enabled, 0)
+  }, !!id && enabled, freshness)
 }
 
 export function useSavedSearches(userId: string) {

@@ -13,3 +13,13 @@ export function tabSpace(safeBottom: number, barHeight: number) {
   const bar = Math.max(safe, barHeight)
   return { safe, bar, extra: bar - safe }
 }
+
+/** Two equal mode buttons share the line with a fixed-size filter target.
+ * A large system font moves the picture above the label instead of clipping it. */
+export function toolbarSize(width: number, fontScale: number) {
+  const room = (width - 30 - 48 - 9 - 8) / 2
+  return {
+    stacked: room - 16 - 31 - 5 < 73 * fontScale,
+    chipLimit: Math.max(100, Math.min(360, width - 60)),
+  }
+}

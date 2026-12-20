@@ -7,7 +7,7 @@ import { appliedOrder, areaCenter, type Filters, type Order } from './filters.ts
 export function orderName(order: Order, t: Translator) {
   if (order === 'NEAR') return t('Najbliže prvo')
   if (order === 'CLOSING') return t('Uskoro ističu')
-  return t('Najnovije prvo')
+  return t('Najnoviji')
 }
 
 export function SortOptions({ filters, choose }: {
@@ -23,6 +23,7 @@ export function SortOptions({ filters, choose }: {
         testID={'sort-' + order} onPress={() => choose(order, missing)}
         trailing={appliedOrder(filters) === order ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> : null} />
     })}
-    {filters.mode === 'ALL' && <T tone="detail" muted>{t('Pri izboru po blizini zadaci na daljinu su na kraju liste.')}</T>}
+    {filters.mode === 'ALL' && appliedOrder(filters) === 'NEAR' &&
+      <T tone="detail" muted>{t('Pri izboru po blizini zadaci na daljinu su na kraju liste.')}</T>}
   </>
 }

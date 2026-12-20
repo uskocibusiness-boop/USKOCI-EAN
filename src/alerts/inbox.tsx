@@ -8,14 +8,14 @@ import { back, useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'
 import { commit, read } from '@/data/rpc'
 import { useLocale } from '@/i18n'
-import { countText } from '@/i18n/quantities'
-import { alertCopy } from '../../supabase/functions/_shared/alert-copy'
+import { ListLoading, Reveal } from '@/ui/loading'
 import { localeTags } from '@/region'
 import { Art, type Subject } from '@/ui/art'
 import { IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { DeviceAlerts } from './device'
+import { inboxCopy } from './entry'
 import { openAlert } from './runtime'
 import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
@@ -66,11 +66,9 @@ export function AlertsScreen() {
     }
   }
   function entry({ item }: { item: AlertItem }) {
-    const { headline,detail } = alertCopy(item.summary ?? {cue:item.kind},language,'PLACE',true)
-    const group = item.kind === 'MESSAGE' && item.count > 1
-    const title = group ? countText('message',item.count,language) : headline
+    const { title,detail,partialUnread } = inboxCopy(item,language)
     const time = date.format(new Date(item.createdAt))
-    const state = item.read ? '' : [t('Nepročitano'),group && item.unreadCount].filter(Boolean).join(' ')
+    const state = item.read ? '' : [t('Nepročitano'),partialUnread].filter(Boolean).join(' ')
     return <Touch style={s.row} quiet disabled={!!pending} onPress={() => void select(item.id)}
       accessibilityLabel={[title,detail,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
       <Art name={subjects[item.kind]} size={36} />
@@ -79,8 +77,8 @@ export function AlertsScreen() {
         {detail ? <T tone="detail" muted={item.read}>{detail}</T> : null}
         <T tone="small" muted>{time}</T>
       </View>
-      {pending === item.id ? <ActivityIndicator color={color.green} /> : !item.read && (group ?
-        <View style={s.badge}><T tone="label" ink={color.paper}>{item.unreadCount}</T></View> :
+      {pending === item.id ? <ActivityIndicator color={color.green} /> : !item.read && (partialUnread ?
+        <View style={s.badge}><T tone="label" ink={color.paper}>{partialUnread}</T></View> :
         <View style={s.dot} />)}
     </Touch>
   }
@@ -93,10 +91,10 @@ export function AlertsScreen() {
   return <Screen title={title} onBack={back} scroll={false} testID="alerts"
     end={<IconButton icon={GearSixIcon} label={t('Podešavanja obaveštenja')}
       onPress={() => router.push('/podesavanja/obavestenja')} />}>
-    {query.isPending ? <Loading /> :
+    {query.isPending ? <ListLoading count={3} variant="messages" /> :
       query.isError && !query.isFetchNextPageError ? <Empty title={t('Proverite vezu i pokušajte ponovo.')}
         action={retry} onPress={() => void query.refetch()} /> :
-      <FlatList data={items} renderItem={entry} keyExtractor={item => item.id}
+      <Reveal style={{flex:1}}><FlatList data={items} renderItem={entry} keyExtractor={item => item.id}
         contentContainerStyle={s.list} ItemSeparatorComponent={Rule}
         refreshing={query.isRefetching} onRefresh={() => { setFailure(undefined); void query.refetch() }}
         ListHeaderComponent={<View style={s.header}>
@@ -110,7 +108,7 @@ export function AlertsScreen() {
           detail={t('Ovde ćete videti novosti o zadacima, prijavama i dogovorima.')} />}
         ListFooterComponent={query.isFetchingNextPage ? <Loading /> : query.hasNextPage ?
           <LinkButton label={query.isFetchNextPageError ? retry : t('Prikažite ranija obaveštenja')}
-            onPress={() => void query.fetchNextPage()} /> : undefined} />}
+            onPress={() => void query.fetchNextPage()} /> : undefined} /></Reveal>}
   </Screen>
 }
 
