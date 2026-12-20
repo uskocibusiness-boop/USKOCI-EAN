@@ -1,9 +1,10 @@
 import { localDateTime, localDayRange, resolveLocalTime, shiftLocalDate } from '../region/time.ts'
 import { fold, key } from './text.ts'
+import { revisedQuantity } from './quantities.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
 
 type Schedule = NonNullable<InterviewFacts['schedule']>
-type Context = Pick<InterviewInput, 'now' | 'timeZone'>
+type Context = Pick<InterviewInput, 'now' | 'timeZone'> & { language?: string }
 type TimeIssue = 'time' | 'timeGap' | 'timeAmbiguous' | 'timeEnd' | 'duration' | 'past'
 type Result = { schedule?: Schedule; issue?: TimeIssue; durationMinutes?: number }
 
@@ -112,12 +113,14 @@ export function timeIssue(schedule: Schedule, now: string): TimeIssue | undefine
 }
 
 export function readSchedule(raw: string, context: Context, prior?: InterviewFacts): Result {
-  const text = numeric(raw)
+  // “Në 9” is a clock in Albanian. Serbian “ne 2 osobe” is a negation.
+  const text = revisedQuantity(numeric(raw))
+    .replace(/\bne\b/g,context.language === 'sq' ? 'ne' : 'not')
     .replace(/(\d)h(?=\d{1,2}\s*min)/g, '$1h ')
     .replace(/\b(\d+)\s+(?:i po|i pola|and a half)\s+(?:sata|sati|casa|hours?)\b/g,'$1.5 h')
     .replace(/\b(u|ob|at|vo|ne|od|do|from|to|nga|deri)\s+(\d{1,2})\.(\d{2})(?![.\d])/g, '$1 $2:$3')
     // A size or item count following “od”, “do” or “u” is not a clock.
-    .replace(/\b\d+(?:[.,]\d+)?(?:\s*(?:do|to|[-–])\s*\d+(?:[.,]\d+)?)?\s*(?:kvadrat\w*|sqm|sob[aeu]|sloj\w*|stranic\w*|prozor\w*|metar\w*|kilogram\w*|kutij\w*|komad\w*|palet\w*|paket\w*|rooms?|boxes|pages?|walls?|layers?)\b/g, ' ')
+    .replace(/\b\d+(?:[.,]\d+)?(?:\s*(?:do|to|[-–])\s*\d+(?:[.,]\d+)?)?\s*(?:kvadrat\w*|sqm|sob[aeu]|sloj\w*|stranic\w*|prozor\w*|metar\w*|kilogram\w*|kutij\w*|komad\w*|palet\w*|paket\w*|ormar\w*|wardrobes?|cabinets?|rooms?|boxes|pages?|walls?|layers?)\b/g, ' ')
   const { now, timeZone } = context
   const previous = prior?.schedule
   const durationMinutes = durations(text)
@@ -147,9 +150,18 @@ export function readSchedule(raw: string, context: Context, prior?: InterviewFac
   if (dateTokens.length > 2 || (dateTokens.length === 2 && !through.test(dateTokens[1]!.before))) {
     return { ...result, issue: 'time' }
   }
-  const range = /\b(?:od|from|nga|medju|between|megu|med)\s+(\d{1,2})(?::(\d\d))?\s*(?:h|sati)?\s*(?:do|to|deri|and|i|in|[-–])\s*(\d{1,2})(?::(\d\d))?(?:\s*h)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|osob|radnik|ljudi|dana|days|people|rsd|eur|din|bam|mkd|all|€))/.exec(text)
-    ?? /\b(\d{1,2})(?::(\d\d))?\s*[-–]\s*(\d{1,2})(?::(\d\d))?\s*(?:h|sati|hours|ur|ore)\b/.exec(text)
-    ?? /\b(\d{1,2}):(\d\d)\s*[-–]\s*(\d{1,2}):(\d\d)\b/.exec(text)
+  let windows = [...text.matchAll(/\b(?:od|from|nga|medju|between|megu|med)\s+(\d{1,2})(?::(\d\d))?\s*(?:h|sati)?\s*(?:do|to|deri|and|i|in|[-–])\s*(\d{1,2})(?::(\d\d))?(?:\s*h)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|osob|radnik|ljudi|dana|days|people|rsd|eur|din|bam|mkd|all|€))/g)]
+  if (!windows.length) windows = [...text.matchAll(/\b(\d{1,2})(?::(\d\d))?\s*[-–]\s*(\d{1,2})(?::(\d\d))?\s*(?:h|sati|hours|ur|ore)\b/g)]
+  if (!windows.length) windows = [...text.matchAll(/\b(\d{1,2}):(\d\d)\s*[-–]\s*(\d{1,2}):(\d\d)\b/g)]
+  let range = windows[0]
+  if (windows.length > 2) return { ...result, issue: 'time' }
+  if (range && windows[1]) {
+    const before = text.slice(0, range.index)
+    const between = text.slice(range.index + range[0].length, windows[1].index)
+    const instead = /\b(?:umesto|umjesto|namesto|instead of|ne vend te|rather than|a not)\b/
+    if (instead.test(before) || /\b(?:nego|vec|but|actually|ipak|tuku|ampak|por)\b/.test(between)) range = windows[1]
+    else if (!instead.test(between)) return { ...result, issue: 'time' }
+  }
   const single = /\b(?:u|ob|at|vo|ne|od|from|nga)\s+(\d{1,2})(?::(\d\d))?(?:\s*h)?\b(?![.,]\d|[-]\d|\s*(?:km|kg|m2|m²|osob|radnik|ljudi|dana|days|people|rsd|eur|din|bam|mkd|all|€))/.exec(text)
     ?? /\b(\d{1,2}):(\d\d)\b/.exec(text)
   const finish = /\b(?:do|to|deri|until)\s+(\d{1,2})(?::(\d\d))?(?:\s*h)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|osob|radnik|ljudi|dana|days|people|rsd|eur|din|bam|mkd|all|€))/.exec(text)

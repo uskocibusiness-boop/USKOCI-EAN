@@ -3,6 +3,7 @@ import { MAX_PEOPLE, parseMoney } from '../region/money.ts'
 import { sources } from '../places/data.ts'
 import { names, searchKey } from '../places/names.ts'
 import { numeric } from './schedule.ts'
+import { amountContrast, revisedQuantity } from './quantities.ts'
 import { clean, correction, fold, hasContact, key, risk } from './text.ts'
 import type { Capacity, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
 import type { Message } from './messages.ts'
@@ -24,19 +25,26 @@ const rangeStart = /\d\s*(?:do|to|deri|ili|or|ose|[-−–—/×x])\s*$/
 // A trailing “do 12” can be a deadline after a price or a head count.
 const rangeEnd = /^\s*(?:ili|or|ose|[-−–—/×x])\s*\d/
 const insteadOf = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
-const priceWithBasis = new RegExp('(?:^|[\\s,])(' + amountPattern + ')\\s*(?:' +
+const priceWithBasis = new RegExp('(?:^|[\\s,])(' + amountPattern + ')\\s*,?\\s*(?:' +
   [hour,person,total].map(re => re.source).join('|') + ')')
-
-// In “tri umesto dve osobe”, the unit belongs to both numbers.
-function revisedQuantity(text: string): string {
-  return text.replace(/\b(\d+(?:[.,]\d+)*)\s+(?:umesto|umjesto|namesto|instead of|ne vend te)\s+\d+(?:[.,]\d+)*(?=\s*(?:[a-z]|€))/g, '$1')
+const explicitEach = new RegExp('(?:^|\\b(?:osob[ae]|ljudi|radnik\\w*|majstor\\w*|covje?k\\w*)\\s*,?\\s+)po\\s+(' + amountPattern + ')\\s*[.!]?$')
+const byItem = /\b(?:ormar\w*|kutij\w*|komad\w*|paket\w*|stranic\w*|kvadrat\w*|kg|m2|m²)\s+po\s*$/
+const thousands = /\b(\d{1,3}|[a-z]{2,10})\s+(?:hiljad[aeu]|iljad[ai]|tisuc[aeu]?|mije|thousand)\b/g
+function expandThousands(value: string): string {
+  return value.replace(thousands, (whole: string, word: string) => {
+    const number = numeric(word)
+    return /^[1-9]\d{0,2}$/.test(number) ? String(Number(number) * 1000) : whole
+  })
 }
+
 const pattern = new RegExp('(?<![\\d.,])(' + amountPattern + ')\\s*(' + labels + ')(?![a-z])|(?<![a-z])(' + labels + ')\\s*(' + amountPattern + ')(?!\\d|[.,]\\d)', 'g')
 
-export function readPrice(text: string, input: InterviewInput, facts: InterviewFacts): Message | undefined {
+export function readPrice(text: string, input: InterviewInput, facts: InterviewFacts, answer = false): Message | undefined {
   const { language, currency } = input
   if (!isCurrencyCode(currency) || !isLanguage(language)) return 'currency'
-  const flat = revisedQuantity(fold(text))
+  const stated = fold(text)
+  const expanded = expandThousands(stated)
+  const flat = revisedQuantity(expanded).replace(/\b(cena|cijena|budzet|iznos|price|budget)\s+(?:sada|sad|ipak|now|ostaje|neka bude)\s+/g,'$1 ')
   const hits = [...flat.matchAll(pattern)].filter(hit => {
     const code = hit[2] ?? hit[3]
     if (code !== 'km') return true
@@ -44,14 +52,21 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
     return !/\b(?:udaljen|radijus|radijusu|krugu|okolina|radius|prevoz|ruta|put|kilomet)\w*\b/.test(flat.slice(Math.max(0, hit.index - 30), hit.index))
   })
   const contextual = /\b(?:cena|cijena|budzet|placam|nudim|dajem|iznos|plata|price|budget|pay|paying|placilo|cmimi|plakam|satnica|svako|svakome?|svakoj|po osobi|po satu)\s*(?:je|od|is|:)?\s*(\d+(?:[.,]\d+)*)\b(?![.,]\d|\s*(?:osob\w*|ljudi|covje?k\w*|radnik\w*|majstor\w*|sat\w*|km|kg|m2|m²|komad\w*|kutij\w*|ormar\w*|stvari|boxes|items|pages|people|hours|workers|dana))/.exec(flat)
-  const bare = facts.services.length && !facts.priceMode ? /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?$/.exec(flat) : null
+  const bare = facts.services.length && (!facts.priceMode || answer) ? /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?$/.exec(flat) : null
+  const pair = facts.priceMode === 'MY_PRICE' && facts.price ? amountContrast(flat) : undefined
+  const compared = pair && parseMoney(pair.previous,currency,language)?.minor === facts.price?.minor
+    && Number(pair.previous) !== facts.people ? pair.next : undefined
   const wantsOffers = offers.test(flat) && !/\b(?:bez|necu|ne zelim|no|without|not)\s+(?:ponud\w*|offers?|quotes?)\b/.test(flat)
   const marker = flat.search(insteadOf)
   const picked = hits.length === 2 && marker > hits[0]!.index && marker < hits[1]!.index ? hits[0] : hits.at(-1)
   const unitPrice = priceWithBasis.exec(flat)
-  const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? unitPrice?.[1] ?? bare?.[1]
+  const each = (facts.people ?? 1) > 1 ? explicitEach.exec(flat) : null
+  const rounded = facts.priceMode === 'MY_PRICE' && expanded !== stated
+    ? /^(?:ipak|neka (?:ipak )?bude|actually)\s+(\d+)\s*[.!]?$/.exec(flat) : null
+  const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? unitPrice?.[1] ?? bare?.[1] ?? each?.[1] ?? rounded?.[1] ?? compared
   if (/\b(?:usd|gbp|chf|dolar\w*)\b|[$£]/.test(flat)) return 'currency'
   if (picked && denominations[picked[2] ?? picked[3]!] !== currency) return 'currency'
+  if (picked && byItem.test(flat.slice(0, picked.index))) return 'price'
   if (hits.length > 1 && !correction.test(flat)) return 'price'
   if (wantsOffers && amountText && !correction.test(flat)) return 'price'
   if (wantsOffers && (!amountText || flat.search(offers) > (picked?.index ?? -1))) {
@@ -63,7 +78,7 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   const basis = [hour.test(flat), person.test(flat), total.test(flat)]
   if ((basis[2] && basis[1]) || (basis[2] && basis[0])) return 'priceBasis'
   if (amountText) {
-    const hit = picked ?? contextual ?? unitPrice ?? bare
+    const hit = picked ?? contextual ?? unitPrice ?? bare ?? each ?? rounded
     if (hit && (rangeStart.test(flat.slice(0, hit.index))
       || rangeEnd.test(flat.slice(hit.index + hit[0].length))
       || /[-−–—]\s*$/.test(flat.slice(0, hit.index)))) return 'price'
@@ -75,7 +90,7 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   }
   if (facts.priceMode === 'MY_PRICE') {
     if (basis[0]) facts.priceBasis = 'HOURLY'
-    else if (basis[1] || (picked && (facts.people ?? 1) > 1 && /\bpo\s*$/.test(flat.slice(0, picked.index)))) facts.priceBasis = 'PER_PERSON'
+    else if (basis[1] || each || (picked && (facts.people ?? 1) > 1 && /\bpo\s*$/.test(flat.slice(0, picked.index)))) facts.priceBasis = 'PER_PERSON'
     else if (basis[2]) facts.priceBasis = 'TOTAL'
   }
 }
@@ -94,13 +109,16 @@ export function readPeople(text: string): number | undefined {
     const replacement = /\b(?:ne|not)\s*$/.test(before)
       ? /^\s*,?\s*(?:nego|vec|but)\s+(\d+)(?!\d)(?=\s*(?:$|[,.;!]|osob|ljud|radnik|covje?k|people|workers))/.exec(after)
       : undefined
+    if (!replacement && /\b(?:ne|nije|nisu|not|no|nuk|jo|bez|without)\s*$/.test(before)) return 0
     const count = Number(replacement?.[1] ?? result[1])
     return count >= 1 && count <= MAX_PEOPLE ? count : 0
   }
   // Collectives also count children and sets of objects (“dvoje vrata”).
   // Only treat them as a hiring quantity when the clause supports it.
   const countWords = /\b(dvoje|dvojica|dvojicu|dvojice|troje|trojica|trojicu|trojice|cetvoro|cetvorica|petoro|sestoro)\b(?=\s*(?:$|[,;.!?]|(?:ljudi|osob\w*|radnik\w*|majstor\w*|da|za|u|na|po|od|iz|sutra|danas|treba\w*)\b))/.exec(raw)
-  if (countWords) return ({ d: 2, t: 3, c: 4, p: 5, s: 6 } as Record<string, number>)[countWords[1]![0]!]
+  if (countWords && !/\b(?:za njih|ne treba|ne zelim|nikako)\s*$/.test(raw.slice(0,countWords.index))) {
+    return ({ d: 2, t: 3, c: 4, p: 5, s: 6 } as Record<string, number>)[countWords[1]![0]!]
+  }
   return undefined
 }
 
@@ -131,22 +149,34 @@ export function standaloneValue(value: string, facts: InterviewFacts, parsedAmou
   return facts.services.some(service => service.modes.length) && (full(remote) || full(onsite))
 }
 
+// Match the local scope of a negation. “No longer on site, now online”
+// asserts just the latter, while “both on site and online” retains both.
+const negated = /\b(?:ne|ni|nisam|nije|nemoj|not|no longer|bez|brez|nuk|jo|without)(?:\s+(?:vise|vec|me|anymore|working|radim|nudim|kao))?\s*$/
+function asserted(pattern: RegExp, words: string): boolean {
+  if (!pattern.test(words)) return false
+  for (const match of words.matchAll(new RegExp(pattern.source, 'g'))) {
+    if (!negated.test(words.slice(0, match.index))) return true
+  }
+  return false
+}
+
 export function readModes(text: string): Mode[] {
-  const words = key(text)
+  // Meeting to exchange an item says nothing about where the work is done.
+  const words = key(text).replace(/\b(?:licno (?:preuzimanje|preuzimam|predajem|vracam)|preuzimam licno|in person (?:pickup|pick up|handoff|drop off))\b/g, ' ')
   const modes: Mode[] = []
-  if (onsite.test(words) && !/\b(?:ne|bez|not)\s+(?:na terenu|uzivo|on site|in person)\b/.test(words)) modes.push('ON_SITE')
-  if (remote.test(words) && !/\b(?:ne|bez|not)\s+(?:na daljinu|online|remote|onlajn)\b/.test(words)) modes.push('REMOTE')
+  if (asserted(onsite, words)) modes.push('ON_SITE')
+  if (asserted(remote, words)) modes.push('REMOTE')
   return modes
 }
 
 export function readCapacity(text: string): Capacity | 'unclear' | undefined {
   // The subject of the service does not imply the provider's legal capacity.
   const words = key(text).replace(/\b(?:poslovno (?:savetovanje|savjetovanje|planiranje)|business (?:consulting|english|writing|advice))\b/g, ' ')
-  const personal = personalRole.test(words)
-  const commercial = commercialRole.test(words)
+  const personal = asserted(personalRole, words)
+  const commercial = asserted(commercialRole, words)
   if (personal && commercial) return 'unclear'
-  if (personal && !/\b(?:ne|nisam|not)\s+(?:privatno|privately)\b/.test(words)) return 'PRIVATE'
-  if (commercial && !/\b(?:ne|nisam|not)\s+(?:poslovno|as a business)\b/.test(words)) return 'BUSINESS'
+  if (personal) return 'PRIVATE'
+  if (commercial) return 'BUSINESS'
 }
 
 // Use the same GeoNames list and inflections as the map. Keep only names as
@@ -165,9 +195,18 @@ for (const [id, market, name, , , alternate] of sources) {
   }
 }
 
+const countries: Record<string, RegExp> = {
+  RS: /\b(?:srbija|srbiji|srbiju|srbijom|srbije|serbia|rs)\b/, BA: /\b(?:bih|bosn[aui]|bosnia|ba)\b/,
+  HR: /\b(?:hrvatsk\w*|croatia|hr)\b/, SI: /\b(?:slovenij\w*|slovenia|si)\b/,
+  ME: /\b(?:crn[aoue] gor\w*|montenegro|cg)\b/, MK: /\b(?:makedonij\w*|macedonia|mk)\b/,
+  AL: /\b(?:albanij\w*|albania|shqiperi|al)\b/,
+}
+
 export function placeName(value: string): string | undefined {
   if (!clean(value, 120) || hasContact(value) || risk(value) || !/\p{L}/u.test(value)
     || !/^[\p{L}\p{M}\d ./’'-]+$/u.test(value)) return
+  const normalized = key(value)
+  if (Object.values(countries).some(pattern => pattern.exec(normalized)?.[0] === normalized)) return
   return municipality.get(searchKey(value)) ?? value.trim()
 }
 
@@ -234,15 +273,9 @@ export function readHandoff(text: string, market: string, places: string[], pend
   const raw = key(text)
   if (/\b(?:nema predaje|bez predaje|digitalno|bez slanja|bez preuzimanja|no handoff|digital only|no shipping)\b/.test(raw)) return { required: false }
   const shipping = /\b(?:saljem|slanje|dostava|postom|kurir\w*|po posti|po posta|poste|shipping|ship|courier|by post)\b/.test(raw)
-  const local = /\b(?:licna predaja|licno preuzimanje|preuzimanje|predaja|primopredaja|pickup|pick up|drop off|local exchange|osebni prevzem|licno prezemanje)\b/.test(raw)
+  const local = /\b(?:licna predaja|licno preuzimanje|preuzimanje|preuzimam|predajem|predaja|primopredaja|pickup|pick up|drop off|local exchange|in person handoff|osebni prevzem|licno prezemanje)\b/.test(raw)
   if (!(shipping || local || pending) || !isMarketCode(market)) return
   const result: NonNullable<ServicePlan['handoff']> = { required: true }
-  const countries: Record<string, RegExp> = {
-    RS: /\b(?:srbija|srbiji|srbiju|srbijom|srbije|serbia|rs)\b/, BA: /\b(?:bih|bosn[aui]|bosnia|ba)\b/,
-    HR: /\b(?:hrvatsk\w*|croatia|hr)\b/, SI: /\b(?:slovenij\w*|slovenia|si)\b/,
-    ME: /\b(?:crn[aoue] gor\w*|montenegro|cg)\b/, MK: /\b(?:makedonij\w*|macedonia|mk)\b/,
-    AL: /\b(?:albanij\w*|albania|shqiperi|al)\b/,
-  }
   // “si individ / si biznes” declares capacity in Albanian, not shipping to SI.
   const destinations = raw.replace(/\bsi (?:individ|biznes)\b/g, ' ')
   const named = Object.entries(countries).filter(([, reg]) => reg.test(destinations)).map(([code]) => code)

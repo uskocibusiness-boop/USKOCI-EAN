@@ -2,7 +2,8 @@ import { checkPublicText } from '../moderation/policy.ts'
 import { privacyReason, scrubPublicText } from '../moderation/privacy.ts'
 import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { indexCatalog, lineage, selectCandidates, suggestService } from './catalog.ts'
-import { placeName, readModes, readPeople } from './details.ts'
+import { placeName, readCapacity, readModes, readPeople, readPlaces } from './details.ts'
+import { message } from './messages.ts'
 import { isCurrencyCode, isLanguage } from '../region/markets.ts'
 import { parseMoney } from '../region/money.ts'
 import { localDateTime, localDayRange } from '../region/time.ts'
@@ -72,29 +73,42 @@ function safeForModel(text: string): string {
   return scrubPublicText(text).text
 }
 
+function historyExcerpt(raw: string): string {
+  const text = safeForModel(raw).trim()
+  if (text.length <= 220) return text
+  // Corrections often come after a longer explanation. Retain both ends,
+  // with an explicit break to keep them from reading as a single quote.
+  return text.slice(0, 92).trimEnd() + ' … ' + text.slice(-125).trimStart()
+}
+
 export function modelRequest(input: InterviewInput, facts: InterviewFacts, missing: string[]) {
   const index = indexCatalog(input.catalog)
+  const current = safeForModel(input.text)
+  const ready = message(input.language,input.role === 'NEED' ? 'readyNeed' : 'readyWorker',input.currency)
   const history = (input.history ?? []).slice(-4)
     .filter(turn => ['user', 'assistant'].includes(turn.role) && !risk(turn.text))
-    .map(turn => ({ role: turn.role, text: safeForModel(turn.text).slice(0, 220) }))
+    .filter(turn => turn.role === 'assistant' ? turn.text !== ready : turn.text.trim() !== input.text.trim())
+    .map(turn => ({ role: turn.role, text: historyExcerpt(turn.text) }))
     .filter(turn => turn.text)
-  const context = [input.text, ...history.filter(t => t.role === 'user').map(t => t.text)].join(' ')
-  const candidates = selectCandidates(input.catalog, context, facts.services)
+  const context = [current, ...history.filter(t => t.role === 'user').map(t => t.text)].join(' ')
+  const selected = input.focus?.serviceIndex
+  const focused = selected == null ? undefined : input.facts?.services[selected]
+  const relevant = focused ? [focused, ...facts.services.filter((_,i) => i !== selected).slice(-7)] : facts.services.slice(-8)
+  const candidates = selectCandidates(input.catalog, context, relevant, 20)
   const data = {
     role: input.role, language: input.language, market: input.market, currency: input.currency,
     timeZone: input.timeZone, now: input.now, localDate: localDateTime(input.now, input.timeZone).date,
     known: {
       serviceCount: facts.services.length,
-      services: facts.services.filter(row => candidates.some(node => node.id === row.id) || !row.id)
-        .slice(0, 28).map(row => ({ label: row.label, modes: row.modes, capacity: row.capacity })),
+      services: relevant.map(row => ({ label: row.label, modes: row.modes, capacity: row.capacity })),
       people: facts.people, priceMode: facts.priceMode, price: facts.price, basis: facts.priceBasis,
       schedule: facts.schedule, durationMinutes: facts.durationMinutes,
       placeCount: (facts.locations ?? facts.areas ?? []).length, radiusKm: facts.radiusKm,
     },
-    missing, history, text: safeForModel(input.text),
+    missing, history, text: current,
     focus: input.focus ? {
       field: input.focus.field,
-      service: input.focus.serviceIndex == null ? undefined : input.facts?.services[input.focus.serviceIndex]?.label,
+      service: focused?.label,
     } : undefined,
     catalogue: candidates.map((node, i) => [
       i + 1, node.kind, node.label, node.modes, lineage(index, node)[1]?.label,
@@ -161,6 +175,7 @@ function modelSelection(input: InterviewInput, raw: unknown, candidates: Catalog
     }
   }
   assert(validLabel(newName) && action !== 'EXCLUDE' && (parent == null || (count(parent) && candidates[parent - 1])))
+  assert(!readPlaces(newName).length && !readCapacity(newName) && !readModes(newName).length)
   const index = indexCatalog(input.catalog)
   const plan = suggestService(index, newName, modes, typeof parent === 'number' ? candidates[parent - 1] : undefined)
   assert(plan)

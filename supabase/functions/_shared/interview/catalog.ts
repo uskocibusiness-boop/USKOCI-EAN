@@ -1,4 +1,5 @@
 import { seedCatalog } from './seed.ts'
+import { equivalent } from './equivalents.ts'
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
@@ -18,6 +19,7 @@ interface Index {
   version: number
   byId: Map<string, CatalogNode>
   names: Map<string, CatalogNode>
+  equivalents: Map<string, CatalogNode | null>
   phrases: Map<string, Phrase[]>
   terms: Map<string, Set<CatalogNode>>
   children: Map<string, CatalogNode[]>
@@ -28,7 +30,8 @@ interface Index {
 // Keep inflections out of the stored alias namespace and prefer an exact label.
 function inflected(first: string): string[] {
   if (first.endsWith('nje')) return [first.slice(0, -1) + 'a']
-  if (first.endsWith('cija') || first.endsWith('aza') || first.endsWith('uka') || first.endsWith('avka')) {
+  if (/^(?:izrada|obrada|priprema|ugradnja|zamjena|zamena|obnova|nega|njega|dresura)$/.test(first)
+    || first.endsWith('cija') || first.endsWith('aza') || first.endsWith('uka') || first.endsWith('avka')) {
     return [first.slice(0, -1) + 'e', first.slice(0, -1) + 'u']
   }
   return []
@@ -61,7 +64,7 @@ export function indexCatalog(catalog: Catalog = seedCatalog): Index {
   if (cached?.version === catalog.version) return cached
   const index: Index = {
     version: catalog.version, byId: new Map(), names: new Map(), phrases: new Map(),
-    terms: new Map(), children: new Map(), roots: [],
+    terms: new Map(), children: new Map(), roots: [], equivalents: new Map(),
   }
   for (const node of catalog.nodes) {
     if (!node.id || index.byId.has(node.id)) throw new Error('INVALID_CATALOG_ID')
@@ -78,6 +81,11 @@ export function indexCatalog(catalog: Catalog = seedCatalog): Index {
       if (existing?.id === node.id) continue
       if (!normalized || existing) throw new Error('AMBIGUOUS_CATALOG_NAME')
       index.names.set(normalized, node)
+      const canonical = equivalent(normalized)
+      if (canonical) {
+        const other = index.equivalents.get(canonical)
+        index.equivalents.set(canonical, other === undefined || other?.id === node.id ? node : null)
+      }
       const words = normalized.split(' ')
       const first = words[0]!
       const entries = index.phrases.get(first) ?? []
@@ -267,48 +275,80 @@ export function resolvePath(
 }
 
 const branches: [RegExp, string][] = [
+  [/^(?:fotografisanje|fotografiranje|fotografija|photography|fotografim)\b/, 'Fotografija'],
+  [/^(?:snimanje|montaza snim\w*|obrada snim\w*|montaza vide\w*|obrada vide\w*|video montaza|video editing)\b/, 'Video i zvuk'],
   [/cisc|pranj|pranje|cleaning|cleaner|ciscenje|pastrim|cistenje/, 'Čišćenje i održavanje'],
   [/tapacir|namestaj|namjestaj|namestaja|drven|stolar|pohistv/, 'Nameštaj i montaža'],
   [/grafick|oslikavanje|izrada ikona|dizajn|design|ilustr|kreativ|logotip/, 'Vizuelni dizajn'],
-  [/dronov|dron|elektronik|gps|uredjaja|senzor/, 'Tehnička podrška'],
+  [/dron|elektronik|gps|uredjaja|senzor|mikroskop|microscope|stampac|projektor|teleskop|gramofon/, 'Tehnička podrška'],
   [/softver|software|programir|aplikacij|sajt|development|automatizac/, 'Razvoj softvera'],
   [/prevod|translation|perkthe|prevajanje/, 'Prevođenje tekstova'],
   [/lektor|pisanj|uredivanje|pisanje|writing/, 'Pisanje i obrada tekstova'],
   [/casovi|poduc|instrukcij|lessons|tutoring/, 'Podučavanje i razvoj veština'],
   [/restauracij|antikvitet|rukotvor|predmet|zlatarsk|nakit|metala|gravir|izrada modela/, 'Metal i specijalizovani zanati'],
-  [/popravk|servis|ugradnj|odrzavan|montaza|zamen|repair|installation/, 'Dom, gradnja i popravke'],
+  [/poprav|servis|ugradnj|odrzavan|montaza|zamen|repair|riparim|installation/, 'Dom, gradnja i popravke'],
   [/biljk|bast|vrt|povrc|zemljist|dvorist|zeleni|garden/, 'Dvorište, bašta i poljoprivreda'],
   [/mack|ptica|papagaj|zivotinj|ljubim|psa|pasa|konja|pet /, 'Kućni ljubimci'],
-  [/video|zvuka|muzik|audio|snimak|snimanje/, 'Video i zvuk'],
+  [/video|zvuka|zvucn|muzik|audio|snimak|snimanje|vhs/, 'Video i zvuk'],
   [/tkan|siven|odec|odjec|krojen|heklan|tekstil/, 'Tekstil, koža i predmeti'],
 ]
+
+// A catalogue alias always wins. Do not guess when multiple existing nodes
+// already own different spellings in the same translation group.
+export function serviceByLabel(index: Index, label: string): CatalogNode | null | undefined {
+  return index.names.get(key(label)) ?? index.equivalents.get(equivalent(label) ?? '')
+}
 
 export function suggestService(
   index: Index, label: string, modes: Mode[], parent?: CatalogNode,
 ): ServicePlan | undefined {
-  const known = index.names.get(key(label))
+  const known = serviceByLabel(index, label)
+  if (known === null) return
   if (known) return known.kind === 'SERVICE' ? { id: known.id, label: known.label, modes } : undefined
   if (!validLabel(label)) return
+  const translated = equivalent(label)
+  label = translated ?? label
   const normalized = key(label)
   const leaf = { kind: 'SERVICE' as const, label: label[0]!.toUpperCase() + label.slice(1) }
   const branch = branches.find(([regex]) => regex.test(normalized))
-  const target = parent ?? (branch ? index.names.get(key(branch[1])) : undefined)
+  const target = (translated ? undefined : parent) ?? (branch ? index.names.get(key(branch[1])) : undefined)
   if (target) return resolvePath(index, target.id, [leaf], modes)
   const root = index.roots[0]
   if (!root) return
   return resolvePath(index, root.id, [{ kind: 'GROUP', label: 'Specijalizovane delatnosti' }, leaf], modes)
 }
 
-/** Local creation is deliberately limited to reusable noun phrases. Broader prose
- * can be understood by the injected model or clarified in one short reply. */
+const introduction = /^(?:treba mi|trebam|mi treba|potrebn[ao] mi je|potrebujem|tra[žz]im|nudim|usluga|radim|dodaj(?:te)?(?: i)?|add|i (?:need|offer|provide|can offer)(?: an?)?|service|нудим|треба ми|потребн[ао] ми је|тражим|додај(?:те)?(?: и)?|ponujam|i[šs][čc]em|ofroj|m[ëe] duhet|барам|ми треба|нудам|понудувам)(?=\s|:)\s*:?\s*/iu
+const boundary = /[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на (?:терену?|даљину|далечина|лице место|лицу места)|код|за|до|из|në|online|on site|on-site|privatno|poslovno|daljinski|preko|putem|kao|kot|zasebno|si (?:individ|biznes)|privatisht|as an? (?:individual|business|company)|privately|commercially|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=[\s.,;!?]|$)/iu
+const action = /^(?:\w+(?:anje|enje|acija|cije|ba|tva|grafija|arstvo)|popravka|popravak|popravilo|servis|izrada|priprema|obrada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|dresura|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/
+const actionLast = / (?:repairs?|servicing|restoration|installation|maintenance|digitization|illustration|tuning)$/
+
+/** Distinct service nouns with an explicit object can be proposed directly.
+ * Never publish an occupational title or conversational instructions as a name. */
+export function namedService(label: string): boolean {
+  if (equivalent(label)) return true
+  const phrase = key(label)
+  return phrase.includes(' ') && (action.test(phrase) || actionLast.test(phrase))
+    && !/\b(?:i|a|and|dhe|or|ili|ose|nije|ne|da|zelim|ali|but|bez|without|osim|except|ako|ako moze|please|want|mozda|maybe)\b/.test(phrase)
+}
+
 export function servicePhrase(text: string, explicit = false): string | undefined {
-  const raw = text.trim().replace(/^(?:treba mi|potrebn[oa] mi je|tražim|trazim|nudim|usluga|radim|dodaj(?:te)?(?: i)?|add|i (?:need|offer)|service|нудим|треба ми|ponujam|iščem|ofroj|барам|нудам)(?=\s|:)\s*:?\s*/iu, '')
-  const first = raw.split(/[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на|код|за|до|из|në|online|privatno|poslovno|daljinski|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=[\s.,;!?]|$)/iu)[0]?.trim() ?? ''
-  const canonical = first.replace(/^((?:popravk|izrad|priprem|obrad|montaž|montaz|ugradnj|zamen|zamjen|neg|njeg|obuk|obnov|[a-zčćđšž]+acij))u(?=\s|$)/iu, '$1a')
+  let raw = text.trim().replace(introduction, '')
+  const declaration = /^(?:privatno|poslovno|приватно|пословно|kao firma|zasebno|kot podjetje|privatisht|si biznes|si individ|privately|commercially)\s+/iu.exec(raw)
+  if (declaration) {
+    const rest = raw.slice(declaration[0].length)
+    if (action.test(key(rest).replace(/^([a-z]+)u\b/, '$1a'))) raw = rest
+  }
+  raw = raw.replace(/^(?:samo|isklju[čc]ivo|само|исклучиво|only|vet[ëe]m)\s+/iu, '')
+  const first = (raw.split(boundary, 1)[0]?.trim() ?? '').replace(/\s+(?:i|и|and|dhe)$/iu,'')
+  const canonical = first
+    .replace(/^((?:popravk|izrad|priprem|obrad|montaž|montaz|ugradnj|zamen|zamjen|neg|njeg|obuk|dresur|obnov|[a-zčćđšž]+acij))u(?=\s|$)/iu, '$1a')
+    .replace(/^((?:поправк|израд|припрем|обрад|монтаж|уградњ|замен|нег|обук|дресур|обнов|[а-яёђјљњћџ]+ациј))у(?=\s|$)/iu, '$1а')
   const phrase = key(canonical)
   if (phrase.split(' ').length > 8 || !validLabel(canonical)) return
   if (!phrase.includes(' ') && !/^(?:kaligrafija|keramika|origami|[a-z]{5,}(?:anje|enje|grafija|arstvo|izacija))$/.test(phrase)) return
-  if (/^(?:ne|da|ali|samo|ponude|oko|zelim|mozes|trebam|hoc[u]|mogu|radim|nemam|ispravka|moj|ja|neka|pomoc oko|privatno|jeste|ipak|what|please|help|my|yes|no)\b/.test(phrase)) return
-  if (explicit || /^(?:\w+(?:anje|enje|acija|cije|ba|tva|grafija|arstvo)|popravka|servis|izrada|priprema|obrada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/.test(phrase)) return canonical
+  if (/^(?:ne|da|ali|samo|ponude|oko|zelim|mozes|trebam|hocu|mogu|radim|nemam|ispravka|moj|ja|neka|pomoc oko|privatno|jeste|ipak|what|please|help|my|yes|no|not|remove|exclude|only|instead|i|we|do|can|could|who|looking for)\b/.test(phrase)) return
+  if (/\b(?:ili|or|ose|osim|bez|except|without|ne zelim|ne nudim|not|don t|nuk)\b/.test(phrase)) return
+  if (explicit || action.test(phrase) || actionLast.test(phrase)) return canonical
   return undefined
 }

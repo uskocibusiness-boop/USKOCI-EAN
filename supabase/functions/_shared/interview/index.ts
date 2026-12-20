@@ -4,13 +4,14 @@ import { checkPublicText } from '../moderation/policy.ts'
 import { confirmation, describeScope, revisePlaces } from './changes.ts'
 import { focusedTurn, setPeople } from './focus.ts'
 import { localDateTime } from '../region/time.ts'
-import { availableModes, indexCatalog } from './catalog.ts'
+import { availableModes, indexCatalog, namedService, serviceByLabel, servicePhrase } from './catalog.ts'
+import { equivalent } from './equivalents.ts'
 import { placeName, readPeople, readPlaces, readPrice, readRadius, standaloneValue } from './details.ts'
 import { extract, timingHint, type ModelDelta } from './gemini.ts'
 import { message, type Message } from './messages.ts'
 import { tradeQuestion } from './trades.ts'
 import { numeric, readSchedule, standaloneTime, timeIssue } from './schedule.ts'
-import { applySelections, localSelection, needsHandoff, reconcile } from './services.ts'
+import { applySelections, localSelection, needsHandoff, reconcile, resumeDeclaration } from './services.ts'
 import { clean, correction, fold, hasChoice, key, risk } from './text.ts'
 import type { GeminiTransport, InterviewFacts, InterviewInput, InterviewResult, ServicePlan } from './types.ts'
 
@@ -33,7 +34,7 @@ function serviceIssues(input: InterviewInput, facts: InterviewFacts, index: Inde
   if (exclusions.some(id => index.byId.get(id)?.kind !== 'SERVICE')) pending.push('worker')
   for (const service of facts.services) {
     const checked = reconcile(index, service)
-    if (!checked || risk(service.label)) {
+    if (!checked || risk(service.label) || (!service.id && serviceByLabel(index,service.label) === null)) {
       pending.push('specify')
       continue
     }
@@ -96,6 +97,9 @@ function missing(input: InterviewInput, facts: InterviewFacts, index: Index): Me
 }
 
 function titleFor(input: InterviewInput, service: ServicePlan, index: Index): string {
+  const translated = equivalent(service.label)
+  const wording = translated && servicePhrase(input.text)
+  if (wording && equivalent(wording) === translated) return wording[0]!.toUpperCase() + wording.slice(1)
   const node = service.id ? index.byId.get(service.id) : undefined
   const aliases = node?.aliases ?? []
   if (input.language !== 'sr-Latn') {
@@ -116,8 +120,17 @@ function titleFor(input: InterviewInput, service: ServicePlan, index: Index): st
 }
 
 function answerNumber(text: string): number | undefined {
-  const parsed = /^\s*(\d{1,4})\s*[.!]?\s*$/.exec(text)
+  const parsed = /^\s*(\d{1,4})\s*[.!]?\s*$/.exec(numeric(text))
   return parsed ? Number(parsed[1]) : undefined
+}
+
+// Corrections can require a clarification even with a complete prior draft.
+// Only link a short answer to a question the server actually just asked.
+const shortAnswers: Message[] = ['people','price','currency','priceBasis','timeEnd','radius','locations','areas','route']
+function currentQuestion(input: InterviewInput, previous: Message[]): Message | undefined {
+  const last = input.history?.at(-1)
+  if (last?.role !== 'assistant') return previous[0]
+  return shortAnswers.find(code => message(input.language, code, input.currency) === last.text) ?? previous[0]
 }
 
 function repeatedValue(
@@ -130,7 +143,8 @@ function repeatedValue(
   if (standaloneValue(value,facts,amount)) return true
   const label = value.replace(/^(?:samo|iskljucivo|only|vetem) /,'')
   const id = index.names.get(label)?.id
-  if (facts.services.some(s => s.id === id || key(s.label) === label)) return true
+  if (facts.services.some(s => (id != null && s.id === id) || key(s.label) === label
+    || (!!equivalent(label) && equivalent(s.label) === equivalent(label)))) return true
   if (places.length === 1 && (facts.locations ?? facts.areas)?.includes(places[0]!)) {
     const name = placeName(value.replace(/^(?:u|iz|na|v|vo|in|at|from|do|to|nga|ne) /,''))
     if (name && key(name) === key(places[0]!)) return true
@@ -152,7 +166,7 @@ function turn(
   }
   const facts = structuredClone(initial)
   const issues: Message[] = []
-  const question = previous[0]
+  const question = currentQuestion(input, previous)
   const raw = input.text
   const text = key(raw)
   let quantity = false
@@ -169,15 +183,24 @@ function turn(
     return { facts, pending: missing(input, facts, index), changed: true, novel: false, handled: true }
   }
   const answer = question === 'locations' || question === 'areas' || question === 'route'
-  const found = readPlaces(raw, answer)
-  const places = found.length ? found : model?.places ?? []
+  const found = readPlaces(raw)
   const lastQuestion = input.history?.at(-1)
   const explicit = lastQuestion?.role === 'assistant'
     && lastQuestion.text === message(input.language, 'specify', input.currency)
-  const local = localSelection(input, index, places, explicit)
+  const chooseOne = lastQuestion?.role === 'assistant'
+    && lastQuestion.text === message(input.language, 'single', input.currency)
+  const reusePlace = ((explicit || chooseOne) && !facts.services.length) || (input.role === 'NEED' && correction.test(text))
+  const priorPlaces = reusePlace ? facts.locations ?? facts.areas ?? [] : []
+  const local = localSelection(input, index, found.length ? found : priorPlaces, explicit)
   const extra = model?.services ?? []
-  const selections = extra.length && (!local.length || local.some(selection => !selection.service.id))
+  const selections = extra.length && (!local.length || local.every(selection => !selection.service.id && !namedService(selection.service.label)))
     ? extra : [...local, ...extra.filter(s => s.remove && !local.some(t => t.service.id === s.service.id))]
+  if (explicit) resumeDeclaration(input, selections)
+  const placeAnswer = answer && !found.length && !selections.length
+    && !/^\d/.test(numeric(raw))
+    && !/^(?:dodaj|ipak|zameni|promeni|umesto|ukloni|add|change|instead|remove|samo|only|treba|nudim|cena|price|radijus|radius)\b/.test(text)
+  const hints = placeAnswer ? readPlaces(raw, true) : found
+  const places = hints.length ? hints : model?.places ?? []
   const priorIds = facts.services.map(service => service.id ?? service.label)
   issues.push(...applySelections(input, facts, index, places, selections))
   if (input.role === 'WORKER' && /\b(?:osim|izuzev|iskljuci|except|exclude|razen|osven|pervec)\b/.test(text)
@@ -202,15 +225,17 @@ function turn(
       const extend = add.test(text) || (question === 'route' && places.length === 1 && !correction.test(text))
       facts.locations = revisePlaces(raw, facts.locations ?? [], places, extend, !!service && route.test(key(service.label)))
     } else if (remoteOnly) delete facts.locations
-    const count = readPeople(raw) ?? (question === 'people' ? answerNumber(raw) : undefined) ?? model?.people
+    const number = answerNumber(raw)
+    const count = readPeople(raw) ?? (question === 'people' && number && number <= MAX_PEOPLE ? number : undefined) ?? model?.people
     if (count != null) {
       quantity = true
-      const countIssue = setPeople(facts, count)
+      const countIssue = setPeople(facts, count, input)
       if (countIssue) issues.push(countIssue)
     } else if (service && !facts.people && !team.test(key(service.label))) facts.people = 1
-    if (question === 'price' || answerNumber(raw) == null) {
+    const priceAnswer = question === 'price' || question === 'currency'
+    if (priceAnswer || number == null) {
       const previousAmount = facts.price
-      const priceIssue = readPrice(raw, input, facts)
+      const priceIssue = readPrice(raw, input, facts, priceAnswer)
       amount = !!facts.price && facts.price !== previousAmount
       if (priceIssue) issues.push(priceIssue)
       else if (model?.priceMode && (!facts.priceMode || (correction.test(text) && facts.priceMode === initial.priceMode
@@ -239,11 +264,22 @@ function turn(
       if (minutes > 0 && Number.isInteger(minutes)) facts.durationMinutes = minutes
     }
   } else {
-    if (places.length && !remoteOnly) {
+    // Shipping destinations and pickup places for just one remote offer
+    // must not relocate a different offer the worker performs on site.
+    const mentioned = selections.filter(s => !s.remove)
+    const remoteEdit = mentioned.length > 0 && mentioned.every(({service}) => {
+      const saved = facts.services.find(s => service.id ? service.id === s.id : key(s.label) === key(service.label))
+      return saved?.modes.length === 1 && saved.modes[0] === 'REMOTE'
+    })
+    const exchangeEdit = facts.services.some((service,i) => service.handoff?.localExchange
+      && service.handoff.localExchange.city !== initial.services[i]?.handoff?.localExchange?.city
+      && places.includes(service.handoff.localExchange.city))
+      && !mentioned.some(s => s.service.modes.includes('ON_SITE'))
+    if (places.length && !remoteOnly && !remoteEdit && !exchangeEdit) {
       facts.areas = revisePlaces(raw, facts.areas ?? [], places, add.test(text), false)
     }
     const radius = readRadius(raw) ?? (question === 'radius' ? answerNumber(raw) : undefined)
-    if (radius !== undefined) {
+    if (radius !== undefined && !remoteEdit && !exchangeEdit) {
       quantity = true
       if (radius > 0 && radius <= 500) facts.radiusKm = radius
       else {
@@ -266,9 +302,10 @@ function turn(
   if (model?.decision === 'ASK') issues.unshift('clarify')
   const pending = [...new Set([...issues, ...unresolved])]
   const changed = JSON.stringify(facts) !== JSON.stringify(initial)
-  const handled = !changed && !issues.length && repeatedValue(input, facts, index, places, quantity, amount, schedule)
+  const handled = issues.length ? shortAnswers.includes(issues[0]!) || issues[0] === 'single'
+    : !changed && repeatedValue(input, facts, index, places, quantity, amount, schedule)
   if (!changed && !handled && !pending.length && !confirmation.test(text)) pending.push('clarify')
-  const novel = local.some(hit => hit.service.id == null && !hit.remove
+  const novel = local.some(hit => hit.service.id == null && !hit.remove && !namedService(hit.service.label)
     && !initial.services.some(old => key(old.label) === key(hit.service.label)))
   return { facts, pending, changed, novel, handled }
 }
@@ -306,7 +343,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   }
   initial.services = normalized
   const raw = input.text.trim().replace(/\s+/g, ' ')
-  const context = { ...input, text: raw }
+  // Every lookup, including a removal in this turn, sees a newly accepted
+  // catalogue ID rather than the older proposal stored in the draft.
+  const context = { ...input, text: raw, facts: initial }
   const warning = risk(raw)
   if (warning === 'BLOCK') return plainResult(input, initial, 'BLOCK', ['block'])
   if (warning === 'REVIEW') return plainResult(input, initial, 'REVIEW', ['review'])
@@ -321,7 +360,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const choice = hasChoice(raw,input.language)
   const uncertain = choice || /(?:\b(?:mozda|however|maybe|mozebi|ndoshta|mogoce)\b|\?)/.test(fold(raw))
   const useful = !confirmation.test(key(raw)) && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
-  const needsModel = local.novel || uncertain || local.pending[0] === 'single'
+  const needsModel = local.novel || uncertain
     || (local.pending.includes('time') && timingHint(raw))
     || (local.pending.includes('price') && /\b(?:predloz\w*|vred\w*|vrijed\w*|isplat\w*|zarad\w*|estim\w*|cost\w*|rate\w*)\b/.test(key(raw)))
     || (!local.changed && !local.handled && useful) || (local.pending[0] === 'specify' && !/^\d/.test(raw))

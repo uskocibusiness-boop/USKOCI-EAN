@@ -1,10 +1,11 @@
 import {
-  availableModes, findMentions, indexCatalog, lineage, resolvePath, servicePhrase, suggestService,
+  availableModes, findMentions, indexCatalog, lineage, namedService, resolvePath, serviceByLabel, servicePhrase, suggestService,
 } from './catalog.ts'
-import { readCapacity, readHandoff, readModes } from './details.ts'
+import { readCapacity, readHandoff, readModes, readPlaces } from './details.ts'
 import { removing } from './changes.ts'
+import { equivalent } from './equivalents.ts'
 import { tradeReply } from './trades.ts'
-import { key, correction } from './text.ts'
+import { key, correction, hasChoice, risk } from './text.ts'
 import type { Message } from './messages.ts'
 import type { CatalogNode, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
 
@@ -20,8 +21,8 @@ function serviceKey(s: ServicePlan): string {
   return s.id ?? key(s.label)
 }
 
-const remoteGoods = /\b(?:predmet\w*|posiljk\w*|paket\w*|stampan\w*|fizick\w*|predaj\w*|dostav\w*|preuzim\w*|licno|kurir\w*|physical|pickup|shipp\w*|mail|parcel|deliver\w*|izrada|izradu|sivenje|krojenje|krojack\w*|popravk\w*)\b/
-const digital = /\b(?:digital\w*|softver\w*|software|program\w*|online|onlajn|web|veb|dizajn|design|obrad\w* fotografij\w*|prevo\w*|savet\w*|konsultacij\w*|casov\w*|tutoring|lessons?|video\w*|audio\w*)\b/
+const remoteGoods = /\b(?:predmet\w*|posiljk\w*|paket\w*|stampan\w*|fizick\w*|predaj\w*|dostav\w*|preuzim\w*|licno|kurir\w*|physical|pickup|shipp\w*|mail|parcel|deliver\w*|izrada|izradu|sivenje|krojenje|krojack\w*|popravk\w*|kaset\w*|cassettes?|tapes?|vhs|filmsk\w* trak\w*|vinil\w*)\b/
+const digital = /\b(?:digital\w*|softver\w*|software|program\w*|online|onlajn|web|veb|dizajn|design|obrad\w* (?:fotografij\w*|zvucn\w* zapis\w*)|(?:obrad\w*|montaz\w*) snim\w*|prevo\w*|savet\w*|konsultacij\w*|casov\w*|tutoring|lessons?|video\w*|audio\w*)\b/
 
 export function needsHandoff(index: Index, service: ServicePlan): boolean {
   const node = index.byId.get(service.id ?? service.parentId ?? '')
@@ -36,6 +37,54 @@ function defaultModes(node: CatalogNode | undefined, index: Index, places: strin
   return places.length && possible.includes('ON_SITE') ? ['ON_SITE'] : []
 }
 
+function missingExchange(index: Index, service: ServicePlan): boolean {
+  return service.modes.includes('REMOTE') && needsHandoff(index, service)
+    && service.handoff?.required !== false
+    && !service.handoff?.localExchange && !service.handoff?.shippingCountries?.length
+}
+
+/** Split a mixed list only when every catalogued service survives the split
+ * and each new service names its own operation and object. A list of places
+ * or a conjunction inside a single catalogue label is not a list of offers. */
+function mixedList(
+  input: InterviewInput, index: Index, places: string[], known: Selection[],
+): Selection[] | undefined {
+  if (known.some(item => item.remove) || removing.test(key(input.text))) return
+  const separator = input.language === 'sl' ? /[,;]|\s+in\s+/iu : /[,;]|\s+(?:i|и|and|dhe)\s+/iu
+  const parts = input.text.split(separator)
+  if (parts.length < 2 || parts.length > 32) return
+  const result: Selection[] = []
+  const included = new Set<string>()
+  let additional = false
+  for (const raw of parts) {
+    const clause = raw.trim()
+    if (!clause) continue
+    const matches = known.length ? findMentions(index, clause, input.language) : []
+    if (matches.length) {
+      for (const match of matches) {
+        const hit = known.find(s => s.service.id === match.node.id)
+        if (!hit || match.negative) return
+        result.push({ ...hit, clause: match.clause })
+        included.add(match.node.id)
+      }
+      continue
+    }
+    const label = servicePhrase(clause)
+    if (label && namedService(label) && !readPlaces(label).length) {
+      const modes = readModes(clause)
+      const service = suggestService(index, label, modes.length ? modes : defaultModes(undefined, index, places))
+      if (service) {
+        result.push({ service, clause, remove: false })
+        additional = true
+        continue
+      }
+    }
+    const last = result.at(-1)
+    if (last) last.clause += ', ' + clause
+  }
+  if (additional && result.length > 1 && known.every(s => s.service.id && included.has(s.service.id))) return result
+}
+
 export function localSelection(
   input: InterviewInput,
   index: Index,
@@ -45,7 +94,9 @@ export function localSelection(
   if (input.role === 'WORKER' && removing.test(key(input.text))) {
     const raw = key(input.text).replace(removing,'').trim()
     const label = servicePhrase(raw,true)
-    const proposed = input.facts?.services.find(old => old.id == null && key(old.label) === key(label ?? raw))
+    const requested = label ?? raw
+    const proposed = input.facts?.services.find(old =>
+      key(equivalent(old.label) ?? old.label) === key(equivalent(requested) ?? requested))
     if (proposed) return [{ service: proposed, clause: input.text, remove: true }]
   }
   const hits = findMentions(index, input.text, input.language)
@@ -54,22 +105,44 @@ export function localSelection(
     const node = reply.selected
     hits.push({node, phrase:node.label, negative:false, clause:input.text})
   }
-  if (hits.length) {
-    return hits.map(hit => ({
-      service: {
-        id: hit.node.id, label: hit.node.label, modes: defaultModes(hit.node, index, places),
-        ...(reply?.capacity && lineage(index,hit.node).includes(reply.broad) ? { capacity:reply.capacity } : {}),
-      },
-      clause: hit.clause,
-      remove: hit.negative,
-    }))
-  }
-  const label = servicePhrase(input.text, explicitName)
-  if (!label) return []
+  const known: Selection[] = hits.map(hit => ({
+    service: {
+      id: hit.node.id, label: hit.node.label, modes: defaultModes(hit.node, index, places),
+      ...(reply?.capacity && lineage(index,hit.node).includes(reply.broad) ? { capacity:reply.capacity } : {}),
+    },
+    clause: hit.clause,
+    remove: hit.negative,
+  }))
+  const list = mixedList(input, index, places, known)
+  if (list) return list
+  if (known.length) return known
+  if (removing.test(key(input.text))) return []
+  const wording = input.role === 'NEED' ? input.text.replace(/^(?:(?:promeni|promijeni|промени|замени|zameni|zamijeni)(?:te|те)?\s+(?:uslugu |услугу )?(?:u|у|na|на)|change(?: the service)? to|switch to)\s+/iu,'') : input.text
+  const label = servicePhrase(wording, explicitName)
+  if (!label || readPlaces(label).length) return []
   const stated = readModes(input.text)
   const service = suggestService(index, label, stated.length ? stated : defaultModes(undefined, index, places))
   if (!service) return []
   return [{ service, clause: input.text, remove: false }]
+}
+
+// A short clarification may supply the service noun we asked for after a
+// verb phrase. Carry only explicit choices about that same object, never
+// inferred permissions, catalogue IDs, or declarations for another offer.
+export function resumeDeclaration(input: InterviewInput, selections: Selection[]): void {
+  if (input.facts?.services.length || selections.length !== 1 || selections[0]!.remove) return
+  const prior = input.history?.at(-2)
+  if (prior?.role !== 'user' || risk(prior.text) || hasChoice(prior.text, input.language)) return
+  const service = selections[0]!.service
+  const object = key(service.label).split(' ').at(-1)!
+  const base = (word: string) => word.replace(/[aeiu]$/, '')
+  if (base(object).length < 5 || !key(prior.text).split(' ').some(word => base(word) === base(object))) return
+  const modes = readModes(prior.text)
+  if (modes.length === 1 && !readModes(input.text).length) service.modes = modes
+  const capacity = readCapacity(prior.text)
+  if (input.role === 'WORKER' && capacity && capacity !== 'unclear' && !readCapacity(input.text)) {
+    service.capacity = capacity
+  }
 }
 
 function applyAttributes(
@@ -80,14 +153,16 @@ function applyAttributes(
   const available: Mode[] = node?.kind === 'SERVICE' ? availableModes(index, node) : ['ON_SITE', 'REMOTE']
   const explicit = readModes(scope)
   const modes = explicit.length ? explicit : single ? readModes(input.text) : []
-  const pendingHandoff = single && service.modes.includes('REMOTE') && needsHandoff(index, service)
-    && !service.handoff?.localExchange && !service.handoff?.shippingCountries?.length
+  const pendingHandoff = missingExchange(index, service)
     && !!input.facts?.services.some(row => serviceKey(row) === serviceKey(service))
-  const handoff = readHandoff(input.text, input.market, places, pendingHandoff)
-  if (modes.length > 0) service.modes = modes
-  else if (handoff && available.includes('REMOTE') && (single || needsHandoff(index, service))) service.modes = ['REMOTE']
-  else if (!service.modes.length && node?.kind === 'SERVICE' && available.length === 1) service.modes = [...available]
-  else if (!service.modes.length && places.length) service.modes = ['ON_SITE']
+  const handoff = readHandoff(single ? input.text : scope, input.market, single ? places : readPlaces(scope), single && pendingHandoff)
+  const answeringExchange = pendingHandoff && handoff && !correction.test(key(input.text))
+  if (!answeringExchange) {
+    if (modes.length > 0) service.modes = modes
+    else if (handoff && available.includes('REMOTE') && (single || needsHandoff(index, service))) service.modes = ['REMOTE']
+    else if (!service.modes.length && node?.kind === 'SERVICE' && available.length === 1) service.modes = [...available]
+    else if (!service.modes.length && places.length) service.modes = ['ON_SITE']
+  }
   if (input.role === 'NEED' && service.modes.length > 1) {
     service.modes = []
     issues.push('mode')
@@ -137,7 +212,7 @@ export function applySelections(
       const node = index.byId.get(other.service.id ?? other.service.parentId ?? '')
       return node && lineage(index, node).some(parent => parent.id === candidate.service.id)
     }))
-    if (narrowest.length !== 1 && !correction.test(text)) {
+    if (narrowest.length !== 1 && !/\b(?:promeni|promijeni|zameni|zamijeni|umesto|umjesto|namesto|nego|vec|instead|replace|change|ne vend te)\b/.test(text)) {
       facts.services = []
       return ['single']
     }
@@ -162,8 +237,7 @@ export function applySelections(
       if (!old) facts.services.push(service)
     }
   } else if (!selections.length) {
-    const targets = facts.services.filter(service => !service.modes.length || !service.capacity
-      || (service.modes.includes('REMOTE') && needsHandoff(index, service) && !service.handoff))
+    const targets = facts.services.filter(service => !service.modes.length || !service.capacity || missingExchange(index,service))
     const all = /\b(?:sve|svima|oboje|obe|obje|all|both|todas|site|vse|te gjitha)\b/.test(text)
     const active = all || !targets.length ? facts.services : targets
     if (active.length > 1 && !all && active.every(service => service.capacity && service.modes.length)
@@ -185,7 +259,7 @@ export function reconcile(index: Index, service: ServicePlan): ServicePlan | und
   if (!Array.isArray(service.modes) || service.modes.some(mode => !['ON_SITE', 'REMOTE'].includes(mode))
     || new Set(service.modes).size !== service.modes.length) return
   if (service.id === null && service.path && service.parentId) {
-    const winner = index.names.get(key(service.label))
+    const winner = serviceByLabel(index, service.label)
     const plan = winner?.kind === 'SERVICE'
       ? { id: winner.id, label: winner.label, modes: service.modes }
       : resolvePath(index, service.parentId, service.path, service.modes)

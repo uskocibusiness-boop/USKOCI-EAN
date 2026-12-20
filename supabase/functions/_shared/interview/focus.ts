@@ -1,6 +1,6 @@
 import { checkPublicText } from '../moderation/policy.ts'
 import { MAX_PEOPLE } from '../region/money.ts'
-import { indexCatalog } from './catalog.ts'
+import { indexCatalog, namedService } from './catalog.ts'
 import { placeName, readCapacity, readHandoff, readModes, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
 import { numeric, readSchedule } from './schedule.ts'
 import { applySelections, localSelection } from './services.ts'
@@ -42,11 +42,22 @@ function fieldNumber(text: string): number | undefined {
   return match ? Number(match[1]) : undefined
 }
 
-export function setPeople(facts: InterviewFacts, count: number): Message | undefined {
+// One person defaults to TOTAL, but the user may have explicitly said
+// “for everyone”. Replay only that immediately preceding amount in a neutral
+// group context to tell an explicit total from the single-person default.
+function explicitTotal(input: InterviewInput, facts: InterviewFacts): boolean {
+  const stated = input.history?.at(-2)
+  if (stated?.role !== 'user' || !facts.price || hasChoice(stated.text,input.language)) return false
+  const quote: InterviewFacts = { services: [], people: 2 }
+  return !readPrice(stated.text, input, quote) && quote.priceBasis === 'TOTAL'
+    && quote.price?.minor === facts.price.minor && quote.price.currency === facts.price.currency
+}
+
+export function setPeople(facts: InterviewFacts, count: number, input: InterviewInput): Message | undefined {
   if (count < 1 || count > MAX_PEOPLE || !Number.isInteger(count)) {
     return 'people'
   }
-  if (facts.people === 1 && count > 1 && facts.priceBasis === 'TOTAL') delete facts.priceBasis
+  if (facts.people === 1 && count > 1 && facts.priceBasis === 'TOTAL' && !explicitTotal(input,facts)) delete facts.priceBasis
   facts.people = count
   if (count === 1 && facts.priceMode === 'MY_PRICE' && !facts.priceBasis) facts.priceBasis = 'TOTAL'
 }
@@ -90,7 +101,7 @@ function editService(
       }
     } else {
       const local = localSelection(input, index, places, true)
-      const selections = model?.services?.length && (!local.length || local.some(item => !item.service.id)) ? model.services : local
+      const selections = model?.services?.length && (!local.length || local.every(item => !item.service.id && !namedService(item.service.label))) ? model.services : local
       if (!selections.length) issues.push('specify')
       else if (selected !== undefined && input.role === 'WORKER') {
         const scoped: InterviewFacts = { services: [] }
@@ -118,7 +129,8 @@ function editService(
         facts.description = next.label
       }
     }
-    return facts.services.some(s => s.id === null && !initial.services.some(old => key(old.label) === key(s.label)))
+    return facts.services.some(s => s.id === null && !namedService(s.label)
+      && !initial.services.some(old => key(old.label) === key(s.label)))
   }
   if (selected === undefined) {
     issues.push('worker')
@@ -204,7 +216,7 @@ export function focusedTurn(
     }
     case 'people': {
       const count = readPeople(text) ?? fieldNumber(text) ?? model?.people
-      const issue = count == null ? 'people' : setPeople(facts, count)
+      const issue = count == null ? 'people' : setPeople(facts, count, input)
       if (issue) issues.push(issue)
       break
     }
