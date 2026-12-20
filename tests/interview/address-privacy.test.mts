@@ -17,7 +17,48 @@ test('only a task turn with explicit location permission can include a private a
       assert.ok(result.removed.includes('PRIVATE_ADDRESS'))
     }
   }
-  assert.equal(scrubInterviewText(task+' u Ulici Izmišljenoj 123',enabled).text,task+', Ulici Izmišljenoj 123')
+  const inflected = task+' u Ulici Izmišljenoj 123'
+  assert.deepEqual(scrubInterviewText(inflected,enabled),{text:inflected,removed:[]})
+})
+
+test('consented natural requests reach Gemini verbatim in any order', () => {
+  for (const text of [
+    task+', '+address+', 80 m², sutra u 17h, 30.000 din',
+    'Zdravo, treba mi krečenje stana od 45 kvadrata, '+address,
+    'Ulica Prva 12, do petka u 17:30. Treba obraditi oko 12,5 m² za 15.000 dinara.',
+    'До 30.000 динара за 45 м², сутра од 17 до 19 ч, Улица Измишљена 123 у Новом Саду.',
+    '80m2 treba srediti u Ulici Izmišljenoj 4, mogu 25/12/2026. od 9 do 13.',
+    'Ulica 27. marta 4 u Beogradu, 25.12.2026. u 10:00, do 5.000 RSD.',
+    'Da li neko može da popravi interfon u Ulici Prvoj 2?',
+    'Treba mi majstor za kontakt na utičnici u Ulici Prvoj 12.',
+    'Treba mi prevoz od Ulice Izmišljene 8 do Ulice Primerne 5 u Novom Sadu',
+    'Od Ulice Prve do Bulevara drugog, 2 kutije, u 15h, 1.000 RSD.',
+    'Улица Прва 12, Улица Друга 3, после 18 сати, цена по договору.',
+    'Ulica Izmišljena', 'Ulica Izmišljena bez broja', 'Bulevar oslobođenja', 'Kod SPENS-a.', '12', 'broj 12',
+  ]) assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+})
+
+test('consent to locate one or several stops never authorizes a contact, credential or flat', () => {
+  const first = 'Od Ulice Prve 2 do Ulice Druge 4'
+  const last = 'oko 12,5 m², do petka u 17:30, do 15.000 dinara.'
+  for (const detail of [
+    'stan 5, interfon Primer', 'šifra za ulaz 2233', 'lozinka, Primer123',
+    'na vratima ime Primer', 'Marko Primerić', 'код за зграду 2489', 'зовем се Пример',
+    'kod na interfonu 1234', '2345# šifra od vrata', 'PIN 4567', 'šifra, 1, 2, 3, 4',
+    'ključ se nalazi pod saksijom', 'врата су откључана', 'na vratima je Primer Ivić',
+    '060, 123, 4567', 'pozovi 060 123 4567', 'kontakt@example.invalid', '44.8192, 20.4071',
+  ]) {
+    const result = scrubInterviewText(first+', '+detail+', '+last,enabled)
+    assert.equal(result.text,first+', '+last,detail)
+    assert.ok(result.removed.length)
+  }
+  for (const text of ['Ulica Izmišljena', 'Bulevar oslobođenja', first]) {
+    for (const policy of [undefined,{role:'NEED',locationAllowed:false},{role:'WORKER',locationAllowed:true}] as const) {
+      const result = scrubInterviewText(text,policy)
+      assert.doesNotMatch(result.text,/Ulic|Bulevar|Prve|Druge/)
+      assert.ok(result.removed.includes('PRIVATE_ADDRESS'))
+    }
+  }
 })
 
 test('a separated request, town and safe time survive a private address without permission', () => {

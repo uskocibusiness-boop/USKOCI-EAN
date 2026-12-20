@@ -1,5 +1,7 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
 import { runInterview, validFocus, InterviewCatalog, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { processGeo } from '../_shared/places/geo.ts'
+import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
 
 const cache = new InterviewCatalog()
@@ -35,8 +37,10 @@ Deno.serve(async req => {
       const catalog = cache.bind(known, started.catalog)
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
       const hosted = hostedProject(Deno.env.get('SUPABASE_URL'))
+      const mapEnabled = role === 'NEED' && data.locationAllowed === true
+      let searchSignal: AbortSignal | undefined
       result = await runInterview({
-        requestId, locationAllowed: role === 'NEED' && data.locationAllowed === true,
+        requestId, locationAllowed:mapEnabled, offerAddress:role==='NEED' && data.offerAddress===true,
         role: started.role, text: started.text, market: started.market, language: started.language,
         timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
         history: started.history.flat(), catalog, focus: started.focus,
@@ -44,7 +48,24 @@ Deno.serve(async req => {
         photoCount: started.photoCount, selectedPhotoCount: started.selectedPhotoCount,
       }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
         async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined,
-      usage => { replyUsage = usage })
+      usage => { replyUsage = usage }, mapEnabled && data.inlineLookup === true ? async query => {
+        // One shared deadline for all stops. A map outage never loses a paid turn.
+        searchSignal ??= AbortSignal.any([req.signal,AbortSignal.timeout(4_000)])
+        try {
+          const found = await processGeo({mode:'SEARCH',text:query,confirm:true,inline:true},
+            (step,args)=>privilegedRpc('uskoci_geo_step',{...session,step,args}),{
+              enabled:Deno.env.get('USKOCI_GEO'),token:Deno.env.get('LOCATIONIQ_ACCESS_TOKEN'),
+              signal:searchSignal,transport:fetch,
+            })
+          if (!('candidates' in found)) return 'unavailable'
+          if (found.candidates.length>1) return 'several'
+          if (!found.verified) return 'missing'
+          const {latitude,longitude,placeId,resolutionId,city,area,privateLabel} = found.verified
+          return {latitude,longitude,placeId,resolutionId,city,area,privateLabel}
+        } catch (error) {
+          return error instanceof GeoFault && error.code==='GEO_UNRESOLVED' ? 'missing' : 'unavailable'
+        }
+      } : undefined)
     } catch (error) {
       // Expose only a finite diagnostic code, never provider text or stack traces.
       const code = error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS',

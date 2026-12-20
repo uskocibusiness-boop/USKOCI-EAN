@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { GearSixIcon, ChatCircleIcon, ListChecksIcon, PaperPlaneTiltIcon, WalletIcon, HandshakeIcon,
-  CalendarBlankIcon, QuestionIcon, StarIcon, ClockIcon, LifebuoyIcon, UserCircleIcon, type Icon } from 'phosphor-react-native'
+  CalendarBlankIcon, QuestionIcon, StarIcon, ClockIcon, LifebuoyIcon, UserCircleIcon, type Icon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { back, useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'

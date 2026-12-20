@@ -595,6 +595,15 @@ export const interview = {
     sq: 'Shërbimet që ofroni',
     en: 'Services you offer',
   },
+  'Izostavljene usluge': {
+    'sr-Cyrl': 'Изостављене услуге',
+    bs: 'Izostavljene usluge',
+    hr: 'Izostavljene usluge',
+    sl: 'Izključene storitve',
+    mk: 'Исклучени услуги',
+    sq: 'Shërbimet e përjashtuara',
+    en: 'Excluded services',
+  },
   'Gde radite': {
     'sr-Cyrl': 'Где радите',
     bs: 'Gdje radite',

@@ -3,7 +3,7 @@ import { FlatList, Keyboard, StyleSheet, TextInput, View, useWindowDimensions, t
 import { router } from 'expo-router'
 import {
   ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, UserIcon,
-} from 'phosphor-react-native'
+} from '@/ui/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useT } from '@/i18n'
 import { read } from '@/data/rpc'

@@ -4,7 +4,7 @@ import { router, useIsFocused } from 'expo-router'
 import Constants from 'expo-constants'
 import {
   ArrowSquareOutIcon, DownloadSimpleIcon, FileTextIcon, FingerprintSimpleIcon, ProhibitIcon, TrashIcon,
-} from 'phosphor-react-native'
+} from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { Document, PreviewLinks } from '@/auth/consent'
 import { previewMarket, type DocumentKind } from '@/auth/document-preview'

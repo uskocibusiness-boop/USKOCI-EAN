@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Modal, ScrollView, StyleSheet, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
-import { ArrowsOutSimpleIcon } from 'phosphor-react-native'
+import { ArrowsOutSimpleIcon } from '@/ui/icons'
 import { useReducedMotion } from 'react-native-reanimated'
 import { useLocale, useT } from '@/i18n'
 import { TaskMap, type MapMarker } from '@/map'

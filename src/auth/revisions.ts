@@ -48,7 +48,7 @@ export class Revisions {
     return true
   }
 
-  drain(): QueryMatch | undefined {
+  drain() {
     if (this.domains.size === 0) return
     const domains = this.domains
     const rooms = this.rooms
@@ -56,7 +56,7 @@ export class Revisions {
     this.domains = new Set()
     this.rooms = new Set()
     this.everyRoom = false
-    return ([operation, params]) => {
+    const match: QueryMatch = ([operation, params]) => {
       if (domains.has('*')) return true
       if (operation === 'alerts.device') return domains.has('account')
       if ((operation === 'messages.thread' || operation === 'messages.original') && !everyRoom) {
@@ -66,5 +66,8 @@ export class Revisions {
       }
       return domains.has(String(operation).split('.')[0])
     }
+    // A missing reference can mean access was revoked across rooms.
+    const coalesce = !everyRoom && [...domains].every(name => name === 'messages' || name === 'alerts')
+    return Object.assign(match, { coalesce })
   }
 }

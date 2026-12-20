@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useIsFocused } from 'expo-router'
-import { ArrowRightIcon, XIcon } from 'phosphor-react-native'
+import { ArrowRightIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { Art, type Subject } from '@/ui/art'

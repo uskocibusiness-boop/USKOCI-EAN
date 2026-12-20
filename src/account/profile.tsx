@@ -5,7 +5,7 @@ import {
   CameraIcon, DotsThreeIcon, FlagIcon, GearSixIcon,
   PencilSimpleIcon, ProhibitIcon, StarIcon, CalendarBlankIcon, ListChecksIcon, WrenchIcon,
   PaperPlaneTiltIcon, WalletIcon, ChatCircleIcon,
-} from 'phosphor-react-native'
+} from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
 import { useRead } from '@/data/requests'

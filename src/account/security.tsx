@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
-import { DeviceMobileIcon, DevicesIcon } from 'phosphor-react-native'
+import { DeviceMobileIcon, DevicesIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { backend, signOut } from '@/data/client'
 import { explain } from '@/data/errors'

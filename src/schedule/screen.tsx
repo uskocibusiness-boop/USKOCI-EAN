@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
-import { CaretRightIcon, PlusIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PlusIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
 import { back, Retry } from '@/account/shared'
 import { useAccount } from '@/auth/account'

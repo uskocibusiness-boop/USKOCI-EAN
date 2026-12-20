@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from 'phosphor-react-native'
+import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from '@/ui/icons'
 import { back, Retry, useVisit } from '@/account/shared'
 import { AgreementList } from '@/agreements/list'
 import { useCommand, useRead } from '@/data/requests'

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from 'phosphor-react-native'
+import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
 import { useRead } from '@/data/requests'
 import { useLocale, type Translator } from '@/i18n'

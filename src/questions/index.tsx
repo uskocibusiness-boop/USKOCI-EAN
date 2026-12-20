@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { FlagIcon } from 'phosphor-react-native'
+import { FlagIcon } from '@/ui/icons'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import { usePages } from '@/data/pages'

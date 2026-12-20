@@ -35,6 +35,11 @@ export interface ServicePlan {
   path?: { kind: 'GROUP' | 'SERVICE'; label: string }[]
 }
 
+export type MapSuggestion = {
+  latitude:number; longitude:number; placeId:string; resolutionId:string
+  city:string; area:string | null; privateLabel?:string
+} | 'several' | 'missing' | 'unavailable'
+
 export interface InterviewFacts {
   services: ServicePlan[]
   title?: string
@@ -47,13 +52,14 @@ export interface InterviewFacts {
   durationMinutes?: number
   locations?: string[]
   /** Owner's unconfirmed search phrases. Never projected onto jobs. */
-  mapRequest?: {turnId:string; queries:(string | null)[]}
+  mapRequest?: {turnId:string; queries:(string | null)[]; suggestions?:(MapSuggestion | null)[]}
   bio?: string
   areas?: string[]
   /** Named, same-market coverage, with no radius pins. Ordered like areas. */
   territoryIds?: string[]
   radiusKm?: number
   excludedServiceIds?: string[]
+  excludedServices?: {id:string;label:string}[]
 }
 
 export type InterviewField = 'title' | 'description' | 'service' | 'mode' | 'capacity' | 'handoff' |
@@ -83,6 +89,7 @@ export interface InterviewInput {
   selectedPhotoCount?: number
   confirmedPlaces?: number
   locationAllowed?: boolean
+  offerAddress?: boolean
   requestId?: string
 }
 

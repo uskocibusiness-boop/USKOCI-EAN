@@ -5,7 +5,7 @@ import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { CrosshairIcon, MagnifyingGlassIcon, XIcon } from 'phosphor-react-native'
+import { CrosshairIcon, MagnifyingGlassIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale } from '@/i18n'
 import { TaskMap, type MapCamera, type MapCommand, type MapPoint, type MapViewport } from '@/map'

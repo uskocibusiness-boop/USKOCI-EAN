@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from 'phosphor-react-native'
+import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useLocale, useT, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
@@ -59,6 +59,8 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
   const { language,t } = useLocale()
   const a = d.facts
   const work = d.role === 'WORKER'
+  const excluded = new Set(work ? a.excludedServiceIds : undefined)
+  const exceptions = a.excludedServices?.filter(s => excluded.has(s.id)) ?? []
   const market = markets[d.market]
   const sameAsTitle = (value?:string|null) => !work && !!a.title && value?.trim().toLowerCase() === a.title.trim().toLowerCase()
   const implicitService = a.services.length===1 && sameAsTitle(a.services[0].label)
@@ -135,6 +137,11 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
       <Rule />
     </View>)}
     {work ? <>
+      {excluded.size > 0 && <Editable label={t('Izostavljene usluge')} disabled={disabled}
+        onPress={() => change({field:'service'})} art="tool">
+        {exceptions.length === excluded.size ? exceptions.map(s => <T key={s.id}>{s.label}</T>) :
+          <T>{excluded.size}</T>}
+      </Editable>}
       {row('bio',a.bio || t('Dodajte kratak opis'))}
       {!!a.territoryIds?.length && <Editable label={t('Područje rada')} disabled={disabled}
         onPress={() => change({field:'places'})} art="map">

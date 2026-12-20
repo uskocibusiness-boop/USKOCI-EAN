@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native'
-import { ArrowSquareOutIcon, MagnifyingGlassIcon } from 'phosphor-react-native'
+import { ArrowSquareOutIcon, MagnifyingGlassIcon } from '@/ui/icons'
 import { invoke } from '@/data/edge'
 import { explain } from '@/data/errors'
 import { useLocale, type Translator } from '@/i18n'

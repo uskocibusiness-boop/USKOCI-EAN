@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
-import { MagnifyingGlassIcon, XIcon } from 'phosphor-react-native'
+import { MagnifyingGlassIcon, XIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { color, type } from './theme'
 import { IconButton } from './controls'

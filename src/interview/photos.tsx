@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native'
-import { CaretRightIcon, CheckCircleIcon, CircleIcon, LockSimpleIcon } from 'phosphor-react-native'
+import { CaretRightIcon, CheckCircleIcon, CircleIcon, LockSimpleIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { MediaPhoto, PhotoButton } from '@/media'
 import { blocked, chosenPhotos, photoPayload, selectionPlan, type Checks } from '@/media/photo-decisions'

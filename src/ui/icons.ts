@@ -1,0 +1,77 @@
+import type { Icon } from 'phosphor-react-native'
+export type { Icon } from 'phosphor-react-native'
+
+// The package root brings every glyph into Metro. These literal subpaths
+// keep only the icons used here. Use the package's published Icon type
+// without making TypeScript compile its internal SVG implementation.
+export const ArrowBendUpLeftIcon: Icon = require('phosphor-react-native/src/icons/ArrowBendUpLeft').ArrowBendUpLeftIcon
+export const ArrowDownIcon: Icon = require('phosphor-react-native/src/icons/ArrowDown').ArrowDownIcon
+export const ArrowLeftIcon: Icon = require('phosphor-react-native/src/icons/ArrowLeft').ArrowLeftIcon
+export const ArrowRightIcon: Icon = require('phosphor-react-native/src/icons/ArrowRight').ArrowRightIcon
+export const ArrowSquareOutIcon: Icon = require('phosphor-react-native/src/icons/ArrowSquareOut').ArrowSquareOutIcon
+export const ArrowUpIcon: Icon = require('phosphor-react-native/src/icons/ArrowUp').ArrowUpIcon
+export const ArrowsClockwiseIcon: Icon = require('phosphor-react-native/src/icons/ArrowsClockwise').ArrowsClockwiseIcon
+export const ArrowsOutSimpleIcon: Icon = require('phosphor-react-native/src/icons/ArrowsOutSimple').ArrowsOutSimpleIcon
+export const BellIcon: Icon = require('phosphor-react-native/src/icons/Bell').BellIcon
+export const BookOpenIcon: Icon = require('phosphor-react-native/src/icons/BookOpen').BookOpenIcon
+export const BookmarkSimpleIcon: Icon = require('phosphor-react-native/src/icons/BookmarkSimple').BookmarkSimpleIcon
+export const CalendarBlankIcon: Icon = require('phosphor-react-native/src/icons/CalendarBlank').CalendarBlankIcon
+export const CameraIcon: Icon = require('phosphor-react-native/src/icons/Camera').CameraIcon
+export const CaretDownIcon: Icon = require('phosphor-react-native/src/icons/CaretDown').CaretDownIcon
+export const CaretLeftIcon: Icon = require('phosphor-react-native/src/icons/CaretLeft').CaretLeftIcon
+export const CaretRightIcon: Icon = require('phosphor-react-native/src/icons/CaretRight').CaretRightIcon
+export const CaretUpIcon: Icon = require('phosphor-react-native/src/icons/CaretUp').CaretUpIcon
+export const ChatCircleIcon: Icon = require('phosphor-react-native/src/icons/ChatCircle').ChatCircleIcon
+export const ChatTextIcon: Icon = require('phosphor-react-native/src/icons/ChatText').ChatTextIcon
+export const CheckCircleIcon: Icon = require('phosphor-react-native/src/icons/CheckCircle').CheckCircleIcon
+export const CheckIcon: Icon = require('phosphor-react-native/src/icons/Check').CheckIcon
+export const ChecksIcon: Icon = require('phosphor-react-native/src/icons/Checks').ChecksIcon
+export const CircleIcon: Icon = require('phosphor-react-native/src/icons/Circle').CircleIcon
+export const ClockCounterClockwiseIcon: Icon = require('phosphor-react-native/src/icons/ClockCounterClockwise').ClockCounterClockwiseIcon
+export const ClockIcon: Icon = require('phosphor-react-native/src/icons/Clock').ClockIcon
+export const CrosshairIcon: Icon = require('phosphor-react-native/src/icons/Crosshair').CrosshairIcon
+export const DeviceMobileIcon: Icon = require('phosphor-react-native/src/icons/DeviceMobile').DeviceMobileIcon
+export const DevicesIcon: Icon = require('phosphor-react-native/src/icons/Devices').DevicesIcon
+export const DotsThreeIcon: Icon = require('phosphor-react-native/src/icons/DotsThree').DotsThreeIcon
+export const DownloadSimpleIcon: Icon = require('phosphor-react-native/src/icons/DownloadSimple').DownloadSimpleIcon
+export const EnvelopeSimpleIcon: Icon = require('phosphor-react-native/src/icons/EnvelopeSimple').EnvelopeSimpleIcon
+export const EyeIcon: Icon = require('phosphor-react-native/src/icons/Eye').EyeIcon
+export const EyeSlashIcon: Icon = require('phosphor-react-native/src/icons/EyeSlash').EyeSlashIcon
+export const FileTextIcon: Icon = require('phosphor-react-native/src/icons/FileText').FileTextIcon
+export const FingerprintSimpleIcon: Icon = require('phosphor-react-native/src/icons/FingerprintSimple').FingerprintSimpleIcon
+export const FlagIcon: Icon = require('phosphor-react-native/src/icons/Flag').FlagIcon
+export const GearSixIcon: Icon = require('phosphor-react-native/src/icons/GearSix').GearSixIcon
+export const GlobeHemisphereEastIcon: Icon = require('phosphor-react-native/src/icons/GlobeHemisphereEast').GlobeHemisphereEastIcon
+export const HandshakeIcon: Icon = require('phosphor-react-native/src/icons/Handshake').HandshakeIcon
+export const ImageIcon: Icon = require('phosphor-react-native/src/icons/Image').ImageIcon
+export const InfoIcon: Icon = require('phosphor-react-native/src/icons/Info').InfoIcon
+export const KeyIcon: Icon = require('phosphor-react-native/src/icons/Key').KeyIcon
+export const LifebuoyIcon: Icon = require('phosphor-react-native/src/icons/Lifebuoy').LifebuoyIcon
+export const ListChecksIcon: Icon = require('phosphor-react-native/src/icons/ListChecks').ListChecksIcon
+export const LockSimpleIcon: Icon = require('phosphor-react-native/src/icons/LockSimple').LockSimpleIcon
+export const MagnifyingGlassIcon: Icon = require('phosphor-react-native/src/icons/MagnifyingGlass').MagnifyingGlassIcon
+export const MapPinIcon: Icon = require('phosphor-react-native/src/icons/MapPin').MapPinIcon
+export const MicrophoneIcon: Icon = require('phosphor-react-native/src/icons/Microphone').MicrophoneIcon
+export const MinusIcon: Icon = require('phosphor-react-native/src/icons/Minus').MinusIcon
+export const PaperPlaneTiltIcon: Icon = require('phosphor-react-native/src/icons/PaperPlaneTilt').PaperPlaneTiltIcon
+export const PauseIcon: Icon = require('phosphor-react-native/src/icons/Pause').PauseIcon
+export const PencilSimpleIcon: Icon = require('phosphor-react-native/src/icons/PencilSimple').PencilSimpleIcon
+export const PlayIcon: Icon = require('phosphor-react-native/src/icons/Play').PlayIcon
+export const PlusIcon: Icon = require('phosphor-react-native/src/icons/Plus').PlusIcon
+export const ProhibitIcon: Icon = require('phosphor-react-native/src/icons/Prohibit').ProhibitIcon
+export const QuestionIcon: Icon = require('phosphor-react-native/src/icons/Question').QuestionIcon
+export const ShieldCheckIcon: Icon = require('phosphor-react-native/src/icons/ShieldCheck').ShieldCheckIcon
+export const SignOutIcon: Icon = require('phosphor-react-native/src/icons/SignOut').SignOutIcon
+export const SlidersHorizontalIcon: Icon = require('phosphor-react-native/src/icons/SlidersHorizontal').SlidersHorizontalIcon
+export const SortAscendingIcon: Icon = require('phosphor-react-native/src/icons/SortAscending').SortAscendingIcon
+export const StarIcon: Icon = require('phosphor-react-native/src/icons/Star').StarIcon
+export const StopIcon: Icon = require('phosphor-react-native/src/icons/Stop').StopIcon
+export const TranslateIcon: Icon = require('phosphor-react-native/src/icons/Translate').TranslateIcon
+export const TrashIcon: Icon = require('phosphor-react-native/src/icons/Trash').TrashIcon
+export const TrashSimpleIcon: Icon = require('phosphor-react-native/src/icons/TrashSimple').TrashSimpleIcon
+export const UserCircleIcon: Icon = require('phosphor-react-native/src/icons/UserCircle').UserCircleIcon
+export const UserIcon: Icon = require('phosphor-react-native/src/icons/User').UserIcon
+export const WalletIcon: Icon = require('phosphor-react-native/src/icons/Wallet').WalletIcon
+export const WrenchIcon: Icon = require('phosphor-react-native/src/icons/Wrench').WrenchIcon
+export const XCircleIcon: Icon = require('phosphor-react-native/src/icons/XCircle').XCircleIcon
+export const XIcon: Icon = require('phosphor-react-native/src/icons/X').XIcon

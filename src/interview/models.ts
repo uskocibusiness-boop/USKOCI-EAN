@@ -38,6 +38,8 @@ export type PendingTurn = {
   version: number
   role: Role
   locationAllowed?: boolean
+  offerAddress?: boolean
+  inlineLookup?: boolean
   text: string
   focus?: InterviewFocus
 }

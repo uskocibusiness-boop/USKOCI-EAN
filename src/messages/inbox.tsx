@@ -1,7 +1,7 @@
 import { memo, useCallback, useState, type ReactNode } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { router } from 'expo-router'
-import { ImageIcon, MicrophoneIcon } from 'phosphor-react-native'
+import { ImageIcon, MicrophoneIcon } from '@/ui/icons'
 import { useLocale, useT, type Translator } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { Portrait, Retry } from '@/account/shared'

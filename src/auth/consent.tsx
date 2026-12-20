@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from 'phosphor-react-native'
+import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
 import type { MarketPolicy } from '@/data/models'

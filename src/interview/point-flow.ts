@@ -46,6 +46,7 @@ export type PointProgress = {
   id: string
   version: number
   labels: readonly string[]
+  mapTurn?: string
   index?: number
   points: Points
 }
@@ -58,11 +59,13 @@ export function pointProgress(draft: Draft, pending?: PointProgress): PointProgr
   const keep = pending?.id === draft.id && pending.points.includes(null) &&
     labels.length === pending.labels.length && labels.every((label, i) => label === pending.labels[i])
   const points = selectedPoints(draft).map((point, i) => {
-    const local = keep && pending ? pending.points[i] : null
+    const changed = pending?.mapTurn !== draft.facts.mapRequest?.turnId && !!draft.facts.mapRequest?.queries[i]
+    const local = keep && pending && !changed ? pending.points[i] : null
     if (!draft.points[i] && usablePin(local, draft)) return local
     return usablePin(point, draft) ? point : null
   })
-  return { id: draft.id, version: draft.version, labels, points }
+  return { id:draft.id, version:draft.version, labels, points,
+    ...(draft.facts.mapRequest && {mapTurn:draft.facts.mapRequest.turnId}) }
 }
 
 export function samePin(a: Confirmed, b?: Confirmed) {

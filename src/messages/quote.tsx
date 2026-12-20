@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import { ImageIcon, MicrophoneIcon } from 'phosphor-react-native'
+import { ImageIcon, MicrophoneIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { MediaPhoto } from '@/media'
 import { T, Touch } from '@/ui/controls'

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { AppState, Linking, View } from 'react-native'
 import { useFocusEffect, useIsFocused } from 'expo-router'
-import { BellIcon } from 'phosphor-react-native'
+import { BellIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useRead } from '@/data/requests'
 import { useT } from '@/i18n'

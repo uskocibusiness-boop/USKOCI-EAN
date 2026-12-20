@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FlatList, StyleSheet } from 'react-native'
 import { router } from 'expo-router'
-import { PlusIcon } from 'phosphor-react-native'
+import { PlusIcon } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
 import { usePages } from '@/data/pages'
 import { useLocale } from '@/i18n'

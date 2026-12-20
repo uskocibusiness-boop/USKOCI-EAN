@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
-import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon } from 'phosphor-react-native'
+import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'

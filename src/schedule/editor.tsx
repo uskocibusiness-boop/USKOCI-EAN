@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { TrashIcon } from 'phosphor-react-native'
+import { TrashIcon } from '@/ui/icons'
 import { back, Group, Retry, useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'
 import { useCommand, useRead } from '@/data/requests'

@@ -8,7 +8,7 @@ import {
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
-import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from 'phosphor-react-native'
+import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
 import { waitForForeground } from '@/dictation/foreground'
 import { useT } from '@/i18n'

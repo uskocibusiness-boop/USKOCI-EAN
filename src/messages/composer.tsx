@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { ActivityIndicator, AppState, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native'
-import { PaperPlaneTiltIcon, XIcon } from 'phosphor-react-native'
+import { PaperPlaneTiltIcon, XIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocale } from '@/i18n'
 import { useVisit } from '@/account/shared'

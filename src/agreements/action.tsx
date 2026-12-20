@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
-import { StarIcon } from 'phosphor-react-native'
+import { StarIcon } from '@/ui/icons'
 import { Portrait, useVisit } from '@/account/shared'
 import { useCommand } from '@/data/requests'
 import { useLocale, type Translator } from '@/i18n'

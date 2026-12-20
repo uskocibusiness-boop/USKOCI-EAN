@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { CameraIcon } from 'phosphor-react-native'
+import { CameraIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
 import { useT } from '@/i18n'

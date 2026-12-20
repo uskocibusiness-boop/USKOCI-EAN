@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { CheckIcon, StarIcon, XIcon } from 'phosphor-react-native'
+import { CheckIcon, StarIcon, XIcon } from '@/ui/icons'
 import { useLocale, useT } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { localeTags } from '@/region'

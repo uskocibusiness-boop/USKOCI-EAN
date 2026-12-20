@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Modal, StyleSheet, View } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
-import { CrosshairIcon, PencilSimpleIcon } from 'phosphor-react-native'
+import { CrosshairIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { TaskMap, readDeviceLocation, type MapCommand, type MapPoint } from '@/map'
 import { Art } from '@/ui/art'

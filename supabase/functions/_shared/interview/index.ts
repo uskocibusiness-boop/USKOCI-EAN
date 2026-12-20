@@ -2,6 +2,7 @@ import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
+import { resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { decodeTurn } from './response.ts'
 import { storedService } from './services.ts'
@@ -22,7 +23,7 @@ function metering(raw: unknown): Usage {
 }
 
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
-  account?: (usage: Usage)=>void): Promise<InterviewResult> {
+  account?: (usage: Usage)=>void, search?: SearchMap): Promise<InterviewResult> {
   if (!transport) throw Error('MODEL_UNAVAILABLE')
   if (!['NEED','WORKER'].includes(input.role) || !isLanguage(input.language)
     || !isMarketCode(input.market) || !isCurrencyCode(input.currency)
@@ -42,5 +43,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   // Bill the actual usage even if the provider refused to answer or the
   // structured result cannot safely be committed to this draft.
   account?.(usage)
-  return decodeTurn(index,input,facts,responsePayload(raw),usage)
+  const payload = responsePayload(raw)
+  const result = decodeTurn(index,input,facts,payload,usage)
+  if (search) await resolveMap(input,result,payload.lookup,search)
+  return result
 }

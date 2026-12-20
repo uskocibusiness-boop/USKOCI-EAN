@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
-import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from 'phosphor-react-native'
+import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { Art } from '@/ui/art'
 import { T, Touch } from '@/ui/controls'
@@ -29,14 +29,17 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const labels = draft.facts.locations
   const requested = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (suggestMap && index == null && labels?.length && points.some(p=>!p))
+    const first = points.findIndex(point=>!point)
+    const result = draft.facts.mapRequest?.suggestions?.[first]
+    if (result==='several' || result==='missing') return
+    if (suggestMap && index == null && labels?.length && first!==-1)
       requested.current = draft.version
     if (disabled || requested.current !== draft.version || index != null || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED' || !points.some(p=>!p)) return
     requested.current = undefined
     Keyboard.dismiss()
     search(true)
-    setEditing({ ...flow, index: points.findIndex(p=>!p) })
+    setEditing({ ...flow, index:first })
   },[suggestMap,disabled,draft,labels,points,index,flow])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 

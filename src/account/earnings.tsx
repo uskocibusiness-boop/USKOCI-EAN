@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from 'phosphor-react-native'
+import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useRead } from '@/data/requests'
 import { Failure } from '@/data/rpc'

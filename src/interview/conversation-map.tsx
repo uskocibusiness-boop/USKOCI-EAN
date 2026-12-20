@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native'
-import { ArrowsOutSimpleIcon, CaretUpIcon } from 'phosphor-react-native'
+import { ArrowsOutSimpleIcon, CaretUpIcon } from '@/ui/icons'
 import { useIsFocused } from 'expo-router'
 import { invoke } from '@/data/edge'
 import { useLocale } from '@/i18n'
 import { TaskMap, type MapCommand, type MapPoint } from '@/map'
-import { Button, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
+import { Button, IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { confirmPin, matchReading, movedPin, pinTitle, searchPin, startingPin,
   type GeoReading, type GeoCandidate, type PinChoice } from './geo'
@@ -33,18 +33,29 @@ type LookupResult = { candidates:GeoCandidate[]; verified?:GeoReading }
 export function ConversationMap({draft,index,previous,enabled,active,allowSearch,onConfirm,onExpand,onCollapse,onPan}:Props) {
   const {t,language} = useLocale()
   const label = draft.facts.locations![index]!
-  const [choice,setChoice] = useState(() => startingPin(label,draft.market,false,previous)
-    ?? startingPin(suggestedCity(label),draft.market,false,previous))
+  const [suggestion] = useState(() => !previous && enabled && allowSearch
+    ? draft.facts.mapRequest?.suggestions?.[index] : undefined)
+  const [choice,setChoice] = useState(() => {
+    if (suggestion && typeof suggestion === 'object') {
+      const reading = {...suggestion,label:suggestion.privateLabel || suggestion.city}
+      const found = matchReading(searchPin(reading),draft.market,reading)
+      if (found) return found
+    }
+    return startingPin(label,draft.market,false,previous)
+      ?? startingPin(suggestedCity(label),draft.market,false,previous)
+  })
   const focused = useIsFocused()
-  const [options,setOptions] = useState<GeoCandidate[]>([])
   const [command,fly] = useState<MapCommand>()
   const requests = useRef(mapLookups())
   const [mapStatus,status] = useState<'loading'|'ready'|'error'>('loading')
   const [moving,move] = useState(false)
   const [busy,work] = useState(false)
-  const [error,fail] = useState<string>()
-  const [used,credit] = useState(false)
-  const [seed] = useState(() => !previous && enabled && allowSearch && draft.facts.mapRequest?.queries[index])
+  const [error,fail] = useState<string|undefined>(() => suggestion==='unavailable' ? errorText(undefined,t) : undefined)
+  const [used,credit] = useState(!!suggestion && typeof suggestion === 'object')
+  // Compatibility with a draft made before the in-turn address lookup.
+  // Never repeat a search already processed on the server.
+  const [seed] = useState(() => !previous && enabled && allowSearch && !draft.facts.mapRequest?.suggestions
+    && draft.facts.mapRequest?.queries[index])
   const canAct = focused && active
   const latest = useRef({canAct,enabled})
   latest.current = {canAct,enabled}
@@ -68,7 +79,6 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     },e => {work(false);fail(errorText(e,t))})
   }
   const locate = (item:GeoCandidate,reading?:GeoReading) => {
-    setOptions([])
     fail(undefined)
     const picked = searchPin(item)
     const ready = reading && matchReading(picked,draft.market,reading)
@@ -88,7 +98,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
         work(false)
         if (!data) return
         if (data.candidates.length===1) locate(data.candidates[0]!,data.verified)
-        else setOptions(data.candidates)
+        else fail(t('Nismo našli mesto. Dodajte grad ili pomerite pin.'))
       },e => {work(false);fail(errorText(e,t))},100)
     }
     return () => {pending.cancel();onPan(false)}
@@ -104,7 +114,6 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     if (!choice || !canAct) return
     const changed = movedPin(choice,point)
     requests.current.cancel()
-    setOptions([])
     fail(undefined)
     setChoice(changed)
     work(false)
@@ -142,17 +151,10 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
       <IconButton icon={ArrowsOutSimpleIcon} style={s.expand} testID="inline-expand" disabled={!canAct}
         label={t('Proširite mapu')} onPress={()=>onExpand(choice)}/>
     </View>}
-    {!!options.length && <>
-      <T tone="action" style={s.caption}>{t('Izaberite rezultat')}</T>
-      {options.map((item,i)=><Touch key={i} style={s.option} disabled={!canAct}
-        testID={'inline-address-'+i} onPress={()=>locate(item)}>
-        <T tone="detail" ink={color.green}>{item.label}</T>
-      </Touch>)}
-    </>}
     <Notice text={error}/>
     {!choice || mapStatus==='error' || error || (choice.provided && !busy && !moving && !canSave && canAct) ?
       <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct} onPress={()=>onExpand(choice)}/> :
-      !options.length && <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
+      <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
         style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object') onConfirm(selected)}}/>}
     {used && <GeoCredit compact/>}
   </View>
@@ -163,6 +165,5 @@ const s = StyleSheet.create({
   heading:{paddingLeft:14,paddingRight:4,paddingVertical:10,flexDirection:'row',alignItems:'center',gap:8},
   words:{flex:1,gap:3}, map:{height:210,backgroundColor:color.wash},
   expand:{position:'absolute',right:8,top:8,backgroundColor:color.paper},
-  caption:{paddingHorizontal:14,paddingTop:12},option:{minHeight:48,padding:12,borderTopWidth:1,borderColor:color.line},
   button:{marginHorizontal:10,marginTop:10,marginBottom:8,minHeight:46},
 })

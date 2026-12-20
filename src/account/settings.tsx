@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   BellIcon, BookOpenIcon, CaretRightIcon, DevicesIcon, EnvelopeSimpleIcon, GlobeHemisphereEastIcon, InfoIcon, KeyIcon, LifebuoyIcon,
   ShieldCheckIcon, SignOutIcon, TranslateIcon, TrashIcon,
-} from 'phosphor-react-native'
+} from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { LanguageSheet } from '@/auth/consent'
 import { signOut } from '@/data/client'

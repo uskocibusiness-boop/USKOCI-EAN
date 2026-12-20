@@ -2,6 +2,7 @@ import { privacyReason, scrubInterviewText, hasContact } from '../moderation/pri
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
+import { mergeWorkerServices, checkWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues } from './coverage.ts'
 import { availableModes, type Index } from './catalog.ts'
 import { checkedReference, cleanPlace, fields, requireValue as check, serviceFromModel } from './services.ts'
@@ -67,11 +68,23 @@ function newMapRequest(input: InterviewInput, facts: InterviewFacts, hints: unkn
     const i = hint.stop - 1
     const city = facts.locations[i]
     const phrase = hint.phrase.normalize('NFC').trim().replace(/ +/g,' ')
-    if (!city || !clean(phrase,120) || phrase.length < 3 || !/\p{L}/u.test(phrase)
-      || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase) || hasContact(phrase)
-      || privacyReason(phrase) === 'PRIVATE_DATA' || !source.includes(normalize(phrase))) continue
-    if (normalize(city) === normalize(phrase)) continue
-    const query = phrase + ', ' + city
+    if (!city || !clean(phrase,120) || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase)
+      || hasContact(phrase) || privacyReason(phrase) === 'PRIVATE_DATA' || !source.includes(normalize(phrase))) continue
+    let street = phrase
+    if (hint.extend===true) {
+      const old = input.facts?.mapRequest
+      const stop = old?.suggestions?.[i]
+      const prior = old?.queries[i]
+      const locality = input.facts?.locations?.[i]
+      if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
+      const original = prior.slice(0,-locality.length-2)
+      if (/^\d{1,5}\p{L}?([/-]\d{1,4})?$/u.test(phrase)) {
+        if (!new RegExp('(?:^|[^\\p{L}\\p{N}])'+phrase+'(?![\\p{L}\\p{N}])','iu').test(source)) continue
+      } else if (phrase.length < 3 || !/\p{L}/u.test(phrase)) continue
+      street = normalize(city)===normalize(phrase) ? original : original + ' ' + phrase
+    }
+    if (street.length < 3 || !/\p{L}/u.test(street) || normalize(city) === normalize(street)) continue
+    const query = street + ', ' + city
     if (query.length <= 200 && !queries[i]) queries[i] = query
   }
   if (queries.some(Boolean)) return {turnId:input.requestId,queries}
@@ -183,6 +196,7 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   }
   const onSite = facts.services.some(s => s.modes.includes('ON_SITE'))
   if (work) {
+    checkWorkerExclusions(index,facts)
     if (onSite) check(!coverageIssues(input,facts).length)
     else check(!facts.areas?.length && !facts.territoryIds?.length && facts.radiusKm == null)
     return
@@ -212,7 +226,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   const need = input.role === 'NEED'
   fields(patch, ['reply','status','missing','services','places','clear',...(need
     ? ['title','description','people','duration','payment','time','lookup']
-    : ['bio','radiusKm','excludedRefs'])])
+    : ['bio','radiusKm','excludedRefs','removeIndices'])])
   const {reply,status,missing = [],clear = []} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
   if (privacyReason(reply,'assistant')) throw Error('PRIVATE_REPLY')
@@ -221,9 +235,11 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))
   const facts = structuredClone(initial)
   if (status === 'ASK' || status === 'READY') {
-    if ('services' in patch) {
-      check(Array.isArray(patch.services) && patch.services.length <= (need ? 1 : 100))
-      facts.services = patch.services.map(item=>serviceFromModel(index,input,item))
+    if ('services' in patch || 'removeIndices' in patch) {
+      const services = 'services' in patch ? patch.services : []
+      check(Array.isArray(services) && services.length <= (need ? 1 : 100))
+      facts.services = need ? services.map(item=>serviceFromModel(index,input,item)) :
+        mergeWorkerServices(index,input,services,patch.removeIndices)
     }
     if (need) {
       // A field explicitly marked missing by Gemini is not a confirmed change.

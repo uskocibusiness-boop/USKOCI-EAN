@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { CaretRightIcon, LockSimpleIcon } from 'phosphor-react-native'
+import { CaretRightIcon, LockSimpleIcon } from '@/ui/icons'
 import { Portrait, Retry } from '@/account/shared'
 import { explain } from '@/data/errors'
 import { usePages } from '@/data/pages'

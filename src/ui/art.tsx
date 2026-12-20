@@ -27,7 +27,7 @@ export const art = {
   camera: require('../../assets/art/camera.webp'),
   support: require('../../assets/art/support.webp'),
   symbol: require('../../assets/brand/symbol.png'),
-  logo: require('../../assets/brand/logo.png'),
+  logo: require('../../assets/brand/intro/full.webp'),
 }
 export type Subject = keyof typeof art
 export const Art = memo(function Art({ name, size = 26 }: { name: Subject; size?: number }) {

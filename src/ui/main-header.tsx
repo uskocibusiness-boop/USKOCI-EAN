@@ -7,7 +7,7 @@ import { router, useIsFocused } from 'expo-router'
 import {
   BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon, SignOutIcon,
   WrenchIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
-} from 'phosphor-react-native'
+} from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { signOut } from '@/data/client'

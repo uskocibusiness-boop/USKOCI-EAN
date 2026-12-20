@@ -4,6 +4,7 @@ import { useAccount } from '@/auth/account'
 import { vault } from '@/data/client'
 import { useLocale } from '@/i18n'
 import { Button, LinkButton, T } from '@/ui/controls'
+import { scrubInterviewText } from '../../supabase/functions/_shared/moderation/privacy.ts'
 import type { Role } from './models'
 
 type Choice = 'loading' | 'choose' | 'manual' | 'assist'
@@ -28,22 +29,25 @@ export function useMapChoice(role: Role) {
     void vault.setItem(key,choice).catch(() => vault.removeItem(key)).catch(() => {})
   },[key])
   const state = role === 'WORKER' ? 'manual' : (value?.key===key ? value.choice : 'loading')
-  return {state,enabled:state==='assist',select}
+  // Only the Send action can open this choice. No text leaves the device
+  // while typing, while changing a setting or when dismissing the sheet.
+  const needsChoice = (text:string) => state==='choose' &&
+    scrubInterviewText(text).removed.includes('PRIVATE_ADDRESS')
+  return {state,enabled:state==='assist',select,needsChoice}
 }
 
 export function MapNotice() {
   const {t} = useLocale()
   return <View style={s.copy} testID="map-privacy">
-    <T tone="detail" style={s.center}>{t('Gemini može da izdvoji adresu iz vaše poruke. LocationIQ pronalazi mesto i proverava naziv kada pomerite pin.')}</T>
-    <T tone="small" style={s.center} muted>{t('LocationIQ dobija adresu za pretragu ili koordinate pina. Izbor možete promeniti u opcijama razgovora.')}</T>
+    <T tone="detail" style={s.center}>{t('Za automatsko pronalaženje mesta Google Gemini dobija adresu, a LocationIQ adresu ili položaj pina.')}</T>
   </View>
 }
 
-export function MapChoiceButtons({select}:{select:(enabled:boolean)=>void}) {
+export function MapChoiceButtons({select,submitting}:{select:(enabled:boolean)=>void;submitting?:boolean}) {
   const {t} = useLocale()
   return <>
-    <Button testID="map-assist-enable" label={t('Uključite pretragu')} onPress={() => select(true)} />
-    <LinkButton testID="map-assist-manual" style={s.link} label={t('Označiću ručno')} onPress={() => select(false)} />
+    <Button testID="map-assist-enable" label={submitting ? t('Pošaljite i uključite pretragu') : t('Uključite pretragu')} onPress={() => select(true)} />
+    <LinkButton testID="map-assist-manual" style={s.link} label={submitting ? t('Pošaljite bez pretrage') : t('Označiću ručno')} onPress={() => select(false)} />
   </>
 }
 

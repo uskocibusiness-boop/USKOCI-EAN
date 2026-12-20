@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { TrashSimpleIcon } from 'phosphor-react-native'
+import { TrashSimpleIcon } from '@/ui/icons'
 import { back, Retry, useVisit } from '@/account/shared'
 import { usePages } from '@/data/pages'
 import { useCommand } from '@/data/requests'

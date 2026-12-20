@@ -55,7 +55,7 @@ test('a mode change needs a matching location patch and prior geographic scope n
   assert.equal(next.facts.territoryIds?.length,1)
   assert.deepEqual(next.facts.areas,['Vojvodina'])
   const updated=await respond({status:'READY',clear:['places','bio'],services:[
-    {ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE'},
+    {replaceIndex:0,ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE'},
   ]},{role:'WORKER',facts:next.facts})
   assert.equal(updated.facts.areas,undefined)
   assert.equal(updated.facts.territoryIds,undefined)

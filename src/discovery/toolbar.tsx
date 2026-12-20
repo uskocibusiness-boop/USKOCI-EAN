@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
-import { CheckIcon, SlidersHorizontalIcon, XIcon } from 'phosphor-react-native'
+import { CheckIcon, SlidersHorizontalIcon, XIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { placeName } from '@/places'
 import { marketName } from '@/region'

@@ -2,7 +2,7 @@ import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } 
 import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { MapPinIcon, ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from 'phosphor-react-native'
+import { MapPinIcon, ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
@@ -65,7 +65,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [text,write] = useState('')
   const [focus,correct] = useState<InterviewFocus>()
   const [view,review] = useState(false)
-  const [menu,open] = useState<'menu'|'remove'|'info'|'map'>()
+  const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'>()
   const mapChoice = useMapChoice(role)
   const [panning,pan] = useState(false)
   const photos = useDraftPhotos(session)
@@ -122,15 +122,21 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     write('')
     requestAnimationFrame(() => input.current?.focus())
   }
-  const send = async () => {
+  const send = async (decision?:boolean) => {
     if (locked || !text.trim()) return
     const content = text.trim()
+    if (decision===undefined && mapChoice.needsChoice(content)) {
+      Keyboard.dismiss()
+      open('sendMap')
+      return
+    }
     const selection = focus
     saveInput(true)
     Keyboard.dismiss()
     write('')
     correct(undefined)
-    try { await session.send(content,selection,mapChoice.enabled) } finally { saveInput(false) }
+    try { await session.send(content,selection,decision ?? mapChoice.enabled,
+      decision===undefined && mapChoice.state==='choose') } finally { saveInput(false) }
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
@@ -142,7 +148,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const failedLoad = !!draftId && !d && !pending
   const hint = work ? t('Opišite čime se bavite') : t('Opišite zadatak')
   const initial = !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
-  const introduction = initial && !failedLoad && !draftId && mapChoice.state === 'choose'
   return <Screen keyboard testID="interview" scroll={false}
     header={<Header title="" back={back} end={<IconButton label={t('Opcije razgovora')} icon={DotsThreeIcon} size={28} plain
       testID="draft-menu" onPress={() => {Keyboard.dismiss(); open('menu')}} />} />}
@@ -150,7 +155,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       <Notice text={error} />
       {checking && <Button variant="secondary" testID="interview-retry"
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} onPress={() => void session.retry()} />}
-      {introduction ? <MapChoiceButtons select={mapChoice.select}/> : failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => void session.retry()}/> :
+      {failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => void session.retry()}/> :
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
         !completed && <>
@@ -178,11 +183,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => toBottom()}>
       {initial && !failedLoad ? <Reveal style={s.greeting}>
         {typing ? <AssistantFace work={work} size={114} pose="attention"/> :
-          <Assistant work={work} height={introduction ? Math.min(heroSize,178) : heroSize} paused={speech || !!menu || photos.busy}/>}
+          <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}
         {!typing && <T tone="title" accessibilityRole="header" style={s.center}>
-          {introduction ? t('Mesto na mapi') : work?t('Čime se bavite?'):t('Šta vam treba?')}
+          {work?t('Čime se bavite?'):t('Šta vam treba?')}
         </T>}
-        {introduction ? <MapNotice/> : !typing && <T muted tone="detail" style={s.center}>{work ?
+        {!typing && <T muted tone="detail" style={s.center}>{work ?
           t('Napišite koje usluge nudite i gde možete da radite.') :
           t('Recite šta vam treba, gde i kada. Detalje možete dodati kasnije.')}</T>}
         {!typing && <Touch testID="about-ai" accessibilityHint={t('USKOČI · AI pomoćnik')} style={s.transparent} onPress={() => open('info')}>
@@ -204,7 +209,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>
             </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
-            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked} suggestMap={fresh && offerMap} assist={mapChoice.enabled} onPan={pan}
+            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked} suggestMap={fresh && offerMap &&
+              (mapChoice.state==='manual' || !!d.facts.mapRequest || d.stage==='READY')} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !speech && !typing && !saving && !session.busy}
               onSave={points => void session.mutate('drafts.points',{points})}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
@@ -241,7 +247,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         router.push(link)
       }}/>
     </Sheet>
-    <Sheet title={menu==='map'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
+    <Sheet title={menu==='map' || menu==='sendMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
       visible={!!menu} onClose={close}>
       {menu==='menu' ? <>
         <Row icon={ClockCounterClockwiseIcon} label={t('AI razgovori')} onPress={() => { close();router.push('/nacrti') }} />
@@ -249,9 +255,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           testID="map-assist-options" onPress={() => open('map')} />}
         <Row art="symbol" label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
         {d && <Row icon={TrashIcon} danger disabled={locked} label={t('Obrišite razgovor')} onPress={() => open('remove')}/>}
-      </> : menu==='map' ? <>
+      </> : menu==='map' || menu==='sendMap' ? <>
         <MapNotice/>
-        <MapChoiceButtons select={enabled=>{mapChoice.select(enabled);close()}}/>
+        <MapChoiceButtons submitting={menu==='sendMap'} select={enabled=>{
+          mapChoice.select(enabled)
+          close()
+          if (menu==='sendMap') void send(enabled)
+        }}/>
       </> : menu==='remove' ? <>
         <T>{completed ? t('Objavljeni podaci ostaju nepromenjeni.') : t('Obrisaćete i sačuvani nacrt. Ova radnja je trajna.')}</T>
         <Button variant="destructive" label={t('Obrišite razgovor')} onPress={() => {close();void session.mutate('drafts.remove')}} />

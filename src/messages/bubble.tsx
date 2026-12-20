@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { ArrowBendUpLeftIcon, CheckIcon, ChecksIcon } from 'phosphor-react-native'
+import { ArrowBendUpLeftIcon, CheckIcon, ChecksIcon } from '@/ui/icons'
 import { useLocale, useT } from '@/i18n'
 import { Portrait } from '@/account/shared'
 import { MediaPhoto, VoicePlayer } from '@/media'

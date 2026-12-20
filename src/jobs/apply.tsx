@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { MinusIcon, PlusIcon } from 'phosphor-react-native'
+import { MinusIcon, PlusIcon } from '@/ui/icons'
 import { useVisit } from '@/account/shared'
 import { useCommand } from '@/data/requests'
 import { useLocale } from '@/i18n'

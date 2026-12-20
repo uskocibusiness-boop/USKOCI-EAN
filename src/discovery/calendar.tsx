@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native'
+import { CaretLeftIcon, CaretRightIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import { localDateTime, markets, type Language } from '@/region'

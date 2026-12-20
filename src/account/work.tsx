@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { BellIcon, CheckCircleIcon, EyeSlashIcon, PencilSimpleIcon, PauseIcon, PlayIcon } from 'phosphor-react-native'
+import { BellIcon, CheckCircleIcon, EyeSlashIcon, PencilSimpleIcon, PauseIcon, PlayIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'

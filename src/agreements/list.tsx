@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from 'phosphor-react-native'
+import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { useResults } from '@/messages/use-results'

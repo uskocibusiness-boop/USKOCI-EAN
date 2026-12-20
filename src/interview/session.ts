@@ -197,13 +197,14 @@ export function useDraftSession(role: Role, existing?: string) {
     return () => clearTimeout(timer)
   }, [active,foreground,delayMs,unreceived,pending,progress,issue,execute])
 
-  const send = (text:string,focus?: InterviewFocus,locationAllowed = false) => {
+  const send = (text:string,focus?: InterviewFocus,locationAllowed = false,offerAddress = false) => {
     if (running.current || !live.current || pending || progress !== 'idle' || !text.trim()) return
     const requestId = randomUUID()
     markSent(requestId)
     return execute({ kind:'interview', packet:{
       draftId:draftId.current, role, requestId, text:text.trim(), version:draft?.version ?? 0, focus,
-      ...(role==='NEED' && locationAllowed ? {locationAllowed:true} : {}),
+      ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true} : {}),
+      ...(role==='NEED' && offerAddress && !locationAllowed ? {offerAddress:true} : {}),
     } })
   }
   const mutate = (op: Mutation, params: Params = {}) => {

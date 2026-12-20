@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
-import { ArrowLeftIcon, DotsThreeIcon } from 'phosphor-react-native'
+import { ArrowLeftIcon, DotsThreeIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { back } from '@/account/shared'
 import { Art, type Subject } from '@/ui/art'

@@ -135,20 +135,76 @@ function safeOpening(value: string): boolean {
 
 type InterviewPrivacy = { role: 'NEED' | 'WORKER'; locationAllowed: boolean }
 
-// Only one bounded street phrase with a house number. A flat, stairwell,
-// door code, resident or instructions never form part of this exception.
-function streetPart(part: string): string | undefined {
-  const found = /^((?:[\p{L}.-]{1,32} +){1,8})([1-9]\d{0,3}[a-dA-Dа-гА-Г]?|bb|бб)(?=$| +[^\d])/u.exec(part)
-  if (!found) return
-  const street = found[0]
-  const name = key(found[1]!)
-  if (entryDetail.test(name) || moneyData.test(name) || hasContact(street)
-      || /\b(?:stan|apartman|ime|prezime|kod|broj telefona|telefon\w*|tel|mob\w*|kontakt\w*|mejl|email|napomen\w*|kljuc\w*|kartic\w*|pin|javi\w*|pozovi\w*)\b/.test(name)) return
-  const names = name.split(' ')
-  if (streetLead.test(names[0]!)) {
-    if (names.length < 2 || names.length > 6) return
-  } else if (names.length > 3 || !(addressEnding.test(fold(street)) || bareStreet.test(fold(street)))) return
-  return street
+// In a consented task turn the model, not the privacy filter, identifies
+// jobs and locations. Leave safe text untouched, including multiple stops,
+// street names without numbers, currencies, measurements and dates.
+const codeMarker = /\b(?:sifr\w*|lozink\w*|passcode|password|kod (?:za|na|od) (?:ulaz\w*|vrat\w*|interfon\w*|kapij\w*|zgrad\w*)|ulazni kod|pin kod|(?:pin|kod)(?: je| glasi)? (?=\d))\b/
+const accessMarker = /\b(?:broj stana|ulaz(?! (?:u|za)\b)|sprat|interfon(?= )(?!(?: u| na| kod| za)\b)|zvon[io]\w*|kljuc (?:je|se|ispod|pod|kod|ostav\w*|u|na|iza)|otirac\w*|napomena|(?:vrata|kapija) (?:su |je )?(?:otkljucan\w*|otvoren\w*))\b/
+const identityMarker = /\b(?:(?:na vratima |na zvonu |moje )?ime|na (?:vratima|zvonu) (?:je|pise)|prezime|zovem se|zove se|stanar\w*|komsij\w*|gospodin\w*|gospodj\w*)\b/
+const contactMarker = /\b(?:pozovi(?:te)?|nazovi(?:te)?|zovi(?:te)?|javite se na|moj broj|broj telefona|tel|(?:telefon|kontakt) (?=\d)|mob|e mail|mejl)\b/
+const incompleteSecret = /\b(?:sifra(?: za \w+)?|lozinka|password|passcode|broj stana|ulazni kod|interfon|pin kod|jmbg|otp|cvv|ime|prezime|zovem se)(?: je| glasi)?$/
+const privateName = /^(?:\p{Lu}\p{Ll}+[ -]){1,2}\p{Lu}\p{Ll}+(?:ić|ић)(?=$|[.!?])/u
+const unsafeNumber = /\b\d{1,4}[a-z]?\s*\/\s*\d+\b|\b0\d{4,}\b/
+const fullDate = /\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20|21)\d\d\b/g
+
+/** Cut at a private instruction or name, never at a street marker. Use word
+ * positions because Serbian transliteration can change the character count. */
+function beforeDetail(part: string): string {
+  const raw = normalized(part)
+  const tokens = key(raw)
+  const cuts = [codeMarker,accessMarker,identityMarker,contactMarker,moneyData].map(marker => marker.exec(tokens))
+  cuts.push(unitCode.exec(raw))
+  const start = Math.min(...cuts.map(match => match
+    ? key(match.input.slice(0,match.index)).split(' ').filter(Boolean).length : Infinity))
+  if (!Number.isFinite(start)) return part
+  const at = Array.from(part.matchAll(/[\p{L}\p{N}\p{M}]+/gu))[start]?.index
+  const prefix = at == null ? '' : part.slice(0,at).replace(/[\s:–—-]+$/u,'')
+  return streetLead.test(key(prefix)) || /^[^\p{L}]+$/u.test(prefix) ? '' : prefix
+}
+
+function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
+  const removed = new Set<PrivacyReason>()
+  const contact = hasContact(value)
+  if (contact) removed.add('CONTACT')
+  // Preserve decimal commas, dates and abbreviations. Keep delimiters for the
+  // retained pieces so even a redacted turn is still the user's own wording.
+  const parts = value.split(/((?<!\d),\s*|,(?!\d)\s*|[;\r\n]+\s*|(?<=[.!?])\s+(?=\p{Lu}))/u)
+  let text = ''
+  let hideNext: false | 'word' | 'digits' = false
+  for (let i = 0; i < parts.length; i+=2) {
+    const part = parts[i]!
+    if (!part.trim()) continue
+    const numeric = /^[\s+()\d.,/#-]+$/.test(part)
+    const continued: boolean = hideNext === 'word' || (hideNext === 'digits' && numeric)
+    hideNext = continued && numeric ? 'digits' : incompleteSecret.test(key(normalized(part))) ? 'word' : false
+    if (continued) {
+      removed.add('PRIVATE_DATA')
+      continue
+    }
+    const kept = beforeDetail(part)
+    if (kept !== part) removed.add(hasContact(part) ? 'CONTACT' : 'PRIVATE_DATA')
+    if (!kept) continue
+    const normalizedPart = normalized(kept)
+    const street = addressMarker.test(normalizedPart) || addressEnding.test(normalizedPart) || bareStreet.test(normalizedPart)
+    if (coordinates.test(normalizedPart) || (street && unsafeNumber.test(normalizedPart.replace(fullDate,' ')))) {
+      removed.add('PRIVATE_ADDRESS')
+      continue
+    }
+    if (hasContact(kept) || (contact && /^[\s+()\d.,/-]+$/.test(kept))) {
+      removed.add('CONTACT')
+      continue
+    }
+    if (privateName.test(kept.trim()) || privacyReason(kept) === 'PRIVATE_DATA' || beforeDetail(kept) !== kept) {
+      removed.add('PRIVATE_DATA')
+      continue
+    }
+    text += (text ? parts[i-1] : '') + kept
+  }
+  if (!removed.size) return {text:value,removed:[]}
+  // A number, credential or contact may have spanned multiple phrases.
+  if (hasContact(text) || coordinates.test(normalized(text)) || privacyReason(text) === 'PRIVATE_DATA'
+      || beforeDetail(text) !== text) text = ''
+  return {text:text.trim(),removed:[...removed]}
 }
 
 function separateStreet(part: string): string[] {
@@ -165,15 +221,14 @@ function separateStreet(part: string): string[] {
 /** This exception is private to a location-enabled task turn. Neither
  * profile interviews nor public text can opt in by mentioning an address. */
 export function scrubInterviewText(value: string, context?: InterviewPrivacy): ReturnType<typeof scrubPublicText> {
+  if (context?.role === 'NEED' && context.locationAllowed === true) return permittedTaskTurn(value)
   const base = scrubPublicText(value)
   const raw = normalized(value)
   const street = base.removed.includes('PRIVATE_ADDRESS') || addressMarker.test(raw) || bareStreet.test(raw)
   if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
-  const allow = context?.role === 'NEED' && context.locationAllowed === true
   const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)/iu)
     .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
   const kept: string[] = []
-  let address = false
   let dropped = false
   for (const [i,part] of parts.entries()) {
     if ((!i && safeOpening(part)) || (!dropped && knownTown(part))
@@ -181,20 +236,14 @@ export function scrubInterviewText(value: string, context?: InterviewPrivacy): R
       kept.push(part)
       continue
     }
-    const location = allow && !dropped && !address ? streetPart(part) : undefined
-    if (location) {
-      address = true
-      kept.push(location)
-    }
-    if (part !== location) dropped = true
+    dropped = true
   }
   const removed = new Set(base.removed)
-  if (!dropped && address) removed.delete('PRIVATE_ADDRESS')
   if (dropped) removed.add(street ? 'PRIVATE_ADDRESS' : 'PRIVATE_DATA')
   if (hasContact(value)) removed.add('CONTACT')
   const text = kept.join(', ') + (kept.length && value.trimEnd().endsWith('.') ? '.' : '')
   const reason = privacyReason(text)
-  if (reason && !(address && reason === 'PRIVATE_ADDRESS')) {
+  if (reason) {
     removed.add(reason)
     return {text:'', removed:[...removed]}
   }

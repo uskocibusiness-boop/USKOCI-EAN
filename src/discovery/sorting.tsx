@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import { CheckCircleIcon, CircleIcon } from 'phosphor-react-native'
+import { CheckCircleIcon, CircleIcon } from '@/ui/icons'
 import { useT, type Translator } from '@/i18n'
 import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'

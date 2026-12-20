@@ -5,7 +5,7 @@ import {
 } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import type { Icon } from 'phosphor-react-native'
-import { CaretRightIcon, CheckIcon, EyeIcon, EyeSlashIcon } from 'phosphor-react-native'
+import { CaretRightIcon, CheckIcon, EyeIcon, EyeSlashIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { card, color, type, type Tone } from './theme'
 import { Art, type Subject } from './art'

@@ -19,7 +19,7 @@ const projectId = local ? undefined : process.env.USKOCI_EAS_PROJECT_ID?.toLower
 const iosPush = !play && !!projectId;
 const androidPush = !appStore && !!projectId && !!process.env.USKOCI_GOOGLE_SERVICES;
 const iosBuild = process.env.USKOCI_IOS_BUILD_NUMBER ?? '1';
-const versionCode = Number(process.env.USKOCI_VERSION_CODE ?? 37);
+const versionCode = Number(process.env.USKOCI_VERSION_CODE ?? 43);
 
 if (dev && dev.url?.replace(/\/$/, '') !== localUrl) throw new Error('Unexpected local server');
 if ((!local || dev) && (!url || (!local && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))

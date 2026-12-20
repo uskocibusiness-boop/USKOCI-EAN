@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { backend } from '@/data/client'
 import { Revisions, type Signal } from './revisions'
+import { watchRevisions } from './revision-refresh'
 
 // One authorized subscription for the foreground account. If revisions have
 // been skipped, refresh the active views instead of replaying stale events.
@@ -17,22 +18,7 @@ export function Changes({ userId, initialRevision }: { userId: string; initialRe
   useEffect(() => {
     if (!active) return
     let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    function flush(background: boolean) {
-      const match = revisions.drain()
-      if (!match) return
-      void cache.invalidateQueries({
-        predicate: q => match(q.queryKey),
-        refetchType: background ? 'none' : 'active',
-      })
-    }
-    function accept(row: Signal) {
-      if (!live || !revisions.accept(row) || timer) return
-      timer = setTimeout(() => {
-        timer = undefined
-        if (live) flush(false)
-      }, 120)
-    }
+    const { accept, close } = watchRevisions(cache, revisions)
     const api = backend()
     const channel = api.channel('changes-' + userId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'changes',
@@ -46,10 +32,7 @@ export function Changes({ userId, initialRevision }: { userId: string; initialRe
       })
     return () => {
       live = false
-      clearTimeout(timer)
-      // A revision received just before blur has advanced the cursor. Mark
-      // affected views stale now, or the reconnect snapshot would skip it.
-      flush(true)
+      close()
       void api.removeChannel(channel)
     }
   }, [userId, cache, active, revisions])
