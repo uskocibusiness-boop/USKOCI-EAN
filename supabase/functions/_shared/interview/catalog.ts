@@ -320,15 +320,23 @@ export function suggestService(
 
 const introduction = /^(?:treba mi|trebam|mi treba|potrebn[ao] mi je|potrebujem|tra[žz]im|nudim|usluga|radim|dodaj(?:te)?(?: i)?|add|i (?:need|offer|provide|can offer)(?: an?)?|service|нудим|треба ми|потребн[ао] ми је|тражим|додај(?:те)?(?: и)?|ponujam|i[šs][čc]em|ofroj|m[ëe] duhet|барам|ми треба|нудам|понудувам)(?=\s|:)\s*:?\s*/iu
 const boundary = /[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на (?:терену?|даљину|далечина|лице место|лицу места)|код|за|до|из|në|online|on site|on-site|privatno|poslovno|daljinski|preko|putem|kao|kot|zasebno|si (?:individ|biznes)|privatisht|as an? (?:individual|business|company)|privately|commercially|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=[\s.,;!?]|$)/iu
-const action = /^(?:\w+(?:anje|enje|acija|cije|ba|tva|grafija|arstvo)|popravka|popravak|popravilo|servis|izrada|priprema|obrada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|dresura|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/
+const action = /^(?:\w+(?:anje|enje|acija|cije|grafija|arstvo)|popravka|popravak|popravilo|servis|izrada|priprema|obrada|prerada|dorada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|dresura|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/
 const actionLast = / (?:repairs?|servicing|restoration|installation|maintenance|digitization|illustration|tuning)$/
+
+// Asking for a name is not permission to turn any following sentence into
+// a service. In particular, “pitanje” shares an ending with action nouns.
+const dialogue = /^(?:pitanj\w*|objasnjenj\w*|misljenj\w*|znacenj\w*|pojasnjenj\w*|obrazlozenj\w*|oprasanj\w*|prasanj\w*|vprasanj\w*)\b/
+const qualification = /^[a-z]{3,}(?:n[iao]|sk[iao]|ck[iao]|k[oa]|ij[ae]|r[oa])\s+/
+function activity(phrase: string): boolean {
+  return !dialogue.test(phrase) && (action.test(phrase) || actionLast.test(phrase))
+}
 
 /** Distinct service nouns with an explicit object can be proposed directly.
  * Never publish an occupational title or conversational instructions as a name. */
 export function namedService(label: string): boolean {
   if (equivalent(label)) return true
   const phrase = key(label)
-  return phrase.includes(' ') && (action.test(phrase) || actionLast.test(phrase))
+  return phrase.includes(' ') && activity(phrase)
     && !/\b(?:i|a|and|dhe|or|ili|ose|nije|ne|da|zelim|ali|but|bez|without|osim|except|ako|ako moze|please|want|mozda|maybe)\b/.test(phrase)
 }
 
@@ -349,6 +357,7 @@ export function servicePhrase(text: string, explicit = false): string | undefine
   if (!phrase.includes(' ') && !/^(?:kaligrafija|keramika|origami|[a-z]{5,}(?:anje|enje|grafija|arstvo|izacija))$/.test(phrase)) return
   if (/^(?:ne|da|ali|samo|ponude|oko|zelim|mozes|trebam|hocu|mogu|radim|nemam|ispravka|moj|ja|neka|pomoc oko|privatno|jeste|ipak|what|please|help|my|yes|no|not|remove|exclude|only|instead|i|we|do|can|could|who|looking for)\b/.test(phrase)) return
   if (/\b(?:ili|or|ose|osim|bez|except|without|ne zelim|ne nudim|not|don t|nuk)\b/.test(phrase)) return
-  if (explicit || action.test(phrase) || actionLast.test(phrase)) return canonical
+  if (activity(phrase) || (explicit && (phrase === 'keramika'
+    || (qualification.test(phrase) && activity(phrase.replace(qualification,'')))))) return canonical
   return undefined
 }

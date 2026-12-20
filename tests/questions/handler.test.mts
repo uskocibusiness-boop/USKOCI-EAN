@@ -77,6 +77,8 @@ test('a public answer cannot introduce a new price, timing, scope, count, mode o
   for (const [text, question] of [
     ['Cena je 13000 RSD.', ask.text], ['Da.', 'Da li je cena 13000 RSD?'], ['Da.', 'Za 3 osobe?'],
     ['Sutra u 16.', ask.text], ['90 m2.', ask.text], ['Online.', ask.text],
+    ['Tri sobe.', ask.text], ['Da.', 'Da li se kreče tri sobe?'], ['Ponesite svoj alat.', ask.text],
+    ['Po dve hiljade.', ask.text], ['Da.', 'Ukupno 6000?'],
     ['Pored toga još treba da se pomeri ormar.', ask.text],
   ] as const) {
     const req = { ...reply, text }

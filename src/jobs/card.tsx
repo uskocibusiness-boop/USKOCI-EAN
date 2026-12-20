@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { CheckIcon, StarIcon, XIcon } from 'phosphor-react-native'
 import { useLocale, useT } from '@/i18n'
-import { countText, timeAgo } from '@/i18n/quantities'
+import { timeAgo } from '@/i18n/quantities'
 import { localeTags } from '@/region'
 import { Art, type Subject } from '@/ui/art'
 import { IconButton, T, Touch } from '@/ui/controls'
@@ -12,7 +12,7 @@ import { card, color } from '@/ui/theme'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import type { JobCardData, Price } from './models'
-import { amountText, applyState, jobState, placeText, priceUnit, scheduleLabel } from './format'
+import { amountText, applyState, jobState, ownerSummary, placeText, priceUnit, scheduleLabel } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: 'green' | 'gray' | 'amber' | 'red'; tick?: boolean
@@ -111,8 +111,7 @@ export function JobFoot({ job, compact, own }: { job: JobCardData; compact?: boo
   return job.mine ? <View style={[s.person, { minHeight: compact ? 43 : 45 }]}>
     <View style={{ flex: 1, gap: 4 }}>
       <T tone="detail" ink={job.pending ? color.green : color.secondary}>
-        {job.state !== 'OPEN' ? jobState(job.state,t) :
-          job.pending ? countText('application',job.pending,language) : t('Još nema prijava')}
+        {own && job.state !== 'OPEN' ? timeAgo(job.publishedAt,language,job.zone) : ownerSummary(job,language,t)}
       </T>
       {!own && <T tone="small" muted>{timeAgo(job.publishedAt,language,job.zone)}</T>}
     </View>

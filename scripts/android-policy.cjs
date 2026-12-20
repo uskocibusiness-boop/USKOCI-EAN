@@ -9,6 +9,15 @@ module.exports = function androidPolicy(config, { local, play }) {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
     app.$['android:networkSecurityConfig'] = '@xml/uskoci_network';
     app.$['android:usesCleartextTraffic'] = 'false';
+    // Browsing, typing and manual place selection remain available without
+    // GPS, a network location provider or a microphone.
+    const features = mod.modResults.manifest['uses-feature'] ??= [];
+    for (const name of ['microphone', 'location', 'location.gps', 'location.network']) {
+      const id = 'android.hardware.' + name;
+      const item = features.find(feature => feature.$['android:name'] === id);
+      if (item) item.$['android:required'] = 'false';
+      else features.push({ $: { 'android:name': id, 'android:required': 'false' } });
+    }
     return mod;
   });
   config = withDangerousMod(config, ['android', async mod => {

@@ -27,10 +27,16 @@ const rangeEnd = /^\s*(?:ili|or|ose|[-−–—/×x])\s*\d/
 const insteadOf = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
 const priceWithBasis = new RegExp('(?:^|[\\s,])(' + amountPattern + ')\\s*,?\\s*(?:' +
   [hour,person,total].map(re => re.source).join('|') + ')')
+const basisThenPrice = new RegExp('(?:^|\\s)(?:' + [hour,person,total].map(re => re.source).join('|')
+  + ')\\s*[:,]?\\s*(' + amountPattern + ')(?=\\s*(?:[.!?;](?!\\d)|$))')
 const explicitEach = new RegExp('(?:^|\\b(?:osob[ae]|ljudi|radnik\\w*|majstor\\w*|covje?k\\w*)\\s*,?\\s+)po\\s+(' + amountPattern + ')\\s*[.!]?$')
 const byItem = /\b(?:ormar\w*|kutij\w*|komad\w*|paket\w*|stranic\w*|kvadrat\w*|kg|m2|m²)\s+po\s*$/
-const thousands = /\b(\d{1,3}|[a-z]{2,10})\s+(?:hiljad[aeu]|iljad[ai]|tisuc[aeu]?|mije|thousand)\b/g
-function expandThousands(value: string): string {
+const thousands = /\b(\d{1,3}|[a-z]{2,10})\s+(?:hiljad[aeu]|iljad[ai]|tisuc[aeu]?|tisoc|mije|thousand)\b/g
+export function hasPriceBasis(normalized: string): boolean {
+  return hour.test(normalized) || person.test(normalized) || total.test(normalized)
+}
+
+export function expandThousands(value: string): string {
   return value.replace(thousands, (whole: string, word: string) => {
     const number = numeric(word)
     return /^[1-9]\d{0,2}$/.test(number) ? String(Number(number) * 1000) : whole
@@ -59,7 +65,7 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   const wantsOffers = offers.test(flat) && !/\b(?:bez|necu|ne zelim|no|without|not)\s+(?:ponud\w*|offers?|quotes?)\b/.test(flat)
   const marker = flat.search(insteadOf)
   const picked = hits.length === 2 && marker > hits[0]!.index && marker < hits[1]!.index ? hits[0] : hits.at(-1)
-  const unitPrice = priceWithBasis.exec(flat)
+  const unitPrice = priceWithBasis.exec(flat) ?? basisThenPrice.exec(flat)
   const each = (facts.people ?? 1) > 1 ? explicitEach.exec(flat) : null
   const rounded = facts.priceMode === 'MY_PRICE' && expanded !== stated
     ? /^(?:ipak|neka (?:ipak )?bude|actually)\s+(\d+)\s*[.!]?$/.exec(flat) : null

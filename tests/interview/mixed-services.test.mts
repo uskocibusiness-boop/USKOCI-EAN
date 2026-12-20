@@ -174,6 +174,10 @@ test('the noun after a clarification can complete the same offer without a repea
   const {say,calls} = conversation('sr-Latn','WORKER')
   const start = await say('Popravljam dronove privatno u Nišu i Beogradu, do 25 km.')
   assert.equal(start.missing[0],'specify')
+  const help = await say('Ne znam naziv.')
+  assert.equal(help.missing[0],'specify')
+  assert.notEqual(help.reply,start.reply)
+  assert.deepEqual(help.facts,start.facts)
   const proposal = await say('Servis dronova.')
   assert.equal(proposal.status,'READY')
   assert.deepEqual(proposal.facts.areas,['Niš','Beograd'])
@@ -189,6 +193,43 @@ test('the noun after a clarification can complete the same offer without a repea
   const other = await different.say('Krečenje zidova.')
   assert.ok(other.missing.includes('capacity'))
   assert.equal(other.facts.services[0]?.capacity,undefined)
+})
+
+test('a reply to a naming question is not itself evidence of a marketable service', async () => {
+  const opening = 'Imam jedan zadatak u Nišu sutra, 5000 dinara ukupno.'
+  const vague: Record<Language,string> = {
+    'sr-Latn':'Nisam siguran.', 'sr-Cyrl':'Не знам.',bs:'Hvala lijepo.',hr:'Ne znam naziv.',
+    sl:'Ne vem.',mk:'Не сум сигурен.',sq:'Nuk e di.',en:'Not sure.',
+  }
+  for (const language of Object.keys(vague) as Language[]) {
+    const base = context(language,'NEED')
+    const text = repair[language][0]
+    const before = await runInterview({...base,text:vague[language]})
+    assert.equal(before.missing[0],'specify')
+    const history = [{role:'assistant' as const,text:before.reply}]
+    const clarify = await runInterview({...base,text:vague[language],facts:before.facts,history},
+      async()=>assert.fail('an acknowledgement has no work to extract'))
+    assert.equal(clarify.source,'LOCAL')
+    assert.notEqual(clarify.reply,before.reply)
+    assert.equal(clarify.status,'ASK')
+    assert.deepEqual(clarify.facts.services,[])
+    const actual = await runInterview({...base,text,facts:clarify.facts,history:[{role:'assistant',text:clarify.reply}]})
+    assert.equal(actual.status,'READY',language)
+    assert.equal(actual.facts.services[0]?.label,accepted.label)
+  }
+  for (const unclear of ['Kako god.', 'Bilo šta.', 'Po dogovoru.', 'To je sve.', 'Pitanje je nejasno.',
+    'Nešto oko računara.', 'Treba mi neko pouzdan.', 'Any kind of work.', 'Whatever is needed.', 'Thank you.']) {
+    const {say} = conversation('sr-Latn','NEED')
+    const initial = await say(opening)
+    const answer = await say(unclear)
+    assert.equal(answer.status,'ASK',unclear)
+    assert.deepEqual(answer.facts.services,[],unclear)
+    assert.deepEqual(answer.facts.price,initial.facts.price)
+    assert.deepEqual(answer.facts.locations,initial.facts.locations)
+    const done = await say('Popravka teleskopa.')
+    assert.equal(done.status,'READY')
+    assert.equal(done.facts.services[0]?.label,'Popravka teleskopa')
+  }
 })
 
 test('a focused long profile keeps relevant candidates, the latest correction and no duplicated current turn', async () => {

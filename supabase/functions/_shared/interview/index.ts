@@ -12,7 +12,7 @@ import { message, type Message } from './messages.ts'
 import { tradeQuestion } from './trades.ts'
 import { numeric, readSchedule, standaloneTime, timeIssue } from './schedule.ts'
 import { applySelections, localSelection, needsHandoff, reconcile, resumeDeclaration } from './services.ts'
-import { clean, correction, fold, hasChoice, key, risk } from './text.ts'
+import { clean, correction, fold, hasChoice, key, noDescription, risk } from './text.ts'
 import type { GeminiTransport, InterviewFacts, InterviewInput, InterviewResult, ServicePlan } from './types.ts'
 
 export type * from './types.ts'
@@ -133,6 +133,12 @@ function currentQuestion(input: InterviewInput, previous: Message[]): Message | 
   return shortAnswers.find(code => message(input.language, code, input.currency) === last.text) ?? previous[0]
 }
 
+function askedForName(input: InterviewInput): boolean {
+  const last = input.history?.at(-1)
+  return last?.role === 'assistant' && (last.text === message(input.language,'specify',input.currency)
+    || last.text === message(input.language,'describe',input.currency))
+}
+
 function repeatedValue(
   input: InterviewInput, facts: InterviewFacts, index: Index, places: string[],
   quantity: boolean, amount: boolean, schedule: boolean,
@@ -185,8 +191,7 @@ function turn(
   const answer = question === 'locations' || question === 'areas' || question === 'route'
   const found = readPlaces(raw)
   const lastQuestion = input.history?.at(-1)
-  const explicit = lastQuestion?.role === 'assistant'
-    && lastQuestion.text === message(input.language, 'specify', input.currency)
+  const explicit = askedForName(input)
   const chooseOne = lastQuestion?.role === 'assistant'
     && lastQuestion.text === message(input.language, 'single', input.currency)
   const reusePlace = ((explicit || chooseOne) && !facts.services.length) || (input.role === 'NEED' && correction.test(text))
@@ -315,9 +320,10 @@ function plainResult(
   codes: Message[], model?: ModelDelta,
 ): InterviewResult {
   const response = codes[0] ?? (input.role === 'NEED' ? 'readyNeed' : 'readyWorker')
+  const prompt = response === 'specify' && askedForName(input) ? 'describe' : response
   return {
     status, facts, missing: codes,
-    reply: model?.decision === 'ASK' && model.question ? model.question : message(input.language, response, input.currency),
+    reply: model?.decision === 'ASK' && model.question ? model.question : message(input.language, prompt, input.currency),
     source: model ? 'GEMINI' : 'LOCAL',
     ...(model?.usage ? { usage: model.usage } : {}),
   }
@@ -353,6 +359,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const previous = missing(input, initial, index)
   if (!raw || !clean(raw, 8192)) return plainResult(input, initial, 'ASK', previous.length ? previous : ['clarify'])
   const local = turn(context, initial, index, previous)
+  if (local.pending[0] === 'specify' && (noDescription.test(key(raw)) || standaloneTime(numeric(key(raw))))) {
+    return plainResult(context,local.facts,'ASK',local.pending)
+  }
   if (local.pending[0] === 'specify' && !local.facts.services.length) {
     const reply = tradeQuestion(context,index.names)
     if (reply) return { ...plainResult(context,local.facts,'ASK',local.pending), reply }

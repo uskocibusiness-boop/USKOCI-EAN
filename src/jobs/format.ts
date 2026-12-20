@@ -1,3 +1,4 @@
+import { countText } from '../i18n/quantities.ts'
 import type { Translator } from '../i18n/index.tsx'
 import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
 import { placeById, placeName } from '../places/index.ts'
@@ -70,6 +71,18 @@ export function jobState(state: JobState, t: Translator) {
     case 'CANCELLED': return t('Otkazan')
     case 'EXPIRED': return t('Istekao rok')
   }
+}
+
+export function ownerSummary(
+  job: Pick<JobCardData, 'state' | 'people' | 'free' | 'pending'>,
+  language: Language,
+  t: Translator,
+) {
+  if (job.state !== 'OPEN') return jobState(job.state, t)
+  if (job.free <= 0) return t('Popunjeno')
+  if (job.pending) return countText('application', job.pending, language)
+  if (job.free < job.people) return t('Još {places}', { places: countText('place', job.free, language) })
+  return t('Nema novih prijava')
 }
 
 export function applyState(state: ApplicationState, t: Translator) {

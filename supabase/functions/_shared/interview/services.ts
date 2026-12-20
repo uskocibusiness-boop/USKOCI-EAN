@@ -5,8 +5,8 @@ import { readCapacity, readHandoff, readModes, readPlaces } from './details.ts'
 import { removing } from './changes.ts'
 import { equivalent } from './equivalents.ts'
 import { tradeReply } from './trades.ts'
-import { key, correction, hasChoice, risk } from './text.ts'
-import type { Message } from './messages.ts'
+import { key, correction, hasChoice, noDescription, risk } from './text.ts'
+import { message, type Message } from './messages.ts'
 import type { CatalogNode, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type Index = ReturnType<typeof indexCatalog>
@@ -131,7 +131,16 @@ export function localSelection(
 // inferred permissions, catalogue IDs, or declarations for another offer.
 export function resumeDeclaration(input: InterviewInput, selections: Selection[]): void {
   if (input.facts?.services.length || selections.length !== 1 || selections[0]!.remove) return
-  const prior = input.history?.at(-2)
+  const history = input.history ?? []
+  let i = history.length - 2
+  let prior = history[i]
+  while (i >= 2 && prior?.role === 'user' && noDescription.test(key(prior.text))) {
+    const prompt = history[i - 1]
+    if (prompt?.role !== 'assistant' || (prompt.text !== message(input.language,'specify',input.currency)
+      && prompt.text !== message(input.language,'describe',input.currency))) return
+    i -= 2
+    prior = history[i]
+  }
   if (prior?.role !== 'user' || risk(prior.text) || hasChoice(prior.text, input.language)) return
   const service = selections[0]!.service
   const object = key(service.label).split(' ').at(-1)!
