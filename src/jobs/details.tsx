@@ -16,6 +16,7 @@ import { Applications } from './applications'
 import { Apply } from './apply'
 import { Fact, JobFacts, PersonName, Slots, Tag } from './card'
 import { Description } from './description'
+import { ownerStops } from './stops'
 import { jobState } from './format'
 import { applyStatus, taskAction, taskReads, type TaskAction } from './offer'
 import { issue } from './problem'
@@ -74,7 +75,7 @@ function Overview({job}: {job:Job}) {
       </View>}
     <Rule/>
     <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff} mediaIds={job.mediaIds}
-      places={job.places} exactPlaces={job.mine?job.exactPlaces:null}/>
+      places={job.places} exactPlaces={ownerStops(job)}/>
     {!job.restricted && <><Rule/><PublicQuestions job={job}/></>}
   </Reveal>
 }

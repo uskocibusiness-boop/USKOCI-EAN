@@ -17,6 +17,8 @@ test('a receipt or message in one conversation only refreshes that room, the inb
   assert.ok(match(['messages.thread', { id: 'a' }]))
   assert.ok(match(['messages.thread', { id: 'b' }]))
   assert.equal(match(['messages.thread', { id: 'unrelated' }]), false)
+  assert.ok(match(['messages.original', { id: 'b', replyId: 'older' }]))
+  assert.equal(match(['messages.original', { id: 'unrelated', replyId: 'older' }]), false)
   for (const key of ['messages.list','alerts.unread','alerts.list']) assert.ok(match([key]))
   for (const key of ['alerts.device','home.feed','schedule.days','tasks.search','account.self']) assert.equal(match([key]), false)
   assert.equal(queue.drain(), undefined)
@@ -30,6 +32,7 @@ test('a missed revision, unknown topic or change of visibility never reuses a na
     queue.accept(event)
     const match = queue.drain()!
     assert.ok(match(['messages.thread',{ id:'c' }]))
+    assert.ok(match(['messages.original',{ id:'c', replyId:'older' }]))
     if (event.revision === 4 || ['constructor','new-topic'].includes(event.topic)) {
       assert.ok(match(['other.private']))
       assert.ok(match(['alerts.device']))

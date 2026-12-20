@@ -55,7 +55,7 @@ export function ProfileScreen() {
   const t = useT()
   const { account } = useAccount()
   const focused = useIsFocused()
-  const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused, 0)
+  const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused, 15_000)
   const drafts = useWorkDrafts(focused)
   const { name, avatarId } = account.profile
   const { width, fontScale } = useWindowDimensions()

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Animated, { Easing, FadeInDown, useReducedMotion } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { router, useIsFocused } from 'expo-router'
 import {
   BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon, SignOutIcon,
@@ -19,9 +20,6 @@ import { Rule } from './page'
 import { SearchBar } from './search'
 import { color } from './theme'
 
-const menuEntry = FadeInDown.withInitialValues({opacity:0,transform:[{translateY:-9}]})
-  .duration(178).easing(Easing.out(Easing.cubic))
-
 export function MainHeader({ title, tools, count, search }: {
   title?: string; tools?: ReactNode; count?: number
   search?: { open:boolean; toggle:(open:boolean)=>void; value:string; onChange:(value:string)=>void; hint:string; testID:string }
@@ -35,7 +33,30 @@ export function MainHeader({ title, tools, count, search }: {
   const t = useT()
   const [visible, open] = useState(false)
   const [error, setError] = useState<string>()
+  const closing = useRef(false)
+  const progress = useSharedValue(0)
+  const shade = useAnimatedStyle(() => ({opacity:progress.get()}))
+  const pop = useAnimatedStyle(() => ({
+    transform:[{translateY:-10*(1-progress.get())},{scale:.956+.044*progress.get()}],
+  }))
+  useEffect(() => {
+    if (!active) open(false)
+    if (!visible || !active) {
+      progress.set(0)
+      closing.current = false
+    } else progress.set(reduce?1:withTiming(1,{duration:176,easing:Easing.out(Easing.cubic)}))
+  },[active,visible,reduce,progress])
+  function dismissed() { open(false) }
+  function close() {
+    if (closing.current) return
+    closing.current = true
+    if (reduce) return dismissed()
+    progress.set(withTiming(0,{duration:132,easing:Easing.in(Easing.quad)},done => {
+      if (done) scheduleOnRN(dismissed)
+    }))
+  }
   function go(route: string) {
+    if (closing.current) return
     open(false)
     router.push(route)
   }
@@ -49,12 +70,10 @@ export function MainHeader({ title, tools, count, search }: {
   return <>
     <View style={[s.header,!!title && s.compact]}>
       {title ? <T tone="title" accessibilityRole="header" style={{ flex: 1 }}>{title}</T> :
-        <View style={{ flex: 1 }}><Logo target width={Math.max(86, Math.min(120, width - 212))} /></View>}
+        <View style={{ flex: 1 }}><Logo target width={Math.max(86, Math.min(120, width - 160))} /></View>}
       {!wrap && tools}
       {!!search && <IconButton label={search.hint} icon={MagnifyingGlassIcon} size={25} plain testID="open-search"
         onPress={() => search.toggle(true)}/>}
-      {!title && <IconButton label={t('Podešavanja')} testID="settings" icon={GearSixIcon}
-        plain size={25} onPress={() => go('/podesavanja')} />}
       <IconButton label={t('Obaveštenja')} testID="alerts" icon={BellIcon} plain size={25}
         onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
       <Touch accessibilityLabel={t('Meni profila')} accessibilityState={{expanded:visible}}
@@ -65,14 +84,14 @@ export function MainHeader({ title, tools, count, search }: {
     </View>
     {wrap && <View style={s.tools}>{tools}</View>}
     <Modal visible={visible && active} transparent statusBarTranslucent navigationBarTranslucent
-      animationType={reduce?'none':'fade'} onRequestClose={() => open(false)}>
-      <View style={[s.veil,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+14,paddingRight:right+14}]}>
-        <Pressable accessible={false} onPress={()=>open(false)} style={StyleSheet.absoluteFill}/>
-        {visible && <Animated.View entering={reduce?undefined:menuEntry} style={s.menu}
-          accessibilityViewIsModal onAccessibilityEscape={()=>open(false)} testID="profile-menu">
+      animationType="none" onRequestClose={close}>
+      <Animated.View style={[s.veil,shade,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+14,paddingRight:right+14}]}>
+        <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill}/>
+        {visible && <Animated.View style={[s.menu,pop]}
+          accessibilityViewIsModal onAccessibilityEscape={close} testID="profile-menu">
           <View style={s.menuTitle}>
             <T tone="section" accessibilityRole="header" style={{flex:1}}>{t('Meni profila')}</T>
-            <IconButton plain icon={XIcon} label={t('Zatvorite')} onPress={()=>open(false)}/>
+            <IconButton plain icon={XIcon} label={t('Zatvorite')} onPress={close}/>
           </View>
           <ScrollView style={{flexShrink:1}} contentContainerStyle={s.menuBody} showsVerticalScrollIndicator={false}>
         <Touch quiet style={s.identity} onPress={() => go('/profil')} testID="profile-open"
@@ -89,21 +108,21 @@ export function MainHeader({ title, tools, count, search }: {
         <Row label={t('Moji zadaci')} icon={ListChecksIcon} onPress={() => go('/moji-zadaci')} />
         <Row label={t('Moje prijave')} icon={PaperPlaneTiltIcon} onPress={() => go('/moje-prijave')} />
         <Row label={t('Moj raspored')} icon={CalendarBlankIcon} onPress={() => go('/raspored')} />
-        <Row label={t('Podešavanja')} icon={GearSixIcon} onPress={() => go('/podesavanja')} />
+        <Row label={t('Podešavanja')} testID="menu-settings" icon={GearSixIcon} onPress={() => go('/podesavanja')} />
         <Rule />
         <Row label={t('Odjavite se')} icon={SignOutIcon} testID="logout"
           onPress={() => void signOut().catch(err => setError(explain(t, err)))} />
         <Notice text={error} />
           </ScrollView>
         </Animated.View>}
-      </View>
+      </Animated.View>
     </Modal>
   </>
 }
 
 const s = StyleSheet.create({
   veil:{flex:1,backgroundColor:color.veil,alignItems:'flex-end'},
-  menu:{width:'100%',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},
+  menu:{width:'100%',transformOrigin:'right top',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},
   menuTitle:{flexDirection:'row',alignItems:'center',paddingLeft:20,paddingRight:9,paddingVertical:7,gap:8},
   menuBody:{paddingHorizontal:20,paddingTop:4,paddingBottom:10},
   header: { paddingLeft:20,paddingRight:14,flexDirection:'row',alignItems:'center',gap:1,minHeight:62,paddingVertical:7 },

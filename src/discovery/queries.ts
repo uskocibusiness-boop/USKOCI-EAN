@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MapBounds } from '@/map/types'
 import { useRead } from '@/data/requests'
 import { read } from '@/data/rpc'
 import { vault } from '@/data/client'
 import { nextClosing, uniqueItems } from './results.ts'
+import { discoveryKey, freshness, initialSearch, type StampedPage } from './search-cache.ts'
 import { enoughPins, pinRequest, sameBox } from './focus.ts'
 import {
   restoreFilters, sameSaved, savedFilters, searchBody, type Filters, type Scope, type SearchBody, type SearchCursor, type SearchPage,
 } from './filters.ts'
 
 type PageKey = { asOf: string; cursor: SearchCursor }
-type StampedPage = SearchPage & { requested: number }
-const freshness = 20_000
 
 type PinSearch = { base: SearchBody; request: NonNullable<ReturnType<typeof pinRequest>> }
 
@@ -45,8 +44,10 @@ export function useFocusedPins(base: SearchBody, page: SearchPage | undefined, w
 
 export function useResults(filters: Filters, group: Scope | undefined, enabled: boolean) {
   const body = useMemo(() => searchBody(filters, group), [filters, group])
+  const cache = useQueryClient()
+  const initial = useMemo(() => initialSearch(cache, body), [cache, body])
   const result = useInfiniteQuery({
-    queryKey: ['tasks.search', 'discovery', body], enabled, staleTime: freshness,
+    ...initial, queryKey: discoveryKey(body), enabled, staleTime: freshness,
     initialPageParam: null as PageKey | null,
     queryFn: async ({ pageParam, signal }): Promise<StampedPage> => {
       const requested = Date.now()
@@ -75,10 +76,9 @@ export function useResults(filters: Filters, group: Scope | undefined, enabled: 
   return { result, body, first, items }
 }
 
-export function useSelected(id: string | null, filters: Filters, enabled: boolean) {
-  return useRead<SearchPage>('tasks.search', {
-    ...searchBody(filters), ids: [id], map: false, limit: 1,
-  }, !!id && enabled, freshness)
+export function useSelected(id: string | null, base: SearchBody, enabled: boolean) {
+  const body = useMemo(() => id ? { ...base, ids: [id], map: false, limit: 1 } : {}, [base, id])
+  return useRead<SearchPage>('tasks.search', body, !!id && enabled, freshness)
 }
 
 export function useSavedSearches(userId: string) {

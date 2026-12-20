@@ -10,7 +10,8 @@ export type ApplicationState = 'PENDING' | 'SELECTED' | 'DECLINED' | 'WITHDRAWN'
 export type AgreementState = 'ACTIVE' | 'AWAITING' | 'PROBLEM' | 'CANCEL_PENDING' | 'CANCELLED' | 'DONE'
 export type Basis = 'TOTAL' | 'PER_PERSON' | 'HOURLY'
 
-export type JobPlace = MapPoint & { placeId: string; name: string; city?: string; area?: string | null; note?: string | null }
+export type JobPlace = MapPoint & { placeId: string; name: string; city?: string; area?: string | null }
+export type ExactJobPlace = JobPlace & { privateLabel?: string | null; note?: string | null }
 export type JobTime = {
   zone: string
   timeKind: 'FLEXIBLE' | 'FIXED_WINDOW'
@@ -45,7 +46,7 @@ export type Job = JobCardData & {
   mediaIds: string[]
   handoff: ServicePlan['handoff'] | null
   service: { id: string; label: string }
-  exactPlaces: JobPlace[] | null
+  exactPlaces: ExactJobPlace[] | null
   slotPrices: number[] | null
   minimumPrices: number[] | null
   capacities: Capacity[]
@@ -80,4 +81,5 @@ export type Application = {
   agreementId: string | null
   agreementState: AgreementState | null
   task: JobCardData | null
+  suggestedService?: string
 }

@@ -1,5 +1,5 @@
 import type { Person } from '../account/models.ts'
-import type { AgreementState, Capacity, JobCardData, JobPlace } from '../jobs/models.ts'
+import type { AgreementState, Capacity, ExactJobPlace, JobCardData } from '../jobs/models.ts'
 import type { CurrencyCode } from '../region/index.ts'
 import { instantMillis } from '../region/index.ts'
 
@@ -34,7 +34,7 @@ export type AgreementEvent = {
 }
 export type Review = { mine:boolean; score:number; comment:string|null; published:boolean; at:string }
 export type AgreementDetail = Agreement & {
-  description:string|null; mediaIds:string[]; exactPlaces:JobPlace[]|null
+  description:string|null; mediaIds:string[]; exactPlaces:ExactJobPlace[]|null
   hasGroup:boolean; canMessage:boolean; events:AgreementEvent[]; reviews:Review[]
 }
 export type AgreementAction = 'submit'|'confirm'|'object'|'propose'|'accept'|'decline'|'retract'|'cancel'|'review'

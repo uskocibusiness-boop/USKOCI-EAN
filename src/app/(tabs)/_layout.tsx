@@ -7,11 +7,13 @@ import { navLayout, tabLabelSize } from '@/ui/nav-layout'
 import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { useLocale } from '@/i18n'
-import Animated, { useAnimatedReaction, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
+import Animated, { Easing, FadeIn, useAnimatedReaction, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { MapTabsProvider, useMapTabs } from '@/ui/map-tabs'
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
+
+const mark = FadeIn.duration(142).easing(Easing.out(Easing.cubic))
 
 function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const { bottom } = useSafeAreaInsets()
@@ -55,7 +57,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
           <NavIcon name={route.name} selected={selected}/>
           <T tone={selected ? 'label' : 'small'} ink={ink} numberOfLines={1} adjustsFontSizeToFit
             minimumFontScale={measured ? .94 : .82} maxFontSizeMultiplier={sizing.maxScale} style={s.label}>{label}</T>
-          <View style={[s.indicator,selected && s.current]}/>
+          <View style={s.indicator}>
+            {selected && <Animated.View entering={reduce ? undefined : mark} style={s.current}/>}
+          </View>
         </Touch>
       })}
     </View>
@@ -79,5 +83,5 @@ const s = StyleSheet.create({
   fit:{flexGrow:1,flexShrink:1,flexBasis:'auto'},
   label:{fontSize:tabLabelSize,textAlign:'center',maxWidth:'100%'},
   indicator:{width:20,height:3,marginTop:'auto',borderRadius:3},
-  current:{backgroundColor:color.green},
+  current:{flex:1,borderRadius:3,backgroundColor:color.green},
 })

@@ -139,7 +139,7 @@ export function AccountGate({ session, children }: {
   const a = result.data
   const lang = a?.profile?.language
   useEffect(() => {
-    const refresh = () => { void cache.invalidateQueries({ queryKey:['account.self'] }) }
+    const refresh = () => { void cache.invalidateQueries({ queryKey:['account.self'] },{cancelRefetch:false}) }
     const app = AppState.addEventListener('change',status => { if (status === 'active') refresh() })
     const watch = cache.getQueryCache().subscribe(event => {
       if (event.type !== 'updated' || event.action.type !== 'error' || event.query.queryKey[0] === 'account.self') return

@@ -5,7 +5,7 @@ import { useLocale, useT, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
 import { placeById, placeLabel } from '@/places'
-import { localityName } from '@/places/locality'
+import { stopText } from '@/jobs/stops'
 import { territoryName } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
@@ -155,11 +155,15 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
       <T tone="section" style={{marginTop:7}}>{work ? t('Gde radite') : anchors.length>1 ?
         t('Redosled stanica') : t('Mesto zadatka')}</T>
       {anchors.map((anchor,i) => {
-        const p = points[i]
+        // After acknowledgement the server's saved label supersedes the local map preview.
+        const p = matched ? d.points[i] : points[i]
         const place = p && placeById(p.placeId)
+        const fallback = place ? placeLabel(place,language) : anchor || t('Izaberite mesto')
+        const saved = p && !work ? stopText(p,fallback,language) : null
+        const lines = saved && [saved.locality,saved.note].filter(Boolean).join('\n')
         return <Row key={i} testID={'stop-'+i} art={anchors.length===1 ? 'pin' : i===0 ? 'startPin' : 'endPin'}
-          label={(anchors.length>1 ? (i+1)+'. ' : '') + (p?.city ? localityName(p,language) : place ? placeLabel(place,language) : anchor || t('Izaberite mesto'))}
-          detail={p ? p.note || t('Proverite ili pomerite pin') : t('Potrebna je potvrda na mapi')}
+          label={(anchors.length>1 ? (i+1)+'. ' : '') + (saved?.title || fallback)}
+          detail={p ? lines || t('Proverite ili pomerite pin') : t('Potrebna je potvrda na mapi')}
           disabled={disabled} onPress={() => edit(i)}
           trailing={p ? <CheckCircleIcon weight="fill" color={color.green} size={23}/> :
             <ArrowRightIcon color={color.green} size={21}/>} />
@@ -175,7 +179,7 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
     </>}
     <Rule />
     <Button testID="return-to-chat" variant="secondary" label={t('Nastavite razgovor')} onPress={onBack} disabled={disabled} />
-    {index!=null && <PointEditor draft={d} index={index} previous={points[index]}
+    {index!=null && <PointEditor draft={d} index={index} previous={matched ? d.points[index] : points[index]}
       onClose={() => edit(undefined)} onSave={save} />}
   </Screen>
 }

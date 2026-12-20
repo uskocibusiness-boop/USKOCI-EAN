@@ -1009,4 +1009,22 @@ export const jobs = {
     sq: 'Sa veta do të punoni për këtë detyrë?',
     en: 'How many of you will work on this task?',
   },
+  'Prijavljujete se kao privatno lice.': {
+    'sr-Cyrl': 'Пријављујете се као приватно лице.',
+    bs: 'Prijavljujete se kao privatno lice.',
+    hr: 'Prijavljujete se kao privatna osoba.',
+    sl: 'Prijavljate se kot zasebnik.',
+    mk: 'Се пријавувате како приватно лице.',
+    sq: 'Po aplikoni si individ privat.',
+    en: 'You’re applying as a private individual.',
+  },
+  'Prijavljujete se kao poslovni korisnik.': {
+    'sr-Cyrl': 'Пријављујете се као пословни корисник.',
+    bs: 'Prijavljujete se kao poslovni korisnik.',
+    hr: 'Prijavljujete se kao poslovni korisnik.',
+    sl: 'Prijavljate se kot poslovni uporabnik.',
+    mk: 'Се пријавувате како деловен корисник.',
+    sq: 'Po aplikoni si përdorues biznesi.',
+    en: 'You’re applying as a business.',
+  },
 } as const satisfies FeatureStrings

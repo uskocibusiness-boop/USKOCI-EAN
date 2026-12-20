@@ -28,7 +28,7 @@ export function Header({ title, back, end, large }: {
   const t = useT()
   return <View style={s.header}>
     {back && <IconButton label={t('Nazad')} onPress={back} icon={ArrowLeftIcon} plain />}
-    <T tone={large ? 'title' : 'section'} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
+    {title ? <T tone={large ? 'title' : 'section'} accessibilityRole="header" style={{ flex: 1 }}>{title}</T> : <View style={{ flex:1 }}/>}
     {end}
   </View>
 }

@@ -21,9 +21,13 @@ const horizontal = (dx: number) => Math.min(Math.abs(dx), 1 - Math.abs(dx))
 
 // A wide overview can show a count. From city zoom onwards measure the
 // distance between the tips, independently of the label and touch area.
-function closeEnough(zoom: number) {
+function radiusAt(zoom: number) {
   const pixels = zoom < 11 ? Math.min(42, 10 * 2 ** (11 - zoom)) : Math.max(5, 10 - (zoom - 11) * .6)
-  const radius = pixels / worldSize(zoom)
+  return pixels / worldSize(zoom)
+}
+
+function closeEnough(zoom: number) {
+  const radius = radiusAt(zoom)
   return (a: Projected, b: Projected) => {
     const dx = horizontal(a.x - b.x), dy = a.y - b.y
     return dx * dx + dy * dy < radius * radius
@@ -37,7 +41,26 @@ export function markerGroups(
   const close = closeEnough(zoom)
   const entries = [...markers].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   const seen = new Set<string>()
-  const anchors: { tips: Projected[]; group: PinGroup }[] = []
+  type Anchor = { index: number; tips: Projected[]; group: PinGroup }
+  const groups: PinGroup[] = []
+  // A cell is at least one radius wide. Check its eight neighbours and
+  // wrap longitude at the date line. Two 26-bit indices fit a JS number.
+  const side = Math.min(2 ** 26, Math.max(1, Math.floor(1 / radiusAt(zoom))))
+  const cells = new Map<number, Anchor[]>()
+  const cell = (x: number, y: number) => y * side + (x + side) % side
+  function firstMatching(x: number, y: number, tip: Projected) {
+    let first: Anchor | undefined
+    for (let i = x - 1; i <= x + 1; i++) for (let j = y - 1; j <= y + 1; j++) {
+      const bucket = cells.get(cell(i, j))
+      if (!bucket) continue
+      // Preserve earlier ID order when two groups could both accept a pin.
+      for (const anchor of bucket) {
+        if (first && anchor.index >= first.index) break
+        if (anchor.tips.every(point => close(point, tip))) { first = anchor; break }
+      }
+    }
+    return first
+  }
   for (const marker of entries) {
     const count = marker.count ?? 1
     if (!validPoint(marker) || !marker.id.trim() || seen.has(marker.id) || !Number.isSafeInteger(count) || count <= 0) continue
@@ -46,27 +69,37 @@ export function markerGroups(
     const selected = marker.id === selectedId
     // Bound the whole group. A third pin in the middle must not join two
     // visibly separate jobs on opposite sides of it.
-    const near = !preview && !selected && anchors.find(other =>
-      !other.group.selected && other.tips.every(point => close(point, tip)))
+    const x = Math.floor(tip.x * side), y = Math.floor(tip.y * side)
+    const near = !preview && !selected && firstMatching(x, y, tip)
     if (near) {
-      near.tips.push(tip)
+      const head = near.tips[0]!
+      if (head.x !== tip.x || head.y !== tip.y) near.tips.push(tip)
       near.group.ids.push(marker.id)
       near.group.points.push(plainPoint(marker))
       near.group.count += count
       near.group.price = null
     } else {
-      anchors.push({ tips: [tip], group: {
+      const group: PinGroup = {
         ids: [marker.id], points: [plainPoint(marker)], anchor: plainPoint(marker), count, selected,
         price: count === 1 ? marker.price?.trim() || null : null, role: preview ? marker.role : undefined,
-      } })
+      }
+      if (!preview && !selected) {
+        const key = cell(x, y)
+        const bucket = cells.get(key)
+        const anchor = { tips: [tip], group, index: groups.length }
+        if (bucket) bucket.push(anchor)
+        else cells.set(key, [anchor])
+      }
+      groups.push(group)
     }
   }
-  return anchors.map(({ group }) => group)
+  return groups
 }
 
 /** Equal public points and a single server bucket open the corresponding list. Never invent a pin offset. */
 export function clusterTarget(group: PinGroup, zoom: number, visible: Frame): MapCamera | null {
   if (group.count <= 1 || zoom >= MAX_ZOOM) return null
+  if (group.points.every(point => point.latitude === group.anchor.latitude && point.longitude === group.anchor.longitude)) return null
   const tips = group.points.map(project)
   const separates = (at: number) => {
     const close = closeEnough(at)

@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue,
   withRepeat, withTiming, type SharedValue } from 'react-native-reanimated'
 import { useT } from '@/i18n'
-import { Art } from '@/ui/art'
+import { AssistantFace } from '@/ui/assistant'
 import { color } from '@/ui/theme'
 
 function Dot({ phase, start }: {phase: SharedValue<number>; start:number}) {
@@ -15,10 +15,27 @@ function Dot({ phase, start }: {phase: SharedValue<number>; start:number}) {
   return <Animated.View style={[s.dot,animated]}/>
 }
 
-export function PendingAnswer() {
+export function AnswerFace({ work, fresh, typing }: {work:boolean; fresh:boolean; typing:boolean}) {
+  const reduced=useReducedMotion()
+  const [smile,show]=useState(fresh && !reduced)
+  useEffect(()=>{
+    if(!smile) return
+    const timer=setTimeout(()=>show(false),900)
+    return ()=>clearTimeout(timer)
+  },[smile])
+  return <AssistantFace work={work} pose={typing?'attention':smile && fresh?'smile':'normal'} />
+}
+
+export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
   const t=useT()
   const phase=useSharedValue(0)
   const reduced=useReducedMotion()
+  const [wink,show]=useState(fresh && !reduced)
+  useEffect(()=>{
+    if(!wink) return
+    const timer=setTimeout(()=>show(false),420)
+    return ()=>clearTimeout(timer)
+  },[wink])
   useEffect(()=>{
     if(reduced) {phase.set(0);return}
     phase.set(withRepeat(withTiming(1,{duration:1050,easing:Easing.linear}),-1,false))
@@ -26,7 +43,7 @@ export function PendingAnswer() {
   },[reduced,phase])
   return <View style={s.row} accessible accessibilityLabel={t('Čekanje odgovora…')}
     accessibilityLiveRegion="polite" accessibilityState={{busy:true}}>
-    <Art name="symbol" size={31}/>
+    <AssistantFace work={work} pose={wink && fresh?'wink':'attention'}/>
     <View style={s.dots}>{[0,.14,.28].map(start=><Dot key={start} phase={phase} start={start}/>)}</View>
   </View>
 }

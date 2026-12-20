@@ -11,6 +11,7 @@ import { useLocale } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { formatDate, localeTags, markets } from '@/region'
 import { PersonName } from '@/jobs/card'
+import { useResults } from '@/messages/use-results'
 import { IconButton, T, Touch } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Loading, Rule, Screen } from '@/ui/page'
@@ -94,7 +95,7 @@ export function Reviews({id}:{id:string}) {
       return true
     }))??[]
   },[result.data])
-  const retry=()=>void result.refetch()
+  const list=useResults(result,direction,items.length)
   const summary=!given && person && (!own ? <View style={s.summary}><PersonName person={person}/><Rule/></View> :
     person.rating!=null && items.length>0 ? <View style={s.summary}>
       <View style={s.meta}>
@@ -108,16 +109,16 @@ export function Reviews({id}:{id:string}) {
   return <Screen title={t('Ocene')} onBack={back} scroll={false}>
     {own && <View style={s.tabs}><SwitchTabs first={t('Primljene')} second={t('Date')} active={received}
       change={select} prefix="reviews"/></View>}
-    {result.isPending ? <ListLoading count={4} variant="messages"/>:
-      (!given && !person || result.isError && !result.isFetchNextPageError) ? <Retry error={result.error} reload={retry}/>:
+    {list.loading ? <ListLoading count={4} variant="messages"/>:
+      (!given && !person || list.failed) ? <Retry error={result.error} reload={list.reload}/>:
       <Reveal style={{flex:1}}>
         <FlatList key={direction} testID={given?'given-reviews':'received-reviews'}
           data={items} keyExtractor={x=>x.agreementId} contentContainerStyle={s.list}
-          onRefresh={retry} refreshing={result.isRefetching} onEndReachedThreshold={.5}
-          onEndReached={()=>{if (focused && result.hasNextPage && !result.isFetching && !result.isError) void result.fetchNextPage()}}
+          onRefresh={list.refresh} refreshing={list.refreshing} onEndReachedThreshold={.5}
+          onEndReached={list.more}
           ListHeaderComponent={summary || undefined}
           ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
-            <Retry error={result.error} reload={()=>void result.fetchNextPage()}/>:undefined}
+            <Retry error={result.error} reload={list.next}/>:undefined}
           ListEmptyComponent={<Empty title={given?t('Još niste ocenili saradnju.'):t('Još nema ocena')}/>}
           ItemSeparatorComponent={Rule} renderItem={({item})=><ReviewLine item={item}/>}/>
       </Reveal>}

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
@@ -28,7 +29,7 @@ class DictationModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("UskociDictation")
-    Events("onPreview")
+    Events("onPreview", "onLevel")
 
     AsyncFunction("available") { id: String, tag: String, promise: Promise ->
       open(id, tag, promise, true)
@@ -94,6 +95,7 @@ class DictationModule : Module() {
     val probe: Boolean
   ) : RecognitionListener {
     private var stopping = false
+    private var lastLevelAt = -50L
     private val stopTimer = Runnable { stop() }
     private val timeout = Runnable { finish(if (probe) "UNAVAILABLE" else "NO_SPEECH") }
 
@@ -171,7 +173,16 @@ class DictationModule : Module() {
     })
     override fun onBeginningOfSpeech() {}
     override fun onReadyForSpeech(params: Bundle?) {}
-    override fun onRmsChanged(rmsdB: Float) {}
+    override fun onRmsChanged(rmsdB: Float) {
+      if (current !== this || probe || stopping || !rmsdB.isFinite()) return
+      val now = SystemClock.elapsedRealtime()
+      if (now - lastLevelAt < 50L) return
+      lastLevelAt = now
+      // Android provides recognizer-relative levels, not PCM dBFS. Keep
+      // silence still. The display never opens another microphone stream.
+      val level = ((rmsdB - 0.5) / 10.0).coerceIn(0.0, 1.0)
+      sendEvent("onLevel", mapOf("id" to id, "level" to level))
+    }
     override fun onBufferReceived(buffer: ByteArray?) {}
     override fun onPartialResults(partialResults: Bundle?) {
       if (probe || stopping || current !== this) return

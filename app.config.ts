@@ -108,6 +108,7 @@ const config: ExpoConfig = {
     '@maplibre/maplibre-react-native',
     ['./scripts/android-policy.cjs', { local, play }],
   ],
-  extra: { target, url, publishableKey, androidPush, ...(projectId ? { eas: { projectId } } : {}) },
+  extra: { target, url, publishableKey, androidPush,
+    signIn: { google:process.env.USKOCI_GOOGLE_SIGNIN==='1', apple:process.env.USKOCI_APPLE_SIGNIN==='1' }, ...(projectId ? { eas: { projectId } } : {}) },
 };
 export default config;

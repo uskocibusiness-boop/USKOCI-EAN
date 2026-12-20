@@ -23,6 +23,7 @@ module.exports = function androidPolicy(config, { local, play }) {
   config = withDangerousMod(config, ['android', async mod => {
     const res = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/xml');
     await fs.mkdir(res, { recursive: true });
+    await require('./screen-motion.cjs')(path.dirname(res));
     const loopback = '<domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain><domain includeSubdomains="false">localhost</domain></domain-config>';
     await fs.writeFile(path.join(res, 'uskoci_network.xml'),
       '<network-security-config><base-config cleartextTrafficPermitted="false"/>' +

@@ -1,6 +1,6 @@
 import { fitPoints, project, validPoint, type Frame } from '../map/geometry.ts'
 import type { MapCamera, MapPoint, MapViewport } from '../map/types.ts'
-import { searchPlaces } from '../places/index.ts'
+import { sources } from '../places/data.ts'
 import type { MarketCode } from '../region/index.ts'
 import { areaCenter, type Area, type SearchPage } from './filters.ts'
 import { corners, pointOf } from './results.ts'
@@ -23,9 +23,15 @@ export function areaCamera(area: Area | undefined, size: Frame): MapCamera | und
 export function initialCamera(market: MarketCode, area: Area | undefined, size: Frame): MapCamera {
   const explicit = areaCamera(area, size)
   if (explicit) return explicit
-  // The first four large cities provide an initial regional view. At z5
-  // the source omits many cities, so avoid an unreadably wide default.
-  const places = searchPlaces('', { market, limit: 4 })
+  // The public source already orders cities by priority. Don't build the
+  // multilingual text index just to centre the map on the first four.
+  const places: MapPoint[] = []
+  for (const [, code, , latitude, longitude, , parent] of sources) {
+    if (code !== market || parent != null) continue
+    places.push({ latitude, longitude })
+    if (places.length === 4) break
+  }
+  // At z5 the source omits many cities. Avoid an unreadably wide default.
   const view = fitPoints(places, size, 8)
   if (!view) return { center: { latitude: 43.6, longitude: 19.3 }, zoom: 6.5 }
   return { ...view, zoom: Math.max(view.zoom, 6.5) }

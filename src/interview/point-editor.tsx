@@ -14,7 +14,7 @@ import { GeoCredit, GeoPrompt, GeoSearch } from './geo-lookup'
 import { stops, type Confirmed, type Draft } from './models'
 
 type EditorProps = {
-  draft: Draft; index: number; previous: Confirmed | null; more?: boolean
+  draft: Draft; index: number; previous: Confirmed | null; more?: boolean; initial?: PinChoice
   onClose: () => void; onSave: (pin: Confirmed) => void
 }
 
@@ -29,7 +29,7 @@ export function PointEditor(props: EditorProps) {
   </Modal>
 }
 
-function StopEditor({ draft, index, previous, more, onClose, onSave, close }: EditorProps & {
+function StopEditor({ draft, index, previous, initial, more, onClose, onSave, close }: EditorProps & {
   close: { current: () => void }
 }) {
   const { t,language } = useLocale()
@@ -43,7 +43,7 @@ function StopEditor({ draft, index, previous, more, onClose, onSave, close }: Ed
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const hint = anchors[index] ?? ''
-  const [choice,setChoice] = useState(() => startingPin(hint,draft.market,work,previous))
+  const [choice,setChoice] = useState(() => initial ?? startingPin(hint,draft.market,work,previous))
   const [editing,edit] = useState<'find'|'assign'|undefined>(choice ? undefined : 'find')
   const [checking,check] = useState(false)
   const [offline,manualCity] = useState(false)

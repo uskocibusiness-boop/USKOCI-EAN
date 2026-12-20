@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { choosePoint, inlinePointTurn, pointName, pointProgress, samePin } from '../../src/interview/point-flow.ts'
+import { choosePoint, inlinePointTurn, shouldPresentPoint, pointName, pointProgress, samePin } from '../../src/interview/point-flow.ts'
 import { startingPin } from '../../src/interview/geo.ts'
 
 const at = '2026-12-20T09:00:00Z'
@@ -31,6 +31,24 @@ test('one location card follows the relevant answered pair while price, timing a
   assert.equal(inlinePointTurn({ ...d, stage: 'READY' }), 'h')
   d.turns.push(turn('i', 'Jugovićevo', { focus: { field: 'title' } }))
   assert.equal(inlinePointTurn(d), 'h')
+})
+
+test('a city can become actionable after a later service answer, without a second place change', () => {
+  const d = make(['Novi Sad'], [turn('city','U Novom Sadu.',{placesChanged:true})])
+  const services = d.facts.services
+  d.facts.services = []
+  const before = inlinePointTurn(d)
+  assert.equal(before, undefined)
+  d.facts.services = services
+  d.turns.push(turn('job','Krečenje dnevne sobe.'))
+  const anchor = inlinePointTurn(d)
+  assert.equal(anchor,'city')
+  assert.equal(shouldPresentPoint(before,anchor,'job','job'),true)
+  assert.equal(shouldPresentPoint(before,anchor,'job',undefined),false) // restore
+  assert.equal(shouldPresentPoint(anchor,anchor,'cost','cost'),false)
+  assert.equal(shouldPresentPoint(anchor,'change','change','change'),true)
+  assert.equal(shouldPresentPoint(anchor,'change','change','previous'),false)
+  assert.equal(shouldPresentPoint(anchor,undefined,'remote','remote'),false)
 })
 
 test('an absent, remote, incomplete or non-task location never mounts a card in the chat', () => {

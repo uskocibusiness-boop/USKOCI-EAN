@@ -47,7 +47,7 @@ function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
   </View>
 }
 
-type RoomProps={ id:string; navigation?:(menu:()=>void)=>ReactNode; groupId?:string }
+type RoomProps={ id:string; navigation?:(menu?:()=>void)=>ReactNode; groupId?:string }
 export function Room(props:RoomProps) {
   const {account}=useAccount()
   return <Conversation key={account.userId+'-'+props.id} {...props}/>
@@ -80,7 +80,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const loaded=link?.available?posts.find(p=>sameOriginal(link,p)):undefined
   const original=useQuery({
     queryKey:['messages.original',{id,replyId:originalOf}],
-    enabled:result.active && !!link?.available && !loaded,
+    enabled:result.enabled && !!link?.available && !loaded,
     staleTime:0,gcTime:0,retry:false,
     queryFn:({signal})=>read<Original>('messages.original',{id,replyId:originalOf},signal),
   })
@@ -136,10 +136,10 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
   }
-  if (!thread || (result.isError && !result.isFetchNextPageError)) {
-    return <Screen header={navigation?.(back)} title={t('Poruke')} onBack={back}>
-      {result.isPending ? <ListLoading count={1} variant="chat"/> :
-        <Retry error={result.error} reload={()=>void result.refetch()}/>}
+  if (!thread) {
+    return <Screen header={navigation?.()} title={t('Poruke')} onBack={back}>
+      {result.isPending || result.isFetching ? <ListLoading count={1} variant="chat"/> :
+        <Retry error={result.error} reload={()=>void result.refetch({cancelRefetch:false})}/>}
     </Screen>
   }
   const path=contextLink(thread)
@@ -163,7 +163,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         contentContainerStyle={s.list} maintainVisibleContentPosition={anchoring}
         onEndReached={more} onEndReachedThreshold={.28} onScrollToIndexFailed={missed}
         ListFooterComponent={result.isFetchingNextPage ? <Loading/> :
-          result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.fetchNextPage()}/> :
+          result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.fetchNextPage({cancelRefetch:false})}/> :
           result.hasNextPage ? <LinkButton label={t('Starije poruke')} disabled={result.isFetching}
             onPress={()=>void result.fetchNextPage({cancelRefetch:false})}/> : undefined}
         renderItem={renderPost}/>}

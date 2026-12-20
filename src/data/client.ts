@@ -10,6 +10,7 @@ export const build = Constants.expoConfig?.extra as {
   url: string
   publishableKey: string
   androidPush?: boolean
+  signIn?: import('../auth/providers').Connections
   eas?: { projectId: string }
 }
 export const configured = !!build?.publishableKey && !!build?.url

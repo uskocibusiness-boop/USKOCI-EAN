@@ -39,7 +39,9 @@ function Routes() {
   useMailLanguage()
   const reduced = useReducedMotion()
   return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'ios_from_right',
-    contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />
+    contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }}>
+    <Stack.Screen name="nova" options={{ animation:reduced?'none':'fade_from_bottom', animationDuration:210 }}/>
+  </Stack>
 }
 
 function Application() {

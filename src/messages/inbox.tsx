@@ -13,6 +13,7 @@ import { SearchBar } from '@/ui/search'
 import { Empty, Loading, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { Receipt } from './bubble'
+import { useResults } from './use-results'
 import { compactTime, delivery, threadLink, type Conversation } from './models'
 
 function preview(item:Conversation,t:Translator) {
@@ -73,7 +74,6 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
   const t = useT()
   const [text,change] = useState('')
   const [unread,select] = useState(false)
-  const [refreshing,refresh] = useState(false)
   const { width,fontScale } = useWindowDimensions()
   const stack = width<365 || fontScale>1.2
   const narrow=width<360 || fontScale>1.25
@@ -85,11 +85,8 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
     last => ({beforeAt:last.last?.at,beforeId:last.id}),{staleTime:15_000,enabled:!searching})
   const data = result.items
   const filtered = !!query || unread
-  const reload=async () => {
-    if (searching || result.isFetching) return
-    refresh(true)
-    try { await result.refetch({cancelRefetch:false}) } finally { refresh(false) }
-  }
+  const filterKey=JSON.stringify([taskId,query,unread])
+  const list=useResults(result,filterKey,data.length,searching)
   const renderRow=useCallback<ListRenderItem<Conversation>>(({item})=>
     <ConversationLine item={item} context={!!taskId} narrow={narrow} stacked={stacked}/>,[taskId,narrow,stacked])
   const divider=useCallback(()=><View style={[s.divider,{marginLeft:narrow?58:68}]}/>,[narrow])
@@ -106,16 +103,16 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
       <Chip testID="unread-only" label={t('Nepročitane')} selected={unread}
         onPress={()=>select(value=>!value)}/>
     </View>
-    {result.isPending ? <View style={s.loading}><ListLoading variant="messages" count={3}/></View> :
-      result.isError && !result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.refetch()}/> :
-      <FlatList key={JSON.stringify([taskId,query,unread])} testID="inbox" data={data} keyExtractor={key}
+    {list.loading ? <View style={s.loading}><ListLoading variant="messages" count={3}/></View> :
+      list.failed ? <Retry error={result.error} reload={list.reload}/> :
+      <FlatList key={filterKey} testID="inbox" data={data} keyExtractor={key}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={10}
-        contentContainerStyle={s.list} onRefresh={()=>void reload()} refreshing={refreshing}
-        onEndReached={searching?undefined:result.more} onEndReachedThreshold={.45} ItemSeparatorComponent={divider}
+        contentContainerStyle={s.list} onRefresh={list.refresh} refreshing={list.refreshing}
+        onEndReached={list.more} onEndReachedThreshold={.45} ItemSeparatorComponent={divider}
         ListEmptyComponent={searching?undefined:<Empty title={empty} detail={explanation} art={filtered?undefined:'chat'}
           action={filtered&&!search?.value?t('Svi razgovori'):undefined} onPress={()=>{change('');select(false)}}/>}
         ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
-          <Retry error={result.error} reload={()=>void result.fetchNextPage()}/>:undefined}
+          <Retry error={result.error} reload={list.next}/>:undefined}
         renderItem={renderRow}/>}
   </View>
 }

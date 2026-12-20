@@ -17,6 +17,13 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   return (answered.findLast(turn => turn.placesChanged) ?? answered[0])?.requestId
 }
 
+/** Offer the map on a newly actionable location, even if Gemini learned the
+ * city before the service. Neither hydration nor a price edit is a new offer. */
+export function shouldPresentPoint(previousAnchor: string | undefined, anchor: string | undefined,
+  latest: string | undefined, submitted: string | undefined): boolean {
+  return !!anchor && anchor !== previousAnchor && !!submitted && latest === submitted
+}
+
 export function usablePin(point: Confirmed | null | undefined, draft: Draft): point is Confirmed {
   return point?.confirmed === true && validPoint(point) && placeById(point.placeId)?.market === draft.market
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Keyboard, Platform, StyleSheet, View } from 'react-native'
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import { useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
 import { requireOptionalNativeModule } from 'expo'
 import { requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio'
 import { randomUUID } from 'expo-crypto'
@@ -9,9 +9,11 @@ import { MicrophoneIcon, StopIcon } from 'phosphor-react-native'
 import { backend } from '@/data/client'
 import { useLocale } from '@/i18n'
 import { Button, IconButton, LinkButton, T } from '@/ui/controls'
+import { Assistant } from '@/ui/assistant'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { dictationSession, type LocalSpeech, type Phase } from './session'
+import { levelFromPCM, boundedLevel } from './level'
 import { networkSpeech } from './network'
 import { shouldCancel, waitForForeground } from './foreground'
 
@@ -23,20 +25,6 @@ const native = ios || (Platform.OS === 'android' && Number(Platform.Version) >= 
   ? requireOptionalNativeModule<LocalSpeech>('UskociDictation') ?? undefined : undefined
 const local = ios && !native?.authorizeSpeech ? undefined : native
 
-function Listening() {
-  const reduced=useReducedMotion()
-  const pulse=useSharedValue(0)
-  useEffect(()=>{
-    if (!reduced) pulse.set(withRepeat(withTiming(1,{duration:740,easing:Easing.inOut(Easing.sin)}),-1,true))
-    return ()=>cancelAnimation(pulse)
-  },[pulse,reduced])
-  const wave=useAnimatedStyle(()=>({opacity:.38-.26*pulse.get(),transform:[{scale:1+.34*pulse.get()}]}))
-  return <View style={s.voice}>
-    <Animated.View style={[s.halo,wave]} />
-    <View style={s.center}><MicrophoneIcon size={32} color={color.paper} weight="fill"/></View>
-  </View>
-}
-
 // Dictation produces editable text only. It has no relationship to sending
 // a voice message to another person or publishing an interview turn.
 export function Dictation({ disabled, onText, onBusy }: Props) {
@@ -45,20 +33,40 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
   const [seconds, setSeconds] = useState(0)
   const job = useRef<Session | null>(null)
   const [partial, preview] = useState('')
+  const level = useSharedValue(0)
+  const reduced = useReducedMotion()
+  const lastSample = useRef(0)
+  const meter = useCallback((value:number) => {
+    // Let the meter decay if a device stops producing RMS events during silence.
+    level.set(withSequence(withTiming(boundedLevel(value),{duration:64}),
+      withDelay(115,withTiming(0,{duration:190}))))
+  },[level])
   const sessionId = useRef<string | undefined>(undefined)
   useEffect(() => {
     const sub = local?.addListener?.('onPreview', event => {
       if (event.id === sessionId.current && job.current?.phase()==='device' && AppState.currentState==='active')
         preview(event.text.slice(0,1200))
     })
-    return () => sub?.remove()
-  }, [])
+    const sound = reduced ? undefined : local?.addListener?.('onLevel', event => {
+      if (event.id === sessionId.current && job.current?.phase()==='device' && AppState.currentState==='active')
+        meter(event.level)
+    })
+    return () => { sub?.remove(); sound?.remove() }
+  }, [meter,reduced])
   const streamOwner = useRef<string | undefined>(undefined)
   const callbacks = useRef({ onText, onBusy })
   callbacks.current = { onText, onBusy }
   const { stream } = useAudioStream({
     channels: 1, sampleRate: 16000, encoding: 'int16',
-    onBuffer: frame => job.current?.buffer(frame),
+    onBuffer: frame => {
+      const current = job.current
+      current?.buffer(frame)
+      if (reduced || current?.phase() !== 'capture' || AppState.currentState !== 'active') return
+      const now = performance.now()
+      if (now - lastSample.current < 50) return
+      lastSample.current = now
+      meter(levelFromPCM(frame.data))
+    },
   })
   const recording = phase === 'device' || phase === 'capture'
   useEffect(() => {
@@ -88,6 +96,8 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
     if (disabled || job.current || AppState.currentState !== 'active') return
     Keyboard.dismiss()
     const id = randomUUID()
+    level.set(0)
+    lastSample.current = 0
     sessionId.current = id
     preview('')
     setSeconds(0)
@@ -109,6 +119,7 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
       close: text => {
         if (job.current !== active) return
         sessionId.current = undefined
+        level.set(0)
         preview('')
         job.current = null
         setPhase(undefined)
@@ -127,7 +138,7 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
       ink={color.paper} style={s.trigger} size={26} disabled={disabled || !!phase} onPress={begin} />
     <Sheet title={t('Diktiranje')} visible={!!phase} onClose={cancel} testID="dictation-sheet">
       {recording ? <>
-        <Listening/>
+        <Assistant height={142} level={level}/>
         <T tone="price" style={s.timer}>0:{String(seconds).padStart(2,'0')}</T>
         {partial ? <T style={s.transcript} testID="dictation-preview">{partial}</T> :
           <T style={s.timer} accessibilityLiveRegion="polite">{t('Govorite. Tekst možete ispraviti pre slanja.')}</T>}
@@ -157,9 +168,6 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
 
 const s = StyleSheet.create({
   trigger: { backgroundColor:color.green },
-  voice:{alignSelf:'center',alignItems:'center',justifyContent:'center',height:106,width:106},
-  halo:{position:'absolute',width:76,height:76,borderRadius:38,backgroundColor:color.green},
-  center:{width:62,height:62,borderRadius:31,backgroundColor:color.green,alignItems:'center',justifyContent:'center'},
   timer:{textAlign:'center',fontVariant:['tabular-nums']},
   transcript:{backgroundColor:color.tint,padding:14,borderRadius:18,lineHeight:25},
   pending: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },

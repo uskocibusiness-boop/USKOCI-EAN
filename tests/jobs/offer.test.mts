@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { applicationCapacity } from '../../src/jobs/apply-capacity.ts'
 import { applicationBody, applyStatus, offerActions, quotation, taskAction } from '../../src/jobs/offer.ts'
 import type { Application, Job } from '../../src/jobs/models.ts'
 
@@ -8,6 +9,22 @@ const job = {
   capacities:['PRIVATE'],priceMode:'MY_PRICE',currency:'RSD',basis:'TOTAL',
   slotPrices:[33334,66668,100001],minimumPrices:[33333,66667,100001],
 } as Job
+
+test('the only available capacity is declared before submission and a second option requires a choice',()=>{
+  for (const sole of ['PRIVATE','BUSINESS'] as const) {
+    const capacities=[sole]
+    const declared=applicationCapacity(capacities)
+    assert.equal(declared,sole)
+    assert.equal(applicationBody({...job,capacities},declared,1,'','','sr-Latn')?.capacity,declared)
+  }
+  const both=['PRIVATE','BUSINESS'] as const
+  assert.equal(applicationCapacity(both),undefined)
+  assert.equal(applicationBody({...job,capacities:[...both]},applicationCapacity(both),1,'','','sr-Latn'),undefined)
+  assert.equal(applicationCapacity(both,'BUSINESS'),'BUSINESS')
+  assert.equal(applicationCapacity(['PRIVATE'],'BUSINESS'),undefined)
+  assert.equal(applicationCapacity(['BUSINESS'],'PRIVATE'),undefined)
+  assert.equal(applicationCapacity([],'PRIVATE'),undefined)
+})
 
 test('the submitted contract is the exact accepted range for the team, even on uneven budgets',()=>{
   assert.deepEqual(applicationBody(job,'PRIVATE',2,'999','  Sutra u devet. ','sr-Latn'),{

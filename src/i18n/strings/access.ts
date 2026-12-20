@@ -1,6 +1,42 @@
 import type { FeatureStrings } from './types.ts'
 
 export const access = {
+  'Ili nastavite preko': {
+    'sr-Cyrl': 'Или наставите преко',
+    bs: 'Ili nastavite preko',
+    hr: 'Ili nastavite putem',
+    sl: 'Ali nadaljujte z',
+    mk: 'Или продолжете преку',
+    sq: 'Ose vazhdoni me',
+    en: 'Or continue with',
+  },
+  'Prijavite se putem naloga {provider}': {
+    'sr-Cyrl': 'Пријавите се путем налога {provider}',
+    bs: 'Prijavite se putem naloga {provider}',
+    hr: 'Prijavite se putem računa {provider}',
+    sl: 'Prijavite se z računom {provider}',
+    mk: 'Најавете се со сметка на {provider}',
+    sq: 'Hyni me llogarinë {provider}',
+    en: 'Sign in with {provider}',
+  },
+  'U probnoj verziji prijavite se e-poštom.': {
+    'sr-Cyrl': 'У пробној верзији пријавите се е-поштом.',
+    bs: 'U probnoj verziji prijavite se e-poštom.',
+    hr: 'U probnoj verziji prijavite se e-poštom.',
+    sl: 'V preizkusni različici se prijavite z e-pošto.',
+    mk: 'Во пробната верзија најавете се со е-пошта.',
+    sq: 'Në versionin provë hyni me email.',
+    en: 'Use email to sign in to the test version.',
+  },
+  'Prijava nije uspela. Pokušajte ponovo ili se prijavite e-poštom.': {
+    'sr-Cyrl': 'Пријава није успела. Покушајте поново или се пријавите е-поштом.',
+    bs: 'Prijava nije uspjela. Pokušajte ponovo ili se prijavite e-poštom.',
+    hr: 'Prijava nije uspjela. Pokušajte ponovno ili se prijavite e-poštom.',
+    sl: 'Prijava ni uspela. Poskusite znova ali se prijavite z e-pošto.',
+    mk: 'Најавата не успеа. Обидете се повторно или најавете се со е-пошта.',
+    sq: 'Hyrja dështoi. Provoni sërish ose hyni me email.',
+    en: 'Sign-in failed. Try again or use email.',
+  },
   'Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.': {
     'sr-Cyrl': 'Отворите поруку на адреси {email} и додирните дугме за потврду.',
     bs: 'Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.',

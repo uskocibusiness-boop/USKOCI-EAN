@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from 'phosphor-react-native'
 import { useT } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
+import { useResults } from '@/messages/use-results'
 import { Retry } from '@/account/shared'
 import { IconButton, Row } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
@@ -19,21 +20,25 @@ type Role = 'OWNER'|'WORKER'|undefined
 export function AgreementList({ taskId, role, text='', active=true }: {
   taskId?:string; role?:Role; text?:string; active?:boolean
 }) {
-  const query = useTerm(text)
+  const term=text.slice(0,100)
+  const query = useTerm(term)
+  const searching=term.trim()!==query
   const {width}=useWindowDimensions()
   const result = usePages<Agreement>('agreements.list',{ taskId,role,active,query:query||undefined },
-    row => ({ before:row.updatedAt,beforeId:row.id }))
+    row => ({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
+  const filterKey=JSON.stringify([taskId,active,query,role])
+  const list=useResults(result,filterKey,result.items.length,searching)
   const t = useT()
-  if (result.isPending || text.trim()!==query) return <ListLoading/>
-  if (result.isError && !result.isFetchNextPageError) return <Retry reload={() => void result.refetch()} error={result.error} />
+  if (list.loading) return <ListLoading/>
+  if (list.failed) return <Retry reload={list.reload} error={result.error} />
   return <Reveal style={{flex:1}}>
     <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      key={JSON.stringify([taskId,active,query,role])}
+      key={filterKey}
       data={result.items} keyExtractor={row => row.id} contentContainerStyle={[s.list,width<360&&s.narrow]}
-      onRefresh={() => void result.refetch()} refreshing={result.isRefetching}
-      onEndReached={result.more} onEndReachedThreshold={.4}
+      onRefresh={list.refresh} refreshing={list.refreshing}
+      onEndReached={list.more} onEndReachedThreshold={.4}
       ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
-        <Retry error={result.error} reload={() => void result.fetchNextPage()} /> : undefined}
+        <Retry error={result.error} reload={list.next} /> : undefined}
       ListEmptyComponent={<Empty art="agreements"
         title={role || query ? t('Nema dogovora za ovaj izbor') : taskId ? t('Još nema dogovora') :
           active ? t('Nemate aktivnih dogovora.') : t('Još nema prethodnih dogovora')}

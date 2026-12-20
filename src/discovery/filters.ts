@@ -61,6 +61,14 @@ export function listOnlyFor(mode: Mode, counts?: ReturnType<typeof modeCounts>) 
   return mode === 'REMOTE' || (mode === 'ALL' && counts?.ON_SITE === 0 && counts.REMOTE > 0)
 }
 
+// A cold mixed view can resolve to a remote-only list. Wait for that
+// decision before booting native tiles, never while reusing a live map.
+export function mapSurface(mode: Mode, counts: ReturnType<typeof modeCounts>, pending: boolean, mounted: boolean, active: boolean) {
+  if (listOnlyFor(mode, counts)) return 'list'
+  if (!mounted && (!active || (mode === 'ALL' && pending))) return 'waiting'
+  return 'map'
+}
+
 export function toggleMode(mode: Mode, pressed: Exclude<Mode, 'ALL'>): Mode {
   if (mode === pressed) return mode
   return mode === 'ALL' ? (pressed === 'ON_SITE' ? 'REMOTE' : 'ON_SITE') : 'ALL'

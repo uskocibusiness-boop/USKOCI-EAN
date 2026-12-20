@@ -9,6 +9,7 @@ import { authorizeAccount } from '@/data/account-action'
 import { backend } from '@/data/client'
 import { read, type Params } from '@/data/rpc'
 import { joinHistory, needsRefresh, unreadStart, type Post, type Thread } from './models'
+import { failedRead, ReadReceipts, roomActivity } from './refresh'
 
 // A delayed auth refresh or a change of account must never send a read
 // receipt on somebody else's session. These ephemeral writes may expire.
@@ -77,29 +78,29 @@ export function useThread(id:string,covered=false,pinned=false) {
     const resume=Platform.OS==='android' ? AppState.addEventListener('focus',() => focus(true)) : null
     return () => { watch.remove(); blur?.remove(); resume?.remove() }
   },[])
-  const active=focused && foreground && windowFocused && !!id
+  const {enabled,active}=roomActivity(id,focused,foreground,windowFocused)
   const query=useInfiniteQuery({
     queryKey:['messages.thread',{id}],
-    enabled:active, initialPageParam:undefined as number|undefined,
+    enabled, initialPageParam:undefined as number|undefined,
     queryFn:({pageParam,signal})=>read<Thread>('messages.thread',{id,before:pageParam},signal),
     getNextPageParam:last => last.posts.length===40 ? last.posts[last.posts.length-1].position : undefined,
     staleTime:0, gcTime:0,
   })
-  const thread=query.data?.pages[0]
-  const allowed=active && thread?.id===id && (!query.isError || query.isFetchNextPageError)
-  const posts=useMemo(() => joinHistory(query.data?.pages.map(page=>page.posts) ?? []),[query.data])
+  const data=failedRead(query)?undefined:query.data
+  const thread=data?.pages[0]
+  const allowed=active && thread?.id===id
+  const posts=useMemo(() => joinHistory(data?.pages.map(page=>page.posts) ?? []),[data])
   const [near,latest] = useState(true)
   const atLatest=useRef(true)
   const leftLatest=useRef(false)
   const visible=useRef<string|undefined>(undefined)
   const [visibleId,show] = useState<string>()
-  const viewed=useRef(0)
+  const receipts=useMemo(()=>new ReadReceipts(),[owner,id])
   const [retry,again]=useState(0)
   useEffect(() => {
     atLatest.current=true
     leftLatest.current=false
     visible.current=undefined
-    viewed.current=0
     show(undefined)
     latest(true)
   },[owner,id])
@@ -148,25 +149,24 @@ export function useThread(id:string,covered=false,pinned=false) {
     let timer: ReturnType<typeof setTimeout>
     const settled = () => current && chatPresence.showing(owner,id) && canMarkRead({
       active:allowed && !query.isRefetching && AppState.currentState==='active',focused,covered,near,visibleId,
-      lastId,firstId,position,unread,confirmed:viewed.current,
+      lastId,firstId,position,unread,confirmed:receipts.confirmed,
     })
     if (!settled()) return
     // A swipe through the newest row does not count as a read.
     timer=setTimeout(() => {
       if (!settled()) return
-      void update(owner,settled,'messages.seen',{id,position}).catch(() => undefined).then(receipt => {
-        if (!current) return
-        if (!receipt) {
-          timer=setTimeout(() => again(n => n+1),8000)
-          return
-        }
-        viewed.current=Math.max(position,viewed.current)
-        void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
-        void cache.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('alerts.') })
+      void receipts.write(position,async()=>{
+        if (!settled() || !await update(owner,settled,'messages.seen',{id,position})) return false
+        void cache.invalidateQueries({ predicate: q =>
+          ['messages.list','alerts.unread','alerts.list'].includes(String(q.queryKey[0]))
+        },{cancelRefetch:false})
+        return true
+      }).then(saved=>{
+        if (current && !saved) timer=setTimeout(() => again(n => n+1),8000)
       })
     },380)
     return () => { current=false;clearTimeout(timer) }
-  },[owner,id,near,position,lastId,firstId,visibleId,unread,allowed,focused,covered,cache,retry,query.isRefetching])
+  },[owner,id,near,position,lastId,firstId,visibleId,unread,allowed,focused,covered,cache,retry,receipts,query.isRefetching])
   const reach=useCallback((offset:number) => {
     const next=offset<46
     if (next===atLatest.current) return
@@ -178,5 +178,5 @@ export function useThread(id:string,covered=false,pinned=false) {
     const top=viewableItems.find(v => v.index===0 && v.isViewable)?.item.id
     if (top!==visible.current) { visible.current=top; show(top) }
   },[])
-  return { ...query,thread,posts,near,reach,active,unreadId,sent,onViewableItemsChanged }
+  return { ...query,thread,posts,near,reach,active,enabled,unreadId,sent,onViewableItemsChanged }
 }

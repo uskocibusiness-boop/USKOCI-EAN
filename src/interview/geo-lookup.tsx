@@ -12,11 +12,11 @@ import {
   choicesFor, localLabel, matchReading, pinTitle, type GeoCandidate, type GeoReading, type LocalChoice, type PinChoice,
 } from './geo'
 
-export function GeoCredit() {
+export function GeoCredit({compact=false}:{compact?:boolean}) {
   const [failed,fail] = useState(false)
   const link = 'https://locationiq.com'
   return <Touch accessibilityRole="link" onPress={() => { void Linking.openURL(link).catch(() => fail(true)) }}
-    style={s.credit} accessibilityLabel="Search by LocationIQ.com">
+    style={[s.credit,compact && {minHeight:36}]} accessibilityLabel="Search by LocationIQ.com">
     <T tone="label" ink={color.green} style={{textDecorationLine:'underline'}}>
       {failed ? link : 'Search by LocationIQ.com'}
     </T>
@@ -24,7 +24,7 @@ export function GeoCredit() {
   </Touch>
 }
 
-function errorText(error: unknown,t: Translator) {
+export function errorText(error: unknown,t: Translator) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : null
   switch (code) {
     case 'GEO_UNRESOLVED': return t('Nismo našli mesto. Dodajte grad ili pomerite pin.')
@@ -66,7 +66,7 @@ export function GeoPrompt(props: PromptProps) {
         if (active.current) props.onFound(candidates)
       } else {
         const { latitude,longitude } = props.choice.pin
-        const reading = await invoke<GeoReading>('geo',{ mode:'REVERSE',confirm:true,latitude,longitude })
+        const reading = await invoke<GeoReading>('geo',{ mode:'REVERSE',confirm:true,latitude,longitude,inline:true })
         if (!active.current) return
         const verified = matchReading(props.choice,props.market,reading)
         if (verified) props.onVerified(verified)
@@ -87,7 +87,7 @@ export function GeoPrompt(props: PromptProps) {
     </> : reviewed ? <>
       <T tone="card" accessibilityLiveRegion="polite" testID="geo-locality">{pinTitle(props.choice,language)}</T>
       <T>{props.choice.privateLabel}</T>
-      <T tone="detail" muted>{t('Tekst adrese se ne čuva.')}</T>
+      <T tone="detail" muted>{t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
     </> : <>
       <T tone="detail">{t('Za proveru naziva servisu LocationIQ šaljemo samo koordinate pina.')}</T>
       <T tone="detail" muted>{props.choice.pin.latitude.toFixed(6)}, {props.choice.pin.longitude.toFixed(6)}</T>

@@ -1,6 +1,24 @@
 import type { FeatureStrings } from './types.ts'
 
 export const interview = {
+  'Šta vam treba?': {
+    'sr-Cyrl': 'Шта вам треба?',
+    bs: 'Šta vam treba?',
+    hr: 'Što vam treba?',
+    sl: 'Kaj potrebujete?',
+    mk: 'Што ви треба?',
+    sq: 'Çfarë ju nevojitet?',
+    en: 'What do you need?',
+  },
+  'Čime se bavite?': {
+    'sr-Cyrl': 'Чиме се бавите?',
+    bs: 'Čime se bavite?',
+    hr: 'Čime se bavite?',
+    sl: 'S čim se ukvarjate?',
+    mk: 'Со што се занимавате?',
+    sq: 'Me çfarë merreni?',
+    en: 'What kind of work do you do?',
+  },
   'Pogledajte profil': {
     'sr-Cyrl': 'Погледајте профил',
     bs: 'Pogledajte profil',

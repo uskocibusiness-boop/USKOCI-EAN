@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BackHandler, Keyboard, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, BackHandler, Keyboard, StyleSheet, View } from 'react-native'
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router'
 import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
@@ -16,13 +16,14 @@ import { Screen } from '@/ui/page'
 import { card, color } from '@/ui/theme'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
-import { chooseArea, fromRoute, listOnlyFor, modeCounts, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
+import { chooseArea, fromRoute, mapSurface, modeCounts, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
 import { pinWindow } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
 import { tabOffset, tabSpace } from './navigation.ts'
 import { RemoteSelection, SelectedCard } from './peek.tsx'
 import { useFocusedPins, useResults, useSelected } from './queries.ts'
+import { matchesRoute } from './search-cache.ts'
 import { corners, groupScope, heights, markerFor, needsTaskLookup, pointOf, type Level } from './results.ts'
 import { Toolbar } from './toolbar.tsx'
 
@@ -32,9 +33,11 @@ export function DiscoveryScreen() {
   const { t, language } = useLocale()
   const { account } = useAccount()
   const focused = useIsFocused()
-  const params = useLocalSearchParams<RouteInput>()
-  const [filters, setFilters] = useState<Filters>(() => fromRoute(params).filters)
-  const [selectedId, select] = useState<string | null>(() => fromRoute(params).selectedId)
+  const { forMe, placeId, selectedId: linkedId } = useLocalSearchParams<RouteInput>()
+  const incoming = useMemo(() => forMe || placeId || linkedId ?
+    fromRoute({ forMe, placeId, selectedId: linkedId }) : undefined, [forMe, placeId, linkedId])
+  const [filters, setFilters] = useState<Filters>(() => (incoming ?? fromRoute({})).filters)
+  const [selectedId, select] = useState<string | null>(incoming?.selectedId ?? null)
   const [group, setGroup] = useState<Scope>()
   const [panel, open] = useState(false)
   const [opening, begin] = useState(0)
@@ -49,7 +52,8 @@ export function DiscoveryScreen() {
   const [moving, setMoving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [me, setMe] = useState<MapPoint>()
-  const [ready, setReady] = useState(false)
+  const [mapState, setMapState] = useState<'loading' | 'ready' | 'error'>()
+  const ready = mapState === 'ready'
   const location = useLocationRequest()
   const camera = useRef<MapViewport | null>(null)
   const [window, setWindow] = useState<MapViewport['bounds']>()
@@ -58,15 +62,18 @@ export function DiscoveryScreen() {
   const autoFrame = useRef(true)
   const fitRequest = useRef<Filters | null>(filters.area || selectedId ? null : filters)
   const centered = useRef<string | null>(null)
-  const results = useResults(filters, group, focused)
+  const reading = focused && matchesRoute(filters, group, incoming?.filters)
+  const results = useResults(filters, group, reading)
   const { first, items } = results
   const selected = selectedId ? items.find(item => item.id === selectedId) : undefined
   const missingCard = !selected && needsTaskLookup(selectedId, first, items.length, results.result.hasNextPage)
-  const lookup = useSelected(selectedId, filters, focused && missingCard && !results.result.isFetchingNextPage)
+  const lookup = useSelected(selectedId, results.body, reading && missingCard && !results.result.isFetching &&
+    (!incoming || incoming.selectedId === selectedId))
   const job = selected ?? (missingCard && !lookup.isError && lookup.data?.items[0]?.id === selectedId
     ? lookup.data.items[0] : undefined)
   const counts = modeCounts(filters.mode, group ? undefined : first)
-  const remote = listOnlyFor(filters.mode, counts)
+  const surface = mapSurface(filters.mode, counts, results.result.isPending, !!mapState, reading)
+  const remote = surface === 'list'
   const insets = useSafeAreaInsets()
   const { height: barHeight, hidden } = useMapTabs()
   const { safe, bar, extra } = tabSpace(insets.bottom, barHeight)
@@ -76,7 +83,7 @@ export function DiscoveryScreen() {
     [sheetHeight, top, summary, extra, cardHeight])
   const full = remote || (level === 2 && !selectedId)
   const pins = useFocusedPins(results.body, first, window,
-    focused && ready && !full && !moving && !panel && !selectedId && !results.result.isFetching)
+    reading && ready && !full && !moving && !panel && !selectedId && !results.result.isFetching)
   const markers = useMemo(() => (pins ?? []).map(pin => markerFor(pin, language, t)), [pins, language, t])
   const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
   const position = useSharedValue(-1)
@@ -137,7 +144,7 @@ export function DiscoveryScreen() {
     if (fitRequest.current || center) autoFrame.current = true
     if (next.mode === 'REMOTE' && filters.mode !== 'REMOTE') {
       if (camera.current) saveCamera({ center: camera.current.center, zoom: camera.current.zoom })
-      setReady(false)
+      setMapState(undefined)
       setMoving(false)
       setCommand(undefined)
     }
@@ -151,10 +158,8 @@ export function DiscoveryScreen() {
 
   // Consume an incoming request only once. Returning from a task leaves the
   // same list and map mounted, with no camera command or scroll reset.
-  const { forMe, placeId, selectedId: linkedId } = params
   useEffect(() => {
-    if (!focused || !(forMe || placeId || linkedId)) return
-    const incoming = fromRoute({ forMe, placeId, selectedId: linkedId })
+    if (!focused || !incoming) return
     const city = incoming.filters.area
     setWindow(undefined)
     autoFrame.current = true
@@ -172,7 +177,7 @@ export function DiscoveryScreen() {
       if (target) move(target)
     }
     router.setParams({ forMe: undefined, placeId: undefined, selectedId: undefined })
-  }, [focused, forMe, placeId, linkedId, move])
+  }, [focused, incoming, move])
 
   // One fit per explicit search. Refetches, sheet drags and returns never
   // undo a camera a person has already moved. A selected task takes priority.
@@ -229,7 +234,7 @@ export function DiscoveryScreen() {
     if (!remote) return
     const view=camera.current
     if (view) saveCamera({center:view.center,zoom:view.zoom})
-    setReady(false)
+    setMapState(undefined)
     setMoving(false)
   },[remote])
   const hasRoom = size.height - top - bottom > 80
@@ -241,10 +246,13 @@ export function DiscoveryScreen() {
       resize(old => old.width === width && old.height === height ? old : { width, height })
     }}>
       {size.height > 0 && top > 0 && <>
-        {!remote && <TaskMap mode="browse" initialCamera={seed} command={command} insets={{ top, bottom }}
+        {surface === 'waiting' && focused && !full && hasRoom &&
+          <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')}
+            style={[StyleSheet.absoluteFill, { top, bottom }]} />}
+        {surface === 'map' && <TaskMap mode="browse" initialCamera={seed} command={command} insets={{ top, bottom }}
           onCommandHandled={key => setCommand(current => current?.key === key ? undefined : current)}
           interactive={focused && !full && !panel} markers={markers} selectedId={selectedId} me={me}
-          onStatus={status => { setReady(status === 'ready'); if (status !== 'ready') setMoving(false) }}
+          onStatus={status => { setMapState(status); if (status !== 'ready') setMoving(false) }}
           onMoving={active => { if (active) fitRequest.current = null; setMoving(active) }} onCamera={(viewport, reason) => {
             camera.current = viewport
             if (!selectedId) setWindow(previous => pinWindow(viewport, reason, previous))
@@ -284,12 +292,12 @@ export function DiscoveryScreen() {
           </Animated.View>
         </>}
         <ResultsList listOnly={remote} results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
-          safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={focused}
+          safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={reading}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply({ ...filters, forMe: false })} />
         <RemoteSelection job={focused && selectedId && job?.mode === 'REMOTE' ? job : undefined} dismiss={dismiss} />
         {selectedId && job?.mode !== 'REMOTE' && <SelectedCard job={job}
-          waiting={results.result.isPending || (missingCard && (lookup.isFetching || results.result.isFetchingNextPage))}
+          waiting={results.result.isPending || (missingCard && (lookup.isFetching || results.result.isFetching))}
           failed={(missingCard && lookup.isError) || results.result.isError}
           height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
           measure={setPeek} retry={() => {

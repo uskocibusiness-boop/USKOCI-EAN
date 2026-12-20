@@ -59,7 +59,7 @@ export class Revisions {
     return ([operation, params]) => {
       if (domains.has('*')) return true
       if (operation === 'alerts.device') return domains.has('account')
-      if (operation === 'messages.thread' && !everyRoom) {
+      if ((operation === 'messages.thread' || operation === 'messages.original') && !everyRoom) {
         if (!domains.has('messages')) return false
         const id = (params as { id?: unknown } | undefined)?.id
         return typeof id !== 'string' || rooms.has(id)

@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { randomUUID } from 'expo-crypto'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { commit, Failure, read, type Params } from './rpc'
+import { commit, commitMessage, Failure, read, type Params } from './rpc'
+import type { MessageIntent } from './message-send'
 import type { Receipt } from './models'
 
 // One cache per authenticated session. A refetch uses the latest confirmed
@@ -21,7 +22,7 @@ export function useCommand() {
   const [error, setError] = useState<unknown>()
   const clear = useCallback(() => setError(undefined), [])
   const run = useCallback(async <T extends Receipt = Receipt>(
-    op: string, body: Params, refresh: readonly string[] = [],
+    op: string, body: Params, refresh: readonly string[] = [], message?: MessageIntent,
   ): Promise<T | undefined> => {
     if (active.current) return
     active.current = true
@@ -31,7 +32,8 @@ export function useCommand() {
       const fingerprint = JSON.stringify([op, body])
       const id = retry.current?.fingerprint === fingerprint ? retry.current.id : randomUUID()
       retry.current = { fingerprint, id }
-      const result = await commit<T>(op, body, id)
+      const result = op === 'messages.send' && message
+        ? await commitMessage<T>(body,id,message) : await commit<T>(op,body,id)
       retry.current = undefined
       if (refresh.length) void cache.invalidateQueries({
         predicate: q => refresh.includes(String(q.queryKey[0])),

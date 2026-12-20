@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { clusterTarget, markerData, markerGroups, pinHit } from '../../src/map/markers.ts'
-import { worldSize } from '../../src/map/geometry.ts'
+import { project, worldSize } from '../../src/map/geometry.ts'
 import { pinScale, selectedScale } from '../../src/map/symbols.ts'
 import type { MapMarker } from '../../src/map/types.ts'
 
@@ -125,5 +125,39 @@ test('invalid rows, duplicates and non-positive bucket counts cannot inflate dis
     const groups = markerGroups(many, zoom, null)
     assert.equal(groups.reduce((sum, group) => sum + group.count, 0), 150)
     assert.equal(new Set(groups.flatMap(group => group.ids)).size, 150)
+  }
+})
+
+test('indexed groups keep the original first-fit order, weights and complete distance rule on 300 public pins', () => {
+  // Deliberately slow independent reference for synthetic, valid rows.
+  function expected(pins: MapMarker[], zoom: number, selected: string | null) {
+    const radius = zoom < 11 ? Math.min(42, 10 * 2 ** (11 - zoom)) : Math.max(5, 10 - (zoom - 11) * .6)
+    const groups: MapMarker[][] = []
+    for (const pin of pins) {
+      const u = project(pin)
+      const matches = pin.id !== selected && groups.find(group => group.every(other => {
+        if (other.id === selected) return false
+        const v = project(other)
+        const dx = Math.abs(u.x - v.x)
+        return Math.hypot(Math.min(dx, 1 - dx), u.y - v.y) * worldSize(zoom) < radius
+      }))
+      if (matches) matches.push(pin)
+      else groups.push([pin])
+    }
+    return groups.map(group => ({
+      ids: group.map(pin => pin.id),
+      count: group.reduce((total, pin) => total + (pin.count || 1), 0),
+    }))
+  }
+  for (const zoom of [6.5, 10.5, 11, 14.4, 20]) {
+    const span = 360 / worldSize(zoom)
+    const pins = Array.from({length: 300}, (_, i) => ({
+      id: String(i).padStart(3, '0'), count: i % 13 === 0 ? 14 : 1,
+      longitude: i < 2 ? (i ? -180 : 180) : point.longitude + (i * 71 % 139) * span,
+      latitude: i < 2 ? 45 : point.latitude + (i * 33 % 91) * span,
+    }))
+    const groups = markerGroups(pins.toReversed(), zoom, '023')
+    assert.deepEqual(groups.map(({ids, count}) => ({ ids, count })), expected(pins, zoom, '023'))
+    assert.deepEqual(groups[0].ids, ['000', '001'])
   }
 })

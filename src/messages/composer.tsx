@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
+import { ActivityIndicator, AppState, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native'
 import { PaperPlaneTiltIcon, XIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocale } from '@/i18n'
 import { useVisit } from '@/account/shared'
+import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'
 import { useCommand } from '@/data/requests'
 import { issue } from '@/jobs/problem'
@@ -21,12 +22,14 @@ export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
   reply?:Reply; partner:string|null; clearReply:()=>void
 }) {
   const { t,language }=useLocale()
+  const {account}=useAccount()
   const visit=useVisit()
   const [text,change]=useState('')
   const [file,attach]=useState<Attachment>()
   const [recording,voice]=useState(false)
   const [choosing,upload]=useState(false)
   const guard=useRef(false)
+  const revision=useRef(0)
   const {run,pending,error,clear}=useCommand()
   const cache=useQueryClient()
   const canSend=!!text.trim() || !!file
@@ -34,6 +37,8 @@ export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
   const uncertain=error instanceof Failure && error.uncertain
   const rejected=error instanceof Failure && error.code==='REPLY_UNAVAILABLE'
   const blocked=!!reply && (!reply.available || rejected)
+  const quote=reply?.available?reply.id:undefined
+  useLayoutEffect(()=>()=>{revision.current++},[id,account.userId,quote,blocked])
   useEffect(() => ready(!disabled && !blocked && !uncertain),[blocked,disabled,ready,uncertain])
   const cancelReply=()=>{
     if (guard.current) return
@@ -54,8 +59,15 @@ export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
     const payload=replyPayload(id,outgoing,reply)
     if (!payload) return
     guard.current=true
+    const start=revision.current
+    const revoke=()=>{revision.current++}
+    const state=AppState.addEventListener('change',next=>{if (next!=='active') revoke()})
+    const blur=Platform.OS==='android'?AppState.addEventListener('blur',revoke):null
     try {
-      const result=await run<{id:string;position:number}>('messages.send',payload)
+      const result=await run<{id:string;position:number}>('messages.send',payload,[],{
+        userId:account.userId,threadId:id,
+        active:()=>stillHere() && revision.current===start && AppState.currentState==='active',
+      })
       if (!result) return
       if (reply) clearReply()
       void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
@@ -63,7 +75,11 @@ export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
       else change(value=>value===text ? '' : value)
       if (stillHere()) sent(result.position)
       else void cache.invalidateQueries({queryKey:['messages.thread',{id}],refetchType:'none'})
-    } finally { guard.current=false }
+    } finally {
+      state.remove()
+      blur?.remove()
+      guard.current=false
+    }
   }
   const hint=t('Napišite poruku')
   return <View style={{gap:7}}>
@@ -81,7 +97,7 @@ export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
           style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId}/>}
-      </View> : !recording && <TextInput ref={input} style={s.input} value={text} onChangeText={value => {change(value);if (error && !rejected) clear()}}
+      </View> : !recording && <TextInput ref={input} style={s.input} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
         editable={!choosing && !recording} accessibilityLabel={hint} placeholder={hint}
         maxLength={4000} placeholderTextColor={color.secondary} selectionColor={color.green}/>}

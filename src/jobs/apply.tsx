@@ -10,6 +10,7 @@ import { Button, Chip, Field, IconButton, Notice, T } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { Fact, PriceLine } from './card'
+import { applicationCapacity } from './apply-capacity'
 import { applicationBody, quotation, taskReads } from './offer'
 import { issue } from './problem'
 import type { Capacity, Job } from './models'
@@ -20,7 +21,8 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   const narrow=width/Math.max(fontScale,1)<384
   const {run,pending,error,clear}=useCommand()
   const visit=useVisit()
-  const [capacity,choose]=useState<Capacity|undefined>(job.capacities.length===1?job.capacities[0]:undefined)
+  const [chosen,choose]=useState<Capacity>()
+  const capacity=applicationCapacity(job.capacities,chosen)
   const [covers,seat]=useState(1)
   const [offer,amount]=useState('')
   const [note,write]=useState('')
@@ -46,7 +48,10 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
     footer={<Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
       disabled={!body} loading={pending} onPress={submit}/>}>
     <Fact art="applications"><T tone="action">{job.title}</T></Fact>
-    {job.capacities.length>1 && <View style={s.line}>
+    {job.capacities.length===1 && capacity && <T tone="detail" testID="apply-capacity" accessibilityLiveRegion="polite">
+      {capacity==='PRIVATE'?t('Prijavljujete se kao privatno lice.'):t('Prijavljujete se kao poslovni korisnik.')}
+    </T>}
+    {(job.capacities.length>1 || !capacity) && <View style={s.line}>
       {job.capacities.map(key=><Chip key={key} label={key==='PRIVATE'?t('Privatno lice'):t('Poslovni korisnik')}
         onPress={()=>{choose(key);clear()}} disabled={pending} selected={key===capacity} testID={'apply-'+key}/>)}
     </View>}

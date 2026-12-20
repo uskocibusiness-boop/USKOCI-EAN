@@ -22,10 +22,10 @@ export function releaseSheet(height: number, position: number, travel: number, s
  * finishes in the remaining time instead of starting a full second slide. */
 export function sheetDuration(height: number, closing: boolean, position = 0, speed = 0) {
   'worklet'
-  const base = Math.min(280, 205 + Math.max(0, height) * .1)
+  const base = Math.min(244, 184 + Math.max(0, height) * .08)
   if (!closing) return Math.round(base)
   const left = Math.max(0, Math.min(1, 1 - position))
   if (!left) return 0
-  const duration = (base - 51) * Math.sqrt(left) - Math.max(0, Math.min(46, speed / 24))
+  const duration = (base - 36) * Math.sqrt(left) - Math.max(0, Math.min(46, speed / 24))
   return Math.max(65, Math.round(duration))
 }

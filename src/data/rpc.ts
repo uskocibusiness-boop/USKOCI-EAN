@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import { backend } from './client'
 import { authorizeAccount, type AccountIntent } from './account-action.ts'
+import { sendMessageRpc, type MessageIntent } from './message-send.ts'
 import type { MarketPolicy, Receipt } from './models'
 
 export type Params = Record<string, unknown>
@@ -38,6 +39,17 @@ export async function commit<T extends Receipt = Receipt>(op: string, body: Para
   const { data, error, status } = await backend().rpc('uskoci_commit', { op, body, request_id: requestId })
   if (error) reject(error, status)
   return data as T
+}
+
+export async function commitMessage<T extends Receipt>(body:Params, requestId:string, intent:MessageIntent): Promise<T> {
+  const client = backend()
+  const reply = await sendMessageRpc(body,requestId,intent,async () => {
+    const {data,error} = await client.auth.getSession()
+    return error ? null : data.session
+  }, params => client.rpc('uskoci_commit',params))
+  if (!reply) throw new Failure('ACCOUNT_CHANGED')
+  if (reply.error) reject(reply.error,reply.status)
+  return reply.data as T
 }
 
 export async function commitForAccount(

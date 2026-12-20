@@ -31,6 +31,7 @@ export function useDraftSession(role: Role, existing?: string) {
   const running = useRef(false)
   const draftId = useRef<string>(existing || '')
   const [draft, setDraft] = useState<Draft>()
+  const [sentId, markSent] = useState<string>()
   const [pending, setPending] = useState<Journal>()
   const [progress, setProgress] = useState<Progress>('loading')
   const [issue, setIssue] = useState<unknown>()
@@ -44,7 +45,6 @@ export function useDraftSession(role: Role, existing?: string) {
   const save = useCallback(async (operation: Journal) => {
     await vault.setItem(key(), JSON.stringify({ operation, at: Date.now() }))
     await vault.setItem(prefix+'last', draftId.current)
-    if (live.current) setPending(operation)
   }, [key,prefix])
   const clear = useCallback(async () => {
     await vault.removeItem(key()).catch(() => {})
@@ -106,8 +106,15 @@ export function useDraftSession(role: Role, existing?: string) {
     setProgress(checkOnly ? 'checking' : op.kind === 'change' ? 'saving' : 'sending')
     setIssue(undefined)
     setUnreceived(false)
+    // Paint the submitted turn in the same frame as the cleared input. The
+    // request still waits for durable storage, so a failed write cannot send it.
+    let journalReady = checkOnly
+    if (!checkOnly) setPending(op)
     try {
-      if (!checkOnly) await save(op)
+      if (!checkOnly) {
+        await save(op)
+        journalReady = true
+      }
       if (op.kind === 'change') {
         if (checkOnly) {
           // A mutation receipt is replayable only with the same body. On
@@ -124,7 +131,10 @@ export function useDraftSession(role: Role, existing?: string) {
       }
     } catch (error) {
       if (live.current) setIssue(error)
-      if (error instanceof Failure && !error.uncertain && !checkOnly) {
+      if (!journalReady) {
+        await clear()
+        if (live.current && op.kind === 'interview') setRestore({text:op.packet.text,focus:op.packet.focus})
+      } else if (error instanceof Failure && !error.uncertain && !checkOnly) {
         await clear()
         const stale = error.code === 'STALE' || error.code === 'ALREADY_PUBLISHED' || error.code === 'TURN_IN_PROGRESS'
         const current = stale ? await refresh().catch(() => undefined) : undefined
@@ -187,9 +197,15 @@ export function useDraftSession(role: Role, existing?: string) {
     return () => clearTimeout(timer)
   }, [active,foreground,delayMs,unreceived,pending,progress,issue,execute])
 
-  const send = (text:string,focus?: InterviewFocus) => execute({ kind:'interview', packet:{
-    draftId:draftId.current, role, requestId:randomUUID(), text:text.trim(), version:draft?.version ?? 0, focus,
-  } })
+  const send = (text:string,focus?: InterviewFocus,locationAllowed = false) => {
+    if (running.current || !live.current || pending || progress !== 'idle' || !text.trim()) return
+    const requestId = randomUUID()
+    markSent(requestId)
+    return execute({ kind:'interview', packet:{
+      draftId:draftId.current, role, requestId, text:text.trim(), version:draft?.version ?? 0, focus,
+      ...(role==='NEED' && locationAllowed ? {locationAllowed:true} : {}),
+    } })
+  }
   const mutate = (op: Mutation, params: Params = {}) => {
     const id = draftId.current
     const publishing = op === 'work.accept' || op === 'tasks.publish'
@@ -204,7 +220,7 @@ export function useDraftSession(role: Role, existing?: string) {
       try { await refresh() } catch (e) { setIssue(e) } finally { setProgress('idle') }
     }
   }
-  return { progress, draft, issue, published, pending, removed, restore, unreceived,
+  return { progress, draft, issue, published, pending, sentId, removed, restore, unreceived,
     consumeRestore: () => setRestore(undefined), send, mutate, retry, refresh,
     busy: progress !== 'idle' || !!pending, dismiss: () => setIssue(undefined) }
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
 import { StarIcon } from 'phosphor-react-native'
 import { Portrait, useVisit } from '@/account/shared'
@@ -12,6 +13,7 @@ import { Button, Field, Notice, T, Touch } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import type { AgreementAction, AgreementDetail } from './models'
+import { needsAgreementRead, refreshAgreement, type AgreementReceipt } from './refresh'
 
 export function actionLabel(action:AgreementAction,g:AgreementDetail,t:Translator) {
   switch(action) {
@@ -49,7 +51,16 @@ export function ActionSheet({g,action,close,reload}:{
 }) {
   const {t,language}=useLocale()
   const visit=useVisit()
-  const {run,error,pending,clear}=useCommand()
+  const cache=useQueryClient()
+  const {run,error,pending:sending,clear}=useCommand()
+  const [syncing,sync]=useState(false)
+  const pending=sending||syncing
+  const handled=useRef<unknown>(undefined)
+  useEffect(()=>{
+    if (handled.current===error) return
+    handled.current=error
+    if (needsAgreementRead(error)) reload()
+  },[error,reload])
   const [detail,write]=useState('')
   const [score,rate]=useState(0)
   const label=actionLabel(action,g,t)
@@ -65,13 +76,15 @@ export function ActionSheet({g,action,close,reload}:{
   const send=review?t('Pošaljite ocenu'):action==='object'?t('Pošaljite primedbu'):label
   const allowed=(!required||!!detail.trim()) && (!review||score>0)
   const submit=async()=>{
-    if (!allowed) return
+    if (!allowed || pending) return
     const current=visit()
-    const result=await run('agreements.'+action,{id:g.id,version:g.version,confirm:true,
-      detail:note?detail.trim()||undefined:undefined,score:review?score:undefined},agreementReads)
-    if (!current()) return
-    if (result) close()
-    else reload()
+    const result=await run<AgreementReceipt>('agreements.'+action,{id:g.id,version:g.version,confirm:true,
+      detail:note?detail.trim()||undefined:undefined,score:review?score:undefined})
+    if (!result) return
+    sync(true)
+    try { await refreshAgreement(cache,result,agreementReads) }
+    finally { sync(false) }
+    if (current()) close()
   }
   return <Sheet visible unmountOnClose={!pending} testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
     footer={<Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}

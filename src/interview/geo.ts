@@ -9,7 +9,7 @@ import type { Confirmed } from './models.ts'
 
 export type GeoCandidate = MapPoint & { label: string }
 type Receipt = { resolutionId: string; city: string; area: string | null }
-export type GeoReading = GeoCandidate & Receipt & { placeId: string }
+export type GeoReading = GeoCandidate & Receipt & { placeId: string; privateLabel?: string }
 export type LocalChoice = { place: Place; district?: PlaceAnchor }
 export type PinChoice = {
   pin: MapPoint
@@ -17,7 +17,7 @@ export type PinChoice = {
   place: Place | null
   provided: boolean
   district?: PlaceAnchor
-  /** Display only. Excluded even when the pin is accepted. */
+  /** Display only. The server binds a verified street to its own receipt. */
   privateLabel?: string
   receipt?: Receipt
 }
@@ -57,7 +57,8 @@ export function startingPin(label: string,market: MarketCode,work: boolean,previ
     if (place?.market === market) {
       const { resolutionId,city,area } = previous
       const receipt = !work && resolutionId && city ? {resolutionId,city,area:area ?? null} : undefined
-      return {place,pin:asPoint(previous),zoom:16,provided:true,receipt}
+      return {place,pin:asPoint(previous),zoom:16,provided:true,receipt,
+        ...(previous.privateLabel ? {privateLabel:previous.privateLabel} : {})}
     }
   }
   const hint = anchorFor(label,market)
@@ -83,7 +84,7 @@ export function matchReading(current: PinChoice,market: MarketCode,reading: GeoR
   const place = placeById(reading.placeId)
   if (place?.market !== market || !reading.resolutionId || !reading.city?.trim()) return null
   const {resolutionId,city,area,label} = reading
-  return {pin:current.pin,zoom:current.zoom,place,provided:true,privateLabel:label,receipt:{resolutionId,city,area}}
+  return {pin:current.pin,zoom:current.zoom,place,provided:true,privateLabel:reading.privateLabel || label,receipt:{resolutionId,city,area}}
 }
 
 export function pinTitle(choice: PinChoice,language: Language) {

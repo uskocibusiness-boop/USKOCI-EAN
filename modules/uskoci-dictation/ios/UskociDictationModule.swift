@@ -2,12 +2,14 @@ import AVFoundation
 import ExpoModulesCore
 import Speech
 import UIKit
+import os
 
 public final class UskociDictationModule: Module {
   private let speech = DeviceSpeech()
 
   public func definition() -> ModuleDefinition {
     Name("UskociDictation")
+    Events("onPreview", "onLevel")
 
     AsyncFunction("available") { [speech] (_: String, tag: String) -> [String: String] in
       MainActor.assumeIsolated { speech.available(tag) }
@@ -17,8 +19,10 @@ public final class UskociDictationModule: Module {
       MainActor.assumeIsolated { speech.authorize(id, tag, promise) }
     }.runOnQueue(.main)
 
-    AsyncFunction("listen") { [speech] (id: String, tag: String, promise: Promise) in
-      MainActor.assumeIsolated { speech.listen(id, tag, promise) }
+    AsyncFunction("listen") { [weak self, speech] (id: String, tag: String, promise: Promise) in
+      guard let self else { return promise.resolve(["state": "CANCELLED"]) }
+      let events = DictationEvents(self, id: id)
+      MainActor.assumeIsolated { speech.listen(id, tag, promise, emit: events.send) }
     }.runOnQueue(.main)
 
     AsyncFunction("stop") { [speech] (id: String) in
@@ -39,6 +43,30 @@ public final class UskociDictationModule: Module {
 }
 
 private typealias Reply = [String: String]
+
+private enum DictationEvent: Sendable {
+  case preview(String)
+  case level(Double)
+}
+
+// Expo's BaseModule is not Sendable. Only this read-only reference crosses
+// the isolation boundary, and only the main actor can dereference it.
+private final class DictationEvents: @unchecked Sendable {
+  private weak var module: UskociDictationModule?
+  private let id: String
+
+  init(_ module: UskociDictationModule, id: String) {
+    self.module = module
+    self.id = id
+  }
+
+  @MainActor func send(_ event: DictationEvent) {
+    switch event {
+    case .preview(let text): module?.sendEvent("onPreview", ["id": id, "text": text])
+    case .level(let level): module?.sendEvent("onLevel", ["id": id, "level": level])
+    }
+  }
+}
 
 @MainActor
 private final class DeviceSpeech {
@@ -110,8 +138,12 @@ private final class DeviceSpeech {
     }
   }
 
-  func listen(_ id: String, _ tag: String, _ promise: Promise) {
+  func listen(_ id: String, _ tag: String, _ promise: Promise,
+              emit: @escaping @MainActor (DictationEvent) -> Void) {
     if let blocked { return promise.resolve(blocked) }
+    guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return promise.resolve(["state": "CANCELLED"])
+    }
     guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
       return promise.resolve(["state": "SPEECH_DENIED"])
     }
@@ -123,7 +155,10 @@ private final class DeviceSpeech {
     }
     let capture = SpeechCapture(recognizer)
     active = (id, promise, capture)
-    capture.start { [weak self] result in self?.finish(id, result) }
+    capture.start(emit: { [weak self, weak capture] event in
+      guard let current = self?.active, current.id == id, current.capture === capture else { return }
+      emit(event)
+    }) { [weak self] result in self?.finish(id, result) }
   }
 
   func stop(_ id: String) {
@@ -150,7 +185,7 @@ private final class DeviceSpeech {
 }
 
 // Speech authorization and audio taps may run on private system queues.
-// Only a plain decision or a final string crosses into the main actor.
+// Keep system objects, audio buffers and error details off the JS bridge.
 private func askForSpeech(_ resolve: @escaping @MainActor @Sendable (Bool) -> Void) {
   SFSpeechRecognizer.requestAuthorization { status in
     let granted = status == .authorized
@@ -158,8 +193,46 @@ private func askForSpeech(_ resolve: @escaping @MainActor @Sendable (Bool) -> Vo
   }
 }
 
-private func appendAudio(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
-  { [weak request] buffer, _ in request?.append(buffer) }
+private typealias EnergySlot = OSAllocatedUnfairLock<Double?>
+
+private func meanSquare(_ buffer: AVAudioPCMBuffer) -> Double {
+  let frames = Int(buffer.frameLength)
+  let stride = buffer.stride
+  guard frames > 0, stride > 0, buffer.format.channelCount > 0 else { return 0 }
+  // Channel 0 only. stride accounts for both interleaved and planar buffers.
+  if let first = buffer.floatChannelData?[0] {
+    return DictationEnergy.meanSquare(frames: frames) { Double(first[$0 * stride]) }
+  }
+  if let first = buffer.int16ChannelData?[0] {
+    return DictationEnergy.meanSquare(frames: frames) { Double(first[$0 * stride]) / 32_768 }
+  }
+  if let first = buffer.int32ChannelData?[0] {
+    return DictationEnergy.meanSquare(frames: frames) { Double(first[$0 * stride]) / 2_147_483_648 }
+  }
+  return 0
+}
+
+private func appendAudio(_ request: SFSpeechAudioBufferRecognitionRequest, energy: EnergySlot) -> AVAudioNodeTapBlock {
+  { [weak request] buffer, _ in
+    guard let request else { return }
+    request.append(buffer)
+    let power = meanSquare(buffer)
+    // Never wait for the display or enqueue a buffer on another queue.
+    _ = energy.withLockIfAvailable { $0 = max($0 ?? 0, power) }
+  }
+}
+
+private func recognize(
+  _ recognizer: SFSpeechRecognizer, _ request: SFSpeechAudioBufferRecognitionRequest,
+  receive: @escaping @MainActor @Sendable (String, Bool, Bool) -> Void
+) -> SFSpeechRecognitionTask {
+  recognizer.recognitionTask(with: request) { result, error in
+    guard result != nil || error != nil else { return }
+    let failed = error != nil
+    let isFinal = result?.isFinal == true
+    let text = failed ? "" : (result?.bestTranscription.formattedString ?? "")
+    DispatchQueue.main.async { receive(text, isFinal, failed) }
+  }
 }
 
 @MainActor
@@ -169,6 +242,11 @@ private final class SpeechCapture {
   private let engine = AVAudioEngine()
   private var task: SFSpeechRecognitionTask?
   private var observers: [NSObjectProtocol] = []
+  private var configuration: NSObjectProtocol?
+  private let interruption = OSAllocatedUnfairLock(initialState: false)
+  private let energy = EnergySlot(initialState: nil)
+  private var levels: Task<Void, Never>?
+  private var emit: (@MainActor (DictationEvent) -> Void)?
   private var timeout: Task<Void, Never>?
   private var restoreSession: (() -> Void)?
   private var resolve: ((Reply) -> Void)?
@@ -177,12 +255,19 @@ private final class SpeechCapture {
   init(_ recognizer: SFSpeechRecognizer) {
     self.recognizer = recognizer
     request.requiresOnDeviceRecognition = true
-    request.shouldReportPartialResults = false
+    request.shouldReportPartialResults = true
     request.taskHint = .dictation
   }
 
-  func start(_ completion: @escaping (Reply) -> Void) {
+  func start(emit: @escaping @MainActor (DictationEvent) -> Void, completion: @escaping (Reply) -> Void) {
+    self.emit = emit
     resolve = completion
+    observers = [
+      watch(UIApplication.willResignActiveNotification),
+      watch(AVAudioSession.interruptionNotification),
+      watch(AVAudioSession.mediaServicesWereLostNotification),
+      watch(AVAudioSession.mediaServicesWereResetNotification)
+    ]
     let audio = AVAudioSession.sharedInstance()
     let category = audio.category
     let mode = audio.mode
@@ -203,26 +288,26 @@ private final class SpeechCapture {
             recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
         return completion(["state": "NO_SPEECH"])
       }
-      task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-        guard result?.isFinal == true || error != nil else { return }
-        let text = result?.isFinal == true ? result?.bestTranscription.formattedString : nil
-        DispatchQueue.main.async {
-          guard let self else { return }
-          if let text, !text.isEmpty, UIApplication.shared.applicationState == .active {
-            self.resolve?(["state": "OK", "text": text])
-          } else {
-            self.resolve?(["state": "NO_SPEECH"])
-          }
+      task = recognize(recognizer, request) { [weak self] text, isFinal, failed in
+        guard let self, let resolve = self.resolve else { return }
+        switch DictationUpdate.delivery(
+          text, isFinal: isFinal, failed: failed, capturing: self.tapping,
+          active: UIApplication.shared.applicationState == .active,
+          interrupted: self.interruption.withLock({ $0 })
+        ) {
+        case .ignore: return
+        case .cancelled: resolve(["state": "CANCELLED"])
+        case .noSpeech: resolve(["state": "NO_SPEECH"])
+        case .preview(let part): self.emit?(.preview(part))
+        case .complete(let answer): resolve(["state": "OK", "text": answer])
         }
       }
-      input.installTap(onBus: 0, bufferSize: 1024, format: nil, block: appendAudio(request))
+      input.installTap(onBus: 0, bufferSize: 1024, format: nil, block: appendAudio(request, energy: energy))
       tapping = true
       engine.prepare()
       try engine.start()
-      watch(UIApplication.willResignActiveNotification)
-      watch(AVAudioSession.interruptionNotification)
-      watch(AVAudioSession.mediaServicesWereResetNotification)
-      watch(.AVAudioEngineConfigurationChange, object: engine)
+      configuration = watch(.AVAudioEngineConfigurationChange, object: engine)
+      startLevels()
       timeout = Task { [weak self] in
         do { try await Task.sleep(for: .seconds(30)) } catch { return }
         self?.stop()
@@ -232,12 +317,33 @@ private final class SpeechCapture {
     }
   }
 
-  private func watch(_ name: Notification.Name, object: Any? = nil) {
-    let observer = NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in
-      // Never tear down an AVAudioEngine inside its notification callback.
-      DispatchQueue.main.async { self?.resolve?(["state": "CANCELLED"]) }
+  private func startLevels() {
+    levels = Task { @MainActor [weak self] in
+      while !Task.isCancelled {
+        // Relative sleep after each delivery prevents bursts after a UI stall.
+        do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+        guard !Task.isCancelled, let self, self.tapping, self.resolve != nil else { return }
+        guard UIApplication.shared.applicationState == .active,
+              !self.interruption.withLock({ $0 }) else {
+          self.resolve?(["state": "CANCELLED"])
+          return
+        }
+        let power = self.energy.withLock { pending -> Double? in
+          defer { pending = nil }
+          return pending
+        }
+        if let power { self.emit?(.level(DictationEnergy.level(power))) }
+      }
     }
-    observers.append(observer)
+  }
+
+  private func watch(_ name: Notification.Name, object: Any? = nil) -> NSObjectProtocol {
+    NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self, interruption] _ in
+      // Revoke queued results immediately, but never tear down the engine
+      // synchronously from an AVAudioEngine notification's private queue.
+      interruption.withLock { $0 = true }
+      DispatchQueue.main.async { [weak self] in self?.resolve?(["state": "CANCELLED"]) }
+    }
   }
 
   func stop() {
@@ -252,20 +358,30 @@ private final class SpeechCapture {
   private func endAudio() {
     timeout?.cancel()
     timeout = nil
-    for observer in observers { NotificationCenter.default.removeObserver(observer) }
-    observers.removeAll()
+    levels?.cancel()
+    levels = nil
+    // No preview or level after Stop. Application and interruption observers remain
+    // active until the final reply, even after releasing the microphone.
+    emit = nil
+    if let configuration {
+      NotificationCenter.default.removeObserver(configuration)
+      self.configuration = nil
+    }
     if tapping {
       tapping = false
       engine.stop()
       engine.inputNode.removeTap(onBus: 0)
       request.endAudio()
     }
+    energy.withLock { $0 = nil }
     restoreSession?()
     restoreSession = nil
   }
 
   func invalidate() {
     resolve = nil
+    for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    observers.removeAll()
     endAudio()
     task?.cancel()
     task = nil

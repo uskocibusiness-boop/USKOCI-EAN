@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from 'phosphor-react-native'
@@ -8,6 +8,7 @@ import { useLocale, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { JobFacts, PersonName } from '@/jobs/card'
 import { Description } from '@/jobs/description'
+import { agreementStops } from '@/jobs/stops'
 import { ownerTabs, Sections, workerTabs, type SectionName } from '@/jobs/sections'
 import { Room } from '@/messages/room'
 import { formatDateTime } from '@/region'
@@ -96,11 +97,15 @@ function Opinions({g}: {g:AgreementDetail}) {
 
 type Panel='history'|'menu'|AgreementAction
 
-function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) {
+function Detail({g,section,choose,reload,current}:{
+  g:AgreementDetail;current:boolean;section:SectionName;choose:(value:SectionName)=>void;reload:()=>void
+}) {
   const {language,t}=useLocale()
-  const [section,choose]=useState<SectionName>(tab==='messages'?'messages':'overview')
-  const [panel,open]=useState<Panel>()
-  const close=()=>open(undefined)
+  const [selected,setSelected]=useState<{panel:Panel;version:number}>()
+  const open=(panel:Panel)=>setSelected({panel,version:g.version})
+  const close=()=>setSelected(undefined)
+  // A refreshed proposal must never inherit the confirmation of an older one.
+  const panel=selected?.version===g.version ? selected.panel : undefined
   const job=g.task
   const dateActive=g.state!=='CANCELLED'&&g.state!=='DONE'
   const owner=g.owner
@@ -109,7 +114,7 @@ function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) 
     if (!owner) {choose(key);return}
     router.navigate('/zadatak/'+g.taskId+'?tab='+key)
   }
-  const heading=(menu:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
+  const heading=(menu?:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
     sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu}/>
   const steps=actions(g)
   const direct=steps.filter(a=>['submit','review','confirm','accept','decline','object'].includes(a) &&
@@ -141,7 +146,8 @@ function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) 
       {group}
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
       <Rule/>
-      <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds} places={job.places} exactPlaces={g.exactPlaces} agreed/>
+      <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}
+        places={job.places} exactPlaces={agreementStops(g,current)} checkingPlaces={!current && !!g.exactPlaces?.length} agreed/>
       <Rule/>
       <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
     </Reveal>
@@ -163,12 +169,18 @@ function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) 
 export function AgreementPage({id,tab}: {id:string;tab?:string}) {
   const {t}=useLocale()
   const focused=useIsFocused()
+  // A transient error removes the private detail tree. Retain only the
+  // requested tab so the authorized response restores the user's place.
+  const [section,choose]=useState<SectionName>(tab==='messages'?'messages':'overview')
+  useEffect(()=>choose(tab==='messages'?'messages':'overview'),[id,tab])
   const result=useRead<AgreementDetail>('agreements.get',{id},focused,15_000)
+  useEffect(()=>{if (result.data?.restricted) choose('overview')},[result.data?.restricted])
   const reload=()=>void result.refetch({cancelRefetch:false})
   if (!result.data || result.isError) return <Screen title={t('Dogovor')} onBack={back}>
-    {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
+    {result.isPending||result.isFetching?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  return <Detail g={result.data} tab={tab} reload={reload}/>
+  return <Detail g={result.data} section={section} choose={choose} reload={reload}
+    current={focused && result.data.id===id && result.fetchStatus==='idle'}/>
 }
 
 const s=StyleSheet.create({

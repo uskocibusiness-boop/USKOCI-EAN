@@ -161,7 +161,7 @@ export function WorkScreen() {
   const visit = useVisit()
   const { account } = useAccount()
   const cache = useQueryClient()
-  const result = useRead<WorkProfile | null>('work.profile', {}, focused, 0)
+  const result = useRead<WorkProfile | null>('work.profile', {}, focused, 15_000)
   const drafts = useWorkDrafts(focused)
   const action = useCommand()
   const [confirm, setConfirm] = useState<WorkProfile | null>(null)

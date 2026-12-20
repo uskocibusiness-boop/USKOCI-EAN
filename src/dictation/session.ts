@@ -7,8 +7,9 @@ const locales: Record<Language,string> = {
 }
 
 type NativeResult = { state: 'AVAILABLE'|'UNAVAILABLE'|'DENIED'|'SPEECH_DENIED'|'NO_SPEECH'|'CANCELLED'|'OK'; text?: string }
+type SpeechEvents = { onPreview: { id: string; text: string }; onLevel: { id: string; level: number } }
 export interface LocalSpeech {
-  addListener?(event: 'onPreview', listener: (data: { id: string; text: string }) => void): { remove(): void }
+  addListener?<K extends keyof SpeechEvents>(event: K, listener: (data: SpeechEvents[K]) => void): { remove(): void }
   available(id: string, tag: string): Promise<NativeResult>
   authorizeSpeech?(id: string, tag: string): Promise<NativeResult>
   listen(id: string, tag: string): Promise<NativeResult>
