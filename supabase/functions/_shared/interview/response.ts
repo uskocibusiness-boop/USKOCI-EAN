@@ -176,7 +176,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     ? ['title','description','people','durationMinutes','payment','time']
     : ['bio','radiusKm','excludedRefs'])])
   const {reply,status,missing = [],clear = []} = patch
-  check(typeof reply === 'string' && clean(reply.replace(/\r?\n/g,' '),4000) && !privacyReason(reply))
+  if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
+  if (privacyReason(reply,'assistant')) throw Error('PRIVATE_REPLY')
   check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
   check(Array.isArray(missing) && missing.every(s=>clean(s,160)))
   check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))
@@ -189,8 +190,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (need) needFields(input,facts,patch,clear)
     else workerFields(index,input,facts,patch,clear)
     if (status === 'READY') {
-      check(!missing.length)
-      ready(index,input,facts)
+      if (missing.length) throw Error('CONFLICTING_STATUS')
+      try { ready(index,input,facts) } catch { throw Error('INCOMPLETE_FIELDS') }
     }
   }
   return {source:'GEMINI',reply,usage,status,missing,facts}

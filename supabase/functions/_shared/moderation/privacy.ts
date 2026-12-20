@@ -76,13 +76,13 @@ const addressEnglish = /\b\d{1,5}\s+(?:[a-z'-]+\s+){1,5}(?:street|road|avenue|la
 const unitCode = /\b(?:stan|apartman|ulaz|interfon|sifra ulaza|vhod|vvlez|apartment|apt|flat|hyrja)\s*(?:(?:br|broj|nr|no)\.?\s*)?[#:]?\s*\d{1,5}[a-z]?\b(?![.,]\d|\s*(?:km|m2|m²|kg|kvadrata|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const coordinates = /(?:^|\s)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}\b/
 
-export function privacyReason(value: string): PrivacyReason | undefined {
+export function privacyReason(value: string, context: 'public' | 'assistant' = 'public'): PrivacyReason | undefined {
   const raw = normalized(value)
   const t = key(raw)
   if (moneyData.test(t) || /\b(?:rs|hr|si|ba|me|mk|al)\s*\d{2}(?:\s*\d){12,}\b/.test(raw)) return 'PRIVATE_DATA'
   const address = raw.replace(moneyAfter, ' amount ').replace(moneyBefore, ' amount ')
     .replace(/\b(?:zidova|radova|casova|podova|prozora|sati|kutija|paketa|namestaja|namjestaja)\s+(?=\d)/g, ' ')
-  if (coordinates.test(raw) || exactRequest.test(t) || addressLine.test(address) || addressEnglish.test(address)
+  if (coordinates.test(raw) || (exactRequest.test(t) && !(context === 'assistant' && /\b(?:na mapi|on the map)\b/.test(t))) || addressLine.test(address) || addressEnglish.test(address)
     || addressEnding.test(address) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
   if (hasContact(value)) return 'CONTACT'
 }

@@ -44,11 +44,16 @@ Deno.serve(async req => {
       }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
         async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined,
       usage => { replyUsage = usage })
-    } catch {
+    } catch (error) {
+      // Expose only a finite diagnostic code, never provider text or stack traces.
+      const code = error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS',
+        'INCOMPLETE_FIELDS','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
+        'MISSING_USAGE','INVALID_USAGE','CATALOG_UNAVAILABLE','INCOMPLETE_RESPONSE'].includes(error.message)
+        ? error.message : 'INTERRUPTED'
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
       const receipt = await step<{state:string}>('fail', replyUsage ? { usage:replyUsage } : {}).catch(() => null)
-      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED'})
+      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code})
       if (receipt?.state === 'DONE') return json(receipt)
       throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
     }

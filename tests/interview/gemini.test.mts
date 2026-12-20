@@ -142,6 +142,15 @@ test('a transport requires one successful reservation and cannot be reused after
   }
 })
 
+test('confirming a pin can mention the address concept while actual data is blocked',async()=>{
+  const reply='Proverite tačnu adresu na mapi.'
+  const result=await runInterview(base,async()=>envelope({...task,reply}))
+  assert.equal(result.reply,reply)
+  for (const privateData of ['Bulevar Evrope 48','kontakt@example.org','0601234567','45.12345, 20.12345']) {
+    await assert.rejects(runInterview(base,async()=>envelope({...task,reply:reply+' '+privateData})))
+  }
+})
+
 test('Gemini safety decisions keep their wording and never commit a proposed branch or payment', async()=>{
   for(const status of ['BLOCK','REVIEW']) {
     const reply='Ne mogu da pomognem s tim zahtevom.'
