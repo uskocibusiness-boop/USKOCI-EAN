@@ -9,7 +9,8 @@ import { Loading, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { availableLanguages, currentRef, localTrial, noticeProof, sameProof,
   type ConsentValue, type DocumentRef } from './document-policy'
-import { useDocuments } from './document-service'
+import { useDocumentPreview, useDocuments } from './document-service'
+import { extraPages, previewHeading, previewMarket, type DocumentKind } from './document-preview'
 export type { ConsentValue } from './document-policy'
 
 export function LanguageSheet({ visible, onClose, onSelect }: {
@@ -23,8 +24,22 @@ export function LanguageSheet({ visible, onClose, onSelect }: {
   </Sheet>
 }
 
+export function PreviewLinks({market,show}:{
+  market?:MarketPolicy; show:(kind:DocumentKind)=>void
+}) {
+  const {t}=useLocale()
+  const [expanded,toggle]=useState(false)
+  const preview=useDocumentPreview(market)
+  if (!previewMarket(market) || preview.isError || !preview.data) return null
+  if (!expanded) return <LinkButton testID="trial-documents" label={t('Prikažite još')}
+    onPress={()=>toggle(true)}/>
+  const pages=preview.data.pages
+  return <View>{extraPages.map(key=><Row key={key} testID={'trial-'+key}
+    label={pages[key].title} onPress={()=>show(key)}/>)}</View>
+}
+
 export function Document({ kind, market, onClose, history }: {
-  kind: 'terms' | 'privacy' | null; market?: MarketPolicy; onClose: () => void; history?: DocumentRef
+  kind: DocumentKind | null; market?: MarketPolicy; onClose: () => void; history?: DocumentRef
 }) {
   const {t,language} = useLocale()
   const terms = kind === 'terms'
@@ -32,11 +47,23 @@ export function Document({ kind, market, onClose, history }: {
   const ref = kind ? history ?? currentRef(market,language) ??
     (alternate && currentRef(market,alternate)) : undefined
   const docs = useDocuments(ref,!!history)
+  const preview=useDocumentPreview(kind && !history?market:undefined)
+  const page=kind && !preview.isError?preview.data?.pages[kind]:undefined
   const version = terms ? (history ?? market)?.termsVersion : (history ?? market)?.privacyVersion
   const close = () => { choose(undefined); onClose() }
-  return <Sheet visible={!!kind} onClose={close} title={terms ? t('Uslovi korišćenja') : t('Privatnost')}
+  return <Sheet visible={!!kind} onClose={close} testID={kind?'document-'+kind:undefined}
+    title={page?.title ?? (terms?t('Uslovi korišćenja'):t('Politika privatnosti'))}
     footer={<Button label={t('Zatvorite')} variant="secondary" onPress={close} />}>
-    {!history && localTrial(market) ? <>
+    {!history && previewMarket(market) ? preview.isPending && !preview.isPaused ? <Loading/> :
+      page && preview.data ? <>
+        <T tone="label" ink={color.amber}>{'NACRT ZA PROBU · '+preview.data.edition}</T>
+        {page.paragraphs.map((text,i)=>previewHeading(text)?
+          <T tone="card" key={i} accessibilityRole="header" style={{marginTop:8}}>{text}</T> :
+          <T key={i} selectable>{text}</T>)}
+      </> : <>
+        <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
+        <LinkButton label={t('Pokušajte ponovo')} onPress={()=>void preview.refetch()}/>
+      </> : !history && localTrial(market) ? <>
       <T tone="label" ink={color.green}>{t('Lokalna proba')} · {version}</T>
       <T>{t('Koristite izmišljene podatke i probne adrese e-pošte. Ovde nema pravih poslova ni isplata.')}</T>
       {terms ? <>
@@ -70,13 +97,14 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
   locked?: boolean
 }) {
   const { t, language, setLanguage } = useLocale()
-  const [doc, show] = useState<'terms' | 'privacy' | null>(null)
+  const [doc, show] = useState<DocumentKind | null>(null)
   const [picker, pick] = useState<'language' | 'market' | null>(null)
   const selected = markets.find(it => it.id === value.market)
   const ref = identityOnly ? undefined : currentRef(selected,language)
   const docs = useDocuments(ref)
   const proof = docs.isError ? undefined : noticeProof(ref,docs.data)
   const trial = localTrial(selected)
+  const preview=useDocumentPreview(identityOnly?undefined:selected)
   const ready = trial || sameProof(value.proof,proof)
   const selectLanguage = (next: Language) => {
     if (locked || next === language) return
@@ -105,6 +133,10 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
   </>
   return <View style={{ gap: 3 }}>
     {!selected && <Notice kind="warning" text={t('Izaberite dostupnu zemlju naloga.')} />}
+    {previewMarket(selected) && <View testID="trial-notice" style={{paddingVertical:7}}>
+      {preview.data && !preview.isError ? <T tone="detail" muted>{preview.data.notice}</T> :
+        <T tone="detail" muted>{t('Koristite izmišljene podatke i probne adrese e-pošte. Ovde nema pravih poslova ni isplata.')}</T>}
+    </View>}
     {selected && !trial && (ref && docs.isPending && !docs.isPaused ? <Loading /> :
       proof && docs.data ? <View key={[proof.market,proof.language,proof.termsVersion,proof.privacyVersion,
         proof.termsHash,proof.privacyHash].join('/')}
@@ -130,10 +162,11 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
       disabled={locked || !ready}
       onChange={agreed => onChange({ ...value, agreed })} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 }}>
-      <LinkButton textStyle={{ fontSize: 14 }} label={proof ? t('Uslovi korišćenja') + ' · ' + proof.termsVersion :
+      <LinkButton testID="open-terms" textStyle={{ fontSize: 14 }} label={proof ? t('Uslovi korišćenja') + ' · ' + proof.termsVersion :
         t('Uslovi korišćenja')} onPress={() => show('terms')} />
-      <LinkButton textStyle={{ fontSize: 14 }} label={t('Politika privatnosti')} onPress={() => show('privacy')} />
+      <LinkButton testID="open-privacy" textStyle={{ fontSize: 14 }} label={t('Politika privatnosti')} onPress={() => show('privacy')} />
     </View>
+    {previewMarket(selected) && <PreviewLinks market={selected} show={show}/>}
     <Document kind={doc} onClose={() => show(null)} market={selected} />
   </View>
 }

@@ -1,6 +1,24 @@
 import type { FeatureStrings } from './types.ts'
 
 export const schedule = {
+  'U toku': {
+    'sr-Cyrl': 'У току', bs: 'U toku', hr: 'U tijeku', sl: 'V teku', mk: 'Во тек', sq: 'Në vazhdim', en: 'In progress',
+  },
+  'Sledeće': {
+    'sr-Cyrl': 'Следеће', bs: 'Sljedeće', hr: 'Sljedeće', sl: 'Sledi', mk: 'Следно', sq: 'Në vijim', en: 'Up next',
+  },
+  'U isto vreme': {
+    'sr-Cyrl': 'У исто време', bs: 'U isto vrijeme', hr: 'U isto vrijeme', sl: 'Ob istem času',
+    mk: 'Во исто време', sq: 'Në të njëjtën kohë', en: 'Times overlap',
+  },
+  'Podsetnik': {
+    'sr-Cyrl': 'Подсетник', bs: 'Podsjetnik', hr: 'Podsjetnik', sl: 'Opomnik', mk: 'Потсетник',
+    sq: 'Kujtesë', en: 'Reminder',
+  },
+  'Sledeći dan sa unosom': {
+    'sr-Cyrl': 'Следећи дан са уносом', bs: 'Sljedeći dan s unosom', hr: 'Sljedeći dan s unosom',
+    sl: 'Naslednji dan z vnosom', mk: 'Следен ден со внес', sq: 'Dita tjetër me shënim', en: 'Next day with an entry',
+  },
   'Vaš zadatak': {
     'sr-Cyrl': 'Ваш задатак', bs: 'Vaš zadatak', hr: 'Vaš zadatak', sl: 'Vaša naloga', mk: 'Ваша задача',
     sq: 'Detyra juaj', en: 'Your task',

@@ -18,6 +18,15 @@ export function longDay(day: string, language: Language) {
   return formatter.format(noon(day))
 }
 
+/** The period already identifies the year. A selected day keeps its explicit date. */
+export function selectedDay(day: string, today: string, language: Language, relative?: string) {
+  const value = new Intl.DateTimeFormat(localeTags[language], {
+    timeZone: 'UTC', weekday: relative ? undefined : 'long', day: 'numeric', month: 'short',
+    year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+  }).format(noon(day))
+  return relative ? relative + ', ' + value : value.charAt(0).toLocaleUpperCase(localeTags[language]) + value.slice(1)
+}
+
 export function movePeriod(day: string, mode: Period, direction: -1 | 1) {
   if (mode !== 'MONTH') return step(day, direction * (mode === 'WEEK' ? 7 : 1))
   const next = firstDay(step(firstDay(day), direction === 1 ? 31 : -1))

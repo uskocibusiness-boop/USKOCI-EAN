@@ -1,9 +1,11 @@
 import type { Person } from '../account/models.ts'
+import type { Reply } from './reply.ts'
 import { localeTags, type Language } from '../region/index.ts'
 
 export type Post = {
   id: string; author: Person; mine:boolean; at:string; position:number; durationMs:number|null
   kind:'TEXT'|'MESSAGE_PHOTO'|'MESSAGE_VOICE'; text:string|null; mediaId:string|null
+  reply?:Reply
 }
 export type Conversation = {
   id:string; taskId:string; title:string; restricted?:boolean; owner:boolean; writable:boolean
@@ -84,11 +86,11 @@ export function needsRefresh(position:number, latest:number) {
   return Number.isSafeInteger(position) && position>latest
 }
 
-export function postSelection(posts:Post[], id?:string) {
+export function postSelection(posts:Post[], id?:string, direct=false) {
   const post=id && posts.find(row=>row.id===id)
   if (!post) return
   if (post.kind==='MESSAGE_PHOTO' && post.mediaId) return { post, picture:post.mediaId }
-  if (!post.mine) return { post, picture:null }
+  if (!post.mine || direct) return { post, picture:null }
 }
 
 export function threadLink(item: Pick<Conversation,'kind'|'id'>) {

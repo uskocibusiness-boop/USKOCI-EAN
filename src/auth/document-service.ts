@@ -1,7 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { backend } from '@/data/client'
 import { Failure, read } from '@/data/rpc'
+import type { MarketPolicy } from '@/data/models'
+import { previewDocument, previewMarket } from './document-preview.ts'
 import { noticeProof, type DocumentPair, type DocumentRef } from './document-policy.ts'
+
+export function useDocumentPreview(policy?:MarketPolicy) {
+  const enabled=previewMarket(policy)
+  return useQuery({
+    queryKey:['legal.preview',enabled?'RS':null],
+    enabled, retry:1, staleTime:30_000, gcTime:0,
+    queryFn: async ({signal})=>{
+      if (!enabled) throw new Failure('UNAVAILABLE')
+      const {data,error}=await backend().rpc('uskoci_trial_documents').abortSignal(signal)
+      if (error) throw new Failure('NETWORK')
+      const response=previewDocument(data)
+      if (!response) throw new Failure('UNAVAILABLE')
+      return response
+    },
+  })
+}
 
 export async function fetchDocuments(ref: DocumentRef, signal?: AbortSignal) {
   const request = backend().rpc('uskoci_documents',{ market:ref.market, language:ref.language })

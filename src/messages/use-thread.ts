@@ -63,7 +63,7 @@ function usePresence(owner:string,id:string,active:boolean) {
   },[active,id,owner])
 }
 
-export function useThread(id:string,covered=false) {
+export function useThread(id:string,covered=false,pinned=false) {
   const { account } = useAccount()
   const owner = account.userId
   const focused = useIsFocused()
@@ -130,7 +130,7 @@ export function useThread(id:string,covered=false) {
     return () => clearTimeout(timer)
   },[expected,position,active,query.isFetching,id,cache])
   useEffect(() => {
-    if (!active || !near || !leftLatest.current || query.isFetching || covered) return
+    if (!active || !near || !leftLatest.current || query.isFetching || covered || pinned) return
     // Preserve the visible anchor while reading history. Once firmly back
     // at the newest page, do not keep refetching every old page on signals.
     const timer=setTimeout(() => {
@@ -142,7 +142,7 @@ export function useThread(id:string,covered=false) {
         {pages:pages.pages.slice(0,1),pageParams:pages.pageParams.slice(0,1)} : undefined)
     },1400)
     return () => clearTimeout(timer)
-  },[id,near,active,covered,cache,query.isFetching])
+  },[id,near,active,covered,pinned,cache,query.isFetching])
   useEffect(() => {
     let current=true
     let timer: ReturnType<typeof setTimeout>

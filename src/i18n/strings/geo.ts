@@ -1,6 +1,42 @@
 import type { FeatureStrings } from './types.ts'
 
 export const geo = {
+  'Sve stanice ({n})': {
+    'sr-Cyrl': 'Све станице ({n})',
+    bs: 'Sve stanice ({n})',
+    hr: 'Sve postaje ({n})',
+    sl: 'Vsi postanki ({n})',
+    mk: 'Сите станици ({n})',
+    sq: 'Të gjitha ndalesat ({n})',
+    en: 'All stops ({n})',
+  },
+  'Postavite pin': {
+    'sr-Cyrl': 'Поставите пин',
+    bs: 'Postavite pin',
+    hr: 'Postavite oznaku',
+    sl: 'Postavite oznako',
+    mk: 'Поставете ознака',
+    sq: 'Vendosni shenjën',
+    en: 'Place the pin',
+  },
+  'Potvrdite i nastavite': {
+    'sr-Cyrl': 'Потврдите и наставите',
+    bs: 'Potvrdite i nastavite',
+    hr: 'Potvrdite i nastavite',
+    sl: 'Potrdite in nadaljujte',
+    mk: 'Потврдете и продолжете',
+    sq: 'Konfirmoni dhe vazhdoni',
+    en: 'Confirm and continue',
+  },
+  'Izaberite sva mesta da biste sačuvali rutu.': {
+    'sr-Cyrl': 'Изаберите сва места да бисте сачували руту.',
+    bs: 'Izaberite sva mjesta da biste sačuvali rutu.',
+    hr: 'Odaberite sva mjesta da biste spremili rutu.',
+    sl: 'Za shranjevanje poti izberite vse kraje.',
+    mk: 'Изберете ги сите места за да ја зачувате рутата.',
+    sq: 'Zgjidhni të gjitha vendet për ta ruajtur itinerarin.',
+    en: 'Choose all stops to save the route.',
+  },
   'Grad, naselje, ulica ili objekat': {
     'sr-Cyrl': 'Град, насеље, улица или објекат',
     bs: 'Grad, naselje, ulica ili objekat',

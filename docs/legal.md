@@ -43,4 +43,4 @@ node --test tests/account/documents.test.mts tests/account/rights.test.mts
 python -B -X utf8 scripts/local/contracts.py
 ```
 
-SQL provere `45_legal_documents.sql` i `46_legal_rights.sql` koriste sintetičke primerke i završavaju vraćanjem transakcije. Ne upisivati stvarne nacrte ili identitete u probnu bazu. Lokalni `TRIAL` ostaje na kratkim probnim tekstovima bez spoljne objave.
+SQL provere `45_legal_documents.sql`, `46_legal_rights.sql` i `59_trial_documents.sql` koriste sintetičke primerke i završavaju vraćanjem transakcije. U izolovanom okruženju za Srbiju uz `TRIAL` i `trial.1` može se učitati poseban [paket probnih dokumenata](../web/legal/README.md) bez identiteta, kontakata ili potvrde pravne revizije. Probni prikaz nije deo odobrenih izdanja i ne daje dokaz prihvatanja stvarnih uslova.

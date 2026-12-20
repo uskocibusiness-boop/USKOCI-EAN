@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WorkerDraft, WorkProfile } from '../../src/account/models.ts'
-import { changedWork, editableDraft, sameWork, workerRoute } from '../../src/account/worker.ts'
+import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces } from '../../src/account/worker.ts'
 
 const work: WorkProfile = {
   userId: '38fdd916-142e-40bf-a488-c65d47d33c1b', version: 3, active: true,
@@ -36,4 +36,39 @@ test('Odgovor na pauziranje ili nastavak ne može zameniti noviju verziju ni dru
   assert.equal(changedWork(work, work, { ...receipt, version: 12 }), work)
   assert.equal(changedWork(undefined, work, receipt), undefined)
   assert.deepEqual(changedWork(paused, paused, { ...receipt, version: 5 }), { ...work, version: 5 })
+})
+
+test('Preporuke ostaju dostupne u listi i kada su obaveštenja isključena', () => {
+  const on = { tasks: true, quietFrom: '22:00', quietUntil: '07:00' }
+  const off = { ...on, tasks: false }
+  assert.deepEqual(workLinks(work, on), { jobs: '/zadaci?forMe=1', alerts: 'ON', quiet: '22:00–07:00' })
+  assert.deepEqual(workLinks(work, off), { jobs: '/zadaci?forMe=1', alerts: 'OFF', quiet: null })
+  assert.equal(workLinks(work, { ...on, quietUntil: null }).quiet, null)
+  const paused = { ...work, active: false }
+  assert.deepEqual(workLinks(paused, on), { jobs: '/zadaci', alerts: 'PAUSED', quiet: null })
+  assert.deepEqual(workLinks(paused, off), { jobs: '/zadaci', alerts: 'OFF', quiet: null })
+})
+
+test('Cela područja ostaju bez izmišljenog radijusa, istim redosledom i na odabranom pismu', () => {
+  const named: WorkProfile = { ...work, territories: [
+    { id: 'gn:784272', name: 'Vojvodina', kind: 'REGION' },
+    { id: 'gn:3194360', name: 'Novi Sad', kind: 'PLACE' },
+    { id: 'country:RS', name: 'Srbija', kind: 'COUNTRY' },
+  ] }
+  assert.deepEqual(workPlaces(named, 'sr-Latn'), [
+    { art: 'map', label: 'Vojvodina' }, { art: 'pin', label: 'Novi Sad' }, { art: 'map', label: 'Srbija' },
+  ])
+  assert.deepEqual(workPlaces({ ...named, radiusKm: 80 }, 'sr-Cyrl').map(item => [item.label, item.radiusKm]), [
+    ['Војводина', undefined], ['Нови Сад', undefined], ['Србија', undefined],
+  ])
+})
+
+test('Iz područja sa radijusom prikazuju se samo naziv i domet, a za daljinu nema suvišne lokacije', () => {
+  const area = { placeId: 'gn:3194360', name: 'Novi Sad', latitude: 45.25, longitude: 19.82, note: 'privatno' }
+  const local = { ...work, areas: [area], radiusKm: 15 }
+  assert.deepEqual(workPlaces(local, 'sr-Latn'), [{ art: 'pin', label: 'Novi Sad', radiusKm: 15 }])
+  assert.deepEqual(workPlaces({ ...work, areas: [{ placeId: 'moved', name: 'Mesto' }] }, 'sr-Latn'),
+    [{ art: 'pin', label: 'Mesto' }])
+  const remote: WorkProfile = { ...work, services: [{ id: 'job', label: 'Prevod', modes: ['REMOTE'], capacity: 'PRIVATE' }] }
+  assert.deepEqual(workPlaces(remote, 'sr-Latn'), [])
 })

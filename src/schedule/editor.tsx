@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { ActivityIndicator, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { TrashIcon } from 'phosphor-react-native'
 import { back, Group, Retry, useVisit } from '@/account/shared'
@@ -11,6 +11,7 @@ import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Rule, Screen, Sheet, useBack } from '@/ui/page'
 import { Summary } from './agenda.tsx'
+import { useConversation } from './conversation.ts'
 import { dayText, intervalText } from './dates.ts'
 import { initialDraft, prepare, removal, type Draft } from './draft.ts'
 import { EntryFields } from './fields.tsx'
@@ -61,7 +62,8 @@ function Editor({ item, day, loading, error, reload }: {
   const stale = (!!edits && !sameRevision(edits.source, item)) || (prompt?.kind === 'DELETE' && !sameRevision(prompt.source, item))
     || (action.error instanceof Failure && action.error.code === 'STALE')
   const refresh = !!stale || !!error
-  const busy = loading || action.pending
+  const chat = useConversation(dialog || refresh || loading ? [] : [item])
+  const busy = loading || action.pending || !!chat.pending
   const note = item.entry
   const editable = canEdit(item)
   const leave = () => {
@@ -114,8 +116,15 @@ function Editor({ item, day, loading, error, reload }: {
       <Group>
         <View style={{ paddingVertical: 11 }}><Summary item={item} /></View>
         <Rule />
-        <Row art="agreements" label={t('Otvorite dogovor')} disabled={action.pending}
+        <Row art="agreements" label={t('Otvorite dogovor')} disabled={action.pending || !!chat.pending}
           onPress={() => router.push('/dogovor/' + item.id)} />
+        {!item.restricted && !!item.person && <>
+          <Rule />
+          <Row art="chat" label={t('Privatan razgovor')} disabled={busy || refresh} testID="schedule-editor-chat"
+            trailing={chat.pending ? <ActivityIndicator size="small" /> : undefined}
+            onPress={() => void chat.open(item)} />
+          {chat.failure && <Notice text={explain(t, chat.failure.error)} />}
+        </>}
       </Group>
       <T tone="detail" muted>{t('Samo vi vidite ovaj unos. Termin dogovora ostaje isti.')}</T>
       {editable || dirty ? <EntryFields item={item} draft={draft} onChange={change}

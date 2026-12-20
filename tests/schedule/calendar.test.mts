@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { intervalText, longDay, movePeriod, periodGrid, stepBySwipe, validDate } from '../../src/schedule/dates.ts'
+import { intervalText, longDay, movePeriod, periodGrid, selectedDay, stepBySwipe, validDate } from '../../src/schedule/dates.ts'
 import { languages, localDateTime } from '../../src/region/index.ts'
 
 const zone = 'Europe/Belgrade'
@@ -52,4 +52,13 @@ test('Vertikalni i kratki pokreti ostavljaju izabrani dan, brz bočni pomera za 
   assert.equal(stepBySwipe(48, 4, .2), 0)
   assert.equal(stepBySwipe(-37, 1, -.8), 1)
   assert.equal(stepBySwipe(78, 5, .2), -1)
+})
+
+test('Naslov zadržava datum uz Danas i Sutra i navodi godinu na prelazu godine', () => {
+  const today = '2026-12-31'
+  assert.match(selectedDay(today, today, 'sr-Latn', 'Danas'), /^Danas, 31/)
+  assert.doesNotMatch(selectedDay(today, today, 'sr-Latn', 'Danas'), /2026/)
+  assert.match(selectedDay('2027-01-01', today, 'sr-Latn', 'Sutra'), /^Sutra, .*2027/)
+  assert.match(selectedDay('2027-01-01', today, 'sr-Cyrl'), /^Петак.*2027/i)
+  assert.match(selectedDay('2026-12-30', today, 'sr-Latn'), /^Sreda.*30/)
 })

@@ -37,7 +37,7 @@ function Routes() {
   useAlertRuntime()
   useMailLanguage()
   const reduced = useReducedMotion()
-  return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right',
+  return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'ios_from_right',
     contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />
 }
 

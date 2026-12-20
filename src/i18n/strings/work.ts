@@ -124,4 +124,41 @@ export const work = {
     sq: 'Pas këtij ndryshimi, do t’ju duhet një draft i ri për të redaktuar profilin.',
     en: 'After this change, you’ll need a new draft to edit your profile.',
   },
+  'Sve usluge ({n})': {
+    'sr-Cyrl': 'Све услуге ({n})', bs: 'Sve usluge ({n})', hr: 'Sve usluge ({n})',
+    sl: 'Vse storitve ({n})', mk: 'Сите услуги ({n})', sq: 'Të gjitha shërbimet ({n})', en: 'All services ({n})',
+  },
+  'Sva područja ({n})': {
+    'sr-Cyrl': 'Сва подручја ({n})', bs: 'Sva područja ({n})', hr: 'Sva područja ({n})',
+    sl: 'Vsa območja ({n})', mk: 'Сите подрачја ({n})', sq: 'Të gjitha zonat ({n})', en: 'All work areas ({n})',
+  },
+  'Vaše usluge nisu vidljive drugima.': {
+    'sr-Cyrl': 'Ваше услуге нису видљиве другима.', bs: 'Drugi ne vide vaše usluge.',
+    hr: 'Drugi ne vide vaše usluge.', sl: 'Drugi ne vidijo vaših storitev.',
+    mk: 'Другите не ги гледаат вашите услуги.', sq: 'Të tjerët nuk i shohin shërbimet tuaja.',
+    en: 'Your services are hidden from others.',
+  },
+  'Obaveštenja su uključena': {
+    'sr-Cyrl': 'Обавештења су укључена', bs: 'Obavještenja su uključena', hr: 'Obavijesti su uključene',
+    sl: 'Obvestila so vklopljena', mk: 'Известувањата се вклучени',
+    sq: 'Njoftimet janë të aktivizuara', en: 'Notifications on',
+  },
+  'Obaveštenja su isključena': {
+    'sr-Cyrl': 'Обавештења су искључена', bs: 'Obavještenja su isključena', hr: 'Obavijesti su isključene',
+    sl: 'Obvestila so izklopljena', mk: 'Известувањата се исклучени',
+    sq: 'Njoftimet janë të çaktivizuara', en: 'Notifications off',
+  },
+  'Obaveštenja su na pauzi': {
+    'sr-Cyrl': 'Обавештења су на паузи', bs: 'Obavještenja su na pauzi', hr: 'Obavijesti su pauzirane',
+    sl: 'Obvestila so začasno ustavljena', mk: 'Известувањата се паузирани',
+    sq: 'Njoftimet janë pezulluar', en: 'Notifications paused',
+  },
+  'Zadaci za mene': {
+    'sr-Cyrl': 'Задаци за мене', bs: 'Zadaci za mene', hr: 'Zadaci za mene',
+    sl: 'Naloge zame', mk: 'Задачи за мене', sq: 'Detyra për mua', en: 'Tasks for me',
+  },
+  'Pogledajte zadatke': {
+    'sr-Cyrl': 'Погледајте задатке', bs: 'Pogledajte zadatke', hr: 'Pogledajte zadatke',
+    sl: 'Oglejte si naloge', mk: 'Погледнете ги задачите', sq: 'Shihni detyrat', en: 'Browse tasks',
+  },
 } satisfies FeatureStrings

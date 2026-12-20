@@ -6,7 +6,9 @@ import {
   ArrowSquareOutIcon, DownloadSimpleIcon, FileTextIcon, FingerprintSimpleIcon, ProhibitIcon, TrashIcon,
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
-import { Document } from '@/auth/consent'
+import { Document, PreviewLinks } from '@/auth/consent'
+import { previewMarket, type DocumentKind } from '@/auth/document-preview'
+import { useDocumentPreview } from '@/auth/document-service'
 import { explain } from '@/data/errors'
 import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
@@ -22,13 +24,17 @@ import { back, Group, Retry, Section, useContactChange } from './shared.tsx'
 function Documents() {
   const t = useT()
   const { account } = useAccount()
-  const [doc, show] = useState<'terms' | 'privacy' | null>(null)
+  const [doc, show] = useState<DocumentKind | null>(null)
   const market = account.markets.find(item => item.id === account.profile.market)
+  const preview=useDocumentPreview(market)
+  const edition=previewMarket(market) && !preview.isError?preview.data?.edition:undefined
   return <Group>
-    <Row icon={FileTextIcon} label={t('Uslovi korišćenja')} detail={market?.termsVersion} onPress={() => show('terms')} />
+    <Row icon={FileTextIcon} testID="open-terms" label={t('Uslovi korišćenja')}
+      detail={edition ?? market?.termsVersion} onPress={() => show('terms')} />
     <Rule />
-    <Row icon={FingerprintSimpleIcon} label={t('Politika privatnosti')} detail={market?.privacyVersion}
+    <Row icon={FingerprintSimpleIcon} testID="open-privacy" label={t('Politika privatnosti')} detail={edition ?? market?.privacyVersion}
       onPress={() => show('privacy')} />
+    {previewMarket(market) && <PreviewLinks market={market} show={show}/>}
     <Document kind={doc} market={market} onClose={() => show(null)} />
   </Group>
 }

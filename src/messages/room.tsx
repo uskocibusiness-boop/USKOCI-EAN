@@ -1,22 +1,25 @@
-import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { FlatList, Keyboard, StyleSheet, TextInput, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { router } from 'expo-router'
 import {
-  ArrowDownIcon, ArrowLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, UserIcon,
+  ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, UserIcon,
 } from 'phosphor-react-native'
-import { useT } from '@/i18n'
+import { useQuery } from '@tanstack/react-query'
+import { useLocale, useT } from '@/i18n'
+import { read } from '@/data/rpc'
 import { useAccount } from '@/auth/account'
 import { back, Portrait, Retry } from '@/account/shared'
-import { MediaPhoto } from '@/media'
+import { MediaPhoto, VoicePlayer } from '@/media'
 import { Art } from '@/ui/art'
 import { ListLoading } from '@/ui/loading'
 import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
 import { color, lift } from '@/ui/theme'
-import { contextLink, delivery, postSelection, type Post, type Thread } from './models'
+import { contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
 import { Bubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
+import { originalPost, resolveReply, sameOriginal, targetFor, type Original, type ReplyTarget } from './reply'
 
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
 function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
@@ -45,7 +48,10 @@ export function Room(props:RoomProps) {
 const anchoring={minIndexForVisible:0,autoscrollToTopThreshold:45}
 const postKey=(post:Post)=>post.id
 function Conversation({id,navigation,groupId}:RoomProps) {
-  const t=useT()
+  const {language,t}=useLocale()
+  const [replyTarget,replyTo]=useState<ReplyTarget>()
+  const [originalOf,openOriginal]=useState<string>()
+  const [jump,go]=useState<{id:string; retry:boolean}>()
   const [menu,setMenu]=useState(false)
   const [selected,select]=useState<string>()
   const [reporting,report]=useState(false)
@@ -54,17 +60,31 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const list=useRef<FlatList<Post>>(null)
   const {width,height}=useWindowDimensions()
   const photoWidth=Math.min(275,Math.max(112,Math.floor((width-68)*.78)))
-  const result=useThread(id,menu || !!selected || reporting)
+  const result=useThread(id,menu || !!selected || !!originalOf || reporting,!!replyTarget || !!jump)
   const {thread,posts,near,reach,sent,unreadId}=result
   const group=thread?.kind==='GROUP'
   const through=thread?.otherReadThrough ?? null
   // Resolve the current authorized row on each revision. Never keep a copy
   // of a removed message, portrait or attachment in an open sheet.
-  const selection=postSelection(posts,selected)
-  const target=selection?.post
-  const picture=selection?.picture
+  const answer=resolveReply(posts,replyTarget,!group && !!thread?.writable)
+  const selection=postSelection(posts,selected,!group)
+  const link=originalOf && !group ? posts.find(p=>p.id===originalOf)?.reply : undefined
+  const loaded=link?.available?posts.find(p=>sameOriginal(link,p)):undefined
+  const original=useQuery({
+    queryKey:['messages.original',{id,replyId:originalOf}],
+    enabled:result.active && !!link?.available && !loaded,
+    staleTime:0,gcTime:0,retry:false,
+    queryFn:({signal})=>read<Original>('messages.original',{id,replyId:originalOf},signal),
+  })
+  const pendingOriginal=!!link?.available && !loaded && original.isFetching
+  const remote=original.isError || pendingOriginal ? undefined : originalPost(link,original.data)
+  const target=originalOf ? loaded ?? remote : selection?.post
+  const picture=target?.kind==='MESSAGE_PHOTO'?target.mediaId:undefined
+  const sheetPostId=target?.id
+  const partner=thread?.partner?.name ?? null
+  const writable=!!thread?.writable
   const reducedList=useMemo(()=>reporting?posts.filter(p=>!p.mine):[],[reporting,posts])
-  const close=()=>{setMenu(false);select(undefined);report(false)}
+  const close=()=>{setMenu(false);select(undefined);report(false);openOriginal(undefined)}
   const latest=useCallback(() => {
     requestAnimationFrame(()=>list.current?.scrollToOffset({offset:0,animated:false}))
   },[])
@@ -72,12 +92,38 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const open=(path:string)=>{close();router.push(path)}
   const showMenu=()=>{Keyboard.dismiss();setMenu(true)}
   const showPost=useCallback((messageId:string)=>{Keyboard.dismiss();select(messageId)},[])
-  const write=()=>{close();requestAnimationFrame(()=>input.current?.focus())}
+  const showOriginal=useCallback((replyId:string)=>{Keyboard.dismiss();openOriginal(replyId)},[])
+  const write=()=>{
+    if (!group && target && writable && canWrite) replyTo(targetFor(target,originalOf))
+    close()
+    requestAnimationFrame(()=>input.current?.focus())
+  }
+  const reveal=()=>{
+    if (!loaded) return
+    close()
+    go({id:loaded.id,retry:false})
+  }
+  useEffect(()=>{
+    if (!jump) return
+    const index=posts.findIndex(p=>p.id===jump.id)
+    if (index<0) { go(undefined); return }
+    const move=setTimeout(()=>list.current?.scrollToIndex({index,viewPosition:.45,animated:false}),jump.retry?170:0)
+    const clear=setTimeout(()=>go(undefined),1900)
+    return ()=>{clearTimeout(move);clearTimeout(clear)}
+  },[jump,posts])
+  const missed=({index,averageItemLength}:{index:number;averageItemLength:number})=>{
+    if (!jump || posts[index]?.id!==jump.id) return
+    if (jump.retry) { go(undefined);showPost(jump.id);return }
+    list.current?.scrollToOffset({offset:Math.max(0,index*averageItemLength-height*.4),animated:false})
+    go({...jump,retry:true})
+  }
   const renderPost=useCallback<ListRenderItem<Post>>(({item,index})=>
     <Bubble message={item} newer={posts[index-1]} older={posts[index+1]}
       status={delivery(item,group,through)} group={group} select={showPost} photoWidth={photoWidth}
+      showOriginal={showOriginal} partner={partner} marked={jump?.id===item.id}
+      playingInSheet={sheetPostId===item.id} writable={writable}
       unread={unreadId===item.id} nextUnread={!!unreadId && unreadId===posts[index-1]?.id}/>,
-    [posts,group,through,showPost,photoWidth,unreadId])
+    [posts,group,through,showPost,photoWidth,unreadId,showOriginal,partner,jump,sheetPostId,writable])
   const more=()=>{
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
@@ -95,7 +141,8 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
   return <Screen testID="room" keyboard scroll={false} style={s.surface}
     header={navigation?.(showMenu)??<RoomTitle thread={thread} menu={showMenu}/>}
-    footer={thread.writable ? <Composer id={id} sent={afterSend} input={input} ready={ready}/> :
+    footer={thread.writable ? <Composer id={id} sent={afterSend} input={input} ready={ready}
+      reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> :
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
     {!posts.length ? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
@@ -106,7 +153,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14}
         windowSize={7} onScroll={e=>reach(e.nativeEvent.contentOffset.y)} scrollEventThrottle={96}
         contentContainerStyle={s.list} maintainVisibleContentPosition={anchoring}
-        onEndReached={more} onEndReachedThreshold={.28}
+        onEndReached={more} onEndReachedThreshold={.28} onScrollToIndexFailed={missed}
         ListFooterComponent={result.isFetchingNextPage ? <Loading/> :
           result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.fetchNextPage()}/> :
           result.hasNextPage ? <LinkButton label={t('Starije poruke')} disabled={result.isFetching}
@@ -115,16 +162,25 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         renderItem={renderPost}/>}
     {!near && <IconButton style={s.jump} icon={ArrowDownIcon} label={t('Najnovije poruke')}
       onPress={latest} badge={thread.unread} ink={color.green}/>}
-    <Sheet visible={menu || !!selected} onClose={close}
-      title={picture?t('Fotografija'):selected||reporting?t('Prijavite poruku'):t('Opcije razgovora')}>
-      {selected && !target ? <T muted>{t('Ovaj sadržaj više nije dostupan.')}</T> :
-        picture ? <>
-          <MediaPhoto mediaId={picture} label={t('Fotografija')} fit="contain"
-            style={{width:'100%',height:Math.max(165,Math.min(height*.55,width*1.15)),borderRadius:14}}/>
-          {thread.writable && canWrite && <Row icon={ChatTextIcon} testID="photo-write" label={t('Napišite poruku')} onPress={write}/>}
-          {reportAction}
-        </> : target ? <>
-          <T numberOfLines={3}>{target.text || t('Glasovna poruka')}</T>
+    <Sheet visible={menu || !!selected || !!originalOf} onClose={close}
+      title={originalOf?t('Izvorna poruka'):picture?t('Fotografija'):selected?t('Poruka'):
+        reporting?t('Prijavite poruku'):t('Opcije razgovora')}>
+      {pendingOriginal?<Loading/>:originalOf && link?.available && !loaded && original.isError ?
+        <Retry error={original.error} reload={()=>void original.refetch()}/> :
+        (selected || originalOf) && !target ? <T muted>{t('Ovaj sadržaj više nije dostupan.')}</T> :
+        target ? <>
+          <T tone="label" muted>{target.mine?t('Vi'):target.author.name || t('Bivši korisnik')} · {postTime(target.at,language)}</T>
+          {picture ? <MediaPhoto key={picture} mediaId={picture} label={t('Fotografija')} fit="contain"
+            style={{width:'100%',height:Math.max(165,Math.min(height*.5,width*1.15)),borderRadius:14}}/> :
+            target.kind==='MESSAGE_VOICE' && target.mediaId ?
+              <VoicePlayer key={target.mediaId} mediaId={target.mediaId} durationMs={target.durationMs}/> :
+              <T selectable>{target.text}</T>}
+          {writable && canWrite && !group && <Row icon={ArrowBendUpLeftIcon} testID="message-reply"
+            label={t('Odgovorite')} onPress={write}/>}
+          {writable && canWrite && group && !!picture && <Row icon={ChatTextIcon} testID="photo-write"
+            label={t('Napišite poruku')} onPress={write}/>}
+          {originalOf && loaded && <Row icon={ChatTextIcon} testID="reveal-source" label={t('Prikažite u razgovoru')}
+            onPress={reveal}/>}
           {reportAction}
         </> : reporting ? <>
           {reducedList.map(p=><Row key={p.id} label={p.text?.slice(0,94) || (p.kind==='MESSAGE_PHOTO' ?

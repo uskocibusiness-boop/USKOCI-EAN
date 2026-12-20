@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Modal, StyleSheet, View } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { CrosshairIcon, PencilSimpleIcon } from 'phosphor-react-native'
@@ -13,11 +13,31 @@ import { associateCity, confirmPin, localPin, manualPoint, movedPin, pinTitle, s
 import { GeoCredit, GeoPrompt, GeoSearch } from './geo-lookup'
 import { stops, type Confirmed, type Draft } from './models'
 
-export function PointEditor({ draft, index, previous, onClose, onSave }: {
-  draft: Draft; index: number; previous: Confirmed | null; onClose: () => void; onSave: (pin: Confirmed) => void
+type EditorProps = {
+  draft: Draft; index: number; previous: Confirmed | null; more?: boolean
+  onClose: () => void; onSave: (pin: Confirmed) => void
+}
+
+/** Keep one native presentation while moving through a route. Each stop
+ * owns a separate map, lookup response, private note and back action. */
+export function PointEditor(props: EditorProps) {
+  const reduced = useReducedMotion()
+  const close = useRef(props.onClose)
+  return <Modal visible onRequestClose={() => close.current()} statusBarTranslucent navigationBarTranslucent
+    animationType={reduced ? 'none' : 'fade'}>
+    <StopEditor key={[props.draft.id, props.draft.version, props.index].join('/')} {...props} close={close} />
+  </Modal>
+}
+
+function StopEditor({ draft, index, previous, more, onClose, onSave, close }: EditorProps & {
+  close: { current: () => void }
 }) {
   const { t,language } = useLocale()
-  const reduced = useReducedMotion()
+  const active = useRef(true)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   const work = draft.role === 'WORKER'
   const anchors = stops(draft)
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
@@ -59,12 +79,13 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
     locate(true)
     try {
       const device = await readDeviceLocation()
+      if (!active.current) return
       if (device.status !== 'ok') { notify(t('Izaberite mesto ručno ili dozvolite pristup lokaciji.')); return }
       reposition(device.point,true)
-    } finally { locate(false) }
+    } finally { if (active.current) locate(false) }
   }
   const accept = () => {
-    if (!choice) return
+    if (!choice || !active.current || moving || locating) return
     const pin = confirmPin(choice,work,memo)
     check(false)
     if (pin === 'CITY' || pin === 'FAR') {
@@ -72,21 +93,26 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
       edit('assign')
       return
     }
+    active.current = false
     onSave(pin)
   }
   const dismiss = () => {
-    if (editing && choice) { edit(undefined); notify(undefined) }
-    else onClose()
+    if (typing) openNote(false)
+    else if (advanced) manual(false)
+    else if (checking) check(false)
+    else if (editing && choice) { edit(undefined); notify(undefined); status('loading') }
+    else { active.current = false; onClose() }
   }
+  useLayoutEffect(() => { close.current = dismiss })
   const shown = !editing && choice
-  return <Modal visible onRequestClose={dismiss} statusBarTranslucent navigationBarTranslucent
-    animationType={reduced ? 'none' : 'fade'}>
+  return <>
     <Screen title={title} onBack={dismiss} scroll={false} testID="point-editor" keyboard={!!editing}
       footer={shown ? <>
         <Notice text={problem} />
         <T muted tone="small">{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
           t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
-        <Button testID="confirm-pin" label={work ? t('Potvrdite područje') : t('Potvrdite mesto')}
+        <Button testID="confirm-pin" label={work ? t('Potvrdite područje') :
+          more && (offline || shown.receipt) ? t('Potvrdite i nastavite') : t('Potvrdite mesto')}
           onPress={work || offline || shown.receipt ? accept : () => check(true)}
           disabled={moving || locating || (!shown.provided && ready !== 'ready')} />
       </> : undefined}>
@@ -121,7 +147,7 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
             {ready === 'error' && <LinkButton label={t('Koordinate')} onPress={() => manual(true)} />}
             {!!shown.privateLabel && <GeoCredit />}
           </View>
-          {checking && <GeoPrompt mode="REVERSE" choice={shown} market={draft.market} onClose={() => check(false)}
+          {checking && <GeoPrompt mode="REVERSE" choice={shown} market={draft.market} more={more} onClose={() => check(false)}
             onVerified={setChoice} onManual={accept} onSave={accept} />}
         </View>}
     </Screen>
@@ -136,7 +162,7 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
       <Button label={t('Sačuvajte')} disabled={!entered}
         onPress={() => {if (entered) {reposition(entered,true);manual(false)}}} />
     </Sheet>
-  </Modal>
+  </>
 }
 
 const s = StyleSheet.create({

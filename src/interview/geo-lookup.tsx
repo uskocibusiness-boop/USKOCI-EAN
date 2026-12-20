@@ -38,7 +38,7 @@ function errorText(error: unknown,t: Translator) {
 
 type PromptProps = { onClose: () => void } & (
   { mode: 'SEARCH'; text: string; onFound: (items: GeoCandidate[]) => void } |
-  { mode: 'REVERSE'; choice: PinChoice; market: MarketCode; onVerified: (next: PinChoice) => void;
+  { mode: 'REVERSE'; choice: PinChoice; market: MarketCode; more?: boolean; onVerified: (next: PinChoice) => void;
     onManual: () => void; onSave: () => void }
 )
 
@@ -94,7 +94,8 @@ export function GeoPrompt(props: PromptProps) {
     </>}
     <Notice text={error} />
     {props.mode === 'REVERSE' && reviewed ?
-      <Button testID="save-verified-pin" label={t('Potvrdite mesto')} onPress={props.onSave} /> :
+      <Button testID="save-verified-pin" label={props.more ? t('Potvrdite i nastavite') : t('Potvrdite mesto')}
+        onPress={props.onSave} /> :
       <Button testID={props.mode === 'SEARCH' ? 'send-address' : 'send-pin'} loading={busy}
         label={props.mode === 'SEARCH' ? t('Pošaljite upit') : t('Pošaljite pin na proveru')}
         onPress={() => void send()} />}

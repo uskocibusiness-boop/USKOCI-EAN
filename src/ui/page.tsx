@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
   View, useWindowDimensions, type StyleProp, type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeftIcon, XIcon } from 'phosphor-react-native'
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useT } from '@/i18n'
 import { Art, Logo, type Subject } from './art'
 import { Button, IconButton, T } from './controls'
 import { color } from './theme'
+import { releaseSheet, sheetDuration, sheetStep } from './sheet-motion.ts'
 
 export function useBack(onBack?: () => void) {
   useEffect(() => {
@@ -57,86 +58,153 @@ type SheetProps = {
   title:string; visible:boolean; onClose:()=>void; children:ReactNode; footer?:ReactNode; testID?:string
 }
 
-export function Sheet(props:SheetProps) {
-  return props.visible ? <OpenSheet {...props}/> : null
+type Exit = { ticket: number; position: number; velocity: number; view: SheetProps }
+
+export function Sheet(props: SheetProps) {
+  const [exit, setExit] = useState<Exit>()
+  const latest = useRef<SheetProps | null>(null)
+  const sequence = useRef(0)
+  const waiting = useRef(0)
+  useLayoutEffect(() => { latest.current = props })
+  useLayoutEffect(() => () => { latest.current = null }, [])
+  const request = useCallback((position = 0, velocity = 0) => {
+    const view = latest.current
+    if (!view?.visible || waiting.current) return
+    const ticket = ++sequence.current
+    waiting.current = ticket
+    // Notify the owner now. A recorder, lookup or form must be able to stop
+    // immediately. Only a user dismissal keeps the current view for its exit.
+    setExit({ ticket, position, velocity, view })
+    Keyboard.dismiss()
+    view.onClose()
+  }, [])
+  const finish = useCallback((ticket: number) => {
+    if (waiting.current !== ticket || !latest.current) return
+    waiting.current = 0
+    setExit(undefined)
+  }, [])
+  // External changes, navigation and unmounts never wait for an animation.
+  const view = props.visible ? props : exit?.view
+  return view ? <OpenSheet {...view} request={request} exit={exit} finish={finish} leaving={!props.visible} /> : null
 }
 
-function OpenSheet({ title, onClose, children, footer, testID }: SheetProps) {
-  const { top, bottom }=useSafeAreaInsets()
-  const { height }=useWindowDimensions()
-  const reduced=useReducedMotion()
-  const t=useT()
-  const opened=useSharedValue(reduced?1:0)
-  const shift=useSharedValue(0)
-  const closing=useRef(false)
-  const latest=useRef(onClose)
-  const live=useRef(true)
-  useLayoutEffect(()=>{latest.current=onClose})
-  useEffect(()=>{
-    live.current=true
-    return ()=>{live.current=false}
-  },[])
-  const show=()=>{
-    opened.set(withTiming(1,{duration:reduced?0:210,easing:Easing.out(Easing.cubic)}))
-    shift.set(withTiming(0,{duration:reduced?0:165}))
-    closing.current=false
-  }
-  function dismiss() {
-    if (!live.current) return
-    latest.current()
-    // A form may refuse dismissal while committing a change.
-    requestAnimationFrame(()=>{if (live.current) show()})
-  }
-  function close() {
-    if (closing.current) return
-    closing.current=true
-    Keyboard.dismiss()
-    if (reduced) dismiss()
-    else opened.set(withTiming(0,{duration:145,easing:Easing.in(Easing.quad)},done=>{
-      if (done) scheduleOnRN(dismiss)
+type OpenProps = SheetProps & {
+  request: (position?: number, velocity?: number) => void
+  finish: (ticket: number) => void
+  exit?: Exit
+  leaving: boolean
+}
+
+function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID }: OpenProps) {
+  const { top, bottom } = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
+  const reduced = useReducedMotion()
+  const t = useT()
+  const position = useSharedValue(reduced ? 0 : 1)
+  const extent = useSharedValue(0)
+  const dragging = useSharedValue(false)
+  const lastY = useSharedValue(0)
+  const measured = useRef(0)
+  const shown = useRef(false)
+  const entered = useRef(false)
+
+  // Native presentation and layout can complete in either order. Start once,
+  // from below the measured bottom edge, without a flash at the resting point.
+  function enter() {
+    if (entered.current || !measured.current || !shown.current || exit) return
+    entered.current = true
+    position.set(reduced ? 0 : withTiming(0, {
+      duration: sheetDuration(measured.current, false), easing: Easing.bezier(.2, .8, .24, 1),
     }))
   }
-  const pan=usePanGesture({
-    activeOffsetY:8, failOffsetX:[-18,18],maxPointers:1,
-    onUpdate:event=>{
+  useLayoutEffect(() => {
+    if (!exit) return
+    const { ticket, position: from, velocity } = exit
+    dragging.set(false)
+    if (!leaving) {
+      // A pending form may decline closing, or a new panel may replace it.
+      position.set(reduced ? 0 : withTiming(0, { duration: 190, easing: Easing.out(Easing.cubic) }))
+      finish(ticket)
+      return
+    }
+    const duration = sheetDuration(measured.current, true, from, velocity)
+    if (reduced || !entered.current || !duration) { finish(ticket); return }
+    position.set(withTiming(1, {
+      duration, easing: from > 0 ? Easing.out(Easing.quad) : Easing.bezier(.36, .03, .68, .88),
+    }, done => { if (done) scheduleOnRN(finish, ticket) }))
+    // A native interruption must not leave an invisible modal above the app.
+    const timer = setTimeout(() => finish(ticket), duration + 160)
+    const app = AppState.addEventListener('change', state => { if (state !== 'active') finish(ticket) })
+    return () => { clearTimeout(timer); app.remove() }
+  }, [exit, leaving, reduced, position, dragging, finish])
+
+  const pan = usePanGesture({
+    enabled: !exit, activeOffsetY: [-7, 7], failOffsetX: [-18, 18], maxPointers: 1,
+    onActivate: event => {
       'worklet'
-      if (!reduced) shift.set(Math.max(0,event.translationY))
+      cancelAnimation(position)
+      lastY.set(event.translationY)
+      dragging.set(true)
     },
-    onDeactivate:event=>{
+    onUpdate: event => {
       'worklet'
-      if (!event.canceled && (event.translationY>96 || (event.translationY>22 && event.velocityY>850))) {
-        scheduleOnRN(close)
-      } else shift.set(withTiming(0,{duration:reduced?0:170,easing:Easing.out(Easing.cubic)}))
+      if (!dragging.get()) return
+      position.set(sheetStep(position.get(), event.translationY - lastY.get(), extent.get()))
+      lastY.set(event.translationY)
+    },
+    onDeactivate: event => {
+      'worklet'
+      if (!dragging.get()) return
+      dragging.set(false)
+      const at = sheetStep(position.get(), event.translationY - lastY.get(), extent.get())
+      if (releaseSheet(extent.get(), at, event.translationY, event.velocityY, event.canceled)) {
+        position.set(at)
+        scheduleOnRN(request, at, event.velocityY)
+      } else position.set(reduced ? 0 : withTiming(0, { duration: 195, easing: Easing.out(Easing.cubic) }))
+    },
+    onFinalize: () => {
+      'worklet'
+      if (!dragging.get()) return
+      dragging.set(false)
+      position.set(reduced ? 0 : withTiming(0, { duration: 165, easing: Easing.out(Easing.quad) }))
     },
   })
-  const scrim=useAnimatedStyle(()=>({opacity:opened.get()*Math.max(.1,1-shift.get()/(height*.58))}))
-  const slide=useAnimatedStyle(()=>({
-    opacity:Math.min(1,opened.get()*1.5),
-    transform:[{translateY:shift.get()+(1-opened.get())*64}],
+  const scrim = useAnimatedStyle(() => ({ opacity: 1 - position.get() }))
+  const slide = useAnimatedStyle(() => ({
+    opacity: extent.get() > 0 ? 1 : 0,
+    transform: [{ translateY: position.get() * extent.get() }],
   }))
-  const outside=()=>{if (Keyboard.isVisible()) Keyboard.dismiss();else close()}
-  return <Modal visible transparent onRequestClose={outside} onShow={show} animationType="none"
-    statusBarTranslucent navigationBarTranslucent>
-    <GestureHandlerRootView style={s.fill}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:color.veil},scrim]}/>
-      <KeyboardAvoidingView behavior="padding" style={[s.veil,{paddingTop:top+12}]}>
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside}/>
-        <Animated.View style={[s.sheet, {maxHeight:height-top-12,paddingBottom:12+bottom},slide]}
-          testID={testID} accessibilityViewIsModal>
+  const outside = () => { if (Keyboard.isVisible()) Keyboard.dismiss(); else request() }
+  return <Modal visible transparent onRequestClose={outside} onShow={() => { shown.current = true; enter() }}
+    animationType="none" statusBarTranslucent navigationBarTranslucent>
+    <GestureHandlerRootView style={s.fill} pointerEvents={leaving ? 'none' : 'auto'}
+      accessibilityElementsHidden={leaving} importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.veil }, scrim]} />
+      <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12 }]}>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside} />
+        <Animated.View testID={testID} accessibilityViewIsModal onAccessibilityEscape={outside}
+          style={[s.sheet, { maxHeight: Math.max(1, height - top - 12), paddingBottom: 12 + bottom }, slide]}
+          onLayout={event => {
+            const next = event.nativeEvent.layout.height
+            if (next <= 0 || next === measured.current) return
+            measured.current = next
+            extent.set(next)
+            enter()
+          }}>
           <GestureDetector gesture={pan}>
             <View collapsable={false}>
-              <View style={s.handle}/>
+              <View style={s.handle} />
               <View style={s.header}>
                 <T tone="section" style={s.fill} accessibilityRole="header">{title}</T>
-                <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={close}/>
+                <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
               </View>
             </View>
           </GestureDetector>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1}}
-            contentContainerStyle={{paddingHorizontal:21,paddingBottom:10,gap:12}}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flexShrink: 1, minHeight: 0 }}
+            contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 10, gap: 12 }}>
             {children}
           </ScrollView>
-          {footer && <View style={{paddingHorizontal:21,paddingTop:9}}>{footer}</View>}
+          {footer && <View style={{ paddingHorizontal: 21, paddingTop: 9 }}>{footer}</View>}
         </Animated.View>
       </KeyboardAvoidingView>
     </GestureHandlerRootView>

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native'
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native'
 import { useLocale, useT } from '@/i18n'
 import { IconButton, LinkButton, T, Touch } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
@@ -31,11 +31,12 @@ type Props = {
   today: string
   grid: Grid
   marks?: ScheduleDays['days']
+  onPickDate?: () => void
   onStep: (value: string) => void
   onSelect: (value: string) => void
 }
 
-export function Calendar({ day, mode, grid, marks, today, onSelect, onStep }: Props) {
+export function Calendar({ day, mode, grid, marks, today, onSelect, onStep, onPickDate }: Props) {
   const { language, t } = useLocale()
   const reduced = useReducedMotion()
   const drag = useSharedValue(0)
@@ -60,20 +61,27 @@ export function Calendar({ day, mode, grid, marks, today, onSelect, onStep }: Pr
       <View style={s.title}>
         <IconButton label={t('Prethodni period')} icon={CaretLeftIcon} plain testID="schedule-previous"
           onPress={() => move(-1)} />
-        <T style={[s.stretch, s.center]} tone="card" accessibilityLiveRegion="polite">{grid.title}</T>
+        {onPickDate ? <Touch quiet style={[s.stretch,s.pickDate]} onPress={onPickDate} testID="schedule-pick-date"
+          accessibilityLabel={grid.title + ', ' + t('Izaberite datum')}>
+          <T tone="card" style={[s.center,s.shrink]} accessibilityLiveRegion="polite">{grid.title}</T>
+          <CaretDownIcon color={color.green} size={15} />
+        </Touch> : <T style={[s.stretch, s.center]} tone="card" accessibilityLiveRegion="polite">{grid.title}</T>}
         <IconButton label={t('Sledeći period')} icon={CaretRightIcon} plain testID="schedule-next"
           onPress={() => move(1)} />
       </View>
       {mode !== 'DAY' && <Reveal key={grid.start + mode} style={s.cells}>
         {grid.week.map((label, i) => <View key={i} style={[s.cell, s.dayName]}>
-          <T muted tone="small" maxFontSizeMultiplier={1.25} style={s.center}>{label}</T>
+          <T tone={mode === 'WEEK' && grid.dates[i] === day ? 'label' : 'small'}
+            ink={grid.dates[i] === today && mode === 'WEEK' ? color.green : color.secondary}
+            maxFontSizeMultiplier={1.25} style={s.center}>{label}</T>
         </View>)}
         {grid.dates.map(date => {
           const mark = marks?.[date]
           const selected = date === day
           const outside = mode === 'MONTH' && date.slice(0, 7) !== day.slice(0, 7)
           const label = [dayText(date, language), date === today && t('Danas'),
-            !!mark?.owner && t('Moji zadaci'), !!mark?.worker && t('Uskačem')].filter(Boolean).join(', ')
+            !!mark?.owner && (t('Moji zadaci') + ' ' + mark.owner),
+            !!mark?.worker && (t('Uskačem') + ' ' + mark.worker)].filter(Boolean).join(', ')
           return <Touch key={date} quiet testID={'schedule-day-' + date} style={[s.cell, s.date]}
             accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => onSelect(date)}>
             <View style={[s.circle, date === today && s.today, selected && s.selected]}>
@@ -118,7 +126,9 @@ const s = StyleSheet.create({
   tab: { flex: 1, minHeight: 48, paddingVertical: 8, justifyContent: 'center', alignItems: 'center',
     borderBottomWidth: 3, borderBottomColor: 'transparent' },
   active: { borderBottomColor: color.green },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: 5 },
+  pickDate: { flexDirection: 'row', alignItems: 'center', justifyContent:'center', minHeight:46, gap:6 },
+  shrink: { flexShrink:1 },
   center: { textAlign: 'center' },
   stretch: { flex: 1 },
   cells: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 3 },
@@ -127,7 +137,7 @@ const s = StyleSheet.create({
   date: { minHeight: 48, paddingVertical: 1 },
   circle: { minHeight: 36, width: '96%', maxWidth: 38, borderRadius: 25, alignItems: 'center',
     justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
-  today: { borderColor: color.green },
+  today: { borderColor: color.green, backgroundColor:color.tint },
   selected: { backgroundColor: color.green },
   marks: { flexDirection: 'row', gap: 4, height: 10, alignItems: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.green },

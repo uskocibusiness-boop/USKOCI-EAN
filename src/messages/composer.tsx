@@ -11,11 +11,14 @@ import { discardMedia, MediaPhoto, PhotoButton, VoicePlayer, VoiceRecorder } fro
 import { IconButton, Notice } from '@/ui/controls'
 import { color, type } from '@/ui/theme'
 import type { Outgoing } from './models'
+import { Quote } from './quote'
+import { replyPayload, type Reply } from './reply'
 
 type Attachment = Exclude<Outgoing,{kind:'TEXT'}>
 
-export function Composer({ id,sent,input,ready }: {
+export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
   id:string; sent:(position:number)=>void; input:RefObject<ComponentRef<typeof TextInput>|null>; ready:(value:boolean)=>void
+  reply?:Reply; partner:string|null; clearReply:()=>void
 }) {
   const { t,language }=useLocale()
   const visit=useVisit()
@@ -29,22 +32,32 @@ export function Composer({ id,sent,input,ready }: {
   const canSend=!!text.trim() || !!file
   const disabled=pending || choosing || recording
   const uncertain=error instanceof Failure && error.uncertain
-  useEffect(() => ready(!file && !disabled),[file,disabled,ready])
+  const rejected=error instanceof Failure && error.code==='REPLY_UNAVAILABLE'
+  const blocked=!!reply && (!reply.available || rejected)
+  useEffect(() => ready(!disabled && !blocked && !uncertain),[blocked,disabled,ready,uncertain])
+  const cancelReply=()=>{
+    if (guard.current) return
+    clearReply()
+    clear()
+  }
   const remove=() => {
     if (file && !guard.current) {
       void discardMedia(file.mediaId).catch(() => {})
       attach(undefined)
-      clear()
+      if (!rejected) clear()
     }
   }
   async function send() {
-    if (guard.current || disabled || !canSend) return
+    if (guard.current || disabled || blocked || !canSend) return
     const stillHere=visit()
     const outgoing:Outgoing=file ?? {kind:'TEXT',text:text.trim()}
+    const payload=replyPayload(id,outgoing,reply)
+    if (!payload) return
     guard.current=true
     try {
-      const result=await run<{id:string;position:number}>('messages.send',{id,...outgoing})
+      const result=await run<{id:string;position:number}>('messages.send',payload)
       if (!result) return
+      if (reply) clearReply()
       void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
       if (file) attach(undefined)
       else change(value=>value===text ? '' : value)
@@ -54,7 +67,13 @@ export function Composer({ id,sent,input,ready }: {
   }
   const hint=t('Napišite poruku')
   return <View style={{gap:7}}>
-    <Notice text={uncertain ? t('Slanje nije potvrđeno. Pokušajte ponovo sa istom porukom.') : issue(error,t,language)} />
+    {!rejected && <Notice text={uncertain ? t('Slanje nije potvrđeno. Pokušajte ponovo sa istom porukom.') : issue(error,t,language)} />}
+    {reply && <View style={s.response}>
+      <View style={s.grow}><Quote testID="reply-preview" partner={partner}
+        reply={blocked?{available:false}:reply}/></View>
+      <IconButton label={t('Uklonite citat')} testID="cancel-reply" plain icon={XIcon} size={20}
+        disabled={pending} onPress={cancelReply}/>
+    </View>}
     <View style={s.composer}>
       {!recording && !file && !text.trim() && <PhotoButton kind="MESSAGE_PHOTO" compact disabled={pending}
         onBusyChange={upload} onReady={mediaId => { Keyboard.dismiss();attach({kind:'MESSAGE_PHOTO',mediaId}) }} />}
@@ -62,7 +81,7 @@ export function Composer({ id,sent,input,ready }: {
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
           style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId}/>}
-      </View> : !recording && <TextInput ref={input} style={s.input} value={text} onChangeText={value => {change(value);if (error) clear()}}
+      </View> : !recording && <TextInput ref={input} style={s.input} value={text} onChangeText={value => {change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
         editable={!choosing && !recording} accessibilityLabel={hint} placeholder={hint}
         maxLength={4000} placeholderTextColor={color.secondary} selectionColor={color.green}/>}
@@ -73,12 +92,14 @@ export function Composer({ id,sent,input,ready }: {
         if (active) Keyboard.dismiss()
         voice(active)
       }} onReady={mediaId => attach({kind:'MESSAGE_VOICE',mediaId})} /> :
-        <IconButton testID="message-send" disabled={disabled} label={uncertain?t('Pošaljite ponovo'):t('Pošaljite')} icon={PaperPlaneTiltIcon} ink={color.paper}
+        <IconButton testID="message-send" disabled={disabled||blocked} label={uncertain?t('Pošaljite ponovo'):t('Pošaljite')} icon={PaperPlaneTiltIcon} ink={color.paper}
           plain onPress={() => void send()} style={s.send}/>}
     </View>
   </View>
 }
 const s=StyleSheet.create({
+  response:{flexDirection:'row',alignItems:'center',gap:6,marginHorizontal:-6},
+  grow:{flex:1},
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:7,justifyContent:'center',marginHorizontal:-7 },
   spinner:{width:46,height:46,alignItems:'center',justifyContent:'center'},
   preview:{ flex:1,flexDirection:'row',gap:7,alignItems:'center',flexWrap:'wrap' },

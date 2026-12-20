@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
+import { choosePoint, inlinePointTurn, pointName, pointProgress, samePin } from '../../src/interview/point-flow.ts'
+import { startingPin } from '../../src/interview/geo.ts'
+
+const at = '2026-12-20T09:00:00Z'
+const turn = (requestId: string, text: string, extras?: Partial<Turn>): Turn => ({
+  requestId, text, state: 'DONE', reply: 'U redu.', at, ...extras,
+})
+const make = (locations?: string[], turns: Turn[] = [turn('a', 'Treba mi krečenje na Detelinari')]): Draft => ({
+  id: 'example', role: 'NEED', market: 'RS', version: 1, stage: 'ASK', updatedAt: at, resultId: null,
+  facts: { services: [{ id: 'paint', label: 'Krečenje', modes: ['ON_SITE'] }], locations },
+  baseProfileVersion: null, missing: ['price'], points: [], pointHints: [], mediaIds: [], turns,
+})
+const pin: Confirmed = { placeId: 'gn:3194360', latitude: 45.261, longitude: 19.814, confirmed: true }
+const other: Confirmed = { ...pin, longitude: 19.8, city: 'Нови Сад', area: 'Југовићево',
+  resolutionId: 'proof', note: 'privatna beleška' }
+
+test('one location card follows the relevant answered pair while price, timing and failed turns remain separate', () => {
+  const d = make(['Detelinara'])
+  assert.equal(inlinePointTurn(d), 'a')
+  d.turns.push(turn('b', 'Za 3.000 dinara.'), turn('c', 'Сутра после 18 часова.'))
+  assert.equal(inlinePointTurn(d), 'a')
+  d.turns.push(turn('d', 'На Детелинари', { state: 'FAILED' }), turn('e', 'Detelinara', { state: 'SENT', reply: null }))
+  assert.equal(inlinePointTurn(d), 'a')
+  d.turns.push(turn('f', 'Ипак на Југовићеву.'), turn('g', 'Cena 4.000 dinara.'))
+  d.facts.locations = ['Jugovićevo']
+  assert.equal(inlinePointTurn(d), 'f')
+  d.turns.push(turn('h', 'Neka bude tamo.', { focus: { field: 'places', placeIndex: 0 } }))
+  assert.equal(inlinePointTurn({ ...d, stage: 'READY' }), 'h')
+  d.turns.push(turn('i', 'Jugovićevo', { focus: { field: 'title' } }))
+  assert.equal(inlinePointTurn(d), 'h')
+})
+
+test('an absent, remote, incomplete or non-task location never mounts a card in the chat', () => {
+  assert.equal(inlinePointTurn(), undefined)
+  for (const labels of [undefined, [], ['  '], ['Novi Sad', '']]) {
+    assert.equal(inlinePointTurn(make(labels)), undefined)
+  }
+  const d = make(['Detelinara'])
+  for (const stage of ['EMPTY', 'BLOCK', 'REVIEW', 'PUBLISHED'] as const) {
+    assert.equal(inlinePointTurn({ ...d, stage }), undefined)
+  }
+  assert.equal(inlinePointTurn({ ...d, role: 'WORKER' }), undefined)
+  assert.equal(inlinePointTurn({ ...d, missing: ['locations'] }), undefined)
+  assert.equal(inlinePointTurn(make(['Novi Sad'], [turn('n', 'Novi Sad', { state: 'STARTED' })])), undefined)
+  for (const modes of [['REMOTE'], ['REMOTE', 'ON_SITE']] as const) {
+    d.facts.services[0]!.modes = [...modes]
+    assert.equal(inlinePointTurn(d), undefined)
+  }
+})
+
+test('ambiguous names open search and never assume the first city or copy an address into the card', () => {
+  for (const label of ['Novi', 'Ulica Primer 128', 'Detelinara ili Telep']) {
+    assert.equal(pointName(label, null, 'sr-Latn'), '')
+    assert.equal(startingPin(label, 'RS', false, null), null)
+    assert.equal(inlinePointTurn(make([label], [turn('q', label)])), 'q')
+  }
+  assert.equal(pointName('na Novoj Detelinari', null, 'sr-Cyrl'), 'Нова Детелинара, Нови Сад')
+  assert.equal(pointName('Liman 2', null, 'sr-Latn'), 'Liman II, Novi Sad')
+  const title = pointName('Detelinara', other, 'sr-Latn')
+  assert.equal(title, 'Jugovićevo, Novi Sad')
+  assert.equal(title.includes(other.note!), false)
+  assert.equal(pointName('Jugovićevo', pin, 'sr-Latn'), 'Novi Sad')
+  assert.equal(startingPin('Detelinara', 'RS', false, other)?.pin.longitude, other.longitude)
+})
+
+test('different stops form one ordered versioned save, never a partial update or a repeat of unchanged points', () => {
+  const d = make(['Detelinara', 'Jugovićevo'])
+  const start = pointProgress(d)
+  const a = choosePoint(d, { ...start, index: 1 }, other)!
+  assert.equal(a.next.index, 0)
+  assert.equal(a.save, undefined)
+  const b = choosePoint(d, a.next, pin)!
+  assert.deepEqual(b.save, [pin, other])
+  assert.equal(b.next.index, undefined)
+  assert.deepEqual(d.points, [])
+  const confirmed = { ...d, points: b.save!, version: 2 }
+  const saved = pointProgress(confirmed, b.next)
+  const noChange = choosePoint(confirmed, { ...saved, index: 0 }, { ...pin })!
+  assert.equal(noChange.save, undefined)
+  assert.ok(samePin({ ...other }, other))
+  assert.ok(!samePin({ ...other, resolutionId: 'new' }, other))
+  assert.ok(!samePin({ ...other, note: 'novo' }, other))
+  const move = choosePoint(confirmed, { ...saved, index: 0 }, { ...pin, latitude: 45.26 })!
+  assert.deepEqual(move.save?.[1], other)
+  assert.equal(move.save?.[0]?.latitude, 45.26)
+})
+
+test('only an unchanged route retains a partial local choice through a price answer, newer server pins take priority', () => {
+  const d = make(['Detelinara', 'Jugovićevo'])
+  const staged = choosePoint(d, { ...pointProgress(d), index: 0 }, pin)!.next
+  const updated = { ...d, version: d.version + 1, facts: { ...d.facts, priceMode: 'OFFERS' as const } }
+  assert.equal(choosePoint(updated, staged, other), undefined)
+  assert.deepEqual(pointProgress(updated, staged).points, [pin, null])
+  assert.deepEqual(pointProgress({ ...updated, id: 'different' }, staged).points, [null, null])
+  const changed = { ...updated, facts: { ...updated.facts, locations: ['Liman', 'Jugovićevo'] } }
+  assert.deepEqual(pointProgress(changed, staged).points, [null, null])
+  assert.deepEqual(pointProgress({ ...updated, points: [other, pin] }, staged).points, [other, pin])
+  const hints = pointProgress({ ...updated, pointHints: [other, null] })
+  assert.deepEqual(hints.points, [other, null])
+  assert.deepEqual(choosePoint(updated, { ...hints, index: 1 }, pin)?.save, [other, pin])
+  assert.equal(choosePoint(updated, { ...hints, index: 2 }, pin), undefined)
+  for (const invalid of [{ ...pin, latitude: NaN }, { ...pin, placeId: 'unknown' }]) {
+    assert.equal(choosePoint(updated, { ...hints, index: 1 }, invalid), undefined)
+    assert.deepEqual(pointProgress({ ...updated, points: [invalid] }).points, [null, null])
+  }
+})
+
+test('city abbreviations attach to their own answer, not an unrelated weight or negation', () => {
+  for (const [city, answer, later] of [
+    ['Kragujevac', 'KG', 'Dva paketa od 40 kg'], ['Novi Sad', 'NS', 'U petak.'],
+    ['Niš', 'u Nišu', 'Nisu potrebni pomoćnici.'],
+  ]) {
+    const d = make([city], [turn('a', answer), turn('b', later)])
+    assert.equal(inlinePointTurn(d), 'a')
+  }
+})
+
+test('a long route advances to the next missing stop, with no duplicate submit or proof copied to another stop', () => {
+  const stops = Array.from({ length: 12 }, (_, i) => 'Stanica ' + (i + 1))
+  const d = make(stops)
+  const data = stops.map((_, i) => ({ ...pin, longitude: pin.longitude + i / 1_000,
+    resolutionId: 'proof-' + i, note: 'ulaz ' + i }))
+  let progress = { ...pointProgress(d), index: 0 as number | undefined }
+  for (let i = 0; i < data.length; i++) {
+    assert.equal(progress.index, i)
+    const choice = choosePoint(d, progress, data[i]!)!
+    assert.deepEqual(choice.save, i === data.length - 1 ? data : undefined)
+    progress = { ...choice.next, index: choice.next.index }
+  }
+  assert.equal(progress.index, undefined)
+  assert.equal(choosePoint(d, progress, pin), undefined)
+  assert.equal(inlinePointTurn(make([...stops, 'Višak'])), undefined)
+})
+
+test('a supplied server change marker takes priority over a later incidental mention of a place', () => {
+  const edit = { ...turn('changed', 'Tamo gde smo rekli.'), placesChanged: true }
+  const d = make(['Novi Sad'], [turn('first', 'Novi Sad'), edit, turn('later', 'Novi Sad je u nazivu.')])
+  assert.equal(inlinePointTurn(d), 'changed')
+})

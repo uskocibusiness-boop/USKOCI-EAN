@@ -1,6 +1,51 @@
 import type { FeatureStrings } from './types.ts'
 
 export const messages = {
+  'Izvorna poruka': {
+    'sr-Cyrl': 'Изворна порука',
+    bs: 'Izvorna poruka',
+    hr: 'Izvorna poruka',
+    sl: 'Izvirno sporočilo',
+    mk: 'Изворна порака',
+    sq: 'Mesazhi origjinal',
+    en: 'Original message',
+  },
+  'Izvorna poruka više nije dostupna.': {
+    'sr-Cyrl': 'Изворна порука више није доступна.',
+    bs: 'Izvorna poruka više nije dostupna.',
+    hr: 'Izvorna poruka više nije dostupna.',
+    sl: 'Izvirno sporočilo ni več na voljo.',
+    mk: 'Изворната порака повеќе не е достапна.',
+    sq: 'Mesazhi origjinal nuk është më i disponueshëm.',
+    en: 'The original message is no longer available.',
+  },
+  'Prikažite izvornu poruku': {
+    'sr-Cyrl': 'Прикажите изворну поруку',
+    bs: 'Prikažite izvornu poruku',
+    hr: 'Prikažite izvornu poruku',
+    sl: 'Pokažite izvirno sporočilo',
+    mk: 'Прикажете ја изворната порака',
+    sq: 'Shfaqni mesazhin origjinal',
+    en: 'Show original message',
+  },
+  'Prikažite u razgovoru': {
+    'sr-Cyrl': 'Прикажите у разговору',
+    bs: 'Prikažite u razgovoru',
+    hr: 'Prikažite u razgovoru',
+    sl: 'Pokažite v pogovoru',
+    mk: 'Прикажете во разговорот',
+    sq: 'Shfaqni në bisedë',
+    en: 'Show in chat',
+  },
+  'Uklonite citat': {
+    'sr-Cyrl': 'Уклоните цитат',
+    bs: 'Uklonite citat',
+    hr: 'Uklonite citat',
+    sl: 'Odstranite navedek',
+    mk: 'Отстранете го цитатот',
+    sq: 'Hiqni citimin',
+    en: 'Remove quote',
+  },
   'Juče': {
     'sr-Cyrl': 'Јуче',
     bs: 'Jučer',
