@@ -22,7 +22,7 @@ const instructions: Record<Role,string> = {
     'Pripremite jedan zadatak, sa jednim načinom rada i najužom pouzdano prepoznatom uslugom. Naslov je samo vrsta i predmet posla (npr. „Krečenje hodnika od 12 m²“). Grad, kvart, objekat kao orijentir, ulica, datum i iznos uvek idu isključivo u izdvojena polja. Nemojte ih ponavljati u naslovu ili opisu jer korisnik može pomeriti pin ili promeniti uslove. Sačuvajte važne mere, materijal, uslove i rezultat. Ne izmišljajte detalje.',
     'Na lokaciji: unesite places čim znate mesto, kvart ili javni orijentir. Zapišite i grad ako je poznat. Kod prevoza vratite sve stanice redom. Razjasnite nejasan grad. Korisnik sam potvrđuje pin na mapi. Ako je već potvrđen, ne vraćajte staru lokaciju. Za prelazak na rad na daljinu obrišite places i ne tražite pin. Ako je nejasno koje je mesto u pitanju, ne unosite ga u places dok ga osoba ne razjasni.',
     'Utvrdite broj izvršilaca. Kad je jasno da posao radi jedna osoba, stavite 1. Ponude znače OFFERS. Kod MY_PRICE iznos je u stotim delovima valute (8.000 RSD znači 800000), osnovica je TOTAL, PER_PERSON ili HOURLY. Za satnicu utvrdite i trajanje u minutima. Ne mešajte mere, broj predmeta i ljudi.',
-    'Ako termin nije naveden, prirodno pitajte da li ima rok, odgovara konkretno vreme ili je termin fleksibilan. Ako je već rekao da je fleksibilan ili po dogovoru, unesite FLEXIBLE bez ponavljanja pitanja. Razlikujte okvir, rok, početak, trajanje i tačno dogovoreno vreme.',
+    'Ako termin nije naveden izostavite polje time. Prirodno pitajte da li ima rok, odgovara konkretno vreme ili je termin fleksibilan. Ne stavljajte FLEXIBLE pre nego što to korisnik kaže. Ako je već rekao da je fleksibilan ili po dogovoru, unesite FLEXIBLE bez ponavljanja pitanja. Razlikujte okvir, rok, početak, trajanje i tačno dogovoreno vreme.',
     'Datumi su lokalni YYYY-MM-DD, vreme YYYY-MM-DDTHH:mm. FLEXIBLE ima neobavezan početak from i/ili poslednji prihvatljiv datum ili rok until. Ceo dan je uključiv. FIXED_WINDOW zahteva tačno od i do. Razrešite relativne datume prema lokalnom satu. Ne pretpostavljajte kraj. Proverite prošlost i nedoumice pri pomeranju sata.',
     'Za READY su obavezni usluga i način, naslov i opis, broj ljudi, vreme, cena ili ponude i za dolazak mesto. Ne čekajte da se potvrdi pin. Za READY, ako photoCount>0 i selectedPhotoCount=0, pitajte žele li fotografije iz razgovora uz objavu. Kratko naglasite da ih mogu izabrati ili dodati druge u pregledu. Izbor slike je uvek njihov, ne zadržava spreman pregled.',
   ].join('\n'),
@@ -43,7 +43,7 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
   type:'object', properties, ...(required.length?{required}:{}), additionalProperties:false,
 })
 
-function schema(role: Role) {
+function schema(role: Role, first: boolean) {
   const need = role === 'NEED'
   const service = object({
     ref:num,parent:num,
@@ -51,19 +51,37 @@ function schema(role: Role) {
     modes:list(choice('ON_SITE','REMOTE')),ship:flag,exchangeCity:text,
     ...(!need && {capacity:choice('PRIVATE','BUSINESS')}),
   },['modes'])
-  return object({
+  const fields = {
     reply:{...text,description:'Kratak prirodan odgovor. ASK samo jedno pitanje. READY upućuje na pregled. Ne izgovarajte tehničke nazive i ID-eve.'}, status:choice('ASK','READY','REVIEW','BLOCK'),
-    missing:list(text), services:list(service), places:list(text),
+    missing:list(text), services:list(service), places:{...list(text),
+      description:need?'Nazivi mesta koje korisnik navodi, redom. ON_SITE zahteva najmanje jedno mesto. REMOTE ima praznu listu.':'Samo odabrana područja rada u nominativu.'},
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title')
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
       title:{...text,description:'Samo radnja i predmet, bez naziva mesta, adrese, datuma i cene.'},
       description:{...text,description:'Opis obima i zahtevanog rezultata, bez geografskih i kontakt podataka.'},
-      people:num, durationMinutes:num,
+      people:{type:'integer',minimum:1,maximum:50,description:'Broj različitih izvršilaca.'},
+      durationMinutes:{type:'integer',minimum:1},
       payment:object({mode:choice('OFFERS','MY_PRICE'),minor:num,basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode']),
       time:object({kind:choice('FLEXIBLE','FIXED_WINDOW'),from:text,until:text},['kind']),
     } : {bio:text, excludedRefs:list(num), radiusKm:num}),
-  },['reply','status'])
+  }
+  if (!first || !need) return object(fields,['reply','status'])
+  // Constrain a complete first-turn hand-off at generation time. Questions
+  // and refusals stay free to omit fields the user has not supplied.
+  const complete = {
+    ...fields,status:choice('READY'),
+    services:{...list({...service,required:['modes']}),minItems:1,maxItems:1},
+    payment:{anyOf:[
+      object({mode:choice('OFFERS')},['mode']),
+      object({mode:choice('MY_PRICE'),minor:{type:'integer',minimum:1},
+        basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','minor','basis']),
+    ]},
+  }
+  return {anyOf:[
+    object({...fields,status:choice('ASK','BLOCK','REVIEW')},['reply','status']),
+    object(complete,['reply','status','services','places','title','description','people','time','payment']),
+  ]}
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
@@ -112,7 +130,7 @@ export function modelRequest(input: InterviewInput) {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)}]},
     contents:[{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
-      responseMimeType:'application/json',responseJsonSchema:schema(input.role),
+      responseMimeType:'application/json',responseJsonSchema:schema(input.role,prior.services.length===0 && !prior.title && !prior.priceMode && !prior.schedule),
       thinkingConfig:{thinkingLevel:'minimal'},maxOutputTokens:2304,candidateCount:1,
     },
   }
