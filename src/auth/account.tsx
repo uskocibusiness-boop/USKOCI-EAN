@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AppState, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
@@ -8,8 +9,10 @@ import type { Account, ActiveAccount } from '@/data/models'
 import { commit, Failure } from '@/data/rpc'
 import { useRead } from '@/data/requests'
 import { Button, LinkButton, Notice, T } from '@/ui/controls'
-import { Empty, Loading, Screen } from '@/ui/page'
-import { Consent, emptyConsent } from './consent'
+import { Empty, Loading, Screen, useBack } from '@/ui/page'
+import { ClosureAction, ExportAction } from '@/account/rights-actions'
+import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
+import { acceptance } from './document-policy'
 import { clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
 
@@ -23,15 +26,25 @@ export function useAccount() {
   return ctx
 }
 
-function Activation({ account, session }: {
-  account: Account; session: Session
+type Rights = 'export' | 'close'
+
+function RightsLinks({ open }: { open: (next: Rights) => void }) {
+  const t = useLocale().t
+  return <View style={{ flexDirection:'row',flexWrap:'wrap',columnGap:24 }}>
+    <LinkButton label={t('Izvoz podataka')} onPress={() => open('export')} testID="renew-export" />
+    <LinkButton label={t('Brisanje naloga')} onPress={() => open('close')} testID="renew-close" />
+  </View>
+}
+
+function Activation({ account, session, open }: {
+  account: Account; session: Session; open: (next: Rights) => void
 }) {
   const { t, language, setLanguage } = useLocale()
   const cache = useQueryClient()
-  const [value, setValue] = useState({ ...emptyConsent, market: account.profile?.market ??
+  const [value, setValue] = useState<ConsentValue>({ ...emptyConsent, market: account.profile?.market ??
     (account.markets.some(m => m.id === 'RS') ? 'RS' : account.markets[0]?.id ?? 'RS'),
     name: account.profile?.name ?? '' })
-  const [busy, wait] = useState(true)
+  const [busy, wait] = useState(!account.profile)
   const [problem, setProblem] = useState<string>()
   const pending = useRef(false)
   const initialized = useRef(false)
@@ -39,8 +52,8 @@ function Activation({ account, session }: {
   async function activate(details: typeof value, lang: typeof language) {
     if (pending.current) return
     const policy = account.markets.find(m => m.id === details.market)
-    if (!policy || policy.state !== 'TRIAL' || policy.termsVersion !== 'trial.1' ||
-        policy.privacyVersion !== 'trial.1' || !details.adult || !details.agreed) {
+    const accepted = acceptance(details,lang,policy)
+    if (!accepted) {
       wait(false)
       setProblem(t('Proverite važeće uslove i potvrdite da ste punoletni.'))
       return
@@ -48,19 +61,26 @@ function Activation({ account, session }: {
     wait(true)
     pending.current = true
     try {
-      await commit('account.accept', { name: details.name, market: details.market, adult: details.adult,
-        agreed: details.agreed, language: lang, termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion })
+      await commit('account.accept',accepted)
       await clearRegistration().catch(() => {})
       await cache.invalidateQueries({ queryKey: ['account.self'] })
-    } catch (cause) { setProblem(explain(t, cause)) }
+    } catch (cause) {
+      if (cause instanceof Failure && ['CONSENT_REQUIRED','MARKET_CLOSED','ACCOUNT_CHANGED'].includes(cause.code)) {
+        setValue(current => ({ ...current,agreed:false,proof:undefined }))
+        void cache.invalidateQueries({ queryKey:['account.self'] })
+        void cache.invalidateQueries({ queryKey:['legal.documents'] })
+      }
+      setProblem(explain(t, cause))
+    }
     finally { pending.current = false; wait(false) }
   }
 
   useEffect(() => {
     if (initialized.current) return
     initialized.current = true
+    if (account.profile) return
     void readRegistration(session.user.email).then(async p => {
-      if (!p || account.profile) { wait(false); return }
+      if (!p) { wait(false); return }
       setValue({ name: p.name, market: p.market, adult: true, agreed: false })
       if (!sameDocuments(p, account.markets)) { wait(false); return }
       setLanguage(p.language)
@@ -69,7 +89,7 @@ function Activation({ account, session }: {
   }, [])
 
   if (busy) return <Loading full />
-  return <Screen keyboard title={t('Završite podešavanje')}
+  return <Screen keyboard title={account.profile ? t('Važeći uslovi') : t('Završite podešavanje')}
     footer={<>
       <Notice text={problem} />
       <Button label={t('Nastavite')} onPress={() => void activate(value, language)} />
@@ -77,17 +97,57 @@ function Activation({ account, session }: {
     </>}>
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
     <Consent value={value} markets={account.markets} onChange={setValue} />
+    {account.profile && <RightsLinks open={open} />}
   </Screen>
+}
+
+function Limited({ account, session }: { account: Account; session: Session }) {
+  const { t } = useLocale()
+  const cache = useQueryClient()
+  const [mode,open] = useState<Rights>()
+  const [languages,show] = useState(false)
+  const [problem,fail] = useState<string>()
+  const close = () => open(undefined)
+  useBack(mode ? close : undefined)
+  const profile = account.profile
+  if (profile && mode === 'export') return <ExportAction userId={account.userId} back={close} />
+  if (profile && mode === 'close') return <ClosureAction restricted userId={account.userId} email={session.user.email}
+    back={close} openExport={() => open('export')} />
+  if (profile && (profile.status === 'SUSPENDED' || !account.markets.some(m => m.id === profile.market))) {
+    return <Screen title={t('Nalog')}>
+      <T tone="section">{profile.status === 'SUSPENDED' ? t('Pristup je ograničen.') :
+        t('Usluga još nije dostupna za izabranu zemlju.')}</T>
+      <RightsLinks open={open} />
+      <LinkButton label={t('Jezik aplikacije')} onPress={() => show(true)} />
+      <LinkButton label={t('Pokušajte ponovo')}
+        onPress={() => { void cache.invalidateQueries({ queryKey:['account.self'] }) }} />
+      <Notice text={problem} />
+      <LinkButton label={t('Odjavite se')} onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
+      <LanguageSheet visible={languages} onClose={() => show(false)} />
+    </Screen>
+  }
+  return <Activation account={account} session={session} open={open} />
 }
 
 export function AccountGate({ session, children }: {
   session: Session; children: ReactNode
 }) {
   const result = useRead<Account>('account.self', {}, true, 120_000)
+  const cache = useQueryClient()
   const { t, setLanguage } = useLocale()
   const [problem, setProblem] = useState<string>()
   const a = result.data
   const lang = a?.profile?.language
+  useEffect(() => {
+    const refresh = () => { void cache.invalidateQueries({ queryKey:['account.self'] }) }
+    const app = AppState.addEventListener('change',status => { if (status === 'active') refresh() })
+    const watch = cache.getQueryCache().subscribe(event => {
+      if (event.type !== 'updated' || event.action.type !== 'error' || event.query.queryKey[0] === 'account.self') return
+      const error = event.action.error
+      if (error instanceof Failure && error.code === 'ACCOUNT_REQUIRED') refresh()
+    })
+    return () => { app.remove(); watch() }
+  },[cache])
   useEffect(() => { if (lang) setLanguage(lang) }, [lang, setLanguage])
   useEffect(() => { if (a?.ready) void clearRegistration().catch(() => {}) }, [a?.ready])
   const expired = result.error instanceof Failure && result.error.code === 'SESSION_EXPIRED'
@@ -101,11 +161,13 @@ export function AccountGate({ session, children }: {
       <Notice text={problem} />{logout}
     </Screen>
   }
-  if (a.profile && a.profile.status !== 'ACTIVE') return <Screen style={{ justifyContent: 'center' }}>
+  if (a.profile && (a.profile.status === 'CLOSING' || a.profile.status === 'REMOVED')) return <Screen style={{ justifyContent: 'center' }}>
     <T tone="section">{a.profile.status === 'CLOSING' ? t('Zatražili ste brisanje naloga.') : t('Pristup je ograničen.')}</T>
     <Notice text={problem} />{logout}
   </Screen>
-  if (!a.ready || !a.profile || !a.preferences) return <Activation session={session} account={a} />
+  if (!a.ready || !a.profile || !a.preferences || a.profile.status !== 'ACTIVE') {
+    return <Limited key={a.userId} session={session} account={a} />
+  }
   return <Current.Provider value={{ account: a as ActiveAccount, session }}>
     <Changes userId={a.userId} initialRevision={a.revision} />
     {children}

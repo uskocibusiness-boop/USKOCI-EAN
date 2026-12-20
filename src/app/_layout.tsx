@@ -14,6 +14,7 @@ import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { Access } from '@/auth/access'
 import { AccountGate } from '@/auth/account'
+import { useMailLanguage } from '@/auth/use-mail-language'
 import { initialLanguage, LocaleProvider, useT } from '@/i18n'
 import type { Language } from '@/region'
 import { Empty, Loading, Screen } from '@/ui/page'
@@ -34,6 +35,7 @@ function Cache({ children }: { children: ReactNode }) {
 
 function Routes() {
   useAlertRuntime()
+  useMailLanguage()
   const reduced = useReducedMotion()
   return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right',
     contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />

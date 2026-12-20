@@ -1,6 +1,25 @@
 import type { FeatureStrings } from './types.ts'
 
 export const consent = {
+  'Važeći uslovi': {
+    'sr-Cyrl': 'Важећи услови', bs: 'Važeći uslovi', hr: 'Važeći uvjeti', sl: 'Veljavni pogoji',
+    mk: 'Важечки услови', sq: 'Kushtet në fuqi', en: 'Current terms',
+  },
+  'Izaberite jezik dostupnih dokumenata.': {
+    'sr-Cyrl': 'Изаберите језик доступних докумената.', bs: 'Izaberite jezik dostupnih dokumenata.',
+    hr: 'Odaberite jezik dostupnih dokumenata.', sl: 'Izberite jezik razpoložljivih dokumentov.',
+    mk: 'Изберете јазик на достапните документи.', sq: 'Zgjidhni gjuhën e dokumenteve në dispozicion.',
+    en: 'Choose a language for the available documents.',
+  },
+  'Punoletstvo i uslovi potvrđeni. Obaveštenje o privatnosti je prikazano.': {
+    'sr-Cyrl': 'Пунолетство и услови потврђени. Обавештење о приватности је приказано.',
+    bs: 'Punoljetstvo i uslovi potvrđeni. Obavještenje o privatnosti je prikazano.',
+    hr: 'Punoljetnost i uvjeti potvrđeni. Prikazana je obavijest o privatnosti.',
+    sl: 'Polnoletnost in pogoji potrjeni. Prikazano je bilo obvestilo o zasebnosti.',
+    mk: 'Полнолетството и условите се потврдени. Прикажано е известувањето за приватност.',
+    sq: 'U konfirmuan mosha madhore dhe kushtet. U shfaq njoftimi i privatësisë.',
+    en: 'Adulthood confirmed and terms accepted. The privacy notice was displayed.',
+  },
   'Jezik aplikacije': {
     'sr-Cyrl': 'Језик апликације', bs: 'Jezik aplikacije', hr: 'Jezik aplikacije', sl: 'Jezik aplikacije',
     mk: 'Јазик на апликацијата', sq: 'Gjuha e aplikacionit', en: 'App language',

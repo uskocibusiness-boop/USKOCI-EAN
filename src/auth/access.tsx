@@ -11,6 +11,8 @@ import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
 import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
 import { clearRegistration, readRegistration, saveRegistration } from './registration'
+import { canAccept, currentRef, noticeProof, sameProof } from './document-policy'
+import { fetchDocuments } from './document-service'
 import { Welcome } from './welcome'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
@@ -163,13 +165,25 @@ export function Access() {
       if (name.trim().length < 2 || /[0-9@:/<>{}#]/.test(name)) {
         setError(t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.')); return
       }
-      if (!policy || policy.state !== 'TRIAL' || policy.termsVersion !== 'trial.1' || policy.privacyVersion !== 'trial.1') {
+      if (!policy || !canAccept(policy,language,registration.proof)) {
         setError(t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')); return
       }
       if (!adult || !agreed) { setError(t('Pročitajte uslove i potvrdite da ste punoletni.')); return }
+      const current = currentRef(policy,language)
+      if (current) {
+        try {
+          const pair = await fetchDocuments(current)
+          if (!sameProof(registration.proof,noticeProof(current,pair))) throw new Error()
+        } catch {
+          setRegistration(value => ({ ...value,agreed:false }))
+          void marketList.refetch()
+          setError(t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
+          return
+        }
+      }
       await saveRegistration({ name: name.trim(), market, adult, agreed, email, language, at: Date.now(),
-        termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion })
-      const result = await backend().auth.signUp({ email, password })
+        termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion, proof:registration.proof })
+      const result = await backend().auth.signUp({ email, password, options: { data: { language } } })
       if (result.error) {
         if (result.error.status && result.error.status < 500) await clearRegistration()
         throw result.error
@@ -214,7 +228,7 @@ export function Access() {
     </>}
     {signup && (marketList.isPending ? <Loading /> : marketList.isError ?
       <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
-      <Consent identityOnly value={registration} onChange={setRegistration} markets={marketList.data ?? []} />)}
+      <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />)}
     {!verifying && !reset && <Field label={t('E-pošta')} testID="email" value={address}
       autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
       editable={!pending} onChangeText={value => { setEmail(value); setUnconfirmed(false) }}
@@ -227,7 +241,7 @@ export function Access() {
       hint={login ? undefined : t('Najmanje 10 znakova.')} />}
     {login && <LinkButton disabled={pending} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
     {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={pending} onPress={() => resend(false)} />}
-    {signup && <Consent value={registration} onChange={setRegistration} markets={marketList.data ?? []} />}
+    {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />}
     <Notice kind="info" text={info} />
   </Screen>
 }

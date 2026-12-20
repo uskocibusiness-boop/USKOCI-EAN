@@ -52,17 +52,8 @@ otp_length = 6
 otp_expiry = 600
 max_frequency = "2s"
 
-[auth.email.template.confirmation]
-subject = "Potvrdite adresu za USKOČI"
-content_path = "./scripts/local/confirmation.html"
-
-[auth.email.template.recovery]
-subject = "Promena lozinke za USKOČI"
-content_path = "./scripts/local/recovery.html"
-
-[auth.email.template.magic_link]
-subject = "Prijava u USKOČI"
-content_path = "./scripts/local/login.html"
+# scripts/local/stack.py renders all auth and account security templates
+# into the private CLI workspace from scripts/mail/templates.ts.
 
 [auth.rate_limit]
 email_sent = 100
@@ -91,4 +82,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.dictation]
+verify_jwt = true
+
+[functions.maintenance]
 verify_jwt = true

@@ -49,6 +49,7 @@ export type BlockedPerson = { id: string; name: string | null; since: string }
 export type AccountSession = { current: boolean; startedAt: string; lastSeen: string }
 export type Acceptance = {
   market: MarketCode; language: Language; termsVersion: string; privacyVersion: string; agreedAt: string
+  confirmedAdult?: boolean; termsAccepted?: boolean; privacyNotifiedAt?: string; termsHash?: string; privacyHash?: string
 }
 
 export type Earning = {

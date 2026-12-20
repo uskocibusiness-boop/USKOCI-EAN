@@ -1,6 +1,7 @@
 import { vault } from '@/data/client'
 import type { MarketPolicy } from '@/data/models'
-import type { Language, MarketCode } from '@/region'
+import { isLanguage, isMarketCode, type Language, type MarketCode } from '@/region'
+import { canAccept, type NoticeProof } from './document-policy.ts'
 
 export type PendingRegistration = {
   email: string
@@ -11,6 +12,7 @@ export type PendingRegistration = {
   privacyVersion: string
   adult: true
   agreed: true
+  proof?: NoticeProof
   at: number
 }
 
@@ -23,7 +25,10 @@ export async function readRegistration(email?: string): Promise<PendingRegistrat
   const value = await vault.getItem(key)
   if (!value) return null
   const data = JSON.parse(value) as PendingRegistration
-  if (Date.now() > data.at + 24 * 3600_000 || (email && normalize(data.email) !== normalize(email))) {
+  if (!data || typeof data.email !== 'string' || typeof data.name !== 'string' ||
+      !isMarketCode(data.market) || !isLanguage(data.language) || data.adult !== true || data.agreed !== true ||
+      !Number.isFinite(data.at) || data.at > Date.now() || Date.now() > data.at + 24 * 3600_000 ||
+      (email && normalize(data.email) !== normalize(email))) {
     await clearRegistration()
     return null
   }
@@ -32,5 +37,5 @@ export async function readRegistration(email?: string): Promise<PendingRegistrat
 
 export function sameDocuments(pending: PendingRegistration, markets: MarketPolicy[]) {
   return markets.some(m => m.id === pending.market && m.termsVersion === pending.termsVersion
-    && m.privacyVersion === pending.privacyVersion)
+    && m.privacyVersion === pending.privacyVersion && canAccept(m,pending.language,pending.proof))
 }

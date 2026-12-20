@@ -35,6 +35,7 @@ function Documents() {
 
 function Acceptances() {
   const { t, language } = useLocale()
+  const [selected,show] = useState<{ entry:Acceptance; kind:'terms'|'privacy' }>()
   const active = useIsFocused()
   const result = useRead<Acceptance[]>('account.acceptances', {}, active)
   return <Section title={t('Prihvaćeni uslovi')}>
@@ -47,8 +48,16 @@ function Acceptances() {
             <T muted tone="detail">{marketName(entry.market, language)} · {languageNames[entry.language]}</T>
             <T muted tone="small">{t('Uslovi korišćenja')} · {entry.termsVersion}</T>
             <T muted tone="small">{t('Politika privatnosti')} · {entry.privacyVersion}</T>
+            {entry.termsAccepted && entry.confirmedAdult && entry.privacyNotifiedAt && <>
+              <T tone="small" muted>{t('Punoletstvo i uslovi potvrđeni. Obaveštenje o privatnosti je prikazano.')}</T>
+              <View style={{flexDirection:'row',flexWrap:'wrap',columnGap:20}}>
+                <LinkButton label={t('Uslovi korišćenja')} onPress={() => show({entry,kind:'terms'})} />
+                <LinkButton label={t('Politika privatnosti')} onPress={() => show({entry,kind:'privacy'})} />
+              </View>
+            </>}
           </View>
         </View>) : <T muted style={s.record}>{t('Nema zapisa.')}</T>}
+    <Document kind={selected?.kind ?? null} history={selected?.entry} onClose={() => show(undefined)} />
   </Section>
 }
 

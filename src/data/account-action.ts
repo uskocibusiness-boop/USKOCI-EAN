@@ -20,10 +20,15 @@ export function authorizeAccount<T extends { setHeader(name: string, value: stri
 }
 
 export function closureStatus(userId: string, account: { userId: string; ready: boolean; profile: {
-  status: string
-} | null }) {
+  id?: string; status: string
+} | null }, restricted = false) {
   if (!account || !userId || userId !== account.userId) return 'UNKNOWN'
+  if (account.profile?.id !== undefined && account.profile.id !== userId) return 'UNKNOWN'
   if (account.profile?.status === 'CLOSING' && account.ready === false) return 'CLOSING'
   if (account.profile?.status === 'ACTIVE' && account.ready === true) return 'ACTIVE'
+  // A restricted account can request closure before accepting a new edition.
+  // A fresh, owner-matched read may unlock a new manual confirmation only.
+  if (restricted && account.ready === false && account.profile?.id === userId &&
+      ['ACTIVE','SUSPENDED'].includes(account.profile.status)) return 'ACTIVE'
   return 'UNKNOWN'
 }

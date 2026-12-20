@@ -8,6 +8,7 @@ export type MarketPolicy = {
   businessEnabled: boolean
   termsVersion: string
   privacyVersion: string
+  documentLanguages?: Language[]
 }
 export type Preferences = {
   messages: boolean

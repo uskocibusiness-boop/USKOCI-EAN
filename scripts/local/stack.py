@@ -76,12 +76,28 @@ def config():
                 "Expected an authenticated function.")
         if not (FUNCTIONS/name/"index.ts").exists():
             runtime = re.sub(r"(?ms)^\[functions\." + re.escape(name) + r"\].*?(?=^\[|\Z)", "", runtime)
-    for template in parsed["auth"]["email"]["template"].values():
-        path = Path(template["content_path"])
-        require(path.parent == Path("scripts/local") and path.suffix == ".html","Unexpected template path.")
-        no_link(ROOT/path)
-        (WORK/path).parent.mkdir(parents=True,exist_ok=True)
-        (WORK/path).write_bytes((ROOT/path).read_bytes())
+    # Generate the same multilingual templates for Mailpit and hosted Auth.
+    # No SMTP password or template content is read from the invoking shell.
+    result = run(["node", str(HERE.parent / "mail" / "emit.mts")], cwd=ROOT)
+    require(result.returncode == 0, "Mail renderer failed.")
+    messages = json.loads(result.stdout)
+    kinds = {"confirmation","magic_link","recovery","email_change","invite","reauthentication"}
+    notices = {"password_changed_notification", "email_changed_notification"}
+    require(set(messages) == kinds | notices, "Incomplete Auth templates.")
+    folder = WORK / "scripts" / "local"
+    no_link(folder.parent)
+    no_link(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, message in messages.items():
+        path = folder / (name + ".html")
+        no_link(path)
+        path.write_bytes(message["html"].encode("utf-8"))
+        if name in notices:
+            runtime += "\n[auth.email.notification." + name.removesuffix("_notification") + "]\nenabled = true\n"
+        else:
+            runtime += "\n[auth.email.template." + name + "]\n"
+        runtime += "subject = " + json.dumps(message["subject"], ensure_ascii=False) + "\n"
+        runtime += 'content_path = "./scripts/local/' + path.name + '"\n'
     (WORK/"supabase/config.toml").write_text(runtime,encoding="utf-8")
     if not (WORK/"supabase/signing_keys.json").exists():
         cli("gen","signing-key","--algorithm","ES256","--append")

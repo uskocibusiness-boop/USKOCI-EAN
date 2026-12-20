@@ -27,7 +27,7 @@ const localFetch = (url, options = {}) => {
   return fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(12000) });
 };
 
-async function waitCode() {
+async function waitMail(language, title, isCode = true) {
   for (let retry = 0; retry < 32; retry += 1) {
     const page = await localFetch(mail + '/api/v1/search?query=' + encodeURIComponent('to:' + address));
     requireOk(page.ok);
@@ -36,8 +36,19 @@ async function waitCode() {
       messages.add(m.ID);
       const single = await localFetch(mail + '/api/v1/message/' + encodeURIComponent(m.ID));
       requireOk(single.ok);
-      const code = (await single.json()).Text.match(/\b([0-9]{6})\b/u);
-      requireOk(code);
+      const data = await single.json();
+      const html = data.HTML ?? '';
+      const code = html.match(/<strong>([0-9]{6})<\/strong>/u);
+      requireOk(html.includes('https://uskoci.rs/brand/apple_touch_icon_180.png'));
+      requireOk(html.includes('lang="' + language + '"') && html.includes(title));
+      requireOk(data.Subject.includes('USKOČI') && data.Subject.includes(title));
+      requireOk(!data.Subject.includes('{{') && !html.includes('{{') && !html.includes(address));
+      requireOk(!/<a\s|<script|<iframe|http:\/\//i.test(html));
+      if (!isCode) {
+        requireOk(!code);
+        return;
+      }
+      requireOk(code && !data.Subject.includes(code[1]));
       return code[1];
     }
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -49,7 +60,7 @@ async function verifyAuth() {
   const first = randomBytes(24).toString('base64url');
   const second = randomBytes(24).toString('base64url');
   stage = 'signup';
-  const signed = await regular.auth.signUp({ email: address, password: first });
+  const signed = await regular.auth.signUp({ email: address, password: first, options: { data: { language: 'en' } } });
   requireOk(!signed.error && signed.data.user?.email === address);
   account = signed.data.user.id;
   requireOk(!signed.data.session);
@@ -59,7 +70,7 @@ async function verifyAuth() {
   requireOk(denied.error?.code === 'email_not_confirmed' && !denied.data.session);
   accept();
   stage = 'signup_otp';
-  const activated = await regular.auth.verifyOtp({ email: address, token: await waitCode(), type: 'signup' });
+  const activated = await regular.auth.verifyOtp({ email: address, token: await waitMail('en', 'Verify your email'), type: 'signup' });
   requireOk(activated.data.session && activated.data.user?.id === account);
   requireOk((await regular.auth.getUser()).data.user?.id === account);
   accept();
@@ -70,14 +81,18 @@ async function verifyAuth() {
   requireOk(result.ok);
   await result.arrayBuffer();
   accept();
+  stage = 'language_change';
+  requireOk(!(await regular.auth.updateUser({ data: { language: 'sr-Cyrl' } })).error);
+  accept();
   stage = 'recovery_otp';
   await new Promise((resolve) => setTimeout(resolve, 2200));
   requireOk(!(await regular.auth.resetPasswordForEmail(address)).error);
-  const recovered = await regular.auth.verifyOtp({ email: address, token: await waitCode(), type: 'recovery' });
+  const recovered = await regular.auth.verifyOtp({ email: address, token: await waitMail('sr-Cyrl', 'Опоравак лозинке'), type: 'recovery' });
   requireOk(recovered.data.user?.id === account);
   accept();
   stage = 'password_change';
   requireOk(!(await regular.auth.updateUser({ password: second })).error);
+  await waitMail('sr-Cyrl', 'Ваша лозинка је промењена', false);
   const old = await regular.auth.signInWithPassword({ email: address, password: first });
   requireOk(old.error?.code === 'invalid_credentials' && !old.data.session);
   const current = await regular.auth.signInWithPassword({ email: address, password: second });
@@ -91,6 +106,7 @@ async function verifyAuth() {
   requireOk(wrong.error?.code === 'current_password_invalid');
   const updated = await regular.auth.updateUser({ password: third, current_password: second });
   requireOk(updated.data.user?.id === account && !updated.error);
+  await waitMail('sr-Cyrl', 'Ваша лозинка је промењена', false);
   accept();
   stage = 'refresh_logout';
   requireOk((await regular.auth.refreshSession()).data.user?.id === account);

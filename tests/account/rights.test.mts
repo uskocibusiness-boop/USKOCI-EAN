@@ -6,6 +6,18 @@ const member = { id: 'first', email: 'Name@example.invalid' }
 const session = { user: member, access_token: 'synthetic-first' }
 const intent = { userId: member.id, email: '  name@example.invalid ', active: () => true }
 
+test('uncertain closure on a restricted account needs a fresh owner check before reconfirmation', () => {
+  const profile = { id:member.id,status:'SUSPENDED' }
+  const limited = { userId:member.id,ready:false,profile }
+  assert.equal(closureStatus(member.id,limited),'UNKNOWN')
+  assert.equal(closureStatus(member.id,limited,true),'ACTIVE')
+  assert.equal(closureStatus(member.id,{ ...limited,profile:{ ...profile,status:'ACTIVE' } },true),'ACTIVE')
+  assert.equal(closureStatus(member.id,{ ...limited,profile:{ ...profile,status:'CLOSING' } },true),'CLOSING')
+  assert.equal(closureStatus(member.id,{ ...limited,profile:{ ...profile,id:'other' } },true),'UNKNOWN')
+  assert.equal(closureStatus(member.id,{ ...limited,profile:null },true),'UNKNOWN')
+  assert.equal(closureStatus('other',limited,true),'UNKNOWN')
+})
+
 test('the entered address must belong to the currently selected account', () => {
   assert.equal(matchesEmail(intent.email, member.email), true)
   for (const address of ['', ' ', 'name+other@example.invalid', 'other@example.invalid']) {

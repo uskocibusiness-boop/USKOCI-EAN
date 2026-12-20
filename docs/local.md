@@ -29,6 +29,8 @@ Prvi poziv preuzima slike po potrebi. Privatna kopija konfiguracije dobija poseb
 | `scripts/local/stack.py status` | Provera vlasništva nad servisima, unutrašnje mreže, Windows portova, Auth-a, REST-a, Storage-a i pošte |
 | `scripts/local/migrate.py` | Prikaz postojećih i narednih verzija bez primene |
 | `scripts/local/migrate.py --apply` | Primena sledećih SQL fajlova po redosledu iz `supabase/migrations` |
+| `scripts/local/migrate.py --apply --through 20261220091500` | Primena do izabrane verzije uključujući tu verziju, bez vraćanja već primenjenih izmena |
+| `scripts/local/contracts.py` | Provera kompletnog lokalnog niza SQL ugovora uz poništavanje probnih transakcija |
 | `scripts/local/stack.py sync` | Preuzimanje izvora iz `supabase/functions` i ažuriranje lokalnog Edge okruženja |
 | `scripts/local/stack.py test` | Integraciona proba sa nasumičnom adresom na domenu `uskoci.test`, sopstvenim malim fajlom i Realtime porukom |
 | `scripts/local/stack.py down` | Zaustavljanje samo ovog projekta uz zadržavanje Docker volumena baze i datoteka |
@@ -49,6 +51,8 @@ Skripta za migracije pravi privremeni, nepovezani radni direktorijum, proverava 
 Samo ova tri porta prosleđuju se preko HAProxy na lokalnu adresu. Supabase servisi su na zasebnoj Docker mreži sa `--internal`. Aplikaciji je potreban jedino port API-ja. Za svako odobreno probno Android okruženje upotrebite `adb -s <serijski-broj> reverse tcp:57521 tcp:57521`. Po završetku uklonite samo to pravilo sa `adb -s <serijski-broj> reverse --remove tcp:57521`.
 
 Lokalni klijent koristi polja `url` i `publishableKey` iz privatnog `client.json`. Za kompatibilnost je dostupno i polje `anonKey`. Ne učitavajte u aplikaciju administrativne vrednosti, sadržaj `run.json` ili ključ za potpisivanje. Nemojte slati lokalnu poštu, snimke ekrana sa kodovima ili izlaz naredbe `supabase status` u dnevnik ili repozitorijum.
+
+Pošta koristi iste [šablone](mail.md) kao i priprema za udaljeni servis. Posle izmene izvora u `scripts/mail/templates.ts` dovršite započete potvrde. Pokrenite redom `stack.py down`, `stack.py up` i `stack.py test`. Proba proverava temu, jezik, logotip i kod iz stvarno primljenog HTML-a, promenu jezika pri oporavku i bezbednosne poruke pri promeni lozinke. PDF, snimak ekrana ili ručno popunjen primer sami po sebi nisu dokaz isporuke.
 
 Potvrda adrese zahteva šestocifreni kod iz Mailpita. Klijent posle `auth.signUp` poziva `auth.verifyOtp({ email, token, type: 'signup' })`. Posle `auth.resetPasswordForEmail` koristi `type: 'recovery'` i tek zatim `auth.updateUser({ password })`. Kod važi deset minuta, lozinka ima najmanje deset znakova. U sesiji otvorenoj lozinkom za njenu izmenu obavezna je i postojeća vrednost kroz `auth.updateUser({ current_password, password })`. [Supabase prijava lozinkom](https://supabase.com/docs/guides/auth/passwords). Šema za lokalni povratak je `uskoci-integral`. Lokalna prepiska ne proverava isporuku na javni mejl servis.
 
