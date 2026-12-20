@@ -199,3 +199,42 @@ test('cancelling during a pending response stream cancels the reader and prevent
   assert.equal(ref.requests[0]?.[1].signal?.aborted,true)
   assert.deepEqual(ref.calls,[['BEGIN',{mode:'REVERSE'}]])
 })
+
+test('the inline map reuses one unambiguous hit, stores only a private street and keeps the public fields coarse', async () => {
+  const ref = harness(async () => Response.json([hit]))
+  const value = await ref.run({...search,inline:true})
+  assert.equal(ref.requests.length,1)
+  assert.ok('candidates' in value && value.verified)
+  assert.equal(value.verified.privateLabel,'Primer ulica 9')
+  assert.equal(value.verified.city,'Novi Sad')
+  assert.equal(value.verified.area,'Detelinara')
+  assert.equal(ref.calls[1]?.[1].privateLabel,'Primer ulica 9')
+  assert.equal(ref.calls[1]?.[1].latitude,45.2601)
+  assert.equal(JSON.stringify(ref.calls).includes(hit.display_name),false)
+  assert.equal(JSON.stringify(ref.calls).includes(search.text),false)
+  const moved = harness(async () => Response.json({...hit,address:{...hit.address,
+    road:'Ulica Izmišljena',house_number:'10a',suburb:'Grbavica'}}))
+  const changed = await moved.run({...reverse,inline:true})
+  assert.ok('resolutionId' in changed)
+  assert.equal(changed.privateLabel,'Ulica Izmišljena 10a')
+  assert.equal(changed.area,'Grbavica')
+  assert.equal(changed.latitude,reverse.latitude)
+  assert.equal(changed.longitude,reverse.longitude)
+})
+
+test('no automatic choice among different addresses and no forwarding of malicious address metadata', async () => {
+  const ref = harness(async () => Response.json([hit,{...hit,lat:45.27}]))
+  const result = await ref.run({...search,inline:true})
+  assert.ok('candidates' in result)
+  assert.equal(result.candidates.length,2)
+  assert.equal(result.verified,undefined)
+  assert.equal(ref.calls.length,1)
+  for(const road of ['<script>',token,'ime@example.org','+381 60 000 0000']) {
+    const other = harness(async () => Response.json({...hit,address:{...hit.address,road}}))
+    const reading = await other.run({...reverse,inline:true})
+    assert.ok('resolutionId' in reading)
+    assert.equal(reading.privateLabel,undefined)
+    assert.equal(other.calls.at(-1)?.[1].privateLabel,undefined)
+  }
+  await assert.rejects(ref.run({...reverse,inline:true,confirm:false}),fault('INVALID_INPUT'))
+})

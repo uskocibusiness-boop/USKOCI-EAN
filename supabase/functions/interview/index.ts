@@ -36,6 +36,7 @@ Deno.serve(async req => {
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
       const hosted = hostedProject(Deno.env.get('SUPABASE_URL'))
       result = await runInterview({
+        requestId, locationAllowed: role === 'NEED' && data.locationAllowed === true,
         role: started.role, text: started.text, market: started.market, language: started.language,
         timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
         history: started.history.flat(), catalog, focus: started.focus,

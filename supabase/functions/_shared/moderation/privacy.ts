@@ -1,4 +1,5 @@
 import { fold, key } from './normalize.ts'
+import { anchorFor } from '../places/anchor.ts'
 import type { PublicReason } from './types.ts'
 
 type PrivacyReason = Extract<PublicReason, 'CONTACT' | 'PRIVATE_ADDRESS' | 'PRIVATE_DATA'>
@@ -100,4 +101,102 @@ export function scrubPublicText(value: string): { text: string; removed: Privacy
     return false
   }).join(' ').trim()
   return { text: privacyReason(text) ? '' : text, removed: [...removed] }
+}
+
+// Interview input only. A comma inside a phone number, coordinates or an
+// address is never a reason to send the remaining fragments to a provider.
+const addressMarker = /\b(?:ulic[aeiu]|ul|bulevar\w*|bul|adres[aeiu]|avenij[aeiu]|alej[aeiu]|trg|kej)\b/
+const entryDetail = /\b(?:interfon|ulaz|sprat|zvon[io]\w*|sifr\w*|lozink\w*|password|passcode|ulazni kod|kod za|broj stana|ime na|moje ime|zovem se|kljuc (?:je|ispod|kod)|otirac\w*|napomena za)\b/
+const bareStreet = /\b[a-z]{4,}(?:ena|ana|ova|eva|ska)\s+[1-9]\d{0,3}[a-d]?(?:\s*[,;.!?]|$)/
+const streetLead = /^(?:ulic[aeiu]|ul|bulevar\w*|bul|avenij[aeiu]|alej[aeiu]|trg|kej)$/
+const privateDetail = /\b(?:ime|prezime|zovem|zove|kod|kontakt\w*|pozovi\w*|tel|telefon\w*|mob\w*|mejl|mail|broj|stan|stanar\w*|apartman|zvono|zvoni\w*|kljuc\w*|vrata|kapij\w*|napomen\w*|sifra|poruk\w*|profil|licn\w*|gospod\w*|komsij\w*|\w+(?:ovic|evic))\b/
+const requestStart = /^(?:treba(?:ju)? (?:mi|nam)|potreb(?:an|na|no|ni) (?:mi|nam) (?:je|su)|trazim|trazimo|zelim|zelimo|nudim|nudimo|radim|radimo|bavim se) /
+const safeWhen = /^(?:(?:danas|sutra|prekosutra)(?: ujutru| prepodne| popodne| uvece)?|veceras|ujutru|za vikend|u (?:ponedeljak|utorak|sredu|cetvrtak|petak|subotu|nedelju))$/
+
+function knownTown(value: string) {
+  if (!/^[\p{L} ]+$/u.test(value)) return false
+  const found = anchorFor(value, 'RS')
+  return found?.kind === 'city' || found?.kind === 'municipality'
+}
+
+function safeOpening(value: string): boolean {
+  if (value.length > 120 || !/^[\p{L} ]+$/u.test(value) || privacyReason(value)) return false
+  const line = fold(value)
+  if (addressMarker.test(line) || privateDetail.test(line)) return false
+  if (knownTown(value)) return true
+  if (!requestStart.test(line)) return false
+  const words = value.split(' ')
+  // Only an exact entry in the place index may carry a proper name.
+  const at = words.findIndex(word => /^(?:u|na|iz)$/.test(fold(word)))
+  if (at >= 0 && !knownTown(words.slice(at + 1).join(' '))) return false
+  const lead = at < 0 ? value : words.slice(0,at).join(' ')
+  return requestStart.test(fold(lead)) && /^[a-zA-ZČĆŠĐŽčćšđžА-ЯЉЊЏЂЈЋ][a-zčćšđžа-яљњџђјћ ]+$/u.test(lead)
+}
+
+type InterviewPrivacy = { role: 'NEED' | 'WORKER'; locationAllowed: boolean }
+
+// Only one bounded street phrase with a house number. A flat, stairwell,
+// door code, resident or instructions never form part of this exception.
+function streetPart(part: string): string | undefined {
+  const found = /^((?:[\p{L}.-]{1,32} +){1,8})([1-9]\d{0,3}[a-dA-Dа-гА-Г]?|bb|бб)(?=$| +[^\d])/u.exec(part)
+  if (!found) return
+  const street = found[0]
+  const name = key(found[1]!)
+  if (entryDetail.test(name) || moneyData.test(name) || hasContact(street)
+      || /\b(?:stan|apartman|ime|prezime|kod|broj telefona|telefon\w*|tel|mob\w*|kontakt\w*|mejl|email|napomen\w*|kljuc\w*|kartic\w*|pin|javi\w*|pozovi\w*)\b/.test(name)) return
+  const names = name.split(' ')
+  if (streetLead.test(names[0]!)) {
+    if (names.length < 2 || names.length > 6) return
+  } else if (names.length > 3 || !(addressEnding.test(fold(street)) || bareStreet.test(fold(street)))) return
+  return street
+}
+
+function separateStreet(part: string): string[] {
+  const words = part.split(' ')
+  const start = words.findIndex(word => streetLead.test(key(word)))
+  if (start < 1) return [part]
+  const prefix = words.slice(0,start)
+  if (/^(?:na|u)$/.test(key(prefix.at(-1)!))) prefix.pop()
+  const lead = prefix.join(' ')
+  if (/^(?:na )?adres[ai](?: je)?$/.test(key(lead))) return [words.slice(start).join(' ')]
+  return lead && safeOpening(lead) ? [lead,words.slice(start).join(' ')] : [part]
+}
+
+/** This exception is private to a location-enabled task turn. Neither
+ * profile interviews nor public text can opt in by mentioning an address. */
+export function scrubInterviewText(value: string, context?: InterviewPrivacy): ReturnType<typeof scrubPublicText> {
+  const base = scrubPublicText(value)
+  const raw = normalized(value)
+  const street = base.removed.includes('PRIVATE_ADDRESS') || addressMarker.test(raw) || bareStreet.test(raw)
+  if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
+  const allow = context?.role === 'NEED' && context.locationAllowed === true
+  const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)/iu)
+    .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
+  const kept: string[] = []
+  let address = false
+  let dropped = false
+  for (const [i,part] of parts.entries()) {
+    if ((!i && safeOpening(part)) || (!dropped && knownTown(part))
+        || (i === parts.length - 1 && /^[\p{L} ]+$/u.test(part) && safeWhen.test(fold(part)))) {
+      kept.push(part)
+      continue
+    }
+    const location = allow && !dropped && !address ? streetPart(part) : undefined
+    if (location) {
+      address = true
+      kept.push(location)
+    }
+    if (part !== location) dropped = true
+  }
+  const removed = new Set(base.removed)
+  if (!dropped && address) removed.delete('PRIVATE_ADDRESS')
+  if (dropped) removed.add(street ? 'PRIVATE_ADDRESS' : 'PRIVATE_DATA')
+  if (hasContact(value)) removed.add('CONTACT')
+  const text = kept.join(', ') + (kept.length && value.trimEnd().endsWith('.') ? '.' : '')
+  const reason = privacyReason(text)
+  if (reason && !(address && reason === 'PRIVATE_ADDRESS')) {
+    removed.add(reason)
+    return {text:'', removed:[...removed]}
+  }
+  return {text:hasContact(text) ? '' : text, removed:[...removed]}
 }

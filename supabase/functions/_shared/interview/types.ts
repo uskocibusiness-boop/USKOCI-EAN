@@ -46,6 +46,8 @@ export interface InterviewFacts {
   schedule?: { kind: 'FLEXIBLE' | 'FIXED_WINDOW'; startsAt?: string; endsAt?: string }
   durationMinutes?: number
   locations?: string[]
+  /** Owner's unconfirmed search phrases. Never projected onto jobs. */
+  mapRequest?: {turnId:string; queries:(string | null)[]}
   bio?: string
   areas?: string[]
   /** Named, same-market coverage, with no radius pins. Ordered like areas. */
@@ -80,6 +82,8 @@ export interface InterviewInput {
   photoCount?: number
   selectedPhotoCount?: number
   confirmedPlaces?: number
+  locationAllowed?: boolean
+  requestId?: string
 }
 
 export interface Usage {

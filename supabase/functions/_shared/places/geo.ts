@@ -8,12 +8,14 @@ import { resolveTerritory } from './territories.ts'
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
 type Candidate = Position & { label: string }
-type GeoResult = { candidates: Candidate[] } | (Candidate & {
+type GeoResult = { candidates: Candidate[]; verified?: Verified } | Verified
+type Verified = Candidate & {
+  privateLabel?: string
   resolutionId: string
   placeId: string
   city: string
   area: string | null
-})
+}
 type GeoStep = (step: 'BEGIN' | 'RESOLVE', args: Row) => Promise<unknown>
 type Settings = { enabled?: string; token?: string; transport: GeoTransport; signal?: AbortSignal }
 
@@ -99,7 +101,11 @@ function locality(address: Row, token: string) {
 /** Authenticate and reserve one outward call in BEGIN. The same validated
  * session must own the short-lived resolution. No provider ID is trusted. */
 export async function processGeo(body: unknown,step: GeoStep,options: Settings): Promise<GeoResult> {
-  const input = parseGeo(body)
+  // Earlier apps promise not to save street text. Only a new, explicitly
+  // enabled map request may bind it to an owner-scoped confirmation.
+  const inline = record(body) && body.inline === true
+  const payload = inline ? Object.fromEntries(Object.entries(body).filter(([field]) => field !== 'inline')) : body
+  const input = parseGeo(payload)
   if (!input) throw new GeoFault('INVALID_INPUT')
   const { enabled,token,signal,transport } = options
   if (enabled !== 'enabled' || !token || !/^[\x21-\x7e]{1,4096}$/.test(token) || signal?.aborted) {
@@ -109,20 +115,52 @@ export async function processGeo(body: unknown,step: GeoStep,options: Settings):
   if (!record(context) || !isMarketCode(context.market) || !isLanguage(context.language)) throw new GeoFault('GEO_RETRY')
   const {market,language} = context
   const raw = await locationIQ(input,{market,language},token,transport,signal)
-  if (input.mode === 'SEARCH') return searchResults(raw,market,token)
+  if (input.mode === 'SEARCH') {
+    const found = searchResults(raw,market,token)
+    if (!inline || !('candidates' in found) || found.candidates.length !== 1 || !Array.isArray(raw)) return found
+    const only = found.candidates[0]!
+    const hit = raw.map(item => candidate(item,market,token))
+      .find(entry => entry?.latitude === only.latitude && entry.longitude === only.longitude)
+    if (!hit) return found
+    // A unique search hit already contains structured address details.
+    // Reuse it without a second billed request for the same coordinates.
+    try { return {...found,verified:await verifyPoint(hit,only,market,token,step,inline,signal)} }
+    catch (e) {
+      if (e instanceof GeoFault && e.code === 'GEO_UNRESOLVED') return found
+      throw e
+    }
+  }
+  return verifyPoint(candidate(raw,market,token),input,market,token,step,inline,signal)
+}
 
-  const hit = candidate(raw,market,token)
+export function privateStreet(address: Row,token: string) {
+  const part = (value:unknown) => {
+    const name = plainText(value,145)
+    if (!name || name.includes(token) || !/^[\p{L}\p{M}\p{N} .’'()\-]+$/u.test(name)) return
+    return name
+  }
+  const road = part(address.road) ?? part(address.pedestrian) ?? part(address.square)
+  const number = plainText(address.house_number,15)
+  const suffix = number && /^\d{1,5}\p{L}?(?:[-/]\d{1,4}\p{L}?)?$/u.test(number) ? ' ' + number : ''
+  if (road && /\p{L}/u.test(road)) return road + suffix
+  return part(address.amenity) ?? part(address.tourism) ?? part(address.leisure)
+}
+
+async function verifyPoint(hit:ReturnType<typeof candidate>,pin:Position,market:MarketCode,token:string,
+  step:GeoStep,inline:boolean,signal?:AbortSignal):Promise<Verified> {
   if (!hit) throw new GeoFault('GEO_UNRESOLVED')
   const territoryId = resolveTerritory(market,hit.address)
   if (!territoryId) throw new GeoFault('GEO_UNRESOLVED')
   const {city,area} = locality(hit.address,token)
   const placeId = placeMarkets.get(territoryId) === market ? territoryId : null
-  // Keep the submitted pin, even if the provider's nearest feature is
-  // centered elsewhere. SQL receives no query, full label or raw address.
-  const {latitude,longitude} = input
+  // Never replace the submitted pin with the provider's nearby feature.
+  // Only a structured street or landmark, not the full response or search text.
+  const {latitude,longitude} = pin
+  const privateLabel = inline ? privateStreet(hit.address,token) : undefined
+  const extra = privateLabel ? {privateLabel} : {}
   if (signal?.aborted) throw new GeoFault('GEO_RETRY')
-  const saved = await step('RESOLVE',{market,latitude,longitude,placeId,territoryId,city,area})
+  const saved = await step('RESOLVE',{market,latitude,longitude,placeId,territoryId,city,area,...extra})
   if (!record(saved) || typeof saved.resolutionId !== 'string' || !idPattern.test(saved.resolutionId)
     || typeof saved.placeId !== 'string' || placeMarkets.get(saved.placeId) !== market) throw new GeoFault('GEO_RETRY')
-  return {resolutionId:saved.resolutionId,placeId:saved.placeId,city,area,label:hit.label,latitude,longitude}
+  return {resolutionId:saved.resolutionId,placeId:saved.placeId,city,area,label:hit.label,latitude,longitude,...extra}
 }

@@ -1,4 +1,4 @@
-import { privacyReason } from '../moderation/privacy.ts'
+import { privacyReason, scrubInterviewText, hasContact } from '../moderation/privacy.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
@@ -52,6 +52,31 @@ function clearPrice(facts: InterviewFacts) {
   delete facts.priceBasis
 }
 
+/** Gemini chooses the location. A lookup must be an exact fragment of this
+ * authorized, already filtered message. Only the coarse locality is appended.
+ * Invalid optional hints cannot erase a valid turn or trigger a network call. */
+function newMapRequest(input: InterviewInput, facts: InterviewFacts, hints: unknown) {
+  if (!input.locationAllowed || !input.requestId || input.role !== 'NEED'
+    || !facts.locations?.length || !Array.isArray(hints) || !hints.length || hints.length > facts.locations.length) return
+  const {text} = scrubInterviewText(input.text, {role:input.role,locationAllowed:true})
+  const normalize = (s:string) => s.normalize('NFC').replace(/\s+/gu,' ').trim().toLowerCase()
+  const source = normalize(text)
+  const queries = facts.locations.map(():string|null => null)
+  for (const hint of hints) {
+    if (!hint || !Number.isInteger(hint.stop) || typeof hint.phrase !== 'string') continue
+    const i = hint.stop - 1
+    const city = facts.locations[i]
+    const phrase = hint.phrase.normalize('NFC').trim().replace(/ +/g,' ')
+    if (!city || !clean(phrase,120) || phrase.length < 3 || !/\p{L}/u.test(phrase)
+      || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase) || hasContact(phrase)
+      || privacyReason(phrase) === 'PRIVATE_DATA' || !source.includes(normalize(phrase))) continue
+    if (normalize(city) === normalize(phrase)) continue
+    const query = phrase + ', ' + city
+    if (query.length <= 200 && !queries[i]) queries[i] = query
+  }
+  if (queries.some(Boolean)) return {turnId:input.requestId,queries}
+}
+
 function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
   for (const field of clear) {
     if (field === 'places') delete facts.locations
@@ -66,6 +91,12 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     check(Array.isArray(patch.places) && patch.places.length <= 12)
     if (patch.places.length) facts.locations = patch.places.map(cleanPlace)
     else delete facts.locations
+  }
+  if (JSON.stringify(input.facts?.locations) !== JSON.stringify(facts.locations)
+      || clear.includes('places') || facts.services.some(s => s.modes.includes('REMOTE'))) delete facts.mapRequest
+  if (facts.services.every(s => !s.modes.includes('REMOTE'))) {
+    const mapRequest = newMapRequest(input,facts,patch.lookup)
+    if (mapRequest) facts.mapRequest = mapRequest
   }
   if ('title' in patch) facts.title = publicField(patch.title,160)
   if ('description' in patch) facts.description = publicField(patch.description,4000)
@@ -180,7 +211,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   patch: Record<string,unknown>, usage: Usage): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','status','missing','services','places','clear',...(need
-    ? ['title','description','people','duration','payment','time']
+    ? ['title','description','people','duration','payment','time','lookup']
     : ['bio','radiusKm','excludedRefs'])])
   const {reply,status,missing = [],clear = []} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
