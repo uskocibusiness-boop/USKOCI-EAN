@@ -1,7 +1,7 @@
 import { isUuid } from '../alerts/routes.ts'
 
 export type Topic = 'TECHNICAL' | 'SERVICE' | 'REPORT' | 'SAFETY' | 'PRIVACY'
-export type TargetKind = 'TASK' | 'PERSON' | 'AGREEMENT' | 'MESSAGE' | 'QUESTION' | 'ANSWER' | 'REVIEW'
+export type TargetKind = 'TASK' | 'PERSON' | 'AGREEMENT' | 'MESSAGE' | 'QUESTION' | 'ANSWER' | 'REVIEW' | 'ASSISTANT'
 export type Status = 'RECEIVED' | 'IN_REVIEW' | 'WAITING' | 'DECIDED' | 'APPEAL' | 'CLOSED'
 export type Reason = 'RESOLVED' | 'RULE_BREACH' | 'PRIVACY' | 'NO_BREACH' | 'INSUFFICIENT'
 export const publicReasons = ['ABUSE','PERSONAL_DATA','SPAM','DANGER','DECEPTION'] as const
@@ -41,6 +41,12 @@ const targets = {
 // Never spread route parameters into a write. Only one real, typed reference
 // can be submitted. A review is identified by the agreement and its author.
 export function reportTarget(params: Record<string,unknown>): Report | null {
+  if (Object.hasOwn(params,'draftId') || Object.hasOwn(params,'turnId')) {
+    const { draftId, turnId } = params
+    if (!isUuid(draftId) || !isUuid(turnId) ||
+      Object.keys(params).some(key => key !== 'draftId' && key !== 'turnId')) return null
+    return { kind: 'ASSISTANT', fields: { draftId,turnId }, topic: 'SAFETY' }
+  }
   const ids = Object.keys(params).filter(name => name.endsWith('Id') && name !== 'authorId')
   if (ids.length > 1 || ids.some(id => !Object.hasOwn(targets,id))) return null
   const key = ids[0] as keyof typeof targets | undefined
@@ -61,12 +67,14 @@ export function reportTarget(params: Record<string,unknown>): Report | null {
 }
 
 export function topics(target: TargetKind | null): Topic[] {
+  if (target === 'ASSISTANT') return ['SAFETY']
   return target ? ['REPORT','SAFETY','PRIVACY','SERVICE','TECHNICAL'] : ['SERVICE','TECHNICAL','SAFETY','PRIVACY']
 }
 
 export function reasons(topic: Topic, target: TargetKind | null, flags: {
   isNotice?: boolean; canRestrict?: boolean; ownPrivacy?: boolean; targetChanged?: boolean
 } = {}): Reason[] {
+  if (target === 'ASSISTANT') return ['RESOLVED','NO_BREACH','INSUFFICIENT']
   if (flags.isNotice) return ['RESOLVED','INSUFFICIENT']
   const result: Reason[] = []
   if (target && (topic === 'REPORT' || topic === 'SAFETY') && flags.canRestrict !== false &&

@@ -24,7 +24,8 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
   const visit = useVisit()
   const command = useCommand()
   const [topic,setTopic] = useState<Topic>(draft.action === 'create' ? draft.target.topic ?? 'SERVICE' : draft.item.topic)
-  const [text,setText] = useState('')
+  const reportingReply = draft.action === 'create' && draft.target.kind === 'ASSISTANT'
+  const [text,setText] = useState(() => reportingReply ? t('Prijavljujem neprimeren odgovor pomoćnika.') : '')
   const [reason,setReason] = useState<Reason>()
   const [basis,setBasis] = useState<PublicReason>()
   const [ack,setAck] = useState(false)
@@ -42,17 +43,18 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
   const decide = action === 'decide'
   const flags = draft.action === 'create' ? undefined : draft.item
   const enforcing = reason === 'RULE_BREACH' || (reason === 'PRIVACY' && flags?.ownPrivacy)
-  const showPhoto = own && !closeOnly && !decide
+  const showPhoto = own && !closeOnly && !decide && !reportingReply
   const uncertain = command.error instanceof Failure && command.error.uncertain
   const changed = stale || (command.error instanceof Failure && command.error.code === 'STALE')
   const locked = command.pending || uncertain
   const code = command.error instanceof Failure ? command.error.code : ''
-  const problem = code === 'REPORT_EXISTS' ? t('Prijava je već otvorena. Dopunite je u svojim predmetima.')
+  const problem = code === 'REPORT_EXISTS' && reportingReply ? t('Ovaj odgovor ste već prijavili.')
+    : code === 'REPORT_EXISTS' ? t('Prijava je već otvorena. Dopunite je u svojim predmetima.')
     : code === 'TARGET_CHANGED' ? t('Sadržaj se promenio. Ograničenje nije primenjeno.') : explain(t,command.error)
   const valid = validText(action,text,photo) && (!decide || (!!reason && ack &&
     reasons(topic,target,flags).includes(reason) && (reason !== 'RULE_BREACH' || !!basis)))
   const disabled = uploading || !valid || blocked || (!!changed && !uncertain)
-  const label = actionLabel(action,t)
+  const label = reportingReply ? t('Prijavite odgovor pomoćnika') : actionLabel(action,t)
   const send = async () => {
     if (disabled || command.pending) return
     const current = visit()
@@ -75,7 +77,7 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
   }
   const hint = action === 'appeal' ? t('Navedite zašto tražite da druga osoba preispita odluku. Najmanje 5 znakova.')
     : decide ? t('Objasnite odluku podnosiocu u najmanje 12 znakova. Ne navodite lične podatke drugih osoba.')
-    : action === 'create' ? t('Opišite šta se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.')
+    : action === 'create' && !reportingReply ? t('Opišite šta se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.')
     : undefined
   return <Sheet title={label} visible onClose={() => { if (!command.pending) onClose() }} testID="support-editor"
     footer={<>
@@ -85,7 +87,10 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
         loading={command.pending} disabled={disabled}
         onPress={() => void send()} testID="support-send" />
     </>}>
-    {action === 'create' && <>
+    {reportingReply && <T tone="detail" muted>
+      {t('Podrška dobija do 600 znakova odgovora i vašu poruku. Ostatak razgovora se ne prilaže.')}
+    </T>}
+    {action === 'create' && !reportingReply && <>
       {target && <T tone="detail" muted>{t('Izabrani sadržaj je „{target}“.',{ target: targetLabel(target,t) })}</T>}
       <T tone="action">{t('Kako možemo da pomognemo?')}</T>
       <View style={s.choices}>{topics(target).map(key =>

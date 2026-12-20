@@ -2,7 +2,7 @@ import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'rea
 import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, TrashIcon, XIcon } from 'phosphor-react-native'
+import { ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from 'phosphor-react-native'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { useAccount } from '@/auth/account'
@@ -77,7 +77,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const currency = markets[d?.market ?? account.profile.market].currency
   const error = issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
-  const close = () => open(undefined)
+  const [reportId,selectReport] = useState<string>()
+  const close = () => { open(undefined);selectReport(undefined) }
+  const reportAnswer = (id:string) => {
+    Keyboard.dismiss()
+    selectReport(id)
+  }
   const toBottom = useCallback((animated = false) => {
     requestAnimationFrame(() => list.current?.scrollToEnd({animated:animated && !reduced}))
   }, [reduced])
@@ -174,6 +179,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           <View style={s.user}><T selectable>{turn.text}</T></View>
           {turn.reply ? <View style={s.answer}>
             <Art name="symbol" size={29}/><T selectable style={{ flex:1 }}>{turn.reply}</T>
+            {turn.state==='DONE' && <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
+              testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
+              style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>}
           </View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
           {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
             disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
@@ -200,6 +208,14 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       </>}
       {!completed && <Photos session={session} uploading={upload} onBusy={uploading} />}
     </ScrollView>
+    <Sheet title={t('Odgovor pomoćnika')} visible={!!reportId} onClose={close}>
+      <Row icon={FlagIcon} label={t('Prijavite odgovor pomoćnika')} onPress={() => {
+        if (!d || !reportId) return
+        const link='/podrska?draftId='+encodeURIComponent(d.id)+'&turnId='+encodeURIComponent(reportId)
+        close()
+        router.push(link)
+      }}/>
+    </Sheet>
     <Sheet title={menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
       visible={!!menu} onClose={close}>
       {menu==='menu' ? <>
@@ -227,6 +243,7 @@ const s = StyleSheet.create({
   transparent:{ padding:12, minHeight:46, alignItems:'center' },
   user:{ paddingHorizontal:15,paddingVertical:12,backgroundColor:color.tint,borderRadius:19,borderBottomRightRadius:6,
     alignSelf:'flex-end',maxWidth:'88%' },
+  replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
     borderWidth:1,borderColor:color.strongLine },

@@ -13,6 +13,7 @@ export function publicReasonLabel(code: PublicReason,t: Translator) {
 
 export function effectLabel(kind: TargetKind,t: Translator) {
   switch (kind) {
+    case 'ASSISTANT': return t('Ova odluka ne menja vidljivost tuđeg sadržaja.')
     case 'PERSON': return t('Javni profil i fotografija se skrivaju. Pristup nalogu ostaje.')
     case 'TASK': return t('Zadatak se uklanja iz pretrage i ne prima nove prijave.')
     case 'MESSAGE': return t('Poruka i njen prilog se skrivaju.')
@@ -35,6 +36,7 @@ export function topicLabel(topic: Topic, t: Translator) {
 
 export function targetLabel(target: TargetKind, t: Translator) {
   switch (target) {
+    case 'ASSISTANT': return t('Odgovor pomoćnika')
     case 'TASK': return t('Zadatak')
     case 'PERSON': return t('Profil')
     case 'AGREEMENT': return t('Dogovor')

@@ -71,11 +71,13 @@ function History({ id,userId }: { id: string; userId: string }) {
             {!!item.notice.excerpt && <T>{item.notice.excerpt}</T>}
           </>}
           {!item.mine && !!item.excerpt && <>
-            <T tone="label" muted>{t('Sadržaj u trenutku prijave')}</T>
+            <T tone="label" muted>{item.targetKind === 'ASSISTANT'
+              ? t('Izvod iz odgovora pomoćnika') : t('Sadržaj u trenutku prijave')}</T>
             <T>{item.excerpt}</T>
           </>}
           {!item.mine && item.targetChanged && <Notice kind="warning"
-            text={t('Sadržaj se promenio. Ograničenje nije primenjeno.')} />}
+            text={item.targetKind === 'ASSISTANT' ? t('Ovaj sadržaj više nije dostupan.')
+              : t('Sadržaj se promenio. Ograničenje nije primenjeno.')} />}
           {!item.mine && item.evidence?.map(file => file.kind === 'MESSAGE_VOICE'
             ? <VoicePlayer key={file.id} mediaId={file.id} durationMs={file.durationMs} />
             : <MediaPhoto key={file.id} mediaId={file.id} label={t('Fotografija iz prijavljenog sadržaja')}
