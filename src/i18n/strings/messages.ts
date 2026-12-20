@@ -1,6 +1,33 @@
 import type { FeatureStrings } from './types.ts'
 
 export const messages = {
+  'Juče': {
+    'sr-Cyrl': 'Јуче',
+    bs: 'Jučer',
+    hr: 'Jučer',
+    sl: 'Včeraj',
+    mk: 'Вчера',
+    sq: 'Dje',
+    en: 'Yesterday',
+  },
+  'Nepročitane poruke': {
+    'sr-Cyrl': 'Непрочитане поруке',
+    bs: 'Nepročitane poruke',
+    hr: 'Nepročitane poruke',
+    sl: 'Neprebrana sporočila',
+    mk: 'Непрочитани пораки',
+    sq: 'Mesazhe të palexuara',
+    en: 'Unread messages',
+  },
+  'Slanje nije potvrđeno. Pokušajte ponovo sa istom porukom.': {
+    'sr-Cyrl': 'Слање није потврђено. Покушајте поново са истом поруком.',
+    bs: 'Slanje nije potvrđeno. Pokušajte ponovo s istom porukom.',
+    hr: 'Slanje nije potvrđeno. Pokušajte ponovno s istom porukom.',
+    sl: 'Pošiljanje ni potrjeno. Poskusite znova poslati isto sporočilo.',
+    mk: 'Испраќањето не е потврдено. Обидете се повторно со истата порака.',
+    sq: 'Dërgimi nuk u konfirmua. Provoni sërish me të njëjtin mesazh.',
+    en: 'Sending was not confirmed. Try again with the same message.',
+  },
   'Otvorite razgovor': {
     'sr-Cyrl': 'Отворите разговор',
     bs: 'Otvorite razgovor',

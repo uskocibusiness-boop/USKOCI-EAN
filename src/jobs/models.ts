@@ -10,7 +10,7 @@ export type ApplicationState = 'PENDING' | 'SELECTED' | 'DECLINED' | 'WITHDRAWN'
 export type AgreementState = 'ACTIVE' | 'AWAITING' | 'PROBLEM' | 'CANCEL_PENDING' | 'CANCELLED' | 'DONE'
 export type Basis = 'TOTAL' | 'PER_PERSON' | 'HOURLY'
 
-export type JobPlace = MapPoint & { placeId: string; name: string; note?: string | null }
+export type JobPlace = MapPoint & { placeId: string; name: string; city?: string; area?: string | null; note?: string | null }
 export type JobTime = {
   zone: string
   timeKind: 'FLEXIBLE' | 'FIXED_WINDOW'

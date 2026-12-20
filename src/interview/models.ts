@@ -9,7 +9,7 @@ export type Turn = {
   /** Present on focused edits recorded by the newer history projection. */
   focus?: InterviewFocus; version?: number
 }
-export type Confirmed = MapPoint & { placeId: string; note?: string | null; confirmed: true }
+export type Confirmed = MapPoint & { resolutionId?: string; city?: string | null; area?: string | null; placeId: string; note?: string | null; confirmed: true }
 export type DraftSummary = {
   id: string
   role: Role

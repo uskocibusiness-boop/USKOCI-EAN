@@ -9,6 +9,7 @@ import {
   cleanPhoto, cleanVoice, photoLimit, voiceLimit, type MediaKind, type PhotoKind,
 } from '../../supabase/functions/media/format'
 import { inSession, type MediaSession } from './session'
+import { isPrivateMediaCacheFile } from './cache-name'
 
 const validId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const getSession = async () => (await backend().auth.getSession()).data.session
@@ -94,7 +95,7 @@ export function clearLocal(uri?: string | null) {
     const prefix = Paths.cache.uri.replace(/\/?$/,'/')
     if (!file.uri.startsWith(prefix)) return
     const local = file.uri.slice(prefix.length)
-    if (/^(?:Audio\/)?uskoci-media-[0-9a-f-]{36}\.(?:m4a|jpg)$/.test(local) && file.exists) file.delete()
+    if (isPrivateMediaCacheFile(local) && file.exists) file.delete()
   } catch { /* Temporary files may already have been collected by Android. */ }
 }
 

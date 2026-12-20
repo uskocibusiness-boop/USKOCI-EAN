@@ -1,6 +1,7 @@
 import { countText } from '../i18n/quantities.ts'
 import type { Translator } from '../i18n/index.tsx'
 import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
+import { localityName } from '../places/locality.ts'
 import { placeById, placeName } from '../places/index.ts'
 import type { AgreementState, ApplicationState, Basis, JobCardData, JobState, JobTime, Price } from './models.ts'
 
@@ -21,6 +22,8 @@ export function amountText(price: Price, language: Language, t: Translator, mini
 export function placeText(job: Pick<JobCardData,'places' | 'mode'>, language: Language, t: Translator) {
   if (job.mode === 'REMOTE') return t('Na daljinu')
   const names = job.places.map(p => {
+    const name = localityName(p,language)
+    if (name) return name
     const place = placeById(p.placeId)
     return place ? placeName(place, language) : p.name
   })

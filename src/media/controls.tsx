@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, AppState, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native'
+import { ActivityIndicator, AppState, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native'
 import { Image } from 'expo-image'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect, useIsFocused } from 'expo-router'
@@ -10,6 +10,7 @@ import {
 } from 'expo-audio'
 import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from 'phosphor-react-native'
 import { backend } from '@/data/client'
+import { waitForForeground } from '@/dictation/foreground'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { IconButton, Notice, T, Touch } from '@/ui/controls'
@@ -180,7 +181,10 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     try { await recorder.stop() } catch { /* Interrupted recorder. */ }
     release(job)
   }
-  useBoundary(dialog => { void cancel(dialog) })
+  useBoundary(dialog => {
+    // On iOS a permission sheet is inactive. A trip to the background cancels the request.
+    void cancel(dialog && (Platform.OS !== 'ios' || AppState.currentState === 'inactive'))
+  })
 
   useEffect(() => {
     if (mode !== 'recording') return
@@ -237,13 +241,14 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     capture.current = job
     try {
       job.session = await mediaSession()
-      if (job.controller.signal.aborted) return
+      if (job.controller.signal.aborted || AppState.currentState !== 'active') return
       const permission = await requestRecordingPermissionsAsync()
       if (!permission.granted) {
         setProblem('permission')
         return
       }
-      if (job.controller.signal.aborted || AppState.currentState !== 'active') return
+      if (!await waitForForeground(AppState,job.controller.signal,Platform.OS === 'ios')
+        || job.controller.signal.aborted || AppState.currentState !== 'active') return
       job.phase = 'starting'
       await setAudioModeAsync({
         allowsRecording: true, allowsBackgroundRecording: false,

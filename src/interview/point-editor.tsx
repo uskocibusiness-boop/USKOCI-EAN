@@ -1,35 +1,32 @@
-import { useMemo, useState } from 'react'
-import { Modal, ScrollView, StyleSheet, View } from 'react-native'
-import { CrosshairIcon, MagnifyingGlassIcon, PencilSimpleIcon } from 'phosphor-react-native'
+import { useState } from 'react'
+import { Modal, StyleSheet, View } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
+import { CrosshairIcon, PencilSimpleIcon } from 'phosphor-react-native'
 import { useLocale } from '@/i18n'
 import { TaskMap, readDeviceLocation, type MapCommand, type MapPoint } from '@/map'
-import { placeById, placeLabel, searchPlaces, type Place } from '@/places'
-import { Button, Field, IconButton, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Art } from '@/ui/art'
+import { Button, Field, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import type { Confirmed, Draft } from './models'
-import { stops } from './models'
-
-const asPoint = (p: MapPoint) => ({ latitude: p.latitude, longitude: p.longitude })
-
-function suggestion(label: string, draft: Draft) {
-  if (!label) return
-  return searchPlaces(label,{market:draft.market,limit:1})[0]
-}
+import { associateCity, confirmPin, localPin, manualPoint, movedPin, pinTitle, searchPin, startingPin,
+  type PinChoice } from './geo'
+import { GeoCredit, GeoPrompt, GeoSearch } from './geo-lookup'
+import { stops, type Confirmed, type Draft } from './models'
 
 export function PointEditor({ draft, index, previous, onClose, onSave }: {
   draft: Draft; index: number; previous: Confirmed | null; onClose: () => void; onSave: (pin: Confirmed) => void
 }) {
   const { t,language } = useLocale()
+  const reduced = useReducedMotion()
   const work = draft.role === 'WORKER'
   const anchors = stops(draft)
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
-  const label = anchors[index]
-  const [place,pick] = useState(() => (previous && placeById(previous.placeId)) || suggestion(label,draft))
-  const [pin,move] = useState<MapPoint | undefined>(() => previous ? asPoint(previous) : place && asPoint(place))
-  const [text,search] = useState('')
-  const [editing,edit] = useState(!place)
+  const hint = anchors[index] ?? ''
+  const [choice,setChoice] = useState(() => startingPin(hint,draft.market,work,previous))
+  const [editing,edit] = useState<'find'|'assign'|undefined>(choice ? undefined : 'find')
+  const [checking,check] = useState(false)
+  const [offline,manualCity] = useState(false)
   const [memo,annotate] = useState(previous?.note || '')
   const [typing,openNote] = useState(false)
   const [note,setNote] = useState(memo)
@@ -37,78 +34,95 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
   const [locating,locate] = useState(false)
   const [command,fly] = useState<MapCommand>()
   const [problem,notify] = useState<string>()
-  const [provided,moveByHand] = useState(!!previous)
   const [advanced,manual] = useState(false)
   const [latitude,lat] = useState('')
   const [longitude,lon] = useState('')
   const [ready,status] = useState<'loading'|'ready'|'error'>('loading')
-  const available = useMemo(() => searchPlaces(text,{ market:draft.market,limit:15 }),[text,draft.market])
-  const center = (point: MapPoint, zoom: number) => {
-    move(asPoint(point))
-    fly({ key: Date.now(),center:asPoint(point),zoom })
-  }
-  const choose = (p: Place) => {
+  const entered = manualPoint(latitude,longitude)
+  const select = (next: PinChoice) => {
     notify(undefined)
-    pick(p); edit(false); search(''); moveByHand(false)
-    center(p,work ? 12 : 14)
+    fly(undefined)
+    setChoice(next)
+    manualCity(editing === 'assign')
+    edit(undefined)
+    status('loading')
+  }
+  const reposition = (pin: MapPoint,center = false) => {
+    if (!choice) return
+    notify(undefined)
+    check(false)
+    manualCity(false)
+    setChoice(movedPin(choice,pin))
+    if (center) fly({key:Date.now(),center:pin,zoom:16})
   }
   const here = async () => {
     locate(true)
     try {
       const device = await readDeviceLocation()
       if (device.status !== 'ok') { notify(t('Izaberite mesto ručno ili dozvolite pristup lokaciji.')); return }
-      notify(undefined); moveByHand(true)
-      center(device.point,16)
+      reposition(device.point,true)
     } finally { locate(false) }
   }
   const accept = () => {
-    if (!place || !pin) return
-    const distance = Math.hypot((pin.latitude-place.latitude)*111,(pin.longitude-place.longitude)*111*
-      Math.cos(place.latitude*Math.PI/180))
-    if (distance>74.95) {
-      notify(t('Pin je daleko od izabranog mesta. Pronađite bliži grad ili opštinu.'))
+    if (!choice) return
+    const pin = confirmPin(choice,work,memo)
+    check(false)
+    if (pin === 'CITY' || pin === 'FAR') {
+      if (pin === 'FAR') notify(t('Pin je daleko od izabranog mesta. Pronađite bliži grad ili opštinu.'))
+      edit('assign')
       return
     }
-    onSave({ ...pin, placeId:place.id, confirmed:true, note:work ? undefined : memo.trim() || undefined })
+    onSave(pin)
   }
-  const dismiss = () => { if (editing && place) edit(false); else onClose() }
-  return <Modal visible onRequestClose={dismiss} statusBarTranslucent navigationBarTranslucent animationType="fade">
-    <Screen title={title} onBack={dismiss} scroll={false} testID="point-editor" keyboard={editing}
-      footer={!editing && place ? <>
+  const dismiss = () => {
+    if (editing && choice) { edit(undefined); notify(undefined) }
+    else onClose()
+  }
+  const shown = !editing && choice
+  return <Modal visible onRequestClose={dismiss} statusBarTranslucent navigationBarTranslucent
+    animationType={reduced ? 'none' : 'fade'}>
+    <Screen title={title} onBack={dismiss} scroll={false} testID="point-editor" keyboard={!!editing}
+      footer={shown ? <>
         <Notice text={problem} />
         <T muted tone="small">{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
           t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
         <Button testID="confirm-pin" label={work ? t('Potvrdite područje') : t('Potvrdite mesto')}
-          onPress={accept} disabled={moving || locating || (!provided && ready !== 'ready')} />
+          onPress={work || offline || shown.receipt ? accept : () => check(true)}
+          disabled={moving || locating || (!shown.provided && ready !== 'ready')} />
       </> : undefined}>
-      {editing || !place || !pin ?
+      {!shown ? <>
+        <Notice text={problem} />
+        <GeoSearch initial={choice ? '' : hint} market={draft.market} manual={work || editing === 'assign'}
+          assign={editing === 'assign'}
+          onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place) : localPin(p,work))}
+          onCandidate={p => select(searchPin(p))} />
+      </> :
         <View style={s.body}>
-          <Field testID="find-place" label={t('Grad ili opština')} value={text} autoFocus
-            onChangeText={search} suffix={<MagnifyingGlassIcon style={{marginRight:13}} size={22} />} />
-          <ScrollView keyboardShouldPersistTaps="handled">
-            {available.map(p => <Row key={p.id} label={placeLabel(p,language)} art="pin"
-              testID={'pick-' + p.id} onPress={() => choose(p)} />)}
-            {!available.length && <T muted>{t('Ako nema vašeg naselja, izaberite najbliže mesto i postavite pin.')}</T>}
-            <T tone="small" muted style={{paddingVertical:18}}>GeoNames · CC BY 4.0</T>
-          </ScrollView>
-        </View> :
-        <View style={[s.body,{ paddingTop:0 }]}>
-          <Row art="pin" label={placeLabel(place,language)} onPress={() => edit(true)}
-            testID="edit-place" trailing={<PencilSimpleIcon size={21} color={color.green} />} />
+          <Touch testID="edit-place" style={s.place} quiet disabled={locating || moving}
+            accessibilityLabel={pinTitle(shown,language) || t('Izaberite mesto')}
+            onPress={() => {notify(undefined);edit('find')}}>
+            <Art name="pin" size={32} />
+            <T numberOfLines={2} style={{flex:1}}>{pinTitle(shown,language) || t('Izaberite mesto')}</T>
+            <PencilSimpleIcon size={21} color={color.green} />
+          </Touch>
           <View style={s.map}>
             <TaskMap mode="pick" testID="map-pick" pinRole={index===anchors.length-1 && index>0 ? 'end' : 'start'}
-              initialCamera={{center:pin,zoom:previous ? 16 : work ? 12 : 14}} command={command}
-              onMoving={setMoving} onPick={p => { move(p); moveByHand(true); notify(undefined) }} onStatus={status} />
+              initialCamera={{center:shown.pin,zoom:shown.zoom}} command={command} onCommandHandled={() => fly(undefined)}
+              interactive={!checking && !locating} onMoving={setMoving} onPick={p => reposition(p)}
+              onStatus={next => {status(next); if (next === 'error') setMoving(false)}} />
             <IconButton style={s.gps} icon={CrosshairIcon} disabled={locating || moving}
               label={t('Koristite moju lokaciju')} onPress={() => void here()} />
           </View>
           <T tone="detail" muted>{work ? t('Pomerite mapu do centra područja na kojem radite.') :
             t('Dodirnite mapu ili je pomerite do tačnog mesta.')}</T>
-          <View style={{ flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between' }}>
-            {!work && <LinkButton style={{ maxWidth:'78%' }} icon={PencilSimpleIcon}
-              label={memo || t('Ulaz, sprat ili napomena')} onPress={() => { setNote(memo);openNote(true) }} />}
+          <View style={s.actions}>
+            {!work && <LinkButton style={{flexShrink:1,maxWidth:'68%'}}
+              label={memo || t('Ulaz, sprat ili napomena')} onPress={() => {setNote(memo);openNote(true)}} />}
             {ready === 'error' && <LinkButton label={t('Koordinate')} onPress={() => manual(true)} />}
+            {!!shown.privateLabel && <GeoCredit />}
           </View>
+          {checking && <GeoPrompt mode="REVERSE" choice={shown} market={draft.market} onClose={() => check(false)}
+            onVerified={setChoice} onManual={accept} onSave={accept} />}
         </View>}
     </Screen>
     <Sheet title={t('Kako da vas nađu?')} visible={typing} onClose={() => openNote(false)}>
@@ -119,16 +133,16 @@ export function PointEditor({ draft, index, previous, onClose, onSave }: {
     <Sheet title={t('Koordinate')} visible={advanced} onClose={() => manual(false)}>
       <Field label={t('Geografska širina')} keyboardType="decimal-pad" value={latitude} onChangeText={lat} />
       <Field label={t('Geografska dužina')} keyboardType="decimal-pad" value={longitude} onChangeText={lon} />
-      <Button label={t('Sačuvajte')} disabled={![latitude,longitude].every(k => /^\d{1,2}[.,]\d{3,9}$/.test(k))}
-        onPress={() => {
-          center({ latitude:Number(latitude.replace(',','.')), longitude:Number(longitude.replace(',','.')) },16)
-          moveByHand(true); manual(false)
-        }} />
+      <Button label={t('Sačuvajte')} disabled={!entered}
+        onPress={() => {if (entered) {reposition(entered,true);manual(false)}}} />
     </Sheet>
   </Modal>
 }
+
 const s = StyleSheet.create({
-  body:{ flex:1, paddingHorizontal:18, gap:10, paddingTop:8 },
-  map:{ flex:1, overflow:'hidden', borderRadius:22, backgroundColor:color.wash, minHeight:140 },
-  gps:{ position:'absolute', right:11, top:11 },
+  body:{ flex:1, paddingHorizontal:18, gap:10 },
+  place:{ flexDirection:'row',alignItems:'center',minHeight:54,gap:10,paddingVertical:7 },
+  map:{ flex:1, overflow:'hidden', borderRadius:22, backgroundColor:color.wash,minHeight:140 },
+  gps:{ position:'absolute',right:11,top:11 },
+  actions:{ flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',columnGap:8 },
 })

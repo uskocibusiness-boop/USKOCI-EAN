@@ -1,7 +1,7 @@
-export type Channel = 'play' | 'staging' | 'local'
+export type Channel = 'play' | 'appstore' | 'staging' | 'local'
 
 export function confirmationTarget(target: Channel) {
-  return ({ play: 'uskociapp', staging: 'uskoci-staging', local: 'uskoci-integral' })[target] + '://auth'
+  return ({ play: 'uskociapp', appstore: 'uskociapp', staging: 'uskoci-staging', local: 'uskoci-integral' })[target] + '://auth'
 }
 
 export function isAuthIntent(raw: string) {

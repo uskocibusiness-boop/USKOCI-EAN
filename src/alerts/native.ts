@@ -8,8 +8,11 @@ import { isUuid } from './routes'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
 
 const storageKey = 'uskoci.push.installation.' + build.target
-export const supportsPush = Platform.OS === 'android' && isDevice && build.target !== 'local'
-  && isUuid(build.eas?.projectId)
+const androidChannels = Platform.OS === 'android' && Number(Platform.Version) >= 26
+export const supportsPush = isDevice && isUuid(build.eas?.projectId) && (
+  (Platform.OS === 'android' && build.androidPush === true && (build.target === 'play' || build.target === 'staging'))
+  || (Platform.OS === 'ios' && (build.target === 'appstore' || build.target === 'staging'))
+)
 let pendingSecret: Promise<string> | undefined
 
 async function installationKey() {
@@ -22,10 +25,13 @@ async function installationKey() {
 
 export async function localPermission() {
   if (!supportsPush) return false
-  const [permission,channel] = await Promise.all([
-    Notifications.getPermissionsAsync(), Notifications.getNotificationChannelAsync('activity'),
-  ])
-  return permission.granted && !!channel && channel.importance !== Notifications.AndroidImportance.NONE
+  const permission = await Notifications.getPermissionsAsync()
+  if (Platform.OS === 'ios') {
+    return permission.granted || permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+  }
+  if (!permission.granted || !androidChannels) return permission.granted
+  const channel = await Notifications.getNotificationChannelAsync('activity')
+  return !!channel && channel.importance !== Notifications.AndroidImportance.NONE
 }
 
 async function change(owner: string, token?: string, preview?: Preview) {
@@ -45,17 +51,26 @@ async function change(owner: string, token?: string, preview?: Preview) {
 
 export async function register(owner: string, stillCurrent: () => boolean, rotated?: Notifications.DevicePushToken) {
   if (!supportsPush || !stillCurrent()) throw new Failure('UNAVAILABLE')
+  if (rotated && rotated.type !== Platform.OS) return false
   if (!rotated) {
-    await Notifications.setNotificationChannelAsync('activity',{
-      name: 'USKOČI', importance: Notifications.AndroidImportance.HIGH,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-      sound: 'default',
-    })
+    if (androidChannels) {
+      await Notifications.setNotificationChannelAsync('activity',{
+        name: 'USKOČI', importance: Notifications.AndroidImportance.HIGH,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        sound: 'default',
+      })
+    }
     if (!stillCurrent()) return false
     const allowed = await Notifications.getPermissionsAsync()
-    if (!allowed.granted && allowed.canAskAgain) await Notifications.requestPermissionsAsync()
+    if (!stillCurrent()) return false
+    if (!allowed.granted && allowed.canAskAgain
+      && allowed.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) {
+      await Notifications.requestPermissionsAsync(Platform.OS === 'ios'
+        ? { ios: { allowAlert: true, allowSound: true, allowBadge: false } }
+        : undefined)
+    }
   }
-  if (!stillCurrent() || !await localPermission()) return false
+  if (!stillCurrent() || !await localPermission() || !stillCurrent()) return false
   const response = await Notifications.getExpoPushTokenAsync({ projectId: build.eas?.projectId, devicePushToken: rotated })
   if (!stillCurrent()) return false
   if (!/^Expo(nent)?PushToken\[[a-zA-Z0-9_-]{12,180}\]$/.test(response.data)) throw new Failure('UNAVAILABLE')

@@ -5,6 +5,7 @@ import { useLocale, useT, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
 import { placeById, placeLabel } from '@/places'
+import { localityName } from '@/places/locality'
 import { territoryName } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
@@ -108,7 +109,8 @@ export function DraftReview({ draft:d, session, onBack, change }: {
   // Only show a confirmed state when the saved version contains every selected stop.
   const matched = localPins != null && d.points.length === localPins.length && d.points.every((p,i) => {
     const here = localPins[i]
-    return here && p.placeId === here.placeId && p.latitude === here.latitude && p.longitude === here.longitude
+    return here && p.resolutionId === here.resolutionId && (p.city ?? '') === (here.city ?? '') &&
+      (p.area ?? '') === (here.area ?? '') && p.placeId === here.placeId && p.latitude === here.latitude && p.longitude === here.longitude
       && (p.note ?? '') === (here.note?.replace(/\s+/g,' ') ?? '')
   })
   const confirmPoints = dirty && !matched
@@ -180,7 +182,7 @@ export function DraftReview({ draft:d, session, onBack, change }: {
         const p = points[i]
         const place = p && placeById(p.placeId)
         return <Row key={i} testID={'stop-'+i} art={anchors.length===1 ? 'pin' : i===0 ? 'startPin' : 'endPin'}
-          label={(anchors.length>1 ? (i+1)+'. ' : '') + (place ? placeLabel(place,language) : anchor || t('Izaberite mesto'))}
+          label={(anchors.length>1 ? (i+1)+'. ' : '') + (p?.city ? localityName(p,language) : place ? placeLabel(place,language) : anchor || t('Izaberite mesto'))}
           detail={p ? p.note || t('Proverite ili pomerite pin') : t('Potrebna je potvrda na mapi')}
           disabled={disabled} onPress={() => edit(i)}
           trailing={p ? <CheckCircleIcon weight="fill" color={color.green} size={23}/> :

@@ -2,12 +2,14 @@ import Constants from 'expo-constants'
 import * as SecureStore from 'expo-secure-store'
 import { createClient } from '@supabase/supabase-js'
 import { chunkedStorage } from './secure-storage'
+import type { Channel } from '../auth/confirmation'
 import { ensurePkceSupport } from '../auth/native-crypto'
 
 export const build = Constants.expoConfig?.extra as {
-  target: 'local' | 'staging' | 'play'
+  target: Channel
   url: string
   publishableKey: string
+  androidPush?: boolean
   eas?: { projectId: string }
 }
 export const configured = !!build?.publishableKey && !!build?.url
@@ -19,7 +21,7 @@ export const vault = chunkedStorage({
   removeItem: key => SecureStore.deleteItemAsync(key),
 })
 
-// Fence sessions by endpoint as well as Android application id.
+// Fence sessions by endpoint as well as native application identifier.
 const key = 'uskoci.' + build.url.split('//')[1].split(':')[0] + '.auth'
 const withTimeout: typeof fetch = async (input, init) => {
   const controller = new AbortController()

@@ -1,0 +1,66 @@
+{
+  "sr-Latn": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI koristi vašu lokaciju da vam na mapi pokaže zadatke u blizini ili pomogne da označite mesto zadatka. Mesto možete izabrati i ručno.",
+      "NSMicrophoneUsageDescription": "Mikrofon vam omogućava da snimite glasovnu poruku ili izdiktirate tekst. Snimanje počinje kada ga sami pokrenete.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI koristi prepoznavanje govora na uređaju da biste mogli da izdiktirate i pregledate tekst pre slanja.",
+      "NSPhotoLibraryUsageDescription": "Izaberite fotografiju za profil, zadatak, poruku ili zahtev za podršku. USKOČI koristi samo fotografiju koju odaberete."
+    }
+  },
+  "sr-Cyrl": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI користи вашу локацију да вам на мапи покаже задатке у близини или помогне да означите место задатка. Место можете изабрати и ручно.",
+      "NSMicrophoneUsageDescription": "Микрофон вам омогућава да снимите гласовну поруку или издиктирате текст. Снимање почиње када га сами покренете.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI користи препознавање говора на уређају да бисте могли да издиктирате и прегледате текст пре слања.",
+      "NSPhotoLibraryUsageDescription": "Изаберите фотографију за профил, задатак, поруку или захтев за подршку. USKOČI користи само фотографију коју одаберете."
+    }
+  },
+  "bs": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI koristi vašu lokaciju da vam na karti pokaže zadatke u blizini ili da vam pomogne označiti mjesto zadatka. Mjesto možete odabrati i ručno.",
+      "NSMicrophoneUsageDescription": "Mikrofon vam omogućava da snimite glasovnu poruku ili izdiktirate tekst. Snimanje počinje kada ga sami pokrenete.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI koristi prepoznavanje govora na uređaju kako biste mogli izdiktirati i pregledati tekst prije slanja.",
+      "NSPhotoLibraryUsageDescription": "Odaberite fotografiju za profil, zadatak, poruku ili zahtjev za podršku. USKOČI koristi samo fotografiju koju odaberete."
+    }
+  },
+  "hr": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI koristi vašu lokaciju kako bi vam na karti prikazao zadatke u blizini ili pomogao označiti mjesto zadatka. Mjesto možete odabrati i ručno.",
+      "NSMicrophoneUsageDescription": "Mikrofon vam omogućuje snimanje glasovne poruke ili diktiranje teksta. Snimanje počinje kad ga sami pokrenete.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI upotrebljava prepoznavanje govora na uređaju kako biste mogli izdiktirati tekst i pregledati ga prije slanja.",
+      "NSPhotoLibraryUsageDescription": "Odaberite fotografiju za profil, zadatak, poruku ili zahtjev za podršku. USKOČI upotrebljava samo fotografiju koju odaberete."
+    }
+  },
+  "sl": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI uporabi vašo lokacijo, da na zemljevidu prikaže naloge v bližini ali vam pomaga označiti kraj naloge. Kraj lahko izberete tudi ročno.",
+      "NSMicrophoneUsageDescription": "Z mikrofonom lahko posnamete glasovno sporočilo ali narekujete besedilo. Snemanje se začne, ko ga sami zaženete.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI uporablja prepoznavanje govora v napravi, da lahko narekujete besedilo in ga pred pošiljanjem pregledate.",
+      "NSPhotoLibraryUsageDescription": "Izberite fotografijo za profil, nalogo, sporočilo ali zahtevek za podporo. USKOČI uporabi samo fotografijo, ki jo izberete."
+    }
+  },
+  "mk": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI ја користи вашата локација за да ви ги прикаже задачите во близина на мапата или да ви помогне да го означите местото на задачата. Можете да го изберете и рачно.",
+      "NSMicrophoneUsageDescription": "Со микрофонот можете да снимите гласовна порака или да диктирате текст. Снимањето почнува кога сами ќе го вклучите.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI користи препознавање говор на уредот за да можете да диктирате текст и да го прегледате пред да го испратите.",
+      "NSPhotoLibraryUsageDescription": "Изберете фотографија за профилот, задачата, пораката или барањето за поддршка. USKOČI ја користи само фотографијата што ќе ја изберете."
+    }
+  },
+  "sq": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI përdor vendndodhjen tuaj për të treguar në hartë detyrat pranë jush ose për t’ju ndihmuar të shënoni vendin e detyrës. Mund ta zgjidhni edhe vetë në hartë.",
+      "NSMicrophoneUsageDescription": "Mikrofoni ju lejon të regjistroni një mesazh zanor ose të diktoni tekst. Regjistrimi nis kur e filloni vetë.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI përdor njohjen e të folurit në pajisje që të mund të diktoni tekstin dhe ta kontrolloni para se ta dërgoni.",
+      "NSPhotoLibraryUsageDescription": "Zgjidhni një fotografi për profilin, detyrën, mesazhin ose kërkesën për ndihmë. USKOČI përdor vetëm fotografinë që zgjidhni."
+    }
+  },
+  "en": {
+    "ios": {
+      "NSLocationWhenInUseUsageDescription": "USKOČI uses your location to show nearby tasks on the map or help you mark where a task takes place. You can also choose a place manually.",
+      "NSMicrophoneUsageDescription": "Use the microphone to record a voice message or dictate text. Recording begins when you start it.",
+      "NSSpeechRecognitionUsageDescription": "USKOČI uses on-device speech recognition so you can dictate text and check it before sending.",
+      "NSPhotoLibraryUsageDescription": "Choose a photo for your profile, a task, a message or a support request. USKOČI uses only the photo you choose."
+    }
+  }
+}

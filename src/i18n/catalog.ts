@@ -28,9 +28,10 @@ import { portability } from './strings/portability.ts'
 import { discovery } from './strings/discovery.ts'
 import { areas } from './strings/areas.ts'
 import { calendar } from './strings/calendar.ts'
+import { geo } from './strings/geo.ts'
 import { filters } from './strings/filters.ts'
 import { priceFilters } from './strings/priceFilters.ts'
 import { schedule } from './strings/schedule.ts'
 
-export const sections = { access, account, agreements, alerts, areas, calendar, consent, controls, dictation, discovery, earnings, entry, errors, filters, interview, jobs, maps, media, menu, messages, portability, preferences, priceFilters, privacy, profile, questions, schedule, security, shared, support, welcome, work }
+export const sections = { access, account, agreements, alerts, areas, calendar, consent, controls, dictation, discovery, earnings, entry, errors, filters, geo, interview, jobs, maps, media, menu, messages, portability, preferences, priceFilters, privacy, profile, questions, schedule, security, shared, support, welcome, work }
 export const catalog: TranslationCatalog = Object.assign(Object.create(null), ...Object.values(sections))
