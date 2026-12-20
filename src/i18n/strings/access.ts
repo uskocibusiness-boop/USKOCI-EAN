@@ -1,6 +1,42 @@
 import type { FeatureStrings } from './types.ts'
 
 export const access = {
+  'Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.': {
+    'sr-Cyrl': 'Отворите поруку на адреси {email} и додирните дугме за потврду.',
+    bs: 'Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.',
+    hr: 'Otvorite poruku na adresi {email} i dodirnite gumb za potvrdu.',
+    sl: 'Odprite sporočilo na naslovu {email} in se dotaknite gumba za potrditev.',
+    mk: 'Отворете ја пораката на адресата {email} и допрете го копчето за потврда.',
+    sq: 'Hapni mesazhin e dërguar në {email} dhe prekni butonin e konfirmimit.',
+    en: 'Open the email sent to {email} and tap the confirmation button.',
+  },
+  'Možete i da unesete kod iz iste poruke u roku od 10 minuta.': {
+    'sr-Cyrl': 'Можете и да унесете код из исте поруке у року од 10 минута.',
+    bs: 'Možete i unijeti kod iz iste poruke u roku od 10 minuta.',
+    hr: 'Možete i unijeti kôd iz iste poruke u roku od 10 minuta.',
+    sl: 'V 10 minutah lahko tudi vnesete kodo iz istega sporočila.',
+    mk: 'Може и да го внесете кодот од истата порака во рок од 10 минути.',
+    sq: 'Mund të vendosni edhe kodin nga i njëjti mesazh brenda 10 minutash.',
+    en: 'You can also enter the code in that email within 10 minutes.',
+  },
+  'Ako ste već potvrdili adresu, prijavite se lozinkom. U suprotnom zatražite novu poruku.': {
+    'sr-Cyrl': 'Ако сте већ потврдили адресу, пријавите се лозинком. У супротном затражите нову поруку.',
+    bs: 'Ako ste već potvrdili adresu, prijavite se lozinkom. U suprotnom zatražite novu poruku.',
+    hr: 'Ako ste već potvrdili adresu, prijavite se lozinkom. U suprotnom zatražite novu poruku.',
+    sl: 'Če ste naslov že potrdili, se prijavite z geslom. Sicer zahtevajte novo sporočilo.',
+    mk: 'Ако веќе ја потврдивте адресата, најавете се со лозинка. Во спротивно побарајте нова порака.',
+    sq: 'Nëse e keni konfirmuar tashmë adresën, hyni me fjalëkalim. Përndryshe kërkoni një mesazh të ri.',
+    en: 'If you’ve already confirmed your email, sign in with your password. Otherwise, request a new email.',
+  },
+  'Već ste potvrdili adresu? Prijavite se': {
+    'sr-Cyrl': 'Већ сте потврдили адресу? Пријавите се',
+    bs: 'Već ste potvrdili adresu? Prijavite se',
+    hr: 'Već ste potvrdili adresu? Prijavite se',
+    sl: 'Ste že potrdili naslov? Prijavite se',
+    mk: 'Веќе ја потврдивте адресата? Најавете се',
+    sq: 'E keni konfirmuar tashmë adresën? Hyni',
+    en: 'Already confirmed your email? Sign in',
+  },
   'Proverite i fasciklu sa neželjenom poštom.': {
     'sr-Cyrl': 'Проверите и фасциклу са нежељеном поштом.', bs: 'Provjerite i mapu s neželjenom poštom.',
     hr: 'Provjerite i mapu s neželjenom poštom.', sl: 'Preverite tudi mapo z neželeno pošto.',

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Keyboard } from 'react-native'
+import { Keyboard, Linking } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
-import { backend, recoveryClient } from '@/data/client'
+import { backend, build, recoveryClient } from '@/data/client'
+import { confirmationCode, confirmationTarget } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
 import { useLocale } from '@/i18n'
@@ -35,6 +36,8 @@ export function Access() {
   const recovery = useRef<ReturnType<typeof recoveryClient> | null>(null)
   const touched = useRef(false)
   const email = address.trim().toLowerCase()
+  const emailRedirectTo = confirmationTarget(build.target)
+  const processed = useRef<string | undefined>(undefined)
   const signup = step === 'signup'
   const login = step === 'login'
   const verifying = step === 'confirm' || step === 'recover'
@@ -65,6 +68,29 @@ export function Access() {
     }).catch(() => {})
     return () => { live = false }
   }, [])
+
+  useEffect(() => {
+    if (step !== 'confirm' || pending) return
+    let live = true
+    function accept(url: string | null | undefined) {
+      const value = url && confirmationCode(url, build.target)
+      if (!live || !value || busy.current || processed.current === value) return
+      processed.current = value
+      void once(async () => {
+        const api = backend().auth
+        const existing = await api.getSession()
+        if (existing.error || existing.data.session) return
+        // The verifier stays in device-only storage. An intent never supplies a session.
+        const result = await api.exchangeCodeForSession(value)
+        if (result.error || !result.data.session) {
+          setInfo(t('Ako ste već potvrdili adresu, prijavite se lozinkom. U suprotnom zatražite novu poruku.'))
+        }
+      })
+    }
+    const handler = Linking.addEventListener('url', event => accept(event.url))
+    void Linking.getInitialURL().then(accept).catch(() => {})
+    return () => { live = false; handler.remove() }
+  }, [step, pending, t])
 
   useEffect(() => {
     if (retryIn < 1 || !verifying) return
@@ -110,7 +136,7 @@ export function Access() {
       if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
       const result = isRecovery
         ? await backend().auth.resetPasswordForEmail(email)
-        : await backend().auth.resend({ type: 'signup', email })
+        : await backend().auth.resend({ type: 'signup', email, options: { emailRedirectTo } })
       if (result.error) throw result.error
       go(isRecovery ? 'recover' : 'confirm')
       setRetryIn(45)
@@ -183,7 +209,7 @@ export function Access() {
       }
       await saveRegistration({ name: name.trim(), market, adult, agreed, email, language, at: Date.now(),
         termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion, proof:registration.proof })
-      const result = await backend().auth.signUp({ email, password, options: { data: { language } } })
+      const result = await backend().auth.signUp({ email, password, options: { emailRedirectTo, data: { language } } })
       if (result.error) {
         if (result.error.status && result.error.status < 500) await clearRegistration()
         throw result.error
@@ -216,14 +242,18 @@ export function Access() {
     {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
     {verifying && <>
       <Art name="symbol" size={62} />
-      <T>{t('Unesite kod koji smo poslali na {email}. Važi 10 minuta.', { email })}</T>
+      {step === 'confirm' ? <>
+        <T>{t('Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.', { email })}</T>
+        <T muted>{t('Možete i da unesete kod iz iste poruke u roku od 10 minuta.')}</T>
+      </> : <T>{t('Unesite kod koji smo poslali na {email}. Važi 10 minuta.', { email })}</T>}
       <Field testID="access-code" label={t('Kod iz poruke')} value={token} onChangeText={v => code(v.replace(/\D/g, '').slice(0, 6))}
-        keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus returnKeyType="done"
+        keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus={step === 'recover'} returnKeyType="done"
         style={{ ...type.section, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={submit} />
       <LinkButton testID="resend" disabled={pending || retryIn > 0} label={retryIn > 0 ?
         t('Novi kod za {n} s', { n: retryIn }) : t('Pošaljite ponovo')} onPress={() => resend(step === 'recover')} />
-      <LinkButton label={t('Vratite se na prijavu')} disabled={pending} onPress={() => {
-        void clearRegistration().catch(() => {}); go('login')
+      <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
+        disabled={pending} onPress={() => {
+        go('login')
       }} />
     </>}
     {signup && (marketList.isPending ? <Loading /> : marketList.isError ?

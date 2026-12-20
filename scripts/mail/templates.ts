@@ -9,6 +9,7 @@ export function isAuthMailAction(value: unknown): value is AuthMailAction {
 }
 
 type Copy = {
+  confirmation: readonly [button: string, alternative: string, expiry: string, ignore: string]
   code: string
   expiry: string
   warning: string
@@ -18,12 +19,13 @@ type Copy = {
 
 const copy: Record<Language, Copy> = {
   'sr-Latn': {
+    confirmation: ['Potvrdite e-poštu', 'Poruku ste otvorili na drugom uređaju? U aplikaciju unesite kod ispod.', 'Potvrda važi 10 minuta.', 'Ako niste započeli registraciju, zanemarite poruku.'],
     code: 'Jednokratni kod',
     expiry: 'Kod važi 10 minuta.',
     warning: 'Ne delite kod ni sa kim, čak ni sa podrškom.',
     ignore: 'Ako niste tražili ovaj kod, zanemarite poruku.',
     actions: {
-      signup: ['Potvrdite adresu e-pošte', 'Unesite ovaj kod u aplikaciju USKOČI da biste dovršili registraciju.'],
+      signup: ['Potvrdite adresu e-pošte', 'Dobro došli u USKOČI! Još jedan korak i vaš nalog je spreman.'],
       magiclink: ['Prijavite se', 'Unesite ovaj kod u aplikaciju USKOČI da biste se prijavili na svoj nalog.'],
       recovery: ['Oporavak lozinke', 'Unesite ovaj kod u aplikaciju USKOČI, a zatim izaberite novu lozinku.'],
       email_change: ['Promena adrese e-pošte', 'Unesite ovaj kod u aplikaciju USKOČI da biste potvrdili promenu adrese e-pošte.'],
@@ -32,12 +34,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   'sr-Cyrl': {
+    confirmation: ['Потврдите е-пошту', 'Поруку сте отворили на другом уређају? У апликацију унесите код испод.', 'Потврда важи 10 минута.', 'Ако нисте започели регистрацију, занемарите поруку.'],
     code: 'Једнократни код',
     expiry: 'Код важи 10 минута.',
     warning: 'Не делите код ни са ким, чак ни са подршком.',
     ignore: 'Ако нисте тражили овај код, занемарите поруку.',
     actions: {
-      signup: ['Потврдите адресу е-поште', 'Унесите овај код у апликацију USKOČI да бисте довршили регистрацију.'],
+      signup: ['Потврдите адресу е-поште', 'Добро дошли у USKOČI! Још један корак и ваш налог је спреман.'],
       magiclink: ['Пријавите се', 'Унесите овај код у апликацију USKOČI да бисте се пријавили на свој налог.'],
       recovery: ['Опоравак лозинке', 'Унесите овај код у апликацију USKOČI, а затим изаберите нову лозинку.'],
       email_change: ['Промена адресе е-поште', 'Унесите овај код у апликацију USKOČI да бисте потврдили промену адресе е-поште.'],
@@ -46,12 +49,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   bs: {
+    confirmation: ['Potvrdite e-poštu', 'Poruku ste otvorili na drugom uređaju? U aplikaciju unesite kod ispod.', 'Potvrda vrijedi 10 minuta.', 'Ako niste započeli registraciju, zanemarite poruku.'],
     code: 'Jednokratni kod',
     expiry: 'Kod vrijedi 10 minuta.',
     warning: 'Ne dijelite kod ni s kim, čak ni s podrškom.',
     ignore: 'Ako niste tražili ovaj kod, zanemarite poruku.',
     actions: {
-      signup: ['Potvrdite adresu e-pošte', 'Unesite ovaj kod u aplikaciju USKOČI da biste dovršili registraciju.'],
+      signup: ['Potvrdite adresu e-pošte', 'Dobro došli u USKOČI! Još jedan korak i vaš račun je spreman.'],
       magiclink: ['Prijavite se', 'Unesite ovaj kod u aplikaciju USKOČI da biste se prijavili na svoj račun.'],
       recovery: ['Oporavak lozinke', 'Unesite ovaj kod u aplikaciju USKOČI, a zatim odaberite novu lozinku.'],
       email_change: ['Promjena adrese e-pošte', 'Unesite ovaj kod u aplikaciju USKOČI da biste potvrdili promjenu adrese e-pošte.'],
@@ -60,12 +64,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   hr: {
+    confirmation: ['Potvrdite e-poštu', 'Otvorili ste poruku na drugom uređaju? U aplikaciju unesite kôd u nastavku.', 'Potvrda vrijedi 10 minuta.', 'Ako niste započeli registraciju, zanemarite poruku.'],
     code: 'Jednokratni kôd',
     expiry: 'Kôd vrijedi 10 minuta.',
     warning: 'Ne dijelite kôd ni s kim, čak ni s korisničkom podrškom.',
     ignore: 'Ako niste zatražili ovaj kôd, zanemarite poruku.',
     actions: {
-      signup: ['Potvrdite adresu e-pošte', 'Unesite ovaj kôd u aplikaciju USKOČI kako biste dovršili registraciju.'],
+      signup: ['Potvrdite adresu e-pošte', 'Dobro došli u USKOČI! Još jedan korak i vaš je račun spreman.'],
       magiclink: ['Prijavite se', 'Unesite ovaj kôd u aplikaciju USKOČI kako biste se prijavili na svoj račun.'],
       recovery: ['Oporavak lozinke', 'Unesite ovaj kôd u aplikaciju USKOČI pa odaberite novu lozinku.'],
       email_change: ['Promjena adrese e-pošte', 'Unesite ovaj kôd u aplikaciju USKOČI kako biste potvrdili promjenu adrese e-pošte.'],
@@ -74,12 +79,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   sl: {
+    confirmation: ['Potrdite e-poštni naslov', 'Ste sporočilo odprli v drugi napravi? V aplikacijo vnesite spodnjo kodo.', 'Potrditev velja 10 minut.', 'Če niste začeli registracije, prezrite to sporočilo.'],
     code: 'Koda za enkratno uporabo',
     expiry: 'Koda velja 10 minut.',
     warning: 'Kode ne delite z nikomer, niti s podporo.',
     ignore: 'Če kode niste zahtevali, prezrite to sporočilo.',
     actions: {
-      signup: ['Potrdite e-poštni naslov', 'Za dokončanje registracije vnesite to kodo v aplikacijo USKOČI.'],
+      signup: ['Potrdite e-poštni naslov', 'Dobrodošli v aplikaciji USKOČI! Samo še en korak do vašega računa.'],
       magiclink: ['Prijavite se', 'Za prijavo v svoj račun vnesite to kodo v aplikacijo USKOČI.'],
       recovery: ['Obnovitev gesla', 'V aplikacijo USKOČI vnesite to kodo in nato izberite novo geslo.'],
       email_change: ['Sprememba e-poštnega naslova', 'Za potrditev spremembe e-poštnega naslova vnesite to kodo v aplikacijo USKOČI.'],
@@ -88,12 +94,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   mk: {
+    confirmation: ['Потврдете ја е-адресата', 'Ја отворивте пораката на друг уред? Внесете го кодот подолу во апликацијата.', 'Потврдата важи 10 минути.', 'Ако не сте ја започнале регистрацијата, занемарете ја пораката.'],
     code: 'Еднократен код',
     expiry: 'Кодот важи 10 минути.',
     warning: 'Не го споделувајте кодот со никого, дури ни со поддршката.',
     ignore: 'Ако не го побаравте овој код, занемарете ја пораката.',
     actions: {
-      signup: ['Потврдете ја е-адресата', 'Внесете го овој код во апликацијата USKOČI за да ја завршите регистрацијата.'],
+      signup: ['Потврдете ја е-адресата', 'Добре дојдовте во USKOČI! Уште еден чекор и вашата сметка е подготвена.'],
       magiclink: ['Најавете се', 'Внесете го овој код во апликацијата USKOČI за да се најавите на вашата сметка.'],
       recovery: ['Обновување на лозинката', 'Внесете го овој код во апликацијата USKOČI, а потоа изберете нова лозинка.'],
       email_change: ['Промена на е-адресата', 'Внесете го овој код во апликацијата USKOČI за да ја потврдите промената на е-адресата.'],
@@ -102,12 +109,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   sq: {
+    confirmation: ['Konfirmoni emailin', 'E hapët mesazhin në një pajisje tjetër? Vendosni kodin e mëposhtëm në aplikacion.', 'Konfirmimi vlen për 10 minuta.', 'Nëse nuk e nisët ju regjistrimin, shpërfilleni mesazhin.'],
     code: 'Kodi njëpërdorimësh',
     expiry: 'Kodi vlen për 10 minuta.',
     warning: 'Mos ia jepni kodin askujt, as ekipit të mbështetjes.',
     ignore: 'Nëse nuk e keni kërkuar këtë kod, shpërfilleni mesazhin.',
     actions: {
-      signup: ['Konfirmoni adresën e emailit', 'Për të përfunduar regjistrimin, vendosni këtë kod në aplikacionin USKOČI.'],
+      signup: ['Konfirmoni adresën e emailit', 'Mirë se vini në USKOČI! Vetëm edhe një hap dhe llogaria juaj do të jetë gati.'],
       magiclink: ['Hyni në llogari', 'Për të hyrë në llogarinë tuaj, vendosni këtë kod në aplikacionin USKOČI.'],
       recovery: ['Rikuperimi i fjalëkalimit', 'Vendosni këtë kod në aplikacionin USKOČI dhe zgjidhni një fjalëkalim të ri.'],
       email_change: ['Ndryshimi i adresës së emailit', 'Për të konfirmuar ndryshimin e adresës së emailit, vendosni këtë kod në aplikacionin USKOČI.'],
@@ -116,12 +124,13 @@ const copy: Record<Language, Copy> = {
     },
   },
   en: {
+    confirmation: ['Verify email', 'Reading this on another device? Enter the code below in the app.', 'This confirmation expires in 10 minutes.', 'If you didn’t sign up, ignore this email.'],
     code: 'One-time code',
     expiry: 'This code expires in 10 minutes.',
     warning: 'Never share this code, even with support.',
     ignore: 'If you didn’t request this code, ignore this email.',
     actions: {
-      signup: ['Verify your email', 'Enter this code in the USKOČI app to finish creating your account.'],
+      signup: ['Verify your email', 'Welcome to USKOČI! One more step to finish setting up your account.'],
       magiclink: ['Sign in', 'Enter this code in the USKOČI app to sign in to your account.'],
       recovery: ['Reset your password', 'Enter this code in the USKOČI app, then choose a new password.'],
       email_change: ['Change your email address', 'Enter this code in the USKOČI app to confirm the change to your email address.'],
@@ -193,18 +202,22 @@ export function renderAuthMail(input: MailInput): AuthMail {
 }
 
 function fields(action: AuthMailAction | Security, lang: Language) {
-  const { actions, code, expiry, warning, ignore } = copy[lang]
+  const { actions, code, expiry, warning, ignore, confirmation } = copy[lang]
   const notice = security[lang]
   const challenge = isAuthMailAction(action)
   const [title, instruction] = challenge ? actions[action] : [notice[action], notice.instruction]
   const subject = title.includes('USKOČI') ? title : 'USKOČI · ' + title
-  return { lang: String(lang), subject, title, instruction, code, expiry: challenge ? expiry : '',
+  if (action === 'signup') {
+    const [button, alternative, deadline, skip] = confirmation
+    return { lang: String(lang), subject, title, instruction, code: alternative, expiry: deadline, warning, ignore: skip, button }
+  }
+  return { lang: String(lang), subject, title, instruction, code, button: '', expiry: challenge ? expiry : '',
     warning: challenge ? warning : notice.caution, ignore: challenge ? ignore : '' }
 }
 
-function layout({ lang, subject, title, instruction, code, expiry, warning, ignore }: ReturnType<typeof fields>,
+function layout({ lang, subject, title, instruction, code, expiry, warning, ignore, button }: ReturnType<typeof fields>,
   token?: string): AuthMail {
-  const text = [subject, instruction, token && code + '\n' + token + '\n' + expiry, warning, ignore]
+  const text = [subject, instruction, button, token && code + '\n' + token + '\n' + expiry, warning, ignore]
     .filter(Boolean).join('\n\n')
   const html = `<!doctype html>
 <html lang="${lang}" dir="ltr">
@@ -220,7 +233,7 @@ function layout({ lang, subject, title, instruction, code, expiry, warning, igno
       .outer { padding:14px 10px !important }
       .inside { padding:24px 18px !important }
       h1 { font-size:24px !important;line-height:30px !important }
-      .digits { font-size:32px !important;letter-spacing:4px !important;padding-left:4px !important }
+      .tint .digits { font-size:32px !important;letter-spacing:4px !important;padding-left:4px !important }
     }
     @media (prefers-color-scheme:dark) {
       .wash { background-color:#101A16 !important }
@@ -244,7 +257,14 @@ function layout({ lang, subject, title, instruction, code, expiry, warning, igno
           <p class="green" style="margin:4px 0 24px;color:#006B4F;font-size:17px;font-weight:800;line-height:22px;letter-spacing:1px">USKOČI</p>
           <h1 class="ink" style="margin:0 0 10px;color:#17221D;font-size:27px;line-height:34px;letter-spacing:-.6px;font-weight:700">${title}</h1>
           <p class="sub" style="margin:0 0 22px;color:#52605A;font-size:16px;line-height:24px">${instruction}</p>
-${token ? `          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+${button ? `          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+            <tr><td align="center" bgcolor="#006B4F" style="border-radius:16px;mso-padding-alt:15px 26px">
+              <a href="{{ .ConfirmationURL }}" rel="noreferrer" style="display:inline-block;padding:15px 26px;color:#FFFFFF;font-family:${font};font-size:17px;line-height:22px;font-weight:700;text-decoration:none">${button}</a>
+            </td></tr>
+          </table>
+          <p class="sub" style="margin:10px 0 22px;color:#52605A;font-size:14px;line-height:20px">${expiry}</p>
+          <p class="sub rule" style="margin:0 0 6px;padding:18px 6px 0;border-top:1px solid #E2E8E3;color:#52605A;font-size:15px;line-height:22px">${code}</p>
+          <p class="digits ink" dir="ltr" style="margin:0;color:#17221D;font-family:Consolas,'Courier New',monospace;font-size:24px;line-height:32px;letter-spacing:4px;user-select:all;white-space:nowrap"><strong>${token}</strong></p>` : token ? `          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr><td class="tint" align="center" style="padding:18px 6px 17px;border-radius:18px;background-color:#E8F4ED;font-family:${font}">
               <p class="green" style="margin:0;color:#006B4F;font-size:14px;line-height:20px;font-weight:700">${code}</p>
               <p class="digits ink" dir="ltr" style="margin:4px 0;padding-left:6px;color:#17221D;font-family:Consolas,'Courier New',monospace;font-size:36px;line-height:46px;letter-spacing:6px;font-variant-numeric:tabular-nums;white-space:nowrap;user-select:all;speak-as:digits"><strong>${token}</strong></p>
@@ -270,7 +290,7 @@ const events = {
 } as const
 
 /** Go templates for native Auth SMTP. Only fixed translations are emitted.
- * Metadata selects a branch; account data, links and destinations are never printed. */
+ * Metadata selects a branch; only Auth supplies a link, exclusively for signup. */
 export function nativeMail() {
   const result: Record<string, { subject: string; html: string }> = {}
   for (const [name, action] of Object.entries(events)) {

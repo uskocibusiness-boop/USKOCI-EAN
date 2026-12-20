@@ -2,7 +2,7 @@
 
 [Šabloni](../scripts/mail/templates.ts) sadrže prevode za srpsku latinicu i ćirilicu, bosanski, hrvatski, slovenački, makedonski, albanski i engleski. Pri prijavi novog naloga aplikacija beleži izabrani jezik u Auth metapodatke. Posle promene jezika u profilu usklađuje samo to polje. Ako mreža privremeno nije dostupna, neusaglašena vrednost se proverava pri povratku veze ili aktiviranju aplikacije. Izbor teksta ne daje nikakva prava. Podrazumevani tekst je na srpskoj latinici.
 
-Kod stoji u telu mejla. Obaveštenja o promeni lozinke i adrese nemaju kod. Nema lične adrese, imena, linka za potvrdu, identifikatora u slici ili merenja otvaranja. Klijent pošte može direktno preuzeti zajednički logotip sa uskoci.rs. Tekst, naziv i radnja čitljivi su i kad je slika blokirana. Sam prikaz može da proizvede i tekstualnu verziju. Supabase Auth dobija predmet i HTML. Stvarni MIME delovi zavise od servisa.
+Poruka za registraciju ima jedno dugme. Supabase kao odredište upisuje `{{ .ConfirmationURL }}`. Ako je poruka otvorena na drugom uređaju, šestocifreni kod se može upisati u aplikaciju pre otvaranja veze. Dovoljna je jedna potvrda u roku od deset minuta. Nakon potvrde na drugom uređaju korisnik može da se prijavi lozinkom. Obaveštenja o promeni lozinke i adrese nemaju kod. Šablon ne ispisuje ime ili adresu primaoca. Slika je ista za sve, bez identifikatora i merenja otvaranja. Klijent pošte može direktno preuzeti zajednički logotip sa uskoci.rs. Tekst, naziv i radnja čitljivi su i kad je slika blokirana. Sam prikaz može da proizvede i tekstualnu verziju. Supabase Auth dobija predmet i HTML. Stvarni MIME delovi zavise od servisa.
 
 ## Provera na računaru
 

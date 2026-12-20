@@ -2,6 +2,7 @@ import Constants from 'expo-constants'
 import * as SecureStore from 'expo-secure-store'
 import { createClient } from '@supabase/supabase-js'
 import { chunkedStorage } from './secure-storage'
+import { ensurePkceSupport } from '../auth/native-crypto'
 
 export const build = Constants.expoConfig?.extra as {
   target: 'local' | 'staging' | 'play'
@@ -37,12 +38,14 @@ const withTimeout: typeof fetch = async (input, init) => {
 
 function connect(recovery = false) {
   if (!configured) throw new Error('CLIENT_CONFIGURATION')
+  ensurePkceSupport()
   return createClient(build.url, build.publishableKey, {
     auth: {
       storage: recovery ? undefined : vault,
       storageKey: recovery ? key + '.reset' : key,
       autoRefreshToken: false,
       persistSession: !recovery,
+      flowType: 'pkce',
       detectSessionInUrl: false,
     },
     global: { fetch: withTimeout },

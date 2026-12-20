@@ -14,10 +14,13 @@ const admin = createClient(api, settings.admin, { auth });
 const guest = createClient(api, settings.publishable, { auth });
 const id = randomUUID();
 const address = 'local-proof-' + id + '@uskoci.test';
+const secondary = 'link-' + id + '@uskoci.test';
+const redirect = 'uskoci-integral://auth';
 const messages = new Set();
 const passed = [];
 let stage;
 let account;
+let linkAccount;
 const requireOk = (condition) => {
   if (!condition) throw Error('check failed');
 };
@@ -27,12 +30,12 @@ const localFetch = (url, options = {}) => {
   return fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(12000) });
 };
 
-async function waitMail(language, title, isCode = true) {
+async function waitMail(language, title, isCode = true, to = address) {
   for (let retry = 0; retry < 32; retry += 1) {
-    const page = await localFetch(mail + '/api/v1/search?query=' + encodeURIComponent('to:' + address));
+    const page = await localFetch(mail + '/api/v1/search?query=' + encodeURIComponent('to:' + to));
     requireOk(page.ok);
     for (const m of (await page.json()).messages) {
-      if (!m.To.some((to) => to.Address === address) || messages.has(m.ID)) continue;
+      if (!m.To.some((entry) => entry.Address === to) || messages.has(m.ID)) continue;
       messages.add(m.ID);
       const single = await localFetch(mail + '/api/v1/message/' + encodeURIComponent(m.ID));
       requireOk(single.ok);
@@ -42,8 +45,16 @@ async function waitMail(language, title, isCode = true) {
       requireOk(html.includes('https://uskoci.rs/brand/apple_touch_icon_180.png'));
       requireOk(html.includes('lang="' + language + '"') && html.includes(title));
       requireOk(data.Subject.includes('USKOČI') && data.Subject.includes(title));
-      requireOk(!data.Subject.includes('{{') && !html.includes('{{') && !html.includes(address));
-      requireOk(!/<a\s|<script|<iframe|http:\/\//i.test(html));
+      requireOk(!data.Subject.includes('{{') && !html.includes('{{') && !html.includes(to));
+      requireOk(!/<script|<iframe/i.test(html));
+      const links = [...html.matchAll(/<a\s+href="([^"]+)"/giu)];
+      requireOk(links.length === (title === 'Verify your email' ? 1 : 0));
+      if (links.length) {
+        const target = new URL(links[0][1].replaceAll('&amp;', '&'));
+        requireOk(target.origin === api && target.pathname === '/auth/v1/verify' &&
+          target.searchParams.get('type') === 'signup' && target.searchParams.get('redirect_to') === redirect);
+        if (to === secondary) return { target, code: code?.[1] };
+      }
       if (!isCode) {
         requireOk(!code);
         return;
@@ -56,11 +67,35 @@ async function waitMail(language, title, isCode = true) {
   throw Error('message not ready');
 }
 
+async function verifyButton() {
+  stage = 'signup_link';
+  const client = createClient(api, settings.publishable, { auth: { ...auth, flowType:'pkce' } });
+  const signed = await client.auth.signUp({ email: secondary, password: randomBytes(24).toString('base64url'),
+    options: { data: { language:'en' }, emailRedirectTo:redirect } });
+  requireOk(!signed.error && signed.data.user?.email === secondary);
+  linkAccount = signed.data.user.id;
+  const { target, code } = await waitMail('en','Verify your email',true,secondary);
+  requireOk(code && !signed.data.session);
+  const click = await fetch(target, { redirect:'manual', signal:AbortSignal.timeout(12000) });
+  const location = click.headers.get('location');
+  requireOk([302,303].includes(click.status) && location?.startsWith(redirect+'?code='));
+  const { confirmationCode } = await import('../../src/auth/confirmation.ts');
+  const value = confirmationCode(location,'local');
+  requireOk(value);
+  const exchanged = await client.auth.exchangeCodeForSession(value);
+  requireOk(exchanged.data.session && exchanged.data.user?.id === linkAccount);
+  accept();
+  stage = 'signup_single_use';
+  const reused = await guest.auth.verifyOtp({ email: secondary, token:code, type:'signup' });
+  requireOk(reused.error && !reused.data.session);
+  accept();
+}
+
 async function verifyAuth() {
   const first = randomBytes(24).toString('base64url');
   const second = randomBytes(24).toString('base64url');
   stage = 'signup';
-  const signed = await regular.auth.signUp({ email: address, password: first, options: { data: { language: 'en' } } });
+  const signed = await regular.auth.signUp({ email: address, password: first, options: { data: { language: 'en' }, emailRedirectTo: redirect } });
   requireOk(!signed.error && signed.data.user?.email === address);
   account = signed.data.user.id;
   requireOk(!signed.data.session);
@@ -183,12 +218,18 @@ async function testStorage() {
 let failure;
 try {
   await verifyAuth();
+  await verifyButton();
   await testRealtime();
   await testStorage();
 } catch {
   failure = stage || 'local_test';
 } finally {
   try {
+    if (linkAccount) {
+      const result = await admin.auth.admin.getUserById(linkAccount);
+      requireOk(result.data.user?.email === secondary);
+      requireOk(!(await admin.auth.admin.deleteUser(linkAccount)).error);
+    }
     if (account) {
       const result = await admin.auth.admin.getUserById(account);
       requireOk(result.data.user?.email === address);

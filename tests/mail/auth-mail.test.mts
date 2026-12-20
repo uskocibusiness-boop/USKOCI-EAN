@@ -49,7 +49,7 @@ test('each language covers all six actions with one copyable code, including lea
   }
 })
 
-test('only the common first-party mark can be fetched, with no personal data, links or dependencies', () => {
+test('only Auth can set the signup link, with no personalized assets or untrusted destinations', () => {
   for (const action of authMailActions) {
     const untrusted = { ...input, action, language:'"><img src=broken>', email:'private-address',
       name:'recipient-name', redirect_to:'untrusted-redirect', token_hash:'sensitive-hash' }
@@ -60,7 +60,8 @@ test('only the common first-party mark can be fetched, with no personal data, li
     assert.deepEqual(message.html.match(/https?:\/\/[^"'\s]+/g),[mark])
     assert.equal(message.html.match(/<img\b/g)?.length,1)
     assert.match(message.html,/<img [^>]*alt="" role="presentation" referrerpolicy="no-referrer"/)
-    assert.doesNotMatch(message.html,/<(?:a|script|form|input|link|iframe|svg|object|video)\b|\bon\w+=|url\(|@import|data:|mailto:|javascript:/i)
+    assert.deepEqual(message.html.match(/href="[^"]*"/g) ?? [], action === 'signup' ? ['href="{{ .ConfirmationURL }}"'] : [])
+    assert.doesNotMatch(message.html,/<(?:script|form|input|link|iframe|svg|object|video)\b|\bon\w+=|url\(|@import|data:|mailto:|javascript:/i)
     assert.doesNotMatch(message.text,/<[^>]*>|https?:|@/)
     assert.match(message.html,/prefers-color-scheme:dark/)
     assert.equal(message.html.match(/<table /g)?.length,message.html.match(/<table role="presentation"/g)?.length)
@@ -94,7 +95,8 @@ test('local Supabase templates and client-compatible code length and expiry stay
     assert.equal(values.html.includes('class="digits ink"'), !isNotice)
     assert.ok(values.html.includes(mark))
     assert.doesNotMatch(values.subject, /\.Token|\r|\n/)
-    for (const content of [values.html, values.subject]) {
+    assert.deepEqual(values.html.match(/href="[^"]*"/g) ?? [], name === 'confirmation' ? ['href="{{ .ConfirmationURL }}"'] : [])
+    for (const content of [values.html.replace('href="{{ .ConfirmationURL }}"',''), values.subject]) {
       assert.doesNotMatch(content, /ConfirmationURL|\.TokenHash|\.Email|\.User\b|\.RedirectTo|\.SiteURL/)
       assert.doesNotMatch(content, /{{\s*\.(?:Data|Language)/)
       assert.equal(content.match(/{{ if /g)?.length,content.match(/{{ end }}/g)?.length)
