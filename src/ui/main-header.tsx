@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Animated, { Easing, FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { router, useIsFocused } from 'expo-router'
 import {
   BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon, SignOutIcon,
+  WrenchIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
@@ -12,15 +15,20 @@ import { Portrait } from '@/account/shared'
 import { useRead } from '@/data/requests'
 import { Logo } from './art'
 import { IconButton, Notice, Row, T, Touch } from './controls'
-import { Rule, Sheet } from './page'
+import { Rule } from './page'
 import { SearchBar } from './search'
 import { color } from './theme'
+
+const menuEntry = FadeInDown.withInitialValues({opacity:0,transform:[{translateY:-9}]})
+  .duration(178).easing(Easing.out(Easing.cubic))
 
 export function MainHeader({ title, tools, count, search }: {
   title?: string; tools?: ReactNode; count?: number
   search?: { open:boolean; toggle:(open:boolean)=>void; value:string; onChange:(value:string)=>void; hint:string; testID:string }
 }) {
   const { account } = useAccount()
+  const {top,bottom,left,right} = useSafeAreaInsets()
+  const reduce = useReducedMotion()
   const active = useIsFocused()
   const inbox = useRead<{ unread: number }>('alerts.unread', {}, active && count === undefined, 60_000)
   const { width, fontScale } = useWindowDimensions()
@@ -56,8 +64,17 @@ export function MainHeader({ title, tools, count, search }: {
       </Touch>
     </View>
     {wrap && <View style={s.tools}>{tools}</View>}
-    <Sheet title={t('Meni profila')} visible={visible} onClose={() => open(false)}>
-      <View>
+    <Modal visible={visible && active} transparent statusBarTranslucent navigationBarTranslucent
+      animationType={reduce?'none':'fade'} onRequestClose={() => open(false)}>
+      <View style={[s.veil,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+14,paddingRight:right+14}]}>
+        <Pressable accessible={false} onPress={()=>open(false)} style={StyleSheet.absoluteFill}/>
+        {visible && <Animated.View entering={reduce?undefined:menuEntry} style={s.menu}
+          accessibilityViewIsModal onAccessibilityEscape={()=>open(false)} testID="profile-menu">
+          <View style={s.menuTitle}>
+            <T tone="section" accessibilityRole="header" style={{flex:1}}>{t('Meni profila')}</T>
+            <IconButton plain icon={XIcon} label={t('Zatvorite')} onPress={()=>open(false)}/>
+          </View>
+          <ScrollView style={{flexShrink:1}} contentContainerStyle={s.menuBody} showsVerticalScrollIndicator={false}>
         <Touch quiet style={s.identity} onPress={() => go('/profil')} testID="profile-open"
           accessibilityLabel={t('Moj profil')} accessibilityHint={account.profile.name}>
           <Portrait flat size={56} avatarId={account.profile.avatarId} name={account.profile.name} />
@@ -68,21 +85,27 @@ export function MainHeader({ title, tools, count, search }: {
           <CaretRightIcon size={19} color={color.secondary} />
         </Touch>
         <Rule />
-        <Row label={t('Radni profil')} art="tool" onPress={() => go('/radni-profil')} />
-        <Row label={t('Moji zadaci')} art="tasks" onPress={() => go('/moji-zadaci')} />
-        <Row label={t('Moje prijave')} art="applications" onPress={() => go('/moje-prijave')} />
-        <Row label={t('Moj raspored')} art="calendar" onPress={() => go('/raspored')} />
+        <Row label={t('Radni profil')} icon={WrenchIcon} onPress={() => go('/radni-profil')} />
+        <Row label={t('Moji zadaci')} icon={ListChecksIcon} onPress={() => go('/moji-zadaci')} />
+        <Row label={t('Moje prijave')} icon={PaperPlaneTiltIcon} onPress={() => go('/moje-prijave')} />
+        <Row label={t('Moj raspored')} icon={CalendarBlankIcon} onPress={() => go('/raspored')} />
         <Row label={t('Podešavanja')} icon={GearSixIcon} onPress={() => go('/podesavanja')} />
         <Rule />
         <Row label={t('Odjavite se')} icon={SignOutIcon} testID="logout"
           onPress={() => void signOut().catch(err => setError(explain(t, err)))} />
         <Notice text={error} />
+          </ScrollView>
+        </Animated.View>}
       </View>
-    </Sheet>
+    </Modal>
   </>
 }
 
 const s = StyleSheet.create({
+  veil:{flex:1,backgroundColor:color.veil,alignItems:'flex-end'},
+  menu:{width:'100%',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},
+  menuTitle:{flexDirection:'row',alignItems:'center',paddingLeft:20,paddingRight:9,paddingVertical:7,gap:8},
+  menuBody:{paddingHorizontal:20,paddingTop:4,paddingBottom:10},
   header: { paddingLeft:20,paddingRight:14,flexDirection:'row',alignItems:'center',gap:1,minHeight:62,paddingVertical:7 },
   account:{width:46,height:46,alignItems:'center',justifyContent:'center',marginLeft:2},
   compact: { paddingVertical:6,minHeight:59 },

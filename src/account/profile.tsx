@@ -3,7 +3,8 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import {
   CameraIcon, DotsThreeIcon, FlagIcon, GearSixIcon,
-  PencilSimpleIcon, ProhibitIcon, StarIcon,
+  PencilSimpleIcon, ProhibitIcon, StarIcon, CalendarBlankIcon, ListChecksIcon, WrenchIcon,
+  PaperPlaneTiltIcon, WalletIcon, ChatCircleIcon,
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
@@ -82,17 +83,17 @@ export function ProfileScreen() {
       {detail.isError ? <Retry error={detail.error} reload={() => void detail.refetch()} /> :
         data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
       <Rule />
-      <Row art="tool" label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
+      <Row icon={WrenchIcon} label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
     </Group>
     <Section title={t('Moje aktivnosti')}>
-      <Row art="tasks" label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
-      <Row art="applications" label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
-      <Row art="calendar" label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
+      <Row icon={ListChecksIcon} label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
+      <Row icon={PaperPlaneTiltIcon} label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
+      <Row icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
       <Row icon={StarIcon} label={t('Ocene')} testID="profile-ratings" onPress={() => ratings(account.userId)} />
-      <Row art="money" label={t('Moja zarada')} testID="my-earnings" onPress={() => router.push('/zarada')} />
+      <Row icon={WalletIcon} label={t('Moja zarada')} testID="my-earnings" onPress={() => router.push('/zarada')} />
     </Section>
     <Group>
-      <Row art="chat" label={t('AI razgovori')} onPress={() => router.push('/nacrti')} />
+      <Row icon={ChatCircleIcon} label={t('AI razgovori')} onPress={() => router.push('/nacrti')} />
       <Rule />
       <Row icon={GearSixIcon} label={t('Podešavanja')} onPress={() => router.push('/podesavanja')} />
     </Group>

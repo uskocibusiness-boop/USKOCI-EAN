@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
-import { GearSixIcon } from 'phosphor-react-native'
+import { GearSixIcon, ChatCircleIcon, ListChecksIcon, PaperPlaneTiltIcon, WalletIcon, HandshakeIcon,
+  CalendarBlankIcon, QuestionIcon, StarIcon, ClockIcon, LifebuoyIcon, UserCircleIcon, type Icon } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { back, useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'
@@ -10,7 +11,6 @@ import { commit, read } from '@/data/rpc'
 import { useLocale } from '@/i18n'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { localeTags } from '@/region'
-import { Art, type Subject } from '@/ui/art'
 import { IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
@@ -19,9 +19,10 @@ import { inboxCopy } from './entry'
 import { openAlert } from './runtime'
 import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
-const subjects: Record<AlertKind,Subject> = {
-  MESSAGE:'chat', TASK_MATCH:'tasks', APPLICATION:'applications', OFFER:'money', SELECTION:'agreements',
-  AGREEMENT:'agreements', QUESTION:'chat', REVIEW:'people', REMINDER:'clock', SUPPORT:'support', ACCOUNT:'document',
+const subjects: Record<AlertKind,Icon> = {
+  MESSAGE:ChatCircleIcon, TASK_MATCH:ListChecksIcon, APPLICATION:PaperPlaneTiltIcon, OFFER:WalletIcon,
+  SELECTION:HandshakeIcon, AGREEMENT:CalendarBlankIcon, QUESTION:QuestionIcon, REVIEW:StarIcon,
+  REMINDER:ClockIcon, SUPPORT:LifebuoyIcon, ACCOUNT:UserCircleIcon,
 }
 
 export function AlertsScreen() {
@@ -67,11 +68,14 @@ export function AlertsScreen() {
   }
   function entry({ item }: { item: AlertItem }) {
     const { title,detail,partialUnread } = inboxCopy(item,language)
+    const Mark = subjects[item.kind]
     const time = date.format(new Date(item.createdAt))
     const state = item.read ? '' : [t('Nepročitano'),partialUnread].filter(Boolean).join(' ')
     return <Touch style={s.row} quiet disabled={!!pending} onPress={() => void select(item.id)}
       accessibilityLabel={[title,detail,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
-      <Art name={subjects[item.kind]} size={36} />
+      <View style={[s.symbol,!item.read && {backgroundColor:color.tint}]}>
+        <Mark size={22} color={item.read ? color.secondary : color.green}/>
+      </View>
       <View style={s.copy}>
         <T tone={item.read ? 'body' : 'action'} muted={item.read}>{title}</T>
         {detail ? <T tone="detail" muted={item.read}>{detail}</T> : null}
@@ -104,7 +108,7 @@ export function AlertsScreen() {
           {unread > 0 && items[0] && <LinkButton label={t('Označite sve kao pročitano')} disabled={!!pending}
             onPress={() => void select(items[0].id,true)} testID="alerts-read-all" />}
         </View>}
-        ListEmptyComponent={<Empty art="chat" title={t('Još nema obaveštenja')}
+        ListEmptyComponent={<Empty title={t('Još nema obaveštenja')}
           detail={t('Ovde ćete videti novosti o zadacima, prijavama i dogovorima.')} />}
         ListFooterComponent={query.isFetchingNextPage ? <Loading /> : query.hasNextPage ?
           <LinkButton label={query.isFetchNextPageError ? retry : t('Prikažite ranija obaveštenja')}
@@ -115,6 +119,7 @@ export function AlertsScreen() {
 const s = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: 24, flexGrow: 1, maxWidth: 720, width: '100%', alignSelf: 'center' },
   header: { gap: 10 },
+  symbol: { width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:color.wash },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 74, gap: 14, paddingVertical: 13 },
   copy: { flex: 1, gap: 4 },
   badge: { backgroundColor:color.green,borderRadius:16,minWidth:26,minHeight:26,
