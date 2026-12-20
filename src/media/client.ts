@@ -1,0 +1,162 @@
+import { digest, CryptoDigestAlgorithm, randomUUID } from 'expo-crypto'
+import { File, Paths } from 'expo-file-system'
+import { fetch } from 'expo/fetch'
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
+import { launchImageLibraryAsync } from 'expo-image-picker'
+import { backend, build } from '@/data/client'
+import { commit, Failure } from '@/data/rpc'
+import {
+  cleanPhoto, cleanVoice, photoLimit, voiceLimit, type MediaKind, type PhotoKind,
+} from '../../supabase/functions/media/format'
+import { inSession, type MediaSession } from './session'
+
+const validId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+const getSession = async () => (await backend().auth.getSession()).data.session
+export async function mediaSession() {
+  const current = await getSession()
+  if (!current) throw new Failure('SESSION_EXPIRED')
+  return current
+}
+
+async function transfer(
+  mediaId: string, mime: string, current: MediaSession, signal: AbortSignal,
+  payload?: Uint8Array<ArrayBuffer>,
+) {
+  if (!validId.test(mediaId)) throw new Failure('UNAVAILABLE')
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal.addEventListener('abort',cancel)
+  const timer = setTimeout(cancel,45_000)
+  try {
+    return await inSession(current,getSession,signal,async () => {
+      const response = await fetch(build.url + '/functions/v1/media',{
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + current.access_token,
+          apikey: build.publishableKey,
+          'Cache-Control': 'no-store',
+          'x-media-id': mediaId,
+          'x-media-op': payload ? 'upload' : 'download',
+          ...(payload ? { 'Content-Type': mime } : {}),
+        },
+        body: payload,
+        signal: controller.signal,
+        redirect: 'error',
+      })
+      if (!response.ok) throw new Failure(response.status === 401 ? 'SESSION_EXPIRED' :
+        response.status >= 500 ? 'NETWORK' : 'UNAVAILABLE')
+      if (payload) {
+        if ((await response.json())?.id !== mediaId) throw new Failure('UNAVAILABLE')
+        return new Uint8Array(0)
+      }
+      if (response.headers.get('content-type')?.split(';')[0] !== mime) throw new Failure('UNAVAILABLE')
+      const data = new Uint8Array(await response.arrayBuffer())
+      if (!data.length || data.length > (mime === 'image/jpeg' ? photoLimit : voiceLimit)) {
+        throw new Failure('UNAVAILABLE')
+      }
+      return data
+    })
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort',cancel)
+  }
+}
+
+export async function discardMedia(mediaId: string) {
+  await commit('media.discard',{ mediaId })
+}
+
+async function upload(
+  kind: MediaKind, data: Uint8Array<ArrayBuffer>, current: MediaSession, signal: AbortSignal,
+) {
+  const mime = kind === 'MESSAGE_VOICE' ? 'audio/mp4' : 'image/jpeg'
+  const hash = await digest(CryptoDigestAlgorithm.SHA256,data)
+  const sha256 = Array.from(new Uint8Array(hash),n => n.toString(16).padStart(2,'0')).join('')
+  const { id } = await inSession(current,getSession,signal,
+    () => commit('media.prepare',{ kind, mime, bytes: data.byteLength, sha256 }))
+  try {
+    await transfer(id,mime,current,signal,data)
+    return id
+  } catch (error) {
+    // TTL cleanup covers uncertain outcomes, offline clients and logout.
+    if ((await getSession().catch(() => null))?.user.id === current.user.id) {
+      void discardMedia(id).catch(() => {})
+    }
+    throw error
+  }
+}
+
+export function clearLocal(uri?: string | null) {
+  if (!uri) return
+  try {
+    const file = new File(uri)
+    // Never delete a library original, an arbitrary URI or a different app file.
+    const prefix = Paths.cache.uri.replace(/\/?$/,'/')
+    if (!file.uri.startsWith(prefix)) return
+    const local = file.uri.slice(prefix.length)
+    if (/^(?:Audio\/)?uskoci-media-[0-9a-f-]{36}\.(?:m4a|jpg)$/.test(local) && file.exists) file.delete()
+  } catch { /* Temporary files may already have been collected by Android. */ }
+}
+
+function clearGenerated(uri: string) {
+  try {
+    const file = new File(uri)
+    if (file.uri.startsWith(Paths.cache.uri.replace(/\/?$/,'/')) && file.exists) file.delete()
+  } catch { /* The picker or Android may have released its private copy. */ }
+}
+
+export async function pickPhoto(kind: PhotoKind,signal: AbortSignal) {
+  const current = await mediaSession()
+  if (signal.aborted) return
+  const selected = await launchImageLibraryAsync({
+    mediaTypes: ['images'], allowsMultipleSelection: false, legacy: false,
+    exif: false, base64: false, allowsEditing: false, quality: 1,
+  })
+  if (selected.canceled) return
+  const source = selected.assets[0]
+  const max = kind === 'AVATAR' ? 768 : 1920
+  try {
+    if (signal.aborted) return
+    const ctx = ImageManipulator.manipulate(source.uri,{ maxWidth: max, maxHeight: max })
+    try {
+      const image = await ctx.renderAsync()
+      try {
+        const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
+        try {
+          const file = new File(output.uri)
+          if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
+          return await upload(kind,cleanPhoto(await file.bytes(),kind === 'AVATAR'),current,signal)
+        } finally {
+          clearGenerated(output.uri)
+        }
+      } finally {
+        image.release()
+      }
+    } finally {
+      ctx.release()
+    }
+  } finally {
+    if (source.uri.includes('/ImagePicker/')) clearGenerated(source.uri)
+  }
+}
+
+export async function uploadVoice(uri: string,current: MediaSession,signal: AbortSignal) {
+  const file = new File(uri)
+  if (!file.exists || file.size > voiceLimit) throw new Failure('INVALID_INPUT')
+  const { bytes } = cleanVoice(await file.bytes())
+  return upload('MESSAGE_VOICE',bytes,current,signal)
+}
+
+export async function loadPrivateFile(mediaId: string, voice: boolean, signal: AbortSignal): Promise<string> {
+  const session = await mediaSession()
+  const bytes = await transfer(mediaId,voice ? 'audio/mp4' : 'image/jpeg',session,signal)
+  const file = new File(Paths.cache,'uskoci-media-' + randomUUID() + (voice ? '.m4a' : '.jpg'))
+  file.create()
+  try {
+    await inSession(session,getSession,signal,() => file.write(bytes))
+    return file.uri
+  } catch (error) {
+    clearLocal(file.uri)
+    throw error
+  }
+}

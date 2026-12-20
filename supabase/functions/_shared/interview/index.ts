@@ -1,0 +1,307 @@
+import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
+import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
+import { localDateTime } from '../region/time.ts'
+import { availableModes, indexCatalog } from './catalog.ts'
+import { placeName, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
+import { extract, timingHint, type ModelDelta } from './gemini.ts'
+import { message, type Message } from './messages.ts'
+import { readSchedule, timeIssue } from './schedule.ts'
+import { applySelections, localSelection, needsHandoff, reconcile } from './services.ts'
+import { clean, correction, fold, key, risk } from './text.ts'
+import type { GeminiTransport, InterviewFacts, InterviewInput, InterviewResult, ServicePlan } from './types.ts'
+
+export type * from './types.ts'
+export { selectCandidates, serviceMatches } from './catalog.ts'
+export { seedCatalog } from './seed.ts'
+
+type Index = ReturnType<typeof indexCatalog>
+
+const route = /^(?:prevoz |organizovana selidba|dostava paketa|preuzimanje i vracanje)/
+const team = /^(?:organizovana selidba|pomoc pri nosenju|utovar i istovar|pomoc pri slaganju|pomoc pri sortiranju)/
+const add = /\b(?:dodaj|takodje|takoder|jos i|dodatno|dodati|plus|also|as well|add|tudi|dodajam|edhe|isto taka)\b/
+
+function serviceIssues(input: InterviewInput, facts: InterviewFacts, index: Index): Message[] {
+  const pending: Message[] = []
+  if (!facts.services.length) pending.push(input.role === 'NEED' ? 'need' : 'worker')
+  if (input.role === 'NEED' && facts.services.length > 1) pending.push('single')
+  const exclusions = facts.excludedServiceIds ?? []
+  if (exclusions.some(id => index.byId.get(id)?.kind !== 'SERVICE')) pending.push('worker')
+  for (const service of facts.services) {
+    const checked = reconcile(index, service)
+    if (!checked || risk(service.label)) {
+      pending.push('specify')
+      continue
+    }
+    const node = index.byId.get(service.id ?? service.parentId ?? '')
+    if (!service.modes.length || (input.role === 'NEED' && service.modes.length !== 1)
+      || (node?.kind === 'SERVICE' && service.modes.some(mode => !availableModes(index, node).includes(mode)))) {
+      pending.push('mode')
+    }
+    if (input.role === 'WORKER') {
+      if (service.capacity !== 'BUSINESS' && service.capacity !== 'PRIVATE') pending.push('capacity')
+      if (service.id && exclusions.includes(service.id)) pending.push('worker')
+    }
+    if (service.modes.includes('REMOTE')) {
+      const handoff = service.handoff
+      if (needsHandoff(index, service) && !handoff) pending.push(node?.exchange ? 'handoff' : 'handoffNeed')
+      if (node?.exchange && !handoff?.required) pending.push('handoff')
+      if (handoff?.required) {
+        const local = handoff.localExchange
+        if ((!handoff.shippingCountries?.length && !local)
+          || (handoff.shippingCountries && (!handoff.shippingCountries.length || !handoff.shippingCountries.every(isMarketCode)))
+          || (local && (!isMarketCode(local.countryCode) || !placeName(local.city) || /\d/.test(local.city)))) {
+          pending.push('handoff')
+        }
+      }
+    }
+  }
+  return pending
+}
+
+function missing(input: InterviewInput, facts: InterviewFacts, index: Index): Message[] {
+  const list = serviceIssues(input, facts, index)
+  const onSite = facts.services.some(service => service.modes.includes('ON_SITE'))
+  if (input.role === 'WORKER') {
+    if (onSite) {
+      if (!facts.areas?.length || !facts.areas.every(placeName)) list.push('areas')
+      if (!Number.isInteger(facts.radiusKm) || facts.radiusKm! < 1 || facts.radiusKm! > 500) list.push('radius')
+    }
+  } else {
+    if (onSite) {
+      if (!facts.locations?.length || !facts.locations.every(placeName)) list.push('locations')
+      if (facts.services.some(service => route.test(key(service.label))) && (facts.locations?.length ?? 0) < 2) list.push('route')
+    }
+    if (!Number.isInteger(facts.people) || facts.people! < 1 || facts.people! > MAX_PEOPLE) list.push('people')
+    const time = facts.schedule ? timeIssue(facts.schedule, input.now) : 'time'
+    if (time) list.push(time)
+    if (!facts.priceMode || !['OFFERS','MY_PRICE'].includes(facts.priceMode)) list.push('price')
+    if (facts.priceMode === 'MY_PRICE') {
+      if (!facts.price || !isPriceMinor(facts.price.minor, facts.priceBasis === 'TOTAL' ? facts.people ?? 1 : 1)) list.push('price')
+      if (facts.price && facts.price.currency !== input.currency) list.push('currency')
+      if (!facts.priceBasis || !['TOTAL','PER_PERSON','HOURLY'].includes(facts.priceBasis)) list.push('priceBasis')
+      if (facts.priceBasis === 'HOURLY' && !facts.durationMinutes) list.push('duration')
+    }
+    if (facts.durationMinutes != null && (!Number.isSafeInteger(facts.durationMinutes) || facts.durationMinutes < 1)) list.push('duration')
+    if (facts.durationMinutes && facts.schedule?.startsAt && facts.schedule.endsAt
+      && Date.parse(facts.schedule.endsAt) - Date.parse(facts.schedule.startsAt) < facts.durationMinutes * 60000) {
+      list.push('duration')
+    }
+  }
+  return [...new Set(list)]
+}
+
+function titleFor(input: InterviewInput, service: ServicePlan, index: Index): string {
+  const node = service.id ? index.byId.get(service.id) : undefined
+  const aliases = node?.aliases ?? []
+  if (input.language !== 'sr-Latn') {
+    const normalized = key(input.text)
+    const original = [service.label, ...aliases]
+      .filter(item => (' ' + normalized + ' ').includes(' ' + key(item) + ' '))
+      .sort((a,b) => b.length - a.length)[0]
+    if (original) {
+      const words = input.text.match(/[\p{L}\p{N}-]+/gu) ?? []
+      const length = key(original).split(' ').length
+      for (let i = 0; i < words.length; i++) {
+        const phrase = words.slice(i, i + length).join(' ')
+        if (key(phrase) === key(original)) return phrase[0]!.toUpperCase() + phrase.slice(1)
+      }
+    }
+  }
+  return service.label
+}
+
+// Keep the public summary independent from address, price and term corrections.
+function scopeOf(input: InterviewInput, title: string, existing?: string): string | undefined {
+  const quantities = input.text.match(/(?:\b(?:do|oko|max|up to)\s+)?\b\d{1,5}(?:[.,]\d{1,2})?\s*(?:m²|m2|kvadrata|kvadrati|sob[aeu]|komada|komad|prozor[ae]|ormara|sprat[ae]|dogs?|rooms?|walls?|sqm|pages?|pasa|sati rada|stranic[ae]|reci|reči|kutij[ae]|paket[ae]|kg|kilograma|boxes|kutii|metra|metara|palet[ae]|кутиј[ае]|кг|метри|соб[аи]|dhoma)(?![\p{L}\d])/giu)
+  const details = input.text.match(/\b(?:bez lifta|sa liftom|uspravno|lomljivo|nema lifta|zaštita nameštaja|zaštita namještaja|dnevnu sobu i hodnik|dnevna soba i hodnik|dnevna soba|spavaća soba|kuhinja i kupatilo|materijal obezbeđen|sopstveni alat|no elevator|keep upright|fragile|brez dvigala|pa ashensor)\b/giu)
+  if (!quantities && !details) return
+  const prefix = title + ' · '
+  const fragments = new Map<string,string>()
+  const prior = existing?.startsWith(prefix) ? existing.slice(prefix.length).split(', ') : []
+  for (const fragment of [...prior, ...(quantities ?? []), ...(details ?? [])]) {
+    const unit = key(fragment.replace(/^(?:do|oko|max|up to)?\s*\d+(?:[.,]\d+)?\s*/i, ''))
+    const group = /\blift/.test(unit) ? 'lift' : /^(?:kg|kilograma)$/.test(unit) ? 'kg' : unit
+    fragments.set(group, fragment)
+  }
+  return prefix + [...fragments.values()].join(', ').slice(0, 320)
+}
+
+function answerNumber(text: string): number | undefined {
+  const parsed = /^\s*(\d{1,4})\s*[.!]?\s*$/.exec(text)
+  return parsed ? Number(parsed[1]) : undefined
+}
+
+function turn(
+  input: InterviewInput, initial: InterviewFacts, index: Index, previous: Message[],
+  model?: ModelDelta,
+) {
+  const facts = structuredClone(initial)
+  const issues: Message[] = []
+  const question = previous[0]
+  const raw = input.text
+  const text = key(raw)
+  const bio = /^(?:o meni|bio|about me|za mene|rreth meje)\s*[:–-]\s*(.+)$/iu.exec(raw)?.[1]
+  if (input.role === 'WORKER' && (bio || /\b(?:bez biografije|ukloni biografiju|obrisi bio|remove bio|brez opisa)\b/.test(text))) {
+    if (bio) facts.bio = bio
+    else delete facts.bio
+    return { facts, pending: missing(input, facts, index), changed: true, novel: false }
+  }
+  const answer = question === 'locations' || question === 'areas' || question === 'route'
+  const found = readPlaces(raw, answer)
+  const places = found.length ? found : model?.places ?? []
+  const lastQuestion = input.history?.at(-1)
+  const explicit = lastQuestion?.role === 'assistant'
+    && lastQuestion.text === message(input.language, 'specify', input.currency)
+  const local = localSelection(input, index, places, explicit)
+  const extra = model?.services ?? []
+  const selections = extra.length && (!local.length || local.some(selection => !selection.service.id))
+    ? extra : [...local, ...extra.filter(s => s.remove && !local.some(t => t.service.id === s.service.id))]
+  const priorIds = facts.services.map(service => service.id ?? service.label)
+  issues.push(...applySelections(input, facts, index, places, selections))
+  if (input.role === 'WORKER' && /\b(?:osim|izuzev|iskljuci|except|exclude|razen|osven|pervec)\b/.test(text)
+    && !selections.some(s => s.remove)) issues.push('specify')
+  const service = facts.services[0]
+  const onSite = facts.services.some(row => row.modes.includes('ON_SITE'))
+  const remoteOnly = facts.services.length > 0 && facts.services.every(row => row.modes.length === 1 && row.modes[0] === 'REMOTE')
+  if (input.role === 'NEED') {
+    if (service) {
+      const title = facts.title ?? titleFor(input, service, index)
+      facts.title = title
+      const scope = scopeOf(input, title, facts.description)
+      if (model?.description && !places.some(place => key(model.description!).includes(key(place)))) facts.description = model.description
+      else if (scope) facts.description = scope
+      else facts.description ??= title
+      if (priorIds.length && !priorIds.includes(service.id ?? service.label) && !onSite) delete facts.locations
+    } else {
+      delete facts.title
+      delete facts.description
+    }
+    if (places.length && !remoteOnly) {
+      const extend = add.test(text) || (question === 'route' && places.length === 1 && !correction.test(text))
+      facts.locations = extend ? [...new Set([...(facts.locations ?? []), ...places])] : places
+    } else if (remoteOnly) delete facts.locations
+    const count = readPeople(raw) ?? (question === 'people' ? answerNumber(raw) : undefined) ?? model?.people
+    if (count != null) {
+      if (count < 1 || count > MAX_PEOPLE) {
+        delete facts.people
+        issues.push('people')
+      } else {
+        if (facts.people === 1 && count > 1 && facts.priceBasis === 'TOTAL') delete facts.priceBasis
+        facts.people = count
+      }
+    } else if (service && !facts.people && !team.test(key(service.label))) facts.people = 1
+    if (question === 'price' || answerNumber(raw) == null) {
+      const priceIssue = readPrice(raw, input, facts)
+      if (priceIssue) issues.push(priceIssue)
+      else if (model?.priceMode && (!facts.priceMode || (correction.test(text) && facts.priceMode === initial.priceMode
+        && facts.price?.minor === initial.price?.minor))) {
+        facts.priceMode = model.priceMode
+        if (model.price) facts.price = model.price
+        else {
+          delete facts.price
+          delete facts.priceBasis
+        }
+      }
+    }
+    if (facts.priceMode === 'MY_PRICE' && facts.people === 1 && !facts.priceBasis) facts.priceBasis = 'TOTAL'
+    const time = readSchedule(raw, input, initial)
+    if (time.schedule) facts.schedule = time.schedule
+    else if (model?.schedule && (!time.issue || time.issue === 'time')) facts.schedule = model.schedule
+    else if (time.issue && time.issue !== 'duration') delete facts.schedule
+    if (time.issue && !(time.issue === 'time' && model?.schedule && !time.schedule)) issues.push(time.issue)
+    if (time.durationMinutes ?? model?.durationMinutes) facts.durationMinutes = time.durationMinutes ?? model?.durationMinutes
+    if (facts.priceBasis === 'HOURLY' && facts.schedule?.kind === 'FIXED_WINDOW'
+      && facts.schedule.startsAt && facts.schedule.endsAt && !facts.durationMinutes) {
+      const minutes = (Date.parse(facts.schedule.endsAt) - Date.parse(facts.schedule.startsAt)) / 60000
+      if (minutes > 0 && Number.isInteger(minutes)) facts.durationMinutes = minutes
+    }
+  } else {
+    if (places.length && !remoteOnly) {
+      facts.areas = add.test(text) ? [...new Set([...(facts.areas ?? []), ...places])] : places
+    }
+    const radius = readRadius(raw) ?? (question === 'radius' ? answerNumber(raw) : undefined)
+    if (radius !== undefined) {
+      if (radius > 0 && radius <= 500) facts.radiusKm = radius
+      else {
+        delete facts.radiusKm
+        issues.push('radius')
+      }
+    }
+    if (remoteOnly) {
+      delete facts.areas
+      delete facts.radiusKm
+    }
+    if (model?.bio) facts.bio = model.bio
+  }
+  const unresolved = missing(input, facts, index)
+  if (unresolved[0] === 'need' || unresolved[0] === 'worker') {
+    if (raw.length > 1 && !selections.length && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|dober dan|zdravei|pershendetje)$/.test(text)) {
+      unresolved[0] = 'specify'
+    }
+  }
+  if (model?.decision === 'ASK') issues.unshift('clarify')
+  const pending = [...new Set([...issues, ...unresolved])]
+  const changed = JSON.stringify(facts) !== JSON.stringify(initial)
+  if (!changed && !pending.length && !/^(?:ok|da|u redu|vazi|yes|dobro|potvrdi|tako je|tocno|tacno)$/.test(text)) pending.push('clarify')
+  return { facts, pending, changed, novel: local.some(hit => hit.service.id == null) }
+}
+
+function plainResult(
+  input: InterviewInput, facts: InterviewFacts, status: InterviewResult['status'],
+  codes: Message[], model?: ModelDelta,
+): InterviewResult {
+  const response = codes[0] ?? (input.role === 'NEED' ? 'readyNeed' : 'readyWorker')
+  return {
+    status, facts, missing: codes,
+    reply: model?.decision === 'ASK' && model.question ? model.question : message(input.language, response, input.currency),
+    source: model ? 'GEMINI' : 'LOCAL',
+    ...(model?.usage ? { usage: model.usage } : {}),
+  }
+}
+
+/** Pure except for the optional single, caller-owned transport. Never commits
+ * catalogue or application state, publishes content, or grants a permission. */
+export async function runInterview(input: InterviewInput, transport?: GeminiTransport): Promise<InterviewResult> {
+  if (!['NEED','WORKER'].includes(input.role) || !isLanguage(input.language)
+    || !isMarketCode(input.market) || !isCurrencyCode(input.currency)
+    || markets[input.market].currency !== input.currency || typeof input.text !== 'string') {
+    throw new Error('INVALID_INTERVIEW_CONTEXT')
+  }
+  localDateTime(input.now, input.timeZone)
+  const index = indexCatalog(input.catalog)
+  const initial = structuredClone(input.facts ?? { services: [] })
+  if (!Array.isArray(initial.services)) throw new Error('INVALID_INTERVIEW_FACTS')
+  const normalized: ServicePlan[] = []
+  for (const service of initial.services) {
+    const checked = reconcile(index, service)
+    if (!checked) throw new Error('INVALID_STORED_SERVICE')
+    normalized.push(checked)
+  }
+  initial.services = normalized
+  const raw = input.text.trim().replace(/\s+/g, ' ')
+  const context = { ...input, text: raw }
+  const warning = risk(raw)
+  if (warning === 'BLOCK') return plainResult(input, initial, 'BLOCK', ['block'])
+  if (warning === 'REVIEW') return plainResult(input, initial, 'REVIEW', ['review'])
+  if (warning === 'CONTACT') return plainResult(input, initial, 'ASK', ['contact'])
+  const previous = missing(input, initial, index)
+  if (!raw || !clean(raw, 8192)) return plainResult(input, initial, 'ASK', previous.length ? previous : ['clarify'])
+  const local = turn(context, initial, index, previous)
+  const uncertain = /(?:\b(?:mozda|ili|however|maybe|mozebi|ndoshta|mogoce|razen|except|promeni|replace|umesto|umjesto)\b|\?)/.test(fold(raw))
+  const useful = !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
+  const needsModel = local.novel || uncertain || local.pending[0] === 'single'
+    || (local.pending.includes('time') && timingHint(raw))
+    || (local.pending.includes('price') && /\b(?:predloz\w*|vred\w*|vrijed\w*|isplat\w*|zarad\w*|estim\w*|cost\w*|rate\w*)\b/.test(key(raw)))
+    || (!local.changed && useful) || (local.pending[0] === 'specify' && !/^\d/.test(raw))
+  let model: ModelDelta | undefined
+  if (transport && needsModel && useful) {
+    model = await extract(context, local.facts, local.pending, transport)
+    if (model.decision === 'BLOCK' || model.decision === 'REVIEW') {
+      return plainResult(context, initial, model.decision, [model.decision === 'BLOCK' ? 'block' : 'review'], model)
+    }
+  }
+  const current = model && model.decision !== 'UNAVAILABLE' ? turn(context, initial, index, previous, model) : local
+  const { facts, pending } = current
+  if (uncertain && (!model || model.decision === 'UNAVAILABLE') && !pending.length) pending.push('clarify')
+  return plainResult(context, facts, pending.length ? 'ASK' : 'READY', pending, model)
+}

@@ -1,0 +1,84 @@
+# Local development. The wrapper supplies separate private state and a signing key.
+project_id = "uskociproizvod"
+
+[api]
+enabled = true
+port = 57521
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 57522
+shadow_port = 57520
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+port = 57523
+
+[realtime]
+enabled = true
+
+[local_smtp]
+enabled = true
+port = 57524
+admin_email = "noreply@uskoci.test"
+sender_name = "USKOČI"
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:57521"
+additional_redirect_urls = ["uskoci-integral://auth", "uskoci-integral://auth/recovery"]
+enable_signup = true
+enable_anonymous_sign_ins = false
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+minimum_password_length = 10
+
+[auth.email]
+enabled = true
+enable_confirmations = true
+double_confirm_changes = true
+otp_length = 6
+otp_expiry = 600
+max_frequency = "2s"
+
+[auth.email.template.confirmation]
+subject = "Potvrdite adresu za USKOČI"
+content_path = "./scripts/local/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Promena lozinke za USKOČI"
+content_path = "./scripts/local/recovery.html"
+
+[auth.email.template.magic_link]
+subject = "Prijava u USKOČI"
+content_path = "./scripts/local/login.html"
+
+[auth.rate_limit]
+email_sent = 100
+sign_in_sign_ups = 60
+token_verifications = 60
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+inspector_port = 57528
+deno_version = 2
+
+[analytics]
+enabled = false
+
+[functions.interview]
+verify_jwt = true
+
+[functions.media]
+verify_jwt = true

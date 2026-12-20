@@ -1,0 +1,58 @@
+# Razgovori „Meni treba“ i „Ja mogu“
+
+`runInterview(input, transport?)` u [zajedničkom modulu](../supabase/functions/_shared/interview/index.ts) vraća podatke za nacrt. [Tipovi](../supabase/functions/_shared/interview/types.ts) opisuju ceo ugovor. Server šalje poslednje sačuvane činjenice istog razgovora, važeći jezik i tržište, trenutno vreme i rezultat `private.interview_catalog()`. Kada je iskaz jasan, nema poziva modelu.
+
+## Primeri za integraciju
+
+Oba primera koriste `{ market: 'RS', language: 'sr-Latn', currency: 'RSD', timeZone: 'Europe/Belgrade', now: '2026-12-20T09:00:00Z', catalog }`. Prikazani su delovi odgovora za proveru, bez vezivanja klijenta za tačan tekst poruke.
+
+```ts
+const need = await runInterview({
+  ...context, role: 'NEED',
+  text: 'Treba mi krečenje zidova u Novom Sadu, sutra, želim ponude.'
+})
+// status READY, source LOCAL, missing []
+// facts.services = [{id:'a1300000-0000-4000-8000-000000000005', label:'Krečenje zidova', modes:['ON_SITE']}]
+// facts.people = 1, facts.locations = ['Novi Sad'], facts.priceMode = 'OFFERS'
+// facts.schedule = {kind:'FLEXIBLE', startsAt:'2026-12-20T23:00:00.000Z', endsAt:'2026-12-21T23:00:00.000Z'}
+
+const worker = await runInterview({
+  ...context, role: 'WORKER',
+  text: 'Nudim molerske radove privatno u Novom Sadu, do 15 km.'
+})
+// status READY, source LOCAL, missing []
+// facts.services = [{id:'a1300000-0000-4000-8000-000000000004', label:'Molerski radovi', modes:['ON_SITE'], capacity:'PRIVATE'}]
+// facts.areas = ['Novi Sad'], facts.radiusKm = 15
+```
+
+`READY` znači da je razgovor prikupio podatke za pregled. Geokodiranje, potvrda tačaka na mapi, provera sadržaja, prihvatanje i objava ostaju zasebne odluke. `ASK` čuva prihvaćene činjenice i vraća pitanje za sledeći korak. `REVIEW` i `BLOCK` zaustavljaju prihvatanje.
+
+Novi posao ulazi u nacrt sa `id: null`, poznatim `parentId` i nizom `path` do krajnje usluge. Pri prihvatanju **server** razrešava svaku stavku pozivom `private.resolve_service(plan jsonb)` u istoj transakciji u kojoj se čuva zadatak ili profil. Trajno se koristi vraćeni UUID. Za proveru ponude služi `private.service_matches(requested uuid, offered uuid, mode text, excluded uuid[] default '{}')`. U ovom primeru širi molerski profil pokriva krečenje, osim ako je navedeno izuzeće.
+
+## Šta ostaje na serveru
+
+1. Učitati poslednju reviziju nacrta za prijavljeni nalog i ulogu. Klijent dostavlja poruku i identitet pokušaja. Za završni upis važe činjenice iz sačuvane revizije. Ne prihvatati niz usluga ili odluku o spremnosti sa uređaja.
+2. Ako je pitanje „Gde treba da se uradi posao?“, odgovor „Novi Sad“ dopunjuje isti nacrt. Ispravka „Ipak 6.500 RSD ukupno“ zadržava mesto, termin i broj ljudi. „Želim ponude“ uklanja prethodni iznos i osnovicu. Ispravka datuma uz poznat termin zadržava lokalno vreme. Za vreme koje se ponavlja ili izostaje pri prelasku na letnje računanje traži se razjašnjenje.
+3. Jedan zadatak koristi jednu uslugu i jedan način rada. Kod više ljudi proveriti da li je cena ukupna, pojedinačna ili po satu po osobi. Sačuvati iznos u stotim delovima valute tržišta, bez automatske konverzije. Kod ukupne cene iznos mora da bude dovoljan za bar jedan najmanji novčani deo po osobi. Za rad po satu sačuvati i trajanje. „Oko sat vremena“ je procena. Ako je poznat samo početak fiksnog termina, traži se vreme završetka.
+4. Za uslugu u profilu potreban je izričit izbor privatnog ili poslovnog rada. Zajednička izjava važi za tada navedene usluge. Ako se doda nova, traži se njen izbor. Jedan profil može obuhvatiti oba načina rada. Na terenu se predlažu mesta i radijus od 1 do 500 km. Za fizički predmet kod rada na daljinu potvrditi zemlju slanja ili grad i zemlju za predaju. Kod primene proveriti presek mogućnosti obe strane.
+5. Pre prihvatanja ponovo proveriti vlasnika, sadržaj i verziju, važeće tržište i pravila, način rada, svojstvo, vreme, obe granice fiksnog termina, cenu, broj ljudi od 1 do 50 i potvrđene tačke redom. Za odredišta koristiti geokoder i korisnikov izbor. Ovaj modul prepoznaje nazive i padeže i nema pristup koordinatama. Moderacija javnog sadržaja i dozvola objave su posebna provera.
+
+## Katalog i istovremeni upisi
+
+[Migracija](../supabase/migrations/20261220062128_catalog.sql) sadrži jedan koren, 45 grupa, 323 početne usluge i 458 dodatnih naziva. Snimak se obnavlja pri promeni stabla. Ugrađeni `seedCatalog` pokriva izolovane lokalne probe. U aplikaciji proslediti živi snimak da bi tek prihvaćene usluge odmah bile dostupne. Za model se iz indeksa reči i izraza biraju do 28 redova. Brojevi redova u tom zahtevu nemaju trajno značenje.
+
+„Servis dronova“ u obe uloge daje isti naziv i putanju. Kada se usluga prihvati, zaključava se jedan red kataloga, ponovo se proveravaju normalizovani nazivi i upisuje samo nov deo putanje. Ponovni upis istog predloga vraća postojeći UUID. Već postojeća usluga s dozvoljenim načinom rada prolazi bez zaključavanja pisca. Kod `SERVICE_BRANCH_CONFLICT` osvežiti katalog i pregled. Ako se željeni naziv u međuvremenu pojavio u drugoj grani, sledeći potez prikazuje važeći naziv i ID pre nove potvrde. Nepodudarni načini ili nerešena predaja ostavljaju otvoreno pitanje.
+
+Profil s molerskim radovima obuhvata krečenje i njegove buduće podvrste. Izuzeće krečenja uklanja i te podvrste, a zadržava gletovanje. Za preporuku dodatno proveriti da izabrani profil zaista nudi traženi način rada, da pokriva lokaciju ili predaju i da je dostupan. Proširenje načina rada u katalogu ne proširuje samo od sebe profil.
+
+## Poziv modelu
+
+Transport dobija telo za Gemini `generateContent` i vraća neizmenjeni JSON odgovor. Domaćin upravlja izborom modela, vremenskim ograničenjem, rezervacijom i obračunom. Modul nema mrežni klijent niti ključeve. Ne ponavlja poziv. U jednom potezu može obraditi ispravke usluga, mesta, opisa, broja ljudi, trajanja, cene i kalendara. Prosleđuje ograničen izbor iz kataloga, sažete činjenice i najviše četiri kratka isečka iz istorije. Ne šalje identifikatore naloga ili usluga, stare adrese i potvrđene tačke.
+
+Za novi podatak traži se doslovni trag u tekućoj poruci. Model može pogrešno protumačiti i tačan citat. Konačno značenje proverava osoba na pregledu. Nevažeći odgovor, prekid ili izostanak modela ostavljaju lokalno prepoznate činjenice. Za nejasan posao ostaje pitanje. Oznaka `source: 'GEMINI'` znači da je pozvan transport. Ako nema valjanih podataka o tokenima, polje `usage` izostaje. Odsustvo obračuna ne dokazuje da zahteva ili troška nije bilo.
+
+## Provera
+
+`node --experimental-strip-types --test "tests/interview/*.test.mts"` koristi simulirani transport. [Provere](../tests/interview/) obuhvataju početne identitete i nazive, 784 potpuna lokalna razgovora kroz oba toka i sve dozvoljene načine rada, osam jezika, sedam tržišta, ispravke i greške modela. Veštački sastavljene poruke pokazuju pokrivenost kataloga. Preciznost na slobodnom tekstu i stvarni trošak modela zahtevaju odvojeno merenje.
+
+U izolovanom PostgreSQL 17.12 bez mreže osam istovremenih pokušaja upisa iste nove podvrste na oba pisma dalo je jedan UUID i jednu promenu verzije. Provereni su obnovljen snimak, izuzeća, nepodržani načini, lažni naziv uz poznati ID i uskraćen pristup klijentskim ulogama. Provera živog Gemini servisa nije rađena.

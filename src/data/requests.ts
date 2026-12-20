@@ -1,0 +1,49 @@
+import { useCallback, useRef, useState } from 'react'
+import { randomUUID } from 'expo-crypto'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { commit, Failure, read, type Params } from './rpc'
+import type { Receipt } from './models'
+
+// One cache per authenticated session. A refetch uses the latest confirmed
+// filter values and passes its cancellation signal through to PostgREST.
+export function useRead<T>(op: string, body: Params = {}, enabled = true, staleTime = 30_000) {
+  return useQuery<T, Error>({
+    queryKey: [op, body], queryFn: ({ signal }) => read<T>(op, body, signal),
+    staleTime, enabled,
+  })
+}
+
+export function useCommand() {
+  const cache = useQueryClient()
+  const active = useRef(false)
+  const retry = useRef<{ fingerprint: string; id: string } | undefined>(undefined)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const clear = useCallback(() => setError(undefined), [])
+  const run = useCallback(async <T extends Receipt = Receipt>(
+    op: string, body: Params, refresh: readonly string[] = [],
+  ): Promise<T | undefined> => {
+    if (active.current) return
+    active.current = true
+    setPending(true)
+    setError(undefined)
+    try {
+      const fingerprint = JSON.stringify([op, body])
+      const id = retry.current?.fingerprint === fingerprint ? retry.current.id : randomUUID()
+      retry.current = { fingerprint, id }
+      const result = await commit<T>(op, body, id)
+      retry.current = undefined
+      if (refresh.length) void cache.invalidateQueries({
+        predicate: q => refresh.includes(String(q.queryKey[0])),
+      })
+      return result
+    } catch (cause) {
+      if (cause instanceof Failure && !cause.uncertain) retry.current = undefined
+      setError(cause)
+    } finally {
+      active.current = false
+      setPending(false)
+    }
+  }, [cache])
+  return { run, pending, error, clear }
+}

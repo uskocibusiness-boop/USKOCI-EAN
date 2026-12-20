@@ -1,0 +1,61 @@
+import Constants from 'expo-constants'
+import * as SecureStore from 'expo-secure-store'
+import { createClient } from '@supabase/supabase-js'
+import { chunkedStorage } from './secure-storage'
+
+export const build = Constants.expoConfig?.extra as {
+  target: 'local' | 'staging' | 'play'
+  url: string
+  publishableKey: string
+  eas?: { projectId: string }
+}
+export const configured = !!build?.publishableKey && !!build?.url
+export const vault = chunkedStorage({
+  getItem: key => SecureStore.getItemAsync(key),
+  setItem: (key, value) => SecureStore.setItemAsync(key, value, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  }),
+  removeItem: key => SecureStore.deleteItemAsync(key),
+})
+
+// Fence sessions by endpoint as well as Android application id.
+const key = 'uskoci.' + build.url.split('//')[1].split(':')[0] + '.auth'
+const withTimeout: typeof fetch = async (input, init) => {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const parent = init?.signal
+  if (parent?.aborted) cancel()
+  else parent?.addEventListener('abort', cancel)
+  const timer = setTimeout(cancel, String(input).includes('/functions/') ? 50_000 : 20_000)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+    parent?.removeEventListener('abort', cancel)
+  }
+}
+
+function connect(recovery = false) {
+  if (!configured) throw new Error('CLIENT_CONFIGURATION')
+  return createClient(build.url, build.publishableKey, {
+    auth: {
+      storage: recovery ? undefined : vault,
+      storageKey: recovery ? key + '.reset' : key,
+      autoRefreshToken: false,
+      persistSession: !recovery,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: withTimeout },
+  })
+}
+let current: ReturnType<typeof connect> | undefined
+export function backend() { return current ??= connect() }
+
+// OTP recovery is isolated. It must not reveal home, chat or the other
+// account's cached state while someone is still choosing a new password.
+export function recoveryClient() { return connect(true) }
+
+export async function signOut(scope: 'local' | 'global' | 'others' = 'local') {
+  const { error } = await backend().auth.signOut({ scope })
+  if (error) throw error
+}

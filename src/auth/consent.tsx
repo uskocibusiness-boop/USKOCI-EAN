@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { View } from 'react-native'
+import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from 'phosphor-react-native'
+import { languages, languageNames, marketName, type Language, type MarketCode } from '@/region'
+import { useLocale, useT } from '@/i18n'
+import type { MarketPolicy } from '@/data/models'
+import { Button, Check, Field, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Sheet } from '@/ui/page'
+import { color } from '@/ui/theme'
+
+export function LanguageSheet({ visible, onClose, onSelect }: {
+  visible: boolean; onClose: () => void; onSelect?: (next: Language) => void
+}) {
+  const { t, language, setLanguage } = useLocale()
+  return <Sheet visible={visible} onClose={onClose} title={t('Jezik aplikacije')}>
+    <View>{languages.map(item => <Row key={item} label={languageNames[item]}
+      trailing={item === language ? <CheckCircleIcon size={24} weight="fill" color={color.green} /> : undefined}
+      onPress={() => { (onSelect ?? setLanguage)(item); onClose() }} />)}</View>
+  </Sheet>
+}
+
+export function Document({ kind, market, onClose }: {
+  kind: 'terms' | 'privacy' | null; market?: MarketPolicy; onClose: () => void
+}) {
+  const t = useT()
+  const terms = kind === 'terms'
+  const version = terms ? market?.termsVersion : market?.privacyVersion
+  return <Sheet visible={!!kind} onClose={onClose} title={terms ? t('Uslovi korišćenja') : t('Privatnost')}
+    footer={<Button label={t('Zatvorite')} variant="secondary" onPress={onClose} />}>
+    {market?.state === 'TRIAL' && version === 'trial.1' ? <>
+      <T tone="label" ink={color.green}>{t('Lokalna proba')} · {version}</T>
+      <T>{t('Koristite izmišljene podatke i probne adrese e-pošte. Ovde nema pravih poslova ni isplata.')}</T>
+      {terms ? <>
+        <T tone="action">{t('Dogovor između ljudi')}</T>
+        <T>{t('Za korišćenje je potrebno najmanje 18 godina. U istom nalogu možete tražiti i nuditi pomoć. Pre izbora proverite opis, iznos, broj ljudi, mesto i vreme.')}</T>
+        <T>{t('Poštujte prihvaćene uslove i privatnost drugih. Zabranjeni su prevare, nezakonite usluge, pretnje i uznemiravanje. Problem možete prijaviti podršci.')}</T>
+      </> : <>
+        <T tone="action">{t('Ko vidi vaše podatke')}</T>
+        <T>{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu lokaciju dobijaju samo izabrani izvršioci dok traje dogovor.')}</T>
+        <T>{t('Probni nalozi i sadržaj čuvaju se na lokalnom serveru do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz mape uređaj preuzima delove karte sa interneta.')}</T>
+      </>}
+    </> : <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')} />}
+  </Sheet>
+}
+
+export type ConsentValue = { market: MarketCode; name: string; adult: boolean; agreed: boolean }
+export const emptyConsent: ConsentValue = { name: '', market: 'RS', adult: false, agreed: false }
+
+export function Consent({ value, onChange, markets, fixed, identityOnly = false }: {
+  value: ConsentValue; onChange: (value: ConsentValue) => void; markets: MarketPolicy[]; fixed?: boolean; identityOnly?: boolean
+}) {
+  const { t, language } = useLocale()
+  const [doc, show] = useState<'terms' | 'privacy' | null>(null)
+  const [picker, pick] = useState<'language' | 'market' | null>(null)
+  const selected = markets.find(it => it.id === value.market)
+  if (identityOnly) return <>
+    <Field label={t('Ime za prikaz')} value={value.name} testID="display-name" maxLength={60} autoComplete="nickname"
+      hint={t('Ovako vas vide drugi korisnici.')} editable={!fixed}
+      onChangeText={name => onChange({ ...value, name })} />
+    <View>
+      <Row icon={GlobeHemisphereEastIcon} label={t('Zemlja naloga')}
+        detail={marketName(value.market, language)} onPress={fixed ? undefined : () => pick('market')} />
+      <Row icon={TranslateIcon} label={t('Jezik aplikacije')} detail={languageNames[language]} onPress={() => pick('language')} />
+    </View>
+    <LanguageSheet visible={picker === 'language'} onClose={() => pick(null)} />
+    <Sheet title={t('Zemlja naloga')} visible={picker === 'market'} onClose={() => pick(null)}>
+      <View>{markets.map(item => <Row key={item.id} label={marketName(item.id, language)} detail={item.currency}
+        trailing={item.id === value.market ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> : undefined}
+        onPress={() => { onChange({ ...value, market: item.id, agreed: false }); pick(null) }} />)}</View>
+    </Sheet>
+  </>
+  return <View style={{ gap: 3 }}>
+    {!selected && <Notice kind="warning" text={t('Izaberite dostupnu zemlju naloga.')} />}
+    <Check label={t('Imam najmanje 18 godina.')} testID="confirm-adult" checked={value.adult}
+      onChange={adult => onChange({ ...value, adult })} />
+    <Check label={t('Prihvatam uslove korišćenja.')} testID="confirm-terms" checked={value.agreed}
+      onChange={agreed => onChange({ ...value, agreed })} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 }}>
+      <LinkButton textStyle={{ fontSize: 14 }} label={t('Uslovi korišćenja')} onPress={() => show('terms')} />
+      <LinkButton textStyle={{ fontSize: 14 }} label={t('Politika privatnosti')} onPress={() => show('privacy')} />
+    </View>
+    <Document kind={doc} onClose={() => show(null)} market={selected} />
+  </View>
+}

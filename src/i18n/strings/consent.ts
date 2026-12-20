@@ -1,0 +1,120 @@
+import type { FeatureStrings } from './types.ts'
+
+export const consent = {
+  'Jezik aplikacije': {
+    'sr-Cyrl': 'Језик апликације', bs: 'Jezik aplikacije', hr: 'Jezik aplikacije', sl: 'Jezik aplikacije',
+    mk: 'Јазик на апликацијата', sq: 'Gjuha e aplikacionit', en: 'App language',
+  },
+  'Uslovi korišćenja': {
+    'sr-Cyrl': 'Услови коришћења', bs: 'Uslovi korištenja', hr: 'Uvjeti korištenja', sl: 'Pogoji uporabe',
+    mk: 'Услови за користење', sq: 'Kushtet e përdorimit', en: 'Terms of use',
+  },
+  'Privatnost': {
+    'sr-Cyrl': 'Приватност', bs: 'Privatnost', hr: 'Privatnost', sl: 'Zasebnost', mk: 'Приватност',
+    sq: 'Privatësia', en: 'Privacy',
+  },
+  'Lokalna proba': {
+    'sr-Cyrl': 'Локална проба', bs: 'Lokalno testiranje', hr: 'Lokalno testiranje', sl: 'Lokalni preizkus',
+    mk: 'Локално тестирање', sq: 'Testim lokal', en: 'Local test',
+  },
+  'Koristite izmišljene podatke i probne adrese e-pošte. Ovde nema pravih poslova ni isplata.': {
+    'sr-Cyrl': 'Користите измишљене податке и пробне адресе е-поште. Овде нема правих послова ни исплата.',
+    bs: 'Koristite izmišljene podatke i probne adrese e-pošte. Ovdje nema stvarnih poslova ni isplata.',
+    hr: 'Koristite izmišljene podatke i probne adrese e-pošte. Ovdje nema stvarnih poslova ni isplata.',
+    sl: 'Uporabite izmišljene podatke in testne e-poštne naslove. Tu ni pravih del niti izplačil.',
+    mk: 'Користете измислени податоци и пробни адреси на е-пошта. Тука нема вистински работни ангажмани или исплати.',
+    sq: 'Përdorni të dhëna të sajuara dhe adresa emaili për testim. Këtu nuk ka punë ose pagesa reale.',
+    en: 'Use fictional details and test email addresses. There are no real jobs or payments here.',
+  },
+  'Dogovor između ljudi': {
+    'sr-Cyrl': 'Договор између људи', bs: 'Dogovor među ljudima', hr: 'Dogovor među ljudima',
+    sl: 'Dogovor med ljudmi', mk: 'Договор меѓу луѓето', sq: 'Marrëveshja mes përdoruesve',
+    en: 'Agreements between users',
+  },
+  'Za korišćenje je potrebno najmanje 18 godina. U istom nalogu možete tražiti i nuditi pomoć. Pre izbora proverite opis, iznos, broj ljudi, mesto i vreme.': {
+    'sr-Cyrl': 'За коришћење је потребно најмање 18 година. У истом налогу можете тражити и нудити помоћ. Пре избора проверите опис, износ, број људи, место и време.',
+    bs: 'Za korištenje morate imati najmanje 18 godina. S istog računa možete tražiti i nuditi pomoć. Prije odabira provjerite opis, iznos, broj ljudi, mjesto i vrijeme.',
+    hr: 'Za korištenje morate imati najmanje 18 godina. S istog računa možete tražiti i nuditi pomoć. Prije odabira provjerite opis, iznos, broj ljudi, mjesto i vrijeme.',
+    sl: 'Za uporabo morate biti stari vsaj 18 let. Z istim računom lahko pomoč iščete in ponujate. Pred izbiro preverite opis, znesek, število ljudi, kraj in čas.',
+    mk: 'За користење мора да имате најмалку 18 години. Со истата сметка можете да барате и да нудите помош. Пред да изберете, проверете ги описот, износот, бројот на луѓе, местото и времето.',
+    sq: 'Për të përdorur aplikacionin duhet të jeni të paktën 18 vjeç. Me të njëjtën llogari mund të kërkoni dhe të ofroni ndihmë. Para se të zgjidhni, kontrolloni përshkrimin, shumën, numrin e personave, vendin dhe orën.',
+    en: 'You must be at least 18 to use the app. You can ask for and offer help with the same account. Before choosing, check the description, amount, number of people, location and time.',
+  },
+  'Poštujte prihvaćene uslove i privatnost drugih. Zabranjeni su prevare, nezakonite usluge, pretnje i uznemiravanje. Problem možete prijaviti podršci.': {
+    'sr-Cyrl': 'Поштујте прихваћене услове и приватност других. Забрањени су преваре, незаконите услуге, претње и узнемиравање. Проблем можете пријавити подршци.',
+    bs: 'Poštujte uslove koje ste prihvatili i privatnost drugih. Zabranjene su prevare, nezakonite usluge, prijetnje i uznemiravanje. Problem možete prijaviti podršci.',
+    hr: 'Poštujte uvjete koje ste prihvatili i privatnost drugih. Zabranjene su prijevare, nezakonite usluge, prijetnje i uznemiravanje. Problem možete prijaviti podršci.',
+    sl: 'Upoštevajte sprejete pogoje in spoštujte zasebnost drugih. Goljufije, nezakonite storitve, grožnje in nadlegovanje so prepovedani. Težavo lahko prijavite podpori.',
+    mk: 'Почитувајте ги прифатените услови и приватноста на другите. Забранети се измами, незаконски услуги, закани и вознемирување. Проблем можете да пријавите кај службата за поддршка.',
+    sq: 'Respektoni kushtet që keni pranuar dhe privatësinë e të tjerëve. Ndalohen mashtrimi, ofrimi i shërbimeve të paligjshme, kërcënimet dhe ngacmimet. Çdo problem mund t’ia raportoni ekipit të mbështetjes.',
+    en: 'Follow the terms you accepted and respect other people’s privacy. Fraud, illegal services, threats and harassment are prohibited. You can report a problem to support.',
+  },
+  'Ko vidi vaše podatke': {
+    'sr-Cyrl': 'Ко види ваше податке', bs: 'Ko vidi vaše podatke', hr: 'Tko vidi vaše podatke',
+    sl: 'Kdo vidi vaše podatke', mk: 'Кој ги гледа вашите податоци', sq: 'Kush i sheh të dhënat tuaja',
+    en: 'Who can see your details',
+  },
+  'Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu lokaciju dobijaju samo izabrani izvršioci dok traje dogovor.': {
+    'sr-Cyrl': 'Ваша адреса е-поште служи за приступ. Други корисници могу видети име, слику, објаве и објављене оцене. Тачну локацију добијају само изабрани извршиоци док траје договор.',
+    bs: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.',
+    hr: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Točnu lokaciju vide samo odabrani izvršitelji dok dogovor traje.',
+    sl: 'E-poštni naslov uporabljate za prijavo. Drugi uporabniki lahko vidijo vaše ime, sliko, objave in objavljene ocene. Natančno lokacijo vidijo le izbrani izvajalci, dokler velja dogovor.',
+    mk: 'Адресата на е-пошта служи за најава. Другите корисници може да ги видат вашето име, сликата, објавите и објавените оценки. Точната локација ја гледаат само избраните извршители додека трае договорот.',
+    sq: 'Adresa e emailit shërben për të hyrë në llogari. Përdoruesit e tjerë mund të shohin emrin, fotografinë, njoftimet dhe vlerësimet e publikuara. Vendndodhjen e saktë e shohin vetëm personat e zgjedhur për punën dhe vetëm për sa kohë vlen marrëveshja.',
+    en: 'You use your email address to sign in. Other users can see your name, photo, posts and published ratings. Only the people chosen for a task can see its exact location, and only while the agreement is active.',
+  },
+  'Probni nalozi i sadržaj čuvaju se na lokalnom serveru do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz mape uređaj preuzima delove karte sa interneta.': {
+    'sr-Cyrl': 'Пробни налози и садржај чувају се на локалном серверу до уклањања. Администратор пробног окружења има приступ подацима. За приказ мапе уређај преузима делове карте са интернета.',
+    bs: 'Probni računi i sadržaj čuvaju se na lokalnom serveru do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz karte uređaj preuzima njezine dijelove s interneta.',
+    hr: 'Probni računi i sadržaj čuvaju se na lokalnom poslužitelju do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz karte uređaj preuzima njezine dijelove s interneta.',
+    sl: 'Testni računi in vsebina so do odstranitve shranjeni na lokalnem strežniku. Skrbnik testnega okolja ima dostop do podatkov. Za prikaz zemljevida naprava iz interneta prenese njegove dele.',
+    mk: 'Пробните сметки и содржината се чуваат на локален сервер додека не се отстранат. Администраторот на пробната околина има пристап до податоците. За приказ на картата, уредот презема делови од неа преку интернет.',
+    sq: 'Llogaritë e testimit dhe përmbajtja ruhen në serverin lokal derisa të hiqen. Administratori i mjedisit të testimit ka qasje te të dhënat. Për të shfaqur hartën, pajisja shkarkon pjesë të saj nga interneti.',
+    en: 'Test accounts and content are stored on the local server until removed. The test environment administrator can access this data. To display the map, your device downloads sections of it from the internet.',
+  },
+  'Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.': {
+    'sr-Cyrl': 'Документ тренутно није доступан. Покушајте поново касније.',
+    bs: 'Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.',
+    hr: 'Dokument trenutačno nije dostupan. Pokušajte ponovno poslije.',
+    sl: 'Dokument trenutno ni na voljo. Poskusite znova pozneje.',
+    mk: 'Документот во моментов не е достапен. Обидете се повторно подоцна.',
+    sq: 'Dokumenti nuk është i disponueshëm për momentin. Provoni sërish më vonë.',
+    en: 'This document is currently unavailable. Try again later.',
+  },
+  'Ime za prikaz': {
+    'sr-Cyrl': 'Име за приказ', bs: 'Ime za prikaz', hr: 'Ime za prikaz', sl: 'Prikazno ime',
+    mk: 'Име за приказ', sq: 'Emri që shfaqet', en: 'Display name',
+  },
+  'Ovako vas vide drugi korisnici.': {
+    'sr-Cyrl': 'Овако вас виде други корисници.', bs: 'Ovako vas vide drugi korisnici.',
+    hr: 'Ovako vas vide drugi korisnici.', sl: 'Tako vas vidijo drugi uporabniki.',
+    mk: 'Вака ве гледаат другите корисници.', sq: 'Kështu ju shohin përdoruesit e tjerë.',
+    en: 'This is how other users see you.',
+  },
+  'Zemlja naloga': {
+    'sr-Cyrl': 'Земља налога', bs: 'Zemlja računa', hr: 'Zemlja računa', sl: 'Država računa',
+    mk: 'Земја на сметката', sq: 'Shteti i llogarisë', en: 'Account country',
+  },
+  'Izaberite dostupnu zemlju naloga.': {
+    'sr-Cyrl': 'Изаберите доступну земљу налога.', bs: 'Za račun izaberite jednu od dostupnih zemalja.',
+    hr: 'Za račun odaberite jednu od dostupnih zemalja.', sl: 'Za račun izberite eno od razpoložljivih držav.',
+    mk: 'Изберете една од достапните земји за сметката.',
+    sq: 'Zgjidhni një nga shtetet e disponueshme për llogarinë.',
+    en: 'Choose an available country for your account.',
+  },
+  'Imam najmanje 18 godina.': {
+    'sr-Cyrl': 'Имам најмање 18 година.', bs: 'Imam najmanje 18 godina.', hr: 'Imam najmanje 18 godina.',
+    sl: 'Imam vsaj 18 let.', mk: 'Имам најмалку 18 години.', sq: 'Jam të paktën 18 vjeç.',
+    en: 'I’m at least 18 years old.',
+  },
+  'Prihvatam uslove korišćenja.': {
+    'sr-Cyrl': 'Прихватам услове коришћења.', bs: 'Prihvatam uslove korištenja.',
+    hr: 'Prihvaćam uvjete korištenja.', sl: 'Sprejemam pogoje uporabe.',
+    mk: 'Ги прифаќам условите за користење.', sq: 'Pranoj kushtet e përdorimit.',
+    en: 'I accept the terms of use.',
+  },
+  'Politika privatnosti': {
+    'sr-Cyrl': 'Политика приватности', bs: 'Politika privatnosti', hr: 'Pravila privatnosti',
+    sl: 'Politika zasebnosti', mk: 'Политика за приватност', sq: 'Politika e privatësisë', en: 'Privacy policy',
+  },
+} satisfies FeatureStrings

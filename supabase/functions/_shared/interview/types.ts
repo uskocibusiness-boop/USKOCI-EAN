@@ -1,0 +1,96 @@
+export type Mode = 'ON_SITE' | 'REMOTE'
+export type NodeKind = 'ROOT' | 'GROUP' | 'SERVICE'
+export type Role = 'NEED' | 'WORKER'
+export type Capacity = 'PRIVATE' | 'BUSINESS'
+
+export interface CatalogNode {
+  id: string
+  parentId: string | null
+  kind: NodeKind
+  label: string
+  modes: Mode[]
+  aliases?: string[]
+  /** Physical items can travel to a workshop after handoff is agreed. */
+  exchange?: boolean
+  discovered?: boolean
+}
+
+export interface Catalog {
+  version: number
+  nodes: CatalogNode[]
+}
+
+export interface ServicePlan {
+  id: string | null
+  label: string
+  modes: Mode[]
+  capacity?: Capacity
+  handoff?: {
+    required: boolean
+    shippingCountries?: string[]
+    localExchange?: { countryCode: string; city: string }
+  }
+  /** For a new service only. The final step is always the service itself. */
+  parentId?: string
+  path?: { kind: 'GROUP' | 'SERVICE'; label: string }[]
+}
+
+export interface InterviewFacts {
+  services: ServicePlan[]
+  title?: string
+  description?: string
+  people?: number
+  priceMode?: 'OFFERS' | 'MY_PRICE'
+  price?: { minor: number; currency: string }
+  priceBasis?: 'TOTAL' | 'PER_PERSON' | 'HOURLY'
+  schedule?: { kind: 'FLEXIBLE' | 'FIXED_WINDOW'; startsAt?: string; endsAt?: string }
+  durationMinutes?: number
+  locations?: string[]
+  bio?: string
+  areas?: string[]
+  radiusKm?: number
+  excludedServiceIds?: string[]
+}
+
+export interface InterviewInput {
+  role: Role
+  text: string
+  market: string
+  language: string
+  timeZone: string
+  currency: string
+  now: string
+  facts?: InterviewFacts
+  history?: { role: 'user' | 'assistant'; text: string }[]
+  catalog?: Catalog
+}
+
+export interface Usage {
+  promptTokenCount: number
+  candidatesTokenCount: number
+  thoughtsTokenCount: number
+  totalTokenCount: number
+}
+
+export interface GeminiRequest {
+  systemInstruction: { parts: { text: string }[] }
+  contents: { role: 'user'; parts: { text: string }[] }[]
+  generationConfig: {
+    responseMimeType: 'application/json'
+    responseJsonSchema: Record<string, unknown>
+    thinkingConfig: { thinkingLevel: 'minimal' }
+    maxOutputTokens: number
+    candidateCount: 1
+  }
+}
+
+export type GeminiTransport = (body: GeminiRequest) => Promise<unknown>
+
+export interface InterviewResult {
+  reply: string
+  facts: InterviewFacts
+  missing: string[]
+  status: 'ASK' | 'READY' | 'REVIEW' | 'BLOCK'
+  source: 'LOCAL' | 'GEMINI'
+  usage?: Usage
+}

@@ -1,0 +1,84 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { AppState } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { useReducedMotion } from 'react-native-reanimated'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { Stack } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
+import NetInfo from '@react-native-community/netinfo'
+import type { Session } from '@supabase/supabase-js'
+import { Intro } from '@/entry/intro'
+import { backend, configured } from '@/data/client'
+import { Failure } from '@/data/rpc'
+import type { Intent } from '@/data/models'
+import { Access } from '@/auth/access'
+import { AccountGate } from '@/auth/account'
+import { initialLanguage, LocaleProvider, useT } from '@/i18n'
+import type { Language } from '@/region'
+import { Empty, Loading, Screen } from '@/ui/page'
+import { color } from '@/ui/theme'
+
+function Cache({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: {
+    queries: {
+      staleTime: 30_000, gcTime: 300_000, networkMode: 'always',
+      retry: (count, err) => count < 1 && onlineManager.isOnline() && err instanceof Failure && err.uncertain,
+      refetchOnWindowFocus: true, refetchOnReconnect: true,
+    },
+    mutations: { retry: false },
+  } }))
+  useEffect(() => () => { client.clear() }, [client])
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+function Application() {
+  const [session, setSession] = useState<Session | null | undefined>()
+  const [intent, onIntent] = useState<Intent | null>(null)
+  const reduced = useReducedMotion()
+  const t = useT()
+  useEffect(() => {
+    if (!configured) return
+    const api = backend()
+    const auth = api.auth.onAuthStateChange((event, fresh) => {
+      if (event === 'SIGNED_OUT') onIntent(null)
+      setSession(fresh)
+    })
+    function update(state: string) {
+      const active = state === 'active'
+      focusManager.setFocused(active)
+      if (active) void api.auth.startAutoRefresh()
+      else void api.auth.stopAutoRefresh()
+    }
+    update(AppState.currentState ?? 'active')
+    const fg = AppState.addEventListener('change', update)
+    const network = NetInfo.addEventListener(state => {
+      onlineManager.setOnline(state.isConnected !== false && state.isInternetReachable !== false)
+    })
+    return () => {
+      network(); fg.remove(); auth.data.subscription.unsubscribe()
+      void api.auth.stopAutoRefresh()
+    }
+  }, [])
+  return <Intro skip={reduced || !configured} account={session?.user.id ?? null} loaded={session !== undefined}>
+    {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
+      session === undefined ? <Loading full /> :
+      <Cache key={session?.user.id ?? 'signed-out'}>
+        {session ? <AccountGate session={session} intent={intent} onIntent={onIntent}>
+          <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right',
+            contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />
+        </AccountGate> : <Access onIntent={onIntent} />}
+      </Cache>}
+  </Intro>
+}
+
+export default function RootLayout() {
+  const [language, setLanguage] = useState<Language>()
+  useEffect(() => { void initialLanguage().then(setLanguage) }, [])
+  return <GestureHandlerRootView style={{ flex: 1 }}>
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      {language && <LocaleProvider initial={language}><Application /></LocaleProvider>}
+    </SafeAreaProvider>
+  </GestureHandlerRootView>
+}
