@@ -14,23 +14,42 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     || (result.status !== 'ASK' && result.status !== 'READY')) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   let asked = false
+  let offline = false
   for (const [index,query] of request.queries.entries()) {
-    if (!query) continue
+    if (!query) {
+      // Keep unresolved or verified stops of the same route without sending
+      // their earlier private addresses again. A changed stop starts fresh.
+      const previous = input.facts?.mapRequest
+      const kept = previous?.suggestions?.[index]
+      if (kept && previous?.queries[index] && input.facts?.locations?.[index] === result.facts.locations?.[index]) {
+        request.queries[index] = previous.queries[index]!
+        suggestions[index] = kept
+      }
+      continue
+    }
+    if (offline) {
+      suggestions[index]='unavailable'
+      continue
+    }
     const hint = raw.find(row=>isPlain(row) && row.stop===index+1)
     if (!isPlain(hint)) continue
     let found: MapSuggestion
     try { found = await search(query) }
     catch { found = 'unavailable' }
     suggestions[index] = found
-    if (found === 'unavailable') break
+    if (found === 'unavailable') {
+      offline = true
+      continue
+    }
     if (asked || (found !== 'several' && found !== 'missing')) continue
+    // READY only unlocks the preview. A validated pin is separately required
+    // for publication. Choosing it manually must not require another model call.
+    if (result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
     const question = found === 'several' ? hint.ifSeveral : hint.ifMissing
     if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant')
       || (typeof hint.phrase === 'string' && hint.phrase.length>2
         && question.toLowerCase().includes(hint.phrase.toLowerCase()))) continue
     result.reply = question
-    result.status = 'ASK'
-    if (!result.missing.includes('address')) result.missing = [...result.missing,'address']
     asked = true
   }
   request.suggestions = suggestions

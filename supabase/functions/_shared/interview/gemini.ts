@@ -1,4 +1,5 @@
 import { scrubInterviewText } from '../moderation/privacy.ts'
+import { reservationSize, turnCeiling } from './transport.ts'
 import { localDateTime } from '../region/time.ts'
 import { indexCatalog, type Index } from './catalog.ts'
 import type { GeminiRequest, InterviewFacts, InterviewInput, Role, ServicePlan } from './types.ts'
@@ -155,6 +156,14 @@ export function modelRequest(input: InterviewInput) {
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,prior,locationAllowed),
       thinkingConfig:{thinkingLevel:'minimal'},maxOutputTokens:2304,candidateCount:1,
     },
+  }
+  // Keep the public prefix, current message and all known facts intact. Only
+  // discard complete, oldest exchanges when the UTF-8 envelope is too large.
+  const history = privateContext.history
+  while (history.length && reservationSize(JSON.stringify(request),request.generationConfig.maxOutputTokens)>turnCeiling) {
+    const first = history.shift()
+    if (first?.role==='user' && history[0]?.role==='assistant') history.shift()
+    request.contents[0]!.parts[0]!.text = JSON.stringify(privateContext)
   }
   return {request,index}
 }

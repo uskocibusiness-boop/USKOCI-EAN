@@ -7,6 +7,53 @@ const enabled = { role:'NEED', locationAllowed:true } as const
 const address = 'Ulica Izmišljena 123'
 const task = 'Treba mi moler u Novom Sadu'
 
+test('floor and lift conditions survive a direct answer with or without map consent', () => {
+  for (const text of [
+    '4. sprat bez lifta.', 'Četvrti sprat, nema lifta.', 'Treba mi selidba na 4. sprat bez lifta.',
+    'На четвртом спрату са лифтом.', '3. спрат, лифт не ради.', 'Sprat 4 bez lifta.',
+  ]) {
+    for (const policy of [enabled,{role:'NEED',locationAllowed:false},undefined] as const) {
+      assert.deepEqual(scrubInterviewText(text,policy),{text,removed:[]},text)
+    }
+  }
+  const complete = 'Treba mi selidba u Novom Sadu, četvrti sprat bez lifta, dve fotelje i krevet.'
+  assert.deepEqual(scrubInterviewText(complete,enabled),{text:complete,removed:[]})
+})
+
+test('the carrying detail does not authorize private information about the person or the entry', () => {
+  const floor = '4. спрат без лифта'
+  for (const detail of ['stan 14', 'улаз Б', 'код за лифт 1234', 'шифра за улаз 3322',
+    'име на вратима Пример', 'позовите 060 123 4567', 'primer@example.invalid']) {
+    const input = [address,floor,detail].join(', ')
+    assert.equal(scrubInterviewText(input,enabled).text,address+', '+floor,detail)
+    assert.equal(scrubInterviewText(input).text,floor,detail)
+  }
+  assert.equal(scrubInterviewText('Stan 4. sprat bez lifta.',enabled).text,'')
+})
+
+test('a generic task address question is private to the assistant context', () => {
+  for (const text of ['Koja je tačna adresa?', 'Na kojoj tačnoj adresi se radi?',
+    'На којој тачној адреси се ради?', 'Која је тачна адреса задатка?']) {
+    assert.equal(privacyReason(text,'assistant'),undefined,text)
+    assert.equal(privacyReason(text),'PRIVATE_ADDRESS',text)
+    assert.equal(checkPublicText(text).decision,'BLOCK')
+  }
+})
+
+test('a generic question cannot include an actual address or pin coordinates', () => {
+  for (const value of [address,'Улица Измишљена 123', 'Bulevar Evrope 48','45.12345, 20.12345']) {
+    assert.equal(privacyReason('Koja je tačna adresa? Da li je to '+value+'?','assistant'),'PRIVATE_ADDRESS')
+  }
+})
+
+test('map wording cannot authorize door credentials, entrance details or off-platform contact', () => {
+  for (const text of ['Koja je šifra za ulaz na mapi?', 'Koji je ulaz?', 'Који је код за лифт?',
+    'Koja je tačna adresa i broj stana?', 'Koja je tačna adresa? Pošaljite broj telefona.',
+    'Na kojoj tačnoj adresi se radi? Koji je vaš kontakt?', 'Na mapi pogledajte primer@example.invalid.']) {
+    assert.ok(privacyReason(text,'assistant'),text)
+  }
+})
+
 test('only a task turn with explicit location permission can include a private address', () => {
   for (const text of [address, task+', '+address, address+', Novi Sad',
     'Треба ми молер у Новом Саду, Улица Измишљена 123, сутра.', 'Kralja Petra 15', 'Izmišljena 123']) {

@@ -77,13 +77,24 @@ const addressEnglish = /\b\d{1,5}\s+(?:[a-z'-]+\s+){1,5}(?:street|road|avenue|la
 const unitCode = /\b(?:stan|apartman|ulaz|interfon|sifra ulaza|vhod|vvlez|apartment|apt|flat|hyrja)\s*(?:(?:br|broj|nr|no)\.?\s*)?[#:]?\s*\d{1,5}[a-z]?\b(?![.,]\d|\s*(?:km|m2|m²|kg|kvadrata|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const coordinates = /(?:^|\s)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}\b/
 
+// The assistant can ask where the task takes place. This exception never
+// authorizes repeating an address, asking for private access or contact data.
+const addressQuestion = /\b(?:koja (?:vam )?je tacna adresa|na kojoj tacnoj adresi|mozete li (?:mi )?navesti tacnu adresu)\b/
+const privateAccess = /\b(?:sifr\w*|lozink\w*|kod za (?:ulaz\w*|interfon\w*|vrat\w*|lift\w*)|broj (?:ulaza|stana)|koji (?:je )?ulaz|ime na (?:interfon\w*|vrat\w*)|entry code|door code)\b/
+const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|broj telefona))\b/
+
 export function privacyReason(value: string, context: 'public' | 'assistant' = 'public'): PrivacyReason | undefined {
   const raw = normalized(value)
   const t = key(raw)
   if (moneyData.test(t) || /\b(?:rs|hr|si|ba|me|mk|al)\s*\d{2}(?:\s*\d){12,}\b/.test(raw)) return 'PRIVATE_DATA'
   const address = raw.replace(moneyAfter, ' amount ').replace(moneyBefore, ' amount ')
     .replace(/\b(?:zidova|radova|casova|podova|prozora|sati|kutija|paketa|namestaja|namjestaja)\s+(?=\d)/g, ' ')
-  if (coordinates.test(raw) || (exactRequest.test(t) && !(context === 'assistant' && /\b(?:na mapi|on the map)\b/.test(t))) || addressLine.test(address) || addressEnglish.test(address)
+  if (context === 'assistant' && privateAccess.test(t)) return 'PRIVATE_ADDRESS'
+  if (context === 'assistant' && contactQuestion.test(t)) return 'CONTACT'
+  const generic = context === 'assistant' && !/\d/.test(raw) &&
+    !/\b(?:ulic[aeiu]|bul|bulevar\w*|trg|kucni broj|interfon\w*|ulaz\w*|kontakt\w*|telefon\w*)\b/.test(t) &&
+    (/\b(?:na mapi|on the map)\b/.test(t) || (raw.includes('?') && addressQuestion.test(t)))
+  if (coordinates.test(raw) || (exactRequest.test(t) && !generic) || addressLine.test(address) || addressEnglish.test(address)
     || addressEnding.test(address) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
   if (hasContact(value)) return 'CONTACT'
 }
@@ -135,10 +146,24 @@ function safeOpening(value: string): boolean {
 
 type InterviewPrivacy = { role: 'NEED' | 'WORKER'; locationAllowed: boolean }
 
+// A bounded floor and lift description can affect the work. A bare access
+// note such as "sprat 2" or an unrecognised continuation is still private.
+const floor = String.raw`(?:[1-9]\d?\.?|(?:prv|drug|trec|cetvrt|pet|sest|sedm|osm|devet|deset)(?:i|og|om|eg|em))\s+sprat(?:a|u)?`
+const lift = String.raw`(?:bez lifta|sa? liftom|nema lifta|ima lift|lift (?:ne )?radi)`
+const floorWithAccess = String.raw`(?:${floor}(?:\s+${lift})?|sprat\s+[1-9]\d?\.?\s+${lift})`
+const carrying = new RegExp(String.raw`(?:^|\s)${floorWithAccess}(?=\s*(?:[,;!?]|\.(?:\s|$)|$))`, 'g')
+const carryingOnly = new RegExp(String.raw`^(?:(?:na|sa?|od|do|iz|za)\s+)?(?:${floorWithAccess}|${lift})[.!?]?$`)
+
+function safeCarryingPart(part: string) {
+  if (carryingOnly.test(normalized(part))) return true
+  const pieces = /^(.{1,120}) ((?:na|sa?|od|do|iz|za|на|са?|од|до|из|за) .+)$/iu.exec(part)
+  return !!pieces && carryingOnly.test(normalized(pieces[2]!)) && safeOpening(pieces[1]!)
+}
+
 // In a consented task turn the model, not the privacy filter, identifies
 // jobs and locations. Leave safe text untouched, including multiple stops,
 // street names without numbers, currencies, measurements and dates.
-const codeMarker = /\b(?:sifr\w*|lozink\w*|passcode|password|kod (?:za|na|od) (?:ulaz\w*|vrat\w*|interfon\w*|kapij\w*|zgrad\w*)|ulazni kod|pin kod|(?:pin|kod)(?: je| glasi)? (?=\d))\b/
+const codeMarker = /\b(?:sifr\w*|lozink\w*|passcode|password|kod (?:za|na|od) (?:ulaz\w*|vrat\w*|interfon\w*|kapij\w*|zgrad\w*|lift\w*)|ulazni kod|pin kod|(?:pin|kod)(?: je| glasi)? (?=\d))\b/
 const accessMarker = /\b(?:broj stana|ulaz(?! (?:u|za)\b)|sprat|interfon(?= )(?!(?: u| na| kod| za)\b)|zvon[io]\w*|kljuc (?:je|se|ispod|pod|kod|ostav\w*|u|na|iza)|otirac\w*|napomena|(?:vrata|kapija) (?:su |je )?(?:otkljucan\w*|otvoren\w*))\b/
 const identityMarker = /\b(?:(?:na vratima |na zvonu |moje )?ime|na (?:vratima|zvonu) (?:je|pise)|prezime|zovem se|zove se|stanar\w*|komsij\w*|gospodin\w*|gospodj\w*)\b/
 const contactMarker = /\b(?:pozovi(?:te)?|nazovi(?:te)?|zovi(?:te)?|javite se na|moj broj|broj telefona|tel|(?:telefon|kontakt) (?=\d)|mob|e mail|mejl)\b/
@@ -151,7 +176,8 @@ const fullDate = /\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20|21)\d
  * positions because Serbian transliteration can change the character count. */
 function beforeDetail(part: string): string {
   const raw = normalized(part)
-  const tokens = key(raw)
+  // Mask only the detector token. Keep word positions and the original text.
+  const tokens = key(raw.replace(carrying, match => match.replace(/\bsprat\b/, 'nivo')))
   const cuts = [codeMarker,accessMarker,identityMarker,contactMarker,moneyData].map(marker => marker.exec(tokens))
   cuts.push(unitCode.exec(raw))
   const start = Math.min(...cuts.map(match => match
@@ -226,12 +252,12 @@ export function scrubInterviewText(value: string, context?: InterviewPrivacy): R
   const raw = normalized(value)
   const street = base.removed.includes('PRIVATE_ADDRESS') || addressMarker.test(raw) || bareStreet.test(raw)
   if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
-  const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)/iu)
+  const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)(?!\s+(?:sprat|спрат))/iu)
     .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
   const kept: string[] = []
   let dropped = false
   for (const [i,part] of parts.entries()) {
-    if ((!i && safeOpening(part)) || (!dropped && knownTown(part))
+    if ((!i && safeOpening(part)) || (!dropped && knownTown(part)) || safeCarryingPart(part)
         || (i === parts.length - 1 && /^[\p{L} ]+$/u.test(part) && safeWhen.test(fold(part)))) {
       kept.push(part)
       continue

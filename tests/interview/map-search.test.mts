@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewFacts, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import { reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
 import { base, contextOf, envelope, task } from './dialogue.mts'
 
 const street = 'Ulica Izmišljena'
@@ -85,4 +86,46 @@ test('request distinguishes manual choice and pending choice, worker can add, ed
   assert.match(fields,/removeIndices/)
   assert.match(fields,/replaceIndex/)
   assert.doesNotMatch(fields,/ifSeveral/)
+})
+
+test('another stop remains available without replaying an earlier lookup',async()=>{
+  const first = await runInterview({...input,text:street+', Bulevar Tih 12'},async ()=>envelope({...decision,
+    places:['Novi Sad','Beograd'],lookup:[stop,{...stop,stop:2,phrase:'Bulevar Tih 12'}]}),undefined,async ()=>'several')
+  const calls:string[] = []
+  const second = await runInterview({...input,text:'17',facts:first.facts,requestId:'b'},async ()=>envelope({
+    status:'ASK',reply:normal,lookup:[{...stop,extend:true,phrase:'17'}],
+  }),undefined,async q=>{calls.push(q);return unique})
+  assert.deepEqual(calls,[street+' 17, Novi Sad'])
+  assert.deepEqual(second.facts.mapRequest?.suggestions,[unique,'several'])
+  assert.deepEqual(second.facts.mapRequest?.queries,[street+' 17, Novi Sad','Bulevar Tih 12, Beograd'])
+})
+
+test('manual confirmation remains possible in preview when all other data was ready',async()=>{
+  const result = await runInterview(input,async ()=>envelope({...task,status:'READY',reply:'Pogledajte unos.',lookup:[stop]}),
+    undefined,async ()=>'several')
+  assert.equal(result.reply,stop.ifSeveral)
+  assert.equal(result.status,'READY')
+  assert.deepEqual(result.missing,[])
+  assert.equal(result.facts.mapRequest?.suggestions?.[0],'several')
+})
+
+test('an oversized Cyrillic history sheds only oldest exchanges before a single reservation',()=>{
+  const current = 'Намештај и неколико кутија. '.repeat(14).trim()
+  const history = Array.from({length:4},(_,i)=>[
+    {role:'user' as const,text:'Порука '+i+' '+'Радови '.repeat(67)},
+    {role:'assistant' as const,text:'Одговор '+i+' '+'Који радови? '.repeat(18)},
+  ]).flat()
+  const facts = {services:[],description:'Велики сто и две столице. '.repeat(34)}
+  const make = (h:typeof history)=>modelRequest({...input,text:current,facts,history:h}).request
+  const short = make([])
+  const request = make(history)
+  const ctx = contextOf(request)
+  const saved = ctx.history as {role:string;text:string}[]
+  assert.ok(saved.length>0 && saved.length<history.length && saved.length%2===0)
+  assert.equal(saved[0]?.role,'user')
+  assert.ok(saved.at(-1)?.text.startsWith('Одговор 3'))
+  assert.deepEqual(request.systemInstruction,short.systemInstruction)
+  assert.equal(ctx.text,contextOf(short).text)
+  assert.deepEqual(ctx.known,contextOf(short).known)
+  assert.ok(reservationSize(JSON.stringify(request),request.generationConfig.maxOutputTokens)<=turnCeiling)
 })

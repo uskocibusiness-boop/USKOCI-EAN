@@ -31,6 +31,14 @@ export async function sendToModel(
 
 // Every new user turn requires one approved provider request. Recovery
 // looks up the same receipt and cannot resubmit this transport.
+/** Same conservative byte ceiling used for the Lab reservation. The database
+ * remains authoritative for actual per-turn and daily allowances. */
+export const turnCeiling = 42_000
+const bytes = new TextEncoder()
+export function reservationSize(body:string, maxOutput:number) {
+  return bytes.encode(body).length + maxOutput + 512
+}
+
 export function modelTransport(
   key: string | undefined, model: string | undefined,
   reserve: (model: string, tokens: number) => Promise<boolean>,
@@ -41,7 +49,7 @@ export function modelTransport(
   return async request => {
     if (sent) throw new Error('ALREADY_SENT')
     const body = JSON.stringify(request)
-    const ceiling = new TextEncoder().encode(body).length + request.generationConfig.maxOutputTokens + 512
+    const ceiling = reservationSize(body,request.generationConfig.maxOutputTokens)
     sent = true
     if (!await reserve(model, ceiling)) throw new Error('MODEL_BUDGET')
     return sendToModel(key, model, body, send)
