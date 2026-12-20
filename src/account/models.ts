@@ -1,3 +1,4 @@
+import type { WorkTerritory } from '../places/territories.ts'
 import type { CurrencyCode, Language, MarketCode } from '../region/index.ts'
 
 export type Person = {
@@ -20,6 +21,8 @@ export type WorkProfile = {
     modes: ('ON_SITE' | 'REMOTE')[]
     capacity: 'BUSINESS' | 'PRIVATE'
   }[]
+  territoryIds?: string[]
+  territories?: WorkTerritory[]
   areas: { placeId: string; name: string }[]
 }
 

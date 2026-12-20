@@ -186,6 +186,24 @@ def integration(api):
         require(set(first)=={"id"} and re.fullmatch(UUID,first["id"]), "Unexpected upload receipt.")
         require(api.commit(token,"media.prepare",body,req)==first, "Receipt changed on retry.")
         return first["id"]
+
+    def sample_avatar(item):
+        # This loopback integration test has no model transport. Only this
+        # invocation's first synthetic account and exact built-in photo qualify.
+        uid,address = accounts[0]
+        require(re.fullmatch(UUID,item) and re.fullmatch(UUID,uid)
+                and re.fullmatch("media-proof-"+UUID+"@uskoci[.]test",address),"Invalid sample reference.")
+        digest = hashlib.sha256(photo()).hexdigest()
+        psql(f"""do $$ begin
+          if exists(select from private.markets where state='LIVE')
+            then raise exception 'Trial fixture only'; end if;
+          insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+            select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+            from private.media m join auth.users u on u.id=m.owner_id
+            where m.id='{item}' and m.owner_id='{uid}' and u.email='{address}' and m.state='READY'
+              and m.kind='AVATAR' and m.sha256='{digest}';
+          if not found then raise exception 'Unexpected test photo'; end if;
+        end $$;""")
     denied = (400,401,403,404)
     try:
         alice,bob = signup("Proba Alfa"),signup("Proba Beta")
@@ -208,11 +226,14 @@ def integration(api):
         api.call("GET","/storage/v1/object/public/"+BUCKET+"/"+item+".jpg",actor=bob,expected=denied)
         print("OK immutable upload, authenticated download and blocked direct links")
         api.commit(bob,"media.avatar",{"mediaId":item,"version":1},expected=denied)
+        api.commit(alice,"media.avatar",{"mediaId":item,"version":1},expected=denied)
+        sample_avatar(item)
         api.commit(alice,"media.avatar",{"mediaId":item,"version":1})
         require(api.edge(alice,item)==image,"Avatar unreadable.")
         api.edge(alice,item,image,expected=(403,))
         replacement = prepare(alice,"AVATAR",image)
         api.edge(alice,replacement,image)
+        sample_avatar(replacement)
         api.commit(alice,"media.avatar",{"mediaId":replacement,"version":2})
         api.edge(alice,item,expected=(403,))
         api.commit(alice,"media.avatar",{"mediaId":None,"version":3})

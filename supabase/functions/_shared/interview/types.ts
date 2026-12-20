@@ -48,6 +48,8 @@ export interface InterviewFacts {
   locations?: string[]
   bio?: string
   areas?: string[]
+  /** Named, same-market coverage, with no radius pins. Ordered like areas. */
+  territoryIds?: string[]
   radiusKm?: number
   excludedServiceIds?: string[]
 }

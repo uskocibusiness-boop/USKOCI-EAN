@@ -57,6 +57,14 @@ begin
   begin perform private.attach_media(alice,first_id,'TASK_PHOTO');
   exception when sqlstate 'P0001' then denied:=sqlerrm='UNAVAILABLE'; end;
   if not denied then raise exception 'File reused in a different domain'; end if;
+  denied:=false;
+  begin perform private.write_media(alice,'media.avatar',jsonb_build_object('mediaId',first_id,'version',1));
+  exception when sqlstate 'P0001' then denied:=sqlerrm='PHOTO_REVIEW_REQUIRED'; end;
+  if not denied then raise exception 'Unreviewed public avatar'; end if;
+  -- Synthetic review fixtures only. The full guard and metering contract is in 56.
+  insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+    select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+    from private.media m where m.id=first_id and m.owner_id=alice and m.state='READY';
   perform private.write_media(alice,'media.avatar',jsonb_build_object('mediaId',first_id,'version',1));
   denied:=false;
   begin perform private.attach_media(alice,first_id,'AVATAR');
@@ -75,6 +83,9 @@ begin
     perform private.write_media(alice,'media.avatar',jsonb_build_object('mediaId',second_id,'version',1));
   exception when sqlstate 'P0001' then denied:=sqlerrm='STALE'; end;
   if not denied then raise exception 'Stale profile replaced the current avatar'; end if;
+  insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+    select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+    from private.media m where m.id=second_id and m.owner_id=alice and m.state='READY';
   perform private.write_media(alice,'media.avatar',jsonb_build_object('mediaId',second_id,'version',2));
   if not exists(select from private.accounts where id=alice and avatar_id=second_id and version=3)
     then raise exception 'Avatar replacement did not commit'; end if;

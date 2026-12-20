@@ -40,6 +40,7 @@ export type PendingTurn = {
 export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft }
 
 export function shouldPick(d: Draft) {
+  if (d.role === 'WORKER' && d.facts.territoryIds?.length) return false
   return d.facts.services.some(s => s.modes.includes('ON_SITE'))
 }
 

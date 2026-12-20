@@ -66,6 +66,10 @@ begin
     and not has_function_privilege('authenticated','private.support_effect(uuid)','execute'),'no direct enforcement grants');
   insert into private.media(id,owner_id,kind,mime,bytes,sha256,state)
     values(avatar,person,'AVATAR','image/jpeg',128,repeat('a',64),'READY');
+  -- Synthetic positive receipt for the public pointer, in this rollback only.
+  insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+    select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+    from private.media m where m.id=avatar and m.owner_id=person and m.state='READY';
   perform private.write_media(person,'media.avatar',jsonb_build_object('mediaId',avatar,'version',1));
   first_case:=pg_temp.report(sender,ref);
   second_case:=pg_temp.report(other,ref);
@@ -141,6 +145,9 @@ begin
     (photo,owner,'MESSAGE_PHOTO','image/jpeg',600,repeat('a',64),'READY'),
     (other_photo,owner,'MESSAGE_PHOTO','image/jpeg',600,repeat('b',64),'READY'),
     (attachment,owner,'TASK_PHOTO','image/jpeg',600,repeat('c',64),'READY');
+  insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+    select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+    from private.media m where m.id=attachment and m.owner_id=owner and m.state='READY';
   perform private.attach_media(owner,attachment,'TASK_PHOTO');
   update private.jobs set media_ids=array[attachment] where id=job;
   insert into private.task_questions(job_id,author_id,job_version,terms_key,question,created_at,answer,answered_at,answered_version)

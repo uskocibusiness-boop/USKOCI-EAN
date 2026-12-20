@@ -60,9 +60,16 @@ def seed(users, ids, listing):
     host, member, _ = (pair[0] for pair in users)
     draft, job, thread, agreement = ids
     require(re.fullmatch(UUID, listing), "Invalid listing photo.")
+    sample_digest = hashlib.sha256(photo()).hexdigest()
     psql(f"""begin;
       do $$ begin
         {check}
+        -- Positive fixture for this exact synthetic attachment. No model call.
+        insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,phase,reason,finished_at)
+          select m.owner_id,gen_random_uuid(),m.id,m.kind,m.sha256,private.photo_policy(),'ALLOW','OK',clock_timestamp()
+          from private.media m where m.id='{listing}' and m.owner_id='{host}' and m.kind='TASK_PHOTO'
+            and m.sha256='{sample_digest}' and m.state='READY';
+        if not found then raise exception 'Unexpected listing fixture'; end if;
         perform private.attach_media('{host}','{listing}','TASK_PHOTO');
         insert into private.drafts(id,owner_id,kind,market,stage,result_id)
           values('{draft}','{host}','NEED','RS','PUBLISHED','{job}');

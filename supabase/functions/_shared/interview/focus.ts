@@ -2,6 +2,7 @@ import { checkPublicText } from '../moderation/policy.ts'
 import { MAX_PEOPLE } from '../region/money.ts'
 import { indexCatalog, namedService } from './catalog.ts'
 import { placeName, readCapacity, readHandoff, readModes, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
+import { applyCoverage } from './coverage.ts'
 import { numeric, readSchedule } from './schedule.ts'
 import { applySelections, localSelection } from './services.ts'
 import { hasChoice, isPlain, key } from './text.ts'
@@ -29,7 +30,8 @@ export function validFocus(focus: unknown, role: Role, facts?: InterviewFacts): 
     if (facts && focus.serviceIndex >= facts.services.length) return false
   }
   if ('placeIndex' in focus) {
-    if (focus.field !== 'places' || !isIndex(focus.placeIndex) || focus.placeIndex >= 12) return false
+    if (focus.field !== 'places' || !isIndex(focus.placeIndex) || focus.placeIndex >= 1_000_000_000) return false
+    if (focus.placeIndex >= 12 && (role === 'NEED' || (facts && !facts.territoryIds))) return false
     if (facts && focus.placeIndex >= ((role === 'NEED' ? facts.locations : facts.areas)?.length ?? 0)) return false
   }
   return true
@@ -189,7 +191,14 @@ export function focusedTurn(
       break
     }
     case 'places': {
-      const property = input.role === 'NEED' ? 'locations' : 'areas'
+      if (input.role === 'WORKER') {
+        const result = applyCoverage(input,facts,readPlaces(text,true),{
+          answer: true, offset: focus.placeIndex, remove: remove.test(key(text)), radius: readRadius(text),
+        })
+        if (result.issue) issues.push(result.issue)
+        break
+      }
+      const property = 'locations'
       const existing = facts[property] ?? []
       const offset = focus.placeIndex
       if (offset !== undefined && remove.test(key(text))) {
@@ -210,8 +219,13 @@ export function focusedTurn(
     }
     case 'radius': {
       const radius = readRadius(text) ?? fieldNumber(text)
-      if (radius && radius >= 1 && radius <= 500) facts.radiusKm = radius
-      else issues.push('radius')
+      if (radius === undefined) {
+        issues.push('radius')
+        break
+      }
+      const result = applyCoverage(input,facts,[],{ answer: false,radius })
+      if (result.issue) issues.push(result.issue)
+      else if (!result.handled) issues.push('radius')
       break
     }
     case 'people': {
@@ -249,6 +263,7 @@ export function focusedTurn(
     delete facts.locations
     delete facts.areas
     delete facts.radiusKm
+    delete facts.territoryIds
   }
   if (model?.decision === 'ASK') issues.unshift('clarify')
   const changed = JSON.stringify(initial) !== JSON.stringify(facts)

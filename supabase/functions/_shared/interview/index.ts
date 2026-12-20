@@ -2,6 +2,7 @@ import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/mar
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { checkPublicText } from '../moderation/policy.ts'
 import { confirmation, describeScope, revisePlaces } from './changes.ts'
+import { applyCoverage, coverageIssues } from './coverage.ts'
 import { focusedTurn, setPeople } from './focus.ts'
 import { localDateTime } from '../region/time.ts'
 import { availableModes, indexCatalog, namedService, serviceByLabel, servicePhrase } from './catalog.ts'
@@ -68,10 +69,7 @@ function missing(input: InterviewInput, facts: InterviewFacts, index: Index): Me
   const list = serviceIssues(input, facts, index)
   const onSite = facts.services.some(service => service.modes.includes('ON_SITE'))
   if (input.role === 'WORKER') {
-    if (onSite) {
-      if (!facts.areas?.length || facts.areas.length > 12 || !facts.areas.every(placeName)) list.push('areas')
-      if (!Number.isInteger(facts.radiusKm) || facts.radiusKm! < 1 || facts.radiusKm! > 500) list.push('radius')
-    }
+    if (onSite) list.push(...coverageIssues(input,facts))
   } else {
     if (onSite) {
       if (!facts.locations?.length || facts.locations.length > 12 || !facts.locations.every(placeName)) list.push('locations')
@@ -126,7 +124,10 @@ function answerNumber(text: string): number | undefined {
 
 // Corrections can require a clarification even with a complete prior draft.
 // Only link a short answer to a question the server actually just asked.
-const shortAnswers: Message[] = ['people','price','currency','priceBasis','timeEnd','radius','locations','areas','route']
+const shortAnswers: Message[] = [
+  'people','price','currency','priceBasis','timeEnd','radius','locations','areas','route',
+  'areaScope','areaClarify','outsideMarket',
+]
 function currentQuestion(input: InterviewInput, previous: Message[]): Message | undefined {
   const last = input.history?.at(-1)
   if (last?.role !== 'assistant') return previous[0]
@@ -178,6 +179,8 @@ function turn(
   let quantity = false
   let amount = false
   let schedule = false
+  let coverage = false
+  let coverageOnly = false
   const bio = /^(?:o meni|bio|about me|za mene|rreth meje)\s*[:–-]\s*(.+)$/iu.exec(raw)?.[1]
   if (input.role === 'WORKER' && (bio || /\b(?:bez biografije|ukloni biografiju|obrisi bio|remove bio|brez opisa)\b/.test(text))) {
     if (bio && (bio.length > 1500 || checkPublicText(bio).decision !== 'ALLOW')) {
@@ -208,8 +211,6 @@ function turn(
   const places = hints.length ? hints : model?.places ?? []
   const priorIds = facts.services.map(service => service.id ?? service.label)
   issues.push(...applySelections(input, facts, index, places, selections))
-  if (input.role === 'WORKER' && /\b(?:osim|izuzev|iskljuci|except|exclude|razen|osven|pervec)\b/.test(text)
-    && !selections.some(s => s.remove)) issues.push('specify')
   const service = facts.services[0]
   const onSite = facts.services.some(row => row.modes.includes('ON_SITE'))
   const remoteOnly = facts.services.length > 0 && facts.services.every(row => row.modes.length === 1 && row.modes[0] === 'REMOTE')
@@ -280,27 +281,30 @@ function turn(
       && service.handoff.localExchange.city !== initial.services[i]?.handoff?.localExchange?.city
       && places.includes(service.handoff.localExchange.city))
       && !mentioned.some(s => s.service.modes.includes('ON_SITE'))
-    if (places.length && !remoteOnly && !remoteEdit && !exchangeEdit) {
-      facts.areas = revisePlaces(raw, facts.areas ?? [], places, add.test(text), false)
-    }
     const radius = readRadius(raw) ?? (question === 'radius' ? answerNumber(raw) : undefined)
-    if (radius !== undefined && !remoteEdit && !exchangeEdit) {
-      quantity = true
-      if (radius > 0 && radius <= 500) facts.radiusKm = radius
-      else {
-        delete facts.radiusKm
-        issues.push('radius')
-      }
+    const shipment = facts.services.some((service,i) => service.handoff?.shippingCountries
+      && JSON.stringify(service.handoff.shippingCountries) !== JSON.stringify(initial.services[i]?.handoff?.shippingCountries))
+    if (!remoteOnly && !remoteEdit && !exchangeEdit && !shipment) {
+      const result = applyCoverage(input,facts,hints,{
+        answer: question === 'areas' && !selections.length, extend: add.test(text), radius,
+        serviceExclusion: selections.some(s => s.remove), serviceClause: selections.length > 0,
+      })
+      coverage = result.handled
+      coverageOnly = !!result.only
+      if (result.issue) issues.push(result.issue)
     }
+    if (!issues.length && /\b(?:osim|izuzev|iskljuci|except|exclude|razen|osven|pervec)\b/.test(text)
+      && !selections.some(s => s.remove)) issues.push('specify')
     if (remoteOnly) {
       delete facts.areas
       delete facts.radiusKm
+      delete facts.territoryIds
     }
     if (model?.bio) facts.bio = model.bio
   }
   const unresolved = missing(input, facts, index)
   if (unresolved[0] === 'need' || unresolved[0] === 'worker') {
-    if (raw.length > 1 && !selections.length && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|dober dan|zdravei|pershendetje)$/.test(text)) {
+    if (!coverageOnly && raw.length > 1 && !selections.length && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|dober dan|zdravei|pershendetje)$/.test(text)) {
       unresolved[0] = 'specify'
     }
   }
@@ -308,7 +312,7 @@ function turn(
   const pending = [...new Set([...issues, ...unresolved])]
   const changed = JSON.stringify(facts) !== JSON.stringify(initial)
   const handled = issues.length ? shortAnswers.includes(issues[0]!) || issues[0] === 'single'
-    : !changed && repeatedValue(input, facts, index, places, quantity, amount, schedule)
+    : !changed && (coverage || repeatedValue(input, facts, index, places, quantity, amount, schedule))
   if (!changed && !handled && !pending.length && !confirmation.test(text)) pending.push('clarify')
   const novel = local.some(hit => hit.service.id == null && !hit.remove && !namedService(hit.service.label)
     && !initial.services.some(old => key(old.label) === key(hit.service.label)))

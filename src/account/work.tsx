@@ -9,6 +9,7 @@ import { useCommand, useRead } from '@/data/requests'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { placeById, placeName } from '@/places'
+import { territoryName } from '@/places/territories'
 import { Art } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
@@ -41,7 +42,9 @@ export function WorkDetails({ work }: { work: WorkProfile }) {
         </View>
       })}
     </Section>
-    {work.areas.length > 0 && <Section title={t('Područje rada')}>
+    {!!(work.areas.length || work.territories?.length) && <Section title={t('Područje rada')}>
+      {work.territories?.map(item => <Row key={item.id} art={item.kind === 'PLACE' ? 'pin' : 'map'}
+        label={territoryName(item,language)} />)}
       {work.areas.map((area, index) => {
         const place = placeById(area.placeId)
         return <Row key={area.placeId + '-' + index} art="pin" label={place ? placeName(place, language) : area.name}

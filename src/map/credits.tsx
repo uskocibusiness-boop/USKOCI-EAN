@@ -5,6 +5,8 @@ import type { VisibleFrame } from './geometry.ts'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { InfoIcon } from 'phosphor-react-native'
 import { useT } from '@/i18n'
+import { placeAttribution } from '@/places'
+import { neighborhoodAttribution as rgz } from '@/places/anchor'
 import { Sheet } from '@/ui/page'
 import { color, font, type } from '@/ui/theme'
 
@@ -12,6 +14,9 @@ const sources = [
   ['© OpenStreetMap · ODbL', 'https://www.openstreetmap.org/copyright'],
   ['© OpenMapTiles · CC BY', 'https://openmaptiles.org/'],
   ['OpenFreeMap', 'https://openfreemap.org/'],
+  [placeAttribution.source + ' · ' + placeAttribution.license,placeAttribution.url],
+  [rgz.source + ' · ' + rgz.dataset + ' · ' + rgz.asOf, rgz.url],
+  [rgz.license,rgz.licenseUrl],
 ] as const
 
 export function Credits({ visible,browse }: {visible:VisibleFrame|null; browse:boolean}) {
@@ -53,6 +58,7 @@ export function Credits({ visible,browse }: {visible:VisibleFrame|null; browse:b
         }}>
           <Text style={[type.action, { color: color.green }]}>{name}</Text>
         </Pressable>)}
+      <Text style={type.detail}>{rgz.changes + '. Izbor naziva i šifara naselja i opština.'}</Text>
       {failed && <Text selectable style={type.detail}>{failed}</Text>}
     </Sheet>
   </>

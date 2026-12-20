@@ -5,6 +5,7 @@ import { useLocale, useT, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
 import { placeById, placeLabel } from '@/places'
+import { territoryName } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Screen, Sheet } from '@/ui/page'
@@ -157,6 +158,10 @@ export function DraftReview({ draft:d, session, onBack, change }: {
     </View>)}
     {work ? <>
       {row('bio',a.bio || t('Dodajte kratak opis'))}
+      {!!a.territoryIds?.length && <Editable label={t('Područje rada')} disabled={disabled}
+        onPress={() => change({field:'places'})} art="map">
+        {a.territoryIds.map((id,i) => <T key={id}>{territoryName({id,name:a.areas?.[i] ?? ''},language)}</T>)}
+      </Editable>}
       {anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
     </> : <>
       {row('price',<PriceLine price={{ amount:a.priceMode==='MY_PRICE'? a.price?.minor ?? null : null,

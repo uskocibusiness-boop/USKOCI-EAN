@@ -13,6 +13,7 @@ export function visibleWork(work: WorkProfile | null): WorkProfile | null {
     userId: work.userId, active: work.active, version: work.version,
     services: work.services.map(({ id, modes, capacity, label }) => ({ id, modes, capacity, label })),
     areas: work.areas.map(({ placeId, name }) => ({ placeId, name })),
+    ...(work.territories?.length ? { territories: work.territories.map(({ id, name, kind }) => ({ id, name, kind })) } : {}),
     radiusKm: work.radiusKm, bio: work.bio,
   }
 }
