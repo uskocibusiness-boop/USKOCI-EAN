@@ -1,5 +1,5 @@
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from 'phosphor-react-native'
@@ -19,8 +19,10 @@ import { AddPhotos, ChatPhoto, PhotoChoice, PhotoDialog, useDraftPhotos } from '
 import type { Draft, InterviewFocus, Role } from './models'
 import { interruptedEdit } from './recovery'
 import { DraftReview, fieldName } from './review'
+import { PendingAnswer } from './pending'
 import { useDraftSession } from './session'
 
+const answerEntry = FadeIn.duration(170).easing(Easing.out(Easing.cubic))
 const successEntry = FadeIn.duration(200).easing(Easing.bezier(.23,1,.32,1))
 function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boolean; draft?:Draft }) {
   const { t } = useLocale()
@@ -69,6 +71,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
   const reduced = useReducedMotion()
   const [saving,saveInput] = useState(false)
+  const previous = useRef(d?.version)
+  const fresh = previous.current != null && d?.version !== previous.current
+  useEffect(()=>{ previous.current=d?.version ?? 0 },[d?.version])
   const sending = pending?.kind === 'interview'
   const title = work ? t('Radni profil') : t('Objavi zadatak')
   const completed = d?.stage === 'PUBLISHED'
@@ -99,7 +104,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       session.consumeRestore()
     }
   },[session.restore])
-  useEffect(() => { if (!view) toBottom(false) },[d?.version,progress,view,toBottom])
+  useEffect(() => { if (!view) toBottom(progress==='sending' || (progress==='idle' && fresh)) },[d?.version,progress,view,toBottom])
   const edit = (field: InterviewFocus) => {
     review(false)
     session.dismiss()
@@ -161,7 +166,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     <ScrollView ref={list} style={{flex:1}} contentContainerStyle={s.conversation}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => toBottom()}>
       {initial && !failedLoad ? <Reveal style={s.greeting}>
-        <Art name="symbol" size={56}/>
+        <Art name={work ? "tool" : "publish"} size={69}/>
         <T tone="section" accessibilityRole="header" style={s.center}>{hint}</T>
         <T muted tone="detail" style={s.center}>{work ?
           t('Napišite koje usluge nudite i gde možete da radite.') :
@@ -177,12 +182,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           const { turn } = row
           return <View key={turn.requestId} style={{gap:16}}>
             <View style={s.user}><T selectable>{turn.text}</T></View>
-            {turn.state === 'DONE' && turn.reply ? <View style={s.answer}>
-              <Art name="symbol" size={29}/><T selectable style={{ flex:1 }}>{turn.reply}</T>
+            {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply ? answerEntry : undefined}>
+              <Art name="symbol" size={31}/><T selectable style={{ flex:1,lineHeight:24 }} accessibilityLiveRegion={turn===reply?'polite':'none'}>{turn.reply}</T>
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>
-            </View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
+            </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
             {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked}
               onSave={points => void session.mutate('drafts.points',{points})}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
@@ -194,9 +199,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         })}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <View style={s.user}><T>{pending.packet.text}</T></View>}
-        {sending && !checking && <View style={s.progress} accessibilityLiveRegion="polite">
-          <ActivityIndicator size="small" color={color.green}/><T tone="detail" muted>{t('Čekanje odgovora…')}</T>
-        </View>}
+        {sending && !checking && <PendingAnswer/>}
         {!work && !completed && !sending && <PhotoChoice photos={photos} disabled={locked} chat/>}
         {d?.stage==='READY' && !sending && <Reveal>
           <Touch style={s.preview} onPress={() => review(true)} disabled={locked || !!text}
@@ -249,9 +252,8 @@ const s = StyleSheet.create({
     alignSelf:'flex-end',maxWidth:'88%' },
   replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
-  progress:{ flexDirection:'row',gap:9,alignItems:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
-    borderWidth:1,borderColor:color.strongLine },
+    borderWidth:1,borderColor:color.line,backgroundColor:color.wash },
   input:{ ...type.body, flex:1,minHeight:46,maxHeight:144,paddingHorizontal:10,paddingVertical:10 },
   go:{ backgroundColor:color.green, borderRadius:24 },
   focus:{ flexDirection:'row',alignItems:'center',paddingLeft:5 },

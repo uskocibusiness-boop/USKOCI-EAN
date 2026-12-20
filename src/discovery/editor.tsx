@@ -1,13 +1,16 @@
-import { useState } from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
-import { BookmarkSimpleIcon, CaretDownIcon, CaretUpIcon, MagnifyingGlassIcon, TrashIcon } from 'phosphor-react-native'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
+import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
 import { marketName, type Language } from '@/region'
-import { Button, Field, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Art, type Subject } from '@/ui/art'
+import { Button, Field, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Rule, Sheet } from '@/ui/page'
-import { color } from '@/ui/theme'
+import { Reveal } from '@/ui/loading'
+import { color, font } from '@/ui/theme'
 import { AreaEditor, areaLabel } from './area.tsx'
 import { Dates, when } from './calendar.tsx'
 import { PriceEditor, priceLabel } from './price.tsx'
@@ -18,11 +21,27 @@ import { AudienceChoice, ModeChoice } from './toolbar.tsx'
 
 type Section = 'area' | 'mode' | 'day' | 'price' | 'order' | 'saved'
 type Props = {
+  visible: boolean
   initial: Filters
   refresh: () => void
   refreshing: boolean
   close: () => void
   apply: (filters: Filters, center: boolean, me?: MapPoint) => void
+}
+
+const illustrations: Record<Section,Subject> = {
+  area:'map', mode:'remote', day:'calendar', price:'money', order:'tasks', saved:'document',
+}
+
+function Disclosure({ expanded }: { expanded:boolean }) {
+  const reduced = useReducedMotion()
+  const motion = useAnimatedStyle(() => {
+    const target = expanded ? '180deg' : '0deg'
+    return { transform:[{ rotate: reduced ? target : withTiming(target, {duration:155,easing:Easing.out(Easing.cubic)}) }] }
+  },[expanded,reduced])
+  return <Animated.View style={[s.arrow,expanded && s.arrowOpen,motion]}>
+    <CaretDownIcon size={16} weight="bold" color={expanded ? color.green : color.secondary} />
+  </Animated.View>
 }
 
 function modeName(filters: Filters, t: Translator) {
@@ -37,16 +56,28 @@ function summary(f: Filters, language: Language, t: Translator) {
     .filter(Boolean).join(' · ')
 }
 
-export function FilterEditor({ initial, close, apply, refresh, refreshing }: Props) {
+export function FilterEditor({ visible, initial, close, apply, refresh, refreshing }: Props) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
-  const compact = width < 390 || fontScale > 1.24
+  const compact = width / Math.max(1,fontScale) < 344
   const { account } = useAccount()
   const cache = useSavedSearches(account.userId)
   const [draft, change] = useState<Filters>(initial)
   const [open, show] = useState<Section | null>(null)
   const [focus, move] = useState(false)
   const [point, locate] = useState<MapPoint>()
+  const active = useRef(visible)
+  useLayoutEffect(() => {
+    active.current = visible
+    if (!visible) {
+      locate(undefined)
+      change(defaults)
+      show(null)
+    }
+    return () => { active.current = false }
+  }, [visible])
+  // Keep Sheet mounted for its exit snapshot without rebuilding the hidden form on every map update.
+  if (!visible) return <Sheet title={t('Pretraga i filteri')} visible={false} onClose={close}><View/></Sheet>
   const remote = draft.mode === 'REMOTE'
   const order = appliedOrder(draft)
   const radius = !remote && draft.area && draft.area.kind !== 'bounds' ? draft.area.radiusKm : undefined
@@ -57,15 +88,30 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
   const unchanged = !invalid && !focus && !point && sameSearch(initial, draft)
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
   const update = (next: Filters, center?: boolean) => {
+    if (!active.current) return
     change(next)
     if (!next.area) move(false)
     else if (center) move(true)
     if (next.area?.kind !== 'near') locate(undefined)
   }
+  const selected: Record<Section,boolean> = {
+    area:!!(draft.area || draft.market), mode:draft.mode !== 'ALL' || draft.forMe,
+    day:!!(draft.day || draft.dates), price:!!(draft.withPrice || draft.offersOnly || draft.minimum || draft.basis),
+    order:order !== 'NEW', saved:!!saved,
+  }
   const section = (id: Section, label: string, detail?: string) => {
-    const Arrow = open === id ? CaretUpIcon : CaretDownIcon
-    return <Row label={label} detail={detail} trailing={<Arrow size={18} color={color.secondary} />}
-      testID={'filter-' + id} onPress={() => show(open === id ? null : id)} />
+    const expanded = open === id
+    const stack = compact || ((detail?.length ?? 0) + label.length) * 8 * fontScale > width - 138
+    return <Touch quiet testID={'filter-' + id} onPress={() => { Keyboard.dismiss(); show(expanded ? null : id) }}
+      accessibilityState={{expanded}} accessibilityLabel={detail ? label+', '+detail : label} style={s.header}>
+      <Art name={illustrations[id]} size={27} />
+      <View style={[s.texts,stack && s.stack]}>
+        <T style={s.title} ink={expanded ? color.green : color.ink}>{label}</T>
+        {!!detail && <T tone="detail" ink={selected[id] ? color.green : color.secondary}
+          style={[s.detail,!stack && s.right,selected[id] && s.strong]}>{detail}</T>}
+      </View>
+      <Disclosure expanded={expanded} />
+    </Touch>
   }
   const reset = () => { change(defaults); move(false); locate(undefined); show(null) }
   const accept = () => {
@@ -74,11 +120,11 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
     apply({ ...draft, query: draft.query.trim() }, focus && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
-  return <Sheet title={t('Pretraga i filteri')} visible onClose={close} testID="task-filters"
+  return <Sheet title={t('Pretraga i filteri')} visible={visible} onClose={close} testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
       <LinkButton label={t('Obrišite izbor')} onPress={reset} style={s.clear} />
       <Button label={unchanged ? t('Osvežite zadatke') : t('Prikažite zadatke')} onPress={accept}
-        style={!compact ? { flex: 1 } : undefined} disabled={invalid} loading={unchanged && refreshing}
+        style={!compact ? s.apply : undefined} disabled={invalid} loading={unchanged && refreshing}
         testID="filters-apply" />
     </View>}>
     <Field label={t('Šta tražite?')} value={draft.query} onChangeText={query => change({ ...draft, query })}
@@ -89,15 +135,15 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
         {section('area', t('Mesto'), draft.market && !draft.area ? marketName(draft.market, language) :
           areaLabel(draft.area, language, t))}
         {missingArea && <Notice kind="info" text={t('Prvo izaberite mesto.')} />}
-        {open === 'area' && <AreaEditor filters={draft} update={update} remotePoint={locate} />}
+        {open === 'area' && <AreaEditor filters={draft} update={update} remotePoint={position => { if (active.current) locate(position) }} />}
         {open !== 'area' && badRadius && <Notice text={t('Unesite broj od 1 do 500.')} />}
         <Rule />
       </>}
-      {section('mode', t('Način rada'), modeName(draft, t))}
-      {open === 'mode' && <View style={s.choices}>
-        <ModeChoice mode={draft.mode} onChange={mode => update(chooseMode(draft, mode))} />
+      {section('mode', t('Način rada'), modeName(draft, t) + (draft.forMe ? ' · ' + t('Za mene') : ''))}
+      {open === 'mode' && <Reveal style={s.choices}>
+        <ModeChoice inEditor mode={draft.mode} onChange={mode => update(chooseMode(draft, mode))} />
         <AudienceChoice inEditor forMe={draft.forMe} change={forMe => change({ ...draft, forMe })} />
-      </View>}
+      </Reveal>}
       <Rule />
       {section('day', t('Termin'), when(draft, language, t))}
       {open === 'day' && <Dates filters={draft} update={change} />}
@@ -106,16 +152,16 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
       {open === 'price' && <PriceEditor filters={draft} update={change} />}
       {open !== 'price' && badPrice && <Notice text={t('Proverite iznos.')} />}
       <Rule />
-      {section('order', t('Redosled zadataka'), order === 'NEW' ? undefined : orderName(order, t))}
-      {open === 'order' && <View style={s.choices}>
+      {section('order', t('Redosled zadataka'), orderName(order, t))}
+      {open === 'order' && <Reveal style={s.choices}>
         <SortOptions filters={draft} choose={(order, needsArea) => {
           change({ ...draft, order })
           show(needsArea ? 'area' : null)
         }} />
-      </View>}
+      </Reveal>}
       <Rule />
       {section('saved', t('Sačuvane pretrage'), cache.saved?.length ? String(cache.saved.length) : undefined)}
-      {open === 'saved' && <>
+      {open === 'saved' && <Reveal>
         <T muted tone="detail">{t('Na ovom uređaju čuvamo izabrane filtere bez položaja telefona i dela mape. Obaveštenja ostaju nepromenjena.')}</T>
         <Button icon={BookmarkSimpleIcon} variant="soft" label={saved ? t('Pretraga je sačuvana') : t('Sačuvajte pretragu')}
           onPress={() => void cache.change(draft, false)} disabled={!canSave || saved} testID="filter-save" style={s.save} />
@@ -132,17 +178,27 @@ export function FilterEditor({ initial, close, apply, refresh, refreshing }: Pro
           <IconButton label={t('Uklonite sačuvanu pretragu')} icon={TrashIcon} plain disabled={cache.busy}
             onPress={() => void cache.change(item, true)} />
         </View>)}
-      </>}
+      </Reveal>}
     </View>
   </Sheet>
 }
 
 const s = StyleSheet.create({
-  choices: { paddingBottom: 9, gap: 12 },
+  header:{ flexDirection:'row',alignItems:'center',gap:11,minHeight:55,paddingVertical:9 },
+  texts:{ flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8 },
+  stack:{ flexDirection:'column',alignItems:'flex-start',gap:2 },
+  strong:{ fontFamily:font.semibold },
+  title:{ flexShrink:1,fontFamily:font.semibold },
+  detail:{ flexShrink:1,fontSize:14,lineHeight:20 },
+  right:{ textAlign:'right' },
+  arrow:{ width:27,height:27,borderRadius:14,justifyContent:'center',alignItems:'center' },
+  arrowOpen:{ backgroundColor:color.tint },
+  apply:{ flex:1,paddingHorizontal:10 },
+  choices: { paddingBottom: 9, gap: 9 },
   save: { marginVertical: 13 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   description: { flex: 1, minWidth:0, minHeight: 48, justifyContent: 'center', gap: 4, paddingVertical: 11 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   column: { flexDirection: 'column-reverse', gap: 0, alignItems: 'stretch' },
   clear: { alignSelf: 'center' },
 })

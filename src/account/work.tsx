@@ -14,7 +14,7 @@ import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import type { WorkerDraft, WorkProfile } from './models.ts'
-import { back, Group, Retry, Section, useVisit } from './shared.tsx'
+import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
 
 export const useWorkDrafts = (enabled: boolean) =>
@@ -39,8 +39,8 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
       <View style={s.offer}>
         <Art name={modes.includes('ON_SITE') ? 'tool' : 'remote'} size={prominent ? 37 : 31} />
         <View style={s.copy}>
-          <T tone={prominent ? 'card' : 'body'}>{service.label}</T>
-          <T tone="detail" muted>{where} · {as}</T>
+          <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
+          <View style={s.parts}><T tone="detail" muted>{where}</T><T tone="small" ink={color.green} style={s.capacity}>{as}</T></View>
         </View>
       </View>
     </View>
@@ -75,8 +75,18 @@ function OfferSummary({ work }: { work: WorkProfile }) {
   const [open, show] = useState<'services' | 'places'>()
   const places = useMemo(() => workPlaces(work, language), [work, language])
   const { services } = work
+  const { account } = useAccount()
   const first = places[0]
   return <Group>
+    <Touch onPress={() => router.push('/osoba/' + encodeURIComponent(work.userId))}
+      style={s.owner} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
+      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={54} flat/>
+      <View style={s.copy}>
+        <T tone="card">{account.profile.name}</T>
+        <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
+      </View>
+    </Touch>
+    <Rule />
     <Services items={services.slice(0, 2)} prominent />
     {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
       label={t('Sve usluge ({n})', { n: services.length })} />}
@@ -94,9 +104,9 @@ function OfferSummary({ work }: { work: WorkProfile }) {
       {places.length > 2 && <LinkButton testID="worker-places" onPress={() => show('places')}
         label={t('Sva područja ({n})', { n: places.length })} />}
     </>}
-    {open && <Sheet title={open === 'services' ? t('Usluge') : t('Područje rada')} visible onClose={() => show(undefined)}>
+    <Sheet title={open === 'services' ? t('Usluge') : t('Područje rada')} visible={!!open} onClose={() => show(undefined)}>
       {open === 'services' ? <Services items={services} /> : <Places items={places} />}
-    </Sheet>}
+    </Sheet>
   </Group>
 }
 
@@ -185,7 +195,7 @@ export function WorkScreen() {
   const loading = result.isPending || drafts.isPending
   const editControl = work && !error && !loading && !draft && !stale && (!confirm && action.pending ?
     <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')} /> :
-    <IconButton label={t('Izmenite radni profil')} icon={PencilSimpleIcon} disabled={!!confirm || busy}
+    <IconButton label={t('Izmenite radni profil')} icon={PencilSimpleIcon} plain disabled={!!confirm || busy}
       testID="worker-edit" onPress={() => void edit()} />)
   return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
@@ -217,7 +227,10 @@ export function WorkScreen() {
 }
 
 const s = StyleSheet.create({
-  list: { gap: 16 },
+  list: { gap: 17 },
+  owner: {flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
+  parts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},
+  capacity:{paddingHorizontal:8,paddingVertical:2,borderRadius:10,backgroundColor:color.tint,overflow:'hidden'},
   copy: { flex: 1, minWidth: 0, gap: 4 },
   offer: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },

@@ -140,7 +140,7 @@ function Editor({ item, day, loading, error, reload }: {
           testID="schedule-delete" onPress={() => { action.clear(); setIssue(undefined); show({ kind: 'DELETE', source: item }) }} />
       </Group>}
     </Reveal>
-    {dialog && <Sheet visible title={dialog === 'DELETE' ? t('Obrišite lični unos') : t('Odbacite izmene?')}
+    <Sheet visible={!!dialog} title={dialog === 'DELETE' ? t('Obrišite lični unos') : t('Odbacite izmene?')}
       onClose={closePrompt}>
       <T>{dialog === 'DELETE' ? t('Obrisaćete samo svoju belešku i podsetnik. Dogovor ostaje isti.')
         : t('Izmene još nisu sačuvane.')}</T>
@@ -150,6 +150,6 @@ function Editor({ item, day, loading, error, reload }: {
         disabled={loading} testID="schedule-confirm"
         onPress={dialog === 'DELETE' ? () => submit(true) : dialog === 'RELOAD' ? retry : back} />}
       <LinkButton label={t('Odustanite')} disabled={busy} onPress={closePrompt} />
-    </Sheet>}
+    </Sheet>
   </Screen>
 }

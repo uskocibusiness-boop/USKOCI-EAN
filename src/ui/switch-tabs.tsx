@@ -1,22 +1,39 @@
+import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { T, Touch } from './controls'
 import { color } from './theme'
 
 export function SwitchTabs({ first,second,active,change,prefix }: {
   first:string; second:string; active:boolean; change:(first:boolean)=>void; prefix:string
 }) {
-  return <View style={s.line} accessibilityRole="tablist">
+  const reduced = useReducedMotion()
+  const offset = useSharedValue(active ? 0 : 1)
+  const width = useSharedValue(0)
+  useEffect(() => {
+    const destination = active ? 0 : 1
+    offset.set(reduced ? destination : withTiming(destination, {
+      duration: 208, easing: Easing.bezier(.2,.87,.23,1),
+    }))
+  },[active,reduced,offset])
+  const indicator = useAnimatedStyle(() => ({
+    opacity: width.get() > 0 ? 1 : 0,
+    transform: [{translateX:offset.get()*width.get()}],
+  }))
+  return <View style={s.line} accessibilityRole="tablist" onLayout={e => width.set(e.nativeEvent.layout.width/2)}>
     {[first,second].map((label,i) => {
       const selected = active === (i===0)
       return <Touch key={i} quiet testID={prefix+(i===0?'-current':'-previous')} accessibilityRole="tab"
-        accessibilityState={{selected}} onPress={() => change(i===0)} style={[s.tab,selected && s.selected]}>
-        <T tone={selected?'action':'body'} ink={selected?color.green:color.secondary} style={{textAlign:'center'}}>{label}</T>
+        accessibilityState={{selected}} onPress={() => { if (!selected) change(i===0) }} style={s.tab}>
+        <T tone="action" ink={selected?color.green:color.secondary} style={s.text}>{label}</T>
       </Touch>
     })}
+    <Animated.View pointerEvents="none" style={[s.marker,indicator]} />
   </View>
 }
 const s=StyleSheet.create({
   line:{flexDirection:'row',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  tab:{flex:1,minHeight:49,alignItems:'center',justifyContent:'center',padding:8,borderBottomWidth:2,borderBottomColor:'transparent'},
-  selected:{borderBottomColor:color.green},
+  tab:{flex:1,minHeight:49,alignItems:'center',justifyContent:'center',paddingHorizontal:6,paddingVertical:10},
+  text:{textAlign:'center',flexShrink:1},
+  marker:{position:'absolute',bottom:0,left:'7%',width:'36%',height:3,borderRadius:2,backgroundColor:color.green},
 })

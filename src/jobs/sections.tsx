@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useReducedMotion } from 'react-native-reanimated'
 import { ArrowLeftIcon, DotsThreeIcon } from 'phosphor-react-native'
 import { useT } from '@/i18n'
 import { back } from '@/account/shared'
@@ -19,7 +20,8 @@ export function Sections({current,select,sections,options,counts}: {
   counts?:Partial<Record<SectionName,number|null>>
 }) {
   const t=useT()
-  const {fontScale}=useWindowDimensions()
+  const {fontScale,width}=useWindowDimensions()
+  const reduce=useReducedMotion()
   const labels:Record<SectionName,string>={
     overview:t('Pregled'),agreements:t('Dogovori'),applications:t('Prijave'),messages:t('Poruke'),
   }
@@ -30,7 +32,7 @@ export function Sections({current,select,sections,options,counts}: {
     const x=positions.current[current]
     if (x!=null && room) scroll.current?.scrollTo({x:Math.max(0,x-room/2),animated})
   },[room,current])
-  useEffect(() => {center(true)},[center])
+  useEffect(() => {center(!reduce)},[center,reduce])
   return <View style={s.header}>
     <IconButton label={t('Nazad')} icon={ArrowLeftIcon} plain onPress={back} />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} ref={scroll} accessibilityRole="tablist"
@@ -38,7 +40,7 @@ export function Sections({current,select,sections,options,counts}: {
       {sections.map(key => {
         const selected=key===current
         const badge=counts?.[key] ?? 0
-        return <Touch key={key} quiet style={[s.item,{minWidth:Math.max(60,room/sections.length)},
+        return <Touch key={key} quiet style={[s.item,{minWidth:Math.max(56,room/sections.length),paddingHorizontal:width<=380?4:7},
           selected&&s.focused]} testID={'detail-'+key}
           accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={labels[key]+(badge?' '+badge:'')}
           onLayout={e=>{
@@ -63,7 +65,7 @@ export function Sections({current,select,sections,options,counts}: {
 const s=StyleSheet.create({
   header:{flexDirection:'row',alignItems:'center',gap:2,paddingHorizontal:5,
     borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  item:{paddingHorizontal:7,flexGrow:1,paddingTop:8,paddingBottom:7,gap:2,justifyContent:'center',
+  item:{flexGrow:1,paddingTop:8,paddingBottom:7,gap:2,justifyContent:'center',
     alignItems:'center',borderBottomWidth:2,borderBottomColor:'transparent'},
   count:{position:'absolute',left:19,top:-4,paddingHorizontal:4,borderRadius:12,minWidth:16,
     minHeight:16,alignItems:'center',justifyContent:'center',backgroundColor:color.green},

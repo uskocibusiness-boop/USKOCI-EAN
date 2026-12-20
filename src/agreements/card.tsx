@@ -6,7 +6,7 @@ import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
 import { card } from '@/ui/theme'
-import { JobFacts, PersonName, Tag } from '@/jobs/card'
+import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
 import { cancellationInfo, type Agreement } from './models'
@@ -39,28 +39,35 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean
 }) {
   const { t, language } = useLocale()
-  const { fontScale } = useWindowDimensions()
+  const { fontScale,width } = useWindowDimensions()
   const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
   const seats = item.task.people>1 ? countText('person',item.covers,language) : undefined
   const status = item.state!=='ACTIVE'
-  return <Touch style={[s.card,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
+  const roleByName=!sameJob && !compact && !!item.person && width/fontScale>=360
+  const participant=item.person ? <PersonName person={item.person} small={compact} detail={seats}
+    more={roleByName?<T tone="small" muted style={s.role}>{role}</T>:undefined}/> :
+    <T muted>{t('Kontakt nije dostupan')}</T>
+  return <Touch style={[s.card,width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
     testID={'agreement-'+item.id}>
-    <View style={s.labels}>
-      {!sameJob && <T tone="small" muted>{role}</T>}
+    {sameJob && participant}
+    {(sameJob || status || !roleByName) && <View style={s.labels}>
+      {!sameJob && !roleByName && <T tone="small" muted>{role}</T>}
       {(sameJob||status) && <AgreementTag item={item}/>}
-    </View>
+    </View>}
     {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
       style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
-    <JobFacts job={item.task} compact={compact} agreed={item}/>
+    {sameJob ? <PriceLine price={item}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
-    <View style={{gap:11,marginTop:'auto'}}>
+    {!sameJob && <View style={s.person}>
       <Rule />
-      {item.person ? <PersonName person={item.person} small={compact} detail={seats} /> :
-        <T muted>{t('Kontakt nije dostupan')}</T>}
-    </View>
+      {participant}
+    </View>}
   </Touch>
 })
 const s=StyleSheet.create({
-  card:{...card,padding:18,gap:13},
-  labels:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap',minHeight:26},
+  card:{...card,padding:16,gap:11},
+  narrow:{padding:13,gap:9},
+  role:{maxWidth:'38%',textAlign:'right'},
+  person:{gap:10,marginTop:'auto'},
+  labels:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'},
 })

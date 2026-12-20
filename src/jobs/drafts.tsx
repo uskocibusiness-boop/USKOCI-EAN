@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useIsFocused } from 'expo-router'
 import { TrashSimpleIcon } from 'phosphor-react-native'
 import { back, Retry, useVisit } from '@/account/shared'
 import { usePages } from '@/data/pages'
@@ -42,11 +42,15 @@ export function Drafts() {
   const visit=useVisit()
   const {account}=useAccount()
   const action=useCommand()
+  const focused=useIsFocused()
   const [target,select]=useState<DraftSummary>()
+  useEffect(()=>{
+    if (!focused) select(undefined)
+  },[focused])
   const result=usePages<DraftSummary>('drafts.list',{},last=>({before:last.updatedAt,beforeId:last.id}),{size:50})
   const close=()=>{if (!action.pending) select(undefined)}
   const remove=async()=>{
-    if (!target) return
+    if (!target || !focused || action.pending) return
     const current=visit()
     const ok=await action.run('drafts.remove',{id:target.id,version:target.version},['drafts.list'])
     if (ok) {
@@ -65,16 +69,22 @@ export function Drafts() {
         renderItem={({item})=><DraftLine item={item} remove={()=>{action.clear();select(item)}}/>}
         ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
           <Retry error={result.error} reload={()=>void result.fetchNextPage()}/>:undefined}/></Reveal>}
-    {target && <Sheet visible onClose={close} title={t('Obrišite razgovor')}
+    <Sheet visible={focused && !!target} onClose={close} title={t('Obrišite razgovor')}
       footer={<Button variant="destructive" testID="confirm-remove" label={t('Obrišite')} onPress={remove} loading={action.pending}/>}>
-      {!!target.title && <T tone="action">{target.title}</T>}
-      <T>{target.stage==='PUBLISHED'?(target.role==='WORKER' ? t('Radni profil ostaje sačuvan.') :
-        t('Objavljeni zadatak ostaje sačuvan.')):t('Brišete nacrt i ceo razgovor. Ovu radnju nije moguće opozvati.')}</T>
-      <Notice text={issue(action.error,t,language)}/>
-    </Sheet>}
+      {target && <>
+        <View style={s.row}>
+          <Art name={target.role==='WORKER'?'tool':'document'} size={33}/>
+          <T tone="action" style={s.name}>{target.title || (target.role==='WORKER'?t('Radni profil'):t('Zadatak'))}</T>
+        </View>
+        <Notice kind="warning" text={target.stage==='PUBLISHED'?(target.role==='WORKER' ? t('Radni profil ostaje sačuvan.') :
+          t('Objavljeni zadatak ostaje sačuvan.')):t('Brišete nacrt i ceo razgovor. Ovu radnju nije moguće opozvati.')}/>
+        <Notice text={issue(action.error,t,language)}/>
+      </>}
+    </Sheet>
   </Screen>
 }
 const s=StyleSheet.create({
   list:{paddingHorizontal:18,paddingBottom:24,maxWidth:740,alignSelf:'center',width:'100%'},
+  name:{flex:1},
   row:{flexDirection:'row',alignItems:'center',gap:12},
 })

@@ -1,12 +1,12 @@
 import { useEffect, type ReactNode } from 'react'
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
-  cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
+  cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated'
 import { useT } from '@/i18n'
 import { card, color } from './theme'
 
-const settle = FadeIn.duration(145).easing(Easing.bezier(.23,1,.32,1))
+const settle = FadeInDown.withInitialValues({opacity:0,transform:[{translateY:6}]}).duration(190).easing(Easing.bezier(.19,.8,.27,1))
 
 /** Mount on the first response, never on each row recycled by a list. */
 export function Reveal({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

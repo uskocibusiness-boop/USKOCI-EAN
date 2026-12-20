@@ -29,8 +29,8 @@ export function Touch({ children, style, disabled, quiet, ...props }: TouchProps
   return <AnimatedPress {...props} accessibilityRole={props.accessibilityRole ?? 'button'} disabled={disabled}
     accessibilityState={{ ...props.accessibilityState, disabled: !!disabled }}
     style={[style, disabled ? { opacity: .55 } : response]}
-    onPressIn={e => { down.set(withTiming(1, { duration: 70 })); props.onPressIn?.(e) }}
-    onPressOut={e => { down.set(withTiming(0, { duration: 135 })); props.onPressOut?.(e) }}>
+    onPressIn={e => { down.set(withTiming(1, { duration: reduced ? 0 : 66 })); props.onPressIn?.(e) }}
+    onPressOut={e => { down.set(withTiming(0, { duration: reduced ? 0 : 144 })); props.onPressOut?.(e) }}>
     {children}
   </AnimatedPress>
 }
@@ -144,7 +144,7 @@ const s = StyleSheet.create({
   rim: { borderWidth: 1, borderColor: color.line, backgroundColor: color.paper },
   number: { position: 'absolute', top: -2, right: -3, paddingHorizontal: 5, borderRadius: 15,
     backgroundColor: color.green, minWidth: 20, minHeight: 20, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 43, paddingVertical: 8, paddingHorizontal: 15, borderRadius: 30, borderWidth: 1, borderColor: color.line,
+  chip: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 30, borderWidth: 1, borderColor: color.line,
     backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   picked: { borderColor: color.green, backgroundColor: color.tint },
   checkRow: { minHeight: 46, paddingVertical: 8, flexDirection: 'row', gap: 11, alignItems: 'center' },

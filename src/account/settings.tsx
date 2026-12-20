@@ -1,44 +1,58 @@
 import { useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  BellIcon, DevicesIcon, EnvelopeSimpleIcon, GlobeHemisphereEastIcon, InfoIcon, KeyIcon, LifebuoyIcon,
-  ShieldCheckIcon, SignOutIcon, TranslateIcon, TrashIcon, UserCircleIcon, UserIcon,
+  BellIcon, BookOpenIcon, CaretRightIcon, DevicesIcon, EnvelopeSimpleIcon, GlobeHemisphereEastIcon, InfoIcon, KeyIcon, LifebuoyIcon,
+  ShieldCheckIcon, SignOutIcon, TranslateIcon, TrashIcon,
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { LanguageSheet } from '@/auth/consent'
 import { signOut } from '@/data/client'
 import { explain } from '@/data/errors'
+import { SettingsGuide } from '@/entry/guide'
 import { useLocale, useT } from '@/i18n'
 import { languageNames, marketName } from '@/region'
-import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Screen, Sheet } from '@/ui/page'
+import { color } from '@/ui/theme'
 import { back, Group, Portrait, Section, useProfileChange } from './shared.tsx'
+
+function AccountEntry({ label, onPress }: { label: string; onPress: () => void }) {
+  const { account: { profile } } = useAccount()
+  return <Touch quiet style={s.identity} onPress={onPress} accessibilityLabel={label} accessibilityHint={profile.name}>
+    <Portrait flat name={profile.name} avatarId={profile.avatarId} size={56} />
+    <View style={s.copy}>
+      <T tone="card">{profile.name}</T>
+      <T tone="detail" ink={color.green}>{label}</T>
+    </View>
+    <CaretRightIcon size={19} color={color.secondary} />
+  </Touch>
+}
 
 export function SettingsScreen() {
   const { t, language } = useLocale()
-  const [choosing, show] = useState(false)
+  const [panel, show] = useState<'language' | 'guide'>()
   const action = useProfileChange()
   return <Screen title={t('Podešavanja')} wash onBack={back} testID="settings">
     <Group>
-      <Row icon={UserCircleIcon} label={t('Nalog')} onPress={() => router.push('/podesavanja/nalog')} />
+      <AccountEntry label={t('Nalog')} onPress={() => router.push('/podesavanja/nalog')} />
       <Rule />
       <Row icon={BellIcon} label={t('Obaveštenja')} onPress={() => router.push('/podesavanja/obavestenja')} />
-      <Rule />
       <Row icon={ShieldCheckIcon} label={t('Privatnost i bezbednost')}
         onPress={() => router.push('/podesavanja/privatnost')} />
-      <Rule />
       <Row icon={TranslateIcon} label={t('Jezik aplikacije')} detail={languageNames[language]}
-        onPress={() => show(true)} disabled={action.pending} testID="settings-language" />
+        onPress={() => show('language')} disabled={action.pending} testID="settings-language" />
     </Group>
     <Notice text={explain(t, action.error)} />
     {action.stale && <LinkButton label={t('Učitajte sačuvane podatke')} disabled={action.pending}
       onPress={() => void action.reload()} />}
     <Group>
+      <Row icon={BookOpenIcon} label={t('Kratak vodič')} onPress={() => show('guide')} testID="settings-guide" />
       <Row icon={LifebuoyIcon} label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />
-      <Rule />
       <Row icon={InfoIcon} label={t('O aplikaciji')} onPress={() => router.push('/podesavanja/o-aplikaciji')} />
     </Group>
-    <LanguageSheet visible={choosing} onClose={() => show(false)} onSelect={next => {
+    <SettingsGuide open={panel === 'guide'} close={() => show(undefined)} />
+    <LanguageSheet visible={panel === 'language'} onClose={() => show(undefined)} onSelect={next => {
       if (language !== next) void action.save('account.language', { language: next })
     }} />
   </Screen>
@@ -49,9 +63,7 @@ export function AccountScreen() {
   const { session, account: { profile } } = useAccount()
   return <Screen title={t('Nalog')} onBack={back} wash testID="account">
     <Group>
-      <Row icon={UserIcon} label={t('Lični podaci')} detail={profile.name}
-        trailing={<Portrait name={profile.name} avatarId={profile.avatarId} size={44} />}
-        onPress={() => router.push('/profil/podaci')} />
+      <AccountEntry label={t('Lični podaci')} onPress={() => router.push('/profil/podaci')} />
       <Rule />
       <Row icon={EnvelopeSimpleIcon} label={t('E-pošta za prijavu')} detail={session.user.email} />
       <Row icon={GlobeHemisphereEastIcon} label={t('Zemlja naloga')} detail={marketName(profile.market, language)} />
@@ -92,3 +104,8 @@ function Logout() {
     </Sheet>
   </>
 }
+
+const s = StyleSheet.create({
+  identity: { flexDirection:'row', alignItems:'center', gap:14, paddingVertical:14 },
+  copy: { flex:1, minWidth:0, gap:2 },
+})

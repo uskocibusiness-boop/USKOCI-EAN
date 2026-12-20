@@ -5,8 +5,10 @@ import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { Screen } from '@/ui/page'
 import { MainHeader } from '@/ui/main-header'
+import { GuideInvitation } from '@/entry/guide'
 import { T, Touch } from '@/ui/controls'
 import { lift, color } from '@/ui/theme'
+import { homeLayout } from '@/ui/home-layout'
 import { useRead } from '@/data/requests'
 import { Retry } from '@/account/shared'
 import { ListLoading, Reveal } from '@/ui/loading'
@@ -23,16 +25,16 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render }: {
 }) {
   const { width,fontScale }=useWindowDimensions()
   if (!items.length) return null
-  const size = items.length===1 ? Math.min(520,width-38) : Math.min(348,width-(width<360?54:72))
+  const {size,gap,margin,interval}=homeLayout(width,fontScale,items.length)
   return <View>
-    <View style={s.line}>
+    <View style={[s.line,{paddingHorizontal:margin}]}>
       <T tone="section" style={{flexShrink:1}} accessibilityRole="header">{heading}</T>
       <Touch quiet style={s.link} onPress={() => router.push(to)}>
         <T tone="action" ink={color.green} style={{fontSize:fontScale>1.2?14:15}}>{link}</T>
       </Touch>
     </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}
-      snapToInterval={size+12} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.rail,{paddingHorizontal:margin,gap}]} scrollEnabled={items.length>1}
+      snapToInterval={interval} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
       {items.map(item => <View key={item.id} style={{width:size}}>{render(item,items.length>1)}</View>)}
     </ScrollView>
   </View>
@@ -46,29 +48,31 @@ export default function Home() {
   const result = useRead<Feed>('home.feed',{},focused,45_000)
   const feed=result.data
   const narrow = width < 355
-  const stack = fontScale > 1.45
+  const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
+  const { margin,gap } = homeLayout(width,fontScale,2)
   return <Screen tab wash scroll={false} header={<MainHeader />}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:22,gap:17}}
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={() => {
         refresh(true)
         void result.refetch().finally(() => refresh(false))
       }}/>}>
-      <View style={[s.launch, stack && { flexDirection: 'column' }]}>
+      <View style={[s.launch, {paddingHorizontal:margin,gap}, stack && { flexDirection: 'column' }]}>
         {(['publish', 'money'] as const).map(name => {
           const post = name === 'publish'
           const label = post ? t('Objavi zadatak') : t('Uskoči i zaradi')
           return <Touch key={name} accessibilityLabel={label} testID={post ? 'home-post' : 'home-earn'}
-            style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, minHeight: narrow ? 137 : 154 }]}
+            style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, minHeight: narrow ? 132 : 148 }]}
             onPress={() => router.push(post ? '/nova' : '/zadaci')}>
-            <Art name={name} size={narrow ? 47 : 53} />
+            <Art name={name} size={narrow || stack ? 48 : 55} />
             <T tone="section" style={{ textAlign: 'center', fontSize: narrow ? 18 : 21, lineHeight: narrow ? 23 : 27,
               flexShrink: 1 }}>{stack ? label : label.replace(' ', '\n')}</T>
           </Touch>
         })}
       </View>
+      <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
         !feed || result.isError ? <Retry error={result.error} reload={() => void result.refetch()}/> :
-        <Reveal style={{gap:12}}>
+        <Reveal style={{gap:16}}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>
           <Rail heading={t('Za mene')} link={t('Svi zadaci')} to="/zadaci?forMe=1" items={feed.suggestions}
@@ -82,9 +86,10 @@ export default function Home() {
   </Screen>
 }
 const s = StyleSheet.create({
-  line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:20,gap:9,flexWrap:'wrap'},
+  content:{paddingBottom:26,gap:18,alignSelf:'center',width:'100%',maxWidth:720},
+  line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:9,flexWrap:'wrap'},
   link:{minHeight:46,justifyContent:'center',alignItems:'flex-start',flexShrink:1},
-  rail:{paddingTop:6,paddingBottom:9,paddingHorizontal:19,gap:12},
-  launch: { flexDirection: 'row', gap: 13, paddingHorizontal: 19, paddingTop: 11, maxWidth: 700, alignSelf: 'center', width: '100%' },
-  door: { ...lift, paddingVertical: 15, paddingHorizontal: 9, borderColor: '#E1E6E3', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  rail:{paddingTop:6,paddingBottom:8},
+  launch: { flexDirection: 'row', paddingTop: 10, maxWidth: 720, alignSelf: 'center', width: '100%' },
+  door: { ...lift, paddingVertical: 14, paddingHorizontal: 8, gap: 9, alignItems: 'center', justifyContent: 'center' },
 })

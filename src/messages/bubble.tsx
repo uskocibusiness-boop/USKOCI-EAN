@@ -40,7 +40,7 @@ export const Bubble=memo(function Bubble({ message:p, older, newer, status, grou
     </View>}
     <View style={[s.line,p.mine&&s.right,start&&s.first,marked&&s.marked]} testID={'post-'+p.id}>
       {!p.mine && <View style={s.portrait}>
-        {end && <Portrait flat size={29} name={author} avatarId={p.author.avatarId}/>}
+        {end && <Portrait flat size={33} name={author} avatarId={p.author.avatarId}/>}
       </View>}
       <View style={[s.bubble,p.mine?s.mine:s.theirs,end&&(p.mine?s.mineTail:s.theirTail),!!picture&&s.picture]}>
         {group && !p.mine && start && <T tone="label" ink={color.green}
@@ -49,7 +49,8 @@ export const Bubble=memo(function Bubble({ message:p, older, newer, status, grou
           onPress={()=>showOriginal(p.id)}/>}
         <View style={s.body}>
           {p.kind==='TEXT' && p.text ?
-            <T style={s.text} selectable={group} onPress={group?undefined:choose}
+            <T style={s.text} selectable={group} accessibilityRole={group?undefined:'button'}
+              onPress={group?undefined:choose}
               onLongPress={!group||!p.mine?choose:undefined}>{p.text}</T> :
             picture ? <Touch quiet accessibilityLabel={t('Uvećajte fotografiju')} onPress={choose} onLongPress={choose}>
               <MediaPhoto mediaId={picture} label={t('Fotografija')}
@@ -79,18 +80,18 @@ const s=StyleSheet.create({
     borderRadius:18,backgroundColor:color.paper},
   separator:{flexDirection:'row',alignItems:'center',gap:12,marginVertical:11},
   rule:{height:StyleSheet.hairlineWidth,backgroundColor:color.strongLine,flex:1},
-  line:{flexDirection:'row',alignItems:'flex-end',marginTop:3,gap:7},
+  line:{flexDirection:'row',alignItems:'flex-end',marginTop:3,gap:6},
   right:{justifyContent:'flex-end'},
   marked:{backgroundColor:color.warm,borderRadius:16},
   voice:{flexDirection:'row',alignItems:'center',gap:4,flexShrink:1,flexWrap:'wrap'},
-  answer:{width:44,height:44,alignItems:'center',justifyContent:'center'},
+  answer:{width:46,height:46,alignItems:'center',justifyContent:'center'},
   first:{marginTop:10},
-  portrait:{width:29},
-  bubble:{maxWidth:'84%',paddingHorizontal:12,paddingVertical:8,borderRadius:17,gap:2,flexShrink:1},
+  portrait:{width:33},
+  bubble:{maxWidth:'84%',paddingHorizontal:12,paddingVertical:8,borderRadius:17,gap:4,flexShrink:1},
   body:{flexDirection:'row',alignItems:'flex-end',columnGap:8,rowGap:2,flexWrap:'wrap',justifyContent:'flex-end'},
   text:{maxWidth:'100%',flexGrow:1},
   mine:{backgroundColor:color.tint},
-  theirs:{backgroundColor:color.paper,borderWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  theirs:{backgroundColor:color.wash,borderWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   mineTail:{borderBottomRightRadius:5},
   theirTail:{borderBottomLeftRadius:5},
   stamp:{gap:3,flexDirection:'row',alignItems:'center',paddingBottom:1},

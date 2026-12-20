@@ -54,12 +54,12 @@ export function PersonName({ person, detail, small, more, link }: {
   const { language, t } = useLocale()
   const name = person.name || t('Bivši korisnik')
   const content = <>
-    <Portrait name={name} avatarId={person.avatarId} size={small ? 34 : 42} />
+    <Portrait name={name} avatarId={person.avatarId} flat size={small ? 38 : 44} />
     <View style={{ flex: 1, gap: 2 }}>
       <T tone={small ? 'detail' : 'body'} numberOfLines={link ? undefined : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
-          <StarIcon weight="fill" size={14} color={color.ink} />
+          <StarIcon weight="fill" size={14} color={color.amber} />
           <T tone="small">{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
         </> : <T tone="small" muted>{t('Još nema ocena')}</T>}
         {detail && <T tone="small" muted>· {detail}</T>}
@@ -94,7 +94,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
     <PriceLine price={agreed ?? job} minimum={minimum} small={compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
-      <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 1 : undefined}>
+      <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 2 : undefined}>
         {label}{distance && ' · ' + distance}
       </T>
     </Fact>
@@ -124,16 +124,16 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
   job: JobCardData; selected?: boolean; compact?: boolean; align?: boolean; own?: boolean; onPress?: () => void; onDismiss?: () => void
 }) {
   const t = useT()
-  const { fontScale } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
   const fixed = compact && align && !selected && fontScale <= 1.2
   return <View style={[card, compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
-    <Touch onPress={open} style={[s.body, compact && { gap: 10, padding: 15 }]} testID={'task-' + job.id}>
+    <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}]} testID={'task-' + job.id}>
       <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
         {own ? <Tag label={jobState(job.state,t)} tone={job.state === 'OPEN' ? 'green' : 'gray'} /> :
           job.mine ? <Tag label={t('Moj oglas')} /> :
           job.applied ? <Tag label={applyState(job.applied,t)} tick={job.applied === 'SELECTED'} /> : null}
-        <T tone="card" numberOfLines={compact && fontScale <= 1.4 ? 2 : 3}
+        <T tone="card" numberOfLines={fontScale > 1.25 ? undefined : compact && !selected && align ? 2 : 3}
           style={fixed ? { minHeight: Math.ceil(50*fontScale) } : undefined}>{job.title}</T>
       </View>
       <JobFacts job={job} compact={compact} />
@@ -155,5 +155,5 @@ const s = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 45 },
   slots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9, maxWidth: '100%' },
+    paddingHorizontal: 11, paddingVertical: 4, borderRadius: 15, maxWidth: '100%' },
 })

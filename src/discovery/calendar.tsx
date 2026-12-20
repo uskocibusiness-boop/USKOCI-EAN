@@ -53,8 +53,8 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
           if (!date) return <View key={i} style={s.cell} />
           const edge = date === dates?.fromDate || date === dates?.toDate
           const inside = !!dates && date >= dates.fromDate && date <= dates.toDate
-          return <Touch key={date} quiet style={[s.cell, s.date, inside && s.inside, edge && s.edge]}
-            accessibilityLabel={dateLabel(span(date), language)} accessibilityState={{ selected: inside }}
+          return <Touch key={date} quiet style={[s.cell, s.date, inside && s.inside, date===today && s.today, edge && s.edge]}
+            accessibilityLabel={(date===today ? t('Danas') + ', ' : '') + dateLabel(span(date), language)} accessibilityState={{ selected: inside }}
             disabled={date < today} onPress={() => {
               update({ ...filters, day: undefined, dates: span(anchor ?? date, date) })
               start(anchor ? undefined : date)
@@ -76,7 +76,8 @@ const s = StyleSheet.create({
   title: { textAlign: 'center', flexShrink: 1 },
   days: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 4 },
   cell: { width: '14.28571%', alignItems: 'center', justifyContent: 'center', minHeight: 29 },
-  date: { minHeight: 43, paddingVertical: 5 },
+  date: { minHeight: 44, paddingVertical: 5, borderWidth:1, borderColor:'transparent' },
+  today: { borderColor:color.green, borderRadius:19 },
   inside: { backgroundColor: color.tint },
   edge: { backgroundColor: color.green, borderRadius: 19 },
   text: { textAlign: 'center' },

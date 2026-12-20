@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { ArrowsOutSimpleIcon } from 'phosphor-react-native'
@@ -16,6 +16,7 @@ function PlaceMap({places,exact}: {places:JobPlace[]; exact:boolean}) {
   const t=useT()
   const active=useIsFocused()
   const [large,view]=useState(false)
+  useEffect(()=>{if (!active) view(false)},[active])
   const reduce=useReducedMotion()
   const markers=useMemo<MapMarker[]>(() => places.map(({latitude,longitude},i)=>({
     id:String(i),latitude,longitude,role:places.length<2?undefined:i===0?'start':'end',
@@ -38,28 +39,45 @@ function PlaceMap({places,exact}: {places:JobPlace[]; exact:boolean}) {
         <ArrowsOutSimpleIcon size={23} color={color.ink}/>
       </Touch>
     </View>
-    {large && <Modal visible onRequestClose={()=>view(false)} animationType={reduce?'none':'fade'}
+    <Modal visible={active && large} onRequestClose={()=>view(false)} animationType={reduce?'none':'fade'}
       statusBarTranslucent navigationBarTranslucent>
-      <Screen title={title} onBack={()=>view(false)} scroll={false}>{map(true)}</Screen>
-    </Modal>}
+      {active && large && <Screen title={title} onBack={()=>view(false)} scroll={false}>{map(true)}</Screen>}
+    </Modal>
   </View>
 }
 
 function Photos({ids}:{ids:string[]}) {
   const t=useT()
   const reduce=useReducedMotion()
+  const focused=useIsFocused()
   const [photo,show]=useState<string>()
+  const index=photo ? ids.indexOf(photo) : -1
+  const label=(i:number)=>t('Fotografija {n}',{n:i+1})
+  const close=()=>show(undefined)
+  const visible=focused && index>=0
+  // An open viewer cannot outlive its route or the photo's visibility.
+  useEffect(()=>{ if (photo && !visible) show(undefined) },[visible,photo])
+  const thumbnails=(picker:boolean)=><ScrollView horizontal showsHorizontalScrollIndicator={false}
+    contentContainerStyle={s.strip} keyboardShouldPersistTaps="handled">
+    {ids.map((id,i)=><Touch key={id} testID={(picker?'choose-job-photo-':'job-photo-')+i}
+      accessibilityLabel={label(i)} accessibilityState={{selected:picker && id===photo}}
+      onPress={()=>show(id)} style={picker?[s.frame,id===photo && s.selected]:s.thumb}>
+      <MediaPhoto mediaId={id} label={label(i)} style={picker?s.picker:s.thumb}/>
+    </Touch>)}
+  </ScrollView>
   return <>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
-      {ids.map((id,i)=><Touch key={id} testID={'job-photo-'+i} onPress={()=>show(id)} accessibilityLabel={t('Fotografija')+' '+(i+1)}>
-        <MediaPhoto mediaId={id} label={t('Fotografija')} style={{width:ids.length===1?220:130,height:133,borderRadius:16}}/>
-      </Touch>)}
-    </ScrollView>
-    {photo && <Modal visible statusBarTranslucent navigationBarTranslucent animationType={reduce?'none':'fade'} onRequestClose={()=>show(undefined)}>
-      <Screen title={t('Fotografija')} onBack={()=>show(undefined)} scroll={false}>
-        <MediaPhoto mediaId={photo} label={t('Fotografija')} fit="contain" style={{flex:1,width:'100%'}}/>
-      </Screen>
-    </Modal>}
+    {ids.length===1 ? <Touch quiet testID="job-photo-0" onPress={()=>show(ids[0])}
+      accessibilityLabel={t('Fotografija')}>
+      <MediaPhoto mediaId={ids[0]} label={t('Fotografija')} style={s.single}/>
+      <View pointerEvents="none" style={s.expand}><ArrowsOutSimpleIcon size={20} color={color.ink}/></View>
+    </Touch> : thumbnails(false)}
+    <Modal visible={visible} statusBarTranslucent navigationBarTranslucent
+      animationType={reduce?'none':'fade'} onRequestClose={close}>
+      {visible && photo && <Screen title={ids.length===1?t('Fotografija'):label(index)+' / '+ids.length}
+        onBack={close} scroll={false} testID="job-photo-viewer" footer={ids.length>1?thumbnails(true):undefined}>
+        <MediaPhoto mediaId={photo} label={label(index)} fit="contain" style={s.full}/>
+      </Screen>}
+    </Modal>
   </>
 }
 
@@ -85,6 +103,13 @@ export function Description({description,mediaIds,places,exactPlaces,handoff,agr
 }
 
 const s=StyleSheet.create({
+  strip:{gap:10,paddingVertical:2},
+  thumb:{width:139,height:126,borderRadius:16,backgroundColor:color.wash},
+  picker:{width:53,height:53,borderRadius:10,backgroundColor:color.wash},
+  frame:{padding:3,borderWidth:2,borderColor:'transparent',borderRadius:15},
+  selected:{borderColor:color.green},
+  single:{width:'100%',aspectRatio:1.78,maxHeight:290,borderRadius:18,backgroundColor:color.wash},
+  full:{flex:1,width:'100%'},
   map:{height:212,borderRadius:20,overflow:'hidden',backgroundColor:color.wash},
   expand:{position:'absolute',right:11,top:11,width:46,height:46,alignItems:'center',justifyContent:'center',
     backgroundColor:color.paper,borderRadius:24,boxShadow:'0px 1px 5px rgba(24,48,30,.13)'},

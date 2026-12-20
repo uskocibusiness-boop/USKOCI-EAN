@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from 'phosphor-react-native'
 import { useT } from '@/i18n'
@@ -20,6 +20,7 @@ export function AgreementList({ taskId, role, text='', active=true }: {
   taskId?:string; role?:Role; text?:string; active?:boolean
 }) {
   const query = useTerm(text)
+  const {width}=useWindowDimensions()
   const result = usePages<Agreement>('agreements.list',{ taskId,role,active,query:query||undefined },
     row => ({ before:row.updatedAt,beforeId:row.id }))
   const t = useT()
@@ -28,7 +29,7 @@ export function AgreementList({ taskId, role, text='', active=true }: {
   return <Reveal style={{flex:1}}>
     <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       key={JSON.stringify([taskId,active,query,role])}
-      data={result.items} keyExtractor={row => row.id} contentContainerStyle={s.list}
+      data={result.items} keyExtractor={row => row.id} contentContainerStyle={[s.list,width<360&&s.narrow]}
       onRefresh={() => void result.refetch()} refreshing={result.isRefetching}
       onEndReached={result.more} onEndReachedThreshold={.4}
       ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
@@ -43,6 +44,8 @@ export function AgreementList({ taskId, role, text='', active=true }: {
 
 export function Agreements() {
   const {view}=useLocalSearchParams<{view?:string}>()
+  const {width,fontScale}=useWindowDimensions()
+  const stack=width/fontScale<315
   const t = useT()
   const [active,choose] = useState(view!=='previous')
   const [text,type] = useState('')
@@ -52,8 +55,8 @@ export function Agreements() {
   useEffect(() => choose(view!=='previous'),[view])
   return <Screen tab testID="agreements" scroll={false} header={<MainHeader title={t('Dogovori')}
     search={{ open:search,toggle,value:text,onChange:type,hint:t('Ime ili zadatak'),testID:'agreements-search' }} />}>
-    <View style={s.tools}>
-      <View style={{flex:1}}><SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose}
+    <View style={[s.tools,stack&&s.wrap]}>
+      <View style={stack?s.full:s.fill}><SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose}
         prefix="agreements"/></View>
       <IconButton testID="agreements-schedule" plain icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
       <IconButton testID="agreements-role" plain icon={SlidersHorizontalIcon} label={t('Uloga u dogovoru')}
@@ -71,5 +74,9 @@ export function Agreements() {
 const s = StyleSheet.create({
   tools:{ flexDirection:'row',alignItems:'center',gap:2,paddingHorizontal:12,paddingBottom:1,
     alignSelf:'center',width:'100%',maxWidth:760 },
-  list:{ flexGrow:1,paddingHorizontal:19,paddingVertical:18,gap:14,maxWidth:760,width:'100%',alignSelf:'center' },
+  fill:{flex:1},
+  full:{width:'100%'},
+  wrap:{flexWrap:'wrap',justifyContent:'flex-end'},
+  list:{ flexGrow:1,paddingHorizontal:16,paddingTop:13,paddingBottom:18,gap:12,maxWidth:760,width:'100%',alignSelf:'center' },
+  narrow:{paddingHorizontal:12,gap:10,paddingTop:10},
 })

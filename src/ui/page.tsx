@@ -42,15 +42,16 @@ type ScreenProps = {
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
   keyboard, tab, testID }: ScreenProps) {
   const insets = useSafeAreaInsets()
+  const {width} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
   return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
     style={[s.fill, { paddingTop: insets.top, backgroundColor: wash ? color.wash : color.paper }]}>
     {header ?? (title && <Header title={title} back={onBack} end={end} />)}
     {scroll ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingBottom: 22 + (footer ? 0 : bottom) }, style]}>
+      showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingHorizontal:width<360?14:20, paddingBottom: 22 + (footer ? 0 : bottom) }, style]}>
       {children}
     </ScrollView> : <View style={[s.fill, !footer && { paddingBottom: bottom }, style]}>{children}</View>}
-    {footer && <View style={[s.footer, { paddingBottom: 10 + bottom }]}>{footer}</View>}
+    {footer && <View style={[s.footer, { paddingBottom: 10 + bottom, paddingHorizontal:width<360?14:20 }]}>{footer}</View>}
   </KeyboardAvoidingView>
 }
 
@@ -114,7 +115,7 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
     if (entered.current || !measured.current || !shown.current || exit) return
     entered.current = true
     position.set(reduced ? 0 : withTiming(0, {
-      duration: sheetDuration(measured.current, false), easing: Easing.bezier(.2, .8, .24, 1),
+      duration: sheetDuration(measured.current, false), easing: Easing.bezier(.18, .84, .24, 1),
     }))
   }
   useLayoutEffect(() => {

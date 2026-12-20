@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
 import { useT } from '@/i18n'
 import { JobCard } from '@/jobs/card'
 import type { JobCardData } from '@/jobs/models'
@@ -12,11 +13,18 @@ type Props = {
   dismiss: () => void; retry: () => void; measure: (height: number) => void
 }
 
+export function RemoteSelection({ job, dismiss }: Pick<Props, 'job' | 'dismiss'>) {
+  const t = useT()
+  return <Sheet visible={!!job} title={t('Na daljinu')} onClose={dismiss}>
+    {job && <JobCard job={job} selected compact onPress={() => {
+      dismiss()
+      router.push('/zadatak/' + job.id)
+    }} />}
+  </Sheet>
+}
+
 export function SelectedCard({ job, waiting, failed, height, bottom, dismiss, retry, measure }: Props) {
   const t = useT()
-  if (job?.mode === 'REMOTE') return <Sheet visible title={t('Na daljinu')} onClose={dismiss}>
-    <JobCard job={job} selected compact />
-  </Sheet>
   return <View style={[s.peek, { bottom, maxHeight: Math.max(128, height) }]}
     testID="map-selection" onLayout={e => { if (job) measure(Math.ceil(e.nativeEvent.layout.height)) }}>
     <ScrollView contentContainerStyle={s.padding} showsVerticalScrollIndicator={false}>

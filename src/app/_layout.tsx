@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@
 import NetInfo from '@react-native-community/netinfo'
 import type { Session } from '@supabase/supabase-js'
 import { Intro } from '@/entry/intro'
+import { useGuideOrigin } from '@/entry/guide-origin'
 import { useAlertRuntime } from '@/alerts/runtime'
 import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
@@ -42,6 +43,7 @@ function Routes() {
 }
 
 function Application() {
+  useGuideOrigin()
   const [session, setSession] = useState<Session | null | undefined>()
   const reduced = useReducedMotion()
   const t = useT()

@@ -95,10 +95,10 @@ function Planner() {
     <Agenda key={today + day} scope="DAY" day={day} onEdit={edit} nextDay={next} onJump={select} covered={!!picker} />
     <Row art="document" label={t('Završeni dogovori')} onPress={() => router.push('/(tabs)/dogovori?view=previous')} />
     {picker === 'DATE' ? <DatePicker day={day} today={today} onClose={() => show(undefined)}
-      onChange={value => { show(undefined); select(value) }} /> : picker && <Sheet visible title={picker === 'ACTIVE' ? t('Izaberite dogovor') : t('Bez tačnog termina')}
+      onChange={value => { show(undefined); select(value) }} /> : <Sheet visible={!!picker} title={picker === 'ACTIVE' ? t('Izaberite dogovor') : t('Bez tačnog termina')}
       onClose={() => show(undefined)} testID="schedule-agreements">
       <Legend />
-      <Agenda scope={picker} day={day} onEdit={edit} onLeave={() => show(undefined)} />
+      {picker && <Agenda scope={picker} day={day} onEdit={edit} onLeave={() => show(undefined)} />}
     </Sheet>}
   </Screen>
 }

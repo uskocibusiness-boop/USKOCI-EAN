@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { StarIcon } from 'phosphor-react-native'
-import { useVisit } from '@/account/shared'
+import { Portrait, useVisit } from '@/account/shared'
 import { useCommand } from '@/data/requests'
 import { useLocale, type Translator } from '@/i18n'
-import { PersonName } from '@/jobs/card'
+import { formatDateTime } from '@/region'
+import { Art } from '@/ui/art'
 import { agreementReads } from '@/jobs/offer'
 import { issue } from '@/jobs/problem'
 import { Button, Field, Notice, T, Touch } from '@/ui/controls'
@@ -53,6 +54,12 @@ export function ActionSheet({g,action,close,reload}:{
   const [score,rate]=useState(0)
   const label=actionLabel(action,g,t)
   const review=action==='review'
+  const responding=action==='accept'||action==='decline'||action==='retract'
+  const ending=action==='cancel'||action==='accept'
+  const last=g.events.at(-1)
+  const proposal=responding && !g.restricted && last?.kind==='CANCEL_PROPOSED'?last.detail:null
+  const person=g.restricted?null:g.person
+  const title=g.task.title==='…' ? '' : g.task.title
   const required=action==='object'||action==='cancel'
   const note=required || review || action==='propose' || action==='submit'
   const send=review?t('Pošaljite ocenu'):action==='object'?t('Pošaljite primedbu'):label
@@ -68,21 +75,56 @@ export function ActionSheet({g,action,close,reload}:{
   }
   return <Sheet visible testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
     footer={<Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}
-      variant={action==='cancel'||action==='accept'?'destructive':'primary'}/>}>
-    {g.person && <PersonName person={g.person} small/>}
-    <T muted tone="detail">{details(action,g,t)}</T>
-    {review && <View style={{flexDirection:'row',justifyContent:'center'}} accessibilityRole="radiogroup">
-      {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending} testID={'rate-'+n} accessibilityRole="radio"
-        accessibilityLabel={n+' / 5'} accessibilityState={{checked:n===score}} style={{minHeight:52,maxWidth:57,flex:1,
-          alignItems:'center',justifyContent:'center'}} onPress={()=>{rate(n);clear()}}>
-        <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
-      </Touch>)}
+      variant={ending?'destructive':'primary'}/>}>
+    <View style={s.context}>
+      {person?.name ? <Portrait flat name={person.name} avatarId={person.avatarId} size={46}/> :
+        <Art name="agreements" size={43}/>}
+      <View style={s.identity}>
+        <T tone="action">{person?.name || t('Kontakt nije dostupan')}</T>
+        {!!title && title!==person?.name && <T muted tone="detail">{title}</T>}
+      </View>
+    </View>
+    {!!proposal && <View style={s.proposal}>
+      <T tone="label" muted>{t('Poruka uz predlog')}</T>
+      <T selectable>{proposal}</T>
+    </View>}
+    {responding && g.cancelUntil && <T muted tone="small">
+      {t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}
+    </T>}
+    {!review && <T tone="detail" ink={ending?color.danger:color.ink}>{details(action,g,t)}</T>}
+    {review && <View style={s.rating}>
+      <View style={s.ratingTitle}>
+        <T tone="action" style={s.shrink}>{t('Vaša ocena')}</T>
+        {!!score && <T tone="action" ink={color.green} accessibilityLiveRegion="polite">{score} / 5</T>}
+      </View>
+      <View style={s.stars} accessibilityRole="radiogroup" accessibilityLabel={t('Vaša ocena')}>
+        {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending} testID={'rate-'+n} accessibilityRole="radio"
+          accessibilityLabel={n+' / 5'} accessibilityState={{checked:n===score}} style={[s.star,n===score&&s.chosen]}
+          onPress={()=>{rate(n);clear()}}>
+          <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
+        </Touch>)}
+      </View>
     </View>}
     {note && <Field testID="agreement-note" label={review?t('Komentar (opciono)'):
       action==='object'?t('Šta još treba uraditi?'):action==='cancel'?t('Razlog prekida'):t('Poruka (opciono)')}
       multiline maxLength={review?800:1500} editable={!pending} value={detail}
-      onChangeText={value=>{write(value);clear()}} style={{minHeight:82}}/>}
+      onChangeText={value=>{write(value);clear()}} style={s.field}/>}
+    {review && <T tone="detail" muted>{details(action,g,t)}</T>}
     {g.restricted && note && !review && <T muted tone="small">{t('Druga strana neće videti ovu belešku.')}</T>}
     <Notice text={issue(error,t,language)}/>
   </Sheet>
 }
+
+const s=StyleSheet.create({
+  context:{flexDirection:'row',alignItems:'center',gap:12,paddingBottom:12,
+    borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  identity:{flex:1,gap:2},
+  proposal:{backgroundColor:color.wash,gap:4,borderRadius:14,padding:12},
+  rating:{gap:5},
+  ratingTitle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  shrink:{flexShrink:1},
+  stars:{flexDirection:'row',justifyContent:'center',gap:3},
+  star:{minHeight:52,maxWidth:58,flex:1,alignItems:'center',justifyContent:'center',borderRadius:14},
+  chosen:{backgroundColor:color.warm},
+  field:{minHeight:82,maxHeight:160},
+})

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, MapPinIcon, XCircleIcon } from 'phosphor-react-native'
+import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from 'phosphor-react-native'
 import { back, Retry, useVisit } from '@/account/shared'
 import { AgreementList } from '@/agreements/list'
 import { useCommand, useRead } from '@/data/requests'
@@ -9,12 +9,12 @@ import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { Inbox } from '@/messages/inbox'
 import { PublicQuestions } from '@/questions'
-import { Button, IconButton, Notice, Row, T } from '@/ui/controls'
+import { Button, IconButton, LinkButton, Notice, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
 import { Applications } from './applications'
 import { Apply } from './apply'
-import { JobFacts, PersonName, Slots, Tag } from './card'
+import { Fact, JobFacts, PersonName, Slots, Tag } from './card'
 import { Description } from './description'
 import { jobState } from './format'
 import { applyStatus, taskAction, taskReads, type TaskAction } from './offer'
@@ -22,10 +22,10 @@ import { issue } from './problem'
 import { ownerTabs, Sections, type SectionName } from './sections'
 import type { Job } from './models'
 
-function TaskOptions({job,close,reload}:{job:Job;close:()=>void;reload:()=>void}) {
+function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:()=>void;reload:()=>void}) {
   const {t,language}=useLocale()
   const visit=useVisit()
-  const {run,error,pending}=useCommand()
+  const {run,error,pending,clear}=useCommand()
   const [confirm,choose]=useState<TaskAction>()
   const action=taskAction(job)
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
@@ -34,22 +34,25 @@ function TaskOptions({job,close,reload}:{job:Job;close:()=>void;reload:()=>void}
       t('Zadatak se uklanja iz pretrage. Sve prijave se zatvaraju.')
   function go(path:string) { close();router.push(path) }
   async function submit() {
-    if (!confirm || confirm!==action) return
+    if (!visible || pending || !confirm || confirm!==action) return
     const current=visit()
     const receipt=await run('tasks.'+confirm,{id:job.id,version:job.version,confirm:true},taskReads)
     if (!current()) return
     if (receipt) close()
     else reload()
   }
-  return <Sheet visible title={confirm?title:t('Opcije')} testID="task-options" onClose={()=>{if (!pending) close()}}
+  return <Sheet visible={visible} title={confirm?title:t('Opcije')} testID="task-options" onClose={()=>{if (!pending) close()}}
     footer={confirm && <Button label={title} loading={pending} disabled={confirm!==action} onPress={submit}
       testID="task-confirm" variant={confirm==='reopen'?'primary':'destructive'}/>}>
     {confirm ? <>
-      <T tone="action">{job.title}</T><T>{text}</T>
+      <Fact art="document"><T tone="action">{job.title}</T></Fact>
+      <Notice kind={confirm==='reopen'?'info':'warning'} text={text}/>
       <Notice text={issue(error,t,language)}/>
+      <LinkButton style={s.middle} disabled={pending} label={t('Odustanite')}
+        onPress={()=>{clear();choose(undefined)}}/>
     </> : <>
       {job.state==='OPEN' && job.mode==='ON_SITE' &&
-        <Row label={t('Prikažite na mapi')} icon={MapPinIcon} onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
+        <Row label={t('Prikažite na mapi')} art="map" onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
       {action && <Row testID={'task-'+action} label={title} icon={action==='reopen'?ArrowsClockwiseIcon:XCircleIcon}
         danger={action==='cancel'} onPress={()=>choose(action)}/>}
       {!job.mine && <Row icon={FlagIcon} label={t('Prijavite zadatak')} onPress={()=>go('/podrska?taskId='+job.id)}/>}
@@ -60,14 +63,14 @@ function TaskOptions({job,close,reload}:{job:Job;close:()=>void;reload:()=>void}
 
 function Overview({job}: {job:Job}) {
   const {t,language}=useLocale()
-  return <Reveal style={{gap:17}}>
+  return <Reveal style={s.overview}>
     {job.state!=='OPEN' && <Tag tone="gray" label={jobState(job.state,t)}/>}
     <T tone="title" accessibilityRole="header">{job.title}</T>
     <JobFacts job={job}/>
     {!job.mine ? <PersonName person={job.owner} detail={timeAgo(job.publishedAt,language,job.zone)}
       more={<Slots job={job}/>} link/>:
-      <View style={{flexDirection:'row',justifyContent:'space-between',gap:12,alignItems:'center'}}>
-        <T muted tone="detail">{timeAgo(job.publishedAt,language,job.zone)}</T><Slots job={job}/>
+      <View style={s.meta}>
+        <T style={s.time} muted tone="detail">{timeAgo(job.publishedAt,language,job.zone)}</T><Slots job={job}/>
       </View>}
     <Rule/>
     <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff} mediaIds={job.mediaIds}
@@ -80,12 +83,20 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const {t}=useLocale()
   const initial=ownerTabs.find(key=>key===tab)??'overview'
   const [section,view]=useState<SectionName>(initial)
-  const [menu,show]=useState(false)
-  const [applying,apply]=useState(false)
+  const focused=useIsFocused()
+  const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;visible:boolean;version:number}>()
+  function open(kind:'menu'|'apply') {
+    setPanel(previous=>({kind,key:(previous?.key??0)+1,visible:true,version:job.version}))
+  }
+  const close=()=>setPanel(current=>current && {...current,visible:false})
   const current=job.mine?section:'overview'
   useEffect(()=>view(initial),[initial,applicationId])
-  const options=()=>show(true)
+  const options=()=>open('menu')
   const availability=applyStatus(job)
+  const currentPanel=focused && panel?.version===job.version && (panel.kind!=='apply'||availability==='available')
+  useEffect(()=>{
+    if (panel?.visible && !currentPanel) close()
+  },[panel?.visible,currentPanel])
   let footer:ReactNode
   switch (availability) {
     case 'agreed': footer=<Button label={t('Pogledajte dogovor')} onPress={()=>router.push('/dogovor/'+job.agreementId)}/>; break
@@ -94,7 +105,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     case 'conflict': footer=<Notice kind="warning" text={t('Termin se preklapa sa već dogovorenim poslom.')}/>; break
     case 'unavailable': footer=<Notice kind="warning" text={t('Proverite u kom svojstvu možete da radite ovaj posao.')}/>; break
     case 'available': footer=<Button testID="apply" label={job.priceMode==='OFFERS'?t('Pošaljite ponudu'):t('Prijavite se za zadatak')}
-      onPress={()=>apply(true)}/>; break
+      onPress={()=>open('apply')}/>; break
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount}}/>:undefined
@@ -105,8 +116,10 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
       <Inbox taskId={job.id} starter={job.hasGroup?<View style={{paddingHorizontal:20}}>
         <Row testID="task-group" label={t('Zajednički razgovor')} art="people" onPress={()=>router.push('/razgovor/'+job.id)}/>
       </View>:undefined}/>}
-    {menu && <TaskOptions job={job} close={()=>show(false)} reload={reload}/>}
-    {applying && availability==='available' && <Apply job={job} close={()=>apply(false)} reload={reload}/>}
+    {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={currentPanel && panel.visible}
+      close={close} reload={reload}/>}
+    {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={currentPanel && panel.visible}
+      close={close} reload={reload}/>}
   </Screen>
 }
 
@@ -118,5 +131,12 @@ export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicat
   if (!result.data || result.isError) return <Screen title={t('Zadatak')} onBack={back}>
     {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  return <Task job={result.data} tab={tab} applicationId={applicationId} reload={reload}/>
+  return <Task key={id} job={result.data} tab={tab} applicationId={applicationId} reload={reload}/>
 }
+
+const s=StyleSheet.create({
+  overview:{gap:15},
+  middle:{alignSelf:'center'},
+  meta:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
+  time:{flexShrink:1},
+})

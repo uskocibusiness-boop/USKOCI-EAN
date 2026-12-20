@@ -53,7 +53,11 @@ function Summary({ listOnly: remote, level, setLevel, measure, results }: Props)
     accessibilityLabel={count + '. ' + action}
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
-    <View style={s.summary}>{label}<Direction weight="bold" color={color.green} size={16} /></View>
+    <View style={s.summary}>
+      <View style={s.balance} />
+      {label}
+      <Direction weight="bold" color={color.green} size={16} />
+    </View>
   </Touch>
 }
 
@@ -63,7 +67,7 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
   if (result.isPending) return null
   if (result.isError) return <Empty title={t('Podaci nisu učitani')} detail={explain(t, result.error)}
     action={t('Pokušajte ponovo')} onPress={() => void result.refetch({ cancelRefetch: false })} />
-  if (exitGroup) return <Empty title={t('U ovoj grupi više nema otvorenih zadataka.')}
+  if (exitGroup) return <Empty art="tasks" title={t('U ovoj grupi više nema otvorenih zadataka.')}
     action={t('Prikažite sve rezultate')} onPress={exitGroup} />
   if (filters.forMe) return <View style={{ alignItems: 'center' }}>
     <Empty art="tool" title={t('Nema zadataka za ovaj izbor.')} />
@@ -151,6 +155,7 @@ const s = StyleSheet.create({
   systemBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: color.paper },
   notch: { width: 37, height: 4, backgroundColor: color.strongLine, borderRadius: 5 },
   count: { flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  balance:{ width:16 },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 19 },
   group: { flexDirection: 'row', gap: 5, minHeight: 44, alignItems: 'center' },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BackHandler, StyleSheet, View } from 'react-native'
+import { BackHandler, Keyboard, StyleSheet, View } from 'react-native'
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router'
 import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
@@ -21,7 +21,7 @@ import { pinWindow } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
 import { tabOffset, tabSpace } from './navigation.ts'
-import { SelectedCard } from './peek.tsx'
+import { RemoteSelection, SelectedCard } from './peek.tsx'
 import { useFocusedPins, useResults, useSelected } from './queries.ts'
 import { corners, groupScope, heights, markerFor, needsTaskLookup, pointOf, type Level } from './results.ts'
 import { Toolbar } from './toolbar.tsx'
@@ -37,6 +37,7 @@ export function DiscoveryScreen() {
   const [selectedId, select] = useState<string | null>(() => fromRoute(params).selectedId)
   const [group, setGroup] = useState<Scope>()
   const [panel, open] = useState(false)
+  const [opening, begin] = useState(0)
   const [level, setLevel] = useState<Level>(0)
   const [revision, reset] = useState(0)
   const [size, resize] = useState<Frame>({ width: 0, height: 0 })
@@ -113,10 +114,18 @@ export function DiscoveryScreen() {
   const leaveGroup = () => { setGroup(undefined); reset(n => n + 1) }
   const openFilters = () => {
     if (location.busy) location.clear()
+    // Remount the form only on a new opening. Keep the sheet owner alive
+    // during a dismissal so a swipe follows through to the bottom.
+    begin(n => n + 1)
     open(true)
   }
-  function apply(next: Filters, center = false, device?: MapPoint) {
+  function closeFilters() {
+    Keyboard.dismiss()
     open(false)
+  }
+  useEffect(() => { if (!focused) open(false) }, [focused])
+  function apply(next: Filters, center = false, device?: MapPoint) {
+    if (panel) closeFilters()
     dismiss()
     leaveGroup()
     location.clear()
@@ -278,7 +287,8 @@ export function DiscoveryScreen() {
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={focused}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply({ ...filters, forMe: false })} />
-        {selectedId && <SelectedCard job={job}
+        <RemoteSelection job={focused && selectedId && job?.mode === 'REMOTE' ? job : undefined} dismiss={dismiss} />
+        {selectedId && job?.mode !== 'REMOTE' && <SelectedCard job={job}
           waiting={results.result.isPending || (missingCard && (lookup.isFetching || results.result.isFetchingNextPage))}
           failed={(missingCard && lookup.isError) || results.result.isError}
           height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
@@ -289,9 +299,9 @@ export function DiscoveryScreen() {
       </>}
       <Toolbar counts={counts} filters={filters} full={full} selected={!!selectedId} apply={apply} search={openFilters} measure={header} />
     </View>
-    {panel && <FilterEditor initial={filters} close={() => open(false)} apply={apply}
+    {opening > 0 && <FilterEditor key={opening} visible={focused && panel} initial={filters} close={closeFilters} apply={apply}
       refreshing={results.result.isFetching} refresh={() => {
-        open(false)
+        closeFilters()
         void results.result.refetch({ cancelRefetch: false })
       }} />}
   </Screen>

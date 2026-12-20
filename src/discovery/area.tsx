@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CrosshairIcon } from 'phosphor-react-native'
+import { CheckCircleIcon, CrosshairIcon } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
@@ -10,6 +10,7 @@ import { Button, Check, Chip, Field, LinkButton, Notice, Row, T } from '@/ui/con
 import {
   chooseArea, chooseCity, chooseMarket, pickedCity, roundedCenter, validRadius, type Area, type Filters,
 } from './filters.ts'
+import { color } from '@/ui/theme'
 import { LocationWarning, useLocationRequest } from './location.tsx'
 
 export function areaLabel(area: Area | undefined, language: Language, t: Translator) {
@@ -30,6 +31,7 @@ export function AreaEditor({ filters, update, remotePoint }: {
   const latest = useRef(filters)
   useLayoutEffect(() => { latest.current = filters }, [filters])
   const { area, market } = filters
+  const selected = pickedCity(area)
   const available = useMemo(() => {
     const countries = new Set(account.markets.map(item => item.id))
     const local = market ?? (text.trim() ? undefined : account.profile.market)
@@ -78,6 +80,7 @@ export function AreaEditor({ filters, update, remotePoint }: {
     </T>}
     {available.length ? <View>
       {available.map(item => <Row key={item.id} art="pin" label={placeLabel(item, language)}
+        trailing={selected?.id === item.id ? <CheckCircleIcon color={color.green} size={23} weight="fill"/> : undefined}
         testID={'choose-' + item.id} onPress={() => pick(chooseCity(filters, item), true)} />)}
     </View> : <Notice kind="info" text={t('Nema tog mesta na spisku. Možete izabrati područje na mapi.')} />}
   </View>

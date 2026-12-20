@@ -24,15 +24,23 @@ import { originalPost, resolveReply, sameOriginal, targetFor, type Original, typ
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
 function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
   const t=useT()
-  const name=thread.partner?.name || (thread.kind==='GROUP'?t('Zajednički razgovor'):t('Bivši korisnik'))
+  const {width,fontScale}=useWindowDimensions()
+  const narrow=width/fontScale<330
+  const group=thread.kind==='GROUP'
+  const person=thread.restricted?null:thread.partner
+  const name=group?t('Zajednički razgovor'):thread.restricted?t('Kontakt nije dostupan'):person?.name || t('Bivši korisnik')
+  const topic=!thread.restricted && thread.title!==name?thread.title:''
+  const primary=group && topic?topic:name
+  const secondary=group && topic?name:topic
   return <View style={s.header}>
     <IconButton icon={ArrowLeftIcon} label={t('Nazad')} plain onPress={back}/>
-    <Touch style={s.headline} onPress={menu} quiet accessibilityLabel={name+', '+t('Opcije razgovora')}>
-      {thread.partner ? <Portrait name={name} avatarId={thread.partner.avatarId} size={38} flat/> :
-        <Art name="people" size={35}/>}
+    <Touch style={[s.headline,narrow&&s.tight]} onPress={menu} quiet
+      accessibilityLabel={[primary,secondary,t('Opcije razgovora')].filter(Boolean).join(', ')}>
+      {group ? <Art name="people" size={narrow?36:42}/> :
+        <Portrait name={name} avatarId={person?.avatarId??null} size={narrow?38:42} flat/>}
       <View style={{flex:1,gap:2}}>
-        <T tone="action" numberOfLines={1}>{name}</T>
-        {!thread.restricted && <T tone="small" numberOfLines={1} muted>{thread.title}</T>}
+        <T tone="action" numberOfLines={narrow?2:1}>{primary}</T>
+        {!!secondary && <T tone="small" numberOfLines={1} muted>{secondary}</T>}
       </View>
     </Touch>
     <IconButton testID="thread-menu" icon={DotsThreeIcon} size={27} label={t('Opcije razgovora')} plain onPress={menu}/>
@@ -157,8 +165,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         ListFooterComponent={result.isFetchingNextPage ? <Loading/> :
           result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.fetchNextPage()}/> :
           result.hasNextPage ? <LinkButton label={t('Starije poruke')} disabled={result.isFetching}
-            onPress={()=>void result.fetchNextPage({cancelRefetch:false})}/> :
-          group ? <T tone="small" style={s.groupTitle} muted>{t('Zajednički razgovor')}</T> : undefined}
+            onPress={()=>void result.fetchNextPage({cancelRefetch:false})}/> : undefined}
         renderItem={renderPost}/>}
     {!near && <IconButton style={s.jump} icon={ArrowDownIcon} label={t('Najnovije poruke')}
       onPress={latest} badge={thread.unread} ink={color.green}/>}
@@ -206,9 +213,9 @@ function Conversation({id,navigation,groupId}:RoomProps) {
 const s=StyleSheet.create({
   header:{flexDirection:'row',paddingHorizontal:7,paddingVertical:5,alignItems:'center',gap:4,
     borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  headline:{flexDirection:'row',alignItems:'center',flex:1,gap:10,minHeight:47},
-  surface:{backgroundColor:color.wash},
+  headline:{flexDirection:'row',alignItems:'center',flex:1,gap:10,minHeight:48},
+  tight:{gap:7},
+  surface:{backgroundColor:color.paper},
   list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,maxWidth:750,width:'100%',alignSelf:'center'},
-  groupTitle:{textAlign:'center',alignSelf:'center',paddingVertical:10},
   jump:{...lift,position:'absolute',bottom:14,right:17},
 })

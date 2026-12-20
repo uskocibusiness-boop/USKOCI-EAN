@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import {
-  CalendarBlankIcon, CameraIcon, ChatCircleDotsIcon, DotsThreeIcon, FlagIcon, GearSixIcon,
-  ListChecksIcon, PaperPlaneTiltIcon, PencilSimpleIcon, ProhibitIcon, StarIcon,
+  CameraIcon, DotsThreeIcon, FlagIcon, GearSixIcon,
+  PencilSimpleIcon, ProhibitIcon, StarIcon,
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
@@ -29,16 +29,17 @@ function Stats({ data, personal }: { data: PersonView; personal?: boolean }) {
   const { person } = data
   const wrap = width / Math.max(1, fontScale) < 330
   const completed = <>
-    <T tone="title">{data.completed ?? '—'}</T>
-    <T tone="small" muted>{t('Završeni dogovori')}</T>
+    <T tone="section">{data.completed ?? '—'}</T>
+    <T tone="small" muted style={s.center}>{t('Završeni dogovori')}</T>
   </>
   return <View style={[s.stats, wrap && s.column]}>
     <Touch style={[s.stat, !wrap && s.stretch]} accessibilityRole="link" onPress={() => ratings(person.id)}>
-      {person.rating !== null && <View style={s.rating}>
-        <StarIcon size={19} weight="fill" color={color.orange} />
-        <T tone="title">{person.rating.toLocaleString(localeTags[language], { maximumFractionDigits: 2 })}</T>
-      </View>}
-      <T tone={person.reviews ? 'small' : 'detail'} muted={!!person.reviews}>
+      <View style={s.rating}>
+        <StarIcon size={20} weight={person.rating === null ? 'regular' : 'fill'}
+          color={person.rating === null ? color.secondary : color.orange} />
+        <T tone="section">{person.rating?.toLocaleString(localeTags[language], { maximumFractionDigits: 2 }) ?? '—'}</T>
+      </View>
+      <T tone="small" muted style={s.center}>
         {person.reviews ? countText('review', person.reviews, language) : t('Još nema ocena')}
       </T>
     </Touch>
@@ -57,37 +58,41 @@ export function ProfileScreen() {
   const drafts = useWorkDrafts(focused)
   const { name, avatarId } = account.profile
   const { width, fontScale } = useWindowDimensions()
-  const stack = width / Math.max(1, fontScale) < 285
+  const stack = width / Math.max(1, fontScale) < 320
   const data = detail.isError || detail.data?.person.id !== account.userId ? undefined : detail.data
   const work = data?.work
   const status = work ? (work.active ? t('Aktivan profil') : t('Profil je na pauzi')) :
     drafts.data?.length ? t('Nacrt') : undefined
   return <Screen title={t('Moj profil')} onBack={back} wash testID="my-profile"
-    end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} testID="profile-edit"
+    end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} plain testID="profile-edit"
       onPress={() => router.push('/profil/podaci')} />}>
-    <View style={[s.intro, stack && s.column]}>
-      <Touch onPress={photo} accessibilityLabel={t('Fotografija profila')} testID="profile-photo">
-        <Portrait name={name} avatarId={avatarId} />
-        <View style={s.camera}><CameraIcon size={16} color={color.paper} weight="bold" /></View>
-      </Touch>
-      <T tone="title" style={stack ? s.stacked : s.stretch}>{name}</T>
-    </View>
-    {detail.isError ? <Retry error={detail.error} reload={() => void detail.refetch()} /> :
-      data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
-    <LinkButton label={t('Pogledajte javni profil')} testID="profile-preview"
-      onPress={() => router.push('/osoba/' + account.userId)} />
     <Group>
+      <View style={[s.intro, stack && s.column]}>
+        <Touch onPress={photo} accessibilityLabel={t('Fotografija profila')} testID="profile-photo">
+          <Portrait flat size={86} name={name} avatarId={avatarId} />
+          <View style={s.camera}><CameraIcon size={16} color={color.paper} weight="bold" /></View>
+        </Touch>
+        <View style={stack ? s.stacked : s.stretch}>
+          <T tone="title" style={stack && s.center}>{name}</T>
+          <LinkButton label={t('Pogledajte javni profil')} testID="profile-preview"
+            style={stack ? s.centerLink : s.preview} textStyle={s.previewLabel}
+            onPress={() => router.push('/osoba/' + account.userId)} />
+        </View>
+      </View>
+      {detail.isError ? <Retry error={detail.error} reload={() => void detail.refetch()} /> :
+        data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
+      <Rule />
       <Row art="tool" label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
     </Group>
     <Section title={t('Moje aktivnosti')}>
-      <Row icon={ListChecksIcon} label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
-      <Row icon={PaperPlaneTiltIcon} label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
-      <Row icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
-      <Rule />
+      <Row art="tasks" label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
+      <Row art="applications" label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
+      <Row art="calendar" label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
       <Row art="money" label={t('Moja zarada')} testID="my-earnings" onPress={() => router.push('/zarada')} />
     </Section>
     <Group>
-      <Row icon={ChatCircleDotsIcon} label={t('AI razgovori')} onPress={() => router.push('/nacrti')} />
+      <Row art="chat" label={t('AI razgovori')} onPress={() => router.push('/nacrti')} />
+      <Rule />
       <Row icon={GearSixIcon} label={t('Podešavanja')} onPress={() => router.push('/podesavanja')} />
     </Group>
   </Screen>
@@ -108,7 +113,7 @@ function PublicProfile({ target }: { target: string }) {
   const { account } = useAccount()
   const own = account.userId === target
   const { width, fontScale } = useWindowDimensions()
-  const stack = width / Math.max(1, fontScale) < 285
+  const stack = width / Math.max(1, fontScale) < 320
   const focused = useIsFocused()
   const result = useRead<PersonView>('work.person', { userId: target }, focused, 0)
   const action = useContactChange()
@@ -122,15 +127,17 @@ function PublicProfile({ target }: { target: string }) {
   }
   return <Screen onBack={back} title={t('Javni profil')} wash testID="public-profile"
     end={!own && !!person && mode !== 'blocked' ? <IconButton label={t('Opcije profila')}
-      icon={DotsThreeIcon} onPress={() => show('menu')} testID="public-profile-actions" /> : undefined}>
+      icon={DotsThreeIcon} plain onPress={() => show('menu')} testID="public-profile-actions" /> : undefined}>
     {mode === 'blocked' ? <Empty title={t('Osoba je blokirana.')} action={t('Nazad')} onPress={back} /> :
       result.isPending ? <ListLoading variant="messages" count={1} /> :
       !data || !person?.name ? <Retry error={result.error} reload={() => void result.refetch()} /> : <>
-        <View style={[s.intro, stack && s.column]}>
-          <Portrait name={person.name} avatarId={person.avatarId} />
-          <T tone="title" style={stack ? s.stacked : s.stretch}>{person.name}</T>
-        </View>
-        <Stats data={data} />
+        <Group>
+          <View style={[s.intro, stack && s.column]}>
+            <Portrait flat size={86} name={person.name} avatarId={person.avatarId} />
+            <T tone="title" style={stack ? s.center : s.stretch}>{person.name}</T>
+          </View>
+          <Stats data={data} />
+        </Group>
         {own && <T muted tone="detail">{t('Ovako vas vide drugi korisnici.')}</T>}
         {work && <WorkDetails work={work} />}
         <Section title={t('Komentari')}>
@@ -166,15 +173,19 @@ function PublicProfile({ target }: { target: string }) {
 }
 
 const s = StyleSheet.create({
-  intro: { flexDirection: 'row', alignItems: 'center', gap: 17, paddingVertical: 9 },
-  stretch: { flex: 1 },
-  stacked: { textAlign: 'center', maxWidth: '100%' },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 15, paddingBottom: 4 },
+  stretch: { flex: 1, minWidth: 0 },
+  stacked: { alignItems:'center', maxWidth:'100%' },
+  center: { textAlign:'center', maxWidth:'100%' },
+  centerLink: { alignSelf:'center', maxWidth:'100%' },
+  preview: { minHeight:44, maxWidth:'100%' },
+  previewLabel: { fontSize:15, lineHeight:21 },
   column: { flexDirection: 'column', gap: 8 },
   camera: {
-    position: 'absolute', bottom: -1, right: -2, width: 27, height: 27, borderRadius: 14,
+    position: 'absolute', bottom: -1, right: -2, width: 29, height: 29, borderRadius: 15,
     backgroundColor: color.green, borderWidth: 2, borderColor: color.paper, alignItems: 'center', justifyContent: 'center',
   },
-  stats: { flexDirection: 'row', alignItems: 'stretch', gap: 16, paddingVertical: 4 },
+  stats: { flexDirection: 'row', alignItems: 'stretch', gap: 12, paddingVertical: 15 },
   stat: { minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3 },
   divider: { backgroundColor: color.line, width: StyleSheet.hairlineWidth },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
