@@ -70,7 +70,7 @@ function Overview({job}: {job:Job}) {
         <T muted tone="detail">{timeAgo(job.publishedAt,language,job.zone)}</T><Slots job={job}/>
       </View>}
     <Rule/>
-    <Description description={job.description} handoff={job.handoff} mediaIds={job.mediaIds}
+    <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff} mediaIds={job.mediaIds}
       places={job.places} exactPlaces={job.mine?job.exactPlaces:null}/>
     {!job.restricted && <><Rule/><PublicQuestions job={job}/></>}
   </Reveal>

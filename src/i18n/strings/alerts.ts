@@ -1,6 +1,23 @@
 import type { FeatureStrings } from './types.ts'
 
 export const alerts = {
+  'Pregled na zaključanom ekranu': {
+    'sr-Cyrl': 'Преглед на закључаном екрану', bs: 'Pregled na zaključanom ekranu',
+    hr: 'Pregled na zaključanom zaslonu', sl: 'Predogled na zaklenjenem zaslonu',
+    mk: 'Преглед на заклучен екран', sq: 'Pamja në ekranin e kyçur', en: 'Lock screen preview',
+  },
+  'Samo sažetak': {
+    'sr-Cyrl': 'Само сажетак', bs: 'Samo sažetak', hr: 'Samo sažetak', sl: 'Samo povzetek',
+    mk: 'Само резиме', sq: 'Vetëm përmbledhje', en: 'Summary only',
+  },
+  'Zadatak i cena': {
+    'sr-Cyrl': 'Задатак и цена', bs: 'Zadatak i cijena', hr: 'Zadatak i cijena', sl: 'Naloga in cena',
+    mk: 'Задача и цена', sq: 'Detyra dhe çmimi', en: 'Task and price',
+  },
+  'Zadatak, cena i mesto': {
+    'sr-Cyrl': 'Задатак, цена и место', bs: 'Zadatak, cijena i mjesto', hr: 'Zadatak, cijena i mjesto',
+    sl: 'Naloga, cena in kraj', mk: 'Задача, цена и место', sq: 'Detyra, çmimi dhe vendi', en: 'Task, price and town',
+  },
   'Na ovom uređaju obaveštenja možete da čitate u aplikaciji.': {
     'sr-Cyrl': 'На овом уређају обавештења можете да читате у апликацији.',
     bs: 'Na ovom uređaju obavještenja možete čitati u aplikaciji.',

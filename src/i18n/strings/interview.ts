@@ -649,4 +649,13 @@ export const interview = {
     sq: 'Vazhdoni bisedën',
     en: 'Continue chat',
   },
+  'Nastavite izmenu': {
+    'sr-Cyrl': 'Наставите измену',
+    bs: 'Nastavite izmjenu',
+    hr: 'Nastavite uređivanje',
+    sl: 'Nadaljujte urejanje',
+    mk: 'Продолжете со измената',
+    sq: 'Vazhdoni redaktimin',
+    en: 'Resume editing',
+  },
 } as const satisfies FeatureStrings

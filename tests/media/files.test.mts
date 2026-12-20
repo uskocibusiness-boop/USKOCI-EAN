@@ -139,3 +139,32 @@ test('client discards in-flight bytes after logout, account switch or interrupti
   }),/SESSION_EXPIRED/)
   assert.equal(ran,false)
 })
+
+test('interrupting a stalled provider stream cancels it and never exposes partial media', { timeout: 4000 }, async () => {
+  const sample = config(() => true)
+  const previous = sample.env.fetch
+  let cancelled = false
+  sample.env.budgetMs = 200
+  sample.env.fetch = async (url, init) => {
+    if (!String(url).includes('/storage/')) return previous(url, init)
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(jpeg().subarray(0, 7)) },
+      cancel() { cancelled = true },
+    }))
+  }
+  const response = await serveMedia(request(), sample.env)
+  assert.equal(response.status, 503)
+  assert.equal(await response.text(), '')
+  assert.equal(cancelled, true)
+  assert.equal(sample.count().reads, 1)
+})
+
+test('late permission after caller cancellation cannot start a storage read', async () => {
+  const cancel = new AbortController()
+  const sample = config(() => { cancel.abort(); return true })
+  const response = await serveMedia(new Request(request(), { signal: cancel.signal }), sample.env)
+  assert.equal(response.status, 503)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(sample.count(), { reads: 1, downloads: 0 })
+  assert.equal(await response.text(), '')
+})

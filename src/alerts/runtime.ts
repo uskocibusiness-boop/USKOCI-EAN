@@ -8,10 +8,12 @@ import { backend } from '@/data/client'
 import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
 import { localPermission, register, supportsPush, unregister } from './native'
+import { ForegroundAlerts } from './presence'
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
   if (!isUuid(id)) throw new Failure('UNAVAILABLE')
-  const stillOwner = async () => active() && (await backend().auth.getSession()).data.session?.user.id === owner && active()
+  const stillOwner = async () => active() && (await backend().auth.getSession()).data.session?.user.id === owner
+    && active() && AppState.currentState === 'active'
   if (!await stillOwner()) return
   const target = await read<Destination>('alerts.open',{ id })
   const route = routeFor(id,target)
@@ -34,6 +36,8 @@ export function useAlertRuntime() {
     if (!supportsPush) return
     let live = true
     let sequence = 0
+    let waiting: Notifications.NotificationResponse | null = null
+    const foreground = new ForegroundAlerts()
     const pending = new Set<string>()
     const refresh = () => {
       if (live) void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('alerts.') })
@@ -41,6 +45,7 @@ export function useAlertRuntime() {
     function clear() {
       live = false
       ++sequence
+      waiting = null
       Notifications.clearLastNotificationResponse()
       void Notifications.dismissAllNotificationsAsync().catch(() => {})
     }
@@ -50,13 +55,14 @@ export function useAlertRuntime() {
     Notifications.setNotificationHandler({
       async handleNotification(notification) {
         const id = hint(notification.request.content.data)
-        if (!id || !live) return silent
+        if (!id || !live || AppState.currentState !== 'active') return silent
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(),1500)
         try {
           const target = await read<Destination>('alerts.open',{ id },controller.signal)
-          if (!live || controller.signal.aborted || target.visible || !routeFor(id,target)) return silent
-          return present
+          const current = (await backend().auth.getSession()).data.session?.user.id
+          const active = live && !controller.signal.aborted && current === owner && AppState.currentState === 'active'
+          return foreground.accept(owner,id,target,active) ? present : silent
         } catch { return silent }
         finally { clearTimeout(timeout) }
       },
@@ -65,15 +71,27 @@ export function useAlertRuntime() {
       if (!live || !response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
       const id = hint(response.notification.request.content.data)
       if (!id || pending.has(id)) return
-      if (pending.size >= 32) pending.clear()
+      if (AppState.currentState !== 'active') { waiting = response; return }
+      waiting = null
+      if (pending.size >= 32) pending.delete(pending.values().next().value!)
       pending.add(id)
       const version = ++sequence
-      const active = () => live && version === sequence
-      Notifications.clearLastNotificationResponse()
+      const active = () => live && version === sequence && AppState.currentState === 'active'
       void openAlert(id,owner,active).then(refresh).catch(error => {
         if (!active()) return
         const offline = error instanceof Failure && error.code === 'NETWORK'
         router.push(offline ? '/obavestenja?status=retry' : '/obavestenja?status=unavailable')
+      }).finally(() => {
+        if (!live || version !== sequence) return
+        if (!active()) {
+          pending.delete(id)
+          waiting ??= response
+          return
+        }
+        const last = Notifications.getLastNotificationResponse()
+        if (last?.notification.request.identifier === response.notification.request.identifier) {
+          Notifications.clearLastNotificationResponse()
+        }
       })
     }
     const receive = Notifications.addNotificationReceivedListener(refresh)
@@ -86,6 +104,7 @@ export function useAlertRuntime() {
     })
     const state = AppState.addEventListener('change',value => {
       if (value !== 'active' || !live) return
+      open(waiting ?? Notifications.getLastNotificationResponse())
       void localPermission().then(async allowed => {
         if (allowed || !live) return
         const registration = await read<{enabled: boolean}>('alerts.device')
@@ -97,6 +116,7 @@ export function useAlertRuntime() {
     return () => {
       live = false
       ++sequence
+      waiting = null
       auth.data.subscription.unsubscribe()
       state.remove()
       receive.remove()

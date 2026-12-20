@@ -32,6 +32,7 @@ export type Scheduled = {
   zone: string
   startsAt: string | null
   endsAt: string | null
+  flexibleDate: string | null
   entry: Entry | null
 }
 

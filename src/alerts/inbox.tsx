@@ -7,7 +7,9 @@ import { useAccount } from '@/auth/account'
 import { back, useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'
 import { commit, read } from '@/data/rpc'
-import { useLocale, type Translator } from '@/i18n'
+import { useLocale } from '@/i18n'
+import { countText } from '@/i18n/quantities'
+import { alertCopy } from '../../supabase/functions/_shared/alert-copy'
 import { localeTags } from '@/region'
 import { Art, type Subject } from '@/ui/art'
 import { IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
@@ -15,22 +17,11 @@ import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { DeviceAlerts } from './device'
 import { openAlert } from './runtime'
-import type { AlertItem, AlertKind, AlertPage } from './routes'
+import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
-function label(kind: AlertKind,t: Translator): [Subject,string] {
-  switch (kind) {
-    case 'MESSAGE': return ['chat',t('Nova poruka')]
-    case 'TASK_MATCH': return ['tasks',t('Zadatak za vas')]
-    case 'APPLICATION': return ['applications',t('Novosti o prijavi')]
-    case 'OFFER': return ['money',t('Novosti o ponudi')]
-    case 'SELECTION': return ['agreements',t('Dogovor je potvrđen')]
-    case 'AGREEMENT': return ['agreements',t('Novosti o dogovoru')]
-    case 'QUESTION': return ['chat',t('Javno pitanje ili odgovor')]
-    case 'REVIEW': return ['people',t('Novosti o oceni')]
-    case 'REMINDER': return ['clock',t('Podsetnik za dogovor')]
-    case 'SUPPORT': return ['support',t('Odgovor podrške')]
-    case 'ACCOUNT': return ['document',t('Novosti o nalogu')]
-  }
+const subjects: Record<AlertKind,Subject> = {
+  MESSAGE:'chat', TASK_MATCH:'tasks', APPLICATION:'applications', OFFER:'money', SELECTION:'agreements',
+  AGREEMENT:'agreements', QUESTION:'chat', REVIEW:'people', REMINDER:'clock', SUPPORT:'support', ACCOUNT:'document',
 }
 
 export function AlertsScreen() {
@@ -46,9 +37,9 @@ export function AlertsScreen() {
   const query = useInfiniteQuery({
     queryKey: ['alerts.list',account.userId],
     enabled: focused && status !== 'unavailable',
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam,signal }) => read<AlertPage>('alerts.list',{ before: pageParam,limit: 25 },signal),
-    getNextPageParam: last => last.hasMore ? last.items.at(-1)?.id : undefined,
+    initialPageParam: {} as AlertCursor,
+    queryFn: ({ pageParam,signal }) => read<AlertPage>('alerts.list',{ ...pageParam,limit: 25 },signal),
+    getNextPageParam: nextAlertPage,
     staleTime: 0,
   })
   const items = query.data?.pages.flatMap(p => p.items) ?? []
@@ -75,17 +66,22 @@ export function AlertsScreen() {
     }
   }
   function entry({ item }: { item: AlertItem }) {
-    const [art,text] = label(item.kind,t)
+    const { headline,detail } = alertCopy(item.summary ?? {cue:item.kind},language,'PLACE',true)
+    const group = item.kind === 'MESSAGE' && item.count > 1
+    const title = group ? countText('message',item.count,language) : headline
     const time = date.format(new Date(item.createdAt))
-    const state = item.read ? '' : t('Nepročitano')
+    const state = item.read ? '' : [t('Nepročitano'),group && item.unreadCount].filter(Boolean).join(' ')
     return <Touch style={s.row} quiet disabled={!!pending} onPress={() => void select(item.id)}
-      accessibilityLabel={[state,text,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
-      <Art name={art} size={36} />
+      accessibilityLabel={[title,detail,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
+      <Art name={subjects[item.kind]} size={36} />
       <View style={s.copy}>
-        <T tone={item.read ? 'body' : 'action'} muted={item.read}>{text}</T>
+        <T tone={item.read ? 'body' : 'action'} muted={item.read}>{title}</T>
+        {detail ? <T tone="detail" muted={item.read}>{detail}</T> : null}
         <T tone="small" muted>{time}</T>
       </View>
-      {pending === item.id ? <ActivityIndicator color={color.green} /> : !item.read && <View style={s.dot} />}
+      {pending === item.id ? <ActivityIndicator color={color.green} /> : !item.read && (group ?
+        <View style={s.badge}><T tone="label" ink={color.paper}>{item.unreadCount}</T></View> :
+        <View style={s.dot} />)}
     </Touch>
   }
 
@@ -123,5 +119,7 @@ const s = StyleSheet.create({
   header: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 74, gap: 14, paddingVertical: 13 },
   copy: { flex: 1, gap: 4 },
+  badge: { backgroundColor:color.green,borderRadius:16,minWidth:26,minHeight:26,
+    alignItems:'center',justifyContent:'center',paddingHorizontal:7 },
   dot: { width: 9,height: 9,borderRadius: 5,backgroundColor: color.green },
 })

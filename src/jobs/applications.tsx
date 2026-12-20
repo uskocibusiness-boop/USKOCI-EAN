@@ -119,9 +119,9 @@ export function ApplicationDetail({id}: {id:string}) {
       available.length ? <>
         {available.includes('select') && <Button testID="offer-select" icon={CheckIcon} label={t('Izaberite osobu')}
           onPress={()=>choose({item,action:'select'})}/>}
-        {available.includes('withdraw') && <LinkButton testID="offer-withdraw" danger label={t('Povucite prijavu')}
+        {available.includes('withdraw') && <LinkButton testID="offer-withdraw" style={{alignSelf:'center'}} danger label={t('Povucite prijavu')}
           onPress={()=>choose({item,action:'withdraw'})}/>}
-        {available.includes('decline') && <LinkButton testID="offer-decline" danger label={t('Odbijte prijavu')}
+        {available.includes('decline') && <LinkButton testID="offer-decline" style={{alignSelf:'center'}} danger label={t('Odbijte prijavu')}
           onPress={()=>choose({item,action:'decline'})}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>

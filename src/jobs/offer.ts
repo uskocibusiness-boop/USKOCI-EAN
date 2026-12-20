@@ -49,4 +49,4 @@ export function applicationBody(job:Job,capacity:Capacity|undefined,covers:numbe
 export const taskReads=['tasks.search','tasks.get','tasks.mine','applications.mine','applications.list',
   'applications.get','home.feed','questions.list'] as const
 export const agreementReads=[...taskReads,'agreements.get','agreements.list','agreements.earnings',
-  'agreements.reviews','schedule.days','schedule.list','messages.get','messages.list'] as const
+  'agreements.reviews','schedule.days','schedule.list','schedule.get','messages.thread','messages.list'] as const

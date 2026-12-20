@@ -11,7 +11,7 @@ import { LinkButton, T, Touch } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Rule } from '@/ui/page'
 import { card, color } from '@/ui/theme'
-import { dayText, intervalText } from './dates.ts'
+import { dayText, intervalText, validDate } from './dates.ts'
 import { canEdit, type ScheduleRow, type Scheduled, type Scope } from './models.ts'
 
 export function Summary({ item, day }: { item: Scheduled; day?: string }) {
@@ -21,6 +21,11 @@ export function Summary({ item, day }: { item: Scheduled; day?: string }) {
   const context = [item.person, city].filter(Boolean).join(' · ')
   const role = item.owner ? t('Vaš zadatak') : t('Uskačete')
   const title = item.title || t('Dogovor')
+  const schedule = item.startsAt && item.endsAt
+    ? intervalText(item.startsAt, item.endsAt, item.zone, language, day)
+    : item.state === 'CANCELLED' ? t('Otkazan')
+    : validDate(item.flexibleDate) ? t('{date} · po dogovoru', { date: dayText(item.flexibleDate, language) })
+    : t('Bez tačnog termina')
   return <View style={s.summary}>
     {item.state !== 'ACTIVE' && <T tone="small" muted>{agreementState(item.state, item.owner, t)}</T>}
     <T tone="card" accessibilityLabel={title + ', ' + role}>{title}</T>
@@ -30,9 +35,7 @@ export function Summary({ item, day }: { item: Scheduled; day?: string }) {
     </View>}
     <View style={s.line}>
       <Art name="calendar" size={22} />
-      <T tone="detail" style={s.grow}>{item.startsAt && item.endsAt
-        ? intervalText(item.startsAt, item.endsAt, item.zone, language, day)
-        : item.state === 'CANCELLED' ? t('Otkazan') : t('Bez tačnog termina')}</T>
+      <T tone="detail" style={s.grow}>{schedule}</T>
     </View>
     <View style={s.line}>
       <Art name="money" size={22} />

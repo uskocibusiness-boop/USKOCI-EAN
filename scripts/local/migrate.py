@@ -19,7 +19,7 @@ def read_versions():
     return select("SELECT version FROM supabase_migrations.schema_migrations ORDER BY version").splitlines()
 
 
-def migrate(apply):
+def migrate(apply, through=None):
     inspect_services()
     source = ROOT / "supabase" / "migrations"
     no_link(source.parent)
@@ -30,7 +30,10 @@ def migrate(apply):
         no_link(item)
         match = re.fullmatch(r"([0-9]{14})_([A-Za-z0-9_-]+)\.sql", item.name)
         require(match and match[1] not in files and item.is_file(), "Migration name or version is invalid.")
-        files[match[1]] = (item.name, item.read_bytes())
+        if through is None or match[1] <= through:
+            files[match[1]] = (item.name, item.read_bytes())
+    require(through is None or through in files, "Choose an existing 14-digit migration version with --through.")
+    require(all(sql.strip() for _,sql in files.values()), "Empty migration. Finish it or choose an earlier --through.")
     history = STATE / "checksums.json"
     saved = json.loads(history.read_bytes()) if history.exists() else {}
     digests = {v:hashlib.sha256(sql).hexdigest() for v, (_,sql) in files.items()}
@@ -75,10 +78,11 @@ def migrate(apply):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--through", metavar="VERSION", help="Stop at this exact local migration version (inclusive).")
     args = parser.parse_args()
     preflight()
     with operation():
-        migrate(args.apply)
+        migrate(args.apply, args.through)
 
 
 if __name__ == "__main__":

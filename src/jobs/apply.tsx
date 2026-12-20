@@ -44,7 +44,7 @@ export function Apply({job,close,reload}: {job:Job;close:()=>void;reload:()=>voi
         onPress={()=>{choose(key);clear()}} disabled={pending} selected={key===capacity} testID={'apply-'+key}/>)}
     </View>}
     {job.people>1 && <View style={s.line}>
-      <T style={{flex:1}}>{t('Koliko vas dolazi?')}</T>
+      <T style={{flex:1}}>{t('Koliko vas radi na zadatku?')}</T>
       {job.free>1 ? <View style={s.line}>
         <IconButton icon={MinusIcon} label={t('Jedna osoba manje')} disabled={pending||covers<=1}
           testID="apply-minus" onPress={()=>{seat(n=>Math.max(1,n-1));clear()}}/>

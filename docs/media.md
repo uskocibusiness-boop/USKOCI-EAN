@@ -40,6 +40,8 @@ Iz `@/media` koristite `PhotoButton` sa argumentima `kind`, `onReady(id)` i po p
 
 Dozvola za mikrofon traži se na zahtev za snimanje. Gubitak fokusa prekida snimanje. Promena naloga i prekid rada odbacuju nezavršenu lokalnu operaciju. Svako novo pokretanje reprodukcije ponovo proverava ovlašćenje. Privremene lokalne datoteke uklanjaju se nakon upotrebe. Nije moguće povući već viđene bajtove ili tuđe kopije. Posle nasilnog gašenja aplikacije Android može privremeno zadržati fajl u njenom kešu. Probu mikrofona, sistemskog dijaloga, prekida pozivom i zvučnika na stvarnom telefonu voditi posebno.
 
+Preuzimanje i prijem imaju zajedničku granicu od 40 sekundi po zahtevu. Prekid poziva zaustavlja čitanje toka i sprečava sledeći pristup skladištu. Ako je raniji upis stigao na server, potvrda za postojeći objekat traži iste bajtove i važeće pravo. Za vreme zatvaranja naloga izuzetak od uobičajene vidljivosti je samo odgovarajući dokaz u otvorenom predmetu za [proverenog operatera](privacy.md).
+
 ## Napušteni prilozi
 
 Za odustajanje pre potvrde pozovite `discardMedia(id)`. Serverski pristup prestaje odmah. Istekli nepotvrđeni zapisi takođe gube pristup. Pregled reda je bez izmene.
@@ -50,4 +52,4 @@ python -B -X utf8 scripts/local/media.py purge
 
 Naredba sa dodatkom `--apply` obeležava do 50 isteklih zapisa i uklanja do 20 ranije dospelih objekata. Posle isteka ili uklanjanja postoji pet minuta zaštitnog razmaka. Svaka tura dobija jednokratnu potvrdu za konkretne putanje. Neuspešan pokušaj postaje dostupan sledećoj turi posle pet minuta. Naknadno pristigla datoteka za već uklonjen zapis ponovo ulazi u proveru. Fizičko uklanjanje koristi [Storage API](https://supabase.com/docs/guides/storage/management/delete-objects). Završetak se potvrđuje tek kada objekat više nije među aktivnim zapisima skladišta.
 
-Za budući kontrolisani servis primenjuje se isti redosled servisnih poziva `claim`, uklanjanje vraćenih putanja isključivo iz `uskoci-media`, pa `purged` sa vraćenim parovima putanja i jednokratnih oznaka. Lokalna skripta ne podržava udaljene ciljeve. Nije podešeno automatsko brisanje. Uvođenje periodičnih obrada i rokova čuvanja vezanih priloga treba usaglasiti sa pravilima po tržištima, posebno za prijave problema i podršku.
+[Privatni servis za održavanje](cleanup.md) prati isti redosled servisnih poziva `claim`, uklanjanje vraćenih putanja isključivo iz `uskoci-media`, pa `purged` sa vraćenim parovima putanja i jednokratnih oznaka. Lokalna skripta ne podržava udaljene ciljeve. Rokove čuvanja vezanih priloga treba usaglasiti sa pravilima po tržištima, posebno za prijave problema i podršku.

@@ -8,7 +8,7 @@ const item: Scheduled = {
   id: 'ce67956e-ce17-4cea-a064-169a091cf001', version: 5, owner: false, state: 'ACTIVE',
   restricted: false, title: 'Selidba', person: 'Petar', avatarId: null, placeId: null,
   placeName: 'Beograd', mode: 'ON_SITE', basis: 'TOTAL', amount: 20100, currency: 'RSD', covers: 2,
-  zone: 'Europe/Belgrade', startsAt: null, endsAt: null, entry: null,
+  zone: 'Europe/Belgrade', startsAt: null, endsAt: null, flexibleDate: null, entry: null,
 }
 
 test('Termin dogovora je polazište za lični unos i nikad nije predmet izmene', () => {
@@ -75,4 +75,35 @@ test('Prošle podsetnike nije moguće napraviti nanovo. Već obrađena satnica o
   assert.equal(sameRevision(saved, { ...saved, version: 6 }), false)
   assert.equal(sameRevision(saved, { ...saved, entry: { ...entry, version: 2 } }), false)
   assert.equal(sameRevision(saved, { ...saved, entry: { ...entry, id: 'another' } }), false)
+})
+
+test('Fleksibilan dan daje samo datum. Izbor iz kalendara i lični unos imaju prednost', () => {
+  const flexible = { ...item, flexibleDate: '2026-12-21' }
+  const draft = initialDraft(flexible, undefined, Date.parse('2026-12-20T14:00Z'))
+  assert.deepEqual(draft.start, { date: '2026-12-21', time: '' })
+  assert.equal(draft.timed, false)
+  assert.equal(draft.end, null)
+  assert.equal(draft.reminder, null)
+  assert.deepEqual(prepare(flexible, draft, now).body, {
+    agreementId: item.id, agreementVersion: item.version, id: null, version: 0,
+    date: '2026-12-21', note: null, reminderMinutes: null,
+  })
+  assert.equal(initialDraft(flexible, '2026-12-22', now).start.date, '2026-12-22')
+  const entry = { id: 'abcdef00-1234-4abc-8744-a3641111fff1', date: '2026-12-23',
+    version: 2, note: 'Samo kod mene', startsAt: null, endsAt: null,
+    remindAt: null, processedAt: null, notifiedAt: null }
+  const saved = initialDraft({ ...flexible, entry }, '2026-12-22', now)
+  assert.deepEqual(saved.start, { date: entry.date, time: '' })
+  assert.equal(saved.note, entry.note)
+})
+
+test('Bez određenog dana unos polazi od lokalnog dana posla, uključujući ponoć', () => {
+  const before = Date.parse('2026-12-20T22:59:59.999Z')
+  const midnight = before + 1
+  for (const flexibleDate of [null, '', '2026-02-29']) {
+    const empty = { ...item, flexibleDate }
+    assert.equal(initialDraft(empty, undefined, before).start.date, '2026-12-20')
+    assert.equal(initialDraft(empty, undefined, midnight).start.date, '2026-12-21')
+  }
+  assert.equal(initialDraft({ ...item, flexibleDate: '2026-12-24' }, undefined, midnight).start.date, '2026-12-24')
 })

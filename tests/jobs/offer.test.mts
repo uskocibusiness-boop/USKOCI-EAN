@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { applicationBody, applyStatus, offerActions, quotation, taskAction } from '../../src/jobs/offer.ts'
+import type { Application, Job } from '../../src/jobs/models.ts'
+
+const job = {
+  id:'a',version:2,mine:false,state:'OPEN',workActive:true,people:3,free:3,
+  capacities:['PRIVATE'],priceMode:'MY_PRICE',currency:'RSD',basis:'TOTAL',
+  slotPrices:[33334,66668,100001],minimumPrices:[33333,66667,100001],
+} as Job
+
+test('the submitted contract is the exact accepted range for the team, even on uneven budgets',()=>{
+  assert.deepEqual(applicationBody(job,'PRIVATE',2,'999','  Sutra u devet. ','sr-Latn'),{
+    taskId:'a',taskVersion:2,capacity:'PRIVATE',covers:2,currency:'RSD',
+    minimum:66667,amount:66668,basis:'TOTAL',note:'Sutra u devet.',
+  })
+  for (const seats of [0,1.5,4,NaN]) assert.equal(quotation(job,seats,'','sr-Latn'),undefined)
+  assert.equal(quotation({...job,basis:'HOURLY',slotPrices:[1000,1000,1000],minimumPrices:[1000,1000,1000]},
+    3,'','sr-Latn')?.amount,1000)
+  assert.equal(quotation({...job,priceMode:'OFFERS'},2,'1.000,10','sr-Latn')?.amount,100010)
+  assert.equal(quotation({...job,priceMode:'OFFERS'},2,'100 EUR','sr-Latn'),undefined)
+  assert.equal(applicationBody(job,'BUSINESS',1,'','','sr-Latn'),undefined)
+})
+
+test('a hidden, occupied, conflicting or already applied job has no second application path',()=>{
+  for (const override of [{mine:true},{free:0},{restricted:true},{calendarConflict:true},{workActive:false},
+    {agreementId:'1'},{applicationId:'2'},{capacities:[]}]) {
+    assert.notEqual(applyStatus({...job,...override}),'available')
+    assert.equal(applicationBody({...job,...override},'PRIVATE',1,'','','sr-Latn'),undefined)
+  }
+  const candidate={mine:false,state:'PENDING',worker:{name:'Vesna'},selectionAmount:100} as Application
+  assert.deepEqual(offerActions(candidate),['select','decline'])
+  assert.deepEqual(offerActions({...candidate,blocked:true}),['decline'])
+  assert.deepEqual(offerActions({...candidate,selectionAmount:null}),['decline'])
+  assert.deepEqual(offerActions({...candidate,mine:true}),['withdraw'])
+  assert.deepEqual(offerActions({...candidate,state:'EXPIRED'}),[])
+})
+
+test('closing search after selecting one person never offers to cancel their agreement',()=>{
+  const initial={...job,mine:true}
+  assert.equal(taskAction(initial),'cancel')
+  assert.equal(taskAction({...initial,free:2}),'close')
+  assert.equal(taskAction({...initial,state:'FILLED',free:0}),undefined)
+  assert.equal(taskAction({...initial,state:'CLOSED',free:1}),'reopen')
+  assert.equal(taskAction({...initial,state:'CLOSED',closesAt:'2026-01-12T10:00:00Z'},Date.UTC(2026,0,12,10)),undefined)
+})

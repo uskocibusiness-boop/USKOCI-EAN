@@ -8,7 +8,7 @@ import { vault } from '@/data/client'
 import { invoke } from '@/data/edge'
 import { commit, Failure, read, type Params } from '@/data/rpc'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type PendingTurn, type Role } from './models'
-import { restoredOutcome } from './recovery'
+import { restoredOutcome, retryFields } from './recovery'
 
 export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'tasks.publish' | 'drafts.remove'
 type Journal =
@@ -75,11 +75,11 @@ export function useDraftSession(role: Role, existing?: string) {
       if (live.current) setDelay(prev => Math.min(9000, prev*1.6))
       return
     }
-    if (result.draft) saved(result.draft,result.state === 'DONE')
-    else await refresh(result.state === 'DONE')
+    const current = result.draft ?? await refresh(result.state === 'DONE')
+    if (result.draft) saved(current,result.state === 'DONE')
     await clear()
     if (live.current && result.state === 'FAILED') {
-      setRestore({ text: op.packet.text, focus: op.packet.focus })
+      setRestore(retryFields(op.packet,current))
       setIssue(new Failure('INTERVIEW_INTERRUPTED'))
     }
   }, [refresh,clear,saved])
@@ -126,9 +126,10 @@ export function useDraftSession(role: Role, existing?: string) {
       if (live.current) setIssue(error)
       if (error instanceof Failure && !error.uncertain && !checkOnly) {
         await clear()
-        if (live.current && op.kind === 'interview') setRestore({ text: op.packet.text, focus: op.packet.focus })
-        if (error.code === 'STALE' || error.code === 'ALREADY_PUBLISHED' || error.code === 'TURN_IN_PROGRESS')
-          await refresh().catch(() => {})
+        const stale = error.code === 'STALE' || error.code === 'ALREADY_PUBLISHED' || error.code === 'TURN_IN_PROGRESS'
+        const current = stale ? await refresh().catch(() => undefined) : undefined
+        if (live.current && op.kind === 'interview') setRestore(stale ? retryFields(op.packet,current) :
+          { text:op.packet.text, focus:op.packet.focus })
       } else if (live.current) {
         setPending(op)
         if (op.kind === 'change') setUnreceived(true)

@@ -91,11 +91,11 @@ export function DiscoveryScreen() {
     const target = Math.max(0, next)
     const slide = focused && !reduce && (previous === null || previous === -1 || next === -1)
     hidden.set(slide ? withTiming(target, { duration: 175, easing: Easing.out(Easing.cubic) }) : target)
-  }, [showTabs, position, reduce, top, height, level, floor, half, bar, hidden, focused])
+  })
 
   const phone = useAnimatedStyle(() => ({
     transform: [{ translateY: selectedId || position.get() < 0 ? -bottom : Math.min(0, position.get() - height) }],
-  }), [selectedId, bottom, height])
+  }))
   const frame = useMemo(() => ({ width: size.width, height: sheetHeight - top - stops[0] }),
     [size.width, sheetHeight, top, stops])
   const seed = useMemo(() => savedCamera ?? initialCamera(account.profile.market, filters.area, frame),

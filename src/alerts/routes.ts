@@ -1,11 +1,22 @@
+import type { AlertSummary } from '../../supabase/functions/_shared/alert-copy.ts'
+
 export type AlertKind = 'MESSAGE' | 'TASK_MATCH' | 'APPLICATION' | 'OFFER' | 'SELECTION' | 'AGREEMENT' |
   'QUESTION' | 'REVIEW' | 'REMINDER' | 'SUPPORT' | 'ACCOUNT'
-export type AlertItem = { id: string; kind: AlertKind; createdAt: string; read: boolean }
-export type AlertPage = { items: AlertItem[]; hasMore: boolean; unread: number }
-export type Destination = { id: string; kind: AlertKind; data: Record<string,unknown>; visible: boolean }
+export type AlertItem = {
+  id: string; kind: AlertKind; createdAt: string; read: boolean
+  count: number; unreadCount: number; summary: AlertSummary
+}
+export type AlertPage = { items: AlertItem[]; hasMore: boolean; unread: number; through: string | null }
+export type AlertCursor = { before?: string; through?: string }
+export type Destination = { id: string; kind: AlertKind; data: Record<string,unknown>; visible: boolean; present?: boolean }
 
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value)
+}
+
+export function nextAlertPage(page: AlertPage): AlertCursor | undefined {
+  const before = page.items.at(-1)?.id
+  if (page.hasMore && isUuid(before) && isUuid(page.through)) return { before, through: page.through }
 }
 
 // The OS notification is a hint only. Discard supplied URLs, route names,

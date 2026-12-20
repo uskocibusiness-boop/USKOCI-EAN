@@ -23,7 +23,10 @@ export function initialDraft(item: Scheduled, day?: string, now = Date.now()): D
   const start = entry ? entry.startsAt : item.startsAt
   const end = entry ? entry.endsAt : item.endsAt
   const prior = start && entry?.remindAt ? (instantMillis(start) - instantMillis(entry.remindAt)) / 60_000 : null
-  const clock = start ? clockAt(start, zone) : { date: entry?.date ?? localDateTime(now, zone).date, time: '' }
+  const clock = start ? clockAt(start, zone) : {
+    date: entry?.date ?? (validDate(item.flexibleDate) ? item.flexibleDate : localDateTime(now, zone).date),
+    time: '',
+  }
   // A date selected in the calendar applies only to a new private entry.
   // Do not move the original agreement's hours onto a different date.
   const chosenDay = !entry && validDate(day) && day !== clock.date ? day : undefined

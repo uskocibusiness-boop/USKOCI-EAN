@@ -1,4 +1,26 @@
-import type { Draft, Outcome, PendingTurn } from './models.ts'
+import type { Draft, InterviewFocus, Outcome, PendingTurn } from './models.ts'
+
+function sameFocus(a:InterviewFocus, b?:InterviewFocus) {
+  return !!b && a.field === b.field && a.serviceIndex === b.serviceIndex && a.placeIndex === b.placeIndex
+}
+
+export function retryFields(packet: PendingTurn, draft?: Draft) {
+  const turn = draft?.turns.find(t => t.requestId === packet.requestId)
+  if (!packet.focus || !draft || draft.id !== packet.draftId || draft.role !== packet.role
+    || draft.version !== packet.version || draft.stage === 'PUBLISHED'
+    || (turn?.version != null && turn.version !== packet.version)
+    || (turn?.focus && !sameFocus(turn.focus,packet.focus))) return { text:packet.text }
+  return { text:packet.text, focus:packet.focus }
+}
+
+/** A field index is relative to the original revision. A stale target must
+ * not point at a different service or place after a later edit. */
+export function interruptedEdit(draft?: Draft) {
+  const turn = draft?.turns.at(-1)
+  if (!draft || draft.stage === 'PUBLISHED' || turn?.state !== 'FAILED' || !turn.focus
+    || turn.version !== draft.version) return
+  return { requestId:turn.requestId, text:turn.text, focus:turn.focus }
+}
 
 /** A fresh draft includes up to 60 turns. Only its exact last turn can
  * replace the receipt lookup. Earlier, missing or inconsistent records
@@ -7,6 +29,8 @@ export function restoredOutcome(draft: Draft, packet: PendingTurn): Outcome | un
   if (draft.id !== packet.draftId || draft.role !== packet.role) return
   const turn = draft.turns.at(-1)
   if (!turn || turn.requestId !== packet.requestId || turn.text !== packet.text) return
+  if (turn.version != null && turn.version !== packet.version) return
+  if (turn.focus && !sameFocus(turn.focus,packet.focus)) return
   if (draft.turns.filter(t => t.requestId === packet.requestId).length !== 1) return
   if (turn.state === 'DONE') {
     if (!turn.reply || draft.version !== packet.version + 1) return

@@ -1,56 +1,83 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform, type FlatListProps } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { randomUUID } from 'expo-crypto'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
+import { canMarkRead, chatPresence } from '@/alerts/presence'
+import { authorizeAccount } from '@/data/account-action'
 import { backend } from '@/data/client'
-import { commit, read } from '@/data/rpc'
-import { joinHistory, type Thread } from './models'
+import { read, type Params } from '@/data/rpc'
+import { joinHistory, type Post, type Thread } from './models'
 
-// A delayed blur only releases its own marker. Never suppress notifications
-// while looking at another conversation or while the app is in the background.
-function usePresence(id:string,active:boolean) {
-  const { account } = useAccount()
-  const owner = account.userId
+// A delayed auth refresh or a change of account must never send a read
+// receipt on somebody else's session. These ephemeral writes may expire.
+async function update(owner:string, active:()=>boolean, op:'messages.focus'|'messages.leave'|'messages.seen', body:Params) {
+  const client = backend()
+  const { data,error } = await client.auth.getSession()
+  if (error) return
+  const request = authorizeAccount(data.session,{ userId:owner, active },() =>
+    client.rpc('uskoci_commit',{ op, body, request_id:randomUUID() }))
+  if (!request) return
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(),5000)
+  try {
+    const reply = await request.abortSignal(controller.signal)
+    if (!reply.error && reply.data?.id === body.id) return reply.data as { id:string; renewed?:boolean }
+  } finally { clearTimeout(timer) }
+}
+
+// A delayed blur or renewal only affects this marker. The server also
+// expires the lease if the app closes before it can release the marker.
+function usePresence(owner:string,id:string,active:boolean) {
   useEffect(() => {
     if (!active) return
     const marker = randomUUID()
-    let here = true
-    let renewing = false
-    const same = async () => (await backend().auth.getSession()).data.session?.user.id===owner
-    const release = async () => {
-      if (await same()) await commit('messages.leave',{id,marker})
-    }
+    const visit = { owner,thread:id,marker }
+    const exit = chatPresence.enter(visit)
+    const here = () => chatPresence.isCurrent(visit) && AppState.currentState==='active'
+    let registered = false
+    let busy = false
+    let timer: ReturnType<typeof setTimeout>
+    const release = () => update(owner,() => true,'messages.leave',{id,marker})
     const heartbeat = async () => {
-      if (renewing) return
-      renewing=true
+      if (busy || !here()) return
+      busy = true
       try {
-        if (await same() && here) {
-          await commit('messages.focus',{id,marker})
-          if (!here) await release()
-        }
-      } catch { /* A disconnected client loses its lease after 80 seconds. */ }
-      finally { renewing=false }
+        const result = await update(owner,here,'messages.focus',{id,marker,renew:registered})
+        if (!here()) { await release(); return }
+        if (result?.renewed===false) return
+        registered = !!result || registered
+        timer = setTimeout(() => void keep(),result ? 55_000 : 8000)
+      } catch {
+        if (here()) timer = setTimeout(() => void keep(),8000)
+      } finally { busy = false }
     }
-    void heartbeat()
-    const timer=setInterval(() => void heartbeat(),55_000)
+    const keep = () => chatPresence.start(visit,heartbeat)
+    void keep()
     return () => {
-      here=false
-      clearInterval(timer)
-      void release().catch(() => {})
+      exit()
+      clearTimeout(timer)
+      if (!busy) void release().catch(() => {})
     }
   },[active,id,owner])
 }
 
-export function useThread(id:string) {
-  const visible=useIsFocused()
+export function useThread(id:string,covered=false) {
+  const { account } = useAccount()
+  const owner = account.userId
+  const focused = useIsFocused()
   const [foreground,activate] = useState(AppState.currentState==='active')
+  const [windowFocused,focus] = useState(true)
   useEffect(() => {
     const watch=AppState.addEventListener('change',next => activate(next==='active'))
-    return () => watch.remove()
+    // Pulling down the Android notification panel can obscure a chat while
+    // AppState still reports the app as active.
+    const blur=Platform.OS==='android' ? AppState.addEventListener('blur',() => focus(false)) : null
+    const resume=Platform.OS==='android' ? AppState.addEventListener('focus',() => focus(true)) : null
+    return () => { watch.remove(); blur?.remove(); resume?.remove() }
   },[])
-  const active=visible && foreground && !!id
+  const active=focused && foreground && windowFocused && !!id
   const query=useInfiniteQuery({
     queryKey:['messages.thread',{id}],
     enabled:active, initialPageParam:undefined as number|undefined,
@@ -59,25 +86,50 @@ export function useThread(id:string) {
     staleTime:0, gcTime:0,
   })
   const thread=query.data?.pages[0]
-  const allowed=active && !!thread && (!query.isError || query.isFetchNextPageError)
+  const allowed=active && thread?.id===id && (!query.isError || query.isFetchNextPageError)
   const posts=useMemo(() => joinHistory(query.data?.pages.map(page=>page.posts) ?? []),[query.data])
   const [near,latest] = useState(true)
+  const [visibleId,show] = useState<string>()
   const viewed=useRef(0)
+  const [retry,again]=useState(0)
+  useEffect(() => {
+    viewed.current=0
+    show(undefined)
+    latest(true)
+  },[owner,id])
   const position=thread?.last?.position ?? 0
+  const lastId=thread?.last?.id
+  const firstId=posts[0]?.id
   const unread=thread?.unread ?? 0
-  usePresence(id,allowed && !!thread?.writable)
+  usePresence(owner,id,allowed && !covered)
   const cache=useQueryClient()
   useEffect(() => {
-    if (!allowed || !near || !unread || position<=viewed.current) return
-    // Wait for a visible, settled last row. A swipe through a list is not a read.
-    const timer=setTimeout(() => {
-      viewed.current=position
-      void commit('messages.seen',{id,position}).then(() => {
+    let current=true
+    let timer: ReturnType<typeof setTimeout>
+    const settled = () => current && chatPresence.showing(owner,id) && canMarkRead({
+      active:allowed && AppState.currentState==='active',focused,covered,near,visibleId,
+      lastId,firstId,position,unread,confirmed:viewed.current,
+    })
+    if (!settled()) return
+    // A swipe through the newest row does not count as a read.
+    timer=setTimeout(() => {
+      if (!settled()) return
+      void update(owner,settled,'messages.seen',{id,position}).catch(() => undefined).then(receipt => {
+        if (!current) return
+        if (!receipt) {
+          timer=setTimeout(() => again(n => n+1),8000)
+          return
+        }
+        viewed.current=Math.max(position,viewed.current)
         void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
-      }).catch(() => { if (viewed.current===position) viewed.current=0 })
+        void cache.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('alerts.') })
+      })
     },380)
-    return () => clearTimeout(timer)
-  },[near,id,position,unread,allowed,cache])
+    return () => { current=false;clearTimeout(timer) }
+  },[owner,id,near,position,lastId,firstId,visibleId,unread,allowed,focused,covered,cache,retry])
   const reach=useCallback((offset:number) => latest(offset<46),[])
-  return { ...query,thread,posts,near,reach,active }
+  const onViewableItemsChanged=useCallback<NonNullable<FlatListProps<Post>['onViewableItemsChanged']>>(({viewableItems}) => {
+    show(viewableItems.find(v => v.index===0 && v.isViewable)?.item.id)
+  },[])
+  return { ...query,thread,posts,near,reach,active,onViewableItemsChanged }
 }

@@ -22,11 +22,11 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const reduce = useReducedMotion()
   useAnimatedReaction(() => onMap && hidden.get()>=.99, (current,previous) => {
     if (current !== previous) scheduleOnRN(hide,current)
-  },[onMap,hidden])
+  })
   const shift = useAnimatedStyle(() => {
     const part = onMap ? hidden.get() : 0
     return { transform:[{ translateY: (height+1) * (reduce ? Number(part>=.99) : part) }] }
-  },[height,onMap,reduce,hidden])
+  })
   const inaccessible = onMap && offscreen
   const labels: Record<string, string> = {
     index: t('Početna'), zadaci: t('Zadaci'), dogovori: t('Dogovori'), poruke: t('Poruke'),

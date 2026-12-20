@@ -1,7 +1,13 @@
+import { alertCopy, type AlertSummary, type Preview } from '../_shared/alert-copy.ts'
+import { bounded } from '../_shared/deadline.ts'
+
 // The worker receives a single authorized event lease immediately before each
 // attempt. The user's language is the only profile detail needed for delivery.
 export type Lease = { eventId: string; lease: string }
-export type Send = Lease & { token: string; priority: number; ttl: number; language: string }
+export type Send = Lease & {
+  token: string; priority: number; ttl: number; language: string
+  summary?: AlertSummary; preview?: Preview; groupId?: string | null
+}
 export type Receipt = Lease & { ticket: string }
 type Result = 'TICKET' | 'PENDING' | 'PROVIDER_ACCEPTED' | 'RATE_LIMIT' | 'DEVICE_GONE'
   | 'CREDENTIALS' | 'PAYLOAD' | 'REJECTED' | 'UNCERTAIN'
@@ -9,16 +15,6 @@ export type Outcome = { result: Result; ticket?: string }
 type ExpoResult = { status?: string; id?: unknown; details?: { error?: string } }
 type Task = Send | Receipt
 
-const body: Record<string,string> = {
-  'sr-Latn': 'Čeka vas obaveštenje.',
-  'sr-Cyrl': 'Чека вас обавештење.',
-  bs: 'Čeka vas obavještenje.',
-  hr: 'Čeka vas obavijest.',
-  sl: 'Čaka vas obvestilo.',
-  mk: 'Ве чека известување.',
-  sq: 'Keni një njoftim të ri.',
-  en: 'You have a new notification.',
-}
 const endpoint = 'https://exp.host/--/api/v2/push/'
 const ticketId = /^[a-zA-Z0-9_-]{8,160}$/
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -35,15 +31,20 @@ function refusal(details: string | undefined): Outcome {
 }
 
 export function envelope(job: Send) {
+  const { headline,detail } = alertCopy(job.summary,job.language,job.preview)
+  const tag = job.summary?.cue === 'MESSAGE' && typeof job.groupId === 'string' && uuid.test(job.groupId)
+    ? job.groupId : job.eventId
   return {
-    to: job.token, title: 'USKOČI', body: body[job.language] ?? body.en,
+    to: job.token, title: detail ? 'USKOČI · ' + headline : 'USKOČI', body: detail || headline,
     data: { eventId: job.eventId },
-    tag: job.eventId, priority: job.priority < 2 ? 'high' : 'normal',
+    tag, priority: job.priority < 2 ? 'high' : 'normal',
     ttl: job.ttl, channelId: 'activity', sound: 'default',
   }
 }
 
-export async function transport(job: Task, access: string, network: typeof fetch): Promise<Outcome> {
+export async function transport(
+  job: Task, access: string, network: typeof fetch, parent?: AbortSignal, timeoutMs = 10_000,
+): Promise<Outcome> {
   const check = 'ticket' in job
   const unknown: Outcome = { result: check ? 'PENDING' : 'UNCERTAIN' }
   if (!uuid.test(job.eventId) || !uuid.test(job.lease) || !access) return unknown
@@ -51,8 +52,15 @@ export async function transport(job: Task, access: string, network: typeof fetch
   if (!check && (!/^Expo(nent)?PushToken\[[a-zA-Z0-9_-]{12,180}\]$/.test(job.token)
     || !Number.isInteger(job.ttl) || job.ttl <= 0 || job.ttl > 21600)) return { result: 'REJECTED' }
   try {
+    return await bounded(parent, Math.min(timeoutMs, 10_000), deliver)
+  } catch {
+    // Retrying an uncertain send would duplicate a notification.
+    return unknown
+  }
+
+  async function deliver(signal: AbortSignal): Promise<Outcome> {
     const response = await network(endpoint + (check ? 'getReceipts' : 'send'), {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      method: 'POST', redirect: 'error', signal,
       headers: {
         Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', Accept: 'application/json',
       },
@@ -73,10 +81,6 @@ export async function transport(job: Task, access: string, network: typeof fetch
     if (check) return { result: 'PROVIDER_ACCEPTED' }
     if (typeof item.id !== 'string' || !ticketId.test(item.id)) return unknown
     return { result: 'TICKET', ticket: item.id }
-  } catch {
-    // A lost response might follow an accepted send. Only a receipt lookup
-    // may be repeated in this case. Never include a token in an exception.
-    return unknown
   }
 }
 
@@ -87,6 +91,7 @@ export type WorkerConfig = {
   access: string
   secret: string
   network: typeof fetch
+  budgetMs?: number
 }
 
 async function authorized(given: string, expected: string) {
@@ -108,26 +113,45 @@ export async function worker(request: Request, config: WorkerConfig) {
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.base) || !config.service || !config.access) {
     return new Response(null,{ status: 503 })
   }
-  const rpc = async (action: string, fields: Record<string,unknown> = {}) => {
+  const budget = Math.min(config.budgetMs ?? 35_000, 35_000)
+  try {
+    return await bounded(request.signal, budget, signal => dispatch(config, signal, budget))
+  } catch {
+    return new Response(null,{ status: 503 })
+  }
+}
+
+async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: number) {
+  const end = performance.now() + budget
+  const queueMs = Math.floor(6000 * budget / 35_000)
+  const deliveryMs = Math.floor(10_000 * budget / 35_000)
+  // Leave room for a claim, one provider submission and up to two
+  // acknowledgements. A later invocation can safely claim unstarted work.
+  const reserve = 3 * queueMs + deliveryMs
+  const rpc = (action: string, fields: Record<string,unknown> = {}) => bounded(parent, queueMs, async signal => {
     const response = await config.network(config.base + '/rest/v1/rpc/uskoci_push_service',{
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6_000),
+      method: 'POST', redirect: 'error', signal,
       headers: { apikey: config.service, Authorization: 'Bearer ' + config.service, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, body: fields }),
     })
-    if (!response.ok) throw new Error('QUEUE_UNAVAILABLE')
+    if (!response.ok) {
+      if (response.body) void response.body.cancel().catch(() => {})
+      throw new Error('QUEUE_UNAVAILABLE')
+    }
     const text = await response.text()
     return text ? JSON.parse(text) : null
-  }
+  })
 
   const counters = { tickets: 0, receipts: 0, skipped: 0, deferred: 0 }
   // Separate capacity for receipts avoids starving them during a busy wave.
   async function lane(action: 'send' | 'receipt') {
     for (let i = 0; i < 4; i++) {
+      if (parent.aborted || end - performance.now() < reserve) return
       const job: Task | { skipped: true } | null = await rpc(action)
       if (!job) return
       if ('skipped' in job) { counters.skipped++; continue }
       if (('ticket' in job) !== (action === 'receipt')) throw new Error('WRONG_OPERATION')
-      const report = await transport(job,config.access,config.network)
+      const report = await transport(job,config.access,config.network,parent,deliveryMs)
       const fields = { eventId: job.eventId, lease: job.lease, ...report }
       // Retrying this acknowledgement cannot result in another HTTP send.
       let confirmation

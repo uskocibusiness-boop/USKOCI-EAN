@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { router, useIsFocused } from 'expo-router'
+import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from 'phosphor-react-native'
+import { back, Retry } from '@/account/shared'
+import { useRead } from '@/data/requests'
+import { useLocale, type Translator } from '@/i18n'
+import { countText } from '@/i18n/quantities'
+import { JobFacts, PersonName } from '@/jobs/card'
+import { Description } from '@/jobs/description'
+import { ownerTabs, Sections, workerTabs, type SectionName } from '@/jobs/sections'
+import { Room } from '@/messages/room'
+import { formatDateTime } from '@/region'
+import { Button, LinkButton, Row, T } from '@/ui/controls'
+import { ListLoading, Reveal } from '@/ui/loading'
+import { Rule, Screen, Sheet } from '@/ui/page'
+import { color } from '@/ui/theme'
+import { ActionSheet, actionLabel } from './action'
+import { AgreementTag } from './card'
+import { actions, type AgreementAction, type AgreementDetail, type AgreementEvent } from './models'
+
+function past(e:AgreementEvent,t:Translator) {
+  switch (e.kind) {
+    case 'SELECTED': return t('Dogovor sklopljen')
+    case 'SUBMITTED': return t('Prijavljen završetak')
+    case 'CONFIRMED': return t('Završetak potvrđen')
+    case 'AUTO_CONFIRMED': return t('Rok za proveru je istekao')
+    case 'PROBLEM': return t('Prijavljen problem')
+    case 'CANCELLED': return t('Saradnja prekinuta')
+    case 'CANCEL_PROPOSED': return t('Predložen prekid')
+    case 'CANCEL_DECLINED': return t('Predlog odbijen')
+    case 'CANCEL_ACCEPTED': return t('Sporazumni prekid')
+    case 'CANCEL_RETRACTED': return t('Predlog povučen')
+    case 'CANCEL_EXPIRED': return t('Predlog istekao')
+  }
+}
+
+function History({g}: {g:AgreementDetail}) {
+  const {t,language}=useLocale()
+  return <View style={{gap:18}}>
+    {g.events.slice().reverse().map((e,index)=>
+      <View key={index} style={s.event}>
+        <View style={s.dot}/>
+        <View style={{gap:5,flex:1}}>
+          <T tone="action">{past(e,t)}</T>
+          <T tone="small" muted>
+            {e.mine==null?'':(e.mine?t('Vi'):g.person?.name||t('Bivši korisnik'))+' · '}
+            {formatDateTime(e.at,g.task.zone,language)}
+          </T>
+          {!!e.detail && <T selectable>{e.detail}</T>}
+        </View>
+      </View>)}
+  </View>
+}
+
+function Status({g}: {g:AgreementDetail}) {
+  const {t,language}=useLocale()
+  const format=(at:string)=>formatDateTime(at,g.task.zone,language)
+  const last=g.events[g.events.length-1]
+  if (g.state==='ACTIVE') return null
+  const pending=g.state==='AWAITING'
+  const decision=g.state==='CANCEL_PENDING'
+  const clock=pending?g.dueAt:decision?g.cancelUntil:g.mayReview?g.reviewUntil:null
+  const problem=g.state==='PROBLEM'
+  const alert=!!(problem || decision || (pending&&g.owner))
+  const text=problem?t('Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.'):
+    decision ? g.cancelByMe?t('Čeka se odgovor na vaš predlog.'):t('Druga strana predlaže prekid saradnje.'):
+    pending ? g.dueAt ? t('Ako do tada nema primedbe, posao se automatski završava.') :
+      t('Posle primedbe posao se završava tek kada autor zadatka to potvrdi.') :
+    g.autoDone?t('Rok za proveru je istekao'):undefined
+  return <View style={[s.status,alert && {backgroundColor:color.warm}]}>
+    <AgreementTag item={g}/>
+    {clock && <T tone="action">{g.mayReview?t('Ocenite do {date}',{date:format(clock)}):
+      t('Rok za odgovor je {date}',{date:format(clock)})}</T>}
+    {!!last?.detail && (pending || problem || decision || g.state==='CANCELLED') && <T selectable>{last.detail}</T>}
+    {text && <T muted tone="detail">{text}</T>}
+  </View>
+}
+
+function Opinions({g}: {g:AgreementDetail}) {
+  const {t}=useLocale()
+  return <>{g.reviews.map(item=><View key={item.at} style={{gap:5}}>
+    <View style={s.line}>
+      <StarIcon weight="fill" color={color.orange} size={19}/>
+      <T tone="action">{item.score} / 5</T>
+      <T tone="detail" muted style={{flex:1}}>{item.mine?t('Vaša ocena'):g.person?.name}</T>
+    </View>
+    {!!item.comment && <T>{item.comment}</T>}
+    {!item.published && <T tone="small" muted>{t('Ocena još nije javna.')}</T>}
+    {!item.mine && g.person?.id && <LinkButton label={t('Prijavite ocenu')}
+      onPress={()=>router.push('/podrska?reviewId='+g.id+'&authorId='+g.person?.id)}/>}
+  </View>)}</>
+}
+
+type Panel='history'|'menu'|AgreementAction
+
+function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) {
+  const {language,t}=useLocale()
+  const [section,choose]=useState<SectionName>(tab==='messages'?'messages':'overview')
+  const [panel,open]=useState<Panel>()
+  const close=()=>open(undefined)
+  const job=g.task
+  const dateActive=g.state!=='CANCELLED'&&g.state!=='DONE'
+  const owner=g.owner
+  function go(path:string){close();router.push(path)}
+  function select(key:SectionName) {
+    if (!owner) {choose(key);return}
+    router.navigate('/zadatak/'+g.taskId+'?tab='+key)
+  }
+  const heading=(menu:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
+    sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu}/>
+  const steps=actions(g)
+  const direct=steps.filter(a=>['submit','review','confirm','accept','decline','object'].includes(a) &&
+    (a!=='object'||g.state==='AWAITING'))
+  const other=steps.filter(a=>!direct.includes(a))
+  const action=panel && panel!=='menu' && panel!=='history' && steps.includes(panel)?panel:undefined
+  const group=g.hasGroup?<Row art="people" testID="agreement-group" label={t('Zajednički razgovor')}
+    onPress={()=>go('/razgovor/'+g.taskId)}/>:undefined
+  if (!owner && section==='messages' && !g.restricted) {
+    return <Room id={g.applicationId} navigation={heading} groupId={g.hasGroup?g.taskId:undefined}/>
+  }
+  return <Screen testID="agreement-detail" header={heading(()=>open('menu'))}
+    footer={direct.length?<>{direct.map((step,i)=>{
+      const label=actionLabel(step,g,t)
+      return i===0?<Button key={step} label={label} testID={'step-'+step} variant={step==='accept'?'destructive':'primary'}
+        onPress={()=>open(step)}/>:<LinkButton key={step} label={label} testID={'step-'+step}
+          style={{alignSelf:'center'}} onPress={()=>open(step)}/>
+    })}</>:undefined}>
+    <Reveal style={{gap:17}}>
+      <T tone="title" accessibilityRole="header">{job.title}</T>
+      <Status g={g}/>
+      {g.person ? <PersonName person={g.person} link detail={job.people>1?countText('person',g.covers,language):undefined}/> :
+        <T muted>{t('Kontakt nije dostupan')}</T>}
+      <JobFacts job={job} agreed={g} extra={dateActive ?
+        <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}
+          onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
+      {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')}
+        testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}
+      {group}
+      {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
+      <Rule/>
+      <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds} places={job.places} exactPlaces={g.exactPlaces} agreed/>
+      <Rule/>
+      <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
+    </Reveal>
+    {panel==='history' && <Sheet visible onClose={close} title={t('Tok dogovora')}><History g={g}/></Sheet>}
+    {panel==='menu' && <Sheet visible onClose={close} title={t('Opcije')}>
+      <View>
+        <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
+        {dateActive && <Row icon={CalendarBlankIcon} label={t('Moj raspored')}
+          onPress={()=>go('/raspored?agreementId='+g.id)}/>}
+        {other.map(step=><Row key={step} testID={'step-'+step} danger={step==='cancel'}
+          label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}
+        <Row icon={FlagIcon} label={t('Prijavite problem podršci')} onPress={()=>go('/podrska?agreementId='+g.id)}/>
+      </View>
+    </Sheet>}
+    {action && <ActionSheet key={action} action={action} g={g} close={close} reload={reload}/>}
+  </Screen>
+}
+
+export function AgreementPage({id,tab}: {id:string;tab?:string}) {
+  const {t}=useLocale()
+  const focused=useIsFocused()
+  const result=useRead<AgreementDetail>('agreements.get',{id},focused,15_000)
+  const reload=()=>void result.refetch({cancelRefetch:false})
+  if (!result.data || result.isError) return <Screen title={t('Dogovor')} onBack={back}>
+    {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
+  </Screen>
+  return <Detail g={result.data} tab={tab} reload={reload}/>
+}
+
+const s=StyleSheet.create({
+  status:{padding:13,gap:8,backgroundColor:color.wash,borderRadius:18},
+  event:{flexDirection:'row',alignItems:'flex-start',gap:12},
+  dot:{width:8,height:8,borderRadius:5,backgroundColor:color.green,marginTop:6},
+  line:{flexDirection:'row',alignItems:'center',gap:8},
+})

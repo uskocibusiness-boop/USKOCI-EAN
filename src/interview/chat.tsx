@@ -18,6 +18,7 @@ import { issue } from '@/jobs/problem'
 import { markets } from '@/region'
 import { message } from '../../supabase/functions/_shared/interview/messages.ts'
 import type { Draft, InterviewFocus, Role } from './models'
+import { interruptedEdit } from './recovery'
 import { Photos, DraftReview, fieldName } from './review'
 import { useDraftSession } from './session'
 
@@ -120,6 +121,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     return <DraftReview draft={d} session={session} onBack={() => review(false)} change={edit} />
   const starter = message(language,work?'worker':'need',currency)
   const reply = d?.turns.at(-1)
+  const interrupted = !focus && !text ? interruptedEdit(d) : undefined
   const failedLoad = !!draftId && !d && !pending
   const hint = work ? t('Opišite čime se bavite') : t('Opišite zadatak')
   const initial = !d?.turns.length && !sending && d?.stage !== 'READY'
@@ -173,6 +175,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           {turn.reply ? <View style={s.answer}>
             <Art name="symbol" size={29}/><T selectable style={{ flex:1 }}>{turn.reply}</T>
           </View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
+          {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
+            disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
+              edit(interrupted.focus)
+              write(interrupted.text)
+            }}/>}
         </View>)}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <View style={s.user}><T>{pending.packet.text}</T></View>}

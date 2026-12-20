@@ -6,14 +6,14 @@ import { backend } from '@/data/client'
 type Signal = { user_id: string; revision: number; topic: string; ref: string | null }
 
 const groups: Record<string, string[]> = {
-  account: ['account','tasks','work','agreements','messages','profile'],
+  account: ['account','tasks','work','agreements','messages','profile','schedule','applications','questions'],
   work: ['work','profile','tasks','drafts'],
-  tasks: ['tasks','applications','agreements','messages','drafts','questions'],
+  tasks: ['tasks','applications','agreements','messages','drafts','questions','schedule'],
   agreements: ['agreements','messages','applications','schedule','tasks','profile'],
   messages: ['messages'],
   schedule: ['schedule','agreements'],
   alerts: ['alerts'],
-  support: ['support','tasks','applications','messages','profile','work','agreements','questions'],
+  support: ['support','tasks','applications','messages','profile','work','agreements','questions','schedule'],
 }
 
 // One authorized subscription for the foreground account. If revisions have

@@ -1,3 +1,5 @@
+import { bounded } from '../_shared/deadline.ts'
+
 // Server-side only. The timer owns authentication and the opening SQL tick.
 // Nothing in an incoming request can choose a bucket, path, user or endpoint.
 export type CleanupConfig = {
@@ -77,36 +79,22 @@ async function readReply(response: Response, signal: AbortSignal): Promise<unkno
 function channel(config: CleanupConfig) {
   const send = async (path: string, method: 'POST' | 'DELETE', data: Params, end: number): Promise<unknown> => {
     const remaining = Math.floor(end - performance.now())
-    if (config.signal?.aborted || remaining < 1) throw failure()
-    const controller = new AbortController()
-    let stop: () => void = () => {}
-    const timeout = new Promise<never>((_, reject) => {
-      stop = () => { controller.abort(); reject(failure()) }
-    })
-    const timer = setTimeout(stop, Math.min(remaining, 3000))
-    config.signal?.addEventListener('abort', stop, { once: true })
-    async function run() {
+    return bounded(config.signal, Math.min(remaining, 3000), async signal => {
       const response = await config.network(config.base + path, {
-        method, redirect: 'error', signal: controller.signal, body: JSON.stringify(data),
+        method, redirect: 'error', signal, body: JSON.stringify(data),
         headers: {
           apikey: config.service, Authorization: 'Bearer ' + config.service,
           'Content-Type': 'application/json', Accept: 'application/json',
         },
       })
-      const ok = response.ok && !response.redirected && !controller.signal.aborted
+      const ok = response.ok && !response.redirected && !signal.aborted
       if (!ok || method === 'DELETE') {
         if (response.body) void response.body.cancel().catch(() => {})
         if (!ok) throw failure()
         return null
       }
-      return readReply(response, controller.signal)
-    }
-    try {
-      return await Promise.race([run(), timeout])
-    } finally {
-      clearTimeout(timer)
-      config.signal?.removeEventListener('abort', stop)
-    }
+      return readReply(response, signal)
+    })
   }
   return {
     rpc: (name: Endpoint, action: string, end: number, body: Params = {}) =>

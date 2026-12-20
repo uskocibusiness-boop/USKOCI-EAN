@@ -4,7 +4,11 @@ import type { InterviewFacts, InterviewFocus, Role } from '../../supabase/functi
 
 export type { InterviewFacts, InterviewFocus, Role }
 export type TurnState = 'STARTED' | 'SENT' | 'DONE' | 'FAILED'
-export type Turn = { requestId: string; state: TurnState; text: string; reply: string | null; at: string }
+export type Turn = {
+  requestId: string; state: TurnState; text: string; reply: string | null; at: string
+  /** Present on focused edits recorded by the newer history projection. */
+  focus?: InterviewFocus; version?: number
+}
 export type Confirmed = MapPoint & { placeId: string; note?: string | null; confirmed: true }
 export type DraftSummary = {
   id: string
@@ -54,8 +58,9 @@ export function readyPoints(points: (Confirmed | null)[]): points is Confirmed[]
     Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
 }
 
-export function activeTurn(d?: Draft) {
+export function activeTurn(d?: Draft): PendingTurn | undefined {
   const turn = d?.turns.at(-1)
   if (!d || !turn || !['STARTED','SENT'].includes(turn.state)) return
-  return { draftId: d.id, requestId: turn.requestId, role: d.role, version: d.version, text: turn.text }
+  return { draftId:d.id, requestId:turn.requestId, role:d.role, version:turn.version ?? d.version, text:turn.text,
+    ...(turn.focus ? { focus:turn.focus } : {}) }
 }

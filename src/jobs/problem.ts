@@ -24,6 +24,11 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'INVALID_LOCATION': return t('Izaberite mesto i potvrdite pin u blizini.')
     case 'BUSINESS_UNAVAILABLE':
     case 'CAPACITY_REQUIRED': return t('Proverite u kom svojstvu možete da radite ovaj posao.')
+    case 'REVIEW_CLOSED': return t('Rok za ocenjivanje je istekao.')
+    case 'ALREADY_REVIEWED': return t('Već ste ocenili saradnju.')
+    case 'INVALID_REVIEW': return t('Izaberite od jedne do pet zvezdica.')
+    case 'DETAIL_REQUIRED':
+    case 'INVALID_DETAIL': return t('Napišite kratak razlog.')
     case 'SCHEDULE_CONFLICT': return t('Termin se preklapa sa već dogovorenim poslom.')
     case 'ALREADY_APPLIED': return t('Već ste poslali prijavu za ovaj zadatak.')
     case 'CAPACITY_CHANGED':

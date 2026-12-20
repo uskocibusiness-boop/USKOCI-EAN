@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Keyboard, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import {
@@ -17,6 +17,7 @@ import { contextLink, type Post, type Thread } from './models'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
 
+const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
 const clocks=new Map<Language,Intl.DateTimeFormat>()
 function time(iso:string,lang:Language) {
   if (!clocks.has(lang)) clocks.set(lang,new Intl.DateTimeFormat(localeTags[lang],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
@@ -71,14 +72,16 @@ const Bubble=memo(function Bubble({ message:p, older, newer, read, group, option
   </View>
 })
 
-export function Room({ id }: { id:string }) {
+export function Room({ id, navigation, groupId }: {
+  id:string; navigation?:(menu:()=>void)=>ReactNode; groupId?:string
+}) {
   const t=useT()
-  const result=useThread(id)
-  const {thread,posts,near,reach}=result
   const [menu,setMenu]=useState(false)
   const [target,options]=useState<Post>()
   const [picture,photo]=useState<string>()
   const [reporting,report]=useState(false)
+  const result=useThread(id,menu || !!target || !!picture || reporting)
+  const {thread,posts,near,reach}=result
   const reducedList = useMemo(() => posts.filter(p => !p.mine),[posts])
   const close = () => {setMenu(false);options(undefined);photo(undefined);report(false)}
   const list=useRef<FlatList<Post>>(null)
@@ -89,7 +92,7 @@ export function Room({ id }: { id:string }) {
   const open=(path:string) => { close(); router.push(path) }
   const showMenu=() => { Keyboard.dismiss(); setMenu(true) }
   if (!thread || (result.isError && !result.isFetchNextPageError)) {
-    return <Screen title={t('Poruke')} onBack={back}>
+    return <Screen header={navigation?.(back)} title={t('Poruke')} onBack={back}>
       {result.isPending ? <ListLoading count={1} variant="chat"/> :
         <Retry error={result.error} reload={() => void result.refetch()}/>}
     </Screen>
@@ -100,14 +103,15 @@ export function Room({ id }: { id:string }) {
   const waiting=thread.kind==='APPLICATION' && !thread.owner && !thread.last
   const canReport=!!target && !target.mine
   return <Screen testID="room" keyboard scroll={false}
-    header={<RoomTitle thread={thread} menu={showMenu}/>}
+    header={navigation?.(showMenu)??<RoomTitle thread={thread} menu={showMenu}/>}
     footer={thread.writable ? <Composer id={id} sent={latest}/> :
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
     {!posts.length ? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
       detail={group ? t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.') :
         t('Ove poruke ostaju između vas dvoje i posle izbora.')}/> :
-      <FlatList testID="thread-posts" ref={list} inverted data={posts} keyExtractor={p => p.id}
+      <FlatList key={id} testID="thread-posts" ref={list} inverted data={posts} keyExtractor={p => p.id}
+        viewabilityConfig={readView} onViewableItemsChanged={result.onViewableItemsChanged}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14}
         windowSize={7} onScroll={e => reach(e.nativeEvent.contentOffset.y)} scrollEventThrottle={96}
         contentContainerStyle={s.list} maintainVisibleContentPosition={{minIndexForVisible:0,autoscrollToTopThreshold:45}}
@@ -131,7 +135,8 @@ export function Room({ id }: { id:string }) {
             onPress={() => options(p)}/>)}
         </> : <>
           <T tone="card">{thread.title}</T>
-          {path && <Row label={thread.agreementId?t('Pogledajte dogovor'):t('Pogledajte zadatak')}
+          {groupId && <Row art="people" label={t('Zajednički razgovor')} onPress={()=>open('/razgovor/'+groupId)}/>}
+          {path && !navigation && <Row label={thread.agreementId?t('Pogledajte dogovor'):t('Pogledajte zadatak')}
             art={thread.agreementId?'agreements':'document'} onPress={() => open(path)} />}
           {him?.name && <Row icon={UserIcon} label={him.name} onPress={() => open('/osoba/'+him.id)}/>}
           {group && <T tone="detail" muted>{t('Učesnici razgovora')}</T>}
