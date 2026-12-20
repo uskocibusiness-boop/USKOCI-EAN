@@ -64,12 +64,12 @@ begin
     and not exists(select from private.model_usage where user_id=member_id),'historical replay is read-only');
   packet:=packet||jsonb_build_object('catalogVersion',(select version from private.catalog_state where singleton));
   receipt:=public.uskoci_interview_step(member_id,sid,'begin',packet);
-  perform pg_temp.expect(receipt->>'state'='ACQUIRED' and receipt->'photoCount'='2'::jsonb
-    and receipt->'selectedPhotoCount'='1'::jsonb and receipt->'confirmedPlaces'='1'::jsonb
-    and not receipt ?| array['points','pointHints','attachments','mediaIds','publicMediaIds','photoStates']
+  perform pg_temp.expect(receipt->>'state'='ACQUIRED' and receipt->'photoCount'='0'::jsonb
+    and receipt->'selectedPhotoCount'='0'::jsonb and receipt->'confirmedPlaces'='1'::jsonb
+    and receipt->'chatFiles'='[]'::jsonb and not receipt ?| array['photoSubjects','points','pointHints','attachments','mediaIds','publicMediaIds','photoStates']
     and strpos(receipt::text,first_file::text)=0 and strpos(receipt::text,second_file::text)=0
     and receipt::text not like '%45.25483%' and receipt::text not like '%private stop%',
-    'locked revision exposes only photo and confirmed pin counts');
+    'locked revision excludes publication photos and exposes only the confirmed pin count');
   perform pg_temp.interview_refuse(member_id,sid,'begin',packet||'{"role":"WORKER"}','REQUEST_REUSED');
   perform pg_temp.interview_refuse(member_id,sid,'begin',packet||'{"text":"Promena"}','REQUEST_REUSED');
   perform pg_temp.interview_refuse(member_id,sid,'finish',packet||supplied,'INVALID_DRAFT');

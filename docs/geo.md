@@ -1,30 +1,52 @@
 # Pretraga mesta i provera pina
 
-`geo` obrađuje jednu izričitu radnju korisnika. Samo lokalna provera naziva i početno usmeravanje mape opisani su u [Mestima](./places.md). Kucanje, pomeranje mape i odobravanje sistemske dozvole za GPS ne pokreću LocationIQ. Aplikacija traži odvojenu potvrdu pre pretrage po tekstu ili provere odabrane tačke. Potvrda slanja nije potvrda čuvanja niti objave zadatka.
+Za zadatak u Srbiji autor potvrđuje svaku stanicu zasebno. Mala mapa u razgovoru i uvećana mapa koriste isti pin. **Odobravanje pretrage, potvrda mesta i objava zadatka su tri odvojene radnje.**
+
+## Šta se šalje i kada
+
+[Izbor u razgovoru](../src/interview/map-choice.tsx) važi za jedan nalog na jednom uređaju. Menja se u meniju **Mesto na mapi**. Tok je zajednički za Android i iOS. Dozvola telefona za pristup trenutnoj lokaciji odvojena je od pretrage. Traži se pri izboru sopstvenog položaja. Za ručno biranje mesta nije potrebna.
+
+| Izbor | Obrada |
+| --- | --- |
+| Još nema odluke | Ako pri slanju poruke aplikacija prepozna adresu, nudi uključivanje pretrage ili slanje bez nje. Samo kucanje i otvaranje izbora ne pokreću pretragu. |
+| Ručno označavanje | Grad ili naselje mogu se naći u [lokalnom imeniku](./places.md). Korisnik pomera pin i potvrđuje ga bez automatskog slanja servisu LocationIQ. U uvećanom prikazu može odvojeno odobriti pretragu teksta ili proveru pina. |
+| Uključena pretraga | U [razgovoru za zadatak](./interview.md) Google Gemini može dobiti adresu iz tekuće poruke. LocationIQ dobija izdvojen naziv ulice ili objekta sa mestom. Kada korisnik promeni pin na maloj mapi, aplikacija po smirivanju mape može poslati nove koordinate na proveru. |
+| Radni profil | Korisnik bira imenovana područja ili centre i radijus. Pretraga adrese u razgovoru i mala mapa zadatka nisu deo ovog toka. |
+
+Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte iz OpenFreeMap prema vidljivom području. Ručni izbor stoga ne podrazumeva rad čitave mape bez mreže. U sloj sa markerima za prikaz zadatka ne ulaze ulica ni uputstva za dolazak.
+
+## Od predloga do potvrđenog mesta
+
+[Mala mapa](../src/interview/conversation-map.tsx) pojavljuje se uz odgovor koji je uveo ili promenio mesto. Za početni kadar dovoljan je orijentir. Na primer, „na Detelinari“ usmerava mapu na taj deo Novog Sada. Kućni broj time nije potvrđen.
+
+- Ako je server već obradio upit, mapa koristi sačuvani ishod po rednom broju stanice. Pretraga pri otvaranju ostaje moguća za stariji nacrt koji ima upit bez rezultata i uključenu pretragu.
+- Jedan proveren rezultat nudi pin za pregled. Kada ima više pogodaka ili nema pouzdanog rezultata, korisnik može dopuniti poruku ili otvoriti ručni izbor. Nedostupnost pretrage ostavlja mogućnost ručnog izbora.
+- Promena položaja poništava prethodnu potvrdu tog položaja. [Obrada pomeranja](../src/interview/map-suggestions.ts) čeka 650 ms i zanemaruje zakasneli odgovor pri promeni izbora ili zatvaranju prikaza. Odgovor za susedni objekat ne pomera pin.
+- Za rutu od 1 do 12 stanica nepotpun izbor ostaje na uređaju. `drafts.points` šalje sve potvrđene tačke redom uz verziju nacrta. Odabrani pin i provereni naziv imaju prednost nad ranijim predlogom.
 
 ## Ugovor
 
-[Edge funkcija](../supabase/functions/geo/index.ts) prihvata samo POST sa JSON telom do 4.096 bajtova. Potrebni su `USKOCI_GEO=enabled` i serverska tajna `LOCATIONIQ_ACCESS_TOKEN`. Bez njih ili bez `confirm:true` nema poziva provajdera. Vrednosti tajni se ne upisuju u repozitorijum, aplikaciju, odgovor ili dnevnik.
+[Edge funkcija geo](../supabase/functions/geo/index.ts) prihvata POST sa JSON telom do 4.096 bajtova. Potrebni su važeća sesija, uključena serverska pretraga i `confirm:true`. [Ista obrada](../supabase/functions/_shared/places/geo.ts) služi i za upit iz razgovora. Svaki odlazni zahtev prethodno prolazi proveru naloga, tržišta i kvote preko `uskoci_geo_step` u koraku `BEGIN`.
 
-| Radnja | Polja tela | Odgovor |
+| Radnja | Ulaz uz potvrdu | Odgovor |
 | --- | --- | --- |
-| Pretraga | `mode:"SEARCH"`, `confirm:true` i `text` od 3 do 200 znakova | `candidates` sa do pet elemenata `{label,latitude,longitude}` |
-| Provera | `mode:"REVERSE"`, `confirm:true` i brojevi `latitude` i `longitude` | `{resolutionId,placeId,latitude,longitude,city,area,label}` |
+| Pretraga | `mode:"SEARCH"`, `text` od 3 do 200 znakova | Do pet različitih rezultata u `candidates`, sa nazivom i koordinatama. Uz `inline:true` jedini pogodak može odmah imati i `verified`. |
+| Provera pina | `mode:"REVERSE"`, brojevi `latitude` i `longitude` | `resolutionId`, `placeId`, izvorne koordinate, `city`, `area` i `label`. Uz `inline:true` može se vratiti i `privateLabel`. |
 
-- Pre mreže ka provajderu, Edge proverava sesiju i poziva `uskoci_geo_step` sa `actor`, `session_key`, `step:"BEGIN"` i `args:{mode}`. Baza proverava pravo i kvotu. Vraća `market` i `language`. Klijent ih ne bira u zahtevu. Nema automatskog ponavljanja poziva kada mreža zakaže.
-- Pretraga ne pravi zapis o potvrđenom mestu. Rezultati iz druge zemlje, duplikati položaja i neispravne koordinate se odbacuju. Pretraga koristi [EU servis za tekst](https://docs.locationiq.com/docs/search-forward-geocoding) sa ograničenjem tržišta i pet rezultata. [Parametri pretrage](https://docs.locationiq.com/reference/search)
-- Pri [obrnutoj pretrazi](https://docs.locationiq.com/docs/reverse-geocoding) šalje se položaj koji je osoba izabrala. Tačka najbližeg objekta iz odgovora ne pomera pin. Traže se izvorna polja adrese sa `addressdetails=1` i `zoom=18`. Zadržavaju se razlike između naselja, opštine i grada. [Parametri](https://docs.locationiq.com/reference/reverse-api) [Polja adrese](https://docs.locationiq.com/docs/address-details) [Efekat normalizacije](https://docs.locationiq.com/docs/normalize-address)
-- `city` dolazi iz potvrđenog naziva mesta, `area` iz dela naselja ako postoji. Nijedno se ne izvodi iz ulice, kućnog broja, punog prikaza adrese ni slobodnog teksta. `step:"RESOLVE"` dobija samo `{market,latitude,longitude,placeId,territoryId,city,area}` i vraća `{resolutionId,placeId}`. SQL bira dostupnu javnu tačku kad mesto nema sopstveni `placeId`. `territoryId` može biti poznat i za manje naselje. Kada je sigurna samo država, ona ostaje granica preporuka. ID provajdera se ne čuva.
-- `label` može sadržati ulicu. Koristi se isključivo za lični pregled rezultata. Puno ime adrese, tekst upita, sirov odgovor i ključ nisu deo RPC-a. Pri čuvanju se šalje privremeni identifikator za proveru vlasnika, položaja, važenja i tržišta. Novi pin zahteva novu potvrdu ili ručni izbor.
+`label` služi za prikaz rezultata osobi koja traži mesto. Za `city` i `area` koriste se posebna polja naselja i dela naselja. Ulica i broj ili kratak naziv objekta mogu se izdvojiti u `privateLabel`. U koraku `RESOLVE` baza vezuje privremenu potvrdu za vlasnika, tržište, mesto i položaj. [Pri čuvanju](../supabase/migrations/20261220144455_private_confirmed_labels.sql) baza preuzima privatni naziv iz sopstvenog zapisa. Tekst koji klijent sam pošalje u tom polju ne prihvata se kao dokaz. Napomena za dolazak ostaje zasebna.
 
-[Adapter](../supabase/functions/_shared/places/geo-provider.ts) koristi samo `https://eu1.locationiq.com`, bez preusmeravanja, prosleđivanja naloga, zaglavlja klijenta ili kolačića. Rok za HTTP poziv i čitanje je 6,5 s, gornja granica tela 128 KiB. Izostanak valjanog rezultata daje `GEO_UNRESOLVED`, privremena nedostupnost `GEO_RETRY`, a prekoračena kvota `RATE_LIMITED`. [Greške provajdera](https://docs.locationiq.com/docs/errors)
+## Čuvanje i vidljivost
 
-## Pre uključivanja
+- Privatni nacrt autora može sadržati [upite i predloge](../supabase/migrations/20261220144800_private_map_search.sql) u `facts.mapRequest`, uključujući još nepotvrđene koordinate i kratku adresu. Potvrda svih tačaka, objava ili brisanje nacrta uklanja ovo polje. Izvorna poruka ostaje u ličnoj istoriji do njenog brisanja.
+- [Privremena potvrda](../supabase/migrations/20261220110735_verified_location.sql) važi 60 minuta. Istek potvrde sam po sebi ne briše kopiju predloga u nacrtu. Zakasnela potvrda može zahtevati novu proveru ili ručni izbor. Već sačuvana tačka može se ponovo koristiti uz isti dokaz, mesto i koordinate.
+- Javna kartica, pretraga i detalj za druge korisnike prikazuju mesto, deo naselja kada je poznat i [približnu tačku](../supabase/migrations/20261220112609_public_pin_precision.sql). Odstupanje je do 50 m. Tačka može biti vrlo blizu stvarnoj lokaciji. Radni profil prikazuje nazive područja i eventualni radijus. Tačan centar radijusa vidi vlasnik profila.
+- Autor vidi tačne tačke u svom zadatku. Izabrani izvršilac ih dobija u [detalju dogovora](../supabase/migrations/20261220102733_agreement_closure_view.sql) dok dogovor traje i pristup je dozvoljen. Sama prijava ne daje to pravo. Posle završetka, prekida ili blokiranja, novo čitanje izvršiocu ne vraća tačnu adresu, pin ni napomenu. Već viđene podatke nije moguće povući sa tuđeg uređaja.
+- Lični izvoz obuhvata sopstvene nacrte i sopstvene objavljene tačke. Brisanje istorije ne uklanja potvrđeno mesto objavljenog zadatka. Za [brisanje naloga](./privacy.md) važe i pravila čuvanja dokaza o otvorenom sporu.
 
-Provera javne dokumentacije 20. decembra 2026. nije potvrda aktivnog paketa, ugovora ni buduće cene.
+## Granice i provere
 
-- Za komercijalnu upotrebu besplatnog plana istaknuti vezu [Search by LocationIQ.com](https://locationiq.com). Objavljene granice su 2 zahteva u sekundi, 60 u minutu i 5.000 dnevno po nalogu. Jedna pretraga i jedna provera pina troše dva zahteva. U taj zbir ulaze i ostali korisnici istog naloga. [Cenovnik](https://locationiq.com/pricing) [Pravilo o navođenju izvora](https://help.locationiq.com/support/solutions/articles/36000216093-what-is-limited-commercial-use-) [Izvori podataka](https://locationiq.com/attribution)
-- Uslovi od 31. marta 2026. razlikuju izlazne podatke od memorisanja para upita i odgovora radi ponovne upotrebe. Za takav keš besplatnog plana granica je 48 sati. Adapter nema takav keš. Trajanje čuvanja lokacije u proizvodu posebno se ograničava prema svrsi obrade. [Uslovi](https://locationiq.com/tos) [Pojašnjenje](https://help.locationiq.com/support/solutions/articles/36000216111-can-i-save-addresses-from-api-output-)
-- Pre slanja stvarnih lokacija treba proveriti osnov obrade, obaveštenje o privatnosti, čuvanje, podobrađivače i prenose. Kod evropskog krajnjeg odredišta nije dokazana isključivo evropska obrada. Objavljeni dodatak o obradi u prilogu A navodi prvenstveno podatke naloga ugovarača. Proveriti sa dobavljačem kako konkretan ugovor pokriva adrese i pinove korisnika. [Privatnost](https://locationiq.com/privacy) [Dodatak o obradi](https://locationiq.com/dpa)
+[Adapter](../supabase/functions/_shared/places/geo-provider.ts) ograničava trajanje pojedinačnog mrežnog zahteva na 6,5 s i odgovor na 128 KiB. Upiti u jednom odgovoru pomoćnika dele rok od 4 s. Samostalni poziv vraća `GEO_RETRY` pri nedostupnosti, `GEO_UNRESOLVED` bez valjanog rezultata ili `RATE_LIMITED` pri prekoračenju kvote. Ne upisivati upite, koordinate ili pune mrežne adrese zahteva u dnevnike.
 
-[Testovi](../tests/places/geo.test.mts) koriste izmišljene podatke, zamenjen transport i simuliran ugovor baze. Proveravaju potvrdu, kvotu pre poziva, izbor tržišta, zadržavanje originalnog pina, izostanak adrese iz baze, prekid mreže, veličinu odgovora i greške bez otkrivanja poverljivih podataka. Za ove provere nisu korišćene prave adrese, tajne ni servis provajdera.
+Pre uključivanja sa stvarnim podacima proveriti obaveštenje o obradi lokacije, rokove čuvanja, dozvoljenu upotrebu i navođenje izvora. Aplikacija prikazuje [Search by LocationIQ.com](https://locationiq.com). Lokalne kvote ne potvrđuju kapacitet ugovorenog plana.
+
+[Provere pretrage](../tests/places/geo.test.mts), [male mape](../tests/places/map-suggestions.test.mts) i [predloga iz razgovora](../tests/interview/map-search.test.mts) koriste izmišljene primere. SQL ugovori [60](../tests/database/60_pin_precision.sql), [66](../tests/database/66_private_confirmed_labels.sql) i [67](../tests/database/67_private_map_search.sql) pokrivaju približan pin, prava na adresu i ispravku stanice. Na oba sistema odvojeno proveriti prikaz, prekid veze i povratak u aplikaciju.

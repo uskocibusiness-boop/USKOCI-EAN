@@ -35,22 +35,32 @@ export async function sendToModel(
  * remains authoritative for actual per-turn and daily allowances. */
 export const turnCeiling = 42_000
 const bytes = new TextEncoder()
-export function reservationSize(body:string, maxOutput:number) {
-  return bytes.encode(body).length + maxOutput + 512
+export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
+  // Base64 is a transport encoding. Reserve image tokens separately.
+  return bytes.encode(body).length + maxOutput + 512 + imageCount * 1200
 }
 
 export function modelTransport(
   key: string | undefined, model: string | undefined,
   reserve: (model: string, tokens: number) => Promise<boolean>,
   send: typeof fetch = fetch,
+  images: readonly {mimeType:'image/jpeg'; data:string}[] = [],
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
   return async request => {
     if (sent) throw new Error('ALREADY_SENT')
-    const body = JSON.stringify(request)
-    const ceiling = reservationSize(body,request.generationConfig.maxOutputTokens)
     sent = true
+    const textOnly = JSON.stringify(request)
+    const ceiling = reservationSize(textOnly,request.generationConfig.maxOutputTokens,images.length)
+    if (images.length > 6 || ceiling > turnCeiling) throw new Error('MESSAGE_SIZE')
+    const body = !images.length ? textOnly : JSON.stringify({
+      ...request, contents:[{role:'user',parts:[
+        ...images.map(({mimeType,data}) => ({inlineData:{mimeType,data}})),
+        ...request.contents[0]!.parts,
+      ]}],
+    })
+    if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
     if (!await reserve(model, ceiling)) throw new Error('MODEL_BUDGET')
     return sendToModel(key, model, body, send)
   }

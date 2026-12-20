@@ -158,3 +158,50 @@ test('a supplied server change marker takes priority over a later incidental men
   const d = make(['Novi Sad'], [turn('first', 'Novi Sad'), edit, turn('later', 'Novi Sad je u nazivu.')])
   assert.equal(inlinePointTurn(d), 'changed')
 })
+
+function suggestedRoute() {
+  const draft = make(['Jugovićevo', 'Detelinara'])
+  const suggestion = { ...other, resolutionId: 'proof', city: 'Novi Sad', area: 'Jugovićevo', privateLabel: 'Primer 2' }
+  const request = { turnId: 'a', queries: ['Primer 2', null], suggestions: [suggestion, null], expiresAt: Date.now() + 120_000 }
+  draft.facts.mapRequest = request
+  return { draft, request }
+}
+
+test('expiry between two stops prevents a stale save and allows a fresh manual choice', () => {
+  const { draft, request } = suggestedRoute()
+  const initial = { ...pointProgress(draft), index: 0 }
+  const staged = choosePoint(draft, initial, other)!.next
+  request.expiresAt = Date.now() - 1
+  assert.equal(choosePoint(draft, initial, other), undefined)
+  const after = choosePoint(draft, staged, pin)!
+  assert.equal(after.save, undefined)
+  assert.deepEqual(after.next.points, [null, pin])
+  assert.equal(after.next.index, 0)
+  const renewed = { ...other, resolutionId: 'renewed' }
+  assert.deepEqual(choosePoint(draft, after.next, renewed)?.save, [renewed, pin])
+})
+
+test('a read without the old request invalidates its proof even with an unchanged version', () => {
+  const { draft } = suggestedRoute()
+  const initial = pointProgress(draft)
+  const fromProposal = choosePoint(draft, { ...initial, index: 0 }, other)!.next
+  const manual = choosePoint(draft, { ...initial, index: 1 }, pin)!.next
+  delete draft.facts.mapRequest
+  assert.equal(choosePoint(draft, fromProposal, pin), undefined)
+  assert.deepEqual(pointProgress(draft, fromProposal).points, [null, null])
+  assert.deepEqual(pointProgress(draft, manual).points, [null, pin])
+})
+
+test('an expired search never revokes a confirmed pin or a retained route stop', () => {
+  const { draft, request } = suggestedRoute()
+  request.expiresAt = Date.now() - 1
+  draft.pointHints = [other, null]
+  const hints = pointProgress(draft)
+  assert.deepEqual(hints.points, [other, null])
+  assert.deepEqual(choosePoint(draft, { ...hints, index: 1 }, pin)?.save, [other, pin])
+  draft.points = [other, pin]
+  draft.pointHints = []
+  const confirmed = pointProgress(draft)
+  const edit = { ...other, note: 'ulaz levo' }
+  assert.deepEqual(choosePoint(draft, { ...confirmed, index: 0 }, edit)?.save, [edit, pin])
+})

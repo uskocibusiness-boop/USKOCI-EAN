@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  blocked, canAttach, chosenPhotos, mayCheck, photoPayload, photoState, photoStep, photoTimeline,
+  blocked, canAttach, chosenPhotos, mayCheck, photoPayload, photoState, photoStep, messagePhotoBudget, pendingPhotos,
   reviewSelection, selectionPlan, type Checks, type PhotoResult, type PhotoTransport,
 } from '../../src/media/photo-decisions.ts'
 
@@ -38,21 +38,27 @@ test('Samo ALLOW uz OK i važeću politiku omogućava javnu sliku ili avatar', (
   }
 })
 
-test('Položaj fotografija sledi vreme u razgovoru, indeksi ostaju vezani za nacrt', () => {
-  const turns = [
-    { requestId:'t1',at:'2026-12-20T08:10:00+01:00' },
-    { requestId:'t2',at:'2026-12-20T07:30:00Z' },
-  ]
-  const ids = ['a','b','c','d']
-  const rows = [
-    { ...row('b'),at:'2026-12-20T07:00:00Z' },
-    { ...row('a'),at:'2026-12-20T07:20:00Z' },
-    { ...row('c'),at:'2026-12-20T07:20:00Z' },
-  ]
-  const timeline = photoTimeline(turns,ids,rows)
-  assert.deepEqual(timeline.map(x=>x.kind==='turn' ? x.turn.requestId : x.id + x.index),['b1','t1','a0','c2','t2','d3'])
-  assert.deepEqual(ids,['a','b','c','d'])
-  assert.deepEqual(photoTimeline(turns,[],rows).map(x=>x.kind),['turn','turn'])
+test('Privatan potez ima zaseban limit, vraćanje istih slika ostaje jednoznačno', () => {
+  const gallery = ['a','b','c','d','e','f']
+  const pending = pendingPhotos([],['1','2'])
+  const restored = pendingPhotos(pending,['1','2'])
+  assert.deepEqual(restored,['1','2'])
+  const full = pendingPhotos(restored,['3','4','5','6'])
+  assert.deepEqual(full,['1','2','3','4','5','6'])
+  assert.deepEqual(pendingPhotos(full,['7']),full)
+  assert.deepEqual(pendingPhotos(pending,['']),pending)
+  assert.deepEqual(pending,['1','2'])
+  assert.deepEqual(photoPayload(gallery,full,known(...gallery.map(id => row(id)))),{mediaIds:gallery, publicMediaIds:[]})
+})
+
+test('Raspoloživa veličina poruke se računa prema JPEG bajtovima i vraća uklanjanjem', () => {
+  const mib = 1024 * 1024
+  const sizes = { a:5*mib,b:5*mib,c:2*mib,d:1 }
+  assert.equal(messagePhotoBudget([],sizes),12*mib)
+  assert.equal(messagePhotoBudget(['a','b','c'],sizes),0)
+  assert.equal(messagePhotoBudget(['a','b','c','d'],sizes),0)
+  assert.equal(messagePhotoBudget(['a','c','d'],sizes),5*mib-1)
+  assert.equal(messagePhotoBudget(['restored','a'],sizes),7*mib)
 })
 
 test('Status, ponovni pokušaj i nova saglasnost su razdvojene akcije', () => {

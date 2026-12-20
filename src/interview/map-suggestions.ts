@@ -1,3 +1,4 @@
+import type { Draft } from './models.ts'
 import type { MapPoint } from '../map/types.ts'
 import { anchorFor } from '../places/anchor.ts'
 
@@ -34,4 +35,35 @@ export function mapLookups() {
     },delay)
   }
   return {schedule,cancel}
+}
+
+export function pastDeadline(until?:number,now=Date.now()) {
+  return until!==undefined && (!Number.isSafeInteger(until) || now>=until)
+}
+
+export function suggestedProofs(draft:Draft) {
+  const saved = [...draft.points,...(draft.pointHints ?? [])]
+  return draft.facts.mapRequest?.suggestions?.flatMap(s =>
+    s && typeof s==='object' && !saved.some(p=>p?.resolutionId===s.resolutionId) ? [s.resolutionId] : []) ?? []
+}
+
+export function expiredProof(draft:Draft,proof?:string,now=Date.now()) {
+  return !!proof && pastDeadline(draft.facts.mapRequest?.expiresAt,now) && suggestedProofs(draft).includes(proof)
+}
+
+// A single alarm per route. Resume only checks the local clock, never the provider.
+export function deadlineAlarm(until:number,expired:()=>void) {
+  let timer:ReturnType<typeof setTimeout>|undefined
+  let live=true
+  function check() {
+    if (!live) return
+    clearTimeout(timer)
+    const now=Date.now()
+    if (pastDeadline(until,now)) {
+      live=false
+      expired()
+    } else timer=setTimeout(check,Math.min(2_147_000_000,until-now))
+  }
+  check()
+  return {check,stop(){live=false;clearTimeout(timer)}}
 }

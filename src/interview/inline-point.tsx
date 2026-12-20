@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, StyleSheet, View } from 'react-native'
+import { AppState, Keyboard, StyleSheet, View } from 'react-native'
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { Art } from '@/ui/art'
@@ -7,6 +7,7 @@ import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import type { Confirmed, Draft } from './models'
 import { ConversationMap } from './conversation-map'
+import { deadlineAlarm, pastDeadline } from './map-suggestions'
 import type { PinChoice } from './geo'
 import { PointEditor } from './point-editor'
 import { choosePoint, pointName, pointProgress, samePin, type PointProgress } from './point-flow'
@@ -22,9 +23,20 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const { t, language } = useLocale()
   const [editing, setEditing] = useState<PointProgress>()
   const [expanded, expand] = useState(false)
-  const [full, enlarge] = useState<{index:number;choice:PinChoice | null}>()
+  const request=draft.facts.mapRequest
+  const until=request?.expiresAt
+  const [,redraw]=useState(0)
+  useEffect(()=>{
+    if (until===undefined) return
+    const alarm=deadlineAlarm(until,()=>redraw(value=>value+1))
+    const sub=AppState.addEventListener('change',state=>{if(state==='active') alarm.check()})
+    return ()=>{sub.remove();alarm.stop()}
+  },[until])
+  const expired=pastDeadline(until)
+  const [editor, enlarge] = useState<{index:number;choice:PinChoice | null;turn?:string}>()
+  const full=editor?.turn===request?.turnId ? editor : undefined
   const [allowSearch, search] = useState(false)
-  const flow = useMemo(() => pointProgress(draft, editing), [draft, editing])
+  const flow = useMemo(() => pointProgress(draft, editing), [draft, editing,expired])
   const { points, index } = flow
   const labels = draft.facts.locations
   const requested = useRef<number | undefined>(undefined)
@@ -71,7 +83,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
         draft={draft} index={i} previous={point} active={active && !disabled}
         allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
         onCollapse={()=>{search(false);setEditing({...flow,index:undefined})}}
-        onExpand={choice=>enlarge({index:i,choice})}/>
+        onExpand={choice=>enlarge({index:i,choice,turn:request?.turnId})}/>
       const name = pointName(labels[i]!, point, language)
       const place = !route ? '' : i === 0 ? t('Polazište') :
         i === points.length - 1 ? t('Odredište') : t('Stanica {n}', { n: i + 1 })

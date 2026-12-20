@@ -1,3 +1,4 @@
+import { expiredProof, pastDeadline, suggestedProofs } from './map-suggestions.ts'
 import { validPoint } from '../map/geometry.ts'
 import { anchorFor } from '../places/anchor.ts'
 import { placeById, placeName } from '../places/index.ts'
@@ -47,12 +48,22 @@ export type PointProgress = {
   version: number
   labels: readonly string[]
   mapTurn?: string
+  proposals?: readonly string[]
   index?: number
   points: Points
 }
 
 export function pointProgress(draft: Draft, pending?: PointProgress): PointProgress {
-  if (pending && pending.id === draft.id && pending.version === draft.version) return pending
+  const request = draft.facts.mapRequest
+  if (pending?.proposals?.length && (pending.mapTurn!==request?.turnId || pastDeadline(request?.expiresAt))) {
+    // A stop picked locally is not yet saved when a route is incomplete.
+    // Retain independent manual choices and any already acknowledged pins.
+    const ids = pending.proposals
+    const confirmed = selectedPoints(draft)
+    pending = {...pending,proposals:[],points:pending.points.map((p,i) =>
+      p?.resolutionId && ids.includes(p.resolutionId) ? confirmed[i] ?? null : p)}
+  }
+  if (pending && pending.id === draft.id && pending.version === draft.version && pending.mapTurn===request?.turnId) return pending
   const labels = draft.facts.locations ?? []
   // A price or time answer can advance the version while a second stop is
   // still missing. Carry only local, partial work for this unchanged route.
@@ -65,7 +76,7 @@ export function pointProgress(draft: Draft, pending?: PointProgress): PointProgr
     return usablePin(point, draft) ? point : null
   })
   return { id:draft.id, version:draft.version, labels, points,
-    ...(draft.facts.mapRequest && {mapTurn:draft.facts.mapRequest.turnId}) }
+    ...(request && {mapTurn:request.turnId,proposals:suggestedProofs(draft)}) }
 }
 
 export function samePin(a: Confirmed, b?: Confirmed) {
@@ -78,7 +89,8 @@ export function samePin(a: Confirmed, b?: Confirmed) {
 export function choosePoint(draft: Draft, current: PointProgress, pin: Confirmed) {
   const { id, version, index } = current
   if (id !== draft.id || version !== draft.version || index == null || !(index in current.points) ||
-    !usablePin(pin, draft)) return
+    !usablePin(pin, draft) || expiredProof(draft,pin.resolutionId) || current.mapTurn!==draft.facts.mapRequest?.turnId) return
+  current=pointProgress(draft,current)
   const points = current.points.map((previous, i) => i === index ? pin : previous)
   const missing = points.findIndex(point => point === null)
   const next: PointProgress = { ...current, points, index: missing < 0 ? undefined : missing }

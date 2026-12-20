@@ -12,7 +12,7 @@ for (const role of ['NEED','WORKER'] as const) {
     const prefix = modelRequest({...base,role}).request.systemInstruction
     const index=indexCatalog(seedCatalog)
     for (const text of ['Zdravo!', 'Koja je cena?', 'Krečenje', 'Servis senzora za dronove', 'Da', '6000', 'Fleksibilan sam.']) {
-      const {request} = modelRequest({...base,role,text,photoCount:1,language:'sr-Cyrl',
+      const {request} = modelRequest({...base,role,text,language:'sr-Cyrl',
         now:'2026-12-23T00:00:00Z',history:[{role:'user',text:'privatna istorija'}],
         catalog:{...seedCatalog,nodes:seedCatalog.nodes.slice().reverse()}})
       assert.deepEqual(request.systemInstruction,prefix)
@@ -57,23 +57,23 @@ for (const role of ['NEED','WORKER'] as const) {
   })
 }
 
-test('only current private context is variable, with focus, consent counts and no account or map data', () => {
+test('only current private context is variable, with focus and no account, gallery or map data', () => {
   const request = modelRequest({...base, text:'Imam dvorište. Javite se na kontakt@example.org.',
-    focus:{field:'price'},confirmedPlaces:1,photoCount:3,selectedPhotoCount:2,
+    focus:{field:'price'},confirmedPlaces:1,...{photoCount:3,selectedPhotoCount:2},
     history:Array.from({length:10},(_,i)=>({role:'user',text:i===9?'0601112233':'poruka '+i})),
     ...{latitude:45.230012,photos:['private/blob'],rawEmail:'user@invalid.test'},
   }).request
   const current=contextOf(request)
   assert.deepEqual(current.focus,{field:'price'})
   assert.equal(current.confirmedPlaces,1)
-  assert.equal(current.photoCount,3)
-  assert.equal(current.selectedPhotoCount,2)
+  assert.equal(current.photoCount,undefined)
+  assert.equal(current.selectedPhotoCount,undefined)
   assert.deepEqual(current.redacted,['CONTACT'])
   assert.equal(current.text,'Imam dvorište.')
   assert.ok(current.history.length<=8)
   assert.equal(current.today,'2026-12-20')
   assert.doesNotMatch(JSON.stringify(request),/kontakt@example|0601112233|private\/blob|user@invalid|45\.230012|poruka 0/)
-  assert.equal(modelRequest({...base,role:'NEED'}).request.systemInstruction.parts[0]!.text.includes('photoCount'),true)
+  assert.equal(modelRequest({...base,role:'NEED'}).request.systemInstruction.parts[0]!.text.includes('photoCount'),false)
 })
 
 test('Google cache hits are a subset of input, unknown, zero and positive remain distinct', async () => {

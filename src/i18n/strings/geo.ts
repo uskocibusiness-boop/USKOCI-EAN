@@ -1,6 +1,15 @@
 import type { FeatureStrings } from './types.ts'
 
 export const geo = {
+  'Predlog je istekao. Ponovo odredite mesto.': {
+    'sr-Cyrl': 'Предлог је истекао. Поново одредите место.',
+    bs: 'Prijedlog je istekao. Ponovo odredite mjesto.',
+    hr: 'Prijedlog je istekao. Ponovno odredite mjesto.',
+    sl: 'Predlog je potekel. Znova izberite lokacijo.',
+    mk: 'Предлогот истече. Повторно изберете место.',
+    sq: 'Sugjerimi ka skaduar. Zgjidhni përsëri vendin.',
+    en: 'This suggestion has expired. Choose the location again.',
+  },
   'Mesto na mapi': {
     'sr-Cyrl': 'Место на мапи',
     bs: 'Mjesto na karti',

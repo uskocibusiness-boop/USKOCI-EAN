@@ -6,11 +6,12 @@ function sameFocus(a:InterviewFocus, b?:InterviewFocus) {
 
 export function retryFields(packet: PendingTurn, draft?: Draft) {
   const turn = draft?.turns.find(t => t.requestId === packet.requestId)
-  if (!packet.focus || !draft || draft.id !== packet.draftId || draft.role !== packet.role
+  if (!draft || draft.id !== packet.draftId || draft.role !== packet.role
     || draft.version !== packet.version || draft.stage === 'PUBLISHED'
     || (turn?.version != null && turn.version !== packet.version)
     || (turn?.focus && !sameFocus(turn.focus,packet.focus))) return { text:packet.text }
-  return { text:packet.text, focus:packet.focus }
+  return { text:packet.text, ...(packet.focus ? {focus:packet.focus} : {}),
+    ...(packet.role === 'NEED' && packet.chatMediaIds?.length ? {chatMediaIds:[...packet.chatMediaIds]} : {}) }
 }
 
 /** A field index is relative to the original revision. A stale target must
@@ -33,6 +34,8 @@ export function restoredOutcome(draft: Draft, packet: PendingTurn): Outcome | un
   if (turn.focus && !sameFocus(turn.focus,packet.focus)) return
   if (draft.turns.filter(t => t.requestId === packet.requestId).length !== 1) return
   if (turn.state === 'DONE') {
+    const ids = packet.chatMediaIds ?? []
+    if ((turn.chatMediaIds?.length ?? 0) !== ids.length || ids.some((id,i) => id !== turn.chatMediaIds?.[i])) return
     if (!turn.reply || draft.version !== packet.version + 1) return
   } else if (!['FAILED','STARTED','SENT'].includes(turn.state) || draft.version !== packet.version) return
   return { id:draft.id, state:turn.state, draft }

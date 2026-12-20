@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native'
-import { CaretRightIcon, CheckCircleIcon, CircleIcon, LockSimpleIcon } from '@/ui/icons'
+import { CaretRightIcon, CheckCircleIcon, CircleIcon, LockSimpleIcon, XIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
-import { MediaPhoto, PhotoButton } from '@/media'
-import { blocked, chosenPhotos, photoPayload, selectionPlan, type Checks } from '@/media/photo-decisions'
+import { discardMedia, MediaPhoto, PhotoButton } from '@/media'
+import { blocked, chosenPhotos, messagePhotoBudget, pendingPhotos, photoPayload, selectionPlan, type Checks } from '@/media/photo-decisions'
 import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
 import { usePhotoCheck } from '@/media/use-photo-check'
 import { Art } from '@/ui/art'
@@ -14,13 +14,23 @@ import type { SessionState } from './session'
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id,i) => b[i] === id)
 
-/** One set of results across the conversation, preview and photo selector.
- * A file never becomes public just because it was added or passed review. */
+/** Private message photos never enter drafts.photos, the review or its selection. */
 export function useDraftPhotos(session: SessionState) {
   const d = session.draft
   const ids = d?.mediaIds ?? []
   const saved = d?.publicMediaIds ?? []
-  const checks = usePhotoCheck(ids,d?.photoStates,true)
+  const checks = usePhotoCheck(ids,d?.photoStates,false)
+  const [pendingChatIds,setPending] = useState<string[]>([])
+  const [sizes,setSizes] = useState<Record<string,number>>({})
+  const [chatError,reportChatError] = useState<string>()
+  const restoreChatPhotos = useCallback((ids:readonly string[]) => {
+    reportChatError(undefined)
+    setPending(current => pendingPhotos(current,ids))
+  },[])
+  const finishChatPhotos = useCallback((ids:readonly string[]) => {
+    reportChatError(undefined)
+    setPending(current => current.filter(id => !ids.includes(id)))
+  },[])
   const [upload,uploading] = useState(false)
   const [panel,show] = useState<string>()
   const attached = chosenPhotos(ids,saved,checks.known)
@@ -44,6 +54,20 @@ export function useDraftPhotos(session: SessionState) {
   }
   return {
     ids, attached, needsSelection, checks, busy, panel, uploading, remove,
+    pendingChatIds, finishChatPhotos, restoreChatPhotos, chatError, reportChatError,
+    remainingBytes: messagePhotoBudget(pendingChatIds,sizes),
+    addPending(batch:string[], bytes:Record<string,number>) {
+      // Preserve sizes across an uncertain send, then forget the previous turn.
+      const nextSizes = { ...bytes }
+      for (const id of pendingChatIds) if (sizes[id]) nextSizes[id] = sizes[id]
+      setSizes(nextSizes)
+      restoreChatPhotos(batch)
+    },
+    removePending(id:string) {
+      if (busy || !pendingChatIds.includes(id)) return
+      finishChatPhotos([id])
+      void discardMedia(id).catch(() => {})
+    },
     add: (batch: string[]) => save([...ids,...batch],attached,checks.known),
     choose: () => open(), preview: (id:string) => open(id), close: () => show(undefined),
     apply: (selection: string[], known: Checks) => save(ids,selection,known),
@@ -53,10 +77,51 @@ export function useDraftPhotos(session: SessionState) {
 export type DraftPhotos = ReturnType<typeof useDraftPhotos>
 type Props = { photos: DraftPhotos; disabled?: boolean }
 
-export function AddPhotos({ photos, disabled, compact }: Props & { compact?: boolean }) {
-  if (photos.ids.length >= 6) return null
-  return <PhotoButton kind="TASK_PHOTO" compact={compact} limit={6-photos.ids.length}
-    onReady={photos.add} onBusyChange={photos.uploading} disabled={disabled || photos.busy} />
+export function AddPhotos({ photos, disabled, compact, chat }: Props & { compact?: boolean; chat?:boolean }) {
+  const count = chat ? photos.pendingChatIds.length : photos.ids.length
+  if (count >= 6) return null
+  return <PhotoButton kind="TASK_PHOTO" compact={compact} limit={6-count}
+    maxBytes={chat ? photos.remainingBytes : undefined}
+    onPhotoError={chat ? photos.reportChatError : undefined}
+    onReady={chat ? photos.addPending : photos.add} onBusyChange={photos.uploading} disabled={disabled || photos.busy} />
+}
+
+export function ChatPhotosComposer({ photos, disabled }: Props) {
+  const t = useT()
+  if (!photos.pendingChatIds.length) return photos.chatError ? <Notice text={photos.chatError}/> : null
+  return <View style={s.note}>
+    <Notice text={photos.chatError}/>
+    <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
+      style={s.pending} contentContainerStyle={s.strip}>
+      {photos.pendingChatIds.map((id,index) => {
+        const label = t('Fotografija {n}',{n:index+1})
+        return <View key={id} style={s.pendingThumb}>
+          <MediaPhoto mediaId={id} label={label} style={s.pendingThumb} />
+          <Touch quiet accessibilityLabel={t('Uklonite fotografiju')+', '+label}
+            disabled={disabled || photos.busy} style={s.remove} testID={'chat-remove-pending-'+index}
+            onPress={() => photos.removePending(id)}>
+            <View style={s.cross}><XIcon size={15} weight="bold" color={color.ink}/></View>
+          </Touch>
+        </View>
+      })}
+    </ScrollView>
+    <T muted tone="small">{t('Fotografije šaljete Geminiju. Ne ulaze u objavu.')}</T>
+  </View>
+}
+
+export function PrivateChatPhoto({ id, index = 0 }: {id:string; index?:number}) {
+  const t = useT()
+  const [open,show] = useState(false)
+  const label = t('Fotografija {n}',{n:index+1})
+  return <>
+    <Touch quiet onPress={() => show(true)} accessibilityLabel={label} testID={'chat-photo-'+index}
+      style={s.asset}>
+      <MediaPhoto mediaId={id} label={label} style={s.photo} />
+    </Touch>
+    {open && <Sheet visible unmountOnClose title={label} testID="chat-photo-preview" onClose={() => show(false)}>
+      <MediaPhoto mediaId={id} label={label} fit="contain" style={s.large}/>
+    </Sheet>}
+  </>
 }
 
 function Status({ attached }: { attached:boolean }) {
@@ -65,27 +130,12 @@ function Status({ attached }: { attached:boolean }) {
     {attached ? <CheckCircleIcon weight="fill" size={17} color={color.green}/> :
       <LockSimpleIcon size={15} color={color.secondary}/>}
     <T tone="small" style={s.shrink} ink={attached ? color.green : color.secondary}>
-      {attached ? t('Uz objavu') : t('Samo u razgovoru')}
+      {attached ? t('Uz objavu') : t('Samo u nacrtu')}
     </T>
   </View>
 }
 
-export function ChatPhoto({ photos, id, index, disabled }: Props & {id:string; index:number}) {
-  const t = useT()
-  const value = photos.checks.known[id]
-  const attached = photos.attached.includes(id)
-  const label = t('Fotografija {n}', {n:index+1})
-  return <View style={s.bubble}>
-    <Touch quiet onPress={() => photos.preview(id)} disabled={disabled} testID={'chat-photo-'+index}
-      accessibilityLabel={label+', '+(attached?t('Uz objavu'):t('Samo u razgovoru'))} style={s.asset}>
-      <MediaPhoto mediaId={id} label={label} style={s.photo} />
-      <Status attached={attached} />
-    </Touch>
-    {value?.result.state !== 'ALLOW' && <PhotoNotice value={value} />}
-  </View>
-}
-
-export function PhotoChoice({ photos, disabled, chat }: Props & {chat?:boolean}) {
+function PhotoChoice({ photos, disabled }: Props) {
   const t = useT()
   const { ids, attached } = photos
   if (!ids.length) return null
@@ -102,8 +152,6 @@ export function PhotoChoice({ photos, disabled, chat }: Props & {chat?:boolean})
       </View>
       <CaretRightIcon size={17} color={color.green} />
     </Touch>
-    {chat ? <T muted tone="small">{t('Možete ih izabrati ili dodati druge i u pregledu zadatka.')}</T> :
-      attached.length < ids.length && <T muted tone="small">{t('Po objavi se ostale fotografije uklanjaju iz razgovora.')}</T>}
   </View>
 }
 
@@ -116,7 +164,7 @@ export function ReviewPhotos({ photos, disabled }: Props) {
         const attached = photos.attached.includes(id)
         const label = t('Fotografija {n}',{ n:index+1 })
         return <Touch key={id} onPress={() => photos.preview(id)} disabled={disabled}
-          accessibilityLabel={label+', '+(attached?t('Uz objavu'):t('Samo u razgovoru'))}
+          accessibilityLabel={label+', '+(attached?t('Uz objavu'):t('Samo u nacrtu'))}
           testID={'review-photo-'+index}>
           <MediaPhoto mediaId={id} label={label} style={s.thumb} />
           <View style={s.badge}>
@@ -181,7 +229,7 @@ function Choose({ photos }: Props) {
       photos.close()
     } finally { submitted.current = false }
   }
-  return <Sheet visible unmountOnClose={!busy} title={t('Fotografije iz razgovora')} testID="photo-selection"
+  return <Sheet visible unmountOnClose={!busy} title={t('Fotografije za objavu')} testID="photo-selection"
     onClose={() => { if (!busy) photos.close() }}
     footer={<Button testID="photos-confirm" label={label} onPress={() => void confirm()}
       disabled={disabled} loading={checks.busy} />}>
@@ -217,7 +265,7 @@ function Choose({ photos }: Props) {
       </View>
     })}
     {needsConsent && !checks.busy && <>
-      <T tone="detail" muted>{t('Izabrane slike šaljemo servisu Google Gemini da proveri da li su prikladne za objavu i prepozna prikazane predmete.')}</T>
+      <T tone="detail" muted>{t('Izabrane slike šaljemo servisu Google Gemini da proveri da li su prikladne za objavu.')}</T>
       <Check checked={consent} onChange={agree} label={t('Dozvoljavam proveru')} testID="photos-consent"/>
     </>}
     {delay > 0 && <T tone="detail" muted>{t('Pokušajte ponovo za {n} s.',{n:delay})}</T>}
@@ -264,8 +312,11 @@ const s = StyleSheet.create({
   large:{ width:'100%',aspectRatio:1,borderRadius:17,backgroundColor:color.wash },
   badge:{ position:'absolute',bottom:4,right:4,borderRadius:18,alignItems:'center',
     justifyContent:'center',width:24,height:24,backgroundColor:color.paper },
-  bubble:{ alignSelf:'flex-end',maxWidth:'86%',gap:6 },
-  asset:{ alignSelf:'flex-end',maxWidth:'100%',gap:6,alignItems:'flex-end' },
+  pending:{ flexGrow:0,maxHeight:70 },
+  pendingThumb:{ width:64,height:64,borderRadius:12,backgroundColor:color.wash },
+  remove:{ position:'absolute',top:0,right:0,width:44,height:44,padding:3,alignItems:'flex-end' },
+  cross:{ backgroundColor:color.paper,width:23,height:23,borderRadius:12,alignItems:'center',justifyContent:'center' },
+  asset:{ alignSelf:'flex-end',maxWidth:'100%' },
   status:{ flexDirection:'row',gap:5,alignItems:'center',flexShrink:1 },
   photo:{ width:188,maxWidth:'100%',height:153,borderRadius:18,backgroundColor:color.wash },
 })

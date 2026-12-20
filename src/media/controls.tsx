@@ -15,7 +15,7 @@ import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { IconButton, Notice, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
-import { clearLocal, discardMedia, loadPrivateFile, mediaSession, pickPhotos, uploadVoice } from './client'
+import { clearLocal, discardMedia, loadPrivateFile, mediaSession, PhotoBytesExceeded, pickPhotos, uploadVoice } from './client'
 import { usePhotoVisibility, visiblePhotos } from './visible-photos'
 import { voiceLimit, type PhotoKind } from '../../supabase/functions/media/format'
 
@@ -49,8 +49,9 @@ function useBoundary(cancel: (externalDialog: boolean) => void) {
 
 type PhotoButtonProps = {
   label?: string; compact?: boolean; disabled?: boolean; onBusyChange?: (busy: boolean) => void
+  onPhotoError?: (message?: string) => void
 } & ({ kind: PhotoKind; onReady: (id: string) => void } |
-  { kind: 'TASK_PHOTO'; limit: number; onReady: (ids: string[]) => void })
+  { kind: 'TASK_PHOTO'; limit: number; maxBytes?: number; onReady: (ids: string[], sizes: Record<string,number>) => void })
 
 export function PhotoButton(props: PhotoButtonProps) {
   const { kind, label, disabled, compact = false, onBusyChange } = props
@@ -58,7 +59,8 @@ export function PhotoButton(props: PhotoButtonProps) {
   const text = label ?? t('Dodajte fotografiju')
   const job = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string>()
+  const report = props.onPhotoError ?? setError
   useBoundary(dialog => { if (!dialog) job.current?.abort() })
   const choose = async () => {
     if (job.current || disabled) return
@@ -66,16 +68,19 @@ export function PhotoButton(props: PhotoButtonProps) {
     job.current = current
     setBusy(true)
     onBusyChange?.(true)
-    setError(false)
+    report(undefined)
     try {
-      const ids = await pickPhotos(kind,current.signal,'limit' in props ? props.limit : 1)
+      const { ids,sizes } = await pickPhotos(kind,current.signal,'limit' in props ? props.limit : 1,
+        'limit' in props ? props.maxBytes : undefined)
       if (!ids.length) return
       if (current.signal.aborted) {
         for (const id of ids) void discardMedia(id).catch(() => {})
-      } else if ('limit' in props) props.onReady(ids)
+      } else if ('limit' in props) props.onReady(ids,sizes)
       else props.onReady(ids[0]!)
-    } catch {
-      if (!current.signal.aborted) setError(true)
+    } catch (cause) {
+      if (!current.signal.aborted) report(cause instanceof PhotoBytesExceeded ?
+        t('Fotografije u jednoj poruci mogu imati ukupno do 12 MB.') :
+        t('Ne možemo da dodamo fotografiju. Pokušajte ponovo.'))
     } finally {
       job.current = null
       setBusy(false)
@@ -88,7 +93,7 @@ export function PhotoButton(props: PhotoButtonProps) {
       {busy ? <ActivityIndicator color={color.green} /> : <Art name="camera" size={compact ? 29 : 36} />}
       {!compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
     </Touch>
-    {error && <Notice text={t('Ne možemo da dodamo fotografiju. Pokušajte ponovo.')} />}
+    {error && <Notice text={error}/>}
   </View>
 }
 

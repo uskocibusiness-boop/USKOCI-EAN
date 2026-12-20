@@ -7,6 +7,7 @@ export type { InterviewFacts, InterviewFocus, Role }
 export type TurnState = 'STARTED' | 'SENT' | 'DONE' | 'FAILED'
 export type Turn = {
   requestId: string; state: TurnState; text: string; reply: string | null; at: string
+  chatMediaIds?: string[]
   /** Present on focused edits recorded by the newer history projection. */
   focus?: InterviewFocus; version?: number; placesChanged?: boolean
 }
@@ -41,9 +42,10 @@ export type PendingTurn = {
   offerAddress?: boolean
   inlineLookup?: boolean
   text: string
+  chatMediaIds?: string[]
   focus?: InterviewFocus
 }
-export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft }
+export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft; code?: string }
 
 export function shouldPick(d: Draft) {
   if (d.role === 'WORKER' && d.facts.territoryIds?.length) return false
@@ -69,5 +71,6 @@ export function activeTurn(d?: Draft): PendingTurn | undefined {
   const turn = d?.turns.at(-1)
   if (!d || !turn || !['STARTED','SENT'].includes(turn.state)) return
   return { draftId:d.id, requestId:turn.requestId, role:d.role, version:turn.version ?? d.version, text:turn.text,
+    ...(turn.chatMediaIds?.length ? { chatMediaIds:turn.chatMediaIds } : {}),
     ...(turn.focus ? { focus:turn.focus } : {}) }
 }

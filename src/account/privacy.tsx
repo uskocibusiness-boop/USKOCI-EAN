@@ -3,7 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import Constants from 'expo-constants'
 import {
-  ArrowSquareOutIcon, DownloadSimpleIcon, FileTextIcon, FingerprintSimpleIcon, ProhibitIcon, TrashIcon,
+  ArrowSquareOutIcon, DownloadSimpleIcon, FileTextIcon, FingerprintSimpleIcon, LifebuoyIcon, ProhibitIcon, TrashIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { Document, PreviewLinks } from '@/auth/consent'
@@ -82,7 +82,7 @@ export function PrivacyScreen() {
       <Rule />
       <Row icon={DownloadSimpleIcon} label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
       <Rule />
-      <Row art="support" label={t('Privatnost i moja prava')} testID="privacy-request"
+      <Row icon={LifebuoyIcon} label={t('Privatnost i moja prava')} testID="privacy-request"
         onPress={() => router.push('/podrska?topic=PRIVACY')} />
       <Rule />
       <Row icon={TrashIcon} label={t('Brisanje naloga')} danger onPress={() => router.push('/podesavanja/brisanje')} />
@@ -138,7 +138,7 @@ export function AboutScreen() {
     </View>
     <Documents />
     <Group>
-      <Row art="support" label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />
+      <Row icon={LifebuoyIcon} label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />
     </Group>
     <Section title={t('Izvori podataka')}>
       <Row icon={ArrowSquareOutIcon} label={placeAttribution.source} detail={t('Prilagođeni nazivi i položaji mesta')}

@@ -1,14 +1,15 @@
 import { bounded } from '../_shared/deadline.ts'
-import { hostedProject, validModel } from '../_shared/interview/transport.ts'
+import { validModel } from '../_shared/interview/transport.ts'
+import {
+  jpegFile, loadPrivateJpeg, photoId as id, privateStorage, readPhotoBytes,
+} from '../_shared/media/private-jpeg.ts'
 import { isPlain } from '../_shared/moderation/normalize.ts'
 import {
   photoLabels, reviewPhoto, type PhotoReason, type PhotoRequest, type PhotoSubject,
 } from '../_shared/moderation/photo.ts'
 import { isLanguage } from '../_shared/region/markets.ts'
-import { photoLimit } from '../media/format.ts'
 
 const policy = 'photo.1'
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const invalid = () => new Error('INVALID_PHOTO_RESPONSE')
 type Action = { op: 'status'; mediaId: string } | { op: 'statuses'; mediaIds: string[] }
   | { op: 'review'; mediaId: string; requestId: string; confirm: true; describe: boolean }
@@ -30,10 +31,6 @@ export type PhotoService = {
   key?: string
   send: typeof fetch
   step: (step: Step,args: Record<string,unknown>) => Promise<unknown>
-}
-
-function id(value: unknown): value is string {
-  return typeof value === 'string' && uuid.test(value)
 }
 
 export function photoAction(input: unknown): Action | undefined {
@@ -78,53 +75,8 @@ function present(value: unknown, mediaId: string): PhotoStatus {
   }
 }
 
-// Upper bounds apply even to chunked responses lacking Content-Length.
-async function read(response: Response, limit: number, signal: AbortSignal, exact = false) {
-  const header = response.headers.get('content-length')
-  const reader = response.body?.getReader()
-  if (!reader) throw invalid()
-  const stop = () => { void reader.cancel().catch(() => {}) }
-  signal.addEventListener('abort',stop,{ once: true })
-  try {
-    if (signal.aborted || !response.ok || response.redirected ||
-      (header !== null && (!/^\d+$/.test(header) || Number(header) > limit ||
-        (exact && Number(header) !== limit)))) throw invalid()
-    let offset = 0
-    const bytes = new Uint8Array(limit)
-    while (!signal.aborted) {
-      const { done,value } = await reader.read()
-      if (done) break
-      if (value.length > limit - offset) throw invalid()
-      bytes.set(value,offset)
-      offset += value.length
-    }
-    if (signal.aborted || (exact && offset !== limit) || !offset) throw invalid()
-    return bytes.subarray(0,offset)
-  } finally {
-    signal.removeEventListener('abort',stop)
-    stop()
-  }
-}
-
-function enabled(config: PhotoService): boolean {
-  return config.flag === 'enabled' && hostedProject(config.base) && new URL(config.base).origin === config.base
-    && validModel(config.model) && !!config.key?.trim() && !!config.service?.trim()
-}
-
-async function imageBytes(
-  config: PhotoService, mediaId: string, length: number, sha256: string, signal: AbortSignal,
-) {
-  const key = config.service!
-  const response = await config.send(config.base + '/storage/v1/object/uskoci-media/' + mediaId + '.jpg',{
-    headers: { apikey: key,Authorization: 'Bearer ' + key },
-    method: 'GET',redirect: 'error',cache: 'no-store',signal,
-  })
-  const data = await read(response,length,signal,true)
-  if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'image/jpeg') throw invalid()
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',data))
-  const hex = Array.from(hash, byte => byte.toString(16).padStart(2,'0')).join('')
-  if (signal.aborted || hex !== sha256) throw invalid()
-  return data
+function enabled(config: PhotoService): config is PhotoService & { service: string } {
+  return config.flag === 'enabled' && privateStorage(config) && validModel(config.model) && !!config.key?.trim()
 }
 
 async function generate(config: PhotoService, payload: PhotoRequest, signal: AbortSignal) {
@@ -135,7 +87,7 @@ async function generate(config: PhotoService, payload: PhotoRequest, signal: Abo
     method: 'POST',headers: { 'Content-Type': 'application/json','x-goog-api-key': config.key! },
     body,redirect: 'error',cache: 'no-store',signal,
   })
-  const bytes = await read(response,40_960,signal)
+  const bytes = await readPhotoBytes(response,40_960,signal)
   const value: unknown = JSON.parse(new TextDecoder('utf-8',{ fatal: true }).decode(bytes))
   if (!isPlain(value) || 'error' in value) throw invalid()
   return value
@@ -173,18 +125,18 @@ export async function runPhotoReview(
     ...base,confirm: data.confirm,describe: data.describe,model: active ? config.model : '',
   })
   if (!isPlain(acquired) || acquired.state !== 'ACQUIRED') return present(acquired,mediaId)
-  const { kind,language,bytes,sha256,lease } = acquired
+  const { kind,language,lease } = acquired
+  const file = { mediaId,bytes: acquired.bytes,sha256: acquired.sha256 }
   if (!active || acquired.policy !== policy || acquired.mediaId !== mediaId ||
     (kind !== 'AVATAR' && kind !== 'TASK_PHOTO') || (kind === 'AVATAR' && data.describe) ||
-    !isLanguage(language) || !id(lease) || typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)
-    || typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 16 || bytes > photoLimit) throw invalid()
+    !isLanguage(language) || !id(lease) || !jpegFile(file)) throw invalid()
 
-  const claim = { ...base,lease,sha256 }
+  const claim = { ...base,lease,sha256: file.sha256 }
   const abort = async (reason?: 'INVALID_MEDIA') =>
     present(await step('abort',{ ...claim,...(reason && { reason }) }),mediaId)
   let jpeg: Uint8Array
   try {
-    jpeg = await bounded(signal,6500,s => imageBytes(config,mediaId,bytes,sha256,s))
+    jpeg = await bounded(signal,6500,s => loadPrivateJpeg(config,file,s))
   } catch {
     return abort()
   }

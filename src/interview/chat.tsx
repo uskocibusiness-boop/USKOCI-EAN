@@ -7,7 +7,6 @@ import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
 import { Dictation } from '@/dictation'
-import { photoTimeline } from '@/media/photo-decisions'
 import { Art } from '@/ui/art'
 import { Assistant, AssistantFace } from '@/ui/assistant'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
@@ -18,7 +17,7 @@ import { issue } from '@/jobs/problem'
 import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, shouldPresentPoint } from './point-flow'
-import { AddPhotos, ChatPhoto, PhotoChoice, PhotoDialog, useDraftPhotos } from './photos'
+import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
 import type { Draft, InterviewFocus, Role } from './models'
 import { interruptedEdit } from './recovery'
 import { DraftReview, fieldName } from './review'
@@ -57,6 +56,16 @@ function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boo
   </Screen>
 }
 
+function UserTurn({text,chatMediaIds}: {text:string;chatMediaIds?:readonly string[]}) {
+  if (!text && !chatMediaIds?.length) return null
+  return <View style={{gap:6}}>
+    {!!chatMediaIds?.length && <View style={s.userPhotos}>
+      {chatMediaIds.map((id,index) => <PrivateChatPhoto key={id} id={id} index={index} />)}
+    </View>}
+    {!!text && <View style={s.user}><T selectable>{text}</T></View>}
+  </View>
+}
+
 export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const { t,language } = useLocale()
   const session = useDraftSession(role,draftId)
@@ -70,7 +79,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [panning,pan] = useState(false)
   const photos = useDraftPhotos(session)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
-  const timeline = useMemo(() => photoTimeline(d?.turns ?? [],d?.mediaIds ?? [],d?.photoStates ?? []),[d])
   const [speech,listening] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -85,7 +93,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const sending = pending?.kind === 'interview'
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
-  const typing = !!text.trim()
+  const typing = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy
   const error = issue(session.issue,t,language)
@@ -111,6 +119,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     if (session.restore) {
       write(session.restore.text)
       correct(session.restore.focus)
+      if (!work && session.restore.chatMediaIds?.length) photos.restoreChatPhotos(session.restore.chatMediaIds)
       session.consumeRestore()
     }
   },[session.restore])
@@ -123,20 +132,23 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     requestAnimationFrame(() => input.current?.focus())
   }
   const send = async (decision?:boolean) => {
-    if (locked || !text.trim()) return
+    if (locked || !typing || mapChoice.state==='loading') return
     const content = text.trim()
-    if (decision===undefined && mapChoice.needsChoice(content)) {
+    if (content && decision===undefined && mapChoice.needsChoice(content)) {
       Keyboard.dismiss()
       open('sendMap')
       return
     }
-    const selection = focus
+    const ids = photos.pendingChatIds
+    const result = session.send(content,focus,decision ?? mapChoice.enabled,
+      decision===undefined && mapChoice.state==='choose',ids)
+    if (!result) return
     saveInput(true)
     Keyboard.dismiss()
     write('')
     correct(undefined)
-    try { await session.send(content,selection,decision ?? mapChoice.enabled,
-      decision===undefined && mapChoice.state==='choose') } finally { saveInput(false) }
+    if (ids.length) photos.finishChatPhotos(ids)
+    try { await result } finally { saveInput(false) }
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
@@ -144,7 +156,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (view && d && d.stage==='READY')
     return <DraftReview draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
-  const interrupted = !focus && !text ? interruptedEdit(d) : undefined
+  const interrupted = !focus && !typing ? interruptedEdit(d) : undefined
   const failedLoad = !!draftId && !d && !pending
   const hint = work ? t('Opišite čime se bavite') : t('Opišite zadatak')
   const initial = !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
@@ -159,22 +171,23 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
         !completed && <>
-          {d?.stage==='READY' && !focus && !text && !sending &&
+          {d?.stage==='READY' && !focus && !typing && !sending &&
             <Button label={work ? t('Pregledajte profil') : t('Pregledajte zadatak')} disabled={locked}
               testID="review-draft" onPress={() => {Keyboard.dismiss(); review(true)}} />}
           {!!focus && <View style={s.focus}>
             <T tone="detail" ink={color.green} style={{flex:1}}>{fieldName(focus.field,t)}</T>
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
           </View>}
+          {!work && <ChatPhotosComposer photos={photos} disabled={locked}/>}
           <View style={s.composer}>
-            {!work && !focus && <AddPhotos photos={photos} compact disabled={locked} />}
+            {!work && !focus && <AddPhotos photos={photos} chat compact disabled={locked} />}
             <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={write}
               maxLength={8192} multiline textAlignVertical="center" editable={!locked && mapChoice.state!=='loading'}
               accessibilityLabel={hint} selectionColor={color.green} placeholderTextColor={color.secondary}
               onFocus={() => toBottom()} placeholder={focus ? t('Unesite izmenu') : hint} />
-            {!typing ? <Dictation disabled={photos.busy || saving || session.busy} onBusy={listening}
-              onText={phrase => {write(previous => (previous.trimEnd()+' '+phrase.trim()).trim().slice(0,8192))}} /> :
-              <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
+            {!text.trim() && <Dictation disabled={photos.busy || saving || session.busy} onBusy={listening}
+              onText={phrase => {write(previous => (previous.trimEnd()+' '+phrase.trim()).trim().slice(0,8192))}} />}
+            {typing && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
                 ink={color.paper} plain disabled={locked} onPress={() => void send()} />}
           </View>
         </>}
@@ -195,12 +208,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         </Touch>}
       </Reveal> : null}
       {!failedLoad && <>
-        {timeline.map(row => {
-          if (row.kind === 'photo') return <ChatPhoto key={row.id} photos={photos} id={row.id}
-            index={row.index} disabled={locked} />
-          const { turn } = row
+        {d?.turns.map(turn => {
           return <View key={turn.requestId} style={{gap:16}}>
-            <View style={s.user}><T selectable>{turn.text}</T></View>
+            <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
+              pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
+              (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
             {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply ? answerEntry : undefined}>
               <AnswerFace work={work} typing={reply===turn && typing}
                 fresh={reply===turn && session.sentId===turn.requestId && !error}/>
@@ -221,12 +233,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           </View>
         })}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
-          <View style={s.user}><T>{pending.packet.text}</T></View>}
+          <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
         {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
           <PendingAnswer work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
-        {!work && !completed && !sending && <PhotoChoice photos={photos} disabled={locked} chat/>}
         {d?.stage==='READY' && !sending && <Reveal>
-          <Touch style={s.preview} onPress={() => review(true)} disabled={locked || !!text}
+          <Touch style={s.preview} onPress={() => review(true)} disabled={locked || typing}
             testID="draft-preview">
             <Art name={work?'tool':'document'} size={39} />
             <View style={{flex:1, gap:4}}>
@@ -238,7 +249,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
       </>}
     </ScrollView>
-    {!work && <PhotoDialog photos={photos} readOnly={completed} />}
     <Sheet title={t('Odgovor pomoćnika')} visible={!!reportId} onClose={close}>
       <Row icon={FlagIcon} label={t('Prijavite odgovor pomoćnika')} onPress={() => {
         if (!d || !reportId) return
@@ -282,6 +292,7 @@ const s = StyleSheet.create({
   greeting:{ flexGrow:1, justifyContent:'center', alignItems:'center', gap:14,paddingHorizontal:13,paddingBottom:22 },
   center:{ textAlign:'center',maxWidth:340 },
   transparent:{ padding:12, minHeight:46, alignItems:'center' },
+  userPhotos:{ flexDirection:'row',gap:6,flexWrap:'wrap',justifyContent:'flex-end',alignSelf:'flex-end',maxWidth:'94%' },
   user:{ paddingHorizontal:15,paddingVertical:12,backgroundColor:color.tint,borderRadius:19,borderBottomRightRadius:6,
     alignSelf:'flex-end',maxWidth:'88%' },
   replyMenu:{ marginTop:-9,marginRight:-11 },

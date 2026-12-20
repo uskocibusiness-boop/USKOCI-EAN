@@ -63,9 +63,9 @@ const result = await reviewPhoto({
 - `REVIEW` znači da nema pouzdane odluke. Fotografija ostaje privatna. Omogućiti drugu sliku, korisnički pokrenut pokušaj ili obraćanje podršci. Sam status ne zakazuje ljudsku proveru. `BLOCK` sprečava objavljivanje konkretne fotografije. Nema automatske kazne korisniku.
 - `reply` je lokalna poruka za korisnika. `reason` je zatvorena oznaka za obradu. `CONTACT` obuhvata telefon, e-poštu, vezu, mrežni nalog, QR i poziv na kontakt. `PRIVATE_DATA` uključuje dokumenta, pristupne podatke i precizne adrese. `PRIVACY`, `MINOR`, `EXPLICIT`, `UNSAFE` razdvajaju druge razloge. `INVALID_MEDIA` označava nepodržanu ili neispravnu sliku, a `UNCONFIRMED` izostanak pouzdane odluke.
 
-## Opis za razgovor
+## Kompatibilnost ranijih klijenata
 
-Samo za `TASK_PHOTO` na izričit zahtev `describe: true`, pri prolasku i bez uočene osobe, postoji opcioni `description`. Kada postoji, sastavlja se na serveru iz jedne od 14 oznaka. Primer je „Izgleda da je na fotografiji zid.“ Svih osam jezičkih prikaza koristi isti skup oznaka. Nema prepisivanja teksta sa slike, prepoznavanja osoba, procene osobina ili zaključka o zahtevanom poslu. Ako opis izostane, pitati korisnika šta želi da pokaže. Korisnik potvrđuje činjenice pre objave. Portret jedne osobe sam po sebi ne sprečava upotrebu avatara. Provera ne utvrđuje vlasništvo nad slikom ili pristanak osoba.
+Samo za `TASK_PHOTO` na izričit zahtev `describe: true`, pri prolasku i bez uočene osobe, postoji opcioni `description`. Kada postoji, sastavlja se na serveru iz jedne od 14 oznaka. Primer je „Izgleda da je na fotografiji zid.“ Svih osam jezičkih prikaza koristi isti skup oznaka. Nema prepisivanja teksta sa slike, prepoznavanja osoba, procene osobina ili zaključka o zahtevanom poslu. Novi klijent ne traži taj opis. Gemini u [razgovoru](./interview.md) direktno vidi samo slike priložene tekućoj poruci. Fotografije za objavu biraju se odvojeno u pregledu. Korisnik potvrđuje činjenice pre objave. Portret jedne osobe sam po sebi ne sprečava upotrebu avatara. Provera ne utvrđuje vlasništvo nad slikom ili pristanak osoba.
 
 ## Šta se šalje i proverava
 

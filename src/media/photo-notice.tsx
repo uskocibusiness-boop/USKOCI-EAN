@@ -24,10 +24,9 @@ export function PhotoNotice({value,brief = false}:{value?:Check;brief?:boolean})
   if (!row || row.state === 'UNREVIEWED') return null
   if (row.state === 'PENDING') return <T tone="detail" muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
   if (!row.reason) return null
-  const { reply,description } = photoLabels(language,row.reason,row.subject,row.state==='REVIEW')
-  const detail = row.description ?? description
-  if (canAttach(row) && !detail && brief) return null
+  if (canAttach(row) && brief) return null
+  const { reply } = photoLabels(language,row.reason,null,row.state==='REVIEW')
   return <T tone="detail" accessibilityLiveRegion="polite" ink={canAttach(row)?color.secondary:color.amber}>
-    {blocked(row) && !brief ? t('Ova fotografija neće biti objavljena.')+' ' : ''}{detail || reply}
+    {blocked(row) && !brief ? t('Ova fotografija neće biti objavljena.')+' ' : ''}{reply}
   </T>
 }

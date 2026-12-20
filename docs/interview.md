@@ -1,26 +1,48 @@
 # Razgovor za zadatak i radni profil
 
-U oba toka [Edge funkcija](../supabase/functions/interview/index.ts) poziva Gemini za svaku novu prihvaćenu poruku. Gemini vodi razgovor, tumači izmene i bira usluge. Rezultat sadrži tačan tekst za prikaz, stanje razgovora i promene polja. Ni aplikacija ni server ne sastavljaju odgovor umesto modela. Uvod, oznake dugmadi, prekid veze, prijava neprimerenog odgovora i provera fotografija pripadaju interfejsu.
+U oba toka [Edge funkcija](../supabase/functions/interview/index.ts) traži od Google Gemini da protumači novu poruku, izabere usluge i napiše odgovor. Aplikacija prikazuje tekst modela i nudi pregled. **Nacrt je privatan. Objavu zadatka ili aktiviranje profila uvek potvrđuje korisnik.** Uvod, oznake dugmadi, prekid veze, prijava neprimerenog odgovora i provera fotografija pripadaju interfejsu.
 
-## Ceo katalog i dva nivoa keširanja
+## Dve uloge
 
-Baza pri početku koraka poredi broj verzije sa onim koji je Edge već učitao. [Okidači](../supabase/migrations/20261220121753_interview_snapshot.sql) održavaju potpunu sliku čvorova i sinonima u istoj transakciji. Nepromenjen sadržaj zadržava broj. Svaki poziv drži svoju sliku do kraja. Sporiji prethodni odgovor ne može da pregazi noviju sliku.
+### Zadatak (`NEED`)
 
-[Indeks](../supabase/functions/_shared/interview/catalog.ts) uređuje sve čvorove po trajnom ID-u. U [sistemski deo zahteva](../supabase/functions/_shared/interview/gemini.ts) ulaze zajednička pravila, sva uputstva za trenutnu ulogu i svaki čvor sa rednim brojem, roditeljem, vrstom, nazivom i načinima rada. Redni broj važi samo u toj slici. Stalni ID-evi i registar dodatnih naziva ostaju na serveru. Potpun početni katalog ima koren, 45 grupa i 323 usluge. Nova grana ulazi posle prihvatanja nacrta, odmah za oba toka.
+Jedan zadatak ima jednu uslugu i jedan način rada. Naslov i opis treba da sačuvaju predmet posla, obim, materijal i očekivani rezultat. Vreme, broj izvršilaca, cena i mesto imaju posebna polja. Broj predmeta ne određuje broj ljudi. Autor može tražiti ponude ili zadati ukupnu cenu, cenu po osobi ili satnicu po osobi. Satnica zahteva trajanje posla. Iznosi se čuvaju u stotim delovima valute.
 
-Stalni deo može se ponovo koristiti kroz [implicitni Gemini keš](https://ai.google.dev/gemini-api/docs/caching). Ne pravimo zaseban plaćeni objekat za čuvanje razgovora. Promenljivi deo sadrži vreme, prethodne činjenice, najviše osam poslednjih poruka i tekuću poruku, uz zaštitu kontakata i privatnih podataka. Za fotografije i potvrđene tačke prosleđuju se brojevi. Modelu za razgovor se ne šalju ulične adrese, putanje fotografija ni koordinate pina. Provera sadržaja slike je zaseban postupak sa saglasnošću.
+[Provera odgovora](../supabase/functions/_shared/interview/response.ts) tumači datume u vremenskoj zoni tržišta. Proverava nepostojeće i ponovljene sate i da li trajanje staje u dogovoreni termin. Fleksibilan termin može imati početnu ili krajnju granicu.
 
-Google prijavljuje stvarno ponovo iskorišćene ulazne tokene u `cachedContentTokenCount`. Izostanak polja čuvamo kao nepoznat ishod. Keširani tokeni ulaze u ukupan broj ulaznih tokena samo jednom.
+Za rad na lokaciji autor potvrđuje položaj svake stanice na [mapi](./geo.md). Za rad na daljinu nema pina. Ako je za rad potreban fizički predmet, razjašnjava se slanje ili grad lične predaje. Grad predaje može biti prikazan u zadatku. Ulicu i pristupne podatke treba izostaviti iz tog polja.
 
-## Tok i nadležnosti
+### Radni profil (`WORKER`)
 
-- Uloga `NEED` priprema jedan zadatak. Vreme koje model navede tumači se u zoni tržišta, sa proverom lokalnih datuma, praznina i ponovljenih sati. Mesto se potvrđuje na mapi. Potvrda može promeniti naselje iz razgovora. Iznos se čuva u stotim delovima valute.
-- Uloga `WORKER` može izabrati više usluga, isključiti uže grane i uneti imenovana područja ili radijus. Registar dodeljuje ID samo izričito izabranom području. Nova usluga je predlog sa roditeljem i putanjom. Dve istovremene potvrde iste putanje dobijaju isti ID.
-- `ASK` može sačuvati delimične vrednosti. `READY` otvara pregled. Osoba potvrđuje objavu, izbor fotografija ili aktiviranje profila. Odgovori `BLOCK` i `REVIEW` čuvaju prethodne podatke bez dodavanja predložene grane.
-- Izmena iz pregleda nosi polje i po potrebi indeks usluge ili stanice. Server traži isti nalog, ulogu i reviziju. Promena lokacije beleži se na odgovarajućem paru poruka, bez traženja imena naselja u kasnijem tekstu.
+Profil može sadržati više usluga, oba načina rada i izričita izuzeća. [Izmena usluga](../supabase/functions/_shared/interview/worker-changes.ts) odnosi se na redosled pre te poruke. Izmena jedne ponude zadržava ostale. Brisanje zahteva izričito označenu stavku. Kratak opis je neobavezan. Profil ne traži broj ljudi, termin ni cenu zadatka.
+
+Usluge na lokaciji dele [područje rada](../supabase/functions/_shared/interview/coverage.ts). Osoba može izabrati Vojvodinu, celu Srbiju ili više pojedinačnih mesta. Registar proverava nazive na tržištu naloga i dodeljuje trajne oznake. Kod mesta istog imena može biti potrebna opština. Radijus od 1 do 500 km koristi se samo kada ga osoba izabere, uz najviše 12 ručno potvrđenih centara. Drugim korisnicima vidljiva su imena područja i eventualni radijus. Tačne centre vidi vlasnik. Profil koji nudi samo rad na daljinu nema područje na mapi.
+
+## Unos i obrada lokacije
+
+Na Androidu i iOS-u važe ista pravila razgovora. [Diktiranje](./dictation.md) prvo popunjava polje koje osoba može ispraviti. Tek slanje pokreće obradu poruke.
+
+1. Aplikacija šalje tekst serveru. Server čuva izvorno pitanje u privatnoj istoriji autora. [Zaštita teksta](../supabase/functions/_shared/moderation/privacy.ts) primenjuje se na sadržaj izdvojen za model. Filter ne može pouzdano prepoznati svaki oblik adrese u slobodnom tekstu.
+2. Bez dozvole za pretragu i uvek u radnom profilu filter izostavlja prepoznate adrese. Pri ručnom izboru u zadatku pomoćnik upućuje na mapu. `offerAddress` označava da je izbor otvoren i ne daje dozvolu za pretragu.
+3. U zadatku sa uključenom pretragom (`locationAllowed`) model može dobiti ulicu, broj ili orijentir iz tekuće poruke. Filter i dalje uklanja prepoznate telefone, imena, šifre i uputstva za ulazak. Za svaku stanicu model izdvaja mesto, a za pronalaženje adrese navodi doslovni deo poruke. Server proverava poreklo tog dela pre pretrage.
+4. Uz `inlineLookup` server obrađuje [predloge mesta](../supabase/functions/_shared/interview/map-search.ts) u istom koraku. Servisu LocationIQ šalje se izdvojeni upit sa mestom. Ako nema pouzdanog rezultata ili ih ima više, server može prikazati jedno od pitanja koja je Gemini već napisao u tom odgovoru. Dopuna se vezuje za odgovarajuću nerazjašnjenu stanicu. Nedostupnost pretrage ostavlja prvobitni odgovor modela.
+5. `mapRequest` i `suggestions` služe za privatni pregled. Sledećem pozivu modela prosleđuju se redni brojevi stanica za razjašnjenje i broj potvrđenih mesta. Koordinate pina, privatne napomene i sirovi odgovori geokodera nisu polja zahteva za model. Prethodne poruke prolaze ponovnu obradu bez izuzetka za adresu. Korisnik može da pošalje do šest fotografija uz trenutnu poruku o zadatku, i bez teksta. [Čitanje privatnih slika](../supabase/functions/_shared/media/private-jpeg.ts) proverava redosled, veličinu, format i sažetak datoteka iz potvrde baze. Zajedno mogu imati do 12 MiB. Gemini prima slike u istom zahtevu. Stare slike se ne šalju ponovo. Slike za javnu objavu korisnik zasebno bira iz galerije u pregledu. [Provera za objavu](./photo-review.md) je zaseban postupak sa saglasnošću.
+
+## Pregled i objava
+
+- `ASK` čuva delimične vrednosti. `READY` otvara pregled i kada autor još treba da izabere tačno mesto. Ako je sve ostalo spremno, ručna potvrda pina ne zahteva novu poruku modelu. `BLOCK` i `REVIEW` zadržavaju prethodne podatke bez prihvatanja predloženih izmena.
+- Izmena iz pregleda nosi polje i po potrebi indeks usluge ili stanice. Server proverava isti nalog, ulogu i verziju. Promena lokacije vezuje se za odgovarajući par poruka. Naknadna promena cene ne predstavlja izbor novog mesta.
+- Za objavu se koriste izričito odabrane fotografije i posebno potvrđene tačke. Javna mapa prikazuje približne lokacije. Potvrđenu adresu i napomenu dobija izabrani izvršilac u detalju aktivnog dogovora, uz važeće pravo pristupa. Sama prijava ili razmena poruka ne daje pristup tim poljima.
+- Privatni razgovor o prijavi odvojen je od razgovora sa pomoćnikom. Autor može prvi pisati i pre izbora. Tekst, fotografije i glasovne poruke koje osoba sama pošalje sagovorniku mogu otkriti ono što sadrže. Ne treba ih koristiti za slanje šifara za ulazak ili adresa pre dogovora.
+
+## Katalog i kontekst
+
+[Okidači](../supabase/migrations/20261220121753_interview_snapshot.sql) održavaju potpunu sliku kataloga u transakciji koja menja stablo ili nazive. Nepromenjen sadržaj zadržava broj verzije. [Indeks](../supabase/functions/_shared/interview/catalog.ts) uređuje čvorove po trajnom ID-u. Redni broj koji model koristi važi samo za tu verziju. Početni katalog ima koren, 45 grupa i 323 usluge. Nova grana je predlog do prihvatanja nacrta. Dve istovremene potvrde iste putanje dobijaju isti ID.
+
+[Zahtev za model](../supabase/functions/_shared/interview/gemini.ts) sadrži pravila, ulogu i celo stablo. Promenljivi deo nosi vreme, poznate podatke, najviše osam poslednjih poruka i tekući unos. Kada je zahtev prevelik, prvo se izostavljaju najstarije razmene. Poznati podaci i tekući unos ostaju. Ponovna upotreba stalnog dela beleži se kroz `cachedContentTokenCount` kada je polje dostupno. Ti tokeni se računaju samo jednom.
 
 ## Pouzdanost i provera
 
-[Jedan zahtev](../supabase/migrations/20261220120303_gemini_interview_only.sql) ima samo jednu rezervaciju i jedan poziv dobavljaču. Pri prekidu se čita status istog pokušaja. Novi pokušaj pokreće korisnik. Bez dozvoljenog modela, punog kataloga ili važećeg odgovora nema sačuvane poruke pomoćnika. Važeća potrošnja se evidentira i kada rezultat ne prođe proveru. Starije nepotvrđene odgovore čuvamo za istoriju i prijave, izvan aktivnog razgovora i konteksta.
+[Jedan pokušaj](../supabase/migrations/20261220120303_gemini_interview_only.sql) ima najviše jednu rezervaciju i jedan poziv modela. Pretrage mesta imaju zasebnu kvotu. Posle prekida aplikacija proverava ishod istog pokušaja. Novi pokušaj pokreće korisnik. Bez dozvoljenog modela, potpunog kataloga ili ispravnog odgovora nema nove sačuvane poruke pomoćnika. Potvrđena potrošnja se evidentira i kada rezultat ne prođe proveru.
 
-Za probni udaljeni projekat potrebni su serverski `GEMINI_API_KEY`, `USKOCI_INTERVIEW_MODEL` i odgovarajući omogućeni zapis u `private.model_limits`. Lokalna baza ne šalje poruke spoljnom dobavljaču. `npm run check` proverava ugovor na simuliranim odgovorima. `node tests/interview/catalog-race.mts` proverava oba redosleda konkurentnog upisa u izdvojenom kontejneru. SQL provere 34, 47, 62 i 63 obuhvataju verzije, obnavljanje, obračun i promene kataloga. Tačnost klasifikacije, stvarna brzina i upotreba Google keša mere se odvojeno na ovlašćenom serveru.
+Za rad modela potrebne su serverska konfiguracija i dozvola u `private.model_limits`. Lokalne provere koriste simulirane odgovore. [Testovi razgovora](../tests/interview) obuhvataju i odluku o adresi, dopunu više stanica, ispravke profila i oporavak po prekidu. SQL provere 34, 47, 62, 63, 66 i 67 pokrivaju verzije, obračun, katalog i granice pristupa lokaciji. Pouzdanost stvarnog tumačenja, brzina i potrošnja proveravaju se odvojeno u ovlašćenom okruženju.

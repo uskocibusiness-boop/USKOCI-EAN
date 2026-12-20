@@ -16,7 +16,7 @@ type Journal =
   | { kind: 'change'; draftId: string; requestId: string; op: Mutation; body: Params }
 type Progress = 'loading' | 'sending' | 'saving' | 'checking' | 'idle'
 type Restore = { operation: Journal; at: number }
-type Fields = { text: string; focus?: InterviewFocus }
+type Fields = { text: string; focus?: InterviewFocus; chatMediaIds?: string[] }
 const expired = (at: number) => !Number.isFinite(at) || Date.now()-at > 24 * 3600_000
 
 // A pending receipt is scoped to the account and role. Only a foreground
@@ -77,10 +77,14 @@ export function useDraftSession(role: Role, existing?: string) {
     }
     const current = result.draft ?? await refresh(result.state === 'DONE')
     if (result.draft) saved(current,result.state === 'DONE')
+    // A failed receipt does not expose its temporary private files. Keep the
+    // account-scoped journal for the next screen if the sender already left.
+    if (result.state === 'FAILED' && op.packet.chatMediaIds?.length && !live.current) return
     await clear()
     if (live.current && result.state === 'FAILED') {
       setRestore(retryFields(op.packet,current))
-      setIssue(new Failure('INTERVIEW_INTERRUPTED'))
+      setIssue(new Failure(result.code==='MESSAGE_SIZE' || result.code==='MODEL_BUDGET'
+        ? result.code : 'INTERVIEW_INTERRUPTED'))
     }
   }, [refresh,clear,saved])
 
@@ -133,13 +137,14 @@ export function useDraftSession(role: Role, existing?: string) {
       if (live.current) setIssue(error)
       if (!journalReady) {
         await clear()
-        if (live.current && op.kind === 'interview') setRestore({text:op.packet.text,focus:op.packet.focus})
+        if (live.current && op.kind === 'interview') setRestore({text:op.packet.text,focus:op.packet.focus,chatMediaIds:op.packet.chatMediaIds})
       } else if (error instanceof Failure && !error.uncertain && !checkOnly) {
+        if (op.kind==='interview' && op.packet.chatMediaIds?.length && !live.current) return
         await clear()
         const stale = error.code === 'STALE' || error.code === 'ALREADY_PUBLISHED' || error.code === 'TURN_IN_PROGRESS'
         const current = stale ? await refresh().catch(() => undefined) : undefined
         if (live.current && op.kind === 'interview') setRestore(stale ? retryFields(op.packet,current) :
-          { text:op.packet.text, focus:op.packet.focus })
+          { text:op.packet.text, focus:op.packet.focus, chatMediaIds:op.packet.chatMediaIds })
       } else if (live.current) {
         setPending(op)
         if (op.kind === 'change') setUnreceived(true)
@@ -197,12 +202,15 @@ export function useDraftSession(role: Role, existing?: string) {
     return () => clearTimeout(timer)
   }, [active,foreground,delayMs,unreceived,pending,progress,issue,execute])
 
-  const send = (text:string,focus?: InterviewFocus,locationAllowed = false,offerAddress = false) => {
-    if (running.current || !live.current || pending || progress !== 'idle' || !text.trim()) return
+  const send = (text:string,focus?: InterviewFocus,locationAllowed = false,offerAddress = false,
+    chatMediaIds:readonly string[] = []) => {
+    const withPhotos = role === 'NEED' && chatMediaIds.length > 0
+    if (running.current || !live.current || pending || progress !== 'idle' || (!text.trim() && !withPhotos)) return
     const requestId = randomUUID()
     markSent(requestId)
     return execute({ kind:'interview', packet:{
       draftId:draftId.current, role, requestId, text:text.trim(), version:draft?.version ?? 0, focus,
+      ...(withPhotos ? {chatMediaIds:[...chatMediaIds]} : {}),
       ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true} : {}),
       ...(role==='NEED' && offerAddress && !locationAllowed ? {offerAddress:true} : {}),
     } })

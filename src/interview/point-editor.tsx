@@ -11,6 +11,7 @@ import { color } from '@/ui/theme'
 import { associateCity, confirmPin, localPin, manualPoint, movedPin, pinTitle, searchPin, startingPin,
   type PinChoice } from './geo'
 import { GeoCredit, GeoPrompt, GeoSearch } from './geo-lookup'
+import { expiredProof } from './map-suggestions'
 import { stops, type Confirmed, type Draft } from './models'
 
 type EditorProps = {
@@ -85,7 +86,7 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
     } finally { if (active.current) locate(false) }
   }
   const accept = () => {
-    if (!choice || !active.current || moving || locating) return
+    if (!choice || !active.current || moving || locating || expiredProof(draft,choice.receipt?.resolutionId)) return
     const pin = confirmPin(choice,work,memo)
     check(false)
     if (pin === 'CITY' || pin === 'FAR') {
@@ -104,7 +105,8 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
     else { active.current = false; onClose() }
   }
   useLayoutEffect(() => { close.current = dismiss })
-  const shown = !editing && choice
+  const expired=expiredProof(draft,choice?.receipt?.resolutionId)
+  const shown = !editing && !expired && choice
   return <>
     <Screen title={title} onBack={dismiss} scroll={false} testID="point-editor" keyboard={!!editing}
       footer={shown ? <>
@@ -117,8 +119,8 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
           disabled={moving || locating || (!shown.provided && ready !== 'ready')} />
       </> : undefined}>
       {!shown ? <>
-        <Notice text={problem} />
-        <GeoSearch initial={choice ? '' : hint} market={draft.market} manual={work || editing === 'assign'}
+        <Notice text={expired ? t('Predlog je istekao. Ponovo odredite mesto.') : problem} />
+        <GeoSearch initial={choice && !expired ? '' : hint} market={draft.market} manual={work || editing === 'assign'}
           assign={editing === 'assign'}
           onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place) : localPin(p,work))}
           onCandidate={p => select(searchPin(p))} />

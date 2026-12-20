@@ -25,10 +25,12 @@ function metering(raw: unknown): Usage {
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
   account?: (usage: Usage)=>void, search?: SearchMap): Promise<InterviewResult> {
   if (!transport) throw Error('MODEL_UNAVAILABLE')
-  if (!['NEED','WORKER'].includes(input.role) || !isLanguage(input.language)
+  const count = input.chatImageCount ?? 0
+  if (!Number.isSafeInteger(count) || count < 0 || count > 6 || (count && input.role !== 'NEED')
+    || !['NEED','WORKER'].includes(input.role) || !isLanguage(input.language)
     || !isMarketCode(input.market) || !isCurrencyCode(input.currency)
     || markets[input.market].currency !== input.currency || typeof input.text !== 'string'
-    || !input.text.trim() || input.text.length > 8192) throw Error('INVALID_INTERVIEW_CONTEXT')
+    || (!input.text.trim() && !count) || input.text.length > 8192) throw Error('INVALID_INTERVIEW_CONTEXT')
   if (!input.catalog) throw Error('CATALOG_UNAVAILABLE')
   const index = indexCatalog(input.catalog)
   const facts = structuredClone(input.facts ?? {services:[]})

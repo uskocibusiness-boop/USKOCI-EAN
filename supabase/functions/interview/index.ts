@@ -3,11 +3,13 @@ import { runInterview, validFocus, InterviewCatalog, type Usage, type InterviewI
 import { processGeo } from '../_shared/places/geo.ts'
 import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
+import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
 const cache = new InterviewCatalog()
 type Turn = InterviewInput & {
   state: string
   history: NonNullable<InterviewInput['history']>
+  chatFiles?: {mediaId:string;bytes:number;sha256:string}[]
   draft?: unknown
 }
 
@@ -15,10 +17,16 @@ Deno.serve(async req => {
   try {
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
+    const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
+    if (!Array.isArray(chatMediaIds) || chatMediaIds.length > 6 ||
+        !chatMediaIds.every(photoId) || (role !== 'NEED' && data.chatMediaIds !== undefined) ||
+        new Set(chatMediaIds.map(id => id.toLowerCase())).size !== chatMediaIds.length) {
+      throw new PublicFault('INVALID_INPUT')
+    }
     if (typeof requestId !== 'string' || !uuidPattern.test(requestId) ||
         typeof draftId !== 'string' || !uuidPattern.test(draftId) ||
         (role !== 'NEED' && role !== 'WORKER') || typeof text !== 'string' ||
-        text.length > 8192 || !text.trim() || typeof version !== 'number' ||
+        text.length > 8192 || (!text.trim() && !chatMediaIds.length) || typeof version !== 'number' ||
         !Number.isSafeInteger(version) || version < 0 || version > 2_000_000 ||
         (focus != null && (version === 0 || !validFocus(focus, role)))) {
       throw new PublicFault('INVALID_INPUT')
@@ -29,14 +37,23 @@ Deno.serve(async req => {
     )
     const known = cache.latest
     const started = await step<Turn>('begin', { version, role, text: text.trim(), catalogVersion: known?.version,
-      ...(focus != null ? { focus } : {}) })
+      ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
     let result
     let replyUsage: Usage | undefined
     try {
       const catalog = cache.bind(known, started.catalog)
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
-      const hosted = hostedProject(Deno.env.get('SUPABASE_URL'))
+      const base = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/,'')
+      const hosted = hostedProject(base)
+      const files = started.chatFiles ?? []
+      if (!Array.isArray(files) || files.length !== chatMediaIds.length ||
+          files.some((file,i) => file.mediaId !== chatMediaIds[i]!.toLowerCase())) throw new Error('INVALID_MEDIA')
+      // Only load the files attested by this receipt. A missing byte or an
+      // expired authorization fails the whole turn before any model charge.
+      const images = files.length ? await loadTurnPhotos(files,{
+        base,service:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',send:fetch,
+      },req.signal) : []
       const mapEnabled = role === 'NEED' && data.locationAllowed === true
       let searchSignal: AbortSignal | undefined
       result = await runInterview({
@@ -45,9 +62,9 @@ Deno.serve(async req => {
         timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
         history: started.history.flat(), catalog, focus: started.focus,
         businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
-        photoCount: started.photoCount, selectedPhotoCount: started.selectedPhotoCount,
+        chatImageCount:images.length,
       }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
-        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined,
+        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed,fetch,images) : undefined,
       usage => { replyUsage = usage }, mapEnabled && data.inlineLookup === true ? async query => {
         // One shared deadline for all stops. A map outage never loses a paid turn.
         searchSignal ??= AbortSignal.any([req.signal,AbortSignal.timeout(4_000)])
@@ -69,7 +86,7 @@ Deno.serve(async req => {
     } catch (error) {
       // Expose only a finite diagnostic code, never provider text or stack traces.
       const code = error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS',
-        'INCOMPLETE_FIELDS','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
+        'INCOMPLETE_FIELDS','MESSAGE_SIZE','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
         'MISSING_USAGE','INVALID_USAGE','CATALOG_UNAVAILABLE','INCOMPLETE_RESPONSE'].includes(error.message)
         ? error.message : 'INTERRUPTED'
       // Acknowledged failure is final. The client can restore the input now.

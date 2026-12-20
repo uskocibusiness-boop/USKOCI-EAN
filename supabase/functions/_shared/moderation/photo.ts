@@ -2,6 +2,7 @@
 // one request and supplies a deadline-bound transport. No model text is relayed.
 import { cleanPhoto } from '../../media/format.ts'
 import type { Usage } from '../interview/types.ts'
+import { base64 } from '../media/base64.ts'
 import { isLanguage } from '../region/markets.ts'
 import { isPlain } from './normalize.ts'
 import { photoLabels, photoSubjects as subjects, type PhotoReason, type PhotoSubject } from './photo-labels.ts'
@@ -73,15 +74,6 @@ const rules = [
   'If asked for one subject, select only a plainly visible non-person object or space from the allowed options.',
   'Use NONE if unsupported, unclear, people are visible or the decision is not ALLOW. Never infer an intended job.',
 ].join(' ')
-
-function base64(bytes: Uint8Array): string {
-  const parts: string[] = []
-  // Full chunks end at a multiple of three bytes, so only the last can have padding.
-  for (let i = 0; i < bytes.length; i += 12_288) {
-    parts.push(btoa(String.fromCharCode(...bytes.subarray(i,i + 12_288))))
-  }
-  return parts.join('')
-}
 
 function requestFor(kind: PhotoInput['kind'], jpeg: Uint8Array, describe: boolean): PhotoRequest {
   const properties = Object.fromEntries(fields.map(field => [

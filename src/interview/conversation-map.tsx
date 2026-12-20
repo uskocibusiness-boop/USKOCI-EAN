@@ -8,10 +8,10 @@ import { TaskMap, type MapCommand, type MapPoint } from '@/map'
 import { Button, IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { confirmPin, matchReading, movedPin, pinTitle, searchPin, startingPin,
-  type GeoReading, type GeoCandidate, type PinChoice } from './geo'
+  type GeoReading, type PinChoice } from './geo'
 import { GeoCredit, errorText } from './geo-lookup'
 import type { Confirmed, Draft } from './models'
-import { mapLookups, suggestedCity } from './map-suggestions'
+import { expiredProof, mapLookups, pastDeadline, suggestedCity } from './map-suggestions'
 
 type Props = {
   draft: Draft
@@ -25,8 +25,6 @@ type Props = {
   onCollapse: () => void
   onPan: (busy:boolean) => void
 }
-
-type LookupResult = { candidates:GeoCandidate[]; verified?:GeoReading }
 
 /** Small, editable consent-aware picker bound to the location turn. A pan
  * replaces any pending search. No camera or network callback saves a pin. */
@@ -52,10 +50,6 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   const [busy,work] = useState(false)
   const [error,fail] = useState<string|undefined>(() => suggestion==='unavailable' ? errorText(undefined,t) : undefined)
   const [used,credit] = useState(!!suggestion && typeof suggestion === 'object')
-  // Compatibility with a draft made before the in-turn address lookup.
-  // Never repeat a search already processed on the server.
-  const [seed] = useState(() => !previous && enabled && allowSearch && !draft.facts.mapRequest?.suggestions
-    && draft.facts.mapRequest?.queries[index])
   const canAct = focused && active
   const latest = useRef({canAct,enabled})
   latest.current = {canAct,enabled}
@@ -78,29 +72,8 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
       else fail(t('Nismo našli mesto. Dodajte grad ili pomerite pin.'))
     },e => {work(false);fail(errorText(e,t))})
   }
-  const locate = (item:GeoCandidate,reading?:GeoReading) => {
-    fail(undefined)
-    const picked = searchPin(item)
-    const ready = reading && matchReading(picked,draft.market,reading)
-    setChoice(ready || picked)
-    fly({key:Date.now(),center:picked.pin,zoom:17})
-    if (!ready) resolve(picked)
-  }
   useEffect(() => {
     const pending = requests.current
-    if (seed && available()) {
-      work(true)
-      pending.schedule(seed,async () => {
-        if (!available()) return
-        credit(true)
-        return invoke<LookupResult>('geo',{mode:'SEARCH',text:seed,confirm:true,inline:true})
-      },data => {
-        work(false)
-        if (!data) return
-        if (data.candidates.length===1) locate(data.candidates[0]!,data.verified)
-        else fail(t('Nismo našli mesto. Dodajte grad ili pomerite pin.'))
-      },e => {work(false);fail(errorText(e,t))},100)
-    }
     return () => {pending.cancel();onPan(false)}
   },[])
   useEffect(() => {
@@ -119,6 +92,12 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     work(false)
     if (!changed.receipt) resolve(changed)
   }
+  const expired=expiredProof(draft,choice?.receipt?.resolutionId)
+    || (!previous && !choice?.provided && !!draft.facts.mapRequest?.queries[index] && pastDeadline(draft.facts.mapRequest.expiresAt))
+  if (expired) return <View testID="conversation-map-expired" style={s.card}>
+    <T tone="detail" style={s.expired} accessibilityLiveRegion="polite">{t('Predlog je istekao. Ponovo odredite mesto.')}</T>
+    <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct} onPress={()=>onExpand(null)}/>
+  </View>
   const address = choice?.privateLabel
   const place = choice && pinTitle(choice,language)
   const selected = choice && choice.provided && confirmPin(choice,false,previous?.note ?? '')
@@ -155,7 +134,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     {!choice || mapStatus==='error' || error || (choice.provided && !busy && !moving && !canSave && canAct) ?
       <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct} onPress={()=>onExpand(choice)}/> :
       <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
-        style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object') onConfirm(selected)}}/>}
+        style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId)) onConfirm(selected)}}/>}
     {used && <GeoCredit compact/>}
   </View>
 }
@@ -163,6 +142,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
 const s = StyleSheet.create({
   card:{overflow:'hidden',borderRadius:18,backgroundColor:color.paper},
   heading:{paddingLeft:14,paddingRight:4,paddingVertical:10,flexDirection:'row',alignItems:'center',gap:8},
+  expired:{paddingHorizontal:14,paddingTop:12},
   words:{flex:1,gap:3}, map:{height:210,backgroundColor:color.wash},
   expand:{position:'absolute',right:8,top:8,backgroundColor:color.paper},
   button:{marginHorizontal:10,marginTop:10,marginBottom:8,minHeight:46},

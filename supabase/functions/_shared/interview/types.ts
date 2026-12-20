@@ -1,3 +1,4 @@
+
 export type Mode = 'ON_SITE' | 'REMOTE'
 export type NodeKind = 'ROOT' | 'GROUP' | 'SERVICE'
 export type Role = 'NEED' | 'WORKER'
@@ -52,7 +53,7 @@ export interface InterviewFacts {
   durationMinutes?: number
   locations?: string[]
   /** Owner's unconfirmed search phrases. Never projected onto jobs. */
-  mapRequest?: {turnId:string; queries:(string | null)[]; suggestions?:(MapSuggestion | null)[]}
+  mapRequest?: {turnId:string; queries:(string | null)[]; expiresAt?:number; suggestions?:(MapSuggestion | null)[]}
   bio?: string
   areas?: string[]
   /** Named, same-market coverage, with no radius pins. Ordered like areas. */
@@ -85,8 +86,8 @@ export interface InterviewInput {
   history?: { role: 'user' | 'assistant'; text: string }[]
   catalog?: Catalog
   businessEnabled?: boolean
-  photoCount?: number
-  selectedPhotoCount?: number
+  /** Verified images attached to the current private message only. */
+  chatImageCount?: number
   confirmedPlaces?: number
   locationAllowed?: boolean
   offerAddress?: boolean

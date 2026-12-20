@@ -14,6 +14,8 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'QUESTION_PENDING':
     case 'TURN_IN_PROGRESS': return t('Prethodna poruka se još obrađuje.')
     case 'REQUEST_PENDING': return t('Proverite da li je prethodna poruka sačuvana.')
+    case 'MESSAGE_SIZE': return t('Skratite poruku ili pošaljite manje slika odjednom.')
+    case 'MODEL_BUDGET': return t('Dostignut je limit za razgovore. Pokušajte kasnije.')
     case 'INTERVIEW_INTERRUPTED': return t('Odgovor nije stigao. Možete ponovo poslati poruku.')
     case 'PROFILE_CHANGED': return t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.')
     case 'TIME_EXPIRED': return t('Izabrano vreme je prošlo. Unesite novi termin.')

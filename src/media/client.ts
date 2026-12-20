@@ -106,7 +106,9 @@ function clearGenerated(uri: string) {
   } catch { /* The picker or Android may have released its private copy. */ }
 }
 
-async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, signal: AbortSignal) {
+export class PhotoBytesExceeded extends Error {}
+
+async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, signal: AbortSignal, remaining: number) {
   const max = kind === 'AVATAR' ? 768 : 1920
   const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
   try {
@@ -117,7 +119,9 @@ async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, 
       try {
         const file = new File(output.uri)
         if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
-        return await upload(kind,cleanPhoto(await file.bytes(),kind === 'AVATAR'),current,signal)
+        const data = cleanPhoto(await file.bytes(),kind === 'AVATAR')
+        if (data.byteLength > remaining) throw new PhotoBytesExceeded()
+        return { id:await upload(kind,data,current,signal),bytes:data.byteLength }
       } finally {
         clearGenerated(output.uri)
       }
@@ -131,26 +135,30 @@ async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, 
 
 // Only a task draft may pick a batch. Encode and release each image before
 // opening the next one, even when the library returns six full-size photos.
-export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1) {
+export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1, remaining = Infinity) {
+  const sizes: Record<string,number> = {}
   if (!Number.isInteger(limit) || limit < 1 || limit > (kind === 'TASK_PHOTO' ? 6 : 1))
     throw new Failure('INVALID_INPUT')
   const current = await mediaSession()
-  if (signal.aborted) return []
+  if (signal.aborted) return { ids:[],sizes }
   const selected = await launchImageLibraryAsync({
     mediaTypes: ['images'], allowsMultipleSelection: limit > 1, legacy: false,
     ...(limit > 1 ? { selectionLimit: limit, orderedSelection: true } : {}),
     exif: false, base64: false, allowsEditing: false, quality: 1,
   })
-  if (selected.canceled) return []
+  if (selected.canceled) return { ids:[],sizes }
   const ids: string[] = []
   try {
     if (selected.assets.length > limit) throw new Failure('INVALID_INPUT')
     for (const source of selected.assets) {
       if (signal.aborted) throw new Failure('UNAVAILABLE')
-      ids.push(await encodePhoto(kind,source.uri,current,signal))
+      const { id,bytes } = await encodePhoto(kind,source.uri,current,signal,remaining)
+      ids.push(id)
+      sizes[id] = bytes
+      remaining -= bytes
     }
     if (signal.aborted) throw new Failure('UNAVAILABLE')
-    return ids
+    return { ids,sizes }
   } catch (error) {
     // No partial batch is attached. A session change leaves expiry cleanup
     // to the server instead of issuing a discard from a different account.

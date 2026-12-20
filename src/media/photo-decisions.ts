@@ -67,17 +67,17 @@ export function selectionPlan(ids: readonly string[], known: Checks, at: number)
   return { action, retryAt, review, status }
 }
 
-/** Attach each private photo to its place in the conversation. The same
- * instant is resolved by the server's order and no draft array is mutated. */
-export function photoTimeline<T extends { requestId: string; at: string }>(
-  turns: T[], ids: string[], photos: DraftPhoto[],
-) {
-  const dates = new Map(photos.map(p => [p.mediaId,Date.parse(p.at)]))
-  const stamp = (value: number | undefined) => value != null && Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER
-  return [
-    ...turns.map(turn => ({ kind:'turn' as const, at:stamp(Date.parse(turn.at)), turn })),
-    ...ids.map((id,index) => ({ kind:'photo' as const, at:stamp(dates.get(id)), id,index })),
-  ].sort((a,b) => a.at-b.at)
+/** A private message has its own allowance, independent of the publication gallery.
+ * Retrying an uncertain send can restore the same IDs more than once. */
+export function pendingPhotos(current: readonly string[], batch: readonly string[]) {
+  const ids = [...new Set([...current,...batch])]
+  if (ids.length > 6 || ids.some(id => !id)) return [...current]
+  return ids
+}
+
+export function messagePhotoBudget(ids: readonly string[], sizes: Readonly<Record<string,number>>) {
+  // Restored IDs may lack a local size. The server checks the full total again.
+  return Math.max(0,12 * 1024 * 1024 - ids.reduce((total,id) => total + (sizes[id] ?? 0),0))
 }
 
 export type PhotoTransport = {

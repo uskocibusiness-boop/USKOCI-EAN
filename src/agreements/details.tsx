@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from '@/ui/icons'
@@ -14,10 +15,11 @@ import { Room } from '@/messages/room'
 import { formatDateTime } from '@/region'
 import { Button, IconButton, LinkButton, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
-import { Rule, Screen, Sheet } from '@/ui/page'
+import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { ActionSheet, actionLabel } from './action'
 import { AgreementTag, CancellationInfo } from './card'
+import { agreementAccess, detailFreshness, hideAgreement, observeAccess } from './refresh'
 import { actions, type AgreementAction, type AgreementDetail, type AgreementEvent } from './models'
 
 function past(e:AgreementEvent,t:Translator) {
@@ -97,8 +99,9 @@ function Opinions({g}: {g:AgreementDetail}) {
 
 type Panel='history'|'menu'|AgreementAction
 
-function Detail({g,section,choose,reload,current}:{
-  g:AgreementDetail;current:boolean;section:SectionName;choose:(value:SectionName)=>void;reload:()=>void
+function Detail({g,section,choose,reload,access}:{
+  g:AgreementDetail;access:ReturnType<typeof agreementAccess>|'checking'
+  section:SectionName;choose:(value:SectionName)=>void;reload:()=>void
 }) {
   const {language,t}=useLocale()
   const [selected,setSelected]=useState<{panel:Panel;version:number}>()
@@ -147,7 +150,9 @@ function Detail({g,section,choose,reload,current}:{
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
       <Rule/>
       <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}
-        places={job.places} exactPlaces={agreementStops(g,current)} checkingPlaces={!current && !!g.exactPlaces?.length} agreed/>
+        places={access==='hidden'||access==='offline'?[]:job.places} exactPlaces={agreementStops(g,access==='active')}
+        checkingPlaces={access==='checking' && dateActive && !g.restricted && job.mode==='ON_SITE'} agreed/>
+      {access==='offline' && job.mode==='ON_SITE' && <T muted tone="detail">{t('Proverite vezu sa internetom.')}</T>}
       <Rule/>
       <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
     </Reveal>
@@ -168,19 +173,28 @@ function Detail({g,section,choose,reload,current}:{
 
 export function AgreementPage({id,tab}: {id:string;tab?:string}) {
   const {t}=useLocale()
+  const cache=useQueryClient()
   const focused=useIsFocused()
+  const status=useSyncExternalStore(observeAccess,agreementAccess,agreementAccess)
+  const access=focused?status:'hidden'
+  const enabled=access==='active'
   // A transient error removes the private detail tree. Retain only the
   // requested tab so the authorized response restores the user's place.
   const [section,choose]=useState<SectionName>(tab==='messages'?'messages':'overview')
   useEffect(()=>choose(tab==='messages'?'messages':'overview'),[id,tab])
-  const result=useRead<AgreementDetail>('agreements.get',{id},focused,15_000)
+  const result=useRead<AgreementDetail>('agreements.get',{id},enabled,detailFreshness(cache,id))
+  useEffect(()=>{
+    if (!enabled) hideAgreement(cache,id)
+    else return ()=>hideAgreement(cache,id)
+  },[cache,id,enabled])
   useEffect(()=>{if (result.data?.restricted) choose('overview')},[result.data?.restricted])
   const reload=()=>void result.refetch({cancelRefetch:false})
-  if (!result.data || result.isError) return <Screen title={t('Dogovor')} onBack={back}>
-    {result.isPending||result.isFetching?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
+  if (!result.data || result.data.id!==id || result.isError) return <Screen title={t('Dogovor')} onBack={back}>
+    {access==='offline'?<Empty title={t('Proverite vezu sa internetom.')}/>:
+      result.isPending||result.isFetching?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
   return <Detail g={result.data} section={section} choose={choose} reload={reload}
-    current={focused && result.data.id===id && result.fetchStatus==='idle'}/>
+    access={access==='active' && result.fetchStatus!=='idle'?'checking':access}/>
 }
 
 const s=StyleSheet.create({
