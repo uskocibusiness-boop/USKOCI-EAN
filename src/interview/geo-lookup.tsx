@@ -79,7 +79,7 @@ export function GeoPrompt(props: PromptProps) {
       active.current = false
     }
   }
-  return <Sheet visible testID="geo-consent" onClose={close}
+  return <Sheet visible unmountOnClose={!busy} testID="geo-consent" onClose={close}
     title={props.mode === 'SEARCH' ? t('Pretražite adrese') : reviewed ? t('Potvrdite mesto') : t('Proverite naziv mesta')}>
     {props.mode === 'SEARCH' ? <>
       <T>{props.text}</T>

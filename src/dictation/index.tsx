@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Keyboard, Platform, StyleSheet, View } from 'react-native'
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { requireOptionalNativeModule } from 'expo'
 import { requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio'
 import { randomUUID } from 'expo-crypto'
@@ -22,6 +23,20 @@ const native = ios || (Platform.OS === 'android' && Number(Platform.Version) >= 
   ? requireOptionalNativeModule<LocalSpeech>('UskociDictation') ?? undefined : undefined
 const local = ios && !native?.authorizeSpeech ? undefined : native
 
+function Listening() {
+  const reduced=useReducedMotion()
+  const pulse=useSharedValue(0)
+  useEffect(()=>{
+    if (!reduced) pulse.set(withRepeat(withTiming(1,{duration:740,easing:Easing.inOut(Easing.sin)}),-1,true))
+    return ()=>cancelAnimation(pulse)
+  },[pulse,reduced])
+  const wave=useAnimatedStyle(()=>({opacity:.38-.26*pulse.get(),transform:[{scale:1+.34*pulse.get()}]}))
+  return <View style={s.voice}>
+    <Animated.View style={[s.halo,wave]} />
+    <View style={s.center}><MicrophoneIcon size={32} color={color.paper} weight="fill"/></View>
+  </View>
+}
+
 // Dictation produces editable text only. It has no relationship to sending
 // a voice message to another person or publishing an interview turn.
 export function Dictation({ disabled, onText, onBusy }: Props) {
@@ -29,6 +44,15 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
   const [phase, setPhase] = useState<Phase>()
   const [seconds, setSeconds] = useState(0)
   const job = useRef<Session | null>(null)
+  const [partial, preview] = useState('')
+  const sessionId = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    const sub = local?.addListener?.('onPreview', event => {
+      if (event.id === sessionId.current && job.current?.phase()==='device' && AppState.currentState==='active')
+        preview(event.text.slice(0,1200))
+    })
+    return () => sub?.remove()
+  }, [])
   const streamOwner = useRef<string | undefined>(undefined)
   const callbacks = useRef({ onText, onBusy })
   callbacks.current = { onText, onBusy }
@@ -64,6 +88,9 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
     if (disabled || job.current || AppState.currentState !== 'active') return
     Keyboard.dismiss()
     const id = randomUUID()
+    sessionId.current = id
+    preview('')
+    setSeconds(0)
     const active: Session = dictationSession({
       id, language, local, remote: networkSpeech(),
       permission: async () => (await requestRecordingPermissionsAsync()).granted,
@@ -81,6 +108,8 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
       render: next => { if (job.current === active) setPhase(next) },
       close: text => {
         if (job.current !== active) return
+        sessionId.current = undefined
+        preview('')
         job.current = null
         setPhase(undefined)
         callbacks.current.onBusy?.(false)
@@ -95,14 +124,13 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
   const closeOnly = phase === 'denied' || phase === 'speechDenied' || phase === 'unavailable' || phase === 'incomplete'
   return <>
     <IconButton plain label={t('Diktirajte tekst')} testID="dictation-begin" icon={MicrophoneIcon}
-      ink={color.green} disabled={disabled || !!phase} onPress={begin} />
+      ink={color.paper} style={s.trigger} size={26} disabled={disabled || !!phase} onPress={begin} />
     <Sheet title={t('Diktiranje')} visible={!!phase} onClose={cancel} testID="dictation-sheet">
       {recording ? <>
-        <View style={s.mic}>
-          <MicrophoneIcon size={24} color={color.danger} weight="fill" />
-          <T tone="price">0:{String(seconds).padStart(2,'0')}</T>
-        </View>
-        <T accessibilityLiveRegion="polite">{t('Govorite. Tekst možete ispraviti pre slanja.')}</T>
+        <Listening/>
+        <T tone="price" style={s.timer}>0:{String(seconds).padStart(2,'0')}</T>
+        {partial ? <T style={s.transcript} testID="dictation-preview">{partial}</T> :
+          <T style={s.timer} accessibilityLiveRegion="polite">{t('Govorite. Tekst možete ispraviti pre slanja.')}</T>}
         <Button label={t('Završite snimanje')} icon={StopIcon} testID="dictation-stop" onPress={() => job.current?.stop()} />
       </> : phase === 'consent' ? <>
         <T>{t('Na telefonu nema prepisa za ovaj jezik. Možete snimiti do 30 sekundi i zatim izabrati da li da pošaljete snimak servisu Google Gemini. USKOČI ne čuva snimak.')}</T>
@@ -128,8 +156,12 @@ export function Dictation({ disabled, onText, onBusy }: Props) {
 }
 
 const s = StyleSheet.create({
-  mic: { flexDirection: 'row', gap: 10, backgroundColor: color.blush, alignItems: 'center',
-    alignSelf: 'flex-start', borderRadius: 20, paddingVertical: 9, paddingHorizontal: 15 },
+  trigger: { backgroundColor:color.green },
+  voice:{alignSelf:'center',alignItems:'center',justifyContent:'center',height:106,width:106},
+  halo:{position:'absolute',width:76,height:76,borderRadius:38,backgroundColor:color.green},
+  center:{width:62,height:62,borderRadius:31,backgroundColor:color.green,alignItems:'center',justifyContent:'center'},
+  timer:{textAlign:'center',fontVariant:['tabular-nums']},
+  transcript:{backgroundColor:color.tint,padding:14,borderRadius:18,lineHeight:25},
   pending: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 },
 })
 

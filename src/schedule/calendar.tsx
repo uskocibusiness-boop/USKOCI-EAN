@@ -113,7 +113,7 @@ export function DatePicker({ day, today, onChange, onClose }: {
   const { language, t } = useLocale()
   const [cursor, setCursor] = useState(day)
   const grid = useMemo(() => periodGrid(cursor, 'MONTH', language), [cursor, language])
-  return <Sheet visible title={t('Izaberite datum')} onClose={onClose}>
+  return <Sheet visible unmountOnClose title={t('Izaberite datum')} onClose={onClose}>
     <GestureHandlerRootView style={{ flex: 0 }}>
       <Calendar day={cursor} mode="MONTH" today={today} grid={grid} onStep={setCursor} onSelect={onChange} />
     </GestureHandlerRootView>

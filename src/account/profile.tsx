@@ -88,6 +88,7 @@ export function ProfileScreen() {
       <Row art="tasks" label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
       <Row art="applications" label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
       <Row art="calendar" label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
+      <Row icon={StarIcon} label={t('Ocene')} testID="profile-ratings" onPress={() => ratings(account.userId)} />
       <Row art="money" label={t('Moja zarada')} testID="my-earnings" onPress={() => router.push('/zarada')} />
     </Section>
     <Group>

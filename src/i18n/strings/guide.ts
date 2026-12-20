@@ -14,6 +14,10 @@ export const guide = {
     sl:'Oglejte si kratek vodnik', mk:'Погледнете го краткиот водич',
     sq:'Shihni udhëzuesin e shkurtër', en:'Open the quick guide',
   },
+  'Ne prikazuj ponovo': {
+    'sr-Cyrl':'Не приказуј поново', bs:'Ne prikazuj ponovo', hr:'Ne prikazuj ponovno', sl:'Ne prikaži več',
+    mk:'Не прикажувај повторно', sq:'Mos e shfaq përsëri', en:'Don’t show again',
+  },
   'Preskočite vodič': {
     'sr-Cyrl':'Прескочите водич', bs:'Preskočite vodič', hr:'Preskočite vodič', sl:'Preskočite vodnik',
     mk:'Прескокнете го водичот', sq:'Kapërceni udhëzuesin', en:'Skip the guide',

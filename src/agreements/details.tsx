@@ -145,8 +145,8 @@ function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) 
       <Rule/>
       <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
     </Reveal>
-    {panel==='history' && <Sheet visible onClose={close} title={t('Tok dogovora')}><History g={g}/></Sheet>}
-    {panel==='menu' && <Sheet visible onClose={close} title={t('Opcije')}>
+    <Sheet visible={panel==='history'} onClose={close} title={t('Tok dogovora')}><History g={g}/></Sheet>
+    <Sheet visible={panel==='menu'} onClose={close} title={t('Opcije')}>
       <View>
         <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
         {dateActive && <Row icon={CalendarBlankIcon} label={t('Moj raspored')}
@@ -155,7 +155,7 @@ function Detail({g,tab,reload}:{g:AgreementDetail;tab?:string;reload:()=>void}) 
           label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}
         <Row icon={FlagIcon} label={t('Prijavite problem podršci')} onPress={()=>go('/podrska?agreementId='+g.id)}/>
       </View>
-    </Sheet>}
+    </Sheet>
     {action && <ActionSheet key={action} action={action} g={g} close={close} reload={reload}/>}
   </Screen>
 }

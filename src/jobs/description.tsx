@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Modal, ScrollView, StyleSheet, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { ArrowsOutSimpleIcon } from 'phosphor-react-native'
@@ -46,18 +46,29 @@ function PlaceMap({places,exact}: {places:JobPlace[]; exact:boolean}) {
   </View>
 }
 
+const frameSize=63
+const frameGap=10
+
 function Photos({ids}:{ids:string[]}) {
   const t=useT()
   const reduce=useReducedMotion()
   const focused=useIsFocused()
   const [photo,show]=useState<string>()
+  const strip=useRef<ComponentRef<typeof ScrollView>>(null)
+  const [room,size]=useState(0)
   const index=photo ? ids.indexOf(photo) : -1
   const label=(i:number)=>t('Fotografija {n}',{n:i+1})
   const close=()=>show(undefined)
   const visible=focused && index>=0
   // An open viewer cannot outlive its route or the photo's visibility.
   useEffect(()=>{ if (photo && !visible) show(undefined) },[visible,photo])
+  useEffect(()=>{
+    if (!visible || !room || ids.length<2) return
+    const center=index*(frameSize+frameGap)+frameSize/2
+    strip.current?.scrollTo({x:Math.max(0,center-room/2),animated:!reduce})
+  },[index,visible,room,reduce,ids.length])
   const thumbnails=(picker:boolean)=><ScrollView horizontal showsHorizontalScrollIndicator={false}
+    ref={picker?strip:undefined} style={s.rail} onLayout={picker?e=>size(e.nativeEvent.layout.width):undefined}
     contentContainerStyle={s.strip} keyboardShouldPersistTaps="handled">
     {ids.map((id,i)=><Touch key={id} testID={(picker?'choose-job-photo-':'job-photo-')+i}
       accessibilityLabel={label(i)} accessibilityState={{selected:picker && id===photo}}
@@ -103,10 +114,11 @@ export function Description({description,mediaIds,places,exactPlaces,handoff,agr
 }
 
 const s=StyleSheet.create({
-  strip:{gap:10,paddingVertical:2},
+  rail:{flexGrow:0},
+  strip:{gap:frameGap,paddingVertical:2},
   thumb:{width:139,height:126,borderRadius:16,backgroundColor:color.wash},
   picker:{width:53,height:53,borderRadius:10,backgroundColor:color.wash},
-  frame:{padding:3,borderWidth:2,borderColor:'transparent',borderRadius:15},
+  frame:{width:frameSize,height:frameSize,overflow:'hidden',padding:3,borderWidth:2,borderColor:'transparent',borderRadius:15},
   selected:{borderColor:color.green},
   single:{width:'100%',aspectRatio:1.78,maxHeight:290,borderRadius:18,backgroundColor:color.wash},
   full:{flex:1,width:'100%'},

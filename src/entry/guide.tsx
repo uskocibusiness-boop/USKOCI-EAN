@@ -33,11 +33,12 @@ function GuideContent() {
   </>
 }
 
-function GuideSheet({ open, close }: { open: boolean; close: () => void }) {
+function GuideSheet({ open, close, first }: { open: boolean; close: () => void; first?: boolean }) {
   const t = useT()
   const focused = useIsFocused()
   useEffect(() => { if (!focused && open) close() },[focused,open,close])
-  return <Sheet testID="guide-sheet" visible={focused && open} onClose={close} title={t('Kratak vodič')}>
+  return <Sheet testID="guide-sheet" visible={focused && open} onClose={close} title={t('Kratak vodič')}
+    dismissLabel={first ? t('Ne prikazuj ponovo') : undefined}>
     <GuideContent />
   </Sheet>
 }
@@ -82,7 +83,7 @@ export function GuideInvitation({ margin }: { margin: number }) {
       <IconButton plain icon={XIcon} label={t('Preskočite vodič')} ink={color.secondary}
         testID="guide-skip" size={20} onPress={close} />
     </View>}
-    <GuideSheet open={open && offered} close={close} />
+    <GuideSheet first open={open && offered} close={close} />
   </>
 }
 

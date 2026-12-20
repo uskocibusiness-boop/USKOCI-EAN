@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from 'phosphor-react-native'
 import { useLocale } from '@/i18n'
@@ -11,17 +11,26 @@ import { choosePoint, pointName, pointProgress, samePin, type PointProgress } fr
 
 export { inlinePointTurn } from './point-flow'
 
-type Props = { draft: Draft; disabled?: boolean; onSave: (points: Confirmed[]) => void }
+type Props = { draft: Draft; disabled?: boolean; suggestMap?: boolean; onSave: (points: Confirmed[]) => void }
 
-/** A single lightweight row per stop within the answer. No map, GPS read,
- * address lookup or change to the composer's text until explicitly opened. */
-export function InlinePoint({ draft, disabled = false, onSave }: Props) {
+/** Present a new stop once. Never request GPS or send a search without a tap. */
+export function InlinePoint({ draft, disabled = false, onSave, suggestMap }: Props) {
   const { t, language } = useLocale()
   const [editing, setEditing] = useState<PointProgress>()
   const [expanded, expand] = useState(false)
   const flow = useMemo(() => pointProgress(draft, editing), [draft, editing])
   const { points, index } = flow
   const labels = draft.facts.locations
+  const requested = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (suggestMap && index == null && labels?.length === 1 && points.length === 1 && !points[0])
+      requested.current = draft.version
+    if (disabled || requested.current !== draft.version || index != null || !labels?.length ||
+        draft.market !== 'RS' || draft.role !== 'NEED' || points[0]) return
+    requested.current = undefined
+    Keyboard.dismiss()
+    setEditing({ ...flow, index: 0 })
+  },[suggestMap,disabled,draft,labels,points,index,flow])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1

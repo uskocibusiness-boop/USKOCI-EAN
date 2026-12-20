@@ -75,7 +75,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const fresh = previous.current != null && d?.version !== previous.current
   useEffect(()=>{ previous.current=d?.version ?? 0 },[d?.version])
   const sending = pending?.kind === 'interview'
-  const title = work ? t('Radni profil') : t('Objavi zadatak')
+  const title = t('USKOČI · AI pomoćnik')
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving
   const error = issue(session.issue,t,language)
@@ -174,7 +174,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         <Touch testID="about-ai" style={s.transparent} onPress={() => open('info')}>
           <T tone="small" ink={color.green}>{t('Kako radi AI pomoćnik?')}</T>
         </Touch>
-      </Reveal> : !failedLoad && <T ink={color.secondary} tone="small">{t('USKOČI · AI pomoćnik')}</T>}
+      </Reveal> : null}
       {!failedLoad && <>
         {timeline.map(row => {
           if (row.kind === 'photo') return <ChatPhoto key={row.id} photos={photos} id={row.id}
@@ -188,7 +188,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>
             </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
-            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked}
+            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked} suggestMap={fresh && (!draftId || !!previous.current) && reply===turn && !!turn.placesChanged}
               onSave={points => void session.mutate('drafts.points',{points})}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
               disabled={locked} label={t('Nastavite izmenu')} onPress={() => {

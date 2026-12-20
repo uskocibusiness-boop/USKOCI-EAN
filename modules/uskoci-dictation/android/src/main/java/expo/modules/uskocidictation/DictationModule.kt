@@ -28,6 +28,7 @@ class DictationModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("UskociDictation")
+    Events("onPreview")
 
     AsyncFunction("available") { id: String, tag: String, promise: Promise ->
       open(id, tag, promise, true)
@@ -101,7 +102,7 @@ class DictationModule : Module() {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, !probe)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
       }
       recognizer.setRecognitionListener(this)
@@ -172,7 +173,12 @@ class DictationModule : Module() {
     override fun onReadyForSpeech(params: Bundle?) {}
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
-    override fun onPartialResults(partialResults: Bundle?) {}
+    override fun onPartialResults(partialResults: Bundle?) {
+      if (probe || stopping || current !== this) return
+      val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        ?.firstOrNull()?.trim()?.take(1200) ?: return
+      if (text.isNotEmpty()) sendEvent("onPreview", mapOf("id" to id, "text" to text))
+    }
     override fun onEvent(eventType: Int, params: Bundle?) {}
   }
 }

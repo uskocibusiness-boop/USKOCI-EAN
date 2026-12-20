@@ -57,6 +57,9 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
 
 type SheetProps = {
   title:string; visible:boolean; onClose:()=>void; children:ReactNode; footer?:ReactNode; testID?:string
+  // For passive panels whose owner removes the entire component on dismissal.
+  unmountOnClose?: boolean
+  dismissLabel?: string
 }
 
 type Exit = { ticket: number; position: number; velocity: number; view: SheetProps }
@@ -73,20 +76,22 @@ export function Sheet(props: SheetProps) {
     if (!view?.visible || waiting.current) return
     const ticket = ++sequence.current
     waiting.current = ticket
-    // Notify the owner now. A recorder, lookup or form must be able to stop
-    // immediately. Only a user dismissal keeps the current view for its exit.
+    // Recorders and active lookups stop immediately. A conditional passive
+    // panel stays mounted just through the gesture's remaining travel.
     setExit({ ticket, position, velocity, view })
     Keyboard.dismiss()
-    view.onClose()
+    if (!view.unmountOnClose) view.onClose()
   }, [])
   const finish = useCallback((ticket: number) => {
     if (waiting.current !== ticket || !latest.current) return
     waiting.current = 0
+    const view = latest.current
     setExit(undefined)
+    if (view.unmountOnClose && view.visible) view.onClose()
   }, [])
   // External changes, navigation and unmounts never wait for an animation.
   const view = props.visible ? props : exit?.view
-  return view ? <OpenSheet {...view} request={request} exit={exit} finish={finish} leaving={!props.visible} /> : null
+  return view ? <OpenSheet {...view} request={request} exit={exit} finish={finish} leaving={!props.visible || !!exit?.view.unmountOnClose} /> : null
 }
 
 type OpenProps = SheetProps & {
@@ -96,7 +101,7 @@ type OpenProps = SheetProps & {
   leaving: boolean
 }
 
-function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID }: OpenProps) {
+function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel }: OpenProps) {
   const { top, bottom } = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   const reduced = useReducedMotion()
@@ -205,7 +210,10 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
             contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 10, gap: 12 }}>
             {children}
           </ScrollView>
-          {footer && <View style={{ paddingHorizontal: 21, paddingTop: 9 }}>{footer}</View>}
+          {(footer || dismissLabel) && <View style={{ paddingHorizontal: 21, paddingTop: 9 }}>
+            {footer}
+            {dismissLabel && <Button label={dismissLabel} onPress={() => request()} />}
+          </View>}
         </Animated.View>
       </KeyboardAvoidingView>
     </GestureHandlerRootView>

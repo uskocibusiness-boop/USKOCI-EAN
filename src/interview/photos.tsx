@@ -181,7 +181,7 @@ function Choose({ photos }: Props) {
       photos.close()
     } finally { submitted.current = false }
   }
-  return <Sheet visible title={t('Fotografije iz razgovora')} testID="photo-selection"
+  return <Sheet visible unmountOnClose={!busy} title={t('Fotografije iz razgovora')} testID="photo-selection"
     onClose={() => { if (!busy) photos.close() }}
     footer={<Button testID="photos-confirm" label={label} onPress={() => void confirm()}
       disabled={disabled} loading={checks.busy} />}>
@@ -237,7 +237,7 @@ export function PhotoDialog({ photos, readOnly }: Props & {readOnly?:boolean}) {
   const index = photos.ids.indexOf(id)
   if (index < 0) return null
   const label = t('Fotografija {n}',{ n:index + 1 })
-  return <Sheet visible title={label} testID="draft-photo-preview" onClose={photos.close}>
+  return <Sheet visible unmountOnClose title={label} testID="draft-photo-preview" onClose={photos.close}>
     <MediaPhoto mediaId={id} label={label} fit="contain" style={s.large} />
     <Status attached={photos.attached.includes(id)}/>
     <PhotoNotice value={photos.checks.known[id]} />

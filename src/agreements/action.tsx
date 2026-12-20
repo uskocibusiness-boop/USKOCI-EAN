@@ -73,7 +73,7 @@ export function ActionSheet({g,action,close,reload}:{
     if (result) close()
     else reload()
   }
-  return <Sheet visible testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
+  return <Sheet visible unmountOnClose={!pending} testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
     footer={<Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}
       variant={ending?'destructive':'primary'}/>}>
     <View style={s.context}>

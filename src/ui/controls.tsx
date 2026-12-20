@@ -71,7 +71,7 @@ export function Chip({ label, selected = false, onPress, style, disabled, icon: 
   return <Touch accessibilityState={{ selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress}
     testID={testID} style={[s.chip, selected && s.picked, style]}>
     {Mark ? <Mark size={18} color={ink} /> : null}
-    <T tone={selected ? 'action' : 'body'} ink={ink} style={{ fontSize: 15 }}>{label}</T>
+    <T tone={selected ? 'action' : 'body'} ink={ink} style={{ fontSize: 15, flexShrink: 1, textAlign:'center' }}>{label}</T>
   </Touch>
 }
 
