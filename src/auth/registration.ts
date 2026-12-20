@@ -1,5 +1,5 @@
 import { vault } from '@/data/client'
-import type { Intent, MarketPolicy } from '@/data/models'
+import type { MarketPolicy } from '@/data/models'
 import type { Language, MarketCode } from '@/region'
 
 export type PendingRegistration = {
@@ -11,7 +11,6 @@ export type PendingRegistration = {
   privacyVersion: string
   adult: true
   agreed: true
-  intent: Intent | null
   at: number
 }
 

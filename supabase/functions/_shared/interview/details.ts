@@ -34,7 +34,8 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   const bare = facts.services.length && !facts.priceMode ? /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?$/.exec(flat) : null
   const wantsOffers = offers.test(flat) && !/\b(?:bez|necu|ne zelim|no|without|not)\s+(?:ponud\w*|offers?|quotes?)\b/.test(flat)
   const picked = hits.at(-1)
-  const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? bare?.[1]
+  const unitPrice = /(?:^|[\s,])(\d+(?:[.,]\d+)*)\s*(?:po (?:satu|osobi|radniku|coveku|covjeku|uri|licu)|svakom|svakoj|ukupno|za sve|skupaj|vkupno|gjithsej|total|each|per person|per hour|hourly)\b/.exec(flat)
+  const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? unitPrice?.[1] ?? bare?.[1]
   if (/\b(?:usd|gbp|chf|dolar\w*)\b|[$£]/.test(flat)) return 'currency'
   if (picked && denominations[picked[2] ?? picked[3]!] !== currency) return 'currency'
   if (hits.length > 1 && !correction.test(flat)) return 'price'

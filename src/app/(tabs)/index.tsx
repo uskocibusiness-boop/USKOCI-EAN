@@ -1,7 +1,5 @@
-import { useEffect } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { Screen } from '@/ui/page'
@@ -12,15 +10,6 @@ import { lift } from '@/ui/theme'
 export default function Home() {
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
-  const { intent, consume } = useAccount()
-  useEffect(() => {
-    if (!intent) return
-    const frame = requestAnimationFrame(() => {
-      consume()
-      router.push(intent === 'NEED' ? '/nova' : '/zadaci')
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [intent, consume])
   const narrow = width < 355
   const stack = fontScale > 1.45
   return <Screen tab wash scroll={false} header={<MainHeader />}>

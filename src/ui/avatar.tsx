@@ -3,6 +3,7 @@ import { T } from './controls'
 import { color } from './theme'
 
 export function initials(name: string) {
+  if (!name.trim()) return 'U'
   const parts = name.trim().split(/\s+/u)
   return Array.from(parts[0])[0]?.toUpperCase() +
     (parts.length > 1 ? Array.from(parts.at(-1)!)[0]?.toUpperCase() : '') || 'U'

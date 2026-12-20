@@ -8,14 +8,16 @@ import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { signOut } from '@/data/client'
 import { explain } from '@/data/errors'
-import { Avatar } from './avatar'
+import { Portrait } from '@/account/shared'
+import { useRead } from '@/data/requests'
 import { Logo } from './art'
 import { IconButton, Notice, Row, T, Touch } from './controls'
 import { Rule, Sheet } from './page'
 import { color } from './theme'
 
-export function MainHeader({ title, tools, count = 0 }: { title?: string; tools?: ReactNode; count?: number }) {
+export function MainHeader({ title, tools, count }: { title?: string; tools?: ReactNode; count?: number }) {
   const { account } = useAccount()
+  const inbox = useRead<{ unread: number }>('alerts.unread', {}, count === undefined, 60_000)
   const { width, fontScale } = useWindowDimensions()
   const t = useT()
   const [visible, open] = useState(false)
@@ -31,19 +33,19 @@ export function MainHeader({ title, tools, count = 0 }: { title?: string; tools?
         <View style={{ flex: 1 }}><Logo target width={Math.max(86, Math.min(120, width - 212))} /></View>}
       {!wrap && tools}
       <IconButton label={t('Obaveštenja')} testID="alerts" icon={BellIcon} plain ink={color.green} size={24}
-        onPress={() => go('/obavestenja')} badge={count} />
+        onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
       {!title && <IconButton label={t('Podešavanja')} testID="settings" icon={GearSixIcon}
         onPress={() => go('/podesavanja')} />}
       <Touch accessibilityLabel={t('Meni profila')} testID="account-menu" onPress={() => open(true)}
         style={{ marginLeft: 5 }}>
-        <Avatar size={48} name={account.profile.name} ring />
+        <Portrait size={45} avatarId={account.profile.avatarId} name={account.profile.name} />
       </Touch>
     </View>
     {wrap && <View style={s.tools}>{tools}</View>}
     <Sheet title={t('Meni profila')} visible={visible} onClose={() => open(false)}>
       <View>
         <View style={s.identity}>
-          <Avatar size={52} name={account.profile.name} />
+          <Portrait size={50} avatarId={account.profile.avatarId} name={account.profile.name} />
           <T tone="card" style={{ flex: 1 }}>{account.profile.name}</T>
         </View>
         <Rule />

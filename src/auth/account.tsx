@@ -4,17 +4,17 @@ import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
 import { signOut } from '@/data/client'
 import { explain } from '@/data/errors'
-import type { Account, ActiveAccount, Intent } from '@/data/models'
+import type { Account, ActiveAccount } from '@/data/models'
 import { commit, Failure } from '@/data/rpc'
 import { useRead } from '@/data/requests'
 import { Button, LinkButton, Notice, T } from '@/ui/controls'
 import { Empty, Loading, Screen } from '@/ui/page'
 import { Consent, emptyConsent } from './consent'
-import { clearRegistration, readRegistration, sameDocuments } from './intention'
+import { clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
 
 const Current = createContext<{
-  account: ActiveAccount; session: Session; intent: Intent | null; consume: () => void
+  account: ActiveAccount; session: Session
 } | null>(null)
 
 export function useAccount() {
@@ -23,8 +23,8 @@ export function useAccount() {
   return ctx
 }
 
-function Activation({ account, session, onIntent }: {
-  account: Account; session: Session; onIntent: (intent: Intent | null) => void
+function Activation({ account, session }: {
+  account: Account; session: Session
 }) {
   const { t, language, setLanguage } = useLocale()
   const cache = useQueryClient()
@@ -36,7 +36,7 @@ function Activation({ account, session, onIntent }: {
   const pending = useRef(false)
   const initialized = useRef(false)
 
-  async function activate(details: typeof value, lang: typeof language, intent?: Intent | null) {
+  async function activate(details: typeof value, lang: typeof language) {
     if (pending.current) return
     const policy = account.markets.find(m => m.id === details.market)
     if (!policy || policy.state !== 'TRIAL' || policy.termsVersion !== 'trial.1' ||
@@ -51,7 +51,6 @@ function Activation({ account, session, onIntent }: {
       await commit('account.accept', { name: details.name, market: details.market, adult: details.adult,
         agreed: details.agreed, language: lang, termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion })
       await clearRegistration().catch(() => {})
-      if (intent !== undefined) onIntent(intent)
       await cache.invalidateQueries({ queryKey: ['account.self'] })
     } catch (cause) { setProblem(explain(t, cause)) }
     finally { pending.current = false; wait(false) }
@@ -65,7 +64,7 @@ function Activation({ account, session, onIntent }: {
       setValue({ name: p.name, market: p.market, adult: true, agreed: false })
       if (!sameDocuments(p, account.markets)) { wait(false); return }
       setLanguage(p.language)
-      await activate(p, p.language, p.intent)
+      await activate(p, p.language)
     }).catch(() => wait(false))
   }, [])
 
@@ -81,8 +80,8 @@ function Activation({ account, session, onIntent }: {
   </Screen>
 }
 
-export function AccountGate({ session, intent, onIntent, children }: {
-  session: Session; intent: Intent | null; onIntent: (next: Intent | null) => void; children: ReactNode
+export function AccountGate({ session, children }: {
+  session: Session; children: ReactNode
 }) {
   const result = useRead<Account>('account.self', {}, true, 120_000)
   const { t, setLanguage } = useLocale()
@@ -106,8 +105,8 @@ export function AccountGate({ session, intent, onIntent, children }: {
     <T tone="section">{a.profile.status === 'CLOSING' ? t('Zatražili ste brisanje naloga.') : t('Pristup je ograničen.')}</T>
     <Notice text={problem} />{logout}
   </Screen>
-  if (!a.ready || !a.profile || !a.preferences) return <Activation session={session} account={a} onIntent={onIntent} />
-  return <Current.Provider value={{ account: a as ActiveAccount, session, intent, consume: () => onIntent(null) }}>
+  if (!a.ready || !a.profile || !a.preferences) return <Activation session={session} account={a} />
+  return <Current.Provider value={{ account: a as ActiveAccount, session }}>
     <Changes userId={a.userId} initialRevision={a.revision} />
     {children}
   </Current.Provider>

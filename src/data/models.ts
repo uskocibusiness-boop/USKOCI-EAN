@@ -37,4 +37,3 @@ export type Account = {
 }
 export type ActiveAccount = Account & { ready: true; profile: Profile; preferences: Preferences }
 export type Receipt = { id: string; version?: number }
-export type Intent = 'NEED' | 'WORKER'

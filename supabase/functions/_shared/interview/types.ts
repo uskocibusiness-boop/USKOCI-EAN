@@ -52,6 +52,15 @@ export interface InterviewFacts {
   excludedServiceIds?: string[]
 }
 
+export type InterviewField = 'title' | 'description' | 'service' | 'mode' | 'capacity' | 'handoff' |
+  'places' | 'radius' | 'people' | 'time' | 'duration' | 'price' | 'bio'
+
+export interface InterviewFocus {
+  field: InterviewField
+  serviceIndex?: number
+  placeIndex?: number
+}
+
 export interface InterviewInput {
   role: Role
   text: string
@@ -61,6 +70,8 @@ export interface InterviewInput {
   currency: string
   now: string
   facts?: InterviewFacts
+  /** A review action still uses one versioned, conversational turn. */
+  focus?: InterviewFocus
   history?: { role: 'user' | 'assistant'; text: string }[]
   catalog?: Catalog
 }

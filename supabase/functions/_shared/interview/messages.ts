@@ -1,3 +1,4 @@
+import { cyrillic } from '../moderation/normalize.ts'
 import { isLanguage } from '../region/markets.ts'
 
 // Short plain-language prompts. Serbian Cyrillic is rendered only for these
@@ -26,6 +27,7 @@ const sr = {
   price: 'Koju cenu nudite ili želite da dobijete ponude?',
   currency: 'Za ovaj zadatak koristi se {currency}. Koliki je iznos u toj valuti ili želite ponude?',
   priceBasis: 'Da li je cena ukupna, po osobi ili po satu za jednu osobu?',
+  privateAddress: 'Izostavite tačnu adresu i podatke za ulazak iz javnog teksta.',
   contact: 'Izostavite podatke za kontakt i linkove. Možete li da opišete samo posao?',
   review: 'Treba proveriti da li je ovaj posao dozvoljen. Šta tačno obuhvata?',
   block: 'Ne mogu da pomognem sa ovim zahtevom.',
@@ -68,6 +70,7 @@ const hr: Messages = {
   time: 'Kada Vam odgovara? Navedite dan ili ostavite termin za dogovor.',
   timeEnd: 'Do koliko sati traje posao ili koliko će trajati?',
   price: 'Koju cijenu nudite ili želite primati ponude?',
+  privateAddress: 'Izostavite točnu adresu i podatke za ulazak iz javnog teksta.',
   contact: 'Izostavite podatke za kontakt i poveznice. Možete li opisati samo posao?',
   review: 'Treba provjeriti je li ovaj posao dopušten. Što točno obuhvaća?',
   block: 'Ne mogu pomoći s ovim zahtjevom.',
@@ -99,6 +102,7 @@ const en: Messages = {
   price: 'What price do you offer, or would you like to receive quotes?',
   currency: 'This job uses {currency}. What amount do you offer in that currency, or would you like quotes?',
   priceBasis: 'Is that the total, the price per person or the hourly rate for one person?',
+  privateAddress: 'Leave the exact address and entry details out of public text.',
   contact: 'Leave out links and contact details. Can you describe just the work?',
   review: 'We need to check whether this work is allowed. What exactly does it involve?',
   block: 'I can’t help with this request.',
@@ -131,6 +135,7 @@ const sl: Messages = {
   price: 'Kakšno ceno ponujate ali želite prejeti ponudbe?',
   currency: 'Za to delo velja {currency}. Kolikšen je znesek v tej valuti ali želite ponudbe?',
   priceBasis: 'Je to skupna cena, cena na osebo ali urna postavka za eno osebo?',
+  privateAddress: 'Iz javnega besedila odstranite točen naslov in podatke za vstop.',
   contact: 'Izpustite kontaktne podatke in povezave. Lahko opišete samo delo?',
   review: 'Preveriti moramo, ali je to delo dovoljeno. Kaj točno vključuje?',
   block: 'Pri tej zahtevi ne morem pomagati.',
@@ -163,6 +168,7 @@ const mk: Messages = {
   price: 'Која цена ја нудите или сакате да добиете понуди?',
   currency: 'За оваа работа се користи {currency}. Колкав е износот или сакате понуди?',
   priceBasis: 'Дали цената е вкупна, по лице или по час за едно лице?',
+  privateAddress: 'Отстранете ја точната адреса и податоците за влез од јавниот текст.',
   contact: 'Изоставете ги контактите и врските. Можете ли да ја опишете само работата?',
   review: 'Треба да провериме дали е дозволена оваа работа. Што точно опфаќа?',
   block: 'Не можам да помогнам со ова барање.',
@@ -195,23 +201,13 @@ const sq: Messages = {
   price: 'Çfarë çmimi ofroni apo dëshironi të merrni oferta?',
   currency: 'Për këtë punë përdoret {currency}. Sa ofroni në këtë monedhë apo dëshironi oferta?',
   priceBasis: 'Është çmimi i plotë, çmimi për person apo për orë për një person?',
+  privateAddress: 'Hiqni adresën e saktë dhe të dhënat për hyrjen nga teksti publik.',
   contact: 'Hiqni të dhënat e kontaktit dhe lidhjet. Mund të përshkruani vetëm punën?',
   review: 'Duhet të kontrollojmë nëse kjo punë lejohet. Çfarë përfshin saktësisht?',
   block: 'Nuk mund të ndihmoj me këtë kërkesë.',
   clarify: 'Çfarë dëshironi të ndryshoni ose të shtoni?',
   readyNeed: 'Kontrolloni hollësitë e punës. Ende nuk është publikuar asgjë.',
   readyWorker: 'Kontrolloni shërbimet. Do të merrni sugjerime edhe për llojet më të veçanta të shtuara më vonë. Tregoni çfarë dëshironi të përjashtoni.',
-}
-
-const cy = Object.fromEntries([...'abcčćdđefghijklmnoprsštuvzž'].map(
-  (char, index) => [char, 'абцчћдђефгхијклмнопрсштувзж'[index]],
-))
-function cyrillic(value: string): string {
-  return value.replace(/dž|lj|nj|[a-zčćšžđ]/gi, (part, index) => {
-    if (value.slice(index, index + 3) === 'UTC' || value.slice(index - 1, index + 2) === 'UTC' || value.slice(index - 2, index + 1) === 'UTC') return part
-    const out = ({ dž: 'џ', nj: 'њ', lj: 'љ' } as Record<string, string>)[part.toLowerCase()] ?? cy[part.toLowerCase()] ?? part
-    return part[0] === part[0]?.toUpperCase() ? out.toUpperCase() : out
-  })
 }
 
 export function message(language: string, code: Message, currency: string): string {

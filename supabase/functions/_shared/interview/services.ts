@@ -2,6 +2,7 @@ import {
   availableModes, findMentions, indexCatalog, lineage, resolvePath, servicePhrase, suggestService,
 } from './catalog.ts'
 import { readCapacity, readHandoff, readModes } from './details.ts'
+import { removing } from './changes.ts'
 import { key, correction } from './text.ts'
 import type { Message } from './messages.ts'
 import type { CatalogNode, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
@@ -101,7 +102,13 @@ export function applySelections(
   const exclusionIds = new Set(facts.excludedServiceIds ?? [])
   for (const selection of excluded) {
     const id = selection.service.id
-    if (input.role === 'WORKER' && id) exclusionIds.add(id)
+    if (input.role === 'WORKER' && id) {
+      const node = index.byId.get(id)
+      const broader = node && lineage(index, node).some(ancestor => ancestor.id !== id && (
+        facts.services.some(s => s.id === ancestor.id) || included.some(s => s.service.id === ancestor.id)
+      ))
+      if (broader || !removing.test(key(selection.clause))) exclusionIds.add(id)
+    }
     facts.services = facts.services.filter(service => {
       if (serviceKey(service) === serviceKey(selection.service)) return false
       const node = index.byId.get(service.id ?? service.parentId ?? '')

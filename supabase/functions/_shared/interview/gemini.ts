@@ -92,6 +92,10 @@ export function modelRequest(input: InterviewInput, facts: InterviewFacts, missi
       placeCount: (facts.locations ?? facts.areas ?? []).length, radiusKm: facts.radiusKm,
     },
     missing, history, text: safeForModel(input.text),
+    focus: input.focus ? {
+      field: input.focus.field,
+      service: input.focus.serviceIndex == null ? undefined : input.facts?.services[input.focus.serviceIndex]?.label,
+    } : undefined,
     catalogue: candidates.map((node, i) => [
       i + 1, node.kind, node.label, node.modes, lineage(index, node)[1]?.label,
     ]),

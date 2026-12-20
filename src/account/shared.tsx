@@ -1,0 +1,123 @@
+import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { router, useFocusEffect } from 'expo-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAccount } from '@/auth/account'
+import type { ActiveAccount, Preferences } from '@/data/models'
+import type { Language } from '@/region'
+import { Failure } from '@/data/rpc'
+import { useCommand } from '@/data/requests'
+import { explain } from '@/data/errors'
+import { useT } from '@/i18n'
+import { MediaPhoto } from '@/media'
+import { Avatar } from '@/ui/avatar'
+import { Empty } from '@/ui/page'
+import { T } from '@/ui/controls'
+import { color } from '@/ui/theme'
+
+export function back() {
+  if (router.canGoBack()) router.back()
+  else router.replace('/')
+}
+
+// An async action may finish after the owner has left the screen or changed accounts.
+export function useVisit() {
+  const epoch = useRef(0)
+  useFocusEffect(useCallback(() => {
+    epoch.current++
+    return () => { epoch.current++ }
+  }, []))
+  return useCallback(() => {
+    const started = epoch.current
+    return () => epoch.current === started && started % 2 === 1
+  }, [])
+}
+
+export function Group({ children }: { children: ReactNode }) {
+  return <View style={s.group}>{children}</View>
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <View style={s.section}>
+    <T tone="card" accessibilityRole="header">{title}</T>
+    <Group>{children}</Group>
+  </View>
+}
+
+export function Portrait({ name, avatarId, size = 82 }: { name: string; avatarId: string | null; size?: number }) {
+  const t = useT()
+  const fallback = <Avatar name={name} size={size} />
+  return <View style={[s.portrait, { borderRadius: size / 2 + 2 }]}>
+    {avatarId ? <MediaPhoto mediaId={avatarId} label={t('Fotografija profila')} fallback={fallback}
+      style={{ width: size, height: size, borderRadius: size / 2 }} /> : fallback}
+  </View>
+}
+
+export function Retry({ error, reload }: { error: unknown; reload: () => void }) {
+  const t = useT()
+  return <Empty title={t('Podaci nisu učitani')} detail={explain(t, error)}
+    action={t('Pokušajte ponovo')} onPress={reload} />
+}
+
+export function useProfileChange() {
+  const { account } = useAccount()
+  const cache = useQueryClient()
+  const command = useCommand()
+  const lock = useRef(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const save = async (...args:
+    | ['account.rename', { name: string }]
+    | ['account.language', { language: Language }]
+    | ['account.preferences', Preferences]
+    | ['media.avatar', { mediaId: string | null }]
+  ) => {
+    const [op, body] = args
+    const version = account.profile.version
+    if (lock.current) return false
+    lock.current = true
+    try {
+      const receipt = await command.run(op, { ...body, version }, ['work.person', 'home'])
+      if (!receipt || receipt.id !== account.userId) return false
+      const next = receipt.version
+      // Render only a confirmed update, and never replace a newer realtime revision.
+      cache.setQueryData<ActiveAccount>(['account.self', {}], previous => {
+        if (!previous || previous.userId !== account.userId || !next || previous.profile.version !== version) return previous
+        const profile = { ...previous.profile, version: next }
+        let preferences = previous.preferences
+        if (op === 'account.rename') profile.name = body.name
+        if (op === 'account.language') profile.language = body.language
+        if (op === 'media.avatar') profile.avatarId = body.mediaId
+        if (op === 'account.preferences') preferences = body
+        return { ...previous, profile, preferences }
+      })
+      setRefreshing(true)
+      await cache.invalidateQueries({ queryKey: ['account.self'] })
+      return true
+    } finally {
+      lock.current = false
+      setRefreshing(false)
+    }
+  }
+  const reload = async () => {
+    if (lock.current) return
+    lock.current = true
+    setRefreshing(true)
+    try {
+      await cache.refetchQueries({ queryKey: ['account.self'] }, { throwOnError: true })
+      command.clear()
+      return cache.getQueryData<ActiveAccount>(['account.self', {}])
+    } catch { return undefined }
+    finally { lock.current = false; setRefreshing(false) }
+  }
+  const stale = command.error instanceof Failure && command.error.code === 'STALE'
+  return { save, error: command.error, pending: command.pending || refreshing, stale, reload, clear: command.clear }
+}
+
+const s = StyleSheet.create({
+  group: { backgroundColor: color.paper, borderRadius: 22, paddingHorizontal: 17, paddingVertical: 5 },
+  section: { gap: 11, marginTop: 6 },
+  portrait: {
+    alignSelf: 'center', flexShrink: 0, backgroundColor: color.paper, padding: 2,
+    boxShadow: '0px 1px 4px rgba(22,42,33,0.13)',
+  },
+})

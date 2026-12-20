@@ -1,0 +1,39 @@
+export type AlertKind = 'MESSAGE' | 'TASK_MATCH' | 'APPLICATION' | 'OFFER' | 'SELECTION' | 'AGREEMENT' |
+  'QUESTION' | 'REVIEW' | 'REMINDER' | 'SUPPORT' | 'ACCOUNT'
+export type AlertItem = { id: string; kind: AlertKind; createdAt: string; read: boolean }
+export type AlertPage = { items: AlertItem[]; hasMore: boolean; unread: number }
+export type Destination = { id: string; kind: AlertKind; data: Record<string,unknown>; visible: boolean }
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value)
+}
+
+// The OS notification is a hint only. Discard supplied URLs, route names,
+// account ids and every other field, even when the source appears genuine.
+export function hint(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object' || !('eventId' in data)) return
+  return isUuid(data.eventId) ? data.eventId : undefined
+}
+
+// Only construct routes from the authenticated alerts.open response.
+export function routeFor(id: string, target: Destination): string | undefined {
+  if (!isUuid(id) || target?.id !== id || !target.data) return
+  const { taskId, applicationId, agreementId, threadId, caseId } = target.data
+  switch (target.kind) {
+    case 'MESSAGE': return isUuid(threadId) ? '/razgovor/' + threadId : undefined
+    case 'TASK_MATCH':
+    case 'QUESTION': return isUuid(taskId) ? '/zadatak/' + taskId + '?tab=overview' : undefined
+    case 'APPLICATION':
+    case 'OFFER':
+      if (!isUuid(taskId) || (applicationId != null && !isUuid(applicationId))) return
+      return '/zadatak/' + taskId + '?tab=applications' + (applicationId ? '&applicationId=' + applicationId : '')
+    case 'SELECTION':
+    case 'AGREEMENT':
+    case 'REVIEW': return isUuid(agreementId) ? '/dogovor/' + agreementId + '?tab=overview' : undefined
+    case 'REMINDER':
+      if (agreementId == null) return '/raspored'
+      return isUuid(agreementId) ? '/dogovor/' + agreementId + '?tab=overview' : undefined
+    case 'SUPPORT': return isUuid(caseId) ? '/podrska/' + caseId : undefined
+    case 'ACCOUNT': return '/profil'
+  }
+}

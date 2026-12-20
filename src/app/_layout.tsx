@@ -9,9 +9,9 @@ import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@
 import NetInfo from '@react-native-community/netinfo'
 import type { Session } from '@supabase/supabase-js'
 import { Intro } from '@/entry/intro'
+import { useAlertRuntime } from '@/alerts/runtime'
 import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
-import type { Intent } from '@/data/models'
 import { Access } from '@/auth/access'
 import { AccountGate } from '@/auth/account'
 import { initialLanguage, LocaleProvider, useT } from '@/i18n'
@@ -32,16 +32,21 @@ function Cache({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
+function Routes() {
+  useAlertRuntime()
+  const reduced = useReducedMotion()
+  return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right',
+    contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />
+}
+
 function Application() {
   const [session, setSession] = useState<Session | null | undefined>()
-  const [intent, onIntent] = useState<Intent | null>(null)
   const reduced = useReducedMotion()
   const t = useT()
   useEffect(() => {
     if (!configured) return
     const api = backend()
-    const auth = api.auth.onAuthStateChange((event, fresh) => {
-      if (event === 'SIGNED_OUT') onIntent(null)
+    const auth = api.auth.onAuthStateChange((_event, fresh) => {
       setSession(fresh)
     })
     function update(state: string) {
@@ -64,10 +69,9 @@ function Application() {
     {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
       session === undefined ? <Loading full /> :
       <Cache key={session?.user.id ?? 'signed-out'}>
-        {session ? <AccountGate session={session} intent={intent} onIntent={onIntent}>
-          <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right',
-            contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }} />
-        </AccountGate> : <Access onIntent={onIntent} />}
+        {session ? <AccountGate session={session}>
+          <Routes />
+        </AccountGate> : <Access />}
       </Cache>}
   </Intro>
 }

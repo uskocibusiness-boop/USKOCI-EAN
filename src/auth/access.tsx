@@ -1,26 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { Keyboard, View } from 'react-native'
+import { Keyboard } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { backend, recoveryClient } from '@/data/client'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
-import type { Intent } from '@/data/models'
 import { useLocale } from '@/i18n'
 import { Art } from '@/ui/art'
-import { Button, Field, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Loading, Screen, useBack } from '@/ui/page'
-import { color, type } from '@/ui/theme'
+import { type } from '@/ui/theme'
 import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
-import { clearRegistration, readRegistration, saveRegistration } from './intention'
+import { clearRegistration, readRegistration, saveRegistration } from './registration'
 import { Welcome } from './welcome'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void }) {
+export function Access() {
   const { language, t } = useLocale()
   const [step, setStep] = useState<Step>('welcome')
-  const [intent, choose] = useState<Intent | null>(null)
   const [registration, setRegistration] = useState<ConsentValue>(emptyConsent)
   const [showLanguage, pickLanguage] = useState(false)
   const [address, setEmail] = useState('')
@@ -59,7 +57,6 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
     let live = true
     void readRegistration().then(stored => {
       if (!live || touched.current || !stored) return
-      choose(stored.intent)
       setRegistration(stored)
       setEmail(stored.email)
       setStep('confirm')
@@ -85,15 +82,12 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
       recovery.current = null
       go('login')
     } else {
-      choose(null)
-      onIntent(null)
       go('welcome')
     }
   }
   useBack(step !== 'welcome' ? back : undefined)
 
-  function openSignup(next: Intent | null) {
-    choose(next)
+  function openSignup() {
     setRegistration(emptyConsent)
     go('signup')
   }
@@ -137,7 +131,6 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
           go('reset')
           return
         }
-        onIntent(intent)
         const result = await backend().auth.verifyOtp({ email, token, type: 'signup' })
         if (result.error) throw result.error
         if (!result.data.session) go('login')
@@ -160,7 +153,6 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
         return
       }
       if (login) {
-        onIntent(intent)
         const result = await backend().auth.signInWithPassword({ email, password })
         if (result.error?.code === 'email_not_confirmed') setUnconfirmed(true)
         if (result.error) throw result.error
@@ -175,9 +167,8 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
         setError(t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')); return
       }
       if (!adult || !agreed) { setError(t('Pročitajte uslove i potvrdite da ste punoletni.')); return }
-      await saveRegistration({ name: name.trim(), market, adult, agreed, email, language, intent, at: Date.now(),
+      await saveRegistration({ name: name.trim(), market, adult, agreed, email, language, at: Date.now(),
         termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion })
-      onIntent(intent)
       const result = await backend().auth.signUp({ email, password })
       if (result.error) {
         if (result.error.status && result.error.status < 500) await clearRegistration()
@@ -206,15 +197,8 @@ export function Access({ onIntent }: { onIntent: (intent: Intent | null) => void
         disabled={signup && !marketList.data?.length} />
       {(signup || login) && <LinkButton style={{ alignSelf: 'center' }}
         textStyle={{ fontSize: 14 }} label={login ? t('Napravite nalog') : t('Već imate nalog? Prijavite se')}
-        disabled={pending} onPress={() => login ? openSignup(intent) : go('login')} />}
+        disabled={pending} onPress={() => login ? openSignup() : go('login')} />}
     </>}>
-    {signup && intent && <View style={{ paddingHorizontal: 15, backgroundColor: color.wash, borderRadius: 17 }}>
-      <Row art={intent === 'NEED' ? 'publish' : 'money'}
-        label={intent === 'NEED' ? t('Želim da objavim zadatak') : t('Želim da pronađem posao')}
-        detail={intent === 'NEED' ? t('Opisaćete šta vam treba i izabrati kome poveravate posao.') :
-          t('Možete pregledati zadatke i ponuditi svoje usluge.')}
-        onPress={() => choose(intent === 'NEED' ? 'WORKER' : 'NEED')} />
-    </View>}
     {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
     {verifying && <>
       <Art name="symbol" size={62} />

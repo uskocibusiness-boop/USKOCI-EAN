@@ -23,3 +23,14 @@ export function clean(value: unknown, max = 500): value is string {
   return typeof value === 'string' && value.length <= max && !!value.trim()
     && !/[\p{Cc}\p{Cf}<>]/u.test(value)
 }
+
+const cy = Object.fromEntries([...'abcčćdđefghijklmnoprsštuvzž'].map(
+  (char, index) => [char, 'абцчћдђефгхијклмнопрсштувзж'[index]],
+))
+export function cyrillic(value: string): string {
+  return value.replace(/dž|lj|nj|[a-zčćšžđ]/gi, (part, index) => {
+    if (value.slice(index, index + 3) === 'UTC' || value.slice(index - 1, index + 2) === 'UTC' || value.slice(index - 2, index + 1) === 'UTC') return part
+    const out = ({ dž: 'џ', nj: 'њ', lj: 'љ' } as Record<string, string>)[part.toLowerCase()] ?? cy[part.toLowerCase()] ?? part
+    return part[0] === part[0]?.toUpperCase() ? out.toUpperCase() : out
+  })
+}

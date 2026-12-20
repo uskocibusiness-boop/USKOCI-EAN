@@ -9,8 +9,8 @@ import type { PublicCheck, PublicInput, PublicTerms } from './types.ts'
 const affirmative = /^(?:da|moze|moze i tako|vazi|dogovoreno|tako je|naravno|prihvatam|tacno|tocno|v redu|lahko|seveda|se soglasuvam|po|patjeter|yes|sure|agreed|correct|that works|of course|ok)\b/
 const refusal = /^(?:ne|ne moze|nije|ne vazi|ne hvala|no|not|jo|ne mozhe|ne more|zal ne)\b/
 const change = /\b(?:ipak|umesto|umjesto|zapravo|sada je|sad je|smanj\w*|povec\w*|umanj\w*|promen\w*|promijen\w*|menjam\w*|menja se|novi termin|nova cena|nova cijena|doplat\w*|dodatn\w*|produz\w*|pomer\w*|pomjer\w*|premest\w*|namesto|po novom|naknadno|from now|instead|now it is|change\w*|new price|new time|extra|reduc\w*|increase\w*|tjeter|ne vend|shto\w*|prestaven\w*)\b/
-const material = /\b(?:cen\w*|cijen\w*|iznos\w*|naknad\w*|satnic\w*|isplat\w*|placam\w*|placen\w*|budzet\w*|racunajte|vrem\w*|termin\w*|datum\w*|dan\w*|rok\w*|pocet\w*|pocinj\w*|zavrset\w*|lokacij\w*|adres\w*|mest\w*|mjest\w*|uslov\w*|uvjet\w*|sat\w*|minut\w*|radni\w*|ljudi|osob\w*|alat\w*|materijal\w*|licenc\w*|kombi\w*|vozil\w*|prevoz\w*|prijevoz\w*|jos i|posl\w*|obim\w*|kolicin\w*|radov\w*|amount|price\w*|cost\w*|pay\w*|rate\w*|hours?|date|time|deadline|tools?|materials?|van|location|work\w*|job|scope|people|workers?|person|cmim\w*|orari\w*|rabot\w*)\b/
-const requirement = /\b(?:morat\w*|moras|mora da|obavezn\w*|zahteva\w*|zahtijeva\w*|potrebn\w* je i|uslov je|uvjet je|nuzn\w*|required|you must|you need to|must bring|duhet|mora da imate|zadolziteln\w*)\b/
+const material = /\b(?:cen\w*|cijen\w*|iznos\w*|naknad[aeu]|satnic\w*|isplat\w*|placam\w*|placen\w*|budzet\w*|racunajte|vrem\w*|termin\w*|datum\w*|dan\w*|rok\w*|pocet\w*|pocinj\w*|zavrset\w*|lokacij\w*|adres\w*|mest\w*|mjest\w*|uslov\w*|uvjet\w*|sat\w*|minut\w*|radni\w*|ljudi|osob\w*|alat\w*|materijal\w*|licenc\w*|kombi\w*|vozil\w*|prevoz\w*|prijevoz\w*|jos i|posl\w*|obim\w*|kolicin\w*|radov\w*|amount|price\w*|cost\w*|pay\w*|rate\w*|hours?|date|time|deadline|tools?|materials?|van|location|work\w*|job|scope|people|workers?|person|cmim\w*|orari\w*|rabot\w*)\b/
+const requirement = /\b(?:mora(?:m|mo|te|s|ti)?|obavezn\w*|zahteva\w*|zahtijeva\w*|potrebn\w* je i|uslov je|uvjet je|nuzn\w*|required|you must|you need to|must bring|duhet|mora da imate|zadolziteln\w*)\b/
 const expansion = /\b(?:uz to|pored toga|jos i|jos treba|jos morate|dodaj\w*|dodatni posao|osim toga|i jos|i obavezno|i da se|takodje morate|takoder morate|treba i|trebace i|trebat ce i|bice potrebno i|also need|also have to|and also|plus another|in addition|extra work|treba i da|dopolnitelno)\b/
 const commercial = /\b(?:rsd|din(?:ara|ari)?|eur[oa]?|evra|mkd|denari|bam|all|leke?|usd|gbp|chf|naknad\w*|satnic\w*|cijena|cena|placam|iznos|po osobi|po satu|po casu|ukupno|price|budget|hourly|per person|per hour|total|cmim\w*)\b|[€£$]/
 const timeWord = /\b(?:danas|sutra|sjutra|prekosutra|ponedel\w*|ponedjel\w*|utor\w*|sred\w*|srijed\w*|cetvrt\w*|petak|petka|subot\w*|nedelj\w*|nedjelj\w*|torek|petek|sobot\w*|nedela|utre|neser|jutri|den(es)?|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|fleksibilno|flexible|po dogovoru)\b|\b\d{4}-\d\d-\d\d\b|\b\d\d?\.\d\d?\.\d{4}\b/
@@ -29,7 +29,7 @@ function scope(text: string): Map<string, string> {
 }
 
 function changesPrice(raw: string, input: PublicInput, terms: PublicTerms, context: InterviewInput): PublicCheck | undefined {
-  const flat = fold(raw)
+  const flat = fold(raw).replace(/\b(?:ukupno|total|skupaj|vkupno|gjithsej)\s+(?=\d+\s*(?:kutij|komad|kg|metar|m2|m²|paket|osob|ljudi|pages|boxes|workers))/g, '')
   if (!commercial.test(flat) && !(input.currency === 'BAM' && /\b\d+\s*km\b/i.test(raw))) return
   const current: InterviewFacts = { services: [], people: terms.people,
     priceMode: terms.priceMode, price: terms.price, priceBasis: terms.priceBasis }
@@ -89,9 +89,19 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   }
   if (refusal.test(reply) && /^(?:ne|ne moze|ne hvala|no|jo|ne vazi|ne ostaje (?:isto|kako je objavljeno)|no the terms stay the same)$/.test(reply)) return
   const adopts = affirmative.test(reply)
-  if (adopts && !input.question && reply.split(' ').length < 4) return unclear
-  const raw = (adopts && input.question ? input.question + ' ' : '') + input.text
+  if (adopts && !input.question && /^(?:da|moze|moze i tako|vazi|dogovoreno|tako je|naravno|yes|sure|correct|ok|po|lahko)$/.test(reply)) return unclear
+  let raw = (adopts && input.question ? input.question + ' ' : '') + input.text
+  const bare = /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?\s*$/.exec(numeric(input.text))
+  if (bare) {
+    const asked = key(input.question ?? '')
+    if (commercial.test(asked)) raw = 'cena ' + bare[1] + ' ' + input.currency
+    else if (/\b(?:ljudi|osoba|radnika|people|workers)\b/.test(asked)) raw += ' osobe'
+    else if (/\b(?:koliko sati|hours|trajanje|traje)\b/.test(asked)) raw += ' sati'
+    else if (/\b(?:pocetak|pocinjemo|kada|start)\b/.test(asked)) raw = 'u ' + bare[1]
+    else return unclear
+  }
   const t = key(raw)
+  if (/^(?:ne )?(?:nema dodatnih uslova|nema dodatnih uvjeta|nema dodatnih troskova|bez dodatnih troskova|nema promene cene|nema promjene cijene|cena se ne menja|cijena se ne mijenja|uslovi se ne menjaju|uvjeti se ne mijenjaju|no extra costs|no change in price|no new requirements)$/.test(t)) return
   if (expansion.test(t) || (change.test(t) && (material.test(t) || /\d/.test(t)))) return blocked
   const terms = input.terms ?? {}
   if (!isMarketCode(input.market)) return unclear

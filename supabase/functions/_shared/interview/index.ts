@@ -1,5 +1,8 @@
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
+import { checkPublicText } from '../moderation/policy.ts'
+import { confirmation, describeScope, revisePlaces } from './changes.ts'
+import { focusedTurn, setPeople } from './focus.ts'
 import { localDateTime } from '../region/time.ts'
 import { availableModes, indexCatalog } from './catalog.ts'
 import { placeName, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
@@ -13,6 +16,7 @@ import type { GeminiTransport, InterviewFacts, InterviewInput, InterviewResult, 
 export type * from './types.ts'
 export { selectCandidates, serviceMatches } from './catalog.ts'
 export { seedCatalog } from './seed.ts'
+export { validFocus } from './focus.ts'
 
 type Index = ReturnType<typeof indexCatalog>
 
@@ -63,12 +67,12 @@ function missing(input: InterviewInput, facts: InterviewFacts, index: Index): Me
   const onSite = facts.services.some(service => service.modes.includes('ON_SITE'))
   if (input.role === 'WORKER') {
     if (onSite) {
-      if (!facts.areas?.length || !facts.areas.every(placeName)) list.push('areas')
+      if (!facts.areas?.length || facts.areas.length > 12 || !facts.areas.every(placeName)) list.push('areas')
       if (!Number.isInteger(facts.radiusKm) || facts.radiusKm! < 1 || facts.radiusKm! > 500) list.push('radius')
     }
   } else {
     if (onSite) {
-      if (!facts.locations?.length || !facts.locations.every(placeName)) list.push('locations')
+      if (!facts.locations?.length || facts.locations.length > 12 || !facts.locations.every(placeName)) list.push('locations')
       if (facts.services.some(service => route.test(key(service.label))) && (facts.locations?.length ?? 0) < 2) list.push('route')
     }
     if (!Number.isInteger(facts.people) || facts.people! < 1 || facts.people! > MAX_PEOPLE) list.push('people')
@@ -110,22 +114,6 @@ function titleFor(input: InterviewInput, service: ServicePlan, index: Index): st
   return service.label
 }
 
-// Keep the public summary independent from address, price and term corrections.
-function scopeOf(input: InterviewInput, title: string, existing?: string): string | undefined {
-  const quantities = input.text.match(/(?:\b(?:do|oko|max|up to)\s+)?\b\d{1,5}(?:[.,]\d{1,2})?\s*(?:m²|m2|kvadrata|kvadrati|sob[aeu]|komada|komad|prozor[ae]|ormara|sprat[ae]|dogs?|rooms?|walls?|sqm|pages?|pasa|sati rada|stranic[ae]|reci|reči|kutij[ae]|paket[ae]|kg|kilograma|boxes|kutii|metra|metara|palet[ae]|кутиј[ае]|кг|метри|соб[аи]|dhoma)(?![\p{L}\d])/giu)
-  const details = input.text.match(/\b(?:bez lifta|sa liftom|uspravno|lomljivo|nema lifta|zaštita nameštaja|zaštita namještaja|dnevnu sobu i hodnik|dnevna soba i hodnik|dnevna soba|spavaća soba|kuhinja i kupatilo|materijal obezbeđen|sopstveni alat|no elevator|keep upright|fragile|brez dvigala|pa ashensor)\b/giu)
-  if (!quantities && !details) return
-  const prefix = title + ' · '
-  const fragments = new Map<string,string>()
-  const prior = existing?.startsWith(prefix) ? existing.slice(prefix.length).split(', ') : []
-  for (const fragment of [...prior, ...(quantities ?? []), ...(details ?? [])]) {
-    const unit = key(fragment.replace(/^(?:do|oko|max|up to)?\s*\d+(?:[.,]\d+)?\s*/i, ''))
-    const group = /\blift/.test(unit) ? 'lift' : /^(?:kg|kilograma)$/.test(unit) ? 'kg' : unit
-    fragments.set(group, fragment)
-  }
-  return prefix + [...fragments.values()].join(', ').slice(0, 320)
-}
-
 function answerNumber(text: string): number | undefined {
   const parsed = /^\s*(\d{1,4})\s*[.!]?\s*$/.exec(text)
   return parsed ? Number(parsed[1]) : undefined
@@ -135,6 +123,11 @@ function turn(
   input: InterviewInput, initial: InterviewFacts, index: Index, previous: Message[],
   model?: ModelDelta,
 ) {
+  if (input.focus) {
+    const { facts, issues, changed, novel } = focusedTurn(input, initial, index, model)
+    const pending = [...new Set([...issues, ...missing(input, facts, index)])]
+    return { facts, pending, changed, novel }
+  }
   const facts = structuredClone(initial)
   const issues: Message[] = []
   const question = previous[0]
@@ -142,6 +135,10 @@ function turn(
   const text = key(raw)
   const bio = /^(?:o meni|bio|about me|za mene|rreth meje)\s*[:–-]\s*(.+)$/iu.exec(raw)?.[1]
   if (input.role === 'WORKER' && (bio || /\b(?:bez biografije|ukloni biografiju|obrisi bio|remove bio|brez opisa)\b/.test(text))) {
+    if (bio && (bio.length > 1500 || checkPublicText(bio).decision !== 'ALLOW')) {
+      const code: Message = bio.length > 1500 ? 'clarify' : 'privateAddress'
+      return { facts, pending: [code], changed: false, novel: false }
+    }
     if (bio) facts.bio = bio
     else delete facts.bio
     return { facts, pending: missing(input, facts, index), changed: true, novel: false }
@@ -167,7 +164,7 @@ function turn(
     if (service) {
       const title = facts.title ?? titleFor(input, service, index)
       facts.title = title
-      const scope = scopeOf(input, title, facts.description)
+      const scope = describeScope(raw, title, facts.description)
       if (model?.description && !places.some(place => key(model.description!).includes(key(place)))) facts.description = model.description
       else if (scope) facts.description = scope
       else facts.description ??= title
@@ -178,17 +175,12 @@ function turn(
     }
     if (places.length && !remoteOnly) {
       const extend = add.test(text) || (question === 'route' && places.length === 1 && !correction.test(text))
-      facts.locations = extend ? [...new Set([...(facts.locations ?? []), ...places])] : places
+      facts.locations = revisePlaces(raw, facts.locations ?? [], places, extend, !!service && route.test(key(service.label)))
     } else if (remoteOnly) delete facts.locations
     const count = readPeople(raw) ?? (question === 'people' ? answerNumber(raw) : undefined) ?? model?.people
     if (count != null) {
-      if (count < 1 || count > MAX_PEOPLE) {
-        delete facts.people
-        issues.push('people')
-      } else {
-        if (facts.people === 1 && count > 1 && facts.priceBasis === 'TOTAL') delete facts.priceBasis
-        facts.people = count
-      }
+      const countIssue = setPeople(facts, count)
+      if (countIssue) issues.push(countIssue)
     } else if (service && !facts.people && !team.test(key(service.label))) facts.people = 1
     if (question === 'price' || answerNumber(raw) == null) {
       const priceIssue = readPrice(raw, input, facts)
@@ -217,7 +209,7 @@ function turn(
     }
   } else {
     if (places.length && !remoteOnly) {
-      facts.areas = add.test(text) ? [...new Set([...(facts.areas ?? []), ...places])] : places
+      facts.areas = revisePlaces(raw, facts.areas ?? [], places, add.test(text), false)
     }
     const radius = readRadius(raw) ?? (question === 'radius' ? answerNumber(raw) : undefined)
     if (radius !== undefined) {
@@ -242,7 +234,7 @@ function turn(
   if (model?.decision === 'ASK') issues.unshift('clarify')
   const pending = [...new Set([...issues, ...unresolved])]
   const changed = JSON.stringify(facts) !== JSON.stringify(initial)
-  if (!changed && !pending.length && !/^(?:ok|da|u redu|vazi|yes|dobro|potvrdi|tako je|tocno|tacno)$/.test(text)) pending.push('clarify')
+  if (!changed && !pending.length && !confirmation.test(text)) pending.push('clarify')
   return { facts, pending, changed, novel: local.some(hit => hit.service.id == null) }
 }
 
@@ -287,14 +279,15 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const previous = missing(input, initial, index)
   if (!raw || !clean(raw, 8192)) return plainResult(input, initial, 'ASK', previous.length ? previous : ['clarify'])
   const local = turn(context, initial, index, previous)
-  const uncertain = /(?:\b(?:mozda|ili|however|maybe|mozebi|ndoshta|mogoce|razen|except|promeni|replace|umesto|umjesto)\b|\?)/.test(fold(raw))
-  const useful = !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
+  const uncertain = /(?:\b(?:mozda|ili|however|maybe|mozebi|ndoshta|mogoce)\b|\?)/.test(fold(raw))
+  const useful = !confirmation.test(key(raw)) && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
   const needsModel = local.novel || uncertain || local.pending[0] === 'single'
     || (local.pending.includes('time') && timingHint(raw))
     || (local.pending.includes('price') && /\b(?:predloz\w*|vred\w*|vrijed\w*|isplat\w*|zarad\w*|estim\w*|cost\w*|rate\w*)\b/.test(key(raw)))
     || (!local.changed && useful) || (local.pending[0] === 'specify' && !/^\d/.test(raw))
   let model: ModelDelta | undefined
-  if (transport && needsModel && useful) {
+  const direct = input.focus && !['service', 'people', 'time', 'duration'].includes(input.focus.field)
+  if (transport && needsModel && useful && !direct && !local.pending.includes('privateAddress')) {
     model = await extract(context, local.facts, local.pending, transport)
     if (model.decision === 'BLOCK' || model.decision === 'REVIEW') {
       return plainResult(context, initial, model.decision, [model.decision === 'BLOCK' ? 'block' : 'review'], model)
@@ -302,6 +295,6 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   }
   const current = model && model.decision !== 'UNAVAILABLE' ? turn(context, initial, index, previous, model) : local
   const { facts, pending } = current
-  if (uncertain && (!model || model.decision === 'UNAVAILABLE') && !pending.length) pending.push('clarify')
+  if (uncertain && !input.focus && (!model || model.decision === 'UNAVAILABLE') && !pending.length) pending.push('clarify')
   return plainResult(context, facts, pending.length ? 'ASK' : 'READY', pending, model)
 }

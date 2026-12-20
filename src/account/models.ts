@@ -1,0 +1,61 @@
+import type { CurrencyCode, Language, MarketCode } from '../region/index.ts'
+
+export type Person = {
+  id: string
+  name: string | null
+  avatarId: string | null
+  rating: number | null
+  reviews: number
+}
+
+export type WorkProfile = {
+  userId: string
+  active: boolean
+  version: number
+  bio: string | null
+  radiusKm: number | null
+  services: {
+    id: string
+    label: string
+    modes: ('ON_SITE' | 'REMOTE')[]
+    capacity: 'BUSINESS' | 'PRIVATE'
+  }[]
+  areas: { placeId: string; name: string }[]
+}
+
+export type PersonView = {
+  person: Person
+  completed: number
+  work: WorkProfile | null
+  ratings: {
+    id: string
+    score: number
+    comment: string | null
+    author: Person
+    date: string
+    asWorker: boolean
+  }[]
+}
+
+export type WorkerDraft = {
+  id: string
+  role: 'WORKER'
+  stage: 'EMPTY' | 'ASK' | 'READY' | 'REVIEW' | 'BLOCK'
+  updatedAt: string
+}
+
+export type BlockedPerson = { id: string; name: string; since: string }
+export type AccountSession = { current: boolean; startedAt: string; lastSeen: string }
+export type Acceptance = {
+  market: MarketCode; language: Language; termsVersion: string; privacyVersion: string; agreedAt: string
+}
+
+export type Earning = {
+  id: string; title: string; createdAt: string; doneAt: string | null
+  currency: CurrencyCode; amount: number; basis: 'TOTAL' | 'HOURLY'; covers: number
+}
+
+export type Earnings = {
+  items: Earning[]
+  totals: { currency: CurrencyCode; minor: number; count: number; hourlyCount: number }[]
+}

@@ -138,7 +138,7 @@ export function serviceMatches(
     && chain.some(row => row.id === offered && row.modes.includes(mode))
 }
 
-const negative = /\b(?:osim|izuzev|sem|bez|ne|necu|nemoj|nikako|izbaci|iskljuci|ukloni|izkljuci|razen|brez|osven|pervec|jo|except|without|exclude|remove|not|no|don t|do not|instead of|umesto|umjesto)\b/
+const negative = /\b(?:osim|izuzev|sem|bez|ne|necu|nemoj|nikako|izbaci(?:te)?|iskljuci(?:te)?|ukloni(?:te)?|obrisi(?:te)?|izbrisi(?:te)?|brisi|odstrani|fshi|hiq|trgni|delete|clear|izkljuci|razen|brez|osven|pervec|jo|except|without|exclude|remove|not|no|don t|do not|instead of|umesto|umjesto)\b/
 const reset = /\b(?:ali|nego|vec|ipak|but|instead|samo|only|tuku|ampak|por)\b/
 
 export function findMentions(index: Index, text: string): Mention[] {
@@ -297,10 +297,11 @@ export function suggestService(
 export function servicePhrase(text: string, explicit = false): string | undefined {
   const raw = text.trim().replace(/^(?:treba mi|potrebn[oa] mi je|tražim|trazim|nudim|usluga|radim|i (?:need|offer)|service|нудим|треба ми|ponujam|iščem|ofroj|барам|нудам)\s*:?\s*/iu, '')
   const first = raw.split(/[;,!?.\n]|\s+(?:u|iz|na|za|kod|sa|od|do|v|in|at|vo|во|онлајн|у|на|код|за|до|из|në|online|privatno|poslovno|daljinski|sutra|danas|jutri|nesër|tomorrow|today|remote|remotely|по|приватно|пословно|сутра|денес|утре|€|\d{2,})(?=\s|$)/iu)[0]?.trim() ?? ''
-  const phrase = key(first)
-  if (phrase.split(' ').length > 8 || !validLabel(first)) return
+  const canonical = first.replace(/^((?:popravk|izrad|priprem|obrad|montaž|montaz|ugradnj|zamen|zamjen|neg|njeg|obuk|obnov|[a-zčćđšž]+acij))u(?=\s|$)/iu, '$1a')
+  const phrase = key(canonical)
+  if (phrase.split(' ').length > 8 || !validLabel(canonical)) return
   if (!phrase.includes(' ') && !/^(?:kaligrafija|keramika|origami|[a-z]{5,}(?:anje|enje|grafija|arstvo|izacija))$/.test(phrase)) return
   if (/^(?:ne|da|ali|samo|ponude|oko|zelim|mozes|trebam|hoc[u]|mogu|radim|nemam|ispravka|moj|ja|neka|pomoc oko|privatno|jeste|ipak|what|please|help|my|yes|no)\b/.test(phrase)) return
-  if (explicit || /^(?:\w+(?:anje|enje|acija|cije|ba|tva|grafija|arstvo)|popravka|servis|izrada|priprema|obrada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/.test(phrase)) return first
+  if (explicit || /^(?:\w+(?:anje|enje|acija|cije|ba|tva|grafija|arstvo)|popravka|servis|izrada|priprema|obrada|pregled|montaza|ugradnja|zamena|zamjena|prevod|dizajn|nega|njega|obuka|casovi|obnova|uredjenje|origami|3d|custom|digital|repair|design|maintenance|installation|cleaning|pastrim|riparim|izdelava)\b/.test(phrase)) return canonical
   return undefined
 }
