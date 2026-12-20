@@ -1,4 +1,4 @@
-import type { Catalog, CatalogNode } from './types.ts'
+import type { Catalog, CatalogNode } from '../../supabase/functions/_shared/interview/types.ts'
 
 // Offline snapshot of the migration. The parity test compares every row,
 // including UUID suffixes, parentage, modes and aliases, to the SQL source.

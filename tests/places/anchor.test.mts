@@ -3,8 +3,8 @@ import test from 'node:test'
 import { anchorFor, assessPin, neighborhoodAttribution, neighborhoods } from '../../src/places/anchor.ts'
 import { searchPlaces } from '../../src/places/index.ts'
 import { anchorFor as sharedAnchor } from '../../supabase/functions/_shared/places/anchor.ts'
-import { readPlaces } from '../../supabase/functions/_shared/interview/details.ts'
-import { conversation } from '../interview/dialogue.mts'
+import { bindCoverage, coverageIssues } from '../../supabase/functions/_shared/interview/coverage.ts'
+import { startingPin } from '../../src/interview/geo.ts'
 
 test('local neighborhoods are public map hints with the same city ID in the app and on the server', () => {
   assert.equal(neighborhoodAttribution.source,'Republički geodetski zavod')
@@ -23,7 +23,6 @@ test('local neighborhoods are public map hints with the same city ID in the app 
       assert.equal(anchor.label,d.label)
       assert.deepEqual(details,sharedAnchor(label,'RS'))
       assert.deepEqual(searchPlaces(label,{ market: 'RS' }).map(p => p.id),[d.placeId])
-      assert.deepEqual(readPlaces('u ' + label),[d.label],label)
       assert.ok(anchor.center.latitude > 45.21 && anchor.center.latitude < 45.3)
       assert.ok(anchor.center.longitude > 19.74 && anchor.center.longitude < 19.9)
       assert.equal(Object.hasOwn(anchor,'confirmed'),false)
@@ -54,69 +53,54 @@ test('a qualified neighborhood centers locally without resolving a street or a s
   }
 })
 
-test('real inflections, conjunctions, routes and quantities stay distinct from numbered neighborhoods', () => {
-  for (const [text,labels] of [
-    ['na detelinari u novom sadu',['Detelinara']],
-    ['Novi Sad, na Staroj Detelinari',['Stara Detelinara']],
-    ['sa stare na novu Detelinaru',['Stara Detelinara','Nova Detelinara']],
-    ['из Новог Сада, са Старе Детелинаре на Лиман',['Stara Detelinara','Liman']],
-    ['Detelinara-Liman',['Detelinara','Liman']],
-    ['Liman i Detelinara',['Liman','Detelinara']],
-    ['na Limanu i na Telepu',['Liman','Telep']],
-    ['у Новом Саду са трећег Лимана на Југовићево',['Liman III','Jugovićevo']],
-    ['sa Limana 2 na Liman IV',['Liman II','Liman IV']],
-    ['sa Detelinare na Liman III u Novom Sadu',['Detelinara','Liman III']],
-    ['Liman 2 osobe',['Liman']],
-    ['na Limanu dva ormara',['Liman']],
-    ['na Limanu 3 km',['Liman']],
-    ['na Limanu 2.500 dinara',['Liman']],
-  ] as const) assert.deepEqual(readPlaces(text),labels,text)
-})
-
-test('a short painting request is a draft without an address, corrections retain price and time', async () => {
-  const chat = conversation('sr-Latn','NEED')
-  const initial = await chat.say('Treba mi krečenje na Detelinari')
-  assert.equal(initial.status,'ASK')
-  assert.deepEqual(initial.facts.locations,['Detelinara'])
-  assert.doesNotMatch(JSON.stringify(initial.facts),/latitude|longitude|placeId|confirmed|address/)
-  const ready = await chat.say('Sutra od 9 do 12, 5000 dinara ukupno')
-  assert.equal(ready.status,'READY')
-  for (const [message,label] of [
-    ['Ipak na Jugovićevu.','Jugovićevo'],
-    ['Ne na Jugovićevu, nego na Detelinari u Novom Sadu.','Detelinara'],
-    ['На Лиману, не на Детелинари.','Liman'],
-    ['Ne na Limanu, na Staroj Detelinari.','Stara Detelinara'],
+test('ordered map hints keep distinct neighborhoods and numbered stops in one city', () => {
+  for (const [from,to] of [
+    ['Stara Detelinara','Nova Detelinara'],['Detelinara','Liman'],['Jugovićevo','Liman III'],
+    ['Liman II','Liman IV'],['Telep','Nova Detelinara'],
   ] as const) {
-    const edit = await chat.say(message)
-    assert.deepEqual(edit.facts.locations,[label],message)
-    assert.deepEqual(edit.facts.price,ready.facts.price)
-    assert.deepEqual(edit.facts.schedule,ready.facts.schedule)
-    assert.equal(edit.facts.description,ready.facts.description)
+    const stops = [from,to].map(label => startingPin(label,'RS',false,null))
+    assert.deepEqual(stops.map(point => point?.district?.label),[from,to])
+    assert.deepEqual(stops.map(point => point?.place?.id),['gn:3194360','gn:3194360'])
+    assert.notDeepEqual(stops[0]?.pin,stops[1]?.pin)
+    for (const point of stops) {
+      assert.equal(point?.provided,false)
+      assert.equal(point?.receipt,undefined)
+    }
   }
-  assert.equal(chat.calls(),0)
+  for (const label of ['Liman 2 osobe','Liman 3 km','Liman 2.500 dinara','Liman V','Novi Sad, nepoznata ulica 12']) {
+    assert.equal(startingPin(label,'RS',false,null),null,label)
+  }
 })
 
-test('moving between two parts of one city keeps the route when correcting either endpoint', async () => {
-  const chat = conversation('sr-Latn','NEED')
-  const moving = await chat.say('Treba mi selidba sa Detelinare na Liman u Novom Sadu, dve osobe, sutra od 9 do 12, 8000 dinara ukupno')
-  assert.equal(moving.status,'READY')
-  assert.equal(moving.facts.people,2)
-  assert.deepEqual(moving.facts.locations,['Detelinara','Liman'])
-  assert.deepEqual((await chat.say('Polazak ipak sa Jugovićeva')).facts.locations,['Jugovićevo','Liman'])
-  assert.deepEqual((await chat.say('Odredište na Novoj Detelinari')).facts.locations,['Jugovićevo','Nova Detelinara'])
-  assert.deepEqual((await chat.say('Sa Telepa umesto sa Jugovićeva')).facts.locations,['Telep','Nova Detelinara'])
-  assert.equal(chat.calls(),0)
+test('a changed map hint can recenter an unconfirmed stop but never overrides a confirmed pin', () => {
+  const main = startingPin('Detelinara','RS',false,null)
+  const other = startingPin('Jugovićevo','RS',false,null)
+  assert.ok(main && other)
+  assert.notDeepEqual(main.pin,other.pin)
+  const previous = {...main.pin,placeId:'gn:3194360',confirmed:true as const}
+  const retained = startingPin('Jugovićevo','RS',false,previous)
+  assert.equal(retained?.provided,true)
+  assert.deepEqual(retained?.pin,main.pin)
+  assert.equal(startingPin('Jugovićevo','HR',false,previous),null)
 })
 
-test('a worker can add and remove individual neighborhoods without an extra parent city', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  const profile = await chat.say('Krečenje privatno na Detelinari i Limanu u Novom Sadu, radijus 8 km.')
-  assert.equal(profile.status,'READY')
-  assert.deepEqual(profile.facts.areas,['Detelinara','Liman'])
-  const extended = await chat.say('Dodaj i Jugovićevo')
-  assert.deepEqual(extended.facts.areas,['Detelinara','Liman','Jugovićevo'])
-  const reduced = await chat.say('Ukloni Liman')
-  assert.deepEqual(reduced.facts.areas,['Detelinara','Jugovićevo'])
-  assert.equal(reduced.facts.radiusKm,8)
-  assert.equal(chat.calls(),0)
+test('a radius preserves every selected neighborhood without creating an extra city or confirming a pin', () => {
+  for (const {label} of neighborhoods) {
+    const facts = bindCoverage('RS',[label],8)
+    assert.deepEqual(facts,{areas:[label],radiusKm:8})
+    assert.deepEqual(coverageIssues({market:'RS'},{services:[],...facts}),[])
+    assert.equal(startingPin(label,'RS',true,null)?.provided,false)
+    assert.throws(() => bindCoverage('RS',[label]),{message:'INVALID_COVERAGE'},label)
+    assert.throws(() => bindCoverage('HR',[label],8),{message:'INVALID_COVERAGE'},label)
+  }
+  const points = bindCoverage('RS',['Детелинара','Liman','Југовићево'],8)
+  assert.deepEqual(points,{areas:['Detelinara','Liman','Jugovićevo'],radiusKm:8})
+  assert.deepEqual(bindCoverage('RS',['Detelinara','Jugovićevo'],8),{areas:['Detelinara','Jugovićevo'],radiusKm:8})
+  assert.deepEqual(points.areas,['Detelinara','Liman','Jugovićevo'])
+})
+
+test('a physical settlement with no map center stays available for manual placement', () => {
+  const choice = bindCoverage('RS',['Futog','Bukovac (Novi Sad)'],25)
+  assert.deepEqual(choice,{areas:['Futog','Bukovac (Novi Sad)'],radiusKm:25})
+  for (const label of choice.areas!) assert.equal(startingPin(label,'RS',true,null),null)
 })

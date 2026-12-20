@@ -1,29 +1,57 @@
-import {
-  runInterview, type Catalog, type InterviewInput, type InterviewResult, type Role,
-} from '../../supabase/functions/_shared/interview/index.ts'
-import { markets, type Language, type MarketCode } from '../../supabase/functions/_shared/region/markets.ts'
+import assert from 'node:assert/strict'
+import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { runInterview, type GeminiRequest, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
+import { seedCatalog } from './seed.mts'
 
-const locales: Record<Language, MarketCode> = {
-  'sr-Latn':'RS','sr-Cyrl':'RS',bs:'BA',hr:'HR',sl:'SI',mk:'MK',sq:'AL',en:'RS',
+export const base: InterviewInput = {
+  role:'NEED', market:'RS', currency:'RSD', language:'sr-Latn', timeZone:'Europe/Belgrade',
+  now:'2026-12-20T12:00:00Z', text:'Treba mi krečenje u Novom Sadu.', catalog:seedCatalog,
 }
-
-export function context(language: Language, role: Role) {
-  const market = locales[language]
-  const { timeZone, currency } = markets[market]
-  return { language, role, market, currency, timeZone, now:'2026-12-20T08:30:00.000Z' }
-}
-
-export function conversation(language: Language, role: Role) {
-  let calls = 0
-  let prior: InterviewResult | undefined
-  const history: NonNullable<InterviewInput['history']> = []
-  async function say(text: string, catalog?: Catalog) {
-    const reply = await runInterview({
-      ...context(language, role), text, catalog, facts: prior?.facts, history: history.slice(-10),
-    }, async () => { calls++; throw Error('Synthetic conversation, model disabled') })
-    history.push({role:'user',text},{role:'assistant',text:reply.reply})
-    prior = reply
-    return reply
+export const usage = { promptTokenCount: 7500, candidatesTokenCount: 122, thoughtsTokenCount: 14, totalTokenCount: 7636 }
+export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown = usage) {
+  return {
+    candidates:[{finishReason, content:{parts:[{thought:true,text:'internal'}, {text:JSON.stringify(data)}]}}],
+    usageMetadata:metadata,
   }
-  return { say, calls: () => calls }
+}
+
+export function treeOf(body: GeminiRequest) {
+  const prefix = body.systemInstruction.parts[0]!.text
+  return JSON.parse(prefix.slice(prefix.lastIndexOf('\n')+1)) as {
+    version:number,count:number,rows:[number,number|null,string,string,string][]
+  }
+}
+
+export function contextOf(body: GeminiRequest) {
+  return JSON.parse(body.contents[0]!.parts[0]!.text)
+}
+
+export function ref(label:string) {
+  const n = indexCatalog(seedCatalog).rows.findIndex(r=>r.label===label)
+  assert.ok(n>=0,label)
+  return n
+}
+
+export const task = {
+  status:'READY', reply:'Pogledajte pripremljen zadatak.',
+  services:[{ref:ref('Krečenje zidova'),modes:['ON_SITE']}],
+  title:'Krečenje zidova',description:'Potrebno je okrečiti hodnik od 12 m².',
+  time:{kind:'FLEXIBLE'},places:['Novi Sad'],people:1,payment:{mode:'MY_PRICE',minor:600000,basis:'TOTAL'},
+}
+export const job = {
+  status:'READY', reply:'Možete da pregledate svoj radni profil.',
+  services:[{ref:ref('Molerski radovi'),modes:['ON_SITE'],capacity:'PRIVATE'}],
+  places:['Vojvodina'],bio:'Bavim se molerskim radovima.',
+}
+
+// Deliberately explicit fixtures. They exercise transport and contract, not
+// whether a live language model would choose the same service or wording.
+export async function respond(patch: Record<string,unknown>, input: Partial<InterviewInput> = {}) {
+  let calls = 0
+  const result = await runInterview({...base,...input},async () => {
+    calls++
+    return envelope({status:'ASK',reply:'Šta biste želeli da izmenite?',...patch})
+  })
+  assert.equal(calls,1)
+  return result
 }

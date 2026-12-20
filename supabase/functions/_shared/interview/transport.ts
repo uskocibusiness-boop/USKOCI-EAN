@@ -29,8 +29,8 @@ export async function sendToModel(
   return response.json()
 }
 
-// Only an ambiguous turn invokes this transport. A model must be enabled on
-// this host AND approved, with token limits, in this database.
+// Every new user turn requires one approved provider request. Recovery
+// looks up the same receipt and cannot resubmit this transport.
 export function modelTransport(
   key: string | undefined, model: string | undefined,
   reserve: (model: string, tokens: number) => Promise<boolean>,
@@ -43,7 +43,7 @@ export function modelTransport(
     const body = JSON.stringify(request)
     const ceiling = new TextEncoder().encode(body).length + request.generationConfig.maxOutputTokens + 512
     sent = true
-    if (!await reserve(model, ceiling)) throw new Error('LOCAL_ONLY')
+    if (!await reserve(model, ceiling)) throw new Error('MODEL_BUDGET')
     return sendToModel(key, model, body, send)
   }
 }

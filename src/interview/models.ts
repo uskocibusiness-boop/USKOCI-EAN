@@ -1,4 +1,5 @@
 import type { MarketCode } from '../region/index.ts'
+import type { DraftPhoto } from '../media/photo-decisions.ts'
 import type { MapPoint } from '../map/types.ts'
 import type { InterviewFacts, InterviewFocus, Role } from '../../supabase/functions/_shared/interview/types.ts'
 
@@ -7,7 +8,7 @@ export type TurnState = 'STARTED' | 'SENT' | 'DONE' | 'FAILED'
 export type Turn = {
   requestId: string; state: TurnState; text: string; reply: string | null; at: string
   /** Present on focused edits recorded by the newer history projection. */
-  focus?: InterviewFocus; version?: number
+  focus?: InterviewFocus; version?: number; placesChanged?: boolean
 }
 export type Confirmed = MapPoint & { resolutionId?: string; city?: string | null; area?: string | null; placeId: string; note?: string | null; confirmed: true }
 export type DraftSummary = {
@@ -27,6 +28,8 @@ export type Draft = DraftSummary & {
   points: Confirmed[]
   pointHints: (Confirmed | null)[]
   mediaIds: string[]
+  publicMediaIds?: string[]
+  photoStates?: DraftPhoto[]
   turns: Turn[]
 }
 export type PendingTurn = {

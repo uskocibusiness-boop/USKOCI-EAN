@@ -1,13 +1,17 @@
-import { isCurrencyCode, isLanguage, isMarketCode, type CurrencyCode } from '../region/markets.ts'
+import { isCurrencyCode, isLanguage, type CurrencyCode } from '../region/markets.ts'
 import { MAX_PEOPLE, parseMoney } from '../region/money.ts'
 import { sources } from '../places/data.ts'
 import { names, searchKey } from '../places/names.ts'
 import { neighborhoods } from '../places/anchor.ts'
 import { numeric } from './schedule.ts'
 import { amountContrast, revisedQuantity } from './quantities.ts'
-import { clean, correction, fold, hasContact, key, risk } from './text.ts'
-import type { Capacity, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
-import type { Message } from './messages.ts'
+import { clean, fold, key } from './normalize.ts'
+import { hasContact } from './privacy.ts'
+import { risk } from './policy.ts'
+import type { InterviewFacts, InterviewInput, Mode } from '../interview/types.ts'
+
+// Moderation only. Detect contradictions with already published terms.
+const correction = /\b(?:ipak|greska|ispravka|promen[ai]|promijeni|zapravo|umesto|umjesto|nego|vec|samo|zamen[iua]|zamijeni|ispravi|namesto|namesto toa|vetem|ne vend|actually|only|instead|change|correct|replace)\b/
 
 const denominations: Record<string, CurrencyCode> = {
   rsd: 'RSD', din: 'RSD', dinar: 'RSD', dinara: 'RSD', dinari: 'RSD', dinars: 'RSD',
@@ -46,7 +50,7 @@ export function expandThousands(value: string): string {
 
 const pattern = new RegExp('(?<![\\d.,])(' + amountPattern + ')\\s*(' + labels + ')(?![a-z])|(?<![a-z])(' + labels + ')\\s*(' + amountPattern + ')(?!\\d|[.,]\\d)', 'g')
 
-export function readPrice(text: string, input: InterviewInput, facts: InterviewFacts, answer = false): Message | undefined {
+export function readPrice(text: string, input: InterviewInput, facts: InterviewFacts, answer = false): 'currency' | 'price' | 'priceBasis' | undefined {
   const { language, currency } = input
   if (!isCurrencyCode(currency) || !isLanguage(language)) return 'currency'
   const stated = fold(text)
@@ -129,35 +133,8 @@ export function readPeople(text: string): number | undefined {
   return undefined
 }
 
-export function readRadius(text: string): number | undefined {
-  const match = /(?:^|\s)(-?\d+(?:[,.]\d+)?)\s*(?:km|kilomet\w*)\b/.exec(revisedQuantity(fold(text)))
-  if (!match) return
-  if (rangeStart.test(match.input.slice(0,match.index)) || rangeEnd.test(match.input.slice(match.index + match[0].length))) return 0
-  const value = Number(match[1]!.replace(',', '.'))
-  return Number.isInteger(value) && value >= 1 && value <= 500 ? value : 0
-}
-
 const remote = /\b(?:bez dolaska|na daljinu|na daljavo|daljinski|na dalecina|od kuce|od doma|online|onlajn|on line|preko interneta|preko neta|preko spleta|ne distance|nga shtepia|remotely|remote|virtually|from home|shipping|postom|kurir\w*)\b/
 const onsite = /\b(?:na terenu|na licu mesta|na licu mjesta|uzivo|licno|na lokaciji|dolazim|po kucama|kod mene|kod vas|kod tebe|kod klijenta|na domu|v zivo|na lice mesto|vo zivo|ne terren|ne vend|in person|on site|onsite|at my home)\b/
-const personalRole = /\b(?:privatno|kao fizicko lice|fizicko lice|u svoje ime|kao pojedinac|zasebno|si individ|privatisht|privately|as an individual|private individual|personal capacity)\b/
-const commercialRole = /\b(?:poslovno|firma|preko firme|kao firma|preduzetnik\w*|poduzetnik\w*|obrt\w*|kao pravno lice|pravno lice|kot podjetje|prek podjetja|delovno|preku firma|kako firma|si biznes|biznes|as a business|as a company|business|commercially)\b/
-
-const exactAmount = new RegExp('^' + amountPattern + '\\s*(?:' + labels + ')?\\s*(?:'
-  + [hour,person,total].map(re => re.source).join('|') + ')?$')
-
-/** Only use after parsing and equality checks. Match a complete reply, never
- * a substring in a longer message that might introduce another condition. */
-export function standaloneValue(value: string, facts: InterviewFacts, parsedAmount: boolean): boolean {
-  const full = (pattern: RegExp) => pattern.exec(value)?.[0] === value
-  if (parsedAmount && exactAmount.test(value)) return true
-  if (facts.priceMode === 'MY_PRICE' && [hour,person,total].some(full)) return true
-  if (facts.priceMode === 'OFFERS' && full(offers)) return true
-  if (facts.services.some(service => service.capacity) && (full(personalRole) || full(commercialRole))) return true
-  return facts.services.some(service => service.modes.length) && (full(remote) || full(onsite))
-}
-
-// Match the local scope of a negation. “No longer on site, now online”
-// asserts just the latter, while “both on site and online” retains both.
 const negated = /\b(?:ne|ni|nisam|nije|nemoj|not|no longer|bez|brez|nuk|jo|without)(?:\s+(?:vise|vec|me|anymore|working|radim|nudim|kao))?\s*$/
 function asserted(pattern: RegExp, words: string): boolean {
   if (!pattern.test(words)) return false
@@ -174,16 +151,6 @@ export function readModes(text: string): Mode[] {
   if (asserted(onsite, words)) modes.push('ON_SITE')
   if (asserted(remote, words)) modes.push('REMOTE')
   return modes
-}
-
-export function readCapacity(text: string): Capacity | 'unclear' | undefined {
-  // The subject of the service does not imply the provider's legal capacity.
-  const words = key(text).replace(/\b(?:poslovno (?:savetovanje|savjetovanje|planiranje)|business (?:consulting|english|writing|advice))\b/g, ' ')
-  const personal = asserted(personalRole, words)
-  const commercial = asserted(commercialRole, words)
-  if (personal && commercial) return 'unclear'
-  if (personal) return 'PRIVATE'
-  if (commercial) return 'BUSINESS'
 }
 
 // Use the same GeoNames list and inflections as the map. Keep only names as
@@ -228,7 +195,7 @@ const countries: Record<string, RegExp> = {
   AL: /\b(?:albanij\w*|albania|shqiperi|al)\b/,
 }
 
-export function placeName(value: string): string | undefined {
+function placeName(value: string): string | undefined {
   if (!clean(value, 120) || hasContact(value) || risk(value) || !/\p{L}/u.test(value)
     || !/^[\p{L}\p{M}\d ./’'-]+$/u.test(value)) return
   const normalized = key(value)
@@ -262,7 +229,7 @@ function neighborhoodAt(words: string[], offset: number) {
   return label ? { label, length: 1 } : undefined
 }
 
-export function distinctPlaces(candidates: string[]): string[] {
+function distinctPlaces(candidates: string[]): string[] {
   const unique = [...new Set(candidates)]
   const parents = new Set(unique.map(label => districtParents.get(label)).filter(Boolean))
   return parents.size ? unique.filter(label => !parents.has(placeIds.get(label))) : unique
@@ -340,23 +307,4 @@ export function readPlaces(text: string, answer = false): string[] {
     return [...new Set(candidates)]
   }
   return distinctPlaces(candidates)
-}
-
-export function readHandoff(text: string, market: string, places: string[], pending = false): ServicePlan['handoff'] {
-  const raw = key(text)
-  if (/\b(?:nema predaje|bez predaje|digitalno|bez slanja|bez preuzimanja|no handoff|digital only|no shipping)\b/.test(raw)) return { required: false }
-  const shipping = /\b(?:saljem|slanje|dostava|postom|kurir\w*|po posti|po posta|poste|shipping|ship|courier|by post)\b/.test(raw)
-  const local = /\b(?:licna predaja|licno preuzimanje|preuzimanje|preuzimam|predajem|predaja|primopredaja|pickup|pick up|drop off|local exchange|in person handoff|osebni prevzem|licno prezemanje)\b/.test(raw)
-  if (!(shipping || local || pending) || !isMarketCode(market)) return
-  const result: NonNullable<ServicePlan['handoff']> = { required: true }
-  // “si individ / si biznes” declares capacity in Albanian, not shipping to SI.
-  const destinations = raw.replace(/\bsi (?:individ|biznes)\b/g, ' ')
-  const named = Object.entries(countries).filter(([, reg]) => reg.test(destinations)).map(([code]) => code)
-  if (pending && !shipping && !local && !named.length && !places.length) return
-  if ((shipping || (pending && !local)) && named.length > 0) result.shippingCountries = named
-  else if (shipping && /\b(?:unutar zemlje|u zemlji|sirom zemlje|domace|domestic|nationally)\b/.test(raw)) result.shippingCountries = [market]
-  if ((local || (pending && !shipping && !named.length)) && places[0] && !/\d/.test(places[0])) {
-    result.localExchange = { countryCode: named[0] ?? market, city: places[0] }
-  }
-  return result
 }

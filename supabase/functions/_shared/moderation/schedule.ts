@@ -1,7 +1,7 @@
 import { localDateTime, localDayRange, resolveLocalTime, shiftLocalDate } from '../region/time.ts'
-import { fold, key } from './text.ts'
+import { fold, key } from './normalize.ts'
 import { revisedQuantity } from './quantities.ts'
-import type { InterviewFacts, InterviewInput } from './types.ts'
+import type { InterviewFacts, InterviewInput } from '../interview/types.ts'
 
 type Schedule = NonNullable<InterviewFacts['schedule']>
 type Context = Pick<InterviewInput, 'now' | 'timeZone'> & { language?: string }
@@ -36,17 +36,18 @@ export function numeric(text: string): string {
   return fold(text).replace(/\b[a-z]+\b/g, part => String(numberWords.get(part) ?? part))
 }
 
-const flexible = /\b(?:fleksibiln\w*|prilagodljiv\w*|bilo kada|bilo kad|kad god|kada god|svejedno|nije hitno|kad stignes|kada stignes|po dogovoru|vreme nije bitno|dogovoricemo|nemam rok|bez roka|kadarkoli|po dogovor|kurdo|me marreveshje|flexible|anytime|any time|no deadline|whenever|as agreed)\b/
+const flexible = /\b(?:fleksibil(?:an|n\w*)|prilagodljiv\w*|bilo kada|bilo kad|kad god|kada god|svejedno|nije hitno|kad stignes|kada stignes|po dogovoru|vreme nije bitno|dogovoricemo|nemam rok|bez roka|kadarkoli|po dogovor|kurdo|me marreveshje|flexible|anytime|any time|no deadline|whenever|as agreed)\b/
+/** A flexible budget or a refusal to move the date is not consent
+ * to drop a deadline. Keep separate time statements in the same reply. */
+function flexibleTime(raw: string) {
+  const value = key(raw)
+    .replace(/\b(?:nije|nisam|nismo|nisu|ne moze biti|ne mogu biti|nisam bas|nije bas|nije mi)\s+(?:fleksibil(?:an|n\w*)|prilagodljiv\w*)\b/g,' ')
+    .replace(/\b(?:cen[aeui]|cijen[aeui]|budzet\w*|iznos|naknad\w*|placanje|plata|zarad\w*)\s+(?:(?:mi|je|su|nam|moze biti)\s+){0,3}(?:fleksibil(?:an|n\w*)|prilagodljiv\w*|po dogovoru)\b/g,' ')
+    .replace(/\b(?:fleksibil(?:an|n\w*)|prilagodljiv\w*)\s+(?:cen[aeui]|cijen[aeui]|budzet\w*|iznos|naknad\w*|placanje|plata|zarad\w*)\b/g,' ')
+  return flexible.test(value)
+}
 const through = /\b(?:do|zakljucno|najkasnije|deri|by|until|through)\s*$/
 const from = /\b(?:od|pocev od|nga|from|starting)\s*$/
-
-/** Caller has already parsed and compared the schedule. Do not treat a
- * full sentence containing a familiar time as a mere confirmation. */
-export function standaloneTime(value: string): boolean {
-  if (flexible.exec(value)?.[0] === value) return true
-  return value.split(' ').every(word => relative.has(word) || weekdays.some(day => day.test(word))
-    || /^(?:\d{1,4}h?|od|do|from|to|nga|deri|u|v|vo|ne|ob|at|h|sati|until|by)$/.test(word))
-}
 
 function durations(text: string): number | undefined {
   let result = 0
@@ -100,7 +101,7 @@ function pad(hour: string, minute?: string): string {
   return hour.padStart(2, '0') + ':' + (minute ?? '00')
 }
 
-export function timeIssue(schedule: Schedule, now: string): TimeIssue | undefined {
+function timeIssue(schedule: Schedule, now: string): TimeIssue | undefined {
   const start = schedule.startsAt ? Date.parse(schedule.startsAt) : undefined
   const end = schedule.endsAt ? Date.parse(schedule.endsAt) : undefined
   if (!['FLEXIBLE', 'FIXED_WINDOW'].includes(schedule.kind)
@@ -190,7 +191,7 @@ export function readSchedule(raw: string, context: Context, prior?: InterviewFac
       : { kind: 'FLEXIBLE', ...(endsAt ? { endsAt } : {}) }
   } else if (date && dateTokens.length === 1 && previous?.kind === 'FIXED_WINDOW'
     && previous.startsAt && !through.test(dateTokens[0]!.before) && !from.test(dateTokens[0]!.before)
-    && !flexible.test(key(raw))) {
+    && !flexibleTime(raw)) {
     const priorStart = localDateTime(previous.startsAt, timeZone)
     const priorEnd = previous.endsAt ? localDateTime(previous.endsAt, timeZone) : undefined
     const start = instant(date, priorStart.time, timeZone, undefined)
@@ -210,7 +211,7 @@ export function readSchedule(raw: string, context: Context, prior?: InterviewFac
       ...(!through.test(first.before) ? { startsAt: firstDay.startsAt } : {}),
       ...(dateTokens.length > 1 || !from.test(first.before) ? { endsAt: lastDay.endsAt } : {}),
     }
-  } else if (flexible.test(key(raw))) {
+  } else if (flexibleTime(raw)) {
     result.schedule = { kind: 'FLEXIBLE' }
   } else if (durationMinutes && !estimate && previous?.kind === 'FIXED_WINDOW' && previous.startsAt
     && (!previous.endsAt || (prior?.durationMinutes && Date.parse(previous.endsAt) - Date.parse(previous.startsAt) === prior.durationMinutes * 60000))) {

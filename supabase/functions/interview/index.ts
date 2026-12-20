@@ -1,8 +1,8 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, validFocus, type Catalog, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, validFocus, InterviewCatalog, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
 
-let cache: Catalog | undefined
+const cache = new InterviewCatalog()
 type Turn = InterviewInput & {
   state: string
   history: NonNullable<InterviewInput['history']>
@@ -25,29 +25,36 @@ Deno.serve(async req => {
     const step = <T>(phase: string, extra: Record<string, unknown> = {}) => privilegedRpc<T>(
       'uskoci_interview_step', { ...session, step: phase, args: { requestId, draftId, ...extra } },
     )
-    const known = cache
+    const known = cache.latest
     const started = await step<Turn>('begin', { version, role, text: text.trim(), catalogVersion: known?.version,
       ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
-    const catalog = started.catalog ?? known
-    if (catalog && (!cache || cache.version < catalog.version)) cache = catalog
     let result
+    let replyUsage: Usage | undefined
     try {
-      if (!catalog) throw new Error('CATALOG_UNAVAILABLE')
+      const catalog = cache.bind(known, started.catalog)
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
       const hosted = hostedProject(Deno.env.get('SUPABASE_URL'))
       result = await runInterview({
         role: started.role, text: started.text, market: started.market, language: started.language,
         timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
         history: started.history.flat(), catalog, focus: started.focus,
+        businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
+        photoCount: started.photoCount, selectedPhotoCount: started.selectedPhotoCount,
       }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
-        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined)
+        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined,
+      usage => { replyUsage = usage })
     } catch {
-      await step('fail').catch(() => {})
+      // Acknowledged failure is final. The client can restore the input now.
+      // Unknown network outcomes are recovered from the same request ID.
+      const receipt = await step<{state:string}>('fail', replyUsage ? { usage:replyUsage } : {}).catch(() => null)
+      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED'})
+      if (receipt?.state === 'DONE') return json(receipt)
       throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
     }
     // If saving returns an indeterminate network result, never re-run the
     // provider call. The client can check this same requestId after reconnecting.
-    return json(await step('finish', { result }))
+    const receipt = await step<{state:string}>('finish', { result })
+    return json(receipt.state === 'FAILED' ? {id:draftId,...receipt} : receipt)
   } catch (error) { return failure(error) }
 })

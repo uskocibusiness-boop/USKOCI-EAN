@@ -2,22 +2,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { territoryName } from '../../src/places/territories.ts'
-import { runInterview, validFocus } from '../../supabase/functions/_shared/interview/index.ts'
-import { coverageIssues } from '../../supabase/functions/_shared/interview/coverage.ts'
-import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import { bindCoverage, coverageIssues } from '../../supabase/functions/_shared/interview/coverage.ts'
 import {
   allTerritories, resolveTerritory, territoryById, territoryChoices, territoryContains,
 } from '../../supabase/functions/_shared/places/territories.ts'
-import { marketCodes, type Language } from '../../supabase/functions/_shared/region/markets.ts'
-import { context, conversation } from '../interview/dialogue.mts'
+import { languages, marketCodes } from '../../supabase/functions/_shared/region/markets.ts'
+import { marketName } from '../../supabase/functions/_shared/region/translation.ts'
 
-const rs = context('sr-Latn','WORKER')
+const rs = { market:'RS' } as const
 const province = 'gn:784272'
 const newTown = 'gn:3194360'
 const municipality = 'rs:o:89010'
 const futog = 'rs:n:802883'
 
-test('SQL and the interpreter share every stable ID, label, market and parent, without cycles', () => {
+test('SQL and coverage share every stable ID, label, market and parent, without cycles', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261220104106_work_territories.sql',import.meta.url),'utf8')
   const row = /^  \('([A-Z]{2})','([A-Z]+)',(?:'([^']+)'|null),'(.+)'::jsonb\),?$/gm
   const persisted = new Map()
@@ -33,6 +31,12 @@ test('SQL and the interpreter share every stable ID, label, market and parent, w
   assert.deepEqual(all.filter(t => t.kind === 'COUNTRY').map(t => t.market),marketCodes)
   for (const unit of all) {
     assert.deepEqual(territoryChoices(unit.name,unit.market,true),[unit],unit.id)
+    assert.deepEqual(bindCoverage(unit.market,[unit.name]),{ areas:[unit.name],territoryIds:[unit.id] },unit.id)
+    if (unit.kind === 'PLACE' || (unit.kind === 'MUNICIPALITY' && unit.id.startsWith('gn:'))) {
+      const points = bindCoverage(unit.market,[unit.name],1)
+      assert.deepEqual(points,{areas:[unit.name],radiusKm:1},unit.id)
+      assert.deepEqual(coverageIssues({market:unit.market},{services:[],...points}),[],unit.id)
+    }
     const seen = new Set<string>()
     let cursor = unit
     while (cursor.parentId) {
@@ -74,139 +78,119 @@ test('reverse matches only the verified market and the narrowest supported non-c
   assert.equal(match({road:'Novi Sad',postcode:'21000'}),'country:RS')
 })
 
-test('an area can come first, survive a service declaration and be replaced by a list without pins', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  const initial = await chat.say('Radim na celoj teritoriji Vojvodine.')
-  assert.deepEqual(initial.missing,['worker'])
-  assert.deepEqual(initial.facts.territoryIds,[province])
-  const ready = await chat.say('Krečenje privatno.')
-  assert.equal(ready.status,'READY')
-  assert.equal(ready.facts.radiusKm,undefined)
-  const country = await chat.say('U celoj Srbiji.')
-  assert.deepEqual(country.facts.territoryIds,['country:RS'])
-  const places = await chat.say('Beograd, Novi Sad, Kikinda i Prokuplje.')
-  assert.equal(places.status,'READY')
-  assert.deepEqual(places.facts.areas,['Beograd','Novi Sad','Kikinda','Prokuplje'])
-  assert.deepEqual(places.facts.territoryIds,['gn:792680',newTown,'gn:789518','gn:786690'])
-  assert.deepEqual((await chat.say('Radim u Beogradu, Novom Sadu, Kikindi i Prokuplju.')).facts,places.facts)
-  assert.deepEqual((await chat.say('Dodaj Sombor i Beograd.')).facts.areas,[...places.facts.areas!,'Sombor'])
-  assert.deepEqual((await chat.say('Ukloni Kikindu.')).facts.areas,['Beograd','Novi Sad','Prokuplje','Sombor'])
-  assert.deepEqual((await chat.say('Umesto Sombora, Niš.')).facts.areas,['Beograd','Novi Sad','Prokuplje','Niš'])
-  assert.deepEqual((await chat.say('U celoj Vojvodini, Srbija.')).facts.territoryIds,[province])
-  assert.deepEqual((await chat.say('Dodaj Niš i Kikindu.')).facts.areas,['Vojvodina','Niš'])
-  assert.deepEqual((await chat.say('Nisam u celoj Vojvodini, samo u Novom Sadu.')).facts.areas,['Novi Sad'])
-  assert.deepEqual((await chat.say('Kikinda, ne Novi Sad.')).facts.areas,['Kikinda'])
-  assert.equal(chat.calls(),0)
+test('a complete selection is bound in order without an inferred radius or implied parent area', () => {
+  assert.deepEqual(bindCoverage('RS',[]),{})
+  assert.deepEqual(bindCoverage('RS',[],20),{})
+  const selected = ['Beograd','Novi Sad','Kikinda','Prokuplje']
+  const choice = bindCoverage('RS',[...selected,'Београд'])
+  assert.deepEqual(choice,{ areas:selected,territoryIds:['gn:792680',newTown,'gn:789518','gn:786690'] })
+  assert.deepEqual(coverageIssues(rs,{services:[],...choice}),[])
+  assert.deepEqual(bindCoverage('RS',['Vojvodina','Niš','Kikinda','Futog']),
+    { areas:['Vojvodina','Niš'],territoryIds:[province,'gn:787657'] })
+  assert.deepEqual(bindCoverage('RS',['Futog','Novi Sad','Novi Sad (područje)']),
+    { areas:['Novi Sad (područje)'],territoryIds:[municipality] })
+  assert.deepEqual(bindCoverage('RS',['Novi Sad','Vojvodina','Srbija','Niš']),
+    { areas:['Srbija'],territoryIds:['country:RS'] })
+  assert.deepEqual(bindCoverage('RS',['Novi Sad','Futog']).territoryIds,[newTown,futog])
+  assert.deepEqual(bindCoverage('RS',['Kikinda','Novi Sad']).areas,['Kikinda','Novi Sad'])
 })
 
-test('city, municipality, district, rural settlements and qualified homonyms are separate scopes', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  const first = await chat.say('Krečenje privatno u Novom Sadu.')
-  assert.deepEqual(first.facts.territoryIds,[newTown])
-  const large = await chat.say('Na teritoriji grada Novog Sada.')
-  assert.deepEqual(large.facts.territoryIds,[municipality])
-  assert.deepEqual((await chat.say('U Južnobačkom okrugu.')).facts.territoryIds,['gn:7581796'])
-  const villages = await chat.say('U Veterniku, Futogu i Kaću.')
-  assert.deepEqual(villages.facts.areas,['Veternik','Futog','Kać'])
-  assert.equal(villages.facts.radiusKm,undefined)
-  for (const text of ['Bukovac','U Bukovcu.','Ukloni Bukovac.']) {
-    const result = await chat.say(text)
-    assert.equal(result.missing[0],'areaClarify',text)
-    assert.deepEqual(result.facts,villages.facts)
-  }
-  const chosen = await chat.say('U Bukovcu (Novi Sad).')
-  assert.deepEqual(chosen.facts.territoryIds,['rs:n:802760'])
-  assert.deepEqual(chosen.facts.areas,['Bukovac (Novi Sad)'])
-  assert.equal(chat.calls(),0)
+test('cities, municipalities, districts, villages and qualified homonyms retain their identities', () => {
+  assert.deepEqual(bindCoverage('RS',['Нови Сад']).territoryIds,[newTown])
+  assert.deepEqual(bindCoverage('RS',['Нови Сад (подручје)']).territoryIds,[municipality])
+  assert.deepEqual(bindCoverage('RS',['Južnobački okrug']).territoryIds,['gn:7581796'])
+  assert.deepEqual(bindCoverage('RS',['Veternik','Futog','Kać']),{
+    areas:['Veternik','Futog','Kać'],territoryIds:['rs:n:802778',futog,'rs:n:802786'],
+  })
+  assert.deepEqual(bindCoverage('RS',['Bukovac (Novi Sad)','Буковац, Деспотовац']),{
+    areas:['Bukovac (Novi Sad)','Bukovac (Despotovac)'],territoryIds:['rs:n:802760','rs:n:713864'],
+  })
+  assert.deepEqual(bindCoverage('RS',['Subotica','Subotica (Svilajnac)']).territoryIds,['gn:3189595','rs:n:738689'])
+  assert.deepEqual(bindCoverage('RS',['Lalinac (Palilula (Niš))']).areas,['Lalinac (Palilula (Niš))'])
 })
 
-test('ambiguous, excluded and cross-border places never silently broaden part of a saved choice', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  const initial = await chat.say('Krečenje privatno u celoj Vojvodini.')
-  for (const [text,issue] of [
-    ['U Srbiji i Hrvatskoj.','outsideMarket'],['Novi Sad i Zagreb.','outsideMarket'],
-    ['U Beogradu i na Kosovu.','outsideMarket'],['Kikinda i Prokuplje, bez Beograda.','areaClarify'],
-    ['Novi Sad i nepoznato mesto.','areaClarify'],['Novi Sad i Ostrvska.','areaClarify'],
-    ['U celoj Srbiji osim u Beogradu.','areaClarify'],['Ukloni Kikindu.','areaClarify'],
-    ['U celoj Vojvodini, do 25 km.','areaScope'],['Do 25 km.','areaScope'],
-  ] as const) {
-    const result = await chat.say(text)
-    assert.equal(result.missing[0],issue,text)
-    assert.deepEqual(result.facts,initial.facts,text)
+test('a single invalid, ambiguous or foreign area rejects the entire selection', () => {
+  for (const label of ['Bukovac','Bukovac (Subotica)','Trnava','Hrvatska','Zagreb','Kosovo','XK','Detelinara',
+    'Nepoznato mesto','country:RS','gn:3194360','Novi Sad i Kikinda','Novi Sad 17','', ' '.repeat(161)]) {
+    assert.throws(() => bindCoverage('RS',['Vojvodina',label]),{message:'INVALID_COVERAGE'},label)
   }
-  assert.equal(chat.calls(),0)
+  for (const labels of [null,'Novi Sad',[null],[123],[{}],Array(1)]) {
+    assert.throws(() => bindCoverage('RS',labels as string[]),{message:'INVALID_COVERAGE'})
+  }
+  assert.throws(() => bindCoverage('HR',['Novi Sad']),{message:'INVALID_COVERAGE'})
+})
+
+test('stored named areas must agree with the registry in scope, identity, order and market', () => {
   for (const invalid of [
     { areas:['Srbija'],territoryIds:['country:HR'] },
     { areas:['Srbija'],territoryIds:[province] },
+    { areas:['Novi Sad'],territoryIds:[] },
+    { areas:['Novi Sad'],territoryIds:['unknown'] },
+    { areas:['Novi Sad','Futog'],territoryIds:[futog,newTown] },
+    { areas:['Novi Sad','Novi Sad'],territoryIds:[newTown,newTown] },
     { areas:['Vojvodina','Novi Sad'],territoryIds:[province,newTown] },
     { areas:['Vojvodina'],territoryIds:[province],radiusKm:25 },
-  ]) assert.deepEqual(coverageIssues({...rs,text:''},{services:[],...invalid}),['areaClarify'])
+  ]) assert.deepEqual(coverageIssues(rs,{services:[],...invalid}),['areaClarify'])
+  assert.deepEqual(coverageIssues(rs,{services:[]}),['areas'])
+  assert.deepEqual(coverageIssues({market:'XK'},{services:[],areas:['Srbija'],territoryIds:['country:RS']}),['areas'])
 })
 
-test('explicit distances remain editable and online-only offers carry no onsite scope', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  const radius = await chat.say('Časovi matematike uživo privatno u Novom Sadu do 15 km.')
-  assert.equal(radius.status,'READY')
-  assert.equal(radius.facts.radiusKm,15)
-  assert.equal(radius.facts.territoryIds,undefined)
-  assert.deepEqual((await chat.say('Dodaj Vojvodinu.')).facts,radius.facts)
-  const named = await chat.say('Bez radijusa.')
-  assert.deepEqual(named.facts.territoryIds,[newTown])
-  assert.equal(named.facts.radiusKm,undefined)
-  const remote = await chat.say('Samo na daljinu.')
-  assert.equal(remote.status,'READY')
-  assert.equal(remote.facts.territoryIds,undefined)
-  assert.equal(remote.facts.areas,undefined)
-  assert.equal(remote.facts.radiusKm,undefined)
-  assert.equal(chat.calls(),0)
+test('explicit radii allow only physical locations, never a province, country or ambiguous place', () => {
+  for (const km of [1,500]) {
+    const selection = bindCoverage('RS',['Novi Sad','Futog','Bukovac (Novi Sad)'],km)
+    assert.deepEqual(selection,{areas:['Novi Sad','Futog','Bukovac (Novi Sad)'],radiusKm:km})
+    assert.deepEqual(coverageIssues(rs,{services:[],...selection}),[])
+  }
+  for (const km of [0,-1,501,2.5,NaN,Infinity]) {
+    assert.throws(() => bindCoverage('RS',['Novi Sad'],km),{message:'INVALID_COVERAGE'})
+    assert.deepEqual(coverageIssues(rs,{services:[],areas:['Novi Sad'],radiusKm:km}),['radius'])
+  }
+  for (const label of ['Vojvodina','Srbija','Južnobački okrug','Novi Sad (područje)','Bukovac','Zagreb']) {
+    assert.throws(() => bindCoverage('RS',['Novi Sad',label],20),{message:'INVALID_COVERAGE'},label)
+    assert.deepEqual(coverageIssues(rs,{services:[],areas:[label],radiusKm:20}),['areas'])
+  }
+  assert.deepEqual(coverageIssues(rs,{services:[],areas:['Novi Sad']}),['radius'])
 })
 
-test('a long list supports focused edits beyond the pin limit and never relaxes the NEED limit', async () => {
-  const chat = conversation('sr-Latn','WORKER')
-  await chat.say('Krečenje privatno.')
-  const {facts} = await chat.say('Beograd, Novi Sad, Kikinda, Prokuplje, Užice, Zaječar, Zrenjanin, Bor, Kraljevo, Niš, Vranje, Subotica, Šabac')
-  assert.equal(facts.areas?.length,13)
+const cities = ['Beograd','Novi Sad','Kikinda','Prokuplje','Užice','Zaječar','Zrenjanin','Bor',
+  'Kraljevo','Niš','Vranje','Subotica','Šabac']
+
+test('the 12-pin limit applies to physical points, not to named working territories', () => {
+  const facts = {services:[],...bindCoverage('RS',cities)}
+  assert.deepEqual(facts.areas,cities)
+  assert.deepEqual(coverageIssues(rs,facts),[])
+  assert.deepEqual(bindCoverage('RS',cities.slice(0,12),25),{areas:cities.slice(0,12),radiusKm:25})
+  assert.throws(() => bindCoverage('RS',cities,25),{message:'INVALID_COVERAGE'})
+  assert.deepEqual(coverageIssues(rs,{services:[],areas:cities,radiusKm:25}),['areas'])
+})
+
+test('review focus beyond the twelfth position is valid only for existing named worker areas', async () => {
+  const { validFocus } = await import('../../supabase/functions/_shared/interview/focus.ts')
+  const facts = {services:[],...bindCoverage('RS',cities)}
   const focus = {field:'places',placeIndex:12} as const
-  assert.ok(validFocus(focus,'WORKER',facts))
-  assert.ok(!validFocus(focus,'NEED'))
-  assert.ok(!validFocus(focus,'WORKER',{...facts,territoryIds:undefined}))
-  const updated = await runInterview({...rs,text:'Futog',facts,focus})
-  assert.equal(updated.status,'READY')
-  assert.deepEqual(updated.facts.territoryIds,[...facts.territoryIds!.slice(0,12),futog])
-  const removed = await runInterview({...rs,text:'Ukloni',facts:updated.facts,focus})
-  assert.deepEqual(removed.facts.territoryIds,facts.territoryIds!.slice(0,12))
-  const bad = await runInterview({...rs,text:'Vojvodina',facts,focus:{field:'radius'}})
-  assert.equal(bad.missing[0],'radius')
-  assert.deepEqual(bad.facts,facts)
+  assert.equal(validFocus(focus,'WORKER',facts),true)
+  assert.equal(validFocus(focus,'NEED'),false)
+  assert.equal(validFocus(focus,'WORKER',{...facts,territoryIds:undefined}),false)
+  assert.equal(validFocus({field:'places',placeIndex:13},'WORKER',facts),false)
 })
 
-test('a request for a different field receives only the count of stored places', () => {
+test('an entire settlement list is validated without creating a single pin or a wider territory', () => {
   const selected = allTerritories().filter(t => t.id.startsWith('rs:n:'))
-  const facts = { services:[],areas:selected.map(t => t.name),territoryIds:selected.map(t => t.id) }
-  const {request} = modelRequest({...rs,text:'Mogu da popravljam dronove.',facts},facts,['specify'])
-  const prompt = request.contents[0]!.parts[0]!.text
-  assert.ok(prompt.includes('"placeCount":' + selected.length))
-  assert.ok(!prompt.includes('rs:n:'))
-  assert.ok(!prompt.includes('Bukovac (Novi Sad)'))
-  assert.ok(!prompt.includes('territoryIds'))
+  const labels = selected.map(t => t.name)
+  const areas = bindCoverage('RS',labels)
+  assert.deepEqual(areas,{areas:labels,territoryIds:selected.map(t => t.id)})
+  assert.deepEqual(coverageIssues(rs,{services:[],...areas}),[])
 })
 
-test('each language can specify an entire domestic market without a service or a model', async () => {
-  const examples: Record<Language,string> = {
-    'sr-Latn':'Radim u celoj Srbiji.', 'sr-Cyrl':'Радим у целој Србији.',
-    hr:'Radim u cijeloj Hrvatskoj.', bs:'Radim u cijeloj Bosni i Hercegovini.',
-    mk:'Работам во цела Северна Македонија.', sl:'Delam v vsej Sloveniji.',
-    sq:'Punoj në të gjithë Shqipërinë.', en:'I work throughout Serbia.',
+test('published translations bind to the same domestic country and canonical labels', () => {
+  for (const market of marketCodes) {
+    const country = territoryById('country:' + market)!
+    for (const language of languages) {
+      assert.deepEqual(bindCoverage(market,[marketName(market,language)]),{
+        areas:[country.name],territoryIds:[country.id],
+      })
+    }
   }
-  for (const [language,text] of Object.entries(examples) as [Language,string][]) {
-    const chat = conversation(language,'WORKER')
-    const result = await chat.say(text)
-    assert.deepEqual(result.facts.territoryIds,['country:' + context(language,'WORKER').market],text)
-    assert.deepEqual(result.missing,['worker'],text)
-    assert.equal(chat.calls(),0,text)
-  }
-  const me = await runInterview({...rs,market:'ME',currency:'EUR',timeZone:'Europe/Podgorica',text:'U cijeloj Crnoj Gori.'})
-  assert.deepEqual(me.facts.territoryIds,['country:ME'])
   assert.equal(territoryName(territoryById('country:RS')!,'en'),'Serbia')
   assert.equal(territoryName(territoryById(province)!,'sr-Cyrl'),'Војводина')
   assert.equal(territoryName(territoryById(municipality)!,'sr-Cyrl'),'Нови Сад (подручје)')

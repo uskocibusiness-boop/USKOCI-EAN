@@ -1,25 +1,24 @@
-import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react'
-import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from 'phosphor-react-native'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
-import { useAccount } from '@/auth/account'
 import { back } from '@/account/shared'
 import { Dictation } from '@/dictation'
-import { PhotoButton } from '@/media'
+import { photoTimeline } from '@/media/photo-decisions'
 import { Art } from '@/ui/art'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color, type } from '@/ui/theme'
 import { issue } from '@/jobs/problem'
-import { markets } from '@/region'
-import { message } from '../../supabase/functions/_shared/interview/messages.ts'
+import { InlinePoint, inlinePointTurn } from './inline-point'
+import { AddPhotos, ChatPhoto, PhotoChoice, PhotoDialog, useDraftPhotos } from './photos'
 import type { Draft, InterviewFocus, Role } from './models'
 import { interruptedEdit } from './recovery'
-import { Photos, DraftReview, fieldName } from './review'
+import { DraftReview, fieldName } from './review'
 import { useDraftSession } from './session'
 
 const successEntry = FadeIn.duration(200).easing(Easing.bezier(.23,1,.32,1))
@@ -55,15 +54,16 @@ function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boo
 
 export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const { t,language } = useLocale()
-  const { account } = useAccount()
   const session = useDraftSession(role,draftId)
-  const { draft:d, progress, pending, busy } = session
+  const { draft:d, progress, pending } = session
   const work = role === 'WORKER'
   const [text,write] = useState('')
   const [focus,correct] = useState<InterviewFocus>()
   const [view,review] = useState(false)
   const [menu,open] = useState<'menu'|'remove'|'info'>()
-  const [upload,uploading] = useState(false)
+  const photos = useDraftPhotos(session)
+  const placeTurn = useMemo(() => inlinePointTurn(d),[d])
+  const timeline = useMemo(() => photoTimeline(d?.turns ?? [],d?.mediaIds ?? [],d?.photoStates ?? []),[d])
   const [speech,listening] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -71,10 +71,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [saving,saveInput] = useState(false)
   const sending = pending?.kind === 'interview'
   const title = work ? t('Radni profil') : t('Objavi zadatak')
-  const attached = d?.mediaIds ?? []
   const completed = d?.stage === 'PUBLISHED'
-  const locked = busy || upload || speech || saving
-  const currency = markets[d?.market ?? account.profile.market].currency
+  const locked = photos.busy || speech || saving
   const error = issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const [reportId,selectReport] = useState<string>()
@@ -123,8 +121,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (progress === 'loading' && !d)
     return <Screen title={title} onBack={back}><ListLoading variant="chat" count={1}/></Screen>
   if (view && d && d.stage==='READY')
-    return <DraftReview draft={d} session={session} onBack={() => review(false)} change={edit} />
-  const starter = message(language,work?'worker':'need',currency)
+    return <DraftReview draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
   const interrupted = !focus && !text ? interruptedEdit(d) : undefined
   const failedLoad = !!draftId && !d && !pending
@@ -149,13 +146,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
           </View>}
           <View style={s.composer}>
-            {!work && !attached.length && !text && !focus && <PhotoButton kind="TASK_PHOTO" compact
-              onBusyChange={uploading} disabled={busy || speech} onReady={id => void session.mutate('drafts.photos',{ mediaIds:[id] })} />}
+            {!work && !focus && <AddPhotos photos={photos} compact disabled={locked} />}
             <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={write}
-              maxLength={8192} multiline textAlignVertical="center" editable={!busy && !speech}
+              maxLength={8192} multiline textAlignVertical="center" editable={!locked}
               accessibilityLabel={hint} selectionColor={color.green} placeholderTextColor={color.secondary}
               onFocus={() => toBottom()} placeholder={focus ? t('Unesite izmenu') : hint} />
-            {!text.trim() ? <Dictation disabled={busy || upload} onBusy={listening}
+            {!text.trim() ? <Dictation disabled={photos.busy || saving} onBusy={listening}
               onText={phrase => {write(previous => (previous.trimEnd()+' '+phrase.trim()).trim().slice(0,8192))}} /> :
               <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
                 ink={color.paper} plain disabled={locked} onPress={() => void send()} />}
@@ -166,34 +162,42 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => toBottom()}>
       {initial && !failedLoad ? <Reveal style={s.greeting}>
         <Art name="symbol" size={56}/>
-        <T tone="section" style={s.center}>{starter}</T>
+        <T tone="section" accessibilityRole="header" style={s.center}>{hint}</T>
         <T muted tone="detail" style={s.center}>{work ?
           t('Napišite koje usluge nudite i gde možete da radite.') :
           t('Recite šta vam treba, gde i kada. Detalje možete dodati kasnije.')}</T>
         <Touch testID="about-ai" style={s.transparent} onPress={() => open('info')}>
           <T tone="small" ink={color.green}>{t('Kako radi AI pomoćnik?')}</T>
         </Touch>
-      </Reveal> : !failedLoad && <>
-        <T ink={color.secondary} tone="small">{t('USKOČI · AI pomoćnik')}</T>
-        {d?.turns.map(turn => <View key={turn.requestId} style={{gap:16}}>
-          <View style={s.user}><T selectable>{turn.text}</T></View>
-          {turn.reply ? <View style={s.answer}>
-            <Art name="symbol" size={29}/><T selectable style={{ flex:1 }}>{turn.reply}</T>
-            {turn.state==='DONE' && <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
-              testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
-              style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>}
-          </View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
-          {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
-            disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
-              edit(interrupted.focus)
-              write(interrupted.text)
-            }}/>}
-        </View>)}
+      </Reveal> : !failedLoad && <T ink={color.secondary} tone="small">{t('USKOČI · AI pomoćnik')}</T>}
+      {!failedLoad && <>
+        {timeline.map(row => {
+          if (row.kind === 'photo') return <ChatPhoto key={row.id} photos={photos} id={row.id}
+            index={row.index} disabled={locked} />
+          const { turn } = row
+          return <View key={turn.requestId} style={{gap:16}}>
+            <View style={s.user}><T selectable>{turn.text}</T></View>
+            {turn.state === 'DONE' && turn.reply ? <View style={s.answer}>
+              <Art name="symbol" size={29}/><T selectable style={{ flex:1 }}>{turn.reply}</T>
+              <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
+                testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
+                style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>
+            </View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
+            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked}
+              onSave={points => void session.mutate('drafts.points',{points})}/>}
+            {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
+              disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
+                edit(interrupted.focus)
+                write(interrupted.text)
+              }}/>}
+          </View>
+        })}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <View style={s.user}><T>{pending.packet.text}</T></View>}
-        {sending && !checking && <View style={s.answer} accessibilityLiveRegion="polite">
-          <Art name="symbol" size={28} /><T muted>{t('Pripremam odgovor…')}</T>
+        {sending && !checking && <View style={s.progress} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={color.green}/><T tone="detail" muted>{t('Čekanje odgovora…')}</T>
         </View>}
+        {!work && !completed && !sending && <PhotoChoice photos={photos} disabled={locked} chat/>}
         {d?.stage==='READY' && !sending && <Reveal>
           <Touch style={s.preview} onPress={() => review(true)} disabled={locked || !!text}
             testID="draft-preview">
@@ -206,8 +210,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         </Reveal>}
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
       </>}
-      {!completed && <Photos session={session} uploading={upload} onBusy={uploading} />}
     </ScrollView>
+    {!work && <PhotoDialog photos={photos} readOnly={completed} />}
     <Sheet title={t('Odgovor pomoćnika')} visible={!!reportId} onClose={close}>
       <Row icon={FlagIcon} label={t('Prijavite odgovor pomoćnika')} onPress={() => {
         if (!d || !reportId) return
@@ -245,6 +249,7 @@ const s = StyleSheet.create({
     alignSelf:'flex-end',maxWidth:'88%' },
   replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
+  progress:{ flexDirection:'row',gap:9,alignItems:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
     borderWidth:1,borderColor:color.strongLine },
   input:{ ...type.body, flex:1,minHeight:46,maxHeight:144,paddingHorizontal:10,paddingVertical:10 },

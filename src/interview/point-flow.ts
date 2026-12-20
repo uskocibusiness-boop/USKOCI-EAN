@@ -1,13 +1,12 @@
 import { validPoint } from '../map/geometry.ts'
-import { anchorFor, neighborhoods } from '../places/anchor.ts'
+import { anchorFor } from '../places/anchor.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
-import { searchKey } from '../places/names.ts'
 import type { Language } from '../region/index.ts'
 import { readyPoints, selectedPoints, type Confirmed, type Draft } from './models.ts'
 
-/** The draft determines the stops. Chat text only selects the row to attach
- * them to. Never infer a new label, coordinate or confirmation from a turn. */
+/** Pin the map to the completed turn which changed the location. On restored
+ * drafts older than the history window, keep the card at the first visible pair. */
 export function inlinePointTurn(d?: Draft): string | undefined {
   if (!d || d.role !== 'NEED' || d.market !== 'RS' || (d.stage !== 'ASK' && d.stage !== 'READY')) return
   const labels = d.facts.locations
@@ -15,35 +14,7 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   if (!d.facts.services.some(s => s.modes.length === 1 && s.modes[0] === 'ON_SITE')) return
   const answered = d.turns.filter(turn => turn.state === 'DONE' && turn.reply?.trim())
   if (!answered.length) return
-  const explicit = answered.findLast(turn => 'placesChanged' in turn && turn.placesChanged === true)
-  if (explicit) return explicit.requestId
-
-  const terms = new Set<string>()
-  const short = new Set<string>()
-  for (const label of labels) {
-    const anchor = anchorFor(label, d.market)
-    const variants = anchor?.kind === 'neighborhood' ?
-      neighborhoods.find(item => item.label === anchor.label)?.aliases : anchor?.place.aliases
-    for (const name of [label, anchor?.label, ...variants ?? []]) {
-      if (name) {
-        const key = searchKey(name)
-        // Short abbreviations and plain 'nisu' can be measurements or
-        // ordinary words in later turns. They should not move the card.
-        if (key.length > 2 && key !== 'nisu') terms.add(' ' + key + ' ')
-        else if (key.length === 2) short.add(key)
-      }
-    }
-  }
-  const relevant = answered.findLast(turn => {
-    if (turn.focus) return turn.focus.field === 'places'
-    const text = ' ' + searchKey(turn.text) + ' '
-    if (terms.has(' nis ') && (/\bnišu\b|нишу/iu.test(turn.text) || /\b(?:u|ka|prema|pri) nisu\b/u.test(text))) return true
-    if (short.size && text.trim().split(' ').some((word, i, words) =>
-      short.has(word) && !/\d$/u.test(words[i - 1] ?? ''))) return true
-    for (const term of terms) if (text.includes(term)) return true
-    return false
-  })
-  return (relevant ?? answered.at(-1))?.requestId
+  return (answered.findLast(turn => turn.placesChanged) ?? answered[0])?.requestId
 }
 
 export function usablePin(point: Confirmed | null | undefined, draft: Draft): point is Confirmed {

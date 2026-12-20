@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from 'phosphor-react-native'
 import { useLocale, useT, type Translator } from '@/i18n'
 import { countText } from '@/i18n/quantities'
@@ -9,10 +9,10 @@ import { localityName } from '@/places/locality'
 import { territoryName } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
-import { Rule, Screen, Sheet } from '@/ui/page'
+import { Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { TaskMap } from '@/map'
-import { MediaPhoto, PhotoButton } from '@/media'
+import { PhotoDialog, ReviewPhotos, type DraftPhotos } from './photos'
 import { minutesLabel, scheduleLabel } from '@/jobs/format'
 import { PriceLine } from '@/jobs/card'
 import { issue } from '@/jobs/problem'
@@ -38,30 +38,6 @@ export function fieldName(field: InterviewFocus['field'], t: Translator) {
   }
 }
 
-export function Photos({ session, uploading, onBusy }: {
-  session: SessionState; uploading: boolean; onBusy: (active:boolean)=>void
-}) {
-  const t = useT()
-  const ids = session.draft?.mediaIds ?? []
-  const [picked, show] = useState<string>()
-  if (!ids.length) return null
-  const dismiss = () => show(undefined)
-  return <>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap:9,paddingVertical:6 }}>
-      {ids.map((id,index) => <Touch key={id} onPress={() => show(id)} accessibilityLabel={t('Fotografija {n}',{ n:index+1 })}>
-        <MediaPhoto mediaId={id} label={t('Fotografija')} style={{width:78,height:78,borderRadius:14}} />
-      </Touch>)}
-      {ids.length < 6 && <PhotoButton compact kind="TASK_PHOTO" disabled={session.busy || uploading}
-        onBusyChange={onBusy} onReady={id => void session.mutate('drafts.photos',{ mediaIds:[...ids,id] })} />}
-    </ScrollView>
-    <Sheet title={t('Fotografija')} visible={!!picked} onClose={dismiss}
-      footer={<Button variant="secondary" disabled={session.busy || uploading} label={t('Uklonite fotografiju')}
-        onPress={() => { void session.mutate('drafts.photos',{ mediaIds:ids.filter(id => id !== picked) }); dismiss() }} />}>
-      {picked && <MediaPhoto mediaId={picked} label={t('Fotografija')} style={{ width:'100%',aspectRatio:1,borderRadius:17 }} />}
-    </Sheet>
-  </>
-}
-
 function Editable({ label, children, onPress, art, disabled }: {
   label: string; children: ReactNode; onPress: () => void; art?: Subject; disabled?: boolean
 }) {
@@ -77,8 +53,8 @@ function Editable({ label, children, onPress, art, disabled }: {
   </Touch>
 }
 
-export function DraftReview({ draft:d, session, onBack, change }: {
-  draft: Draft; session: SessionState; onBack: () => void; change: (focus: InterviewFocus) => void
+export function DraftReview({ draft:d, session, photos, onBack, change }: {
+  draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus: InterviewFocus) => void
 }) {
   const { language,t } = useLocale()
   const a = d.facts
@@ -86,14 +62,13 @@ export function DraftReview({ draft:d, session, onBack, change }: {
   const market = markets[d.market]
   const sameAsTitle = (value?:string|null) => !work && !!a.title && value?.trim().toLowerCase() === a.title.trim().toLowerCase()
   const implicitService = a.services.length===1 && sameAsTitle(a.services[0].label)
-  const [upload,busy] = useState(false)
   const [index,edit] = useState<number>()
   const [localPins, remember] = useState<(Confirmed|null)[] | null>(null)
   const anchors = stops(d)
   const points = localPins ?? selectedPoints(d)
   const dirty = anchors.length > 0 && (localPins != null || d.points.length !== anchors.length)
   const missing = points.findIndex(p => p == null)
-  const disabled = session.busy || upload
+  const disabled = photos.busy
   const markers = useMemo(() => d.points.map((point,i) => ({
     id:'stop-' + i,latitude:point.latitude,longitude:point.longitude,
     role:i===0 ? 'start' as const : 'end' as const,
@@ -115,7 +90,9 @@ export function DraftReview({ draft:d, session, onBack, change }: {
   })
   const confirmPoints = dirty && !matched
   const done = () => {
-    if (missing >= 0) edit(missing)
+    if (disabled) return
+    if (!work && photos.needsSelection) photos.choose()
+    else if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points})
     else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0})
     else void session.mutate('tasks.publish')
@@ -123,7 +100,7 @@ export function DraftReview({ draft:d, session, onBack, change }: {
   const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject,serviceIndex?:number) =>
     <Editable label={fieldName(field,t)} disabled={disabled} onPress={() => change({ field,serviceIndex })}
       art={art}>{value}</Editable>
-  const label = missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
+  const label = !work && photos.needsSelection ? t('Izaberite fotografije') : missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
     confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') : t('Objavi zadatak')
   return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
     onBack={onBack} style={{gap:10,paddingTop:6}} footer={<>
@@ -138,9 +115,8 @@ export function DraftReview({ draft:d, session, onBack, change }: {
       {sameAsTitle(a.description) ?
         <LinkButton style={{alignSelf:'flex-start'}} disabled={disabled} label={t('Dodajte kratak opis')}
           onPress={() => change({field:'description'})} /> : row('description',a.description)}
-      <Photos session={session} uploading={upload} onBusy={busy} />
-      {!d.mediaIds.length && <PhotoButton kind="TASK_PHOTO" onBusyChange={busy}
-        disabled={session.busy} onReady={id => void session.mutate('drafts.photos',{mediaIds:[id]})} />}
+      <ReviewPhotos photos={photos} disabled={disabled} />
+      <PhotoDialog photos={photos} />
       <Rule />
     </>}
     {work && <T tone="section">{t('Usluge koje nudite')}</T>}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checkPublicText, moderatePublic, scrubPublicText, type PublicInput, type PublicReason } from '../../supabase/functions/_shared/moderation/index.ts'
-import { seedCatalog } from '../../supabase/functions/_shared/interview/index.ts'
+import { seedCatalog } from '../interview/seed.mts'
 import { languages } from '../../supabase/functions/_shared/region/markets.ts'
 
 const base: PublicInput = { kind: 'TASK', text: '', market: 'RS', currency: 'RSD', language: 'sr-Latn', now: '2026-12-20T09:00:00Z' }

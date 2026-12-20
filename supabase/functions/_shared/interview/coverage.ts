@@ -1,118 +1,50 @@
-import { isMarketCode, marketCodes, type MarketCode } from '../region/markets.ts'
-import { neighborhoodFor } from '../places/anchor.ts'
-import { searchKey } from '../places/names.ts'
-import {
-  territoryById, territoryChoices, territoryCountry, type Territory,
-} from '../places/territories.ts'
-import { removing, revisePlaces } from './changes.ts'
-import { placeName } from './details.ts'
-import type { Message } from './messages.ts'
+import { neighborhoods } from '../places/anchor.ts'
+import { names, searchKey } from '../places/names.ts'
+import { territoryById, territoryChoices, type Territory } from '../places/territories.ts'
+import { isMarketCode, languages, type MarketCode } from '../region/markets.ts'
+import { marketName } from '../region/translation.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
 
-const whole = /\b(?:cel[aeu]|celom|celoj|celata|celoto|celotn\w*|cijel[aeu]|cijelom|cijeloj|citav\w*|sirom|diljem|vsej|povsod po|te gjithe|gjithe|mbare|nationwide|throughout|entire|all over|whole|across)\b/
-const genericCountry = /\b(?:zemlj[aeiu]|zemljom|drzav\w*|zemjata|country|shtetin|vendin)$/
-const clearDistance = /\b(?:bez radijusa|bez ogranicenja kilometraze|brez radija|brez omejitve razdalje|pa rreze|no radius|without a radius)\b/
-const geographic = /^(?:na|u|iz|sa|po|v|vo|nga|ne|in|throughout|across|for|opstin[aeiu]|opcin[aeiu]|teritorij[aeiu]|podrucj[aeu]|oblasti|dodaj|ukloni|obrisi|izbaci|umesto|umjesto|samo|ipak|nego|also|add|remove|only|instead|tudi|shto|hiq)$/
-const conjunction = /^(?:i|and|in|dhe|pa|te|ili|or|odnosno|plus)$/
-const exclude = /\b(?:osim|izuzev|sem|except|excluding|razen|osven|pervec)\b/
-const negative = /\b(?:ne|nije|nisam|necu|necemo|not|don't|dont|do not)\b/
-const unsupported = /\b(?:kosov[aoei]|kosovu|kosovom|xk)\b/
-const countryOnly = /^(?:radim |radimo |u |po |sirom |za |samo |work |i work |in |v |vo |ne )*$/
-const neutral = /^(?:radim|radimo|pokrivam|pokrivamo|delam|delamo|rabotam|punoj|work|cover|the|of|za|sve|sva|grad\w*|teritorij\w*|podruc\w*|do|km|\d+)$/
+type Coverage = Pick<InterviewFacts,'areas'|'territoryIds'|'radiusKm'>
 
-type Selection = { entries: Territory[]; issue?: Message; only: boolean; denied?: Territory }
-
-function foreign(label: string, market: MarketCode) {
-  return marketCodes.some(other => other !== market && territoryChoices(label,other,true).length > 0)
+function invalid(): never {
+  throw Error('INVALID_COVERAGE')
 }
 
-/** Recognize only named public units. The model cannot assign an ID.
- * A country following a place usually just qualifies the place. */
-function scan(input: InterviewInput, market: MarketCode, hints: string[], options: Options): Selection {
-  const normalized = searchKey(input.text)
-  const tokens = input.text.match(/[\p{L}\p{M}\d]+|[,;.!?:]/gu) ?? []
-  const keys = tokens.map(searchKey)
-  const unmatched = keys.slice()
-  const entries: Territory[] = []
-  const result: Selection = { entries, only: false }
-  const seen = new Set<string>()
-  let end = 0
-  function add(item: Territory, start: number, n: number) {
-    const lead = keys.slice(Math.max(end,start-5),start).join(' ')
-    end = start+n
-    if (/\b(?:bez|without|brez|nuk|mos)\b/.test(lead) && !clearDistance.test(lead)) result.issue = 'areaClarify'
-    if (input.language !== 'sq' && negative.test(lead)) {
-      if (result.denied) result.issue = 'areaClarify'
-      result.denied = item
-    }
-    if (!seen.has(item.id)) entries.push(item)
-    seen.add(item.id)
-  }
-  if (unsupported.test(normalized)) return { ...result, issue: 'outsideMarket' }
-  if (/\bnationwide\b/.test(normalized) || (whole.test(normalized) && genericCountry.test(normalized))) {
-    add(territoryById('country:' + market,market)!,keys.length-1,1)
-  }
-  for (let i=0; i<keys.length; i++) {
-    const first = keys[i]
-    if (!first) continue
-    const prior = keys[i-1] ?? ''
-    const listed = !prior || (entries.length > 0 && conjunction.test(prior))
-    const eligible = listed || options.answer || geographic.test(prior) || /^\p{Lu}/u.test(tokens[i]!)
-    let size = 1
-    while (size<6 && keys[i+size]) size++
-    for (let n=size; n>0; n--) {
-      const phrase = keys.slice(i,i+n).join(' ')
-      const country = territoryCountry(phrase)
-      if (country) {
-        const prefix = keys.slice(Math.max(0,i-4),i).join(' ').trimStart()
-        const nationwide = whole.test(prefix) && !entries.length
-        const standalone = !keys.slice(i+n).some(Boolean) && countryOnly.test(keys.slice(0,i).join(' ') + (i ? ' ' : ''))
-        if (country !== market) result.issue = 'outsideMarket'
-        else if (nationwide || standalone) add(territoryById('country:' + market,market)!,i,n)
-        unmatched.fill('',i,i+n)
-        i += n-1
-        break
-      }
-      const choices = territoryChoices(phrase,market,true)
-      if (!choices.length) continue
-      const area = choices[0]!
-      const broad = area.kind === 'REGION' || area.kind === 'DISTRICT' || area.id.startsWith('rs:o:')
-      // Rural names can also be ordinary nouns. Arbitrary words outside
-      // a geographic phrase must not override a saved area.
-      if (!broad && !eligible) continue
-      if (!broad && !listed && !geographic.test(prior) && !options.answer && !hints.includes(area.name)) continue
-      if (area.id.startsWith('gn:') && !broad && !hints.includes(area.name) && !listed && !options.answer
-        && !(geographic.test(prior) && phrase.length > 3)) continue
-      if (choices.length > 1) result.issue = 'areaClarify'
-      else add(area,i,n)
-      unmatched.fill('',i,i+n)
-      i += n-1
-      break
-    }
-  }
-  for (const hint of hints) {
-    if (neighborhoodFor(hint,market)) continue
-    if (!territoryChoices(hint,market,true).length) {
-      if (foreign(hint,market)) result.issue = 'outsideMarket'
-      else if (entries.length && !options.radius) {
-        // A place-like hint can be the inflected tail of a complete area.
-        // Reject an unmatched list item rather than silently dropping it.
-        const leftovers = ' ' + unmatched.join(' ') + ' '
-        if (leftovers.includes(' ' + searchKey(hint) + ' ')) result.issue = 'areaClarify'
-      }
-    }
-  }
-  const excluded = input.language === 'sl' ? normalized.replace(/\bsem\b/g,'') : normalized
-  if (entries.length && exclude.test(excluded) && !options.serviceExclusion) result.issue = 'areaClarify'
-  if (result.denied && (entries.length !== 2 || options.extend || options.radius != null)) result.issue = 'areaClarify'
-  const filler = (word: string) => !word || neutral.test(word)
-    || geographic.test(word) || conjunction.test(word) || whole.test(word) || genericCountry.test(word)
-  result.only = entries.length > 0 && unmatched.every(filler)
-  if (entries.length && !options.serviceClause && !result.only && unmatched.slice(0,end).every(filler)
-    && conjunction.test(keys[end] ?? '') && !unmatched.slice(end+1).every(filler)) result.issue ??= 'areaClarify'
-  return result
+// Preserve punctuation and nested municipality names. The comma form is the
+// same qualifier as the parenthesized one, for example Bukovac, Novi Sad.
+function nameKey(value: string): string {
+  return value.trim().replace(/[\p{L}\p{M}]+/gu,searchKey).replace(/ +/g,' ').replace(/^([^,]+), *([^,]+)$/u,'$1 ($2)')
 }
 
+// Match one complete, published name. The search index also has grammatical
+// forms and abbreviations for the map picker. Those are not model decisions.
+function territory(label: string, market: MarketCode): Territory | undefined {
+  if (typeof label !== 'string' || label.length > 160) return
+  const key = nameKey(label)
+  const matches = territoryChoices(label,market).filter(t => {
+    if (key === nameKey(t.name)) return true
+    if (t.kind === 'COUNTRY') return languages.some(lang => key === nameKey(marketName(market,lang)))
+    if (!t.id.startsWith('gn:')) return false
+    const labels = names[Number(t.id.slice(3))]?.labels
+    return labels && Object.values(labels).some(name => key === nameKey(name))
+  })
+  if (matches.length === 1) return matches[0]
+}
+
+const districts = new Map(neighborhoods.map(n => [nameKey(n.label),n.label]))
+
+function physical(label: string, market: MarketCode): string | undefined {
+  if (typeof label !== 'string' || label.length > 160) return
+  const district = market === 'RS' && districts.get(nameKey(label))
+  if (district) return district
+  const t = territory(label,market)
+  // A settlement without a built-in map center requires a manual pin.
+  if (t?.kind === 'PLACE' || (t?.kind === 'MUNICIPALITY' && t.id.startsWith('gn:'))) return t.name
+}
+
+// Drop a descendant only if its ancestor was selected explicitly. Never
+// infer an entire administrative unit from the names of its children.
 function compact(chosen: Territory[]): Territory[] {
   const available = new Map(chosen.map(entry => [entry.id,entry]))
   for (const entry of chosen) {
@@ -128,124 +60,35 @@ function compact(chosen: Territory[]): Territory[] {
   return [...available.values()]
 }
 
-function assigned(facts: InterviewFacts, market: MarketCode) {
-  return (facts.territoryIds ?? []).map(id => territoryById(id,market)).filter((v): v is Territory => !!v)
+function validRadius(km: unknown): km is number {
+  return typeof km === 'number' && Number.isInteger(km) && km >= 1 && km <= 500
 }
 
-export function coverageIssues(input: InterviewInput, facts: InterviewFacts): Message[] {
-  if (!isMarketCode(input.market) || !facts.areas?.length) return ['areas']
-  if (facts.territoryIds) {
-    const known = compact(assigned(facts,input.market))
-    return facts.radiusKm != null || facts.areas.length !== known.length || facts.territoryIds.length !== known.length
-      || known.some((t,i) => t.id !== facts.territoryIds![i] || t.name !== facts.areas![i]) ? ['areaClarify'] : []
+/** Gemini supplies a complete selection of names. Only the registry assigns IDs.
+ * A radius leaves every point for explicit confirmation, even in the same town. */
+export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: number): Coverage {
+  if (!isMarketCode(market) || !Array.isArray(labels)) invalid()
+  if (!labels.length) return {}
+  if (radiusKm !== undefined) {
+    if (!validRadius(radiusKm) || labels.length > 12) invalid()
+    return { areas:Array.from(labels,label => physical(label,market) ?? invalid()),radiusKm }
   }
-  if (facts.areas.length > 12 || !facts.areas.every(placeName)) return ['areas']
-  if (!Number.isInteger(facts.radiusKm) || facts.radiusKm! < 1 || facts.radiusKm! > 500) return ['radius']
-  return []
+  const selected = compact(Array.from(labels,label => territory(label,market) ?? invalid()))
+  return { areas:selected.map(t => t.name),territoryIds:selected.map(t => t.id) }
 }
 
-type Options = {
-  answer: boolean
-  serviceExclusion?: boolean
-  serviceClause?: boolean
-  extend?: boolean
-  radius?: number
-  offset?: number
-  remove?: boolean
-}
-
-function storeAreas(facts: InterviewFacts, entries: Territory[]) {
-  const selected = compact(entries)
-  if (selected.length) {
-    facts.territoryIds = selected.map(item => item.id)
-    facts.areas = selected.map(item => item.name)
-  } else {
-    delete facts.territoryIds
-    delete facts.areas
+export function coverageIssues(input: Pick<InterviewInput,'market'>, facts: InterviewFacts): string[] {
+  const { market } = input
+  const { areas,territoryIds,radiusKm } = facts
+  if (!isMarketCode(market) || !Array.isArray(areas) || !areas.length) return ['areas']
+  if (territoryIds !== undefined) {
+    if (!Array.isArray(territoryIds) || radiusKm !== undefined || territoryIds.length !== areas.length) return ['areaClarify']
+    const known = territoryIds.map(id => territoryById(id,market)).filter((t): t is Territory => !!t)
+    return compact(known).length !== areas.length || known.some((t,i) => t.name !== areas[i]) ? ['areaClarify'] : []
   }
-  delete facts.radiusKm
-}
-
-function canUsePin(t: Territory) {
-  return t.id.startsWith('gn:') && (t.kind === 'PLACE' || t.kind === 'MUNICIPALITY')
-}
-
-/** Applies one decision atomically. Failed edits do not widen the previous
- * selection. Only an explicit distance creates a new radius preference. */
-export function applyCoverage(input: InterviewInput, facts: InterviewFacts, hints: string[], options: Options):
-  { handled: boolean; only?: boolean; issue?: Message } {
-  if (!isMarketCode(input.market)) return { handled: true, issue: 'outsideMarket' }
-  const { market,text } = input
-  const normalized = searchKey(text)
-  const { radius,offset,answer,extend } = options
-  const previous = assigned(facts,market)
-  const selection = scan(input,market,hints,options)
-  if (selection.issue) return { handled: true, issue: selection.issue }
-  const proposed = selection.entries
-  const clear = clearDistance.test(normalized)
-  const namedOnly = proposed.some(item => !canUsePin(item))
-  const local = hints.some(hint => !!neighborhoodFor(hint,market))
-  if (radius != null && (namedOnly || clear || (!proposed.length && previous.some(item => !canUsePin(item))))) {
-    return { handled: true, issue: 'areaScope' }
+  if (areas.length > 12) return ['areas']
+  for (const label of areas) {
+    if (typeof label !== 'string' || physical(label,market) !== label) return ['areas']
   }
-  if (offset !== undefined && options.remove && facts.territoryIds) {
-    storeAreas(facts,previous.filter((_,i) => i !== offset))
-    return { handled: true }
-  }
-  const pins = radius != null || (facts.radiusKm != null && !clear && !namedOnly) || local
-  if (extend && ((facts.radiusKm != null && namedOnly) || (pins && previous.some(t => !canUsePin(t))))) {
-    return { handled: true, issue: 'areaScope' }
-  }
-  if (pins) {
-    if (local && namedOnly) {
-      return { handled: true, issue: 'areaScope' }
-    }
-    if (radius !== undefined && (!Number.isInteger(radius) || radius < 1 || radius > 500)) {
-      return { handled: true, issue: 'radius' }
-    }
-    if (offset !== undefined) {
-      if (!facts.areas || (!options.remove && hints.length !== 1)) return { handled: true, issue: 'areas' }
-      if (options.remove) facts.areas.splice(offset,1)
-      else facts.areas[offset] = hints[0]!
-    } else if (hints.length) {
-      facts.areas = revisePlaces(text,facts.areas ?? [],hints,!!extend,false)
-    }
-    if (radius !== undefined) facts.radiusKm = radius
-    if (hints.length || radius !== undefined || options.remove) delete facts.territoryIds
-    return { handled: !!hints.length || radius !== undefined || !!options.remove, only: selection.only }
-  }
-  if (clear && !proposed.length) {
-    for (const label of facts.areas ?? []) {
-      const choices = territoryChoices(label,market,true)
-      if (choices.length !== 1) return { handled: true, issue: 'areaClarify' }
-      proposed.push(choices[0]!)
-    }
-  }
-  if (!proposed.length) {
-    if (hints.length || answer) return { handled: true, issue: 'areaClarify' }
-    return { handled: false }
-  }
-
-  let desired: Territory[]
-  if (offset !== undefined) {
-    if (proposed.length !== 1 || !previous[offset]) return { handled: true, issue: 'areaClarify' }
-    desired = previous.map((old,i) => i === offset ? proposed[0]! : old)
-  } else if (removing.test(normalized) && !clear) {
-    if (proposed.some(item => !previous.some(old => old.id === item.id))) return { handled: true, issue: 'areaClarify' }
-    desired = previous.filter(item => !proposed.includes(item))
-  } else if (extend) {
-    desired = [...previous,...proposed]
-  } else if (proposed.length === 2 && (selection.denied ||
-    /\b(?:umesto|umjesto|nego|a ne|instead of|rather than|zameni|replace|but)\b/.test(normalized))) {
-    const reverse = selection.denied ? proposed[1] === selection.denied
-      : /\b(?:umesto|umjesto|instead of|rather than)\b/.test(normalized)
-      && !/^(?:umesto|umjesto|instead of|rather than)\b/.test(normalized)
-    const newer = proposed[reverse ? 0 : 1]!
-    const older = proposed[reverse ? 1 : 0]!
-    desired = previous.includes(older) && !/\b(?:samo|only)\b/.test(normalized)
-      ? previous.map(old => old === older ? newer : old) : [newer]
-  } else desired = proposed
-
-  storeAreas(facts,desired)
-  return { handled: true, only: selection.only }
+  return validRadius(radiusKm) ? [] : ['radius']
 }

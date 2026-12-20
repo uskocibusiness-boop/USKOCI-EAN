@@ -15,7 +15,8 @@ import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { IconButton, Notice, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
-import { clearLocal, discardMedia, loadPrivateFile, mediaSession, pickPhoto, uploadVoice } from './client'
+import { clearLocal, discardMedia, loadPrivateFile, mediaSession, pickPhotos, uploadVoice } from './client'
+import { usePhotoVisibility, visiblePhotos } from './visible-photos'
 import { voiceLimit, type PhotoKind } from '../../supabase/functions/media/format'
 
 type Ready = { onReady: (id: string) => void; disabled?: boolean }
@@ -46,9 +47,13 @@ function useBoundary(cancel: (externalDialog: boolean) => void) {
   },[]))
 }
 
-export function PhotoButton({ kind, onReady, label, disabled, compact = false, onBusyChange }: Ready & {
-  kind: PhotoKind; label?: string; compact?: boolean; onBusyChange?: (busy: boolean) => void
-}) {
+type PhotoButtonProps = {
+  label?: string; compact?: boolean; disabled?: boolean; onBusyChange?: (busy: boolean) => void
+} & ({ kind: PhotoKind; onReady: (id: string) => void } |
+  { kind: 'TASK_PHOTO'; limit: number; onReady: (ids: string[]) => void })
+
+export function PhotoButton(props: PhotoButtonProps) {
+  const { kind, label, disabled, compact = false, onBusyChange } = props
   const t = useT()
   const text = label ?? t('Dodajte fotografiju')
   const job = useRef<AbortController | null>(null)
@@ -63,9 +68,12 @@ export function PhotoButton({ kind, onReady, label, disabled, compact = false, o
     onBusyChange?.(true)
     setError(false)
     try {
-      const id = await pickPhoto(kind,current.signal)
-      if (id && !current.signal.aborted) onReady(id)
-      else if (id) void discardMedia(id).catch(() => {})
+      const ids = await pickPhotos(kind,current.signal,'limit' in props ? props.limit : 1)
+      if (!ids.length) return
+      if (current.signal.aborted) {
+        for (const id of ids) void discardMedia(id).catch(() => {})
+      } else if ('limit' in props) props.onReady(ids)
+      else props.onReady(ids[0]!)
     } catch {
       if (!current.signal.aborted) setError(true)
     } finally {
@@ -89,49 +97,26 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover' }: {
 }) {
   const t = useT()
   const focused = useIsFocused()
-  const [active, setActive] = useState(AppState.currentState === 'active')
-  const [epoch, rotate] = useState(0)
-  const [image, show] = useState<{ id: string; uri: string }>()
-  const [failed, fail] = useState(false)
+  const { active, revision } = usePhotoVisibility()
+  const [image, show] = useState<{ id: string; revision: number; uri?: string }>()
   useEffect(() => {
-    const state = AppState.addEventListener('change',next => setActive(next === 'active'))
-    const { data } = backend().auth.onAuthStateChange((event,session) => {
-      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
-        show(undefined)
-        rotate(value => value + 1)
-        setActive(!!session && AppState.currentState === 'active')
-      }
-    })
-    return () => {
-      state.remove()
-      data.subscription.unsubscribe()
-    }
-  },[])
-  useEffect(() => {
-    const current = new AbortController()
-    let path: string | undefined
-    show(undefined)
-    fail(false)
-    if (focused && active) {
-      void loadPrivateFile(mediaId,false,current.signal).then(uri => {
-        if (current.signal.aborted) return clearLocal(uri)
-        path = uri
-        show({ id: mediaId, uri })
-      }).catch(() => { if (!current.signal.aborted) fail(true) })
-    }
-    return () => {
-      current.abort()
-      clearLocal(path)
-    }
-  },[mediaId,focused,active,epoch])
-  if (failed) return fallback ?? <T tone="small" muted>{t('Fotografija nije dostupna.')}</T>
-  if (!image || image.id !== mediaId || !active || !focused) {
+    if (!focused || !active) { show(undefined);return }
+    let live = true
+    const lease = visiblePhotos.open(mediaId)
+    void lease.file.then(uri => {
+      if (lease.valid()) show({ id:mediaId, revision, uri })
+    }, () => { if (live) show({ id:mediaId, revision }) })
+    return () => { live = false;lease.close() }
+  },[mediaId,focused,active,revision])
+  const current = focused && active && image?.id === mediaId && image.revision === revision ? image : undefined
+  if (current && !current.uri) return fallback ?? <T tone="small" muted>{t('Fotografija nije dostupna.')}</T>
+  if (!current?.uri) {
     return <View style={[styles.placeholder,style]}>
       {fallback ?? <ActivityIndicator color={color.green} />}
     </View>
   }
-  return <Image source={{ uri: image.uri }} style={style} accessible accessibilityLabel={label}
-    cachePolicy="none" contentFit={fit} recyclingKey={image.uri} onError={() => fail(true)} />
+  return <Image source={{ uri: current.uri }} style={style} accessible accessibilityLabel={label}
+    cachePolicy="none" contentFit={fit} recyclingKey={current.uri} onError={() => show({id:mediaId,revision})} />
 }
 
 const settings: RecordingOptions = {

@@ -1,53 +1,46 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { bindCoverage, coverageIssues } from '../../supabase/functions/_shared/interview/coverage.ts'
+import { anchorFor } from '../../supabase/functions/_shared/places/anchor.ts'
 import { sources } from '../../supabase/functions/_shared/places/data.ts'
 import { names } from '../../supabase/functions/_shared/places/names.ts'
-import { readPlaces } from '../../supabase/functions/_shared/interview/details.ts'
-import { runInterview, type InterviewResult } from '../../supabase/functions/_shared/interview/index.ts'
 
-test('a map label, alternate script or case form supplies only a place hint, never coordinates', () => {
+test('every published city label has the same identity in named and physical coverage', () => {
   for (const [id,market,name,,,alternate] of sources) {
     const canonical = market === 'MK' && alternate ? alternate : name
-    const variants = [name, alternate, ...Object.values(names[id]?.labels ?? {}), ...names[id]?.aliases ?? []]
-    for (const variant of variants) {
-      if (variant) assert.deepEqual(readPlaces('u ' + variant), [canonical], variant)
+    for (const variant of [name,alternate,...Object.values(names[id]?.labels ?? {})]) {
+      if (!variant) continue
+      assert.deepEqual(bindCoverage(market,[variant]),{areas:[canonical],territoryIds:['gn:' + id]},variant)
+      const pins = bindCoverage(market,[variant],12)
+      assert.deepEqual(pins,{areas:[canonical],radiusKm:12},variant)
+      assert.deepEqual(coverageIssues({market},{services:[],...pins}),[])
+      assert.equal(anchorFor(canonical,market)?.placeId,'gn:' + id)
+    }
+    for (const alias of names[id]?.aliases ?? []) {
+      assert.equal(anchorFor(alias,market)?.label,canonical,alias)
     }
   }
-  assert.deepEqual(readPlaces('Dostava iz Kotora u Petrovac na Moru.'), ['Kotor','Petrovac na Moru'])
-  assert.deepEqual(readPlaces('iz Novog Pazara do savskog venca'), ['Novi Pazar','Savski venac'])
-  assert.deepEqual(readPlaces('Në Shkup'), ['Skopje'])
-  assert.deepEqual(readPlaces('у Крушевцу и Нишу'), ['Kruševac','Niš'])
-  assert.deepEqual(readPlaces('u opštini voždovac'), ['Voždovac'])
 })
 
-test('ordinary adjectives, the weight unit and quantity modifiers do not move the task', () => {
-  for (const text of [
-    'Nisu potrebne merdevine.', 'Bar dve osobe.', 'Za bar 2 osobe.', 'Težina je 80 KG.',
-    'Treba mi plav logo.', 'Visoko dva metra.', 'Pale se svetla.', 'Nacrt za bar.',
-  ]) assert.deepEqual(readPlaces(text), [], text)
-  assert.deepEqual(readPlaces('Radim u KG.'), ['Kragujevac'])
-  assert.deepEqual(readPlaces('Od Bara do Budve.'), ['Bar','Budva'])
-})
-
-test('both interviews keep the map hint when a service and location use different scripts', async () => {
-  const settings = {
-    market: 'RS', currency: 'RSD', language: 'sr-Latn', timeZone: 'Europe/Belgrade', now: '2026-12-20T09:00:00Z',
+test('only complete selected place names are bound, never instructions, case forms or map shortcuts', () => {
+  for (const label of ['Novom Sadu','u Novom Sadu','Ukloni Novi Sad','na Detelinari','Крушевцу','Савском венцу',
+    'KG','80 KG','Novi Sad do 25 km','Beograd, Novi Sad','Niš/Beograd','Novi Sad.','Srbija osim Beograda']) {
+    for (const km of [undefined,12]) {
+      assert.throws(() => bindCoverage('RS',[label],km),{message:'INVALID_COVERAGE'},label)
+    }
   }
-  let calls = 0
-  const transport = async () => { calls++; throw Error('model disabled') }
-  let job: InterviewResult = await runInterview({
-    ...settings, role: 'NEED', text: 'Treba mi krečenje у Крушевцу sutra od 9 do 13, 5000 RSD ukupno.',
-  }, transport)
-  assert.equal(job.status,'READY')
-  assert.deepEqual(job.facts.locations,['Kruševac'])
-  job = await runInterview({
-    ...settings, role: 'NEED', text: 'Ipak u Aranđelovcu umesto Kruševca.', facts: job.facts,
-  }, transport)
-  assert.deepEqual(job.facts.locations,['Aranđelovac'])
-  const worker = await runInterview({
-    ...settings, role: 'WORKER', text: 'Krečenje privatno na Савском венцу, 25 km.',
-  }, transport)
-  assert.equal(worker.status,'READY')
-  assert.deepEqual(worker.facts.areas,['Savski venac'])
-  assert.equal(calls,0)
+  assert.deepEqual(bindCoverage('ME',['Bar','Budva','Petrovac na Moru']).areas,['Bar','Budva','Petrovac na Moru'])
+  assert.throws(() => bindCoverage('ME',['Bar 2 osobe'],20),{message:'INVALID_COVERAGE'})
+})
+
+test('canonical names in either script preserve the ordered stops and never assign coordinates', () => {
+  const selected = ['Крушевац','Aranđelovac','Савски венац','Нови Пазар']
+  const areas = ['Kruševac','Aranđelovac','Savski venac','Novi Pazar']
+  assert.deepEqual(bindCoverage('RS',selected,25),{areas,radiusKm:25})
+  assert.deepEqual(bindCoverage('RS',selected),{
+    areas,territoryIds:['gn:788975','gn:793111','gn:865958','gn:787595'],
+  })
+  assert.deepEqual(bindCoverage('RS',['Kragujevac','Крагујевац'],25),{
+    areas:['Kragujevac','Kragujevac'],radiusKm:25,
+  })
 })

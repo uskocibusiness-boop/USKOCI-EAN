@@ -6,7 +6,10 @@ import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
 import { useT } from '@/i18n'
 import { discardMedia, MediaPhoto, PhotoButton } from '@/media'
-import { Button, Field, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { blocked, canAttach, photoStep } from '@/media/photo-decisions'
+import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
+import { usePhotoCheck } from '@/media/use-photo-check'
+import { Button, Check, Field, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { displayName } from './logic.ts'
@@ -69,6 +72,14 @@ export function PhotoScreen() {
   const size = Math.min(232, Math.round(width * .55))
   const [pendingId, preview] = useState<string | null>(null)
   const [confirmedId, setOriginal] = useState(profile.avatarId)
+  const [consent, agree] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const checks = usePhotoCheck(pendingId ? [pendingId] : [], undefined, false)
+  const value = pendingId ? checks.known[pendingId] : undefined
+  const step = photoStep(value, Date.now())
+  const delay = useRetryTime(step === 'wait' ? value?.next ?? 0 : 0)
+  const busy = checks.busy || action.pending || picking
+  const needsConsent = step === 'review' || step === 'wait'
   const [removing, remove] = useState(false)
   const draft = useRef<string | null>(null)
   const committing = useRef(false)
@@ -85,14 +96,22 @@ export function PhotoScreen() {
     if (!mounted.current || committing.current) { discard(id); return }
     if (draft.current !== id) discard(draft.current)
     draft.current = id
+    checks.reset()
+    agree(false)
     preview(id)
     action.clear()
   }
   async function save(mediaId: string | null) {
-    if (committing.current || conflict) return
+    if (committing.current || conflict || busy) return
+    if (mediaId && (draft.current !== mediaId || step === 'blocked' || step === 'wait' || (needsConsent && !consent))) return
     const current = visit()
     committing.current = true
     try {
+      if (mediaId) {
+        const verified = step === 'ready' ? checks.known : await checks.check([mediaId], step === 'review' && consent)
+        agree(false)
+        if (step === 'status' || !current() || draft.current !== mediaId || !canAttach(verified?.[mediaId]?.result)) return
+      }
       const saved = await action.save('media.avatar', { mediaId })
       if (!saved) return
       draft.current = null
@@ -119,21 +138,32 @@ export function PhotoScreen() {
       onPress={refresh} loading={action.pending} />}
   </>
   return <Screen title={t('Fotografija profila')} onBack={back} testID="profile-picture"
-    footer={pendingId && !conflict ? <Button label={t('Postavite fotografiju')} loading={action.pending}
-      onPress={() => void save(pendingId)} testID="avatar-save" /> : undefined}>
+    footer={pendingId && !conflict && !blocked(value?.result) ?
+      <Button label={step === 'ready' ? t('Postavite fotografiju') : step === 'status' ? t('Proverite ishod') : t('Proverite i postavite')}
+        loading={busy} disabled={step === 'wait' || (needsConsent && !consent)}
+        onPress={() => void save(pendingId)} testID="avatar-save" /> : undefined}>
     <View style={s.preview}>
       {pendingId ? <MediaPhoto mediaId={pendingId} label={t('Nova fotografija')}
         style={{ width: size, height: size, borderRadius: size / 2 }} /> :
         <Portrait name={profile.name} avatarId={profile.avatarId} size={size} />}
       <T muted tone="detail" style={s.center}>{t('Fotografiju mogu videti drugi korisnici.')}</T>
     </View>
+    {pendingId && !conflict && <>
+      <PhotoNotice value={value} />
+      {needsConsent && !busy && <>
+        <T tone="detail" muted>{t('Pre postavljanja šaljemo ovu fotografiju servisu Google Gemini da proveri da li je prikladna za profil.')}</T>
+        <Check label={t('Dozvoljavam proveru')} checked={consent} onChange={agree} testID="avatar-consent"/>
+      </>}
+      {delay > 0 && <T muted tone="detail">{t('Pokušajte ponovo za {n} s.', { n:delay })}</T>}
+      {checks.failure && <Notice kind="warning" text={t('Provera fotografije nije završena. Pokušajte ponovo.')} />}
+    </>}
     {!removing && feedback}
-    {!conflict && !removing && (pendingId ? <LinkButton label={t('Odustanite od izmene')} disabled={action.pending}
+    {!conflict && !removing && (pendingId ? <LinkButton label={t('Odustanite od izmene')} disabled={busy}
       style={s.middle} onPress={() => select(null)} /> : <>
-      <PhotoButton kind="AVATAR" label={t('Izaberite fotografiju')} onReady={select}
-        disabled={action.pending || removing} />
+      <PhotoButton kind="AVATAR" label={t('Izaberite fotografiju')} onReady={select} onBusyChange={setPicking}
+        disabled={busy || removing} />
       {!!profile.avatarId && <LinkButton label={t('Uklonite fotografiju')} danger style={s.middle}
-        onPress={() => { action.clear(); remove(true) }} disabled={action.pending} />}
+        onPress={() => { action.clear(); remove(true) }} disabled={busy} />}
     </>)}
     <Sheet title={t('Uklonite fotografiju')} visible={removing} onClose={() => {
       if (!action.pending) { action.clear(); remove(false) }

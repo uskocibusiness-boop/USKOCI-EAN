@@ -106,38 +106,62 @@ function clearGenerated(uri: string) {
   } catch { /* The picker or Android may have released its private copy. */ }
 }
 
-export async function pickPhoto(kind: PhotoKind,signal: AbortSignal) {
-  const current = await mediaSession()
-  if (signal.aborted) return
-  const selected = await launchImageLibraryAsync({
-    mediaTypes: ['images'], allowsMultipleSelection: false, legacy: false,
-    exif: false, base64: false, allowsEditing: false, quality: 1,
-  })
-  if (selected.canceled) return
-  const source = selected.assets[0]
+async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, signal: AbortSignal) {
   const max = kind === 'AVATAR' ? 768 : 1920
+  const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
   try {
-    if (signal.aborted) return
-    const ctx = ImageManipulator.manipulate(source.uri,{ maxWidth: max, maxHeight: max })
+    const image = await ctx.renderAsync()
     try {
-      const image = await ctx.renderAsync()
+      if (signal.aborted) throw new Failure('UNAVAILABLE')
+      const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
       try {
-        const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
-        try {
-          const file = new File(output.uri)
-          if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
-          return await upload(kind,cleanPhoto(await file.bytes(),kind === 'AVATAR'),current,signal)
-        } finally {
-          clearGenerated(output.uri)
-        }
+        const file = new File(output.uri)
+        if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
+        return await upload(kind,cleanPhoto(await file.bytes(),kind === 'AVATAR'),current,signal)
       } finally {
-        image.release()
+        clearGenerated(output.uri)
       }
     } finally {
-      ctx.release()
+      image.release()
     }
   } finally {
-    if (source.uri.includes('/ImagePicker/')) clearGenerated(source.uri)
+    ctx.release()
+  }
+}
+
+// Only a task draft may pick a batch. Encode and release each image before
+// opening the next one, even when the library returns six full-size photos.
+export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > (kind === 'TASK_PHOTO' ? 6 : 1))
+    throw new Failure('INVALID_INPUT')
+  const current = await mediaSession()
+  if (signal.aborted) return []
+  const selected = await launchImageLibraryAsync({
+    mediaTypes: ['images'], allowsMultipleSelection: limit > 1, legacy: false,
+    ...(limit > 1 ? { selectionLimit: limit, orderedSelection: true } : {}),
+    exif: false, base64: false, allowsEditing: false, quality: 1,
+  })
+  if (selected.canceled) return []
+  const ids: string[] = []
+  try {
+    if (selected.assets.length > limit) throw new Failure('INVALID_INPUT')
+    for (const source of selected.assets) {
+      if (signal.aborted) throw new Failure('UNAVAILABLE')
+      ids.push(await encodePhoto(kind,source.uri,current,signal))
+    }
+    if (signal.aborted) throw new Failure('UNAVAILABLE')
+    return ids
+  } catch (error) {
+    // No partial batch is attached. A session change leaves expiry cleanup
+    // to the server instead of issuing a discard from a different account.
+    if (ids.length && (await getSession().catch(() => null))?.user.id === current.user.id) {
+      for (const id of ids) void discardMedia(id).catch(() => {})
+    }
+    throw error
+  } finally {
+    for (const source of selected.assets) {
+      if (source.uri.includes('/ImagePicker/')) clearGenerated(source.uri)
+    }
   }
 }
 

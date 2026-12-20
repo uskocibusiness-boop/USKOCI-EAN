@@ -1,264 +1,139 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { runInterview, seedCatalog, serviceMatches, type Catalog, type InterviewFacts } from '../../supabase/functions/_shared/interview/index.ts'
-import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
-import type { Language } from '../../supabase/functions/_shared/region/markets.ts'
-import { context, conversation } from './dialogue.mts'
+import { InterviewCatalog, runInterview, serviceMatches, type Catalog, type CatalogNode } from '../../supabase/functions/_shared/interview/index.ts'
+import {indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {seedCatalog} from './seed.mts'
+import {base,envelope,job,ref,respond,task,treeOf} from './dialogue.mts'
 
-const repair: Record<Language,[string,string]> = {
- 'sr-Latn':['Treba mi popravka drona u Nišu sutra, 5000 RSD ukupno.','Nudim popravku drona privatno u Nišu i Leskovcu do 30 km.'],
- 'sr-Cyrl':['Треба ми поправка дрона у Нишу сутра, 5000 RSD укупно.','Нудим поправку дрона приватно у Нишу и Лесковцу до 30 км.'],
- bs:['Trebam popravku drona u Sarajevu sutra, 150 KM ukupno.','Nudim popravku drona privatno u Sarajevu i Mostaru, 30 km.'],
- hr:['Trebam popravak drona u Zagrebu sutra, 100 EUR ukupno.','Nudim popravak drona privatno u Zagrebu i Splitu do 30 km.'],
- sl:['Potrebujem popravilo drona v Ljubljani jutri, 100 EUR skupaj.','Ponujam popravilo drona zasebno v Ljubljani in Mariboru do 30 km.'],
- mk:['Ми треба поправка на дрон во Скопје утре, 5000 денари вкупно.','Нудам поправка на дрон приватно во Скопје и Тетово до 30 км.'],
- sq:['Më duhet riparim droni në Tiranë nesër, 5000 ALL gjithsej.','Ofroj riparim droni si individ në Tiranë dhe Durrës deri në 30 km.'],
- en:['I need drone repair in Belgrade tomorrow, 5000 RSD total.','I offer drone repair as an individual in Belgrade and Novi Sad within 30 km.'],
-}
-const titles: Record<Language,string> = {
-  'sr-Latn':'Popravka drona','sr-Cyrl':'Поправка дрона',bs:'Popravka drona',hr:'Popravak drona',
-  sl:'Popravilo drona',mk:'Поправка на дрон',sq:'Riparim droni',en:'Drone repair',
-}
-const accepted = {
-  id:'a1300000-0000-4000-8000-000000100001',parentId:'a1300000-0000-4000-8000-000000000188',
-  kind:'SERVICE' as const,label:'Popravka dronova',modes:['ON_SITE' as const],discovered:true,
-}
-const catalogue: Catalog = {version:seedCatalog.version+1,nodes:[...seedCatalog.nodes,accepted]}
+const origin=indexCatalog(seedCatalog)
+const parent=ref('Molerski radovi')
+const paint=ref('Krečenje zidova')
+const plaster=ref('Gletovanje zidova')
+const site=['ON_SITE']
+const remote=['REMOTE']
+const anchor=origin.rows[parent]!
+const added: CatalogNode={id:'00000001',parentId:anchor.id,label:'Oslikavanje svetlećih sazvežđa',kind:'SERVICE',modes:['ON_SITE']}
+const future: Catalog={version:2,nodes:[...seedCatalog.nodes,added]}
+const branch={parent,path:[{kind:'SERVICE',label:added.label}],modes:site}
 
-test('eight translations of a new service have one stable proposal, then one accepted ID in both directions', async () => {
-  for (const language of Object.keys(repair) as Language[]) {
-    const [taskText,workText] = repair[language]
-    const task = conversation(language,'NEED')
-    const profile = conversation(language,'WORKER')
-    const job = await task.say(taskText)
-    const worker = await profile.say(workText)
-    for (const result of [job,worker]) {
-      assert.equal(result.status,'READY',language)
-      const service = result.facts.services[0]!
-      assert.equal(service.id,null)
-      assert.equal(service.label,accepted.label)
-      assert.equal(service.parentId,accepted.parentId)
-      assert.deepEqual(service.path,[{kind:'SERVICE',label:accepted.label}])
-      assert.deepEqual(service.modes,['ON_SITE'])
-    }
-    assert.equal(job.facts.title,titles[language])
-    assert.equal(worker.facts.services[0]!.capacity,'PRIVATE')
-    assert.equal(worker.facts.areas?.length,2)
-    assert.equal(worker.facts.radiusKm,30)
-    const rebound = await task.say(taskText,catalogue)
-    const direct = await conversation(language,'WORKER').say(workText,catalogue)
-    assert.equal(rebound.facts.services[0]!.id,accepted.id)
-    assert.equal(direct.facts.services[0]!.id,accepted.id)
-    assert.ok(serviceMatches(catalogue,rebound.facts.services[0]!.id!,direct.facts.services[0]!.id!,'ON_SITE'))
-    assert.equal(task.calls()+profile.calls(),0)
+test('the provider can nominate any existing leaf in either role, even beyond the 20th and 300th entries',async()=>{
+  for(const n of [paint,plaster,ref('Izrada veb-sajtova'),ref('Podešavanje i održavanje veb-hostinga')]){
+    const target=origin.rows[n]!
+    const modes=[target.modes[0]]
+    const taskInput={...task,services:[{ref:n,modes}],places:modes[0]==='ON_SITE'?['Novi Sad']:[]}
+    const profileInput={...job,services:[{ref:n,modes,capacity:'PRIVATE'}],places:modes[0]==='ON_SITE'?['Vojvodina']:[]}
+    for(const result of [await respond(taskInput),await respond(profileInput,{role:'WORKER'})])
+      assert.equal(result.facts.services[0]?.id,target.id)
   }
-  const distinct = await conversation('sr-Latn','WORKER').say('Servis dronova privatno u Nišu do 15 km.',catalogue)
-  assert.equal(distinct.facts.services[0]?.id,null)
-  assert.equal(distinct.facts.services[0]?.label,'Servis dronova')
 })
 
-test('known and new offers retain independent modes, areas and legal declarations in several languages', async () => {
-  const cases: [Language,string][] = [
-    ['sr-Latn','Nudim popravku dronova na terenu privatno u Nišu i Leskovcu do 25 km i izradu veb sajtova na daljinu poslovno.'],
-    ['sr-Cyrl','Нудим поправку дронова приватно у Нишу и Лесковцу до 25 км и израду веб сајтова на даљину пословно.'],
-    ['sq','Ofroj riparim droni si individ në Tiranë dhe Durrës deri në 25 km dhe krijim faqeje interneti online si biznes.'],
-    ['en','I offer drone repair on site in Belgrade and Novi Sad within 25 km as an individual and website development remotely as a business.'],
+test('the provider chooses the novel parent and path, later snapshots rebind the same path to one ID',async()=>{
+  for(const role of ['NEED','WORKER'] as const){
+    const draft=await respond({...role==='NEED'?task:job,
+      services:[{...branch,...role==='WORKER'?{capacity:'PRIVATE'}:{}}]}, {role})
+    const proposed=draft.facts.services[0]!
+    assert.equal(proposed.id,null)
+    assert.equal(proposed.parentId,anchor.id)
+    assert.deepEqual(proposed.path,branch.path)
+    const saved=await runInterview({...base,role,facts:draft.facts,catalog:future},async req=>{
+      assert.equal(treeOf(req).rows.length,370)
+      const context=JSON.parse(req.contents[0]!.parts[0]!.text)
+      assert.equal(context.known.services[0].ref,0)
+      assert.equal(context.known.services[0].path,undefined)
+      return envelope({reply:'Pogledajte sačuvane izmene.',status:'READY'})
+    })
+    assert.equal(saved.facts.services[0]?.id,added.id)
+    assert.equal(draft.facts.services[0]?.id,null)
+    assert.ok(serviceMatches(future,added.id,anchor.id,'ON_SITE'))
+    assert.equal(serviceMatches(future,added.id,origin.rows[plaster]!.id,'ON_SITE'),false)
+  }
+})
+
+test('a previously unknown service family may start at the root, with the exact model path',async()=>{
+  const path=[{kind:'GROUP',label:'Rad sa optičkim vlaknima'},{kind:'GROUP',label:'Svetleći motivi'},
+    {kind:'SERVICE',label:'Ugradnja svetlećih panela'}]
+  const result=await respond({...task,services:[{parent:0,path,modes:site}]})
+  assert.deepEqual(result.facts.services[0]?.path,path)
+  assert.equal(result.facts.services[0]?.parentId,origin.rows[0]?.id)
+})
+
+test('one conditional snapshot per turn survives out-of-order Edge calls and does not roll back the cache',async()=>{
+  const cache=new InterviewCatalog()
+  assert.throws(()=>cache.bind(undefined,null))
+  const known=cache.bind(undefined,seedCatalog)
+  assert.equal(cache.bind(known,null),known)
+  const v2=cache.bind(known,future)
+  assert.equal(cache.bind(known,null),known)
+  assert.equal(cache.bind(known,seedCatalog),known)
+  assert.equal(cache.latest,v2)
+  assert.notDeepEqual(modelRequest(base).request.systemInstruction,
+    modelRequest({...base,catalog:v2}).request.systemInstruction)
+  for(const role of ['NEED','WORKER'] as const){
+    const body=modelRequest({...base,role,catalog:cache.bind(cache.latest,null)}).request
+    const current=treeOf(body)
+    assert.equal(current.rows[0]?.[3],added.label)
+    assert.equal(current.count,370)
+    assert.equal(current.version,2)
+  }
+  assert.throws(()=>cache.bind(v2,{version:3,nodes:future.nodes.slice(1)}))
+  assert.equal(cache.latest,v2)
+})
+
+test('cycles, duplicate identities, missing ancestors and ambiguous alternate names are rejected as a whole',()=>{
+  for(const node of [
+    {...added,parentId:added.id},{...added,id:anchor.id},{...added,parentId:'unknown'},
+    {...added,aliases:['moleraj']},{...added,kind:'GROUP' as const},{...added,modes:[]},
+  ]) assert.throws(()=>indexCatalog({version:2,nodes:[...seedCatalog.nodes,node]}))
+})
+
+test('a profile can mix private work, workshop exchange, remote work, new skills and descendant exclusions',async()=>{
+  const workshop=origin.rows.findIndex(n=>n.exchange===true)
+  const services=[
+    {ref:parent,modes:site,capacity:'PRIVATE'},
+    {ref:ref('Izrada veb-sajtova'),modes:remote,capacity:'PRIVATE'},
+    {ref:workshop,modes:remote,capacity:'PRIVATE',ship:true,exchangeCity:'Niš'},
+    {...branch,capacity:'PRIVATE'},
   ]
-  for (const [language,words] of cases) {
-    const {say,calls} = conversation(language,'WORKER')
-    const result = await say(words)
-    assert.equal(result.status,'READY',language)
-    assert.equal(result.facts.radiusKm,25)
-    assert.equal(result.facts.areas?.length,2,language)
-    assert.deepEqual(result.facts.services.map(s => [s.label,s.modes,s.capacity]),[
-      ['Popravka dronova',['ON_SITE'],'PRIVATE'],['Izrada veb-sajtova',['REMOTE'],'BUSINESS'],
-    ],language)
-    if (language === 'en' || language === 'sr-Latn') {
-      const result = await say(language === 'en' ? 'Remove drone repair.' : 'Ukloni popravku drona.',catalogue)
-      assert.equal(result.status,'READY')
-      assert.equal(result.facts.services.length,1)
-      assert.equal(result.facts.services[0]!.label,'Izrada veb-sajtova')
-      assert.equal(result.facts.areas,undefined)
-      assert.equal(result.facts.radiusKm,undefined)
-    }
-    assert.equal(calls(),0)
+  const result=await respond({...job,services,excludedRefs:[plaster]},{role:'WORKER'})
+  const facts=result.facts
+  assert.equal(facts.services.length,4)
+  assert.equal(facts.services[2]?.handoff?.localExchange?.city,'Niš')
+  assert.deepEqual(facts.services[2]?.handoff?.shippingCountries,['RS'])
+  assert.deepEqual(facts.excludedServiceIds,[origin.rows[plaster]?.id])
+  assert.ok(serviceMatches(seedCatalog,origin.rows[paint]!.id,anchor.id,'ON_SITE',facts.excludedServiceIds))
+  assert.equal(serviceMatches(seedCatalog,origin.rows[plaster]!.id,anchor.id,'ON_SITE',facts.excludedServiceIds),false)
+})
+
+test('no guessed substitute for an unavailable ID, conflicting branch, unavailable mode or missing declaration',async()=>{
+  for(const row of [
+    {ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
+    {ref:paint,modes:[]},{ref:paint,capacity:'PRIVATE',modes:site},
+    {ref:paint,modes:site,ship:true},{...branch,ref:parent},{...branch,parent:0},
+    {...branch,path:[]},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
+    {...branch,path:[{kind:'GROUP',label:'Nove veštine'}]},
+    {...branch,path:[{kind:'SERVICE',label:'Broj 0601234567'}]},
+    {...branch,path:[{kind:'SERVICE',label:'Slikanje u gradu',id:'forged'}]},
+    {...branch,path:Array(9).fill(branch.path[0])},
+  ]) await assert.rejects(respond({...task,services:[row]}))
+  const profile=(service:Record<string,unknown>)=>({...job,services:[{ref:parent,modes:site,...service}]})
+  await assert.rejects(respond(profile({}),{role:'WORKER'}))
+  await assert.rejects(respond(profile({capacity:'BUSINESS'}),{role:'WORKER'}))
+  const enabled=await respond(profile({capacity:'BUSINESS'}),{role:'WORKER',businessEnabled:true})
+  assert.equal(enabled.facts.services[0]?.capacity,'BUSINESS')
+  await assert.rejects(respond({...job,excludedRefs:[parent]},{role:'WORKER'}))
+})
+
+test('all named areas and radius coverage come exclusively from the structured model choice',async()=>{
+  const input={role:'WORKER' as const,text:'Gde sve mogu da ponudim usluge?'}
+  for(const places of [['Vojvodina'],['Srbija'],['Beograd','Novi Sad','Kikinda','Prokuplje']]){
+    const facts=(await respond({...job,places},input)).facts
+    assert.equal(facts.territoryIds?.length,places.length)
+    assert.equal(facts.radiusKm,undefined)
   }
-})
-
-test('a job requires one service while a worker can offer two in either order', async () => {
-  for (const pair of ['servis dronova i krečenje zidova','krečenje zidova i servis dronova','servis dronova i popravku mikroskopa']) {
-    const w = conversation('sr-Latn','WORKER')
-    const offer = await w.say('Nudim '+pair+' privatno u Nišu do 25 km.')
-    assert.equal(offer.status,'READY',pair)
-    assert.equal(offer.facts.services.length,2)
-    assert.ok(offer.facts.services.some(s=>s.label==='Servis dronova'))
-    const n = conversation('sr-Latn','NEED')
-    const request = await n.say('Treba mi '+pair+' u Nišu sutra, 5000 din.')
-    assert.equal(request.missing[0],'single')
-    assert.equal(request.facts.services.length,0)
-    const chosen = await n.say('Samo servis dronova.')
-    assert.equal(chosen.status,'READY')
-    assert.equal(chosen.facts.services[0]?.label,'Servis dronova')
-    assert.equal(chosen.facts.price?.minor,500000)
-    assert.equal(w.calls()+n.calls(),0)
-  }
-})
-
-test('an area question cannot turn a service edit or shipping country into a city', async () => {
-  const {say,calls} = conversation('sr-Latn','WORKER')
-  assert.equal((await say('Nudim servis dronova privatno na terenu.')).missing[0],'areas')
-  const another = await say('Dodaj i krečenje zidova.')
-  assert.equal(another.facts.areas,undefined)
-  assert.equal(another.facts.services.length,2)
-  await say('Privatno obe.')
-  await say('Niš i Novi Sad, do 25 km.')
-  assert.deepEqual((await say('Ipak u Zrenjaninu i u Pančevu.')).facts.areas,['Zrenjanin','Pančevo'])
-  assert.deepEqual((await say('Beograd umesto Pančeva.')).facts.areas,['Zrenjanin','Beograd'])
-  assert.deepEqual((await say('Izbaci Zrenjanin.')).facts.areas,['Beograd'])
-  const shipping = await say('Dodaj popravku drona online uz slanje poštom za Srbiju poslovno.')
-  assert.deepEqual(shipping.facts.areas,['Beograd'])
-  assert.deepEqual(shipping.facts.services.at(-1)?.handoff?.shippingCountries,['RS'])
-  const audio = await say('Dodaj poslovno obradu zvučnih zapisa na daljinu.')
-  assert.equal(audio.status,'READY')
-  assert.deepEqual(audio.facts.areas,['Beograd'])
-  assert.equal(audio.facts.services.at(-1)?.label,'Obrada zvučnih zapisa')
-  assert.deepEqual(audio.facts.services.at(-1)?.modes,['REMOTE'])
-  assert.equal(audio.facts.services.at(-1)?.handoff,undefined)
-  assert.equal(calls(),0)
-})
-
-test('meeting for pickup preserves remote work, other service locations and a dual-mode offer', async () => {
-  const task = conversation('sr-Latn','NEED')
-  const worker = conversation('sr-Latn','WORKER')
-  const both = conversation('sr-Latn','WORKER')
-  const order = await task.say('Treba mi popravka drona na daljinu, sutra, 5000 RSD ukupno.')
-  assert.equal(order.missing[0],'handoffNeed')
-  const filming = await worker.say('Nudim snimanje dronom privatno u Beogradu do 30 km.')
-  assert.equal(filming.facts.services[0]?.parentId?.slice(-3),'234')
-  await worker.say('Dodaj popravku drona privatno na daljinu.')
-  for (const dialog of [task,worker]) {
-    const exchange = await dialog.say('Lično preuzimanje u Novom Sadu.')
-    assert.equal(exchange.status,'READY')
-    assert.deepEqual(exchange.facts.services.at(-1)?.modes,['REMOTE'])
-    assert.deepEqual(exchange.facts.services.at(-1)?.handoff?.localExchange,{countryCode:'RS',city:'Novi Sad'})
-    assert.equal(exchange.facts.locations,undefined)
-    if (dialog===worker) {
-      assert.deepEqual(exchange.facts.areas,['Beograd'])
-      assert.equal(exchange.facts.radiusKm,30)
-      assert.deepEqual(exchange.facts.services[0],filming.facts.services[0])
-    }
-  }
-  await both.say('Nudim popravku dronova i na terenu i na daljinu, privatno u Beogradu, 25 km.')
-  const shipment = await both.say('Šaljem poštom za Srbiju.')
-  assert.deepEqual(shipment.facts.services[0]?.modes,['ON_SITE','REMOTE'])
-  assert.deepEqual(shipment.facts.services[0]?.handoff?.shippingCountries,['RS'])
-  assert.deepEqual(shipment.facts.areas,['Beograd'])
-  assert.equal(task.calls()+worker.calls()+both.calls(),0)
-})
-
-test('editing a file and digitising a tape require different handoff questions', async () => {
-  const {say,calls} = conversation('sr-Latn','WORKER')
-  const digital = await say('Nudim montažu snimaka sa drona privatno na daljinu.')
-  assert.equal(digital.status,'READY')
-  const physical = await say('Dodaj digitalizaciju starih VHS kaseta na daljinu, privatno.')
-  assert.equal(physical.missing[0],'handoffNeed')
-  assert.equal((await say('Šaljem poštom.')).missing[0],'handoff')
-  const done = await say('Srbija.')
-  assert.equal(done.status,'READY')
-  assert.deepEqual(done.facts.services[0],digital.facts.services[0])
-  assert.deepEqual(done.facts.services[1]?.handoff?.shippingCountries,['RS'])
-  assert.equal(calls(),0)
-})
-
-test('the noun after a clarification can complete the same offer without a repeated question', async () => {
-  const {say,calls} = conversation('sr-Latn','WORKER')
-  const start = await say('Popravljam dronove privatno u Nišu i Beogradu, do 25 km.')
-  assert.equal(start.missing[0],'specify')
-  const help = await say('Ne znam naziv.')
-  assert.equal(help.missing[0],'specify')
-  assert.notEqual(help.reply,start.reply)
-  assert.deepEqual(help.facts,start.facts)
-  const proposal = await say('Servis dronova.')
-  assert.equal(proposal.status,'READY')
-  assert.deepEqual(proposal.facts.areas,['Niš','Beograd'])
-  assert.deepEqual(proposal.facts.services[0]?.modes,['ON_SITE'])
-  assert.equal(proposal.facts.services[0]?.capacity,'PRIVATE')
-  assert.equal(calls(),1)
-  // The absence of a catalogue ID is not evidence of a repeated answer.
-  const unclear = await say('Nešto mi je promaklo.')
-  assert.equal(unclear.status,'ASK')
-  assert.deepEqual(unclear.facts,proposal.facts)
-  const different = conversation('sr-Latn','WORKER')
-  await different.say('Popravljam dronove privatno u Nišu, do 25 km.')
-  const other = await different.say('Krečenje zidova.')
-  assert.ok(other.missing.includes('capacity'))
-  assert.equal(other.facts.services[0]?.capacity,undefined)
-})
-
-test('a reply to a naming question is not itself evidence of a marketable service', async () => {
-  const opening = 'Imam jedan zadatak u Nišu sutra, 5000 dinara ukupno.'
-  const vague: Record<Language,string> = {
-    'sr-Latn':'Nisam siguran.', 'sr-Cyrl':'Не знам.',bs:'Hvala lijepo.',hr:'Ne znam naziv.',
-    sl:'Ne vem.',mk:'Не сум сигурен.',sq:'Nuk e di.',en:'Not sure.',
-  }
-  for (const language of Object.keys(vague) as Language[]) {
-    const base = context(language,'NEED')
-    const text = repair[language][0]
-    const before = await runInterview({...base,text:vague[language]})
-    assert.equal(before.missing[0],'specify')
-    const history = [{role:'assistant' as const,text:before.reply}]
-    const clarify = await runInterview({...base,text:vague[language],facts:before.facts,history},
-      async()=>assert.fail('an acknowledgement has no work to extract'))
-    assert.equal(clarify.source,'LOCAL')
-    assert.notEqual(clarify.reply,before.reply)
-    assert.equal(clarify.status,'ASK')
-    assert.deepEqual(clarify.facts.services,[])
-    const actual = await runInterview({...base,text,facts:clarify.facts,history:[{role:'assistant',text:clarify.reply}]})
-    assert.equal(actual.status,'READY',language)
-    assert.equal(actual.facts.services[0]?.label,accepted.label)
-  }
-  for (const unclear of ['Kako god.', 'Bilo šta.', 'Po dogovoru.', 'To je sve.', 'Pitanje je nejasno.',
-    'Nešto oko računara.', 'Treba mi neko pouzdan.', 'Any kind of work.', 'Whatever is needed.', 'Thank you.']) {
-    const {say} = conversation('sr-Latn','NEED')
-    const initial = await say(opening)
-    const answer = await say(unclear)
-    assert.equal(answer.status,'ASK',unclear)
-    assert.deepEqual(answer.facts.services,[],unclear)
-    assert.deepEqual(answer.facts.price,initial.facts.price)
-    assert.deepEqual(answer.facts.locations,initial.facts.locations)
-    const done = await say('Popravka teleskopa.')
-    assert.equal(done.status,'READY')
-    assert.equal(done.facts.services[0]?.label,'Popravka teleskopa')
-  }
-})
-
-test('a focused long profile keeps relevant candidates, the latest correction and no duplicated current turn', async () => {
-  const services = seedCatalog.nodes.filter(row => row.kind === 'SERVICE' && row.label !== 'Dizajn logotipa')
-    .slice(0,45).map(row => ({id:row.id,label:row.label,modes:row.modes,capacity:'PRIVATE' as const}))
-  const facts: InterviewFacts = {services}
-  const text = 'Ipak bih da nudim dizajn logotipa.'
-  const {request} = modelRequest({...context('sr-Latn','WORKER'),text,facts,focus:{field:'service',serviceIndex:2},
-    history:[{role:'user',text:'U početku ' + 'opis '.repeat(90) + 'ispravka na kraju.'},
-      {role:'user',text},{role:'user',text:'kontakt@example.invalid'}]},facts,['specify'])
-  const data = JSON.parse(request.contents[0]!.parts[0]!.text)
-  assert.ok(data.catalogue.length<=20)
-  assert.ok(data.catalogue.some((row:unknown[])=>row[2]==='Dizajn logotipa'))
-  assert.equal(data.known.serviceCount,45)
-  assert.equal(data.known.services.length,8)
-  assert.equal(data.known.services[0].label,services[2]!.label)
-  assert.equal(data.history.length,1)
-  assert.match(data.history[0].text,/ispravka na kraju/)
-  assert.ok(data.history[0].text.length<=220)
-  assert.doesNotMatch(JSON.stringify(request),/kontakt@|a1300000/)
-})
-
-test('a model may not embed a place, role or work mode in a global service label', async () => {
-  for (const newName of ['Servis dronova u Nišu','Servis dronova si individ','Servis dronova preko interneta']) {
-    const result = await runInterview({...context('sr-Latn','WORKER'),text:'Mogu da popravljam dronove privatno u Nišu, 25 km.'},
-      async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({
-        decision:'ALLOW',services:[{action:'INCLUDE',newName,quote:'popravljam dronove'}],
-      })}]}}]}))
-    assert.equal(result.status,'ASK',newName)
-    assert.equal(result.facts.services.length,0)
-  }
+  const nearby=(await respond({...job,places:['Futog'],radiusKm:15},input)).facts
+  assert.equal(nearby.radiusKm,15)
+  assert.equal(nearby.territoryIds,undefined)
+  await assert.rejects(respond({...job,places:['Vojvodina'],radiusKm:15},input))
+  await assert.rejects(respond({...job,territoryIds:['fake']},input))
 })

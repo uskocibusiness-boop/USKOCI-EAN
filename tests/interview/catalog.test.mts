@@ -2,11 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  seedCatalog, selectCandidates, serviceMatches, type Catalog, type CatalogNode, type Mode,
+  serviceMatches, type Catalog, type CatalogNode, type Mode,
 } from '../../supabase/functions/_shared/interview/index.ts'
 import {
-  findMentions, indexCatalog, resolvePath, suggestService,
+  indexCatalog, resolvePath,
 } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { seedCatalog } from './seed.mts'
 import { key, validLabel } from '../../supabase/functions/_shared/interview/text.ts'
 
 const id = (num: number) => 'a1300000-0000-4000-8000-000000000' + String(num).padStart(3, '0')
@@ -67,27 +68,19 @@ test('future descendants respect ancestor exclusions without hiding sibling serv
   assert.equal(serviceMatches(future, id(4), added.id, 'ON_SITE'), false)
 })
 
-test('case, script, morphology and real aliases resolve without changing the label', () => {
+test('all public labels and existing alternate names resolve to a single identity only', () => {
   assert.equal(key('Ђорђе Љубиша Његош Џак ѕидови Ѓорѓи'), 'djordje ljubisa njegos dzak sidovi gorgi')
   assert.equal(key('Čišćenje'), key('Чишћење'))
-  for (const text of ['krečenje zidova', 'krečenje', 'КРЕЧЕЊЕ', 'wall painting', 'pleskanje sten', 'lyerje muresh', 'бојадисување ѕидови']) {
-    assert.equal(findMentions(index, text)[0]?.node.id, id(5), text)
+  for (const node of index.rows) {
+    for (const name of [node.label,...node.aliases ?? []]) assert.equal(index.names.get(key(name))?.id,node.id)
   }
-  assert.deepEqual(findMentions(index, 'Molerske radove, osim gletovanja i krečenja').map(m => [m.node.id, m.negative]),
-    [[id(4), false], [id(6), true], [id(5), true]])
-  assert.equal(findMentions(index, 'Dekorativno krečenje')[0]?.node.id, id(8))
-  assert.equal(findMentions(index, 'Čišćenje i održavanje').length, 0)
 })
 
-test('contextual lookup sends only a shortlist and can reuse a completed path by alias', () => {
-  const rows = selectCandidates(seedCatalog, 'Treba mi krečenje zidova')
-  assert.equal(rows[0]?.id, id(5))
-  assert.ok(rows.some(row => row.id === id(4)))
-  assert.ok(rows.length <= 28)
+test('only the path specified by the provider can resolve by exact alias or introduce a branch', () => {
   assert.deepEqual(resolvePath(index, id(3), [
     { kind: 'SERVICE', label: 'Molerski radovi' }, { kind: 'SERVICE', label: 'wall painting' },
   ], ['ON_SITE']), { id: id(5), label: 'Krečenje zidova', modes: ['ON_SITE'] })
-  const novel = suggestService(index, 'Servis dronova', ['ON_SITE'])
+  const novel = resolvePath(index, id(188), [{kind:'SERVICE',label:'Servis dronova'}], ['ON_SITE'])
   assert.ok(novel)
   assert.equal(novel.id, null)
   assert.equal(novel.parentId, id(188))

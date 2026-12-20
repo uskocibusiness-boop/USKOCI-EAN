@@ -3,14 +3,17 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { runInterview, type Role } from '../../supabase/functions/_shared/interview/index.ts'
+import { ref, respond, job, task } from './dialogue.mts'
+import type { Role } from '../../supabase/functions/_shared/interview/index.ts'
 
 const migration = readFileSync(new URL('../../supabase/migrations/20261220062128_catalog.sql', import.meta.url), 'utf8')
 const image = 'public.ecr.aws/supabase/postgres:17.12.0.009'
 
 async function statement(role: Role, language: string, text: string) {
-  const result = await runInterview({ role, language, text, now: '2026-12-20T07:00:00Z',
-    timeZone: 'Europe/Belgrade', market: 'RS', currency: 'RSD' })
+  const label = text.includes('Niš') ? 'Dijagnostika dronova' : 'Servis dronova'
+  const services = [{ parent:ref('Tehnička podrška'),
+    path:[{kind:'SERVICE',label}],modes:['ON_SITE'],...(role==='WORKER' ? {capacity:'PRIVATE'} : {}) }]
+  const result = await respond({...role === 'NEED' ? task : job,services}, {role,language,text})
   assert.equal(result.status, 'READY')
   const plan = result.facts.services[0]
   assert.equal(plan?.id, null)

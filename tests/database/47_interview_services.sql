@@ -1,5 +1,5 @@
 -- Run through scripts/local/contracts.py with fixture 00 inside its rollback.
--- Synthetic Edge begin/finish payloads, using the same plans as the pure TS
+-- Synthetic Edge begin/reserve/finish with simulated Gemini metering, using the same plans as the pure TS
 -- and concurrency tests. No model, live account, email or network required.
 create function pg_temp.ready_interview(member_id uuid, kind text, words text, facts jsonb)
 returns uuid language plpgsql as $$
@@ -8,7 +8,8 @@ declare
   draft uuid := gen_random_uuid();
   rid uuid := gen_random_uuid();
   packet jsonb := jsonb_build_object('requestId',rid,'draftId',draft,'version',0,'role',kind,'text',words);
-  result jsonb := jsonb_build_object('status','READY','missing','[]'::jsonb,'source','LOCAL',
+  result jsonb := jsonb_build_object('status','READY','missing','[]'::jsonb,'source','GEMINI',
+    'usage','{"promptTokenCount":201,"candidatesTokenCount":104,"thoughtsTokenCount":4,"totalTokenCount":309}'::jsonb,
     'reply','Proverite podatke.','facts',facts);
   receipt jsonb;
   points jsonb := '[{"placeId":"gn:3194360","latitude":45.25483,"longitude":19.8319,"confirmed":true}]';
@@ -19,14 +20,17 @@ begin
   perform pg_temp.expect(receipt->>'state'='ACQUIRED' and receipt->>'role'=kind
     and receipt->>'text'=words and receipt->>'currency'='RSD' and receipt->'history'='[]'::jsonb
     and jsonb_array_length(receipt#>'{catalog,nodes}')>300,'authenticated interview opens with the current catalogue');
+  receipt:=public.uskoci_interview_step(member_id,sid,'reserve',packet||'{"model":"gemini-fixture","reserve":1800}');
+  perform pg_temp.expect(receipt->'allowed'='true'::jsonb,'one metered Gemini reservation is required');
   receipt:=public.uskoci_interview_step(member_id,sid,'finish',packet||jsonb_build_object('result',result));
   perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,stage}'='READY'
     and receipt#>>'{draft,version}'='1' and receipt#>'{draft,facts,services}'=facts->'services',
     'completed interview retains the unresolved service proposals');
   receipt:=public.uskoci_interview_step(member_id,sid,'begin',packet);
   perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,version}'='1'
-    and jsonb_array_length(receipt#>'{draft,turns}')=1 and not exists(
-      select from private.model_usage where user_id=member_id and request_id=rid
+    and jsonb_array_length(receipt#>'{draft,turns}')=1 and (
+      select count(*)=1 and bool_and(reserved=1800 and charged=309 and metering=result->'usage')
+        from private.model_usage where user_id=member_id and request_id=rid
     ),'an exact retry does not spend, append or increment the draft');
   if kind='WORKER' then
     points:=points||'[{"placeId":"gn:792680","latitude":44.8176,"longitude":20.4633,"confirmed":true}]'::jsonb;
@@ -51,6 +55,8 @@ declare
   actual private.jobs;
 begin
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  update private.model_limits set enabled=true,model='gemini-fixture',max_turn_tokens=1800,
+    user_day_tokens=9000,day_tokens=1000000000 where singleton;
   foreach profile_first in array array[true,false] loop
     owner_id:=pg_temp.person('Mina');
     worker:=pg_temp.person('Marko');

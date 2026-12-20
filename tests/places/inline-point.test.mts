@@ -24,10 +24,10 @@ test('one location card follows the relevant answered pair while price, timing a
   assert.equal(inlinePointTurn(d), 'a')
   d.turns.push(turn('d', 'На Детелинари', { state: 'FAILED' }), turn('e', 'Detelinara', { state: 'SENT', reply: null }))
   assert.equal(inlinePointTurn(d), 'a')
-  d.turns.push(turn('f', 'Ипак на Југовићеву.'), turn('g', 'Cena 4.000 dinara.'))
+  d.turns.push(turn('f', 'Ипак на Југовићеву.', {placesChanged:true}), turn('g', 'Cena 4.000 dinara.'))
   d.facts.locations = ['Jugovićevo']
   assert.equal(inlinePointTurn(d), 'f')
-  d.turns.push(turn('h', 'Neka bude tamo.', { focus: { field: 'places', placeIndex: 0 } }))
+  d.turns.push(turn('h', 'Neka bude tamo.', { placesChanged:true, focus: { field: 'places', placeIndex: 0 } }))
   assert.equal(inlinePointTurn({ ...d, stage: 'READY' }), 'h')
   d.turns.push(turn('i', 'Jugovićevo', { focus: { field: 'title' } }))
   assert.equal(inlinePointTurn(d), 'h')

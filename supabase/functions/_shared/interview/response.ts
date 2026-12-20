@@ -1,0 +1,197 @@
+import { privacyReason } from '../moderation/privacy.ts'
+import { isMarketCode } from '../region/markets.ts'
+import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
+import { localDayRange, resolveLocalTime } from '../region/time.ts'
+import { bindCoverage, coverageIssues } from './coverage.ts'
+import { availableModes, type Index } from './catalog.ts'
+import { checkedReference, cleanPlace, fields, requireValue as check, serviceFromModel } from './services.ts'
+import { clean, key } from './text.ts'
+import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
+
+type Schedule = NonNullable<InterviewFacts['schedule']>
+
+// The provider supplies local calendar components. The market owns its zone,
+// including both DST transitions. An ambiguous time has no implicit offset.
+function instant(value: unknown, zone: string, end: boolean, dayAllowed: boolean): string {
+  check(typeof value === 'string')
+  if (dayAllowed && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const day = localDayRange(value, zone)
+    check(day)
+    return end ? day.endsAt : day.startsAt
+  }
+  check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
+  const point = resolveLocalTime(value.slice(0,10), value.slice(11), zone)
+  check(point.kind === 'unique')
+  return point.instant
+}
+
+function schedule(value: unknown, zone: string): Schedule {
+  fields(value, ['kind','from','until'])
+  const {kind,from,until} = value
+  check(kind === 'FLEXIBLE' || kind === 'FIXED_WINDOW')
+  const result: Schedule = {kind}
+  if (from !== undefined) result.startsAt = instant(from,zone,false,kind === 'FLEXIBLE')
+  if (until !== undefined) result.endsAt = instant(until,zone,true,kind === 'FLEXIBLE')
+  return result
+}
+
+function positive(n: unknown, max = 2_147_483_647): number {
+  check(typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 && n <= max)
+  return n
+}
+
+function publicField(value: unknown, max: number) {
+  check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
+    && value.trim().length >= 2 && !privacyReason(value))
+  return value.trim()
+}
+
+function clearPrice(facts: InterviewFacts) {
+  delete facts.price
+  delete facts.priceMode
+  delete facts.priceBasis
+}
+
+function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
+  for (const field of clear) {
+    if (field === 'places') delete facts.locations
+    else if (field === 'price') clearPrice(facts)
+    else {
+      check(field === 'schedule' || field === 'durationMinutes' || field === 'people'
+        || field === 'description' || field === 'title')
+      delete facts[field]
+    }
+  }
+  if ('places' in patch) {
+    check(Array.isArray(patch.places) && patch.places.length <= 12)
+    if (patch.places.length) facts.locations = patch.places.map(cleanPlace)
+    else delete facts.locations
+  }
+  if ('title' in patch) facts.title = publicField(patch.title,160)
+  if ('description' in patch) facts.description = publicField(patch.description,4000)
+  if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
+  if ('durationMinutes' in patch) facts.durationMinutes = positive(patch.durationMinutes)
+  if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
+  if ('payment' in patch) {
+    fields(patch.payment, ['mode','minor','basis'])
+    const {mode,minor,basis} = patch.payment
+    check(mode === 'OFFERS' || mode === 'MY_PRICE')
+    clearPrice(facts)
+    facts.priceMode = mode
+    if (mode === 'MY_PRICE') {
+      if (minor !== undefined) {
+        check(isPriceMinor(minor))
+        facts.price = {minor,currency:input.currency}
+      }
+      if (basis !== undefined) {
+        check(basis === 'TOTAL' || basis === 'PER_PERSON' || basis === 'HOURLY')
+        facts.priceBasis = basis
+      }
+    } else check(minor === undefined && basis === undefined)
+  }
+}
+
+function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
+  let labels = facts.areas ?? []
+  let radius = facts.radiusKm
+  for (const field of clear) {
+    if (field === 'places') { labels = []; radius = undefined }
+    else if (field === 'radiusKm') radius = undefined
+    else if (field === 'exclusions') delete facts.excludedServiceIds
+    else if (field === 'bio') delete facts.bio
+    else check(false)
+  }
+  if ('bio' in patch) facts.bio = publicField(patch.bio,1500)
+  if ('excludedRefs' in patch) {
+    check(Array.isArray(patch.excludedRefs))
+    const excluded = patch.excludedRefs.map(ref => {
+      const node = checkedReference(index,ref)
+      check(node.kind === 'SERVICE')
+      return node.id
+    })
+    facts.excludedServiceIds = [...new Set(excluded)]
+  }
+  if ('places' in patch) {
+    check(Array.isArray(patch.places))
+    labels = patch.places.map(cleanPlace)
+  }
+  if ('radiusKm' in patch) radius = positive(patch.radiusKm,500)
+  if ('places' in patch || 'radiusKm' in patch || clear.includes('radiusKm') || clear.includes('places')) {
+    check(isMarketCode(input.market))
+    delete facts.areas
+    delete facts.radiusKm
+    delete facts.territoryIds
+    Object.assign(facts,bindCoverage(input.market,labels,radius))
+  }
+}
+
+function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
+  const work = input.role === 'WORKER'
+  check(facts.services.length && (work || facts.services.length === 1))
+  const selected = new Set<string>()
+  for (const row of facts.services) {
+    const node = index.byId.get(row.id ?? row.parentId ?? '')
+    check(node && row.modes.length && (work || row.modes.length === 1))
+    if (work) {
+      check(row.capacity === 'PRIVATE' || (row.capacity === 'BUSINESS' && input.businessEnabled))
+      check(!row.id || !facts.excludedServiceIds?.includes(row.id))
+    }
+    for (const mode of row.modes) {
+      const identity = (row.id ?? key(row.label)) + ':' + mode
+      check(!selected.has(identity) && (node.kind !== 'SERVICE' || availableModes(index,node).includes(mode)))
+      selected.add(identity)
+      if (mode === 'REMOTE' && node.exchange) check(row.handoff?.required)
+    }
+  }
+  const onSite = facts.services.some(s => s.modes.includes('ON_SITE'))
+  if (work) {
+    if (onSite) check(!coverageIssues(input,facts).length)
+    else check(!facts.areas?.length && !facts.territoryIds?.length && facts.radiusKm == null)
+    return
+  }
+  if (onSite) check(facts.locations?.length)
+  else check(!facts.locations?.length)
+  check(facts.title && facts.description && facts.people && facts.schedule && facts.priceMode)
+  if (facts.priceMode === 'MY_PRICE') {
+    check(facts.priceBasis && facts.price?.currency === input.currency && isPriceMinor(facts.price.minor,
+      facts.priceBasis === 'TOTAL' ? facts.people : 1))
+    if (facts.priceBasis === 'HOURLY') check(facts.durationMinutes)
+  }
+  const {startsAt,endsAt,kind} = facts.schedule
+  const now = Date.parse(input.now)
+  if (kind === 'FIXED_WINDOW') check(startsAt && endsAt && Date.parse(startsAt) > now)
+  if (endsAt) check(Date.parse(endsAt) > now)
+  if (startsAt && endsAt) {
+    const span = Date.parse(endsAt) - Date.parse(startsAt)
+    check(span > 0 && (!facts.durationMinutes || span >= facts.durationMinutes * 60_000))
+  }
+}
+
+/** Decode one model decision. No selection, draft interpretation, recovery
+ * reply or follow-up question is derived from the user's text here. */
+export function decodeTurn(index: Index, input: InterviewInput, initial: InterviewFacts,
+  patch: Record<string,unknown>, usage: Usage): InterviewResult {
+  const need = input.role === 'NEED'
+  fields(patch, ['reply','status','missing','services','places','clear',...(need
+    ? ['title','description','people','durationMinutes','payment','time']
+    : ['bio','radiusKm','excludedRefs'])])
+  const {reply,status,missing = [],clear = []} = patch
+  check(typeof reply === 'string' && clean(reply.replace(/\r?\n/g,' '),4000) && !privacyReason(reply))
+  check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
+  check(Array.isArray(missing) && missing.every(s=>clean(s,160)))
+  check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))
+  const facts = structuredClone(initial)
+  if (status === 'ASK' || status === 'READY') {
+    if ('services' in patch) {
+      check(Array.isArray(patch.services) && patch.services.length <= (need ? 1 : 100))
+      facts.services = patch.services.map(item=>serviceFromModel(index,input,item))
+    }
+    if (need) needFields(input,facts,patch,clear)
+    else workerFields(index,input,facts,patch,clear)
+    if (status === 'READY') {
+      check(!missing.length)
+      ready(index,input,facts)
+    }
+  }
+  return {source:'GEMINI',reply,usage,status,missing,facts}
+}

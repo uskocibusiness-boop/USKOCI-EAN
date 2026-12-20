@@ -76,6 +76,10 @@ export interface InterviewInput {
   focus?: InterviewFocus
   history?: { role: 'user' | 'assistant'; text: string }[]
   catalog?: Catalog
+  businessEnabled?: boolean
+  photoCount?: number
+  selectedPhotoCount?: number
+  confirmedPlaces?: number
 }
 
 export interface Usage {
@@ -83,6 +87,7 @@ export interface Usage {
   candidatesTokenCount: number
   thoughtsTokenCount: number
   totalTokenCount: number
+  cachedContentTokenCount?: number
 }
 
 export interface GeminiRequest {
@@ -104,6 +109,6 @@ export interface InterviewResult {
   facts: InterviewFacts
   missing: string[]
   status: 'ASK' | 'READY' | 'REVIEW' | 'BLOCK'
-  source: 'LOCAL' | 'GEMINI'
-  usage?: Usage
+  source: 'GEMINI'
+  usage: Usage
 }
